@@ -39,18 +39,16 @@
 //   fluid 11044                   the PositionCard scope on a Fluid NFT position (verify-event-share)
 //   frankencoin 0x6377…           the PositionCard scope on a Frankencoin position (verify-event-share)
 //   pwn 0x0598…?loan=20           the PositionCard scope on a PWN loan (verify-event-share)
-//   aave-v4 spoke/main/0x7eac…    aave-v4-spoke-view's own scope (verify-event-share)
-//   sky-savings 0xef42…           the app/** position-view's own scope, which check:prov did not scan before 874 (verify-anatomy-codes)
-//   alchemix eth-alusd/1221       alchemist-position-view's own scope (verify-no-blank-spine)
+//   aave-v4 spoke/main/0x7eac…    aave-v4-spoke-view's scope (verify-event-share)
+//   sky-savings 0xef42…           the app/** position-view's scope, which check:prov did not scan before 874 (verify-anatomy-codes)
+//   alchemix eth-alusd/1221       alchemist-position-view's scope (verify-no-blank-spine)
 //   maple 0xd2f8…                 the Maple pool position (verify-event-share)
 //   fx wsteth-249                 the f(x) position with its drift panel's scope (verify-event-share)
 //   polaris usdp/166              the Polaris position page (verify-event-share)
-//   pETH 0x38d7…                  the pETH account, whose map and places draw their own scopes (saved answer: scripts/fixtures/polaris-peth/map-38d7.json)
+//   pETH 0x38d7…                  the pETH account, whose map and places draw their scopes (saved answer: scripts/fixtures/polaris-peth/map-38d7.json)
 //   pETH 0xc513…                  the second test wallet's pETH account (saved answer: map-c513.json)
 //
-// run-all runs it in three parts (SPLIT in run-all.mjs, by ONLY). Its full
-// timing is first measured on the daily pass; the two pETH pages, both loads
-// each, took 4 s on a local fixture run with the routes compiled (28 Nov 2026).
+// run-all runs it in three parts (SPLIT in run-all.mjs, by ONLY).
 //
 // Usage (a dev server; run-all starts `next dev` and passes BASE):
 //   BASE=http://localhost:3000 node scripts/verify/verify-prov-coverage.mjs
@@ -93,7 +91,7 @@ const PAGES = process.env.ONLY
   ? ALL_PAGES.filter((p) => process.env.ONLY.split(",").some((s) => p.includes(s.trim())))
   : ALL_PAGES;
 
-const LOAD_MS = 45_000; // per load; 17 pages × 2 loads stay inside run-all's cap in three parts
+const LOAD_MS = 45_000; // per load; a typical run of 17 pages × 2 loads stays inside run-all's cap in three parts
 const HYDRATE_MS = 20_000; // for React to reach the bookends
 const QUIET_MS = 1_000; // no DOM change for this long: past the tripwire's 400 ms debounce
 const SETTLE_CAP_MS = 20_000; // a page that never goes quiet is read at this point
@@ -160,7 +158,7 @@ const settle = ({ quietMs, capMs, hydrateMs }) =>
     const waitQuiet = () => {
       const t2 = performance.now();
       let last = t2;
-      // The same mutations the tripwire observes; its own attribute stamps are not among them.
+      // The mutations the tripwire observes, which leave out its attribute stamps.
       const obs = new MutationObserver(() => (last = performance.now()));
       obs.observe(document.body, { childList: true, subtree: true, characterData: true });
       const tick = () => {
@@ -267,6 +265,10 @@ for (const p of PAGES) {
       detail: `the tripwire hydrated but did not sweep every scope in ${SETTLE_CAP_MS / 1000} s`,
       dev: true,
     });
+  } else if (pairs === 0 && !hydrated) {
+    // A production page hydrates; one that never does (an unhydrated error
+    // shell on dev) would otherwise read as a production build.
+    results.push({ page: p, verdict: "FAIL", detail: `page never hydrated in ${HYDRATE_MS / 1000} s`, dev });
   } else if (pairs === 0 && coveredAnywhere === 0) {
     results.push({ page: p, verdict: "SKIP", detail: "no tripwire bookends and no traced figure on the page", dev });
   } else if (pairs === 0) {
@@ -298,8 +300,7 @@ for (const p of PAGES) {
 await b.close();
 
 // A page with neither bookends nor traced figures is a skip only when no page
-// showed it is dev (a production build): no bookends, no traced figure, and
-// React's production build.
+// showed it is dev (a production build).
 const armed = results.some((r) => r.dev);
 for (const r of results) {
   if (r.verdict === "SKIP" && armed) {
@@ -316,7 +317,7 @@ console.log(`\n(${results.length} page(s) in ${Math.round((Date.now() - started)
 if (failed > 0) console.log(`${failed} FAILED (${passed}/${results.length} checks passed)`);
 else if (skipped > 0)
   console.log(
-    `INCOMPLETE — the dev coverage tripwire is not mounted on any of ${skipped} page(s) (a production build?); run against next dev`,
+    `INCOMPLETE — ${skipped} page(s) skipped, the dev coverage tripwire is not mounted (a production build?); run against next dev`,
   );
 else console.log(`${passed}/${results.length} checks passed`);
 process.exit(failed > 0 ? 1 : skipped > 0 ? 2 : 0);
