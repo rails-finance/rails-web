@@ -195,9 +195,9 @@ const SPLIT = {
     ],
   },
   // verify-prov-coverage loads each of its 17 pages twice (a warm-up, then the
-  // read) with a 45 s cap a load; the worst case whole is past the 900 s cap,
-  // so six pages or fewer a part. Not yet measured whole: its first daily pass
-  // gives the seconds. Each entry is a substring of one page's path.
+  // read), each load capped at 45 s; the worst case for the whole run is past
+  // run-all's 900 s cap, so a part holds six pages or fewer. The first daily
+  // pass gives the measured time. Each entry is a substring of one page's path.
   "verify-prov-coverage.mjs": {
     env: "ONLY",
     parts: [

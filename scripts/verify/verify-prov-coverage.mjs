@@ -22,8 +22,10 @@
 // read: a cold `next dev` serves a truncated first response (rails-ops
 // reference/verifier-known-faults.md, "Load and environment"), which would
 // read as figures missing their <Prov>. The read load waits for React to
-// hydrate the bookends, then for the DOM to go quiet for longer than the
-// tripwire's 400 ms debounce, so its last sweep has run. Covered figures are
+// hydrate the bookends, for the tripwire to stamp `data-prov-swept` on them,
+// then for the DOM to go quiet for longer than its 400 ms debounce, so its
+// last sweep has run. A page whose bookends never hydrate FAILs: dev's server
+// HTML already holds the bookends and the covered stamps. Covered figures are
 // counted between bookend pairs only: a `bounds={false}` scope
 // (wallet-heading, section-sidebar) is never swept.
 //
@@ -122,29 +124,49 @@ page.on("console", (m) => {
   if (t.includes("[prov-coverage]")) warnings.push({ load: currentLoad, text: t.replace(/\s+/g, " ").slice(0, 300) });
 });
 
-/** Waits for the bookends to hydrate, then for a quiet DOM. Returns whether it went quiet. */
+/** Waits for hydration, then for the tripwire's sweep, then for a quiet DOM.
+ *  Hydration: React has a fiber on a bookend (on any element when the page has
+ *  none). Sweep: every bookend carries `data-prov-swept`, which
+ *  ProvCoverageBounds stamps each time its sweep runs, so its effect has
+ *  committed. Quiet: no DOM change for `quietMs`, longer than the 400 ms
+ *  debounce, so a sweep that a late mutation queued has run too. */
 const settle = ({ quietMs, capMs, hydrateMs }) =>
   new Promise((resolve) => {
     const t0 = performance.now();
-    const hydrated = () =>
-      [...document.querySelectorAll("[data-prov-tripwire]")].some((el) =>
-        Object.keys(el).some((k) => k.startsWith("__reactFiber")),
-      );
+    const fibred = (el) => Object.keys(el).some((k) => k.startsWith("__reactFiber"));
+    const bookends = () => [...document.querySelectorAll("[data-prov-tripwire]")];
+    const isHydrated = () => {
+      const b = bookends();
+      return b.length ? b.some(fibred) : [...document.querySelectorAll("body *")].slice(0, 200).some(fibred);
+    };
+    const state = { hydrated: false, swept: false, quiet: false };
     const waitHydrate = () => {
-      if (hydrated() || performance.now() - t0 > hydrateMs || !document.querySelector("[data-prov-tripwire]"))
-        return waitQuiet();
+      if (isHydrated()) {
+        state.hydrated = true;
+        return waitSwept(performance.now());
+      }
+      if (performance.now() - t0 > hydrateMs) return resolve(state);
       setTimeout(waitHydrate, 100);
     };
+    const waitSwept = (t1) => {
+      const b = bookends();
+      if (b.every((el) => el.hasAttribute("data-prov-swept"))) {
+        state.swept = true;
+        return waitQuiet();
+      }
+      if (performance.now() - t1 > capMs) return resolve(state);
+      setTimeout(() => waitSwept(t1), 100);
+    };
     const waitQuiet = () => {
-      const t1 = performance.now();
-      let last = t1;
+      const t2 = performance.now();
+      let last = t2;
       // The same mutations the tripwire observes; its own attribute stamps are not among them.
       const obs = new MutationObserver(() => (last = performance.now()));
       obs.observe(document.body, { childList: true, subtree: true, characterData: true });
       const tick = () => {
         const now = performance.now();
-        if (now - last >= quietMs) return (obs.disconnect(), resolve(true));
-        if (now - t1 >= capMs) return (obs.disconnect(), resolve(false));
+        if (now - last >= quietMs) return (obs.disconnect(), (state.quiet = true), resolve(state));
+        if (now - t2 >= capMs) return (obs.disconnect(), resolve(state));
         setTimeout(tick, 100);
       };
       tick();
@@ -220,12 +242,32 @@ for (const p of PAGES) {
     results.push({ page: p, verdict: "FAIL", detail: `did not load: ${r ? `HTTP ${r.status()}` : "no response"}` });
     continue;
   }
-  const quiet = await page.evaluate(settle, { quietMs: QUIET_MS, capMs: SETTLE_CAP_MS, hydrateMs: HYDRATE_MS });
+  const { hydrated, swept, quiet } = await page.evaluate(settle, {
+    quietMs: QUIET_MS,
+    capMs: SETTLE_CAP_MS,
+    hydrateMs: HYDRATE_MS,
+  });
   const { pairs, covered, coveredAnywhere, reactDev, uncovered } = await page.evaluate(readPage);
   const warned = warnings.filter((w) => w.load === readLoad).map((w) => w.text);
   const dev = pairs > 0 || coveredAnywhere > 0 || reactDev;
   const note = quiet ? "" : ` (the DOM was still changing after ${SETTLE_CAP_MS / 1000} s; read then)`;
-  if (pairs === 0 && coveredAnywhere === 0) {
+  if (pairs > 0 && !hydrated) {
+    // The bookends and the covered stamps are in dev's server HTML, so an
+    // unhydrated page would otherwise read as swept and clean.
+    results.push({
+      page: p,
+      verdict: "FAIL",
+      detail: `bookends never hydrated in ${HYDRATE_MS / 1000} s; the tripwire did not run`,
+      dev: true,
+    });
+  } else if (pairs > 0 && !swept) {
+    results.push({
+      page: p,
+      verdict: "FAIL",
+      detail: `the tripwire hydrated but did not sweep every scope in ${SETTLE_CAP_MS / 1000} s`,
+      dev: true,
+    });
+  } else if (pairs === 0 && coveredAnywhere === 0) {
     results.push({ page: p, verdict: "SKIP", detail: "no tripwire bookends and no traced figure on the page", dev });
   } else if (pairs === 0) {
     results.push({
