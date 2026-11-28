@@ -324,7 +324,31 @@ export const pethRowId = (r: Pick<PethLedgerRow, "tx_hash">): string => r.tx_has
 
 /** The event page's read of a row by `tx` (peth-view.tsx), kept with the tx it
  *  was for, so a read for one pinned event never answers for the next. */
-export type PethPinnedFetch = { tx: string; row: PethLedgerRow | null; read: "loading" | "done" | "failed" };
+export type PethPinnedFetch = {
+  tx: string;
+  row: PethLedgerRow | null;
+  read: "loading" | "done" | "failed";
+  /** The answer's `tx_row_note`, read where it came back with no row. */
+  note?: string | null;
+  /** The answer's `shape`. */
+  shape?: 2;
+};
+
+/** The route's `tx_row_note` for a transaction that is a zap moving no
+ *  pETH-family token, which shape 2 lists as no row. */
+export const PETH_DROPPED_ZAP_NOTE = "dropped_non_peth_zap";
+
+/** Each row's shape, from the first answer that holds it, as the list keeps
+ *  it. One page's rows can come from answers of both shapes while the api
+ *  deploys (ui-jobs 881). */
+export function pethRowShapes(
+  reads: { rows: PethLedgerRow[] | null | undefined; shape?: 2 }[],
+): Map<string, 2 | undefined> {
+  const out = new Map<string, 2 | undefined>();
+  for (const read of reads)
+    for (const r of read.rows ?? []) if (!out.has(pethRowId(r))) out.set(pethRowId(r), read.shape);
+  return out;
+}
 
 /** The pinned row's read for the timeline: "loading" (the skeleton) from the
  *  moment a pinned tx the page has not loaded is set until its read returns,
@@ -357,16 +381,22 @@ export const pethWalletLines = (r: PethLedgerRow, token: string): PethLedgerLine
 export const pethRowLines = (r: PethLedgerRow): PethLedgerLine[] =>
   r.lines.filter((l) => l.effect !== "change" && big(l.amount_raw) > ZERO);
 
-/** A line of the row's kind that is neither a zap's ETH leg nor its change:
- *  the lines whose amounts take the place's link and whose direction the
- *  place line reads (the server's placesOf primary line). */
-export const pethIsPrimaryLine = (r: Pick<PethLedgerRow, "kind">, l: PethLedgerLine): boolean =>
-  l.rule === r.kind && l.effect !== "eth_leg" && l.effect !== "change";
+/** A zap's leg read from its MultiSwap in a token the lane stores no transfer
+ *  of: its ETH or reserve token ("eth_leg") or another token, such as POLAR,
+ *  USDp or GOLDp ("swap_leg"). It draws and is never a primary line. */
+export const pethIsZapLeg = (l: Pick<PethLedgerLine, "effect">): boolean =>
+  l.effect === "eth_leg" || l.effect === "swap_leg";
 
-/** A line's label in T2: a zap's ETH leg reads "WETH paid" or "WETH
- *  received"; any other line its rule's label and its direction. */
+/** A line of the row's kind that is neither a zap's leg nor its change: the
+ *  lines whose amounts take the place's link and whose direction the place
+ *  line reads (the server's placesOf primary line). */
+export const pethIsPrimaryLine = (r: Pick<PethLedgerRow, "kind">, l: PethLedgerLine): boolean =>
+  l.rule === r.kind && !pethIsZapLeg(l) && l.effect !== "change";
+
+/** A line's label in T2: a zap's leg reads "WETH paid" or "USDp received";
+ *  any other line its rule's label and its direction. */
 export const pethLineLabel = (l: PethLedgerLine, symbol: string): string =>
-  l.effect === "eth_leg"
+  pethIsZapLeg(l)
     ? `${symbol} ${l.direction === "out" ? "paid" : "received"}`
     : `${pethKindLabel(l.rule)} (${l.direction === "in" ? "in" : "out"})`;
 
@@ -395,16 +425,21 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   const ethIn = big(r.eth_in_raw);
   const ethOut = big(r.eth_out_raw);
   const fee = big(r.curve_fee_raw);
-  // A token only the zap's change moved takes the change's bullet below.
+  // A token the zap's change moved reads its other lines, gross, and the
+  // change its own bullet below; a token only the change moved reads none.
   const change = r.lines.filter((l) => l.effect === "change" && big(l.amount_raw) > ZERO);
-  const changeOnly = (token: string) =>
-    change.some((l) => l.token === token) && r.lines.every((l) => l.token !== token || l.effect === "change");
-  for (const [raw, sym, token] of [
+  const gross = (token: string, delta: bigint): bigint => {
+    if (!change.some((l) => l.token === token)) return delta;
+    return r.lines
+      .filter((l) => l.token === token && l.effect !== "change")
+      .reduce((s, l) => s + (l.direction === "in" ? big(l.amount_raw) : -big(l.amount_raw)), ZERO);
+  };
+  for (const [delta, sym, token] of [
     [big(r.peth_delta_raw), P, "peth"],
     [big(r.fpeth_delta_raw), names.fpeth.symbol, "fpeth"],
     [big(r.vpeth_delta_raw), names.vpeth.symbol, "vpeth"],
   ] as const) {
-    if (changeOnly(token)) continue;
+    const raw = gross(token, delta);
     if (raw > ZERO) out.push(`${pethAmountText(raw)} ${sym} reached this address.`);
     if (raw < ZERO) out.push(`${pethAmountText(raw)} ${sym} left this address.`);
   }

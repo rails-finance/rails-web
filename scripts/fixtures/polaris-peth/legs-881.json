@@ -1,5 +1,5 @@
 {
-  "_note": "Rows of 0xc513\u2026acc2 from map-c513.json (production, 28 Nov 2026) with their lines rewritten by hand to rails-server wt/881-peth-legs's shape 2 (?shape=2, a773c188), as its ledger tests assert it: the zap buy 0x37b5fcbb and the WETH zap into vpETH 0x27f53feb gain the ETH leg (effect eth_leg, source multiswap, log_index null); the fpETH\u2192pETH zap 0xeb31cded's router refunds take effect change and its places the zap router alone. The svpETH stake 0xa4b9e976 carries a HYPOTHETICAL svpETH shares line (token svpeth, amount made up), the shape item 4 of ui-jobs 881 would send if it ships.",
+  "_note": "Rows of 0xc513\u2026acc2 from map-c513.json (production, 28 Nov 2026) with their lines rewritten by hand to rails-server wt/881-peth-legs's shape 2 (?shape=2, a773c188), as its ledger tests assert it: the zap buy 0x37b5fcbb and the WETH zap into vpETH 0x27f53feb gain the ETH leg (effect eth_leg, source multiswap, log_index null); the fpETH\u2192pETH zap 0xeb31cded's router refunds take effect change and its places the zap router alone. The svpETH stake 0xa4b9e976 carries a HYPOTHETICAL svpETH shares line (token svpeth, amount made up), the shape item 4 of ui-jobs 881 would send if it ships. The vpETH sale into USDp 0x5a5a\u20265a5a is HYPOTHETICAL (made-up hash and amounts): its USDp received is a swap_leg line, the shape the server sends for a zap's leg in a token the lane stores no transfer of.",
   "rows": {
     "zapBuy": {
       "tx_hash": "0x37b5fcbb0e8252340cd8a078a3d49053a9dddf4f2c9b58a09986054fbe35e3fa",
@@ -325,6 +325,78 @@
         {
           "kind": "svpeth",
           "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539"
+        }
+      ]
+    },
+    "swapLeg": {
+      "tx_hash": "0x5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a",
+      "block_number": "11512714",
+      "tx_index": 55,
+      "first_log_index": 169,
+      "block_timestamp": "1787026812",
+      "kind": "zap_out",
+      "effect": "sale",
+      "lines": [
+        {
+          "rule": "zap_out",
+          "effect": "sale",
+          "token": "vpeth",
+          "direction": "out",
+          "amount_raw": "10000000000000000000",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": 300
+        },
+        {
+          "rule": "zap_out",
+          "effect": "swap_leg",
+          "token": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
+          "direction": "in",
+          "amount_raw": "25000000000000000000",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": null,
+          "source": "multiswap"
+        }
+      ],
+      "peth_delta_raw": "0",
+      "fpeth_delta_raw": "0",
+      "vpeth_delta_raw": "-10000000000000000000",
+      "eth_in_raw": "0",
+      "eth_out_raw": "0",
+      "curve_fee_raw": "0",
+      "event_price_raw": null,
+      "event_price_source": null,
+      "valuation": null,
+      "zap": {
+        "token_in": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
+        "token_out": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
+        "amount_in": "10000000000000000000",
+        "amount_out": "25000000000000000000"
+      },
+      "balances": {
+        "peth": null,
+        "fpeth": null,
+        "vpeth": {
+          "before_raw": "45152302212963898885",
+          "after_raw": "35152302212963898885"
+        }
+      },
+      "to_date": {
+        "eth_in_raw": "60000000000000000000",
+        "eth_out_raw": "0",
+        "curve_fees_raw": "363701755726164583"
+      },
+      "place": {
+        "kind": "zap",
+        "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
+      },
+      "places": [
+        {
+          "kind": "zap",
+          "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
         }
       ]
     }

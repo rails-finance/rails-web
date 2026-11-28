@@ -14,7 +14,7 @@ import {
   type PolarisVenueKey,
 } from "./asset-catalog";
 import type { PethLedgerLine, PethLedgerRow } from "@/lib/sources/api/polaris-peth";
-import { pethKindLabel } from "./peth-ledger";
+import { pethIsZapLeg, pethKindLabel, pethLineLabel } from "./peth-ledger";
 
 const VIA = "GET /api/polaris/peth/<address>";
 
@@ -269,9 +269,23 @@ export function pethLpProv(venue: PolarisVenueKey, block: string | null): Proven
 
 // ── A row ─────────────────────────────────────────────────────────────────
 
-/** A line of a row: the Transfer log it was read from. */
+/** A line of a row: the Transfer log it was read from, or for a zap's leg in
+ *  a token the lane stores no transfer of, the MultiSwap. */
 export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: string): Provenance {
   if (line.rule === "liquidated") return pethLiquidationProv(row, line);
+  if (pethIsZapLeg(line))
+    return {
+      kind: "chain",
+      pclass: "emitted",
+      verify: { kind: "recompute", text: "To check: open the transaction and read the zap router's MultiSwap." },
+      summary: `${pethLineLabel(line, symbol)} — ${
+        line.direction === "out"
+          ? `the ${symbol} this address paid the zap router.`
+          : `the ${symbol} the zap router paid this address.`
+      }`,
+      via: `${VIA} · polaris_zap_swap`,
+      source: { block: row.block_number, txHash: row.tx_hash },
+    };
   if (line.log_index == null)
     return {
       kind: "chain",

@@ -34,6 +34,7 @@ import {
   PETH_EFFECTS,
   pethAmountText,
   pethIsPrimaryLine,
+  pethIsZapLeg,
   pethKindLabel,
   pethLineLabel,
   pethLineToken,
@@ -67,6 +68,10 @@ export const PETH_NAMES: PethTokenNames = {
  *  wallet. */
 const PETH_FLANK_CAPTIONS = { left: "to the wallet", right: "from the wallet" };
 export const PETH_SPINE_KEY: SpineKey = { keyLeft: "to wallet", keyRight: "from wallet" };
+
+/** The event page's notice for a zap the ledger no longer lists (the route's
+ *  `tx_row_note` "dropped_non_peth_zap", ruled 28 Nov 2026). */
+export const PETH_DROPPED_ZAP_WORDS = "This zap moved no pETH-family token, so the pETH account no longer lists it.";
 
 const EFFECT_WORD = Object.fromEntries(PETH_EFFECTS.map((e) => [e.key, e.label]));
 
@@ -134,7 +139,7 @@ export function PlaceLine({ row }: { row: PethLedgerRow }) {
 
 /** The row's spine: each token the address's lines moved, one row per token
  *  and direction, toward the wallet (left) or away from it (right). A zap's
- *  ETH leg draws on its side; its change draws none (pethRowLines). */
+ *  ETH or swap leg draws on its side; its change draws none (pethRowLines). */
 export function pethSpineTokens(row: PethLedgerRow): SpineTokenRow[] {
   const lines = pethRowLines(row);
   const byToken = new Map<string, { symbol: string; address: string; raw: bigint; dir: "in" | "out" }>();
@@ -151,7 +156,7 @@ export function pethSpineTokens(row: PethLedgerRow): SpineTokenRow[] {
   // tooltip (ui-jobs 872, 878): a CDP's collateral sent reads "Went to USDp
   // CDP #12", a deposit's gain paid "Came from USDp deposit #3". The spine
   // links no page outside Rails: a place on the block explorer leaves its
-  // amounts plain. A zap's ETH leg is not a primary line, so it takes no
+  // amounts plain. A zap's ETH or swap leg is not a primary line, so it takes no
   // link.
   const primary = new Set(
     lines
@@ -176,7 +181,7 @@ export function pethSpineTokens(row: PethLedgerRow): SpineTokenRow[] {
   });
 }
 
-/** The row's lines as T2 cells, one each, in line order: a zap's ETH leg
+/** The row's lines as T2 cells, one each, in line order: a zap's legs
  *  among them, its change left out. */
 export function pethLineCells(row: PethLedgerRow): EventCellSpec[] {
   return pethRowLines(row).map((l, i) => {
@@ -300,7 +305,7 @@ export function PolarisPethEventCard({
     }),
   ];
 
-  const headline = lines.find((l) => l.effect !== "eth_leg") ?? lines[0];
+  const headline = lines.find((l) => !pethIsZapLeg(l)) ?? lines[0];
   const headToken = headline ? pethLineToken(headline.token, PETH_NAMES, POLARIS_VENUES) : null;
   const bullets = pethRowBullets(row, PETH_NAMES);
   const slots: EventCardSlots = {

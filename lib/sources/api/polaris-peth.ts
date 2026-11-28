@@ -77,7 +77,9 @@ export interface PethRollup {
  *  no MultiSwap of the address delivers; it counts in the balances, has no
  *  place and is never the row's primary line. `eth_leg`: a zap's ETH or
  *  reserve-token side, read from its MultiSwap; it draws what the address
- *  paid or received and is never summed or the primary line (ui-jobs 881). */
+ *  paid or received and is never summed or the primary line (ui-jobs 881).
+ *  `swap_leg`: the same, for a zap's leg in a token the lane stores no
+ *  transfer of (POLAR, USDp, GOLDp). */
 export type PethEffect =
   | "acquisition"
   | "sale"
@@ -87,7 +89,8 @@ export type PethEffect =
   | "exit"
   | "not_decoded"
   | "change"
-  | "eth_leg";
+  | "eth_leg"
+  | "swap_leg";
 
 export interface PethLedgerLine {
   rule: string;

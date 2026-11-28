@@ -25,12 +25,12 @@ export const PM = {
 } as const;
 
 /** The name of the stablecoin deposit pools, on the map's box and in its
- *  explanation (Miles, 28 Nov 2026: Polaris's docs say "Earn Pool"). The rest
+ *  explanation (Ruled 28 Nov 2026: Polaris's docs say "Earn Pool"). The rest
  *  of the explorer still says "Stability Pool" until ui-jobs 876. */
 export const POLARIS_POOL_NAME = "Earn Pools";
 
 /** The name of the loans against fpETH, on the map's box and in its
- *  explanation (Miles, 28 Nov 2026: Polaris's docs say "Floor Loans",
+ *  explanation (Ruled 28 Nov 2026: Polaris's docs say "Floor Loans",
  *  docs.polaris.finance/architecture/reserve-loans). The loan pages and their
  *  route keep "reserve loans" until the explorer-wide rename. */
 export const POLARIS_LOAN_NAME = "Floor Loans";

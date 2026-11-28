@@ -22,6 +22,8 @@ import {
   pethRowLines,
   pethTimelineEvent,
   pethWalletLines,
+  PETH_DROPPED_ZAP_NOTE,
+  pethRowShapes,
 } from "../../lib/polaris/peth-ledger.ts";
 import { PETH_SHAPE_FLAG, polarisPethQuery, readPolarisPeth } from "../../lib/sources/api/polaris-peth.ts";
 
@@ -164,7 +166,7 @@ test("the Explanation names the change once, in one sentence", () => {
   assert.ok(!b.some((x) => /vpETH reached/.test(x)), "the vpETH only the change moved takes no second bullet");
   assert.deepEqual(b, [
     "1.7637 pETH reached this address.",
-    "2.0898 fpETH left this address.",
+    "2.1076 fpETH left this address.",
     "The zap router returned 0.01782 fpETH and 0.01782 vpETH.",
   ]);
 });
@@ -221,4 +223,101 @@ test("the proxy builds its query with polarisPethQuery, so it forwards the flag"
     new URLSearchParams(polarisPethQuery(new URLSearchParams("shape=7&limit=5"))).getAll("shape").join(),
     "2",
   );
+});
+
+// ── The fpETH sold, gross of its change ────────────────────────────────────
+
+test("a token with change reads its sold amount gross, so the change is subtracted once", () => {
+  const b = pethRowBullets(rows.change, NAMES);
+  assert.ok(b.includes("2.1076 fpETH left this address."), "the 2.1076 the spine shows");
+  assert.ok(!b.some((x) => x.startsWith("2.0898")), "never the amount net of the change");
+  assert.equal(b.at(-1), "The zap router returned 0.01782 fpETH and 0.01782 vpETH.");
+  // A row without change keeps its delta.
+  assert.equal(pethRowBullets(rows.zapBuy, NAMES)[0], "30.023 pETH reached this address.");
+});
+
+// ── A swap leg ─────────────────────────────────────────────────────────────
+
+test("a swap leg draws on its flank with the catalog's symbol, and in T2 as USDp received", () => {
+  assert.deepEqual(flank("swapLeg", "left"), ["25 USDp"]);
+  assert.deepEqual(flank("swapLeg", "right"), ["10 vpETH"]);
+  assert.deepEqual(R.swapLeg.cells, [
+    { label: "Sold through the zap (out)", text: "10 vpETH", icon: "vpETH" },
+    { label: "USDp received", text: "25 USDp", icon: "USDp" },
+  ]);
+  assert.deepEqual(flank("swapLegUnknown", "left"), ["25 0x1234…5678"], "a token the catalog lacks: a short address");
+  assert.equal(R.swapLegUnknown.cells[1].label, "0x1234…5678 received");
+});
+
+test("an ETH→svpETH zap draws its svpETH swap leg with the catalog's symbol and its ring", () => {
+  assert.deepEqual(flank("swapSvpeth", "left"), ["9 svpETH"]);
+  assert.deepEqual(flank("swapSvpeth", "right"), ["10 WETH"]);
+  assert.equal(R.swapSvpeth.cells[0].label, "svpETH received");
+  assert.equal(R.swapSvpeth.tokens.find((t) => t.symbol === "svpETH").address, NAMES.svpeth.address);
+  assert.match(R.swapSvpeth.spine, /data-kind-ring="svpeth"/);
+});
+
+test("a swap leg is never a primary line and takes no place link", () => {
+  const leg = rows.swapLeg.lines.find((l) => l.effect === "swap_leg");
+  assert.equal(pethIsPrimaryLine(rows.swapLeg, leg), false);
+  assert.equal(pethPlaceDirection(rows.swapLeg), "to", "the vpETH sold sets the direction");
+  const t = R.swapLegRailsPlace.tokens;
+  assert.ok(t.find((x) => x.symbol === "vpETH").amountLink);
+  assert.equal(t.find((x) => x.symbol === "USDp").amountLink, undefined);
+  assert.equal(pethLineLabel(leg, "USDp"), "USDp received");
+  assert.equal(pethLineLabel({ ...leg, direction: "out" }, "POLAR"), "POLAR paid");
+});
+
+test("a swap leg files under its token in the Asset filter and is on no side of the sheet", () => {
+  assert.deepEqual(
+    pethTimelineEvent(rows.swapLeg, NAMES, {}).flows.map((f) => f.direction),
+    ["out", "in"],
+  );
+  assert.deepEqual(
+    R.swapLeg.sheet.map((s) => s.id),
+    ["vpeth"],
+  );
+});
+
+// ── The receipts of a zap's legs ───────────────────────────────────────────
+
+test("a zap leg's receipt reads by direction", () => {
+  assert.equal(R.receipts.ethPaid, "WETH paid — the WETH this address paid the zap router.");
+  assert.equal(R.receipts.ethReceived, "WETH received — the WETH the zap router paid this address.");
+  assert.equal(R.receipts.swapReceived, "USDp received — the USDp the zap router paid this address.");
+  assert.equal(R.receipts.stored, "Bought through the zap — pETH to this address from the zap router.");
+});
+
+// ── Each row's shape, from its own answer ──────────────────────────────────
+
+test("each row takes its own answer's shape, a mixed page included", () => {
+  const row = (h) => ({ ...rows.zapBuy, tx_hash: "0x" + h.repeat(64) });
+  const [a, b, c, d] = ["a", "b", "c", "d"].map(row);
+  const shapes = pethRowShapes([{ rows: [a, b], shape: 2 }, { rows: [b, c] }, { rows: [d], shape: 2 }]);
+  assert.equal(shapes.get(a.tx_hash), 2, "the first page in shape 2");
+  assert.equal(shapes.get(b.tx_hash), 2, "a row two answers hold keeps the first, as the list keeps it");
+  assert.equal(shapes.get(c.tx_hash), undefined, "an older page in the older shape");
+  assert.equal(shapes.get(d.tx_hash), 2, "the ?tx= read in shape 2");
+  assert.equal(pethRowShapes([{ rows: null, shape: 2 }]).size, 0);
+});
+
+test("the page gates each card on its row's shape and reads each older page's", () => {
+  const src = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
+  assert.match(src, /shape=\{shapeById\.get\(pethRowId\(r\)\)\}/);
+  assert.match(src, /pages\.push\(\{ rows: page\.rows \?\? \[\], shape: page\.shape \}\);/);
+  assert.match(src, /note: d\.tx_row_note \?\? null, shape: d\.shape/);
+});
+
+// ── A zap the ledger no longer lists, read by ?tx= ─────────────────────────
+
+test("the event page words a zap the ledger no longer lists", () => {
+  assert.equal(PETH_DROPPED_ZAP_NOTE, "dropped_non_peth_zap");
+  assert.equal(R.droppedWords, "This zap moved no pETH-family token, so the pETH account no longer lists it.");
+  const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
+  assert.match(view, /pinnedNotFound=\{pinnedNote === PETH_DROPPED_ZAP_NOTE \? PETH_DROPPED_ZAP_WORDS : undefined\}/);
+  // The shared notice takes the words in place of its sentence, and keeps the
+  // sentence where a family passes none.
+  const tl = readFileSync(path.join(REPO, "components/shared/chain-truth-timeline.tsx"), "utf8");
+  assert.equal(tl.split("words={pinnedNotFound}").length, 3, "both pinned not-found notices");
+  assert.match(tl, /\{words \?\? <>This event isn&rsquo;t among the events Rails has served for this position\.<\/>\}/);
 });
