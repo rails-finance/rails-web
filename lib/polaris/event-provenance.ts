@@ -571,7 +571,7 @@ export const liqPenaltyConstantProv = (
     kind: "recompute",
     text: `Re-run ${vals.fn} on the cdpManager — it returns ${vals.raw} (1e18 = 100%).`,
   },
-  summary: `The market's own liquidation penalty for ${which === "sp" ? "an Earn Pool absorb" : "a redistribution"} — the cdpManager's \`${vals.fn}\`, ${vals.value}. A constant of the deployment rather than a per-event figure: it read ${vals.raw} on BOTH markets' managers at block ${vals.readAtBlock}, and the premium beside it is derived from the event's own legs, never from this number.`,
+  summary: `The market's own liquidation penalty for ${which === "sp" ? "an Earn Pool liquidation" : "a redistribution"} — the cdpManager's \`${vals.fn}\`, ${vals.value}. A constant of the deployment rather than a per-event figure: it read ${vals.raw} on BOTH markets' managers at block ${vals.readAtBlock}, and the premium beside it is derived from the event's own legs, never from this number.`,
   contract: managerContract(coords),
   via: `${vals.fn} ÷ 1e18 (read at block ${vals.readAtBlock}, identical on both markets)`,
   inputs: eventInputs(coords),

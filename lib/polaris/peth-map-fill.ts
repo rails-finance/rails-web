@@ -290,7 +290,10 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
  *  shape 2 sends no such row (ui-jobs 881), and the map has no box for it. */
 function oldOtherTokenZap(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): boolean {
   if (shape === 2 || !row.zap) return false;
-  return [row.zap.token_in, row.zap.token_out].some((t) => ctx.others[t.toLowerCase()] != null);
+  const eth = (t: string) => NATIVE.includes(t.toLowerCase()) || t.toLowerCase() === ctx.weth.address.toLowerCase();
+  const other = (t: string) => ctx.others[t.toLowerCase()] != null;
+  const { token_in: a, token_out: b } = row.zap;
+  return (eth(a) && other(b)) || (other(a) && eth(b));
 }
 
 const EDGES = new Map(POLARIS_MAP_LAYOUT.edges.map((e) => [e.id, e]));
@@ -403,8 +406,8 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
           .map((g) => PM_NODE_OF_PLACE[g.kind])
           .filter(Boolean),
       );
-      // An older answer's zap to another token draws nothing and counts at no
-      // box; every other row counts at its places, drawn or not (a
+      // An older answer's zap between ETH and another token draws nothing and
+      // counts at no box; every other row counts at its places, drawn or not (a
       // liquidation, a pool-share line), as place_counts does on a partial read.
       if (!oldOtherTokenZap(r, ctx, d.shape)) for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + 1);
       // Each row's arrows go to the browser only where the arrows are known.

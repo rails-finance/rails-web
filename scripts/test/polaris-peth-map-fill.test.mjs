@@ -858,7 +858,30 @@ test("a row that draws no arrow still counts at its box, read in full or in part
       assert.equal(part.nodes[node].rowCount, full.nodes[node].rowCount, `${node} partial, shape ${shape}`);
     }
   }
+  // Made up, on the older shape: a zap selling pETH for POLAR. Its other side
+  // is not ETH, so it draws holder → zap router and counts at the zap's box.
+  const zapRow = fx("map-38d7").rows.find((r) => r.tx_hash.startsWith("0x8e21f0c5"));
+  const polar = "0x5543ca71ed8c88daf217488b1808994e080d925b";
+  const sell = {
+    ...zapRow,
+    tx_hash: `0x${"7".repeat(64)}`,
+    kind: "zap_out",
+    eth_in_raw: "0",
+    eth_out_raw: "0",
+    curve_fee_raw: "0",
+    zap: { token_in: CTX.peth.address, token_out: polar, amount_in: E18, amount_out: "5000000000000000000" },
+    lines: [{ ...zapRow.lines[0], rule: "zap_out", effect: "sale", direction: "out", amount_raw: E18 }],
+  };
+  assert.deepEqual(pethMapRowEdges(sell, CTX), [pmEdge(MAP_HOLDER, PM.zap)]);
+  const old = buildPethMapFill({ ...fx("map-c513"), rows: [sell], total_rows: 1 }, CTX);
+  assert.equal(old.nodes[PM.zap].rowCount, 1);
+  // The older answer's WETH → GOLDp zaps still count at no box.
+  const gone = fx("map-c513").rows.filter((r) => r.zap && CTX.others[r.zap.token_out]);
+  assert.ok(gone.length > 0);
+  const none = buildPethMapFill({ ...fx("map-c513"), rows: gone, total_rows: gone.length }, CTX);
+  assert.equal(none.nodes[PM.zap]?.rowCount, undefined);
 });
+const E18 = "1000000000000000000";
 
 test("shape 2: a zap and a direct curve buy in one row: the counted leg on the zap, the rest on the curve", () => {
   // Made up: a 1 WETH zap buy (its leg counts_eth) and a 2 WETH direct curve

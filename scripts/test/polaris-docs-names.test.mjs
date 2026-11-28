@@ -26,6 +26,10 @@ const FILES = [
   ...walk("lib/polaris"),
   ...walk("content/polaris"),
   "lib/sources/chain/polaris-sp-loans.ts",
+  "app/api/share/polaris-wallet/route.tsx",
+  ...readdirSync(path.join(REPO, "lib/sources/api"))
+    .filter((n) => /^polaris-.*\.ts$/.test(n))
+    .map((n) => `lib/sources/api/${n}`),
   "lib/wallet/families/polaris.ts",
 ];
 
