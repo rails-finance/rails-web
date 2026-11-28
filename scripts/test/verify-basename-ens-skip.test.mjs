@@ -1,4 +1,4 @@
-// scripts/verify/verify-morpho-base-holder-basename.mjs (ui-jobs 884): its own
+// scripts/verify/verify-morpho-base-holder-basename.mjs (ui-jobs 884): its
 // mainnet ENS read uses ENS_RPC_URL and nothing else. Unset, the plain-.eth
 // checks are skipped with a SKIP line, no ENS host is fetched, and the run exits
 // 2 under an INCOMPLETE line, so a skip never reads as a pass. Set, the ENS
@@ -71,7 +71,7 @@ test("with ENS_RPC_URL unset the ENS checks are skipped, nothing else is fetched
   const { code, out, origins } = run({});
   assert.match(out, /^SKIP {2}3\/3a\/3b — ENS_RPC_URL is not set/m);
   assert.match(out, /^7 passed · 0 failed · 3 skipped$/m);
-  assert.match(out, /^INCOMPLETE — /m);
+  assert.match(out, /^INCOMPLETE — 3\/3a\/3b skipped; set ENS_RPC_URL for a full run$/m);
   assert.doesNotMatch(out, /ALL CHECKS PASS/);
   assert.equal(code, 2);
   assert.deepEqual(origins.sort(), ["http://api.stub", "http://base.stub"]);
@@ -79,7 +79,7 @@ test("with ENS_RPC_URL unset the ENS checks are skipped, nothing else is fetched
 
 test("with ENS_RPC_URL set the ENS read goes to it alone", () => {
   const { code, out, origins } = run({ ENS_RPC_URL: "http://ens.stub" });
-  // The stub refuses the ENS host, so the own read errors there; no public host is tried.
+  // The stub refuses the ENS host, so the read errors there; no public host is tried.
   assert.ok(origins.includes("http://ens.stub"));
   assert.deepEqual(
     origins.filter((o) => !["http://api.stub", "http://base.stub", "http://ens.stub"].includes(o)),

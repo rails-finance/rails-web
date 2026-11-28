@@ -19,7 +19,10 @@
 //            script that exits 0 having printed nothing at all. Exiting green
 //            having checked nothing is the worst of the three, so it is never
 //            allowed to read as a pass.
-//   SKIP   — declared not runnable here, with a reason, in SKIPS below.
+//   SKIP   — declared not runnable here, with a reason, in SKIPS below; or
+//            a verifier that ran, printed an INCOMPLETE line and exited 2,
+//            having skipped checks it cannot run here (lib/run-outcome.mjs).
+//            A SKIP is not red: the run's exit stays 0 if nothing else is.
 //
 // The server: if BASE is already serving, it is reused and left running. If it
 // is not, this starts `next dev` itself and kills it on every exit path — two
@@ -71,6 +74,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 import { checkDevServer } from "./preflight.mjs";
+import { classifyRun } from "./lib/run-outcome.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, "..", "..");
@@ -318,42 +322,9 @@ const SKIPS = {
     "denies the runner's IP on every /timeline path for the rest of the window. Run it by hand.",
 };
 
-// A verifier "reached a verdict" if it printed one of its own summary lines.
-// The vocabulary is inconsistent across the suite (ALL CHECKS GREEN / ALL
-// CHECKS: PASS / N CHECK(S) FAILED / === SUMMARY === / ✅ all render checks
-// passed …), so this matches the forms actually in the tree rather than
-// imposing one.
-//
-// ⚠️ THIS IS FOR PICKING THE DETAIL LINE ONLY — IT IS NOT THE CLASSIFIER, AND
-// IT USED TO BE. Classifying on "did it print a phrase I recognise" made every
-// summary form I had not enumerated look like a crash, and it produced three
-// false alarms in two runs: verify-unscoped-prov ("0 distinct unscoped receipt
-// label(s):"), verify-fork-header-scan ("validated 1686 actionLabels across
-// both forks") and, in the chain runner, "ALL CHAIN CHECKS PASS". All three had
-// run clean and exited 0. A false CRASH is indistinguishable from a real one in
-// the table, so the classifier now looks for evidence a crash HAPPENED rather
-// than for the absence of a phrase. If nothing here matches, the run is still
-// classified correctly — the table just quotes the last line instead.
-const VERDICT_RE =
-  /(ALL(\s+\w+)*\s+CHECKS?\b|ALL ASSERTIONS|ALL PASS\b|All assertions passed|=== SUMMARY ===|\d+\s+(CHECK\(S\)|ASSERTION\(S\))\s+FAILED|\d+\s+FAILURES?\b|\d+\s+FAILED\b|check\(s\) failed|checks passed|validated \d+ actionLabels|distinct unscoped receipt label|ABORT — \d+ page|^# (pass|fail) \d+|\bPASS=\d+ FAIL=\d+|^\s*[✗❌] )/im;
-
-// A verdict over zero checks. "0/0 checks passed" exits 0 and reads green in
-// every column, and it is what a verifier prints when its fixture filter, its
-// roster read or its discovery step came back empty — the run said nothing
-// about the page and said it in the vocabulary of success. Treated as CRASH:
-// absence of evidence, not evidence of absence.
-const VACUOUS_RE = /\b0\s*\/\s*0\b|\b0\s+(checks?|assertions?)\s+(passed|ran|checked)\b/i;
-
-// Node prints "Node.js v<version>" as the last line when an uncaught throw
-// terminates the process, and a stack frame line is the other reliable tell.
-// Either means the script stopped where it stood — it did not reach a verdict,
-// whatever it had printed up to that point.
-const crashed = (out) => /^Node\.js v\d/m.test(out) || (/^\s{4}at\s+\S/m.test(out) && /\b\w*Error\b/.test(out));
-const errorLine = (lines) =>
-  lines
-    .find((l) => /\b\w*Error\b/.test(l) && !/^\s{4}at\s/.test(l))
-    ?.trim()
-    .slice(0, 120);
+// What a finished child's exit code and output say about it: the verdict
+// vocabulary, the crash tells and the order they are read in are in
+// lib/run-outcome.mjs, a pure function so it can be tested without a server.
 
 /** A `.ts` verifier under node:test runs as `tsx --test`; the two that are
  *  plain scripts run as `tsx <file>`. One that mocks a module gets node's flag
@@ -797,44 +768,7 @@ function runOne(job) {
     child.on("close", (code, signal) => {
       clearTimeout(timer);
       const secs = (Date.now() - started) / 1000;
-      const lines = out
-        .split("\n")
-        .map((l) => l.trimEnd())
-        .filter(Boolean);
-      const last = lines.at(-1) ?? "(no output)";
-      const summary = [...lines].reverse().find((l) => VERDICT_RE.test(l)) ?? last;
-
-      let outcome, detail;
-      if (timedOut) {
-        outcome = "CRASH";
-        detail = `timed out after ${TIMEOUT_MS / 1000}s — no verdict reached`;
-      } else if (signal) {
-        outcome = "CRASH";
-        detail = `killed by ${signal} — no verdict reached`;
-      } else if (crashed(out) && (code !== 0 || !lines.some((l) => VERDICT_RE.test(l)))) {
-        // A stack trace in the output of a script that exited 0 WITH a verdict is
-        // something it printed on purpose (verify-ethereum-vault-cold-build prints
-        // the error object its mocked-429 test provokes, then "14/14 checks
-        // passed"); without a verdict, or with a non-zero exit, it is a death.
-        outcome = "CRASH";
-        detail = `died on an uncaught throw (exit ${code}) — ${errorLine(lines) ?? last}`;
-      } else if (!lines.length) {
-        // Ran, said nothing, exited. Whatever it checked, it did not report it.
-        outcome = "CRASH";
-        detail = `printed nothing at all (exit ${code})`;
-      } else if (code === 0 && VACUOUS_RE.test(summary)) {
-        // Ran, reached a verdict, and the verdict is over nothing. Green on
-        // zero checks is not evidence, and it is the state a fixture filter
-        // that matches nothing produces — see the env note in runOne.
-        outcome = "CRASH";
-        detail = `reached a verdict over ZERO checks — "${summary.trim().slice(0, 60)}"`;
-      } else if (code === 0) {
-        outcome = "PASS";
-        detail = summary;
-      } else {
-        outcome = "FAIL";
-        detail = summary;
-      }
+      const { outcome, detail } = classifyRun({ code, signal, timedOut, out, timeoutMs: TIMEOUT_MS });
       resolve({ file: label, outcome, secs, detail, out });
     });
   });
@@ -873,7 +807,13 @@ function report(r) {
   console.log(
     `${r.outcome.padEnd(6)} ${r.file} (${r.secs.toFixed(1)}s)${r.afterRestart ? `  [${r.afterRestart}]` : ""}`,
   );
-  if (r.outcome === "PASS" || r.outcome === "SKIP") return;
+  if (r.outcome === "PASS") return;
+  if (r.outcome === "SKIP") {
+    // A SKIPS entry's reason is printed by the caller; a verifier that ran and
+    // skipped part of itself has its INCOMPLETE line here.
+    if (r.out != null) console.log(`       ${r.detail}`);
+    return;
+  }
   // A table row alone cannot be acted on, so print the evidence — but print
   // the RIGHT evidence. A verifier with sixteen failures prints them as it
   // goes and its summary last, so a blind tail shows twenty-five passing
