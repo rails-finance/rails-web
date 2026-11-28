@@ -117,6 +117,12 @@ test("a zap-buy row's balance sheet still adds up, the ETH leg out of it", () =>
   );
 });
 
+test("the card speaks the flanks' words only on an answer with shape 2", () => {
+  const legs = (html) => /-legs" hidden="">(.*?)<\/span>/.exec(html)?.[1];
+  assert.equal(legs(R.cardShape2), ": 30.02 pETH to the wallet, 50 WETH from the wallet");
+  assert.equal(legs(R.cardNoShape), ": 30.02 pETH to the wallet, 50 WETH into the position");
+});
+
 // ── The zap's change ───────────────────────────────────────────────────────
 
 test("change draws no spine node and no T2 line", () => {

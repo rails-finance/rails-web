@@ -7,9 +7,13 @@ import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { OnChain } from "./family-links.providers.tsx";
-import { InRow } from "./spine-flank-caption.providers.tsx";
+import { InRow, InTimeline } from "./spine-flank-caption.providers.tsx";
 import { SpineColumn } from "@/components/shared/spine-column";
-import { pethLineCells, pethSpineTokens } from "@/components/protocol/polaris/polaris-peth-event-card";
+import {
+  PolarisPethEventCard,
+  pethLineCells,
+  pethSpineTokens,
+} from "@/components/protocol/polaris/polaris-peth-event-card";
 import { polarisPethSheet } from "@/components/protocol/polaris/polaris-peth-sheet";
 import { SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
 
@@ -46,4 +50,15 @@ for (const [k, row] of Object.entries(rows)) {
     })),
   };
 }
+// The whole card as a timeline row, with the answer's shape 2 and without it.
+const card = (shape) =>
+  renderToStaticMarkup(
+    h(
+      OnChain,
+      { chainId: SEPOLIA_CHAIN_ID },
+      h(InTimeline, null, h(PolarisPethEventCard, { row: rows.zapBuy, isLast: false, eventNumber: 1, shape })),
+    ),
+  );
+out.cardShape2 = card(2);
+out.cardNoShape = card(undefined);
 process.stdout.write(JSON.stringify(out));

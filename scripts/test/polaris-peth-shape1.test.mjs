@@ -1,0 +1,69 @@
+// An answer without `shape: 2` draws as before ui-jobs 881. The api ignores
+// `?shape=2` until its 881 deploy and serves the older rows with no `shape`;
+// the web then draws them as preview did before the change: every row of
+// three such answers renders the markup and JSON captured from origin/preview
+// 577e83d72 (fixtures/polaris-peth/shape1-before.json, sha256 per key) as a
+// timeline row, on its event page, as the timeline's event and its bullets.
+// The render runs in tsx (polaris-peth-shape1.render.mjs). Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+import { pethLineLabel, pethKindLabel } from "../../lib/polaris/peth-ledger.ts";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const rendered = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/polaris-peth-shape1.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
+  ),
+);
+const { sha256: before } = JSON.parse(
+  readFileSync(path.join(REPO, "scripts/fixtures/polaris-peth/shape1-before.json"), "utf8"),
+);
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+
+test("the shape-less answers' rows are the ones captured before 881", () => {
+  assert.deepEqual(Object.keys(rendered).sort(), Object.keys(before).sort());
+  assert.equal(Object.keys(before).length, 684, "171 rows, four views each");
+});
+
+for (const view of ["row", "page", "event", "bullets"]) {
+  test(`a shape-less answer draws each row as before 881: ${view}`, () => {
+    const changed = Object.keys(before).filter((k) => k.endsWith(`:${view}`) && sha(rendered[k]) !== before[k]);
+    assert.deepEqual(changed, []);
+  });
+}
+
+test('the spoken legs of a shape-less row keep "into the position"', () => {
+  const k = Object.keys(rendered).find((x) => x.startsWith("map-c513.json:0x37b5fcbb") && x.endsWith(":row"));
+  assert.match(rendered[k], /pETH to the wallet/);
+  assert.doesNotMatch(rendered[k], /from the wallet/);
+  const sale = Object.keys(rendered).find((x) => x.endsWith(":row") && /WETH into the position/.test(rendered[x]));
+  assert.ok(sale, "a shape-less zap from WETH keeps its right flank's words");
+});
+
+// The T2 cells draw only on an opened card, so the markup above holds none:
+// on every line of the shape-less answers, the label is the one the card
+// built before 881.
+test("a shape-less row's T2 line labels are as before 881", () => {
+  for (const f of ["map-c513.json", "map-38d7.json", "light-b6a329ca.json"]) {
+    const d = JSON.parse(readFileSync(path.join(REPO, "scripts/fixtures/polaris-peth", f), "utf8"));
+    for (const r of d.rows)
+      for (const l of r.lines)
+        assert.equal(
+          pethLineLabel(l, "WETH"),
+          `${pethKindLabel(l.rule)} (${l.direction === "in" ? "in" : "out"})`,
+          `${f} ${r.tx_hash}`,
+        );
+  }
+});

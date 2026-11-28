@@ -514,7 +514,8 @@ export default function PethView({
       <div id="peth-timeline" className="scroll-mt-4">
         <ChainTruthTimeline
           persistKeyPrefix="polaris-peth"
-          spineKey={PETH_SPINE_KEY}
+          // The flanks' words follow the answer's shape (ui-jobs 881).
+          spineKey={data?.shape === 2 ? PETH_SPINE_KEY : undefined}
           pinnedRead={pethPinnedRead(pinnedFetch, pinnedTx, pinnedLoaded)}
           closed={false}
           tl={tl}
@@ -541,7 +542,9 @@ export default function PethView({
           renderCard={(event, meta) => {
             const r = rowById.get(event.id);
             if (!r) return null;
-            const card = <PolarisPethEventCard row={r} isLast={meta.isLast} eventNumber={meta.eventNumber} />;
+            const card = (
+              <PolarisPethEventCard row={r} isLast={meta.isLast} eventNumber={meta.eventNumber} shape={data?.shape} />
+            );
             if (onEventPage || !fill || fill.edgesUnknown) return card;
             // A click on a row selects it on the map (ui-jobs 873), and a
             // selection on the map marks its rows here. A click on a link or

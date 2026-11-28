@@ -196,10 +196,14 @@ export function PolarisPethEventCard({
   row,
   isLast,
   eventNumber,
+  shape,
 }: {
   row: PethLedgerRow;
   isLast: boolean;
   eventNumber?: number;
+  /** The answer's `shape`: 2 draws the flanks' words; a row without it (the
+   *  api before its ui-jobs 881 deploy) draws as before. */
+  shape?: 2;
 }) {
   const label = pethKindLabel(row.kind);
   const effect = pethRowEffect(row);
@@ -308,7 +312,7 @@ export function PolarisPethEventCard({
       timestamp: Number(row.block_timestamp ?? 0),
       number: eventNumber,
     },
-    spine: { tokens, isLast, flankCaptions: PETH_FLANK_CAPTIONS },
+    spine: { tokens, isLast, ...(shape === 2 ? { flankCaptions: PETH_FLANK_CAPTIONS } : {}) },
     head: {
       label,
       clauses: [],
