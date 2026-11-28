@@ -69,9 +69,9 @@ export const PETH_NAMES: PethTokenNames = {
 const PETH_FLANK_CAPTIONS = { left: "to the wallet", right: "from the wallet" };
 export const PETH_SPINE_KEY: SpineKey = { keyLeft: "to wallet", keyRight: "from wallet" };
 
-/** The event page's notice for a zap the ledger no longer lists (the route's
+/** The event page's notice for a zap the ledger does not list (the route's
  *  `tx_row_note` "dropped_non_peth_zap", ruled 28 Nov 2026). */
-export const PETH_DROPPED_ZAP_WORDS = "This zap moved no pETH-family token, so the pETH account no longer lists it.";
+export const PETH_DROPPED_ZAP_WORDS = "This zap moved no pETH-family token, so the pETH account doesn't list it.";
 
 const EFFECT_WORD = Object.fromEntries(PETH_EFFECTS.map((e) => [e.key, e.label]));
 
