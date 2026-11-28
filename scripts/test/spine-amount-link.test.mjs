@@ -49,7 +49,7 @@ test("an amountLink wraps the amount alone, and the rest of the spine is unchang
   assert.doesNotMatch(whole, /\btitle=/, "the house tooltip names the destination, and no native title doubles it");
   assert.match(whole, /data-spine-amount-link="marked"/);
   assert.match(whole, /data-anatomy="L3.3"/);
-  assert.match(whole, /aria-label="4.2K: Went to reserve loan #28"/, "the name reads the words without the arrow");
+  assert.match(whole, /aria-label="4.2K: Went to Floor Loan #28"/, "the name reads the words without the arrow");
   assert.match(whole, /pointer-events-auto/, "a tap on the link opens the link");
   const cls = /class="([^"]*)"/.exec(whole)?.[1].split(" ") ?? [];
   for (const c of [

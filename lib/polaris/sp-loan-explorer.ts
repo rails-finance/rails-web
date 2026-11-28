@@ -26,8 +26,8 @@ const WORDS = {
   holder: "Holder",
   reserve: "Polaris reserve",
   deposit_description: (stable: string, id: string, day: string) =>
-    `One transaction from the Polaris ${stable} Stability Pool deposit #${id}, on ${day}.`,
-  loan_description: (id: string, day: string) => `One transaction from the Polaris reserve loan #${id}, on ${day}.`,
+    `One transaction from the Polaris ${stable} Earn Pool deposit #${id}, on ${day}.`,
+  loan_description: (id: string, day: string) => `One transaction from the Polaris Floor Loan #${id}, on ${day}.`,
 };
 
 const ZERO = BigInt(0);
@@ -128,7 +128,7 @@ export function polarisDepositEventPage({
     heading: row ? spEventLabel(row) : event.actionLabel,
     title: row ? depositEventTitle(event, row) : makeEventTitle(event, event.actionLabel, []),
     facts: [
-      { key: "pool", label: WORDS.pool, value: `${stable} Stability Pool` },
+      { key: "pool", label: WORDS.pool, value: `${stable} Earn Pool` },
       { key: "deposit", label: WORDS.deposit, value: tokenId, mono: true, copy: WORDS.copy_deposit },
       ...holderFact(holder, POLARIS_SP_PATH),
     ],

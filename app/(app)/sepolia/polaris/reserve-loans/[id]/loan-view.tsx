@@ -194,7 +194,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                 holder
                   ? {
                       href: `${POLARIS_LOANS_PATH}?q=${holder}`,
-                      title: "Reserve loans",
+                      title: "Floor Loans",
                       subtitle: "The loans this wallet holds",
                     }
                   : undefined,
@@ -222,7 +222,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                 explanation={
                   <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-rb-500">
                     <li>
-                      A reserve loan borrows WETH from Polaris&rsquo;s reserve against {FPETH.symbol}, the floor part of
+                      A Floor Loan borrows WETH from Polaris&rsquo;s reserve against {FPETH.symbol}, the floor part of
                       pETH, whose price in WETH the protocol only raises.
                     </li>
                     <li>

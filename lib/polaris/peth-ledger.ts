@@ -78,7 +78,7 @@ export const PETH_KINDS: Record<string, { effect: PethEffect; label: string }> =
   psm_redeem: { effect: "acquisition", label: "PSM redemption" },
   cdp_deposit: { effect: "change_of_place", label: "Into a CDP" },
   cdp_withdraw: { effect: "change_of_place", label: "Out of a CDP" },
-  sp_gain: { effect: "income", label: "Stability Pool gain" },
+  sp_gain: { effect: "income", label: "Earn Pool gain" },
   svpeth_reward: { effect: "income", label: "svpETH reward" },
   svpeth_stake: { effect: "change_of_place", label: "Staked in svpETH" },
   svpeth_vpeth_in: { effect: "change_of_place", label: "Unstaked from svpETH" },
@@ -88,7 +88,7 @@ export const PETH_KINDS: Record<string, { effect: PethEffect; label: string }> =
   merge: { effect: "change_of_place", label: "Merge" },
   fp_buy: { effect: "acquisition", label: "fpETH bought" },
   fp_redeem: { effect: "exit", label: "fpETH redeemed" },
-  loan_collateral: { effect: "change_of_place", label: "Reserve-loan collateral" },
+  loan_collateral: { effect: "change_of_place", label: "Floor Loan collateral" },
   lp_add: { effect: "change_of_place", label: "Liquidity added" },
   lp_remove: { effect: "change_of_place", label: "Liquidity removed" },
   lp_received: { effect: "acquisition", label: "Pool share received" },
@@ -520,7 +520,7 @@ export function pethPlaceName(p: PethPlace, names: PethPlaceNames): string {
     case "cdp":
       return `${stable(p.market)} CDP #${p.id}`;
     case "loan":
-      return `reserve loan #${p.id}`;
+      return `Floor Loan #${p.id}`;
     case "sp_deposit":
       return `${stable(p.market)} deposit #${p.id}`;
     case "venue":

@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const named = {
     session: "polaris",
     subject: `#${id ?? rawId}`,
-    market: `${stable} Stability Pool`,
+    market: `${stable} Earn Pool`,
     noun: "Deposit",
   } as const;
   if (!market || !id) {
@@ -40,7 +40,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     event: row ? { actionLabel: spEventLabel(row), timestamp: Number(row.block_timestamp) } : null,
     description: row
       ? depositEventPageDescription(market, id, Number(row.block_timestamp))
-      : `A Rails replay of this Polaris stability-pool deposit on Sepolia: every operation from the pool's events, with a receipt on every number. Test tokens only.`,
+      : `A Rails replay of this Polaris Earn Pool deposit on Sepolia: every operation from the pool's events, with a receipt on every number. Test tokens only.`,
     image: "explorer",
   });
 }

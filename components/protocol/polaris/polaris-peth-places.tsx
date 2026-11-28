@@ -230,7 +230,7 @@ export function PolarisPethPlaces({
             />
             <Place
               id="sp"
-              label="Stability Pool deposits"
+              label="Earn Pool deposits"
               note={`pETH gains unclaimed at each deposit's last touch${asOfWords}. Gains paid in since are not counted.`}
               figure={
                 p.sp ? (
@@ -266,7 +266,7 @@ export function PolarisPethPlaces({
             />
             <Place
               id="loans"
-              label="Reserve-loan collateral"
+              label="Floor Loan collateral"
               note={`fpETH, the floor part of pETH, held by the loans${asOfWords}.`}
               figure={
                 p.loans ? (
@@ -284,7 +284,7 @@ export function PolarisPethPlaces({
                 <>
                   {linkRow(
                     <Link href={polarisLoanHref(l.id)} prefetch={false} className={INLINE_LINK}>
-                      Reserve loan #{l.id}
+                      Floor Loan #{l.id}
                     </Link>,
                     <EventsLink events={events} match={(p) => p.kind === "loan" && p.id === l.id} />,
                   )}

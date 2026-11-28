@@ -69,7 +69,7 @@ export function LoanListing(props: {
 
   return (
     <ChainTruthListingPage<PolarisLoanRow, PolarisLoanFilters>
-      title="Polaris reserve loans"
+      title="Polaris Floor Loans"
       noun="Loans"
       basePath={POLARIS_LOANS_PATH}
       identity={<RailHeader session="polaris" venue="subPage" stamp />}

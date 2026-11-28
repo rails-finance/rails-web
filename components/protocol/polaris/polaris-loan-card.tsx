@@ -115,9 +115,9 @@ export function polarisLoanSlots({
 }: PolarisLoanCardProps): PositionCardSlots {
   const detail = surface === "detail";
   const closed = row.status === "closed";
-  const name = positionName({ noun: "Reserve loan", id: row.loan_id });
+  const name = positionName({ noun: "Floor Loan", id: row.loan_id });
   // The loan and its ID as the tag on both surfaces (ui-jobs 807).
-  const tag = <ListingTag market="Reserve loan" id={row.loan_id} />;
+  const tag = <ListingTag market="Floor Loan" id={row.loan_id} />;
   const counters = {
     lastActivityAt: Number(row.last_timestamp),
     eventCount: row.tx_count,

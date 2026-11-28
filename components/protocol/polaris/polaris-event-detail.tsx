@@ -280,7 +280,7 @@ export function polarisEventBody(
     liq("collLiquidated", "Collateral seized", PETH.symbol, PETH.address);
     if (figures?.path === "sp")
       stats.push({
-        label: "Of which to the stability pool",
+        label: "Of which to the Earn Pool",
         value: formatNumber(figures.leg),
         symbol: PETH.symbol,
         address: PETH.address,

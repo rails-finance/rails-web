@@ -75,12 +75,12 @@ test("a place's key is the server's: kind, market, then the id or the address", 
 
 test("each place is named by the catalog", () => {
   assert.equal(pethPlaceName(CDP, NAMES), "USDp CDP #26");
-  assert.equal(pethPlaceName(LOAN, NAMES), "reserve loan #28");
+  assert.equal(pethPlaceName(LOAN, NAMES), "Floor Loan #28");
   assert.equal(pethPlaceName(DEPOSIT, NAMES), "USDp deposit #3");
   assert.equal(pethPlaceName(POOL, NAMES), "the Curve pETH/fpETH/vpETH pool");
   assert.equal(pethPlaceName({ kind: "svpeth", address: "0x1" }, NAMES), "the svpETH vault");
   assert.equal(pethPlaceName({ kind: "zap", address: "0x1" }, NAMES), "the zap router");
-  assert.equal(pethPlaceOption(LOAN, NAMES), "Reserve loan #28");
+  assert.equal(pethPlaceOption(LOAN, NAMES), "Floor Loan #28");
   assert.equal(pethPlaceOption({ kind: "svpeth", address: "0x1" }, NAMES), "svpETH vault");
   assert.equal(pethPlaceOption({ kind: "zap", address: "0x1" }, NAMES), "Zap router");
   assert.equal(pethPlaceOption(POOL, NAMES), "Curve pETH/fpETH/vpETH pool");
@@ -105,7 +105,7 @@ test("the T3 line reads verb and place", () => {
   );
   assert.equal(
     pethPlaceWords(row("loan_collateral", [line("loan_collateral", "fpeth", "in")]), LOAN, NAMES),
-    "Came from reserve loan #28",
+    "Came from Floor Loan #28",
   );
   assert.equal(
     pethPlaceWords(row("liquidated", [line("liquidated", "peth", "out")]), CDP, NAMES),
@@ -193,7 +193,7 @@ test("over 600 rows, the first 500 loaded: the CDP's loaded count is short of it
 });
 
 test("a spine amount links its place's page in Rails and drops a place outside Rails", () => {
-  const rails = { href: "/sepolia/polaris/reserve-loans/28", tip: "Went to reserve loan #28 →", external: false };
+  const rails = { href: "/sepolia/polaris/reserve-loans/28", tip: "Went to Floor Loan #28 →", external: false };
   const outside = { href: "https://sepolia.etherscan.io/address/0x1", tip: "Went to the splitter ↗", external: true };
   assert.equal(pethSpineAmountLink(rails), rails);
   assert.equal(pethSpineAmountLink(outside), null);

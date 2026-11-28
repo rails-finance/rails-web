@@ -12,10 +12,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export const metadata = listingMetadata({
-  title: "Polaris reserve loans",
+  title: "Polaris Floor Loans",
   canonicalPath: POLARIS_LOANS_PATH,
   description:
-    "Every Polaris reserve loan on the Sepolia testnet: WETH borrowed from the reserve against fpETH, with its collateral, debt and cost. Test tokens only.",
+    "Every Polaris Floor Loan on the Sepolia testnet: WETH borrowed from the reserve against fpETH, with its collateral, debt and cost. Test tokens only.",
 });
 
 export default async function PolarisLoanListingPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {

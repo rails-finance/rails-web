@@ -218,7 +218,7 @@ export function pethSpTotalProv(stored: boolean, block?: string | null): Provena
     kind: "chain-derived",
     pclass: "emitted",
     summary:
-      "Stability Pool pETH — the sum of the pETH gains each deposit this address holds left unclaimed at its last touch. pETH paid in since is not counted." +
+      "Earn Pool pETH — the sum of the pETH gains each deposit this address holds left unclaimed at its last touch. pETH paid in since is not counted." +
       storedTail(stored),
     formula: "Σ stashed pETH (last DepositUpdated of each deposit held)",
     via: `${VIA} · polaris_sp_deposit_updated`,
@@ -232,7 +232,7 @@ export function pethLoanTotalProv(stored: boolean, block?: string | null): Prove
     kind: "chain-derived",
     pclass: "indexed",
     summary:
-      "Reserve-loan collateral — the sum of the fpETH collateral of each open loan this address holds." +
+      "Floor Loan collateral — the sum of the fpETH collateral of each open loan this address holds." +
       storedTail(stored),
     formula: "Σ (LoanOpened fpCollateral + Σ LoanAdjusted collChange)",
     via: `${VIA} · polaris_loan_opened + polaris_loan_adjusted`,

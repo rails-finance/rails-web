@@ -124,12 +124,7 @@ function otherKinds(o: PolarisOtherKinds): {
     return open;
   };
 
-  const deposits = kind(
-    o.deposits,
-    "deposit",
-    ["deposit", "deposits"],
-    ["Stability Pool deposit", "Stability Pool deposits"],
-  );
+  const deposits = kind(o.deposits, "deposit", ["deposit", "deposits"], ["Earn Pool deposit", "Earn Pool deposits"]);
   if (deposits) {
     const parts = POLARIS_MARKETS.map((m) => {
       const amount = units(deposits.filter((d) => d.market === m).reduce((s, d) => s + big(d.deposit_raw), BigInt(0)));
@@ -140,7 +135,7 @@ function otherKinds(o: PolarisOtherKinds): {
       const one = parts.length === 1 ? parts[0] : null;
       legs.push({
         id: "deposit",
-        label: deposits.length === 1 ? "Stability Pool deposit" : "Stability Pool deposits",
+        label: deposits.length === 1 ? "Earn Pool deposit" : "Earn Pool deposits",
         // Two pools, two tokens: each pool's amount, side by side.
         value: parts.map((p) => `${formatNumber(p.amount)} ${p.symbol}`).join(" · "),
         approx: true,
@@ -149,7 +144,7 @@ function otherKinds(o: PolarisOtherKinds): {
           ? { figure: { amount: one.amount, tokens: [{ symbol: one.symbol, address: one.address }], usd: null } }
           : {}),
         prov: sumProv(
-          "The wallet's open Stability Pool deposits: each pool's sum of the deposit recorded at each one's last touch, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last touch burn part of it; a deposit's page reads its pool at the latest block.",
+          "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last touch, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last touch burn part of it; a deposit's page reads its pool at the latest block.",
           "GET /api/polaris/stability-pool?wallet=… · Σ deposit over the open rows, per pool",
           one
             ? { name: `Polaris ${one.symbol} StabilityPool`, address: POLARIS_MARKET_CONFIG[one.m].stabilityPool }
@@ -160,19 +155,19 @@ function otherKinds(o: PolarisOtherKinds): {
     }
   }
 
-  const loans = kind(o.loans, "loan", ["reserve loan", "reserve loans"], ["reserve loan", "reserve loans"]);
+  const loans = kind(o.loans, "loan", ["Floor Loan", "Floor Loans"], ["Floor Loan", "Floor Loans"]);
   if (loans) {
     const debt = units(loans.reduce((s, l) => s + big(l.debt_at_index_raw), BigInt(0)));
     if (debt > 0) {
       legs.push({
         id: "loan-debt",
-        label: "Reserve loan debt",
+        label: "Floor Loan debt",
         value: `${formatNumber(debt)} ${POLARIS_WETH.symbol}`,
         approx: true,
         tip: KIND_TIP.loan,
         figure: { amount: debt, tokens: [{ symbol: POLARIS_WETH.symbol, address: POLARIS_WETH.address }], usd: null },
         prov: sumProv(
-          "The WETH the wallet's open reserve loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed, from the index. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
+          "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed, from the index. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
           "GET /api/polaris/reserve-loans?wallet=… · Σ debt_at_index over the open rows",
           { name: "Polaris ReserveLoansManager", address: POLARIS_CORE.reserveLoansManager },
           "Σ ceil(shares × debt per share ÷ 1e27) over the wallet's open loans",

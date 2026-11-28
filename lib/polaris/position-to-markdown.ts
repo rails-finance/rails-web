@@ -331,7 +331,7 @@ function liquidationForensicsSection(events: BaseActivityEvent[], market: Polari
     const f = polarisLiquidationFigures(d);
     if (!f) continue;
     const constant = POLARIS_LIQ_CONSTANTS[f.path];
-    const holder = f.path === "sp" ? "stability pool" : "market's other positions";
+    const holder = f.path === "sp" ? "Earn Pool" : "market's other positions";
     rows.push(`### Block ${e.blockNumber} — ${fmtUtc(e.timestamp)}`);
     rows.push("");
     rows.push(`- **Collateral seized (entire):** ${amt(parseFloat(d.collLiquidated ?? "0"))} pETH`);
@@ -506,7 +506,7 @@ function timelineTable(
   });
   out.push("");
   out.push(
-    "_Collateral after / Debt after are the position's resulting figures on each touch, as the cdpManager emitted them. A transfer row moves custody only. A liquidation row's debt and collateral went to the stability pool or were redistributed. pETH price at block is the market's own price feed at the END of that block, from the oracle-at-block lane — not necessarily the price the row's own transaction saw. PSM share at block price is the pETH leg at that price less the debt leg, the one figure the row's face states. Minted to the holder is the CDPUpdated log's \`_stablesMintedToEnsureZeroDebt\`: where the debt had gone below zero, the touch minted the difference to the holder (a Transfer from 0x0 in the same transaction) and wrote the debt at zero. Collateral ratio at block is the resulting collateral at that price over the resulting debt; on a liquidation row it is the ratio at the moment the liquidation fired, the entire seized collateral over the debt cleared; a row without a price, or without debt after it, carries none._",
+    "_Collateral after / Debt after are the position's resulting figures on each touch, as the cdpManager emitted them. A transfer row moves custody only. A liquidation row's debt and collateral went to the Earn Pool or were redistributed. pETH price at block is the market's own price feed at the END of that block, from the oracle-at-block lane — not necessarily the price the row's own transaction saw. PSM share at block price is the pETH leg at that price less the debt leg, the one figure the row's face states. Minted to the holder is the CDPUpdated log's \`_stablesMintedToEnsureZeroDebt\`: where the debt had gone below zero, the touch minted the difference to the holder (a Transfer from 0x0 in the same transaction) and wrote the debt at zero. Collateral ratio at block is the resulting collateral at that price over the resulting debt; on a liquidation row it is the ratio at the moment the liquidation fired, the entire seized collateral over the debt cleared; a row without a price, or without debt after it, carries none._",
   );
   out.push("");
   return out;

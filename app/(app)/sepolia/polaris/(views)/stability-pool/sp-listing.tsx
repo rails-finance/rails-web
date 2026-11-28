@@ -87,7 +87,7 @@ export function SpListing(props: {
 
   return (
     <ChainTruthListingPage<PolarisDepositRow, PolarisDepositFilters>
-      title="Polaris Stability Pool deposits"
+      title="Polaris Earn Pool deposits"
       noun="Deposits"
       basePath={POLARIS_SP_PATH}
       identity={<RailHeader session="polaris" venue="subPage" stamp />}

@@ -37,7 +37,7 @@
 // keep the ETH figures.
 // On either shape, a zap's change (`effect: "change"`) and a leg in a token the
 // lane stores no transfer of (`effect: "swap_leg"`: POLAR, USDp, GOLDp) feed no
-// arrow. Rows merged after the first read take their own answer's shape
+// arrow. Rows merged after the first read take their answer's shape
 // (`pethMapRowEdges`'s `shape`).
 
 import type { PethLedgerLine, PethLedgerRow, PethPlace, PolarisPethResponse } from "../sources/api/polaris-peth";
@@ -231,21 +231,10 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
       });
     }
     if (shape === 2) {
-      // The counted ETH legs go on the zap's arrows. What the row's ETH in and
-      // ETH out hold beyond them (a direct curve or splitter trade in the same
-      // transaction, or a row with no leg) goes to its ETH place, as on the
-      // older shape, so the arrows sum to the row's figures.
-      if (zap)
-        for (const l of legs) {
-          const raw = big(l.amount_raw);
-          if (raw <= ZERO) continue;
-          out.push({
-            edgeId: l.direction === "out" ? pmEdge(PM.eth, PM.zap) : pmEdge(PM.zap, PM.eth),
-            place: "zap",
-            token: ethToken(l.token),
-            raw,
-          });
-        }
+      // The counted ETH legs go on the zap's arrows (below the loop). What the
+      // row's ETH in and ETH out hold beyond them (a direct curve or splitter
+      // trade in the same transaction, or a row with no leg) goes to its ETH
+      // place, as on the older shape, so the arrows sum to the row's figures.
       if (gi === ethAt) {
         const leg = (dir: "in" | "out") =>
           legs.filter((l) => l.direction === dir).reduce((t, l) => t + big(l.amount_raw), ZERO);
@@ -279,9 +268,32 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
       feeDone = true;
     }
   });
+  // Shape 2: the counted ETH legs, once per row, on the zap's arrows, whether
+  // or not the row lists the zap as a place.
+  if (shape === 2)
+    for (const l of legs) {
+      const raw = big(l.amount_raw);
+      if (raw <= ZERO) continue;
+      out.push({
+        edgeId: l.direction === "out" ? pmEdge(PM.eth, PM.zap) : pmEdge(PM.zap, PM.eth),
+        place: "zap",
+        token: ethToken(l.token),
+        raw,
+      });
+    }
   // Only arrows of the layout: an older answer's zap to another token, whose
   // box is gone (ui-jobs 881), draws nothing.
   return out.filter((f) => EDGES.get(f.edgeId)?.places.includes(f.place));
+}
+
+/** An older answer's zap between ETH and another token (USDp, GOLDp, POLAR):
+ *  shape 2 sends no such row (ui-jobs 881), and the map has no box for it. */
+function oldOtherTokenZap(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): boolean {
+  if (shape === 2 || !row.zap) return false;
+  const eth = (t: string) => NATIVE.includes(t.toLowerCase()) || t.toLowerCase() === ctx.weth.address.toLowerCase();
+  const other = (t: string) => ctx.others[t.toLowerCase()] != null;
+  const { token_in: a, token_out: b } = row.zap;
+  return (eth(a) && other(b)) || (other(a) && eth(b));
 }
 
 const EDGES = new Map(POLARIS_MAP_LAYOUT.edges.map((e) => [e.id, e]));
@@ -394,9 +406,10 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
           .map((g) => PM_NODE_OF_PLACE[g.kind])
           .filter(Boolean),
       );
-      // A row that draws nothing (an older answer's zap to another token)
-      // counts at no box.
-      if (flows.length > 0) for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + 1);
+      // An older answer's zap between ETH and another token draws nothing and
+      // counts at no box; every other row counts at its places, drawn or not (a
+      // liquidation, a pool-share line), as place_counts does on a partial read.
+      if (!oldOtherTokenZap(r, ctx, d.shape)) for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + 1);
       // Each row's arrows go to the browser only where the arrows are known.
       fillRows.push(fillRowOf(r, flows));
     }

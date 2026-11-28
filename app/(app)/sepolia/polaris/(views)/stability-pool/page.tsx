@@ -12,10 +12,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 export const metadata = listingMetadata({
-  title: "Polaris Stability Pool deposits",
+  title: "Polaris Earn Pool deposits",
   canonicalPath: POLARIS_SP_PATH,
   description:
-    "Every deposit in Polaris's USDp and GOLDp stability pools on the Sepolia testnet: what each has deposited, lost to liquidations and been paid in pETH and yield. Test tokens only.",
+    "Every deposit in Polaris's USDp and GOLDp Earn Pools on the Sepolia testnet: what each has deposited, lost to liquidations and been paid in pETH and yield. Test tokens only.",
 });
 
 export default async function PolarisSpListingPage({ searchParams }: { searchParams: Promise<RawSearchParams> }) {

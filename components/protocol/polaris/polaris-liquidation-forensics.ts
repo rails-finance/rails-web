@@ -186,7 +186,7 @@ export function buildPolarisLiquidationForensics(
     // The valued leg is the pool's share of the seizure, not all of it.
     seizedLabel: f.path === "sp" ? "Pool's take, valued at liquidation" : "Redistributed, valued at liquidation",
     clearedLabel: "Debt cleared",
-    premiumLabel: f.path === "sp" ? "Stability pool's premium" : "Redistribution premium",
+    premiumLabel: f.path === "sp" ? "Earn Pool's premium" : "Redistribution premium",
     premiumReference: {
       label: "protocol's liquidation penalty",
       value: constant.label,
