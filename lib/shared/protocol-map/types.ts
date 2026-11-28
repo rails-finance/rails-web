@@ -161,6 +161,22 @@ export function usedNodes(layout: MapLayout, fill: MapFill): Set<string> {
   return out;
 }
 
+/** The nodes a press may select: those with rows at them or a filled edge.
+ *  A node used only through a "now" line is drawn as used, with its figures,
+ *  and takes no selection, which would light no row. With the edges unknown,
+ *  none. */
+export function mapSelectableNodes(layout: MapLayout, fill: MapFill): Set<string> {
+  const out = new Set<string>();
+  if (fill.edgesUnknown) return out;
+  for (const [id, n] of Object.entries(fill.nodes)) if ((n.rowCount ?? 0) > 0) out.add(id);
+  for (const e of layout.edges)
+    if (fill.edges[e.id]) {
+      out.add(e.from);
+      out.add(e.to);
+    }
+  return out;
+}
+
 // ── Used routes only (ui-jobs 882) ─────────────────────────────────────────
 // By default the map draws only the nodes this address used (`usedNodes`)
 // and its filled edges, its empty columns dropped; `?routes=all` draws the whole
@@ -407,6 +423,43 @@ export const mapPlainClick = (ev: {
   shiftKey: boolean;
   altKey: boolean;
 }): boolean => ev.button === 0 && !ev.metaKey && !ev.ctrlKey && !ev.shiftKey && !ev.altKey;
+
+/** Where the map's scroll frame scrolls so the holder box sits in its middle
+ *  (ui-jobs 883): the box's centre less half the frame's width, held inside
+ *  the scroll range. A box wider than the frame lines its left edge up with
+ *  the frame's, so its title shows. Null where the map fits the frame and
+ *  nothing scrolls.
+ *  `boxLeft` is the box's left edge from the start of the scrolled content. */
+export function mapCentreScroll(m: {
+  scrollWidth: number;
+  clientWidth: number;
+  boxLeft: number;
+  boxWidth: number;
+}): number | null {
+  const max = m.scrollWidth - m.clientWidth;
+  if (max <= 0) return null;
+  const left = m.boxWidth > m.clientWidth ? m.boxLeft : m.boxLeft + m.boxWidth / 2 - m.clientWidth / 2;
+  return Math.round(Math.min(max, Math.max(0, left)));
+}
+
+/** A drawer time's in-place jump, as LinkedValue's `onFollow`: an event of
+ *  the first read lands on the page's timeline (`onAt`); a later one, or a
+ *  page with no handler, has none, and its link opens the href. */
+export function mapAtFollow(
+  end: Pick<MapWhenEnd, "id" | "later">,
+  onAt: ((eventId: string) => void) | undefined,
+): (() => void) | undefined {
+  if (end.later || !onAt) return undefined;
+  return () => onAt(end.id);
+}
+
+/** A drawer time's tooltip, as a Rails LinkedValue's: one noun phrase, the
+ *  event in the timeline's words (`label`, the row's kind) and where it
+ *  opens, "Bought through the zap on the timeline →". */
+export function mapAtTip(end: Pick<MapWhenEnd, "later">, label: string | null | undefined): string {
+  const name = label || "This event";
+  return end.later ? `${name} on its event page →` : `${name} on the timeline →`;
+}
 
 // ── The explanation drawer (ui-jobs 873.5) ─────────────────────────────────
 // Under the legend, the map's plain-language account of the address: tabs of

@@ -16,6 +16,7 @@
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { LinkedValue } from "@/components/shared/linked-value";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -24,6 +25,9 @@ import { EXPLAIN_GROUP_RULE, ExplainBullet, ExplainHeading } from "@/components/
 import {
   hotSets,
   MAP_HOLDER,
+  mapAtFollow,
+  mapAtTip,
+  mapCentreScroll,
   MAP_ROUTES_PARAM,
   mapCompactGrid,
   mapExact,
@@ -33,6 +37,7 @@ import {
   mapNothingUnused,
   mapRoutesFromParam,
   mapRoutesHref,
+  mapSelectableNodes,
   mapSeries,
   mapUnits,
   usedNodes,
@@ -237,6 +242,8 @@ interface DrawerLinks {
   onAt?: (eventId: string) => void;
   /** Filter the page's timeline to these edges. */
   onEdges?: (edgeIds: string[]) => void;
+  /** A row's words, for a time's tooltip. */
+  rowLabel?: (rowId: string) => string | null;
 }
 
 /** A plain click that the page handles in place. */
@@ -283,20 +290,19 @@ function Part({ p, links }: { p: MapTextPart; links: DrawerLinks }) {
   const { from, to, cap } = p.when;
   // An event read after the page's first read opens on its page; the
   // rest land on the timeline.
-  const at = (x: MapWhenEnd) => {
-    const where = x.later ? "on its event page" : "on the timeline";
-    return (
-      <a
-        href={x.href}
-        className={`${INLINE_LINK} tabular-nums`}
-        title={x.later ? "Opens this event's page" : "Opens this event on the timeline"}
-        onClick={(ev) => inPlace(ev, !x.later && links.onAt ? () => links.onAt!(x.id) : null)}
-      >
-        {x.text}
-        <span className="sr-only"> {where}</span>
-      </a>
-    );
-  };
+  // A LinkedValue (L14): the tooltip names the event and where it opens.
+  const at = (x: MapWhenEnd) => (
+    <LinkedValue
+      href={x.href}
+      label={x.text}
+      tip={mapAtTip(x, links.rowLabel?.(x.id))}
+      onFollow={mapAtFollow(x, links.onAt)}
+      className={`${INLINE_LINK} tabular-nums`}
+      dataAttrs={{ "data-map-at": x.id }}
+    >
+      {x.text}
+    </LinkedValue>
+  );
   return to ? (
     <>
       {cap ? "From" : "from"} {at(from)} to {at(to)}
@@ -449,6 +455,7 @@ export function ProtocolMap({
   onExplanationAt,
   onExplanationEdges,
 }: ProtocolMapProps) {
+  const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const boxRefs = useRef<Record<string, HTMLElement | null>>({});
   const [geo, setGeo] = useState<{ w: number; h: number; boxes: Record<string, Box> } | null>(null);
@@ -474,16 +481,42 @@ export function ProtocolMap({
     setGeo({ w: base.width, h: base.height, boxes });
   }, []);
 
+  // The routes the frame was last centred for: once per mount and per switch,
+  // never on a resize, so it does not fight the reader's scroll.
+  const centredFor = useRef<MapRoutes | null>(null);
+  const centre = useCallback((switched: boolean) => {
+    const s = scroller.current;
+    const f = frame.current;
+    const h = boxRefs.current[MAP_HOLDER];
+    if (!s || !f || !h) return;
+    const box = h.getBoundingClientRect();
+    const left = mapCentreScroll({
+      scrollWidth: s.scrollWidth,
+      clientWidth: s.clientWidth,
+      boxLeft: box.left - f.getBoundingClientRect().left,
+      boxWidth: box.width,
+    });
+    if (left == null) return;
+    const still = !switched || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    s.scrollTo({ left, behavior: still ? "auto" : "smooth" });
+  }, []);
+
   useLayoutEffect(() => {
     measure();
+    if (centredFor.current !== routes) {
+      centre(centredFor.current != null);
+      centredFor.current = routes;
+    }
     const f = frame.current;
     if (!f || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => measure());
     ro.observe(f);
     return () => ro.disconnect();
-  }, [measure, fill, routes]);
+  }, [measure, centre, fill, routes]);
 
   const used = useMemo(() => usedNodes(layout, fill), [layout, fill]);
+  // A box used only through a "now" line is drawn as used and selects nothing.
+  const selectable = useMemo(() => mapSelectableNodes(layout, fill), [layout, fill]);
   const hot = useMemo(() => hotSets(layout, fill, selection), [layout, fill, selection]);
   // With the edges unknown, the map draws every box and no arrow, and has no
   // switch.
@@ -551,7 +584,7 @@ export function ProtocolMap({
 
   return (
     <div className="space-y-3" data-protocol-map={layout.id} data-map-routes={all ? "all" : "used"} data-anatomy="O1">
-      <div className="overflow-x-auto">
+      <div ref={scroller} className="overflow-x-auto" data-map-scroller="">
         <div ref={frame} className="relative py-1" style={{ minWidth: Math.round(MAP_MIN_WIDTH * grid.scale) }}>
           <svg
             className="pointer-events-none absolute inset-0 overflow-visible"
@@ -598,7 +631,7 @@ export function ProtocolMap({
               const cell = grid.cells[n.id];
               if (!cell) return null;
               const isUsed = used.has(n.id);
-              const clickable = isUsed && !unknown;
+              const clickable = selectable.has(n.id);
               const isHot = hot.nodes.has(n.id);
               const holder = n.id === MAP_HOLDER;
               const lines = fill.nodes[n.id]?.lines ?? [];
@@ -670,7 +703,7 @@ export function ProtocolMap({
                   style={style}
                   data-map-node={n.id}
                   data-anatomy="O2"
-                  data-map-idle=""
+                  data-map-idle={isUsed ? undefined : ""}
                 >
                   {body}
                 </div>
@@ -798,7 +831,7 @@ export function ProtocolMap({
           explanation={explanation}
           learnMore={learnMore}
           anatomy={explanationAnatomy}
-          links={{ onAt: onExplanationAt, onEdges: onExplanationEdges }}
+          links={{ onAt: onExplanationAt, onEdges: onExplanationEdges, rowLabel }}
         />
       )}
     </div>
