@@ -13,10 +13,10 @@
 //
 // This picks the detail line, and on exit 0 it tells a stack trace a verifier
 // printed on purpose from a death. It once decided every outcome, and every
-// summary form it did not list read as a crash: three
-// false alarms in two runs (verify-unscoped-prov's "0 distinct unscoped receipt
-// label(s):", verify-fork-header-scan's "validated 1686 actionLabels across both
-// forks" and the chain runner's "ALL CHAIN CHECKS PASS"), each a clean exit 0. A
+// summary form it did not list read as a crash: three false alarms in two runs
+// (verify-unscoped-prov's "0 distinct unscoped receipt label(s):",
+// verify-fork-header-scan's "validated 1686 actionLabels across both forks" and
+// the chain runner's "ALL CHAIN CHECKS PASS"), each a clean exit 0. A
 // false CRASH looks the same as a real one in the table, so the classifier looks
 // for evidence that a crash happened. When nothing here matches, the table quotes
 // the last line.
