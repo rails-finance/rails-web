@@ -65,6 +65,10 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { fxPositionToMarkdown } from "@/lib/fx/position-to-markdown";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, FxPositionCard, LifetimeFlowsPanel, FxDriftPanel and the timeline's cards), which hold the receipts scopes";
+
 interface FxPositionViewProps {
   /** The `<pool>-<id>` slug. Already parsed by the server route, which answered
    *  404 for anything it could not read. */

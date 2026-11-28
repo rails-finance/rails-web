@@ -58,6 +58,10 @@ import {
   type PolarisLoanTimelineResponse,
 } from "@/lib/sources/api/polaris-sp-loans";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PolarisLoanCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+
 const NO_FOCUS: never[] = [];
 
 /** The preset and "Mark pETH account links" (ui-jobs 872). */

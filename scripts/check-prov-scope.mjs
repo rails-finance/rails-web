@@ -1,5 +1,5 @@
 /**
- * Static gate: every components/**\/*-view*.tsx must be able to self-report
+ * Static gate: every components/**\/*-view*.tsx and app/**\/*-view*.tsx must be able to self-report
  * its own provenance. `<Prov>` outside a `<ProvReceiptsScope>` renders its
  * children verbatim and registers nothing, and the dev tripwire only sweeps
  * between a scope's bookends — so an unscoped market/system view can never
@@ -8,8 +8,8 @@
  * This is a pure source-tree read: no RPC, no dev server. A file passes if
  * it contains a `<ProvReceiptsScope` or `<ProvSection` usage (a section ⋮'s
  * scope, components/shared/section-menu.tsx), declares `const PROV_EXEMPT = "<reason>"`
- * (exported from a component; a page file keeps it unexported, since Next's
- * generated page types allow only Next's own exports from a page),
+ * (a plain const, never exported: Next's generated page types allow only
+ * Next's own exports from a page, and an exported one fails this gate),
  * or is named on the ALLOWLIST below with a reason comment. Anything else is
  * a silent gap the tripwire cannot see, and fails the gate.
  *
@@ -20,7 +20,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const COMPONENTS_DIR = path.join(ROOT, "components");
+// app/** holds each page's client view (ui-jobs 874): most are page shells that
+// compose scoped cards, and declare PROV_EXEMPT naming them.
+const VIEW_DIRS = ["components", "app"].map((d) => path.join(ROOT, d));
 
 // Views still unscoped after the market-surface provenance rollout. Each entry
 // names the reason it isn't scoped yet, not a TODO to silence the gate — remove
@@ -53,12 +55,16 @@ const check = (name, cond, detail = "") => {
   if (!cond) failures++;
 };
 
-const files = findViewFiles(COMPONENTS_DIR);
+const files = VIEW_DIRS.flatMap(findViewFiles).sort();
 
 // A glob that matches nothing is not a green result — it means the check
 // ran over an empty set and every downstream `.every()`-style assertion
 // would have been vacuously true. Fail loudly instead of passing quietly.
-check("components/**/*-view*.tsx glob matched at least one file", files.length > 0, `matched ${files.length}`);
+for (const dir of VIEW_DIRS) {
+  const rel = path.relative(ROOT, dir);
+  const n = files.filter((f) => f.startsWith(dir + path.sep)).length;
+  check(`${rel}/**/*-view*.tsx glob matched at least one file`, n > 0, `matched ${n}`);
+}
 
 for (const file of files) {
   const rel = path.relative(ROOT, file);
@@ -66,7 +72,8 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
 
   const hasScope = /<(?:ProvReceiptsScope|ProvSection)[\s>]/.test(source);
-  const hasExempt = /(?:export\s+)?const\s+PROV_EXEMPT\s*=\s*["'`]/.test(source);
+  const exportedExempt = /\bexport\s+const\s+PROV_EXEMPT\b/.test(source);
+  const hasExempt = !exportedExempt && /^const\s+PROV_EXEMPT\s*=\s*["'`]/m.test(source);
   const allowlisted = Object.prototype.hasOwnProperty.call(ALLOWLIST, name);
 
   const cond = hasScope || hasExempt || allowlisted;
@@ -76,7 +83,9 @@ for (const file of files) {
       ? "declares PROV_EXEMPT"
       : allowlisted
         ? `allowlisted — ${ALLOWLIST[name]}`
-        : "no scope, no PROV_EXEMPT, not on the allowlist";
+        : exportedExempt
+          ? "PROV_EXEMPT is exported; declare it as a plain const"
+          : "no scope, no PROV_EXEMPT, not on the allowlist";
   check(rel, cond, detail);
 }
 

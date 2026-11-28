@@ -72,6 +72,10 @@ import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MoonwellPositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+
 /** An Ethereum market key's mToken address. */
 const mtokenOf = (market: string) => MOONWELL_MARKET_BY_KEY[market]?.mtoken ?? market;
 

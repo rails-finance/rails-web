@@ -40,7 +40,7 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { pwnExports } from "@/components/protocol/pwn/pwn-export-menu";
 import { PwnEventCard } from "@/components/protocol/pwn/pwn-event-card";
-import { PwnPositionCard, viewFromSummary } from "@/components/protocol/pwn/pwn-position-card";
+import { loanCostProv, PwnPositionCard, viewFromSummary } from "@/components/protocol/pwn/pwn-position-card";
 import { PwnPositionExplanation } from "@/components/protocol/pwn/pwn-position-explanation";
 import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
@@ -50,12 +50,16 @@ import { usePwnFlows } from "@/hooks/usePwnFlows";
 import { accrueTo, isAccruing, loanCost, loanDeadlineAt, loanDueAt, pwnLoanState } from "@/lib/pwn/economics";
 import { PwnDeadlinePassedRow, PwnLoanTenure } from "@/components/protocol/pwn/pwn-loan-clock";
 import { shortTokenId } from "@/lib/pwn/asset-catalog";
-import { formatNumber } from "@/lib/utils/format";
+import { positionCollateralProv } from "@/lib/pwn/event-provenance";
 import { fetchPwnCollateralTransfers } from "@/lib/api/fetch-pwn-collateral-transfer";
 import type { PwnCollateralReturn, PwnContext } from "@/lib/shared/types/event-shape";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { pwnExplorer } from "@/lib/pwn/explorer";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
+
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PwnPositionCard, LifetimeFlowsPanel and the timeline's cards and rows), which hold the receipts scopes";
 
 interface PwnLoanViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
@@ -565,13 +569,24 @@ export default function PwnLoanView({
                         dueKind={view.dueKind}
                         loanId={view.loanId}
                         version={view.version}
-                        owed={cost && view.credit ? `${formatNumber(cost.total)} ${view.credit.symbol}` : null}
+                        owed={
+                          cost && view.credit
+                            ? { amount: cost.total, symbol: view.credit.symbol, prov: loanCostProv(view, cost) }
+                            : null
+                        }
                         collateral={
                           view.collateral
                             ? view.collateral.tokenId != null && view.collateral.category !== "ERC20"
-                              ? `${view.collateral.symbol} #${shortTokenId(view.collateral.tokenId)}`
-                              : `${formatNumber(view.collateral.amount)} ${view.collateral.symbol}`
-                            : "The collateral"
+                              ? {
+                                  name: `${view.collateral.symbol} #${shortTokenId(view.collateral.tokenId)}`,
+                                  prov: positionCollateralProv(view.collateral.symbol, view.version),
+                                }
+                              : {
+                                  amount: view.collateral.amount,
+                                  symbol: view.collateral.symbol,
+                                  prov: positionCollateralProv(view.collateral.symbol, view.version),
+                                }
+                            : null
                         }
                       />
                     )
