@@ -11,8 +11,9 @@
 // CHECKS: PASS / N CHECK(S) FAILED / === SUMMARY === / ✅ all render checks
 // passed …), so this matches the forms in the tree.
 //
-// This picks the detail line only; the classifier does not use it. It once was
-// the classifier, and every summary form it did not list read as a crash: three
+// This picks the detail line, and on exit 0 it tells a stack trace a verifier
+// printed on purpose from a death. It once decided every outcome, and every
+// summary form it did not list read as a crash: three
 // false alarms in two runs (verify-unscoped-prov's "0 distinct unscoped receipt
 // label(s):", verify-fork-header-scan's "validated 1686 actionLabels across both
 // forks" and the chain runner's "ALL CHAIN CHECKS PASS"), each a clean exit 0. A
@@ -88,8 +89,9 @@ export function classifyRun({ code, signal = null, timedOut = false, out, timeou
     detail = summary;
   } else if (code === SKIP_EXIT && incomplete) {
     // Ran, and said some checks could not run here (ui-jobs 884's ENS read
-    // with ENS_RPC_URL unset): a declared skip, read like a SKIPS entry. Exit 2 without an INCOMPLETE line stays below: several verifiers
-    // exit 2 on "zero checks ran" or a missing env, and those must stay red.
+    // with ENS_RPC_URL unset): a declared skip, read like a SKIPS entry.
+    // Exit 2 without an INCOMPLETE line stays below: several verifiers exit 2
+    // on "zero checks ran" or a missing env, and those must stay red.
     outcome = "SKIP";
     detail = incomplete;
   } else {
