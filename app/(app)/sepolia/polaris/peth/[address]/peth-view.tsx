@@ -92,7 +92,7 @@ import {
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: counts sit outside its cards, and no chain figure does; its chain figures render inside the cards and panels it composes (DetailTopRow, PolarisPethCard, PolarisPethPlaces, PolarisPethMap and the timeline's cards), which hold the receipts scopes";
+  "a page shell: its chain figures render inside the cards and panels it composes (DetailTopRow, PolarisPethCard, PolarisPethPlaces, PolarisPethMap and the timeline's cards), which hold the receipts scopes; only counts sit outside them";
 
 /** The sentence a refused address reads, by what the route said. */
 export function pethRefusalText(r: PethRefusal): string {
