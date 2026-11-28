@@ -426,7 +426,9 @@ export const mapPlainClick = (ev: {
 
 /** Where the map's scroll frame scrolls so the holder box sits in its middle
  *  (ui-jobs 883): the box's centre less half the frame's width, held inside
- *  the scroll range. Null where the map fits the frame and nothing scrolls.
+ *  the scroll range. A box wider than the frame lines its left edge up with
+ *  the frame's, so its title shows. Null where the map fits the frame and
+ *  nothing scrolls.
  *  `boxLeft` is the box's left edge from the start of the scrolled content. */
 export function mapCentreScroll(m: {
   scrollWidth: number;
@@ -436,7 +438,7 @@ export function mapCentreScroll(m: {
 }): number | null {
   const max = m.scrollWidth - m.clientWidth;
   if (max <= 0) return null;
-  const left = m.boxLeft + m.boxWidth / 2 - m.clientWidth / 2;
+  const left = m.boxWidth > m.clientWidth ? m.boxLeft : m.boxLeft + m.boxWidth / 2 - m.clientWidth / 2;
   return Math.round(Math.min(max, Math.max(0, left)));
 }
 

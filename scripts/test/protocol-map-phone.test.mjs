@@ -17,6 +17,10 @@ test("the frame centres the holder, held inside the scroll range", () => {
   // A holder near either edge: the scroll stops at the range's ends.
   assert.equal(mapCentreScroll({ scrollWidth: 1040, clientWidth: 343, boxLeft: 10, boxWidth: 100 }), 0);
   assert.equal(mapCentreScroll({ scrollWidth: 1040, clientWidth: 343, boxLeft: 980, boxWidth: 60 }), 697);
+  // A holder wider than the frame: its left edge at the frame's, so its title shows.
+  assert.equal(mapCentreScroll({ scrollWidth: 1040, clientWidth: 303, boxLeft: 120, boxWidth: 800 }), 120);
+  // ... held inside the range.
+  assert.equal(mapCentreScroll({ scrollWidth: 1040, clientWidth: 303, boxLeft: 900, boxWidth: 400 }), 737);
   // The map fits: no scroll.
   assert.equal(mapCentreScroll({ scrollWidth: 1280, clientWidth: 1280, boxLeft: 500, boxWidth: 200 }), null);
   assert.equal(mapCentreScroll({ scrollWidth: 1000, clientWidth: 1200, boxLeft: 500, boxWidth: 200 }), null);
