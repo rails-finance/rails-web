@@ -470,10 +470,7 @@ test("a count-only arrow's receipt states its count among the rows loaded, with 
   const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
   // A read of the newest rows only: the arrow is a count, and so is its receipt.
   assert.deepEqual(f.edges[cdpIn].amounts, []);
-  assert.equal(
-    f.edges[cdpIn].receipt.summary,
-    "This address → CDPs — 2 of the newest 5 transactions loaded moved along this arrow. The arrow counts them and states no amounts.",
-  );
+  assert.equal(f.edges[cdpIn].receipt.summary, "This address → CDPs — 2 of the newest 5 transactions use this arrow.");
   assert.equal(f.edges[cdpIn].receipt.rows, 2);
   assert.doesNotMatch(f.edges[cdpIn].receipt.formula, /Σ/);
   const spIn = pmEdge(MAP_HOLDER, PM.sp);
@@ -488,10 +485,7 @@ test("a count-only arrow's receipt states its count among the rows loaded, with 
   // An arrow the fill had takes the recounted rows.
   assert.equal(m.edges[cdpIn].rowCount, 3);
   assert.equal(m.edges[cdpIn].receipt.rows, 3);
-  assert.equal(
-    m.edges[cdpIn].receipt.summary,
-    "This address → CDPs — 3 of the 7 transactions loaded moved along this arrow. The arrow counts them and states no amounts.",
-  );
+  assert.equal(m.edges[cdpIn].receipt.summary, "This address → CDPs — 3 of the 7 transactions use this arrow.");
   // An arrow only the older rows use.
   assert.equal(m.edges[spIn].receipt.rows, 1);
   assert.doesNotMatch(m.edges[spIn].receipt.summary, /summed/);

@@ -184,7 +184,7 @@ function MapFilterNotice({
   return (
     <p
       className="text-sm text-rb-500"
-      data-map-filter={edgeIds.join(",")}
+      data-map-filter={edgeIds.length > 0 ? edgeIds.join(",") : undefined}
       data-map-filter-waiting={w ? w.edgeIds.join(",") : undefined}
       data-anatomy="L13·polaris"
     >
@@ -218,7 +218,7 @@ function MapFilterNotice({
             <>
               {w.state === "failed" && <>The older events did not load. </>}
               <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={w.load}>
-                Load the older events
+                {w.state === "failed" ? "Try again" : "Load the older events"}
               </button>{" "}
               to see {w.edgeIds.length > 1 ? "their" : "its"} transactions.{" "}
             </>
@@ -457,9 +457,16 @@ export default function PethView({
   );
   // Filtered to an arrow, the timeline hides the other rows after numbering,
   // as the Place axis does: numbers, the count and the cut stay the list's.
+  // While only arrows of `?map=` wait for the older rows, an empty set: it
+  // hides nothing, and the toolbar's Clear all clears them.
   const hideIds = useMemo(
-    () => (edgeRows ? new Set(listed.map(pethRowId).filter((id) => !edgeRows.has(id))) : null),
-    [listed, edgeRows],
+    () =>
+      edgeRows
+        ? new Set(listed.map(pethRowId).filter((id) => !edgeRows.has(id)))
+        : waitingEdges.length > 0 && !onEventPage
+          ? new Set<string>()
+          : null,
+    [listed, edgeRows, waitingEdges.length, onEventPage],
   );
   const shownCount = edgeRows ? listed.length - (hideIds?.size ?? 0) : listed.length;
   const total = data?.total_rows ?? listed.length;
