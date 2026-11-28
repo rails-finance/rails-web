@@ -273,6 +273,7 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     // vpETH came back on the router's arrow with no ETH or token going in,
     // read from each row's assets so a partial read, whose arrows carry no
     // amounts, tells them too.
+    // Not reachable today: a row zapping ETH into vpETH and pETH has the ETH arrow, so its vpETH drops out here.
     const vpRows = fill.rows.filter(
       (r) => r.assets?.[zapHolder]?.includes("vpETH") && !r.edgeIds.some((id) => id === ethZap || id === holderZap),
     );
