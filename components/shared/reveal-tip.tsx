@@ -3,7 +3,9 @@
 // RevealTip — the one gesture behind "show a compact form, reveal the exact
 // form on demand". Wraps any inline content; the `tip` opens on a click or a
 // tap, never on hover (Miles, 10 Oct 2026). A second click, Escape or a click
-// elsewhere closes it; a focusable tip opens on Enter or Space. Used for both
+// elsewhere closes it; a focusable tip opens on Enter or Space, and Enter or
+// Space on a link or button in an interactive bubble is that control's
+// (lib/shared/tip-key.ts, ui-jobs 877). Used for both
 // compact numbers (tip = the exact value) and token glyphs (tip = the ticker)
 // so the two read the same.
 // The bubble: rounded-2xl, p-3, medium-weight text on the tooltip tokens
@@ -22,6 +24,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { provInspector } from "@/components/shared/provenance";
 import { tipYieldsToTrace } from "@/lib/shared/tip-yields";
+import { tipKeyAction } from "@/lib/shared/tip-key";
 
 /** Inside a tip that already answers a hover (the closed ledger cell's USD
  *  tip), a nested RevealTip shows its children and opens no second bubble. */
@@ -158,9 +161,22 @@ export function RevealTip({
           : undefined
       }
       onKeyDown={
-        focusable
+        focusable || interactive
           ? (e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
+              // Enter or Space on a control in the bubble is the control's
+              // (lib/shared/tip-key.ts).
+              const action = tipKeyAction({
+                key: e.key,
+                focusable: Boolean(focusable),
+                interactive,
+                target: e.target as Element,
+                bubble: bubbleRef.current,
+              });
+              if (action === "control") {
+                e.stopPropagation();
+                return;
+              }
+              if (action !== "toggle") return;
               if (tipYieldsToTrace(ref.current, provInspector.getArmed())) return;
               e.preventDefault();
               e.stopPropagation();
