@@ -304,7 +304,7 @@ export default function PethView({
       ]),
     [rows, data?.shape, olderPages, pinned, pinnedShape],
   );
-  // A pinned zap that shape 2 lists as no row: the notice says why.
+  // A pinned zap that shape 2 does not list: the notice says why.
   const pinnedNote = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.note : null;
 
   // The map (ui-jobs 873): the server's fill, or the same builder over the

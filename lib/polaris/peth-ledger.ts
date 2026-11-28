@@ -335,7 +335,7 @@ export type PethPinnedFetch = {
 };
 
 /** The route's `tx_row_note` for a transaction that is a zap moving no
- *  pETH-family token, which shape 2 lists as no row. */
+ *  pETH-family token, which shape 2 does not list. */
 export const PETH_DROPPED_ZAP_NOTE = "dropped_non_peth_zap";
 
 /** Each row's shape, from the first answer that holds it, as the list keeps
