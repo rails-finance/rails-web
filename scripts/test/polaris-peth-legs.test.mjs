@@ -140,6 +140,15 @@ test("change stays in the balance sheet", () => {
     fp.rows.map((r) => r.value),
     ["-2.107623962359256268", "0.017815558569765583"],
   );
+  assert.deepEqual(
+    fp.rows.map((r) => r.label),
+    ["Sold through the zap", "Returned by the zap router"],
+    "the change reads as the Explanation's bullet names it",
+  );
+  assert.deepEqual(
+    R.change.sheet.find((s) => s.id === "vpeth").rows.map((r) => r.label),
+    ["Returned by the zap router"],
+  );
   assert.equal(R.change.sheet.find((s) => s.id === "vpeth").after, "0.01782485165593358");
 });
 
