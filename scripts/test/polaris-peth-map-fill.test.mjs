@@ -29,8 +29,17 @@ const { buildPethMapFill, pethMapFillRow, pethMapLedgerBlock, pethMapNewEdge, pe
   await import("../../lib/polaris/peth-map-fill.ts");
 const { POLARIS_MAP_LAYOUT, POLARIS_POOL_NAME, PM, pmEdge } = await import("../../lib/polaris/peth-map-layout.ts");
 const { pethRowId, pethRowShapes } = await import("../../lib/polaris/peth-ledger.ts");
-const { hotSets, MAP_HOLDER, mapEdgesFromParam, mapEdgesWaiting, mapExact, mapUnusedWords, mergeFillRows, usedNodes } =
-  await import("../../lib/shared/protocol-map/types.ts");
+const {
+  hotSets,
+  MAP_HOLDER,
+  mapEdgesFromParam,
+  mapEdgesWaiting,
+  mapExact,
+  mapSettleWaiting,
+  mapUnusedWords,
+  mergeFillRows,
+  usedNodes,
+} = await import("../../lib/shared/protocol-map/types.ts");
 
 const fx = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url), "utf8"));
@@ -470,7 +479,10 @@ test("a count-only arrow's receipt states its count among the rows loaded, with 
   const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
   // A read of the newest rows only: the arrow is a count, and so is its receipt.
   assert.deepEqual(f.edges[cdpIn].amounts, []);
-  assert.equal(f.edges[cdpIn].receipt.summary, "This address → CDPs — 2 of the newest 5 transactions use this arrow.");
+  assert.equal(
+    f.edges[cdpIn].receipt.summary,
+    "This address → CDPs — this arrow carries 2 of the newest 5 transactions.",
+  );
   assert.equal(f.edges[cdpIn].receipt.rows, 2);
   assert.doesNotMatch(f.edges[cdpIn].receipt.formula, /Σ/);
   const spIn = pmEdge(MAP_HOLDER, PM.sp);
@@ -485,13 +497,51 @@ test("a count-only arrow's receipt states its count among the rows loaded, with 
   // An arrow the fill had takes the recounted rows.
   assert.equal(m.edges[cdpIn].rowCount, 3);
   assert.equal(m.edges[cdpIn].receipt.rows, 3);
-  assert.equal(m.edges[cdpIn].receipt.summary, "This address → CDPs — 3 of the 7 transactions use this arrow.");
+  assert.equal(m.edges[cdpIn].receipt.summary, "This address → CDPs — this arrow carries 3 of the 7 transactions.");
   // An arrow only the older rows use.
   assert.equal(m.edges[spIn].receipt.rows, 1);
   assert.doesNotMatch(m.edges[spIn].receipt.summary, /summed/);
   assert.deepEqual(m.edges[spIn].receipt.source, { block: "12229120" });
   // Every arrow's receipt counts the rows it states.
   for (const e of Object.values(m.edges)) assert.equal(e.receipt.rows, e.rowCount);
+});
+
+test("a count receipt reads at one transaction, and where the arrow carries every row", () => {
+  const c = pethMapNewEdge(CTX, "1");
+  const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
+  assert.equal(
+    c(cdpIn, 1, { rows: 5, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 1 of the newest 5 transactions.",
+  );
+  assert.equal(
+    c(cdpIn, 1, { rows: 7, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 1 of the 7 transactions.",
+  );
+  assert.equal(
+    c(cdpIn, 7, { rows: 7, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 7 transactions.",
+  );
+  assert.equal(
+    c(cdpIn, 1, { rows: 1, total: 1 }).receipt.summary,
+    "This address → CDPs — this arrow carries 1 transaction.",
+  );
+  // Rows left to read: never "every row", even where the arrow carries all those loaded.
+  assert.equal(
+    c(cdpIn, 5, { rows: 5, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 5 of the newest 5 transactions.",
+  );
+});
+
+test("waiting ?map= arrows join the filter once merged, and are stated unused once every row is read", () => {
+  const d = fx("map-38d7");
+  const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
+  const spIn = pmEdge(MAP_HOLDER, PM.sp);
+  const f = buildPethMapFill(d, CTX);
+  assert.ok(f.edges[cdpIn]);
+  assert.equal(f.edges[spIn], undefined);
+  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], f, false), { join: [cdpIn], wait: [spIn], unused: [] });
+  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], f, true), { join: [cdpIn], wait: [], unused: [spIn] });
+  assert.deepEqual(mapSettleWaiting([spIn], f, true), { join: [], wait: [], unused: [spIn] });
 });
 
 test("a new arrow's receipt names the ledger's block, else the answer's", () => {

@@ -49,6 +49,7 @@ import {
   mapEdgesFromParam,
   mapEdgesIn,
   mapEdgesWaiting,
+  mapSettleWaiting,
   mapLandingClearsFilter,
   mergeFillRows,
   type MapFill,
@@ -167,17 +168,20 @@ function ArrowName({ id }: { id: string }) {
 
 /** The timeline's notice while it is filtered to arrows of the map: one by
  *  name, several by their count. `waiting`: arrows of `?map=` that only rows
- *  left to read can use, which the filter takes in once the older events load. */
+ *  left to read can use, which the filter takes in once the older events load;
+ *  `unused`: those of them no row uses once every row is read. */
 function MapFilterNotice({
   edgeIds,
   count,
   onClear,
   waiting,
+  unused = [],
 }: {
   edgeIds: string[];
   count: number;
   onClear: () => void;
   waiting?: { edgeIds: string[]; newest: number; state: "idle" | "loading" | "failed"; load: () => void };
+  unused?: string[];
 }) {
   const w = waiting && waiting.edgeIds.length > 0 ? waiting : null;
   const newest = w ? `${w.newest.toLocaleString("en-US")} ${w.newest === 1 ? "transaction" : "transactions"}` : "";
@@ -186,6 +190,7 @@ function MapFilterNotice({
       className="text-sm text-rb-500"
       data-map-filter={edgeIds.length > 0 ? edgeIds.join(",") : undefined}
       data-map-filter-waiting={w ? w.edgeIds.join(",") : undefined}
+      data-map-filter-unused={unused.length > 0 ? unused.join(",") : undefined}
       data-anatomy="L13·polaris"
     >
       {edgeIds.length > 0 && (
@@ -225,6 +230,16 @@ function MapFilterNotice({
           )}
         </>
       )}
+      {unused.length > 1 ? (
+        <>
+          {unused.length.toLocaleString("en-US")} {edgeIds.length > 0 ? "more " : ""}of the map&rsquo;s arrows are not
+          used by this address.{" "}
+        </>
+      ) : unused.length === 1 ? (
+        <>
+          The map&rsquo;s <ArrowName id={unused[0]} /> arrow is not used by this address.{" "}
+        </>
+      ) : null}
       <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={onClear}>
         Clear filter
       </button>
@@ -394,6 +409,9 @@ export default function PethView({
   // and the notice until the older events load (on the notice's button or
   // the cut notice's), then filtered to.
   const [waitingEdges, setWaitingEdges] = useState<string[]>([]);
+  // Waiting arrows no row uses once every row is read: the notice says so
+  // until Clear filter or Clear all, and `?map=` drops them.
+  const [unusedEdges, setUnusedEdges] = useState<string[]>([]);
   // `?map=<arrow>[,<arrow>…]` applies once, and only for arrows this address
   // used: those the first read has, and those `mapEdgesWaiting` keeps.
   const mapParamRead = useRef(false);
@@ -408,20 +426,21 @@ export default function PethView({
     if (ids.length === 1 && waits.length === 0) setSelection({ type: "edge", id: ids[0] });
   }, [onEventPage, baseFill]);
   // Once the older rows merge, each waiting arrow the fill now has joins the
-  // filter; with every row read, the rest are dropped from the url.
+  // filter; with every row read, the rest are stated as unused and dropped
+  // from the url (`mapSettleWaiting`).
   useEffect(() => {
-    if (!fill || waitingEdges.length === 0 || olderRead === "loading") return;
-    const got = mapEdgesIn(waitingEdges, fill);
-    const left = waitingEdges.filter((id) => !got.includes(id));
+    if (onEventPage || !fill || waitingEdges.length === 0 || olderRead === "loading") return;
     // The older read runs to the last page, so once it lands no row is left.
     const done = fill.counted.rows >= fill.counted.total || olderPages.length > 0;
-    if (got.length === 0 && !done) return;
-    setWaitingEdges(done ? [] : left);
-    const ids = [...filterEdges, ...got.filter((id) => !filterEdges.includes(id))];
+    const { join, wait, unused } = mapSettleWaiting(waitingEdges, fill, done);
+    if (join.length === 0 && !done) return;
+    setWaitingEdges(wait);
+    if (unused.length > 0) setUnusedEdges((u) => [...u, ...unused.filter((id) => !u.includes(id))]);
+    const ids = [...filterEdges, ...join.filter((id) => !filterEdges.includes(id))];
     setFilterEdges(ids);
     if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
-    writeMapParam([...ids, ...(done ? [] : left)]);
-  }, [fill, waitingEdges, filterEdges, olderRead, olderPages.length]);
+    writeMapParam([...ids, ...wait]);
+  }, [onEventPage, fill, waitingEdges, filterEdges, olderRead, olderPages.length]);
   // The explanation's times land on their event in place, as `?at=` does on
   // load; a map filter that hides the event is cleared first.
   const [landAt, setLandAt] = useState<{ id: string; seq: number } | null>(null);
@@ -436,6 +455,7 @@ export default function PethView({
     const ids = edgeIds ?? [];
     setFilterEdges(ids);
     setWaitingEdges([]);
+    setUnusedEdges([]);
     if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
     writeMapParam(ids);
     if (ids.length > 0)
@@ -457,16 +477,17 @@ export default function PethView({
   );
   // Filtered to an arrow, the timeline hides the other rows after numbering,
   // as the Place axis does: numbers, the count and the cut stay the list's.
-  // While only arrows of `?map=` wait for the older rows, an empty set: it
-  // hides nothing, and the toolbar's Clear all clears them.
+  // While only arrows of `?map=` wait for the older rows, or are stated as
+  // unused, an empty set: it hides nothing, and the toolbar's Clear all
+  // clears them.
   const hideIds = useMemo(
     () =>
       edgeRows
         ? new Set(listed.map(pethRowId).filter((id) => !edgeRows.has(id)))
-        : waitingEdges.length > 0 && !onEventPage
+        : (waitingEdges.length > 0 || unusedEdges.length > 0) && !onEventPage
           ? new Set<string>()
           : null,
-    [listed, edgeRows, waitingEdges.length, onEventPage],
+    [listed, edgeRows, waitingEdges.length, unusedEdges.length, onEventPage],
   );
   const shownCount = edgeRows ? listed.length - (hideIds?.size ?? 0) : listed.length;
   const total = data?.total_rows ?? listed.length;
@@ -639,7 +660,8 @@ export default function PethView({
           loadOlder={olderCount > 0 ? { state: olderRead, load: () => void loadRest() } : undefined}
           landAt={landAt}
           notice={
-            (filterEdges.length > 0 && edgeRows) || (waitingEdges.length > 0 && !onEventPage) ? (
+            (filterEdges.length > 0 && edgeRows) ||
+            ((waitingEdges.length > 0 || unusedEdges.length > 0) && !onEventPage) ? (
               <MapFilterNotice
                 edgeIds={edgeRows ? filterEdges : []}
                 count={shownCount}
@@ -650,6 +672,7 @@ export default function PethView({
                   state: olderRead,
                   load: () => void loadRest(),
                 }}
+                unused={unusedEdges}
               />
             ) : undefined
           }

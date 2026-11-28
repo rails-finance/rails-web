@@ -433,6 +433,20 @@ export function mapEdgesWaiting(raw: string | null, layout: MapLayout, fill: Map
   return xs.filter((id, i) => known.has(id) && fill.edges[id] == null && xs.indexOf(id) === i);
 }
 
+/** Where `?map=`'s waiting edges stand once rows merge: `join`, those the
+ *  fill now has, for the filter; `wait`, the rest while rows are left to
+ *  read (`done` false); `unused`, the rest once every row is read, which the
+ *  page states as unused and drops from `?map=`. */
+export function mapSettleWaiting(
+  waiting: string[],
+  fill: MapFill,
+  done: boolean,
+): { join: string[]; wait: string[]; unused: string[] } {
+  const join = mapEdgesIn(waiting, fill);
+  const rest = waiting.filter((id) => !join.includes(id));
+  return { join, wait: done ? [] : rest, unused: done ? rest : [] };
+}
+
 /** Whether landing on an event must first clear the edge filter: the filter
  *  hides it. */
 export const mapLandingClearsFilter = (eventId: string, hidden: ReadonlySet<string> | null): boolean =>

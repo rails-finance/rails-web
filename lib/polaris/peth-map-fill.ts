@@ -353,9 +353,13 @@ function arrowReceipt(name: string, n: number, what: string, block: string | nul
  *  newest rows only, or rows merged after the first read. `counted`: the rows
  *  loaded, of the address's total. */
 function countReceipt(name: string, n: number, counted: MapFill["counted"], block: string | null): MapReceipt {
-  const of = `${counted.rows < counted.total ? "the newest " : "the "}${plural(counted.rows, "transaction")}`;
+  const partial = counted.rows < counted.total;
+  const of = `${partial ? "the newest " : "the "}${plural(counted.rows, "transaction")}`;
   return {
-    summary: `${name} — ${n.toLocaleString("en-US")} of ${of} use this arrow.`,
+    summary:
+      !partial && n === counted.rows
+        ? `${name} — this arrow carries ${plural(n, "transaction")}.`
+        : `${name} — this arrow carries ${n.toLocaleString("en-US")} of ${of}.`,
     kind: "chain-derived",
     pclass: "indexed",
     via: `${VIA} · rows`,
