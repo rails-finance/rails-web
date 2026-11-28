@@ -395,6 +395,17 @@ test("no bullet names the zaps to other tokens, on either shape, read in full or
     const t = tab(x, "explanation").flatMap((g) => g.bullets.map((b) => text(b.parts)));
     assert.ok(!t.some((b) => /other tokens|USDp|GOLDp|POLAR/.test(b)), t.join(" | "));
     assert.ok(!tab(x, "explanation").some((g) => g.id === "more"), "no more-steps line");
+    // The vpETH zap is told from its rows, with amounts or without.
+    assert.ok(t.includes("At 04:20, it bought vpETH through the zap router."), t.join(" | "));
+  }
+});
+
+test("a partial read tells the vpETH zap, on both shapes", () => {
+  for (const fill of [partial("map-c513"), partial2("map-c513")]) {
+    assert.ok(fill.counted.rows < fill.counted.total);
+    assert.deepEqual(fill.edges[pmEdge(PM.zap, MAP_HOLDER)].amounts, []);
+    const t = story(pethMapExplanation(fill, XC));
+    assert.ok(t.includes("At 04:20, it bought vpETH through the zap router."), t.join(" | "));
   }
 });
 

@@ -23,9 +23,9 @@
 //
 // Every figure is a fill amount with the receipt the map shows it with. A zap
 // to vpETH carries no ETH figure (ui-jobs 865), so its bullet names the token
-// and no amount. Zaps between ETH and USDp, GOLDp or POLAR are told nowhere:
-// shape 2 lists them as no row, and on the older shape their arrows' box is
-// gone (ui-jobs 881). A time links to its event on
+// and no amount. Zaps between ETH and USDp, GOLDp or POLAR get no step:
+// shape 2 has no row for them, and on the older shape their box is gone
+// (ui-jobs 881). A time links to its event on
 // the timeline (`?at=`), or to the event's page where its row was read after
 // the page's first read and the timeline may not hold it.
 
@@ -270,13 +270,17 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[holderZap]) step([holderZap], [", it sold ", ...amountParts(E[holderZap]), " through the zap router."]);
 
     // Zaps to vpETH: named, with no ETH figure. Their rows are the ones on
-    // the router's arrow back to this address with no ETH or token going in.
-    if ((E[zapHolder]?.amounts ?? []).some((a) => a.asset === "vpETH")) {
+    // the router's arrow back to this address with no ETH or token going in,
+    // read from the rows so a partial read, whose arrows carry no amounts,
+    // tells them too.
+    const vpRows = fill.rows.filter(
+      (r) => r.edgeIds.includes(zapHolder) && !r.edgeIds.some((id) => id === ethZap || id === holderZap),
+    );
+    if (vpRows.length > 0) {
       let first: MapEdgeEnd | undefined;
       let last: MapEdgeEnd | undefined;
-      for (const r of fill.rows) {
-        if (r.at == null || !r.edgeIds.includes(zapHolder) || r.edgeIds.some((id) => id === ethZap || id === holderZap))
-          continue;
+      for (const r of vpRows) {
+        if (r.at == null) continue;
         const end = { at: r.at, id: r.id, ...(r.later ? { later: true as const } : {}) };
         if (!first || r.at <= first.at) first = end;
         if (!last || r.at > last.at) last = end;

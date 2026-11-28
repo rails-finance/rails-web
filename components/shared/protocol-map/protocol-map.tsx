@@ -515,7 +515,8 @@ export function ProtocolMap({
   }, [measure, centre, fill, routes]);
 
   const used = useMemo(() => usedNodes(layout, fill), [layout, fill]);
-  // A box used only through a "now" line is drawn as used and selects nothing.
+  // A box used only through a "now" line, or with rows counted at it and no
+  // filled arrow, is drawn as used and selects nothing.
   const selectable = useMemo(() => mapSelectableNodes(layout, fill), [layout, fill]);
   const hot = useMemo(() => hotSets(layout, fill, selection), [layout, fill, selection]);
   // With the edges unknown, the map draws every box and no arrow, and has no

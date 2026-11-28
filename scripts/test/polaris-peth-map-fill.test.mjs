@@ -386,7 +386,8 @@ test("a box counts each row once; past the first read, several places count visi
   const d = fx("map-c513");
   const f = buildPethMapFill(d, CTX);
   assert.equal(f.nodes[PM.pools].rowCount, 2);
-  assert.equal(f.nodes[PM.zap].rowCount, 7);
+  // Seven zap rows, three of them zaps to other tokens that draw nothing.
+  assert.equal(f.nodes[PM.zap].rowCount, 4);
   const two = fx("map-c513");
   const lp = two.rows.find((r) => r.kind === "lp_add");
   const other = two.rows.filter((r) => r.kind === "lp_add")[1];
@@ -395,6 +396,7 @@ test("a box counts each row once; past the first read, several places count visi
   two.total_rows = 900;
   const partial = buildPethMapFill(two, CTX);
   assert.ok(partial.nodes[PM.pools].lines.some((l) => l.text === "2 transactions across 2 pools"));
+  // place_counts is the server's: on the older shape it still counts them.
   assert.ok(partial.nodes[PM.zap].lines.some((l) => l.text === "7 transactions in all"));
 });
 
@@ -624,9 +626,8 @@ test("shape 2: the ETH → zap arrow is the ledger's ETH in, summed and row by r
 
 test("shape 2: the arrow reads the ETH legs, not row.zap or the row's ETH figures", () => {
   const d = S2("map-38d7");
-  // A row's ETH figures and row.zap say 999 WETH; its leg says 20.
+  // row.zap says 999 of another token; the leg and the row's ETH in say 20 WETH.
   const r = d.rows.find((x) => x.tx_hash.startsWith("0x8e21f0c5"));
-  r.eth_in_raw = "999000000000000000000";
   r.zap = { ...r.zap, amount_in: "999000000000000000000", token_in: CTX.peth.address };
   const f = buildPethMapFill({ ...d, rows: [r], total_rows: 1 }, CTX);
   assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: "20000000000000000000" });
@@ -722,8 +723,17 @@ test("merged older rows read by their own answer's shape", () => {
   const m = merged(shapes.get(pethRowId(oldest)));
   assert.equal(m.edges[ETH_ZAP].rowCount, 2);
   assert.ok(m.rows.find((r) => r.id === pethRowId(oldest)).edgeIds.includes(ETH_ZAP));
-  // Read as shape 2, it would not: it has no ETH leg.
-  assert.ok(!pethMapRowEdges(oldest, CTX, 2).includes(ETH_ZAP));
+  // Read as shape 2, its ETH in beyond its counted legs (none) is the rest,
+  // which goes to its ETH place, the zap: the same arrow and amount.
+  assert.ok(pethMapRowEdges(oldest, CTX, 2).includes(ETH_ZAP));
+  const one = buildPethMapFill({ ...d, rows: [oldest], total_rows: 1 }, CTX);
+  assert.deepEqual(sums(one, PM.eth, PM.zap), { WETH: oldest.eth_in_raw });
+  // The page passes each older row its own answer's shape.
+  const view = readFileSync(
+    new URL("../../app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(view, /pethMapRowEdges\(r, mapCtx, shapeById\.get\(pethRowId\(r\)\)\)/);
   // And a shape-2 row read later lights it through its leg.
   const s2oldest = S2("map-38d7").rows.at(-1);
   assert.ok(pethMapRowEdges(s2oldest, CTX, 2).includes(ETH_ZAP));
@@ -743,4 +753,81 @@ test("an older answer's zap to another token, merged later, draws to no missing 
   assert.deepEqual(Object.keys(m.edges).sort(), Object.keys(f.edges).sort());
   const nodes = new Set(POLARIS_MAP_LAYOUT.nodes.map((n) => n.id));
   for (const n of usedNodes(POLARIS_MAP_LAYOUT, m)) assert.ok(nodes.has(n), n);
+});
+
+test("shape 2: the ETH → zap arrow counts the legs the server marks counts_eth, else every leg", () => {
+  // One transaction with an ETH → pETH zap and an ETH → vpETH zap (made up
+  // from 0xc513's zap buy): 50 WETH for pETH, 10 WETH for vpETH. The ledger's
+  // ETH in counts the pETH zap's 50.
+  const d = S2("map-c513");
+  const buy = d.rows.find((r) => r.tx_hash.startsWith("0x37b5fcbb"));
+  const leg = buy.lines.find((l) => l.effect === "eth_leg");
+  const mixed = (marked) => ({
+    ...buy,
+    lines: [
+      buy.lines[0],
+      { ...buy.lines[0], token: "vpeth", amount_raw: "45000000000000000000", log_index: 150 },
+      { ...leg, ...(marked ? { counts_eth: true } : {}) },
+      { ...leg, amount_raw: "10000000000000000000", ...(marked ? { counts_eth: false } : {}) },
+    ],
+  });
+  const arrow = (row) => sums(buildPethMapFill({ ...d, rows: [row], total_rows: 1 }, CTX), PM.eth, PM.zap);
+  assert.deepEqual(arrow(mixed(true)), { WETH: buy.eth_in_raw });
+  assert.equal(buy.eth_in_raw, "50000000000000000000");
+  // A server that marks no leg: every leg of a row trading pETH, the 60 WETH
+  // the fill's header names as the edge case.
+  assert.deepEqual(arrow(mixed(false)), { WETH: "60000000000000000000" });
+  // A leg marked false alone draws no ETH arrow, and lends its row no ETH figures.
+  const vp = d.rows.find((r) => r.tx_hash.startsWith("0x27f53feb"));
+  const vpMarked = { ...vp, lines: vp.lines.map((l) => (l.effect === "eth_leg" ? { ...l, counts_eth: false } : l)) };
+  assert.ok(!pethMapRowEdges(vpMarked, CTX, 2).includes(ETH_ZAP));
+});
+
+test("an older answer's box counts leave out the rows the map does not draw", () => {
+  // 0xc513 read in full on the older shape: the three zaps to other tokens
+  // draw nothing and count at no box.
+  const f = buildPethMapFill(fx("map-c513"), CTX);
+  assert.equal(f.nodes[PM.zap].rowCount, 4);
+  assert.equal(f.nodes[PM.zap].rowCount, buildPethMapFill(S2("map-c513"), CTX).nodes[PM.zap].rowCount);
+});
+
+test("shape 2: a zap and a direct curve buy in one row: the counted leg on the zap, the rest on the curve", () => {
+  // Made up: a 1 WETH zap buy (its leg counts_eth) and a 2 WETH direct curve
+  // buy in one transaction, ETH in 3.
+  const E = (n) => `${n}000000000000000000`;
+  const zapAt = "0xd09416d328dfaa07a422a1df233d1d968b80fbf8";
+  const curveAt = "0x0000000000000000000000000000000000c0ffee";
+  const base = S2("map-c513").rows.find((r) => r.tx_hash.startsWith("0x37b5fcbb"));
+  const pethIn = base.lines.find((l) => l.effect === "acquisition");
+  const leg = base.lines.find((l) => l.effect === "eth_leg");
+  const row = {
+    ...base,
+    tx_hash: `0x${"c".repeat(64)}`,
+    kind: "curve_buy",
+    eth_in_raw: E(3),
+    eth_out_raw: "0",
+    curve_fee_raw: "0",
+    place: { kind: "curve", address: curveAt },
+    places: [
+      { kind: "curve", address: curveAt },
+      { kind: "zap", address: zapAt },
+    ],
+    lines: [
+      {
+        ...pethIn,
+        rule: "curve_buy",
+        amount_raw: E(2),
+        counterparty: curveAt,
+        counterparty_role: "curve",
+        log_index: 1,
+      },
+      { ...pethIn, amount_raw: "600000000000000000", log_index: 2 },
+      { ...leg, amount_raw: E(1), counts_eth: true },
+    ],
+  };
+  const d = S2("map-c513");
+  const f = buildPethMapFill({ ...d, rows: [row], total_rows: 1 }, CTX);
+  assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: E(1) });
+  assert.deepEqual(sums(f, MAP_HOLDER, PM.curve), { WETH: E(2) });
+  assert.equal(add(sums(f, PM.eth, PM.zap).WETH, sums(f, MAP_HOLDER, PM.curve).WETH), row.eth_in_raw);
 });

@@ -1,7 +1,7 @@
 // The Polaris map's layout (ui-jobs 873): every box and every possible arrow,
 // the same for each address. Sources sit above the address and mechanisms
 // below it. lib/polaris/peth-map-fill.ts fills it per address. A zap between
-// ETH and another token is no pETH row (ui-jobs 881), so no box stands for
+// ETH and another token makes no pETH row (ui-jobs 881), so no box stands for
 // USDp, GOLDp or POLAR. Pure, and imports nothing through `@/`, so
 // scripts/test loads it directly.
 
