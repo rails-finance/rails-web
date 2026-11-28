@@ -16,14 +16,16 @@ import { serverEnsNames, serverNameAddress } from "@/lib/sources/api/names-at-bl
  *
  * Source: rails-server's `/api/at-block/names` first; its answer is used only
  * where it found one (lib/sources/api/names-at-block.ts). Every other result,
- * and a route that cannot answer, reads the chain as below: `ENS_RPC_URL`, then
- * public endpoints, through mainnet's Universal Resolver. Outside production
- * with `ENS_RPC_URL` unset there is no chain read (`ensRpcUrls`, ui-jobs 880):
- * a reverse name is none and a forward lookup did not answer. The caches sit in
- * front of both.
+ * and a route that cannot answer, reads the chain as below: `ENS_RPC_URL`, then,
+ * on a Vercel deployment, public endpoints, through mainnet's Universal Resolver.
+ * Anywhere else (next dev, a local next start, tests, scripts) with `ENS_RPC_URL`
+ * unset there is no chain read (`ensRpcUrls`, ui-jobs 880 and 884): a reverse
+ * name is none and a forward lookup did not answer. The caches sit in front of
+ * both.
  */
 
-/** The public endpoints behind `ENS_RPC_URL`, in the order they are tried. */
+/** The public endpoints behind `ENS_RPC_URL` on a Vercel deployment, in the
+ *  order they are tried. */
 export const PUBLIC_ENS_RPCS = [
   "https://eth.llamarpc.com",
   "https://ethereum-rpc.publicnode.com",
@@ -31,14 +33,19 @@ export const PUBLIC_ENS_RPCS = [
 ] as const;
 
 /** The endpoints the ENS client reads, in order: `ENS_RPC_URL`, then the
- *  public ones. Outside production with `ENS_RPC_URL` unset, none: a local
- *  render reads no chain it was not given. */
-export function ensRpcUrls(env: { ENS_RPC_URL?: string; NODE_ENV?: string }): string[] {
-  if (!env.ENS_RPC_URL && env.NODE_ENV !== "production") return [];
-  return [env.ENS_RPC_URL, ...PUBLIC_ENS_RPCS].filter((u): u is string => !!u);
+ *  public ones on a Vercel deployment (`VERCEL_ENV` "production" or "preview",
+ *  which Vercel sets at build and at runtime). Anywhere else only
+ *  `ENS_RPC_URL`, and with it unset none: a local render reads no chain it was
+ *  not given. Keyed on the deployment because a local `next start` runs with
+ *  `NODE_ENV` production too. */
+export function ensRpcUrls(env: { ENS_RPC_URL?: string; VERCEL_ENV?: string }): string[] {
+  const deployed = env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview";
+  return [env.ENS_RPC_URL, ...(deployed ? PUBLIC_ENS_RPCS : [])].filter((u): u is string => !!u);
 }
 
-const rpcUrls = ensRpcUrls(process.env);
+// Each value read by its literal name, so a build that inlines `process.env.X`
+// still hands the right value in.
+const rpcUrls = ensRpcUrls({ ENS_RPC_URL: process.env.ENS_RPC_URL, VERCEL_ENV: process.env.VERCEL_ENV });
 
 const client =
   rpcUrls.length > 0

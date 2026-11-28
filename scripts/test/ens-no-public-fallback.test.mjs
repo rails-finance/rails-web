@@ -1,7 +1,9 @@
-// The ENS client's endpoints (lib/ens/resolve-ens.ts, ui-jobs 880): outside
-// production with ENS_RPC_URL unset it reads no chain, so a reverse name is
-// none and a forward lookup did not answer, with no fetch; production keeps
-// ENS_RPC_URL, then the public endpoints, in that order.
+// The ENS client's endpoints (lib/ens/resolve-ens.ts, ui-jobs 880 and 884): off a
+// Vercel deployment with ENS_RPC_URL unset it reads no chain, so a reverse name
+// is none and a forward lookup did not answer, with no fetch; a local
+// `next start` (NODE_ENV production, no VERCEL_ENV) is off a deployment. A
+// deployment (VERCEL_ENV production or preview) keeps ENS_RPC_URL, then the
+// public endpoints, in that order.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -35,23 +37,31 @@ register("data:text/javascript," + encodeURIComponent(hook));
 
 const MODULE = ROOT + "lib/ens/resolve-ens.ts";
 const ADDR = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
-const ENV_KEYS = ["ENS_RPC_URL", "NODE_ENV", "RAILS_API_URL", "API_BEARER_TOKEN"];
+const ENV_KEYS = ["ENS_RPC_URL", "NODE_ENV", "VERCEL_ENV", "RAILS_API_URL", "API_BEARER_TOKEN"];
+
+// Every test runs with ENV_KEYS cleared, from before the module loads to after
+// its last lookup: the routes read RAILS_API_URL at call time, so one exported
+// in the shell would otherwise reach a fetch.
+const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
+function clearEnv() {
+  for (const k of ENV_KEYS) delete process.env[k];
+}
+function restoreEnv() {
+  for (const k of ENV_KEYS) {
+    if (saved[k] === undefined) delete process.env[k];
+    else process.env[k] = saved[k];
+  }
+}
+test.beforeEach(clearEnv);
+test.afterEach(restoreEnv);
 
 /** A fresh copy of the module, its client built from `env` (it reads the env
- *  once, at load). */
+ *  once, at load). The env stays set until the test ends. */
 let loads = 0;
 async function load(env) {
-  const saved = Object.fromEntries(ENV_KEYS.map((k) => [k, process.env[k]]));
-  for (const k of ENV_KEYS) delete process.env[k];
+  clearEnv();
   Object.assign(process.env, env);
-  try {
-    return await import(`${MODULE}?load=${++loads}`);
-  } finally {
-    for (const k of ENV_KEYS) {
-      if (saved[k] === undefined) delete process.env[k];
-      else process.env[k] = saved[k];
-    }
-  }
+  return import(`${MODULE}?load=${++loads}`);
 }
 
 /** Every fetch, recorded and refused: no test reaches a network. */
@@ -65,54 +75,78 @@ function stubFetch() {
 }
 test.afterEach(() => test.mock.restoreAll());
 
-const { ensRpcUrls, PUBLIC_ENS_RPCS } = await load({});
+clearEnv();
+const { ensRpcUrls, PUBLIC_ENS_RPCS } = await import(`${MODULE}?load=0`);
+restoreEnv();
 
-test("outside production with ENS_RPC_URL unset there are no endpoints", () => {
+test("off a deployment with ENS_RPC_URL unset there are no endpoints", () => {
   assert.deepEqual(ensRpcUrls({}), []);
-  assert.deepEqual(ensRpcUrls({ NODE_ENV: "development" }), []);
-  assert.deepEqual(ensRpcUrls({ NODE_ENV: "test", ENS_RPC_URL: "" }), []);
+  assert.deepEqual(ensRpcUrls({ VERCEL_ENV: "development" }), []);
+  assert.deepEqual(ensRpcUrls({ ENS_RPC_URL: "" }), []);
 });
 
-test("production keeps ENS_RPC_URL, then the public endpoints, in order", () => {
+test("a deployment keeps ENS_RPC_URL, then the public endpoints, in order", () => {
   assert.deepEqual(PUBLIC_ENS_RPCS, [
     "https://eth.llamarpc.com",
     "https://ethereum-rpc.publicnode.com",
     "https://cloudflare-eth.com",
   ]);
-  assert.deepEqual(ensRpcUrls({ NODE_ENV: "production", ENS_RPC_URL: "https://ens.example/k" }), [
-    "https://ens.example/k",
-    ...PUBLIC_ENS_RPCS,
-  ]);
-  assert.deepEqual(ensRpcUrls({ NODE_ENV: "production" }), [...PUBLIC_ENS_RPCS]);
+  for (const VERCEL_ENV of ["production", "preview"]) {
+    assert.deepEqual(ensRpcUrls({ VERCEL_ENV, ENS_RPC_URL: "https://ens.example/k" }), [
+      "https://ens.example/k",
+      ...PUBLIC_ENS_RPCS,
+    ]);
+    assert.deepEqual(ensRpcUrls({ VERCEL_ENV }), [...PUBLIC_ENS_RPCS]);
+  }
 });
 
-test("a set ENS_RPC_URL is read first outside production too", () => {
-  assert.deepEqual(ensRpcUrls({ NODE_ENV: "development", ENS_RPC_URL: "http://127.0.0.1:8899/ens" }), [
+test("off a deployment a set ENS_RPC_URL is the only endpoint", () => {
+  assert.deepEqual(ensRpcUrls({ ENS_RPC_URL: "http://127.0.0.1:8899/ens" }), ["http://127.0.0.1:8899/ens"]);
+  assert.deepEqual(ensRpcUrls({ VERCEL_ENV: "development", ENS_RPC_URL: "http://127.0.0.1:8899/ens" }), [
     "http://127.0.0.1:8899/ens",
-    ...PUBLIC_ENS_RPCS,
   ]);
 });
 
-for (const env of [{}, { NODE_ENV: "development" }]) {
-  test(`with no env (${env.NODE_ENV ?? "NODE_ENV unset"}) a lookup makes no fetch`, async () => {
+const NO_FETCH_ENVS = [
+  [{}, "no env"],
+  [{ NODE_ENV: "development" }, "next dev"],
+  [{ NODE_ENV: "production" }, "a local next start: NODE_ENV production, no VERCEL_ENV"],
+  [{ NODE_ENV: "production", VERCEL_ENV: "development" }, "vercel dev"],
+];
+for (const [env, label] of NO_FETCH_ENVS) {
+  test(`with ENS_RPC_URL unset (${label}) a lookup makes no fetch`, async () => {
     const seen = stubFetch();
     const { lookUpEnsAddress, resolveEnsAddress, resolveEnsNames } = await load(env);
     assert.deepEqual(await resolveEnsNames([ADDR]), { [ADDR.toLowerCase()]: null });
     // Forward: the lookup did not answer, so the route says so and caches nothing.
     assert.deepEqual(await lookUpEnsAddress("vitalik.eth"), { address: null, failed: true });
     assert.equal(await resolveEnsAddress("vitalik.eth"), null);
+    // A second ask fails again: the first one cached nothing.
+    assert.deepEqual(await lookUpEnsAddress("vitalik.eth"), { address: null, failed: true });
     assert.deepEqual(seen, []);
   });
 }
 
-test("production with ENS_RPC_URL unset still reads the public endpoints, in order", async () => {
+for (const VERCEL_ENV of ["production", "preview"]) {
+  test(`a ${VERCEL_ENV} deployment with ENS_RPC_URL unset reads the public endpoints, in order`, async () => {
+    const seen = stubFetch();
+    const { resolveEnsNames } = await load({ NODE_ENV: "production", VERCEL_ENV });
+    assert.deepEqual(await resolveEnsNames([ADDR]), { [ADDR.toLowerCase()]: null });
+    // The stub refuses each, so the fallback tries every one, first to last.
+    assert.deepEqual(
+      [...new Set(seen)],
+      PUBLIC_ENS_RPCS.map((u) => new URL(u).origin),
+    );
+  });
+}
+
+test("a production deployment reads ENS_RPC_URL first, then the public endpoints", async () => {
   const seen = stubFetch();
-  const { resolveEnsNames } = await load({ NODE_ENV: "production" });
+  const { resolveEnsNames } = await load({
+    NODE_ENV: "production",
+    VERCEL_ENV: "production",
+    ENS_RPC_URL: "https://ens.example/k",
+  });
   assert.deepEqual(await resolveEnsNames([ADDR]), { [ADDR.toLowerCase()]: null });
-  // The stub refuses each, so the fallback tries every one, first to last.
-  const order = [...new Set(seen)];
-  assert.deepEqual(
-    order,
-    PUBLIC_ENS_RPCS.map((u) => new URL(u).origin),
-  );
+  assert.deepEqual([...new Set(seen)], ["https://ens.example", ...PUBLIC_ENS_RPCS.map((u) => new URL(u).origin)]);
 });
