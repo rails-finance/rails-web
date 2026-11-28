@@ -315,14 +315,19 @@ export default function PethView({
   const fill = useMemo(() => {
     // Rows read later name their edges by the same rule: none while the
     // server sends no places.
-    // mergeFillRows recounts the rows and each arrow's count over them.
+    // mergeFillRows recounts the rows and each arrow's count over them. Each
+    // row reads by its own answer's shape (ui-jobs 881).
     if (!baseFill || older.length === 0 || baseFill.edgesUnknown) return baseFill;
     return mergeFillRows(
       baseFill,
-      older.map((r) => ({ id: pethRowId(r), edgeIds: pethMapRowEdges(r, mapCtx), at: pethRowAt(r) })),
+      older.map((r) => ({
+        id: pethRowId(r),
+        edgeIds: pethMapRowEdges(r, mapCtx, shapeById.get(pethRowId(r))),
+        at: pethRowAt(r),
+      })),
       pethMapNewEdge(mapCtx, data?.ledger?.scanned_to_block ?? null),
     );
-  }, [baseFill, older, mapCtx, data]);
+  }, [baseFill, older, mapCtx, data, shapeById]);
   const [selection, setSelection] = useState<MapSelection>(null);
   // The arrows the timeline is filtered to: one from the map, several from
   // the explanation's "more steps" line.

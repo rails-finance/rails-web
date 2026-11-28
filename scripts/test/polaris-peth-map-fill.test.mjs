@@ -29,6 +29,7 @@ const { buildPethMapFill, pethMapNewEdge, pethMapPlaces, pethMapRowEdges } = awa
   "../../lib/polaris/peth-map-fill.ts"
 );
 const { POLARIS_MAP_LAYOUT, POLARIS_POOL_NAME, PM, pmEdge } = await import("../../lib/polaris/peth-map-layout.ts");
+const { pethRowId, pethRowShapes } = await import("../../lib/polaris/peth-ledger.ts");
 const { hotSets, MAP_HOLDER, mapEdgesFromParam, mapExact, mapUnusedWords, mergeFillRows, usedNodes } = await import(
   "../../lib/shared/protocol-map/types.ts"
 );
@@ -142,18 +143,21 @@ test("CDPs and a loan: the zaps, the curve fees, the CDP and loan arrows, and th
   assert.equal(f.subject.asOf.block, "12229142");
 });
 
-test("zaps, pools and svpETH: only pETH and fpETH zaps carry ETH, other tokens show what was bought", () => {
+test("zaps, pools and svpETH: only pETH and fpETH zaps carry ETH, and no zap to another token draws", () => {
   const d = fx("map-c513");
   const f = buildPethMapFill(d, CTX);
   // ETH in counts only pETH and fpETH trades: the vpETH, USDp, GOLDp and
   // POLAR zaps put no ETH on the arrow.
   assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: d.figures.eth_in.raw });
   assert.equal(rowsOn(f, PM.eth, PM.zap), 2);
-  assert.deepEqual(sums(f, PM.zap, PM.other), {
-    POLAR: "7757532577271558962114",
-    GOLDp: "3946341956775913294",
-    USDp: "18253556104813665056993",
-  });
+  // The older shape still lists the zaps between WETH and USDp, GOLDp or
+  // POLAR; with the other tokens' box gone (ui-jobs 881) they draw no arrow.
+  const others = d.rows.filter((r) => r.zap && [r.zap.token_in, r.zap.token_out].some((t) => CTX.others[t]));
+  assert.equal(others.length, 3);
+  for (const r of others) assert.deepEqual(pethMapRowEdges(r, CTX), [], r.tx_hash);
+  const ids = new Set(POLARIS_MAP_LAYOUT.edges.map((e) => e.id));
+  for (const id of Object.keys(f.edges)) assert.ok(ids.has(id), id);
+  for (const r of f.rows) for (const id of r.edgeIds) assert.ok(ids.has(id), id);
   assert.deepEqual(sums(f, PM.zap, MAP_HOLDER), {
     pETH: add("30022958098542002368", "1763740298406792640"),
     fpETH: add("6751486196227623066", "17815558569765583"),
@@ -531,7 +535,6 @@ const SPANS = {
   },
   "map-c513": {
     "polaris:eth->polaris:zap": ["04:09:00", "0x37b5fcbb", "04:18:48", "0x9184b990"],
-    "polaris:zap->polaris:other": ["04:14:00", "0x17aebbe6", "04:18:00", "0x102d7d5f"],
     "polaris:zap->polaris:curve": ["04:09:00", "0x37b5fcbb", "04:18:48", "0x9184b990"],
     "polaris:curve->polaris:fee": ["04:09:00", "0x37b5fcbb", "04:18:48", "0x9184b990"],
     "holder->polaris:zap": ["04:34:48", "0xeb31cded", "04:34:48", "0xeb31cded"],
@@ -541,6 +544,9 @@ const SPANS = {
     "holder->polaris:svpeth": ["04:21:48", "0xa4b9e976", "04:21:48", "0xa4b9e976"],
   },
 };
+// The synthetic shape-2 answers draw the same arrows over the same rows.
+SPANS["map-38d7.shape2-synthetic"] = SPANS["map-38d7"];
+SPANS["map-c513.shape2-synthetic"] = SPANS["map-c513"];
 for (const [name, want] of Object.entries(SPANS))
   test(`each arrow's first and last row on ${name}`, () => {
     const f = buildPethMapFill(fx(name), CTX);
@@ -584,4 +590,157 @@ test("?map= takes several arrows and drops the ones the fill has not", () => {
   assert.deepEqual(mapEdgesFromParam(`${a},nope,${b},${a}`, f), [a, b]);
   assert.deepEqual(mapEdgesFromParam(pmEdge(MAP_HOLDER, PM.sp), f), []);
   assert.deepEqual(mapEdgesFromParam(null, f), []);
+});
+
+// ── Shape 2 (ui-jobs 881) ──
+// The fixtures *.shape2-synthetic.json are the two production answers above
+// rewritten by hand to shape 2; each one's `_note` gives the rules.
+const S2 = (name) => fx(`${name}.shape2-synthetic`);
+const legs881 = () => fx("legs-881").rows;
+const ETH_ZAP = pmEdge(PM.eth, PM.zap);
+const ZAP_ETH = pmEdge(PM.zap, PM.eth);
+
+test("shape 2: the ETH → zap arrow is the ledger's ETH in, summed and row by row", () => {
+  for (const name of ["map-38d7", "map-c513"]) {
+    const d = S2(name);
+    assert.equal(d.shape, 2);
+    const f = buildPethMapFill(d, CTX);
+    // The answer's ETH in, the rows' ETH in, and the arrow.
+    const rowsIn = add(...d.rows.map((r) => r.eth_in_raw));
+    assert.equal(rowsIn, d.figures.eth_in.raw, name);
+    assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: d.figures.eth_in.raw }, name);
+    assert.equal(f.edges[ZAP_ETH], undefined, name);
+    // Each row alone: its arrow is its ETH in, though it carries an ETH leg
+    // where its ETH in is 0 (the WETH zap into vpETH).
+    for (const r of d.rows) {
+      const one = buildPethMapFill({ ...d, rows: [r], total_rows: 1 }, CTX);
+      assert.equal(sums(one, PM.eth, PM.zap)?.WETH ?? "0", r.eth_in_raw, `${name} ${r.tx_hash}`);
+    }
+  }
+  const vp = S2("map-c513").rows.find((r) => r.tx_hash.startsWith("0x27f53feb"));
+  assert.ok(vp.lines.some((l) => l.effect === "eth_leg") && vp.eth_in_raw === "0");
+  assert.equal(rowsOn(buildPethMapFill(S2("map-c513"), CTX), PM.eth, PM.zap), 2);
+});
+
+test("shape 2: the arrow reads the ETH legs, not row.zap or the row's ETH figures", () => {
+  const d = S2("map-38d7");
+  // A row's ETH figures and row.zap say 999 WETH; its leg says 20.
+  const r = d.rows.find((x) => x.tx_hash.startsWith("0x8e21f0c5"));
+  r.eth_in_raw = "999000000000000000000";
+  r.zap = { ...r.zap, amount_in: "999000000000000000000", token_in: CTX.peth.address };
+  const f = buildPethMapFill({ ...d, rows: [r], total_rows: 1 }, CTX);
+  assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: "20000000000000000000" });
+  // A zap sale of pETH for native ETH: the leg in goes on the arrow back.
+  const sale = {
+    ...r,
+    tx_hash: `0x${"5".repeat(64)}`,
+    kind: "zap_out",
+    effect: "sale",
+    eth_in_raw: "0",
+    eth_out_raw: "0",
+    curve_fee_raw: "0",
+    zap: null,
+    lines: [
+      { ...r.lines[0], rule: "zap_out", effect: "sale", direction: "out" },
+      {
+        ...r.lines.find((l) => l.effect === "eth_leg"),
+        rule: "zap_out",
+        token: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        direction: "in",
+        amount_raw: "7000000000000000000",
+      },
+    ],
+  };
+  const g = buildPethMapFill({ ...d, rows: [sale], total_rows: 1 }, CTX);
+  assert.deepEqual(sums(g, PM.zap, PM.eth), { ETH: "7000000000000000000" });
+  assert.equal(g.edges[ETH_ZAP], undefined);
+  assert.deepEqual(sums(g, MAP_HOLDER, PM.zap), { pETH: r.lines[0].amount_raw });
+});
+
+test("shape 2: a zap's change and its swap legs feed no arrow", () => {
+  const d = S2("map-c513");
+  const f = buildPethMapFill(d, CTX);
+  // The fpETH → pETH zap's refunds are change: the router's arrow back holds
+  // what the zaps delivered and no refund.
+  const change = d.rows.find((r) => r.tx_hash.startsWith("0xeb31cded"));
+  assert.equal(change.lines.filter((l) => l.effect === "change").length, 2);
+  assert.deepEqual(sums(f, PM.zap, MAP_HOLDER), {
+    pETH: add("30022958098542002368", "1763740298406792640"),
+    fpETH: "6751486196227623066",
+    vpETH: "45152302212963898885",
+  });
+  assert.equal(rowsOn(f, PM.zap, MAP_HOLDER), 4);
+  assert.deepEqual(sums(f, MAP_HOLDER, PM.zap), { fpETH: "2107623962359256268" });
+  // A vpETH sale into USDp (legs-881's hypothetical): its USDp is a swap leg.
+  const swap = legs881().swapLeg;
+  assert.ok(swap.lines.some((l) => l.effect === "swap_leg"));
+  const g = buildPethMapFill({ ...d, rows: [...d.rows, swap], total_rows: d.rows.length + 1 }, CTX);
+  const assets = Object.values(g.edges).flatMap((e) => e.amounts.map((a) => a.asset));
+  assert.ok(!assets.some((a) => ["USDp", "GOLDp", "POLAR"].includes(a)), assets.join(","));
+  assert.deepEqual(sums(g, MAP_HOLDER, PM.zap), { fpETH: "2107623962359256268", vpETH: "10000000000000000000" });
+  assert.deepEqual(sums(g, PM.zap, MAP_HOLDER), sums(f, PM.zap, MAP_HOLDER));
+  assert.deepEqual(pethMapRowEdges(swap, CTX, 2), [pmEdge(MAP_HOLDER, PM.zap)]);
+  // A change line alone draws nothing.
+  const refund = { ...change, lines: change.lines.filter((l) => l.effect === "change") };
+  assert.deepEqual(pethMapRowEdges(refund, CTX, 2), []);
+});
+
+test("shape 2: the zaps to other tokens are no rows, and the map has no box for them", () => {
+  const d = S2("map-c513");
+  assert.equal(d.rows.length, 8);
+  assert.equal(d.total_rows, 8);
+  assert.ok(!POLARIS_MAP_LAYOUT.nodes.some((n) => /other tokens/i.test(n.title)));
+  assert.ok(!POLARIS_MAP_LAYOUT.nodes.some((n) => n.id === "polaris:other"));
+  assert.ok(!POLARIS_MAP_LAYOUT.edges.some((e) => /polaris:other/.test(e.id)));
+  const f = buildPethMapFill(d, CTX);
+  assert.deepEqual(f.counted, { rows: 8, total: 8 });
+  assert.equal(f.nodes[PM.zap].rowCount, 4);
+});
+
+test("merged older rows read by their own answer's shape", () => {
+  // Page one in shape 2 (0x38d7, its oldest row left for later), and the
+  // oldest row read later from an answer of the older shape: no ETH leg, its
+  // ETH in on the row.
+  const d = S2("map-38d7");
+  const old = fx("map-38d7");
+  const oldest = old.rows[old.rows.length - 1];
+  assert.ok(!oldest.lines.some((l) => l.effect === "eth_leg") && oldest.eth_in_raw !== "0");
+  d.rows = d.rows.slice(0, -1);
+  const f = buildPethMapFill(d, CTX);
+  const shapes = pethRowShapes([
+    { rows: d.rows, shape: 2 },
+    { rows: [oldest], shape: undefined },
+  ]);
+  assert.equal(shapes.get(pethRowId(oldest)), undefined);
+  const merged = (shape) =>
+    mergeFillRows(
+      f,
+      [{ id: pethRowId(oldest), edgeIds: pethMapRowEdges(oldest, CTX, shape), at: Number(oldest.block_timestamp) }],
+      pethMapNewEdge(CTX, null),
+    );
+  // By its own shape, the older row lights the ETH arrow.
+  const m = merged(shapes.get(pethRowId(oldest)));
+  assert.equal(m.edges[ETH_ZAP].rowCount, 2);
+  assert.ok(m.rows.find((r) => r.id === pethRowId(oldest)).edgeIds.includes(ETH_ZAP));
+  // Read as shape 2, it would not: it has no ETH leg.
+  assert.ok(!pethMapRowEdges(oldest, CTX, 2).includes(ETH_ZAP));
+  // And a shape-2 row read later lights it through its leg.
+  const s2oldest = S2("map-38d7").rows.at(-1);
+  assert.ok(pethMapRowEdges(s2oldest, CTX, 2).includes(ETH_ZAP));
+});
+
+test("an older answer's zap to another token, merged later, draws to no missing box", () => {
+  const f = buildPethMapFill(S2("map-c513"), CTX);
+  const gone = fx("map-c513").rows.filter((r) => r.kind === "zap_out");
+  assert.equal(gone.length, 3);
+  const m = mergeFillRows(
+    f,
+    gone.map((r) => ({ id: pethRowId(r), edgeIds: pethMapRowEdges(r, CTX), at: Number(r.block_timestamp) })),
+    pethMapNewEdge(CTX, null),
+  );
+  const ids = new Set(POLARIS_MAP_LAYOUT.edges.map((e) => e.id));
+  for (const id of Object.keys(m.edges)) assert.ok(ids.has(id), id);
+  assert.deepEqual(Object.keys(m.edges).sort(), Object.keys(f.edges).sort());
+  const nodes = new Set(POLARIS_MAP_LAYOUT.nodes.map((n) => n.id));
+  for (const n of usedNodes(POLARIS_MAP_LAYOUT, m)) assert.ok(nodes.has(n), n);
 });

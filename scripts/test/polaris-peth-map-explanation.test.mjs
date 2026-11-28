@@ -94,10 +94,19 @@ const unknown = (name) => {
   delete d.place_counts;
   return buildPethMapFill(d, CTX);
 };
+/** The synthetic shape-2 answers (ui-jobs 881), each one's `_note` its rules. */
+const full2 = (name) => buildPethMapFill(fx(`${name}.shape2-synthetic`), CTX);
+const partial2 = (name) => {
+  const d = fx(`${name}.shape2-synthetic`);
+  d.total_rows = d.rows.length + 495;
+  return buildPethMapFill(d, CTX);
+};
 const CASES = ["map-38d7", "map-c513"].flatMap((n) => [
   [`${n}`, full(n)],
   [`${n} partial`, partial(n)],
   [`${n} unknown`, unknown(n)],
+  [`${n} shape 2`, full2(n)],
+  [`${n} shape 2 partial`, partial2(n)],
 ]);
 
 // ── Z1, by the check's rule (§2): a figure with its unit, a time or a span
@@ -331,7 +340,8 @@ test("0xc513: all seven steps, in order, and Now's one bullet", () => {
   assert.match(did[0], /^First, from 18 Aug 2026, 04:09 to 04:18, it paid 60 WETH through the zap router/);
   assert.match(did[1], /^The bonding curve charged 0\.3637\d+ pETH in fees\.$/);
   assert.match(did[2], /^At 04:10, it received 20\.75\d+ pETH from other addresses\.$/);
-  assert.equal(did[3], "From 04:14 to 04:20, it bought vpETH, USDp, GOLDp and POLAR through the zap router.");
+  // The zaps between WETH and USDp, GOLDp or POLAR are told nowhere (ui-jobs 881).
+  assert.equal(did[3], "At 04:20, it bought vpETH through the zap router.");
   assert.deepEqual(
     g[1].bullets.map((b) => text(b.parts)),
     [
@@ -379,11 +389,26 @@ test("arrows unknown and nothing in a mechanism: no Explanation tab, since the m
   assert.deepEqual(pethMapExplanation(fill, XC).tabs, []);
 });
 
-test("0xc513 partial: the other tokens' bullet names none and keeps its span", () => {
-  const x = pethMapExplanation(partial("map-c513"), XC);
-  const t = all(x).flatMap((g) => g.bullets.map((b) => text(b.parts)));
-  assert.ok(t.includes("From 04:14 to 04:20, it bought other tokens through the zap router."));
-  assert.ok(!tab(x, "explanation").some((g) => g.id === "more"), "all seven steps");
+test("no bullet names the zaps to other tokens, on either shape, read in full or in part", () => {
+  for (const fill of [full("map-c513"), partial("map-c513"), full2("map-c513"), partial2("map-c513")]) {
+    const x = pethMapExplanation(fill, XC);
+    const t = tab(x, "explanation").flatMap((g) => g.bullets.map((b) => text(b.parts)));
+    assert.ok(!t.some((b) => /other tokens|USDp|GOLDp|POLAR/.test(b)), t.join(" | "));
+    assert.ok(!tab(x, "explanation").some((g) => g.id === "more"), "no more-steps line");
+  }
+});
+
+test("0xc513 in shape 2: the drawer tells the same story as the older shape", () => {
+  const words = (fill) =>
+    tab(pethMapExplanation(fill, XC), "explanation").map((g) => g.bullets.map((b) => text(b.parts)));
+  assert.deepEqual(words(full2("map-c513")), words(full("map-c513")));
+  assert.deepEqual(words(full2("map-38d7")), words(full("map-38d7")));
+  const did = words(full2("map-c513"))[0];
+  assert.match(
+    did[0],
+    /^First, from 18 Aug 2026, 04:09 to 04:18, it paid 60 WETH through the zap router for pETH and fpETH\.$/,
+  );
+  assert.equal(did[3], "At 04:20, it bought vpETH through the zap router.");
 });
 
 /** A fill with ten steps, one a minute, each on its own arrow; `now` names
@@ -729,27 +754,18 @@ test('"Most recently" goes to no told step when a skipped one ended last', () =>
   );
 });
 
-test("the other tokens' step reads the router's arrow back where vpETH came in, and the link de-dups it", () => {
-  const zapHolder = pmEdge(PM.zap, MAP_HOLDER);
-  const ethZap = pmEdge(PM.eth, PM.zap);
-  const zapOther = pmEdge(PM.zap, PM.other);
-  const f = tenSteps();
-  f.edges[ethZap] = { ...f.edges[pmEdge(PM.outside, MAP_HOLDER)], amounts: [one("WETH")], receipt: R("ethzap") };
-  f.edges[zapHolder] = { ...f.edges[ethZap], amounts: [one("pETH"), one("vpETH")], receipt: R("zapholder") };
-  f.edges[zapOther] = { ...f.edges[ethZap], amounts: [one("USDp")], receipt: R("zapother") };
-  delete f.edges[pmEdge(PM.outside, MAP_HOLDER)];
-  f.rows = [
-    { id: "0x0", edgeIds: [ethZap, zapHolder], at: t0 },
-    { id: "0xu", edgeIds: [zapOther], at: t0 + 330 },
-    { id: "0xv", edgeIds: [zapHolder], at: t0 + 335 },
-    ...f.rows.slice(1),
-  ];
-  const g = tab(pethMapExplanation(f, XC), "explanation");
-  const link = g.find((x) => x.id === "more").lead.find((p) => typeof p === "object" && "link" in p);
-  // The other tokens' step is skipped: its own arrow is the one to the other
-  // tokens; the router's arrow back is the told buy's too, so it is left out.
-  assert.ok(link.edges.includes(zapOther), link.edges.join(","));
-  assert.ok(!link.edges.includes(zapHolder) && !link.edges.includes(ethZap), link.edges.join(","));
+test("an arrow the layout no longer has (the other tokens' box) draws no step and breaks nothing", () => {
+  const { mergeFillRows } = TYPES;
+  const gone = "polaris:zap->polaris:other";
+  const base = fillOf({ edges: Object.fromEntries([on(MAP_HOLDER, PM.cdp, 0)]) });
+  const m = mergeFillRows(base, [{ id: "0xu", edgeIds: [gone], at: t0 + 60 }], () => ({
+    timelineHref: "",
+    receipt: R("new"),
+  }));
+  const x = pethMapExplanation(m, XC);
+  const t = all(x).flatMap((g) => g.bullets.map((b) => text(b.parts)));
+  assert.equal(story(x).length, 1, t.join(" | "));
+  assert.ok(!t.some((b) => /other tokens/.test(b)), t.join(" | "));
 });
 
 test("the in-place helpers: the filter's arrows, the landing's clear, the plain click", () => {
@@ -777,26 +793,23 @@ test("the in-place helpers: the filter's arrows, the landing's clear, the plain 
 });
 
 test("a skipped vpETH zap with no ETH zap links the router's arrow back", () => {
-  // No ETH → zap arrow: the router's arrow back is the other tokens' step's
-  // alone, so the link to the skipped step carries it with the other tokens' arrow.
+  // No ETH → zap arrow: the router's arrow back is the vpETH step's alone, so
+  // the link to the skipped step carries it.
   const zapHolder = pmEdge(PM.zap, MAP_HOLDER);
-  const zapOther = pmEdge(PM.zap, PM.other);
   const f = tenSteps();
   f.edges[zapHolder] = { ...f.edges[pmEdge(PM.outside, MAP_HOLDER)], amounts: [one("vpETH")], receipt: R("zh") };
-  f.edges[zapOther] = { ...f.edges[zapHolder], amounts: [one("USDp")], receipt: R("zo") };
-  f.edges[zapHolder].first = f.edges[zapOther].first = { at: t0 + 330, id: "0xu" };
-  f.edges[zapHolder].last = f.edges[zapOther].last = { at: t0 + 335, id: "0xv" };
+  f.edges[zapHolder].first = { at: t0 + 330, id: "0xu" };
+  f.edges[zapHolder].last = { at: t0 + 335, id: "0xv" };
   f.rows = [
     ...f.rows,
-    { id: "0xu", edgeIds: [zapOther], at: t0 + 330 },
+    { id: "0xu", edgeIds: [zapHolder], at: t0 + 330 },
     { id: "0xv", edgeIds: [zapHolder], at: t0 + 335 },
   ];
   const g = tab(pethMapExplanation(f, XC), "explanation");
   const link = g.find((x) => x.id === "more").lead.find((p) => typeof p === "object" && "link" in p);
   assert.ok(
     !g.flatMap((x) => x.bullets.map((b) => text(b.parts))).some((t) => /bought/.test(t)),
-    "the other tokens' step is skipped",
+    "the vpETH step is skipped",
   );
-  assert.ok(link.edges.includes(zapOther), link.edges.join(","));
   assert.ok(link.edges.includes(zapHolder), link.edges.join(","));
 });

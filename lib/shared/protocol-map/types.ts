@@ -161,14 +161,14 @@ export function usedNodes(layout: MapLayout, fill: MapFill): Set<string> {
   return out;
 }
 
-/** The nodes a press may select: those with rows at them or a filled edge.
- *  A node used only through a "now" line is drawn as used, with its figures,
- *  and takes no selection, which would light no row. With the edges unknown,
- *  none. */
+/** The nodes a press may select: the ends of a filled edge, the boxes whose
+ *  selection lights a row (`hotSets`). A node used only through a "now" line,
+ *  or with rows counted at it and no filled edge (a read of the newest rows
+ *  only), is drawn as used and takes no selection, which would light no row.
+ *  With the edges unknown, none. */
 export function mapSelectableNodes(layout: MapLayout, fill: MapFill): Set<string> {
   const out = new Set<string>();
   if (fill.edgesUnknown) return out;
-  for (const [id, n] of Object.entries(fill.nodes)) if ((n.rowCount ?? 0) > 0) out.add(id);
   for (const e of layout.edges)
     if (fill.edges[e.id]) {
       out.add(e.from);
