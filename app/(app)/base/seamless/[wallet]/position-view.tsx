@@ -101,7 +101,7 @@ import { aaveV3LastBorrowRate } from "@/lib/aave-v3/last-borrow-rate";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, AaveV3PositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, AaveV3PositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 const POSITION_ROUTE = "/api/chain/seamless/position";
 const TIMELINE_ROUTE = "/api/chain/seamless/timeline";

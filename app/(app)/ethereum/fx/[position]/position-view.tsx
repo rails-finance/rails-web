@@ -67,7 +67,7 @@ import { fxPositionToMarkdown } from "@/lib/fx/position-to-markdown";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, FxPositionCard, LifetimeFlowsPanel, FxDriftPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, FxPositionCard, LifetimeFlowsPanel, FxDriftPanel and the timeline's cards), which hold the receipts scopes";
 
 interface FxPositionViewProps {
   /** The `<pool>-<id>` slug. Already parsed by the server route, which answered

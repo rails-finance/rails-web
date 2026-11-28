@@ -107,7 +107,7 @@ import { ProseExplainer } from "@/lib/shared/explainer-prose";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, AsymmetryPositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, AsymmetryPositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 // Redemption touches collapse into one expandable run row — the V2 trove
 // treatment via ChainTruthTimeline's runs seam; the spec is shared across the

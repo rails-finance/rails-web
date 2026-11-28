@@ -64,7 +64,7 @@ import {
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PolarisDepositCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PolarisDepositCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 /** The preset and "Mark pETH account links" (ui-jobs 872). */
 const POLARIS_POSITION_DISPLAY_ITEMS = [...CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM];

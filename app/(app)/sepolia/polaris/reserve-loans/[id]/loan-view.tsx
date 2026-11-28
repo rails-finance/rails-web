@@ -60,7 +60,7 @@ import {
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PolarisLoanCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PolarisLoanCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 const NO_FOCUS: never[] = [];
 

@@ -97,7 +97,7 @@ import { COMPOUND_V3_TERMS } from "@/lib/compound/product";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (CompoundPositionCard, DetailTopRow, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (CompoundPositionCard, DetailTopRow, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 /** Renders the single (market, wallet) position: the card, the live risk
  *  surfaces for that market (when its chain read landed), and the Lifetime

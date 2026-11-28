@@ -100,7 +100,7 @@ import { useBaseLendingCoverage } from "@/components/shared/base-lending-coverag
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MoonwellPositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MoonwellPositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 const POSITION_ROUTE = "/api/chain/moonwell-base/position";
 const TIMELINE_ROUTE = "/api/chain/moonwell-base/timeline";

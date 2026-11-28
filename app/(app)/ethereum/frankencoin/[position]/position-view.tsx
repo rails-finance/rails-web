@@ -84,7 +84,7 @@ import {
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, FrankencoinPositionCard, LifetimeFlowsPanel, FrankencoinChallengeCard, SectionSidebar and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, FrankencoinPositionCard, LifetimeFlowsPanel, FrankencoinChallengeCard, SectionSidebar and the timeline's cards), which hold the receipts scopes";
 
 interface FrankencoinPositionViewProps {
   /** The position's own contract address, normalised by the server route — a

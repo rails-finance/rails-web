@@ -43,7 +43,8 @@ import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
 // check:prov reads this (ui-jobs 874).
-const PROV_EXEMPT = "a page shell: DetailTopRow, LiquityEventTitle and LiquityEventCard hold the receipts scopes";
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow and LiquityEventCard, whose aside holds LiquityEventTitle), which hold the receipts scopes";
 
 export interface EventViewProps {
   collateralType: string;

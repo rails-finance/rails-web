@@ -79,7 +79,7 @@ import { summariseExternalActors, withOpeningActors } from "@/lib/shared/externa
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, DolomitePositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, DolomitePositionCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 /** How the account cells' receipts name a market's balance. */
 const LEDGER_WORDS: CTokenLedgerData["words"] = {

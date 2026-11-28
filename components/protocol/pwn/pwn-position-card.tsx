@@ -345,18 +345,22 @@ function costFootnote(v: PwnPositionView, cost: PwnLoanCost): ReactNode {
   );
 }
 
-/** The cost as a figure, traced to its terms (fixed) or to the contract's
- *  accrual sum (accruing). */
+/** The cost's receipt: its terms (fixed) or the contract's accrual sum
+ *  (accruing). The deadline-passed row quotes the same figure. */
+export function loanCostProv(v: PwnPositionView, cost: PwnLoanCost): Provenance {
+  const sym = v.credit!.symbol;
+  return cost.shape === "fixed"
+    ? v.repayAmount != null
+      ? positionRepayProv(sym, v.version)
+      : positionInterestProv(sym, v.version)
+    : positionAccruedProv(sym, v.version, cost.accrual!, cost.basis === "paid" ? "paid" : "at-deadline");
+}
+
+/** The cost as a figure, traced by loanCostProv. */
 function CostFigure({ v, cost }: { v: PwnPositionView; cost: PwnLoanCost }) {
   const c = v.credit!;
-  const prov =
-    cost.shape === "fixed"
-      ? v.repayAmount != null
-        ? positionRepayProv(c.symbol, v.version)
-        : positionInterestProv(c.symbol, v.version)
-      : positionAccruedProv(c.symbol, v.version, cost.accrual!, cost.basis === "paid" ? "paid" : "at-deadline");
   return (
-    <Prov info={prov}>
+    <Prov info={loanCostProv(v, cost)}>
       <FungibleAmount asset={c} value={cost.total} />
     </Prov>
   );
