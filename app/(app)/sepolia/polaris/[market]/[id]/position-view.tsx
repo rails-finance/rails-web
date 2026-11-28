@@ -72,6 +72,10 @@ import { usePolarisUiState } from "@/hooks/usePolarisUiState";
 import { polarisExplorer } from "@/lib/polaris/explorer";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: a date sits outside its cards, and no chain figure does; its chain figures render inside the cards and panels it composes (DetailTopRow, PolarisPositionCard, LifetimeFlowsPanel, SectionSidebar and the timeline's cards), which hold the receipts scopes";
+
 /** What the ETH/USD row is, and why it is in the menu. */
 const ETH_USD_LABEL = "ETH/USD: the protocol's medianiser";
 

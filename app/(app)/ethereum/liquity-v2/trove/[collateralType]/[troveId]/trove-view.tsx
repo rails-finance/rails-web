@@ -63,6 +63,10 @@ import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes through TroveBody, which hold the receipts scopes";
+
 export interface TroveViewProps {
   collateralType: string;
   troveId: string;

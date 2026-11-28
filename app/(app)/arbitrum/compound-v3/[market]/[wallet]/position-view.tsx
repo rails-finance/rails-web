@@ -8,6 +8,9 @@
 import { CompoundWalletView, type CompoundWalletViewProps } from "@/components/protocol/compound/compound-wallet-page";
 import { COMPOUND_ARBITRUM_PAGE } from "@/lib/compound-arbitrum/page-deployment";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT = "renders CompoundWalletView only; the cards inside it hold the receipts scopes";
+
 export default function CompoundArbitrumMarketView(props: CompoundWalletViewProps & { market: string }) {
   return <CompoundWalletView deployment={COMPOUND_ARBITRUM_PAGE} {...props} />;
 }

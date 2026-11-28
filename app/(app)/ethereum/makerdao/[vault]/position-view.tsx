@@ -93,6 +93,10 @@ import {
   type MakerVaultHistory,
 } from "@/lib/makerdao/vault-history";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MakerVaultCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+
 /** How many of a vault's blocks the page reads the ilk at: the rows' price,
  *  minimum ratio and minimum debt, for the cards. Past it a row reads its own
  *  block when opened. */

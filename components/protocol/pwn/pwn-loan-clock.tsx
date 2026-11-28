@@ -23,7 +23,8 @@ import { useMountedNow } from "@/hooks/useMountedNow";
 import { MountedAge } from "@/components/shared/mounted-age";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { SpineTipContext } from "@/components/shared/spine-column";
-import { Prov } from "@/components/shared/provenance";
+import { Prov, type Provenance } from "@/components/shared/provenance";
+import { formatNumber } from "@/lib/utils/format";
 import { PILL_META } from "@/lib/shared/ui-grammar";
 import { formatDate, formatDuration } from "@/lib/date";
 import { bookDueProv, bookPastDueProv, extendedDeadlineProv } from "@/lib/pwn/event-provenance";
@@ -150,10 +151,11 @@ export function PwnDeadlinePassedRow({
   dueKind: "expiration" | "duration" | null;
   loanId: string;
   version: string | null;
-  /** "50.205 USDC" — what the loan owed when the deadline passed. */
-  owed: string | null;
-  /** "PWN Bundle #29" — what stays in escrow. */
-  collateral: string;
+  /** What the loan owed when the deadline passed ("50.205 USDC"), with its receipt. */
+  owed: { amount: number; symbol: string; prov: Provenance } | null;
+  /** What stays in escrow, with its receipt: a fungible amount, or a token
+   *  named by its id ("PWN Bundle #29"); null when the terms name none. */
+  collateral: { amount: number; symbol: string; prov: Provenance } | { name: string; prov: Provenance } | null;
 }) {
   const now = useMountedNow();
   const prov = extended ? extendedDeadlineProv({ loanId, version }) : bookDueProv(dueKind);
@@ -182,12 +184,27 @@ export function PwnDeadlinePassedRow({
             The {extended ? "extended deadline" : "terms set the deadline"} at{" "}
             <span className="text-foreground">{utcMinuteText(deadline)}</span>. No repayment came before it, and the
             loan contract refuses one after it, so the loan defaulted at that minute
-            {owed ? <>, owing {owed}</> : null}.
+            {owed ? (
+              <>
+                , owing{" "}
+                <Prov info={owed.prov}>
+                  {formatNumber(owed.amount)} {owed.symbol}
+                </Prov>
+              </>
+            ) : null}
+            .
           </p>
           <p className="leading-relaxed">
             Nothing is written on chain when a deadline passes: this row is read from the terms and the clock, and no
-            transaction stands behind it. {collateral} stays in escrow until the lender claims it; the claim is the
-            loan&rsquo;s next event.
+            transaction stands behind it.{" "}
+            {collateral == null ? (
+              "The collateral"
+            ) : (
+              <Prov info={collateral.prov}>
+                {"name" in collateral ? collateral.name : `${formatNumber(collateral.amount)} ${collateral.symbol}`}
+              </Prov>
+            )}{" "}
+            stays in escrow until the lender claims it; the claim is the loan&rsquo;s next event.
           </p>
         </div>
       </NoteRowShell>
