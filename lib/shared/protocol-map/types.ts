@@ -107,6 +107,10 @@ export interface MapFillRow {
   at?: number | null;
   /** Read after the page's first read (`mergeFillRows` sets it). */
   later?: true;
+  /** The assets the row moved along each of its edges, by edge id: what a
+   *  protocol's words can name per row where the edges' amounts are not
+   *  summed (a partial read, or rows merged later). */
+  assets?: Record<string, string[]>;
 }
 
 /** Widens an edge's first and last to take in one row. Ties keep the end

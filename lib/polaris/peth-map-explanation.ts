@@ -269,12 +269,12 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[zapEth]) step([zapEth], [", it received ", ...amountParts(E[zapEth], "ETH"), " from the zap router."]);
     if (E[holderZap]) step([holderZap], [", it sold ", ...amountParts(E[holderZap]), " through the zap router."]);
 
-    // Zaps to vpETH: named, with no ETH figure. Their rows are the ones on
-    // the router's arrow back to this address with no ETH or token going in,
-    // read from the rows so a partial read, whose arrows carry no amounts,
-    // tells them too.
+    // Zaps to vpETH: named, with no ETH figure. Their rows are the ones whose
+    // vpETH came back on the router's arrow with no ETH or token going in,
+    // read from each row's assets so a partial read, whose arrows carry no
+    // amounts, tells them too.
     const vpRows = fill.rows.filter(
-      (r) => r.edgeIds.includes(zapHolder) && !r.edgeIds.some((id) => id === ethZap || id === holderZap),
+      (r) => r.assets?.[zapHolder]?.includes("vpETH") && !r.edgeIds.some((id) => id === ethZap || id === holderZap),
     );
     if (vpRows.length > 0) {
       let first: MapEdgeEnd | undefined;

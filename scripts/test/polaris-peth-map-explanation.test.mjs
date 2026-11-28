@@ -665,8 +665,8 @@ test("vpETH zap buys are told: alone, and beside pETH zaps", () => {
   const only = fillOf({
     edges: Object.fromEntries([span(zapHolder, "2026-08-18T10:00:00Z", "2026-08-18T10:05:00Z", [one("vpETH")])]),
     rows: [
-      { id: "0xa", edgeIds: [zapHolder], at: day("2026-08-18T10:00:00Z") },
-      { id: "0xb", edgeIds: [zapHolder], at: day("2026-08-18T10:05:00Z") },
+      { id: "0xa", edgeIds: [zapHolder], assets: { [zapHolder]: ["vpETH"] }, at: day("2026-08-18T10:00:00Z") },
+      { id: "0xb", edgeIds: [zapHolder], assets: { [zapHolder]: ["vpETH"] }, at: day("2026-08-18T10:05:00Z") },
     ],
   });
   assert.deepEqual(story(pethMapExplanation(only, XC)), [
@@ -680,7 +680,7 @@ test("vpETH zap buys are told: alone, and beside pETH zaps", () => {
     ]),
     rows: [
       { id: "0xa", edgeIds: [ethZap, zapHolder], at: day("2026-08-18T10:00:00Z") },
-      { id: "0xb", edgeIds: [zapHolder], at: day("2026-08-18T10:05:00Z") },
+      { id: "0xb", edgeIds: [zapHolder], assets: { [zapHolder]: ["vpETH"] }, at: day("2026-08-18T10:05:00Z") },
     ],
   });
   assert.deepEqual(story(pethMapExplanation(both, XC)), [
@@ -700,7 +700,7 @@ test("the more-steps link names only the skipped steps' own arrows", () => {
   delete f.edges[pmEdge(PM.outside, MAP_HOLDER)];
   f.rows = [
     { id: "0x0", edgeIds: [ethZap, zapHolder], at: t0 },
-    { id: "0xv", edgeIds: [zapHolder], at: t0 + 330 },
+    { id: "0xv", edgeIds: [zapHolder], assets: { [zapHolder]: ["vpETH"] }, at: t0 + 330 },
     ...f.rows.slice(1),
   ];
   const g = tab(pethMapExplanation(f, XC), "explanation");
@@ -813,8 +813,8 @@ test("a skipped vpETH zap with no ETH zap links the router's arrow back", () => 
   f.edges[zapHolder].last = { at: t0 + 335, id: "0xv" };
   f.rows = [
     ...f.rows,
-    { id: "0xu", edgeIds: [zapHolder], at: t0 + 330 },
-    { id: "0xv", edgeIds: [zapHolder], at: t0 + 335 },
+    { id: "0xu", edgeIds: [zapHolder], assets: { [zapHolder]: ["vpETH"] }, at: t0 + 330 },
+    { id: "0xv", edgeIds: [zapHolder], assets: { [zapHolder]: ["vpETH"] }, at: t0 + 335 },
   ];
   const g = tab(pethMapExplanation(f, XC), "explanation");
   const link = g.find((x) => x.id === "more").lead.find((p) => typeof p === "object" && "link" in p);
@@ -823,4 +823,44 @@ test("a skipped vpETH zap with no ETH zap links the router's arrow back", () => 
     "the vpETH step is skipped",
   );
   assert.ok(link.edges.includes(zapHolder), link.edges.join(","));
+});
+
+test("a zap → holder row with no vpETH (a USDp → pETH zap) is no vpETH step, on either shape", () => {
+  // A made-up USDp → pETH zap: on shape 2 its USDp paid is a swap leg; on
+  // the older shape the row has only its pETH line. Either way pETH comes
+  // back on the router's arrow with no ETH or token going in.
+  const base = fx("legs-881").rows.zapBuy;
+  const usdp = "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6";
+  const leg = base.lines.find((l) => l.effect === "eth_leg");
+  const row = (shape) => ({
+    ...base,
+    tx_hash: `0x${"d".repeat(64)}`,
+    block_timestamp: String(Date.parse("2026-08-18T05:00:00Z") / 1000),
+    eth_in_raw: "0",
+    curve_fee_raw: "0",
+    zap: { ...base.zap, token_in: usdp },
+    lines: [
+      base.lines[0],
+      ...(shape === 2 ? [{ ...leg, effect: "swap_leg", token: usdp, amount_raw: "5000000000000000000000" }] : []),
+    ],
+  });
+  for (const [name, shape] of [
+    ["map-c513", undefined],
+    ["map-c513.shape2-synthetic", 2],
+  ]) {
+    // Without the c513 vpETH zap, the USDp zap alone: no vpETH step.
+    const d = fx(name);
+    d.rows = [...d.rows.filter((r) => !r.tx_hash.startsWith("0x27f53feb")), row(shape)];
+    for (const total of [d.rows.length, d.rows.length + 495]) {
+      const t = story(pethMapExplanation(buildPethMapFill({ ...d, total_rows: total }, CTX), XC));
+      assert.ok(!t.some((b) => /vpETH through the zap/.test(b)), `${name} ${total}: ${t.join(" | ")}`);
+    }
+    // With it, the vpETH zap is told at its own time, full and partial.
+    const e = fx(name);
+    e.rows = [...e.rows, row(shape)];
+    for (const total of [e.rows.length, e.rows.length + 495]) {
+      const t = story(pethMapExplanation(buildPethMapFill({ ...e, total_rows: total }, CTX), XC));
+      assert.ok(t.includes("At 04:20, it bought vpETH through the zap router."), `${name} ${total}: ${t.join(" | ")}`);
+    }
+  }
 });

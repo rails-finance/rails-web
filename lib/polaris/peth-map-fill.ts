@@ -41,7 +41,7 @@
 // (`pethMapRowEdges`'s `shape`).
 
 import type { PethLedgerLine, PethLedgerRow, PethPlace, PolarisPethResponse } from "../sources/api/polaris-peth";
-import type { MapAmount, MapFill, MapLine, MapReceipt } from "../shared/protocol-map/types";
+import type { MapAmount, MapFill, MapFillRow, MapLine, MapReceipt } from "../shared/protocol-map/types";
 import { MAP_HOLDER, spanWith } from "../shared/protocol-map/types";
 import { pethIsPrimaryLine, pethIsZapLeg } from "./peth-ledger";
 import { PM, PM_NODE_OF_PLACE, POLARIS_LOAN_ONE, POLARIS_MAP_LAYOUT, pmEdge } from "./peth-map-layout";
@@ -173,9 +173,9 @@ function ethGroup(groups: PethMapPlaceLines[]): number {
   return groups.findIndex((g) => PM_NODE_OF_PLACE[g.kind] != null);
 }
 
-/** Whether a row trades pETH or fpETH: a primary line in either. The ledger's
- *  ETH figures count only these (lib/polaris/peth-ledger.ts). Read only where
- *  the server marks no ETH leg `counts_eth`. */
+/** Whether a row trades pETH or fpETH: a primary line in either. Where the
+ *  server marks no leg `counts_eth`, every ETH leg of a row whose primary line
+ *  moves pETH or fpETH counts (lib/polaris/peth-ledger.ts). */
 function tradesPethOrFpeth(row: PethLedgerRow, ctx: PethMapContext): boolean {
   const own = new Set(["peth", "fpeth", ctx.peth.address.toLowerCase(), ctx.fpeth.address.toLowerCase()]);
   return row.lines.some((l) => pethIsPrimaryLine(row, l) && own.has(l.token.toLowerCase()));
@@ -293,6 +293,21 @@ export function pethMapRowEdges(row: PethLedgerRow, ctx: PethMapContext, shape?:
   return [...new Set(rowFlows(row, ctx, shape).map((f) => f.edgeId))];
 }
 
+/** A row as the fill lists it: its edges, its time, and the assets it moved
+ *  along each edge, for rows the page reads after the first read too. */
+export function pethMapFillRow(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): MapFillRow {
+  return fillRowOf(row, rowFlows(row, ctx, shape));
+}
+
+function fillRowOf(row: PethLedgerRow, flows: Flow[]): MapFillRow {
+  const assets: Record<string, string[]> = {};
+  for (const f of flows) {
+    const xs = (assets[f.edgeId] ??= []);
+    if (f.token && f.raw != null && !xs.includes(f.token.symbol)) xs.push(f.token.symbol);
+  }
+  return { id: row.tx_hash.toLowerCase(), edgeIds: Object.keys(assets), at: pethRowAt(row), assets };
+}
+
 /** Whether the server sends each row's place (ui-jobs 872): `place_counts`
  *  is present, or a row carries a `place` or `places` key. A served row with
  *  `place: null` is a plain transfer; an answer with neither key on any row
@@ -382,9 +397,9 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       // A row that draws nothing (an older answer's zap to another token)
       // counts at no box.
       if (flows.length > 0) for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + 1);
+      // Each row's arrows go to the browser only where the arrows are known.
+      fillRows.push(fillRowOf(r, flows));
     }
-    // Each row's arrows go to the browser only where the arrows are known.
-    if (known) fillRows.push({ id: r.tx_hash.toLowerCase(), edgeIds: [...used], at: pethRowAt(r) });
   }
 
   // With more rows than the page read, an arrow states the rows read on it

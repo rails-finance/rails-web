@@ -40,7 +40,7 @@ import {
   PolarisPethEventCard,
 } from "@/components/protocol/polaris/polaris-peth-event-card";
 import { PolarisPethMap } from "@/components/protocol/polaris/polaris-peth-map";
-import { buildPethMapFill, pethMapNewEdge, pethMapRowEdges, pethRowAt } from "@/lib/polaris/peth-map-fill";
+import { buildPethMapFill, pethMapFillRow, pethMapNewEdge } from "@/lib/polaris/peth-map-fill";
 import { pethMapContext } from "@/lib/polaris/peth-map-context";
 import { POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import {
@@ -320,11 +320,7 @@ export default function PethView({
     if (!baseFill || older.length === 0 || baseFill.edgesUnknown) return baseFill;
     return mergeFillRows(
       baseFill,
-      older.map((r) => ({
-        id: pethRowId(r),
-        edgeIds: pethMapRowEdges(r, mapCtx, shapeById.get(pethRowId(r))),
-        at: pethRowAt(r),
-      })),
+      older.map((r) => pethMapFillRow(r, mapCtx, shapeById.get(pethRowId(r)))),
       pethMapNewEdge(mapCtx, data?.ledger?.scanned_to_block ?? null),
     );
   }, [baseFill, older, mapCtx, data, shapeById]);

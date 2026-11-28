@@ -25,7 +25,7 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
-const { buildPethMapFill, pethMapNewEdge, pethMapPlaces, pethMapRowEdges } = await import(
+const { buildPethMapFill, pethMapFillRow, pethMapNewEdge, pethMapPlaces, pethMapRowEdges } = await import(
   "../../lib/polaris/peth-map-fill.ts"
 );
 const { POLARIS_MAP_LAYOUT, POLARIS_POOL_NAME, PM, pmEdge } = await import("../../lib/polaris/peth-map-layout.ts");
@@ -624,7 +624,7 @@ test("shape 2: the ETH → zap arrow is the ledger's ETH in, summed and row by r
   assert.equal(rowsOn(buildPethMapFill(S2("map-c513"), CTX), PM.eth, PM.zap), 2);
 });
 
-test("shape 2: the arrow reads the ETH legs, not row.zap or the row's ETH figures", () => {
+test("shape 2: the arrow reads the counted legs, not row.zap", () => {
   const d = S2("map-38d7");
   // row.zap says 999 of another token; the leg and the row's ETH in say 20 WETH.
   const r = d.rows.find((x) => x.tx_hash.startsWith("0x8e21f0c5"));
@@ -733,7 +733,7 @@ test("merged older rows read by their own answer's shape", () => {
     new URL("../../app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(view, /pethMapRowEdges\(r, mapCtx, shapeById\.get\(pethRowId\(r\)\)\)/);
+  assert.match(view, /pethMapFillRow\(r, mapCtx, shapeById\.get\(pethRowId\(r\)\)\)/);
   // And a shape-2 row read later lights it through its leg.
   const s2oldest = S2("map-38d7").rows.at(-1);
   assert.ok(pethMapRowEdges(s2oldest, CTX, 2).includes(ETH_ZAP));
@@ -775,7 +775,7 @@ test("shape 2: the ETH → zap arrow counts the legs the server marks counts_eth
   assert.deepEqual(arrow(mixed(true)), { WETH: buy.eth_in_raw });
   assert.equal(buy.eth_in_raw, "50000000000000000000");
   // A server that marks no leg: every leg of a row trading pETH, the 60 WETH
-  // the fill's header names as the edge case.
+  // of the fill header's edge case.
   assert.deepEqual(arrow(mixed(false)), { WETH: "60000000000000000000" });
   // A leg marked false alone draws no ETH arrow, and lends its row no ETH figures.
   const vp = d.rows.find((r) => r.tx_hash.startsWith("0x27f53feb"));
@@ -830,4 +830,26 @@ test("shape 2: a zap and a direct curve buy in one row: the counted leg on the z
   assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: E(1) });
   assert.deepEqual(sums(f, MAP_HOLDER, PM.curve), { WETH: E(2) });
   assert.equal(add(sums(f, PM.eth, PM.zap).WETH, sums(f, MAP_HOLDER, PM.curve).WETH), row.eth_in_raw);
+});
+
+test("each fill row names the assets it moved along each edge, and merged rows keep them", () => {
+  for (const name of ["map-c513", "map-c513.shape2-synthetic"]) {
+    const d = fx(name);
+    const f = buildPethMapFill(d, CTX);
+    const zh = pmEdge(PM.zap, MAP_HOLDER);
+    const vp = f.rows.find((r) => r.id.startsWith("0x27f53feb"));
+    assert.deepEqual(vp.assets[zh], ["vpETH"], name);
+    assert.deepEqual(Object.keys(vp.assets).sort(), [...vp.edgeIds].sort(), name);
+    // The same row read later keeps its assets through mergeFillRows.
+    const row = d.rows.find((r) => r.tx_hash.startsWith("0x27f53feb"));
+    const rest = { ...d, rows: d.rows.filter((r) => r !== row) };
+    const m = mergeFillRows(
+      buildPethMapFill(rest, CTX),
+      [pethMapFillRow(row, CTX, d.shape)],
+      pethMapNewEdge(CTX, null),
+    );
+    const later = m.rows.find((r) => r.id === pethRowId(row));
+    assert.equal(later.later, true);
+    assert.deepEqual(later.assets[zh], ["vpETH"], name);
+  }
 });
