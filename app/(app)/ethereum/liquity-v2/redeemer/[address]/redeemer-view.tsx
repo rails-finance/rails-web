@@ -55,6 +55,10 @@ import {
   type LiquityV2RedemptionRow,
 } from "@/lib/sources/api/liquity-v2-redeemer";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, LiquityV2RedeemerCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 export default function RedeemerView({
   address,
   initial,

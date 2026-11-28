@@ -82,6 +82,10 @@ import { llamalendOraclePriceProv } from "@/lib/llamalend/live-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { shownUsd } from "@/lib/shared/shown-usd";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, LlamalendPositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 interface LlamalendPositionViewProps {
   /** The market's own Controller, normalised by the server route — anything
    *  that is not an address answered 404 before this component existed. */

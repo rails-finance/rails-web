@@ -988,7 +988,10 @@ function noProseIn(file, home) {
   const lines = stripComments(read(file)).split("\n");
   lines.forEach((line, i) => {
     if (
-      /^\s*(import|export \* from)\b|\bthrow new Error\(|\bconsole\.|"use client"|\b(className|rel|target)=/.test(line)
+      // PROV_EXEMPT is the reason check:prov reads (scripts/check-prov-scope.mjs), never shown.
+      /^\s*(import|export \* from)\b|\bthrow new Error\(|\bconsole\.|"use client"|\b(className|rel|target)=|\bconst PROV_EXEMPT = /.test(
+        line,
+      )
     )
       return;
     for (const m of line.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) {

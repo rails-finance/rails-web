@@ -56,6 +56,10 @@ import {
   type LiquityV1DepositTimelineResponse,
 } from "@/lib/sources/api/liquity-v1-sp";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, LiquityV1DepositCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 export default function DepositView({
   depositor,
   initial,

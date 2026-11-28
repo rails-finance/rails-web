@@ -78,6 +78,10 @@ import { protocolPriceProv } from "@/lib/liquity-v1/position-provenance";
 import { serverReadOf } from "@/lib/shared/server-head-read";
 import { eventPriceProv } from "@/lib/liquity-v1/event-provenance";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, LiquityV1PositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 interface LiquityV1TroveViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
    *  anything else with a 404 before this component existed. */

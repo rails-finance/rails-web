@@ -76,6 +76,10 @@ import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, FluidPositionCard, LifetimeFlowsPanel and ChainTruthTower), which hold the receipts scopes";
+
 /** Thread the chain lane's pool names into the event contexts. Names only —
  *  the quantities stay shares, and an API-served symbol is never overridden.
  *  Shared by the page's own events and the CSV's whole-history fetch. */

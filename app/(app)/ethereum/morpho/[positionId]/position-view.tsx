@@ -73,6 +73,10 @@ import {
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { MorphoNeighboursProvider } from "@/lib/morpho/timeline-neighbours";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MorphoPositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 interface MorphoPositionViewProps {
   /** `<marketId>-<user>`, as it appears in the URL. */
   positionId: string;

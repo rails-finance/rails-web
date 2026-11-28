@@ -4,6 +4,9 @@ import { AaveV4SpokePage } from "@/lib/aave-v4/product";
 import { v4Deployment } from "@/lib/aave-v4/markets";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT = "renders AaveV4SpokePage only; the cards inside it hold the receipts scopes";
+
 export function AaveV4SpokeView({ chain, slug }: { chain: string; slug: string }) {
   return (
     <>

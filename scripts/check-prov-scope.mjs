@@ -1,5 +1,5 @@
 /**
- * Static gate: every components/**\/*-view*.tsx must be able to self-report
+ * Static gate: every components/**\/*-view*.tsx and app/**\/*-view*.tsx must be able to self-report
  * its own provenance. `<Prov>` outside a `<ProvReceiptsScope>` renders its
  * children verbatim and registers nothing, and the dev tripwire only sweeps
  * between a scope's bookends — so an unscoped market/system view can never
@@ -20,7 +20,9 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const COMPONENTS_DIR = path.join(ROOT, "components");
+// app/** holds each page's client view (ui-jobs 874): most are page shells that
+// compose scoped cards, and declare PROV_EXEMPT naming them.
+const VIEW_DIRS = ["components", "app"].map((d) => path.join(ROOT, d));
 
 // Views still unscoped after the market-surface provenance rollout. Each entry
 // names the reason it isn't scoped yet, not a TODO to silence the gate — remove
@@ -53,12 +55,16 @@ const check = (name, cond, detail = "") => {
   if (!cond) failures++;
 };
 
-const files = findViewFiles(COMPONENTS_DIR);
+const files = VIEW_DIRS.flatMap(findViewFiles).sort();
 
 // A glob that matches nothing is not a green result — it means the check
 // ran over an empty set and every downstream `.every()`-style assertion
 // would have been vacuously true. Fail loudly instead of passing quietly.
-check("components/**/*-view*.tsx glob matched at least one file", files.length > 0, `matched ${files.length}`);
+for (const dir of VIEW_DIRS) {
+  const rel = path.relative(ROOT, dir);
+  const n = files.filter((f) => f.startsWith(dir + path.sep)).length;
+  check(`${rel}/**/*-view*.tsx glob matched at least one file`, n > 0, `matched ${n}`);
+}
 
 for (const file of files) {
   const rel = path.relative(ROOT, file);

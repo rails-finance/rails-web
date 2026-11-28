@@ -99,6 +99,10 @@ import { SweepInFlight } from "@/components/shared/sweep-in-flight";
 import { getProtocolContract } from "@/lib/shared/known-infrastructure";
 import { aaveV3LastBorrowRate } from "@/lib/aave-v3/last-borrow-rate";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, AaveV3PositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 const POSITION_ROUTE = "/api/chain/seamless/position";
 const TIMELINE_ROUTE = "/api/chain/seamless/timeline";
 /** The price chart's health view: the Seamless position-state route, and

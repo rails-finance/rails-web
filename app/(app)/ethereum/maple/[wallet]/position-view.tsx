@@ -84,6 +84,10 @@ import type { PositionCardExports } from "@/components/shared/position-card";
 import { maplePositionToMarkdown } from "@/lib/maple/position-to-markdown";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (MapleCustodyCard, DetailTopRow, MaplePositionCard, MaplePoolStatsBand, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 interface MaplePositionViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
    *  anything else with a 404 before this component existed. */

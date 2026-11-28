@@ -79,6 +79,10 @@ import { externalActor, summariseExternalActors, withOpeningActors } from "@/lib
 import { liquidationStories } from "@/lib/shared/ctoken-liquidation-story";
 import { balancePeaks, withBalancePeaks } from "@/lib/shared/ctoken-peaks";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, CompoundV2PositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 interface CompoundV2PositionViewProps {
   /** Already lower-cased and address-shaped — the server route rejected
    *  anything else with a 404 before this component existed. */

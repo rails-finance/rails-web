@@ -55,6 +55,10 @@ import {
   type LiquityV1StakeTimelineResponse,
 } from "@/lib/sources/api/liquity-v1-staking";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, LiquityV1StakeCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 export default function StakeView({
   staker,
   initial,

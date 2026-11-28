@@ -98,6 +98,10 @@ import { isMoonwellEvent, type BaseActivityEvent } from "@/lib/shared/types/even
 import { SweepInFlight } from "@/components/shared/sweep-in-flight";
 import { useBaseLendingCoverage } from "@/components/shared/base-lending-coverage-banner";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MoonwellPositionCard, LifetimeFlowsPanel and ChainTruthTimeline), which hold the receipts scopes";
+
 const POSITION_ROUTE = "/api/chain/moonwell-base/position";
 const TIMELINE_ROUTE = "/api/chain/moonwell-base/timeline";
 const FOLDER_ROUTE = "/api/chain/moonwell-base/timeline/folder";
