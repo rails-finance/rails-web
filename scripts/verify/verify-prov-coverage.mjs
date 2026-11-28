@@ -3,25 +3,31 @@
 // coverage tripwire (components/shared/prov-coverage-tripwire.tsx, mounted by
 // <ProvReceiptsScope> in components/shared/provenance.tsx) found there: every
 // element it stamped `data-prov-uncovered`, and every `[prov-coverage]`
-// console warning. Each page is one check, and it fails if either is
-// non-empty; the detail names the figure's text, where it sits, and the
-// warning (ui-jobs 874: figure-level coverage comes from this sweep, while
-// check:prov stays the file-level gate).
+// console warning. Each page is one check. It fails if either is non-empty,
+// and the detail names the figure's text, where it sits, and the warning. It
+// also fails when its scopes hold no traced figure: an error state or an
+// empty card gives the tripwire nothing to judge (ui-jobs 874: figure-level
+// coverage comes from this sweep, while check:prov stays the file-level gate).
 //
-// DEV ONLY. The tripwire renders only when NODE_ENV !== "production", so a
-// production build has no bookends (`[data-prov-tripwire]`) and nothing to
-// read. Each page first looks for the bookends. When no page has them, every
-// check reports SKIP and the run prints an INCOMPLETE line and exits 2, which
-// run-all reads as SKIP (lib/run-outcome.mjs). When the bookends are on some
-// pages but missing from one, that page FAILs: on a dev server, a page in this
-// list without a scope has lost its scope or failed to draw its cards.
+// DEV ONLY. The tripwire renders only when NODE_ENV !== "production", and so
+// does <Prov>'s `data-prov-covered` stamp. When no page has either and React
+// runs its production build, every check reports SKIP and the run prints an
+// INCOMPLETE line and exits 2, which run-all reads as SKIP
+// (lib/run-outcome.mjs). A page with traced figures but no bookends
+// (`[data-prov-tripwire]`) is dev with the tripwire lost, and FAILs. Once any
+// page shows it is dev (bookends, a traced figure or React's development
+// build), a page with neither FAILs too.
 //
-// WARM-UP. Each page is loaded once and discarded before the load that is
+// THE READ. Each page is loaded once and discarded before the load that is
 // read: a cold `next dev` serves a truncated first response (rails-ops
 // reference/verifier-known-faults.md, "Load and environment"), which would
-// read as figures missing their <Prov>.
+// read as figures missing their <Prov>. The read load waits for React to
+// hydrate the bookends, then for the DOM to go quiet for longer than the
+// tripwire's 400 ms debounce, so its last sweep has run. Covered figures are
+// counted between bookend pairs only: a `bounds={false}` scope
+// (wallet-heading, section-sidebar) is never swept.
 //
-// The pages, each a fixture another verifier already reads, follow.
+// The pages below are each a fixture another verifier reads.
 //   liquity-v2 trove WETH/2977…   the shared PositionCard scope on a Liquity V2 trove (verify-event-share)
 //   aave-v3 0xc593…               the shared PositionCard scope on an Aave-family account (verify-event-share, verify-card-tabs)
 //   compound-v3 usdc/0xd51c…      the PositionCard scope on a Comet account (verify-event-share)
@@ -37,17 +43,25 @@
 //   maple 0xd2f8…                 the Maple pool position (verify-event-share)
 //   fx wsteth-249                 the f(x) position with its drift panel's scope (verify-event-share)
 //   polaris usdp/166              the Polaris position page (verify-event-share)
-//   pETH 0x38d7…                  the pETH account, whose map and places draw their own scopes (fixture map-38d7.json)
-//   pETH 0xc513…                  the second test wallet's pETH account (fixture map-c513.json)
+//   pETH 0x38d7…                  the pETH account, whose map and places draw their own scopes (saved answer: scripts/fixtures/polaris-peth/map-38d7.json)
+//   pETH 0xc513…                  the second test wallet's pETH account (saved answer: map-c513.json)
+//
+// run-all runs it in three parts (SPLIT in run-all.mjs, by ONLY). Its full
+// timing is first measured on the daily pass; the two pETH pages, both loads
+// each, took 4 s on a local fixture run with the routes compiled (28 Nov 2026).
 //
 // Usage (a dev server; run-all starts `next dev` and passes BASE):
 //   BASE=http://localhost:3000 node scripts/verify/verify-prov-coverage.mjs
-//   ONLY=peth node …                 (substring filter on the path; run-all passes FIXTURES= as ONLY)
-//   LOCAL_ONLY=1 node …              (the browser aborts every request off BASE's host and every
-//                                     /api/ request: a run on saved fixtures that reads nothing live)
+//   ONLY=peth node …     (substring filter on the path; run-all passes FIXTURES= and its SPLIT parts as ONLY)
+//   LOCAL_ONLY=1 node …  (the browser aborts its own requests off BASE's host and to /api/. The
+//                         server's SSR reads still go out; for a run on saved answers, start the
+//                         dev server with MAP_FIXTURE_DIR=<dir> holding <address>.json copies of
+//                         the pETH fixtures (lib/polaris/peth-dev-cache.ts) and no RAILS_API_URL.
+//                         Aborting /api/ narrows the sweep to what the server rendered: a section
+//                         the browser loads itself is not drawn, so it is not read. Each PASS says so.)
 //
 // To see it fail, take the <Prov> off one figure inside a scope (for example
-// a figure in components/protocol/polaris/polaris-peth-places.tsx) and re-run
+// `Figure` in components/protocol/polaris/polaris-peth-places.tsx) and re-run
 // with ONLY=peth: that page FAILs and names the figure.
 
 import { chromium } from "playwright";
@@ -77,11 +91,12 @@ const PAGES = process.env.ONLY
   ? ALL_PAGES.filter((p) => process.env.ONLY.split(",").some((s) => p.includes(s.trim())))
   : ALL_PAGES;
 
-// The tripwire sweeps 400 ms after the last DOM mutation; lazy sections mount
-// after the load settles. This is how long the read waits after networkidle.
-const SETTLE_MS = 2500;
+const LOAD_MS = 45_000; // per load; 17 pages × 2 loads stay inside run-all's cap in three parts
+const HYDRATE_MS = 20_000; // for React to reach the bookends
+const QUIET_MS = 1_000; // no DOM change for this long: past the tripwire's 400 ms debounce
+const SETTLE_CAP_MS = 20_000; // a page that never goes quiet is read at this point
 
-const results = []; // { page, verdict: "PASS" | "FAIL" | "SKIP", detail }
+const results = []; // { page, verdict: "PASS" | "FAIL" | "SKIP", detail, dev }
 const b = await chromium.launch();
 const ctx = await b.newContext({ viewport: { width: 1440, height: 1000 } });
 if (LOCAL_ONLY) {
@@ -94,15 +109,71 @@ if (LOCAL_ONLY) {
 }
 const page = await ctx.newPage();
 
-let warnings = [];
+// Each console warning is tagged with the load whose document was committed
+// when it arrived, so a late warning from the warm-up never counts.
+let pendingLoad = 0;
+let currentLoad = 0;
+page.on("framenavigated", (f) => {
+  if (f === page.mainFrame()) currentLoad = pendingLoad;
+});
+const warnings = [];
 page.on("console", (m) => {
   const t = m.text();
-  if (t.includes("[prov-coverage]")) warnings.push(t.replace(/\s+/g, " ").slice(0, 300));
+  if (t.includes("[prov-coverage]")) warnings.push({ load: currentLoad, text: t.replace(/\s+/g, " ").slice(0, 300) });
 });
 
-/** Where a stamped element sits: its tag and the nearest data-* hooks above it. */
-const describeUncovered = () =>
-  [...document.querySelectorAll("[data-prov-uncovered]")].map((el) => {
+/** Waits for the bookends to hydrate, then for a quiet DOM. Returns whether it went quiet. */
+const settle = ({ quietMs, capMs, hydrateMs }) =>
+  new Promise((resolve) => {
+    const t0 = performance.now();
+    const hydrated = () =>
+      [...document.querySelectorAll("[data-prov-tripwire]")].some((el) =>
+        Object.keys(el).some((k) => k.startsWith("__reactFiber")),
+      );
+    const waitHydrate = () => {
+      if (hydrated() || performance.now() - t0 > hydrateMs || !document.querySelector("[data-prov-tripwire]"))
+        return waitQuiet();
+      setTimeout(waitHydrate, 100);
+    };
+    const waitQuiet = () => {
+      const t1 = performance.now();
+      let last = t1;
+      // The same mutations the tripwire observes; its own attribute stamps are not among them.
+      const obs = new MutationObserver(() => (last = performance.now()));
+      obs.observe(document.body, { childList: true, subtree: true, characterData: true });
+      const tick = () => {
+        const now = performance.now();
+        if (now - last >= quietMs) return (obs.disconnect(), resolve(true));
+        if (now - t1 >= capMs) return (obs.disconnect(), resolve(false));
+        setTimeout(tick, 100);
+      };
+      tick();
+    };
+    waitHydrate();
+  });
+
+/** What the read needs: bookend pairs, figures traced between them, traced figures page-wide, and the stamps. */
+const readPage = () => {
+  const ends = new Set();
+  const inScopes = new Set();
+  let pairs = 0;
+  for (const start of document.querySelectorAll("[data-prov-tripwire]")) {
+    if (ends.has(start)) continue;
+    let sib = start.nextElementSibling;
+    const between = [];
+    while (sib && !sib.hasAttribute("data-prov-tripwire")) {
+      between.push(sib);
+      sib = sib.nextElementSibling;
+    }
+    if (!sib) continue;
+    ends.add(sib);
+    pairs++;
+    for (const el of between) {
+      if (el.matches("[data-prov-covered]")) inScopes.add(el);
+      for (const c of el.querySelectorAll("[data-prov-covered]")) inScopes.add(c);
+    }
+  }
+  const uncovered = [...document.querySelectorAll("[data-prov-uncovered]")].map((el) => {
     const hooks = [];
     for (let n = el; n && hooks.length < 3; n = n.parentElement) {
       const a = [...n.attributes].find(
@@ -113,18 +184,34 @@ const describeUncovered = () =>
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
     return `"${text}" <${el.tagName.toLowerCase()}> in ${hooks.reverse().join(" ") || "(no data-* hook above it)"}`;
   });
+  return {
+    pairs,
+    covered: inScopes.size,
+    coveredAnywhere: document.querySelectorAll("[data-prov-covered]").length,
+    // React's development build gives every fiber a `_debugOwner` field; the
+    // production build has none. That marks a dev server on a page that drew
+    // no <Prov> at all.
+    reactDev: [...document.querySelectorAll("body *")].slice(0, 200).some((el) => {
+      const k = Object.keys(el).find((x) => x.startsWith("__reactFiber"));
+      return k ? "_debugOwner" in el[k] : false;
+    }),
+    uncovered,
+  };
+};
 
+const started = Date.now();
 for (const p of PAGES) {
   // Warm-up load, discarded.
+  pendingLoad++;
   try {
-    await page.goto(BASE + p, { waitUntil: "load", timeout: 120_000 });
+    await page.goto(BASE + p, { waitUntil: "domcontentloaded", timeout: LOAD_MS });
   } catch {
     /* the read below reports whatever this load hit */
   }
-  warnings = [];
+  const readLoad = ++pendingLoad;
   let r;
   try {
-    r = await page.goto(BASE + p, { waitUntil: "networkidle", timeout: 120_000 });
+    r = await page.goto(BASE + p, { waitUntil: "domcontentloaded", timeout: LOAD_MS });
   } catch (e) {
     results.push({ page: p, verdict: "FAIL", detail: `did not load: ${String(e.message ?? e).split("\n")[0]}` });
     continue;
@@ -133,39 +220,49 @@ for (const p of PAGES) {
     results.push({ page: p, verdict: "FAIL", detail: `did not load: ${r ? `HTTP ${r.status()}` : "no response"}` });
     continue;
   }
-  await page.waitForTimeout(SETTLE_MS);
-  const bookends = await page.locator("[data-prov-tripwire]").count();
-  if (bookends === 0) {
-    results.push({ page: p, verdict: "SKIP", detail: "no tripwire bookends on the page" });
-    continue;
-  }
-  const uncovered = await page.evaluate(describeUncovered);
-  if (uncovered.length || warnings.length) {
+  const quiet = await page.evaluate(settle, { quietMs: QUIET_MS, capMs: SETTLE_CAP_MS, hydrateMs: HYDRATE_MS });
+  const { pairs, covered, coveredAnywhere, reactDev, uncovered } = await page.evaluate(readPage);
+  const warned = warnings.filter((w) => w.load === readLoad).map((w) => w.text);
+  const dev = pairs > 0 || coveredAnywhere > 0 || reactDev;
+  const note = quiet ? "" : ` (the DOM was still changing after ${SETTLE_CAP_MS / 1000} s; read then)`;
+  if (pairs === 0 && coveredAnywhere === 0) {
+    results.push({ page: p, verdict: "SKIP", detail: "no tripwire bookends and no traced figure on the page", dev });
+  } else if (pairs === 0) {
+    results.push({
+      page: p,
+      verdict: "FAIL",
+      detail: `${coveredAnywhere} traced figure(s) but no tripwire bookends: a dev build without the dev coverage tripwire`,
+      dev,
+    });
+  } else if (uncovered.length || warned.length) {
     const parts = [];
     if (uncovered.length) parts.push(`${uncovered.length} uncovered: ${uncovered.join("; ")}`);
-    if (warnings.length) parts.push(`${warnings.length} warning(s): ${warnings.join(" | ")}`);
-    results.push({ page: p, verdict: "FAIL", detail: parts.join(" — ") });
+    if (warned.length) parts.push(`${warned.length} warning(s): ${warned.join(" | ")}`);
+    results.push({ page: p, verdict: "FAIL", detail: parts.join(" — ") + note, dev });
+  } else if (covered === 0) {
+    results.push({ page: p, verdict: "FAIL", detail: `scope drew no traced figure (${pairs} scope(s))${note}`, dev });
   } else {
-    const covered = await page.locator("[data-prov-covered]").count();
+    const narrowed = LOCAL_ONLY
+      ? "; LOCAL_ONLY: browser /api/ reads aborted, so only what the server rendered was swept"
+      : "";
     results.push({
       page: p,
       verdict: "PASS",
-      detail: `${bookends / 2} scope(s) swept, ${covered} figure(s) carry a <Prov>, nothing uncovered`,
+      detail: `${pairs} scope(s) swept, ${covered} traced figure(s) in them, nothing uncovered${narrowed}${note}`,
+      dev,
     });
   }
 }
 await b.close();
 
-// A page with no bookends is a skip only when no page had any (a production
-// build). On a server where the tripwire is mounted, it is a page that lost
-// its scope or drew none of its cards.
-const armed = results.some(
-  (r) => r.verdict === "PASS" || (r.verdict === "FAIL" && !r.detail.startsWith("did not load")),
-);
+// A page with neither bookends nor traced figures is a skip only when no page
+// showed it is dev (a production build): no bookends, no traced figure, and
+// React's production build.
+const armed = results.some((r) => r.dev);
 for (const r of results) {
   if (r.verdict === "SKIP" && armed) {
     r.verdict = "FAIL";
-    r.detail = "no receipts scope rendered (the tripwire is mounted on other pages, so this page lost its scope)";
+    r.detail = "no receipts scope and no traced figure on a dev server, so this page lost its scope or drew no cards";
   }
   console.log(`${r.verdict}  ${r.page}${r.detail ? ` — ${r.detail}` : ""}`);
 }
@@ -173,11 +270,11 @@ for (const r of results) {
 const passed = results.filter((r) => r.verdict === "PASS").length;
 const failed = results.filter((r) => r.verdict === "FAIL").length;
 const skipped = results.filter((r) => r.verdict === "SKIP").length;
-console.log("");
+console.log(`\n(${results.length} page(s) in ${Math.round((Date.now() - started) / 1000)} s)`);
 if (failed > 0) console.log(`${failed} FAILED (${passed}/${results.length} checks passed)`);
 else if (skipped > 0)
   console.log(
-    `INCOMPLETE — the dev prov tripwire is not mounted on any of ${skipped} page(s) (a production build?); run against next dev`,
+    `INCOMPLETE — the dev coverage tripwire is not mounted on any of ${skipped} page(s) (a production build?); run against next dev`,
   );
 else console.log(`${passed}/${results.length} checks passed`);
 process.exit(failed > 0 ? 1 : skipped > 0 ? 2 : 0);

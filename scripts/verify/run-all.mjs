@@ -194,6 +194,18 @@ const SPLIT = {
       ["frankencoin", "fx", "llamalend", "liquity-v1", "pwn"],
     ],
   },
+  // verify-prov-coverage loads each of its 17 pages twice (a warm-up, then the
+  // read) with a 45 s cap a load; the worst case whole is past the 900 s cap,
+  // so six pages or fewer a part. Not yet measured whole: its first daily pass
+  // gives the seconds. Each entry is a substring of one page's path.
+  "verify-prov-coverage.mjs": {
+    env: "ONLY",
+    parts: [
+      ["liquity-v2", "aave-v3", "compound-v3", "base/morpho", "llamalend", "makerdao"],
+      ["fluid", "frankencoin", "pwn", "aave-v4", "sky-savings", "alchemix"],
+      ["maple", "/fx/", "usdp", "peth"],
+    ],
+  },
   "verify-anatomy-codes.mjs": {
     env: "ONLY",
     parts: [
