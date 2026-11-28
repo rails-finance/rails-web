@@ -7,7 +7,7 @@
 // For a `.base.eth` name that is this script's own `registry.resolver(node)`
 // then `resolver.addr(node)` call against the Basenames registry on Base
 // (0xB94704422c2a1E396835A571837Aa5AE53285a95 — see the header of
-// resolve-basename.ts for how that address was confirmed). For a plain `.eth`
+// resolve-basename.ts for how that address was confirmed). For a plain-`.eth`
 // name it is this script's own `getEnsAddress` call on mainnet, the same shape
 // of read `lib/ens/resolve-ens.ts` makes.
 //
@@ -22,7 +22,7 @@
 // Run (needs a dev server up):
 //   BASE_RPC_URL and ENS_RPC_URL in .env.local or the env (read, never printed;
 //   run-all points ENS_RPC_URL at its proxy's /ens lane). With ENS_RPC_URL
-//   unset the plain-.eth checks (3a/3b) are skipped, never read from a public
+//   unset the plain-.eth checks (3/3a/3b) are skipped, never read from a public
 //   host, and the run exits 2: a skip is not a pass (ui-jobs 884).
 //   BASE=http://localhost:3022 node scripts/verify/verify-morpho-base-holder-basename.mjs
 // Default BASE is localhost:3022, this repo's convention for a Morpho Base
@@ -250,17 +250,17 @@ if (unregisteredHolderExposure.json.holderError === "unresolved-basename") {
   );
 }
 
-// ── 3: a plain .eth name still resolves through mainnet ENS, not Basenames ──
+// ── 3: a plain-.eth name still resolves through mainnet ENS, not Basenames ──
 const ownEns = ensClient ? await ownEnsAddress(PLAIN_ENS_NAME) : null;
 if (!ensClient) {
   skipped += 3;
   console.log("SKIP  3/3a/3b — ENS_RPC_URL is not set, so this script has no mainnet read to compare against");
-} else check("own L1 read finds an address for the plain .eth fixture", ownEns !== null, `own ${ownEns}`);
+} else check("own L1 read finds an address for the plain-.eth fixture", ownEns !== null, `own ${ownEns}`);
 
 if (ownEns) {
   const ensResp = await getJson(`${BASE}/api/chain/morpho-base/holder-exposure?holder=${PLAIN_ENS_NAME}`);
   check(
-    "3a a plain .eth name resolves to this script's own mainnet ENS read",
+    "3a a plain-.eth name resolves to this script's own mainnet ENS read",
     ensResp.status === 200 &&
       typeof ensResp.json.holder === "string" &&
       ensResp.json.holder.toLowerCase() === ownEns.toLowerCase() &&
@@ -276,8 +276,8 @@ if (ownEns) {
   console.log("SKIP  3a/3b — the plain-.eth fixture no longer resolves on mainnet; pick a new one");
 }
 
-console.log(`\n${passes} passed · ${failures} failed${skipped ? ` · ${skipped} skipped (no ENS_RPC_URL)` : ""}`);
+console.log(`\n${passes} passed · ${failures} failed${skipped ? ` · ${skipped} skipped` : ""}`);
 if (failures > 0) console.log(`${failures} FAILED`);
-else if (skipped > 0) console.log("INCOMPLETE — the plain .eth lane went unchecked; set ENS_RPC_URL for a full run");
+else if (skipped > 0) console.log("INCOMPLETE — 3/3a/3b unrun, so this is not a pass; set ENS_RPC_URL for a full run");
 else console.log("ALL CHECKS PASS");
 process.exit(failures > 0 ? 1 : skipped > 0 ? 2 : 0);

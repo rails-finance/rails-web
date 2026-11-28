@@ -70,7 +70,7 @@ function run(extraEnv) {
 test("with ENS_RPC_URL unset the ENS checks are skipped, nothing else is fetched, and the run is not a pass", () => {
   const { code, out, origins } = run({});
   assert.match(out, /^SKIP {2}3\/3a\/3b — ENS_RPC_URL is not set/m);
-  assert.match(out, /^7 passed · 0 failed · 3 skipped \(no ENS_RPC_URL\)$/m);
+  assert.match(out, /^7 passed · 0 failed · 3 skipped$/m);
   assert.match(out, /^INCOMPLETE — /m);
   assert.doesNotMatch(out, /ALL CHECKS PASS/);
   assert.equal(code, 2);
