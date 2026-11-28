@@ -5,7 +5,7 @@
 // this file picks the template and variant and sets the values.
 //
 // A sentence is keyed on the event's resulting state (a deposit, a close that
-// repaid, a liquidation the stability pool absorbed), never on the kind alone.
+// repaid, a liquidation the Earn Pool absorbed), never on the kind alone.
 // Figures the card's cells, notes and price row show (the balances after, the
 // legs, the liquidation's valuation) stay on the card; a sentence says what
 // they mean.

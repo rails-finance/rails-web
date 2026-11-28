@@ -59,7 +59,7 @@ export const PETH: PolarisTokenMeta = {
   decimals: 18,
 };
 
-/** fpETH — the floor part of pETH, the reserve loans' collateral. Its price in
+/** fpETH — the floor part of pETH, the Floor Loans' collateral. Its price in
  *  WETH is the bonding curve's `floorPrice()`. */
 export const FPETH: PolarisTokenMeta = {
   symbol: "fpETH",
@@ -67,7 +67,7 @@ export const FPETH: PolarisTokenMeta = {
   decimals: 18,
 };
 
-/** WETH — the reserve token, what a reserve loan borrows and repays. */
+/** WETH — the reserve token, what a Floor Loan borrows and repays. */
 export const POLARIS_WETH: PolarisTokenMeta = {
   symbol: "WETH",
   address: "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
@@ -162,7 +162,7 @@ export const POLARIS_CORE = {
   bondingCurve: "0x07ea2ff889e6228cded329a09f66e370f12c705e",
   feeRouter: "0x133e695512bf7b11ad5f7c2739971e99ea5b0965",
   shareSystem: "0x5543ca71ed8c88daf217488b1808994e080d925b",
-  /** Reserve loans: `loans(id)`, `getLoanDebt(id)`, `debtPerShare()`; the
+  /** Floor Loans: `loans(id)`, `getLoanDebt(id)`, `debtPerShare()`; the
    *  loan NFT numbers them. */
   reserveLoansManager: "0xcaa0757808a96f9f4ee76c04256536d6c17e6e27",
   reserveLoansNft: "0xa1382064bbd50a3740b03cc9c512385e60e03b2f",

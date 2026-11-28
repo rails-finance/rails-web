@@ -1,6 +1,6 @@
 "use client";
 
-// A Polaris stability-pool deposit's page, in the three sections
+// A Polaris Earn Pool deposit's page, in the three sections
 // (rails-ops standards/detail-page-anatomy.md) on the CDP page's shell: the
 // card, the Lifetime flows panel (lib/polaris/sp-loan-flow-timelines.ts,
 // decision 0022 as amended 17 Nov 2026), the shared timeline. The pool's

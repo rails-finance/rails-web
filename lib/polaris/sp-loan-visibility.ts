@@ -1,4 +1,4 @@
-// Visibility resolution for the Polaris Stability Pool deposit and reserve loan
+// Visibility resolution for the Polaris Earn Pool deposit and Floor Loan
 // listings (sp-loan-listing.ts).
 //
 // Status is one choice of three (ui-jobs 805; lib/shared/status-choice.ts):

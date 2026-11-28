@@ -1,6 +1,6 @@
 "use client";
 
-// One timeline row of a Polaris stability-pool deposit or reserve loan, on
+// One timeline row of a Polaris Earn Pool deposit or Floor Loan, on
 // the shared event-card shell (components/shared/event-card.tsx): T1 the label
 // with the moved amounts on the spine, T2 the balance sheet
 // (polaris-sp-loan-sheet.ts; a transfer keeps its cells) and the price row

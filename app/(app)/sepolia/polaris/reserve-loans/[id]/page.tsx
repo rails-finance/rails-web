@@ -1,4 +1,4 @@
-// One Polaris reserve loan: /sepolia/polaris/reserve-loans/<loan id>
+// One Polaris Floor Loan: /sepolia/polaris/reserve-loans/<loan id>
 // (rails-ops TO-DO-polaris-scoping.md §8b). The server reads the loan's
 // position row and its whole timeline from the index (a loan has a handful
 // of touches); the loans manager's getters at head stay a client read

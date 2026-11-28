@@ -1,8 +1,8 @@
 "use client";
 
-// Polaris reserve loans — client half: the shared listing driver with the
+// Polaris Floor Loans — client half: the shared listing driver with the
 // loan card's listing render (polaris-loan-card.tsx). A wallet search draws
-// the wallet's CDPs and Stability Pool deposits under the rows and counts them
+// the wallet's CDPs and Earn Pool deposits under the rows and counts them
 // in the strip (rails-ops TO-DO-stability-pool-deposits §1b).
 
 import { useMemo } from "react";

@@ -29,7 +29,7 @@
 // absent, and never quietly sums a slice.
 //
 // THE OTHER KINDS (rails-ops TO-DO-stability-pool-deposits §1b). A wallet search
-// also reads the wallet's Stability Pool deposits and reserve loans, every
+// also reads the wallet's Earn Pool deposits and Floor Loans, every
 // status, one page each (lib/polaris/holder-kinds.tsx). They are counted in the
 // sentence and the band's two-position rules, and each is a separate leg: a
 // deposit is USDp or GOLDp in its pool, a loan's debt is WETH, and neither
@@ -77,7 +77,7 @@ const KIND_TIP = {
   loan: "As of each open loan's last touch. The fee built up since is left out.",
 } as const;
 
-/** The wallet's Stability Pool deposits and reserve loans, each every status,
+/** The wallet's Earn Pool deposits and Floor Loans, each every status,
  *  one page; a kind whose read failed is absent and goes unsaid. */
 export interface PolarisOtherKinds {
   deposits?: HolderKindPage<PolarisDepositRow>;
@@ -221,7 +221,7 @@ export function polarisHolderStrip(
   passedOn = 0,
   /** The wallet the search names (an address or an ENS name), for the link. */
   wallet?: string,
-  /** The wallet's deposits and reserve loans (§1b); absent, the strip states
+  /** The wallet's deposits and Floor Loans (§1b); absent, the strip states
    *  its CDPs alone. */
   others: PolarisOtherKinds = {},
 ): HolderStripProps {

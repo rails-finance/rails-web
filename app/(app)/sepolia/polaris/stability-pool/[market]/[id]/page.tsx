@@ -1,4 +1,4 @@
-// One Polaris stability-pool deposit: /sepolia/polaris/stability-pool/<market>/<token id>
+// One Polaris Earn Pool deposit: /sepolia/polaris/stability-pool/<market>/<token id>
 // (rails-ops TO-DO-stability-pool-deposits.md §2). The server reads the
 // deposit's position row and its newest timeline rows from the index; the
 // pool's getters at head stay a client read (deposit-view.tsx). A token id

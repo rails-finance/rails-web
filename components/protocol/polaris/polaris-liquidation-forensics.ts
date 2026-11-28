@@ -8,7 +8,7 @@
 //
 // THE LEG IS NOT THE SEIZED TOTAL. `_collLiquidated` is the ENTIRE collateral
 // the manager took; the owner's `_collSurplus` and the liquidator's
-// `_collateralComp` are carved out of it, so what the stability pool received
+// `_collateralComp` are carved out of it, so what the Earn Pool received
 // is `_collLiquidated − _collSurplus − _collateralComp`. Valued at the block
 // and divided by `_debtLiquidated`, that leg lands on the protocol's own 5%
 // penalty to four decimal places on both of Sepolia's liquidations; the whole
@@ -83,7 +83,7 @@ const num = (s?: string): number => {
 /** The figures the forensics rests on, shared by the card, the explainer and
  *  the markdown export so no surface can state a different number. */
 export interface PolarisLiquidationFigures {
-  /** Which constant the protocol applied — the stability pool's or the
+  /** Which constant the protocol applied — the Earn Pool's or the
    *  redistribution's. */
   path: "sp" | "redistribution";
   /** The collateral leg the penalty applies to, in pETH. */
@@ -106,10 +106,10 @@ export interface PolarisLiquidationFigures {
  *
  *  ⚠️ The redistribution path is UNEXERCISED on Sepolia as of 2026-09-10 —
  *  both of the two liquidations the index has ever seen were absorbed whole by
- *  the stability pool (`_debtRedistributed` = 0 on each; recovery mode
+ *  the Earn Pool (`_debtRedistributed` = 0 on each; recovery mode
  *  disables redistribution). The branch below is built from the log's own
  *  fields so a redistribution renders the moment one appears, but no fixture
- *  proves it and the verifier asserts only the stability-pool path — extend it
+ *  proves it and the verifier asserts only the Earn Pool path — extend it
  *  when a redistributed liquidation lands. A MIXED row (both legs non-zero) is
  *  refused outright: the log does not say how the surplus and the liquidator's
  *  compensation split across the two paths, so neither leg could be stated

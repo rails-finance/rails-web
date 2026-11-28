@@ -1,5 +1,5 @@
 // Polaris's position kinds for a wallet search (components/shared/holder-kinds.tsx):
-// CDPs, Stability Pool deposits and reserve loans, each read from its listing
+// CDPs, Earn Pool deposits and Floor Loans, each read from its listing
 // route. Each listing draws its own kind's cards with these renders and passes
 // the other two kinds to the shared sections.
 

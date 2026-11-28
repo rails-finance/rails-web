@@ -1,4 +1,4 @@
-// A Polaris stability-pool deposit's and a reserve loan's index reads, done
+// A Polaris Earn Pool deposit's and a Floor Loan's index reads, done
 // on the server. SERVER-ONLY: imported by the two position pages and their
 // event routes, which read the same rows within one request (`cache()`). A
 // 404 is "missing" (the page's notFound); any other failure is null, and the

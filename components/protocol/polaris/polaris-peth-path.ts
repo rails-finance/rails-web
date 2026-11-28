@@ -1,7 +1,7 @@
 "use client";
 
 // The pETH account behind a Polaris position's amount (ui-jobs 872): on a CDP,
-// a Stability Pool deposit or a reserve loan, an event that moved pETH or
+// an Earn Pool deposit or a Floor Loan, an event that moved pETH or
 // fpETH between the owner's wallet and the position links that transaction on
 // the owner's pETH account, and wears the hairline border while Display's
 // "Mark pETH account links" is on. The cards pass the owner only where the owner sent

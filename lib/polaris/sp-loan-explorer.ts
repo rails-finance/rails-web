@@ -1,5 +1,5 @@
 // The event page's contracts (rails-ops reference/app-anatomy.md, P4) for a
-// Polaris stability-pool deposit and a reserve loan, beside the CDP's
+// Polaris Earn Pool deposit and a Floor Loan, beside the CDP's
 // (lib/polaris/explorer.ts): the pool or the loans manager, the position's
 // number and its holder, then the shared rows. The page reads the row the
 // timeline holds for the event; the title is the row's kind and what it moved.

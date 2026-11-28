@@ -1,4 +1,4 @@
-// The words of a Polaris reserve loan's timeline row: the label of one
+// The words of a Polaris Floor Loan's timeline row: the label of one
 // LoanOpened, LoanAdjusted or LoanClosed (or a loan-NFT transfer) and the
 // sentences its Explanation states, from the row's figures and the
 // FeesAccrued index in force at it.

@@ -1,4 +1,4 @@
-// The words of a Polaris stability-pool deposit's timeline row: the label of
+// The words of a Polaris Earn Pool deposit's timeline row: the label of
 // one DepositOperation (or one transfer of the deposit NFT) and the sentences
 // its Explanation states, from the row's fields.
 
