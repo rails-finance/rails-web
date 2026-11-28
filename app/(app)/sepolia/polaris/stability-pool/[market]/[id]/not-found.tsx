@@ -8,7 +8,7 @@ export default function PolarisDepositNotFound() {
       session="polaris"
       heading="Not a deposit"
       backHref={POLARIS_SP_PATH}
-      backLabel="Browse Stability Pool deposits"
+      backLabel="Browse Earn Pool deposits"
     >
       A Polaris deposit is named by its market (usdp or goldp) and its number. Either the URL does not carry that pair,
       or no deposit with that number has been made in that market&rsquo;s pool.

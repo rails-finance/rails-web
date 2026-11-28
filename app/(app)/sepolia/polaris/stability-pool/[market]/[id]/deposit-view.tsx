@@ -282,7 +282,7 @@ export default function DepositView({
                   holder
                     ? {
                         href: `${POLARIS_SP_PATH}?q=${holder}`,
-                        title: "Stability Pool deposits",
+                        title: "Earn Pool deposits",
                         subtitle: "The deposits this wallet holds",
                       }
                     : undefined,
@@ -310,7 +310,7 @@ export default function DepositView({
                   explanation={
                     <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-rb-500">
                       <li>
-                        A deposit in the {stable.symbol} Stability Pool repays the debt of liquidated positions. Each
+                        A deposit in the {stable.symbol} Earn Pool repays the debt of liquidated positions. Each
                         liquidation burns a share of every deposit and pays pETH in its place.
                       </li>
                       <li>The deposit now and the pending gains are the pool&rsquo;s current figures.</li>

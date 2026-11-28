@@ -42,7 +42,7 @@ export function polarisDepositFlowsContent(stable: string): LearnMoreContent {
     detailsHeading: "Key concepts:",
     details: [
       {
-        bold: "Stability Pool",
+        bold: "Earn Pool",
         text: `deposits of ${stable} repay the debt of liquidated positions; each liquidation burns a share of every deposit and pays pETH in its place.`,
         sources: [{ label: "Polaris docs", url: DOCS }],
       },
@@ -95,7 +95,7 @@ export function polarisLoanFlowsContent(): LearnMoreContent {
     detailsHeading: "Key concepts:",
     details: [
       {
-        bold: "Reserve loan",
+        bold: "Floor Loan",
         text: "WETH lent against fpETH at the bonding curve's floor; the loans manager liquidates no loan.",
         sources: [{ label: "Polaris docs", url: DOCS }],
       },

@@ -841,7 +841,7 @@ const SHEET_WORDS_SUBJECTS = [
     id: "cdp_updated:0xc12e8b48a67cb713800b900f19091df1a8bafff6c3b7a0f3f42bac9d0c3e5999:10",
     risk: ["Collateral ratio", "Liquidates at"],
     limits: ["Primary rate", "Reserve-to-debt ratio"],
-    params: ["Minimum ratio", "Liquidation penalty, stability pool"],
+    params: ["Minimum ratio", "Liquidation penalty, Earn Pool"],
     optional: [],
     note: /^0\.0375 pETH \(\$[\d,.]+\) held in escrow$/,
     carried: 2,

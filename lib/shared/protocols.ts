@@ -1056,12 +1056,12 @@ const SPECS: ProtocolSpec[] = [
     tags: ["CDP", "Stablecoin"],
     // The closing's date is the catalog's record (lib/polaris/asset-catalog.ts,
     // POLARIS_TESTNET_CLOSED; ui-jobs 621).
-    desc: "Polaris on the Sepolia testnet, closed on 16 Nov 2026: USDp and GOLDp minted against pETH, every position from the market's events, liquidations absorbed by stability pools",
+    desc: "Polaris on the Sepolia testnet, closed on 16 Nov 2026: USDp and GOLDp minted against pETH, every position from the market's events, liquidations absorbed by Earn Pools",
     lifecycle: POLARIS_TESTNET_CLOSED,
     subPages: [
       { segment: "markets", label: "Markets overview", tab: "Markets" },
-      { segment: "stability-pool", label: "Stability Pool deposits", tab: "Stability Pool" },
-      { segment: "reserve-loans", label: "Reserve loans", tab: "Reserve loans" },
+      { segment: "stability-pool", label: "Earn Pool deposits", tab: "Earn Pool" },
+      { segment: "reserve-loans", label: "Floor Loans", tab: "Floor Loans" },
     ],
   },
   {

@@ -28,12 +28,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return positionMetadata({
     session: "polaris",
     subject: `#${id ?? rawId}`,
-    market: `${stable} Stability Pool`,
+    market: `${stable} Earn Pool`,
     noun: "Deposit",
     canonicalPath:
       market && id ? polarisDepositHref(market, id) : `/sepolia/polaris/stability-pool/${rawMarket}/${rawId}`,
     description: () =>
-      `A Rails replay of this Polaris stability-pool deposit on Sepolia: every operation from the pool's events, with a receipt on every number. Test tokens only.`,
+      `A Rails replay of this Polaris Earn Pool deposit on Sepolia: every operation from the pool's events, with a receipt on every number. Test tokens only.`,
   });
 }
 

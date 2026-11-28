@@ -31,6 +31,15 @@ const { sha256: before } = JSON.parse(
   readFileSync(path.join(REPO, "scripts/fixtures/polaris-peth/shape1-before.json"), "utf8"),
 );
 const sha = (s) => createHash("sha256").update(s).digest("hex");
+// The captures predate ui-jobs 876 and 879, which renamed Polaris's pools and
+// loans to the docs' "Earn Pool" and "Floor Loan". A row is compared with the
+// old names put back, so the rename is the only difference allowed.
+const beforeNames = (s) =>
+  s
+    .replaceAll("Floor Loan collateral", "Reserve-loan collateral")
+    .replaceAll("Earn Pool gain", "Stability Pool gain")
+    .replaceAll('"label":"Floor Loan #', '"label":"Reserve loan #')
+    .replaceAll("Floor Loan #", "reserve loan #");
 
 test("the shape-less answers' rows are the ones captured before 881", () => {
   assert.deepEqual(Object.keys(rendered).sort(), Object.keys(before).sort());
@@ -39,7 +48,9 @@ test("the shape-less answers' rows are the ones captured before 881", () => {
 
 for (const view of ["row", "page", "event", "bullets"]) {
   test(`a shape-less answer draws each row as before 881: ${view}`, () => {
-    const changed = Object.keys(before).filter((k) => k.endsWith(`:${view}`) && sha(rendered[k]) !== before[k]);
+    const changed = Object.keys(before).filter(
+      (k) => k.endsWith(`:${view}`) && sha(beforeNames(rendered[k])) !== before[k],
+    );
     assert.deepEqual(changed, []);
   });
 }

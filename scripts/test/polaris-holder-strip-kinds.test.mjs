@@ -89,7 +89,7 @@ test("deposits and loans are counted beside the CDPs, each a separate leg", () =
   });
   assert.equal(
     s.countsLine,
-    "This wallet holds 1 open position in the USDp market and has closed 1. It has 1 Stability Pool deposit and 1 reserve loan. It has closed 1 Stability Pool deposit.",
+    "This wallet holds 1 open position in the USDp market and has closed 1. It has 1 Earn Pool deposit and 1 Floor Loan. It has closed 1 Earn Pool deposit.",
   );
   assert.deepEqual(
     s.legs.map((l) => [l.id, l.value]),
@@ -102,7 +102,7 @@ test("deposits and loans are counted beside the CDPs, each a separate leg", () =
   );
   assert.deepEqual(s.kinds, [
     { id: "deposit", noun: ["deposit", "deposits"], open: 1, closed: 1 },
-    { id: "loan", noun: ["reserve loan", "reserve loans"], open: 1, closed: 0 },
+    { id: "loan", noun: ["Floor Loan", "Floor Loans"], open: 1, closed: 0 },
   ]);
   assert.equal(s.positions, 5);
 });
@@ -115,13 +115,13 @@ test("two pools' deposits stand side by side with no total", () => {
   assert.equal(leg.value, "300 USDp · 2 GOLDp");
   assert.equal(leg.figure, undefined);
   // No CDPs: the other kinds open the band.
-  assert.equal(s.countsLine, "This wallet has 2 Stability Pool deposits.");
+  assert.equal(s.countsLine, "This wallet has 2 Earn Pool deposits.");
 });
 
 test("a kind past one page states its count and no leg", () => {
   const rows = Array.from({ length: 20 }, (_, i) => loan(String(i), "open", 1));
   const s = polarisHolderStrip([cdp("1", "open")], 1, board, 20, 0, "0x1", { loans: { rows, total: 25 } });
-  assert.match(s.countsLine, /It has 25 reserve loans\.$/);
+  assert.match(s.countsLine, /It has 25 Floor Loans\.$/);
   assert.equal(
     s.legs.find((l) => l.id === "loan-debt"),
     undefined,
@@ -134,10 +134,10 @@ test("the share card's status word names the deposits and loans", () => {
     deposits: { rows: [deposit("usdp", "4", "open", 300)], total: 1 },
     loans: { rows: [loan("9", "closed")], total: 1 },
   });
-  assert.equal(m.status, "2 open · 1 open deposit · 1 closed reserve loan");
+  assert.equal(m.status, "2 open · 1 open deposit · 1 closed Floor Loan");
   assert.deepEqual(
     m.stats.map((x) => x.label),
-    ["Total collateral", "Total debt", "Stability Pool deposit"],
+    ["Total collateral", "Total debt", "Earn Pool deposit"],
   );
 });
 
@@ -158,5 +158,5 @@ test("a wallet past one page of CDPs keeps its deposits and loans counted", () =
   );
   assert.equal(s.note, "Totals are stated for wallets holding up to 20 positions; this wallet holds 25 positions.");
   const m = polarisHolderCardModel(many, 25, board, 20, "0x1…", others);
-  assert.equal(m.status, "25 Positions · 1 open deposit · 1 closed reserve loan");
+  assert.equal(m.status, "25 Positions · 1 open deposit · 1 closed Floor Loan");
 });

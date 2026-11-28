@@ -19,7 +19,7 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id: rawId, eventId } = await params;
   const id = normalizeCdpId(rawId);
-  const named = { session: "polaris", subject: `#${id ?? rawId}`, noun: "Reserve loan" } as const;
+  const named = { session: "polaris", subject: `#${id ?? rawId}`, noun: "Floor Loan" } as const;
   if (!id) return positionMetadata({ ...named, canonicalPath: `/sepolia/polaris/reserve-loans/${rawId}` });
   const decoded = decodeEventId(eventId);
   const data = await loadPolarisLoan(id);
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     event: row ? { actionLabel: loanEventLabel(row), timestamp: Number(row.block_timestamp) } : null,
     description: row
       ? loanEventPageDescription(id, Number(row.block_timestamp))
-      : `A Rails replay of this Polaris reserve loan on Sepolia: every touch from the loans manager's events, with a receipt on every number. Test tokens only.`,
+      : `A Rails replay of this Polaris Floor Loan on Sepolia: every touch from the loans manager's events, with a receipt on every number. Test tokens only.`,
     image: "explorer",
   });
 }

@@ -357,7 +357,7 @@ words:
   sheet_liquidated: |-
     Liquidated
   sheet_liq_coll_pool: |-
-    Of which to the stability pool
+    Of which to the Earn Pool
   sheet_liq_coll_redistributed: |-
     Of which redistributed to other positions
   sheet_liq_coll_liquidator: |-
@@ -389,7 +389,7 @@ words:
   minimum_ratio: |-
     Minimum ratio
   liquidation_penalty: |-
-    Liquidation penalty, stability pool
+    Liquidation penalty, Earn Pool
   # The sheet's read-more, one per row: what the figure is and where it is read.
   tip_coll_last: |-
     The position's pETH after its previous event, from the CDPManager's log, in dollars at that event's pETH price.
@@ -434,7 +434,7 @@ words:
   tip_cr_liquidated: |-
     The collateral's value divided by the debt when the liquidation fired, both in the market's stablecoin, at the market's pETH price at this block: below the minimum.
   tip_liq_coll_pool: |-
-    The seized pETH the stability pool received: the seizure less the liquidator's share and the owner's surplus, from the CDPManager's log.
+    The seized pETH the Earn Pool received: the seizure less the liquidator's share and the owner's surplus, from the CDPManager's log.
   tip_liq_coll_redistributed: |-
     The seized pETH shared out to the market's other positions, from the CDPManager's log.
   tip_liq_coll_liquidator: |-
@@ -460,7 +460,7 @@ words:
   ledger_escrow_held: |-
     Held
   tip_liq_debt_pool: |-
-    The debt the stability pool absorbed, from the CDPManager's log.
+    The debt the Earn Pool absorbed, from the CDPManager's log.
   tip_liq_debt_redistributed: |-
     The debt shared out to the market's other positions, from the CDPManager's log.
   tip_liquidates_at: |-
@@ -472,7 +472,7 @@ words:
   tip_minimum_ratio: |-
     The collateral ratio below which the position can be liquidated, in the market's normal mode.
   tip_liquidation_penalty: |-
-    The share of the seized collateral that goes as a penalty when the stability pool absorbs a liquidation, a constant of the market's contracts.
+    The share of the seized collateral that goes as a penalty when the Earn Pool absorbs a liquidation, a constant of the market's contracts.
   # The PSM's trades in one closed gap between touches, as one row (ui-jobs 402).
   psm_gap_head: |-
     Peg defence moved the market
@@ -877,7 +877,7 @@ templates:
     L5: liquidation
     variants:
       pool: |-
-        the stability pool absorbed the whole debt
+        the Earn Pool absorbed the whole debt
       pool_priced: |-
         the same, with the block's price read
       redistributed: |-
@@ -899,7 +899,7 @@ templates:
         when: |-
           pool, pool_priced
         text: |-
-          The stability pool repaid the debt and received the collateral.
+          The Earn Pool repaid the debt and received the collateral.
       liq.redistributed:
         when: |-
           redistributed, redistributed_priced
@@ -1176,12 +1176,12 @@ L5:
     title: |-
       How liquidations work
     intro: |-
-      A position whose collateral ratio falls below the market's minimum can be liquidated by anyone. The stability pool, called the Earn Pool in the docs, repays the debt first.
+      A position whose collateral ratio falls below the market's minimum can be liquidated by anyone. The Earn Pool repays the debt first.
     detailsHeading: |-
       Key concepts:
     details:
       - bold: |-
-          Stability pool
+          Earn Pool
         text: |-
           its deposits repay the liquidated debt and the pool receives the collateral, worth the debt plus a 5% penalty at the feed's price.
       - bold: |-
@@ -1339,7 +1339,7 @@ L5:
       Key concepts:
     details:
       - bold: |-
-          Stability pool
+          Earn Pool
         text: |-
           it repaid the debt and received the collateral; any debt it could not cover was redistributed across other positions.
       - bold: |-
@@ -1369,7 +1369,7 @@ L5:
     title: |-
       How a Polaris market works
     intro: |-
-      Polaris has one market per pAsset, each minted against pETH: USDp tracks the dollar and GOLDp tracks gold. Each market keeps separate accounting, an oracle feed and a stability pool.
+      Polaris has one market per pAsset, each minted against pETH: USDp tracks the dollar and GOLDp tracks gold. Each market keeps separate accounting, an oracle feed and an Earn Pool.
     detailsHeading: |-
       Key concepts:
     details:

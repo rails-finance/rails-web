@@ -9,7 +9,7 @@ import { SpineColumn } from "@/components/shared/spine-column";
 import { CASES } from "./spine-amount-link.cases.mjs";
 
 const out = Object.fromEntries(Object.entries(CASES).map(([k, c]) => [k, renderToStaticMarkup(h(SpineColumn, c))]));
-const link = { href: "/sepolia/polaris/reserve-loans/28", tip: "Went to reserve loan #28 →", marked: true };
+const link = { href: "/sepolia/polaris/reserve-loans/28", tip: "Went to Floor Loan #28 →", marked: true };
 const linked = {
   ...CASES.liquityAdjust,
   tokens: CASES.liquityAdjust.tokens.map((t) => (t.symbol === "BOLD" ? { ...t, amountLink: link } : t)),

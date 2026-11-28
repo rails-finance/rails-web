@@ -123,7 +123,7 @@ function ledgerSummary(field: PolarisLedgerField, stable: string): string {
     case "accruedInterest":
       return `Interest charged into the debt at this touch — the CDPUpdated log's own \`_accruedInterest\` field: simple accrual at the market's rate since the previous touch, written into the debt here. Realised, not pending.`;
     case "stableGain":
-      return `${stable} credited against the debt at this touch — the CDPUpdated log's own \`_stableGain\` field: the position's share of the market revenue the stability pool distributes, applied as a debt reduction.`;
+      return `${stable} credited against the debt at this touch — the CDPUpdated log's own \`_stableGain\` field: the position's share of the market revenue the Earn Pool distributes, applied as a debt reduction.`;
     case "stablesMintedToEnsureZeroDebt":
       return `${stable} minted to the holder — the CDPUpdated log's \`_stablesMintedToEnsureZeroDebt\` field. Where the gains and the net PSM share since the previous touch cleared more than the debt, the debt went below zero; this touch mints the difference to the holder of the position's NFT and writes the debt at zero. The same transaction carries a ${stable} Transfer from 0x0 of this amount to the holder.`;
     case "bcTokenGain":
@@ -248,7 +248,7 @@ function liquidationSummary(field: PolarisLiquidationField, stable: string): str
     case "collLiquidated":
       return "The ENTIRE pETH seized from the position — the Liquidation log's own `_collLiquidated` field. It is the whole collateral the manager took, not the pool's share of it: the owner's surplus and the liquidator's collateral compensation are both carved out of this figure, so the pool receives `_collLiquidated` minus `_collSurplus` minus `_collateralComp`.";
     case "debtLiquidated":
-      return `${stable} the stability pool absorbed — the Liquidation log's own \`_debtLiquidated\` field: the debt the pool's deposits repaid on the position's behalf.`;
+      return `${stable} the Earn Pool absorbed — the Liquidation log's own \`_debtLiquidated\` field: the debt the pool's deposits repaid on the position's behalf.`;
     case "debtRedistributed":
       return `${stable} spread across the other positions — the Liquidation log's own \`_debtRedistributed\` field: debt the pool could not absorb, redistributed pro rata across the market's other positions. Zero means the pool absorbed all of it.`;
     case "collRedistributed":
@@ -311,7 +311,7 @@ export const liqPoolLegProv = (
   pclass: "emitted",
   formula: "_collLiquidated − _collSurplus − _collateralComp",
   verify: txVerify(coords),
-  summary: `The pETH the stability pool actually received${atBlock(coords)} — the Liquidation log's \`_collLiquidated\` (the ENTIRE collateral seized) less the \`_collSurplus\` set aside for the owner to claim and the \`_collateralComp\` the liquidator kept. All three are fields of this transaction's own logs, so the subtraction can be checked in the tx event logs without trusting any reduction of ours. This leg, not the whole seized figure, is what the protocol's liquidation penalty applies to.`,
+  summary: `The pETH the Earn Pool actually received${atBlock(coords)} — the Liquidation log's \`_collLiquidated\` (the ENTIRE collateral seized) less the \`_collSurplus\` set aside for the owner to claim and the \`_collateralComp\` the liquidator kept. All three are fields of this transaction's own logs, so the subtraction can be checked in the tx event logs without trusting any reduction of ours. This leg, not the whole seized figure, is what the protocol's liquidation penalty applies to.`,
   contract: managerContract(coords),
   via: `${POLARIS_VIA} · Liquidation._collLiquidated − Liquidation._collSurplus − LiquidationGasComp._collateralComp`,
   inputs: eventInputs(coords, [
@@ -571,7 +571,7 @@ export const liqPenaltyConstantProv = (
     kind: "recompute",
     text: `Re-run ${vals.fn} on the cdpManager — it returns ${vals.raw} (1e18 = 100%).`,
   },
-  summary: `The market's own liquidation penalty for ${which === "sp" ? "a stability-pool absorb" : "a redistribution"} — the cdpManager's \`${vals.fn}\`, ${vals.value}. A constant of the deployment rather than a per-event figure: it read ${vals.raw} on BOTH markets' managers at block ${vals.readAtBlock}, and the premium beside it is derived from the event's own legs, never from this number.`,
+  summary: `The market's own liquidation penalty for ${which === "sp" ? "an Earn Pool absorb" : "a redistribution"} — the cdpManager's \`${vals.fn}\`, ${vals.value}. A constant of the deployment rather than a per-event figure: it read ${vals.raw} on BOTH markets' managers at block ${vals.readAtBlock}, and the premium beside it is derived from the event's own legs, never from this number.`,
   contract: managerContract(coords),
   via: `${vals.fn} ÷ 1e18 (read at block ${vals.readAtBlock}, identical on both markets)`,
   inputs: eventInputs(coords),

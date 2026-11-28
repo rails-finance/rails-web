@@ -54,7 +54,7 @@ export const polarisCdpKind = (markets: PolarisMarketsChainResponse | null, pend
 
 export const POLARIS_DEPOSITS = holderKind<PolarisDepositRow>({
   id: "deposit",
-  heading: "Stability Pool deposits",
+  heading: "Earn Pool deposits",
   listingPath: POLARIS_SP_PATH,
   // An address names a holder, so the page is every status, newest first.
   read: (wallet, signal) =>
@@ -69,7 +69,7 @@ export const POLARIS_DEPOSITS = holderKind<PolarisDepositRow>({
 
 export const POLARIS_LOANS = holderKind<PolarisLoanRow>({
   id: "loan",
-  heading: "Reserve loans",
+  heading: "Floor Loans",
   listingPath: POLARIS_LOANS_PATH,
   // An address names a holder, so the page is every status, newest first.
   read: (wallet, signal) =>
