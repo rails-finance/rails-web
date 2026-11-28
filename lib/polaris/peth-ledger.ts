@@ -151,7 +151,9 @@ export interface PethTokenNames {
   fpeth: { symbol: string; address: string };
   vpeth: { symbol: string; address: string };
   weth: { symbol: string; address: string };
-  /** Every other token the deployment names (USDp, GOLDp, POLAR, svpETH…),
+  /** svpETH, which a stake's line names "svpeth" where the server sends one. */
+  svpeth?: { symbol: string; address: string };
+  /** Every other token the deployment names (USDp, GOLDp, POLAR…),
    *  by lower-cased address, so a zap line never shows a raw address for one. */
   others?: Record<string, { symbol: string; address: string }>;
 }
@@ -166,6 +168,7 @@ export function pethLineToken(
   venues: Record<string, { address: string }>,
 ): { symbol: string; address: string } {
   if (token === "peth" || token === "fpeth" || token === "vpeth") return names[token];
+  if (token === "svpeth") return names.svpeth ?? { symbol: "svpETH", address: token };
   if (token.startsWith("lp_")) {
     // Each venue's LP token by its pool, so the Asset filter keeps them apart.
     const lp = {
@@ -321,7 +324,31 @@ export const pethRowId = (r: Pick<PethLedgerRow, "tx_hash">): string => r.tx_has
 
 /** The event page's read of a row by `tx` (peth-view.tsx), kept with the tx it
  *  was for, so a read for one pinned event never answers for the next. */
-export type PethPinnedFetch = { tx: string; row: PethLedgerRow | null; read: "loading" | "done" | "failed" };
+export type PethPinnedFetch = {
+  tx: string;
+  row: PethLedgerRow | null;
+  read: "loading" | "done" | "failed";
+  /** The answer's `tx_row_note`, read where it came back with no row. */
+  note?: string | null;
+  /** The answer's `shape`. */
+  shape?: 2;
+};
+
+/** The route's `tx_row_note` for a transaction that is a zap moving no
+ *  pETH-family token, which shape 2 does not list. */
+export const PETH_DROPPED_ZAP_NOTE = "dropped_non_peth_zap";
+
+/** Each row's shape, from the first answer that holds it, as the list keeps
+ *  it. One page's rows can come from answers of both shapes while the api
+ *  deploys (ui-jobs 881). */
+export function pethRowShapes(
+  reads: { rows: PethLedgerRow[] | null | undefined; shape?: 2 }[],
+): Map<string, 2 | undefined> {
+  const out = new Map<string, 2 | undefined>();
+  for (const read of reads)
+    for (const r of read.rows ?? []) if (!out.has(pethRowId(r))) out.set(pethRowId(r), read.shape);
+  return out;
+}
 
 /** The pinned row's read for the timeline: "loading" (the skeleton) from the
  *  moment a pinned tx the page has not loaded is set until its read returns,
@@ -347,8 +374,35 @@ export const pethWalletLines = (r: PethLedgerRow, token: string): PethLedgerLine
     (l) => l.token === token && l.rule !== "liquidated" && l.log_index != null && big(l.amount_raw) > ZERO,
   );
 
-/** The row's lines in the address's tokens, with an amount. */
-export const pethRowLines = (r: PethLedgerRow): PethLedgerLine[] => r.lines.filter((l) => big(l.amount_raw) > ZERO);
+/** The row's lines that draw, with an amount: every leg into or out of the
+ *  address, a zap's ETH leg included. A zap's change draws none
+ *  (reference/shared-event-card-spec.md §1, "a node is an order"): it is the
+ *  Explanation's bullet and stays in the balance sheet. */
+export const pethRowLines = (r: PethLedgerRow): PethLedgerLine[] =>
+  r.lines.filter((l) => l.effect !== "change" && big(l.amount_raw) > ZERO);
+
+/** A zap's leg read from its MultiSwap in a token the lane stores no transfer
+ *  of: its ETH or reserve token ("eth_leg") or another token, such as POLAR,
+ *  USDp or GOLDp ("swap_leg"). It draws and is never a primary line. */
+export const pethIsZapLeg = (l: Pick<PethLedgerLine, "effect">): boolean =>
+  l.effect === "eth_leg" || l.effect === "swap_leg";
+
+/** A line of the row's kind that is neither a zap's leg nor its change: the
+ *  lines whose amounts take the place's link and whose direction the place
+ *  line reads (the server's placesOf primary line). */
+export const pethIsPrimaryLine = (r: Pick<PethLedgerRow, "kind">, l: PethLedgerLine): boolean =>
+  l.rule === r.kind && !pethIsZapLeg(l) && l.effect !== "change";
+
+/** A line's label in T2: a zap's leg reads "WETH paid" or "USDp received";
+ *  any other line its rule's label and its direction. */
+export const pethLineLabel = (l: PethLedgerLine, symbol: string): string =>
+  pethIsZapLeg(l)
+    ? `${symbol} ${l.direction === "out" ? "paid" : "received"}`
+    : `${pethKindLabel(l.rule)} (${l.direction === "in" ? "in" : "out"})`;
+
+/** Words in a list: "A", "A and B", "A, B and C". */
+const listWords = (xs: string[]): string =>
+  xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 /** A raw amount in words for prose: four significant digits below one. */
 export function pethAmountText(raw: bigint): string {
@@ -371,16 +425,28 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   const ethIn = big(r.eth_in_raw);
   const ethOut = big(r.eth_out_raw);
   const fee = big(r.curve_fee_raw);
-  const d = big(r.peth_delta_raw);
-  if (d > ZERO) out.push(`${pethAmountText(d)} ${P} reached this address.`);
-  if (d < ZERO) out.push(`${pethAmountText(d)} ${P} left this address.`);
-  for (const [raw, sym] of [
-    [big(r.fpeth_delta_raw), names.fpeth.symbol],
-    [big(r.vpeth_delta_raw), names.vpeth.symbol],
+  // A token the zap's change moved reads its other lines, gross, and the
+  // change its own bullet below; a token only the change moved reads none.
+  const change = r.lines.filter((l) => l.effect === "change" && big(l.amount_raw) > ZERO);
+  const gross = (token: string, delta: bigint): bigint => {
+    if (!change.some((l) => l.token === token)) return delta;
+    return r.lines
+      .filter((l) => l.token === token && l.effect !== "change")
+      .reduce((s, l) => s + (l.direction === "in" ? big(l.amount_raw) : -big(l.amount_raw)), ZERO);
+  };
+  for (const [delta, sym, token] of [
+    [big(r.peth_delta_raw), P, "peth"],
+    [big(r.fpeth_delta_raw), names.fpeth.symbol, "fpeth"],
+    [big(r.vpeth_delta_raw), names.vpeth.symbol, "vpeth"],
   ] as const) {
+    const raw = gross(token, delta);
     if (raw > ZERO) out.push(`${pethAmountText(raw)} ${sym} reached this address.`);
     if (raw < ZERO) out.push(`${pethAmountText(raw)} ${sym} left this address.`);
   }
+  if (change.length > 0)
+    out.push(
+      `The zap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
+    );
   // ETH in and ETH out count only zaps into or out of pETH or fpETH (Miles,
   // 27 Nov 2026): a zap into or out of vpETH or a stablecoin is a separate
   // row and counts in no ETH figure.
@@ -479,14 +545,14 @@ const upperFirst = (t: string) => (/^[a-z]+[A-Z]/.test(t) ? t : t.charAt(0).toUp
 export const pethPlaceOption = (p: PethPlace, names: PethPlaceNames): string =>
   upperFirst(pethPlaceName(p, names).replace(/^the /, ""));
 
-/** Which way the row's tokens moved with its place, from the row's lines of
- *  its kind: "to" when any of them left the address, else "from"; a
- *  liquidated CDP's collateral was "seized" from it. A pool share's line
- *  (the LP token, which moves the other way) is read only where no other
- *  line of the kind stands. */
+/** Which way the row's tokens moved with its place, from the row's primary
+ *  lines (its kind's, a zap's ETH leg and change left out): "to" when any of
+ *  them left the address, else "from"; a liquidated CDP's collateral was
+ *  "seized" from it. A pool share's line (the LP token, which moves the other
+ *  way) is read only where no other line of the kind stands. */
 export function pethPlaceDirection(r: Pick<PethLedgerRow, "kind" | "lines">): "to" | "from" | "seized" {
   if (r.kind === "liquidated") return "seized";
-  const own = r.lines.filter((l) => l.rule === r.kind);
+  const own = r.lines.filter((l) => pethIsPrimaryLine(r, l));
   const tokens = own.filter((l) => !l.token.startsWith("lp_"));
   const read = tokens.length > 0 ? tokens : own;
   return read.some((l) => l.direction === "out") ? "to" : "from";

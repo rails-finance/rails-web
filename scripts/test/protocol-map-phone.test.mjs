@@ -7,7 +7,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const { MAP_HOLDER, mapAtFollow, mapAtTip, mapCentreScroll, mapSelectableNodes, usedNodes } = await import(
+const { hotSets, MAP_HOLDER, mapAtFollow, mapAtTip, mapCentreScroll, mapSelectableNodes, usedNodes } = await import(
   "../../lib/shared/protocol-map/types.ts"
 );
 
@@ -57,7 +57,7 @@ test("a drawer time's tooltip names the event and where it opens", () => {
   assert.equal(mapAtTip({}, null), "This event on the timeline →");
 });
 
-test("a box used only through a 'now' line is drawn used and selects nothing", () => {
+test("a box selects only through a filled arrow: one used through a 'now' line or a count alone selects nothing", () => {
   const layout = {
     id: "t",
     columns: 3,
@@ -79,7 +79,20 @@ test("a box used only through a 'now' line is drawn used and selects nothing", (
   };
   assert.deepEqual([...usedNodes(layout, fill)].sort(), [MAP_HOLDER, "t:a", "t:b", "t:c"].sort());
   // B holds something now, with no arrow and no rows: used, not selectable.
-  assert.deepEqual([...mapSelectableNodes(layout, fill)].sort(), [MAP_HOLDER, "t:a", "t:c"].sort());
+  // C has rows counted at it and no filled arrow (a read of the newest rows
+  // only): used, and not selectable either, since its selection would light
+  // no row. Only a filled arrow's ends select, as hotSets lights rows.
+  assert.deepEqual([...mapSelectableNodes(layout, fill)].sort(), [MAP_HOLDER, "t:a"].sort());
+  for (const id of ["t:b", "t:c"]) assert.equal(hotSets(layout, fill, { type: "node", id }).rows.size, 0, id);
+  assert.equal(hotSets(layout, fill, { type: "node", id: "t:a" }).rows.size, 1);
+  // An arrow into C makes it selectable.
+  const joined = {
+    ...fill,
+    edges: { ...fill.edges, "c>h": { amounts: [], rowCount: 1, timelineHref: "" } },
+    rows: [...fill.rows, { id: "0x2", edgeIds: ["c>h"], at: 0 }],
+  };
+  const withC = { ...layout, edges: [...layout.edges, { id: "c>h", protocol: "t", from: "t:c", to: MAP_HOLDER }] };
+  assert.ok(mapSelectableNodes(withC, joined).has("t:c"));
   // With the edges unknown, no box selects.
   assert.equal(mapSelectableNodes(layout, { ...fill, edgesUnknown: true }).size, 0);
 });

@@ -257,13 +257,13 @@ function EventReadFailedNotice() {
  *  Not a 404: the window a windowed family served, an id from another
  *  position, or a typo are all the same reader-facing fact — "not among
  *  what's here" — so the wording never guesses which. */
-export function EventNotFoundNotice({ id, chainId }: { id: string; chainId: ChainId }) {
+export function EventNotFoundNotice({ id, chainId, words }: { id: string; chainId: ChainId; words?: string }) {
   const hashMatch = TX_HASH_IN_ID.exec(id);
   return (
     <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`}>
       <p>
         <span className="text-foreground">
-          This event isn&rsquo;t among the events Rails has served for this position.
+          {words ?? <>This event isn&rsquo;t among the events Rails has served for this position.</>}
         </span>
         {hashMatch && (
           <>
@@ -560,6 +560,10 @@ export interface ChainTruthTimelineProps {
    *  the first read): "loading" draws the skeleton, "failed" a notice to
    *  reload; unset, a pinned event the list lacks is not found. */
   pinnedRead?: "loading" | "failed";
+  /** Why the pinned event is not found, where the family knows (a pETH
+   *  account's zap that its ledger does not list): the notice's sentence in
+   *  place of "This event isn't among the events…". Unset, that sentence. */
+  pinnedNotFound?: string;
   /** A row's event page where it lives on another position's page (the
    *  Liquity V2 redeemer page's rows are Troves' events). Unset, it is this
    *  page's `/event/<id>`. */
@@ -811,6 +815,7 @@ function ChainTruthTimelineBody({
   persistKeyPrefix,
   eventPage,
   pinnedRead,
+  pinnedNotFound,
   eventHref,
   closed,
   segments,
@@ -2150,7 +2155,7 @@ function ChainTruthTimelineBody({
         ) : pinnedRead === "failed" ? (
           <EventReadFailedNotice />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         );
       // The event page: the card in page mode beside the shared column, its
       // neighbours the served rows numbered either side of it.
@@ -2216,7 +2221,7 @@ function ChainTruthTimelineBody({
         ) : pinnedRead === "failed" ? (
           <EventReadFailedNotice />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         )}
       </div>
     );

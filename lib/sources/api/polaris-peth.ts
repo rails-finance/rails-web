@@ -2,9 +2,10 @@
 // GET /api/polaris/peth/:address (api/src/routes/polaris-peth.ts, mig 537;
 // ui-jobs 865), and the one fetch both halves of the page read it with.
 //
-// The proxy at app/api/polaris/peth/[address] forwards `limit` and `offset`
-// (lib/api/polaris-peth-proxy.ts); a server render reads the box directly
-// through `boxHop()` with the same query. Amounts are raw 1e18 decimal
+// The proxy at app/api/polaris/peth/[address] forwards `limit`, `offset` and
+// `tx` (lib/api/polaris-peth-proxy.ts); a server render reads the box directly
+// through `boxHop()` with the same query. `polarisPethQuery` builds every
+// read's query, the shape flag included. Amounts are raw 1e18 decimal
 // strings, blocks decimal strings. Nothing here scales them:
 // lib/polaris/peth-ledger.ts does.
 //
@@ -72,8 +73,24 @@ export interface PethRollup {
 }
 
 /** `not_decoded`: a move Rails does not read yet (vpETH with Morpho Blue),
- *  which no figure counts. */
-export type PethEffect = "acquisition" | "sale" | "fee" | "change_of_place" | "income" | "exit" | "not_decoded";
+ *  which no figure counts. `change`: a token the zap router hands back that
+ *  no MultiSwap of the address delivers; it counts in the balances, has no
+ *  place and is never the row's primary line. `eth_leg`: a zap's ETH or
+ *  reserve-token side, read from its MultiSwap; it draws what the address
+ *  paid or received and is never summed or the primary line (ui-jobs 881).
+ *  `swap_leg`: the same, for a zap's leg in a token the lane stores no
+ *  transfer of (POLAR, USDp, GOLDp). */
+export type PethEffect =
+  | "acquisition"
+  | "sale"
+  | "fee"
+  | "change_of_place"
+  | "income"
+  | "exit"
+  | "not_decoded"
+  | "change"
+  | "eth_leg"
+  | "swap_leg";
 
 export interface PethLedgerLine {
   rule: string;
@@ -86,6 +103,12 @@ export interface PethLedgerLine {
   counterparty_role: string | null;
   counterparty_code_size: number | null;
   log_index: number | null;
+  /** "multiswap": read from a MultiSwap, with no stored transfer behind it
+   *  (log_index null), as a zap's ETH leg is. */
+  source?: "multiswap";
+  /** On an `eth_leg` only: true when the leg's figure is in the row's ETH in
+   *  or ETH out (its zap's other side is pETH or fpETH). */
+  counts_eth?: boolean;
 }
 
 export interface PethValuation {
@@ -176,6 +199,9 @@ export type PethStatus = "ok" | "incomplete" | "too_heavy";
 export interface PolarisPethResponse {
   address: string;
   deployment_id: string;
+  /** 2 where the read sent PETH_SHAPE_FLAG and the server serves it (a
+   *  zap's ETH leg and its change on the rows); absent on the older shape. */
+  shape?: 2;
   /** Absent on a server before the fix round, which always served the ledger. */
   status?: PethStatus;
   /** Why the status is not "ok"; null when it is. */
@@ -220,6 +246,11 @@ export interface PolarisPethResponse {
   };
 }
 
+/** The flag every read sends for the row shape with a zap's ETH leg and its
+ *  change (ui-jobs 881): `?shape=2`. The route serves the older shape without
+ *  it or with `shape=1`, and refuses any other value (400 INVALID_SHAPE). */
+export const PETH_SHAPE_FLAG = { name: "shape", value: "2" } as const;
+
 /** The params the proxy forwards. */
 export const POLARIS_PETH_PARAMS = ["limit", "offset"] as const;
 /** `tx`: one transaction's row (ui-jobs 872), for an event page whose row
@@ -235,6 +266,7 @@ export function polarisPethQuery(params: URLSearchParams | Record<string, string
   }
   const tx = get("tx");
   if (tx != null && TX_RE.test(tx)) qs.set("tx", tx.toLowerCase());
+  qs.set(PETH_SHAPE_FLAG.name, PETH_SHAPE_FLAG.value);
   return qs.toString();
 }
 

@@ -1,7 +1,9 @@
 // The Polaris map's layout (ui-jobs 873): every box and every possible arrow,
 // the same for each address. Sources sit above the address and mechanisms
-// below it. lib/polaris/peth-map-fill.ts fills it per address. Pure, and
-// imports nothing through `@/`, so scripts/test loads it directly.
+// below it. lib/polaris/peth-map-fill.ts fills it per address. A zap between
+// ETH and another token makes no pETH row (ui-jobs 881), so no box stands for
+// USDp, GOLDp or POLAR. Pure, and imports nothing through `@/`, so
+// scripts/test loads it directly.
 
 import { MAP_HOLDER, type MapEdge, type MapLayout, type MapNode } from "../shared/protocol-map/types";
 
@@ -11,7 +13,6 @@ const P = "polaris";
 export const PM = {
   eth: `${P}:eth`,
   fee: `${P}:fee`,
-  other: `${P}:other`,
   zap: `${P}:zap`,
   curve: `${P}:curve`,
   outside: `${P}:outside`,
@@ -25,12 +26,12 @@ export const PM = {
 } as const;
 
 /** The name of the stablecoin deposit pools, on the map's box and in its
- *  explanation (Miles, 28 Nov 2026: Polaris's docs say "Earn Pool"). The rest
+ *  explanation (Ruled 28 Nov 2026: Polaris's docs say "Earn Pool"). The rest
  *  of the explorer still says "Stability Pool" until ui-jobs 876. */
 export const POLARIS_POOL_NAME = "Earn Pools";
 
 /** The name of the loans against fpETH, on the map's box and in its
- *  explanation (Miles, 28 Nov 2026: Polaris's docs say "Floor Loans",
+ *  explanation (Ruled 28 Nov 2026: Polaris's docs say "Floor Loans",
  *  docs.polaris.finance/architecture/reserve-loans). The loan pages and their
  *  route keep "reserve loans" until the explorer-wide rename. */
 export const POLARIS_LOAN_NAME = "Floor Loans";
@@ -51,15 +52,6 @@ const nodes: MapNode[] = [
     row: 1,
     title: "Fee router",
     blurb: "burns bonding-curve fees and rebuys reward pETH for CDP minters and svpETH holders",
-  },
-  {
-    id: PM.other,
-    band: "source",
-    col: 1,
-    span: 2,
-    row: 2,
-    title: "Other tokens",
-    blurb: "USDp, GOLDp and POLAR traded through the zap",
   },
   {
     id: PM.zap,
@@ -184,8 +176,6 @@ export const POLARIS_MAP_LAYOUT: MapLayout = {
   edges: [
     edge(PM.eth, PM.zap, ["zap"], -1),
     edge(PM.zap, PM.eth, ["zap"], 1),
-    edge(PM.zap, PM.other, ["zap"], -1),
-    edge(PM.other, PM.zap, ["zap"], 1),
     edge(PM.zap, PM.curve, ["zap"]),
     edge(PM.curve, PM.fee, ["zap", "curve"]),
     ...pair(PM.zap, ["zap"]),

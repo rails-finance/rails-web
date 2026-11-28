@@ -140,24 +140,27 @@ test("compact grid, CDPs and a loan: unused columns dropped, columns kept aligne
   assertSound(g);
 });
 
-test("compact grid, zaps, pools and svpETH: every column used, so every box keeps its layout cell", () => {
-  const { g } = grid("map-c513");
-  assert.deepEqual(rowsOf(g), [
-    [PM.eth, PM.fee],
-    [PM.other, PM.zap, PM.curve, PM.outside],
-    [MAP_HOLDER],
-    [PM.pools, PM.svpeth],
-  ]);
-  assert.equal(g.columns, 7);
-  const byId = new Map(POLARIS_MAP_LAYOUT.nodes.map((n) => [n.id, n]));
-  for (const [id, c] of Object.entries(g.cells)) {
-    const n = byId.get(id);
-    assert.deepEqual({ col: c.col, span: c.span }, { col: n.col, span: n.span }, id);
-  }
-  assert.equal(g.cells[PM.eth].col, g.cells[PM.zap].col);
-  assert.equal(g.cells[PM.fee].col, g.cells[PM.curve].col);
-  assertSound(g);
-});
+for (const name of ["map-c513", "map-c513.shape2-synthetic"])
+  test(`compact grid, zaps, pools and svpETH (${name}): the holder kept centred, so every box keeps its layout cell`, () => {
+    const { g } = grid(name);
+    // Layout columns 1 and 2 hold no used box (no box for other tokens,
+    // ui-jobs 881); the holder's centring keeps them.
+    assert.deepEqual(rowsOf(g), [
+      [PM.eth, PM.fee],
+      [PM.zap, PM.curve, PM.outside],
+      [MAP_HOLDER],
+      [PM.pools, PM.svpeth],
+    ]);
+    assert.equal(g.columns, 7);
+    const byId = new Map(POLARIS_MAP_LAYOUT.nodes.map((n) => [n.id, n]));
+    for (const [id, c] of Object.entries(g.cells)) {
+      const n = byId.get(id);
+      assert.deepEqual({ col: c.col, span: c.span }, { col: n.col, span: n.span }, id);
+    }
+    assert.equal(g.cells[PM.eth].col, g.cells[PM.zap].col);
+    assert.equal(g.cells[PM.fee].col, g.cells[PM.curve].col);
+    assertSound(g);
+  });
 
 test("compact grid: the holder alone", () => {
   const g = mapCompactGrid(POLARIS_MAP_LAYOUT, new Set([MAP_HOLDER]));

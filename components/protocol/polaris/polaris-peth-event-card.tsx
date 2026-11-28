@@ -14,6 +14,7 @@ import Link from "next/link";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
+import type { SpineKey } from "@/components/shared/mobile-spine";
 import { txCell } from "@/components/shared/event-tx-cell";
 import { LinkedValue } from "@/components/shared/linked-value";
 import type { Provenance } from "@/components/shared/provenance";
@@ -24,6 +25,7 @@ import {
   POLARIS_TOKENS_BY_ADDRESS,
   POLARIS_VENUES,
   POLARIS_WETH,
+  SVPETH,
   VPETH,
 } from "@/lib/polaris/asset-catalog";
 import {
@@ -31,7 +33,10 @@ import {
   exactUnits,
   PETH_EFFECTS,
   pethAmountText,
+  pethIsPrimaryLine,
+  pethIsZapLeg,
   pethKindLabel,
+  pethLineLabel,
   pethLineToken,
   pethPlaceWords,
   pethRowBullets,
@@ -53,9 +58,20 @@ export const PETH_NAMES: PethTokenNames = {
   peth: { symbol: PETH.symbol, address: PETH.address },
   fpeth: { symbol: FPETH.symbol, address: FPETH.address },
   vpeth: { symbol: VPETH.symbol, address: VPETH.address },
+  svpeth: { symbol: SVPETH.symbol, address: SVPETH.address },
   weth: { symbol: POLARIS_WETH.symbol, address: POLARIS_WETH.address },
   others: POLARIS_TOKENS_BY_ADDRESS,
 };
+
+/** The flanks' words on a phone, in each row's spoken label and in the key
+ *  row above the first event: a pETH row's right flank is what left the
+ *  wallet. */
+const PETH_FLANK_CAPTIONS = { left: "to the wallet", right: "from the wallet" };
+export const PETH_SPINE_KEY: SpineKey = { keyLeft: "to wallet", keyRight: "from wallet" };
+
+/** The event page's notice for a zap the ledger does not list (the route's
+ *  `tx_row_note` "dropped_non_peth_zap", ruled 28 Nov 2026). */
+export const PETH_DROPPED_ZAP_WORDS = "This zap moved no pETH-family token, so the pETH account doesn't list it.";
 
 const EFFECT_WORD = Object.fromEntries(PETH_EFFECTS.map((e) => [e.key, e.label]));
 
@@ -121,30 +137,17 @@ export function PlaceLine({ row }: { row: PethLedgerRow }) {
   );
 }
 
-export function PolarisPethEventCard({
-  row,
-  isLast,
-  eventNumber,
-}: {
-  row: PethLedgerRow;
-  isLast: boolean;
-  eventNumber?: number;
-}) {
-  const label = pethKindLabel(row.kind);
-  const effect = pethRowEffect(row);
+/** The row's spine: each token the address's lines moved, one row per token
+ *  and direction, toward the wallet (left) or away from it (right). A zap's
+ *  ETH or swap leg draws on its side; its change draws none (pethRowLines). */
+export function pethSpineTokens(row: PethLedgerRow): SpineTokenRow[] {
   const lines = pethRowLines(row);
-  const ethIn = big(row.eth_in_raw);
-  const ethOut = big(row.eth_out_raw);
-  const fee = big(row.curve_fee_raw);
-  const v = row.valuation;
-
-  // The spine: each token the address's lines moved, one row per token and
-  // direction, toward the wallet (left) or away from it (right).
   const byToken = new Map<string, { symbol: string; address: string; raw: bigint; dir: "in" | "out" }>();
-  // Keyed by token address and direction, as `primary` below is.
+  // Keyed by token address, symbol (native ETH wears WETH's address) and
+  // direction, as `primary` below is.
   for (const l of lines) {
     const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
-    const k = `${t.address}:${l.direction}`;
+    const k = `${t.address}:${t.symbol}:${l.direction}`;
     const prev = byToken.get(k);
     byToken.set(k, { ...t, raw: (prev?.raw ?? ZERO) + big(l.amount_raw), dir: l.direction });
   }
@@ -153,13 +156,17 @@ export function PolarisPethEventCard({
   // tooltip (ui-jobs 872, 878): a CDP's collateral sent reads "Went to USDp
   // CDP #12", a deposit's gain paid "Came from USDp deposit #3". The spine
   // links no page outside Rails: a place on the block explorer leaves its
-  // amounts plain.
+  // amounts plain. A zap's ETH or swap leg is not a primary line, so it takes no
+  // link.
   const primary = new Set(
     lines
-      .filter((l) => l.rule === row.kind)
-      .map((l) => `${pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES).address}:${l.direction}`),
+      .filter((l) => pethIsPrimaryLine(row, l))
+      .map((l) => {
+        const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
+        return `${t.address}:${t.symbol}:${l.direction}`;
+      }),
   );
-  const tokens: SpineTokenRow[] = [...byToken.entries()].map(([k, t]) => {
+  return [...byToken.entries()].map(([k, t]): SpineTokenRow => {
     const place = primary.has(k) ? pethPlaceLinkOf(row, t.dir) : null;
     const amountLink = pethSpineAmountLink(place);
     return {
@@ -172,18 +179,47 @@ export function PolarisPethEventCard({
       ...(amountLink ? { amountLink } : {}),
     };
   });
+}
 
-  const lineCells: EventCellSpec[] = lines.map((l, i) => {
+/** The row's lines as T2 cells, one each, in line order: a zap's legs
+ *  among them, its change left out. */
+export function pethLineCells(row: PethLedgerRow): EventCellSpec[] {
+  return pethRowLines(row).map((l, i) => {
     const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
     return amountCell(
       `line-${i}`,
-      `${pethKindLabel(l.rule)} (${l.direction === "in" ? "in" : "out"})`,
+      pethLineLabel(l, t.symbol),
       big(l.amount_raw),
       t.symbol,
       t.address,
       pethLineProv(row, l, t.symbol),
     );
   });
+}
+
+export function PolarisPethEventCard({
+  row,
+  isLast,
+  eventNumber,
+  shape,
+}: {
+  row: PethLedgerRow;
+  isLast: boolean;
+  eventNumber?: number;
+  /** The answer's `shape`: 2 draws the flanks' words; a row without it (the
+   *  api before its ui-jobs 881 deploy) draws as before. */
+  shape?: 2;
+}) {
+  const label = pethKindLabel(row.kind);
+  const effect = pethRowEffect(row);
+  const lines = pethRowLines(row);
+  const ethIn = big(row.eth_in_raw);
+  const ethOut = big(row.eth_out_raw);
+  const fee = big(row.curve_fee_raw);
+  const v = row.valuation;
+
+  const tokens = pethSpineTokens(row);
+  const lineCells = pethLineCells(row);
 
   const cells: EventCellSpec[] = [
     {
@@ -269,7 +305,7 @@ export function PolarisPethEventCard({
     }),
   ];
 
-  const headline = lines[0];
+  const headline = lines.find((l) => !pethIsZapLeg(l)) ?? lines[0];
   const headToken = headline ? pethLineToken(headline.token, PETH_NAMES, POLARIS_VENUES) : null;
   const bullets = pethRowBullets(row, PETH_NAMES);
   const slots: EventCardSlots = {
@@ -281,7 +317,7 @@ export function PolarisPethEventCard({
       timestamp: Number(row.block_timestamp ?? 0),
       number: eventNumber,
     },
-    spine: { tokens, isLast },
+    spine: { tokens, isLast, ...(shape === 2 ? { flankCaptions: PETH_FLANK_CAPTIONS } : {}) },
     head: {
       label,
       clauses: [],

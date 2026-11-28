@@ -33,9 +33,14 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { PETH_HEAVY, PETH_UNREAD, PolarisPethCard } from "@/components/protocol/polaris/polaris-peth-card";
 import { PolarisPethPlaces, type PethPlaceEvents } from "@/components/protocol/polaris/polaris-peth-places";
-import { PETH_NAMES, PolarisPethEventCard } from "@/components/protocol/polaris/polaris-peth-event-card";
+import {
+  PETH_NAMES,
+  PETH_DROPPED_ZAP_WORDS,
+  PETH_SPINE_KEY,
+  PolarisPethEventCard,
+} from "@/components/protocol/polaris/polaris-peth-event-card";
 import { PolarisPethMap } from "@/components/protocol/polaris/polaris-peth-map";
-import { buildPethMapFill, pethMapNewEdge, pethMapRowEdges, pethRowAt } from "@/lib/polaris/peth-map-fill";
+import { buildPethMapFill, pethMapFillRow, pethMapNewEdge } from "@/lib/polaris/peth-map-fill";
 import { pethMapContext } from "@/lib/polaris/peth-map-context";
 import { POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import {
@@ -50,6 +55,7 @@ import {
 } from "@/lib/shared/protocol-map/types";
 import { PETH, POLARIS_VENUES } from "@/lib/polaris/asset-catalog";
 import {
+  PETH_DROPPED_ZAP_NOTE,
   pethAmountText,
   pethHeadlines,
   pethHeadRead,
@@ -63,6 +69,7 @@ import {
   pethPlaces,
   pethPinnedRead,
   pethRowId,
+  pethRowShapes,
   pethTimelineEvent,
   units,
   type PethHeadlines,
@@ -216,6 +223,8 @@ export default function PethView({
   // on while a page comes back full. A row landing meanwhile shifts the pages
   // down, so a page can repeat a row; the list keeps each transaction once.
   const [older, setOlder] = useState<PethLedgerRow[]>([]);
+  // Each older page with its answer's shape, for the rows' flank words.
+  const [olderPages, setOlderPages] = useState<{ rows: PethLedgerRow[]; shape?: 2 }[]>([]);
   const [olderRead, setOlderRead] = useState<"idle" | "loading" | "failed">("idle");
   const reading = useRef(false);
   const loadRest = async () => {
@@ -223,13 +232,20 @@ export default function PethView({
     reading.current = true;
     setOlderRead("loading");
     const got: PethLedgerRow[] = [];
+    const pages: { rows: PethLedgerRow[]; shape?: 2 }[] = [];
     try {
+      // The offsets count the first page's rows. While the api deploys, a
+      // page can come back in the other shape (ui-jobs 881), whose ledger
+      // lists more or fewer rows, so older rows can be skipped or repeated at
+      // the offsets until a reload.
       for (let offset = data.rows.length; ; offset += PETH_OLDER_READ) {
         const page = await readPolarisPeth(address, { limit: String(PETH_OLDER_READ), offset: String(offset) });
         got.push(...(page.rows ?? []));
+        pages.push({ rows: page.rows ?? [], shape: page.shape });
         if ((page.rows ?? []).length < PETH_OLDER_READ) break;
       }
       setOlder(got);
+      setOlderPages(pages);
       setOlderRead("idle");
     } catch {
       setOlderRead("failed");
@@ -256,7 +272,7 @@ export default function PethView({
     readPolarisPeth(address, { tx })
       .then((d) => {
         if (cancelled) return;
-        setPinnedFetch({ tx, row: d.rows?.[0] ?? null, read: "done" });
+        setPinnedFetch({ tx, row: d.rows?.[0] ?? null, read: "done", note: d.tx_row_note ?? null, shape: d.shape });
       })
       .catch(() => !cancelled && setPinnedFetch({ tx, row: null, read: "failed" }));
     return () => {
@@ -277,6 +293,19 @@ export default function PethView({
       .reverse();
   }, [rows, older, pinned]);
   const rowById = useMemo(() => new Map(listed.map((r) => [pethRowId(r), r])), [listed]);
+  // Each row's shape from its own answer (ui-jobs 881), in the list's order.
+  const pinnedShape = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.shape : undefined;
+  const shapeById = useMemo(
+    () =>
+      pethRowShapes([
+        { rows, shape: data?.shape },
+        ...olderPages,
+        { rows: pinned ? [pinned] : [], shape: pinnedShape },
+      ]),
+    [rows, data?.shape, olderPages, pinned, pinnedShape],
+  );
+  // A pinned zap that shape 2 does not list: the notice says why.
+  const pinnedNote = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.note : null;
 
   // The map (ui-jobs 873): the server's fill, or the same builder over the
   // client's read where the server read did not answer. Rows read past the
@@ -286,14 +315,15 @@ export default function PethView({
   const fill = useMemo(() => {
     // Rows read later name their edges by the same rule: none while the
     // server sends no places.
-    // mergeFillRows recounts the rows and each arrow's count over them.
+    // mergeFillRows recounts the rows and each arrow's count over them. Each
+    // row reads by its own answer's shape (ui-jobs 881).
     if (!baseFill || older.length === 0 || baseFill.edgesUnknown) return baseFill;
     return mergeFillRows(
       baseFill,
-      older.map((r) => ({ id: pethRowId(r), edgeIds: pethMapRowEdges(r, mapCtx), at: pethRowAt(r) })),
+      older.map((r) => pethMapFillRow(r, mapCtx, shapeById.get(pethRowId(r)))),
       pethMapNewEdge(mapCtx, data?.ledger?.scanned_to_block ?? null),
     );
-  }, [baseFill, older, mapCtx, data]);
+  }, [baseFill, older, mapCtx, data, shapeById]);
   const [selection, setSelection] = useState<MapSelection>(null);
   // The arrows the timeline is filtered to: one from the map, several from
   // the explanation's "more steps" line.
@@ -510,6 +540,10 @@ export default function PethView({
       <div id="peth-timeline" className="scroll-mt-4">
         <ChainTruthTimeline
           persistKeyPrefix="polaris-peth"
+          // The flanks' words follow the answer's shape (ui-jobs 881): the key
+          // row, one per page, follows the first answer; each row below, its own.
+          spineKey={data?.shape === 2 ? PETH_SPINE_KEY : undefined}
+          pinnedNotFound={pinnedNote === PETH_DROPPED_ZAP_NOTE ? PETH_DROPPED_ZAP_WORDS : undefined}
           pinnedRead={pethPinnedRead(pinnedFetch, pinnedTx, pinnedLoaded)}
           closed={false}
           tl={tl}
@@ -536,7 +570,14 @@ export default function PethView({
           renderCard={(event, meta) => {
             const r = rowById.get(event.id);
             if (!r) return null;
-            const card = <PolarisPethEventCard row={r} isLast={meta.isLast} eventNumber={meta.eventNumber} />;
+            const card = (
+              <PolarisPethEventCard
+                row={r}
+                isLast={meta.isLast}
+                eventNumber={meta.eventNumber}
+                shape={shapeById.get(pethRowId(r))}
+              />
+            );
             if (onEventPage || !fill || fill.edgesUnknown) return card;
             // A click on a row selects it on the map (ui-jobs 873), and a
             // selection on the map marks its rows here. A click on a link or

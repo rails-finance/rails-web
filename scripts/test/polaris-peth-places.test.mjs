@@ -167,8 +167,8 @@ test("N events hides every other place of the whole ledger and the rows with non
 
 test("the proxy forwards a tx hash, lower-cased, and drops anything else under that name", () => {
   const h = "0x" + "AB".repeat(32);
-  assert.equal(polarisPethQuery({ tx: h }), `tx=${h.toLowerCase()}`);
-  assert.equal(polarisPethQuery({ tx: "0x12", limit: "5" }), "limit=5");
+  assert.equal(polarisPethQuery({ tx: h }), `tx=${h.toLowerCase()}&shape=2`);
+  assert.equal(polarisPethQuery({ tx: "0x12", limit: "5" }), "limit=5&shape=2");
 });
 
 test("over 600 rows, the first 500 loaded: the CDP's loaded count is short of its ledger count, so N events reads the rest", () => {

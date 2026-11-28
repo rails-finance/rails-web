@@ -67,7 +67,7 @@ export function PolarisPethMap({
           mechanisms it used below.{" "}
           {boxesOnly
             ? "Each box gives what sits there now, in its token."
-            : "Each arrow sums what moved along it. Each box gives what went in and what sits there now, each in its token. Click a box, an arrow or a timeline row to trace it."}
+            : "Each arrow sums what moved along it. Each box gives what went in and what sits there now, each in its token. Click an arrow, a timeline row or a box on an arrow to trace it."}
         </p>
         {ledgerGap != null && (
           <p className="mt-1 text-sm leading-relaxed text-rb-500">

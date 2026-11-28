@@ -21,9 +21,11 @@
 // CDPs, Earn Pools and Floor Loans share a bullet, and then the dashed boxes'
 // line goes.
 //
-// Every figure is a fill amount with the receipt the map shows it with. The
-// zaps to vpETH, USDp, GOLDp or POLAR carry no ETH figure (ui-jobs 865), so
-// their bullet names the tokens and no amount. A time links to its event on
+// Every figure is a fill amount with the receipt the map shows it with. A zap
+// to vpETH carries no ETH figure (ui-jobs 865), so its bullet names the token
+// and no amount. Zaps between ETH and USDp, GOLDp or POLAR get no step:
+// shape 2 has no row for them, and on the older shape their box is gone
+// (ui-jobs 881). A time links to its event on
 // the timeline (`?at=`), or to the event's page where its row was read after
 // the page's first read and the timeline may not hold it.
 
@@ -233,8 +235,6 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     const zapEth = pmEdge(PM.zap, PM.eth);
     const zapHolder = pmEdge(PM.zap, MAP_HOLDER);
     const holderZap = pmEdge(MAP_HOLDER, PM.zap);
-    const zapOther = pmEdge(PM.zap, PM.other);
-    const otherZap = pmEdge(PM.other, PM.zap);
     const curveFee = pmEdge(PM.curve, PM.fee);
     const zapCurve = pmEdge(PM.zap, PM.curve);
     const ethTokens = new Set(["pETH", "fpETH"]);
@@ -269,47 +269,28 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[zapEth]) step([zapEth], [", it received ", ...amountParts(E[zapEth], "ETH"), " from the zap router."]);
     if (E[holderZap]) step([holderZap], [", it sold ", ...amountParts(E[holderZap]), " through the zap router."]);
 
-    // Zaps to or from vpETH, USDp, GOLDp and POLAR: named, with no ETH
-    // figure. Their rows are the ones on the other tokens' arrows, and the
-    // ones on the router's arrow back to this address with no ETH or token
-    // going in.
-    {
-      const out = (E[zapOther]?.amounts ?? []).map((a) => a.asset);
-      const vp = (E[zapHolder]?.amounts ?? []).some((a) => a.asset === "vpETH") ? ["vpETH"] : [];
-      const sold = (E[otherZap]?.amounts ?? []).map((a) => a.asset);
-      // vpETH first, then the stablecoins in the deployment's order, then POLAR.
-      const rank = (t: string) => (t === "vpETH" ? -1 : ctx.marketOrder.includes(t) ? ctx.marketOrder.indexOf(t) : 99);
-      const bought = [...new Set([...vp, ...out])].sort((x, y) => rank(x) - rank(y));
-      const rows = fill.rows.filter(
-        (r) =>
-          r.edgeIds.includes(zapOther) ||
-          r.edgeIds.includes(otherZap) ||
-          (r.edgeIds.includes(zapHolder) && !r.edgeIds.some((id) => id === ethZap || id === holderZap)),
-      );
-      // A wallet that only zapped ETH into vpETH has neither other-token arrow.
-      if (E[zapOther] || E[otherZap] || vp.length > 0) {
-        let first: MapEdgeEnd | undefined;
-        let last: MapEdgeEnd | undefined;
-        for (const r of rows) {
-          if (r.at == null) continue;
-          const end = { at: r.at, id: r.id, ...(r.later ? { later: true as const } : {}) };
-          if (!first || r.at <= first.at) first = end;
-          if (!last || r.at > last.at) last = end;
-        }
-        const verb = !E[otherZap] ? "bought" : !E[zapOther] && vp.length === 0 ? "sold" : "traded";
-        const names =
-          verb === "sold"
-            ? sold
-            : verb === "bought"
-              ? bought
-              : [...new Set([...bought, ...sold])].sort((x, y) => rank(x) - rank(y));
-        step(
-          [zapOther, otherZap, ...(vp.length > 0 ? [zapHolder] : [])].filter((id) => E[id]),
-          [`, it ${verb} `, names.length > 0 ? { list: names } : "other tokens", " through the zap router."],
-          [],
-          first && last ? { first, last } : null,
-        );
+    // Zaps to vpETH: named, with no ETH figure. Their rows are the ones whose
+    // vpETH came back on the router's arrow with no ETH or token going in,
+    // read from each row's assets so a partial read, whose arrows carry no
+    // amounts, tells them too.
+    const vpRows = fill.rows.filter(
+      (r) => r.assets?.[zapHolder]?.includes("vpETH") && !r.edgeIds.some((id) => id === ethZap || id === holderZap),
+    );
+    if (vpRows.length > 0) {
+      let first: MapEdgeEnd | undefined;
+      let last: MapEdgeEnd | undefined;
+      for (const r of vpRows) {
+        if (r.at == null) continue;
+        const end = { at: r.at, id: r.id, ...(r.later ? { later: true as const } : {}) };
+        if (!first || r.at <= first.at) first = end;
+        if (!last || r.at > last.at) last = end;
       }
+      step(
+        [zapHolder],
+        [", it bought ", { list: ["vpETH"] }, " through the zap router."],
+        [],
+        first && last ? { first, last } : null,
+      );
     }
 
     // The bonding curve without the zap router.

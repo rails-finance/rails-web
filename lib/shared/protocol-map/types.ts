@@ -107,6 +107,10 @@ export interface MapFillRow {
   at?: number | null;
   /** Read after the page's first read (`mergeFillRows` sets it). */
   later?: true;
+  /** The assets the row moved along each of its edges, by edge id: what a
+   *  protocol's words can name per row where the edges' amounts are not
+   *  summed (a partial read, or rows merged later). */
+  assets?: Record<string, string[]>;
 }
 
 /** Widens an edge's first and last to take in one row. Ties keep the end
@@ -161,14 +165,14 @@ export function usedNodes(layout: MapLayout, fill: MapFill): Set<string> {
   return out;
 }
 
-/** The nodes a press may select: those with rows at them or a filled edge.
- *  A node used only through a "now" line is drawn as used, with its figures,
- *  and takes no selection, which would light no row. With the edges unknown,
- *  none. */
+/** The nodes a press may select: the ends of a filled edge, the boxes whose
+ *  selection lights a row (`hotSets`). A node used only through a "now" line,
+ *  or with rows counted at it and no filled edge (a read of the newest rows
+ *  only), is drawn as used and takes no selection, which would light no row.
+ *  With the edges unknown, none. */
 export function mapSelectableNodes(layout: MapLayout, fill: MapFill): Set<string> {
   const out = new Set<string>();
   if (fill.edgesUnknown) return out;
-  for (const [id, n] of Object.entries(fill.nodes)) if ((n.rowCount ?? 0) > 0) out.add(id);
   for (const e of layout.edges)
     if (fill.edges[e.id]) {
       out.add(e.from);
