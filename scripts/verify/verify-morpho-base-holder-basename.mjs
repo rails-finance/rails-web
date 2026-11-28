@@ -20,7 +20,10 @@
 // not slip past this script.
 //
 // Run (needs a dev server up):
-//   BASE_RPC_URL and ENS_RPC_URL in .env.local (read, never printed)
+//   BASE_RPC_URL and ENS_RPC_URL in .env.local or the env (read, never printed;
+//   run-all points ENS_RPC_URL at its proxy's /ens lane). With ENS_RPC_URL
+//   unset the plain-.eth checks (3a/3b) are skipped, never read from a public
+//   host, and the run exits 2: a skip is not a pass (ui-jobs 884).
 //   BASE=http://localhost:3022 node scripts/verify/verify-morpho-base-holder-basename.mjs
 // Default BASE is localhost:3022, this repo's convention for a Morpho Base
 // verifier — chosen so a stray `next dev` on 3000 cannot be verified by
@@ -62,7 +65,7 @@
 // comparison it salts, which is the point: a check that goes red only when the
 // thing it is actually asserting is wrong.
 
-import { createPublicClient, http, namehash, getAddress, fallback } from "viem";
+import { createPublicClient, http, namehash, getAddress } from "viem";
 import { base, mainnet } from "viem/chains";
 import { normalize } from "viem/ens";
 import fs from "node:fs";
@@ -127,10 +130,9 @@ async function ownBasenameAddress(name) {
 }
 
 // ── this script's OWN L1 ENS read — the same shape of call resolve-ens.ts makes ──
-const ensTransports = [env.ENS_RPC_URL, "https://eth.llamarpc.com", "https://ethereum-rpc.publicnode.com"]
-  .filter(Boolean)
-  .map((u) => http(u));
-const ensClient = createPublicClient({ chain: mainnet, transport: fallback(ensTransports) });
+// The configured endpoint only. With none there is no client and no ENS read:
+// `http()` with no URL would fall to viem's public mainnet default.
+const ensClient = env.ENS_RPC_URL ? createPublicClient({ chain: mainnet, transport: http(env.ENS_RPC_URL) }) : null;
 
 async function ownEnsAddress(name) {
   const resolved = await ensClient.getEnsAddress({ name: normalize(name) });
@@ -151,6 +153,7 @@ const CASE_STUDY_VAULT = "0xbeefe94c8ad530842bfe7d8b397938ffc1cb83b2";
 
 let passes = 0;
 let failures = 0;
+let skipped = 0;
 const check = (name, cond, detail = "") => {
   console.log(`${cond ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   if (cond) passes++;
@@ -248,8 +251,11 @@ if (unregisteredHolderExposure.json.holderError === "unresolved-basename") {
 }
 
 // ── 3: a plain .eth name still resolves through mainnet ENS, not Basenames ──
-const ownEns = await ownEnsAddress(PLAIN_ENS_NAME);
-check("own L1 read finds an address for the plain .eth fixture", ownEns !== null, `own ${ownEns}`);
+const ownEns = ensClient ? await ownEnsAddress(PLAIN_ENS_NAME) : null;
+if (!ensClient) {
+  skipped += 3;
+  console.log("SKIP  3/3a/3b — ENS_RPC_URL is not set, so this script has no mainnet read to compare against");
+} else check("own L1 read finds an address for the plain .eth fixture", ownEns !== null, `own ${ownEns}`);
 
 if (ownEns) {
   const ensResp = await getJson(`${BASE}/api/chain/morpho-base/holder-exposure?holder=${PLAIN_ENS_NAME}`);
@@ -266,10 +272,12 @@ if (ownEns) {
     ensResp.json.holderEnsName === PLAIN_ENS_NAME,
     `holderEnsName=${ensResp.json.holderEnsName}`,
   );
-} else {
+} else if (ensClient) {
   console.log("SKIP  3a/3b — the plain-.eth fixture no longer resolves on mainnet; pick a new one");
 }
 
-console.log(`\n${passes} passed · ${failures} failed`);
-console.log(failures === 0 ? "ALL CHECKS PASS" : `${failures} FAILED`);
-process.exit(failures > 0 ? 1 : 0);
+console.log(`\n${passes} passed · ${failures} failed${skipped ? ` · ${skipped} skipped (no ENS_RPC_URL)` : ""}`);
+if (failures > 0) console.log(`${failures} FAILED`);
+else if (skipped > 0) console.log("INCOMPLETE — the plain .eth lane went unchecked; set ENS_RPC_URL for a full run");
+else console.log("ALL CHECKS PASS");
+process.exit(failures > 0 ? 1 : skipped > 0 ? 2 : 0);
