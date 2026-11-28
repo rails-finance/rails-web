@@ -25,14 +25,21 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
-const { buildPethMapFill, pethMapFillRow, pethMapNewEdge, pethMapPlaces, pethMapRowEdges } = await import(
-  "../../lib/polaris/peth-map-fill.ts"
-);
+const { buildPethMapFill, pethMapFillRow, pethMapLedgerBlock, pethMapNewEdge, pethMapPlaces, pethMapRowEdges } =
+  await import("../../lib/polaris/peth-map-fill.ts");
 const { POLARIS_MAP_LAYOUT, POLARIS_POOL_NAME, PM, pmEdge } = await import("../../lib/polaris/peth-map-layout.ts");
 const { pethRowId, pethRowShapes } = await import("../../lib/polaris/peth-ledger.ts");
-const { hotSets, MAP_HOLDER, mapEdgesFromParam, mapExact, mapUnusedWords, mergeFillRows, usedNodes } = await import(
-  "../../lib/shared/protocol-map/types.ts"
-);
+const {
+  hotSets,
+  MAP_HOLDER,
+  mapEdgesFromParam,
+  mapEdgesWaiting,
+  mapExact,
+  mapSettleWaiting,
+  mapUnusedWords,
+  mergeFillRows,
+  usedNodes,
+} = await import("../../lib/shared/protocol-map/types.ts");
 
 const fx = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url), "utf8"));
@@ -463,6 +470,109 @@ test("older rows merged in recount the rows and each arrow's count", () => {
   assert.equal(m.edges[cdpIn].rowCount, 3);
   assert.equal(m.edges[pmEdge(PM.eth, PM.zap)].rowCount, 2);
   assert.equal(m.rows.length, 7);
+});
+
+test("a count-only arrow's receipt states its count among the rows loaded, with no amounts", () => {
+  const d = fx("map-38d7");
+  d.total_rows = 7;
+  const f = buildPethMapFill(d, CTX);
+  const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
+  // A read of the newest rows only: the arrow is a count, and so is its receipt.
+  assert.deepEqual(f.edges[cdpIn].amounts, []);
+  assert.equal(
+    f.edges[cdpIn].receipt.summary,
+    "This address → CDPs — this arrow carries 2 of the newest 5 transactions.",
+  );
+  assert.equal(f.edges[cdpIn].receipt.rows, 2);
+  assert.doesNotMatch(f.edges[cdpIn].receipt.formula, /Σ/);
+  const spIn = pmEdge(MAP_HOLDER, PM.sp);
+  const m = mergeFillRows(
+    f,
+    [
+      { id: "0x" + "a".repeat(64), edgeIds: [cdpIn] },
+      { id: "0x" + "b".repeat(64), edgeIds: [spIn] },
+    ],
+    pethMapNewEdge(CTX, "12229120"),
+  );
+  // An arrow the fill had takes the recounted rows.
+  assert.equal(m.edges[cdpIn].rowCount, 3);
+  assert.equal(m.edges[cdpIn].receipt.rows, 3);
+  assert.equal(m.edges[cdpIn].receipt.summary, "This address → CDPs — this arrow carries 3 of the 7 transactions.");
+  // An arrow only the older rows use.
+  assert.equal(m.edges[spIn].receipt.rows, 1);
+  assert.doesNotMatch(m.edges[spIn].receipt.summary, /summed/);
+  assert.deepEqual(m.edges[spIn].receipt.source, { block: "12229120" });
+  // Every arrow's receipt counts the rows it states.
+  for (const e of Object.values(m.edges)) assert.equal(e.receipt.rows, e.rowCount);
+});
+
+test("a count receipt reads at one transaction, and where the arrow carries every row", () => {
+  const c = pethMapNewEdge(CTX, "1");
+  const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
+  assert.equal(
+    c(cdpIn, 1, { rows: 5, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 1 of the newest 5 transactions.",
+  );
+  assert.equal(
+    c(cdpIn, 1, { rows: 7, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 1 of the 7 transactions.",
+  );
+  assert.equal(
+    c(cdpIn, 7, { rows: 7, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 7 transactions.",
+  );
+  assert.equal(
+    c(cdpIn, 1, { rows: 1, total: 1 }).receipt.summary,
+    "This address → CDPs — this arrow carries 1 transaction.",
+  );
+  // Rows left to read: never "every row", even where the arrow carries all those loaded.
+  assert.equal(
+    c(cdpIn, 5, { rows: 5, total: 7 }).receipt.summary,
+    "This address → CDPs — this arrow carries 5 of the newest 5 transactions.",
+  );
+});
+
+test("waiting ?map= arrows join the filter once merged, and are stated unused once every row is read", () => {
+  const d = fx("map-38d7");
+  const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
+  const spIn = pmEdge(MAP_HOLDER, PM.sp);
+  const f = buildPethMapFill(d, CTX);
+  assert.ok(f.edges[cdpIn]);
+  assert.equal(f.edges[spIn], undefined);
+  // Every row counted: the arrow no row uses is unused.
+  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], f), { join: [cdpIn], wait: [], unused: [spIn] });
+  assert.deepEqual(mapSettleWaiting([spIn], f), { join: [], wait: [], unused: [spIn] });
+  // The older read landed but rows are missing (counted 5 of 7): it waits.
+  const short = { ...f, counted: { rows: 5, total: 7 } };
+  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], short), { join: [cdpIn], wait: [spIn], unused: [] });
+  assert.deepEqual(mapSettleWaiting([spIn], short), { join: [], wait: [spIn], unused: [] });
+});
+
+test("a new arrow's receipt names the ledger's block, else the answer's", () => {
+  assert.equal(pethMapLedgerBlock({ ledger: { scanned_to_block: "10" }, scanned_to_block: "9" }), "10");
+  assert.equal(pethMapLedgerBlock({ ledger: { scanned_to_block: null }, scanned_to_block: "9" }), "9");
+  assert.equal(pethMapLedgerBlock({ scanned_to_block: "9" }), "9");
+  assert.equal(pethMapLedgerBlock(null), null);
+  const d = fx("map-38d7");
+  const block = pethMapLedgerBlock(d);
+  assert.ok(block);
+  const e = Object.values(buildPethMapFill(d, CTX).edges)[0];
+  assert.deepEqual(pethMapNewEdge(CTX, block)("x", 1, { rows: 1, total: 1 }).receipt.source, e.receipt.source);
+});
+
+test("?map= keeps an arrow only rows left to read can use, until every row is read", () => {
+  const d = fx("map-38d7");
+  const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
+  const spIn = pmEdge(MAP_HOLDER, PM.sp);
+  const full = buildPethMapFill(d, CTX);
+  assert.deepEqual(mapEdgesWaiting(`${spIn},${cdpIn}`, POLARIS_MAP_LAYOUT, full), []);
+  d.total_rows = 7;
+  const f = buildPethMapFill(d, CTX);
+  assert.equal(f.edges[spIn], undefined);
+  assert.deepEqual(mapEdgesFromParam(`${spIn},${cdpIn}`, f), [cdpIn]);
+  assert.deepEqual(mapEdgesWaiting(`${spIn},${cdpIn},${spIn},nope`, POLARIS_MAP_LAYOUT, f), [spIn]);
+  assert.deepEqual(mapEdgesWaiting(null, POLARIS_MAP_LAYOUT, f), []);
+  assert.deepEqual(mapEdgesWaiting(spIn, POLARIS_MAP_LAYOUT, { ...f, edgesUnknown: true }), []);
 });
 
 test("older rows can make an unused arrow used: merged to the whole ledger", () => {
