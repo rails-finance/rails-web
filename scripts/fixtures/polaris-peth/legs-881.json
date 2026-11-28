@@ -1,0 +1,332 @@
+{
+  "_note": "Rows of 0xc513\u2026acc2 from map-c513.json (production, 28 Nov 2026) with their lines rewritten by hand to rails-server wt/881-peth-legs's shape 2 (?shape=2, a773c188), as its ledger tests assert it: the zap buy 0x37b5fcbb and the WETH zap into vpETH 0x27f53feb gain the ETH leg (effect eth_leg, source multiswap, log_index null); the fpETH\u2192pETH zap 0xeb31cded's router refunds take effect change and its places the zap router alone. The svpETH stake 0xa4b9e976 carries a HYPOTHETICAL svpETH shares line (token svpeth, amount made up), the shape item 4 of ui-jobs 881 would send if it ships.",
+  "rows": {
+    "zapBuy": {
+      "tx_hash": "0x37b5fcbb0e8252340cd8a078a3d49053a9dddf4f2c9b58a09986054fbe35e3fa",
+      "block_number": "11512661",
+      "tx_index": 63,
+      "first_log_index": 144,
+      "block_timestamp": "1787026140",
+      "kind": "zap_in",
+      "effect": "acquisition",
+      "lines": [
+        {
+          "rule": "zap_in",
+          "effect": "acquisition",
+          "token": "peth",
+          "direction": "in",
+          "amount_raw": "30022958098542002368",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": 145
+        },
+        {
+          "rule": "zap_in",
+          "effect": "eth_leg",
+          "token": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+          "direction": "out",
+          "amount_raw": "50000000000000000000",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": null,
+          "source": "multiswap"
+        }
+      ],
+      "peth_delta_raw": "30022958098542002368",
+      "fpeth_delta_raw": "0",
+      "vpeth_delta_raw": "0",
+      "eth_in_raw": "50000000000000000000",
+      "eth_out_raw": "0",
+      "curve_fee_raw": "303262203015575781",
+      "event_price_raw": "1665392192064783179",
+      "event_price_source": "MultiSwap: amountIn / amountOut",
+      "valuation": null,
+      "zap": {
+        "token_in": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+        "token_out": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "amount_in": "50000000000000000000",
+        "amount_out": "30022958098542002368"
+      },
+      "balances": {
+        "peth": {
+          "before_raw": "0",
+          "after_raw": "30022958098542002368"
+        },
+        "fpeth": {
+          "before_raw": "0",
+          "after_raw": "0"
+        },
+        "vpeth": {
+          "before_raw": "0",
+          "after_raw": "0"
+        }
+      },
+      "to_date": {
+        "eth_in_raw": "50000000000000000000",
+        "eth_out_raw": "0",
+        "curve_fees_raw": "303262203015575781"
+      },
+      "place": {
+        "kind": "zap",
+        "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
+      },
+      "places": [
+        {
+          "kind": "zap",
+          "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
+        }
+      ]
+    },
+    "zapVpeth": {
+      "tx_hash": "0x27f53feba2d9e4a5f4e063e422f0e046f5c739d1d333937619adf0cf07652b99",
+      "block_number": "11512714",
+      "tx_index": 55,
+      "first_log_index": 169,
+      "block_timestamp": "1787026812",
+      "kind": "zap_in",
+      "effect": "acquisition",
+      "lines": [
+        {
+          "rule": "zap_in",
+          "effect": "acquisition",
+          "token": "vpeth",
+          "direction": "in",
+          "amount_raw": "45152302212963898885",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": 230
+        },
+        {
+          "rule": "zap_in",
+          "effect": "eth_leg",
+          "token": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+          "direction": "out",
+          "amount_raw": "10000000000000000000",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": null,
+          "source": "multiswap"
+        }
+      ],
+      "peth_delta_raw": "0",
+      "fpeth_delta_raw": "0",
+      "vpeth_delta_raw": "45152302212963898885",
+      "eth_in_raw": "0",
+      "eth_out_raw": "0",
+      "curve_fee_raw": "0",
+      "event_price_raw": null,
+      "event_price_source": null,
+      "valuation": null,
+      "zap": {
+        "token_in": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+        "token_out": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
+        "amount_in": "10000000000000000000",
+        "amount_out": "45152302212963898885"
+      },
+      "balances": {
+        "peth": {
+          "before_raw": "50776573470452743126",
+          "after_raw": "50776573470452743126"
+        },
+        "fpeth": {
+          "before_raw": "6751486196227623066",
+          "after_raw": "6751486196227623066"
+        },
+        "vpeth": {
+          "before_raw": "0",
+          "after_raw": "45152302212963898885"
+        }
+      },
+      "to_date": {
+        "eth_in_raw": "60000000000000000000",
+        "eth_out_raw": "0",
+        "curve_fees_raw": "363701755726164583"
+      },
+      "place": {
+        "kind": "zap",
+        "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
+      },
+      "places": [
+        {
+          "kind": "zap",
+          "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
+        }
+      ]
+    },
+    "change": {
+      "tx_hash": "0xeb31cded136c2d6e0eca0b7d76034cda0541913b3442ce4949941da44acae678",
+      "block_number": "11512785",
+      "tx_index": 66,
+      "first_log_index": 102,
+      "block_timestamp": "1787027688",
+      "kind": "zap_in",
+      "effect": "acquisition",
+      "lines": [
+        {
+          "rule": "zap_out",
+          "effect": "sale",
+          "token": "fpeth",
+          "direction": "out",
+          "amount_raw": "2107623962359256268",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": 102
+        },
+        {
+          "rule": "zap_in",
+          "effect": "acquisition",
+          "token": "peth",
+          "direction": "in",
+          "amount_raw": "1763740298406792640",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": 110
+        },
+        {
+          "rule": "zap_in",
+          "effect": "change",
+          "token": "fpeth",
+          "direction": "in",
+          "amount_raw": "17815558569765583",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": 112
+        },
+        {
+          "rule": "zap_in",
+          "effect": "change",
+          "token": "vpeth",
+          "direction": "in",
+          "amount_raw": "17824851655933580",
+          "counterparty": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+          "counterparty_role": "zap_router",
+          "counterparty_code_size": null,
+          "log_index": 113
+        }
+      ],
+      "peth_delta_raw": "1763740298406792640",
+      "fpeth_delta_raw": "-2089808403789490685",
+      "vpeth_delta_raw": "17824851655933580",
+      "eth_in_raw": "0",
+      "eth_out_raw": "0",
+      "curve_fee_raw": "0",
+      "event_price_raw": null,
+      "event_price_source": null,
+      "valuation": null,
+      "zap": {
+        "token_in": "0x94220c1c340336527c719bcf06067ca7769ac185",
+        "token_out": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "amount_in": "2107623962359256268",
+        "amount_out": "1763740298406792640"
+      },
+      "balances": {
+        "peth": {
+          "before_raw": "41207387408797210632",
+          "after_raw": "42971127707204003272"
+        },
+        "fpeth": {
+          "before_raw": "2107623962359256268",
+          "after_raw": "17815558569765583"
+        },
+        "vpeth": {
+          "before_raw": "0",
+          "after_raw": "17824851655933580"
+        }
+      },
+      "to_date": {
+        "eth_in_raw": "60000000000000000000",
+        "eth_out_raw": "0",
+        "curve_fees_raw": "363701755726164583"
+      },
+      "place": {
+        "kind": "zap",
+        "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
+      },
+      "places": [
+        {
+          "kind": "zap",
+          "address": "0xd09416d328dfaa07a422a1df233d1d968b80fbf8"
+        }
+      ]
+    },
+    "stake": {
+      "tx_hash": "0xa4b9e976aa455a6043a3358ba39262c9e373e2c6e6d21a67c68cfcc2ec1539b7",
+      "block_number": "11512722",
+      "tx_index": 44,
+      "first_log_index": 88,
+      "block_timestamp": "1787026908",
+      "kind": "svpeth_stake",
+      "effect": "change_of_place",
+      "lines": [
+        {
+          "rule": "svpeth_stake",
+          "effect": "change_of_place",
+          "token": "vpeth",
+          "direction": "out",
+          "amount_raw": "20000000000000000000",
+          "counterparty": "0x7b118bd63bbe9023a2a509cecd48bc283d150539",
+          "counterparty_role": "svp_token",
+          "counterparty_code_size": null,
+          "log_index": 88
+        },
+        {
+          "rule": "svpeth_stake",
+          "effect": "change_of_place",
+          "token": "svpeth",
+          "direction": "in",
+          "amount_raw": "9000000000000000000",
+          "counterparty": "0x7b118bd63bbe9023a2a509cecd48bc283d150539",
+          "counterparty_role": "svp_token",
+          "counterparty_code_size": null,
+          "log_index": null
+        }
+      ],
+      "peth_delta_raw": "0",
+      "fpeth_delta_raw": "0",
+      "vpeth_delta_raw": "-20000000000000000000",
+      "eth_in_raw": "0",
+      "eth_out_raw": "0",
+      "curve_fee_raw": "0",
+      "event_price_raw": null,
+      "event_price_source": null,
+      "valuation": null,
+      "zap": null,
+      "balances": {
+        "peth": {
+          "before_raw": "50776573470452743126",
+          "after_raw": "50776573470452743126"
+        },
+        "fpeth": {
+          "before_raw": "6751486196227623066",
+          "after_raw": "6751486196227623066"
+        },
+        "vpeth": {
+          "before_raw": "45152302212963898885",
+          "after_raw": "25152302212963898885"
+        }
+      },
+      "to_date": {
+        "eth_in_raw": "60000000000000000000",
+        "eth_out_raw": "0",
+        "curve_fees_raw": "363701755726164583"
+      },
+      "place": {
+        "kind": "svpeth",
+        "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539"
+      },
+      "places": [
+        {
+          "kind": "svpeth",
+          "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539"
+        }
+      ]
+    }
+  }
+}

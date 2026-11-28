@@ -14,6 +14,7 @@ import Link from "next/link";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
+import type { SpineKey } from "@/components/shared/mobile-spine";
 import { txCell } from "@/components/shared/event-tx-cell";
 import { LinkedValue } from "@/components/shared/linked-value";
 import type { Provenance } from "@/components/shared/provenance";
@@ -24,6 +25,7 @@ import {
   POLARIS_TOKENS_BY_ADDRESS,
   POLARIS_VENUES,
   POLARIS_WETH,
+  SVPETH,
   VPETH,
 } from "@/lib/polaris/asset-catalog";
 import {
@@ -31,7 +33,9 @@ import {
   exactUnits,
   PETH_EFFECTS,
   pethAmountText,
+  pethIsPrimaryLine,
   pethKindLabel,
+  pethLineLabel,
   pethLineToken,
   pethPlaceWords,
   pethRowBullets,
@@ -53,9 +57,16 @@ export const PETH_NAMES: PethTokenNames = {
   peth: { symbol: PETH.symbol, address: PETH.address },
   fpeth: { symbol: FPETH.symbol, address: FPETH.address },
   vpeth: { symbol: VPETH.symbol, address: VPETH.address },
+  svpeth: { symbol: SVPETH.symbol, address: SVPETH.address },
   weth: { symbol: POLARIS_WETH.symbol, address: POLARIS_WETH.address },
   others: POLARIS_TOKENS_BY_ADDRESS,
 };
+
+/** The flanks' words on a phone, in each row's spoken label and in the key
+ *  row above the first event: a pETH row's right flank is what left the
+ *  wallet. */
+const PETH_FLANK_CAPTIONS = { left: "to the wallet", right: "from the wallet" };
+export const PETH_SPINE_KEY: SpineKey = { keyLeft: "to wallet", keyRight: "from wallet" };
 
 const EFFECT_WORD = Object.fromEntries(PETH_EFFECTS.map((e) => [e.key, e.label]));
 
@@ -121,6 +132,66 @@ export function PlaceLine({ row }: { row: PethLedgerRow }) {
   );
 }
 
+/** The row's spine: each token the address's lines moved, one row per token
+ *  and direction, toward the wallet (left) or away from it (right). A zap's
+ *  ETH leg draws on its side; its change draws none (pethRowLines). */
+export function pethSpineTokens(row: PethLedgerRow): SpineTokenRow[] {
+  const lines = pethRowLines(row);
+  const byToken = new Map<string, { symbol: string; address: string; raw: bigint; dir: "in" | "out" }>();
+  // Keyed by token address, symbol (native ETH wears WETH's address) and
+  // direction, as `primary` below is.
+  for (const l of lines) {
+    const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
+    const k = `${t.address}:${t.symbol}:${l.direction}`;
+    const prev = byToken.get(k);
+    byToken.set(k, { ...t, raw: (prev?.raw ?? ZERO) + big(l.amount_raw), dir: l.direction });
+  }
+  // The amounts of the row's primary lines open its place where it has a
+  // Rails page, each with the T3 line's words for its line's direction as the
+  // tooltip (ui-jobs 872, 878): a CDP's collateral sent reads "Went to USDp
+  // CDP #12", a deposit's gain paid "Came from USDp deposit #3". The spine
+  // links no page outside Rails: a place on the block explorer leaves its
+  // amounts plain. A zap's ETH leg is not a primary line, so it takes no
+  // link.
+  const primary = new Set(
+    lines
+      .filter((l) => pethIsPrimaryLine(row, l))
+      .map((l) => {
+        const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
+        return `${t.address}:${t.symbol}:${l.direction}`;
+      }),
+  );
+  return [...byToken.entries()].map(([k, t]): SpineTokenRow => {
+    const place = primary.has(k) ? pethPlaceLinkOf(row, t.dir) : null;
+    const amountLink = pethSpineAmountLink(place);
+    return {
+      symbol: t.symbol,
+      address: t.address,
+      direction: t.dir === "in" ? "left" : "right",
+      popover: true,
+      value: units(t.raw),
+      display: pethAmountText(t.raw),
+      ...(amountLink ? { amountLink } : {}),
+    };
+  });
+}
+
+/** The row's lines as T2 cells, one each, in line order: a zap's ETH leg
+ *  among them, its change left out. */
+export function pethLineCells(row: PethLedgerRow): EventCellSpec[] {
+  return pethRowLines(row).map((l, i) => {
+    const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
+    return amountCell(
+      `line-${i}`,
+      pethLineLabel(l, t.symbol),
+      big(l.amount_raw),
+      t.symbol,
+      t.address,
+      pethLineProv(row, l, t.symbol),
+    );
+  });
+}
+
 export function PolarisPethEventCard({
   row,
   isLast,
@@ -138,52 +209,8 @@ export function PolarisPethEventCard({
   const fee = big(row.curve_fee_raw);
   const v = row.valuation;
 
-  // The spine: each token the address's lines moved, one row per token and
-  // direction, toward the wallet (left) or away from it (right).
-  const byToken = new Map<string, { symbol: string; address: string; raw: bigint; dir: "in" | "out" }>();
-  // Keyed by token address and direction, as `primary` below is.
-  for (const l of lines) {
-    const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
-    const k = `${t.address}:${l.direction}`;
-    const prev = byToken.get(k);
-    byToken.set(k, { ...t, raw: (prev?.raw ?? ZERO) + big(l.amount_raw), dir: l.direction });
-  }
-  // The amounts of the row's primary lines open its place where it has a
-  // Rails page, each with the T3 line's words for its line's direction as the
-  // tooltip (ui-jobs 872, 878): a CDP's collateral sent reads "Went to USDp
-  // CDP #12", a deposit's gain paid "Came from USDp deposit #3". The spine
-  // links no page outside Rails: a place on the block explorer leaves its
-  // amounts plain.
-  const primary = new Set(
-    lines
-      .filter((l) => l.rule === row.kind)
-      .map((l) => `${pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES).address}:${l.direction}`),
-  );
-  const tokens: SpineTokenRow[] = [...byToken.entries()].map(([k, t]) => {
-    const place = primary.has(k) ? pethPlaceLinkOf(row, t.dir) : null;
-    const amountLink = pethSpineAmountLink(place);
-    return {
-      symbol: t.symbol,
-      address: t.address,
-      direction: t.dir === "in" ? "left" : "right",
-      popover: true,
-      value: units(t.raw),
-      display: pethAmountText(t.raw),
-      ...(amountLink ? { amountLink } : {}),
-    };
-  });
-
-  const lineCells: EventCellSpec[] = lines.map((l, i) => {
-    const t = pethLineToken(l.token, PETH_NAMES, POLARIS_VENUES);
-    return amountCell(
-      `line-${i}`,
-      `${pethKindLabel(l.rule)} (${l.direction === "in" ? "in" : "out"})`,
-      big(l.amount_raw),
-      t.symbol,
-      t.address,
-      pethLineProv(row, l, t.symbol),
-    );
-  });
+  const tokens = pethSpineTokens(row);
+  const lineCells = pethLineCells(row);
 
   const cells: EventCellSpec[] = [
     {
@@ -269,7 +296,7 @@ export function PolarisPethEventCard({
     }),
   ];
 
-  const headline = lines[0];
+  const headline = lines.find((l) => l.effect !== "eth_leg") ?? lines[0];
   const headToken = headline ? pethLineToken(headline.token, PETH_NAMES, POLARIS_VENUES) : null;
   const bullets = pethRowBullets(row, PETH_NAMES);
   const slots: EventCardSlots = {
@@ -281,7 +308,7 @@ export function PolarisPethEventCard({
       timestamp: Number(row.block_timestamp ?? 0),
       number: eventNumber,
     },
-    spine: { tokens, isLast },
+    spine: { tokens, isLast, flankCaptions: PETH_FLANK_CAPTIONS },
     head: {
       label,
       clauses: [],

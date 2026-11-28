@@ -33,7 +33,11 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { PETH_HEAVY, PETH_UNREAD, PolarisPethCard } from "@/components/protocol/polaris/polaris-peth-card";
 import { PolarisPethPlaces, type PethPlaceEvents } from "@/components/protocol/polaris/polaris-peth-places";
-import { PETH_NAMES, PolarisPethEventCard } from "@/components/protocol/polaris/polaris-peth-event-card";
+import {
+  PETH_NAMES,
+  PETH_SPINE_KEY,
+  PolarisPethEventCard,
+} from "@/components/protocol/polaris/polaris-peth-event-card";
 import { PolarisPethMap } from "@/components/protocol/polaris/polaris-peth-map";
 import { buildPethMapFill, pethMapNewEdge, pethMapRowEdges, pethRowAt } from "@/lib/polaris/peth-map-fill";
 import { pethMapContext } from "@/lib/polaris/peth-map-context";
@@ -510,6 +514,7 @@ export default function PethView({
       <div id="peth-timeline" className="scroll-mt-4">
         <ChainTruthTimeline
           persistKeyPrefix="polaris-peth"
+          spineKey={PETH_SPINE_KEY}
           pinnedRead={pethPinnedRead(pinnedFetch, pinnedTx, pinnedLoaded)}
           closed={false}
           tl={tl}

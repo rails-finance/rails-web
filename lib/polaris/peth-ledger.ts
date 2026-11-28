@@ -151,7 +151,9 @@ export interface PethTokenNames {
   fpeth: { symbol: string; address: string };
   vpeth: { symbol: string; address: string };
   weth: { symbol: string; address: string };
-  /** Every other token the deployment names (USDp, GOLDp, POLAR, svpETH…),
+  /** svpETH, which a stake's line names "svpeth" where the server sends one. */
+  svpeth?: { symbol: string; address: string };
+  /** Every other token the deployment names (USDp, GOLDp, POLAR…),
    *  by lower-cased address, so a zap line never shows a raw address for one. */
   others?: Record<string, { symbol: string; address: string }>;
 }
@@ -166,6 +168,7 @@ export function pethLineToken(
   venues: Record<string, { address: string }>,
 ): { symbol: string; address: string } {
   if (token === "peth" || token === "fpeth" || token === "vpeth") return names[token];
+  if (token === "svpeth") return names.svpeth ?? { symbol: "svpETH", address: token };
   if (token.startsWith("lp_")) {
     // Each venue's LP token by its pool, so the Asset filter keeps them apart.
     const lp = {
@@ -347,8 +350,29 @@ export const pethWalletLines = (r: PethLedgerRow, token: string): PethLedgerLine
     (l) => l.token === token && l.rule !== "liquidated" && l.log_index != null && big(l.amount_raw) > ZERO,
   );
 
-/** The row's lines in the address's tokens, with an amount. */
-export const pethRowLines = (r: PethLedgerRow): PethLedgerLine[] => r.lines.filter((l) => big(l.amount_raw) > ZERO);
+/** The row's lines that draw, with an amount: every leg into or out of the
+ *  address, a zap's ETH leg included. A zap's change draws none
+ *  (reference/shared-event-card-spec.md §1, "a node is an order"): it is the
+ *  Explanation's bullet and stays in the balance sheet. */
+export const pethRowLines = (r: PethLedgerRow): PethLedgerLine[] =>
+  r.lines.filter((l) => l.effect !== "change" && big(l.amount_raw) > ZERO);
+
+/** A line of the row's kind that is neither a zap's ETH leg nor its change:
+ *  the lines whose amounts take the place's link and whose direction the
+ *  place line reads (the server's placesOf primary line). */
+export const pethIsPrimaryLine = (r: Pick<PethLedgerRow, "kind">, l: PethLedgerLine): boolean =>
+  l.rule === r.kind && l.effect !== "eth_leg" && l.effect !== "change";
+
+/** A line's label in T2: a zap's ETH leg reads "WETH paid" or "WETH
+ *  received"; any other line its rule's label and its direction. */
+export const pethLineLabel = (l: PethLedgerLine, symbol: string): string =>
+  l.effect === "eth_leg"
+    ? `${symbol} ${l.direction === "out" ? "paid" : "received"}`
+    : `${pethKindLabel(l.rule)} (${l.direction === "in" ? "in" : "out"})`;
+
+/** Words in a list: "A", "A and B", "A, B and C". */
+const listWords = (xs: string[]): string =>
+  xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 /** A raw amount in words for prose: four significant digits below one. */
 export function pethAmountText(raw: bigint): string {
@@ -371,16 +395,23 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   const ethIn = big(r.eth_in_raw);
   const ethOut = big(r.eth_out_raw);
   const fee = big(r.curve_fee_raw);
-  const d = big(r.peth_delta_raw);
-  if (d > ZERO) out.push(`${pethAmountText(d)} ${P} reached this address.`);
-  if (d < ZERO) out.push(`${pethAmountText(d)} ${P} left this address.`);
-  for (const [raw, sym] of [
-    [big(r.fpeth_delta_raw), names.fpeth.symbol],
-    [big(r.vpeth_delta_raw), names.vpeth.symbol],
+  // A token only the zap's change moved takes the change's bullet below.
+  const change = r.lines.filter((l) => l.effect === "change" && big(l.amount_raw) > ZERO);
+  const changeOnly = (token: string) =>
+    change.some((l) => l.token === token) && r.lines.every((l) => l.token !== token || l.effect === "change");
+  for (const [raw, sym, token] of [
+    [big(r.peth_delta_raw), P, "peth"],
+    [big(r.fpeth_delta_raw), names.fpeth.symbol, "fpeth"],
+    [big(r.vpeth_delta_raw), names.vpeth.symbol, "vpeth"],
   ] as const) {
+    if (changeOnly(token)) continue;
     if (raw > ZERO) out.push(`${pethAmountText(raw)} ${sym} reached this address.`);
     if (raw < ZERO) out.push(`${pethAmountText(raw)} ${sym} left this address.`);
   }
+  if (change.length > 0)
+    out.push(
+      `The zap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
+    );
   // ETH in and ETH out count only zaps into or out of pETH or fpETH (Miles,
   // 27 Nov 2026): a zap into or out of vpETH or a stablecoin is a separate
   // row and counts in no ETH figure.
@@ -479,14 +510,14 @@ const upperFirst = (t: string) => (/^[a-z]+[A-Z]/.test(t) ? t : t.charAt(0).toUp
 export const pethPlaceOption = (p: PethPlace, names: PethPlaceNames): string =>
   upperFirst(pethPlaceName(p, names).replace(/^the /, ""));
 
-/** Which way the row's tokens moved with its place, from the row's lines of
- *  its kind: "to" when any of them left the address, else "from"; a
- *  liquidated CDP's collateral was "seized" from it. A pool share's line
- *  (the LP token, which moves the other way) is read only where no other
- *  line of the kind stands. */
+/** Which way the row's tokens moved with its place, from the row's primary
+ *  lines (its kind's, a zap's ETH leg and change left out): "to" when any of
+ *  them left the address, else "from"; a liquidated CDP's collateral was
+ *  "seized" from it. A pool share's line (the LP token, which moves the other
+ *  way) is read only where no other line of the kind stands. */
 export function pethPlaceDirection(r: Pick<PethLedgerRow, "kind" | "lines">): "to" | "from" | "seized" {
   if (r.kind === "liquidated") return "seized";
-  const own = r.lines.filter((l) => l.rule === r.kind);
+  const own = r.lines.filter((l) => pethIsPrimaryLine(r, l));
   const tokens = own.filter((l) => !l.token.startsWith("lp_"));
   const read = tokens.length > 0 ? tokens : own;
   return read.some((l) => l.direction === "out") ? "to" : "from";
