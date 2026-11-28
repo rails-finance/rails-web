@@ -41,7 +41,7 @@
 // (`pethMapRowEdges`'s `shape`).
 
 import type { PethLedgerLine, PethLedgerRow, PethPlace, PolarisPethResponse } from "../sources/api/polaris-peth";
-import type { MapAmount, MapFill, MapFillRow, MapLine, MapReceipt } from "../shared/protocol-map/types";
+import type { MapAmount, MapCountEdge, MapFill, MapFillRow, MapLine, MapReceipt } from "../shared/protocol-map/types";
 import { MAP_HOLDER, spanWith } from "../shared/protocol-map/types";
 import { pethIsPrimaryLine, pethIsZapLeg } from "./peth-ledger";
 import { PM, PM_NODE_OF_PLACE, POLARIS_LOAN_ONE, POLARIS_MAP_LAYOUT, pmEdge } from "./peth-map-layout";
@@ -349,20 +349,39 @@ function arrowReceipt(name: string, n: number, what: string, block: string | nul
   };
 }
 
-/** An arrow that only rows read later use (mergeFillRows): its link and
- *  receipt. */
-export function pethMapNewEdge(
-  ctx: PethMapContext,
-  ledgerBlock: string | null,
-): (edgeId: string, rowCount: number) => { timelineHref: string; receipt: MapReceipt } {
-  return (edgeId, n) => {
-    const e = EDGES.get(edgeId);
-    const name = e ? `${TITLE.get(e.from)} → ${TITLE.get(e.to)}` : edgeId;
-    return {
-      timelineHref: ctx.timelineHref(edgeId),
-      receipt: arrowReceipt(name, n, "this address moved along this arrow", ledgerBlock),
-    };
+/** The receipt of an arrow that states a count and no amounts: a read of the
+ *  newest rows only, or rows merged after the first read. `counted`: the rows
+ *  loaded, of the address's total. */
+function countReceipt(name: string, n: number, counted: MapFill["counted"], block: string | null): MapReceipt {
+  const loaded = `${counted.rows < counted.total ? "the newest " : "the "}${plural(counted.rows, "transaction")} loaded`;
+  return {
+    summary: `${name} — ${n.toLocaleString("en-US")} of ${loaded} moved along this arrow. The arrow counts them and states no amounts.`,
+    kind: "chain-derived",
+    pclass: "indexed",
+    via: `${VIA} · rows`,
+    formula: "count of the loaded transactions on this arrow",
+    rows: n,
+    ...(block ? { source: { block } } : {}),
   };
+}
+
+/** The block the fill's receipts name: the ledger's, else the answer's. */
+export const pethMapLedgerBlock = (d: Pick<PolarisPethResponse, "ledger" | "scanned_to_block"> | null): string | null =>
+  d?.ledger?.scanned_to_block ?? d?.scanned_to_block ?? null;
+
+const edgeName = (edgeId: string): string => {
+  const e = EDGES.get(edgeId);
+  return e ? `${TITLE.get(e.from)} → ${TITLE.get(e.to)}` : edgeId;
+};
+
+/** Each arrow once rows read later are merged in (mergeFillRows): a count,
+ *  with its receipt over the recounted rows, and the link of an arrow only
+ *  those rows use. `ledgerBlock`: `pethMapLedgerBlock` of the first read. */
+export function pethMapNewEdge(ctx: PethMapContext, ledgerBlock: string | null): MapCountEdge {
+  return (edgeId, n, counted) => ({
+    timelineHref: ctx.timelineHref(edgeId),
+    receipt: countReceipt(edgeName(edgeId), n, counted, ledgerBlock),
+  });
 }
 
 /** A row's block time in unix seconds: the route sends seconds as a string;
@@ -384,7 +403,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   // the arrows: sum none, and mark no box unused.
   const known = ok && served;
   const rows = ok ? (d.rows ?? []) : [];
-  const ledgerBlock = d.ledger?.scanned_to_block ?? d.scanned_to_block ?? null;
+  const ledgerBlock = pethMapLedgerBlock(d);
   const headBlock = d.head?.block ?? null;
   const sums = new Map<string, { s: Sums; rows: number }>();
   const fillRows: MapFill["rows"] = [];
@@ -427,13 +446,16 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   for (const e of POLARIS_MAP_LAYOUT.edges) {
     const s = sums.get(e.id);
     if (!s) continue;
-    const name = `${TITLE.get(e.from)} → ${TITLE.get(e.to)}`;
+    const name = edgeName(e.id);
     const span = spans.get(e.id);
     edges[e.id] = {
       amounts: full ? s.s.amounts() : [],
       rowCount: s.rows,
       timelineHref: ctx.timelineHref(e.id),
-      receipt: sumReceipt(name, s.rows, "this address moved along this arrow"),
+      // Past the first read the arrow is a count, and its receipt says so.
+      receipt: full
+        ? sumReceipt(name, s.rows, "this address moved along this arrow")
+        : countReceipt(name, s.rows, { rows: rows.length, total }, ledgerBlock),
       ...(span?.first ? { first: span.first } : {}),
       ...(span?.last ? { last: span.last } : {}),
     };

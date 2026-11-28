@@ -40,7 +40,7 @@ import {
   PolarisPethEventCard,
 } from "@/components/protocol/polaris/polaris-peth-event-card";
 import { PolarisPethMap } from "@/components/protocol/polaris/polaris-peth-map";
-import { buildPethMapFill, pethMapFillRow, pethMapNewEdge } from "@/lib/polaris/peth-map-fill";
+import { buildPethMapFill, pethMapFillRow, pethMapLedgerBlock, pethMapNewEdge } from "@/lib/polaris/peth-map-fill";
 import { pethMapContext } from "@/lib/polaris/peth-map-context";
 import { POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import {
@@ -48,6 +48,7 @@ import {
   MAP_EDGE_PARAM,
   mapEdgesFromParam,
   mapEdgesIn,
+  mapEdgesWaiting,
   mapLandingClearsFilter,
   mergeFillRows,
   type MapFill,
@@ -152,23 +153,76 @@ function PethExplanation({
   );
 }
 
-/** The timeline's notice while it is filtered to arrows of the map: one by
- *  name, several by their count. */
-function MapFilterNotice({ edgeIds, count, onClear }: { edgeIds: string[]; count: number; onClear: () => void }) {
-  const e = POLARIS_MAP_LAYOUT.edges.find((x) => x.id === edgeIds[0]);
-  const name = (id: string | undefined) => POLARIS_MAP_LAYOUT.nodes.find((n) => n.id === id)?.title ?? id;
+const mapNodeName = (id: string | undefined) => POLARIS_MAP_LAYOUT.nodes.find((n) => n.id === id)?.title ?? id;
+
+/** One arrow by name, bold: "A → B". */
+function ArrowName({ id }: { id: string }) {
+  const e = POLARIS_MAP_LAYOUT.edges.find((x) => x.id === id);
   return (
-    <p className="text-sm text-rb-500" data-map-filter={edgeIds.join(",")} data-anatomy="L13·polaris">
-      The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} on{" "}
-      {edgeIds.length > 1 ? (
-        <>{edgeIds.length.toLocaleString("en-US")} of the map&rsquo;s arrows. </>
-      ) : (
+    <span className="font-semibold text-foreground">
+      {mapNodeName(e?.from)} → {mapNodeName(e?.to)}
+    </span>
+  );
+}
+
+/** The timeline's notice while it is filtered to arrows of the map: one by
+ *  name, several by their count. `waiting`: arrows of `?map=` that only rows
+ *  left to read can use, which the filter takes in once the older events load. */
+function MapFilterNotice({
+  edgeIds,
+  count,
+  onClear,
+  waiting,
+}: {
+  edgeIds: string[];
+  count: number;
+  onClear: () => void;
+  waiting?: { edgeIds: string[]; newest: number; state: "idle" | "loading" | "failed"; load: () => void };
+}) {
+  const w = waiting && waiting.edgeIds.length > 0 ? waiting : null;
+  const newest = w ? `${w.newest.toLocaleString("en-US")} ${w.newest === 1 ? "transaction" : "transactions"}` : "";
+  return (
+    <p
+      className="text-sm text-rb-500"
+      data-map-filter={edgeIds.join(",")}
+      data-map-filter-waiting={w ? w.edgeIds.join(",") : undefined}
+      data-anatomy="L13·polaris"
+    >
+      {edgeIds.length > 0 && (
         <>
-          the map&rsquo;s{" "}
-          <span className="font-semibold text-foreground">
-            {name(e?.from)} → {name(e?.to)}
-          </span>{" "}
-          arrow.{" "}
+          The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} on{" "}
+          {edgeIds.length > 1 ? (
+            <>{edgeIds.length.toLocaleString("en-US")} of the map&rsquo;s arrows. </>
+          ) : (
+            <>
+              the map&rsquo;s <ArrowName id={edgeIds[0]} /> arrow.{" "}
+            </>
+          )}
+        </>
+      )}
+      {w && (
+        <>
+          {w.edgeIds.length > 1 ? (
+            <>
+              {w.edgeIds.length.toLocaleString("en-US")} {edgeIds.length > 0 ? "more " : ""}of the map&rsquo;s arrows
+              are not used in the newest {newest}.{" "}
+            </>
+          ) : (
+            <>
+              The map&rsquo;s <ArrowName id={w.edgeIds[0]} /> arrow is not used in the newest {newest}.{" "}
+            </>
+          )}
+          {w.state === "loading" ? (
+            <>Loading the older events… </>
+          ) : (
+            <>
+              {w.state === "failed" && <>The older events did not load. </>}
+              <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={w.load}>
+                Load the older events
+              </button>{" "}
+              to see {w.edgeIds.length > 1 ? "their" : "its"} transactions.{" "}
+            </>
+          )}
         </>
       )}
       <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={onClear}>
@@ -176,6 +230,14 @@ function MapFilterNotice({ edgeIds, count, onClear }: { edgeIds: string[]; count
       </button>
     </p>
   );
+}
+
+/** The url's `?map=`, set to the arrows given, or dropped with none. */
+function writeMapParam(ids: string[]) {
+  const url = new URL(window.location.href);
+  if (ids.length > 0) url.searchParams.set(MAP_EDGE_PARAM, ids.join(","));
+  else url.searchParams.delete(MAP_EDGE_PARAM);
+  window.history.replaceState(window.history.state, "", url);
 }
 
 export default function PethView({
@@ -321,24 +383,45 @@ export default function PethView({
     return mergeFillRows(
       baseFill,
       older.map((r) => pethMapFillRow(r, mapCtx, shapeById.get(pethRowId(r)))),
-      pethMapNewEdge(mapCtx, data?.ledger?.scanned_to_block ?? null),
+      pethMapNewEdge(mapCtx, pethMapLedgerBlock(data)),
     );
   }, [baseFill, older, mapCtx, data, shapeById]);
   const [selection, setSelection] = useState<MapSelection>(null);
   // The arrows the timeline is filtered to: one from the map, several from
   // the explanation's "more steps" line.
   const [filterEdges, setFilterEdges] = useState<string[]>([]);
-  // `?map=<arrow>[,<arrow>…]` applies once, and only for arrows this address used.
+  // Arrows of `?map=` that only rows left to read can use: kept in the url
+  // and the notice until the older events load (on the notice's button or
+  // the cut notice's), then filtered to.
+  const [waitingEdges, setWaitingEdges] = useState<string[]>([]);
+  // `?map=<arrow>[,<arrow>…]` applies once, and only for arrows this address
+  // used: those the first read has, and those `mapEdgesWaiting` keeps.
   const mapParamRead = useRef(false);
   useEffect(() => {
     if (onEventPage || !baseFill || mapParamRead.current) return;
     mapParamRead.current = true;
-    const ids = mapEdgesFromParam(new URLSearchParams(window.location.search).get(MAP_EDGE_PARAM), baseFill);
-    if (ids.length > 0) {
-      setFilterEdges(ids);
-      if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
-    }
+    const raw = new URLSearchParams(window.location.search).get(MAP_EDGE_PARAM);
+    const ids = mapEdgesFromParam(raw, baseFill);
+    const waits = mapEdgesWaiting(raw, POLARIS_MAP_LAYOUT, baseFill);
+    if (ids.length > 0) setFilterEdges(ids);
+    if (waits.length > 0) setWaitingEdges(waits);
+    if (ids.length === 1 && waits.length === 0) setSelection({ type: "edge", id: ids[0] });
   }, [onEventPage, baseFill]);
+  // Once the older rows merge, each waiting arrow the fill now has joins the
+  // filter; with every row read, the rest are dropped from the url.
+  useEffect(() => {
+    if (!fill || waitingEdges.length === 0 || olderRead === "loading") return;
+    const got = mapEdgesIn(waitingEdges, fill);
+    const left = waitingEdges.filter((id) => !got.includes(id));
+    // The older read runs to the last page, so once it lands no row is left.
+    const done = fill.counted.rows >= fill.counted.total || olderPages.length > 0;
+    if (got.length === 0 && !done) return;
+    setWaitingEdges(done ? [] : left);
+    const ids = [...filterEdges, ...got.filter((id) => !filterEdges.includes(id))];
+    setFilterEdges(ids);
+    if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
+    writeMapParam([...ids, ...(done ? [] : left)]);
+  }, [fill, waitingEdges, filterEdges, olderRead, olderPages.length]);
   // The explanation's times land on their event in place, as `?at=` does on
   // load; a map filter that hides the event is cleared first.
   const [landAt, setLandAt] = useState<{ id: string; seq: number } | null>(null);
@@ -352,11 +435,9 @@ export default function PethView({
   const applyFilter = (edgeIds: string[] | null) => {
     const ids = edgeIds ?? [];
     setFilterEdges(ids);
+    setWaitingEdges([]);
     if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
-    const url = new URL(window.location.href);
-    if (ids.length > 0) url.searchParams.set(MAP_EDGE_PARAM, ids.join(","));
-    else url.searchParams.delete(MAP_EDGE_PARAM);
-    window.history.replaceState(window.history.state, "", url);
+    writeMapParam(ids);
     if (ids.length > 0)
       document.getElementById("peth-timeline")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
@@ -551,8 +632,18 @@ export default function PethView({
           loadOlder={olderCount > 0 ? { state: olderRead, load: () => void loadRest() } : undefined}
           landAt={landAt}
           notice={
-            filterEdges.length > 0 && edgeRows ? (
-              <MapFilterNotice edgeIds={filterEdges} count={shownCount} onClear={() => applyFilter(null)} />
+            (filterEdges.length > 0 && edgeRows) || (waitingEdges.length > 0 && !onEventPage) ? (
+              <MapFilterNotice
+                edgeIds={edgeRows ? filterEdges : []}
+                count={shownCount}
+                onClear={() => applyFilter(null)}
+                waiting={{
+                  edgeIds: waitingEdges,
+                  newest: listed.length,
+                  state: olderRead,
+                  load: () => void loadRest(),
+                }}
+              />
             ) : undefined
           }
           displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}

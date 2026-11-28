@@ -337,31 +337,39 @@ export function hotSets(layout: MapLayout, fill: MapFill, sel: MapSelection): Ma
   return out;
 }
 
+/** A count-only edge's link and receipt, which the protocol's page supplies
+ *  to `mergeFillRows`: the edge, its recounted rows, and the rows counted of
+ *  the address's total after the merge. */
+export type MapCountEdge = (
+  edgeId: string,
+  rowCount: number,
+  counted: MapFill["counted"],
+) => Pick<MapEdgeFill, "timelineHref" | "receipt">;
+
 /** The fill with rows the page read later: each names its edges, and the
- *  row count and each edge's count are recounted over every row. An edge only
- *  the added rows use joins as a count, its link and receipt from `newEdge`,
- *  which the protocol's page supplies. Amounts are summed on the server, and
- *  only over a ledger read in full, so a page with rows left to read has
- *  none. Should an edge carry amounts when rows are added, they are dropped:
- *  an edge never shows a count beside amounts summed over fewer rows. */
-export function mergeFillRows(
-  fill: MapFill,
-  more: MapFillRow[],
-  newEdge: (edgeId: string, rowCount: number) => Pick<MapEdgeFill, "timelineHref" | "receipt">,
-): MapFill {
+ *  row count and each edge's count are recounted over every row. Amounts are
+ *  summed on the server, and only over a ledger read in full, so a page with
+ *  rows left to read has none. Should an edge carry amounts when rows are
+ *  added, they are dropped: an edge never shows a count beside amounts summed
+ *  over fewer rows. Every edge is then a count, and takes its receipt from
+ *  `countEdge` over its recounted rows; an edge only the added rows use takes
+ *  its link from it too. */
+export function mergeFillRows(fill: MapFill, more: MapFillRow[], countEdge: MapCountEdge): MapFill {
   if (fill.edgesUnknown) return fill;
   const seen = new Set(fill.rows.map((r) => r.id));
   const added = more.filter((r) => !seen.has(r.id) && seen.add(r.id)).map((r): MapFillRow => ({ ...r, later: true }));
   if (added.length === 0) return fill;
   const rows = [...fill.rows, ...added];
+  const counted = { ...fill.counted, rows: rows.length };
   const counts = new Map<string, number>();
   for (const r of rows) for (const id of r.edgeIds) counts.set(id, (counts.get(id) ?? 0) + 1);
+  for (const id of Object.keys(fill.edges)) if (!counts.has(id)) counts.set(id, 0);
   const edges: MapFill["edges"] = {};
   for (const [id, n] of counts) {
     const e = fill.edges[id];
-    edges[id] = e ? { ...e, amounts: [], rowCount: n } : { amounts: [], rowCount: n, ...newEdge(id, n) };
+    const c = countEdge(id, n, counted);
+    edges[id] = e ? { ...e, amounts: [], rowCount: n, receipt: c.receipt } : { amounts: [], rowCount: n, ...c };
   }
-  for (const [id, e] of Object.entries(fill.edges)) if (!edges[id]) edges[id] = { ...e, amounts: [], rowCount: 0 };
   // The added rows widen each edge's first and last.
   for (const r of added)
     for (const id of r.edgeIds) {
@@ -371,7 +379,7 @@ export function mergeFillRows(
       if (span.first) e.first = span.first;
       if (span.last) e.last = span.last;
     }
-  return { ...fill, rows, edges, counted: { ...fill.counted, rows: rows.length } };
+  return { ...fill, rows, edges, counted };
 }
 
 /** The legend's words for a dashed arrow: over every row, unused; over the
@@ -411,6 +419,18 @@ export function mapEdgesFromParam(raw: string | null, fill: MapFill): string[] {
 export function mapEdgesIn(ids: string[], fill: MapFill): string[] {
   const xs = ids.map((x) => x.trim());
   return xs.filter((id, i) => id !== "" && fill.edges[id] != null && xs.indexOf(id) === i);
+}
+
+/** The edges a `?map=` value names that only rows left to read can use: an
+ *  edge of the layout the fill lacks, while the fill has read fewer rows than
+ *  the address has. A page keeps them until the older rows load, then filters
+ *  to those the merged fill has (`mapEdgesIn`). Once each, in their order;
+ *  none with the edges unknown or every row read. */
+export function mapEdgesWaiting(raw: string | null, layout: MapLayout, fill: MapFill): string[] {
+  if (!raw || fill.edgesUnknown || fill.counted.rows >= fill.counted.total) return [];
+  const known = new Set(layout.edges.map((e) => e.id));
+  const xs = raw.split(",").map((x) => x.trim());
+  return xs.filter((id, i) => known.has(id) && fill.edges[id] == null && xs.indexOf(id) === i);
 }
 
 /** Whether landing on an event must first clear the edge filter: the filter
