@@ -106,6 +106,9 @@ export interface PethLedgerLine {
   /** "multiswap": read from a MultiSwap, with no stored transfer behind it
    *  (log_index null), as a zap's ETH leg is. */
   source?: "multiswap";
+  /** On an `eth_leg` only: true when the leg's figure is in the row's ETH in
+   *  or ETH out (its zap's other side is pETH or fpETH). */
+  counts_eth?: boolean;
 }
 
 export interface PethValuation {
