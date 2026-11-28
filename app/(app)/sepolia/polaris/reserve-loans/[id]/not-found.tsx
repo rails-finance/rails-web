@@ -1,4 +1,4 @@
-// The 404 body for a URL that names no reserve loan.
+// The 404 body for a URL that names no Floor Loan.
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
 

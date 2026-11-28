@@ -5,7 +5,7 @@
 //     recorded slots, the entire-debt/entire-coll figures that add the pending
 //     legs, each pending leg, the ICR the contract computes, the rate and
 //     mode in force, the MCRs, the totals; the cdpNft's ownerOf; the
-//     stability pool's depth and P.
+//     Earn Pool's depth and P.
 //   • ORACLE — the protocol's own price legs: the market's price feed (pETH
 //     in the debt unit — what the ICR is judged at), the bonding curve (pETH
 //     in ETH) and the medianisers (ETH/USD, XAU/USD). USD on this explorer is

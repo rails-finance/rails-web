@@ -63,9 +63,9 @@ export function summaryCrumb(p: WalletCountsPosition, wallet: string): string {
           : entry
             ? POSITION_NOUN[entry.session]
             : "Position";
-  // Polaris's docs name its pool the Earn Pool (ui-jobs 876).
-  const poolName = path.startsWith("/sepolia/polaris/") ? "Earn Pool" : "Stability Pool";
-  const market = p.market ?? (pool ? poolName : stake ? "Staking" : undefined);
+  // Sepolia rows never reach the menu (countedRow), so every pool here is a
+  // Liquity Stability Pool.
+  const market = p.market ?? (pool ? "Stability Pool" : stake ? "Staking" : undefined);
   const chainName = Object.values(CHAINS).find((c) => c.slug === p.chain)?.name;
   return summaryPositionCrumb({ positionId: p.positionId, market, noun, chainName }, wallet);
 }

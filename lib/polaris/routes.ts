@@ -8,8 +8,8 @@ import { explorerUrl, SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
 
 export const POLARIS_BASE_PATH = "/sepolia/polaris";
 export const POLARIS_MARKETS_PATH = `${POLARIS_BASE_PATH}/markets`;
-/** The two sub-pages beside the CDPs: the stability-pool deposits and the
- *  reserve loans (the roster's `subPages`). A deposit is (market, token id),
+/** The two sub-pages beside the CDPs: the Earn Pool deposits and the
+ *  Floor Loans (the roster's `subPages`). A deposit is (market, token id),
  *  as a CDP is; a loan's id is the loan NFT's, one series for the deployment. */
 export const POLARIS_SP_PATH = `${POLARIS_BASE_PATH}/stability-pool`;
 export const POLARIS_LOANS_PATH = `${POLARIS_BASE_PATH}/reserve-loans`;
@@ -62,7 +62,7 @@ export function polarisCdpNftUrl(market: PolarisMarket, cdpId: string): string {
   return `${explorerUrl(SEPOLIA_CHAIN_ID, "token", POLARIS_MARKET_CONFIG[market].cdpNft)}?a=${cdpId}`;
 }
 
-/** The same page for a deposit NFT: the stability pool is its ERC-721. */
+/** The same page for a deposit NFT: the Earn Pool is its ERC-721. */
 export function polarisDepositNftUrl(market: PolarisMarket, tokenId: string): string {
   return `${explorerUrl(SEPOLIA_CHAIN_ID, "token", POLARIS_MARKET_CONFIG[market].stabilityPool)}?a=${tokenId}`;
 }

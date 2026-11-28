@@ -1,6 +1,6 @@
 "use client";
 
-// A Polaris reserve loan on the shared position card: WETH borrowed from the
+// A Polaris Floor Loan on the shared position card: WETH borrowed from the
 // reserve against fpETH (rails-ops TO-DO-polaris-scoping.md §8b).
 //
 // On its page the headlines are the loans manager's getters at head: the

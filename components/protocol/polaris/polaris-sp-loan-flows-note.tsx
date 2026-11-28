@@ -1,5 +1,5 @@
 // The Lifetime flows panel's Explanation lines and "?" for a Polaris
-// stability-pool deposit and a reserve loan (lib/polaris/sp-loan-flow-timelines.ts;
+// Earn Pool deposit and a Floor Loan (lib/polaris/sp-loan-flow-timelines.ts;
 // decision 0022 as amended 17 Nov 2026).
 
 import type { ReactNode } from "react";

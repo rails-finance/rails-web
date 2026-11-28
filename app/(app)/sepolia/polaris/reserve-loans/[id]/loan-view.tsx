@@ -1,6 +1,6 @@
 "use client";
 
-// A Polaris reserve loan's page, in the three sections
+// A Polaris Floor Loan's page, in the three sections
 // (rails-ops standards/detail-page-anatomy.md) on the CDP page's shell: the
 // card, the Lifetime flows panel (lib/polaris/sp-loan-flow-timelines.ts), the
 // shared timeline. The loans manager's getters at head

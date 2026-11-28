@@ -1,7 +1,7 @@
 "use client";
 
-// Polaris — "Since its last touch" on a stability-pool deposit's and a reserve
-// loan's timeline: the window from the position's last touch to the head
+// Polaris — "Since its last touch" on an Earn Pool deposit's and a Floor
+// Loan's timeline: the window from the position's last touch to the head
 // block, pinned in the head slot as the CDP's is
 // (polaris-since-last-touch.tsx, whose header carries the rule).
 //
@@ -346,7 +346,7 @@ export function PolarisDepositSinceTouchRow({
   );
 }
 
-// ── Reserve loan ───────────────────────────────────────────────────────────
+// ── Floor Loan ───────────────────────────────────────────────────────────
 
 const sharesAgree = (a: bigint, b: bigint) => (a > b ? a - b : b - a) <= BigInt(1);
 

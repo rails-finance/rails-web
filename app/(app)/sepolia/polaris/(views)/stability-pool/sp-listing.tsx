@@ -1,9 +1,9 @@
 "use client";
 
-// Polaris Stability Pool deposits — client half: the shared listing driver
+// Polaris Earn Pool deposits — client half: the shared listing driver
 // with the deposit card's listing render (polaris-deposit-card.tsx). A
 // deposit is (market, token id), so the href and key are the pair. A wallet
-// search draws the wallet's CDPs and reserve loans under the rows and counts
+// search draws the wallet's CDPs and Floor Loans under the rows and counts
 // them in the strip (rails-ops TO-DO-stability-pool-deposits §1b).
 
 import { useMemo } from "react";

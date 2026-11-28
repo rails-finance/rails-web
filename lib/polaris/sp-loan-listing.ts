@@ -1,5 +1,5 @@
-// The two sub-page listings beside the CDPs: Stability Pool deposits and
-// reserve loans. Server-driven, as the CDP listing is: the selection maps
+// The two sub-page listings beside the CDPs: Earn Pool deposits and
+// Floor Loans. Server-driven, as the CDP listing is: the selection maps
 // onto /api/polaris/stability-pool or /api/polaris/reserve-loans params and
 // rails-server filters, sorts and pages.
 //

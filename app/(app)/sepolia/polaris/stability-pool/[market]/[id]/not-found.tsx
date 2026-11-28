@@ -1,4 +1,4 @@
-// The 404 body for a URL that names no stability-pool deposit.
+// The 404 body for a URL that names no Earn Pool deposit.
 import { RouteNotFound } from "@/components/shared/route-not-found";
 import { POLARIS_SP_PATH } from "@/lib/polaris/routes";
 

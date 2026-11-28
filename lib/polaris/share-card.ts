@@ -103,7 +103,7 @@ export function polarisHolderCardModel(
   markets: PolarisMarketsChainResponse | null,
   perPage: number,
   subject: string,
-  /** The wallet's deposits and reserve loans, counted in the status word and
+  /** The wallet's deposits and Floor Loans, counted in the status word and
    *  given a stat where the card has room, as the strip does (§1b). The card
    *  stays headed by the wallet's CDPs: a wallet with none keeps the static
    *  card. */

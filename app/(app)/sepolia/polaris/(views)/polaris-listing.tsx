@@ -85,7 +85,7 @@ export function PolarisListing({
   const passedOn = useRef(initialPassedOn);
   const { markets, settled: marketsSettled } = usePolarisMarkets();
 
-  // The wallet's Stability Pool deposits and reserve loans, under the rows and
+  // The wallet's Earn Pool deposits and Floor Loans, under the rows and
   // counted in the strip (rails-ops TO-DO-stability-pool-deposits §1b).
   const { wallet, reads } = useHolderKinds(OTHER_KINDS, readListQuery(useUrlSearchParams(initialSearch ?? "")));
   const deposits = reads[POLARIS_DEPOSITS.id];

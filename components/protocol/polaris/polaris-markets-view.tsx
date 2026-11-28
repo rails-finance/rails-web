@@ -3,7 +3,7 @@
 // The Polaris PROTOCOL view (/sepolia/polaris/markets) — the two markets side
 // by side. Each card states what the market's own contracts state at one head
 // block (the book's collateral and debt, the rate in force, mode and reserve
-// ratio, the minimum ratio in force, the stability pool's depth, the price
+// ratio, the minimum ratio in force, the Earn Pool's depth, the price
 // legs the protocol values pETH with) beside what the index holds for it (CDP
 // counts by status, the open book as the ledger last wrote it, the PSM and
 // liquidation counts). Present, don't rank: no score, no valence.
