@@ -194,6 +194,20 @@ const SPLIT = {
       ["frankencoin", "fx", "llamalend", "liquity-v1", "pwn"],
     ],
   },
+  // verify-prov-coverage loads each of its 17 pages twice (a warm-up, then the
+  // read), each load capped at 45 s; the worst case for the whole run is past
+  // run-all's 900 s cap, so a part holds six pages or fewer. The first daily
+  // pass gives the measured time; the two pETH pages took 4 s on a local
+  // fixture run with the routes compiled (28 Nov 2026). Each entry is a
+  // substring of one page's path.
+  "verify-prov-coverage.mjs": {
+    env: "ONLY",
+    parts: [
+      ["liquity-v2", "aave-v3", "compound-v3", "base/morpho", "llamalend", "makerdao"],
+      ["fluid", "frankencoin", "pwn", "aave-v4", "sky-savings", "alchemix"],
+      ["maple", "/fx/", "usdp", "peth"],
+    ],
+  },
   "verify-anatomy-codes.mjs": {
     env: "ONLY",
     parts: [

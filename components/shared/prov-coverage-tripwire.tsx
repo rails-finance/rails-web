@@ -83,6 +83,10 @@ export function ProvCoverageBounds({ children }: { children: ReactNode }) {
 
     const scan = () => {
       if (!start.isConnected || !end.isConnected) return;
+      // A mark that a sweep has run, for scripts/verify/verify-prov-coverage.mjs
+      // to wait on.
+      start.setAttribute("data-prov-swept", "");
+      end.setAttribute("data-prov-swept", "");
       const findings = collectFindings(start, end);
       const current = new Set(findings);
       for (const el of stamped) {

@@ -8,7 +8,7 @@
  * This is a pure source-tree read: no RPC, no dev server. A file passes if
  * it contains a `<ProvReceiptsScope` or `<ProvSection` usage (a section ⋮'s
  * scope, components/shared/section-menu.tsx), declares `const PROV_EXEMPT = "<reason>"`
- * (a plain const, never exported: Next's generated page types allow only
+ * (a plain const, never exported or re-exported with `export { PROV_EXEMPT }`: Next's generated page types allow only
  * Next's own exports from a page, and an exported one fails this gate),
  * or is named on the ALLOWLIST below with a reason comment. Anything else is
  * a silent gap the tripwire cannot see, and fails the gate.
@@ -72,7 +72,7 @@ for (const file of files) {
   const source = fs.readFileSync(file, "utf8");
 
   const hasScope = /<(?:ProvReceiptsScope|ProvSection)[\s>]/.test(source);
-  const exportedExempt = /\bexport\s+const\s+PROV_EXEMPT\b/.test(source);
+  const exportedExempt = /\bexport\s+const\s+PROV_EXEMPT\b|\bexport\s*\{[^}]*\bPROV_EXEMPT\b/.test(source);
   const hasExempt = !exportedExempt && /^const\s+PROV_EXEMPT\s*=\s*["'`]/m.test(source);
   const allowlisted = Object.prototype.hasOwnProperty.call(ALLOWLIST, name);
 
