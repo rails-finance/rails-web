@@ -52,9 +52,9 @@ test("the drawer's times are LinkedValues wired to the jump, with no native titl
 });
 
 test("a drawer time's tooltip names the event and where it opens", () => {
-  assert.equal(mapAtTip({}, "Bought on the curve"), "Bought on the curve, on the timeline →");
-  assert.equal(mapAtTip({ later: true }, "Bought on the curve"), "Bought on the curve, event page →");
-  assert.equal(mapAtTip({}, null), "This event, on the timeline →");
+  assert.equal(mapAtTip({}, "Bought on the curve"), "Bought on the curve on the timeline →");
+  assert.equal(mapAtTip({ later: true }, "Bought on the curve"), "Bought on the curve on its event page →");
+  assert.equal(mapAtTip({}, null), "This event on the timeline →");
 });
 
 test("a box used only through a 'now' line is drawn used and selects nothing", () => {

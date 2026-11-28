@@ -482,7 +482,7 @@ export function ProtocolMap({
   }, []);
 
   // The routes the frame was last centred for: once per mount and per switch,
-  // never on a resize, so it does not fight the reader's own scroll.
+  // never on a resize, so it does not fight the reader's scroll.
   const centredFor = useRef<MapRoutes | null>(null);
   const centre = useCallback((switched: boolean) => {
     const s = scroller.current;
@@ -498,7 +498,7 @@ export function ProtocolMap({
     });
     if (left == null) return;
     const still = !switched || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    s.scrollTo({ left, behavior: still ? "instant" : "smooth" });
+    s.scrollTo({ left, behavior: still ? "auto" : "smooth" });
   }, []);
 
   useLayoutEffect(() => {

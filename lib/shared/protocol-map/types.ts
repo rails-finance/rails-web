@@ -453,11 +453,12 @@ export function mapAtFollow(
   return () => onAt(end.id);
 }
 
-/** A drawer time's tooltip, as a Rails LinkedValue's: the event in the
- *  timeline's words (`label`, the row's kind), then where it opens. */
+/** A drawer time's tooltip, as a Rails LinkedValue's: one noun phrase, the
+ *  event in the timeline's words (`label`, the row's kind) and where it
+ *  opens, "Bought through the zap on the timeline →". */
 export function mapAtTip(end: Pick<MapWhenEnd, "later">, label: string | null | undefined): string {
   const name = label || "This event";
-  return end.later ? `${name}, event page →` : `${name}, on the timeline →`;
+  return end.later ? `${name} on its event page →` : `${name} on the timeline →`;
 }
 
 // ── The explanation drawer (ui-jobs 873.5) ─────────────────────────────────
