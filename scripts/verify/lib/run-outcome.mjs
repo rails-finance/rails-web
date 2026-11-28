@@ -9,27 +9,24 @@
 // A verifier "reached a verdict" if it printed one of its own summary lines.
 // The vocabulary is inconsistent across the suite (ALL CHECKS GREEN / ALL
 // CHECKS: PASS / N CHECK(S) FAILED / === SUMMARY === / ✅ all render checks
-// passed …), so this matches the forms actually in the tree rather than
-// imposing one.
+// passed …), so this matches the forms in the tree.
 //
-// ⚠️ THIS IS FOR PICKING THE DETAIL LINE ONLY — IT IS NOT THE CLASSIFIER, AND
-// IT USED TO BE. Classifying on "did it print a phrase I recognise" made every
-// summary form I had not enumerated look like a crash, and it produced three
-// false alarms in two runs: verify-unscoped-prov ("0 distinct unscoped receipt
-// label(s):"), verify-fork-header-scan ("validated 1686 actionLabels across
-// both forks") and, in the chain runner, "ALL CHAIN CHECKS PASS". All three had
-// run clean and exited 0. A false CRASH is indistinguishable from a real one in
-// the table, so the classifier now looks for evidence a crash HAPPENED rather
-// than for the absence of a phrase. If nothing here matches, the run is still
-// classified correctly — the table just quotes the last line instead.
+// This picks the detail line only; the classifier does not use it. It once was
+// the classifier, and every summary form it did not list read as a crash: three
+// false alarms in two runs (verify-unscoped-prov's "0 distinct unscoped receipt
+// label(s):", verify-fork-header-scan's "validated 1686 actionLabels across both
+// forks" and the chain runner's "ALL CHAIN CHECKS PASS"), each a clean exit 0. A
+// false CRASH looks the same as a real one in the table, so the classifier looks
+// for evidence that a crash happened. When nothing here matches, the table quotes
+// the last line.
 export const VERDICT_RE =
-  /(ALL(\s+\w+)*\s+CHECKS?\b|ALL ASSERTIONS|ALL PASS\b|All assertions passed|=== SUMMARY ===|\d+\s+(CHECK\(S\)|ASSERTION\(S\))\s+FAILED|\d+\s+FAILURES?\b|\d+\s+FAILED\b|check\(s\) failed|checks passed|validated \d+ actionLabels|distinct unscoped receipt label|ABORT — \d+ page|^# (pass|fail) \d+|\bPASS=\d+ FAIL=\d+|^\s*[✗❌] |^INCOMPLETE\b)/im;
+  /(ALL(\s+\w+)*\s+CHECKS?\b|ALL ASSERTIONS|ALL PASS\b|All assertions passed|=== SUMMARY ===|\d+\s+(CHECK\(S\)|ASSERTION\(S\))\s+FAILED|\d+\s+FAILURES?\b|\d+\s+FAILED\b|check\(s\) failed|checks passed|validated \d+ actionLabels|distinct unscoped receipt label|ABORT — \d+ page|^# (pass|fail) \d+|\bPASS=\d+ FAIL=\d+|^\s*[✗❌] )/im;
 
 // A verdict over zero checks. "0/0 checks passed" exits 0 and reads green in
 // every column, and it is what a verifier prints when its fixture filter, its
 // roster read or its discovery step came back empty — the run said nothing
-// about the page and said it in the vocabulary of success. Treated as CRASH:
-// absence of evidence, not evidence of absence.
+// about the page and said it in the vocabulary of success. Treated as CRASH: a
+// verdict over nothing is no evidence.
 export const VACUOUS_RE = /\b0\s*\/\s*0\b|\b0\s+(checks?|assertions?)\s+(passed|ran|checked)\b/i;
 
 // Node prints "Node.js v<version>" as the last line when an uncaught throw
@@ -90,9 +87,8 @@ export function classifyRun({ code, signal = null, timedOut = false, out, timeou
     outcome = "PASS";
     detail = summary;
   } else if (code === SKIP_EXIT && incomplete) {
-    // Ran, and said it could not run all of itself here (ui-jobs 884's ENS
-    // read with ENS_RPC_URL unset): a skip it declared, read like a SKIPS
-    // entry. Exit 2 without an INCOMPLETE line stays below: several verifiers
+    // Ran, and said some checks could not run here (ui-jobs 884's ENS read
+    // with ENS_RPC_URL unset): a declared skip, read like a SKIPS entry. Exit 2 without an INCOMPLETE line stays below: several verifiers
     // exit 2 on "zero checks ran" or a missing env, and those must stay red.
     outcome = "SKIP";
     detail = incomplete;
