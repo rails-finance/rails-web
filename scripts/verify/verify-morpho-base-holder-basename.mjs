@@ -278,6 +278,6 @@ if (ownEns) {
 
 console.log(`\n${passes} passed · ${failures} failed${skipped ? ` · ${skipped} skipped` : ""}`);
 if (failures > 0) console.log(`${failures} FAILED`);
-else if (skipped > 0) console.log("INCOMPLETE — 3/3a/3b unrun, so this is not a pass; set ENS_RPC_URL for a full run");
+else if (skipped > 0) console.log("INCOMPLETE — 3/3a/3b skipped; set ENS_RPC_URL for a full run");
 else console.log("ALL CHECKS PASS");
 process.exit(failures > 0 ? 1 : skipped > 0 ? 2 : 0);
