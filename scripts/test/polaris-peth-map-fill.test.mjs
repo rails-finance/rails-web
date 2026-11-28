@@ -539,9 +539,13 @@ test("waiting ?map= arrows join the filter once merged, and are stated unused on
   const f = buildPethMapFill(d, CTX);
   assert.ok(f.edges[cdpIn]);
   assert.equal(f.edges[spIn], undefined);
-  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], f, false), { join: [cdpIn], wait: [spIn], unused: [] });
-  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], f, true), { join: [cdpIn], wait: [], unused: [spIn] });
-  assert.deepEqual(mapSettleWaiting([spIn], f, true), { join: [], wait: [], unused: [spIn] });
+  // Every row counted: the arrow no row uses is unused.
+  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], f), { join: [cdpIn], wait: [], unused: [spIn] });
+  assert.deepEqual(mapSettleWaiting([spIn], f), { join: [], wait: [], unused: [spIn] });
+  // The older read landed but rows are missing (counted 5 of 7): it waits.
+  const short = { ...f, counted: { rows: 5, total: 7 } };
+  assert.deepEqual(mapSettleWaiting([spIn, cdpIn], short), { join: [cdpIn], wait: [spIn], unused: [] });
+  assert.deepEqual(mapSettleWaiting([spIn], short), { join: [], wait: [spIn], unused: [] });
 });
 
 test("a new arrow's receipt names the ledger's block, else the answer's", () => {

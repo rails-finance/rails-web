@@ -434,17 +434,18 @@ export function mapEdgesWaiting(raw: string | null, layout: MapLayout, fill: Map
 }
 
 /** Where `?map=`'s waiting edges stand once rows merge: `join`, those the
- *  fill now has, for the filter; `wait`, the rest while rows are left to
- *  read (`done` false); `unused`, the rest once every row is read, which the
- *  page states as unused and drops from `?map=`. */
+ *  fill now has, for the filter; `wait`, the rest while the fill counts fewer
+ *  rows than the address has (a read that skipped rows among them);
+ *  `unused`, the rest once it counts every row, which the page states as
+ *  unused and drops from `?map=`. */
 export function mapSettleWaiting(
   waiting: string[],
   fill: MapFill,
-  done: boolean,
 ): { join: string[]; wait: string[]; unused: string[] } {
   const join = mapEdgesIn(waiting, fill);
   const rest = waiting.filter((id) => !join.includes(id));
-  return { join, wait: done ? [] : rest, unused: done ? rest : [] };
+  const all = fill.counted.rows >= fill.counted.total;
+  return { join, wait: all ? [] : rest, unused: all ? rest : [] };
 }
 
 /** Whether landing on an event must first clear the edge filter: the filter

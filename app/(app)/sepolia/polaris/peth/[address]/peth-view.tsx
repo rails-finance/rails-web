@@ -430,17 +430,17 @@ export default function PethView({
   // from the url (`mapSettleWaiting`).
   useEffect(() => {
     if (onEventPage || !fill || waitingEdges.length === 0 || olderRead === "loading") return;
-    // The older read runs to the last page, so once it lands no row is left.
-    const done = fill.counted.rows >= fill.counted.total || olderPages.length > 0;
-    const { join, wait, unused } = mapSettleWaiting(waitingEdges, fill, done);
-    if (join.length === 0 && !done) return;
+    // An arrow is stated unused only once the fill counts every row: a read
+    // that skipped rows (the offsets across 881's shapes) keeps it waiting.
+    const { join, wait, unused } = mapSettleWaiting(waitingEdges, fill);
+    if (join.length === 0 && unused.length === 0) return;
     setWaitingEdges(wait);
     if (unused.length > 0) setUnusedEdges((u) => [...u, ...unused.filter((id) => !u.includes(id))]);
     const ids = [...filterEdges, ...join.filter((id) => !filterEdges.includes(id))];
     setFilterEdges(ids);
     if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
     writeMapParam([...ids, ...wait]);
-  }, [onEventPage, fill, waitingEdges, filterEdges, olderRead, olderPages.length]);
+  }, [onEventPage, fill, waitingEdges, filterEdges, olderRead]);
   // The explanation's times land on their event in place, as `?at=` does on
   // load; a map filter that hides the event is cleared first.
   const [landAt, setLandAt] = useState<{ id: string; seq: number } | null>(null);
