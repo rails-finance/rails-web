@@ -108,6 +108,12 @@ test("withdrawable is totalSupply × chi − (Art × rate + Due), both accrued t
   assert.ok(chiNow > r.chi && rateNow > t.rate);
   assert.ok(Math.abs(out.strip.withdrawable - Number(want) / 1e18) < 1e-6);
   assert.equal(out.strip.totalAssetsRaw, r.totalAssets.toString());
+  // The receipt's raw inputs, so the figure can be recomputed.
+  assert.equal(out.strip.artRaw, t.Art.toString());
+  assert.equal(out.strip.rateRaw, t.rate.toString());
+  assert.equal(out.strip.dutyRaw, t.duty.toString());
+  assert.equal(out.strip.jugRho, Number(t.jugRho));
+  assert.equal(out.strip.timestamp, Number(r.timestamp));
 });
 
 test("withdrawable floors at 0 where the debt and auctions pass the deposits", () => {
@@ -154,7 +160,7 @@ test("no strip, with an error, where StUsds.clip is not the clipper read, or tot
   assert.match(b.error, /totalAssets/);
 });
 
-test("no strip, and no 0 drawn, where any strip call failed", () => {
+test("no strip, not a zero, where any strip call failed", () => {
   for (const k of ["chainlog", "clip", "totalAssets", "totalSupply", "chi", "rho", "str", "due", "timestamp"])
     assert.deepEqual(stusdsStripOf("stusds", STUSDS_ADDRESS, CLIP, reads({ [k]: null }), terms()), { strip: null }, k);
   assert.deepEqual(stusdsStripOf("stusds", STUSDS_ADDRESS, CLIP, reads(), terms({ duty: null, jugRho: null })), {
@@ -257,12 +263,19 @@ test("the page reads one block number and one multicall, the strip's calls insid
   assert.ok(read.ilk.stusds.savingsRate > 0.04);
 });
 
-test("a chainlog that names another address: no stusds state, no strip, a console.error", async () => {
+test("a chainlog that names another address: the state stays stusds, no strip, a console.error", async () => {
   const { read, errors } = await load({ chainlog: "0x0000000000000000000000000000000000000001" });
   assert.equal(read.state, "ok");
-  assert.equal(read.ilk.ceilingState, "fixed");
+  assert.equal(read.ilk.ceilingState, "stusds");
   assert.equal(read.ilk.stusds, null);
   assert.ok(errors.some((e) => /chainlog STUSDS/.test(e)));
+});
+
+test("a failed chainlog read: the state stays stusds, no strip", async () => {
+  const { read } = await load({ fail: ["getAddress"] });
+  assert.equal(read.state, "ok");
+  assert.equal(read.ilk.ceilingState, "stusds");
+  assert.equal(read.ilk.stusds, null);
 });
 
 test("a failed strip call leaves the page and drops the strip", async () => {

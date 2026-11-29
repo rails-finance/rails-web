@@ -163,14 +163,8 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
     const autoOn = al != null && al[0] > ZERO;
     const duty = jugR.status === "success" ? jugR.result[0] : ZERO;
     const perSecond = Number(baseR.result + duty) / 1e27;
-    // stUSDS counts as setting the line only where the chainlog's STUSDS
-    // entry is the address the wards and ilk() reads asked.
-    const chainlog = chainlogR.status === "success" ? chainlogR.result : null;
-    const listed = chainlog != null && chainlog.toLowerCase() === STUSDS.toLowerCase();
-    if (chainlog != null && !listed)
-      console.error(`makerdao-ilk: chainlog STUSDS is ${chainlog}, not ${STUSDS}; no stUSDS state or strip`);
     const ceilingState = ceilingStateOf(ilk, autoOn, line, Art, {
-      ward: listed && wardR.status === "success" && wardR.result === BigInt(1),
+      ward: wardR.status === "success" && wardR.result === BigInt(1),
       ilk: stusdsIlkR.status === "success" ? hexToString(stusdsIlkR.result, { size: 32 }).replace(/\0+$/, "") : null,
     });
     const ok = <T>(r: { status: "success"; result: T } | { status: "failure" }): T | null =>
@@ -180,7 +174,7 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
       STUSDS,
       CLIP,
       {
-        chainlog,
+        chainlog: ok(chainlogR),
         clip: ok(clipR),
         totalAssets: ok(totalAssetsR),
         totalSupply: ok(totalSupplyR),

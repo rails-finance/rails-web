@@ -126,7 +126,8 @@ export function stusdsTotalAssetsProv(c: { address: string; via: string }): Prov
   };
 }
 
-/** The bound StUsds.maxWithdraw puts on every holder. */
+/** Redeemable now: the bound StUsds.maxWithdraw puts on every holder, with
+ *  every raw input it reads so the figure can be recomputed. */
 export function stusdsWithdrawableProv(c: {
   address: string;
   ilk: string;
@@ -134,30 +135,61 @@ export function stusdsWithdrawableProv(c: {
   depositsUsds: string;
   debtUsds: string;
   dueUsds: string;
+  raw: {
+    timestamp: number;
+    totalSupply: string;
+    chi: string;
+    rho: number;
+    str: string;
+    Art: string;
+    rate: string;
+    duty: string;
+    jugRho: number;
+    due: string;
+  };
 }): Provenance {
+  const r = c.raw;
+  const raw = (label: string, value: string, note: string) => ({
+    label,
+    value,
+    kind: "chain" as const,
+    pclass: "state" as const,
+    note,
+  });
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The most USDS stUSDS lets out now, across all its holders. Its deposits less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. StUsds.maxWithdraw holds each holder to this; the figure carries \`chi\` (at \`str\`) and the ilk's \`rate\` (at its Jug \`duty\`) to the block's time as that view does. ${WHERE}`,
+    summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. StUsds.maxWithdraw holds each holder to it. \`chi\` (at \`str\`) and the ilk's \`rate\` (at its Jug \`duty\`) are carried to the block's time, as that view does. StUsds.maxWithdraw(holder) at this block is the lesser of this figure and the holder's assets. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
     via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str(), clip(); Clipper.Due(); Vat.ilks(ilk); Jug.ilks(ilk); Multicall3.getCurrentBlockTimestamp() @ head · derived`,
-    formula: "max(0, totalSupply × chi − (Art × rate + Due))",
+    formula:
+      "max(0, totalSupply × chi′ − (Art × rate′ + Due)) ÷ RAY, chi′ = str^(t − rho) × chi, rate′ = duty^(t − Jug rho) × rate",
     inputs: [
       {
-        label: "totalSupply × chi",
+        label: "totalSupply × chi′",
         value: c.depositsUsds,
         kind: "chain-derived",
         pclass: "state",
-        note: "stUSDS's deposits, USDS",
+        note: "stUSDS's total assets, USDS",
       },
       {
-        label: "Art × rate",
+        label: "Art × rate′",
         value: c.debtUsds,
         kind: "chain-derived",
         pclass: "state",
         note: `${c.ilk}'s debt, USDS`,
       },
       { label: "Due", value: c.dueUsds, kind: "chain", pclass: "state", note: "Clipper.Due(): debt in auctions, USDS" },
+      raw("t", String(r.timestamp), "the block's timestamp, Multicall3.getCurrentBlockTimestamp()"),
+      raw("totalSupply", r.totalSupply, "StUsds.totalSupply(), wad"),
+      raw("chi", r.chi, "StUsds.chi(), ray, as stored"),
+      raw("rho", String(r.rho), "StUsds.rho(), the time of its last drip"),
+      raw("str", r.str, "StUsds.str(), ray per second"),
+      raw("Art", r.Art, "Vat.ilks(ilk).Art, wad"),
+      raw("rate", r.rate, "Vat.ilks(ilk).rate, ray, as stored"),
+      raw("duty", r.duty, "Jug.ilks(ilk).duty, ray per second"),
+      raw("Jug rho", String(r.jugRho), "Jug.ilks(ilk).rho, the time of its last drip"),
+      raw("Due (raw)", r.due, "Clipper.Due(), rad"),
     ],
     verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds.maxWithdraw in sky-ecosystem/stusds on GitHub" },
   };
@@ -168,7 +200,7 @@ export function stusdsRateProv(c: { address: string; via: string; str: string })
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `What stUSDS deposits earn — its per-second rate (\`str\`, ray) compounded over a year's seconds. It is the current rate: its wards can change it at any block. ${WHERE}`,
+    summary: `stUSDS's savings rate. Deposits earn the contract's per-second rate (\`str\`, ray) compounded over a year's seconds. It is the current rate: its wards can change it at any block. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
     via: `${c.via} · StUsds.str() @ head · compounded`,
     formula: "(str ÷ RAY) ^ 31,536,000 − 1",

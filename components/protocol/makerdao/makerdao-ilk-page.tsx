@@ -38,7 +38,7 @@ import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { serverReadAt, stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
-import { formatExact } from "@/lib/utils/format";
+import { formatExact, formatExactDecimal } from "@/lib/utils/format";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
 import type { MakerCeilingState } from "@/lib/makerdao/ceiling-state";
@@ -247,7 +247,12 @@ function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): Pro
       <AmountText value={v} format="compact" /> USDS
     </>
   );
-  const radUsds = (s: string) => formatExact(Number(BigInt(s) / BigInt(10) ** BigInt(27)) / 1e18);
+  // Exact figures from the raw integers: a wad (18 places) or a rad (45).
+  const exact = (raw: string, places: number) => {
+    const s = raw.padStart(places + 1, "0");
+    const frac = s.slice(-places).replace(/0+$/, "");
+    return formatExactDecimal(frac ? `${s.slice(0, -places)}.${frac}` : s.slice(0, -places));
+  };
   return {
     scope: "ilk-stusds",
     anatomy: "M3.10",
@@ -268,20 +273,19 @@ function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): Pro
         layout="row"
         lead={
           <p className="text-[13px] leading-relaxed text-rb-500">
-            The stUSDS contract sets this ceiling from its deposits, under a governance cap. The figures below are read
-            from it at the head&apos;s block.
+            The stUSDS contract sets this ceiling from its deposits, under a governance cap.
           </p>
         }
         vitals={[
           {
             slot: "sizeIn",
             label: "Total assets",
-            title: "The USDS deposited in stUSDS, with its savings to this block",
+            title: "The USDS stUSDS holds, savings included",
             value: (
               <span data-vital="stusds-assets">
                 <Prov
                   info={stampHeadRead(stusdsTotalAssetsProv({ address: st.address, via }), readBy)}
-                  value={formatExact(st.totalAssets)}
+                  value={exact(st.totalAssetsRaw, 18)}
                 >
                   {usds(st.totalAssets)}
                 </Prov>
@@ -290,23 +294,35 @@ function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): Pro
           },
           {
             slot: "sizeFree",
-            label: "Withdrawable now",
-            title: `The most USDS holders can take out now: deposits less ${d.ilk}'s debt and the debt in auctions`,
+            label: "Redeemable now",
+            title: `The most USDS holders can take out now: total assets less ${d.ilk}'s debt and the debt in auctions`,
             value: (
-              <span data-vital="stusds-withdrawable">
+              <span data-vital="stusds-redeemable">
                 <Prov
                   info={stampHeadRead(
                     stusdsWithdrawableProv({
                       address: st.address,
                       ilk: d.ilk,
                       via,
-                      depositsUsds: radUsds(st.depositsRad),
-                      debtUsds: radUsds(st.debtRad),
-                      dueUsds: radUsds(st.dueRad),
+                      depositsUsds: exact(st.depositsRad, 45),
+                      debtUsds: exact(st.debtRad, 45),
+                      dueUsds: exact(st.dueRad, 45),
+                      raw: {
+                        timestamp: st.timestamp,
+                        totalSupply: st.totalSupplyRaw,
+                        chi: st.chiRaw,
+                        rho: st.rho,
+                        str: st.strRaw,
+                        Art: st.artRaw,
+                        rate: st.rateRaw,
+                        duty: st.dutyRaw,
+                        jugRho: st.jugRho,
+                        due: st.dueRad,
+                      },
                     }),
                     readBy,
                   )}
-                  value={formatExact(st.withdrawable)}
+                  value={exact(st.withdrawableRaw, 18)}
                 >
                   {usds(Math.round(st.withdrawable * 100) / 100)}
                 </Prov>
@@ -316,7 +332,7 @@ function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): Pro
           {
             slot: "rateIn",
             label: "Savings rate",
-            title: "What deposits earn a year, compounded, at the contract's rate",
+            title: "What deposits earn a year, compounded",
             value: (
               <span data-vital="stusds-rate">
                 {st.savingsRate != null ? (

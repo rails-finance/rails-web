@@ -86,6 +86,12 @@ export interface StusdsStrip {
   chiNowRaw: string;
   rho: number;
   strRaw: string;
+  /** The ilk's terms the bound read: Art (wad), rate and duty (ray) and the
+   *  Jug's rho. */
+  artRaw: string;
+  rateRaw: string;
+  dutyRaw: string;
+  jugRho: number;
 }
 
 export type StusdsStripOutcome = { strip: StusdsStrip } | { strip: null; error?: string };
@@ -153,6 +159,10 @@ export function stusdsStripOf(
       chiNowRaw: chiNow.toString(),
       rho: Number(rho),
       strRaw: str.toString(),
+      artRaw: ilk.Art.toString(),
+      rateRaw: ilk.rate.toString(),
+      dutyRaw: ilk.duty.toString(),
+      jugRho: Number(ilk.jugRho),
     },
   };
 }
