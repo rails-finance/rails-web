@@ -208,29 +208,32 @@ export function DolomitePositionExplanation({
         ? chain.override.liquidationSpread
         : chain.liquidationSpread;
     // Past the requirement (ui-jobs 908): who can act and for what. Each
-    // market can add a spread premium Rails does not read, hence "at least".
-    // Dolomite's docs name no liquidation pause, so none is stated.
+    // market can add a spread premium Rails does not read, hence "at least";
+    // under the account's risk override the premiums are skipped and the
+    // spread is exact. Dolomite's docs name no liquidation pause, so none is
+    // stated.
     const past = c != null && req > 0 && c < req;
     if (past) {
+      const exact = chain.override.active && chain.override.liquidationSpread != null;
       const next = liquidationNext({
         who: "approved",
         repay: "half_or_all",
-        bonus: { kind: "at_least", min: spread },
+        bonus: exact ? { kind: "figure", value: spread } : { kind: "at_least", min: spread },
         pause: null,
       });
-      sayKey(next.key, ["next_approved_half_or_all_at_least"]);
+      const key = sayKey(next.key, ["next_approved_half_or_all_figure", "next_approved_half_or_all_at_least"]);
       bullets.push(
-        <span key="next">
-          Only liquidators Dolomite has approved can liquidate the account, repaying half or all of its debt.
+        <span key="next">Only liquidators Dolomite has approved can liquidate the account.</span>,
+        <span key="next-repay">
+          A liquidation repays half the debt at a health factor of 0.95 or above where the market allows, otherwise all.
         </span>,
-        <span key="next-coll">
-          The account gives up collateral worth the repayment plus at least {next.vars.bonus}.
-        </span>,
-        <span key="mechanics">
-          Half is repaid when the health factor is 0.95 or above and the collateral market allows it, all of it
-          otherwise. A liquidation moves four balances in one event across the borrower&rsquo;s and the
-          liquidator&rsquo;s accounts.
-        </span>,
+        key === "next_approved_half_or_all_figure" ? (
+          <span key="next-coll">The account gives up collateral worth the repayment plus {next.vars.bonus}.</span>
+        ) : (
+          <span key="next-coll">
+            The account gives up collateral worth the repayment plus at least {next.vars.bonus}.
+          </span>
+        ),
       );
     } else
       bullets.push(

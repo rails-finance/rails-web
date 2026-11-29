@@ -339,11 +339,11 @@ export function FxPositionExplanation({
           bonus: { kind: "figure", value: liquidating ? terms.liquidateBonus : terms.rebalanceBonus },
           pause: null,
         });
-        const [who, what] = fxPastLineWords(
-          sayKey(next.key, ["next_anyone_to_threshold_figure", "next_anyone_all_figure"]),
-          { ltv, rebalance: terms.rebalanceRatio, liquidate: terms.liquidateRatio, bonus: next.vars.bonus },
-        );
-        bullets.push(<span key="past-line">{who}</span>, <span key="past-line-what">{what}</span>);
+        fxPastLineWords(sayKey(next.key, ["next_anyone_to_threshold_figure", "next_anyone_all_figure"]), {
+          rebalance: terms.rebalanceRatio,
+          liquidate: terms.liquidateRatio,
+          bonus: next.vars.bonus,
+        }).forEach((line, i) => bullets.push(<span key={`past-line-${i}`}>{line}</span>));
       }
       if (terms) {
         bullets.push(

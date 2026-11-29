@@ -69,14 +69,14 @@ const pctOf = (f: number) => `${(f * 100).toFixed(1).replace(/\.0$/, "")}%`;
  *  Base and on Ethereum (components/protocol/fluid/fluid-position-explanation.tsx):
  *  who can act, the penalty, and the pause Rails does not read. Fluid's
  *  vault `liquidate` is open to any address and takes only what brings the
- *  position back to its threshold, all of it above the max limit. Three
- *  sentences, one bullet each; null at or under the threshold. */
-export function fluidPastLineWords(p: {
-  ratio: number | null;
-  liquidationThreshold: number;
-  liquidationMaxLimit: number;
-  liquidationPenalty: number;
-}): [string, string, string] | null {
+ *  position back to its threshold, all of it above the max limit. Ethereum's
+ *  pane states the penalty and the max limit in the bullet before, so its
+ *  first sentence carries neither. Two sentences, one bullet each; null at or
+ *  under the threshold. */
+export function fluidPastLineWords(
+  p: { ratio: number | null; liquidationThreshold: number; liquidationMaxLimit: number; liquidationPenalty: number },
+  surface: "base" | "ethereum",
+): [string, string] | null {
   if (p.ratio == null || !(p.liquidationThreshold > 0) || !(p.ratio > p.liquidationThreshold)) return null;
   const next = liquidationNext({
     who: "anyone",
@@ -86,9 +86,10 @@ export function fluidPastLineWords(p: {
   });
   sayKey(next.key, ["next_anyone_to_threshold_figure"]);
   return [
-    `At ${pctOf(p.ratio)} the position is past the ${pctOf(p.liquidationThreshold)} liquidation threshold, so anyone can liquidate it now.`,
-    `A liquidation takes collateral at a ${next.vars.bonus} discount until the position is back at the threshold, and all of it above ${pctOf(p.liquidationMaxLimit)}.`,
-    "Rails does not read whether Fluid has paused this vault's repayments, which would stop liquidation.",
+    surface === "base"
+      ? `Anyone can liquidate the position now at a ${next.vars.bonus} penalty, back to the threshold or in full above ${pctOf(p.liquidationMaxLimit)}.`
+      : "The position is past the threshold, so anyone can liquidate it now.",
+    "Fluid can pause this vault's repayments, which stops liquidation, and Rails does not read whether it has.",
   ];
 }
 
@@ -114,7 +115,7 @@ export function cardExplainer(p: FluidBasePosition): { title: string; bullets: s
       bullets: [
         `Its debt is ${(p.ratio * 100).toFixed(1)}% of its collateral's value at the vault's oracle price. Fluid lends up to ${(p.collateralFactor * 100).toFixed(0)}% and can liquidate above ${(p.liquidationThreshold * 100).toFixed(0)}%.`,
         "The vault's oracle prices the collateral in the debt token, so the ratio moves with the price between the two tokens.",
-        ...(fluidPastLineWords(p) ?? []),
+        ...(fluidPastLineWords(p, "base") ?? []),
       ],
     });
   out.push({

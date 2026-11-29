@@ -40,7 +40,9 @@ export type LiquidationWho = "anyone" | "not_borrower" | "approved";
  *  - all: the whole position at once (Compound V3 absorb, Liquity V1);
  *  - to_threshold: until the position is back at its threshold (Fluid);
  *  - deprecated: the whole of a deprecated market's borrow, whatever the
- *    health (Compound V2). */
+ *    health (Compound V2);
+ *  - close_factor_and_deprecated: both, where the position borrows from
+ *    deprecated markets and live ones (Compound V2). */
 export type LiquidationRepay =
   | "any"
   | "close_factor"
@@ -48,7 +50,8 @@ export type LiquidationRepay =
   | "to_target"
   | "all"
   | "to_threshold"
-  | "deprecated";
+  | "deprecated"
+  | "close_factor_and_deprecated";
 
 /** What the position gives up over the repayment, as a fraction (0.05 = 5%):
  *  one figure, a range across its collateral, a ceiling, or a floor (the
@@ -123,7 +126,8 @@ export function liquidationNext(t: LiquidationTerms): LiquidationNext {
       vars.bonus = liquidationPct(b.kind === "figure" ? b.value : b.kind === "up_to" ? b.max : b.min);
     }
   }
-  if (t.repay === "close_factor" && t.closeFactor != null) vars.close_factor = liquidationPct(t.closeFactor);
+  if ((t.repay === "close_factor" || t.repay === "close_factor_and_deprecated") && t.closeFactor != null)
+    vars.close_factor = liquidationPct(t.closeFactor);
   const key = `next_${t.who}_${t.repay}${bonusKind ? `_${bonusKind}` : ""}`;
   const p = t.pause;
   const pauseKey: LiquidationPauseKey | null =

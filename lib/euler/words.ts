@@ -148,24 +148,22 @@ function windowBullet(p: EulerPosition): Seg[] {
 
 /** A loan at or past the line (rails-ops ui-jobs 908): who can act and the
  *  discount, as euler-vault-kit src/EVault/modules/Liquidation.sol computes
- *  it (1 − health, capped at the vault's maxLiquidationDiscount; the
- *  violator cannot liquidate itself), and what Rails does not read. */
+ *  it (1 − health, capped at the vault's maxLiquidationDiscount, which Rails
+ *  does not read, so the figure is a ceiling; the violator cannot liquidate
+ *  itself), and the governor's switch Rails does not read. */
 function pastLineBullets(health: number): Seg[][] {
   const next = liquidationNext({
     who: "not_borrower",
     repay: "any",
-    bonus: { kind: "figure", value: Math.max(0, 1 - health) },
+    bonus: { kind: "up_to", max: Math.max(0, 1 - health) },
     pause: { state: "unread" },
   });
-  sayKey(next.key, ["next_not_borrower_any_figure"]);
+  sayKey(next.key, ["next_not_borrower_any_up_to"]);
   return [
     [
-      `Anyone but the borrower can now take over some or all of the debt, for collateral at a discount of about ${next.vars.bonus}.`,
+      `Anyone but the borrower can now take over the debt for collateral at a discount of up to about ${next.vars.bonus}.`,
     ],
-    ["The discount grows as the health score falls, up to a maximum the vault sets."],
-    [
-      "Rails does not read that maximum, the vault's cool-off time, or whether its governor has switched liquidation off.",
-    ],
+    ["The vault's governor can switch liquidation off, and Rails does not read whether it has."],
   ];
 }
 

@@ -153,30 +153,6 @@ export function CompoundV2PositionExplanation({
         ? positionNodes("shortfall", { shortfall: <H>{formatUsd(chain.shortfallUsd)}</H> })
         : positionNodes("liquidity", { liquidity: <H>{formatUsd(chain.liquidityUsd)}</H> }),
     );
-    // In shortfall: who can act and for what (ui-jobs 908). A deprecated
-    // borrow goes in full whatever the health, so where every borrow is
-    // deprecated the close factor does not apply. The stale stub carries a
-    // close factor and incentive of 0, which are not stated.
-    if (shortfall) {
-      const deprecatedOnly = borrowed.every((m) => isCompoundV2Deprecated(m.market));
-      const next = liquidationNext({
-        who: "not_borrower",
-        repay: deprecatedOnly ? "deprecated" : "close_factor",
-        closeFactor: chain.closeFactor,
-        bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
-        pause: { state: "unread" },
-      });
-      if (chain.closeFactor > 0 && chain.liquidationIncentive > 1)
-        add(
-          "risk",
-          "next",
-          positionNodes(
-            sayKey(next.key, ["next_not_borrower_close_factor_figure", "next_not_borrower_deprecated_figure"]),
-            { close_factor: next.vars.close_factor, bonus: next.vars.bonus },
-          ),
-        );
-      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
-    }
     if (chain.debtValueUsd > 0 && chain.collateralCapacityUsd > 0) {
       const share = capacityShare(chain.debtValueUsd, chain.collateralCapacityUsd);
       add(
@@ -195,16 +171,52 @@ export function CompoundV2PositionExplanation({
     }
     if (dropPct != null && dropPct > 0) add("risk", "drop", positionNodes("drop", { drop: <H>{dropPct}%</H> }));
     const deprecatedBorrows = borrowed.filter((m) => isCompoundV2Deprecated(m.market));
-    if (deprecatedBorrows.length > 0) {
-      const syms = joinSymbols(deprecatedBorrows.map((m) => m.symbol));
+    const deprecatedSyms = joinSymbols(deprecatedBorrows.map((m) => m.symbol));
+    // In shortfall: who can act and for what (ui-jobs 908). A deprecated
+    // borrow goes in full whatever the health, a live one up to the close
+    // factor; the sentence names both where the position has both, so the
+    // deprecated bullet steps aside. The stale stub carries a close factor
+    // and incentive of 0, which are not stated.
+    const statesNext = shortfall && chain.closeFactor > 0 && chain.liquidationIncentive > 1;
+    if (shortfall) {
+      const live = borrowed.length - deprecatedBorrows.length;
+      const next = liquidationNext({
+        who: "not_borrower",
+        repay:
+          deprecatedBorrows.length === 0 ? "close_factor" : live > 0 ? "close_factor_and_deprecated" : "deprecated",
+        closeFactor: chain.closeFactor,
+        bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
+        pause: { state: "unread" },
+      });
+      // Several deprecated borrows take the plural sentence.
+      const id =
+        next.key === "next_not_borrower_deprecated_figure" && deprecatedBorrows.length > 1
+          ? "next_not_borrower_deprecated_many_figure"
+          : next.key;
+      if (statesNext)
+        add(
+          "risk",
+          "next",
+          positionNodes(
+            sayKey(id, [
+              "next_not_borrower_close_factor_figure",
+              "next_not_borrower_deprecated_figure",
+              "next_not_borrower_deprecated_many_figure",
+              "next_not_borrower_close_factor_and_deprecated_figure",
+            ]),
+            { close_factor: next.vars.close_factor, bonus: next.vars.bonus, deprecated_syms: deprecatedSyms },
+          ),
+        );
+      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
+    }
+    if (deprecatedBorrows.length > 0 && !statesNext)
       add(
         "risk",
         "deprecated",
         deprecatedBorrows.length === 1
-          ? positionNodes("deprecated_one", { deprecated_syms: syms })
-          : positionNodes("deprecated_many", { deprecated_syms: syms }),
+          ? positionNodes("deprecated_one", { deprecated_syms: deprecatedSyms })
+          : positionNodes("deprecated_many", { deprecated_syms: deprecatedSyms }),
       );
-    }
   } else if (entered.length > 0) {
     add("risk", "idle", positionNodes("idle_room", { liquidity: formatUsd(chain.liquidityUsd) }));
   }

@@ -266,51 +266,68 @@ function openBullets(
   }
   // Past the line on Base, where the hub page's reserve read carries the
   // spoke's liquidation terms (ui-jobs 908). Ethereum and Arc keep the line
-  // above until their terms are read.
+  // above until their terms are read. The bonus is the reserves' current
+  // configuration, which a position can hold an older key of, so it reads
+  // as a ceiling; the dust rule, Aave's fee and the curve's maximum are the
+  // card's "?" (L5.position, form past_line).
   const terms =
-    buf.liquidatable && baseReserves && spoke.healthFactor != null
-      ? aaveV4LiquidationTerms(
-          baseReserves,
-          spoke.name,
-          spoke.supplyBreakdown.collateralSymbols,
-          spoke.borrowingSymbols,
-          spoke.healthFactor,
-        )
+    buf.liquidatable && baseReserves && spoke.healthFactor != null && spoke.heldReserves
+      ? aaveV4LiquidationTerms(baseReserves, spoke.name, spoke.heldReserves, spoke.healthFactor)
       : null;
   if (terms) {
+    const oneBonus = liquidationPct(terms.bonusNow.min) === liquidationPct(terms.bonusNow.max);
+    const terms0 = { who: "not_borrower", repay: "to_target", pause: null } as const;
     const next = liquidationNext({
-      who: "not_borrower",
-      repay: "to_target",
-      bonus: { kind: "range", min: terms.bonusNow.min, max: terms.bonusNow.max },
-      pause: terms.paused.length > 0 ? { state: "on", count: terms.paused.length } : { state: "off" },
+      ...terms0,
+      bonus: oneBonus
+        ? { kind: "up_to", max: terms.bonusNow.max }
+        : { kind: "range", min: terms.bonusNow.min, max: terms.bonusNow.max },
+      pause:
+        terms.spokeStop || terms.paused.length > 0
+          ? { state: "on", count: terms.spokeStop ? 1 : terms.paused.length }
+          : { state: "off" },
     });
     add(
       "risk",
       "next",
-      positionNodes(sayKey(next.key, ["next_not_borrower_to_target_figure", "next_not_borrower_to_target_range"]), {
+      positionNodes(sayKey(liquidationNext({ ...terms0, bonus: null }).key, ["next_not_borrower_to_target"]), {
         target: terms.targetHealthFactor.toFixed(2),
-        bonus: next.vars.bonus,
-        bonus_min: next.vars.bonus_min,
-        bonus_max: next.vars.bonus_max,
       }),
     );
-    add("risk", "dust", positionNodes("dust_all"));
-    if (liquidationPct(terms.bonusNow.min) !== liquidationPct(terms.bonusMax))
+    // Four bullets a group (prose-limits Z1), the lead counted where it sits
+    // first in Risk. With room for one, a pause that stops liquidation is
+    // said over the bonus, and an unpaused state is left out.
+    const stopped = terms.spokeStop != null || terms.paused.length > 0;
+    const leadInRisk = !bullets.some((b) => b.group === "holdings");
+    const room = 4 - bullets.filter((b) => b.group === "risk").length - (leadInRisk ? 1 : 0);
+    if (room >= 2 || !stopped) {
+      const bonusId = `bonus_${oneBonus ? "up_to" : "range"}${terms.rising ? "_rising" : ""}`;
       add(
         "risk",
         "bonus",
-        positionNodes("bonus_rises", {
-          bonus_max: liquidationPct(terms.bonusMax),
-          hf_max: terms.healthFactorForMaxBonus.toFixed(2),
+        positionNodes(sayKey(bonusId, ["bonus_up_to", "bonus_up_to_rising", "bonus_range", "bonus_range_rising"]), {
+          bonus: next.vars.bonus,
+          bonus_min: next.vars.bonus_min,
+          bonus_max: next.vars.bonus_max,
         }),
       );
-    if (next.pauseKey)
+    }
+    // A halted or inactive spoke stops every liquidation on it, so it is the
+    // one pause stated.
+    const pauseId =
+      terms.spokeStop === "halted"
+        ? "pause_spoke_halted"
+        : terms.spokeStop === "inactive"
+          ? "pause_spoke_inactive"
+          : next.pauseKey;
+    if (pauseId && (stopped || room >= 2))
       add(
         "risk",
         "pause",
-        positionNodes(sayKey(next.pauseKey, ["pause_off", "pause_on_one", "pause_on_some"]), {
-          paused_syms: joinSymbols(terms.paused),
-        }),
+        positionNodes(
+          sayKey(pauseId, ["pause_off", "pause_on_one", "pause_on_some", "pause_spoke_halted", "pause_spoke_inactive"]),
+          { paused_syms: joinSymbols(terms.paused), spoke: spoke.name },
+        ),
       );
   }
   if (spoke.borrowingPowerUsd > 1)

@@ -23,12 +23,19 @@ import { AmountText } from "@/components/shared/amount-text";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import type { LiquityV1Surplus } from "@/lib/liquity-v1/use-event-read";
 import type { LiquityV1OwnerOutcome } from "@/lib/liquity-v1/owner-outcome";
-import { fmtEth, fmtLusd, fmtPct, fmtUsdSigned } from "@/lib/liquity-v1/event-figures";
+import {
+  fmtEth,
+  fmtLusd,
+  fmtPct,
+  fmtUsdSigned,
+  LIQUITY_V1_COLL_COMPENSATION,
+  LIQUITY_V1_RESERVE,
+} from "@/lib/liquity-v1/event-figures";
 import type { LiquityV1RedemptionTotals } from "@/lib/liquity-v1/economics";
 import { liquityV1Modal, positionWords, V1_WORDS } from "@/lib/liquity-v1/event-templates";
 import { positionNodes } from "@/lib/liquity-v1/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
-import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
+import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
 
 const DUST = 1e-9;
 /** An ETH figure below this rounds to nothing at four places. */
@@ -81,6 +88,14 @@ export function LiquityV1PositionExplanation({
       })
     : positionNodes("lead_no_debt", { coll });
 
+  // Past the line (ui-jobs 908): under the 110% minimum anyone can
+  // liquidate; in Recovery Mode a Trove at or over it but under the
+  // total collateral ratio can be too, when the Stability Pool covers its debt
+  // (TroveManager `_liquidateRecoveryMode`), so the runway to 110% would
+  // mislead there.
+  const underMcr = chain.icr != null && chain.icr < chain.mcr;
+  const recoveryBand =
+    chain.recoveryMode && chain.icr != null && chain.icr >= chain.mcr && chain.tcr > 0 && chain.icr < chain.tcr;
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode) =>
     bullets.push({ group, node: <span key={key}>{node}</span> });
@@ -102,36 +117,9 @@ export function LiquityV1PositionExplanation({
     // One bullet for the ratio and its runway to liquidation, then the room to
     // borrow (the risk row's formula: coll × price ÷ active ratio − debt).
     const icr = chain.icr != null ? <H>{(chain.icr * 100).toFixed(1)}%</H> : null;
-    // Past the line (ui-jobs 908): under the 110% minimum anyone can
-    // liquidate; in Recovery Mode a Trove at or over it but under the
-    // system's ratio can be too, when the Stability Pool covers its debt
-    // (TroveManager `_liquidateRecoveryMode`), so the runway to 110% would
-    // mislead there.
-    const underMcr = chain.icr != null && chain.icr < chain.mcr;
-    const recoveryBand =
-      chain.recoveryMode && chain.icr != null && chain.icr >= chain.mcr && chain.tcr > 0 && chain.icr < chain.tcr;
     if (icr && dropPct != null && dropPct > 0 && !recoveryBand)
       add("risk", "ratio", positionNodes("ratio_drop", { icr, drop: <H>{dropPct}%</H> }));
     else if (icr) add("risk", "ratio", positionNodes("coll_ratio", { icr }));
-    if (underMcr || recoveryBand) {
-      const next = liquidationNext({
-        who: "anyone",
-        repay: "all",
-        // In the band the Trove gives up collateral worth its debt times the
-        // 110% minimum; under it the liquidator's reward is the fixed one.
-        bonus: recoveryBand ? { kind: "figure", value: chain.mcr - 1 } : null,
-        pause: { state: "none" },
-      });
-      add(
-        "risk",
-        "next",
-        positionNodes(sayKey(next.key, ["next_anyone_all", "next_anyone_all_figure"]), {
-          tcr: <H>{(chain.tcr * 100).toFixed(1)}%</H>,
-        }),
-      );
-      if (recoveryBand) add("risk", "capped", positionNodes("recovery_capped", { bonus: next.vars.bonus }));
-      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_none"])));
-    }
     const activeRatio = chain.recoveryMode ? chain.ccr : chain.mcr;
     const headroom = Math.max(0, (chain.coll * chain.price) / activeRatio - chain.debt);
     if (chain.icr != null && headroom > 0)
@@ -175,6 +163,30 @@ export function LiquityV1PositionExplanation({
         </span>
       </>,
     );
+
+  // Past the line (ui-jobs 908), after the risk facts it follows from. The
+  // pause line goes where it would take the risk group past four bullets.
+  if (hasDebt && (underMcr || recoveryBand)) {
+    const next = liquidationNext({
+      who: "anyone",
+      repay: "all",
+      // In the band the Trove gives up collateral worth its debt times the
+      // 110% minimum; under it the liquidator's reward is the fixed one.
+      bonus: recoveryBand ? { kind: "figure", value: chain.mcr - 1 } : null,
+      pause: { state: "none" },
+    });
+    add(
+      "risk",
+      "next",
+      positionNodes(sayKey(next.key, ["next_anyone_all", "next_anyone_all_figure"]), {
+        reserve: `${LIQUITY_V1_RESERVE.toLocaleString("en-US")} LUSD`,
+        coll_comp: liquidationPct(LIQUITY_V1_COLL_COMPENSATION),
+        bonus: next.vars.bonus,
+      }),
+    );
+    if (next.pauseKey && bullets.filter((b) => b.group === "risk").length < 4)
+      add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_none"])));
+  }
 
   return <ProseExplainer paragraph={lead} items={arrange(bullets)} />;
 }

@@ -153,18 +153,19 @@ export function fxCollateralUnitTip(tokenSymbol: string, normalizedSymbol: strin
  *  for a rebalance, `next_anyone_all_figure` for a liquidation. It states who
  *  can act and the bounty, as f(x)'s docs and the position modal do; the
  *  routes a keeper takes and any pause are left out, since they can differ
- *  by deployed version. Two sentences, one bullet each. */
+ *  by deployed version. One bullet per sentence. */
 export function fxPastLineWords(
   key: "next_anyone_to_threshold_figure" | "next_anyone_all_figure",
-  v: { ltv: number; rebalance: number; liquidate: number; bonus: string },
-): [string, string] {
+  v: { rebalance: number; liquidate: number; bonus: string },
+): string[] {
   if (key === "next_anyone_all_figure")
     return [
-      `At the min price the LTV is ${pct(v.ltv)}, past the ${pct(v.liquidate)} liquidation line, so any address may liquidate the position.`,
+      `The LTV at the min price is past the ${pct(v.liquidate)} liquidation line, so anyone can liquidate the position.`,
       `A liquidation repays the debt and takes collateral worth it plus the ${v.bonus} bounty.`,
     ];
   return [
-    `At the min price the LTV is ${pct(v.ltv)}, past the ${pct(v.rebalance)} rebalance line, so any address may rebalance the position's tick.`,
-    `A rebalance repays part of the tick's debt and takes collateral worth it plus the ${v.bonus} bounty; liquidation starts at ${pct(v.liquidate)}.`,
+    `The LTV at the min price is past the ${pct(v.rebalance)} rebalance line, so anyone can rebalance the position's tick.`,
+    `A rebalance repays part of the tick's debt and takes collateral worth it plus the ${v.bonus} bounty.`,
+    `Liquidation starts at ${pct(v.liquidate)}.`,
   ];
 }

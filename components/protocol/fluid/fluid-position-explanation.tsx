@@ -345,12 +345,15 @@ export function FluidPositionExplanation({
       </>,
     );
     // Past the threshold (ui-jobs 908): who can act, the penalty, the pause.
-    for (const line of fluidPastLineWords({
-      ratio: live.ratio,
-      liquidationThreshold: live.liquidationThreshold,
-      liquidationMaxLimit: live.liquidationMaxLimit,
-      liquidationPenalty: live.liquidationPenalty,
-    }) ?? [])
+    for (const line of fluidPastLineWords(
+      {
+        ratio: live.ratio,
+        liquidationThreshold: live.liquidationThreshold,
+        liquidationMaxLimit: live.liquidationMaxLimit,
+        liquidationPenalty: live.liquidationPenalty,
+      },
+      "ethereum",
+    ) ?? [])
       list.push(<>{line}</>);
     const dropPct =
       live.oraclePriceLiquidateDebtPerCol != null &&

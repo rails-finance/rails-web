@@ -1,10 +1,12 @@
 "use client";
 
-// Aave V4 on Base: the hub page's /reserves answer, read once per page and
-// shared. The position page's reserve notice asks for it (`fetch: true`);
-// the position explanation only listens (`fetch: false`), so it states the
-// liquidation terms (ui-jobs 908) where the notice has read them and adds
-// no request of its own.
+// Aave V4 on Base: the hub page's /reserves answer, shared. The position
+// page's reserve notice asks for it each time it mounts (`fetch: true`), as
+// it did before the answer was shared, so the flags are fresh after a
+// client navigation; the position explanation only listens (`fetch: false`),
+// so it states the liquidation terms (ui-jobs 908) where the notice has read
+// them and adds no request of its own. A failed request leaves the last
+// answer in place and the next mount asks again.
 
 import { useEffect, useState } from "react";
 
@@ -20,6 +22,10 @@ export interface AaveV4BaseReserveRow {
   /** 10,000 = 100%: 10,500 is a 5% bonus at its maximum. */
   maxLiquidationBonusBps?: number | null;
   liquidationFeeBps?: number | null;
+  /** The spoke's standing at the hub for this reserve: an inactive or a
+   *  halted spoke stops its liquidations. */
+  spokeActive?: boolean | null;
+  spokeHalted?: boolean | null;
 }
 
 /** One spoke's liquidation configuration. */
@@ -37,21 +43,21 @@ export interface AaveV4BaseReserves {
   reserves: AaveV4BaseReserveRow[];
 }
 
-type Entry = { data: AaveV4BaseReserves | null; asked: boolean; listeners: Set<() => void> };
+type Entry = { data: AaveV4BaseReserves | null; inFlight: boolean; listeners: Set<() => void> };
 const store = new Map<string, Entry>();
 
 function entryOf(apiRoot: string): Entry {
   let e = store.get(apiRoot);
   if (!e) {
-    e = { data: null, asked: false, listeners: new Set() };
+    e = { data: null, inFlight: false, listeners: new Set() };
     store.set(apiRoot, e);
   }
   return e;
 }
 
 function ask(apiRoot: string, e: Entry) {
-  if (e.asked) return;
-  e.asked = true;
+  if (e.inFlight) return;
+  e.inFlight = true;
   fetch(`${apiRoot}/reserves`)
     .then((r) => (r.ok ? r.json() : null))
     .then((d: Partial<AaveV4BaseReserves> | null) => {
@@ -59,7 +65,10 @@ function ask(apiRoot: string, e: Entry) {
       e.data = { spokes: d.spokes ?? [], reserves: d.reserves };
       e.listeners.forEach((l) => l());
     })
-    .catch(() => {});
+    .catch(() => {})
+    .finally(() => {
+      e.inFlight = false;
+    });
 }
 
 /** The /reserves answer under `apiRoot`, null until it lands. `fetch: false`
