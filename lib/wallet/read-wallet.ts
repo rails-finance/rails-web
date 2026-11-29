@@ -427,6 +427,23 @@ export const walletSummaryUrl = (base: string, address: string, limit: number, o
  *  summary rows return before the outer timer drops them (ui-jobs 903). */
 const LISTING_MARGIN_MS = 1500;
 
+/** Where one readSummary call spent its time (ui-jobs 903), in ms from its
+ *  start; null where that part had not finished. */
+interface SummaryTiming {
+  queueMs: number | null;
+  summaryMs: number | null;
+  pages: number;
+  listingMs: number | null;
+  deadlineFired: boolean;
+  unfinished: number;
+}
+
+/** The one server log line a readSummary call leaves. It names no wallet. */
+export const summaryTimingLine = (t: SummaryTiming, outcome: "ok" | "failed"): string =>
+  `[wallet-timing] queueMs=${t.queueMs ?? "-"} summaryMs=${t.summaryMs ?? "-"} pages=${t.pages} ` +
+  `listingMs=${t.listingMs ?? "-"} deadline=${t.deadlineFired ? "fired" : "no"} unfinished=${t.unfinished} ` +
+  `outcome=${outcome}`;
+
 /**
  * The wallet's rows: rails-server's summary route, and beside it the listing
  * reads for the kinds the summary table does not hold (readListingRows).
@@ -451,12 +468,24 @@ export async function readSummary(
   const late = new Error(`no answer within ${Number((listingWaitMs / 1000).toFixed(1))} s of the wallet read`);
   const timer = listingWaitMs > 0 ? setTimeout(() => stop.abort(late), listingWaitMs) : undefined;
   if (listingWaitMs <= 0) stop.abort(late);
+  const timing: SummaryTiming = {
+    queueMs: null,
+    summaryMs: null,
+    pages: 0,
+    listingMs: null,
+    deadlineFired: false,
+    unfinished: 0,
+  };
+  let outcome: "ok" | "failed" = "failed";
   try {
-    return await summaryWithListing(address, signal, readerIp, base, stop.signal);
+    const summary = await summaryWithListing(address, signal, readerIp, base, stop.signal, late, timing);
+    outcome = "ok";
+    return summary;
   } finally {
     // A failed summary stops the listing too, so it holds no api slot.
     clearTimeout(timer);
     stop.abort();
+    console.info(summaryTimingLine(timing, outcome));
   }
 }
 
@@ -466,34 +495,51 @@ async function summaryWithListing(
   readerIp: string | undefined,
   base: string,
   stop: AbortSignal,
+  late: Error,
+  timing: SummaryTiming,
 ): Promise<Summary> {
-  // The summary's first page takes the first slot to the api host, ahead of
-  // the listing reads (ui-jobs 813); each page is retried once on a reset
-  // connection.
+  const t0 = Date.now();
+  // The summary's first page queues in the priority lane, ahead of the listing
+  // reads and every other request waiting (ui-jobs 813, 903); each page is
+  // retried once on a reset connection. The timing marks add no await.
   const pageAt = (offset: number) =>
-    apiHop(async () => {
-      const res = await fetch(walletSummaryUrl(base, address, PAGE, offset), {
-        ...createAuthFetchOptions({ signal }, readerIp),
-        cache: "no-store",
-      });
-      if (!res.ok) {
-        void res.body?.cancel().catch(() => undefined);
-        throw new Error(`/api/wallet/${address}/positions answered ${res.status}`);
-      }
-      return (await res.json()) as WalletSummaryAnswer;
-    }, signal);
+    apiHop(
+      async () => {
+        if (offset === 0) timing.queueMs ??= Date.now() - t0;
+        const res = await fetch(walletSummaryUrl(base, address, PAGE, offset), {
+          ...createAuthFetchOptions({ signal }, readerIp),
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          void res.body?.cancel().catch(() => undefined);
+          throw new Error(`/api/wallet/${address}/positions answered ${res.status}`);
+        }
+        return (await res.json()) as WalletSummaryAnswer;
+      },
+      signal,
+      offset === 0,
+    );
   const firstPage = pageAt(0);
   const listing = readListingRows(address, AbortSignal.any([signal, stop]), readerIp);
   // Settled beside the summary, so a failed summary leaves no rejection unheard.
-  listing.catch(() => {});
+  listing.then(
+    (l) => {
+      timing.listingMs = Date.now() - t0;
+      timing.deadlineFired = stop.reason === late;
+      timing.unfinished = l.failed.filter((f) => f.error === late.message).length;
+    },
+    () => {},
+  );
   let first: WalletSummaryAnswer | null = null;
   const rows: WalletSummaryRow[] = [];
   for (let offset = 0; offset < MAX_ROWS; offset += PAGE) {
     const page = offset === 0 ? await firstPage : await pageAt(offset);
+    timing.pages++;
     first ??= page;
     rows.push(...page.rows);
     if (rows.length >= page.total || page.rows.length < PAGE) break;
   }
+  timing.summaryMs = Date.now() - t0;
   const extra = await listing;
   const open = extra.rows.filter((r) => r.status === "open").length;
   // Testnet rows stay in `rows` and leave the totals. Arc's rows, while its
