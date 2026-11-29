@@ -95,7 +95,7 @@ import type { UnreadExplorer } from "@/lib/wallet/read-wallet";
 const TILE = "rounded-2xl border border-rb-300/40 bg-raised px-5 py-4 dark:border-rb-700/40";
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 
-/** The Debt tile's rate: each family hands its stored simple yearly rate
+/** The Debt tile's rate: each family hands a yearly rate
  *  (WalletPosition.debtRate); MakerDAO and SparkLend hand theirs compounded,
  *  as their pages state them (ui-jobs 897, 909). Morpho on Ethereum hands its
  *  Borrow APY too, and joins the average once it states debt dollars (ui-jobs

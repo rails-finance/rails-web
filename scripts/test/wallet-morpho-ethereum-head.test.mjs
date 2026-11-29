@@ -203,6 +203,8 @@ for (const [name, card] of [
     assert.equal(read.readAtBlock, HEAD_BLOCK);
     assert.equal(read.readAt, HEAD_TS);
     assert.equal(unreadAtHead(read), false);
+    // The card's Borrow APY, e^(rate a year) − 1, in place of the read's 5% (ui-jobs 909).
+    assert.equal(read.debtRate, Math.expm1(0.05));
   });
 
   test(`a failed head read keeps the stored principal and leaves the section unread, ${name}`, async () => {
