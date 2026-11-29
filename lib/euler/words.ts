@@ -160,9 +160,7 @@ function pastLineBullets(health: number): Seg[][] {
   });
   sayKey(next.key, ["next_not_borrower_any_up_to"]);
   return [
-    [
-      `Anyone but the borrower can now take over the debt for collateral at a discount of up to about ${next.vars.bonus}.`,
-    ],
+    [`Anyone but the borrower can now take over the debt for collateral at a discount of up to ${next.vars.bonus}.`],
     ["The vault's governor can switch liquidation off, and Rails does not read whether it has."],
   ];
 }

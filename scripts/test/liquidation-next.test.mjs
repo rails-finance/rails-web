@@ -290,7 +290,7 @@ test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one sta
   const mixed = text(mixedEl);
   assert.match(
     mixed,
-    /Anyone but the borrower can repay USDT in full and up to 50% of another borrow, for 8% more collateral\./,
+    /Anyone but the borrower can repay USDT in full or up to 50% of another borrow, for collateral worth 8% more\./,
   );
   assert.doesNotMatch(mixed, /in a deprecated market/);
   withinFour(mixedEl);
@@ -444,16 +444,18 @@ const dolomite = (c) => ({
 
 test("908 dolomite: under its requirement, only approved liquidators act, at least the spread, half-or-all said once", () => {
   const past = text(h(panes.DolomitePositionExplanation, { chain: dolomite(1.1) }));
-  // Dolomite's flat pane already runs past eight under the line (nine in this
-  // fixture); past it the three new bullets replace the mechanics bullet, one more.
+  // Dolomite's flat pane ran past eight before 908 (nine in this fixture);
+  // past the line the two bullets replace the drop and mechanics bullets.
   const n = (c) => groupCounts(h(panes.DolomitePositionExplanation, { chain: dolomite(c) }))[""];
-  assert.equal(n(1.1), n(1.4) + 1);
-  assert.match(past, /Only liquidators Dolomite has approved can liquidate the account\./);
+  assert.equal(n(1.1), n(1.4));
   assert.match(
     past,
     /A liquidation repays half the debt at a health factor of 0\.95 or above where the market allows, otherwise all\./,
   );
-  assert.match(past, /The account gives up collateral worth the repayment plus at least 5%\./);
+  assert.match(
+    past,
+    /Only liquidators Dolomite has approved can liquidate the account, taking collateral worth the repayment plus at least 5%\./,
+  );
   assert.doesNotMatch(past, /half or all|four balances/);
   const under = text(h(panes.DolomitePositionExplanation, { chain: dolomite(1.4) }));
   assert.doesNotMatch(under, /Only liquidators/);
@@ -463,7 +465,7 @@ test("908 dolomite: under its requirement, only approved liquidators act, at lea
 test("908 dolomite: under the account's risk override the spread is exact", () => {
   const chain = { ...dolomite(1.05), override: { active: true, marginRatio: 0.11, liquidationSpread: 0.04 } };
   const past = text(h(panes.DolomitePositionExplanation, { chain }));
-  assert.match(past, /The account gives up collateral worth the repayment plus 4%\./);
+  assert.match(past, /can liquidate the account, taking collateral worth the repayment plus 4%\./);
   assert.doesNotMatch(past, /at least/);
 });
 
@@ -761,7 +763,7 @@ test("908 euler-v2: a liquidatable loan names the discount ceiling and the gover
   const [loan] = groups(eulerLoan(0.96, true));
   assert.ok(loan.length <= 4, `the loan group holds ${loan.length}`);
   assert.ok(
-    loan.includes("Anyone but the borrower can now take over the debt for collateral at a discount of up to about 4%."),
+    loan.includes("Anyone but the borrower can now take over the debt for collateral at a discount of up to 4%."),
   );
   assert.ok(loan.includes("The vault's governor can switch liquidation off, and Rails does not read whether it has."));
   assert.ok(!loan.some((b) => /grows/.test(b)));

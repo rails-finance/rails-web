@@ -223,15 +223,18 @@ export function DolomitePositionExplanation({
       });
       const key = sayKey(next.key, ["next_approved_half_or_all_figure", "next_approved_half_or_all_at_least"]);
       bullets.push(
-        <span key="next">Only liquidators Dolomite has approved can liquidate the account.</span>,
         <span key="next-repay">
           A liquidation repays half the debt at a health factor of 0.95 or above where the market allows, otherwise all.
         </span>,
         key === "next_approved_half_or_all_figure" ? (
-          <span key="next-coll">The account gives up collateral worth the repayment plus {next.vars.bonus}.</span>
+          <span key="next">
+            Only liquidators Dolomite has approved can liquidate the account, taking collateral worth the repayment plus{" "}
+            {next.vars.bonus}.
+          </span>
         ) : (
-          <span key="next-coll">
-            The account gives up collateral worth the repayment plus at least {next.vars.bonus}.
+          <span key="next">
+            Only liquidators Dolomite has approved can liquidate the account, taking collateral worth the repayment plus
+            at least {next.vars.bonus}.
           </span>
         ),
       );

@@ -324,8 +324,9 @@ position_words:
     Anyone but the borrower can repay the {deprecated_syms} borrow in full, for collateral worth {bonus} more.
   next_not_borrower_deprecated_many_figure: |-
     Anyone but the borrower can repay the {deprecated_syms} borrows in full, for collateral worth {bonus} more.
+  # prose-limit: words 21 (both repay rules in one sentence)
   next_not_borrower_close_factor_and_deprecated_figure: |-
-    Anyone but the borrower can repay {deprecated_syms} in full and up to {close_factor} of another borrow, for {bonus} more collateral.
+    Anyone but the borrower can repay {deprecated_syms} in full or up to {close_factor} of another borrow, for collateral worth {bonus} more.
   pause_unread: |-
     Compound's pause guardian can halt liquidations, and Rails does not read whether it has.
   idle_room: |-

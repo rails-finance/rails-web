@@ -419,9 +419,10 @@ position_words:
   bonus_up_to_rising: |-
     The position gives up collateral worth the repayment plus up to {bonus}, more as the health factor falls.
   bonus_range: |-
-    The position gives up collateral worth the repayment plus at most {bonus_min} to {bonus_max}, by asset.
+    The position gives up collateral worth the repayment plus a bonus capped at {bonus_min} to {bonus_max} by asset.
+  # prose-limit: words 22 (two caps and how the bonus moves)
   bonus_range_rising: |-
-    The position gives up collateral worth the repayment plus at most {bonus_min} to {bonus_max}, more as the health factor falls.
+    The position gives up collateral worth the repayment plus a bonus capped at {bonus_min} to {bonus_max}, rising as the health factor falls.
   pause_off: |-
     None of this position's reserves is paused.
   pause_on_one: |-
@@ -1560,7 +1561,7 @@ L5:
         text_liquidated: |-
           below 1 a liquidator repays one debt reserve and takes one collateral reserve, only from supplies enabled as collateral.
         text_past_line: |-
-          below 1 anyone but the borrower can liquidate; under $1,000 of debt or collateral left goes whole, and Aave keeps part of the bonus.
+          below 1 anyone but the borrower can liquidate; a remainder under $1,000 is liquidated whole, and Aave takes a share of the bonus.
       - bold: |-
           Risk premium
         text: |-
