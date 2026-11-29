@@ -25,9 +25,8 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
-const { buildPethMapFill, legsToFlows, pethLegLiquidated, pethMapFillRow, pethMapNewEdge, rowLegs } = await import(
-  "../../lib/polaris/peth-map-fill.ts"
-);
+const { buildPethMapFill, legsToFlows, parseMoves, pethLegLiquidated, pethMapFillRow, pethMapNewEdge, rowLegs } =
+  await import("../../lib/polaris/peth-map-fill.ts");
 const { pethMapExplanation } = await import("../../lib/polaris/peth-map-explanation.ts");
 const { PM, pmEdge } = await import("../../lib/polaris/peth-map-layout.ts");
 const { POLARIS_MAP_LAYOUT } = await import("../../lib/polaris/peth-map-layout.ts");
@@ -352,8 +351,8 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
   );
   assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /, summed over 1 transaction\.$/);
   for (const e of Object.values(f.edges)) {
-    assert.match(e.receipt.via, / · moves$/);
-    assert.equal(e.receipt.formula, "Σ amount over every transaction on this arrow");
+    assert.match(e.receipt.via, / · all transactions$/);
+    assert.equal(e.receipt.formula, "Σ amount over this arrow's transactions");
     assert.deepEqual(e.receipt.source, { block: "12000009" });
     assert.equal(e.receipt.rows, e.rowCount);
     assert.ok(!e.receipt.summary.includes("block"), "the block is the source's");
@@ -573,4 +572,40 @@ test("two groups' first rows in one block: the arrow's first is the one the serv
   // the later.
   const tie = fill([group(end("a", 5), end("b", 9)), group(end("c", 6), end("d", 9))]);
   assert.equal(tie.last.id, hash("d"));
+});
+
+test("moves that are not well formed are not read: the fill sums the rows read", () => {
+  const d = S2("map-c513");
+  const part = { ...d, rows: d.rows.slice(0, 2) };
+  const perRow = buildPethMapFill(part, CTX);
+  const good = movesOf(d);
+  const withLeg = (raw) => ({
+    ...good,
+    groups: good.groups.map((g, i) =>
+      i === 0 ? { ...g, legs: g.legs.map((l, j) => (j === 0 ? { ...l, raw } : l)) } : g,
+    ),
+  });
+  const withBlock = (block_number) => ({
+    ...good,
+    groups: good.groups.map((g, i) => (i === 1 ? { ...g, last: { ...g.last, block_number } } : g)),
+  });
+  const bad = {
+    "no groups": { block: good.block },
+    "groups not an array": { block: good.block, groups: {} },
+    'raw "abc"': withLeg("abc"),
+    'raw "1e18"': withLeg("1e18"),
+    "raw a number": withLeg(1),
+    'block_number "0x10"': withBlock("0x10"),
+    "block_number missing": withBlock(undefined),
+    "no legs": { ...good, groups: [{ ...good.groups[0], legs: undefined }] },
+    "rows not an integer": { ...good, groups: [{ ...good.groups[0], rows: "3" }] },
+    "a null group": { ...good, groups: [null] },
+  };
+  for (const [name, moves] of Object.entries(bad)) {
+    assert.equal(parseMoves(moves), null, name);
+    assert.deepEqual(buildPethMapFill({ ...part, moves }, CTX), perRow, name);
+  }
+  assert.equal(parseMoves(good), good);
+  assert.equal(parseMoves(null), null);
+  assert.equal(buildPethMapFill({ ...part, moves: good }, CTX).totals, "ledger");
 });

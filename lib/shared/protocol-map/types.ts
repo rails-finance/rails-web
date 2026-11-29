@@ -148,8 +148,8 @@ export interface MapFill {
   /** How many rows the fill holds, of how many the address has. */
   counted: { rows: number; total: number };
   /** "ledger": the server summed every row, so each edge's amounts, count,
-   *  first and last are the whole history's from the first read, and `rows`
-   *  only select and highlight (`mergeFillRows` adds rows and changes no edge). */
+   *  first and last are the whole history's from the first read
+   *  (`mergeFillRows` adds rows and changes no edge). */
   totals?: "ledger";
   /** With `totals`: the server's groups of rows, for words that read rows'
    *  assets across the whole history. */
@@ -381,8 +381,6 @@ export function mergeFillRows(fill: MapFill, more: MapFillRow[], countEdge: MapC
   if (added.length === 0) return fill;
   const rows = [...fill.rows, ...added];
   const counted = { ...fill.counted, rows: rows.length };
-  // Under server totals every edge stands from the first read: the rows only
-  // select and highlight.
   if (fill.totals === "ledger") return { ...fill, rows, counted };
   const counts = new Map<string, number>();
   for (const r of rows) for (const id of r.edgeIds) counts.set(id, (counts.get(id) ?? 0) + 1);

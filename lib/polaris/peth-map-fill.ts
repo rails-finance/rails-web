@@ -46,11 +46,10 @@
 // arrows, their amounts, row counts, first and last, and each box's count
 // from the groups, so a page that lists only the newest rows shows the whole
 // ledger's amounts (`totals: "ledger"`), and its receipts name `moves.block`.
-// The rows read add no amount on top: they only select and highlight
-// (`rows`). A row's
-// legs (`rowLegs`) follow the server's pethMoveRow, so one function
-// (`legsToFlows`) draws a row and a group alike. Without `moves` the fill sums
-// the rows read, as above.
+// The rows read only select and highlight (`rows`). A row's legs (`rowLegs`)
+// follow the server's pethMoveRow, so one function (`legsToFlows`) draws a row
+// and a group alike. Moves that fail `parseMoves` are not read, and the fill
+// sums the rows read, as it does without `moves`.
 
 import type {
   PethLedgerLine,
@@ -58,6 +57,7 @@ import type {
   PethMoveEnd,
   PethMoveGroup,
   PethMoveLeg,
+  PethMoves,
   PethPlace,
   PolarisPethResponse,
 } from "../sources/api/polaris-peth";
@@ -480,8 +480,8 @@ function ledgerReceipt(name: string, n: number, what: string, block: string | nu
     summary: `${name} — the amounts ${what}, summed over ${all}.`,
     kind: "chain-derived",
     pclass: "indexed",
-    via: `${VIA} · moves`,
-    formula: "Σ amount over every transaction on this arrow",
+    via: `${VIA} · all transactions`,
+    formula: "Σ amount over this arrow's transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
   };
@@ -538,6 +538,40 @@ export function pethRowAt(r: Pick<PethLedgerRow, "block_timestamp">): number | n
 
 const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 
+const DIGITS = /^\d+$/;
+
+/** The answer's moves where every part the fill reads is well formed: an
+ *  array of groups, each with an integer `rows`, an array of kinds, a first
+ *  and last whose block numbers are decimal integers, and legs whose `raw` is
+ *  a decimal integer string. Anything else gives null, and the fill reads the
+ *  rows instead. */
+export function parseMoves(m: unknown): PethMoves | null {
+  if (m == null || typeof m !== "object") return null;
+  const { groups } = m as { groups?: unknown };
+  if (!Array.isArray(groups)) return null;
+  const end = (e: unknown) =>
+    e != null &&
+    typeof e === "object" &&
+    typeof (e as PethMoveEnd).tx_hash === "string" &&
+    DIGITS.test(String((e as PethMoveEnd).block_number));
+  for (const g of groups as PethMoveGroup[]) {
+    if (g == null || typeof g !== "object") return null;
+    if (!Number.isInteger(g.rows) || g.rows < 0 || !Array.isArray(g.kinds) || !Array.isArray(g.legs)) return null;
+    if (!end(g.first) || !end(g.last)) return null;
+    for (const l of g.legs)
+      if (
+        l == null ||
+        typeof l !== "object" ||
+        typeof l.raw !== "string" ||
+        !DIGITS.test(l.raw) ||
+        typeof l.kind !== "string" ||
+        typeof l.token !== "string"
+      )
+        return null;
+  }
+  return m as PethMoves;
+}
+
 export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): MapFill {
   const ok = (d.status == null || d.status === "ok") && d.ledger?.complete !== false;
   const served = pethPlacesServed(d);
@@ -547,9 +581,9 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   const rows = ok ? (d.rows ?? []) : [];
   const ledgerBlock = pethMapLedgerBlock(d);
   const headBlock = d.head?.block ?? null;
-  // A shape-2 answer's move groups, where it sends them: the whole ledger's
-  // amounts and counts, which the rows read then only select and highlight.
-  const moves = known && d.shape === 2 && d.moves ? d.moves : null;
+  // A shape-2 answer's move groups, where it sends them whole: the whole
+  // ledger's amounts and counts.
+  const moves = known && d.shape === 2 ? parseMoves(d.moves) : null;
   const sums = new Map<string, { s: Sums; rows: number }>();
   const fillRows: MapFill["rows"] = [];
   // The rows at each box, once per row.
