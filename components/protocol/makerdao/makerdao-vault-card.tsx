@@ -18,7 +18,10 @@
 // leaf — a DefiLlama price, a projection — would push it out; cf. Compound's
 // parked USD.)
 
+import Link from "next/link";
 import { ListingTag } from "@/components/shared/listing-tag";
+import { makerIlkHref } from "@/lib/makerdao/ilk-page";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { listingTagId, positionName, type PositionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { type ReactNode, useContext, useState } from "react";
@@ -265,8 +268,21 @@ export function makerVaultCardSlots({
   // The vault's kind labels the card. The listing adds the owner; the detail
   // page names the owner in its wallet row.
   const name = vaultName(v);
+  // The detail card's ilk opens its ilk page (ui-jobs 893); the page's trail
+  // names the vault and leaves the card's tag out, so the ilk stands here.
   const identity = detail ? (
-    <VaultKindChips v={v} />
+    <span className="flex items-center gap-2 text-xs">
+      <Link
+        href={makerIlkHref(v.ilk)}
+        prefetch={false}
+        className={INLINE_LINK}
+        aria-label={`${v.ilk} collateral type`}
+        data-maker-ilk-link=""
+      >
+        {v.ilk}
+      </Link>
+      <VaultKindChips v={v} />
+    </span>
   ) : (
     <span className="flex items-center gap-2 text-xs font-semibold text-rb-500">
       {v.owner ? (
@@ -277,10 +293,11 @@ export function makerVaultCardSlots({
       <VaultKindChips v={v} />
     </span>
   );
-  // The ilk and the vault's number or urn as the tag on both surfaces (ui-jobs 807).
+  // The ilk and the vault's number or urn as the tag on both surfaces (ui-jobs 807);
+  // on the vault's page the ilk stands in the identity instead, as its link.
   const tag = (
     <ListingTag
-      market={v.ilk}
+      market={detail ? undefined : v.ilk}
       id={
         v.cdpId == null ? (
           <RevealTip tip={URN_TIP} label={`${vaultIdentityLabel(v)}: ${URN_TIP}`} focusable>

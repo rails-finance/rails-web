@@ -81,6 +81,7 @@ import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { INLINE_LINK, INPLACE_TEXT } from "@/lib/shared/ui-grammar";
+import { makerIlkHref } from "@/lib/makerdao/ilk-page";
 import { usdPrice } from "@/lib/makerdao/price-format";
 
 const DEBT_SYMBOL = "DAI";
@@ -146,6 +147,7 @@ const GROUP_META: Record<MakerIlkGroup, { label: string; blurb: string }> = {
 const CEILING_LABEL: Record<MakerCeilingState, string> = {
   auto: "Auto",
   fixed: "Fixed",
+  stusds: "stUSDS",
   closed: "Closed",
   dormant: "Dormant",
 };
@@ -346,12 +348,8 @@ function ilkProtocol(ilk: string): string | null {
 function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null }) {
   const showPrice = row.priceUsd != null && (row.group === "vault" || row.group === "rwa");
 
-  // `ilk`, singular — the listing dimension's URL param (its `id` is "ilks"
-  // and the API client's param is "ilks", but neither is what
-  // decodeListFilters reads). A wrong param doesn't error: the filter is
-  // simply ignored and the reader lands on the unfiltered roster believing
-  // it's this ilk's. A user vault type's whole row opens it (D4).
-  const href = row.userVaultType ? `/ethereum/makerdao?ilk=${encodeURIComponent(row.ilk)}` : undefined;
+  // A user vault type's whole row opens its ilk page (D4, ui-jobs 893).
+  const href = row.userVaultType ? makerIlkHref(row.ilk) : undefined;
 
   // A LockStake ilk's figures are labelled USDS; the others stay unlabelled
   // under the page's DAI (ui-jobs 896).
@@ -408,7 +406,7 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
       <DataTableCell label="Debt">
         <div className="tabular-nums text-foreground">
           <Prov
-            info={stampHeadRead(ilkDebtProv(row.ilk, formatExact(row.art), row.rate), readBy)}
+            info={stampHeadRead(ilkDebtProv(row.ilk, formatExact(row.art), row.rate, unit), readBy)}
             value={formatExact(row.debtDai)}
           >
             <AmountText value={row.debtDai} format="compact" />
@@ -699,7 +697,8 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
         </p>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
           Ceiling: Auto means the DssAutoLine raises and lowers it as debt moves; Fixed means governance set it and only
-          a vote moves it; Closed means it is zero with debt still owed; Dormant means no ceiling and no debt.
+          a vote moves it; stUSDS means the stUSDS contract sets it from its deposits, under a governance cap; Closed
+          means it is zero with debt still owed; Dormant means no ceiling and no debt.
         </p>
 
         <div className="mt-3 space-y-3">

@@ -60,6 +60,7 @@ import {
   type MakerIlkGroup,
 } from "@/lib/makerdao/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
+import { ceilingStateOf, STUSDS_ADDRESS, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 const REGISTRY = getAddress(MAKER_ADDRESSES.ILK_REGISTRY);
 const VAT = getAddress(MAKER_ADDRESSES.VAT);
@@ -68,6 +69,7 @@ const JUG = getAddress(MAKER_ADDRESSES.JUG);
 const DOG = getAddress(MAKER_ADDRESSES.DOG);
 const VOW = getAddress(MAKER_ADDRESSES.VOW);
 const AUTO_LINE = getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE);
+const STUSDS = getAddress(STUSDS_ADDRESS);
 
 const REG_ABI = parseAbi([
   "function list() view returns (bytes32[])",
@@ -79,6 +81,7 @@ const VAT_ABI = parseAbi([
   "function Line() view returns (uint256)",
   "function vice() view returns (uint256)",
   "function live() view returns (uint256)",
+  "function wards(address) view returns (uint256)",
   "function dai(address) view returns (uint256)",
   "function sin(address) view returns (uint256)",
 ]);
@@ -98,6 +101,7 @@ const AUTO_LINE_ABI = parseAbi([
 ]);
 
 const CLIP_ABI = parseAbi(["function stopped() view returns (uint256)"]);
+const STUSDS_ABI = parseAbi(["function ilk() view returns (bytes32)"]);
 
 const ZERO = BigInt(0);
 const RAY = BigInt(10) ** BigInt(27);
@@ -123,9 +127,11 @@ const strToBytes32 = (s: string): `0x${string}` => stringToHex(s, { size: 32 });
  *   closed — `line` is 0 while debt is still outstanding: the ilk is wound down.
  *            Existing vaults live on and still accrue the fee; nothing new can
  *            be drawn. NOT "100% utilised" and emphatically not "0%".
+ *   stusds — stUSDS sets `line` from its deposits less auction debt, under a
+ *            governance cap (lib/makerdao/ceiling-state.ts).
  *   dormant— no line, no debt. The slot exists; the ilk does nothing.
  */
-export type MakerCeilingState = "auto" | "fixed" | "closed" | "dormant";
+export type { MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 /** One ilk, as the Vat and its parameter contracts state it at head. */
 export interface MakerIlkRow {
@@ -286,10 +292,11 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
           { address: VAT, abi: VAT_ABI, functionName: "sin", args: [VOW] },
           { address: SPOTTER, abi: SPOTTER_ABI, functionName: "par" },
           { address: JUG, abi: JUG_ABI, functionName: "base" },
+          { address: VAT, abi: VAT_ABI, functionName: "wards", args: [STUSDS] },
         ],
       }),
     ]);
-    const [debtRad, lineRad, viceRad, liveRaw, vowDaiRad, vowSinRad, par, jugBase] = scalars;
+    const [debtRad, lineRad, viceRad, liveRaw, vowDaiRad, vowSinRad, par, jugBase, stusdsWard] = scalars;
 
     // The roster: the registry's list PLUS the ilks it has forgotten. Without
     // the supplement the reconcile below misses by exactly their dust, and a
@@ -357,7 +364,11 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
     const [stoppedReads, caps] = await Promise.all([
       client.multicall({
         allowFailure: true,
-        contracts: clipIdx.map((i) => ({ address: clips[i]!, abi: CLIP_ABI, functionName: "stopped" }) as const),
+        // The Clippers' breakers, then the ilk stUSDS sets (last).
+        contracts: [
+          ...clipIdx.map((i) => ({ address: clips[i]!, abi: CLIP_ABI, functionName: "stopped" }) as const),
+          { address: STUSDS, abi: STUSDS_ABI, functionName: "ilk" } as const,
+        ],
       }),
       Promise.all(
         roster.map((r, i) => {
@@ -373,6 +384,8 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       const s = ok<bigint>(stoppedReads[j]);
       if (s != null) stoppedAt.set(i, Number(s));
     });
+    const stusdsIlk = ok<string>(stoppedReads[clipIdx.length]);
+    const stusds = { ward: stusdsWard === BigInt(1), ilk: stusdsIlk ? bytes32ToStr(stusdsIlk) : null };
 
     // Phase 3 — build the rows, summing the debt in EXACT rad as we go. The
     // float `debtDai` is for display; `sumRad` is what the identity is checked
@@ -413,11 +426,7 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       const debtDai = Number(debtRadIlk / RAY) / 1e18;
       const lineDai = rad(line);
 
-      let ceilingState: MakerCeilingState;
-      if (autoOn) ceilingState = "auto";
-      else if (line > ZERO) ceilingState = "fixed";
-      else if (Art > ZERO) ceilingState = "closed";
-      else ceilingState = "dormant";
+      const ceilingState = ceilingStateOf(ilk, autoOn, line, Art, stusds);
 
       rows.push({
         ilk,
