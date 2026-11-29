@@ -120,7 +120,7 @@ export function MakerDAOListing({ initialItems, initialTotal, initialKey, initia
       basePath="/ethereum/makerdao"
       defaults={MAKER_LIST_DEFAULTS}
       sortOptions={MAKER_SORT_OPTIONS}
-      searchPlaceholder="Search wallet, vault #, or collateral type"
+      searchPlaceholder="Wallet address, ENS, vault # or collateral type"
       renderCard={(v) => <MakerListingCard s={v} />}
       hrefFor={(v) => `/ethereum/makerdao/${v.cdpId ?? v.urn}`}
       keyFor={(v) => v.urn}

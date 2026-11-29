@@ -15,7 +15,7 @@ import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
 import { RECENT_ACTIVITY_LABEL, type SortOption } from "@/components/shared/filter-bar/sort-control";
 import type { BaseListFilters, SerializableDimension } from "@/lib/shared/list-filter";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
-import { resolveEnsViaApi } from "@/lib/shared/listing-search";
+import { resolveEnsQuery } from "@/lib/shared/ens-owner-search";
 import { setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 import { parseTroveSearch } from "./search";
 import { defaultStatusChoice, statusChoice, statusParam } from "./sp-visibility";
@@ -100,12 +100,17 @@ interface Hop {
   limit?: number;
 }
 
-/** The depositor the search names, as an address: an ENS name resolves first.
- *  `null` is a name that resolves to nothing, and the page is empty. */
+/** The depositor the search names, as an address: an ENS name resolves first,
+ *  through this deployment's resolver with a server render's hop headers
+ *  (lib/shared/ens-owner-search.ts `resolveEnsQuery`; ui-jobs 906). `null` is a
+ *  name that resolves to nothing, or one too short to be a name, and the page
+ *  is empty; a lookup that did not answer rejects with EnsLookupFailed. */
 async function depositorOf(q: string, hop: Hop): Promise<string | undefined | null> {
-  const { ownerAddress, ownerEns } = parseTroveSearch(q);
+  const resolved = await resolveEnsQuery({ q }, hop.baseUrl, hop.signal, hop.headers);
+  if (!resolved) return null;
+  const { ownerAddress, ownerEns } = parseTroveSearch(resolved.q);
   if (ownerAddress) return ownerAddress.toLowerCase();
-  if (ownerEns) return (await resolveEnsViaApi(ownerEns, hop.baseUrl, hop.signal))?.toLowerCase() ?? null;
+  if (ownerEns) return null;
   return undefined;
 }
 

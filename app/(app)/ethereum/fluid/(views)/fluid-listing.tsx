@@ -7,12 +7,11 @@
 
 import { fluidCountLine } from "@/lib/fluid/listing-visibility";
 import type { FluidPositionSummary } from "@/lib/sources/api/fluid-positions";
-import { fetchFluidPositions } from "@/lib/api/fetch-fluid-positions";
+import { fetchFluidPage, countFluid } from "@/lib/fluid/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { FluidPositionCard, viewFromSummary } from "@/components/protocol/fluid/fluid-position-card";
 import {
   fluidListDimensions,
-  fluidFiltersToFetchParams,
   FLUID_LIST_DEFAULTS,
   FLUID_SORT_OPTIONS,
   FLUID_ITEMS_PER_PAGE,
@@ -35,23 +34,16 @@ export function FluidListing({ initialItems, initialTotal, initialKey, initialSe
       basePath="/ethereum/fluid"
       defaults={FLUID_LIST_DEFAULTS}
       sortOptions={FLUID_SORT_OPTIONS}
-      searchPlaceholder="Search owner wallet or NFT id"
+      searchPlaceholder="Owner address, ENS or NFT id"
       renderCard={(p) => <FluidPositionCard v={viewFromSummary(p)} surface="listing" />}
       hrefFor={(p) => `/ethereum/fluid/${p.nftId}`}
       keyFor={(p) => p.nftId}
       strategy={serverStrategy<FluidPositionSummary, FluidListFilters>({
         dimensions: (f) => fluidListDimensions(f),
         itemsPerPage: FLUID_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchFluidPositions(fluidFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
+        fetchPage: (filters, page) => fetchFluidPage(filters, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchFluidPositions({ ...fluidFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        countDraft: countFluid,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

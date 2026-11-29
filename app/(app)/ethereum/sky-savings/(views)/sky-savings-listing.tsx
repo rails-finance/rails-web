@@ -95,6 +95,9 @@ export function SkySavingsListing({ initialItems, initialTotal, initialKey, init
       strategy={serverStrategy<SkyListRow, SkyListFilters>({
         dimensions: skyListDimensions(),
         itemsPerPage: SKY_ITEMS_PER_PAGE,
+        // Text that is neither an address nor a name lists nothing, and the
+        // empty page says what the box takes (ui-jobs 906).
+        search: { takesId: false },
         fetchPage: (filters, page) => fetchSkyListingPage(filters, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
         countDraft: (filters) =>

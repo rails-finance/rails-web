@@ -20,11 +20,8 @@ import { morphoMarketHref } from "@/lib/morpho/market-routes";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { MorphoListing } from "../../../(views)/morpho-listing";
 import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
-import {
-  morphoMarketDimensions,
-  morphoMarketFetchParams,
-  MORPHO_LIST_DEFAULTS,
-} from "@/lib/morpho/list-filter-dimensions";
+import { morphoMarketDimensions, MORPHO_LIST_DEFAULTS } from "@/lib/morpho/list-filter-dimensions";
+import { morphoMarketListParams } from "@/lib/morpho/list-fetch";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { AimGate } from "@/components/shared/aim-gate";
@@ -80,7 +77,7 @@ export default async function MorphoMarketPage({ params, searchParams }: Params)
       page,
       label: "Morpho market",
       fetchPage: async (baseUrl, signal, headers) => {
-        const params = morphoMarketFetchParams(filters, page, id);
+        const params = await morphoMarketListParams(filters, page, id, { baseUrl, signal, headers });
         if (!params) return { data: [], total: 0 };
         const r = await fetchMorphoPositions({ ...params, baseUrl, signal, headers });
         return { data: r.data, total: r.pagination.total };

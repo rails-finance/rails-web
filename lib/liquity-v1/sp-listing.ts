@@ -10,7 +10,8 @@
 import { RECENT_ACTIVITY_LABEL, type SortOption } from "@/components/shared/filter-bar/sort-control";
 import type { BaseListFilters, SerializableDimension } from "@/lib/shared/list-filter";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
-import { parseListingSearch, resolveEnsViaApi } from "@/lib/shared/listing-search";
+import { parseListingSearch } from "@/lib/shared/listing-search";
+import { resolveEnsQuery } from "@/lib/shared/ens-owner-search";
 import { setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 import { defaultStatusChoice, namesWallet, statusChoice, statusParam } from "./sp-staking-visibility";
 import {
@@ -76,13 +77,17 @@ interface Hop {
   limit?: number;
 }
 
-/** The depositor the search names, as an address: an ENS name resolves first.
- *  `null` is a query that names no one, and the page is empty. */
+/** The depositor the search names, as an address: an ENS name resolves first,
+ *  through this deployment's resolver with a server render's hop headers
+ *  (lib/shared/ens-owner-search.ts `resolveEnsQuery`; ui-jobs 906). `null` is a
+ *  query that names no one, and the page is empty; a lookup that did not
+ *  answer rejects with EnsLookupFailed. */
 async function depositorOf(q: string, hop: Hop): Promise<string | undefined | null> {
-  const s = parseListingSearch(q, false);
+  const resolved = await resolveEnsQuery({ q }, hop.baseUrl, hop.signal, hop.headers);
+  if (!resolved) return null;
+  const s = parseListingSearch(resolved.q, false);
   if (s.kind === "none") return undefined;
   if (s.kind === "address") return s.address;
-  if (s.kind === "ens") return (await resolveEnsViaApi(s.name, hop.baseUrl, hop.signal))?.toLowerCase() ?? null;
   return null;
 }
 
