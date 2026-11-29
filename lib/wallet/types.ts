@@ -262,8 +262,9 @@ export interface WalletPosition {
   /** The debt's yearly rate as a fraction, where the family has one, which
    *  the Debt tile weights by `debtUsd`. A yearly rate the protocol stores is
    *  handed as stored; a per-second rate is handed times the seconds in a
-   *  year, uncompounded. MakerDAO hands its fee compounded, p^yr − 1, as its
-   *  vault pages state it (ui-jobs 897). */
+   *  year, uncompounded. A family whose pages state a compounded rate hands
+   *  that: MakerDAO's fee, p^yr − 1 (ui-jobs 897); SparkLend's per-reserve
+   *  APY and Morpho's Borrow APY (ui-jobs 909). */
   debtRate?: number;
   /** Collateral in dollars for the dust floor of the risk sort (open point
    *  5), where only a rank can be had: Morpho's collateral valued in a dollar
