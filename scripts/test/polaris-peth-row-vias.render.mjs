@@ -71,6 +71,25 @@ const allThree = row({
   lines: [line({ rule: "curve_buy" }), line({ rule: "fp_buy", token: "fpeth", log_index: 9 })],
   zap: zapWethPeth,
 });
+// Shape 2: a curve buy of the address's beside a zap another address paid
+// for (its ETH leg not counted), and a zap whose ETH leg counts.
+const ethLeg = (counts) =>
+  line({
+    rule: "zap_in",
+    effect: "eth_leg",
+    token: WETH,
+    direction: "out",
+    counterparty_role: "zap_router",
+    log_index: null,
+    source: "multiswap",
+    counts_eth: counts,
+  });
+const shape2CurveUncounted = row({
+  kind: "curve_buy",
+  lines: [line({ rule: "curve_buy" }), ethLeg(false)],
+  zap: zapWethPeth,
+});
+const shape2ZapCounted = row({ kind: "zap_in", lines: [line({ rule: "zap_in" }), ethLeg(true)], zap: zapWethPeth });
 const liquidatedLine = line({ rule: "liquidated", effect: "exit", direction: "out", log_index: 41 });
 const liquidated = row({ kind: "liquidated", lines: [liquidatedLine] });
 const goldpMint = { ...psmMint, valuation: { ...psmMint.valuation, market: "goldp" } };
@@ -110,6 +129,8 @@ const via = {
   ethInCurveAndZap: pethRowEthProv(curveAndZap, "ethIn").via,
   ethInAllThree: pethRowEthProv(allThree, "ethIn").via,
   ethOutNone: pethRowEthProv(curveBuy, "ethOut").via,
+  ethInShape2Uncounted: pethRowEthProv(shape2CurveUncounted, "ethIn").via,
+  ethInShape2Counted: pethRowEthProv(shape2ZapCounted, "ethIn").via,
   // A row's price.
   priceCurveBuy: pethRowPriceProv(curveBuy).via,
   priceCurveSell: pethRowPriceProv(curveSell).via,
@@ -147,6 +168,8 @@ const sweepRows = {
   curveAndZap,
   allThree,
   liquidated,
+  shape2CurveUncounted,
+  shape2ZapCounted,
 };
 for (const [k, r] of Object.entries(sweepRows)) {
   walk(pethLineCells(r), `${k}.cells`, new Set());

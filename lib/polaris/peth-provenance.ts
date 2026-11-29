@@ -2,12 +2,12 @@
 // over the address's stored rows (rails-server mig 537), the head reads in
 // the route's one Multicall3, and each row's logs.
 //
-// THE ROW VIAS' LIMIT (ui-jobs 901): a row's ETH in, ETH out and fee vias
-// name its zap's MultiSwap from the row's eth_leg lines (shape 2) or, on the
-// older shape, from `row.zap`. That is the address's last MultiSwap in the
-// transaction and names no sender or recipient, so with two zaps in one
-// transaction the via judges the last one only, and a zap another address
-// paid for reads as this address's.
+// THE ROW VIAS' LIMIT (ui-jobs 901): on shape 2 a row's ETH in and ETH out
+// vias are judged from its eth_leg lines; on the older shape, and for the fee
+// on both, from `row.zap`. `row.zap` is the last MultiSwap in the
+// transaction matched to the address and names no sender or recipient, so
+// with two zaps the via points at the last one, even if another address paid
+// for it.
 
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import {
@@ -36,7 +36,6 @@ const VIA = "GET /api/polaris/peth/<address>";
 const CDP_VIA = `${VIA} · CDPUpdated · _newColl`;
 const SP_VIA = `${VIA} · DepositUpdated · _stashedBcTokens`;
 const LOAN_VIA = `${VIA} · LoanOpened.fpCollateral and LoanAdjusted.collChange`;
-const CURVE_FEE_EITHER = "BcTokensBought.feeAmount or BcTokensSold.feeAmount";
 
 /** "a", "a and b", "a, b and c". */
 const listed = (xs: string[]): string =>
@@ -45,7 +44,7 @@ type Origin = [log: string, field: string];
 const originsOf = (xs: Origin[]): string =>
   xs.length === 1 ? `${xs[0][0]} · ${xs[0][1]}` : listed(xs.map(([l, f]) => `${l}.${f}`));
 
-/** Each ETH figure's logs, in full: the ledger's sums and the sheet's
+/** Each ETH figure's logs: the ledger's sums and the sheet's
  *  figures to date add every one of them. */
 const SUM_ORIGINS: Record<"ethIn" | "ethOut" | "fees", Origin[]> = {
   ethIn: [
@@ -63,6 +62,11 @@ const SUM_ORIGINS: Record<"ethIn" | "ethOut" | "fees", Origin[]> = {
     ["BcTokensSold", "feeAmount"],
   ],
 };
+
+/** The formula of a sum over the ledger's rows (the card) or through a row
+ *  (the sheet's figures to date, which open "Through this row,"). */
+export const pethSumFormula = (what: "ethIn" | "ethOut" | "fees"): string =>
+  LEDGER_SUM[what === "fees" ? "curveFees" : what].formula;
 
 /** The via of a sum over the ledger's rows (the card) or through a row (the
  *  sheet's figures to date). */
@@ -387,17 +391,21 @@ const pethSide = (t: string) => PETH_SIDE.has(t.toLowerCase());
  *  them (rails-server services/polaris-peth-ledger.ts, classifyTx): the
  *  address's curve trade (its curve_buy or curve_sell line), its fpETH buy or
  *  redemption (fp_buy, fp_redeem) and its zap when the zap trades ETH or WETH
- *  for pETH or fpETH. The zap router's curve fee is a buy's or a sale's. */
+ *  for pETH or fpETH. The row does not say which side the zap router's curve
+ *  trades took, so a zap row's fee names both logs. */
 function rowEthVia(row: PethLedgerRow, what: "ethIn" | "ethOut" | "fee"): string {
   const rules = new Set(row.lines.map((l) => l.rule));
   const z = row.zap;
+  // A leg without counts_eth (an older server) is judged as on the older shape.
+  const ethLegs = row.lines.filter((l) => l.effect === "eth_leg" && typeof l.counts_eth === "boolean");
   const zapCounts = (dir: "in" | "out") =>
-    row.lines.some((l) => l.effect === "eth_leg" && l.counts_eth && l.direction === (dir === "in" ? "out" : "in")) ||
-    (z != null &&
-      (dir === "in" ? ethLike(z.token_in) && pethSide(z.token_out) : pethSide(z.token_in) && ethLike(z.token_out)));
+    ethLegs.length > 0
+      ? ethLegs.some((l) => l.counts_eth && l.direction === (dir === "in" ? "out" : "in"))
+      : z != null &&
+        (dir === "in" ? ethLike(z.token_in) && pethSide(z.token_out) : pethSide(z.token_in) && ethLike(z.token_out));
   const sold = rules.has("curve_sell") || rules.has("curve_sell_fee");
   if (what === "fee") {
-    if (z != null && (pethSide(z.token_in) || pethSide(z.token_out))) return `${VIA} · ${CURVE_FEE_EITHER}`;
+    if (z != null && (pethSide(z.token_in) || pethSide(z.token_out))) return pethSumVia("fees");
     const xs: Origin[] = [
       ...(rules.has("curve_buy") ? [["BcTokensBought", "feeAmount"] as Origin] : []),
       ...(sold ? [["BcTokensSold", "feeAmount"] as Origin] : []),
@@ -494,9 +502,13 @@ export function pethRowValuationProv(row: PethLedgerRow, leg: "eth" | "spot" | "
         ? { name: "Polaris USDp PriceFeed", address: m.priceFeed }
         : { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
       formula: usdp
-        ? "USDp paid ÷ previewReservePriceInDebt() (ETH in USDp)"
-        : "GOLDp paid × XAU/USD ÷ ETH/USD (previewExternalPrice())",
-      via: `${VIA} · Minted.stablesOut, Minted.feeAmount and ${usdp ? "previewReservePriceInDebt()" : "previewExternalPrice()"} @ block ${row.block_number}`,
+        ? "(Minted.stablesOut + Minted.feeAmount) × 10¹⁸ ÷ previewReservePriceInDebt()"
+        : "(Minted.stablesOut + Minted.feeAmount) × XAU/USD previewExternalPrice() ÷ ETH/USD previewExternalPrice()",
+      via: `${VIA} · Minted.stablesOut, Minted.feeAmount${
+        usdp
+          ? " and previewReservePriceInDebt()"
+          : ", XAU/USD previewExternalPrice() and ETH/USD previewExternalPrice()"
+      } @ block ${row.block_number}`,
       source: { block: row.block_number, txHash: row.tx_hash },
     };
   }
@@ -512,7 +524,7 @@ export function pethRowValuationProv(row: PethLedgerRow, leg: "eth" | "spot" | "
     verify: curveAsk,
     summary: what,
     contract: curve,
-    formula: `pETH × ${leg === "spot" ? "currentPrice()" : "floorPrice()"} ÷ 10¹⁸`,
+    formula: `Transfer.value × ${leg === "spot" ? "currentPrice()" : "floorPrice()"} ÷ 10¹⁸`,
     via: `${VIA} · Transfer.value and ${leg === "spot" ? "currentPrice()" : "floorPrice()"} @ block ${row.block_number}`,
     source: { block: row.block_number, txHash: row.tx_hash },
   };
