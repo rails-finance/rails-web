@@ -133,7 +133,9 @@ export function MoonwellPositionExplanation({
         bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
         pause: { state: "unread" },
       });
-      if (chain.closeFactor > 0 && chain.liquidationIncentive > 1)
+      // The stale stub's zero terms state nothing, the pause line included.
+      const statesNext = chain.closeFactor > 0 && chain.liquidationIncentive > 1;
+      if (statesNext)
         add(
           "risk",
           "next",
@@ -142,7 +144,7 @@ export function MoonwellPositionExplanation({
             bonus: next.vars.bonus,
           }),
         );
-      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
+      if (statesNext && next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
     }
     if (captions?.borrowRate)
       add(

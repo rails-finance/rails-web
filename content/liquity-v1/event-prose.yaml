@@ -412,8 +412,9 @@ position_words:
     At a collateral ratio of {icr}, ETH can fall about {drop} before the Trove can be liquidated.
   next_anyone_all: |-
     Anyone can liquidate the Trove now: the liquidator receives the {reserve} liquidation reserve and {coll_comp} of the collateral.
+  # prose-limit: words 21 (the Stability Pool condition and the cap)
   next_anyone_all_figure: |-
-    Recovery Mode lets anyone liquidate the Trove for collateral worth its debt plus {bonus}, if the Stability Pool covers it.
+    Recovery Mode lets anyone liquidate the Trove, if the Stability Pool covers its debt, for collateral worth the debt plus {bonus}.
   pause_none: |-
     Liquity V1 has no pause.
   capacity: |-

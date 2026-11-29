@@ -29,7 +29,7 @@ const MAG7_ORACLE = { name: "Mag7 spoke AaveOracle", address: "0xabaf048fd7675ea
 export function AaveV4BaseReserveNotice({ reserves }: { reserves: AaveV4SpokeChainReserve[] }) {
   const { apiRoot } = useAaveV4Deployment();
   const oracle = useAaveV4OracleRead();
-  const flags = useAaveV4BaseReserves(apiRoot, { fetch: true })?.reserves ?? null;
+  const flags = useAaveV4BaseReserves(apiRoot, { fetch: "mount" })?.reserves ?? null;
   const held = reserves.filter(
     (r) => BigInt(r.supplyBalanceRaw || "0") > BigInt(0) || BigInt(r.debtBalanceRaw || "0") > BigInt(0),
   );

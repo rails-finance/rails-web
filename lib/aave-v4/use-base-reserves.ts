@@ -1,12 +1,15 @@
 "use client";
 
 // Aave V4 on Base: the hub page's /reserves answer, shared. The position
-// page's reserve notice asks for it each time it mounts (`fetch: true`), as
-// it did before the answer was shared, so the flags are fresh after a
-// client navigation; the position explanation only listens (`fetch: false`),
-// so it states the liquidation terms (ui-jobs 908) where the notice has read
-// them and adds no request of its own. A failed request leaves the last
-// answer in place and the next mount asks again.
+// page's reserve notice asks for it each time it mounts (`fetch: "mount"`),
+// as it did before the answer was shared, so the flags are fresh after a
+// client navigation. The position explanation asks only when the store is
+// empty or older than STALE_MS (`fetch: "stale"`): where the notice is
+// mounted the two make one request, and where it is not (a stale chain
+// read) the pane never states terms left from an earlier page. A request
+// already in flight is not repeated; a failed one leaves the last answer in
+// place, and the next ask tries again. The first render, on the server and
+// in the browser, holds null.
 
 import { useEffect, useState } from "react";
 
@@ -43,26 +46,42 @@ export interface AaveV4BaseReserves {
   reserves: AaveV4BaseReserveRow[];
 }
 
-type Entry = { data: AaveV4BaseReserves | null; inFlight: boolean; listeners: Set<() => void> };
+/** An answer older than this is asked again by a pane that only listens:
+ *  the route's own cache age (max-age=60). */
+export const STALE_MS = 60_000;
+
+type Entry = {
+  data: AaveV4BaseReserves | null;
+  at: number;
+  inFlight: boolean;
+  listeners: Set<() => void>;
+};
 const store = new Map<string, Entry>();
 
 function entryOf(apiRoot: string): Entry {
   let e = store.get(apiRoot);
   if (!e) {
-    e = { data: null, inFlight: false, listeners: new Set() };
+    e = { data: null, at: 0, inFlight: false, listeners: new Set() };
     store.set(apiRoot, e);
   }
   return e;
 }
 
-function ask(apiRoot: string, e: Entry) {
-  if (e.inFlight) return;
+/** Ask for the answer under `apiRoot`: on `"mount"` always, on `"stale"`
+ *  only where the store is empty or older than STALE_MS; never while a
+ *  request is in flight. Resolves when the request settles (at once when
+ *  none is made). */
+export function askAaveV4BaseReserves(apiRoot: string, mode: "mount" | "stale", now = Date.now()): Promise<void> {
+  const e = entryOf(apiRoot);
+  if (e.inFlight) return Promise.resolve();
+  if (mode === "stale" && e.data != null && now - e.at < STALE_MS) return Promise.resolve();
   e.inFlight = true;
-  fetch(`${apiRoot}/reserves`)
+  return fetch(`${apiRoot}/reserves`)
     .then((r) => (r.ok ? r.json() : null))
     .then((d: Partial<AaveV4BaseReserves> | null) => {
       if (!d?.reserves) return;
       e.data = { spokes: d.spokes ?? [], reserves: d.reserves };
+      e.at = Date.now();
       e.listeners.forEach((l) => l());
     })
     .catch(() => {})
@@ -71,22 +90,28 @@ function ask(apiRoot: string, e: Entry) {
     });
 }
 
-/** The /reserves answer under `apiRoot`, null until it lands. `fetch: false`
- *  waits for another reader's request. Null `apiRoot` reads nothing. */
-export function useAaveV4BaseReserves(apiRoot: string | null, opts: { fetch: boolean }): AaveV4BaseReserves | null {
-  const [data, setData] = useState<AaveV4BaseReserves | null>(() =>
-    apiRoot ? (store.get(apiRoot)?.data ?? null) : null,
-  );
+/** The answer the store holds under `apiRoot`, or null. */
+export function heldAaveV4BaseReserves(apiRoot: string): AaveV4BaseReserves | null {
+  return store.get(apiRoot)?.data ?? null;
+}
+
+/** The /reserves answer under `apiRoot`: null on the first render and
+ *  until an answer is held. Null `apiRoot` reads nothing. */
+export function useAaveV4BaseReserves(
+  apiRoot: string | null,
+  opts: { fetch: "mount" | "stale" },
+): AaveV4BaseReserves | null {
+  const [data, setData] = useState<AaveV4BaseReserves | null>(null);
   useEffect(() => {
     if (!apiRoot) {
       setData(null);
       return;
     }
     const e = entryOf(apiRoot);
-    const on = () => setData(e.data);
+    const on = () => setData(heldAaveV4BaseReserves(apiRoot));
     e.listeners.add(on);
     on();
-    if (opts.fetch) ask(apiRoot, e);
+    void askAaveV4BaseReserves(apiRoot, opts.fetch);
     return () => {
       e.listeners.delete(on);
     };

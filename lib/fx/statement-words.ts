@@ -161,11 +161,11 @@ export function fxPastLineWords(
   if (key === "next_anyone_all_figure")
     return [
       `The LTV at the min price is past the ${pct(v.liquidate)} liquidation line, so anyone can liquidate the position.`,
-      `A liquidation repays the debt and takes collateral worth it plus the ${v.bonus} bounty.`,
+      `A liquidation repays the debt and takes collateral worth the repayment plus the ${v.bonus} bounty.`,
     ];
   return [
     `The LTV at the min price is past the ${pct(v.rebalance)} rebalance line, so anyone can rebalance the position's tick.`,
-    `A rebalance repays part of the tick's debt and takes collateral worth it plus the ${v.bonus} bounty.`,
+    `A rebalance repays part of the tick's debt and takes collateral worth the repayment plus the ${v.bonus} bounty.`,
     `Liquidation starts at ${pct(v.liquidate)}.`,
   ];
 }
