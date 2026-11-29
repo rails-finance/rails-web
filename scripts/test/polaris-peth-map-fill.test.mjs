@@ -160,7 +160,7 @@ test("zaps, pools and svpETH: the ETH arrow carries ETH in and the vpETH zap's E
   assert.equal(rowsOn(f, PM.eth, PM.zap), 3);
   assert.match(
     f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary,
-    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+    /zaps into vpETH or svpETH, which ETH in does not count\.$/,
   );
   // The older shape still lists the zaps between WETH and USDp, GOLDp or
   // POLAR; with the other tokens' box gone (ui-jobs 881) they draw no arrow.
@@ -942,7 +942,7 @@ test("shape 2: the ETH → zap arrow counts the legs the server marks counts_eth
       buy.lines[0],
       { ...buy.lines[0], token: "vpeth", amount_raw: "45000000000000000000", log_index: 150 },
       { ...leg, ...(marked ? { counts_eth: true } : {}) },
-      { ...leg, amount_raw: "10000000000000000000", ...(marked ? { counts_eth: false } : {}) },
+      { ...leg, amount_raw: "10000000000000000000", ...(marked ? { counts_eth: false, zap_token: "vpeth" } : {}) },
     ],
   });
   const fill = (row) => buildPethMapFill({ ...d, rows: [row], total_rows: 1 }, CTX);
@@ -953,7 +953,7 @@ test("shape 2: the ETH → zap arrow counts the legs the server marks counts_eth
   assert.equal(buy.eth_in_raw, "50000000000000000000");
   assert.match(
     fill(mixed(true)).edges[ETH_ZAP].receipt.summary,
-    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+    /zaps into vpETH or svpETH, which ETH in does not count\.$/,
   );
   // A server that marks no leg: every leg of a row trading pETH, the 60 WETH
   // of the fill header's edge case, all counted.
