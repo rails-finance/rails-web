@@ -1,0 +1,135 @@
+{
+  "_note": "HAND-WRITTEN, never read from the route: the `moves` of a shape-2 \"ok\" first page as rails-server wt/873-moves 3acfdacb builds it (routes/polaris-peth.ts, services/move-groups.ts groupMoves over pethMoveRow). The zap group and the transfer group are the ones api/src/routes/polaris-peth.test.ts asserts in \"moves come with the first shape-2 page of an ok ledger\" (legs, rows, blocks and timestamps as there; the reserve token written as the web fixtures' WETH address; the tx hashes stand-ins for the test's tx(n)). The two CDP groups are the ones api/src/services/polaris-peth-ledger.test.ts asserts in \"a held CDP's liquidation is a group of its own, apart from a wallet send at the same CDP\" (one leg each, `liquidated: true` on the liquidation's only; the raw made up, equal as there). The Morpho Blue group (a not_decoded vpETH line, its raw past 2^53), the block and those groups' ends are made up.",
+  "moves": {
+    "block": "12000009",
+    "groups": [
+      {
+        "kinds": [],
+        "transfer": true,
+        "rows": 3,
+        "first": {
+          "tx_hash": "0x0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+          "block_number": "12000000",
+          "block_timestamp": "1793000000"
+        },
+        "last": {
+          "tx_hash": "0x0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c",
+          "block_number": "12000001",
+          "block_timestamp": "1793000000"
+        },
+        "legs": [
+          {
+            "kind": "transfer",
+            "dir": "in",
+            "token": "peth",
+            "measure": "line",
+            "effect": "acquisition",
+            "raw": "3000"
+          }
+        ]
+      },
+      {
+        "kinds": ["zap"],
+        "transfer": false,
+        "rows": 1,
+        "first": {
+          "tx_hash": "0x0101010101010101010101010101010101010101010101010101010101010101",
+          "block_number": "12000001",
+          "block_timestamp": "1793000000"
+        },
+        "last": {
+          "tx_hash": "0x0101010101010101010101010101010101010101010101010101010101010101",
+          "block_number": "12000001",
+          "block_timestamp": "1793000000"
+        },
+        "legs": [
+          {
+            "kind": "zap",
+            "dir": "out",
+            "token": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+            "measure": "eth_leg",
+            "counts_eth": true,
+            "raw": "700"
+          },
+          { "kind": "zap", "dir": "in", "token": "peth", "measure": "line", "effect": "acquisition", "raw": "500" }
+        ]
+      },
+      {
+        "kinds": ["cdp"],
+        "transfer": false,
+        "rows": 1,
+        "first": {
+          "tx_hash": "0x0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+          "block_number": "12000004",
+          "block_timestamp": "1793000048"
+        },
+        "last": {
+          "tx_hash": "0x0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d",
+          "block_number": "12000004",
+          "block_timestamp": "1793000048"
+        },
+        "legs": [
+          {
+            "kind": "cdp",
+            "dir": "out",
+            "token": "peth",
+            "measure": "line",
+            "effect": "exit",
+            "liquidated": true,
+            "raw": "4000000000000000000"
+          }
+        ]
+      },
+      {
+        "kinds": ["cdp"],
+        "transfer": false,
+        "rows": 1,
+        "first": {
+          "tx_hash": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "block_number": "12000005",
+          "block_timestamp": "1793000060"
+        },
+        "last": {
+          "tx_hash": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "block_number": "12000005",
+          "block_timestamp": "1793000060"
+        },
+        "legs": [
+          {
+            "kind": "cdp",
+            "dir": "out",
+            "token": "peth",
+            "measure": "line",
+            "effect": "exit",
+            "raw": "4000000000000000000"
+          }
+        ]
+      },
+      {
+        "kinds": ["morpho"],
+        "transfer": false,
+        "rows": 2,
+        "first": {
+          "tx_hash": "0x0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f",
+          "block_number": "12000006",
+          "block_timestamp": "1793000072"
+        },
+        "last": {
+          "tx_hash": "0x1010101010101010101010101010101010101010101010101010101010101010",
+          "block_number": "12000008",
+          "block_timestamp": "1793000096"
+        },
+        "legs": [
+          {
+            "kind": "morpho",
+            "dir": "out",
+            "token": "vpeth",
+            "measure": "line",
+            "effect": "not_decoded",
+            "raw": "123456789012345678901234567"
+          }
+        ]
+      }
+    ]
+  }
+}

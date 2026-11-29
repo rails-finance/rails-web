@@ -83,7 +83,8 @@ export interface MapLine {
 export interface MapEdgeEnd {
   at: number;
   id: string;
-  /** The row was read after the page's first read (`mergeFillRows`). */
+  /** The row was read after the page's first read (`mergeFillRows`), or,
+   *  under server totals, is not among the rows the first read listed. */
   later?: true;
 }
 
@@ -94,8 +95,8 @@ export interface MapEdgeFill {
   /** The amounts' receipt. */
   receipt: MapReceipt;
   /** The earliest and latest of the rows summed on this edge, over the rows
-   *  the fill read (all of them, or the newest `counted.rows`). Absent where
-   *  no row carries a time. */
+   *  the fill read (all of them, or the newest `counted.rows`), or under
+   *  server totals over every row. Absent where no row carries a time. */
   first?: MapEdgeEnd;
   last?: MapEdgeEnd;
 }
@@ -125,6 +126,17 @@ export function spanWith(e: Pick<MapEdgeFill, "first" | "last">, row: MapFillRow
   };
 }
 
+/** Under server totals (`MapFill.totals`): rows of the whole history that
+ *  moved alike, the edges they used, the assets along each, how many, and the
+ *  earliest and latest of them. */
+export interface MapFillGroup {
+  edgeIds: string[];
+  assets: Record<string, string[]>;
+  rows: number;
+  first?: MapEdgeEnd;
+  last?: MapEdgeEnd;
+}
+
 export interface MapFill {
   subject: { address: string; chain: string; asOf: { block: string | null; time: string | null } };
   /** Each box's lines, and the rows at it over the whole history where the
@@ -133,8 +145,15 @@ export interface MapFill {
   edges: Record<string, MapEdgeFill>;
   /** The rows the fill summed, each naming its edges. */
   rows: MapFillRow[];
-  /** How many rows the fill summed, of how many the address has. */
+  /** How many rows the fill holds, of how many the address has. */
   counted: { rows: number; total: number };
+  /** "ledger": the server summed every row, so each edge's amounts, count,
+   *  first and last are the whole history's from the first read, and `rows`
+   *  only select and highlight (`mergeFillRows` adds rows and changes no edge). */
+  totals?: "ledger";
+  /** With `totals`: the server's groups of rows, for words that read rows'
+   *  assets across the whole history. */
+  groups?: MapFillGroup[];
   /** The server does not say which edges the rows used: the map draws no
    *  edges and marks no box untouched. */
   edgesUnknown?: true;
@@ -353,7 +372,8 @@ export type MapCountEdge = (
  *  added, they are dropped: an edge never shows a count beside amounts summed
  *  over fewer rows. Every edge is then a count, and takes its receipt from
  *  `countEdge` over its recounted rows; an edge only the added rows use takes
- *  its link from it too. */
+ *  its link from it too. Under server totals (`totals: "ledger"`) the rows
+ *  are added and no edge changes. */
 export function mergeFillRows(fill: MapFill, more: MapFillRow[], countEdge: MapCountEdge): MapFill {
   if (fill.edgesUnknown) return fill;
   const seen = new Set(fill.rows.map((r) => r.id));
@@ -361,6 +381,9 @@ export function mergeFillRows(fill: MapFill, more: MapFillRow[], countEdge: MapC
   if (added.length === 0) return fill;
   const rows = [...fill.rows, ...added];
   const counted = { ...fill.counted, rows: rows.length };
+  // Under server totals every edge stands from the first read: the rows only
+  // select and highlight.
+  if (fill.totals === "ledger") return { ...fill, rows, counted };
   const counts = new Map<string, number>();
   for (const r of rows) for (const id of r.edgeIds) counts.set(id, (counts.get(id) ?? 0) + 1);
   for (const id of Object.keys(fill.edges)) if (!counts.has(id)) counts.set(id, 0);
@@ -386,7 +409,7 @@ export function mergeFillRows(fill: MapFill, more: MapFillRow[], countEdge: MapC
  *  newest rows only, unused among them. */
 export function mapUnusedWords(fill: MapFill): string {
   const { rows, total } = fill.counted;
-  return rows < total
+  return rows < total && fill.totals !== "ledger"
     ? `Not used in the newest ${rows.toLocaleString("en-US")} ${rows === 1 ? "transaction" : "transactions"}`
     : "Not used by this address";
 }
@@ -408,9 +431,24 @@ export const mapUnits = (a: MapAmount): number => Number(mapExact(a));
  *  several, comma-separated. */
 export const MAP_EDGE_PARAM = "map";
 
-/** The edges a `?map=` value names that the fill has, in its order, once each. */
+/** The edges a `?map=` value names that the fill has, in its order, once
+ *  each; under server totals, those a row the fill holds uses
+ *  (`mapEdgesWaiting` keeps the rest). */
 export function mapEdgesFromParam(raw: string | null, fill: MapFill): string[] {
-  return raw ? mapEdgesIn(raw.split(","), fill) : [];
+  return raw ? mapSplitEdges(raw.split(","), fill).now : [];
+}
+
+/** Whether a row the fill holds uses the edge. */
+const mapRowsUse = (fill: MapFill, id: string): boolean => fill.rows.some((r) => r.edgeIds.includes(id));
+
+/** A filter's edges the fill has (`mapEdgesIn`), split into those it can
+ *  show now and those that wait for older rows: under server totals, an edge
+ *  no row the fill holds uses waits while the fill holds fewer rows than the
+ *  address has. Without server totals every edge the fill has shows now. */
+export function mapSplitEdges(ids: string[], fill: MapFill): { now: string[]; wait: string[] } {
+  const xs = mapEdgesIn(ids, fill);
+  if (fill.totals !== "ledger" || fill.counted.rows >= fill.counted.total) return { now: xs, wait: [] };
+  return { now: xs.filter((id) => mapRowsUse(fill, id)), wait: xs.filter((id) => !mapRowsUse(fill, id)) };
 }
 
 /** The ids the fill has an edge for, once each, in their order: a filter's
@@ -424,17 +462,20 @@ export function mapEdgesIn(ids: string[], fill: MapFill): string[] {
 /** The edges a `?map=` value names that only rows left to read can use: an
  *  edge of the layout the fill lacks, while the fill has read fewer rows than
  *  the address has. A page keeps them until the older rows load, then filters
- *  to those the merged fill has (`mapEdgesIn`). Once each, in their order;
- *  none with the edges unknown or every row read. */
+ *  to those the merged fill has (`mapEdgesIn`). Under server totals, an edge
+ *  the fill has that no row it holds uses (`mapSplitEdges`). Once each, in
+ *  their order; none with the edges unknown or every row read. */
 export function mapEdgesWaiting(raw: string | null, layout: MapLayout, fill: MapFill): string[] {
   if (!raw || fill.edgesUnknown || fill.counted.rows >= fill.counted.total) return [];
+  if (fill.totals === "ledger") return mapSplitEdges(raw.split(","), fill).wait;
   const known = new Set(layout.edges.map((e) => e.id));
   const xs = raw.split(",").map((x) => x.trim());
   return xs.filter((id, i) => known.has(id) && fill.edges[id] == null && xs.indexOf(id) === i);
 }
 
 /** Where `?map=`'s waiting edges stand once rows merge: `join`, those the
- *  fill now has, for the filter; `wait`, the rest while the fill counts fewer
+ *  fill now has (under server totals, those a row it holds now uses), for the
+ *  filter; `wait`, the rest while the fill counts fewer
  *  rows than the address has (a read that skipped rows among them);
  *  `unused`, the rest once it counts every row, which the page states as
  *  unused and drops from `?map=`. */
@@ -442,7 +483,10 @@ export function mapSettleWaiting(
   waiting: string[],
   fill: MapFill,
 ): { join: string[]; wait: string[]; unused: string[] } {
-  const join = mapEdgesIn(waiting, fill);
+  const join =
+    fill.totals === "ledger"
+      ? mapEdgesIn(waiting, fill).filter((id) => mapRowsUse(fill, id))
+      : mapEdgesIn(waiting, fill);
   const rest = waiting.filter((id) => !join.includes(id));
   const all = fill.counted.rows >= fill.counted.total;
   return { join, wait: all ? [] : rest, unused: all ? rest : [] };
