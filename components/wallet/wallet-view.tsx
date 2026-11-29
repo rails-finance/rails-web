@@ -96,9 +96,10 @@ const TILE = "rounded-2xl border border-rb-300/40 bg-raised px-5 py-4 dark:borde
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 
 /** The Debt tile's rate: each family hands its stored simple yearly rate
- *  (WalletPosition.debtRate), so the average is in one form. */
+ *  (WalletPosition.debtRate), MakerDAO its compounded one as its vault pages
+ *  state it (ui-jobs 897). */
 const RATE_TIP =
-  "The borrow rates of the positions with debt, each as a simple yearly rate (the protocol's per-second or yearly rate, uncompounded), averaged by debt. Each protocol's page states its rate in its documented form.";
+  "The borrow rates of the positions with debt, each as a simple yearly rate (the protocol's per-second or yearly rate, uncompounded; MakerDAO's compounded, as on its vault pages), averaged by debt. Each protocol's page states its rate in its documented form.";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
