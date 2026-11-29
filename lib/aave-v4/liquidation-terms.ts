@@ -104,11 +104,11 @@ export function aaveV4LiquidationTerms(
 }
 
 /** What the Risk group holds past the line, given `room`, the bullets it has
- *  left under the four-a-group limit (prose-limits Z1): the next step first,
- *  then, for a pause that stops liquidation, the pause over the bonus, and
- *  otherwise the bonus over the unpaused line. */
+ *  left under the four-a-group limit (prose-limits Z1). A pause that stops
+ *  liquidation comes first, then the next step, then the bonus; otherwise
+ *  the next step, the bonus, then the unpaused line. */
 export function aaveV4PastLinePlan(room: number, stopped: boolean): { next: boolean; bonus: boolean; pause: boolean } {
-  const next = room >= 1;
-  const left = next ? room - 1 : 0;
-  return stopped ? { next, pause: left >= 1, bonus: left >= 2 } : { next, bonus: left >= 1, pause: left >= 2 };
+  return stopped
+    ? { pause: room >= 1, next: room >= 2, bonus: room >= 3 }
+    : { next: room >= 1, bonus: room >= 2, pause: room >= 3 };
 }

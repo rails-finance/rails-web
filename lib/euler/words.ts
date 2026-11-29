@@ -165,7 +165,7 @@ function pastLineBullets(health: number): Seg[][] {
     [
       key === "next_not_borrower_any_up_to" && next.vars.bonus !== "0%"
         ? `Anyone but the borrower can take over the debt for collateral at a discount of up to ${next.vars.bonus}.`
-        : "Anyone but the borrower can take over the debt for collateral of the same value.",
+        : "Anyone but the borrower can take over the debt for collateral worth the debt.",
     ],
     ["The vault's governor can pause liquidation, and Rails does not read whether it has."],
   ];
