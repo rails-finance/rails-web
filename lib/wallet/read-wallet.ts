@@ -290,29 +290,21 @@ const LISTING_LIMIT = 100;
  *  leaves the head reads their time and a hung one fails alone. */
 export const LISTING_BUDGET_MS = 4000;
 
-/**
- * The rows wallet_positions does not hold yet, read from the protocol
- * listings' routes for the wallet: Liquity V1's Troves, its Stability Pool
- * deposit, and the deposits on Liquity V2 (ui-jobs 794) and its forks
- * (ui-jobs 738). Every status, newest first. A read that fails leaves its rows
- * out and names its module.
- */
-export async function readListingRows(
-  address: string,
-  signal: AbortSignal,
-  readerIp?: string,
-  budgetMs = LISTING_BUDGET_MS,
-): Promise<{ rows: WalletSummaryRow[]; failed: ListingFailure[] }> {
+type ListingPage = { rows: WalletSummaryRow[]; total: number };
+interface ListingRead {
+  module: FamilyModule;
+  what: string;
+  heldOnly?: boolean;
+  read: (signal: AbortSignal) => Promise<ListingPage>;
+}
+type Listing = { rows: WalletSummaryRow[]; failed: ListingFailure[] };
+
+/** The listing reads for one wallet; building them makes no call. */
+function listingReads(address: string, readerIp?: string): ListingRead[] {
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "") ?? "";
   const hop = routeBoxHop(base, readerIp);
   const list = { wallet: address, sortBy: "recent", sortOrder: "desc", limit: String(LISTING_LIMIT), offset: "0" };
-  type Page = { rows: WalletSummaryRow[]; total: number };
-  const reads: {
-    module: FamilyModule;
-    what: string;
-    heldOnly?: boolean;
-    read: (signal: AbortSignal) => Promise<Page>;
-  }[] = [
+  return [
     {
       module: liquityV1,
       what: "Liquity V1 Troves",
@@ -366,6 +358,22 @@ export async function readListingRows(
       };
     }),
   ];
+}
+
+/**
+ * The rows wallet_positions does not hold yet, read from the protocol
+ * listings' routes for the wallet: Liquity V1's Troves, its Stability Pool
+ * deposit, and the deposits on Liquity V2 (ui-jobs 794) and its forks
+ * (ui-jobs 738). Every status, newest first. A read that fails leaves its rows
+ * out and names its module.
+ */
+export async function readListingRows(
+  address: string,
+  signal: AbortSignal,
+  readerIp?: string,
+  budgetMs = LISTING_BUDGET_MS,
+): Promise<Listing> {
+  const reads = listingReads(address, readerIp);
   const settled = await Promise.allSettled(
     reads.map(async (r) => {
       // The listing's budget runs from the slot, not from the queue.
@@ -400,6 +408,35 @@ export const WALLET_API_SCOPE = "families=all&chains=ethereum,base,arbitrum,arc,
 export const walletSummaryUrl = (base: string, address: string, limit: number, offset: number): string =>
   `${base}/api/wallet/${address}/positions?limit=${limit}&offset=${offset}&former=${WALLET_FORMER_FAMILIES}&${WALLET_API_SCOPE}`;
 
+/** The listing's deadline sits this far inside the read's budget, so the
+ *  summary rows return before the outer timer drops them (ui-jobs 903). */
+const LISTING_MARGIN_MS = 1500;
+
+/** The listing's answer, or at `deadline` (or an abort) every listing read
+ *  marked unread; the listing runs on, unheard. */
+async function listingBy(
+  listing: Promise<Listing>,
+  deadline: number,
+  signal: AbortSignal,
+  unread: () => ListingFailure[],
+): Promise<Listing> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let onAbort: (() => void) | undefined;
+  const late = new Promise<Listing>((resolve) => {
+    const fire = () => resolve({ rows: [], failed: unread() });
+    onAbort = fire;
+    if (signal.aborted) return fire();
+    signal.addEventListener("abort", fire, { once: true });
+    timer = setTimeout(fire, Math.max(0, deadline - Date.now()));
+  });
+  try {
+    return await Promise.race([listing, late]);
+  } finally {
+    clearTimeout(timer);
+    if (onAbort) signal.removeEventListener("abort", onAbort);
+  }
+}
+
 /**
  * The wallet's rows: rails-server's summary route, and beside it the listing
  * reads for the kinds the summary table does not hold (readListingRows).
@@ -409,7 +446,13 @@ export const walletSummaryUrl = (base: string, address: string, limit: number, o
  * rows 795 adds to the summary route must be deduplicated against these on
  * (family, positionId).
  */
-export async function readSummary(address: string, signal: AbortSignal, readerIp?: string): Promise<Summary> {
+export async function readSummary(
+  address: string,
+  signal: AbortSignal,
+  readerIp?: string,
+  listingWaitMs = WALLET_BUDGET_MS - LISTING_MARGIN_MS,
+): Promise<Summary> {
+  const listingDeadline = Date.now() + listingWaitMs;
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "");
   if (!base) throw new Error("RAILS_API_URL is not set");
   // The summary's first page takes the first slot to the api host, ahead of
@@ -439,7 +482,14 @@ export async function readSummary(address: string, signal: AbortSignal, readerIp
     rows.push(...page.rows);
     if (rows.length >= page.total || page.rows.length < PAGE) break;
   }
-  const extra = await listing;
+  const extra = await listingBy(listing, listingDeadline, signal, () =>
+    listingReads(address, readerIp).map((r) => ({
+      module: r.module,
+      what: r.what,
+      heldOnly: r.heldOnly,
+      error: `no answer within ${Math.round(listingWaitMs / 1000)} s`,
+    })),
+  );
   const open = extra.rows.filter((r) => r.status === "open").length;
   // Testnet rows stay in `rows` and leave the totals. Arc's rows, while its
   // explorer is unlaunched, leave the rows and the totals.

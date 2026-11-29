@@ -246,6 +246,52 @@ test("the summary carries the listing rows and their failures", async () => {
   );
 });
 
+// ui-jobs 903: the listing is raced against a deadline inside the read's budget.
+test("a listing past its deadline: the summary rows stand and every listing read is marked unread", async () => {
+  v2sp = "hang";
+  const ac = new AbortController();
+  const t0 = Date.now();
+  const s = await readSummary(W2, ac.signal, undefined, 50);
+  ac.abort();
+  assert.ok(Date.now() - t0 < 2000);
+  assert.ok(s.rows.length > 0);
+  assert.ok(s.rows.every((r) => r.family !== "liquity-v1"));
+  assert.deepEqual(
+    s.listingFailed.map((f) => f.what),
+    [
+      "Liquity V1 Troves",
+      "Liquity V1 Stability Pool deposits",
+      "Liquity V1 LQTY stakes",
+      "Liquity V2 Stability Pool deposits",
+      "Ebisu Stability Pool deposits",
+      "Asymmetry Stability Pool deposits",
+      "Basedollar Stability Pool deposits",
+    ],
+  );
+  assert.deepEqual(
+    s.listingFailed.filter((f) => f.heldOnly).map((f) => f.module.summaryFamily),
+    ["ebisu", "asymmetry", "basedollar"],
+  );
+  assert.match(s.listingFailed[0].error, /no answer/);
+});
+
+test("a listing inside its deadline still merges its rows", async () => {
+  v2sp = "ok";
+  const s = await readSummary(W, signal(), undefined, 2000);
+  assert.deepEqual(s.listingFailed, []);
+  assert.equal(s.total, 4);
+});
+
+test("a listing read that fails before the deadline is the only one named", async () => {
+  v2sp = "fail";
+  const s = await readSummary(W, signal(), undefined, 2000);
+  assert.deepEqual(
+    s.listingFailed.map((f) => f.what),
+    ["Liquity V2 Stability Pool deposits"],
+  );
+  assert.equal(s.total, 3);
+});
+
 test("counts: partial while a listing failed, and not kept; whole and kept after", async () => {
   v2sp = "fail";
   const first = await readWalletCounts(W);
