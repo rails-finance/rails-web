@@ -8,6 +8,7 @@ import { fetchEbisuTroves } from "@/lib/api/fetch-ebisu-troves";
 import { ebisuListDimensions, EBISU_LIST_DEFAULTS } from "@/lib/ebisu/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
+import { ssrEnsOwner } from "@/lib/shared/ens-owner-ssr";
 
 export const dynamic = "force-dynamic";
 // The function limit the listing SSR bound sits under (lib/shared/listing-ssr.ts).
@@ -25,22 +26,31 @@ async function EbisuListingPage({ searchParams }: { searchParams: Promise<RawSea
   const sp = toURLSearchParams(await searchParams);
   const { filters, page } = ssrDecode(dims, sp, EBISU_LIST_DEFAULTS);
 
-  const initial = await ssrInitial({
-    dims,
-    defaults: EBISU_LIST_DEFAULTS,
-    filters,
-    page,
-    label: "Ebisu",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchEbisuTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true, baseUrl, signal, headers }).then(
-        (r) => ({
+  const [initial, initialEnsOwner] = await Promise.all([
+    ssrInitial({
+      dims,
+      defaults: EBISU_LIST_DEFAULTS,
+      filters,
+      page,
+      label: "Ebisu",
+      fetchPage: (baseUrl, signal, headers) =>
+        fetchEbisuTroves({
+          sortBy: "debt",
+          sortOrder: "desc",
+          limit: 500,
+          former: true,
+          baseUrl,
+          signal,
+          headers,
+        }).then((r) => ({
           data: r.data,
           total: r.data.length,
-        }),
-      ),
-  });
+        })),
+    }),
+    ssrEnsOwner(filters.q),
+  ]);
 
-  return <EbisuListing {...initial} initialSearch={sp.toString()} />;
+  return <EbisuListing {...initial} initialEnsOwner={initialEnsOwner} initialSearch={sp.toString()} />;
 }
 
 export default EbisuListingPage;

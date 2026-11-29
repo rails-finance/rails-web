@@ -24,14 +24,23 @@ import {
   type AsymmetryListFilters,
 } from "@/lib/asymmetry/list-filter-dimensions";
 
+import type { EnsOwner } from "@/lib/shared/ens-owner-search";
+
 export interface AsymmetryListingProps {
   initialItems?: AsymmetryTroveSummary[];
   initialTotal?: number;
   initialKey?: string;
   initialSearch?: string;
+  initialEnsOwner?: EnsOwner;
 }
 
-export function AsymmetryListing({ initialItems, initialTotal, initialKey, initialSearch }: AsymmetryListingProps) {
+export function AsymmetryListing({
+  initialItems,
+  initialTotal,
+  initialKey,
+  initialSearch,
+  initialEnsOwner,
+}: AsymmetryListingProps) {
   const [noun, setNoun] = useState(
     () =>
       troveCountLine(
@@ -60,11 +69,14 @@ export function AsymmetryListing({ initialItems, initialTotal, initialKey, initi
           fetchAsymmetryTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true }).then((r) => r.data),
         dimensions: asymmetryListDimensions,
         apply: ASYMMETRY_APPLY,
+        // A searched ENS name narrows to its owner (ui-jobs 906).
+        ownerSearch: true,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}
       initialKey={initialKey}
       initialSearch={initialSearch}
+      initialEnsOwner={initialEnsOwner}
     />
   );
 }

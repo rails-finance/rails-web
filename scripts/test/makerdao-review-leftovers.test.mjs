@@ -263,7 +263,7 @@ test("900.4: every adopter of the shared ENS search renders the shared listing p
   const page = readFileSync(`${ROOT}components/shared/chain-truth-listing-page.tsx`, "utf8");
   assert.match(
     page,
-    /const ensMiss = useEnsSearchMiss\(filters\.q, !loading && !refreshing && error == null && shown\.length === 0\)/,
+    /const ensMiss = useEnsSearchMiss\(filters\.q, !shownLoading && !refreshing && error == null && shown\.length === 0\)/,
   );
   assert.match(page, /\?\?\s*ensMiss\s*\?\?/);
   for (const f of ADOPTERS) {

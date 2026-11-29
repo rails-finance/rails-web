@@ -7,6 +7,7 @@ import { fetchAllPwnPositions } from "@/lib/api/fetch-pwn-positions";
 import { pwnListDimensions, PWN_LIST_DEFAULTS } from "@/lib/pwn/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
+import { ssrEnsOwner } from "@/lib/shared/ens-owner-ssr";
 
 export const dynamic = "force-dynamic";
 // The function limit the listing SSR bound sits under (lib/shared/listing-ssr.ts).
@@ -24,20 +25,23 @@ async function PwnListingPage({ searchParams }: { searchParams: Promise<RawSearc
   const sp = toURLSearchParams(await searchParams);
   const { filters, page } = ssrDecode(dims, sp, PWN_LIST_DEFAULTS);
 
-  const initial = await ssrInitial({
-    dims,
-    defaults: PWN_LIST_DEFAULTS,
-    filters,
-    page,
-    label: "PWN",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchAllPwnPositions({ sortOrder: "desc", baseUrl, signal, headers }).then((data) => ({
-        data,
-        total: data.length,
-      })),
-  });
+  const [initial, initialEnsOwner] = await Promise.all([
+    ssrInitial({
+      dims,
+      defaults: PWN_LIST_DEFAULTS,
+      filters,
+      page,
+      label: "PWN",
+      fetchPage: (baseUrl, signal, headers) =>
+        fetchAllPwnPositions({ sortOrder: "desc", baseUrl, signal, headers }).then((data) => ({
+          data,
+          total: data.length,
+        })),
+    }),
+    ssrEnsOwner(filters.q),
+  ]);
 
-  return <PwnListing {...initial} initialSearch={sp.toString()} />;
+  return <PwnListing {...initial} initialEnsOwner={initialEnsOwner} initialSearch={sp.toString()} />;
 }
 
 export default PwnListingPage;

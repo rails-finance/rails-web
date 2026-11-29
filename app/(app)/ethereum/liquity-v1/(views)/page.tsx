@@ -11,12 +11,8 @@
 // like Spark / Compound / Aave V3 — no more 10k-row payload, and a real SSR first paint.
 
 import { LiquityV1Listing } from "./liquity-v1-listing";
-import { fetchLiquityV1Positions } from "@/lib/api/fetch-liquity-v1-positions";
-import {
-  liquityV1ListDimensions,
-  liquityV1FiltersToFetchParams,
-  LIQUITY_V1_LIST_DEFAULTS,
-} from "@/lib/liquity-v1/list-filter-dimensions";
+import { fetchLiquityV1Page } from "@/lib/liquity-v1/list-fetch";
+import { liquityV1ListDimensions, LIQUITY_V1_LIST_DEFAULTS } from "@/lib/liquity-v1/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -42,13 +38,7 @@ async function LiquityV1ListingPage({ searchParams }: { searchParams: Promise<Ra
     filters,
     page,
     label: "Liquity V1",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchLiquityV1Positions({ ...liquityV1FiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchLiquityV1Page(filters, page, baseUrl, signal, headers),
   });
 
   return <LiquityV1Listing {...initial} initialSearch={sp.toString()} />;

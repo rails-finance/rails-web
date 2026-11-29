@@ -11,12 +11,11 @@
 
 import { llamalendCountLine } from "@/lib/llamalend/listing-visibility";
 import type { LlamalendPositionSummary } from "@/lib/sources/api/llamalend-positions";
-import { fetchLlamalendPositions } from "@/lib/api/fetch-llamalend-positions";
+import { fetchLlamalendPage, countLlamalend } from "@/lib/llamalend/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { LlamalendPositionCard, viewFromSummary } from "@/components/protocol/llamalend/llamalend-position-card";
 import {
   llamalendListDimensions,
-  llamalendFiltersToFetchParams,
   LLAMALEND_LIST_DEFAULTS,
   LLAMALEND_SORT_OPTIONS,
   LLAMALEND_ITEMS_PER_PAGE,
@@ -39,23 +38,15 @@ export function LlamalendListing({ initialItems, initialTotal, initialKey, initi
       basePath="/ethereum/llamalend"
       defaults={LLAMALEND_LIST_DEFAULTS}
       sortOptions={LLAMALEND_SORT_OPTIONS}
-      searchPlaceholder="Search user address"
+      searchPlaceholder="User address or ENS"
       renderCard={(p) => <LlamalendPositionCard v={viewFromSummary(p)} surface="listing" />}
       hrefFor={(p) => `/ethereum/llamalend/${p.controller}/${p.user}`}
       keyFor={(p) => `${p.controller}-${p.user}`}
       strategy={serverStrategy<LlamalendPositionSummary, LlamalendListFilters>({
         dimensions: llamalendListDimensions(),
         itemsPerPage: LLAMALEND_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchLlamalendPositions(llamalendFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchLlamalendPositions({ ...llamalendFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchLlamalendPage(filters, page),
+        countDraft: countLlamalend,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

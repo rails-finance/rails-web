@@ -24,14 +24,23 @@ import {
   type EbisuListFilters,
 } from "@/lib/ebisu/list-filter-dimensions";
 
+import type { EnsOwner } from "@/lib/shared/ens-owner-search";
+
 export interface EbisuListingProps {
   initialItems?: EbisuTroveSummary[];
   initialTotal?: number;
   initialKey?: string;
   initialSearch?: string;
+  initialEnsOwner?: EnsOwner;
 }
 
-export function EbisuListing({ initialItems, initialTotal, initialKey, initialSearch }: EbisuListingProps) {
+export function EbisuListing({
+  initialItems,
+  initialTotal,
+  initialKey,
+  initialSearch,
+  initialEnsOwner,
+}: EbisuListingProps) {
   const [noun, setNoun] = useState(
     () =>
       troveCountLine(
@@ -56,11 +65,14 @@ export function EbisuListing({ initialItems, initialTotal, initialKey, initialSe
           fetchEbisuTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true }).then((r) => r.data),
         dimensions: ebisuListDimensions,
         apply: EBISU_APPLY,
+        // A searched ENS name narrows to its owner (ui-jobs 906).
+        ownerSearch: true,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}
       initialKey={initialKey}
       initialSearch={initialSearch}
+      initialEnsOwner={initialEnsOwner}
     />
   );
 }
