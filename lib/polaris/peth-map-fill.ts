@@ -480,7 +480,7 @@ function ledgerReceipt(name: string, n: number, what: string, block: string | nu
     summary: `${name} — the amounts ${what}, summed over ${all}.`,
     kind: "chain-derived",
     pclass: "indexed",
-    via: `${VIA} · moves`,
+    via: `${VIA} · all transactions`,
     formula: "Σ amount over this arrow's transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
