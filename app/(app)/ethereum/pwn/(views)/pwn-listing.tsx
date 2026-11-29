@@ -17,14 +17,23 @@ import {
 } from "@/lib/pwn/list-filter-dimensions";
 import { effectiveStatuses, sameStatusSet, UNSETTLED_PWN_STATUS_BUCKETS } from "@/lib/pwn/listing-visibility";
 
+import type { EnsOwner } from "@/lib/shared/ens-owner-search";
+
 export interface PwnListingProps {
   initialItems?: PwnPositionSummary[];
   initialTotal?: number;
   initialKey?: string;
   initialSearch?: string;
+  initialEnsOwner?: EnsOwner;
 }
 
-export function PwnListing({ initialItems, initialTotal, initialKey, initialSearch }: PwnListingProps) {
+export function PwnListing({
+  initialItems,
+  initialTotal,
+  initialKey,
+  initialSearch,
+  initialEnsOwner,
+}: PwnListingProps) {
   return (
     <ChainTruthListingPage<PwnPositionSummary, PwnListFilters>
       // The bare directory lists the loans still in escrow, and says so.
@@ -35,7 +44,7 @@ export function PwnListing({ initialItems, initialTotal, initialKey, initialSear
       basePath="/ethereum/pwn"
       defaults={PWN_LIST_DEFAULTS}
       sortOptions={PWN_SORT_OPTIONS}
-      searchPlaceholder="Search loan #, lender, or borrower"
+      searchPlaceholder="Loan #, lender or borrower (address or ENS)"
       renderCard={(p) => <PwnPositionCard v={viewFromSummary(p)} />}
       // The whole book's size beside the filtered view: the memory tier holds
       // every loan, so the SSR set is the denominator.
@@ -55,11 +64,14 @@ export function PwnListing({ initialItems, initialTotal, initialKey, initialSear
         fetchAll: () => fetchAllPwnPositions({ sortOrder: "desc" }),
         dimensions: pwnListDimensions,
         apply: PWN_APPLY,
+        // A searched ENS name narrows to its owner (ui-jobs 906).
+        ownerSearch: true,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}
       initialKey={initialKey}
       initialSearch={initialSearch}
+      initialEnsOwner={initialEnsOwner}
     />
   );
 }

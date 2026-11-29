@@ -9,6 +9,7 @@ import { fetchBasedollarTroves } from "@/lib/api/fetch-basedollar-troves";
 import { basedollarListDimensions, BASEDOLLAR_LIST_DEFAULTS } from "@/lib/basedollar/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
+import { ssrEnsOwner } from "@/lib/shared/ens-owner-ssr";
 
 export const dynamic = "force-dynamic";
 // The function limit the listing SSR bound sits under (lib/shared/listing-ssr.ts).
@@ -26,28 +27,31 @@ async function BasedollarListingPage({ searchParams }: { searchParams: Promise<R
   const sp = toURLSearchParams(await searchParams);
   const { filters, page } = ssrDecode(dims, sp, BASEDOLLAR_LIST_DEFAULTS);
 
-  const initial = await ssrInitial({
-    dims,
-    defaults: BASEDOLLAR_LIST_DEFAULTS,
-    filters,
-    page,
-    label: "Basedollar",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchBasedollarTroves({
-        sortBy: "debt",
-        sortOrder: "desc",
-        limit: 500,
-        former: true,
-        baseUrl,
-        signal,
-        headers,
-      }).then((r) => ({
-        data: r.data,
-        total: r.data.length,
-      })),
-  });
+  const [initial, initialEnsOwner] = await Promise.all([
+    ssrInitial({
+      dims,
+      defaults: BASEDOLLAR_LIST_DEFAULTS,
+      filters,
+      page,
+      label: "Basedollar",
+      fetchPage: (baseUrl, signal, headers) =>
+        fetchBasedollarTroves({
+          sortBy: "debt",
+          sortOrder: "desc",
+          limit: 500,
+          former: true,
+          baseUrl,
+          signal,
+          headers,
+        }).then((r) => ({
+          data: r.data,
+          total: r.data.length,
+        })),
+    }),
+    ssrEnsOwner(filters.q),
+  ]);
 
-  return <BasedollarListing {...initial} initialSearch={sp.toString()} />;
+  return <BasedollarListing {...initial} initialEnsOwner={initialEnsOwner} initialSearch={sp.toString()} />;
 }
 
 export default BasedollarListingPage;

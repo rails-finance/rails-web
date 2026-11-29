@@ -24,14 +24,23 @@ import {
   type BasedollarListFilters,
 } from "@/lib/basedollar/list-filter-dimensions";
 
+import type { EnsOwner } from "@/lib/shared/ens-owner-search";
+
 export interface BasedollarListingProps {
   initialItems?: BasedollarTroveSummary[];
   initialTotal?: number;
   initialKey?: string;
   initialSearch?: string;
+  initialEnsOwner?: EnsOwner;
 }
 
-export function BasedollarListing({ initialItems, initialTotal, initialKey, initialSearch }: BasedollarListingProps) {
+export function BasedollarListing({
+  initialItems,
+  initialTotal,
+  initialKey,
+  initialSearch,
+  initialEnsOwner,
+}: BasedollarListingProps) {
   const [noun, setNoun] = useState(
     () =>
       troveCountLine(
@@ -50,7 +59,7 @@ export function BasedollarListing({ initialItems, initialTotal, initialKey, init
       basePath="/base/basedollar"
       defaults={BASEDOLLAR_LIST_DEFAULTS}
       sortOptions={BASEDOLLAR_SORT_OPTIONS}
-      searchPlaceholder="Search trove id or collateral"
+      searchPlaceholder="Trove id, collateral, address or ENS"
       renderCard={(t) => <BasedollarPositionCard v={viewFromSummary(t)} compact />}
       walletSearch="basedollar"
       hrefFor={(t) => `/base/basedollar/${t.collateralType}/${t.id}`}
@@ -60,11 +69,14 @@ export function BasedollarListing({ initialItems, initialTotal, initialKey, init
           fetchBasedollarTroves({ sortBy: "debt", sortOrder: "desc", limit: 500, former: true }).then((r) => r.data),
         dimensions: basedollarListDimensions,
         apply: BASEDOLLAR_APPLY,
+        // A searched ENS name narrows to its owner (ui-jobs 906).
+        ownerSearch: true,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}
       initialKey={initialKey}
       initialSearch={initialSearch}
+      initialEnsOwner={initialEnsOwner}
     />
   );
 }

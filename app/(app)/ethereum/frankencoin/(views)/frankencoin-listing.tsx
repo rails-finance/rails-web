@@ -12,12 +12,11 @@
 import { useEffect, useState } from "react";
 import { fetchFrankencoinCollateralRoster } from "@/lib/api/fetch-frankencoin-collateral-roster";
 import type { FrankencoinPositionSummary } from "@/lib/sources/api/frankencoin-positions";
-import { fetchFrankencoinPositions } from "@/lib/api/fetch-frankencoin-positions";
+import { fetchFrankencoinPage, countFrankencoin } from "@/lib/frankencoin/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { FrankencoinPositionCard, viewFromSummary } from "@/components/protocol/frankencoin/frankencoin-position-card";
 import {
   frankencoinListDimensions,
-  frankencoinFiltersToFetchParams,
   FRANKENCOIN_LIST_DEFAULTS,
   FRANKENCOIN_SORT_OPTIONS,
   FRANKENCOIN_ITEMS_PER_PAGE,
@@ -73,7 +72,7 @@ export function FrankencoinListing({ initialItems, initialTotal, initialKey, ini
       basePath="/ethereum/frankencoin"
       defaults={FRANKENCOIN_LIST_DEFAULTS}
       sortOptions={FRANKENCOIN_SORT_OPTIONS}
-      searchPlaceholder="Search owner address"
+      searchPlaceholder="Owner address or ENS"
       renderCard={(p) => <FrankencoinPositionCard v={viewFromSummary(p)} surface="listing" />}
       hrefFor={(p) => `/ethereum/frankencoin/${p.position}`}
       keyFor={(p) => p.position}
@@ -82,15 +81,8 @@ export function FrankencoinListing({ initialItems, initialTotal, initialKey, ini
         useExternalState: useFrankencoinRoster,
         reconcile: reconcileFrankencoinCollateral,
         itemsPerPage: FRANKENCOIN_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchFrankencoinPositions(frankencoinFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        countDraft: (filters) =>
-          fetchFrankencoinPositions({ ...frankencoinFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchFrankencoinPage(filters, page),
+        countDraft: countFrankencoin,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}
