@@ -5,6 +5,7 @@
 import type { FluidBasePosition } from "@/lib/fluid-base/position";
 import type { FluidBasePositionsRead } from "@/lib/fluid-base/types";
 import { positionName } from "@/lib/shared/position-name";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 export const LABEL = "Fluid";
 
@@ -62,6 +63,35 @@ export const CARD_WORDS = {
   interestChangedShort: "Changed inside the 30 days",
 };
 
+const pctOf = (f: number) => `${(f * 100).toFixed(1).replace(/\.0$/, "")}%`;
+
+/** A position past its liquidation threshold (rails-ops ui-jobs 908), on
+ *  Base and on Ethereum (components/protocol/fluid/fluid-position-explanation.tsx):
+ *  who can act, the penalty, and the pause Rails does not read. Fluid's
+ *  vault `liquidate` is open to any address and takes only what brings the
+ *  position back to its threshold, all of it above the max limit. Three
+ *  sentences, one bullet each; null at or under the threshold. */
+export function fluidPastLineWords(p: {
+  ratio: number | null;
+  liquidationThreshold: number;
+  liquidationMaxLimit: number;
+  liquidationPenalty: number;
+}): [string, string, string] | null {
+  if (p.ratio == null || !(p.liquidationThreshold > 0) || !(p.ratio > p.liquidationThreshold)) return null;
+  const next = liquidationNext({
+    who: "anyone",
+    repay: "to_threshold",
+    bonus: { kind: "figure", value: p.liquidationPenalty },
+    pause: { state: "unread" },
+  });
+  sayKey(next.key, ["next_anyone_to_threshold_figure"]);
+  return [
+    `At ${pctOf(p.ratio)} the position is past the ${pctOf(p.liquidationThreshold)} liquidation threshold, so anyone can liquidate it now.`,
+    `A liquidation takes collateral at a ${next.vars.bonus} discount until the position is back at the threshold, and all of it above ${pctOf(p.liquidationMaxLimit)}.`,
+    "Rails does not read whether Fluid has paused this vault's repayments, which would stop liquidation.",
+  ];
+}
+
 /** One amount in its unit. */
 export const amount = (x: number, unit: string) => `${num(x)} ${unit}`;
 export const usd = (x: number) =>
@@ -84,6 +114,7 @@ export function cardExplainer(p: FluidBasePosition): { title: string; bullets: s
       bullets: [
         `Its debt is ${(p.ratio * 100).toFixed(1)}% of its collateral's value at the vault's oracle price. Fluid lends up to ${(p.collateralFactor * 100).toFixed(0)}% and can liquidate above ${(p.liquidationThreshold * 100).toFixed(0)}%.`,
         "The vault's oracle prices the collateral in the debt token, so the ratio moves with the price between the two tokens.",
+        ...(fluidPastLineWords(p) ?? []),
       ],
     });
   out.push({

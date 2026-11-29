@@ -1,0 +1,75 @@
+// What a liquidation of an Aave V4 position past its line repays and pays
+// (rails-ops ui-jobs 908), from the spoke's liquidation configuration and the
+// position's reserves as the Base hub page's /reserves serves them.
+//
+// The bonus, as aave-v4 src/spoke/libraries/LiquidationLogic.sol
+// `calculateLiquidationBonus` computes it: the collateral reserve's maximum
+// at a health factor at or under the spoke's healthFactorForMaxBonus; above
+// it, falling linearly to a minimum of (maximum − 100%) × liquidationBonusFactor
+// + 100% at a health factor of 1. A liquidation reverts where the collateral
+// or the debt reserve is paused (`_validateLiquidationCall`). Pure, no
+// imports, so scripts/test/liquidation-next.test.mjs runs it.
+
+/** The bonus multiplier (1.05 = 5% over the debt repaid) at `hf`.
+ *  `maxBonus` is a multiplier, `bonusFactor` a fraction. */
+export function aaveV4LiquidationBonus(
+  hf: number,
+  maxBonus: number,
+  hfForMaxBonus: number,
+  bonusFactor: number,
+): number {
+  if (hf <= hfForMaxBonus || hfForMaxBonus >= 1) return maxBonus;
+  const min = (maxBonus - 1) * bonusFactor + 1;
+  const w = (1 - hf) / (1 - hfForMaxBonus);
+  return min + (maxBonus - min) * Math.max(0, Math.min(1, w));
+}
+
+export interface AaveV4LiquidationTerms {
+  targetHealthFactor: number;
+  healthFactorForMaxBonus: number;
+  /** Bonus fractions (0.05 = 5%) at the position's health factor, lowest
+   *  and highest across its collateral reserves. */
+  bonusNow: { min: number; max: number };
+  /** The highest bonus fraction those reserves reach. */
+  bonusMax: number;
+  /** The position's reserves that are paused, collateral and debt. */
+  paused: string[];
+}
+
+type Spoke = {
+  name: string;
+  spoke: string;
+  targetHealthFactor: number;
+  healthFactorForMaxBonus: number;
+  liquidationBonusFactorBps: number;
+};
+type Reserve = { spoke: string; symbol: string | null; paused: boolean; maxLiquidationBonusBps?: number | null };
+
+/** The terms for a position on spoke `spokeName` holding `collateral` and
+ *  owing `debt` (symbols), at health factor `hf`. Null where the answer
+ *  lacks the spoke or any collateral reserve's maximum bonus. */
+export function aaveV4LiquidationTerms(
+  read: { spokes: Spoke[]; reserves: Reserve[] },
+  spokeName: string,
+  collateral: string[],
+  debt: string[],
+  hf: number,
+): AaveV4LiquidationTerms | null {
+  const s = read.spokes.find((x) => x.name === spokeName);
+  if (!s || !(s.targetHealthFactor > 0)) return null;
+  const mine = read.reserves.filter((r) => r.spoke === s.spoke);
+  const coll = collateral.map((sym) => mine.find((r) => r.symbol === sym));
+  if (coll.length === 0 || coll.some((r) => r?.maxLiquidationBonusBps == null)) return null;
+  const factor = s.liquidationBonusFactorBps / 10_000;
+  const now = coll.map(
+    (r) => aaveV4LiquidationBonus(hf, r!.maxLiquidationBonusBps! / 10_000, s.healthFactorForMaxBonus, factor) - 1,
+  );
+  const held = new Set([...collateral, ...debt]);
+  return {
+    targetHealthFactor: s.targetHealthFactor,
+    healthFactorForMaxBonus: s.healthFactorForMaxBonus,
+    bonusNow: { min: Math.min(...now), max: Math.max(...now) },
+    bonusMax: Math.max(...coll.map((r) => r!.maxLiquidationBonusBps! / 10_000 - 1)),
+    paused: mine.filter((r) => r.paused && r.symbol != null && held.has(r.symbol)).map((r) => r.symbol!),
+  };
+}

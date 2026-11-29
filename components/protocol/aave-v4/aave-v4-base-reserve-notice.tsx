@@ -16,45 +16,20 @@
 // the reserve stays open at the price the paused feed holds.
 
 import { formatExact } from "@/lib/utils/format";
-import { useEffect, useState } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { publishedText, ageClauseText } from "@/lib/morpho/oracle-age";
 import { useAaveV4OracleRead } from "@/lib/aave-v4/use-oracle-prices";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import type { AaveV4SpokeChainReserve } from "@/lib/api/fetch-aave-v4-spoke-position";
 import { AmountText } from "@/components/shared/amount-text";
-
-interface ReserveFlags {
-  reserveId: number;
-  symbol: string | null;
-  paused: boolean;
-  frozen: boolean;
-  registryPaused?: boolean | null;
-}
+import { useAaveV4BaseReserves } from "@/lib/aave-v4/use-base-reserves";
 
 const MAG7_ORACLE = { name: "Mag7 spoke AaveOracle", address: "0xabaf048fd7675ea34a84332371ffd5d55e322a47" };
-
-function useReserveFlags(apiRoot: string): ReserveFlags[] | null {
-  const [flags, setFlags] = useState<ReserveFlags[] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    fetch(`${apiRoot}/reserves`)
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { reserves?: ReserveFlags[] } | null) => {
-        if (!cancelled && d?.reserves) setFlags(d.reserves);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [apiRoot]);
-  return flags;
-}
 
 export function AaveV4BaseReserveNotice({ reserves }: { reserves: AaveV4SpokeChainReserve[] }) {
   const { apiRoot } = useAaveV4Deployment();
   const oracle = useAaveV4OracleRead();
-  const flags = useReserveFlags(apiRoot);
+  const flags = useAaveV4BaseReserves(apiRoot, { fetch: true })?.reserves ?? null;
   const held = reserves.filter(
     (r) => BigInt(r.supplyBalanceRaw || "0") > BigInt(0) || BigInt(r.debtBalanceRaw || "0") > BigInt(0),
   );

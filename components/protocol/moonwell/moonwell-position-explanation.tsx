@@ -23,6 +23,7 @@ import { MOONWELL_WORDS, positionWords } from "@/lib/moonwell/event-templates";
 import { positionNodes } from "@/lib/moonwell/position-nodes";
 import { creditRemainingShare, creditRemainingText } from "@/lib/moonwell/credit-remaining";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -122,6 +123,27 @@ export function MoonwellPositionExplanation({
         ? positionNodes("shortfall", { shortfall_usd: <H>{formatUsd(chain.shortfallUsd)}</H> })
         : positionNodes("capacity", { liquidity_usd: <H>{formatUsd(chain.liquidityUsd)}</H> }),
     );
+    // In shortfall: who can act and for what (ui-jobs 908). The stale stub
+    // carries a close factor and incentive of 0, which are not stated.
+    if (chain.shortfallUsd > 0) {
+      const next = liquidationNext({
+        who: "not_borrower",
+        repay: "close_factor",
+        closeFactor: chain.closeFactor,
+        bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
+        pause: { state: "unread" },
+      });
+      if (chain.closeFactor > 0 && chain.liquidationIncentive > 1)
+        add(
+          "risk",
+          "next",
+          positionNodes(sayKey(next.key, ["next_not_borrower_close_factor_figure"]), {
+            close_factor: next.vars.close_factor,
+            bonus: next.vars.bonus,
+          }),
+        );
+      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
+    }
     if (captions?.borrowRate)
       add(
         "rate",

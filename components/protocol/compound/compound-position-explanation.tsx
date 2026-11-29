@@ -25,6 +25,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { COMPOUND_WORDS, positionWords } from "@/lib/compound/event-templates";
 import { positionNodes } from "@/lib/compound/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 const GROUPS = ["holdings", "risk", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -217,8 +218,29 @@ export function CompoundPositionExplanation({
       );
     }
 
-    if (chain.isLiquidatable) add("risk", "verdict", positionNodes("absorbable"));
-    else if (!chain.isBorrowCollateralized) add("risk", "verdict", positionNodes("over_limit"));
+    if (chain.isLiquidatable) {
+      add("risk", "verdict", positionNodes("absorbable"));
+      // What absorb does (ui-jobs 908): the penalty is 1 − liquidationFactor
+      // per collateral, a range where they differ.
+      const penalties = chain.collateral.map((c) => 1 - c.liquidationFactor);
+      const next = liquidationNext({
+        who: "anyone",
+        repay: "all",
+        bonus: penalties.length ? { kind: "range", min: Math.min(...penalties), max: Math.max(...penalties) } : null,
+        pause: { state: "unread" },
+      });
+      if (penalties.length)
+        add(
+          "risk",
+          "next",
+          positionNodes(sayKey(next.key, ["next_anyone_all_figure", "next_anyone_all_range"]), {
+            bonus: next.vars.bonus,
+            bonus_min: next.vars.bonus_min,
+            bonus_max: next.vars.bonus_max,
+          }),
+        );
+      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
+    } else if (!chain.isBorrowCollateralized) add("risk", "verdict", positionNodes("over_limit"));
     if (chain.liquidationCapacity > 0) {
       const share = capacityShare(chain.debtValue, chain.liquidationCapacity);
       add(

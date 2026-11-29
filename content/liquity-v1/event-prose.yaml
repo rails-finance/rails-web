@@ -410,6 +410,14 @@ position_words:
     The collateral ratio is {icr}, against the 110% minimum.
   ratio_drop: |-
     At a collateral ratio of {icr}, ETH can fall about {drop} before the Trove can be liquidated.
+  next_anyone_all: |-
+    Anyone can liquidate the Trove now: the liquidator receives the 200 LUSD liquidation reserve and 0.5% of the collateral.
+  next_anyone_all_figure: |-
+    Under the {tcr} system ratio in Recovery Mode, anyone can liquidate this Trove if the Stability Pool covers its debt.
+  recovery_capped: |-
+    The Trove would give up collateral worth its debt plus {bonus}, and its owner could claim the rest.
+  pause_none: |-
+    No address can pause Liquity's liquidations.
   capacity: |-
     About {capacity} LUSD more could be borrowed before the ratio falls to {limit}.
   queue: |-

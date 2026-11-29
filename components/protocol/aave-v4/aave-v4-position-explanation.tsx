@@ -33,6 +33,10 @@ import type { ExternalActorSummary } from "@/lib/shared/external-actor";
 import { positionWords, V4_WORDS } from "@/lib/aave-v4/event-templates";
 import { positionNodes } from "@/lib/aave-v4/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
+import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
+import { useAaveV4BaseReserves, type AaveV4BaseReserves } from "@/lib/aave-v4/use-base-reserves";
+import { aaveV4LiquidationTerms } from "@/lib/aave-v4/liquidation-terms";
+import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
 import {
   healthFactorProv,
   liqRatioProv,
@@ -147,7 +151,10 @@ function peaksBullet(spoke: AaveSpokeCardInfo, open: boolean): ReactNode | null 
 /** A read of the open position: a lead on what it holds and owes, then one
  *  bullet per fact under its heading. Every figure is read from the
  *  AaveSpokeCardInfo the card already computed. */
-function openBullets(spoke: AaveSpokeCardInfo): { lead: ReactNode; bullets: Bullet[] } {
+function openBullets(
+  spoke: AaveSpokeCardInfo,
+  baseReserves: AaveV4BaseReserves | null,
+): { lead: ReactNode; bullets: Bullet[] } {
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode | null) => {
     if (node) bullets.push({ group, node: <span key={key}>{node}</span> });
@@ -257,6 +264,55 @@ function openBullets(spoke: AaveSpokeCardInfo): { lead: ReactNode; bullets: Bull
       );
     else add("risk", "liq", positionNodes("liq_basket", { drop }));
   }
+  // Past the line on Base, where the hub page's reserve read carries the
+  // spoke's liquidation terms (ui-jobs 908). Ethereum and Arc keep the line
+  // above until their terms are read.
+  const terms =
+    buf.liquidatable && baseReserves && spoke.healthFactor != null
+      ? aaveV4LiquidationTerms(
+          baseReserves,
+          spoke.name,
+          spoke.supplyBreakdown.collateralSymbols,
+          spoke.borrowingSymbols,
+          spoke.healthFactor,
+        )
+      : null;
+  if (terms) {
+    const next = liquidationNext({
+      who: "not_borrower",
+      repay: "to_target",
+      bonus: { kind: "range", min: terms.bonusNow.min, max: terms.bonusNow.max },
+      pause: terms.paused.length > 0 ? { state: "on", count: terms.paused.length } : { state: "off" },
+    });
+    add(
+      "risk",
+      "next",
+      positionNodes(sayKey(next.key, ["next_not_borrower_to_target_figure", "next_not_borrower_to_target_range"]), {
+        target: terms.targetHealthFactor.toFixed(2),
+        bonus: next.vars.bonus,
+        bonus_min: next.vars.bonus_min,
+        bonus_max: next.vars.bonus_max,
+      }),
+    );
+    add("risk", "dust", positionNodes("dust_all"));
+    if (liquidationPct(terms.bonusNow.min) !== liquidationPct(terms.bonusMax))
+      add(
+        "risk",
+        "bonus",
+        positionNodes("bonus_rises", {
+          bonus_max: liquidationPct(terms.bonusMax),
+          hf_max: terms.healthFactorForMaxBonus.toFixed(2),
+        }),
+      );
+    if (next.pauseKey)
+      add(
+        "risk",
+        "pause",
+        positionNodes(sayKey(next.pauseKey, ["pause_off", "pause_on_one", "pause_on_some"]), {
+          paused_syms: joinSymbols(terms.paused),
+        }),
+      );
+  }
   if (spoke.borrowingPowerUsd > 1)
     add("risk", "power", positionNodes("capacity", { capacity: usd(spoke.borrowingPowerUsd) }));
 
@@ -348,7 +404,10 @@ export function AaveV4PositionExplanation({
   externalActivity?: ExternalActorSummary;
 }) {
   const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
-  const { lead, bullets } = openBullets(spoke);
+  // Base only: the reserve notice's read, shared; this pane asks for nothing.
+  const deployment = useAaveV4Deployment();
+  const baseReserves = useAaveV4BaseReserves(deployment.key === "base" ? deployment.apiRoot : null, { fetch: false });
+  const { lead, bullets } = openBullets(spoke, baseReserves);
 
   // The position managers that sent events on this spoke: the spoke's `caller`
   // against the owner, reduced over the spoke's history by the page. The

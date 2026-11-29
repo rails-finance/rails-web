@@ -351,6 +351,10 @@ position_words:
     At a health factor of {hf}, {coll_symbol} can fall about {drop} before the position can be liquidated.
   health_below: |-
     The health factor is {hf}, below 1, so the position can be liquidated now.
+  next_anyone_any_figure: |-
+    Anyone can repay some or all of the debt for {coll_symbol} worth the repayment times the {lif} Liquidation Incentive Factor.
+  pause_none: |-
+    Morpho Blue has no pause.
   capacity: |-
     About {capacity} {loan_symbol} more could be borrowed at the current oracle price.
   capacity_idle: |-

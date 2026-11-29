@@ -25,6 +25,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { COMPOUND_V2_WORDS, positionWords } from "@/lib/compound-v2/event-templates";
 import { positionNodes } from "@/lib/compound-v2/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -152,6 +153,30 @@ export function CompoundV2PositionExplanation({
         ? positionNodes("shortfall", { shortfall: <H>{formatUsd(chain.shortfallUsd)}</H> })
         : positionNodes("liquidity", { liquidity: <H>{formatUsd(chain.liquidityUsd)}</H> }),
     );
+    // In shortfall: who can act and for what (ui-jobs 908). A deprecated
+    // borrow goes in full whatever the health, so where every borrow is
+    // deprecated the close factor does not apply. The stale stub carries a
+    // close factor and incentive of 0, which are not stated.
+    if (shortfall) {
+      const deprecatedOnly = borrowed.every((m) => isCompoundV2Deprecated(m.market));
+      const next = liquidationNext({
+        who: "not_borrower",
+        repay: deprecatedOnly ? "deprecated" : "close_factor",
+        closeFactor: chain.closeFactor,
+        bonus: { kind: "figure", value: chain.liquidationIncentive - 1 },
+        pause: { state: "unread" },
+      });
+      if (chain.closeFactor > 0 && chain.liquidationIncentive > 1)
+        add(
+          "risk",
+          "next",
+          positionNodes(
+            sayKey(next.key, ["next_not_borrower_close_factor_figure", "next_not_borrower_deprecated_figure"]),
+            { close_factor: next.vars.close_factor, bonus: next.vars.bonus },
+          ),
+        );
+      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
+    }
     if (chain.debtValueUsd > 0 && chain.collateralCapacityUsd > 0) {
       const share = capacityShare(chain.debtValueUsd, chain.collateralCapacityUsd);
       add(

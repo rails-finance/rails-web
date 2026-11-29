@@ -4,6 +4,7 @@
 
 import type { EulerPosition, EulerWalletRow, UnitShow } from "./position";
 import { EULER_INDEXED, type EulerChainId } from "./types";
+import { liquidationNext, sayKey } from "../shared/liquidation-next";
 
 export const LABEL = "Euler V2";
 export const CHAIN_NAME: Record<EulerChainId, string> = { 8453: "Base", 42161: "Arbitrum" };
@@ -145,6 +146,29 @@ function windowBullet(p: EulerPosition): Seg[] {
       ];
 }
 
+/** A loan at or past the line (rails-ops ui-jobs 908): who can act and the
+ *  discount, as euler-vault-kit src/EVault/modules/Liquidation.sol computes
+ *  it (1 − health, capped at the vault's maxLiquidationDiscount; the
+ *  violator cannot liquidate itself), and what Rails does not read. */
+function pastLineBullets(health: number): Seg[][] {
+  const next = liquidationNext({
+    who: "not_borrower",
+    repay: "any",
+    bonus: { kind: "figure", value: Math.max(0, 1 - health) },
+    pause: { state: "unread" },
+  });
+  sayKey(next.key, ["next_not_borrower_any_figure"]);
+  return [
+    [
+      `Anyone but the borrower can now take over some or all of the debt, for collateral at a discount of about ${next.vars.bonus}.`,
+    ],
+    ["The discount grows as the health score falls, up to a maximum the vault sets."],
+    [
+      "Rails does not read that maximum, the vault's cool-off time, or whether its governor has switched liquidation off.",
+    ],
+  ];
+}
+
 export function cardExplainer(p: EulerPosition): ExplainGroupWords[] {
   const groups: ExplainGroupWords[] = [];
   if (p.kind === "loan") {
@@ -161,6 +185,7 @@ export function cardExplainer(p: EulerPosition): ExplainGroupWords[] {
           { fig: p.health === null ? "–" : healthText(p.health) },
           ". It is the collateral's value at each vault's liquidation LTV over the debt's value, both priced by this vault's oracle.",
         ],
+        ...(p.liquidatable === true && p.health !== null ? pastLineBullets(p.health) : []),
       ],
     });
   } else {

@@ -380,6 +380,12 @@ position_words:
     The collateral can fall about {drop} before the account becomes liquidatable.
   absorbable: |-
     The account is liquidatable now: anyone may call absorb on it.
+  next_anyone_all_figure: |-
+    Absorb takes all of the collateral and counts its value, less a {bonus} penalty, against the debt.
+  next_anyone_all_range: |-
+    Absorb takes all of the collateral and counts its value, less a {bonus_min} to {bonus_max} penalty, against the debt.
+  pause_unread: |-
+    Compound's pause guardian can pause absorb, and Rails does not read whether it has.
   over_limit: |-
     The borrow balance is over the account's borrowing capacity, so it cannot borrow more.
   capacity: |-

@@ -412,6 +412,20 @@ position_words:
     This collateral could carry up to {capacity} of debt before the health factor reaches 1.
   hf_only: |-
     Health factor {hf}: below 1 the position can be liquidated.
+  next_not_borrower_to_target_figure: |-
+    Anyone but the borrower can repay debt to bring the health factor to {target}, for collateral at a {bonus} bonus.
+  next_not_borrower_to_target_range: |-
+    Anyone but the borrower can repay debt to bring the health factor to {target}, at a {bonus_min} to {bonus_max} bonus.
+  dust_all: |-
+    Where that would leave under $1,000 of debt, the liquidator repays all of it.
+  bonus_rises: |-
+    The bonus grows as the health factor falls, up to {bonus_max} at {hf_max}.
+  pause_off: |-
+    None of this position's reserves is paused.
+  pause_on_one: |-
+    The {paused_syms} reserve is paused, which stops any liquidation that uses it.
+  pause_on_some: |-
+    The {paused_syms} reserves are paused, which stops any liquidation that uses them.
   at_line: |-
     At the liquidation line: a small fall in {liq_symbol}'s price or added interest takes it below 1.
   at_line_against: |-

@@ -21,6 +21,7 @@ import { AmountText } from "@/components/shared/amount-text";
 import { formatDate } from "@/lib/date";
 import { liquidationSentences } from "@/lib/shared/ctoken-liquidation-story";
 import type { DolomitePositionView } from "@/components/protocol/dolomite/dolomite-position-card";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 /** Oxford-join asset symbols ("wstETH and WETH"). */
 function joinSymbols(syms: string[]): string {
@@ -202,16 +203,44 @@ export function DolomitePositionExplanation({
         </span>,
       );
     }
-    bullets.push(
-      <span key="mechanics">
-        A liquidation here repays half or all of the debt and takes collateral worth that repayment plus{" "}
-        {chain.override.active && chain.override.liquidationSpread != null
-          ? `${(chain.override.liquidationSpread * 100).toFixed(0)}%`
-          : `${(chain.liquidationSpread * 100).toFixed(0)}%`}
-        : half when the health factor is 0.95 or above and the collateral market allows it, all of it otherwise. It
-        moves four balances in one event across the borrower&rsquo;s and the liquidator&rsquo;s accounts.
-      </span>,
-    );
+    const spread =
+      chain.override.active && chain.override.liquidationSpread != null
+        ? chain.override.liquidationSpread
+        : chain.liquidationSpread;
+    // Past the requirement (ui-jobs 908): who can act and for what. Each
+    // market can add a spread premium Rails does not read, hence "at least".
+    // Dolomite's docs name no liquidation pause, so none is stated.
+    const past = c != null && req > 0 && c < req;
+    if (past) {
+      const next = liquidationNext({
+        who: "approved",
+        repay: "half_or_all",
+        bonus: { kind: "at_least", min: spread },
+        pause: null,
+      });
+      sayKey(next.key, ["next_approved_half_or_all_at_least"]);
+      bullets.push(
+        <span key="next">
+          Only liquidators Dolomite has approved can liquidate the account, repaying half or all of its debt.
+        </span>,
+        <span key="next-coll">
+          The account gives up collateral worth the repayment plus at least {next.vars.bonus}.
+        </span>,
+        <span key="mechanics">
+          Half is repaid when the health factor is 0.95 or above and the collateral market allows it, all of it
+          otherwise. A liquidation moves four balances in one event across the borrower&rsquo;s and the
+          liquidator&rsquo;s accounts.
+        </span>,
+      );
+    } else
+      bullets.push(
+        <span key="mechanics">
+          A liquidation here repays half or all of the debt and takes collateral worth that repayment plus{" "}
+          {`${(spread * 100).toFixed(0)}%`}: half when the health factor is 0.95 or above and the collateral market
+          allows it, all of it otherwise. It moves four balances in one event across the borrower&rsquo;s and the
+          liquidator&rsquo;s accounts.
+        </span>,
+      );
   }
 
   if (chain.accountStatus !== 0) {
