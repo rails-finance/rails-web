@@ -81,6 +81,7 @@ import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { INLINE_LINK, INPLACE_TEXT } from "@/lib/shared/ui-grammar";
+import { makerIlkHref } from "@/lib/makerdao/ilk-page";
 
 const DEBT_SYMBOL = "DAI";
 
@@ -350,12 +351,8 @@ function ilkProtocol(ilk: string): string | null {
 function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null }) {
   const showPrice = row.priceUsd != null && (row.group === "vault" || row.group === "rwa");
 
-  // `ilk`, singular — the listing dimension's URL param (its `id` is "ilks"
-  // and the API client's param is "ilks", but neither is what
-  // decodeListFilters reads). A wrong param doesn't error: the filter is
-  // simply ignored and the reader lands on the unfiltered roster believing
-  // it's this ilk's. A user vault type's whole row opens it (D4).
-  const href = row.userVaultType ? `/ethereum/makerdao?ilk=${encodeURIComponent(row.ilk)}` : undefined;
+  // A user vault type's whole row opens its ilk page (D4, ui-jobs 893).
+  const href = row.userVaultType ? makerIlkHref(row.ilk) : undefined;
 
   return (
     <DataTableRow data-maker-ilk={row.ilk} href={href}>

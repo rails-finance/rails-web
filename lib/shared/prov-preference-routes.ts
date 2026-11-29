@@ -234,6 +234,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/llamalend/markets/[controller]",
   "/ethereum/makerdao/[vault]",
   "/ethereum/makerdao/[vault]/event/[eventId]",
+  "/ethereum/makerdao/ilks/[ilk]",
   "/ethereum/makerdao/info",
   "/ethereum/makerdao/system",
   "/ethereum/maple",
