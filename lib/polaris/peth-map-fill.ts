@@ -541,11 +541,12 @@ const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n ===
 const DIGITS = /^\d+$/;
 
 /** The answer's moves where every part the fill reads is well formed: a
- *  `block` null or a decimal integer string, an array of groups, each with an
- *  integer `rows`, an array of kinds, a first and last whose block numbers
- *  are decimal integer strings, and legs whose `dir` is "in" or "out" and
- *  whose `raw` is a decimal integer string. Anything else gives null, and the fill reads the
- *  rows instead. */
+ *  `block` null or a decimal integer string, an array of groups, each with a
+ *  non-negative integer `rows`, an array of kinds, a first and last each with
+ *  a string `tx_hash` and a decimal integer string block number, and legs whose `dir`
+ *  is "in" or "out", whose `kind` and `token` are strings and whose `raw` is
+ *  a decimal integer string. Anything else gives null, and the fill reads
+ *  the rows instead. */
 export function parseMoves(m: unknown): PethMoves | null {
   if (m == null || typeof m !== "object") return null;
   const { groups, block } = m as { groups?: unknown; block?: unknown };

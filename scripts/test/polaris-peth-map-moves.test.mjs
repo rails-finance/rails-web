@@ -612,6 +612,18 @@ test("moves that are not well formed are not read: the fill sums the rows read",
     "no legs": { ...good, groups: [{ ...good.groups[0], legs: undefined }] },
     "rows not an integer": { ...good, groups: [{ ...good.groups[0], rows: "3" }] },
     "a null group": { ...good, groups: [null] },
+    "tx_hash a number": {
+      ...good,
+      groups: good.groups.map((g, i) => (i === 0 ? { ...g, first: { ...g.first, tx_hash: 1 } } : g)),
+    },
+    "kind a number": {
+      ...good,
+      groups: good.groups.map((g, i) => (i === 0 ? { ...g, legs: g.legs.map((l) => ({ ...l, kind: 1 })) } : g)),
+    },
+    "token a number": {
+      ...good,
+      groups: good.groups.map((g, i) => (i === 0 ? { ...g, legs: g.legs.map((l) => ({ ...l, token: 1 })) } : g)),
+    },
   };
   for (const [name, moves] of Object.entries(bad)) {
     assert.equal(parseMoves(moves), null, name);
