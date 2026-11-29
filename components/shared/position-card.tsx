@@ -554,15 +554,15 @@ function StatusPill({ status, liveTip }: { status: PositionCardStatus | null; li
   if (edge?.unread) return null;
   const word = status ? status.word : edge?.atRisk ? "At risk" : "Open";
   const tone: DotTone = status ? status.tone : edge?.atRisk ? "caution" : "open";
-  const words = <span className="sr-only">{word}</span>;
   // The wallet's card sits inside one link, so a status tip rides on the
-  // dot's title there (ui-jobs 894).
+  // dot's title and its screen-reader text there (ui-jobs 894).
   const tip = status ? status.tip : liveTip;
-  const title = edge?.surface === "wallet" && tip ? `${word}. ${tip}` : word;
+  const walletTip = edge?.surface === "wallet" && tip ? tip : undefined;
+  const words = <span className="sr-only">{walletTip ? `${word}. ${walletTip}` : word}</span>;
   return (
     <span
       className="inline-flex h-4 items-center"
-      title={title}
+      title={walletTip ? `${word}. ${walletTip}` : word}
       data-anatomy={status?.anatomy ? `C6 ${status.anatomy}` : "C6"}
       data-card-status-dot={tone}
     >

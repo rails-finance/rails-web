@@ -229,3 +229,19 @@ export function makerBorrowRoom(
     autoline,
   };
 }
+
+/** The ceiling that sets the room, as the Room to borrow row's second line;
+ *  none where the ratio does. A line of 0 with debt owed is the system page's
+ *  Closed. */
+export function makerCeilingSub(
+  room: { bound: MakerRoomBound; room: number; autoline: boolean },
+  ilk: string,
+  lineDai: number | null | undefined,
+): string | undefined {
+  if (room.bound === "ratio") return undefined;
+  if (room.bound === "ilk" && !room.autoline && lineDai === 0) return `the ${ilk} ceiling is closed`;
+  if (room.bound === "ilk" && room.autoline)
+    return room.room > 0 ? `up to the ${ilk} autoline maximum` : `the ${ilk} autoline maximum is reached`;
+  const name = room.bound === "ilk" ? `the ${ilk} ceiling` : "the global ceiling";
+  return room.room > 0 ? `up to ${name}` : `${name} is full`;
+}

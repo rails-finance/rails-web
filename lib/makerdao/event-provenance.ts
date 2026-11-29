@@ -496,7 +496,7 @@ export const borrowHeadroomProv = (
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the global ceiling. The binding bound: ${which}.${auto ? ` ${c.ilk}'s line rises toward maxLine as the DssAutoLine is run.` : ""} Every input is a live chain read.`,
+    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` ${c.ilk}'s line rises toward maxLine as the DssAutoLine is run.` : ""} Every input is a live chain read.`,
     contract: VAT,
     via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
     formula: `min(${terms.join(", ")})`,

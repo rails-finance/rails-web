@@ -17,6 +17,6 @@ export function auctionsOffSteps(ilk: string, collSymbol: string, capped: boolea
   ];
 }
 
-/** The same as one tip that reads alone (the wallet's): the breaker first. */
+/** The same as one tip (the wallet's). */
 export const auctionsOffNext = (ilk: string, collSymbol: string, capped: boolean): string =>
-  [positionWords("auctions_off_short", { ilk }), ...auctionsOffSteps(ilk, collSymbol, capped)].join(" ");
+  auctionsOffSteps(ilk, collSymbol, capped).join(" ");

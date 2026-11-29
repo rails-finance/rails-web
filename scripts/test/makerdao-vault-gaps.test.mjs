@@ -130,15 +130,17 @@ test("891: the count and the page for rune.eth ask what its address asks", async
   }
 });
 
-test("894: under the minimum with auctions off, the next step names the spell and no date", () => {
+test("894: under the minimum with auctions off, the next step names the vote and no date", () => {
   assert.equal(auctionsSwitchedOff({ stopped: 3 }), true);
   assert.equal(auctionsSwitchedOff({ stopped: 0 }), false);
   assert.equal(auctionsSwitchedOff(null), false);
 
   const capped = auctionsOffNext("LSEV2-SKY-A", "SKY", true);
-  // The wallet's tip reads alone: the breaker, the spell, the lift, no date.
-  assert.match(capped, /^Governance has switched off liquidation auctions for LSEV2-SKY-A\. /);
-  assert.match(capped, /governance spell restarting LSEV2-SKY-A's auctions while the vault is under its minimum/);
+  // The wallet's tip: what selling needs, then the lift and no date.
+  assert.match(
+    capped,
+    /^Selling the collateral needs a governance vote to restart LSEV2-SKY-A's auctions while Maker's price puts the vault under its minimum\. /,
+  );
   assert.match(capped, /A higher price cap would lift the vault over its minimum instead/);
   assert.match(capped, /No date is known for either\.$/);
   assert.match(auctionsOffNext("ETH-A", "ETH", false), /A higher ETH price would lift the vault/);

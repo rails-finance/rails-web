@@ -21,7 +21,12 @@ import {
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { formatExact, formatUsdValue } from "@/lib/utils/format";
 import { amountText, priceText } from "@/lib/shared/shown-usd";
-import { makerBorrowRoom, makerLiquidationPrice, makerVaultCollateralUsd } from "@/lib/makerdao/usd-receipt";
+import {
+  makerBorrowRoom,
+  makerCeilingSub,
+  makerLiquidationPrice,
+  makerVaultCollateralUsd,
+} from "@/lib/makerdao/usd-receipt";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
 import type { MakerVaultView } from "./makerdao-vault-card";
@@ -30,25 +35,10 @@ import { stampServerRead } from "@/lib/shared/server-head-read";
 /** A minimum ratio at its own grain: 175%, 145%, 172.5%. */
 const pctWhole = (m: number): string => `${Number((m * 100).toFixed(2))}%`;
 
-/** A ceiling that sets the room, on the row's second line (ui-jobs 895). */
-function ceilingSub(
-  room: { bound: "ratio" | "ilk" | "system"; room: number; autoline: boolean },
-  ilk: string,
-  lineDai: number | null | undefined,
-): string | undefined {
-  if (room.bound === "ratio") return undefined;
-  // A line of 0 with debt owed: the system page's Closed.
-  if (room.bound === "ilk" && !room.autoline && lineDai === 0) return `the ${ilk} ceiling is closed`;
-  if (room.bound === "ilk" && room.autoline)
-    return room.room > 0 ? `up to the ${ilk} autoline maximum` : `the ${ilk} autoline maximum is reached`;
-  const name = room.bound === "ilk" ? `the ${ilk} ceiling` : "the global ceiling";
-  return room.room > 0 ? `up to ${name}` : `${name} is full`;
-}
-
 /** The Clipper's breaker in one sentence. Under the minimum the vault's risk
  *  bullets carry what a sale would need (ui-jobs 894), so the tip stops here. */
 const auctionsOffTip = (v: MakerVaultView): string =>
-  `Governance has switched ${v.ilk}'s auctions off: its auction contract refuses new auctions` +
+  `Governance has switched off liquidation auctions for ${v.ilk}: its auction contract refuses new auctions` +
   `${(v.auction?.stopped ?? 0) >= 3 ? " and bids" : ""}.`;
 
 /** The panel's rows for an open vault. The live overlay supplies every row;
@@ -167,8 +157,8 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
         </Prov>
       ),
       asset: { symbol: dsym, figure: `${formatExact(headroom)} ${dsym}` },
-      sub: ceilingSub(room, v.ilk, v.lineDai),
-      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} debt ceiling and the room under the global ceiling.`,
+      sub: makerCeilingSub(room, v.ilk, v.lineDai),
+      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} debt ceiling (its autoline maximum where it has one) and the room under the global ceiling.`,
     });
   }
 
