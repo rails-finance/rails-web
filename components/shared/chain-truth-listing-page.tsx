@@ -18,6 +18,7 @@
 // facets, sort and search can't drift or go missing per protocol.
 
 import { listingSearchNote } from "@/lib/shared/listing-search";
+import { useEnsSearchMiss } from "@/components/shared/use-ens-search-miss";
 import { useRouter } from "next/navigation";
 import { walletSearchHref } from "@/lib/wallet/wallet-filters";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
@@ -571,6 +572,9 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       )
     : undefined;
 
+  // An ENS search whose page came back empty: say when the name has no address.
+  const ensMiss = useEnsSearchMiss(filters.q, !loading && !refreshing && error == null && shown.length === 0);
+
   const above = renderAbove
     ? renderAbove({ items: shown, total: strategy.kind === "server" ? total : shown.length, filters })
     : undefined;
@@ -593,6 +597,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
           (strategy.kind === "server" && strategy.search
             ? listingSearchNote(filters.q, strategy.search.takesId)
             : null) ??
+          ensMiss ??
           emptyNote?.(filters) ??
           undefined
         }

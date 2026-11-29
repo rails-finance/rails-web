@@ -90,5 +90,7 @@ test("894: a statusTip on the wallet leaves the status live and reaches the titl
   assert.match(wallet, /class="sr-only">At risk\. A sale needs a spell\.</);
   // No tip, or off the wallet: the word alone.
   assert.match(render({ surface: "wallet", atRisk: true }), /title="At risk"/);
-  assert.match(render(null, "A sale needs a spell."), /title="Open"/);
+  const listing = render(null, "A sale needs a spell.");
+  assert.match(listing, /title="Open"/);
+  assert.match(listing, /data-card-status="live"/);
 });

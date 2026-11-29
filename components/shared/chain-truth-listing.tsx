@@ -313,7 +313,11 @@ export function ChainTruthListing<T, F extends BaseListFilters = BaseListFilters
               ) : (
                 <div className="text-sm text-rb-500">
                   {pagination ? `No ${noun} match these filters.` : `No ${noun} captured yet.`}
-                  {emptyNote ? <p className="mt-1">{emptyNote}</p> : null}
+                  {emptyNote ? (
+                    <p className="mt-1" data-anatomy="N9" data-empty-note="">
+                      {emptyNote}
+                    </p>
+                  ) : null}
                 </div>
               )}
             </div>
