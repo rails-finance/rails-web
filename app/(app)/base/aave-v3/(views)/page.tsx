@@ -3,12 +3,8 @@
 // hands it to the client half as SSR first-paint data, coverage included.
 
 import { AaveV3BaseListing } from "./aave-v3-base-listing";
-import { fetchAaveV3Positions } from "@/lib/api/fetch-aave-v3-positions";
-import {
-  aaveV3BaseListDimensions,
-  aaveV3BaseFiltersToFetchParams,
-  AAVE_V3_BASE_LIST_DEFAULTS,
-} from "@/lib/aave-v3-base/list-filter-dimensions";
+import { fetchAaveV3BasePage } from "@/lib/aave-v3-base/list-fetch";
+import { aaveV3BaseListDimensions, AAVE_V3_BASE_LIST_DEFAULTS } from "@/lib/aave-v3-base/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -33,13 +29,7 @@ async function AaveV3BaseListingPage({ searchParams }: { searchParams: Promise<R
     filters,
     page,
     label: "Aave V3 Base",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchAaveV3Positions({ ...aaveV3BaseFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.rows,
-          total: r.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchAaveV3BasePage(filters, page, baseUrl, signal, headers),
   });
 
   return <AaveV3BaseListing {...initial} initialSearch={sp.toString()} />;

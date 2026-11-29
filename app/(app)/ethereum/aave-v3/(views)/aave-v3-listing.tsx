@@ -5,7 +5,8 @@
 // first-paint data from page.tsx.
 
 import { aaveV3CountLine } from "@/lib/aave-v3/listing-visibility";
-import { fetchAaveV3Positions, type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
+import { type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
+import { fetchAaveV3Page, countAaveV3 } from "@/lib/aave-v3/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { AaveV3ListingStamp } from "@/components/protocol/aave-v3/aave-v3-listing-stamp";
 import {
@@ -15,7 +16,6 @@ import {
 } from "@/components/protocol/aave-v3/aave-v3-position-card";
 import {
   aaveV3ListDimensions,
-  aaveV3FiltersToFetchParams,
   AAVE_V3_LIST_DEFAULTS,
   AAVE_V3_SORT_OPTIONS,
   AAVE_V3_ITEMS_PER_PAGE,
@@ -38,7 +38,7 @@ export function AaveV3Listing({ initialItems, initialTotal, initialKey, initialS
       basePath="/ethereum/aave-v3"
       defaults={AAVE_V3_LIST_DEFAULTS}
       sortOptions={AAVE_V3_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(p) => <AaveV3PositionCard v={viewFromSummary(p)} notCollateral={notCollateralOf(p)} />}
       hrefFor={(p) => `/ethereum/aave-v3/${p.wallet}?market=${p.market}`}
       keyFor={(p) => `${p.wallet}|${p.market}`}
@@ -47,14 +47,8 @@ export function AaveV3Listing({ initialItems, initialTotal, initialKey, initialS
       strategy={serverStrategy<AaveV3PositionRow, AaveV3ListFilters>({
         dimensions: aaveV3ListDimensions(),
         itemsPerPage: AAVE_V3_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchAaveV3Positions(aaveV3FiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.rows,
-            total: r.total,
-          })),
-        // A draft\'s total, one row asked (the editors\' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchAaveV3Positions({ ...aaveV3FiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then((r) => r.total),
+        fetchPage: (filters, page) => fetchAaveV3Page(filters, page),
+        countDraft: countAaveV3,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

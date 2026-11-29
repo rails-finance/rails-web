@@ -17,7 +17,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 
-const { parseMakerSearch, namesIdentity, resolveMakerSearch } = await import("../../lib/makerdao/search.ts");
+const { parseMakerSearch, namesIdentity } = await import("../../lib/makerdao/search.ts");
 const { auctionsOffNext, auctionsSwitchedOff } = await import("../../lib/makerdao/auctions-off.ts");
 const { positionText } = await import("../../lib/makerdao/event-templates.ts");
 const { makerBorrowRoom } = await import("../../lib/makerdao/usd-receipt.ts");
@@ -60,14 +60,19 @@ try {
   rmSync(dir, { recursive: true, force: true });
 }
 
-/** Answer /api/ens/resolve from a table; record each URL asked. */
+/** Answer /api/ens/resolve from a table and the vault route with an empty page;
+ *  record each URL asked, the vault route's as "vaults?…". */
 function stubEns(table) {
   const asked = [];
   const real = globalThis.fetch;
   globalThis.fetch = async (url) => {
-    asked.push(String(url));
-    const name = new URL(String(url), "http://x").searchParams.get("name");
-    return new Response(JSON.stringify({ address: table[name] ?? null }), { status: 200 });
+    const u = new URL(String(url), "http://x");
+    if (u.pathname === "/api/ens/resolve") {
+      asked.push(String(url));
+      return new Response(JSON.stringify({ address: table[u.searchParams.get("name")] ?? null }), { status: 200 });
+    }
+    asked.push(`vaults?${u.searchParams}`);
+    return new Response(JSON.stringify({ data: [], pagination: { total: 0, limit: 20, offset: 0 } }));
   };
   return { asked, restore: () => (globalThis.fetch = real) };
 }
@@ -77,12 +82,14 @@ test("891: rune.eth names an owner, and resolves to its address before the listi
   assert.equal(namesIdentity("rune.eth"), true);
   const ens = stubEns({ "rune.eth": "0xF65475e74C1Ed6d004d5240b06E3088724dFDA5d" });
   try {
-    const filters = { q: "rune.eth", ilks: [] };
-    assert.deepEqual(await resolveMakerSearch(filters), { q: RUNE, ilks: [] });
-    assert.equal(ens.asked.length, 1);
+    await listFetch.fetchMakerVaultPage({ ...MAKER_LIST_DEFAULTS, q: "rune.eth" }, 1, undefined);
     assert.match(ens.asked[0], /\/api\/ens\/resolve\?name=rune\.eth$/);
-    // A name that resolves to nothing answers no page.
-    assert.equal(await resolveMakerSearch({ q: "nobody.eth" }), null);
+    assert.match(ens.asked[1], new RegExp(`owner=${RUNE}`));
+    // A name that resolves to nothing answers no page, and asks no vaults.
+    ens.asked.length = 0;
+    const none = await listFetch.fetchMakerVaultPage({ ...MAKER_LIST_DEFAULTS, q: "nobody.eth" }, 1, undefined);
+    assert.deepEqual(none, { data: [], total: 0 });
+    assert.equal(ens.asked.filter((u) => u.startsWith("vaults?")).length, 0);
   } finally {
     ens.restore();
   }
@@ -92,12 +99,32 @@ test("891: an ilk name, an address and a vault number pass through without a loo
   const ens = stubEns({});
   try {
     for (const q of ["wsteth", RUNE, "31750", ""]) {
-      const f = { q };
-      assert.equal(await resolveMakerSearch(f), f, q);
+      await listFetch.fetchMakerVaultPage({ ...MAKER_LIST_DEFAULTS, q }, 1, undefined);
     }
-    assert.equal(ens.asked.length, 0);
+    assert.equal(ens.asked.filter((u) => u.includes("/api/ens/resolve")).length, 0);
   } finally {
     ens.restore();
+  }
+});
+
+test("906: the server render with ?q=rune.eth resolves through its origin, with its hop headers", async () => {
+  const asked = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    const u = new URL(String(url), "http://x");
+    asked.push({ u, headers: init?.headers });
+    if (u.pathname === "/api/ens/resolve") return new Response(JSON.stringify({ address: RUNE }));
+    return new Response(JSON.stringify({ data: [], pagination: { total: 1, limit: 20, offset: 0 } }));
+  };
+  try {
+    const f = { ...MAKER_LIST_DEFAULTS, q: "rune.eth" };
+    await listFetch.fetchMakerVaultPage(f, 1, undefined, "https://dev.example", undefined, { "x-reader": "1" });
+    assert.equal(asked[0].u.origin, "https://dev.example");
+    assert.equal(asked[0].u.pathname, "/api/ens/resolve");
+    assert.deepEqual(asked[0].headers, { "x-reader": "1" });
+    assert.equal(asked[1].u.searchParams.get("owner"), RUNE);
+  } finally {
+    globalThis.fetch = real;
   }
 });
 

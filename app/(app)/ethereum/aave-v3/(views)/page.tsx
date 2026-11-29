@@ -5,12 +5,8 @@
 // the SSR'd key.
 
 import { AaveV3Listing } from "./aave-v3-listing";
-import { fetchAaveV3Positions } from "@/lib/api/fetch-aave-v3-positions";
-import {
-  aaveV3ListDimensions,
-  aaveV3FiltersToFetchParams,
-  AAVE_V3_LIST_DEFAULTS,
-} from "@/lib/aave-v3/list-filter-dimensions";
+import { fetchAaveV3Page } from "@/lib/aave-v3/list-fetch";
+import { aaveV3ListDimensions, AAVE_V3_LIST_DEFAULTS } from "@/lib/aave-v3/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -36,11 +32,7 @@ async function AaveV3ListingPage({ searchParams }: { searchParams: Promise<RawSe
     filters,
     page,
     label: "Aave V3",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchAaveV3Positions({ ...aaveV3FiltersToFetchParams(filters, page), baseUrl, signal, headers }).then((r) => ({
-        data: r.rows,
-        total: r.total,
-      })),
+    fetchPage: (baseUrl, signal, headers) => fetchAaveV3Page(filters, page, baseUrl, signal, headers),
   });
 
   return <AaveV3Listing {...initial} initialSearch={sp.toString()} />;

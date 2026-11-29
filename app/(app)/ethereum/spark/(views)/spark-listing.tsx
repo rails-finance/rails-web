@@ -7,12 +7,11 @@
 
 import { sparkCountLine } from "@/lib/spark/listing-visibility";
 import type { SparkPositionSummary } from "@/lib/sources/api/spark-positions";
-import { fetchSparkPositions } from "@/lib/api/fetch-spark-positions";
+import { fetchSparkPage, countSpark } from "@/lib/spark/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { SparkPositionCard, viewFromSummary } from "@/components/protocol/spark/spark-position-card";
 import {
   sparkListDimensions,
-  sparkFiltersToFetchParams,
   SPARK_LIST_DEFAULTS,
   SPARK_SORT_OPTIONS,
   SPARK_ITEMS_PER_PAGE,
@@ -35,7 +34,7 @@ export function SparkListing({ initialItems, initialTotal, initialKey, initialSe
       basePath="/ethereum/spark"
       defaults={SPARK_LIST_DEFAULTS}
       sortOptions={SPARK_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(p) => (
         // The row's Collateral leaves out the supplies that back no borrowing,
         // as the position page's card does.
@@ -50,16 +49,8 @@ export function SparkListing({ initialItems, initialTotal, initialKey, initialSe
       strategy={serverStrategy<SparkPositionSummary, SparkListFilters>({
         dimensions: sparkListDimensions(),
         itemsPerPage: SPARK_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchSparkPositions(sparkFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchSparkPositions({ ...sparkFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchSparkPage(filters, page),
+        countDraft: countSpark,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

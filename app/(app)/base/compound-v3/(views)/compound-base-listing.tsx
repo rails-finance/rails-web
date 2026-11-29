@@ -11,7 +11,7 @@
 import { compoundCountLine } from "@/lib/compound/listing-visibility";
 import { useCallback, useRef } from "react";
 import type { CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
-import { fetchCompoundPositions } from "@/lib/api/fetch-compound-positions";
+import { fetchCompoundBasePage, countCompoundBase } from "@/lib/compound-base/list-fetch";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import {
@@ -24,7 +24,6 @@ import { BASE_CHAIN_ID } from "@/lib/shared/chains";
 import { compoundBaseMarketHref } from "@/lib/compound-base/routes";
 import {
   compoundBaseListDimensions,
-  compoundBaseFiltersToFetchParams,
   COMPOUND_BASE_LIST_DEFAULTS,
   COMPOUND_BASE_SORT_OPTIONS,
 } from "@/lib/compound-base/list-filter-dimensions";
@@ -66,7 +65,7 @@ export function CompoundBaseListing({
       basePath="/base/compound-v3"
       defaults={COMPOUND_BASE_LIST_DEFAULTS}
       sortOptions={COMPOUND_BASE_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(p) => (
         <CompoundPositionCard
           v={viewFromSummary(p)}
@@ -81,16 +80,8 @@ export function CompoundBaseListing({
       strategy={serverStrategy<CompoundPositionSummary, CompoundListFilters>({
         dimensions: compoundBaseListDimensions(),
         itemsPerPage: COMPOUND_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchCompoundPositions(compoundBaseFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchCompoundPositions({ ...compoundBaseFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchCompoundBasePage(filters, page),
+        countDraft: countCompoundBase,
       })}
       onFilters={onFilters}
       initialItems={initialItems}

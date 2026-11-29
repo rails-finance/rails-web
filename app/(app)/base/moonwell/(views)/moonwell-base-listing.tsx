@@ -12,7 +12,7 @@
 import { moonwellCountLine } from "@/lib/moonwell/listing-visibility";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MoonwellPositionSummary } from "@/lib/sources/api/moonwell-positions";
-import { fetchMoonwellPositions } from "@/lib/api/fetch-moonwell-positions";
+import { fetchMoonwellBasePage, countMoonwellBase } from "@/lib/moonwell-base/list-fetch";
 import {
   fetchMoonwellBaseMarkets,
   MOONWELL_BASE_ROSTER_LOADING,
@@ -27,7 +27,6 @@ import { MoonwellDeploymentProvider } from "@/lib/moonwell/deployment-context";
 import { MOONWELL_BASE_LISTED_IDENTITY } from "@/lib/moonwell-base/listed-identity";
 import {
   moonwellBaseListDimensions,
-  moonwellBaseFiltersToFetchParams,
   MOONWELL_BASE_LIST_DEFAULTS,
   MOONWELL_BASE_SORT_OPTIONS,
 } from "@/lib/moonwell-base/list-filter-dimensions";
@@ -111,7 +110,7 @@ export function MoonwellBaseListing({
         basePath="/base/moonwell"
         defaults={MOONWELL_BASE_LIST_DEFAULTS}
         sortOptions={MOONWELL_BASE_SORT_OPTIONS}
-        searchPlaceholder="Search wallet address"
+        searchPlaceholder="Wallet address or ENS"
         renderCard={(p) => <MoonwellPositionCard v={viewFromSummary(p)} surface="listing" />}
         hrefFor={(p) => `/base/moonwell/${p.wallet}`}
         keyFor={(p) => p.wallet}
@@ -121,16 +120,8 @@ export function MoonwellBaseListing({
           dimensions: (filters, r) => moonwellBaseListDimensions(filters, r),
           useExternalState: () => roster,
           itemsPerPage: MOONWELL_ITEMS_PER_PAGE,
-          fetchPage: (filters, page) =>
-            fetchMoonwellPositions(moonwellBaseFiltersToFetchParams(filters, page)).then((r) => ({
-              data: r.data,
-              total: r.pagination.total,
-            })),
-          // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-          countDraft: (filters) =>
-            fetchMoonwellPositions({ ...moonwellBaseFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-              (r) => r.pagination.total,
-            ),
+          fetchPage: (filters, page) => fetchMoonwellBasePage(filters, page),
+          countDraft: countMoonwellBase,
         })}
         headerExtra={<MoonwellBorrowFrozenNote className="mt-3" />}
         onFilters={onFilters}

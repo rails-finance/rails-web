@@ -6,7 +6,8 @@
 // of the intro prose.
 
 import { aaveV3CountLine } from "@/lib/aave-v3/listing-visibility";
-import { fetchAaveV3Positions, type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
+import { type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
+import { fetchSeamlessPage, countSeamless } from "@/lib/seamless/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import {
   AaveV3PositionCard,
@@ -18,7 +19,6 @@ import { SEAMLESS_CARD_DEPLOYMENT } from "@/lib/seamless/position-provenance";
 import { BASE_CHAIN_ID, explorerUrl } from "@/lib/shared/chains";
 import {
   seamlessListDimensions,
-  seamlessFiltersToFetchParams,
   SEAMLESS_LIST_DEFAULTS,
   SEAMLESS_SORT_OPTIONS,
 } from "@/lib/seamless/list-filter-dimensions";
@@ -47,7 +47,7 @@ export function SeamlessListing({ initialItems, initialTotal, initialKey, initia
       basePath="/base/seamless"
       defaults={SEAMLESS_LIST_DEFAULTS}
       sortOptions={SEAMLESS_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       // A closed row's face reads its per-reserve peaks, as on Ethereum.
       renderCard={(p) => (
         <AaveV3PositionCard
@@ -61,16 +61,8 @@ export function SeamlessListing({ initialItems, initialTotal, initialKey, initia
       strategy={serverStrategy<AaveV3PositionRow, AaveV3ListFilters>({
         dimensions: seamlessListDimensions(),
         itemsPerPage: AAVE_V3_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchAaveV3Positions(seamlessFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.rows,
-            total: r.total,
-          })),
-        // A draft\'s total, one row asked (the editors\' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchAaveV3Positions({ ...seamlessFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.total,
-          ),
+        fetchPage: (filters, page) => fetchSeamlessPage(filters, page),
+        countDraft: countSeamless,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

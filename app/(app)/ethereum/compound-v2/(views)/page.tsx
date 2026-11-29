@@ -10,12 +10,8 @@
 // the two answer different questions and neither substitutes for the other.
 
 import { CompoundV2Listing } from "./compound-v2-listing";
-import { fetchCompoundV2Positions } from "@/lib/api/fetch-compound-v2-positions";
-import {
-  compoundV2ListDimensions,
-  compoundV2FiltersToFetchParams,
-  COMPOUND_V2_LIST_DEFAULTS,
-} from "@/lib/compound-v2/list-filter-dimensions";
+import { fetchCompoundV2Page } from "@/lib/compound-v2/list-fetch";
+import { compoundV2ListDimensions, COMPOUND_V2_LIST_DEFAULTS } from "@/lib/compound-v2/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -41,13 +37,7 @@ async function CompoundV2ListingPage({ searchParams }: { searchParams: Promise<R
     filters,
     page,
     label: "Compound V2",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchCompoundV2Positions({ ...compoundV2FiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchCompoundV2Page(filters, page, baseUrl, signal, headers),
   });
 
   return <CompoundV2Listing {...initial} initialSearch={sp.toString()} />;

@@ -6,7 +6,8 @@
 // stating where both stand lives on the rail's /info page with the intro.
 
 import { aaveV3CountLine } from "@/lib/aave-v3/listing-visibility";
-import { fetchAaveV3Positions, type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
+import { type AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
+import { fetchAaveV3BasePage, countAaveV3Base } from "@/lib/aave-v3-base/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import {
   AaveV3PositionCard,
@@ -16,7 +17,6 @@ import {
 import { AAVE_V3_BASE_CARD_DEPLOYMENT } from "@/lib/aave-v3-base/position-provenance";
 import {
   aaveV3BaseListDimensions,
-  aaveV3BaseFiltersToFetchParams,
   AAVE_V3_BASE_LIST_DEFAULTS,
   AAVE_V3_BASE_SORT_OPTIONS,
 } from "@/lib/aave-v3-base/list-filter-dimensions";
@@ -38,7 +38,7 @@ export function AaveV3BaseListing({ initialItems, initialTotal, initialKey, init
       basePath="/base/aave-v3"
       defaults={AAVE_V3_BASE_LIST_DEFAULTS}
       sortOptions={AAVE_V3_BASE_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       // A closed row's face reads its per-reserve peaks, as on Ethereum.
       renderCard={(p) => (
         <AaveV3PositionCard
@@ -52,16 +52,8 @@ export function AaveV3BaseListing({ initialItems, initialTotal, initialKey, init
       strategy={serverStrategy<AaveV3PositionRow, AaveV3ListFilters>({
         dimensions: (f) => aaveV3BaseListDimensions(f),
         itemsPerPage: AAVE_V3_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchAaveV3Positions(aaveV3BaseFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.rows,
-            total: r.total,
-          })),
-        // A draft\'s total, one row asked (the editors\' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchAaveV3Positions({ ...aaveV3BaseFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.total,
-          ),
+        fetchPage: (filters, page) => fetchAaveV3BasePage(filters, page),
+        countDraft: countAaveV3Base,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

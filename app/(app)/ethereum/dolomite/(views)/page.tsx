@@ -12,12 +12,8 @@
 // lives beside it at /dolomite/markets.
 
 import { DolomiteListing } from "./dolomite-listing";
-import { fetchDolomitePositions } from "@/lib/api/fetch-dolomite-positions";
-import {
-  dolomiteListDimensions,
-  dolomiteFiltersToFetchParams,
-  DOLOMITE_LIST_DEFAULTS,
-} from "@/lib/dolomite/list-filter-dimensions";
+import { fetchDolomitePage } from "@/lib/dolomite/list-fetch";
+import { dolomiteListDimensions, DOLOMITE_LIST_DEFAULTS } from "@/lib/dolomite/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -43,13 +39,7 @@ async function DolomiteListingPage({ searchParams }: { searchParams: Promise<Raw
     filters,
     page,
     label: "Dolomite",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchDolomitePositions({ ...dolomiteFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchDolomitePage(filters, page, baseUrl, signal, headers),
   });
 
   return <DolomiteListing {...initial} initialSearch={sp.toString()} />;

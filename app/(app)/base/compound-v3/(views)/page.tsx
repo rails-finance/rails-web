@@ -3,12 +3,8 @@
 // and hands it to the client half as SSR first-paint data, coverage included.
 
 import { CompoundBaseListing } from "./compound-base-listing";
-import { fetchCompoundPositions } from "@/lib/api/fetch-compound-positions";
-import {
-  compoundBaseListDimensions,
-  compoundBaseFiltersToFetchParams,
-  COMPOUND_BASE_LIST_DEFAULTS,
-} from "@/lib/compound-base/list-filter-dimensions";
+import { fetchCompoundBasePage } from "@/lib/compound-base/list-fetch";
+import { compoundBaseListDimensions, COMPOUND_BASE_LIST_DEFAULTS } from "@/lib/compound-base/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -34,13 +30,7 @@ async function CompoundBaseListingPage({ searchParams }: { searchParams: Promise
     filters,
     page,
     label: "Compound V3 Base",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchCompoundPositions({ ...compoundBaseFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchCompoundBasePage(filters, page, baseUrl, signal, headers),
   });
 
   return <CompoundBaseListing {...initial} initialSearch={sp.toString()} />;

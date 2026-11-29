@@ -3,12 +3,8 @@
 // the client half as SSR first-paint data, coverage included.
 
 import { SeamlessListing } from "./seamless-listing";
-import { fetchAaveV3Positions } from "@/lib/api/fetch-aave-v3-positions";
-import {
-  seamlessListDimensions,
-  seamlessFiltersToFetchParams,
-  SEAMLESS_LIST_DEFAULTS,
-} from "@/lib/seamless/list-filter-dimensions";
+import { fetchSeamlessPage } from "@/lib/seamless/list-fetch";
+import { seamlessListDimensions, SEAMLESS_LIST_DEFAULTS } from "@/lib/seamless/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -34,11 +30,7 @@ async function SeamlessListingPage({ searchParams }: { searchParams: Promise<Raw
     filters,
     page,
     label: "Seamless",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchAaveV3Positions({ ...seamlessFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then((r) => ({
-        data: r.rows,
-        total: r.total,
-      })),
+    fetchPage: (baseUrl, signal, headers) => fetchSeamlessPage(filters, page, baseUrl, signal, headers),
   });
 
   return <SeamlessListing {...initial} initialSearch={sp.toString()} />;

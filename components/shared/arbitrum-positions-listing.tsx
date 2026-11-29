@@ -40,6 +40,7 @@ import { transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { protocolForSession } from "@/lib/shared/protocols";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import type { CensusFigures } from "@/lib/home/census-leg";
+import type { EnsOwner } from "@/lib/shared/ens-owner-search";
 import { CARD_VOCAB, ratioLabel } from "@/lib/shared/card-vocab";
 import { formatCompactUsd } from "@/lib/shared/format-compact";
 import { formatUsdValue } from "@/lib/utils/format";
@@ -344,7 +345,7 @@ const DIMENSIONS: Record<ArbitrumPositionsFamily, () => ListDimension<ArbitrumPo
   ],
 };
 
-const APPLY = {
+export const ARBITRUM_POSITIONS_APPLY = {
   search: (c: Card, q: string) => c.row.wallet.includes(q),
   sort: {
     // Rows without a discovery block sort last; a wallet's Comet cards share
@@ -522,6 +523,7 @@ export function ArbitrumPositionsListing({
   rows,
   recorded,
   census,
+  initialEnsOwner,
 }: {
   family: ArbitrumPositionsFamily;
   /** The store's rows the chain read found open; the page drops the rest
@@ -532,6 +534,8 @@ export function ArbitrumPositionsListing({
   /** The server's census of open wallets on the protocol; absent or null
    *  until a complete one is read. */
   census?: CensusFigures | null;
+  /** The server render's resolver answer for an ENS name in the URL's search. */
+  initialEnsOwner?: EnsOwner;
 }) {
   const cfg = FAMILIES[family];
   const entry = protocolForSession(cfg.session)!;
@@ -585,7 +589,7 @@ export function ArbitrumPositionsListing({
         basePath={`${entry.href}/positions`}
         defaults={DEFAULTS}
         sortOptions={SORTS[family]}
-        searchPlaceholder="Search wallet address"
+        searchPlaceholder="Wallet address or ENS"
         // The roster resolves an explorer's own route only, so the rail header
         // comes in as the identity, and the title goes sr-only beneath it.
         identity={<RailHeader session={cfg.session} venue="listing" stamp />}
@@ -601,9 +605,12 @@ export function ArbitrumPositionsListing({
           // The server page reads the store; the rows arrive with the render.
           fetchAll: async () => cards,
           dimensions: DIMENSIONS[family],
-          apply: APPLY,
+          apply: ARBITRUM_POSITIONS_APPLY,
+          // An ENS search matches its owner's wallet (ui-jobs 906).
+          ownerSearch: true,
         })}
         initialItems={cards}
+        initialEnsOwner={initialEnsOwner}
       />
       {footer}
     </>

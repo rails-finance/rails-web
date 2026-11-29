@@ -3,9 +3,9 @@
 // identity (that decides the resting status default), and list-filter-dimensions.tsx maps `q`
 // onto /api/makerdao/vaults's `user` param. Same shape as the pilots (lib/liquity-v2/search.ts,
 // lib/polaris/search.ts). An ENS name is resolved to its address in list-fetch.ts, before the
-// count and the page are asked (ui-jobs 891).
+// count and the page are asked (ui-jobs 891, 906).
 
-import { parseListingSearch, resolveEnsViaApi } from "@/lib/shared/listing-search";
+import { parseListingSearch } from "@/lib/shared/listing-search";
 
 /** What the search box can name here: a vault number (all digits), a holder address (0x…40), or
  *  an ENS name (….eth). Anything else names no identity. */
@@ -23,18 +23,4 @@ export function parseMakerSearch(q: string): { vaultId?: string; ownerAddress?: 
 export function namesIdentity(q: string | undefined): boolean {
   const { vaultId, ownerAddress, ownerEns } = parseMakerSearch(q ?? "");
   return Boolean(vaultId ?? ownerAddress ?? ownerEns);
-}
-
-/** The filters with an ENS query replaced by the address it resolves to, so the
- *  name is asked as an owner ahead of any collateral-type match. Null when the
- *  name resolves to nothing. Any other query passes through unchanged. */
-export async function resolveMakerSearch<F extends { q: string }>(
-  filters: F,
-  baseUrl?: string,
-  signal?: AbortSignal,
-): Promise<F | null> {
-  const s = parseListingSearch(filters.q, true);
-  if (s.kind !== "ens") return filters;
-  const address = await resolveEnsViaApi(s.name, baseUrl, signal);
-  return address ? { ...filters, q: address.toLowerCase() } : null;
 }
