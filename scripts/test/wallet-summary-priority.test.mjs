@@ -129,12 +129,12 @@ test("one timing line per read, with the queue wait, the summary pages, the list
   assert.equal(lines.length, 1);
   assert.match(
     lines[0],
-    /^\[wallet-timing\] queueMs=\d+ summaryMs=\d+ pages=1 listingMs=\d+ deadline=no unfinished=0 outcome=ok$/,
+    /^\[wallet-timing\] via=page firstPageQueueMs=\d+ summaryMs=\d+ pages=1 listingMs=\d+ deadline=no unfinished=0 outcome=ok$/,
   );
   assert.ok(!lines[0].includes(W), "the line names no wallet");
 });
 
-// Last: the read that ignores its abort holds its api slot until its own
+// Last: the read that ignores its abort holds its api slot until its
 // budget (LISTING_BUDGET_MS) frees it.
 test("a listing read that ignores the abort: the summary returns soon after the deadline, rows kept, that read named", async () => {
   v2sp = "ignore";

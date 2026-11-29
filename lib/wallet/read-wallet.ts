@@ -427,10 +427,13 @@ export const walletSummaryUrl = (base: string, address: string, limit: number, o
  *  summary rows return before the outer timer drops them (ui-jobs 903). */
 const LISTING_MARGIN_MS = 1500;
 
+/** Which read asked for the summary: the wallet page's or the counts route's. */
+type SummaryVia = "page" | "counts";
+
 /** Where one readSummary call spent its time (ui-jobs 903), in ms from its
  *  start; null where that part had not finished. */
 interface SummaryTiming {
-  queueMs: number | null;
+  firstPageQueueMs: number | null;
   summaryMs: number | null;
   pages: number;
   listingMs: number | null;
@@ -439,8 +442,8 @@ interface SummaryTiming {
 }
 
 /** The one server log line a readSummary call leaves. It names no wallet. */
-export const summaryTimingLine = (t: SummaryTiming, outcome: "ok" | "failed"): string =>
-  `[wallet-timing] queueMs=${t.queueMs ?? "-"} summaryMs=${t.summaryMs ?? "-"} pages=${t.pages} ` +
+export const summaryTimingLine = (t: SummaryTiming, via: SummaryVia, outcome: "ok" | "failed"): string =>
+  `[wallet-timing] via=${via} firstPageQueueMs=${t.firstPageQueueMs ?? "-"} summaryMs=${t.summaryMs ?? "-"} pages=${t.pages} ` +
   `listingMs=${t.listingMs ?? "-"} deadline=${t.deadlineFired ? "fired" : "no"} unfinished=${t.unfinished} ` +
   `outcome=${outcome}`;
 
@@ -458,6 +461,7 @@ export async function readSummary(
   signal: AbortSignal,
   readerIp?: string,
   listingWaitMs = WALLET_BUDGET_MS - LISTING_MARGIN_MS,
+  via: SummaryVia = "page",
 ): Promise<Summary> {
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "");
   if (!base) throw new Error("RAILS_API_URL is not set");
@@ -469,7 +473,7 @@ export async function readSummary(
   const timer = listingWaitMs > 0 ? setTimeout(() => stop.abort(late), listingWaitMs) : undefined;
   if (listingWaitMs <= 0) stop.abort(late);
   const timing: SummaryTiming = {
-    queueMs: null,
+    firstPageQueueMs: null,
     summaryMs: null,
     pages: 0,
     listingMs: null,
@@ -485,7 +489,7 @@ export async function readSummary(
     // A failed summary stops the listing too, so it holds no api slot.
     clearTimeout(timer);
     stop.abort();
-    console.info(summaryTimingLine(timing, outcome));
+    console.info(summaryTimingLine(timing, via, outcome));
   }
 }
 
@@ -499,13 +503,13 @@ async function summaryWithListing(
   timing: SummaryTiming,
 ): Promise<Summary> {
   const t0 = Date.now();
-  // The summary's first page queues in the priority lane, ahead of the listing
-  // reads and every other request waiting (ui-jobs 813, 903); each page is
-  // retried once on a reset connection. The timing marks add no await.
+  // The summary's first page queues in the priority lane, ahead of the normal
+  // lane, which holds the listing reads (ui-jobs 813, 903); each page is
+  // retried once on a reset connection. The timing marks await nothing.
   const pageAt = (offset: number) =>
     apiHop(
       async () => {
-        if (offset === 0) timing.queueMs ??= Date.now() - t0;
+        if (offset === 0) timing.firstPageQueueMs ??= Date.now() - t0;
         const res = await fetch(walletSummaryUrl(base, address, PAGE, offset), {
           ...createAuthFetchOptions({ signal }, readerIp),
           cache: "no-store",
@@ -666,7 +670,7 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
   const presence = walletPresence(address);
   let summary: Summary;
   try {
-    summary = await withBudget(WALLET_BUDGET_MS, (signal) => readSummary(address, signal, readerIp));
+    summary = await withBudget(WALLET_BUDGET_MS, (signal) => readSummary(address, signal, readerIp, undefined, "page"));
   } catch (err) {
     return {
       address,
@@ -898,7 +902,7 @@ export function readWalletCounts(address: string, readerIp?: string): Promise<Wa
     const empty = { address: key, positions: [], families: [], total: 0, open: 0, closed: 0, moved: 0, chains: [] };
     let summary: Summary;
     try {
-      summary = await withBudget(WALLET_BUDGET_MS, (signal) => readSummary(key, signal, readerIp));
+      summary = await withBudget(WALLET_BUDGET_MS, (signal) => readSummary(key, signal, readerIp, undefined, "counts"));
     } catch (err) {
       const error = publicErrorMessage(err);
       return { ...empty, readAt: Math.floor(Date.now() / 1000), ms: Date.now() - t0, error };

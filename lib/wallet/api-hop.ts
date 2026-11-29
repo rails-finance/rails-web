@@ -17,8 +17,8 @@
 // read and each module read at visit is a chain (`inChain`); once one of a
 // chain's requests has had a slot, its later requests take the priority lane,
 // which a freed slot serves before the normal lane. The wallet summary's
-// first page asks for the priority lane outright (apiHop's `priority`), so it
-// is served before any listing or head read waiting (ui-jobs 903).
+// first page asks for the priority lane (apiHop's `priority`), so it is
+// served before the normal lane (ui-jobs 903).
 //
 // The limiter caps requests in flight; under it, lib/api/api-pool.ts (ui-jobs
 // 825) caps the process's connections to the api host and keeps them open
