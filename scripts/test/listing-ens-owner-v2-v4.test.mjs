@@ -40,6 +40,7 @@ try {
         'export { fetchAaveV4BasePage, countAaveV4Base, aaveV4BaseSearchParams } from "@/lib/aave-v4-base/list-fetch";',
         'export { buildAaveV4SpokePositionsQuery } from "@/lib/api/fetch-aave-v4-spoke-positions";',
         'export { parseTroveSearch } from "@/lib/liquity-v2/search";',
+        'export { fetchSpPage as fetchV2SpPage, SP_LIST_DEFAULTS as V2_SP_DEFAULTS } from "@/lib/liquity-v2/sp-listing";',
         'export { parseAaveV4Search } from "@/lib/aave-v4/search";',
         'export { GET as aaveV4SpokePositionsGET } from "@/app/api/aave-v4/spoke-positions/route";',
       ].join("\n"),
@@ -295,6 +296,23 @@ test("906: a bare .eth parses as no ENS name on both families, so ownerEns is ne
     const hop = { baseUrl: "https://dev.example", headers: {} };
     assert.equal(await m.aaveV4SearchParams(f, 1, hop), null);
     assert.equal(await m.aaveV4BaseSearchParams(f, 1, hop), null);
+    assert.equal(s.asked.length, 0);
+  } finally {
+    s.restore();
+  }
+});
+
+test("906 Liquity V2 Stability Pool: a bare .eth names no holder, so it lists nothing and asks nothing", async () => {
+  const s = stubFetch();
+  try {
+    for (const q of [".eth", " .ETH "]) {
+      const f = { ...m.V2_SP_DEFAULTS, q };
+      assert.deepEqual(await m.fetchV2SpPage(f, 1), { data: [], total: 0 }, q);
+      assert.deepEqual(await m.fetchV2SpPage(f, 1, { baseUrl: "https://dev.example", headers: {} }), {
+        data: [],
+        total: 0,
+      });
+    }
     assert.equal(s.asked.length, 0);
   } finally {
     s.restore();

@@ -23,6 +23,12 @@ export function parseTroveSearch(q: string): {
   return {};
 }
 
+/** A ".eth" query the shared parser reads as no ENS name (a bare ".eth"): it
+ *  names no holder, so the Trove and Stability Pool listings answer an empty page. */
+export function namesNoHolder(q: string): boolean {
+  return q.trim().toLowerCase().endsWith(".eth") && parseListingSearch(q, false).kind !== "ens";
+}
+
 /** True when the query names a holder (address or ENS) or a trove id — the
  *  "someone is looking up a position they know about" case, as opposed to
  *  browsing the directory. Free text that names no identity is browsing. */

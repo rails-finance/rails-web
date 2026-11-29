@@ -8,9 +8,9 @@
 
 import { fetchTroves } from "@/lib/api/fetch-troves";
 import { ownerSearchFetch } from "@/lib/shared/ens-owner-search";
-import { parseListingSearch } from "@/lib/shared/listing-search";
 import type { TroveSummary } from "@/types/api/trove";
 import { liquityV2FiltersToFetchParams, type LiquityV2ListFilters } from "./list-filter-dimensions";
+import { namesNoHolder } from "./search";
 
 const { fetchPage, count } = ownerSearchFetch({
   param: "ownerAddress",
@@ -18,11 +18,6 @@ const { fetchPage, count } = ownerSearchFetch({
   fetch: fetchTroves,
   read: (r): { data: TroveSummary[]; total: number } => ({ data: r.data, total: r.pagination.total }),
 });
-
-/** A ".eth" query the shared parser reads as no ENS name (a bare ".eth"). */
-function namesNoHolder(q: string): boolean {
-  return q.trim().toLowerCase().endsWith(".eth") && parseListingSearch(q, false).kind !== "ens";
-}
 
 /** One page of the listing; the server render passes its hop. */
 export const fetchLiquityV2Page: typeof fetchPage = (filters, ...hop) =>
