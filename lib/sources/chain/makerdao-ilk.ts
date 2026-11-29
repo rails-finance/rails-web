@@ -1,11 +1,12 @@
 // Live state of ONE MakerDAO ilk, for its page (/ethereum/makerdao/ilks/<ilk>,
 // ui-jobs 893): the Vat's slot, the fee, the autoline entry, the system's
-// Line and debt, and whether stUSDS is a Vat ward, in one multicall beside the block number. The system loader (makerdao-system.ts)
+// Line and debt, whether stUSDS is a Vat ward and which ilk it sets, in one
+// multicall beside the block number. The system loader (makerdao-system.ts)
 // reads every ilk; this page needs one, so it reads one.
 //
 // SERVER-ONLY (reads through lib/sources/api/head-reads-client).
 
-import { parseAbi, getAddress, stringToHex } from "viem";
+import { parseAbi, getAddress, hexToString, stringToHex } from "viem";
 import { headReadsClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
@@ -18,6 +19,7 @@ const VAT = getAddress(MAKER_ADDRESSES.VAT);
 const JUG = getAddress(MAKER_ADDRESSES.JUG);
 const AUTO_LINE = getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE);
 const STUSDS = getAddress(STUSDS_ADDRESS);
+const STUSDS_ABI = parseAbi(["function ilk() view returns (bytes32)"]);
 
 const VAT_ABI = parseAbi([
   "function ilks(bytes32) view returns (uint256 Art, uint256 rate, uint256 spot, uint256 line, uint256 dust)",
@@ -83,10 +85,11 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
           { address: VAT, abi: VAT_ABI, functionName: "Line" },
           { address: VAT, abi: VAT_ABI, functionName: "debt" },
           { address: VAT, abi: VAT_ABI, functionName: "wards", args: [STUSDS] },
+          { address: STUSDS, abi: STUSDS_ABI, functionName: "ilk" },
         ],
       }),
     ]);
-    const [vatR, baseR, jugR, alR, globalLineR, globalDebtR, wardR] = reads;
+    const [vatR, baseR, jugR, alR, globalLineR, globalDebtR, wardR, stusdsIlkR] = reads;
     if (
       vatR.status !== "success" ||
       baseR.status !== "success" ||
@@ -122,7 +125,11 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
         lineDai,
         availableDai: room > ZERO ? rad(room) : 0,
         globalRoomDai: rad(globalRoom),
-        ceilingState: ceilingStateOf(ilk, autoOn, line, Art, wardR.status === "success" && wardR.result === BigInt(1)),
+        ceilingState: ceilingStateOf(ilk, autoOn, line, Art, {
+          ward: wardR.status === "success" && wardR.result === BigInt(1),
+          ilk:
+            stusdsIlkR.status === "success" ? hexToString(stusdsIlkR.result, { size: 32 }).replace(/\0+$/, "") : null,
+        }),
         maxLineDai: autoOn ? rad(al[0]) : null,
         stabilityFeeApr: jugR.status === "success" && perSecond >= 1 ? Math.pow(perSecond, SECONDS_PER_YEAR) - 1 : null,
       },

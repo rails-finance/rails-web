@@ -82,7 +82,11 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
     },
   ];
   const contracts = [
-    { name: "Vat", address: MAKER_ADDRESSES.VAT, reads: "ilks(ilk): Art, rate and line; Line() and debt()" },
+    {
+      name: "Vat",
+      address: MAKER_ADDRESSES.VAT,
+      reads: "ilks(ilk): Art, rate and line; Line(), debt() and wards(stUSDS)",
+    },
     { name: "Jug", address: MAKER_ADDRESSES.JUG, reads: "base() and ilks(ilk).duty" },
     { name: "DssAutoLine", address: MAKER_ADDRESSES.DSS_AUTO_LINE, reads: "ilks(ilk): line, gap and ttl" },
   ];

@@ -15,23 +15,32 @@ export type MakerCeilingState = "auto" | "fixed" | "stusds" | "closed" | "dorman
 export const STUSDS_ILK = "LSEV2-SKY-A";
 
 /** The StUsds contract (Sky chainlog `STUSDS`). It calls `vat.file(ilk,
- *  "line")`, so it can set the line only while it is a ward of the Vat. */
+ *  "line")`, so it can set the line only while it is a ward of the Vat; its
+ *  public `ilk` names which. */
 export const STUSDS_ADDRESS = "0x99CD4Ec3f88A45940936F469E4bB72A2A701EEB9";
 
 const ZERO = BigInt(0);
 
-/** The state from the ilk's autoline entry, `line`, `Art` and whether stUSDS
- *  is a Vat ward (`Vat.wards(STUSDS_ADDRESS) == 1`). stUSDS's ilk takes its
- *  state only while stUSDS is a ward, no autoline runs and a line stands. */
+/** What the chain says of stUSDS: whether it is a Vat ward
+ *  (`Vat.wards(STUSDS_ADDRESS) == 1`), and the ilk it sets (`StUsds.ilk()`,
+ *  null where unread). */
+export interface StusdsRead {
+  ward: boolean;
+  ilk: string | null;
+}
+
+/** The state from the ilk's autoline entry, `line`, `Art` and the stUSDS
+ *  read. stUSDS's ilk takes its state only while stUSDS is a ward, names
+ *  this ilk, no autoline runs and a line stands. */
 export function ceilingStateOf(
   ilk: string,
   autoOn: boolean,
   line: bigint,
   Art: bigint,
-  stusdsWard: boolean,
+  stusds: StusdsRead,
 ): MakerCeilingState {
   if (autoOn) return "auto";
-  if (line > ZERO) return ilk === STUSDS_ILK && stusdsWard ? "stusds" : "fixed";
+  if (line > ZERO) return ilk === STUSDS_ILK && stusds.ward && stusds.ilk === ilk ? "stusds" : "fixed";
   if (Art > ZERO) return "closed";
   return "dormant";
 }

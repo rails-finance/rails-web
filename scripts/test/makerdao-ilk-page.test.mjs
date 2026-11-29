@@ -84,16 +84,21 @@ test("ilkRouteOutcome: a 404 only where the Vat never inited the name", () => {
   assert.equal(ilkRouteOutcome(true, "ok"), "page");
 });
 
-test("ceilingStateOf: stUSDS's ilk is set by stUSDS only as a Vat ward, with a line and no autoline", () => {
+test("ceilingStateOf: stUSDS's ilk is set by stUSDS only as a Vat ward naming it, with a line and no autoline", () => {
   const one = BigInt(1);
   const zero = BigInt(0);
-  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, true), "stusds");
+  const on = { ward: true, ilk: STUSDS_ILK };
+  const off = { ward: false, ilk: STUSDS_ILK };
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, on), "stusds");
   // stUSDS no longer a Vat ward: governance holds the line.
-  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, false), "fixed");
-  assert.equal(ceilingStateOf(STUSDS_ILK, true, one, one, true), "auto");
-  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, one, true), "closed");
-  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, zero, true), "dormant");
-  assert.equal(ceilingStateOf("ETH-A", false, one, one, true), "fixed");
-  assert.equal(ceilingStateOf("ETH-A", true, one, one, true), "auto");
-  assert.equal(ceilingStateOf("ETH-A", false, zero, one, true), "closed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, off), "fixed");
+  // A ward that sets another ilk, or whose ilk is unread: governance holds this one.
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, { ward: true, ilk: "ETH-A" }), "fixed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, { ward: true, ilk: null }), "fixed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, true, one, one, on), "auto");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, one, on), "closed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, zero, on), "dormant");
+  assert.equal(ceilingStateOf("ETH-A", false, one, one, on), "fixed");
+  assert.equal(ceilingStateOf("ETH-A", true, one, one, on), "auto");
+  assert.equal(ceilingStateOf("ETH-A", false, zero, one, on), "closed");
 });

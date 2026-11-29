@@ -101,6 +101,7 @@ const AUTO_LINE_ABI = parseAbi([
 ]);
 
 const CLIP_ABI = parseAbi(["function stopped() view returns (uint256)"]);
+const STUSDS_ABI = parseAbi(["function ilk() view returns (bytes32)"]);
 
 const ZERO = BigInt(0);
 const RAY = BigInt(10) ** BigInt(27);
@@ -363,7 +364,11 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
     const [stoppedReads, caps] = await Promise.all([
       client.multicall({
         allowFailure: true,
-        contracts: clipIdx.map((i) => ({ address: clips[i]!, abi: CLIP_ABI, functionName: "stopped" }) as const),
+        // The Clippers' breakers, then the ilk stUSDS sets (last).
+        contracts: [
+          ...clipIdx.map((i) => ({ address: clips[i]!, abi: CLIP_ABI, functionName: "stopped" }) as const),
+          { address: STUSDS, abi: STUSDS_ABI, functionName: "ilk" } as const,
+        ],
       }),
       Promise.all(
         roster.map((r, i) => {
@@ -379,6 +384,8 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       const s = ok<bigint>(stoppedReads[j]);
       if (s != null) stoppedAt.set(i, Number(s));
     });
+    const stusdsIlk = ok<string>(stoppedReads[clipIdx.length]);
+    const stusds = { ward: stusdsWard === BigInt(1), ilk: stusdsIlk ? bytes32ToStr(stusdsIlk) : null };
 
     // Phase 3 — build the rows, summing the debt in EXACT rad as we go. The
     // float `debtDai` is for display; `sumRad` is what the identity is checked
@@ -419,7 +426,7 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       const debtDai = Number(debtRadIlk / RAY) / 1e18;
       const lineDai = rad(line);
 
-      const ceilingState = ceilingStateOf(ilk, autoOn, line, Art, stusdsWard === BigInt(1));
+      const ceilingState = ceilingStateOf(ilk, autoOn, line, Art, stusds);
 
       rows.push({
         ilk,

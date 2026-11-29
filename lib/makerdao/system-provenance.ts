@@ -281,16 +281,24 @@ export const ceilingProv = (
     return {
       kind: "chain",
       pclass: "state",
-      summary: `${ilk}'s ceiling is set by stUSDS. stUSDS is a ward of the Vat (Vat.wards(stUSDS) reads 1), and on every deposit, withdrawal and drip it sets the \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
+      summary: `${ilk}'s ceiling is set by stUSDS. stUSDS is a ward of the Vat (Vat.wards(stUSDS) reads 1) and its \`ilk\` names ${ilk} (StUsds.ilk()); on every deposit, withdrawal and drip it sets the \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
       contract: VAT,
-      via: `${via} · Vat.wards(stUSDS) and Vat.ilks(ilk).line @ head`,
+      via: `${via} · Vat.wards(stUSDS), StUsds.ilk() and Vat.ilks(ilk).line @ head`,
       inputs: [
         {
-          label: "Vat.wards(stUSDS)",
+          label: `Vat.wards(${STUSDS_ADDRESS.slice(0, 6)}…${STUSDS_ADDRESS.slice(-4)})`,
           value: "1",
           kind: "chain",
           pclass: "state",
           note: "stUSDS may set the line",
+          contract: VAT,
+        },
+        {
+          label: "StUsds.ilk()",
+          value: ilk,
+          kind: "chain",
+          pclass: "state",
+          note: "the ilk stUSDS sets",
           contract: { name: "StUsds", address: STUSDS_ADDRESS },
         },
       ],
