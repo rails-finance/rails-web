@@ -7,12 +7,11 @@
 
 import { compoundV2CountLine } from "@/lib/compound-v2/listing-visibility";
 import type { CompoundV2PositionSummary } from "@/lib/sources/api/compound-v2-positions";
-import { fetchCompoundV2Positions } from "@/lib/api/fetch-compound-v2-positions";
+import { fetchCompoundV2Page, countCompoundV2 } from "@/lib/compound-v2/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { CompoundV2PositionCard, viewFromSummary } from "@/components/protocol/compound-v2/compound-v2-position-card";
 import {
   compoundV2ListDimensions,
-  compoundV2FiltersToFetchParams,
   COMPOUND_V2_LIST_DEFAULTS,
   COMPOUND_V2_SORT_OPTIONS,
   COMPOUND_V2_ITEMS_PER_PAGE,
@@ -35,23 +34,15 @@ export function CompoundV2Listing({ initialItems, initialTotal, initialKey, init
       basePath="/ethereum/compound-v2"
       defaults={COMPOUND_V2_LIST_DEFAULTS}
       sortOptions={COMPOUND_V2_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(p) => <CompoundV2PositionCard v={viewFromSummary(p)} surface="listing" />}
       hrefFor={(p) => `/ethereum/compound-v2/${p.wallet}`}
       keyFor={(p) => p.wallet}
       strategy={serverStrategy<CompoundV2PositionSummary, CompoundV2ListFilters>({
         dimensions: compoundV2ListDimensions(),
         itemsPerPage: COMPOUND_V2_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchCompoundV2Positions(compoundV2FiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchCompoundV2Positions({ ...compoundV2FiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchCompoundV2Page(filters, page),
+        countDraft: countCompoundV2,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

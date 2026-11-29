@@ -76,6 +76,76 @@ export async function resolveEnsQuery<F extends { q: string }>(
   return address ? { ...filters, q: address } : null;
 }
 
+/** A server render's hop for a listing fetch: this deployment's origin, the
+ *  render's abort signal and its reader headers (a preview's bypass among
+ *  them). The browser passes none. */
+export interface ListingHop {
+  baseUrl?: string;
+  signal?: AbortSignal;
+  headers?: HeadersInit;
+}
+
+/** A server listing's fetch params for its search: `toParams` read off the
+ *  filters, with an ENS query resolved to its owner and sent as the family's
+ *  `param` (wallet, owner, user). Null when the name resolves to no
+ *  address, or `toParams` names a selection nothing can match, so the listing
+ *  answers an empty page without asking its index; throws EnsLookupFailed when
+ *  the lookup did not answer. The lookup rides `hop`, so a server render asks
+ *  through its origin with its headers. Any other query reaches `toParams`
+ *  as typed. */
+export async function ownerSearchParams<F extends { q: string }, P extends object>(
+  filters: F,
+  param: keyof P,
+  toParams: (filters: F) => P | null,
+  hop: ListingHop = {},
+): Promise<P | null> {
+  const resolved = await resolveEnsQuery(filters, hop.baseUrl, hop.signal, hop.headers);
+  if (!resolved) return null;
+  const params = toParams(resolved);
+  if (params && resolved !== filters) (params as Record<keyof P, unknown>)[param] = resolved.q;
+  return params;
+}
+
+/** The page fetch and the editors' draft count ("Show N", one row asked) for
+ *  a server listing whose search box takes an owner, built on
+ *  ownerSearchParams. `fetch` is the family's positions fetch; `read` takes
+ *  its rows and total out of the response. */
+export function ownerSearchFetch<
+  F extends { q: string },
+  P extends ListingHop & { limit?: number; offset?: number },
+  R,
+  T,
+>(cfg: {
+  param: keyof P;
+  toParams: (filters: F, page: number) => P;
+  fetch: (params: P) => Promise<R>;
+  read: (response: R) => { data: T[]; total: number };
+}) {
+  return {
+    async fetchPage(
+      filters: F,
+      page: number,
+      baseUrl?: string,
+      signal?: AbortSignal,
+      headers?: HeadersInit,
+    ): Promise<{ data: T[]; total: number }> {
+      const hop = { baseUrl, signal, headers };
+      const params = await ownerSearchParams(filters, cfg.param, (f) => cfg.toParams(f, page), hop);
+      if (!params) return { data: [], total: 0 };
+      return cfg.read(await cfg.fetch({ ...params, ...hop }));
+    },
+    async count(filters: F): Promise<number> {
+      const params = await ownerSearchParams(filters, cfg.param, (f) => ({
+        ...cfg.toParams(f, 1),
+        limit: 1,
+        offset: 0,
+      }));
+      if (!params) return 0;
+      return cfg.read(await cfg.fetch(params)).total;
+    },
+  };
+}
+
 /** What the resolver answered for one name: its address, null for none,
  *  `failed` where the lookup did not answer, and `retried` where that failure
  *  came on ensOwnerLookup's one retry. */

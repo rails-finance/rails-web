@@ -13,12 +13,11 @@ import { dolomiteCountLine } from "@/lib/dolomite/listing-visibility";
 import { useEffect, useState } from "react";
 import { fetchDolomiteMarketRoster } from "@/lib/api/fetch-dolomite-market-roster";
 import type { DolomitePositionSummary } from "@/lib/sources/api/dolomite-positions";
-import { fetchDolomitePositions } from "@/lib/api/fetch-dolomite-positions";
+import { fetchDolomitePage, countDolomite } from "@/lib/dolomite/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { DolomitePositionCard, viewFromSummary } from "@/components/protocol/dolomite/dolomite-position-card";
 import {
   dolomiteListDimensions,
-  dolomiteFiltersToFetchParams,
   DOLOMITE_LIST_DEFAULTS,
   DOLOMITE_SORT_OPTIONS,
   DOLOMITE_ITEMS_PER_PAGE,
@@ -73,7 +72,7 @@ export function DolomiteListing({ initialItems, initialTotal, initialKey, initia
       basePath="/ethereum/dolomite"
       defaults={DOLOMITE_LIST_DEFAULTS}
       sortOptions={DOLOMITE_SORT_OPTIONS}
-      searchPlaceholder="Search owner address"
+      searchPlaceholder="Owner address or ENS"
       renderCard={(p) => <DolomitePositionCard v={viewFromSummary(p)} surface="listing" />}
       hrefFor={(p) => `/ethereum/dolomite/${p.owner}/${p.accountNumber}`}
       keyFor={(p) => `${p.owner}-${p.accountNumber}`}
@@ -82,16 +81,8 @@ export function DolomiteListing({ initialItems, initialTotal, initialKey, initia
         useExternalState: useDolomiteRoster,
         reconcile: reconcileDolomiteMarkets,
         itemsPerPage: DOLOMITE_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchDolomitePositions(dolomiteFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchDolomitePositions({ ...dolomiteFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchDolomitePage(filters, page),
+        countDraft: countDolomite,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

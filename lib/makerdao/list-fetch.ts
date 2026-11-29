@@ -12,11 +12,13 @@
 // either column).
 //
 // An ENS name in the search box is resolved to its address first, through the
-// shared listing-search helper, so the count and the page both ask for that
-// owner (ui-jobs 891). A name that resolves to nothing answers an empty page.
+// shared owner-search step (lib/shared/ens-owner-search.ts `ownerSearchParams`),
+// so the count and the page both ask for that owner (ui-jobs 891, 906). A name
+// that resolves to nothing answers an empty page; the server render's lookup
+// rides its hop headers.
 
 import { fetchMakerVaults } from "@/lib/api/fetch-makerdao-vaults";
-import { resolveMakerSearch } from "@/lib/makerdao/search";
+import { ownerSearchParams } from "@/lib/shared/ens-owner-search";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
 import { makerFiltersToFetchParams, type MakerListFilters, type MakerRosterState } from "./list-filter-dimensions";
 
@@ -35,9 +37,12 @@ export async function fetchMakerVaultPage(
   signal?: AbortSignal,
   headers?: HeadersInit,
 ): Promise<MakerVaultPage> {
-  const resolved = await resolveMakerSearch(filters, baseUrl, signal);
-  if (!resolved) return EMPTY;
-  return askMakerVaults(makerFiltersToFetchParams(resolved, page, roster), baseUrl, signal, headers);
+  const params = await ownerSearchParams(filters, "owner", (f) => makerFiltersToFetchParams(f, page, roster), {
+    baseUrl,
+    signal,
+    headers,
+  });
+  return askMakerVaults(params, baseUrl, signal, headers);
 }
 
 /** A selection's total, one row asked (the editors' "Show N", ui-jobs 805). */
@@ -45,9 +50,7 @@ export async function countMakerVaults(
   filters: MakerListFilters,
   roster: MakerRosterState | undefined,
 ): Promise<number> {
-  const resolved = await resolveMakerSearch(filters);
-  if (!resolved) return 0;
-  const params = makerFiltersToFetchParams(resolved, 1, roster);
+  const params = await ownerSearchParams(filters, "owner", (f) => makerFiltersToFetchParams(f, 1, roster));
   return (await askMakerVaults(params && { ...params, limit: 1, offset: 0 })).total;
 }
 
@@ -58,7 +61,7 @@ async function askMakerVaults(
   headers?: HeadersInit,
 ): Promise<MakerVaultPage> {
   // Null = a selection nothing can match (a collateral type no ilk is named, a
-  // typed name with no roster to resolve it). No request: rails-server ignores
+  // typed name with no roster to resolve it, an ENS name with no address). No request: rails-server ignores
   // params it cannot answer, so asking anyway would return the whole index.
   if (!params) return EMPTY;
 

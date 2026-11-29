@@ -7,13 +7,12 @@
 import { compoundCountLine } from "@/lib/compound/listing-visibility";
 import { useCallback, useRef } from "react";
 import type { CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
-import { fetchCompoundPositions } from "@/lib/api/fetch-compound-positions";
+import { fetchCompoundPage, countCompound } from "@/lib/compound/list-fetch";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { CompoundPositionCard, viewFromSummary } from "@/components/protocol/compound/compound-position-card";
 import {
   compoundListDimensions,
-  compoundFiltersToFetchParams,
   COMPOUND_LIST_DEFAULTS,
   COMPOUND_SORT_OPTIONS,
   COMPOUND_ITEMS_PER_PAGE,
@@ -30,9 +29,9 @@ export interface CompoundListingProps {
 export function CompoundListing({ initialItems, initialTotal, initialKey, initialSearch }: CompoundListingProps) {
   // Wallet-view dispatch: surface the searched wallet in the header pill + recents,
   // the same seam Aave V4's listing uses. Guarded by the last identity so a
-  // page/sort change doesn't re-dispatch. Compound's search is address-only (the
-  // filter has no ENS layer — compoundFiltersToFetchParams passes q straight as
-  // `wallet`), so this only dispatches on a well-formed 0x address.
+  // page/sort change doesn't re-dispatch. It dispatches on a well-formed 0x
+  // address only: an ENS search resolves inside the fetch (lib/compound/list-fetch.ts),
+  // and the box keeps the name.
   const { setWallets } = useWalletContext();
   const lastIdentityRef = useRef<string | null>(null);
   const onFilters = useCallback(
@@ -54,23 +53,15 @@ export function CompoundListing({ initialItems, initialTotal, initialKey, initia
       basePath="/ethereum/compound-v3"
       defaults={COMPOUND_LIST_DEFAULTS}
       sortOptions={COMPOUND_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(p) => <CompoundPositionCard v={viewFromSummary(p)} />}
       hrefFor={(p) => `/ethereum/compound-v3/${p.market}/${p.account}`}
       keyFor={(p) => `${p.market}:${p.account}`}
       strategy={serverStrategy<CompoundPositionSummary, CompoundListFilters>({
         dimensions: compoundListDimensions(),
         itemsPerPage: COMPOUND_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchCompoundPositions(compoundFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchCompoundPositions({ ...compoundFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchCompoundPage(filters, page),
+        countDraft: countCompound,
       })}
       onFilters={onFilters}
       initialItems={initialItems}

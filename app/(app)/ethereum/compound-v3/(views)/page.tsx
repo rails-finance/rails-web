@@ -5,12 +5,8 @@
 // the SSR'd key.
 
 import { CompoundListing } from "./compound-listing";
-import { fetchCompoundPositions } from "@/lib/api/fetch-compound-positions";
-import {
-  compoundListDimensions,
-  compoundFiltersToFetchParams,
-  COMPOUND_LIST_DEFAULTS,
-} from "@/lib/compound/list-filter-dimensions";
+import { fetchCompoundPage } from "@/lib/compound/list-fetch";
+import { compoundListDimensions, COMPOUND_LIST_DEFAULTS } from "@/lib/compound/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -36,13 +32,7 @@ async function CompoundListingPage({ searchParams }: { searchParams: Promise<Raw
     filters,
     page,
     label: "Compound",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchCompoundPositions({ ...compoundFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchCompoundPage(filters, page, baseUrl, signal, headers),
   });
 
   return <CompoundListing {...initial} initialSearch={sp.toString()} />;

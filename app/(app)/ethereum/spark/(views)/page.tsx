@@ -6,12 +6,8 @@
 // matches the SSR'd key.
 
 import { SparkListing } from "./spark-listing";
-import { fetchSparkPositions } from "@/lib/api/fetch-spark-positions";
-import {
-  sparkListDimensions,
-  sparkFiltersToFetchParams,
-  SPARK_LIST_DEFAULTS,
-} from "@/lib/spark/list-filter-dimensions";
+import { fetchSparkPage } from "@/lib/spark/list-fetch";
+import { sparkListDimensions, SPARK_LIST_DEFAULTS } from "@/lib/spark/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -37,11 +33,7 @@ async function SparkListingPage({ searchParams }: { searchParams: Promise<RawSea
     filters,
     page,
     label: "Spark",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchSparkPositions({ ...sparkFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then((r) => ({
-        data: r.data,
-        total: r.pagination.total,
-      })),
+    fetchPage: (baseUrl, signal, headers) => fetchSparkPage(filters, page, baseUrl, signal, headers),
   });
 
   return <SparkListing {...initial} initialSearch={sp.toString()} />;
