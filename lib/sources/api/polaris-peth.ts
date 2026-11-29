@@ -109,6 +109,10 @@ export interface PethLedgerLine {
   /** On an `eth_leg` only: true when the leg's figure is in the row's ETH in
    *  or ETH out (its zap's other side is pETH or fpETH). */
   counts_eth?: boolean;
+  /** On an `eth_leg` only (rails-server 6cfa42d4): the other side of the
+   *  leg's MultiSwap, "peth", "fpeth", "vpeth" or "svpeth", else the token's
+   *  lowercase address (USDp, GOLDp, POLAR). Absent before 6cfa42d4. */
+  zap_token?: string;
   /** Shape 2 (rails-server 3acfdacb): the line's place, as an index into the
    *  row's `places` (linePlaceIndexes), or null (a zap's change, or a row
    *  with no place). Absent on the older shape and before 3acfdacb. */
@@ -139,6 +143,9 @@ export interface PethMoveLeg {
   effect?: PethEffect;
   /** On an eth_leg: whether the leg is in the row's ETH in or ETH out. */
   counts_eth?: boolean;
+  /** On an eth_leg: its line's `zap_token`; absent before rails-server
+   *  6cfa42d4. */
+  zap_token?: string;
   /** On a liquidated CDP's exit line only. */
   liquidated?: true;
 }

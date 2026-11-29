@@ -33,14 +33,22 @@
 // ETH out less its counted sale legs (a direct curve or splitter trade in the
 // same transaction), go to the row's ETH place, so a row's arrows sum to its
 // ETH in and ETH out. A leg marked `false` is drawn outside those figures
-// where it is the ETH of a zap into or out of vpETH or svpETH. The server marks `false`
-// any ETH leg whose other side is not pETH or fpETH, a zap into USDp, GOLDp or
-// POLAR among them, and a leg names no zap. So, as an interim rule, an
-// uncounted leg draws only where the legs hold a zap line in vpETH or svpETH
-// the other way and, on a row, where the row has no swap leg
-// (`effect: "swap_leg"`). The limit: a move group keeps no swap leg, so a
-// group of rows holding a vpETH zap and a USDp zap in one transaction draws
-// both zaps' ETH, where the rows read alone draw neither.
+// where it is the ETH of a zap into or out of vpETH or svpETH. The server
+// marks `false` any ETH leg whose other side is not pETH or fpETH, a zap into
+// USDp, GOLDp or POLAR among them, and names that other side in `zap_token`
+// (rails-server 6cfa42d4). An uncounted leg draws where its `zap_token` is
+// "vpeth" or "svpeth" and nowhere else, by one rule on a row and in a move
+// group. A server before 6cfa42d4 sends no `zap_token`; there, as an interim
+// rule, an uncounted leg draws only where the legs hold a zap line in vpETH
+// or svpETH the other way and, on a row, where the row has no swap leg
+// (`effect: "swap_leg"`), which a move group does not keep. Its limits come
+// with a vpETH or svpETH zap beside another zap in one transaction. Beside a
+// zap from ETH into USDp, GOLDp or POLAR, the row draws neither zap's ETH and
+// its group draws both. Beside a zap from USDp into pETH, the row draws none
+// of the vpETH zap's ETH and its group draws it. With a zap from vpETH to
+// ETH beside one from ETH into USDp, the row draws neither and its group the
+// vpETH zap's. And a USDp zap whose output went to another address leaves the row
+// no swap leg, so row and group both draw that zap's ETH too.
 // A server that marks no leg: every ETH leg of a row whose primary line moves
 // pETH or fpETH counts, and the others draw nothing. There a transaction
 // holding an ETH → pETH zap and an ETH → vpETH zap would put both legs on the
@@ -283,9 +291,9 @@ export const pethLegLiquidated = (l: Pick<PethMapLeg, "liquidated">): boolean =>
  *  them. Each line at its place (`pethMapPlaces`) by its effect, a zap's
  *  change, ETH legs and swap legs and an ETH-like line at the zap left out;
  *  each zap ETH leg at the zap with its `counts_eth` (where the server marks
- *  none, true on a row trading pETH or fpETH); the row's ETH in and ETH out
- *  beyond its counted legs at its ETH place (`eth_rest`); its curve fee at its
- *  first curve place, else its first zap. A leg of zero stays here and draws
+ *  none, true on a row trading pETH or fpETH) and its `zap_token`; the row's
+ *  ETH in and ETH out beyond its counted legs at its ETH place (`eth_rest`);
+ *  its curve fee at its first curve place, else its first zap. A leg of zero stays here and draws
  *  nothing (`legsToFlows`); the server's grouping drops it. */
 export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs {
   const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
@@ -334,6 +342,7 @@ export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs
       token: l.token,
       measure: "eth_leg",
       ...(mark(l) === undefined ? {} : { counts_eth: mark(l) }),
+      ...(l.zap_token === undefined ? {} : { zap_token: l.zap_token }),
       raw: big(l.amount_raw),
     });
   return { kinds: transfer ? [] : groups.map((g) => g.kind), transfer, legs };
@@ -341,8 +350,9 @@ export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs
 
 /** The arrows legs draw, with what each adds: a row's (`rowLegs`) or a move
  *  group's. A line goes between the address and its place's box, into the
- *  box where the address paid; each marked ETH leg on the zap's arrows, one
- *  marked `counts_eth: false` as `outside`, an unmarked one on none; the rest of the ETH on the zap's arrows where its
+ *  box where the address paid; each counted ETH leg on the zap's arrows, an
+ *  uncounted one of a vpETH or svpETH zap as `outside`, an unmarked one on
+ *  none; the rest of the ETH on the zap's arrows where its
  *  place is the zap, else between the address and the place; the curve fee
  *  on curve → fee router, with the zap's arrow to the curve where the fee
  *  sits at the zap. A liquidated CDP's exit, a leg in an LP token or a token
@@ -353,9 +363,11 @@ export function legsToFlows(
   opts: { noOutside?: boolean } = {},
 ): Flow[] {
   const out: Flow[] = [];
-  // An uncounted ETH leg draws where the legs hold a zap line in vpETH or
-  // svpETH the other way (ETH paid, vpETH received), and on a row with no
-  // swap leg (`noOutside`): a zap into USDp, GOLDp or POLAR is also uncounted.
+  // An uncounted ETH leg that names its zap's other token (`zap_token`) draws
+  // where that token is vpETH or svpETH. One that names none (a server
+  // before 6cfa42d4) draws where the legs hold a zap line in vpETH or svpETH
+  // the other way (ETH paid, vpETH received), and on a row with no swap leg
+  // (`noOutside` false): a zap into USDp, GOLDp or POLAR is also uncounted.
   const unvaluedAt = (dir: "in" | "out") =>
     legs.some((x) => {
       if (x.measure !== "line" || x.kind !== "zap" || x.dir === dir || x.raw <= ZERO) return false;
@@ -385,7 +397,11 @@ export function legsToFlows(
       // Miles, 29 Nov 2026: the map draws each counted zap ETH leg, and an
       // uncounted one of a zap into or out of vpETH or svpETH; an unmarked
       // leg draws nothing.
-      if (l.counts_eth === false && (opts.noOutside || !unvaluedAt(l.dir))) continue;
+      if (l.counts_eth === false) {
+        if (l.zap_token !== undefined) {
+          if (l.zap_token !== "vpeth" && l.zap_token !== "svpeth") continue;
+        } else if (opts.noOutside || !unvaluedAt(l.dir)) continue;
+      }
       out.push({
         edgeId: zapEth(l.dir),
         place: "zap",
@@ -650,9 +666,9 @@ const DIGITS = /^\d+$/;
  *  `block` null or a decimal integer string, an array of groups, each with a
  *  non-negative integer `rows`, an array of kinds, a first and last each with
  *  a string `tx_hash` and a decimal integer string block number, and legs whose `dir`
- *  is "in" or "out", whose `kind` and `token` are strings and whose `raw` is
- *  a decimal integer string. Anything else gives null, and the fill reads
- *  the rows instead. */
+ *  is "in" or "out", whose `kind` and `token` are strings, whose `zap_token`
+ *  is a string where present, and whose `raw` is a decimal integer string.
+ *  Anything else gives null, and the fill reads the rows instead. */
 export function parseMoves(m: unknown): PethMoves | null {
   if (m == null || typeof m !== "object") return null;
   const { groups, block } = m as { groups?: unknown; block?: unknown };
@@ -675,7 +691,8 @@ export function parseMoves(m: unknown): PethMoves | null {
         !digits(l.raw) ||
         (l.dir !== "in" && l.dir !== "out") ||
         typeof l.kind !== "string" ||
-        typeof l.token !== "string"
+        typeof l.token !== "string" ||
+        (l.zap_token !== undefined && typeof l.zap_token !== "string")
       )
         return null;
   }
