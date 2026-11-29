@@ -269,22 +269,19 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
       );
     }
     if (E[zapEth]) step([zapEth], [", it received ", ...amountParts(E[zapEth], "ETH"), " from the zap router."]);
-    // A token sold into the zap router, and the vpETH or svpETH it gave back
-    // ("for svpETH"), where every row on the arrow into the router got only
-    // vpETH or svpETH back and no ETH; that back arrow is then told here. A
-    // back arrow with pETH or fpETH, or a sale for ETH, says nothing of the
-    // vpETH: on the older shape it is the router's change.
+    // A sale into the zap router for svpETH reads "… for svpETH." where every
+    // row on the arrow into the router got only svpETH back and used no zap →
+    // ETH arrow; only then is the back arrow told in this step.
+    // Any other sale reads as on pages before svpETH was drawn.
     const unvalued = ["vpETH", "svpETH"];
     const zapRows: { edgeIds: string[]; assets?: Record<string, string[]> }[] =
       fill.totals === "ledger" ? (fill.groups ?? []) : fill.rows;
     const sales = zapRows.filter((r) => r.edgeIds.includes(holderZap));
     const backOf = (r: (typeof sales)[number]) => r.assets?.[zapHolder] ?? [];
-    const soldForAll =
+    const forSvp =
       sales.length > 0 &&
-      sales.every(
-        (r) => !r.edgeIds.includes(zapEth) && backOf(r).length > 0 && backOf(r).every((x) => unvalued.includes(x)),
-      );
-    const soldFor = soldForAll ? unvalued.filter((t) => sales.some((r) => backOf(r).includes(t))) : [];
+      sales.every((r) => !r.edgeIds.includes(zapEth) && backOf(r).length > 0 && backOf(r).every((x) => x === "svpETH"));
+    const soldFor = forSvp ? ["svpETH"] : [];
     if (E[holderZap])
       step(
         [holderZap, ...(soldFor.length > 0 && E[zapHolder] ? [zapHolder] : [])],
@@ -349,7 +346,8 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[outsideOut]) step([outsideOut], [", it sent ", ...amountParts(E[outsideOut]), " to other addresses."]);
 
     // The svpETH vault's arrows carry its shares beside what was staked or
-    // unstaked: shares burned on the arrow in, minted on the arrow back. An
+    // unstaked: shares redeemed on the arrow in (ERC-4626 `redeem`, which
+    // burns them at the vault), minted on the arrow back. An
     // arrow's svpETH is told apart from its other tokens; where the arrow
     // states no amount (a partial read), its rows' assets say which. `share`
     // words the shares alone, `also` after the other tokens.
@@ -387,8 +385,8 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
             svpParts(
               svpInto,
               (x) => ["staked ", ...x, " in ", vault],
-              (x) => ["burned ", ...x, " at ", vault],
-              (x) => ["burned ", ...x, " there"],
+              (x) => ["redeemed ", ...x, " at ", vault],
+              (x) => ["redeemed ", ...x, " there"],
             ),
           );
         if (E[svpBack])

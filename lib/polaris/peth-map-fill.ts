@@ -39,7 +39,7 @@
 // lane stores no transfer of (`effect: "swap_leg"`: POLAR, USDp, GOLDp) feed no
 // arrow. Rows merged after the first read take their answer's shape
 // (`pethMapRowEdges`'s `shape`). Shape 2 also sends svpETH share lines (token
-// "svpeth", rails-server 47f6d4f5): shares minted or burned on a stake sit at
+// "svpeth", rails-server b1d37db3): shares minted or burned on a stake sit at
 // the svpETH vault, a zap's at the zap, and each draws as any other line.
 //
 // MOVES (ui-jobs 873.2). A shape-2 "ok" first page carries `moves`: every

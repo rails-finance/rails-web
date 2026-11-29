@@ -6,7 +6,7 @@
 // at the zap, and svpETH with Morpho Blue (morpho_svpeth_not_decoded). The
 // made-up rows are built from map-c513's stake and vpETH zap rows the way the
 // server's tests build theirs; fixtures/polaris-peth/svpeth-b1d37db3.json is
-// the server's output for its own synthetic cases. Checks the arrows on the
+// the server's output for its synthetic cases (gen-svpeth-b1d37db3.mjs). Checks the arrows on the
 // per-row path and the moves path, their parity, the drawer's words and the
 // row's labels and bullets.
 // Run: npm test
@@ -417,7 +417,7 @@ test("the drawer tells the shares apart from what was staked, and names a zap in
   const all = story(buildPethMapFill(answer(svpRows()), CTX));
   const j = all.join(" | ");
   assert.ok(
-    all.some((b) => /it staked 6 pETH with vpETH in the svpETH vault and burned 5 svpETH there\.$/.test(b)),
+    all.some((b) => /it staked 6 pETH with vpETH in the svpETH vault and redeemed 5 svpETH there\.$/.test(b)),
     j,
   );
   assert.ok(
@@ -433,17 +433,17 @@ test("the drawer tells the shares apart from what was staked, and names a zap in
     j,
   );
 
-  // Burns alone: burned, not staked.
+  // Shares redeemed with nothing staked.
   const burnt = story(buildPethMapFill(answer([burn(3, E(5))]), CTX));
   assert.ok(
-    burnt.some((b) => /it burned 5 svpETH at the svpETH vault\.$/.test(b)),
+    burnt.some((b) => /it redeemed 5 svpETH at the svpETH vault\.$/.test(b)),
     burnt.join(" | "),
   );
   // A partial read, whose arrows carry no amounts, names the tokens from its rows.
   const d = answer([burn(3, E(5)), stake(1, "vpeth", E(20), E(19))]);
   const p = story(buildPethMapFill({ ...d, total_rows: 500 }, CTX));
   assert.ok(
-    p.some((b) => /it staked tokens in the svpETH vault and burned svpETH there\.$/.test(b)),
+    p.some((b) => /it staked tokens in the svpETH vault and redeemed svpETH there\.$/.test(b)),
     p.join(" | "),
   );
   assert.ok(
@@ -565,8 +565,8 @@ const NAMES = {
 };
 
 test("svpETH kinds have labels, and Morpho's svpETH kind sits under Not decoded", () => {
-  assert.equal(pethKindLabel("svpeth_shares_in"), "svpETH shares minted");
-  assert.equal(pethKindLabel("svpeth_shares_out"), "svpETH shares burned");
+  assert.equal(pethKindLabel("svpeth_shares_in"), "svpETH minted");
+  assert.equal(pethKindLabel("svpeth_shares_out"), "svpETH burned");
   assert.equal(pethKindLabel("morpho_svpeth_not_decoded"), "Morpho Blue market (svpETH, not decoded)");
   assert.equal(pethRowEffect({ kind: "morpho_svpeth_not_decoded", effect: "not_decoded" }), "not_decoded");
   assert.deepEqual(
@@ -591,7 +591,7 @@ test("pethLineToken names svpETH by its key and by the svp_token address", () =>
   assert.deepEqual(pethLineToken(CTX.svpeth.address.toUpperCase().replace("0X", "0x"), NAMES, {}), CTX.svpeth);
 });
 
-test("a zap selling pETH for svpETH or vpETH names what came back, per row and from moves", () => {
+test("a zap selling pETH for svpETH names it; one for vpETH reads as before, per row and from moves", () => {
   const one = [zapFromPeth(6, E(4), E(3))];
   const vp = {
     ...zapFromPeth(6, E(4), E(3)),
@@ -599,7 +599,7 @@ test("a zap selling pETH for svpETH or vpETH names what came back, per row and f
   };
   for (const [rows, want] of [
     [one, "it sold 4 pETH through the zap router for svpETH."],
-    [[vp], "it sold 4 pETH through the zap router for vpETH."],
+    [[vp], "it sold 4 pETH through the zap router."],
   ]) {
     const d = answer(rows);
     const full = story(buildPethMapFill(d, CTX));
@@ -617,7 +617,7 @@ test("a zap selling pETH for svpETH or vpETH names what came back, per row and f
   );
 });
 
-test("a sale into the zap router names no token back unless every sale got only vpETH or svpETH", () => {
+test("a sale into the zap router names no token back unless every sale got only svpETH", () => {
   // Older shape: an fpETH → ETH zap whose router change in vpETH came back.
   const old = {
     ...zapRow,
