@@ -255,7 +255,7 @@ export function pethLpTotalProv(block: string | null): Provenance {
     pclass: "state",
     summary: "Pool shares — the sum of this address's share of the pETH in the three pools, at the head block.",
     formula: "Σ balanceOf(address) × pool pETH ÷ totalSupply()",
-    via: `${VIA} · balanceOf(address), totalSupply() and balances(0) or getReserves() @ head`,
+    via: `${VIA} · balanceOf(address), totalSupply(), balances(0) and getReserves() @ head`,
     ...atBlock(block),
   };
 }

@@ -47,7 +47,7 @@ const WANT = {
   loan: "LoanOpened.fpCollateral and LoanAdjusted.collChange",
   loanTotal: "LoanOpened.fpCollateral and LoanAdjusted.collChange",
   loanTotalStored: "LoanOpened.fpCollateral and LoanAdjusted.collChange",
-  lpTotal: "balanceOf(address), totalSupply() and balances(0) or getReserves() @ head",
+  lpTotal: "balanceOf(address), totalSupply(), balances(0) and getReserves() @ head",
   lpCurve: "balanceOf(address), totalSupply() and balances(0) @ head",
   lpPolar: "balanceOf(address), totalSupply() and getReserves() @ head",
   lpWeth: "balanceOf(address), totalSupply() and getReserves() @ head",
