@@ -17,6 +17,9 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
+// The spoke-positions route reads its upstream at load.
+process.env.RAILS_API_URL = "https://box.example";
+
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const esbuild = createRequire(createRequire(import.meta.url).resolve("tsx"))("esbuild");
 mkdirSync(join(ROOT, "node_modules/.cache"), { recursive: true });
@@ -36,6 +39,9 @@ try {
         'export { namesIdentity as aaveV4NamesIdentity } from "@/lib/aave-v4/search";',
         'export { fetchAaveV4BasePage, countAaveV4Base, aaveV4BaseSearchParams } from "@/lib/aave-v4-base/list-fetch";',
         'export { buildAaveV4SpokePositionsQuery } from "@/lib/api/fetch-aave-v4-spoke-positions";',
+        'export { parseTroveSearch } from "@/lib/liquity-v2/search";',
+        'export { parseAaveV4Search } from "@/lib/aave-v4/search";',
+        'export { GET as aaveV4SpokePositionsGET } from "@/app/api/aave-v4/spoke-positions/route";',
       ].join("\n"),
       resolveDir: ROOT,
       loader: "ts",
@@ -49,6 +55,14 @@ try {
     packages: "external",
     loader: { ".yaml": "text" },
     plugins: [
+      {
+        // The route reaches server-only modules; its guard has no meaning here.
+        name: "server-only",
+        setup: (b) => {
+          b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "empty" }));
+          b.onLoad({ filter: /.*/, namespace: "empty" }, () => ({ contents: "" }));
+        },
+      },
       {
         name: "next-subpaths",
         setup: (b) => b.onResolve({ filter: /^next\/[a-z-]+$/ }, (a) => ({ path: `${a.path}.js`, external: true })),
@@ -252,4 +266,55 @@ test("906 Aave V4: a .eth search still names a holder for the resting view", () 
   assert.equal(m.aaveV4NamesIdentity("rune.eth"), true);
   assert.equal(m.aaveV4NamesIdentity(RUNE), true);
   assert.equal(m.aaveV4NamesIdentity("weth"), false);
+});
+
+for (const L of LISTINGS) {
+  test(`906 ${L.name}: a bare .eth names no holder, so it lists nothing and asks nothing`, async () => {
+    const s = stubFetch();
+    try {
+      for (const q of [".eth", " .ETH "]) {
+        const f = { ...m[L.defaults], q };
+        assert.deepEqual(await m[L.page](f, 1), { data: [], total: 0 }, q);
+        assert.equal(await m[L.count](f), 0, q);
+      }
+      assert.equal(s.asked.length, 0);
+    } finally {
+      s.restore();
+    }
+  });
+}
+
+test("906: a bare .eth parses as no ENS name on both families, so ownerEns is never set", async () => {
+  assert.deepEqual(m.parseTroveSearch(".eth"), {});
+  assert.deepEqual(m.parseAaveV4Search(".eth"), {});
+  assert.deepEqual(m.parseTroveSearch("rune.eth"), { ownerEns: "rune.eth" });
+  assert.equal(m.aaveV4NamesIdentity(".eth"), false);
+  const s = stubFetch();
+  try {
+    const f = { ...m.AAVE_V4_LIST_DEFAULTS, q: ".eth" };
+    const hop = { baseUrl: "https://dev.example", headers: {} };
+    assert.equal(await m.aaveV4SearchParams(f, 1, hop), null);
+    assert.equal(await m.aaveV4BaseSearchParams(f, 1, hop), null);
+    assert.equal(s.asked.length, 0);
+  } finally {
+    s.restore();
+  }
+});
+
+test("906 Aave V4 route: ?ownerEns=x with no wallet forwards neither upstream", async () => {
+  const s = stubFetch();
+  try {
+    const url = new URL("http://localhost/api/aave-v4/spoke-positions?ownerEns=rune.eth&hasDebt=true");
+    const res = await m.aaveV4SpokePositionsGET({ nextUrl: url, headers: new Headers() });
+    assert.equal(res.status, 200);
+    assert.equal(s.asked.length, 1);
+    const [up] = s.asked;
+    assert.equal(up.origin, "https://box.example");
+    assert.equal(up.pathname, "/api/aave-v4/spoke-positions");
+    assert.equal(up.searchParams.get("ownerEns"), null);
+    assert.equal(up.searchParams.get("wallet"), null);
+    assert.equal(up.searchParams.get("hasDebt"), "true");
+  } finally {
+    s.restore();
+  }
 });

@@ -4,13 +4,15 @@
 // no address lists nothing, and a lookup that did not answer rejects
 // (EnsLookupFailed), so the listing says so and no stored reverse name stands in
 // for it (lib/shared/ens-owner-search.ts `ownerSearchFetch`). Any other query
-// maps onto the fetch params as before.
+// maps onto the fetch params as before. A bare ".eth" names no holder and
+// answers an empty page without asking the index (`namesNoHolder`).
 
 import {
   fetchAaveV4SpokePositions,
   type AaveV4SpokePositionRow,
   type FetchAaveV4SpokePositionsParams,
 } from "@/lib/api/fetch-aave-v4-spoke-positions";
+import { namesNoHolder } from "@/lib/aave-v4/search";
 import { ownerSearchFetch, ownerSearchParams, type ListingHop } from "@/lib/shared/ens-owner-search";
 import { aaveV4FiltersToFetchParams, type AaveV4ListFilters } from "./list-filter-dimensions";
 
@@ -22,10 +24,11 @@ const { fetchPage, count } = ownerSearchFetch({
 });
 
 /** One page of the listing, read through this deployment's proxy. */
-export const fetchAaveV4Page = fetchPage;
+export const fetchAaveV4Page: typeof fetchPage = (filters, ...hop) =>
+  namesNoHolder(filters.q) ? Promise.resolve({ data: [], total: 0 }) : fetchPage(filters, ...hop);
 
 /** A selection's total, one row asked (the editors' "Show N"). */
-export const countAaveV4 = count;
+export const countAaveV4: typeof count = (filters) => (namesNoHolder(filters.q) ? Promise.resolve(0) : count(filters));
 
 /** The server render's fetch params, with an ENS search resolved through the
  *  render's hop; null where the name resolves to no address. The page reads the
@@ -35,5 +38,6 @@ export function aaveV4SearchParams(
   page: number,
   hop: ListingHop,
 ): Promise<FetchAaveV4SpokePositionsParams | null> {
+  if (namesNoHolder(filters.q)) return Promise.resolve(null);
   return ownerSearchParams(filters, "wallet", (f) => aaveV4FiltersToFetchParams(f, page), hop);
 }

@@ -5,6 +5,8 @@
 // /api/troves fetch params. It used to live in list-filter-dimensions.tsx, which
 // imports visibility — hence the move.
 
+import { parseListingSearch } from "../shared/listing-search";
+
 /** The tri-modal identity search: a trove ID (all digits), an owner address
  *  (0x…40), or an ENS name (….eth). Anything else applies no identity filter
  *  (the backend returns the full set), matching the old search behaviour. */
@@ -17,7 +19,7 @@ export function parseTroveSearch(q: string): {
   if (!v) return {};
   if (/^\d+$/.test(v)) return { troveId: v };
   if (/^0x[a-fA-F0-9]{40}$/.test(v)) return { ownerAddress: v };
-  if (v.toLowerCase().endsWith(".eth")) return { ownerEns: v };
+  if (parseListingSearch(v, false).kind === "ens") return { ownerEns: v };
   return {};
 }
 
