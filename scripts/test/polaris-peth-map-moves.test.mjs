@@ -351,7 +351,7 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
   );
   assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /, summed over 1 transaction\.$/);
   for (const e of Object.values(f.edges)) {
-    assert.match(e.receipt.via, / · all transactions$/);
+    assert.match(e.receipt.via, / · moves$/);
     assert.equal(e.receipt.formula, "Σ amount over this arrow's transactions");
     assert.deepEqual(e.receipt.source, { block: "12000009" });
     assert.equal(e.receipt.rows, e.rowCount);
@@ -597,6 +597,18 @@ test("moves that are not well formed are not read: the fill sums the rows read",
     "raw a number": withLeg(1),
     'block_number "0x10"': withBlock("0x10"),
     "block_number missing": withBlock(undefined),
+    "block_number a number": withBlock(12229120),
+    'dir "sideways"': {
+      ...good,
+      groups: good.groups.map((g, i) => (i === 0 ? { ...g, legs: g.legs.map((l) => ({ ...l, dir: "sideways" })) } : g)),
+    },
+    "dir missing": {
+      ...good,
+      groups: good.groups.map((g, i) => (i === 0 ? { ...g, legs: g.legs.map(({ dir, ...l }) => l) } : g)),
+    },
+    "block a number": { ...good, block: 12229120 },
+    'block "0x10"': { ...good, block: "0x10" },
+    "block missing": { groups: good.groups },
     "no legs": { ...good, groups: [{ ...good.groups[0], legs: undefined }] },
     "rows not an integer": { ...good, groups: [{ ...good.groups[0], rows: "3" }] },
     "a null group": { ...good, groups: [null] },
@@ -606,6 +618,11 @@ test("moves that are not well formed are not read: the fill sums the rows read",
     assert.deepEqual(buildPethMapFill({ ...part, moves }, CTX), perRow, name);
   }
   assert.equal(parseMoves(good), good);
+  assert.equal(parseMoves({ ...good, block: null }) != null, true, "a null block passes");
+  // The server's moves pass: their blocks and block numbers are strings.
+  for (const m of Object.values(fx("moves-server-3acfdacb")).filter((x) => typeof x === "object"))
+    assert.notEqual(parseMoves(m), null);
+  assert.notEqual(parseMoves(fx("moves-3acfdacb").moves), null);
   assert.equal(parseMoves(null), null);
   assert.equal(buildPethMapFill({ ...part, moves: good }, CTX).totals, "ledger");
 });

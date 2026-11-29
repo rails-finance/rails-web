@@ -480,7 +480,7 @@ function ledgerReceipt(name: string, n: number, what: string, block: string | nu
     summary: `${name} — the amounts ${what}, summed over ${all}.`,
     kind: "chain-derived",
     pclass: "indexed",
-    via: `${VIA} · all transactions`,
+    via: `${VIA} · moves`,
     formula: "Σ amount over this arrow's transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
@@ -540,20 +540,23 @@ const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n ===
 
 const DIGITS = /^\d+$/;
 
-/** The answer's moves where every part the fill reads is well formed: an
- *  array of groups, each with an integer `rows`, an array of kinds, a first
- *  and last whose block numbers are decimal integers, and legs whose `raw` is
- *  a decimal integer string. Anything else gives null, and the fill reads the
+/** The answer's moves where every part the fill reads is well formed: a
+ *  `block` null or a decimal integer string, an array of groups, each with an
+ *  integer `rows`, an array of kinds, a first and last whose block numbers
+ *  are decimal integer strings, and legs whose `dir` is "in" or "out" and
+ *  whose `raw` is a decimal integer string. Anything else gives null, and the fill reads the
  *  rows instead. */
 export function parseMoves(m: unknown): PethMoves | null {
   if (m == null || typeof m !== "object") return null;
-  const { groups } = m as { groups?: unknown };
+  const { groups, block } = m as { groups?: unknown; block?: unknown };
   if (!Array.isArray(groups)) return null;
+  if (block !== null && !(typeof block === "string" && DIGITS.test(block))) return null;
+  const digits = (x: unknown) => typeof x === "string" && DIGITS.test(x);
   const end = (e: unknown) =>
     e != null &&
     typeof e === "object" &&
     typeof (e as PethMoveEnd).tx_hash === "string" &&
-    DIGITS.test(String((e as PethMoveEnd).block_number));
+    digits((e as PethMoveEnd).block_number);
   for (const g of groups as PethMoveGroup[]) {
     if (g == null || typeof g !== "object") return null;
     if (!Number.isInteger(g.rows) || g.rows < 0 || !Array.isArray(g.kinds) || !Array.isArray(g.legs)) return null;
@@ -562,8 +565,8 @@ export function parseMoves(m: unknown): PethMoves | null {
       if (
         l == null ||
         typeof l !== "object" ||
-        typeof l.raw !== "string" ||
-        !DIGITS.test(l.raw) ||
+        !digits(l.raw) ||
+        (l.dir !== "in" && l.dir !== "out") ||
         typeof l.kind !== "string" ||
         typeof l.token !== "string"
       )
@@ -581,7 +584,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   const rows = ok ? (d.rows ?? []) : [];
   const ledgerBlock = pethMapLedgerBlock(d);
   const headBlock = d.head?.block ?? null;
-  // A shape-2 answer's move groups, where it sends them whole: the whole
+  // A shape-2 answer's move groups, where they pass `parseMoves`: the whole
   // ledger's amounts and counts.
   const moves = known && d.shape === 2 ? parseMoves(d.moves) : null;
   const sums = new Map<string, { s: Sums; rows: number }>();
