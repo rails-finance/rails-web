@@ -1,0 +1,68 @@
+{
+  "_capture": {
+    "url": "/api/at-block/aave-v3/position?market=spark&wallet=0x79afe1676d49833ebe34302ac4a9f399454f17aa",
+    "at": "2026-11-29T23:27:20.000Z",
+    "shaped": false
+  },
+  "wallet": "0x79afe1676d49833ebe34302ac4a9f399454f17aa",
+  "pool": "0xc13e21b648a5ee794902342038ff3adab66be987",
+  "market": "spark",
+  "blockNumber": 26524196,
+  "healthFactor": 0.746929012345679,
+  "avgLiquidationThreshold": 0.82,
+  "ltv": 0.81,
+  "totalCollateralUsd": 0.00059025,
+  "totalDebtUsd": 0.000648,
+  "availableBorrowsUsd": 0,
+  "supplyAssetCount": 1,
+  "debtAssetCount": 1,
+  "emode": {
+    "id": 0,
+    "label": null,
+    "ltv": null,
+    "lt": null
+  },
+  "chainStale": false,
+  "reserves": [
+    {
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "supplyBalanceRaw": "0",
+      "debtBalanceRaw": "648",
+      "isCollateral": false,
+      "hasBorrow": true,
+      "lt": null,
+      "ltv": 0,
+      "inEmode": false,
+      "supplyApr": 0.04347578921461867,
+      "borrowApr": 0.04927898143446762,
+      "reserveFactor": 0.1,
+      "utilization": 0.9803497531585539,
+      "liquidationBonusBps": 0,
+      "active": true,
+      "paused": false,
+      "ltZero": true
+    },
+    {
+      "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+      "supplyBalanceRaw": "1",
+      "debtBalanceRaw": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "lt": 0.82,
+      "ltv": 0.81,
+      "inEmode": false,
+      "supplyApr": 0.0006114143337370926,
+      "borrowApr": 0.0030908492303317017,
+      "reserveFactor": 0.2,
+      "utilization": 0.24726875311493868,
+      "liquidationBonusBps": 10800,
+      "active": true,
+      "paused": false
+    }
+  ],
+  "head": {
+    "blockTime": 1795994831,
+    "readAt": "2026-11-29T23:27:13.733Z",
+    "provider": "mainnet.gateway.tenderly.co"
+  }
+}

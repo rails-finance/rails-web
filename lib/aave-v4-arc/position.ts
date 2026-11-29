@@ -47,6 +47,8 @@ export interface ArcReserveFigures {
   supplyInterest: ArcInterest | null;
   debtInterest: ArcInterest | null;
   paused: boolean;
+  /** The read carried the paused flag (null on the wire where it failed). */
+  pausedRead: boolean;
   frozen: boolean;
 }
 
@@ -54,6 +56,9 @@ export interface ArcPositionFigures {
   spoke: string;
   wallet: string;
   healthFactor: number | null;
+  /** The spoke's target health factor for a liquidation (getLiquidationConfig,
+   *  1e18-scaled on the wire); null where unread. */
+  targetHealthFactor: number | null;
   /** Fraction of the drawn debt (riskPremium bps ÷ 10,000). */
   riskPremium: number;
   reserves: ArcReserveFigures[];
@@ -96,6 +101,14 @@ export function interestOf(
   return { state: "ok", amount, usd: price == null ? null : amount * price };
 }
 
+/** The spoke's target health factor, a WAD on the wire; null where unread or
+ *  outside what a target can be (above 1). */
+function targetOf(wad: string | null | undefined): number | null {
+  if (wad == null) return null;
+  const t = Number(wad) / 1e18;
+  return Number.isFinite(t) && t > 1 && t < 10 ? t : null;
+}
+
 export function arcPosition(r: ArcPositionRead): ArcPositionFigures {
   const pd = r.spoke.priceDecimals;
   const reserves: ArcReserveFigures[] = r.reserves.map((x) => {
@@ -119,6 +132,7 @@ export function arcPosition(r: ArcPositionRead): ArcPositionFigures {
       supplyInterest: supplied > 0 ? interestOf("supply", x, price) : null,
       debtInterest: debt > 0 ? interestOf("debt", x, price) : null,
       paused: Boolean(x.paused),
+      pausedRead: x.paused != null,
       frozen: Boolean(x.frozen),
     };
   });
@@ -131,6 +145,7 @@ export function arcPosition(r: ArcPositionRead): ArcPositionFigures {
     spoke: r.spoke.name,
     wallet: r.wallet,
     healthFactor: borrowed.length === 0 || !Number.isFinite(hf) || hf > HF_NONE ? null : hf,
+    targetHealthFactor: targetOf(r.spoke.liquidationConfig?.targetHealthFactor),
     riskPremium: Number(r.account.riskPremium) / 10_000,
     reserves,
     supplied,

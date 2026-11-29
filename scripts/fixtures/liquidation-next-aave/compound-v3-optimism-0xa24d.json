@@ -1,0 +1,95 @@
+{
+  "_capture": {
+    "url": "/api/at-block/compound-v3-optimism/position?wallet=0xa24dbaef7b10866d9f195ca829395676f8da6c10",
+    "at": "2026-11-11 (the read kept in scripts/test/compound-v3-optimism.test.mjs, ui-jobs 578)",
+    "shaped": false,
+    "note": "A real answer, reused for ui-jobs 908 phase B; the test sets isLiquidatable to reach the past-line words."
+  },
+  "chainId": 10,
+  "head": {
+    "block": 159399872,
+    "time": 1794398521
+  },
+  "then": {
+    "block": 158082212,
+    "time": 1791763201
+  },
+  "provider": "optimism.gateway.tenderly.co",
+  "wallet": "0xa24dbaef7b10866d9f195ca829395676f8da6c10",
+  "account": {
+    "key": "usdc",
+    "label": "cUSDCv3",
+    "comet": "0x2e44e174f7d53f0212823acc11c01a11d58c5bcb",
+    "baseSymbol": "USDC",
+    "baseToken": "0x0b2c639c533813f4aa9d7837caf62653d097ff85",
+    "baseDecimals": 6,
+    "quoteUnit": "USD",
+    "baseFeed": "0x16a9fa2fda030272ce99b29cf780dfa30361e0f3",
+    "basePrice": "99971629",
+    "supply": "0",
+    "borrow": "11935324547",
+    "principal": "-10276737766",
+    "isBorrowCollateralized": true,
+    "isLiquidatable": false,
+    "collateral": [
+      {
+        "asset": "0x4200000000000000000000000000000000000042",
+        "symbol": "OP",
+        "scale": "1000000000000000000",
+        "priceFeed": "0x0d276fc14719f9292d5c1ea2198673d1f4269246",
+        "price": "10028266",
+        "balance": "182923520114486955283",
+        "borrowCollateralFactor": "650000000000000000",
+        "liquidateCollateralFactor": "700000000000000000",
+        "liquidationFactor": "800000000000000000"
+      },
+      {
+        "asset": "0x4200000000000000000000000000000000000006",
+        "symbol": "WETH",
+        "scale": "1000000000000000000",
+        "priceFeed": "0x13e3ee699d1909e989722e753853ae30b17e08c5",
+        "price": "205408000000",
+        "balance": "4889000000000000000",
+        "borrowCollateralFactor": "830000000000000000",
+        "liquidateCollateralFactor": "880000000000000000",
+        "liquidationFactor": "930000000000000000"
+      },
+      {
+        "asset": "0x68f180fcce6836688e9084f035309e29bf0a2095",
+        "symbol": "WBTC",
+        "scale": "100000000",
+        "priceFeed": "0x718a5788b89454aae3a028ae9c111a29be6c2a6f",
+        "price": "7376276044524",
+        "balance": "4971875",
+        "borrowCollateralFactor": "800000000000000000",
+        "liquidateCollateralFactor": "850000000000000000",
+        "liquidationFactor": "900000000000000000"
+      },
+      {
+        "asset": "0x1f32b1c2345538c0c6f582fcb022739c4a194ebb",
+        "symbol": "wstETH",
+        "scale": "1000000000000000000",
+        "priceFeed": "0x5d173813b4505701e79e654b36a95e6c1fad4448",
+        "price": "256533858831",
+        "balance": "5953742847870199097",
+        "borrowCollateralFactor": "800000000000000000",
+        "liquidateCollateralFactor": "850000000000000000",
+        "liquidationFactor": "900000000000000000"
+      }
+    ]
+  },
+  "ethUsd": null,
+  "utilization": "925268683790786352",
+  "supplyRate": "3767651224",
+  "borrowRate": "4313036678",
+  "rewards": {
+    "contract": "0x443ea0340cb75a160f31a440722dec7b5bc3c2e9",
+    "token": "0x7e7d4467112689329f7e06571ed0e8cbad4910ee",
+    "owed": "5181455000000000000"
+  },
+  "past": {
+    "principal": "-10276737766",
+    "supply": "0",
+    "borrow": "11853742710"
+  }
+}

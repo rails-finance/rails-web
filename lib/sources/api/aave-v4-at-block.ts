@@ -49,6 +49,8 @@ interface SpokePositionReads {
     isCollateral: boolean;
     hasBorrow: boolean;
     collateralFactor: string;
+    /** At the position's key (rails-server ab11df92). */
+    maxLiquidationBonusBps?: number;
   }[];
 }
 
@@ -82,6 +84,7 @@ export async function serverAaveV4SpokePositionAt(
       isCollateral: r.isCollateral,
       hasBorrowFlag: r.hasBorrow,
       collateralFactor: BigInt(r.collateralFactor),
+      ...(typeof r.maxLiquidationBonusBps === "number" ? { maxLiquidationBonusBps: r.maxLiquidationBonusBps } : {}),
     })),
   );
 }
