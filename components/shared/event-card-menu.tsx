@@ -7,8 +7,8 @@
 // row's type of event, the Type filter's untick; a closed group's
 // row holds Show {n} grouped events. A row tied to a map (the Polaris pETH
 // account's, ui-jobs 887) carries Show on the map after Open event page. On
-// the event page it stands at the card's top right: View in timeline (`timelineHref`), Copy transaction hash, then
-// the page's rows (`pageRows`: copy link, the explorer, the Markdown and Copy
+// the event page it stands at the card's top right: View in timeline
+// (`timelineHref`), Copy transaction hash, then the page's rows (`pageRows`: copy link, the explorer, the Markdown and Copy
 // for LLM; `components/shared/event-page-aside.tsx`, which reuses
 // `useMenuCopied` and `eventMarkdownHref` from here). The explorer link is the
 // row's hash under Display's Transaction hashes (ui-jobs 294).
@@ -28,8 +28,8 @@ const WORDS = {
   view_page_hint: "Open this event's page",
   hide_type_hint: "Tick it in the Type filter to bring them back",
   map: "Show on the map",
-  map_hint: "Trace the arrows this event used",
-  map_on_hint: "Choose again to clear the map",
+  map_hint: "Trace this event's arrows on the map",
+  map_on_hint: "Shown on the map. Choose to clear it",
 };
 
 /** The clipboard write for a text that arrives later (a fetch): a
@@ -80,12 +80,12 @@ export const EventTypeHideContext = createContext<{ title: ReactNode; subtitle: 
 /** A timeline row tied to a map (the Polaris pETH account page's, ui-jobs
  *  887): its ⋮'s "Show on the map", checked while the row is the map's
  *  selection. `kind` is the row's kind, said after the title to a screen
- *  reader; `toggle` selects the row on the map, or clears it when it is the
- *  selection. With no provider the row is left out. */
+ *  reader; `toggle` selects the row, or clears the selection when it is the
+ *  row. With no provider the row is left out. */
 export const EventRowMapContext = createContext<{ kind: string; checked: boolean; toggle: () => void } | null>(null);
 
 /** The ⋮'s Show on the map row: a switch row (`menuitemcheckbox`) named
- *  "Show on the map: <kind>", the kind in visually hidden text. `close` is
+ *  "Show on the map: <kind>", the kind in sr-only text. `close` is
  *  the menu's close to its trigger, so a keyboard reader can reopen the menu
  *  and clear the map. */
 export function EventRowMapItem({
@@ -129,13 +129,7 @@ export function hideTypeWords(label: string, suffix?: ReactNode): { title: React
   };
 }
 
-export function EventCardMenu({
-  shareHref,
-  groupShow,
-  txHash,
-  timelineHref,
-  pageRows,
-}: {
+type EventCardMenuProps = {
   /** A closed group's row: its one item, "Show 48 grouped events", the only
    *  way to open the group (ui-jobs 250, third revision). */
   groupShow?: { title: string; subtitle: string; show: () => void };
@@ -148,7 +142,27 @@ export function EventCardMenu({
   timelineHref?: string;
   /** The event page's rows, under Copy transaction hash. */
   pageRows?: (close: () => void) => ReactNode;
-}) {
+};
+
+export function EventCardMenu(props: EventCardMenuProps) {
+  return (
+    <ToolsMenu variant="event" label={WORDS.menu} heading={WORDS.heading}>
+      {(close, closeToTrigger) => <EventCardMenuRows {...props} close={close} closeToTrigger={closeToTrigger} />}
+    </ToolsMenu>
+  );
+}
+
+/** The ⋮'s rows, drawn while the menu is open; `close` shuts the menu and
+ *  `closeToTrigger` shuts it with focus back on the ⋮. */
+export function EventCardMenuRows({
+  shareHref,
+  groupShow,
+  txHash,
+  timelineHref,
+  pageRows,
+  close,
+  closeToTrigger,
+}: EventCardMenuProps & { close: () => void; closeToTrigger: () => void }) {
   const pathname = usePathname();
   const group = useContext(GroupHideContext);
   const hideType = useContext(EventTypeHideContext);
@@ -174,77 +188,71 @@ export function EventCardMenu({
       />
     );
 
-  return (
-    <ToolsMenu variant="event" label={WORDS.menu} heading={WORDS.heading}>
-      {(close, closeToTrigger) =>
-        groupShow ? (
-          <>
-            <ToolsMenuItem
-              item="show-group"
-              expanded={false}
-              icon={<ChevronDown size={16} />}
-              title={groupShow.title}
-              subtitle={groupShow.subtitle}
-              onClick={() => {
-                close();
-                groupShow.show();
-              }}
-            />
-            {hideTypeRow(close)}
-          </>
-        ) : (
-          <>
-            {timeline && (
-              <ToolsMenuItem
-                item="view-timeline"
-                icon={<ArrowUpRight size={16} />}
-                title={W.in_timeline}
-                subtitle={W.in_timeline_hint}
-                href={timeline}
-                internal
-                onClick={close}
-              />
-            )}
-            {shareHref && !onEventPage && (
-              <ToolsMenuItem
-                item="view-page"
-                icon={<ArrowUpRight size={16} />}
-                title={WORDS.view_page}
-                subtitle={WORDS.view_page_hint}
-                href={shareHref}
-                internal
-                onClick={close}
-              />
-            )}
-            {map && <EventRowMapItem map={map} close={closeToTrigger} />}
-            {txHash && (
-              <ToolsMenuItem
-                item="copy-hash"
-                icon={copied === "hash" ? <Check size={16} /> : <Copy size={16} />}
-                title={W.copy_hash}
-                subtitle={copied === "hash" ? W.copied : W.copy_hash_hint}
-                copied={copied === "hash"}
-                onClick={() => copy("hash", txHash)}
-              />
-            )}
-            {group && (
-              <ToolsMenuItem
-                item="hide-group"
-                expanded
-                icon={<ChevronUp size={16} />}
-                title={group.title}
-                subtitle={group.subtitle}
-                onClick={() => {
-                  close();
-                  group.hide();
-                }}
-              />
-            )}
-            {hideTypeRow(close)}
-            {pageRows?.(close)}
-          </>
-        )
-      }
-    </ToolsMenu>
+  return groupShow ? (
+    <>
+      <ToolsMenuItem
+        item="show-group"
+        expanded={false}
+        icon={<ChevronDown size={16} />}
+        title={groupShow.title}
+        subtitle={groupShow.subtitle}
+        onClick={() => {
+          close();
+          groupShow.show();
+        }}
+      />
+      {hideTypeRow(close)}
+    </>
+  ) : (
+    <>
+      {timeline && (
+        <ToolsMenuItem
+          item="view-timeline"
+          icon={<ArrowUpRight size={16} />}
+          title={W.in_timeline}
+          subtitle={W.in_timeline_hint}
+          href={timeline}
+          internal
+          onClick={close}
+        />
+      )}
+      {shareHref && !onEventPage && (
+        <ToolsMenuItem
+          item="view-page"
+          icon={<ArrowUpRight size={16} />}
+          title={WORDS.view_page}
+          subtitle={WORDS.view_page_hint}
+          href={shareHref}
+          internal
+          onClick={close}
+        />
+      )}
+      {map && <EventRowMapItem map={map} close={closeToTrigger} />}
+      {txHash && (
+        <ToolsMenuItem
+          item="copy-hash"
+          icon={copied === "hash" ? <Check size={16} /> : <Copy size={16} />}
+          title={W.copy_hash}
+          subtitle={copied === "hash" ? W.copied : W.copy_hash_hint}
+          copied={copied === "hash"}
+          onClick={() => copy("hash", txHash)}
+        />
+      )}
+      {group && (
+        <ToolsMenuItem
+          item="hide-group"
+          expanded
+          icon={<ChevronUp size={16} />}
+          title={group.title}
+          subtitle={group.subtitle}
+          onClick={() => {
+            close();
+            group.hide();
+          }}
+        />
+      )}
+      {hideTypeRow(close)}
+      {pageRows?.(close)}
+    </>
   );
 }

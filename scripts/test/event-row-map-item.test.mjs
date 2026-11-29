@@ -22,7 +22,7 @@ const R = JSON.parse(
     { cwd: REPO, encoding: "utf8" },
   ),
 );
-const text = (html) => html.replace(/<[^>]+>/g, "");
+const text = (html) => html.replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'");
 
 test("the row is a menuitemcheckbox named Show on the map: <kind>", () => {
   for (const [html, checked] of [
@@ -34,12 +34,26 @@ test("the row is a menuitemcheckbox named Show on the map: <kind>", () => {
     assert.match(html, /data-menu-item="show-on-map"/);
     assert.match(html, /Show on the map<span class="sr-only">: Zap buy<\/span>/);
   }
-  assert.equal(text(R.off), "Show on the map: Zap buyTrace the arrows this event used");
-  assert.equal(text(R.on), "Show on the map: Zap buyChoose again to clear the map");
+  assert.equal(text(R.off), "Show on the map: Zap buyTrace this event's arrows on the map");
+  assert.equal(text(R.on), "Show on the map: Zap buyShown on the map. Choose to clear it");
 });
 
 test("choosing the row closes the menu and toggles once", () => {
   assert.deepEqual(R.calls, { close: 1, toggle: 1 });
+});
+
+test("the ⋮'s rows draw it right after Open event page only under a provider", () => {
+  const items = (html) => [...html.matchAll(/data-menu-item="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(!items(R.bare).includes("show-on-map"), "absent with no provider");
+  const mapped = items(R.mapped);
+  const at = mapped.indexOf("view-page");
+  assert.ok(at >= 0, "Open event page drawn");
+  assert.equal(mapped[at + 1], "show-on-map", "right after Open event page");
+  assert.deepEqual(
+    mapped.filter((i) => i !== "show-on-map"),
+    items(R.bare),
+    "the other rows unchanged",
+  );
 });
 
 test("the ⋮ draws the row after Open event page, closing to its trigger", () => {
@@ -52,7 +66,8 @@ test("the ⋮ draws the row after Open event page, closing to its trigger", () =
   // it, so the wiring is read): the menu passes its close-to-trigger, which
   // focuses the trigger, and only this row takes it.
   assert.match(menu.slice(row, menu.indexOf("/>", row)), /close=\{closeToTrigger\}/);
-  assert.equal(menu.split("closeToTrigger").length, 3, "the render prop and this row");
+  assert.equal(menu.split("close={closeToTrigger}").length, 2, "only this row closes to the trigger");
+  assert.ok(!menu.includes("closeToTrigger()"), "no other row calls it");
   const tools = readFileSync(path.join(REPO, "components/shared/tools-menu.tsx"), "utf8");
   assert.match(tools, /children\?\.\(close, closeToTrigger\)/);
   const toTrigger = tools.slice(
