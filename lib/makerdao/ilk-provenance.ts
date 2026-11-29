@@ -1,6 +1,6 @@
 // The receipts the ilk page (/ethereum/makerdao/ilks/<ilk>, ui-jobs 893) adds
-// to the system lane's: a vault's share of its ilk's debt. The head's figures
-// reuse system-provenance.ts, read through the same loader.
+// to the system lane's: the ilk's ceiling figure, and a vault's share of the
+// ilk's debt. The head's other figures reuse system-provenance.ts.
 
 import type { Provenance } from "@/components/shared/provenance";
 import { MAKER_ADDRESSES } from "./asset-catalog";
@@ -8,7 +8,19 @@ import { MAKER_ADDRESSES } from "./asset-catalog";
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const n = (v: number) => v.toLocaleString("en-US");
 
-/** One vault's share of the ilk's debt at the block the ilk was read at. */
+/** The ilk's `line`, the ceiling figure. `ceilingProv` explains what sets it. */
+export function ilkLineProv(ilk: string, debtSymbol: string): Provenance {
+  return {
+    kind: "chain",
+    pclass: "state",
+    summary: `${ilk}'s ceiling. The most ${debtSymbol} the collateral type's vaults may owe now, as the Vat stores it.`,
+    contract: VAT,
+    via: "Vat.ilks(ilk).line @ head · rad ÷10^45",
+    verify: { kind: "recompute", text: `To check: ask any node for Vat.ilks("${ilk}") and divide line by 10^45.` },
+  };
+}
+
+/** One vault's share of the ilk's debt: its art from the index, Art from the head. */
 export function ilkVaultShareProv(c: {
   ilk: string;
   block: number;
@@ -22,10 +34,10 @@ export function ilkVaultShareProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The vault's share of ${c.ilk}'s debt. The vault's debt is its art × the ilk's rate and the ilk's is Art × the same rate, both at block ${n(c.block)}, so the share is art ÷ Art. The vault's art is the index's record of its last event; Art is the Vat's at that block.`,
+    summary: `The vault's debt over the collateral type's debt. Both carry the same rate, so the share is art ÷ Art. The vault's art is the index's record as of its last event; Art is the Vat's at block ${n(c.block)}.`,
     contract: VAT,
     source: { block: c.block },
-    via: `Vat.ilks(ilk) @ block ${n(c.block)} · art from the index · art × rate ÷ (Art × rate)`,
+    via: `Vat.ilks(ilk) @ block ${n(c.block)} · art from the index at the vault's last event · art ÷ Art`,
     formula: "art × rate ÷ (Art × rate)",
     inputs: [
       {
@@ -33,10 +45,22 @@ export function ilkVaultShareProv(c: {
         value: c.artRaw,
         kind: "chain",
         pclass: "indexed",
-        note: "the vault's normalized debt, wad, from the index",
+        note: "the vault's normalized debt, wad, as of its last indexed event",
       },
-      { label: "Art", value: c.ilkArt, kind: "chain", pclass: "state", note: "the ilk's normalized debt, wad" },
-      { label: "rate", value: c.rate, kind: "chain", pclass: "state", note: "the ilk's fee accumulator, ray" },
+      {
+        label: "Art",
+        value: c.ilkArt,
+        kind: "chain",
+        pclass: "state",
+        note: "the collateral type's normalized debt, wad",
+      },
+      {
+        label: "rate",
+        value: c.rate,
+        kind: "chain",
+        pclass: "state",
+        note: "the collateral type's fee accumulator, ray",
+      },
     ],
     verify: {
       kind: "recompute",

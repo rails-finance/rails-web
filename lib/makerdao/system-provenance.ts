@@ -180,10 +180,10 @@ export const rosterProv = (listedCount: number, unlistedCount: number): Provenan
 });
 
 /** An ilk's debt — the Vat's §2 multiply. */
-export const ilkDebtProv = (ilk: string, artHuman: string, rateRay: string): Provenance => ({
+export const ilkDebtProv = (ilk: string, artHuman: string, rateRay: string, debtSymbol = "DAI"): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `The DAI ${ilk} owes. The Vat stores normalized debt (\`Art\`) and a fee accumulator (\`rate\`) separately; the debt is their product, which is how the Vat itself computes it. Both operands are live slots.`,
+  summary: `The ${debtSymbol} ${ilk} owes. The Vat stores normalized debt (\`Art\`) and a fee accumulator (\`rate\`) separately; the debt is their product, which is how the Vat itself computes it. Both operands are live slots.`,
   contract: VAT,
   via: `${SYSTEM_VIA} · Vat.ilks(ilk) @ head · Art × rate · rad ÷10^45`,
   formula: "Art × rate",
@@ -262,7 +262,19 @@ export const userVaultShareProv = (vaultIlkCount: number): Provenance => ({
  * different answer per state — and the autoline case is the one where the naive
  * reading (debt ÷ line) is worst.
  */
-export const ceilingProv = (ilk: string, state: "auto" | "fixed" | "closed" | "dormant"): Provenance => {
+/** stUSDS's source, where `_setLine` sets LSEV2-SKY-A's ceiling. */
+const STUSDS_SOURCE = "https://github.com/sky-ecosystem/stusds/blob/master/src/StUsds.sol";
+
+export const ceilingProv = (ilk: string, state: "auto" | "fixed" | "stusds" | "closed" | "dormant"): Provenance => {
+  if (state === "stusds")
+    return {
+      kind: "chain",
+      pclass: "state",
+      summary: `${ilk}'s ceiling is set by stUSDS. On every deposit, withdrawal and drip, stUSDS sets the ilk's \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
+      contract: VAT,
+      via: `${SYSTEM_VIA} · Vat.ilks(ilk).line @ head · set by StUsds._setLine`,
+      verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds._setLine in sky-ecosystem/stusds on GitHub" },
+    };
   const summary = {
     auto: `What still can be drawn against ${ilk}. Governance doesn't set this ceiling directly — the DssAutoLine does, lifting \`line\` to stay a fixed \`gap\` above current debt, no more than once every \`ttl\` seconds, up to a hard \`maxLine\`. So \`line\` chases debt, and debt ÷ line would mostly restate the gap: the real limit is maxLine, which is why that is the figure shown.`,
     fixed: `What still can be drawn against ${ilk} — its \`line\`, a constant only a governance spell moves. Debt against it is a genuine measure here, unlike the autoline-managed ilks.`,

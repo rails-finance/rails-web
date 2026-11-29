@@ -22,7 +22,7 @@ import { makerCountLine } from "@/lib/makerdao/listing-visibility";
 import { MAKER_ITEMS_PER_PAGE, MAKER_SORT_OPTIONS, type MakerListFilters } from "@/lib/makerdao/list-filter-dimensions";
 import { makerIlkDimensions, MAKER_ILK_LIST_DEFAULTS } from "@/lib/makerdao/ilk-listing";
 import { ilkVaultShare, makerIlkHref, shareText } from "@/lib/makerdao/ilk-page";
-import { ilkVaultShareProv } from "@/lib/makerdao/ilk-provenance";
+import { ilkLineProv, ilkVaultShareProv } from "@/lib/makerdao/ilk-provenance";
 import { availableProv, ceilingProv, ilkDebtProv, systemFeeProv } from "@/lib/makerdao/system-provenance";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { serverReadAt, stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
@@ -31,33 +31,29 @@ import { protocolForHref } from "@/lib/shared/protocols";
 import { formatExact } from "@/lib/utils/format";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
-import type { MakerIlkRow } from "@/lib/sources/chain/makerdao-system";
-import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
+import type { MakerCeilingState } from "@/lib/sources/chain/makerdao-system";
+import type { MakerIlkHead } from "@/lib/sources/chain/makerdao-ilk";
+import { RevealTip } from "@/components/shared/reveal-tip";
 import type { Loadable, MarketModel } from "@/lib/shared/product/model";
 
 const ROOT = "/ethereum/makerdao";
 
-/** The ilk's figures at one head block, and the ilk's `Art` the shares divide by. */
-export interface MakerIlkHeadData {
-  row: MakerIlkRow;
-  block: number;
-  head?: PositionHeadStamp;
-  /** The ilk's normalized debt, wad decimal string (`Art × rate ÷ rate`). */
-  ilkArt: string | null;
-  debtSymbol: string;
-}
+/** The ilk at one head block (`Art` is what the shares divide by), and the
+ *  token its debt is in. */
+export type MakerIlkHeadData = MakerIlkHead & { debtSymbol: string };
 
 const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
 
-const CEILING_WORD: Record<MakerIlkRow["ceilingState"], string> = {
+const CEILING_WORD: Record<MakerCeilingState, string> = {
   auto: "set by the autoline",
   fixed: "fixed by governance",
+  stusds: "set by stUSDS",
   closed: "closed",
   dormant: "dormant",
 };
 
 function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketModel["head"] {
-  const r = d.row;
+  const r = d;
   const sym = d.debtSymbol;
   // line − debt in floats leaves dust where the line sits on the debt
   // (LSEV2-SKY-A: 3e-8); to the cent, that is nothing to draw.
@@ -80,7 +76,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
     {
       item: "vat",
       title: "The Vat on Etherscan",
-      subtitle: "The contract that holds every ilk's debt",
+      subtitle: "The contract that holds every collateral type's debt",
       href: explorerUrl(MAINNET_CHAIN_ID, "address", MAKER_ADDRESSES.VAT),
     },
   ];
@@ -99,7 +95,11 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
     title: r.ilk,
     subtitle: (
       <p className="mt-1 text-[13px] text-rb-500" data-maker-ilk-line="">
-        {r.collateralSymbol} locked against {sym} · ceiling {CEILING_WORD[r.ceilingState]} ·{" "}
+        {r.collateralSymbol} locked against {sym} · ceiling{" "}
+        <Prov info={stampHeadRead(ceilingProv(r.ilk, r.ceilingState), readBy)}>
+          <span data-maker-ceiling-state={r.ceilingState}>{CEILING_WORD[r.ceilingState]}</span>
+        </Prov>{" "}
+        ·{" "}
         <Link href={`${ROOT}/system`} prefetch={false} className={INLINE_LINK}>
           Every collateral type
         </Link>
@@ -109,10 +109,10 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
       {
         slot: "sizeIn",
         label: "Ceiling",
-        tip: `The most ${sym} the ilk may owe now: the Vat's line`,
+        tip: `The most ${sym} this collateral type may owe now: the Vat's line`,
         value: (
           <span data-vital="line">
-            <Prov info={stampHeadRead(ceilingProv(r.ilk, r.ceilingState), readBy)} value={formatExact(r.lineDai)}>
+            <Prov info={stampHeadRead(ilkLineProv(r.ilk, sym), readBy)} value={formatExact(r.lineDai)}>
               {amount(r.lineDai)}
             </Prov>
           </span>
@@ -121,11 +121,11 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
       {
         slot: "sizeOut",
         label: "Debt",
-        tip: `The ${sym} the ilk's vaults owe: Art × rate`,
+        tip: `The ${sym} its vaults owe: Art × rate`,
         value: (
           <span data-vital="debt">
             <Prov
-              info={stampHeadRead(ilkDebtProv(r.ilk, formatExact(r.art), r.rate), readBy)}
+              info={stampHeadRead(ilkDebtProv(r.ilk, formatExact(Number(r.artRaw) / 1e18), r.rate, sym), readBy)}
               value={formatExact(r.debtDai)}
             >
               {amount(r.debtDai)}
@@ -179,15 +179,15 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
       ) : undefined,
     readAt: {
       chainId: MAINNET_CHAIN_ID,
-      block: d.block,
+      block: d.blockNumber,
       readBy,
       receipt: (at) =>
         readStampProv({
           chainId: MAINNET_CHAIN_ID,
-          block: d.block,
+          block: d.blockNumber,
           at,
           readBy,
-          what: `Every figure on the ${r.ilk} page, the vaults' shares included,`,
+          what: `Every figure in the ${r.ilk} head`,
           contracts,
         }),
     },
@@ -195,11 +195,11 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
     explainer: {
       body: (
         <p className="text-sm text-rb-500">
-          Every {r.ilk} vault pays the same stability fee and is measured against the same ceiling. A vault&apos;s share
-          below is its debt over the ilk&apos;s debt at block {d.block.toLocaleString("en-US")}.
+          Every {r.ilk} vault pays the same stability fee and shares one ceiling. A vault&apos;s share is its debt over
+          the collateral type&apos;s total debt.
         </p>
       ),
-      label: "ilk explanation",
+      label: "collateral type explanation",
     },
     learnMore: null,
     anatomy: "M3.1",
@@ -207,7 +207,10 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
   };
 }
 
-/** One listing card with its share of the ilk's debt as a fourth headline. */
+const OVER_TIP =
+  "The index's record of this vault is older than the read of its collateral type, so no share is stated.";
+
+/** One listing card with its share of the collateral type's debt as a fourth headline. */
 function IlkVaultCard({ s, d }: { s: MakerVaultSummary; d: MakerIlkHeadData }) {
   const terms = useMakerIlkTerms(s.lse ? s.ilk : null);
   const v = viewFromSummary(s);
@@ -215,28 +218,36 @@ function IlkVaultCard({ s, d }: { s: MakerVaultSummary; d: MakerIlkHeadData }) {
     v: terms ? { ...v, priceCap: terms.priceCap, auction: terms.auction } : v,
     surface: "listing",
   });
-  const share = s.status === "open" ? ilkVaultShare(s.debt.artRaw, d.ilkArt) : null;
-  if (share == null || !d.ilkArt) return <PositionCard slots={slots} />;
+  const share = s.status === "open" ? ilkVaultShare(s.debt.artRaw, d.artRaw) : null;
+  if (share == null) return <PositionCard slots={slots} />;
   const head: PositionCardHead = {
     id: "ilk-share",
-    label: "Share of ilk debt",
+    label: "Share of debt",
     tier: "measure",
-    value: (
-      <span data-maker-ilk-share={share.toFixed(6)}>
-        <Prov
-          info={ilkVaultShareProv({
-            ilk: d.row.ilk,
-            block: d.block,
-            artRaw: s.debt.artRaw,
-            ilkArt: d.ilkArt,
-            rate: d.row.rate,
-          })}
-          value={formatExact(share * 100)}
-        >
-          {shareText(share)}
-        </Prov>
-      </span>
-    ),
+    // Over 100%: the vault's art (its last indexed event) and Art (the head) disagree.
+    value:
+      share > 1 ? (
+        <RevealTip tip={OVER_TIP} label={`Share of debt: ${OVER_TIP}`} focusable>
+          <span className="text-rb-500" data-maker-ilk-share="over">
+            —
+          </span>
+        </RevealTip>
+      ) : (
+        <span data-maker-ilk-share={share.toFixed(6)}>
+          <Prov
+            info={ilkVaultShareProv({
+              ilk: d.ilk,
+              block: d.blockNumber,
+              artRaw: s.debt.artRaw,
+              ilkArt: d.artRaw,
+              rate: d.rate,
+            })}
+            value={formatExact(share * 100)}
+          >
+            {shareText(share)}
+          </Prov>
+        </span>
+      ),
   };
   return <PositionCard slots={{ ...slots, heads: [...slots.heads, head] }} />;
 }
@@ -319,10 +330,10 @@ function VaultsSection({ ilk, children }: { ilk: string; children: ReactNode }) 
   );
 }
 
-const FAILED = "This collateral type could not be read at this block. This page reads the chain; try again shortly.";
+const FAILED = "This collateral type could not be read. Try again shortly.";
 
 export function MakerIlkPage({ ilk, d, listing }: { ilk: string; d: MakerIlkHeadData | null; listing: ReactNode }) {
-  const readBy = d ? serverReadAt(d.head, d.block) : undefined;
+  const readBy = d ? serverReadAt(d.head, d.blockNumber) : undefined;
   const market: Loadable<MarketModel> = d
     ? { state: "ok", data: { head: headOf(d, readBy) } }
     : { state: "error", message: FAILED };

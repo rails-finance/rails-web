@@ -1,10 +1,10 @@
 // The MakerDAO ilk page (lib/makerdao/ilk-page.ts, ui-jobs 893): the path's ilk
-// name, the ilk's Art out of the system read, and a vault's share of the ilk's
+// name and a vault's share of the ilk's
 // debt at one head block.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseIlkParam, makerIlkHref, ilkArtFromDebt, ilkVaultShare, shareText } from "../../lib/makerdao/ilk-page.ts";
+import { parseIlkParam, makerIlkHref, ilkVaultShare, shareText } from "../../lib/makerdao/ilk-page.ts";
 
 test("parseIlkParam takes an ilk name in the chain's capitals", () => {
   assert.equal(parseIlkParam("LSEV2-SKY-A"), "LSEV2-SKY-A");
@@ -30,15 +30,6 @@ test("parseIlkParam refuses what cannot be a bytes32 ilk name", () => {
 
 test("makerIlkHref is the ilk page's path", () => {
   assert.equal(makerIlkHref("LSEV2-SKY-A"), "/ethereum/makerdao/ilks/LSEV2-SKY-A");
-});
-
-test("ilkArtFromDebt divides Art × rate by rate exactly", () => {
-  const Art = BigInt("123456789012345678901234567");
-  const rate = BigInt("1043210987654321098765432109");
-  assert.equal(ilkArtFromDebt((Art * rate).toString(), rate.toString()), Art.toString());
-  assert.equal(ilkArtFromDebt("100", "0"), null);
-  assert.equal(ilkArtFromDebt("", "1"), null);
-  assert.equal(ilkArtFromDebt("1.5", "1"), null);
 });
 
 test("ilkVaultShare is art ÷ Art, the rate cancelling", () => {

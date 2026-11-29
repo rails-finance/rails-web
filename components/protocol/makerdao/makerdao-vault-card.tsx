@@ -262,7 +262,13 @@ export function makerVaultCardSlots({
   // names the vault and leaves the card's tag out, so the ilk stands here.
   const identity = detail ? (
     <span className="flex items-center gap-2 text-xs">
-      <Link href={makerIlkHref(v.ilk)} prefetch={false} className={INLINE_LINK} data-maker-ilk-link="">
+      <Link
+        href={makerIlkHref(v.ilk)}
+        prefetch={false}
+        className={INLINE_LINK}
+        aria-label={`${v.ilk} collateral type`}
+        data-maker-ilk-link=""
+      >
         {v.ilk}
       </Link>
       <VaultKindChips v={v} />

@@ -1,11 +1,11 @@
 // One MakerDAO collateral type's page (/ethereum/makerdao/ilks/<ilk>, ui-jobs
 // 893): the path's ilk name, and each vault's share of the ilk's debt.
 //
-// The share is the vault's debt over the ilk's, both at the head block the
-// ilk's figures were read at: art × rate ÷ (Art × rate). Every vault in an ilk
+// The share is the vault's debt over the ilk's: art × rate ÷ (Art × rate),
+// with the rate the ilk's figures were read at. Every vault in an ilk
 // pays the same rate, so the quotient is art ÷ Art, computed in BigInt from the
-// wad strings; the vault's art is the index's record and Art the Vat's at the
-// head. Pure: no imports (scripts/test/makerdao-ilk-page.test.mjs runs it).
+// wad strings; the vault's art is the index's record as of its last event and
+// Art the Vat's at the head. Pure: no imports (scripts/test/makerdao-ilk-page.test.mjs runs it).
 
 /** An ilk is a bytes32: at most 32 ASCII bytes. Maker names them in capitals,
  *  digits and dashes ("ETH-A", "LSEV2-SKY-A", "RWA009-A"). */
@@ -39,16 +39,6 @@ const big = (s: string | null | undefined): bigint | null => {
   if (s == null || !/^\d+$/.test(s)) return null;
   return BigInt(s);
 };
-
-/** The ilk's normalized debt `Art` (wad, decimal string) out of the system
- *  read's exact `Art × rate` and `rate`. Null where either is missing or the
- *  rate is 0. */
-export function ilkArtFromDebt(debtRad: string, rate: string): string | null {
-  const d = big(debtRad);
-  const r = big(rate);
-  if (d == null || r == null || r === ZERO) return null;
-  return (d / r).toString();
-}
 
 /**
  * A vault's share of its ilk's debt, 0..1: art ÷ Art, each a wad decimal

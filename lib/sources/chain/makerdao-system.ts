@@ -123,9 +123,25 @@ const strToBytes32 = (s: string): `0x${string}` => stringToHex(s, { size: 32 });
  *   closed — `line` is 0 while debt is still outstanding: the ilk is wound down.
  *            Existing vaults live on and still accrue the fee; nothing new can
  *            be drawn. NOT "100% utilised" and emphatically not "0%".
+ *   stusds — stUSDS sets `line` from its deposits less auction debt, under a
+ *            governance cap (STUSDS_ILK below).
  *   dormant— no line, no debt. The slot exists; the ilk does nothing.
  */
-export type MakerCeilingState = "auto" | "fixed" | "closed" | "dormant";
+export type MakerCeilingState = "auto" | "fixed" | "stusds" | "closed" | "dormant";
+
+/** The one ilk whose `line` stUSDS sets (sky-ecosystem/stusds, StUsds._setLine:
+ *  min(governance line, totalSupply × chi − clip.Due()), on every deposit,
+ *  withdraw and drip). StUsds reads its ilk from `clip.ilk()`; one exists. */
+export const STUSDS_ILK = "LSEV2-SKY-A";
+
+/** How an ilk's ceiling behaves, from its autoline entry, `line` and `Art`. */
+export function ceilingStateOf(ilk: string, autoOn: boolean, line: bigint, Art: bigint): MakerCeilingState {
+  if (ilk === STUSDS_ILK) return "stusds";
+  if (autoOn) return "auto";
+  if (line > BigInt(0)) return "fixed";
+  if (Art > BigInt(0)) return "closed";
+  return "dormant";
+}
 
 /** One ilk, as the Vat and its parameter contracts state it at head. */
 export interface MakerIlkRow {
@@ -413,11 +429,7 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       const debtDai = Number(debtRadIlk / RAY) / 1e18;
       const lineDai = rad(line);
 
-      let ceilingState: MakerCeilingState;
-      if (autoOn) ceilingState = "auto";
-      else if (line > ZERO) ceilingState = "fixed";
-      else if (Art > ZERO) ceilingState = "closed";
-      else ceilingState = "dormant";
+      const ceilingState = ceilingStateOf(ilk, autoOn, line, Art);
 
       rows.push({
         ilk,

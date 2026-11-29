@@ -152,6 +152,7 @@ const GROUP_META: Record<MakerIlkGroup, { label: string; blurb: string }> = {
 const CEILING_LABEL: Record<MakerCeilingState, string> = {
   auto: "Auto",
   fixed: "Fixed",
+  stusds: "stUSDS",
   closed: "Closed",
   dormant: "Dormant",
 };
