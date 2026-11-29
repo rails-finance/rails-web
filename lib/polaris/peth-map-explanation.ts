@@ -123,7 +123,8 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
   const E = fill.edges;
   const lines = (id: string): MapLine[] => fill.nodes[id]?.lines ?? [];
   const unknown = fill.edgesUnknown === true;
-  const partial = fill.counted.rows < fill.counted.total;
+  // Under server totals every arrow is the whole history's, read in part or not.
+  const partial = fill.counted.rows < fill.counted.total && fill.totals !== "ledger";
 
   // Each place's words, from the box's notes.
   const marketRank = (s: string) => {
@@ -274,17 +275,25 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     // read from each row's assets so a partial read, whose arrows carry no
     // amounts, tells them too.
     // Not reachable today: a row zapping ETH into vpETH and pETH has the ETH arrow, so its vpETH drops out here.
-    const vpRows = fill.rows.filter(
-      (r) => r.assets?.[zapHolder]?.includes("vpETH") && !r.edgeIds.some((id) => id === ethZap || id === holderZap),
-    );
-    if (vpRows.length > 0) {
+    // Under server totals, read from the server's groups of rows, which
+    // cover the whole history.
+    const zapsToVp = (r: { edgeIds: string[]; assets?: Record<string, string[]> }) =>
+      r.assets?.[zapHolder]?.includes("vpETH") === true && !r.edgeIds.some((id) => id === ethZap || id === holderZap);
+    const vpEnds: MapEdgeEnd[] =
+      fill.totals === "ledger"
+        ? (fill.groups ?? []).filter(zapsToVp).flatMap((g) => [g.first, g.last].filter((x) => x != null))
+        : fill.rows
+            .filter(zapsToVp)
+            .flatMap((r) =>
+              r.at == null ? [] : [{ at: r.at, id: r.id, ...(r.later ? { later: true as const } : {}) }],
+            );
+    const vpAny = fill.totals === "ledger" ? (fill.groups ?? []).some(zapsToVp) : fill.rows.some(zapsToVp);
+    if (vpAny) {
       let first: MapEdgeEnd | undefined;
       let last: MapEdgeEnd | undefined;
-      for (const r of vpRows) {
-        if (r.at == null) continue;
-        const end = { at: r.at, id: r.id, ...(r.later ? { later: true as const } : {}) };
-        if (!first || r.at <= first.at) first = end;
-        if (!last || r.at > last.at) last = end;
+      for (const end of vpEnds) {
+        if (!first || end.at <= first.at) first = end;
+        if (!last || end.at > last.at) last = end;
       }
       step(
         [zapHolder],

@@ -39,9 +39,38 @@
 // lane stores no transfer of (`effect: "swap_leg"`: POLAR, USDp, GOLDp) feed no
 // arrow. Rows merged after the first read take their answer's shape
 // (`pethMapRowEdges`'s `shape`).
+//
+// MOVES (ui-jobs 873.2). A shape-2 "ok" first page carries `moves`: every
+// ledger row grouped by move signature on the server (rails-server
+// services/move-groups.ts), each group's legs summed. The fill then draws its
+// arrows, their amounts, row counts, first and last, and each box's count
+// from the groups, so a page that lists only the newest rows shows the whole
+// ledger's amounts (`totals: "ledger"`), and its receipts name `moves.block`.
+// The rows read only select and highlight (`rows`). A row's legs (`rowLegs`)
+// follow the server's pethMoveRow, so one function (`legsToFlows`) draws a row
+// and a group alike. Moves that fail `parseMoves` are not read, and the fill
+// sums the rows read, as it does without `moves`.
 
-import type { PethLedgerLine, PethLedgerRow, PethPlace, PolarisPethResponse } from "../sources/api/polaris-peth";
-import type { MapAmount, MapCountEdge, MapFill, MapFillRow, MapLine, MapReceipt } from "../shared/protocol-map/types";
+import type {
+  PethLedgerLine,
+  PethLedgerRow,
+  PethMoveEnd,
+  PethMoveGroup,
+  PethMoveLeg,
+  PethMoves,
+  PethPlace,
+  PolarisPethResponse,
+} from "../sources/api/polaris-peth";
+import type {
+  MapAmount,
+  MapCountEdge,
+  MapEdgeEnd,
+  MapFill,
+  MapFillGroup,
+  MapFillRow,
+  MapLine,
+  MapReceipt,
+} from "../shared/protocol-map/types";
 import { MAP_HOLDER, spanWith } from "../shared/protocol-map/types";
 import { pethIsPrimaryLine, pethIsZapLeg } from "./peth-ledger";
 import { PM, PM_NODE_OF_PLACE, POLARIS_LOAN_ONE, POLARIS_MAP_LAYOUT, pmEdge } from "./peth-map-layout";
@@ -119,15 +148,22 @@ export interface PethMapPlaceLines {
 
 /** The ADAPTER: a row's places, each with the lines that touched it. Reads
  *  the row's `places` (872), else its single `place`. With several places, a
- *  line goes to the place whose contract is its counterparty, a zap router's
- *  line to the zap, and any other (a pool share minted from the zero
- *  address) to the first place that is not the zap. */
+ *  line goes to the place its `place_index` names, where the server sends it
+ *  (shape 2, rails-server 3acfdacb: a null index places the line nowhere);
+ *  else to the place whose contract is its counterparty, a zap router's line
+ *  to the zap, and any other (a pool share minted from the zero address) to
+ *  the first place that is not the zap. */
 export function pethMapPlaces(row: PethLedgerRow): PethMapPlaceLines[] {
   const ps = row.places && row.places.length > 0 ? row.places : row.place ? [row.place] : [];
   if (ps.length === 0) return TRANSFER_KINDS.has(row.kind) ? [{ kind: "transfer", place: null, lines: row.lines }] : [];
   if (ps.length === 1) return [{ kind: ps[0].kind, place: ps[0], lines: row.lines }];
   const groups = ps.map((p) => ({ kind: p.kind, place: p, lines: [] as PethLedgerLine[] }));
   for (const l of row.lines) {
+    if (l.place_index !== undefined) {
+      const at = l.place_index == null ? undefined : groups[l.place_index];
+      if (at) at.lines.push(l);
+      continue;
+    }
     const cp = l.counterparty.toLowerCase();
     const g =
       groups.find((x) => x.place.address != null && x.place.address.toLowerCase() === cp) ??
@@ -181,10 +217,91 @@ function tradesPethOrFpeth(row: PethLedgerRow, ctx: PethMapContext): boolean {
   return row.lines.some((l) => pethIsPrimaryLine(row, l) && own.has(l.token.toLowerCase()));
 }
 
-/** The edges one row adds to, with what it adds. `shape`: the row's answer's. */
-function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
+const lc = (a: string) => a.toLowerCase();
+
+/** A leg of a row as the server's move groups carry it (PethMoveLeg), its
+ *  `raw` read. */
+export type PethMapLeg = Omit<PethMoveLeg, "raw"> & { raw: bigint };
+
+/** One row's move signature and legs. */
+export interface PethMapRowLegs {
+  kinds: string[];
+  transfer: boolean;
+  legs: PethMapLeg[];
+}
+
+/** Whether a leg is a liquidated CDP's exit, which no arrow draws: the
+ *  server marks it `liquidated: true` (on a row, the line's rule). */
+export const pethLegLiquidated = (l: Pick<PethMapLeg, "liquidated">): boolean => l.liquidated === true;
+
+/** A shape-2 row's legs, by the rules of rails-server's pethMoveRow
+ *  (services/polaris-peth-ledger.ts, 3acfdacb), which builds `moves` from
+ *  them. Each line at its place (`pethMapPlaces`) by its effect, a zap's
+ *  change, ETH legs and swap legs and an ETH-like line at the zap left out;
+ *  each zap ETH leg at the zap with its `counts_eth` (where the server marks
+ *  none, true on a row trading pETH or fpETH); the row's ETH in and ETH out
+ *  beyond its counted legs at its ETH place (`eth_rest`); its curve fee at its
+ *  first curve place, else its first zap. A leg of zero stays here and draws
+ *  nothing (`legsToFlows`); the server's grouping drops it. */
+export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs {
+  const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
+  const ethLegs = row.lines.filter((l) => l.effect === "eth_leg");
+  const marked = ethLegs.some((l) => l.counts_eth !== undefined);
+  const trades = !marked && tradesPethOrFpeth(row, ctx);
+  const counts = (l: PethLedgerLine) => (marked ? l.counts_eth === true : trades);
+  const groups = pethMapPlaces(row);
+  const transfer = groups.length === 1 && groups[0].place == null;
+  const legs: PethMapLeg[] = [];
+  const ethAt = ethGroup(groups);
+  let feeDone = false;
+  groups.forEach((g, gi) => {
+    for (const l of g.lines) {
+      if (l.effect === "change" || pethIsZapLeg(l)) continue;
+      if (g.kind === "zap" && ethLike(l.token)) continue;
+      legs.push({
+        kind: g.kind,
+        dir: l.direction,
+        token: l.token,
+        measure: "line",
+        effect: l.effect,
+        ...(l.rule === "liquidated" ? { liquidated: true as const } : {}),
+        raw: big(l.amount_raw),
+      });
+    }
+    if (gi === ethAt) {
+      const counted = (dir: "in" | "out") =>
+        ethLegs.filter((l) => counts(l) && l.direction === dir).reduce((t, l) => t + big(l.amount_raw), ZERO);
+      const token = lc(ctx.weth.address);
+      legs.push({ kind: g.kind, dir: "out", token, measure: "eth_rest", raw: big(row.eth_in_raw) - counted("out") });
+      legs.push({ kind: g.kind, dir: "in", token, measure: "eth_rest", raw: big(row.eth_out_raw) - counted("in") });
+    }
+    if (!feeDone && (g.kind === "curve" || (g.kind === "zap" && !groups.some((x) => x.kind === "curve")))) {
+      legs.push({ kind: g.kind, dir: "out", token: "peth", measure: "curve_fee", raw: big(row.curve_fee_raw) });
+      feeDone = true;
+    }
+  });
+  for (const l of ethLegs)
+    legs.push({
+      kind: "zap",
+      dir: l.direction,
+      token: l.token,
+      measure: "eth_leg",
+      counts_eth: counts(l),
+      raw: big(l.amount_raw),
+    });
+  return { kinds: transfer ? [] : groups.map((g) => g.kind), transfer, legs };
+}
+
+/** The arrows legs draw, with what each adds: a row's (`rowLegs`) or a move
+ *  group's. A line goes between the address and its place's box, into the
+ *  box where the address paid; a counted ETH leg on the zap's arrows, an
+ *  uncounted one on none; the rest of the ETH on the zap's arrows where its
+ *  place is the zap, else between the address and the place; the curve fee
+ *  on curve → fee router, with the zap's arrow to the curve where the fee
+ *  sits at the zap. A liquidated CDP's exit, a leg in an LP token or a token
+ *  the deployment does not name, and a leg of zero draw nothing. */
+export function legsToFlows(legs: readonly PethMapLeg[], ctx: PethMapContext): Flow[] {
   const out: Flow[] = [];
-  const lc = (a: string) => a.toLowerCase();
   const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
   const ethToken = (a: string | undefined): PethMapToken => (a && NATIVE.includes(lc(a)) ? NATIVE_ETH : ctx.weth);
   const tokenOf = (t: string): PethMapToken | null => {
@@ -195,14 +312,46 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
     if (ethLike(a)) return ethToken(a);
     return ctx.others[a] ?? null;
   };
-  // Shape 2: the zap's ETH legs in the row's ETH figures, by the server's
-  // `counts_eth`; where it marks none, every leg of a row trading pETH or fpETH.
-  const ethLegs = shape === 2 ? row.lines.filter((l) => l.effect === "eth_leg") : [];
-  const legs = ethLegs.some((l) => l.counts_eth !== undefined)
-    ? ethLegs.filter((l) => l.counts_eth === true)
-    : tradesPethOrFpeth(row, ctx)
-      ? ethLegs
-      : [];
+  const between = (node: string, dir: "in" | "out") =>
+    dir === "out" ? pmEdge(MAP_HOLDER, node) : pmEdge(node, MAP_HOLDER);
+  const zapEth = (dir: "in" | "out") => (dir === "out" ? pmEdge(PM.eth, PM.zap) : pmEdge(PM.zap, PM.eth));
+  for (const l of legs) {
+    const node = PM_NODE_OF_PLACE[l.kind];
+    if (!node || l.raw <= ZERO) continue;
+    const raw = l.raw;
+    if (l.measure === "line") {
+      if (pethLegLiquidated(l)) continue;
+      const t = tokenOf(l.token);
+      if (t) out.push({ edgeId: between(node, l.dir), place: l.kind, token: t, raw });
+    } else if (l.measure === "eth_rest") {
+      if (l.kind === "zap") out.push({ edgeId: zapEth(l.dir), place: "zap", token: ctx.weth, raw });
+      else out.push({ edgeId: between(node, l.dir), place: l.kind, token: ctx.weth, raw });
+    } else if (l.measure === "curve_fee") {
+      if (l.kind === "zap") out.push({ edgeId: pmEdge(PM.zap, PM.curve), place: "zap" });
+      out.push({ edgeId: pmEdge(PM.curve, PM.fee), place: l.kind, token: ctx.peth, raw });
+    } else if (l.measure === "eth_leg" && l.counts_eth === true) {
+      out.push({ edgeId: zapEth(l.dir), place: "zap", token: ethToken(l.token), raw });
+    }
+  }
+  // Only arrows of the layout.
+  return out.filter((f) => EDGES.get(f.edgeId)?.places.includes(f.place));
+}
+
+/** The edges one row adds to, with what it adds. `shape`: the row's answer's.
+ *  Shape 2 reads the row's legs (`rowLegs`, `legsToFlows`). */
+function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
+  if (shape === 2) return legsToFlows(rowLegs(row, ctx).legs, ctx);
+  const out: Flow[] = [];
+  const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
+  const ethToken = (a: string | undefined): PethMapToken => (a && NATIVE.includes(lc(a)) ? NATIVE_ETH : ctx.weth);
+  const tokenOf = (t: string): PethMapToken | null => {
+    if (t === "peth" || t === "fpeth" || t === "vpeth") return ctx[t];
+    if (t.startsWith("lp_")) return null;
+    const a = lc(t);
+    for (const k of ["peth", "fpeth", "vpeth", "svpeth"] as const) if (a === lc(ctx[k].address)) return ctx[k];
+    if (ethLike(a)) return ethToken(a);
+    return ctx.others[a] ?? null;
+  };
   const ethIn = big(row.eth_in_raw);
   const ethOut = big(row.eth_out_raw);
   const fee = big(row.curve_fee_raw);
@@ -216,8 +365,7 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
     for (const l of g.lines) {
       const raw = big(l.amount_raw);
       if (raw <= ZERO || l.rule === "liquidated") continue;
-      // A zap's legs and its change feed no token arrow: the ETH leg is the
-      // ETH arrow below.
+      // A zap's legs and its change feed no token arrow.
       if (pethIsZapLeg(l) || l.effect === "change") continue;
       // On the older shape, a zap's ETH side is the row's ETH in and ETH out, below.
       if (zap && ethLike(l.token)) continue;
@@ -230,27 +378,7 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
         raw,
       });
     }
-    if (shape === 2) {
-      // The counted ETH legs go on the zap's arrows (below the loop). What the
-      // row's ETH in and ETH out hold beyond them (a direct curve or splitter
-      // trade in the same transaction, or a row with no leg) goes to its ETH
-      // place, as on the older shape, so the arrows sum to the row's figures.
-      if (gi === ethAt) {
-        const leg = (dir: "in" | "out") =>
-          legs.filter((l) => l.direction === dir).reduce((t, l) => t + big(l.amount_raw), ZERO);
-        const restIn = ethIn - leg("out");
-        const restOut = ethOut - leg("in");
-        if (zap) {
-          if (restIn > ZERO) out.push({ edgeId: pmEdge(PM.eth, PM.zap), place: "zap", token: ctx.weth, raw: restIn });
-          if (restOut > ZERO) out.push({ edgeId: pmEdge(PM.zap, PM.eth), place: "zap", token: ctx.weth, raw: restOut });
-        } else {
-          if (restIn > ZERO)
-            out.push({ edgeId: pmEdge(MAP_HOLDER, node), place: g.kind, token: ctx.weth, raw: restIn });
-          if (restOut > ZERO)
-            out.push({ edgeId: pmEdge(node, MAP_HOLDER), place: g.kind, token: ctx.weth, raw: restOut });
-        }
-      }
-    } else if (gi === ethAt) {
+    if (gi === ethAt) {
       const z = row.zap;
       if (zap) {
         if (ethIn > ZERO)
@@ -268,19 +396,6 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
       feeDone = true;
     }
   });
-  // Shape 2: the counted ETH legs, once per row, on the zap's arrows, whether
-  // or not the row lists the zap as a place.
-  if (shape === 2)
-    for (const l of legs) {
-      const raw = big(l.amount_raw);
-      if (raw <= ZERO) continue;
-      out.push({
-        edgeId: l.direction === "out" ? pmEdge(PM.eth, PM.zap) : pmEdge(PM.zap, PM.eth),
-        place: "zap",
-        token: ethToken(l.token),
-        raw,
-      });
-    }
   // Only arrows of the layout: an older answer's zap to another token, whose
   // box is gone (ui-jobs 881), draws nothing.
   return out.filter((f) => EDGES.get(f.edgeId)?.places.includes(f.place));
@@ -312,12 +427,19 @@ export function pethMapFillRow(row: PethLedgerRow, ctx: PethMapContext, shape?: 
 }
 
 function fillRowOf(row: PethLedgerRow, flows: Flow[]): MapFillRow {
+  const assets = assetsOf(flows);
+  return { id: row.tx_hash.toLowerCase(), edgeIds: Object.keys(assets), at: pethRowAt(row), assets };
+}
+
+/** The assets flows move along each edge, by edge id, in their order; an
+ *  edge they reach with no amount (the zap's arrow to the curve) names none. */
+function assetsOf(flows: Flow[]): Record<string, string[]> {
   const assets: Record<string, string[]> = {};
   for (const f of flows) {
     const xs = (assets[f.edgeId] ??= []);
     if (f.token && f.raw != null && !xs.includes(f.token.symbol)) xs.push(f.token.symbol);
   }
-  return { id: row.tx_hash.toLowerCase(), edgeIds: Object.keys(assets), at: pethRowAt(row), assets };
+  return assets;
 }
 
 /** Whether the server sends each row's place (ui-jobs 872): `place_counts`
@@ -343,6 +465,22 @@ function arrowReceipt(name: string, n: number, what: string, block: string | nul
     kind: "chain-derived",
     pclass: "indexed",
     via: `${VIA} · rows`,
+    formula: "Σ amount over this arrow's transactions",
+    rows: n,
+    ...(block ? { source: { block } } : {}),
+  };
+}
+
+/** The receipt of a sum over the whole ledger's move groups (`moves`): an
+ *  arrow, or a box's "in", where the page may list fewer rows. `block`: the
+ *  groups' watermark, `moves.block`. */
+function ledgerReceipt(name: string, n: number, what: string, block: string | null): MapReceipt {
+  const all = n === 1 ? "1 transaction" : `all ${plural(n, "transaction")}`;
+  return {
+    summary: `${name} — the amounts ${what}, summed over ${all}.`,
+    kind: "chain-derived",
+    pclass: "indexed",
+    via: `${VIA} · all transactions`,
     formula: "Σ amount over this arrow's transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
@@ -400,6 +538,44 @@ export function pethRowAt(r: Pick<PethLedgerRow, "block_timestamp">): number | n
 
 const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 
+const DIGITS = /^\d+$/;
+
+/** The answer's moves where every part the fill reads is well formed: a
+ *  `block` null or a decimal integer string, an array of groups, each with a
+ *  non-negative integer `rows`, an array of kinds, a first and last each with
+ *  a string `tx_hash` and a decimal integer string block number, and legs whose `dir`
+ *  is "in" or "out", whose `kind` and `token` are strings and whose `raw` is
+ *  a decimal integer string. Anything else gives null, and the fill reads
+ *  the rows instead. */
+export function parseMoves(m: unknown): PethMoves | null {
+  if (m == null || typeof m !== "object") return null;
+  const { groups, block } = m as { groups?: unknown; block?: unknown };
+  if (!Array.isArray(groups)) return null;
+  if (block !== null && !(typeof block === "string" && DIGITS.test(block))) return null;
+  const digits = (x: unknown) => typeof x === "string" && DIGITS.test(x);
+  const end = (e: unknown) =>
+    e != null &&
+    typeof e === "object" &&
+    typeof (e as PethMoveEnd).tx_hash === "string" &&
+    digits((e as PethMoveEnd).block_number);
+  for (const g of groups as PethMoveGroup[]) {
+    if (g == null || typeof g !== "object") return null;
+    if (!Number.isInteger(g.rows) || g.rows < 0 || !Array.isArray(g.kinds) || !Array.isArray(g.legs)) return null;
+    if (!end(g.first) || !end(g.last)) return null;
+    for (const l of g.legs)
+      if (
+        l == null ||
+        typeof l !== "object" ||
+        !digits(l.raw) ||
+        (l.dir !== "in" && l.dir !== "out") ||
+        typeof l.kind !== "string" ||
+        typeof l.token !== "string"
+      )
+        return null;
+  }
+  return m as PethMoves;
+}
+
 export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): MapFill {
   const ok = (d.status == null || d.status === "ok") && d.ledger?.complete !== false;
   const served = pethPlacesServed(d);
@@ -409,6 +585,9 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   const rows = ok ? (d.rows ?? []) : [];
   const ledgerBlock = pethMapLedgerBlock(d);
   const headBlock = d.head?.block ?? null;
+  // A shape-2 answer's move groups, where they pass `parseMoves`: the whole
+  // ledger's amounts and counts.
+  const moves = known && d.shape === 2 ? parseMoves(d.moves) : null;
   const sums = new Map<string, { s: Sums; rows: number }>();
   const fillRows: MapFill["rows"] = [];
   // The rows at each box, once per row.
@@ -417,6 +596,8 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
     const used = new Set<string>();
     if (known) {
       const flows = rowFlows(r, ctx, d.shape);
+      fillRows.push(fillRowOf(r, flows));
+      if (moves) continue;
       for (const f of flows) {
         const e = sums.get(f.edgeId) ?? { s: new Sums(), rows: 0 };
         if (f.token && f.raw != null) e.s.add(f.token, f.raw);
@@ -433,19 +614,86 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       // counts at no box; every other row counts at its places, drawn or not (a
       // liquidation, a pool-share line), as place_counts does on a partial read.
       if (!oldOtherTokenZap(r, ctx, d.shape)) for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + 1);
-      // Each row's arrows go to the browser only where the arrows are known.
-      fillRows.push(fillRowOf(r, flows));
     }
   }
 
-  // With more rows than the page read, an arrow states the rows read on it
-  // and no amount, and each box what 872's place_counts gives for it.
+  // Each edge's earliest and latest row: over the rows read, or with moves
+  // over the groups' first and last rows.
+  const spans = new Map<string, Pick<MapFill["edges"][string], "first" | "last">>();
+  const fillGroups: MapFillGroup[] = [];
+  if (moves) {
+    const read = new Set(fillRows.map((r) => r.id));
+    // Each end's block and its group's place in the server's list.
+    const posOf = new Map<MapEdgeEnd, { block: bigint; index: number }>();
+    const index = new Map(moves.groups.map((g, i) => [g, i]));
+    const endOf = (m: PethMoveEnd, g: PethMoveGroup): MapEdgeEnd | undefined => {
+      const at = pethRowAt(m);
+      if (at == null) return undefined;
+      const id = m.tx_hash.toLowerCase();
+      // A row the page has not read links to its event page (`later`).
+      const end: MapEdgeEnd = { at, id, ...(read.has(id) ? {} : { later: true as const }) };
+      posOf.set(end, { block: big(m.block_number), index: index.get(g)! });
+      return end;
+    };
+    // Chain order of two ends. Within one block the server sends no tx index,
+    // but it lists its groups in the chain order of their first rows, so two
+    // groups' first rows in one block keep that order, the older first, as a
+    // full read's spanWith does. Two last rows in one block cannot be
+    // ordered so: the group the server lists later counts as the later.
+    const before = (a: MapEdgeEnd, b: MapEdgeEnd) => {
+      const x = posOf.get(a)!;
+      const y = posOf.get(b)!;
+      return a.at < b.at || (a.at === b.at && (x.block < y.block || (x.block === y.block && x.index < y.index)));
+    };
+    // Newest group first, as the rows are read, so each arrow lists its
+    // assets in the order a full read would meet them.
+    const groups = [...moves.groups].sort((a, b) => {
+      const x = big(a.last.block_number);
+      const y = big(b.last.block_number);
+      return x === y ? 0 : x > y ? -1 : 1;
+    });
+    for (const g of groups) {
+      const flows = legsToFlows(
+        g.legs.map((l) => ({ ...l, raw: big(l.raw) })),
+        ctx,
+      );
+      const used = new Set<string>();
+      for (const f of flows) {
+        const e = sums.get(f.edgeId) ?? { s: new Sums(), rows: 0 };
+        if (f.token && f.raw != null) e.s.add(f.token, f.raw);
+        if (!used.has(f.edgeId)) e.rows += g.rows;
+        used.add(f.edgeId);
+        sums.set(f.edgeId, e);
+      }
+      const boxes = new Set((g.transfer ? ["transfer"] : g.kinds).map((k) => PM_NODE_OF_PLACE[k]).filter(Boolean));
+      for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + g.rows);
+      const first = endOf(g.first, g);
+      const last = endOf(g.last, g);
+      for (const id of used) {
+        const s = spans.get(id) ?? {};
+        spans.set(id, {
+          first: first && (!s.first || before(first, s.first)) ? first : s.first,
+          last: last && (!s.last || before(s.last, last)) ? last : s.last,
+        });
+      }
+      const assets = assetsOf(flows);
+      fillGroups.push({
+        edgeIds: Object.keys(assets),
+        assets,
+        rows: g.rows,
+        ...(first ? { first } : {}),
+        ...(last ? { last } : {}),
+      });
+    }
+  } else for (const fr of fillRows) for (const id of fr.edgeIds) spans.set(id, spanWith(spans.get(id) ?? {}, fr));
+
+  // With more rows than the page read and no moves, an arrow states the rows
+  // read on it and no amount, and each box what 872's place_counts gives for it.
   const total = ok ? (d.total_rows ?? rows.length) : 0;
   const full = rows.length >= total;
-  const sumReceipt = (name: string, n: number, what: string) => arrowReceipt(name, n, what, ledgerBlock);
-  // Each edge's earliest and latest row, over the rows read.
-  const spans = new Map<string, Pick<MapFill["edges"][string], "first" | "last">>();
-  for (const fr of fillRows) for (const id of fr.edgeIds) spans.set(id, spanWith(spans.get(id) ?? {}, fr));
+  const whole = full || moves != null;
+  const sumReceipt = (name: string, n: number, what: string) =>
+    moves ? ledgerReceipt(name, n, what, moves.block) : arrowReceipt(name, n, what, ledgerBlock);
   const edges: MapFill["edges"] = {};
   for (const e of POLARIS_MAP_LAYOUT.edges) {
     const s = sums.get(e.id);
@@ -453,11 +701,12 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
     const name = edgeName(e.id);
     const span = spans.get(e.id);
     edges[e.id] = {
-      amounts: full ? s.s.amounts() : [],
+      amounts: whole ? s.s.amounts() : [],
       rowCount: s.rows,
       timelineHref: ctx.timelineHref(e.id),
-      // Past the first read the arrow is a count, and its receipt says so.
-      receipt: full
+      // Past the first read without moves the arrow is a count, and its
+      // receipt says so.
+      receipt: whole
         ? sumReceipt(name, s.rows, "this address moved along this arrow")
         : countReceipt(name, s.rows, { rows: rows.length, total }, ledgerBlock),
       ...(span?.first ? { first: span.first } : {}),
@@ -479,7 +728,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   }
   const boxCount = (id: string): { rowCount?: number; line?: MapLine } => {
     if (!known) return {};
-    if (full) {
+    if (whole) {
       const n = boxRows.get(id);
       return n ? { rowCount: n } : {};
     }
@@ -660,6 +909,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
     edges,
     rows: fillRows,
     counted: { rows: rows.length, total },
+    ...(moves ? { totals: "ledger" as const, groups: fillGroups } : {}),
     ...(known ? {} : { edgesUnknown: true as const }),
   };
 }

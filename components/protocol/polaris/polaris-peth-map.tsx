@@ -81,10 +81,16 @@ export function PolarisPethMap({
             Where each transaction went is not read yet, so the map draws no arrows.
           </p>
         )}
-        {ledgerGap == null && !fill.edgesUnknown && rows < total && (
+        {ledgerGap == null && !fill.edgesUnknown && rows < total && fill.totals !== "ledger" && (
           <p className="mt-1 text-sm leading-relaxed text-rb-500">
             This address has {total.toLocaleString("en-US")} transactions. The arrows count the newest{" "}
             {rows.toLocaleString("en-US")} and state no amounts. Each box counts all of them.
+          </p>
+        )}
+        {ledgerGap == null && !fill.edgesUnknown && rows < total && fill.totals === "ledger" && (
+          <p className="mt-1 text-sm leading-relaxed text-rb-500" data-peth-map-ledger="" data-anatomy="O7.3·polaris">
+            This address has {total.toLocaleString("en-US")} transactions. The arrows and boxes cover all of them. The
+            timeline below lists the newest {rows.toLocaleString("en-US")}.
           </p>
         )}
         {/* A production build drops this block: NODE_ENV is inlined. */}

@@ -109,6 +109,56 @@ export interface PethLedgerLine {
   /** On an `eth_leg` only: true when the leg's figure is in the row's ETH in
    *  or ETH out (its zap's other side is pETH or fpETH). */
   counts_eth?: boolean;
+  /** Shape 2 (rails-server 3acfdacb): the line's place, as an index into the
+   *  row's `places` (linePlaceIndexes), or null (a zap's change, or a row
+   *  with no place). Absent on the older shape and before 3acfdacb. */
+  place_index?: number | null;
+}
+
+/** One end of a move group: its first or last row, in chain order. */
+export interface PethMoveEnd {
+  tx_hash: string;
+  block_number: string;
+  block_timestamp: string | null;
+}
+
+/** One leg of a move group (rails-server services/move-groups.ts, from
+ *  pethMoveRow in services/polaris-peth-ledger.ts), summed over the group's
+ *  rows. `kind`: the place kind the leg sits at ("transfer" on a transfer
+ *  row's line). `dir`: from the address, "out" when it paid. `measure`: a
+ *  line at its place, a zap's ETH leg (`counts_eth`), the row's ETH in or out
+ *  beyond its counted legs, or the curve fee. `raw`: a 1e18 decimal integer
+ *  string, read with BigInt. Every field but `raw` is part of the group's key. */
+export interface PethMoveLeg {
+  kind: string;
+  dir: "in" | "out";
+  token: string;
+  measure: "line" | "eth_leg" | "eth_rest" | "curve_fee";
+  raw: string;
+  /** On a line leg: the line's effect. */
+  effect?: PethEffect;
+  /** On an eth_leg: whether the leg is in the row's ETH in or ETH out. */
+  counts_eth?: boolean;
+  /** On a liquidated CDP's exit line only. */
+  liquidated?: true;
+}
+
+/** The rows of one move signature: their place kinds (sorted, once each),
+ *  whether they are plain transfers, how many, the first and last, and the
+ *  legs summed. A transfer group has `kinds: []`. */
+export interface PethMoveGroup {
+  kinds: string[];
+  transfer: boolean;
+  rows: number;
+  first: PethMoveEnd;
+  last: PethMoveEnd;
+  legs: PethMoveLeg[];
+}
+
+/** Every ledger row grouped by move signature, at the ledger's watermark. */
+export interface PethMoves {
+  block: string | null;
+  groups: PethMoveGroup[];
 }
 
 export interface PethValuation {
@@ -233,6 +283,10 @@ export interface PolarisPethResponse {
    *  of its places; null unless status is "ok", absent on a server before
    *  ui-jobs 872. */
   place_counts?: { place: PethPlace; rows: number }[] | null;
+  /** With `?shape=2` only, on an "ok" first page (offset 0, no `tx`): the
+   *  whole ledger's rows grouped by move signature (rails-server 3acfdacb).
+   *  Absent in every other case. */
+  moves?: PethMoves;
   /** With `?tx=`: the hash asked for, and on a too-heavy address why the
    *  row's balances and figures to date are null. */
   tx?: string;

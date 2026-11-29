@@ -555,7 +555,7 @@ export function ProtocolMap({
               : <Amounts amounts={f.amounts} receipt={f.receipt} echo />
             </>
           )}
-          {fill.counted.rows < fill.counted.total
+          {fill.counted.rows < fill.counted.total && fill.totals !== "ledger"
             ? `, over ${f.rowCount.toLocaleString("en-US")} of the newest ${plural(fill.counted.rows, "transaction")}.`
             : `, over ${plural(f.rowCount, "transaction")}.`}
         </>

@@ -50,6 +50,7 @@ import {
   mapEdgesIn,
   mapEdgesWaiting,
   mapSettleWaiting,
+  mapSplitEdges,
   mapLandingClearsFilter,
   mergeFillRows,
   type MapFill,
@@ -457,11 +458,14 @@ export default function PethView({
   };
   const applyFilter = (edgeIds: string[] | null) => {
     const ids = edgeIds ?? [];
-    setFilterEdges(ids);
-    setWaitingEdges([]);
+    // Under server totals an arrow can stand with none of its rows read yet:
+    // it waits for the older events, as a `?map=` arrow does (`mapSplitEdges`).
+    const { now, wait } = fill ? mapSplitEdges(ids, fill) : { now: ids, wait: [] };
+    setFilterEdges(now);
+    setWaitingEdges(wait);
     setUnusedEdges([]);
     if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
-    writeMapParam(ids);
+    writeMapParam([...now, ...wait]);
     if (ids.length > 0)
       document.getElementById("peth-timeline")?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
