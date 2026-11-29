@@ -59,7 +59,7 @@ export function AsymmetryListing({
       basePath="/ethereum/asymmetry"
       defaults={ASYMMETRY_LIST_DEFAULTS}
       sortOptions={ASYMMETRY_SORT_OPTIONS}
-      searchPlaceholder="Search trove id or collateral"
+      searchPlaceholder="Trove id or collateral; an address or ENS opens the wallet"
       renderCard={(t) => <AsymmetryPositionCard v={viewFromSummary(t)} compact />}
       walletSearch="asymmetry"
       hrefFor={(t) => `/ethereum/asymmetry/${t.collateralType}/${t.id}`}

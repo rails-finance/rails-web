@@ -59,7 +59,7 @@ export function BasedollarListing({
       basePath="/base/basedollar"
       defaults={BASEDOLLAR_LIST_DEFAULTS}
       sortOptions={BASEDOLLAR_SORT_OPTIONS}
-      searchPlaceholder="Search trove id or collateral"
+      searchPlaceholder="Trove id or collateral; an address or ENS opens the wallet"
       renderCard={(t) => <BasedollarPositionCard v={viewFromSummary(t)} compact />}
       walletSearch="basedollar"
       hrefFor={(t) => `/base/basedollar/${t.collateralType}/${t.id}`}

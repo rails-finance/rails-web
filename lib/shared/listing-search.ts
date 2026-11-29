@@ -93,13 +93,19 @@ export interface EnsAnswer {
   failed?: boolean;
 }
 
-/** Ask the resolver route about an ENS search, for the empty page's line: the
- *  address, or null with `failed` where the route did not answer. A name the
- *  route refuses for its length is answered here without a request. */
-export async function lookUpEnsSearch(name: string, baseUrl?: string, signal?: AbortSignal): Promise<EnsAnswer> {
+/** Ask the resolver route about an ENS search: the address, or null with
+ *  `failed` where the route did not answer. A name the route refuses for its
+ *  length is answered here without a request. `headers` carry a server
+ *  render's hop headers (the reader, a preview's bypass). */
+export async function lookUpEnsSearch(
+  name: string,
+  baseUrl?: string,
+  signal?: AbortSignal,
+  headers?: HeadersInit,
+): Promise<EnsAnswer> {
   if (name.length < ENS_MIN_NAME_LENGTH) return { address: null };
   try {
-    const res = await fetch(`${baseUrl ?? ""}/api/ens/resolve?name=${encodeURIComponent(name)}`, { signal });
+    const res = await fetch(`${baseUrl ?? ""}/api/ens/resolve?name=${encodeURIComponent(name)}`, { signal, headers });
     if (res.status === 400) return { address: null };
     if (!res.ok) return { address: null, failed: true };
     const body = (await res.json()) as { address: string | null; failed?: boolean };
@@ -111,12 +117,18 @@ export async function lookUpEnsSearch(name: string, baseUrl?: string, signal?: A
 
 /** Forward-resolve an ENS name through this deployment's own resolver route.
  *  Best-effort: an unreachable resolver reads as "no address", which the caller
- *  turns into an empty page. */
-export async function resolveEnsViaApi(name: string, baseUrl?: string, signal?: AbortSignal): Promise<string | null> {
+ *  turns into an empty page. `headers` as for lookUpEnsSearch. */
+export async function resolveEnsViaApi(
+  name: string,
+  baseUrl?: string,
+  signal?: AbortSignal,
+  headers?: HeadersInit,
+): Promise<string | null> {
   try {
     const res = await fetch(`${baseUrl ?? ""}/api/ens/resolve?name=${encodeURIComponent(name)}`, {
       cache: "no-store",
       signal,
+      headers,
     });
     if (!res.ok) return null;
     const { address } = (await res.json()) as { address: string | null };

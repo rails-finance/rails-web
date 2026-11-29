@@ -13,25 +13,50 @@
 // Any other query passes through untouched, so an address, a position id and
 // plain text search as they did before.
 
-import {
-  ensMissLookup,
-  ensSearchMissNote,
-  lookUpEnsSearch,
-  parseListingSearch,
-  resolveEnsViaApi,
-} from "./listing-search";
+import { ensMissLookup, ensSearchMissNote, lookUpEnsSearch, parseListingSearch } from "./listing-search";
+
+/** A lookup that did not answer, for a server listing: the fetch rejects, so a
+ *  server render falls back to the browser's fetch and the browser draws the
+ *  listing's failure state with its retry. */
+export class EnsLookupFailed extends Error {
+  constructor(readonly name: string) {
+    super(`The ENS lookup for ${name} did not answer`);
+  }
+}
+
+/** Answered names in the browser, the last ENS_QUERY_MEMO of them, so a page
+ *  change, a facet toggle or a draft count does not resolve the name again.
+ *  A failed lookup is never kept. The server asks once per render. */
+const ENS_QUERY_MEMO = 50;
+const answered = new Map<string, string | null>();
+
+function remember(name: string, address: string | null) {
+  answered.delete(name);
+  answered.set(name, address);
+  if (answered.size > ENS_QUERY_MEMO) answered.delete(answered.keys().next().value as string);
+}
 
 /** The filters with an ENS query replaced by the address it resolves to.
- *  Null when the name resolves to nothing; any other query is returned as is. */
+ *  Null when the name resolves to nothing; throws EnsLookupFailed when the
+ *  lookup did not answer. Any other query is returned as is. `headers` are a
+ *  server render's hop headers. */
 export async function resolveEnsQuery<F extends { q: string }>(
   filters: F,
   baseUrl?: string,
   signal?: AbortSignal,
+  headers?: HeadersInit,
 ): Promise<F | null> {
-  const s = parseListingSearch(filters.q, false);
-  if (s.kind !== "ens") return filters;
-  const address = await resolveEnsViaApi(s.name, baseUrl, signal);
-  return address ? { ...filters, q: address.toLowerCase() } : null;
+  const name = ensNameOf(filters.q);
+  if (!name) return filters;
+  const browser = typeof window !== "undefined";
+  let address: string | null | undefined = browser ? answered.get(name) : undefined;
+  if (address === undefined) {
+    const a = await lookUpEnsSearch(name, baseUrl, signal, headers);
+    if (a.failed) throw new EnsLookupFailed(name);
+    address = a.address ? a.address.toLowerCase() : null;
+    if (browser) remember(name, address);
+  }
+  return address ? { ...filters, q: address } : null;
 }
 
 /** What the resolver answered for one name: its address, null for none, and
@@ -75,7 +100,10 @@ export function memoryOwnerGate<F extends { q: string }>(
   if (!ownerSearch) return { match: filters, pending: false, note: null };
   const f = memoryOwnerFilters(filters, owner);
   if (f === "pending") return { match: null, pending: true, note: null };
-  return { match: f, pending: false, note: f || !owner ? null : ensSearchMissNote(filters.q, owner) };
+  if (f || !owner) return { match: f, pending: false, note: null };
+  // A failed lookup was asked once more already; the line says so and stops.
+  const note = owner.failed ? `The ENS lookup for ${owner.name} did not answer.` : ensSearchMissNote(filters.q, owner);
+  return { match: f, pending: false, note };
 }
 
 /** The browser's lookup for a memory listing's ENS search: ensMissLookup's
@@ -113,10 +141,15 @@ export function ensOwnerLookup(opts?: { delayMs?: number; retryMs?: number; look
 /** Ask the resolver about the name a query names, for the server render of a
  *  memory listing: the answer, or undefined where the query names no ENS name
  *  or the lookup did not answer (the browser then asks). */
-export async function lookUpEnsOwner(q: string, baseUrl?: string, signal?: AbortSignal): Promise<EnsOwner | undefined> {
+export async function lookUpEnsOwner(
+  q: string,
+  baseUrl?: string,
+  signal?: AbortSignal,
+  headers?: HeadersInit,
+): Promise<EnsOwner | undefined> {
   const name = ensNameOf(q);
   if (!name) return undefined;
-  const a = await lookUpEnsSearch(name, baseUrl, signal);
+  const a = await lookUpEnsSearch(name, baseUrl, signal, headers);
   if (a.failed) return undefined;
   return { name, address: a.address ? a.address.toLowerCase() : null };
 }

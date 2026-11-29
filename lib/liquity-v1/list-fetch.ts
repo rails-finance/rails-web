@@ -1,7 +1,8 @@
 // The Liquity V1 Trove listing's page fetch, shared by the browser and the SSR first
 // paint so both ask the same question (ui-jobs 906). An ENS name in the search
 // is resolved to its address first and goes out as the `wallet` param; a name
-// that resolves to nothing answers an empty page without a request. Any other
+// that resolves to nothing answers an empty page without a request, and a lookup
+// that does not answer rejects (the listing's failure state). Any other
 // query maps onto the fetch params as before.
 
 import { fetchLiquityV1Positions } from "@/lib/api/fetch-liquity-v1-positions";
@@ -21,7 +22,7 @@ export async function fetchLiquityV1Page(
   signal?: AbortSignal,
   headers?: HeadersInit,
 ): Promise<LiquityV1Page> {
-  const resolved = await resolveEnsQuery(filters, baseUrl, signal);
+  const resolved = await resolveEnsQuery(filters, baseUrl, signal, headers);
   if (!resolved) return { data: [], total: 0 };
   const r = await fetchLiquityV1Positions({
     ...liquityV1FiltersToFetchParams(resolved, page),

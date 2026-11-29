@@ -71,18 +71,22 @@ try {
 
 const RUNE = "0xf65475e74c1ed6d004d5240b06e3088724dfda5d";
 const OTHER = "0x1111111111111111111111111111111111111111";
-const NAMES = { "rune.eth": "0xF65475e74C1Ed6d004d5240b06E3088724dFDA5d" };
+const NAMES = { "rune.eth": "0xF65475e74C1Ed6d004d5240b06E3088724dFDA5d", "flaky.eth": "FAIL" };
 
 /** Answer /api/ens/resolve from NAMES and every listing route with an empty
  *  page; record each URL asked. */
 function stubFetch() {
   const asked = [];
   const real = globalThis.fetch;
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, init) => {
     const u = new URL(String(url), "http://x");
+    u.headers = init?.headers;
     asked.push(u);
     if (u.pathname === "/api/ens/resolve") {
-      return new Response(JSON.stringify({ address: NAMES[u.searchParams.get("name")] ?? null }), { status: 200 });
+      const a = NAMES[u.searchParams.get("name")] ?? null;
+      // The route's own "did not answer": a 200 with `failed`.
+      const body = a === "FAIL" ? { address: null, failed: true } : { address: a };
+      return new Response(JSON.stringify(body), { status: 200 });
     }
     return new Response(JSON.stringify({ data: [], pagination: { total: 0, limit: 20, offset: 0 } }), { status: 200 });
   };
@@ -157,6 +161,8 @@ for (const L of SERVER) {
       await m[L.page](f("rune.eth"), 1, "https://dev.example", undefined, { "x-reader": "1" });
       assert.equal(s.asked[0].origin, "https://dev.example");
       assert.equal(s.asked[0].pathname, "/api/ens/resolve");
+      // The hop headers (a preview's bypass) ride the resolve too.
+      assert.deepEqual(s.asked[0].headers, { "x-reader": "1" });
       const [ask] = s.listing();
       assert.equal(ask.origin, "https://dev.example");
       assert.equal(ask.searchParams.get(L.param), RUNE);
@@ -174,6 +180,42 @@ for (const L of SERVER) {
       // The empty listing's line for it.
       assert.equal(m.ensSearchMissNote("nobody.eth", { address: null }), "nobody.eth resolves to no address.");
     } finally {
+      s.restore();
+    }
+  });
+
+  test(`906 ${L.name}: a lookup that did not answer rejects on the server render and in the browser`, async () => {
+    const s = stubFetch();
+    try {
+      // Server render: ssrInitial catches the rejection and the browser fetches.
+      await assert.rejects(m[L.page](f("flaky.eth"), 1, "https://dev.example", undefined, {}), m.EnsLookupFailed);
+      // Browser: the driver draws the failure state with its retry.
+      globalThis.window = {};
+      await assert.rejects(m[L.page](f("flaky.eth"), 1), m.EnsLookupFailed);
+      await assert.rejects(m[L.count](f("flaky.eth")), m.EnsLookupFailed);
+      assert.equal(s.listing().length, 0);
+      // Not kept: the retry asks again.
+      await assert.rejects(m[L.page](f("flaky.eth"), 1), m.EnsLookupFailed);
+      assert.equal(s.asked.filter((u) => u.searchParams.get("name") === "flaky.eth").length, 4);
+    } finally {
+      delete globalThis.window;
+      s.restore();
+    }
+  });
+
+  test(`906 ${L.name}: in the browser an answered name is resolved once across pages and counts`, async () => {
+    const s = stubFetch();
+    globalThis.window = {};
+    try {
+      await m[L.page](f("rune.eth"), 1);
+      await m[L.page](f("rune.eth"), 2);
+      await m[L.count](f("rune.eth"));
+      const resolves = s.asked.filter((u) => u.pathname === "/api/ens/resolve");
+      assert.ok(resolves.length <= 1, `${resolves.length} resolves`);
+      assert.equal(s.listing().length, 3);
+      for (const u of s.listing()) assert.equal(u.searchParams.get(L.param), RUNE);
+    } finally {
+      delete globalThis.window;
       s.restore();
     }
   });
@@ -244,8 +286,9 @@ for (const L of MEMORY) {
   test(`906 ${L.name}: the server render's answer for ?q=Rune.eth seeds the match`, async () => {
     const s = stubFetch();
     try {
-      const owner = await m.lookUpEnsOwner("Rune.eth", "https://dev.example");
+      const owner = await m.lookUpEnsOwner("Rune.eth", "https://dev.example", undefined, { "x-reader": "1" });
       assert.equal(s.asked[0].origin, "https://dev.example");
+      assert.deepEqual(s.asked[0].headers, { "x-reader": "1" });
       assert.deepEqual(view(L, "Rune.eth", owner).ids, L.mine);
     } finally {
       s.restore();
@@ -261,7 +304,7 @@ for (const L of MEMORY) {
     assert.deepEqual(view(L, "rune.eth", { name: "rune.eth", address: null, failed: true }), {
       ids: [],
       pending: false,
-      note: "The ENS lookup for rune.eth did not answer. Try again shortly.",
+      note: "The ENS lookup for rune.eth did not answer.",
     });
   });
 
