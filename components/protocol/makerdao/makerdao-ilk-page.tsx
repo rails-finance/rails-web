@@ -5,6 +5,7 @@
 // (the ilk's ceiling, debt, what can still be drawn and the stability fee, from
 // the one-ilk read at a head block, lib/sources/chain/makerdao-ilk.ts), then the vault listing fixed to the ilk,
 // sorted by debt, each card adding its share of the ilk's debt at that block.
+// On the ilk stUSDS sets, the stUSDS strip sits between them (ui-jobs 902).
 
 import type { ReactNode } from "react";
 import Link from "next/link";
@@ -22,7 +23,16 @@ import { makerCountLine } from "@/lib/makerdao/listing-visibility";
 import { MAKER_ITEMS_PER_PAGE, MAKER_SORT_OPTIONS, type MakerListFilters } from "@/lib/makerdao/list-filter-dimensions";
 import { makerIlkDimensions, MAKER_ILK_LIST_DEFAULTS } from "@/lib/makerdao/ilk-listing";
 import { ilkVaultShare, makerIlkHref, shareText } from "@/lib/makerdao/ilk-page";
-import { ilkDrawableProv, ilkHeadVia, ilkLineProv, ilkVaultShareProv } from "@/lib/makerdao/ilk-provenance";
+import {
+  ilkDrawableProv,
+  ilkHeadVia,
+  ilkLineProv,
+  ilkVaultShareProv,
+  stusdsRateProv,
+  stusdsStripVia,
+  stusdsTotalAssetsProv,
+  stusdsWithdrawableProv,
+} from "@/lib/makerdao/ilk-provenance";
 import { ceilingProv, ilkDebtProv, systemFeeProv } from "@/lib/makerdao/system-provenance";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { serverReadAt, stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
@@ -34,7 +44,8 @@ import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
 import type { MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 import type { MakerIlkHead } from "@/lib/sources/chain/makerdao-ilk";
 import { RevealTip } from "@/components/shared/reveal-tip";
-import type { Loadable, MarketModel } from "@/lib/shared/product/model";
+import type { Loadable, MarketModel, ProductSection } from "@/lib/shared/product/model";
+import { VitalsBand } from "@/components/shared/vitals-band";
 
 const ROOT = "/ethereum/makerdao";
 
@@ -224,6 +235,109 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
   };
 }
 
+/** The stUSDS strip (M3.10): its total assets, what can be withdrawn now and
+ *  its savings rate, read in the head's multicall. None unless the loader
+ *  built one (lib/makerdao/stusds-strip.ts). */
+function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): ProductSection | null {
+  const st = d.stusds;
+  if (!st) return null;
+  const via = stusdsStripVia(d.blockNumber);
+  const usds = (v: number) => (
+    <>
+      <AmountText value={v} format="compact" /> USDS
+    </>
+  );
+  const radUsds = (s: string) => formatExact(Number(BigInt(s) / BigInt(10) ** BigInt(27)) / 1e18);
+  return {
+    scope: "ilk-stusds",
+    anatomy: "M3.10",
+    title: "stUSDS",
+    tools: {
+      links: [
+        {
+          item: "stusds",
+          title: "StUsds on Etherscan",
+          subtitle: "The contract that sets this ceiling",
+          href: explorerUrl(MAINNET_CHAIN_ID, "address", st.address),
+        },
+      ],
+    },
+    hooks: { "data-maker-stusds": "" },
+    body: (
+      <VitalsBand
+        layout="row"
+        lead={
+          <p className="text-[13px] leading-relaxed text-rb-500">
+            The stUSDS contract sets this ceiling from its deposits, under a governance cap. The figures below are read
+            from it at the head&apos;s block.
+          </p>
+        }
+        vitals={[
+          {
+            slot: "sizeIn",
+            label: "Total assets",
+            title: "The USDS deposited in stUSDS, with its savings to this block",
+            value: (
+              <span data-vital="stusds-assets">
+                <Prov
+                  info={stampHeadRead(stusdsTotalAssetsProv({ address: st.address, via }), readBy)}
+                  value={formatExact(st.totalAssets)}
+                >
+                  {usds(st.totalAssets)}
+                </Prov>
+              </span>
+            ),
+          },
+          {
+            slot: "sizeFree",
+            label: "Withdrawable now",
+            title: `The most USDS holders can take out now: deposits less ${d.ilk}'s debt and the debt in auctions`,
+            value: (
+              <span data-vital="stusds-withdrawable">
+                <Prov
+                  info={stampHeadRead(
+                    stusdsWithdrawableProv({
+                      address: st.address,
+                      ilk: d.ilk,
+                      via,
+                      depositsUsds: radUsds(st.depositsRad),
+                      debtUsds: radUsds(st.debtRad),
+                      dueUsds: radUsds(st.dueRad),
+                    }),
+                    readBy,
+                  )}
+                  value={formatExact(st.withdrawable)}
+                >
+                  {usds(Math.round(st.withdrawable * 100) / 100)}
+                </Prov>
+              </span>
+            ),
+          },
+          {
+            slot: "rateIn",
+            label: "Savings rate",
+            title: "What deposits earn a year, compounded, at the contract's rate",
+            value: (
+              <span data-vital="stusds-rate">
+                {st.savingsRate != null ? (
+                  <Prov
+                    info={stampHeadRead(stusdsRateProv({ address: st.address, via, str: st.strRaw }), readBy)}
+                    value={formatExact(st.savingsRate * 100)}
+                  >
+                    {pct(st.savingsRate)}
+                  </Prov>
+                ) : (
+                  <span className="text-rb-500">not read</span>
+                )}
+              </span>
+            ),
+          },
+        ]}
+      />
+    ),
+  };
+}
+
 const OVER_TIP =
   "The index's record of this vault is older than the read of its collateral type, so the card gives no share.";
 
@@ -352,7 +466,10 @@ const FAILED = "This collateral type could not be read. Try again shortly.";
 export function MakerIlkPage({ ilk, d, listing }: { ilk: string; d: MakerIlkHeadData | null; listing: ReactNode }) {
   const readBy = d ? serverReadAt(d.head, d.blockNumber) : undefined;
   const market: Loadable<MarketModel> = d
-    ? { state: "ok", data: { head: headOf(d, readBy) } }
+    ? (() => {
+        const strip = stusdsSection(d, readBy);
+        return { state: "ok" as const, data: { head: headOf(d, readBy), ...(strip ? { sections: [strip] } : {}) } };
+      })()
     : { state: "error", message: FAILED };
   return (
     <MarketPage

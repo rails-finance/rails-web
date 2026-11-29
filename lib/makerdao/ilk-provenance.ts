@@ -103,3 +103,76 @@ export function ilkVaultShareProv(c: {
     },
   };
 }
+
+// ── The stUSDS strip (ui-jobs 902) ──────────────────────────────────────────
+
+const STUSDS_SOURCE = "https://github.com/sky-ecosystem/stusds/blob/master/src/StUsds.sol";
+const WHERE = "stUSDS's address is the chainlog's STUSDS entry, read in the same multicall.";
+
+/** The via line's lead for the strip's figures. */
+export function stusdsStripVia(block: number): string {
+  return `One read of StUsds, the chainlog, the clipper, Vat and Jug at block ${n(block)}`;
+}
+
+/** StUsds.totalAssets(): deposits with the savings carried to the block's time. */
+export function stusdsTotalAssetsProv(c: { address: string; via: string }): Provenance {
+  return {
+    kind: "chain",
+    pclass: "state",
+    summary: `The USDS held for stUSDS holders. It is the supply times \`chi\`, the savings accumulator carried forward at \`str\` to the block's time, as StUsds.totalAssets() returns it. ${WHERE}`,
+    contract: { name: "StUsds", address: c.address },
+    via: `${c.via} · StUsds.totalAssets() @ head · wad ÷10^18`,
+    verify: { kind: "recompute", text: `To check: ask any node for StUsds.totalAssets() at ${c.address}.` },
+  };
+}
+
+/** The bound StUsds.maxWithdraw puts on every holder. */
+export function stusdsWithdrawableProv(c: {
+  address: string;
+  ilk: string;
+  via: string;
+  depositsUsds: string;
+  debtUsds: string;
+  dueUsds: string;
+}): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary: `The most USDS stUSDS lets out now, across all its holders. Its deposits less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. StUsds.maxWithdraw holds each holder to this; the figure carries \`chi\` (at \`str\`) and the ilk's \`rate\` (at its Jug \`duty\`) to the block's time as that view does. ${WHERE}`,
+    contract: { name: "StUsds", address: c.address },
+    via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str(), clip(); Clipper.Due(); Vat.ilks(ilk); Jug.ilks(ilk); Multicall3.getCurrentBlockTimestamp() @ head · derived`,
+    formula: "max(0, totalSupply × chi − (Art × rate + Due))",
+    inputs: [
+      {
+        label: "totalSupply × chi",
+        value: c.depositsUsds,
+        kind: "chain-derived",
+        pclass: "state",
+        note: "stUSDS's deposits, USDS",
+      },
+      {
+        label: "Art × rate",
+        value: c.debtUsds,
+        kind: "chain-derived",
+        pclass: "state",
+        note: `${c.ilk}'s debt, USDS`,
+      },
+      { label: "Due", value: c.dueUsds, kind: "chain", pclass: "state", note: "Clipper.Due(): debt in auctions, USDS" },
+    ],
+    verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds.maxWithdraw in sky-ecosystem/stusds on GitHub" },
+  };
+}
+
+/** StUsds.str compounded to a year. */
+export function stusdsRateProv(c: { address: string; via: string; str: string }): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary: `What stUSDS deposits earn — its per-second rate (\`str\`, ray) compounded over a year's seconds. It is the current rate: its wards can change it at any block. ${WHERE}`,
+    contract: { name: "StUsds", address: c.address },
+    via: `${c.via} · StUsds.str() @ head · compounded`,
+    formula: "(str ÷ RAY) ^ 31,536,000 − 1",
+    inputs: [{ label: "str", value: c.str, kind: "chain", pclass: "state", note: "StUsds.str(), ray" }],
+    verify: { kind: "recompute", text: `To check: ask any node for StUsds.str() at ${c.address}.` },
+  };
+}
