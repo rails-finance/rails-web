@@ -46,6 +46,7 @@ import {
   useRegisterPositionTrail,
 } from "@/components/shared/position-card-strip";
 import { positionCrumb } from "@/lib/shared/position-name";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
 /** The facehash at 28px below md and 40px from md. */
@@ -306,6 +307,9 @@ export interface PositionOwner {
    *  where omitted. */
   chain?: ChainId;
   ensName?: string | null;
+  /** The ENS name the reader searched, which the page checked resolves to
+   *  `wallet` (`?ens=`, lib/wallet/searched-name.ts; ui-jobs 892). */
+  searchedName?: string | null;
   /** Where a pill (a vault, or a page passing `href`) filters its listing to
    *  this wallet. Defaults to the page's session; null leaves the label
    *  unlinked. The address menu opens the wallet view and ignores it. */
@@ -366,6 +370,7 @@ export function PositionWalletHeading({
       <WalletMenu
         wallet={owner.wallet}
         ensName={owner.ensName ?? null}
+        searchedName={owner.searchedName}
         bookmark={bookmark}
         heading
         items={owner.menuItems}
@@ -386,7 +391,9 @@ export function PositionWalletHeading({
   return (
     <WalletHeading
       address={owner.wallet}
-      dashboard={owner.wallet ? `/wallet/${owner.wallet.toLowerCase()}` : undefined}
+      dashboard={
+        owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
+      }
       className={className}
       data-anatomy="H13"
       data-position-wallet-row=""
@@ -419,6 +426,7 @@ export function PositionWalletHeading({
             mark={card?.mark}
             cardMenu={cardMenu}
             onCrumb={onCrumb}
+            searchedName={owner.searchedName}
           />
         ) : (
           <div className="flex h-5 items-center" data-wallet-positions-held="">

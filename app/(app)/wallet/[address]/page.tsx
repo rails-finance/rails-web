@@ -12,6 +12,9 @@
 // wallet search on the Liquity V2 and fork listings lands. `?kind=` is the
 // Kind pill's selection, `?status=` the Status pill's. `?vault=` with
 // `?protocol=vaults` keeps one vault protocol's shares (ui-jobs 856).
+// `?ens=` is the name the reader searched, which the redirect from a name
+// adds; it shows only where it resolves to this address (ui-jobs 892,
+// lib/wallet/searched-name.ts).
 
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -33,6 +36,8 @@ import { resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
 import { readCowWalletEntry } from "@/lib/sources/api/cow";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
+import { SEARCHED_NAME_PARAM, withSearchedName } from "@/lib/wallet/searched-name";
+import { normalizedEnsName, searchedBesideReverse, validSearchedName } from "@/lib/wallet/searched-name-server";
 
 export const dynamic = "force-dynamic";
 // The read's budget (8 s) sits under it.
@@ -88,7 +93,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
   if (isWalletEnsName(typed)) {
     const resolved = await resolveEnsAddress(typed.toLowerCase());
     if (!resolved || !ADDRESS.test(resolved)) return <WalletUnresolved name={typed.toLowerCase()} back={back} />;
-    redirect(`/wallet/${resolved.toLowerCase()}${keep}`);
+    redirect(withSearchedName(`/wallet/${resolved.toLowerCase()}${keep}`, normalizedEnsName(typed)));
   }
   if (!ADDRESS.test(typed)) notFound();
   const address = typed.toLowerCase();
@@ -112,14 +117,16 @@ export default async function WalletPage({ params, searchParams }: Props) {
         () => readWalletLiquidity(address, ip, pageStart),
         () => readWalletLiquidity(address, ip, pageStart),
       );
-  const [read, names] = await Promise.all([
+  const [read, names, searched] = await Promise.all([
     wallet,
     resolveEnsNames([address]).catch(() => ({}) as Record<string, string | null>),
+    validSearchedName(sp.get(SEARCHED_NAME_PARAM), address, resolveEnsAddress),
   ]);
   return (
     <WalletView
       address={address}
       ensName={names[address] ?? null}
+      searchedName={searchedBesideReverse(searched, names[address])}
       read={read}
       cow={cow}
       liquidity={liquidity}

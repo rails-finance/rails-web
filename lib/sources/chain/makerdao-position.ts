@@ -26,6 +26,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { MAKER_ADDRESSES, ilkToCollateralSymbol, isLseIlk } from "@/lib/makerdao/asset-catalog";
 import { readAuctionStop, readLockstakeUrn, readPriceCap } from "./makerdao-lse-oracle";
+import { compoundedYearlyRate } from "./makerdao-fee";
 
 const RAY = BigInt(10) ** BigInt(27);
 const wad = (x: bigint): number => Number(x) / 1e18;
@@ -106,8 +107,7 @@ export interface MakerVaultState {
    *  failed. */
   stabilityFeeApr: number | null;
   /** The same per-second rate as a simple yearly rate: ((Jug.base + duty) /
-   *  RAY − 1) × seconds per year, uncompounded. The wallet page's debt tile
-   *  averages this form across protocols. Null if the Jug read failed. */
+   *  RAY − 1) × seconds per year, uncompounded. Null if the Jug read failed. */
   stabilityFeeSimple: number | null;
   /** The ilk's minimum vault debt (`dust`, RAD → DAI). RAD (1e45), NOT ray —
    *  the scale the verify script caught. */
@@ -243,7 +243,7 @@ export async function loadMakerVaultStateFromChain(
   // Stability fee: (base + duty) is the ilk's live per-second rate in ray;
   // compounding it over a year gives the APR the card captions.
   const perSecond = Number(jugBase + duty) / 1e27;
-  const stabilityFeeApr = perSecond >= 1 ? Math.pow(perSecond, SECONDS_PER_YEAR) - 1 : null;
+  const stabilityFeeApr = compoundedYearlyRate(perSecond);
   const stabilityFeeSimple = perSecond >= 1 ? (Number(jugBase + duty - RAY) / 1e27) * SECONDS_PER_YEAR : null;
   const ilk = bytes32ToStr(ilkB);
   const [priceCap, auction, lockstake] = await Promise.all([
