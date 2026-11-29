@@ -10,7 +10,7 @@ const n = (v: number) => v.toLocaleString("en-US");
 
 /** The read behind every figure in the ilk page's head: the via line's lead. */
 export function ilkHeadVia(block: number): string {
-  return `Vat, Jug and DssAutoLine ilks(ilk) at block ${n(block)}`;
+  return `One read of Vat, Jug and DssAutoLine at block ${n(block)}`;
 }
 
 /** The ilk's `line`, the ceiling figure. `ceilingProv` explains what sets it. */

@@ -3,7 +3,7 @@
 // One MakerDAO collateral type (/ethereum/makerdao/ilks/<ilk>, ui-jobs 893) on
 // the R2 market shell, as the Morpho market page draws one market: the head
 // (the ilk's ceiling, debt, what can still be drawn and the stability fee, from
-// the system read at one head block), then the vault listing fixed to the ilk,
+// the one-ilk read at a head block, lib/sources/chain/makerdao-ilk.ts), then the vault listing fixed to the ilk,
 // sorted by debt, each card adding its share of the ilk's debt at that block.
 
 import type { ReactNode } from "react";
@@ -31,7 +31,7 @@ import { protocolForHref } from "@/lib/shared/protocols";
 import { formatExact } from "@/lib/utils/format";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
-import type { MakerCeilingState } from "@/lib/sources/chain/makerdao-system";
+import type { MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 import type { MakerIlkHead } from "@/lib/sources/chain/makerdao-ilk";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import type { Loadable, MarketModel } from "@/lib/shared/product/model";
@@ -82,7 +82,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
     },
   ];
   const contracts = [
-    { name: "Vat", address: MAKER_ADDRESSES.VAT, reads: "ilks(ilk): Art, rate and line" },
+    { name: "Vat", address: MAKER_ADDRESSES.VAT, reads: "ilks(ilk): Art, rate and line; Line() and debt()" },
     { name: "Jug", address: MAKER_ADDRESSES.JUG, reads: "base() and ilks(ilk).duty" },
     { name: "DssAutoLine", address: MAKER_ADDRESSES.DSS_AUTO_LINE, reads: "ilks(ilk): line, gap and ttl" },
   ];
@@ -137,7 +137,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
       {
         slot: "sizeFree",
         label: "Drawable",
-        tip: "What can still be drawn now: the ceiling less the debt, within what the whole Vat can still take",
+        tip: "What can still be drawn now: the ceiling less the debt, within what the whole Vat can take",
         value: (
           <span data-vital="drawable">
             <Prov
@@ -221,7 +221,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
 }
 
 const OVER_TIP =
-  "The index's record of this vault is older than the read of its collateral type, so it states no share.";
+  "The index's record of this vault is older than the read of its collateral type, so the card gives no share.";
 
 /** One listing card with its share of the collateral type's debt as a fourth headline. */
 function IlkVaultCard({ s, d }: { s: MakerVaultSummary; d: MakerIlkHeadData }) {

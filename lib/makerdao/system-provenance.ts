@@ -280,7 +280,7 @@ export const ceilingProv = (
     return {
       kind: "chain",
       pclass: "state",
-      summary: `${ilk}'s ceiling is set by stUSDS. On every deposit, withdrawal and drip, stUSDS sets its \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
+      summary: `${ilk}'s ceiling is set by stUSDS. On every deposit, withdrawal and drip, stUSDS sets the \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
       contract: VAT,
       via: `${via} · Vat.ilks(ilk).line @ head · set by StUsds._setLine`,
       verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds._setLine in sky-ecosystem/stusds on GitHub" },

@@ -406,7 +406,7 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
       <DataTableCell label="Debt">
         <div className="tabular-nums text-foreground">
           <Prov
-            info={stampHeadRead(ilkDebtProv(row.ilk, formatExact(row.art), row.rate), readBy)}
+            info={stampHeadRead(ilkDebtProv(row.ilk, formatExact(row.art), row.rate, unit), readBy)}
             value={formatExact(row.debtDai)}
           >
             <AmountText value={row.debtDai} format="compact" />
