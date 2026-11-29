@@ -33,9 +33,9 @@
 // ETH out less its counted sale legs (a direct curve or splitter trade in the
 // same transaction), go to the row's ETH place, so a row's arrows sum to its
 // ETH in and ETH out. A leg marked `false` is drawn outside those figures
-// where it is a zap's into or out of vpETH or svpETH. The server marks `false`
+// where it is the ETH of a zap into or out of vpETH or svpETH. The server marks `false`
 // any ETH leg whose other side is not pETH or fpETH, a zap into USDp, GOLDp or
-// POLAR among them, and a leg names no zap; so, as an interim rule, an
+// POLAR among them, and a leg names no zap. So, as an interim rule, an
 // uncounted leg draws only where the legs hold a zap line in vpETH or svpETH
 // the other way and, on a row, where the row has no swap leg
 // (`effect: "swap_leg"`). The limit: a move group keeps no swap leg, so a
@@ -588,8 +588,8 @@ function withZapEth(edgeId: string, s: { outside?: true }, r: MapReceipt): MapRe
   const paid = edgeId === pmEdge(PM.eth, PM.zap);
   if ((!paid && edgeId !== pmEdge(PM.zap, PM.eth)) || !s.outside) return r;
   const more = paid
-    ? " It includes the ETH and WETH this address paid on zaps into vpETH or svpETH, which ETH in does not count."
-    : " It includes the ETH and WETH this address received on zaps out of vpETH or svpETH, which ETH out does not count.";
+    ? " It includes ETH and WETH paid on zaps that ETH in does not count, such as zaps into vpETH or svpETH."
+    : " It includes ETH and WETH received on zaps that ETH out does not count, such as zaps out of vpETH or svpETH.";
   return { ...r, summary: r.summary + more, via: `${r.via} · MultiSwap · ${paid ? "amountIn" : "amountOut"}` };
 }
 

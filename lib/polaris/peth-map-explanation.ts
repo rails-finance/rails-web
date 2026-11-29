@@ -26,7 +26,7 @@
 // the map's ETH arrow (Miles, 29 Nov 2026), so the zap buy names the token
 // beside pETH and fpETH. The svpETH vault's arrows state its shares (svpETH)
 // separately from what was staked or unstaked. Zaps between ETH and USDp,
-// GOLDp or POLAR get no step: shape 2 has no row for them, and on the older
+// GOLDp or POLAR get no step: the map draws no arrow for them, and on the older
 // shape their box is gone (ui-jobs 881). A time links to its event on the timeline
 // (`?at=`), or to the event's page where its row was read after the page's
 // first read and the timeline may not hold it.

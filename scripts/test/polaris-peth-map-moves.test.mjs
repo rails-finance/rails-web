@@ -405,7 +405,7 @@ test("an uncounted ETH leg draws outside ETH in and a counted one is counted onc
     [E(14)],
   );
   assert.equal(e.rowCount, 5);
-  assert.match(e.receipt.summary, /which ETH in does not count\.$/);
+  assert.match(e.receipt.summary, /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/);
   assert.equal(f.edges[pmEdge(PM.zap, MAP_HOLDER)].rowCount, 5);
   // The same in legsToFlows: a leg marked false draws outside ETH in beside
   // a zap line into vpETH, and nothing alone (it may be a USDp zap's); an

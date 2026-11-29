@@ -303,7 +303,10 @@ test("a zap into svpETH from ETH: svpETH on the router's arrow back, and its unc
   // in (0), and its receipt says so.
   const f = buildPethMapFill(answer([zapIn(4, E(8), E(1))]), CTX);
   assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: E(1) });
-  assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /which ETH in does not count\.$/);
+  assert.match(
+    f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary,
+    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+  );
   assert.equal(f.edges[pmEdge(PM.zap, PM.eth)], undefined);
 });
 
@@ -328,7 +331,10 @@ test("every svpETH case: the fill's arrows and boxes", () => {
   // The two zaps from ETH and the zap to ETH, each leg once.
   assert.deepEqual(s[pmEdge(PM.eth, PM.zap)], { WETH: E(2) });
   assert.deepEqual(s[pmEdge(PM.zap, PM.eth)], { WETH: E(1) });
-  assert.match(f.edges[pmEdge(PM.zap, PM.eth)].receipt.summary, /which ETH out does not count\.$/);
+  assert.match(
+    f.edges[pmEdge(PM.zap, PM.eth)].receipt.summary,
+    /zaps that ETH out does not count, such as zaps out of vpETH or svpETH\.$/,
+  );
   assert.equal(f.nodes[PM.svpeth].rowCount, 3);
   assert.equal(f.nodes[PM.zap].rowCount, 4);
 });
@@ -752,12 +758,12 @@ test("the ETH arrows' receipt where they carry ETH outside the figures: summary 
   const got = f.edges[pmEdge(PM.zap, PM.eth)].receipt;
   assert.equal(
     paid.summary,
-    "ETH and WETH → Zap router — the amounts this address moved along this arrow, summed over 1 transaction. It includes the ETH and WETH this address paid on zaps into vpETH or svpETH, which ETH in does not count.",
+    "ETH and WETH → Zap router — the amounts this address moved along this arrow, summed over 1 transaction. It includes ETH and WETH paid on zaps that ETH in does not count, such as zaps into vpETH or svpETH.",
   );
   assert.match(paid.via, / · MultiSwap · amountIn$/);
   assert.match(
     got.summary,
-    /It includes the ETH and WETH this address received on zaps out of vpETH or svpETH, which ETH out does not count\.$/,
+    /It includes ETH and WETH received on zaps that ETH out does not count, such as zaps out of vpETH or svpETH\.$/,
   );
   assert.match(got.via, / · MultiSwap · amountOut$/);
   assert.equal(paid.formula, "Σ amount over this arrow's transactions");
@@ -769,7 +775,10 @@ test("the older shape draws a vpETH zap's ETH from its zap amounts, outside ETH 
   assert.equal(vp.eth_in_raw, "0");
   const f = buildPethMapFill({ ...d, rows: [vp], total_rows: 1 }, CTX);
   assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: vp.zap.amount_in });
-  assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /which ETH in does not count\.$/);
+  assert.match(
+    f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary,
+    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+  );
   // Its drawer: the zap buy, naming vpETH.
   const t = story(f);
   assert.deepEqual(t, ["At 18 Aug 2026, 04:20, it paid 10 WETH through the zap router for vpETH."]);

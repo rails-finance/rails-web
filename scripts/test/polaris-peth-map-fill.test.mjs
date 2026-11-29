@@ -158,7 +158,10 @@ test("zaps, pools and svpETH: the ETH arrow carries ETH in and the vpETH zap's E
   // POLAR zaps put no ETH on it.
   assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: add(d.figures.eth_in.raw, "10000000000000000000") });
   assert.equal(rowsOn(f, PM.eth, PM.zap), 3);
-  assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /which ETH in does not count\.$/);
+  assert.match(
+    f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary,
+    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+  );
   // The older shape still lists the zaps between WETH and USDp, GOLDp or
   // POLAR; with the other tokens' box gone (ui-jobs 881) they draw no arrow.
   const others = d.rows.filter((r) => r.zap && [r.zap.token_in, r.zap.token_out].some((t) => CTX.others[t]));
@@ -948,7 +951,10 @@ test("shape 2: the ETH → zap arrow counts the legs the server marks counts_eth
   // 2026), and the receipt says the arrow holds ETH outside ETH in.
   assert.deepEqual(arrow(mixed(true)), { WETH: "60000000000000000000" });
   assert.equal(buy.eth_in_raw, "50000000000000000000");
-  assert.match(fill(mixed(true)).edges[ETH_ZAP].receipt.summary, /which ETH in does not count\.$/);
+  assert.match(
+    fill(mixed(true)).edges[ETH_ZAP].receipt.summary,
+    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+  );
   // A server that marks no leg: every leg of a row trading pETH, the 60 WETH
   // of the fill header's edge case, all counted.
   assert.deepEqual(arrow(mixed(false)), { WETH: "60000000000000000000" });
