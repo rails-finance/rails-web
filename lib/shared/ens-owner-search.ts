@@ -87,11 +87,11 @@ export interface ListingHop {
 
 /** A server listing's fetch params for its search: `toParams` read off the
  *  filters, with an ENS query resolved to its owner and sent as the family's
- *  own `param` (wallet, owner, user). Null when the name resolves to no
+ *  `param` (wallet, owner, user). Null when the name resolves to no
  *  address, or `toParams` names a selection nothing can match, so the listing
  *  answers an empty page without asking its index; throws EnsLookupFailed when
  *  the lookup did not answer. The lookup rides `hop`, so a server render asks
- *  through its own origin with its headers. Any other query reaches `toParams`
+ *  through its origin with its headers. Any other query reaches `toParams`
  *  as typed. */
 export async function ownerSearchParams<F extends { q: string }, P extends object>(
   filters: F,

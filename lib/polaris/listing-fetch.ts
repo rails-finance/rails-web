@@ -9,17 +9,25 @@
 // right registry for a Sepolia holder — same key), through the shared
 // owner-search step (lib/shared/ens-owner-search.ts `ownerSearchParams`, with
 // the server render's hop headers), and a name that resolves to nothing
-// answers an empty page rather than the whole directory: no holder is named,
-// so no CDP is that holder's.
+// answers an empty page: no holder is named, so no CDP is that holder's. A
+// query Polaris's parser reads as a name but the shared parser does not (a
+// bare ".eth") names no holder either, and answers the same empty page.
 
 import { fetchPolarisPositions } from "@/lib/api/fetch-polaris-positions";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 import { ownerSearchParams, type ListingHop } from "@/lib/shared/ens-owner-search";
+import { parseListingSearch } from "@/lib/shared/listing-search";
+import { parsePolarisSearch } from "@/lib/polaris/search";
 import { polarisFiltersToFetchParams, type PolarisListFilters } from "@/lib/polaris/list-filter-dimensions";
 
 type PolarisPage = { data: PolarisPositionSummary[]; total: number; passedOn: number };
 
 const EMPTY: PolarisPage = { data: [], total: 0, passedOn: 0 };
+
+/** A ".eth" query the shared parser reads as no ENS name: it names no holder. */
+function namesNoHolder(q: string): boolean {
+  return Boolean(parsePolarisSearch(q).ownerEns) && parseListingSearch(q, false).kind !== "ens";
+}
 
 /** The page slice + the index's own total for the current selection. */
 export async function fetchPolarisListingPage(
@@ -29,6 +37,7 @@ export async function fetchPolarisListingPage(
   signal?: AbortSignal,
   headers?: HeadersInit,
 ): Promise<PolarisPage> {
+  if (namesNoHolder(filters.q)) return EMPTY;
   const hop = { baseUrl, signal, headers };
   const params = await ownerSearchParams(filters, "wallet", (f) => polarisFiltersToFetchParams(f, page), hop);
   return params ? askPolaris(params, hop) : EMPTY;
@@ -36,6 +45,7 @@ export async function fetchPolarisListingPage(
 
 /** A selection's total, one row asked (the editors' "Show N", ui-jobs 805). */
 export async function countPolarisListing(filters: PolarisListFilters): Promise<number> {
+  if (namesNoHolder(filters.q)) return 0;
   const params = await ownerSearchParams(filters, "wallet", (f) => ({
     ...polarisFiltersToFetchParams(f, 1),
     limit: 1,

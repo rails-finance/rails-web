@@ -58,6 +58,8 @@ try {
         'export { namesIdentity as dolomiteNamesIdentity } from "@/lib/dolomite/search";',
         'export { fetchPolarisListingPage, countPolarisListing } from "@/lib/polaris/listing-fetch";',
         'export { POLARIS_LIST_DEFAULTS } from "@/lib/polaris/list-filter-dimensions";',
+        'export { fetchMakerVaultPage, countMakerVaults } from "@/lib/makerdao/list-fetch";',
+        'export { MAKER_LIST_DEFAULTS } from "@/lib/makerdao/list-filter-dimensions";',
         'export { ARBITRUM_POSITIONS_APPLY } from "@/components/shared/arbitrum-positions-listing";',
         'export { applyListFilter } from "@/lib/shared/list-filter";',
       ].join("\n"),
@@ -240,6 +242,38 @@ test("906 Polaris: the server render with ?q=rune.eth resolves with its hop head
     });
     assert.equal(await m.countPolarisListing({ ...f, q: "nobody.eth" }), 0);
     assert.equal(s.listing().length, 1);
+  } finally {
+    s.restore();
+  }
+});
+
+test("906 MakerDAO and Polaris: a lookup that did not answer rejects, and no listing route is asked", async () => {
+  const s = stubFetch();
+  try {
+    const maker = { ...m.MAKER_LIST_DEFAULTS, q: "flaky.eth" };
+    await assert.rejects(m.fetchMakerVaultPage(maker, 1, undefined), m.EnsLookupFailed);
+    await assert.rejects(m.countMakerVaults(maker, undefined), m.EnsLookupFailed);
+    const polaris = { ...m.POLARIS_LIST_DEFAULTS, q: "flaky.eth" };
+    await assert.rejects(m.fetchPolarisListingPage(polaris, 1), m.EnsLookupFailed);
+    await assert.rejects(m.countPolarisListing(polaris), m.EnsLookupFailed);
+    assert.equal(s.listing().length, 0);
+  } finally {
+    s.restore();
+  }
+});
+
+test("906 Polaris: a bare .eth names no holder, so it lists nothing and asks nothing", async () => {
+  const s = stubFetch();
+  try {
+    for (const q of [".eth", " .ETH "]) {
+      const f = { ...m.POLARIS_LIST_DEFAULTS, q };
+      assert.deepEqual(await m.fetchPolarisListingPage(f, 1), { data: [], total: 0, passedOn: 0 }, q);
+      assert.equal(await m.countPolarisListing(f), 0, q);
+    }
+    // A short name answers no address, as on the other listings.
+    const short = { ...m.POLARIS_LIST_DEFAULTS, q: "a.eth" };
+    assert.deepEqual(await m.fetchPolarisListingPage(short, 1), { data: [], total: 0, passedOn: 0 });
+    assert.equal(s.asked.length, 0);
   } finally {
     s.restore();
   }
