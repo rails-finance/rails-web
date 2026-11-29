@@ -49,11 +49,10 @@ test("the ⋮'s rows draw it right after Open event page only under a provider",
   const at = mapped.indexOf("view-page");
   assert.ok(at >= 0, "Open event page drawn");
   assert.equal(mapped[at + 1], "show-on-map", "right after Open event page");
-  assert.deepEqual(
-    mapped.filter((i) => i !== "show-on-map"),
-    items(R.bare),
-    "the other rows unchanged",
-  );
+  // The provider's rows less its one show-on-map row (the checked row, as
+  // rendered alone) are the bare rows' markup.
+  assert.equal(R.mapped.split(R.on).length, 2, "the checked row drawn once");
+  assert.equal(R.mapped.replace(R.on, ""), R.bare, "the other rows unchanged");
 });
 
 test("the ⋮ draws the row after Open event page, closing to its trigger", () => {

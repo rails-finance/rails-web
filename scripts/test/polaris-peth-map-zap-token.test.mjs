@@ -1,9 +1,8 @@
 // lib/polaris/peth-map-fill.ts over eth_leg lines that name their zap's other
 // token (`zap_token`, rails-server wt/889-zap-token 6cfa42d4): an uncounted
 // leg draws outside the ETH figures where its zap_token is "vpeth" or
-// "svpeth" and nowhere else, on a row and in a move group alike. Where the field is absent
-// (a server before 6cfa42d4), the interim rule of 881 stands; the tests of
-// that rule are polaris-peth-map-svpeth.test.mjs's, unedited.
+// "svpeth" and nowhere else, on a row and in a move group alike. An uncounted
+// leg without the field draws nothing.
 // fixtures/polaris-peth/zap-token-6cfa42d4.json is the server's output for the
 // server tests' synthetic zaps and four transactions holding a vpETH zap
 // beside another zap (gen-zap-token-6cfa42d4.mjs).
@@ -183,29 +182,16 @@ test("with zap_token: each zap's ETH arrows, the same from the rows and from the
   }
 });
 
-test("without zap_token, the interim rule's four limits stand as 881 left them", () => {
-  const paid = (f) => f.edges[PAID]?.amounts.map((a) => `${a.raw} ${a.asset}`) ?? [];
-  const got = (f) => f.edges[GOT]?.amounts.map((a) => `${a.raw} ${a.asset}`) ?? [];
-  const a = withoutZapToken(caseOf("(a) ETH into vpETH and ETH into USDp"));
-  assert.deepEqual(paid(byRows(a)), [], "(a) rows: neither");
-  assert.deepEqual(paid(byMoves(a)), [`${E(13)} WETH`], "(a) groups: both");
-  const b = withoutZapToken(caseOf("(b) ETH into vpETH and USDp into pETH"));
-  assert.deepEqual(paid(byRows(b)), [], "(b) rows: the vpETH zap's ETH dropped");
-  assert.deepEqual(paid(byMoves(b)), [`${E(10)} WETH`], "(b) groups: drawn");
-  const c = withoutZapToken(caseOf("(c) vpETH into ETH and ETH into USDp"));
-  assert.deepEqual([paid(byRows(c)), got(byRows(c))], [[], []], "(c) rows: neither");
-  assert.deepEqual([paid(byMoves(c)), got(byMoves(c))], [[], ["4401469101358629512 WETH"]], "(c) groups");
-  const d = withoutZapToken(caseOf("(d) ETH into vpETH and ETH into USDp for another address"));
-  assert.deepEqual(paid(byRows(d)), [`${E(13)} WETH`], "(d) rows: both");
-  assert.deepEqual(paid(byMoves(d)), [`${E(13)} WETH`], "(d) groups: both");
-  // The cases with one zap read as with the field.
-  for (const label of ["zap ETH into vpETH", "zap ETH into svpETH, router", "pETH zap beside USDp zaps"]) {
-    const x = caseOf(label);
-    assert.deepEqual(ethArrows(byRows(withoutZapToken(x))), ethArrows(byRows(x)), label);
+test("without zap_token, an uncounted leg draws nothing, on a row and in a group", () => {
+  for (const c of SRV.cases) {
+    const x = withoutZapToken(c);
+    const counted = (f) => Object.fromEntries(Object.entries(ethArrows(f)).filter(([, v]) => !v.outside));
+    assert.deepEqual(ethArrows(byRows(x)), counted(byRows(c)), `${c.label}: rows`);
+    assert.deepEqual(ethArrows(byMoves(x)), counted(byMoves(c)), `${c.label}: groups`);
   }
 });
 
-test("legsToFlows: zap_token alone decides an uncounted leg, and noOutside reads only legs without it", () => {
+test("legsToFlows: zap_token alone decides an uncounted leg", () => {
   const usdp = SRV.deployment.usdp_stable_token;
   const leg = (zap_token, raw = 5n) => ({
     kind: "zap",
@@ -217,27 +203,20 @@ test("legsToFlows: zap_token alone decides an uncounted leg, and noOutside reads
     raw,
   });
   const vpLine = { kind: "zap", dir: "in", token: "vpeth", measure: "line", effect: "acquisition", raw: 7n };
-  const drawn = (legs, opts) =>
-    legsToFlows(legs, CTX, opts)
+  const drawn = (legs) =>
+    legsToFlows(legs, CTX)
       .filter((f) => f.edgeId === PAID)
       .map((f) => [String(f.raw), f.outside === true]);
-  // vpETH and svpETH legs draw, with or without a vpETH line, and on a row
-  // holding a swap leg.
-  for (const t of ["vpeth", "svpeth"]) {
-    assert.deepEqual(drawn([leg(t)]), [["5", true]], t);
-    assert.deepEqual(drawn([leg(t)], { noOutside: true }), [["5", true]], `${t}, noOutside`);
-  }
+  // vpETH and svpETH legs draw, with or without a vpETH line.
+  for (const t of ["vpeth", "svpeth"]) assert.deepEqual(drawn([leg(t)]), [["5", true]], t);
   // USDp, GOLDp, POLAR, pETH and fpETH legs marked uncounted never draw, even
   // beside a vpETH line.
   for (const t of [usdp, SRV.deployment.goldp_stable_token, SRV.deployment.share_system, "peth", "fpeth"])
     assert.deepEqual(drawn([vpLine, leg(t)]), [], t);
   assert.deepEqual(drawn([vpLine, leg("vpeth", 2n), leg(usdp, 3n)]), [["2", true]]);
-  // A leg without the field beside one with it keeps the interim rule.
-  assert.deepEqual(drawn([vpLine, leg("vpeth", 2n), leg(undefined, 3n)]), [
-    ["2", true],
-    ["3", true],
-  ]);
-  assert.deepEqual(drawn([vpLine, leg("vpeth", 2n), leg(undefined, 3n)], { noOutside: true }), [["2", true]]);
+  // A leg without the field draws nothing, even beside a vpETH line.
+  assert.deepEqual(drawn([vpLine, leg(undefined)]), []);
+  assert.deepEqual(drawn([vpLine, leg("vpeth", 2n), leg(undefined, 3n)]), [["2", true]]);
   // A counted leg draws whatever its zap_token.
   assert.deepEqual(drawn([{ ...leg("peth"), counts_eth: true }]), [["5", false]]);
 });

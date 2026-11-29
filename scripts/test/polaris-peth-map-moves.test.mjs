@@ -363,12 +363,13 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
 });
 
 test("an uncounted ETH leg draws outside ETH in and a counted one is counted once", () => {
-  const leg = (counts_eth, raw) => ({
+  const leg = (counts_eth, raw, zap_token) => ({
     kind: "zap",
     dir: "out",
     token: CTX.weth.address,
     measure: "eth_leg",
     counts_eth,
+    ...(zap_token === undefined ? {} : { zap_token }),
     raw,
   });
   const end = { tx_hash: hash("a"), block_number: "1", block_timestamp: "1" };
@@ -377,8 +378,8 @@ test("an uncounted ETH leg draws outside ETH in and a counted one is counted onc
     block: "9",
     groups: [
       group([
-        leg(true, E(5)),
-        leg(false, E(7)),
+        leg(true, E(5), "peth"),
+        leg(false, E(7), "vpeth"),
         {
           ...leg(undefined, E(9)),
           measure: "line",
@@ -390,7 +391,7 @@ test("an uncounted ETH leg draws outside ETH in and a counted one is counted onc
       ]),
       group(
         [
-          leg(false, E(2)),
+          leg(false, E(2), "vpeth"),
           { kind: "zap", dir: "in", token: "vpeth", measure: "line", effect: "acquisition", raw: E(1) },
         ],
         4,
@@ -405,16 +406,17 @@ test("an uncounted ETH leg draws outside ETH in and a counted one is counted onc
     [E(14)],
   );
   assert.equal(e.rowCount, 5);
-  assert.match(e.receipt.summary, /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/);
+  assert.match(e.receipt.summary, /zaps into vpETH or svpETH, which ETH in does not count\.$/);
   assert.equal(f.edges[pmEdge(PM.zap, MAP_HOLDER)].rowCount, 5);
-  // The same in legsToFlows: a leg marked false draws outside ETH in beside
-  // a zap line into vpETH, and nothing alone (it may be a USDp zap's); an
-  // unmarked one draws nothing.
+  // The same in legsToFlows: a leg marked false draws outside ETH in where
+  // its zap_token is vpETH, and nothing without the field, even beside a zap
+  // line into vpETH; an unmarked one draws nothing.
   const one = { edgeId: pmEdge(PM.eth, PM.zap), place: "zap", token: CTX.weth, raw: BigInt(E(1)) };
   const vpIn = { kind: "zap", dir: "in", token: "vpeth", measure: "line", effect: "acquisition", raw: BigInt(E(1)) };
   const eth = (legs) => legsToFlows(legs, CTX).filter((f) => f.edgeId === one.edgeId);
-  assert.deepEqual(eth([leg(false, BigInt(E(1))), vpIn]), [{ ...one, outside: true }]);
-  assert.deepEqual(eth([leg(false, BigInt(E(1)))]), []);
+  assert.deepEqual(eth([leg(false, BigInt(E(1)), "vpeth"), vpIn]), [{ ...one, outside: true }]);
+  assert.deepEqual(eth([leg(false, BigInt(E(1)), "vpeth")]), [{ ...one, outside: true }]);
+  assert.deepEqual(eth([leg(false, BigInt(E(1))), vpIn]), []);
   assert.deepEqual(eth([leg(undefined, BigInt(E(1))), vpIn]), []);
   assert.deepEqual(eth([leg(true, BigInt(E(1)))]), [one]);
 });
@@ -538,10 +540,10 @@ test("the explanation over moves and the newest row says what it says over every
   assert.match(text, /" through the zap router"," for ",\{"list":\["pETH","fpETH","vpETH"\]\},"\."/);
 });
 
-test("the server's code (3acfdacb) groups the fixture rows as rowLegs and the test-local grouping do", () => {
-  // moves-server-3acfdacb.json: groupMoves(pethMoveRow(…)) run over each
+test("the server's code (6cfa42d4) groups the fixture rows as rowLegs and the test-local grouping do", () => {
+  // moves-server-6cfa42d4.json: groupMoves(pethMoveRow(…)) run over each
   // shape-2 fixture's rows (its _note says how).
-  const server = fx("moves-server-3acfdacb");
+  const server = fx("moves-server-6cfa42d4");
   for (const name of ["map-38d7", "map-c513"]) {
     const d = S2(name);
     assert.deepEqual(movesOf(d), server[name], name);
@@ -641,7 +643,7 @@ test("moves that are not well formed are not read: the fill sums the rows read",
   assert.equal(parseMoves(good), good);
   assert.equal(parseMoves({ ...good, block: null }) != null, true, "a null block passes");
   // The server's moves pass: their blocks and block numbers are strings.
-  for (const m of Object.values(fx("moves-server-3acfdacb")).filter((x) => typeof x === "object"))
+  for (const m of Object.values(fx("moves-server-6cfa42d4")).filter((x) => typeof x === "object"))
     assert.notEqual(parseMoves(m), null);
   assert.notEqual(parseMoves(fx("moves-3acfdacb").moves), null);
   assert.equal(parseMoves(null), null);

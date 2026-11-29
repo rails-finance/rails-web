@@ -5,8 +5,8 @@
 // (svpeth_stake), a zap delivering svpETH (zap_in) and one paying it (zap_out)
 // at the zap, and svpETH with Morpho Blue (morpho_svpeth_not_decoded). The
 // made-up rows are built from map-c513's stake and vpETH zap rows the way the
-// server's tests build theirs; fixtures/polaris-peth/svpeth-b1d37db3.json is
-// the server's output for its synthetic cases (gen-svpeth-b1d37db3.mjs).
+// server's tests build theirs; fixtures/polaris-peth/svpeth-6cfa42d4.json is
+// the server's output for its synthetic cases (gen-svpeth-6cfa42d4.mjs).
 // Checks the arrows on the per-row path and the moves path, their parity, the
 // drawer's words and the row's labels and bullets; and, last, a zap's ETH
 // that the figures do not count, drawn on the ETH arrows (Miles, 29 Nov 2026).
@@ -144,7 +144,8 @@ const burn = (n, raw) => ({
   place: vault,
   places: [vault],
 });
-const ethLeg = (dir, raw, counts) =>
+/** `zapToken`: the zap's other token, as rails-server 6cfa42d4 names it. */
+const ethLeg = (dir, raw, counts, zapToken) =>
   line({
     rule: dir === "out" ? "zap_in" : "zap_out",
     effect: "eth_leg",
@@ -157,6 +158,7 @@ const ethLeg = (dir, raw, counts) =>
     source: "multiswap",
     place_index: 0,
     ...(counts === undefined ? {} : { counts_eth: counts }),
+    ...(zapToken === undefined ? {} : { zap_token: zapToken }),
   });
 /** A zap from ETH into svpETH: the shares sent on by the router (or minted,
  *  from zero), the ETH leg the server marks uncounted, no ETH figure. */
@@ -179,7 +181,7 @@ const zapIn = (n, shares, paid, { minted = false, counts = false } = {}) => ({
       counterparty_role: minted ? "zero" : "zap_router",
       place_index: 0,
     }),
-    ethLeg("out", paid, counts),
+    ethLeg("out", paid, counts, "svpeth"),
   ],
   zap: { token_in: CTX.weth.address, token_out: VAULT, amount_in: paid, amount_out: shares },
   place: zap,
@@ -228,7 +230,7 @@ const zapOut = (n, shares, got) => ({
       counterparty_role: "zap_router",
       place_index: 0,
     }),
-    ethLeg("in", got, false),
+    ethLeg("in", got, false, "svpeth"),
   ],
   zap: { token_in: VAULT, token_out: CTX.weth.address, amount_in: shares, amount_out: got },
 });
@@ -297,7 +299,7 @@ test("a zap into svpETH from ETH: svpETH on the router's arrow back, and its unc
   // A server that marks no leg: the primary line is svpETH, so the leg does
   // not count and, unmarked, draws nothing.
   const marked = zapIn(4, E(8), E(1));
-  const unmarked = { ...marked, lines: marked.lines.map(({ counts_eth, ...l }) => l) };
+  const unmarked = { ...marked, lines: marked.lines.map(({ counts_eth, zap_token, ...l }) => l) };
   assert.deepEqual(flowsOf(unmarked), [[back(PM.zap), "svpETH", E(8)]]);
   // The ETH arrow of a fill with the zap: the leg once, outside the row's ETH
   // in (0), and its receipt says so.
@@ -305,7 +307,7 @@ test("a zap into svpETH from ETH: svpETH on the router's arrow back, and its unc
   assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: E(1) });
   assert.match(
     f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary,
-    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+    /zaps into vpETH or svpETH, which ETH in does not count\.$/,
   );
   assert.equal(f.edges[pmEdge(PM.zap, PM.eth)], undefined);
 });
@@ -333,7 +335,7 @@ test("every svpETH case: the fill's arrows and boxes", () => {
   assert.deepEqual(s[pmEdge(PM.zap, PM.eth)], { WETH: E(1) });
   assert.match(
     f.edges[pmEdge(PM.zap, PM.eth)].receipt.summary,
-    /zaps that ETH out does not count, such as zaps out of vpETH or svpETH\.$/,
+    /zaps out of vpETH or svpETH, which ETH out does not count\.$/,
   );
   assert.equal(f.nodes[PM.svpeth].rowCount, 3);
   assert.equal(f.nodes[PM.zap].rowCount, 4);
@@ -526,9 +528,9 @@ test("svpETH to and from Morpho Blue (morpho_svpeth_not_decoded) draws on the Mo
   assert.deepEqual(figures(buildPethMapFill({ ...answer(rows), rows: rows.slice(0, 1), moves }, CTX)), figures(f));
 });
 
-// ── The server's output (rails-server b1d37db3, generated) ──
+// ── The server's output (rails-server 6cfa42d4, generated) ──
 
-const SRV = fx("svpeth-b1d37db3");
+const SRV = fx("svpeth-6cfa42d4");
 const serverLegs = (g) => g.legs.map(({ raw, ...f }) => `${legKey(f)} ${raw}`).sort();
 
 test("the server's svpETH rows: the web's legs are the server's, and the arrows it draws", () => {
@@ -720,7 +722,7 @@ test("an uncounted ETH leg draws once beside ETH in, and the rest of ETH in is n
   const row = {
     ...zapIn(11, E(6), E(7)),
     eth_in_raw: E(8),
-    lines: [pethIn, ...zapIn(11, E(6), E(7)).lines, ethLeg("out", E(5), true)],
+    lines: [pethIn, ...zapIn(11, E(6), E(7)).lines, ethLeg("out", E(5), true, "peth")],
   };
   const legs = rowLegs(row, CTX).legs.filter((l) => l.raw > 0n && l.token === CTX.weth.address);
   assert.deepEqual(
@@ -758,12 +760,12 @@ test("the ETH arrows' receipt where they carry ETH outside the figures: summary 
   const got = f.edges[pmEdge(PM.zap, PM.eth)].receipt;
   assert.equal(
     paid.summary,
-    "ETH and WETH → Zap router — the amounts this address moved along this arrow, summed over 1 transaction. It includes ETH and WETH paid on zaps that ETH in does not count, such as zaps into vpETH or svpETH.",
+    "ETH and WETH → Zap router — the amounts this address moved along this arrow, summed over 1 transaction. It includes ETH and WETH paid on zaps into vpETH or svpETH, which ETH in does not count.",
   );
   assert.match(paid.via, / · MultiSwap · amountIn$/);
   assert.match(
     got.summary,
-    /It includes ETH and WETH received on zaps that ETH out does not count, such as zaps out of vpETH or svpETH\.$/,
+    /It includes ETH and WETH received on zaps out of vpETH or svpETH, which ETH out does not count\.$/,
   );
   assert.match(got.via, / · MultiSwap · amountOut$/);
   assert.equal(paid.formula, "Σ amount over this arrow's transactions");
@@ -777,7 +779,7 @@ test("the older shape draws a vpETH zap's ETH from its zap amounts, outside ETH 
   assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: vp.zap.amount_in });
   assert.match(
     f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary,
-    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+    /zaps into vpETH or svpETH, which ETH in does not count\.$/,
   );
   // Its drawer: the zap buy, naming vpETH.
   const t = story(f);
@@ -844,9 +846,9 @@ test("older shape: an fpETH → USDp zap whose only token back is the router's v
 });
 
 test("a WETH → pETH zap beside a WETH → USDp zap: the USDp zap's uncounted ETH is not drawn", () => {
-  // Made up, as drawShape2 (rails-server b1d37db3) writes such a row: the
-  // pETH zap's 5 WETH counted, the USDp zap's 3 WETH uncounted, its USDp a
-  // swap leg. ETH in is the 5.
+  // Made up, as drawShape2 (rails-server 6cfa42d4) writes such a row: the
+  // pETH zap's 5 WETH counted, the USDp zap's 3 WETH uncounted with USDp's
+  // address as its zap_token, its USDp a swap leg. ETH in is the 5.
   const usdp = Object.keys(CTX.others)[0];
   const pethIn = line({
     rule: "zap_in",
@@ -873,22 +875,22 @@ test("a WETH → pETH zap beside a WETH → USDp zap: the USDp zap's uncounted E
   const row = {
     ...zapIn(13, E(1), E(1)),
     eth_in_raw: E(5),
-    lines: [pethIn, ethLeg("out", E(5), true), usdpIn, ethLeg("out", E(3), false)],
+    lines: [pethIn, ethLeg("out", E(5), true, "peth"), usdpIn, ethLeg("out", E(3), false, usdp)],
   };
   const f = buildPethMapFill(answer([row]), CTX);
   assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: E(5) });
   const r = f.edges[pmEdge(PM.eth, PM.zap)].receipt;
   assert.doesNotMatch(r.summary, /does not count/);
   assert.doesNotMatch(r.via, /MultiSwap/);
-  // From the server's groups, which keep no swap leg: the group holds no
-  // vpETH or svpETH line, so the uncounted leg is not drawn there either.
+  // From the server's groups, which keep no swap leg: the uncounted leg's
+  // zap_token is USDp's, so it is not drawn there either.
   const moves = { block: base.ledger.scanned_to_block, groups: groupRows([row]) };
   assert.ok(!moves.groups[0].legs.some((l) => l.effect === "swap_leg"));
   const fm = buildPethMapFill({ ...answer([row]), moves }, CTX);
   assert.deepEqual(figures(fm).edges, figures(f).edges);
 });
 
-test("the limit: a vpETH zap and a USDp zap in one transaction draw neither uncounted leg per row, and both from a group", () => {
+test("a vpETH zap and a USDp zap in one transaction: the vpETH zap's ETH alone, per row and from a group", () => {
   const usdp = Object.keys(CTX.others)[0];
   const usdpIn = line({
     rule: "zap_in",
@@ -903,10 +905,18 @@ test("the limit: a vpETH zap and a USDp zap in one transaction draw neither unco
     place_index: 0,
   });
   const vp = zapIn(14, E(8), E(2));
-  const row = { ...vp, lines: [{ ...vp.lines[0], token: "vpeth" }, vp.lines[1], usdpIn, ethLeg("out", E(3), false)] };
+  const row = {
+    ...vp,
+    lines: [
+      { ...vp.lines[0], token: "vpeth" },
+      { ...vp.lines[1], zap_token: "vpeth" },
+      usdpIn,
+      ethLeg("out", E(3), false, usdp),
+    ],
+  };
   const f = buildPethMapFill(answer([row]), CTX);
-  assert.equal(f.edges[pmEdge(PM.eth, PM.zap)], undefined);
+  assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: E(2) });
   const moves = { block: base.ledger.scanned_to_block, groups: groupRows([row]) };
   const fm = buildPethMapFill({ ...answer([row]), moves }, CTX);
-  assert.deepEqual(edgeSums(fm)[pmEdge(PM.eth, PM.zap)], { WETH: E(5) });
+  assert.deepEqual(edgeSums(fm)[pmEdge(PM.eth, PM.zap)], { WETH: E(2) });
 });
