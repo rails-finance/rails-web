@@ -273,18 +273,21 @@ function stusdsSection(d: MakerIlkHeadData, readBy: ServerRead | undefined): Pro
         layout="row"
         lead={
           <p className="text-[13px] leading-relaxed text-rb-500">
-            The stUSDS contract sets this ceiling from its deposits, under a governance cap.
+            stUSDS is a token for USDS deposits. Its contract sets this ceiling from them, under a governance cap.
           </p>
         }
         vitals={[
           {
             slot: "sizeIn",
             label: "Total assets",
-            title: "The USDS stUSDS holds, savings included",
+            title: "The USDS held for stUSDS holders, savings accrued",
             value: (
               <span data-vital="stusds-assets">
                 <Prov
-                  info={stampHeadRead(stusdsTotalAssetsProv({ address: st.address, via }), readBy)}
+                  info={stampHeadRead(
+                    stusdsTotalAssetsProv({ address: st.address, via, raw: st.totalAssetsRaw }),
+                    readBy,
+                  )}
                   value={exact(st.totalAssetsRaw, 18)}
                 >
                   {usds(st.totalAssets)}

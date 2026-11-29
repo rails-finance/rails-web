@@ -115,13 +115,14 @@ export function stusdsStripVia(block: number): string {
 }
 
 /** StUsds.totalAssets(): deposits with the savings carried to the block's time. */
-export function stusdsTotalAssetsProv(c: { address: string; via: string }): Provenance {
+export function stusdsTotalAssetsProv(c: { address: string; via: string; raw: string }): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     summary: `The USDS held for stUSDS holders. It is the supply times \`chi\`, the savings accumulator carried forward at \`str\` to the block's time, as StUsds.totalAssets() returns it. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
     via: `${c.via} · StUsds.totalAssets() @ head · wad ÷10^18`,
+    scaling: { raw: c.raw, from: "call", places: 18, why: "USDS has 18 decimals" },
     verify: { kind: "recompute", text: `To check: ask any node for StUsds.totalAssets() at ${c.address}.` },
   };
 }
@@ -159,9 +160,9 @@ export function stusdsWithdrawableProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. StUsds.maxWithdraw holds each holder to it. \`chi\` (at \`str\`) and the ilk's \`rate\` (at its Jug \`duty\`) are carried to the block's time, as that view does. StUsds.maxWithdraw(holder) at this block is the lesser of this figure and the holder's assets. ${WHERE}`,
+    summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. \`chi\` (at \`str\`) and the ilk's \`rate\` (at its Jug \`duty\`) are carried to the block's time, as StUsds.maxWithdraw does. For one holder, maxWithdraw(holder) is the lesser of this figure and the holder's assets. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
-    via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str(), clip(); Clipper.Due(); Vat.ilks(ilk); Jug.ilks(ilk); Multicall3.getCurrentBlockTimestamp() @ head · derived`,
+    via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str() and clip(), Clipper.Due(), Vat.ilks(ilk), Jug.ilks(ilk) and Multicall3.getCurrentBlockTimestamp() @ head · derived`,
     formula:
       "max(0, totalSupply × chi′ − (Art × rate′ + Due)) ÷ RAY, chi′ = str^(t − rho) × chi, rate′ = duty^(t − Jug rho) × rate",
     inputs: [
