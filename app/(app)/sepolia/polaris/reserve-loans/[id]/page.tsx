@@ -1,4 +1,4 @@
-// One Polaris reserve loan: /sepolia/polaris/reserve-loans/<loan id>
+// One Polaris Floor Loan: /sepolia/polaris/reserve-loans/<loan id>
 // (rails-ops TO-DO-polaris-scoping.md §8b). The server reads the loan's
 // position row and its whole timeline from the index (a loan has a handful
 // of touches); the loans manager's getters at head stay a client read
@@ -26,10 +26,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return positionMetadata({
     session: "polaris",
     subject: `#${id ?? rawId}`,
-    noun: "Reserve loan",
+    noun: "Floor Loan",
     canonicalPath: id ? polarisLoanHref(id) : `/sepolia/polaris/reserve-loans/${rawId}`,
     description: () =>
-      `A Rails replay of this Polaris reserve loan on Sepolia: every touch from the loans manager's events, with a receipt on every number. Test tokens only.`,
+      `A Rails replay of this Polaris Floor Loan on Sepolia: every touch from the loans manager's events, with a receipt on every number. Test tokens only.`,
   });
 }
 
@@ -42,7 +42,7 @@ export default async function PolarisLoanPage({ params }: Props) {
   const initial = await loadPolarisLoan(id);
   if (initial === "missing") notFound();
   return (
-    <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This Polaris reserve loan">
+    <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This Polaris Floor Loan">
       <LoanView key={id} loanId={id} initial={initial} />
     </AimGate>
   );

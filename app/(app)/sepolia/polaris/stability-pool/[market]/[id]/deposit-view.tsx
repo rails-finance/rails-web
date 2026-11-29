@@ -1,6 +1,6 @@
 "use client";
 
-// A Polaris stability-pool deposit's page, in the three sections
+// A Polaris Earn Pool deposit's page, in the three sections
 // (rails-ops standards/detail-page-anatomy.md) on the CDP page's shell: the
 // card, the Lifetime flows panel (lib/polaris/sp-loan-flow-timelines.ts,
 // decision 0022 as amended 17 Nov 2026), the shared timeline. The pool's
@@ -27,7 +27,11 @@ import {
   useFlowFocusValue,
   FlowsStoreContext,
 } from "@/components/shared/flow-focus-context";
-import { CHAIN_TRUTH_DISPLAY_ITEMS, TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
+import {
+  CHAIN_TRUTH_DISPLAY_ITEMS,
+  PETH_ACCOUNT_LINKS_ITEM,
+  TimelineActivityHeader,
+} from "@/components/shared/timeline-toolbar";
 import { Prov } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -42,6 +46,7 @@ import { PolarisDepositSinceTouchRow } from "@/components/protocol/polaris/polar
 import { fetchPolarisDepositChain, type PolarisDepositChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { POLARIS_SP_PATH } from "@/lib/polaris/routes";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { big, depositLifetime, depositNow, depositNowFromChain, units } from "@/lib/polaris/sp-loan-math";
 import { depositFlows, depositFlowsFromDays } from "@/lib/polaris/sp-loan-flow-timelines";
 import { DEPOSIT_FIRST_READ, depositTimelineEvent, WHOLE_LIFE_READ } from "@/lib/polaris/sp-loan-timeline-events";
@@ -56,6 +61,13 @@ import {
   type PolarisDepositEventRow,
   type PolarisDepositTimelineResponse,
 } from "@/lib/sources/api/polaris-sp-loans";
+
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PolarisDepositCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+
+/** The preset and "Mark pETH account links" (ui-jobs 872). */
+const POLARIS_POSITION_DISPLAY_ITEMS = [...CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM];
 
 export default function DepositView({
   market,
@@ -269,6 +281,16 @@ export default function DepositView({
                 wallet: holder,
                 pending: !chainSettled,
                 href: holder ? `${POLARIS_SP_PATH}?q=${holder}` : undefined,
+                menuItems: polarisOwnerMenuItems(
+                  holder,
+                  holder
+                    ? {
+                        href: `${POLARIS_SP_PATH}?q=${holder}`,
+                        title: "Earn Pool deposits",
+                        subtitle: "The deposits this wallet holds",
+                      }
+                    : undefined,
+                ),
                 wrap: chain?.owner
                   ? (pill) => (
                       <Prov info={spLiveProv("owner", market)} value={chain.owner ?? undefined}>
@@ -292,7 +314,7 @@ export default function DepositView({
                   explanation={
                     <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-rb-500">
                       <li>
-                        A deposit in the {stable.symbol} Stability Pool repays the debt of liquidated positions. Each
+                        A deposit in the {stable.symbol} Earn Pool repays the debt of liquidated positions. Each
                         liquidation burns a share of every deposit and pays pETH in its place.
                       </li>
                       <li>The deposit now and the pending gains are the pool&rsquo;s current figures.</li>
@@ -325,7 +347,7 @@ export default function DepositView({
                 closed={!open}
                 tl={tl}
                 boundary={boundary}
-                displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
+                displayItems={POLARIS_POSITION_DISPLAY_ITEMS}
                 emptyLabel="No operations recorded for this deposit"
                 toolbarLeading={
                   <TimelineActivityHeader

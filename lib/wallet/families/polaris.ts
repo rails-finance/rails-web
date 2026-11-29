@@ -96,7 +96,7 @@ function shapeRow(r: WalletSummaryRow): WalletPosition | null {
   if (kind === "loan")
     return {
       ...base,
-      market: "Reserve loan",
+      market: "Floor Loan",
       card: {
         kind: "polaris-loan",
         row: r.card as PolarisLoanRow,

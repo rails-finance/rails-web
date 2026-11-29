@@ -4,7 +4,7 @@
 // listings' filter-bar style (ui-jobs 735): the heading line (the tenure, with
 // Sync to chart, the 30-day projection's switch and Display at its right), then
 // the pill row (ui-jobs 801): the Filters button, one N1.10 pill per axis that
-// is set (Type, Asset, Version, Address; timeline-filter-bar.tsx), the Date
+// is set (Type, Asset, Version, Address, Place; timeline-filter-bar.tsx), the Date
 // where the page has a date axis, a round calendar button at rest and a pill
 // once set (`tl.datesAxis`; a timeline the Lifetime flows chart ties to has
 // none, `timelineDates` in lib/shared/timeline-dates.ts, and draws the
@@ -298,6 +298,15 @@ export const FIGURES_FIRST_ITEM: TimelineDisplayItem = { key: "figuresFirst", la
  *  Transaction hashes and Figures first are the items. ChainTruthTimeline appends Collapse-runs
  *  whenever the page passes `runs`. */
 export const CHAIN_TRUTH_DISPLAY_ITEMS: TimelineDisplayItem[] = [TX_HASH_ITEM, FIGURES_FIRST_ITEM];
+
+/** "Mark pETH account links" (ui-jobs 872): adds or removes the hairline
+ *  border on a Polaris position's amounts that moved pETH or fpETH with the
+ *  owner's wallet; the amounts link either way. The CDP, deposit and
+ *  reserve-loan pages add it after the preset. */
+export const PETH_ACCOUNT_LINKS_ITEM: TimelineDisplayItem = {
+  key: "showPethAccountLinks",
+  label: "Mark pETH account links",
+};
 
 /** The shared display "eye" menu — one FilterDropdown over a chosen subset of
  *  the timeline-display flags. Replaces the per-protocol TimelineDisplayToggle
@@ -628,10 +637,13 @@ export function TimelineToolbar({
     monthReach?.onReset?.();
   };
   const axesSet = model.dimensions.filter((d) => d.get(model.filters).length > 0).length;
-  const setCount = axesSet + (filterActive ? 1 : 0);
+  // A page's hide-by-id filter (a Polaris map arrow, ui-jobs 873) counts as
+  // one set filter, and Clear all clears it.
+  const setCount = axesSet + (filterActive ? 1 : 0) + (tl.clearHideIds ? 1 : 0);
   const clearAll = () => {
     clearTimelineFilters(model);
     if (filterActive) clearDate();
+    tl.clearHideIds?.();
   };
   // data-prov-exempt: the count line is an index row count ("180 events",
   // "12 of 340 events"), the "event numbers" class, not a chain-state figure.

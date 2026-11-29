@@ -74,13 +74,15 @@ import {
   systemAuctionStopProv,
 } from "@/lib/makerdao/system-provenance";
 import { Stat } from "@/components/shared/stat";
-import type { MakerIlkGroup } from "@/lib/makerdao/asset-catalog";
+import { ilkDebtMeta, type MakerIlkGroup } from "@/lib/makerdao/asset-catalog";
 import { formatExact, formatNumber, formatTinyNonZero, formatUsdValue } from "@/lib/utils/format";
 import type { MakerIlkRow, MakerSystemChainResponse, MakerCeilingState } from "@/lib/sources/chain/makerdao-system";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { INLINE_LINK, INPLACE_TEXT } from "@/lib/shared/ui-grammar";
+import { makerIlkHref } from "@/lib/makerdao/ilk-page";
+import { usdPrice } from "@/lib/makerdao/price-format";
 
 const DEBT_SYMBOL = "DAI";
 
@@ -102,16 +104,10 @@ const pctOf = (x: number, dp: number) => {
 const ratio = (x: number) => pctOf(x, 1);
 const feePct = (x: number) => pctOf(x, 2);
 
-// The same guard for a price. `formatUsdValue` is a flat two-decimal locale
-// format with no guard of its own — right for a $1,928 ETH, wrong for a
-// sub-cent collateral, where "$0.00" would say the collateral is worthless on a
-// page whose subject is the ratio it has to hold. LSEV2-SKY-A already prices at
-// $0.025 and nothing stops an ilk's OSM going lower.
-const priceUsd = (x: number) => {
-  const s = formatUsdValue(x);
-  if (x !== 0 && parseFloat(s.replace(/[$,]/g, "")) === 0) return `$${formatTinyNonZero(x)}`;
-  return s;
-};
+// A price as the vault pages print it (usdPrice: three significant digits
+// under $1, so LSEV2-SKY-A's cap and oracle read $0.0250 and $0.0447; ui-jobs
+// 896), cents from $1 up.
+const priceUsd = (x: number) => (x > 0 ? usdPrice(x, formatUsdValue) : formatUsdValue(x));
 
 /** How the groups are titled and, more importantly, what they MEAN — the reason
  *  a 100% mat and a 0% fee on a $5bn row are not risk settings. */
@@ -151,6 +147,7 @@ const GROUP_META: Record<MakerIlkGroup, { label: string; blurb: string }> = {
 const CEILING_LABEL: Record<MakerCeilingState, string> = {
   auto: "Auto",
   fixed: "Fixed",
+  stusds: "stUSDS",
   closed: "Closed",
   dormant: "Dormant",
 };
@@ -207,7 +204,8 @@ function VatCard({ data, readBy }: { data: MakerSystemChainResponse; readBy?: Se
 
       <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
         The Vat&apos;s internal ledger, not DAI&apos;s token supply: the ERC-20 figure is only the portion withdrawn
-        through a Join. Governance sets the global ceiling directly, so unlike a per-ilk line it measures something.
+        through a Join. Governance sets the global ceiling directly, so unlike a per-ilk line it measures something. DAI
+        and USDS are one unit in the Vat. This page labels LockStake ilks&apos; debt USDS, the others DAI.
       </p>
     </div>
   );
@@ -350,13 +348,13 @@ function ilkProtocol(ilk: string): string | null {
 function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null }) {
   const showPrice = row.priceUsd != null && (row.group === "vault" || row.group === "rwa");
 
-  // `ilk`, singular — the listing dimension's URL param (its `id` is "ilks"
-  // and the API client's param is "ilks", but neither is what
-  // decodeListFilters reads). A wrong param doesn't error: the filter is
-  // simply ignored and the reader lands on the unfiltered roster believing
-  // it's this ilk's. A user vault type's whole row opens it (D4).
-  const href = row.userVaultType ? `/ethereum/makerdao?ilk=${encodeURIComponent(row.ilk)}` : undefined;
+  // A user vault type's whole row opens its ilk page (D4, ui-jobs 893).
+  const href = row.userVaultType ? makerIlkHref(row.ilk) : undefined;
 
+  // A LockStake ilk's figures are labelled USDS; the others stay unlabelled
+  // under the page's DAI (ui-jobs 896).
+  const unit = ilkDebtMeta(row.ilk).symbol;
+  const rowUnit = unit !== DEBT_SYMBOL ? <> {unit}</> : null;
   return (
     <DataTableRow data-maker-ilk={row.ilk} href={href}>
       {/* Ilk */}
@@ -408,10 +406,11 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
       <DataTableCell label="Debt">
         <div className="tabular-nums text-foreground">
           <Prov
-            info={stampHeadRead(ilkDebtProv(row.ilk, formatExact(row.art), row.rate), readBy)}
+            info={stampHeadRead(ilkDebtProv(row.ilk, formatExact(row.art), row.rate, unit), readBy)}
             value={formatExact(row.debtDai)}
           >
             <AmountText value={row.debtDai} format="compact" />
+            {rowUnit}
           </Prov>
         </div>
         {row.debtShare != null && row.debtShare > 0 && (
@@ -433,6 +432,7 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
               info={stampHeadRead(availableProv(row.ilk, formatExact(row.lineDai), formatExact(row.debtDai)), readBy)}
             >
               <AmountText value={row.availableDai} format="compact" />
+              {rowUnit}
             </Prov>{" "}
             drawable
             {row.maxLineDai != null && (
@@ -445,6 +445,7 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
                 >
                   <span>
                     up to <AmountText value={row.maxLineDai} format="compact" />
+                    {rowUnit}
                   </span>
                 </Prov>
               </>
@@ -696,7 +697,8 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
         </p>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
           Ceiling: Auto means the DssAutoLine raises and lowers it as debt moves; Fixed means governance set it and only
-          a vote moves it; Closed means it is zero with debt still owed; Dormant means no ceiling and no debt.
+          a vote moves it; stUSDS means the stUSDS contract sets it from its deposits, under a governance cap; Closed
+          means it is zero with debt still owed; Dormant means no ceiling and no debt.
         </p>
 
         <div className="mt-3 space-y-3">

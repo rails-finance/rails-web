@@ -106,6 +106,8 @@ import { unreadEdge } from "@/lib/wallet/unread-edge";
 import type { WalletCard, WalletPosition } from "@/lib/wallet/types";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { walletBranchState } from "@/lib/wallet/trove-shutdown";
+import { withSearchedName } from "@/lib/wallet/searched-name";
+import { useSearchedName } from "@/components/wallet/searched-name-context";
 
 const BASE_LANE: CompoundCardLane = { chainId: BASE_CHAIN_ID, source: "sweep" };
 
@@ -258,7 +260,7 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
     case "fluid":
       return <FluidPositionCard v={fluidView(card.row)} surface="listing" />;
     case "makerdao":
-      return <MakerVaultCard v={makerView(card.row)} surface="listing" />;
+      return <MakerVaultCard v={makerView(card.row)} surface="listing" auctionsOff={card.auctionsOff} />;
     case "liquity-v2":
       return liquityV2TroveCard(card.row, card.prices, state);
     case "liquity-v2-deposit":
@@ -373,6 +375,9 @@ export const protocolId = (p: WalletPosition): string =>
 
 export function WalletPositionCard({ position: p }: { position: WalletPosition }) {
   const chain = chainMeta(p.chain).name;
+  // The MakerDAO vault page names its owner by the searched name (ui-jobs 892).
+  const searchedName = useSearchedName();
+  const href = p.href && p.family === "makerdao" ? withSearchedName(p.href, searchedName) : p.href;
   // A vault share's figures are the holder census's.
   const read = p.card.kind === "vault" ? "census" : "sweep";
   const edge: PositionCardEdge = {
@@ -431,9 +436,9 @@ export function WalletPositionCard({ position: p }: { position: WalletPosition }
       data-head-read={p.headRead}
     >
       <PositionCardEdgeContext.Provider value={edge}>
-        {p.href ? (
+        {href ? (
           <Link
-            href={p.href}
+            href={href}
             prefetch={false}
             className="group/listing-row block"
             data-anatomy="N2"

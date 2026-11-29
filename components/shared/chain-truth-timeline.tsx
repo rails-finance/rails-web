@@ -160,8 +160,9 @@ import { IndexNotice } from "@/components/shared/index-notice";
 import { TimelineSearchedNotice, timelineSearched } from "@/components/shared/timeline-searched-notice";
 import { cutUnloadedWords, type TimelineLoadOlder } from "@/lib/shared/timeline-size";
 import { useChainId } from "@/lib/shared/chain-context";
-import { explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { decodeEventId } from "@/lib/shared/page-metadata";
+import { cancelTimer, restartTimer, type TimerClock } from "@/lib/shared/restart-timer";
 import {
   eventsWithin,
   monthEndTs,
@@ -206,6 +207,12 @@ function clickToOpenIfClosed(id: string): void {
   if (toggle instanceof HTMLElement) toggle.click();
 }
 
+/** The window's timers, for `restartTimer`. */
+const TIMER_CLOCK: TimerClock<ReturnType<typeof setTimeout>> = {
+  set: (run, ms) => setTimeout(run, ms),
+  clear: (t) => clearTimeout(t),
+};
+
 /** After a `?at=` landing's first scroll, re-centre the target each time the
  *  document's height changes for the next `KEEP_CENTRED_MS` — the content
  *  above the timeline (chain-state reads, market tables) keeps landing after
@@ -233,19 +240,30 @@ function keepCentred(el: HTMLElement, reduced: boolean): void {
 }
 const USER_SCROLL_EVENTS = ["wheel", "touchstart", "keydown"] as const;
 
+/** A pinned event that the page's read could not return. */
+function EventReadFailedNotice() {
+  return (
+    <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`} data-pinned-read-failed="">
+      <p>
+        <span className="text-foreground">This event could not be read.</span> Reload to try again.
+      </p>
+    </div>
+  );
+}
+
 /** The one message for "an event id this page can't find among what it has
  *  fetched" — pinned mode's id-not-served case and a `?at=` landing's
  *  not-found case draw it identically (see §2 of the Phase 3 share brief).
  *  Not a 404: the window a windowed family served, an id from another
  *  position, or a typo are all the same reader-facing fact — "not among
  *  what's here" — so the wording never guesses which. */
-export function EventNotFoundNotice({ id, chainId }: { id: string; chainId: ChainId }) {
+export function EventNotFoundNotice({ id, chainId, words }: { id: string; chainId: ChainId; words?: string }) {
   const hashMatch = TX_HASH_IN_ID.exec(id);
   return (
     <div className={`${NOTICE_TEXT} border-b border-rb-200 pb-3 dark:border-rb-800`}>
       <p>
         <span className="text-foreground">
-          This event isn&rsquo;t among the events Rails has served for this position.
+          {words ?? <>This event isn&rsquo;t among the events Rails has served for this position.</>}
         </span>
         {hashMatch && (
           <>
@@ -256,7 +274,7 @@ export function EventNotFoundNotice({ id, chainId }: { id: string; chainId: Chai
               rel="noopener"
               className="link-external"
             >
-              View the transaction on the chain&rsquo;s explorer
+              View the transaction on {chainMeta(chainId).explorerName}
             </a>
             .
           </>
@@ -489,6 +507,10 @@ export interface ChainTruthTimelineProps {
    *  reading the first card, and on a position with 900 loaded rows the footer
    *  slot would hide it behind seventeen presses of "Show N more". */
   notice?: ReactNode;
+  /** Lands on one event in place, as a `?at=` landing does on load (reveal,
+   *  open, scroll, highlight). A new `seq` lands again. Unset, it changes
+   *  nothing. */
+  landAt?: { id: string; seq: number } | null;
   /** The boundary — the events before the oldest drawn row, stated as ONE
    *  card on the spine after that row (rails-ops decision 0019; see
    *  <TimelineBoundaryCard>). The WINDOW arm needs no prop: the card is
@@ -534,6 +556,14 @@ export interface ChainTruthTimelineProps {
    *  with the shared side column, from the family's contract
    *  (`lib/<family>/explorer.ts`). Unset, the route draws the pinned card. */
   eventPage?: (slot: EventPageSlot) => EventPageContract;
+  /** The page reads a pinned event it had not loaded (a pETH account row past
+   *  the first read): "loading" draws the skeleton, "failed" a notice to
+   *  reload; unset, a pinned event the list lacks is not found. */
+  pinnedRead?: "loading" | "failed";
+  /** Why the pinned event is not found, where the family knows (a pETH
+   *  account's zap that its ledger does not list): the notice's sentence in
+   *  place of "This event isn't among the events…". Unset, that sentence. */
+  pinnedNotFound?: string;
   /** A row's event page where it lives on another position's page (the
    *  Liquity V2 redeemer page's rows are Troves' events). Unset, it is this
    *  page's `/event/<id>`. */
@@ -778,11 +808,14 @@ function ChainTruthTimelineBody({
   footer,
   footerWhileMore,
   notice,
+  landAt,
   boundary,
   loadOlder,
   csvExportCeiling,
   persistKeyPrefix,
   eventPage,
+  pinnedRead,
+  pinnedNotFound,
   eventHref,
   closed,
   segments,
@@ -981,6 +1014,10 @@ function ChainTruthTimelineBody({
   // A ring that fades in ~2s on the event a `?at=` landing scrolled to;
   // `prefers-reduced-motion` skips it entirely (see the landing effect).
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  // The highlight's 2 s clear: a new landing's highlight restarts it, so an
+  // earlier landing's clear never cuts a later one short.
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => cancelTimer(highlightTimer, TIMER_CLOCK), []);
   // The one event a `?at=` landing is still working to reveal/open/scroll to
   // — set once the id is found among `tl.sortedEvents` (revealEvent already
   // applied), cleared once the DOM row exists and has been acted on. Distinct
@@ -1018,6 +1055,25 @@ function ChainTruthTimelineBody({
   // find it. Response-scoped, so it never leaves this component.
   const [landedFolderId, setLandedFolderId] = useState<string | null>(null);
 
+  // The same landing, asked for in place by the page (`landAt`): each new one
+  // starts from a clean landing state, a stalled earlier landing's target
+  // included. Without `landAt` this never runs.
+  const landSeq = landAt?.seq;
+  const landId = landAt?.id;
+  // The landing a folder lookup was asked for: a lookup that answers after a
+  // newer `landAt` is dropped. Without `landAt` it stays unset.
+  const landSeqRef = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (pinnedId || landSeq == null || !landId) return;
+    landSeqRef.current = landSeq;
+    setPendingLandingId(null);
+    setLandingRunMember(null);
+    setLandingNotFoundId(null);
+    setLandingTries(0);
+    setLandedFolderId(null);
+    setLandingWantedId(landId);
+  }, [pinnedId, landSeq, landId]);
+
   // Second stage of the `?at=` landing: resolve the wanted id against
   // whatever is served now; re-runs as the served list grows.
   //
@@ -1041,8 +1097,10 @@ function ChainTruthTimelineBody({
     }
     if (folders.enabled) {
       const wanted = landingWantedId;
+      const seq = landSeqRef.current;
       setLandingWantedId(null);
       void folders.resolveEventKey(wanted).then((id) => {
+        if (landSeqRef.current !== seq) return;
         // A refusal is a stated fact and the notice says the same thing it
         // says for any id this page has not served — the route distinguishes
         // "already its own row", "below the window" and "no such folder", and
@@ -1104,7 +1162,9 @@ function ChainTruthTimelineBody({
     : pinnedMember && pinnedFolder?.folder
       ? pinnedFolder.folder.ordinalFirst + pinnedMemberIdx
       : 0;
-  const pinnedPending = askFolderForPin && pinnedFolderId === undefined;
+  // The page reads a pinned event it had not loaded (`pinnedRead`): the
+  // skeleton shows while the read runs, the notice where it failed.
+  const pinnedPending = (askFolderForPin && pinnedFolderId === undefined) || pinnedRead === "loading";
 
   // Settle the displayed list into rows (`settleRunRows`, rails-ops decision
   // 0039): runs are found on the list before the date range and the cut, and
@@ -1337,7 +1397,7 @@ function ChainTruthTimelineBody({
     keepCentred(el, reduced);
     if (!reduced) {
       setHighlightId(pendingLandingId);
-      setTimeout(() => setHighlightId(null), 2000);
+      restartTimer(highlightTimer, () => setHighlightId(null), 2000, TIMER_CLOCK);
     }
     setPendingLandingId(null);
     // `at` is read-only and dropped once applied — see useTimelineEvents.ts's
@@ -2092,8 +2152,10 @@ function ChainTruthTimelineBody({
       if (!pinnedEvent)
         return pinnedPending ? (
           <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+        ) : pinnedRead === "failed" ? (
+          <EventReadFailedNotice />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         );
       // The event page: the card in page mode beside the shared column, its
       // neighbours the served rows numbered either side of it.
@@ -2156,8 +2218,10 @@ function ChainTruthTimelineBody({
           </EventDateContext.Provider>
         ) : pinnedPending ? (
           <SkeletonBlock height={PINNED_SKELETON_HEIGHT} />
+        ) : pinnedRead === "failed" ? (
+          <EventReadFailedNotice />
         ) : (
-          <EventNotFoundNotice id={pinnedId} chainId={chainId} />
+          <EventNotFoundNotice id={pinnedId} chainId={chainId} words={pinnedNotFound} />
         )}
       </div>
     );
@@ -2416,7 +2480,8 @@ function ChainTruthTimelineBody({
                                   tl.visibleActionKeys.size === tl.eventOptions.length &&
                                   tl.visibleAssetKeys.size === tl.assetOptions.length &&
                                   tl.visibleCounterpartyKeys.size === tl.counterpartyOptions.length &&
-                                  tl.visibleVersionKeys.size === tl.versionOptions.length
+                                  tl.visibleVersionKeys.size === tl.versionOptions.length &&
+                                  tl.visiblePlaceKeys.size === tl.placeOptions.length
                                 }
                                 // A served folder has no run around it to scope its
                                 // spine terminus to, so its place in the displayed list

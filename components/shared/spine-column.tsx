@@ -38,7 +38,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { DelegateRatePillShell, GavelGlyph, RatePillShell, UserGlyph } from "@/components/shared/rate-pill";
 import { ArrowFromDot } from "@/components/shared/timeline-spine";
 import { RevealTip } from "@/components/shared/reveal-tip";
-import { useTimelineScale, SpineVal, fmtSpine } from "@/components/shared/activity-timeline";
+import { useTimelineScale, SpineVal, fmtSpine, type SpineAmountLink } from "@/components/shared/activity-timeline";
 import { spokenAmount, useSpineRow } from "@/components/shared/mobile-spine";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
@@ -193,9 +193,14 @@ export interface SpineTokenRow {
   /** Inclusive upper bound for the inline edit input. */
   valueMax?: number;
   /** The leg's verb in the phone spine view's spoken label ("0.5 ETH
-   *  withdrawn"). Unset reads by direction: "to the wallet", "into the
-   *  position". */
+   *  withdrawn"). Unset reads by direction: the column's `flankCaptions`,
+   *  else "to the wallet", "into the position". */
   verb?: string;
+  /** The flanking amount opens a page (the place a pETH account row's
+   *  tokens went; the pETH account behind a Polaris position's collateral
+   *  move): href, tooltip, and `marked` for the hairline border. Unset draws
+   *  the plain amount. */
+  amountLink?: SpineAmountLink;
 }
 
 /** One leg of a position swap, stacked on the swap node's right flank: the
@@ -227,7 +232,18 @@ export interface SpineWarningLeg {
   direction?: "left" | "right";
 }
 
+/** The words each flank's legs take in the phone spine view's spoken label,
+ *  where a family's flanks are not the wallet and the position (a pETH
+ *  account's trade: "to the wallet", "from the wallet"). */
+export interface SpineFlankCaptions {
+  left?: string;
+  right?: string;
+}
+
 export interface SpineColumnProps {
+  /** The flanks' words in the spoken label. Unset reads "to the wallet" and
+   *  "into the position". */
+  flankCaptions?: SpineFlankCaptions;
   /** icon="swap" only — the legs, drawn beside the node. */
   swapLegs?: SpineSwapLeg[];
   /** icon="swap" only — tints the glyph in the Lifetime flows tower's hues.
@@ -804,13 +820,22 @@ export function PulsingDot({ dotClass = "bg-green-400", side }: { dotClass?: str
 
 /** The phone spine view's spoken legs, for the card button's name: "7,500
  *  BOLD repaid, 2 rETH withdrawn". */
-function spokenLegs(rows: SpineTokenRow[], unreadOf: ReturnType<typeof useUnreadTokenOf>): string | null {
+function spokenLegs(
+  rows: SpineTokenRow[],
+  unreadOf: ReturnType<typeof useUnreadTokenOf>,
+  captions?: SpineFlankCaptions,
+): string | null {
   const legs = rows.flatMap((r) => {
     if (unreadOf(r.address, r.symbol)) return [];
     const v = typeof r.value === "string" ? parseFloat(r.value) : r.value;
     if (v == null || !isFinite(v) || v === 0) return [];
     const verb =
-      r.verb ?? (r.direction === "left" ? "to the wallet" : r.direction === "right" ? "into the position" : "");
+      r.verb ??
+      (r.direction === "left"
+        ? (captions?.left ?? "to the wallet")
+        : r.direction === "right"
+          ? (captions?.right ?? "into the position")
+          : "");
     return [`${spokenAmount(v)} ${r.symbol} ${verb}`.trim()];
   });
   return legs.length ? legs.join(", ") : null;
@@ -955,6 +980,7 @@ export function SpineColumn({
   isLast,
   tip,
   bare,
+  flankCaptions,
 }: SpineColumnProps) {
   const scale = useTimelineScale();
   const contextTip = useContext(SpineTipContext);
@@ -970,7 +996,7 @@ export function SpineColumn({
   const legs = !spineRow?.legsId
     ? null
     : !icon && tokens?.length
-      ? spokenLegs(tokens, unreadOf)
+      ? spokenLegs(tokens, unreadOf, flankCaptions)
       : adverseLegs?.length
         ? spokenWarningLegs(adverseLegs, unreadOf)
         : icon === "swap" && swapLegs?.length
@@ -1348,6 +1374,7 @@ export function SpineColumn({
               unitClass={row.ring && RING_UNIT_CLASS[row.ring]}
               full={row.fullValue}
               text={row.display}
+              link={row.direction === "left" ? row.amountLink : undefined}
             />
             {row.direction === "left" ? <ArrowFromDot direction="left" size={scale.arrowSize} /> : <span />}
           </>
@@ -1387,6 +1414,7 @@ export function SpineColumn({
               unitClass={row.ring && RING_UNIT_CLASS[row.ring]}
               full={row.fullValue}
               text={row.display}
+              link={row.direction === "right" ? row.amountLink : undefined}
             />
           </>
         }
@@ -1405,7 +1433,12 @@ export function SpineColumn({
       <div
         data-spine-node=""
         {...nodeAttrs}
-        className={`relative z-10${effectiveIcon && !(effectiveIcon === "market" && rows.length) ? "" : " flex flex-col gap-y-1 items-center"}`}
+        // A node with a linked amount stands above the row's phone toggle
+        // (event-card.tsx, z-20) below 640px and lets every other tap through
+        // to it; a tap on the link opens the link (SpineVal, pointer-events-auto).
+        // While the amount's tooltip is open the node stands above the other
+        // rows' nodes, the number column and a group's range (z-40).
+        className={`relative z-10${rows.some((r) => r.amountLink && !r.amountLink.external) ? " max-sm:z-30 max-sm:pointer-events-none has-[[data-tip-open]]:z-50!" : ""}${effectiveIcon && !(effectiveIcon === "market" && rows.length) ? "" : " flex flex-col gap-y-1 items-center"}`}
         style={{ backgroundColor: ground, boxShadow: `0 0 0 4px ${ground}`, paddingBottom: hasBadge ? 6 : undefined }}
       >
         {leadIn}

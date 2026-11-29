@@ -10,31 +10,47 @@
 // chevron.
 
 import { CANVAS_HOVER, CANVAS_HOVER_ON } from "@/components/nav/chrome-hover";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, Check, ChevronDown, Copy, Wallet } from "lucide-react";
+import { Bookmark, Check, ChevronDown, Copy, Search, Wallet } from "lucide-react";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { Facehash } from "@/components/shared/facehash";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
+import { RevealTip } from "@/components/shared/reveal-tip";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
+import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
 import { OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
+/** An explorer's row in the menu (H13.6): a page for this wallet. */
+export interface WalletMenuItem {
+  key: string;
+  icon: ReactNode;
+  title: string;
+  subtitle: string;
+  href: string;
+}
+
 export function WalletMenu({
   wallet,
   ensName,
+  searchedName = null,
   bookmark = true,
   heading = false,
   view = true,
+  items,
 }: {
   wallet: string;
   ensName: string | null;
+  /** The ENS name the reader searched, checked by the page to resolve to
+   *  this wallet (lib/wallet/searched-name.ts). */
+  searchedName?: string | null;
   /** The Bookmark row; false for none. */
   bookmark?: boolean;
   /** The trigger as the page's h1 (the wallet heading, H13): the name or
@@ -42,6 +58,8 @@ export function WalletMenu({
   heading?: boolean;
   /** The Wallet dashboard row; false on the wallet view. */
   view?: boolean;
+  /** The explorer's rows, after the dashboard (H13.6). */
+  items?: WalletMenuItem[];
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -51,11 +69,18 @@ export function WalletMenu({
   const isPhone = useMediaQuery(PHONE_QUERY);
   const resolved = useEnsName(ensName ? null : wallet);
   const name = ensName ?? resolved;
+  // The page drops a searched name its reverse record names (compared
+  // normalised, `searchedBesideReverse`); this catches a reverse record read
+  // here only, compared without the normaliser (`sameEnsName`).
+  const searched = searchedName && !sameEnsName(searchedName, name) ? searchedName : null;
   const label = name ?? short(wallet);
   // The page the reader is on rides along, so the wallet view can link back
   // to its explorer.
   const pathname = usePathname();
-  const href = pathname ? `${walletHref(wallet)}?from=${encodeURIComponent(pathname)}` : walletHref(wallet);
+  const href = withSearchedName(
+    pathname ? `${walletHref(wallet)}?from=${encodeURIComponent(pathname)}` : walletHref(wallet),
+    searchedName,
+  );
   const close = () => setOpen(false);
 
   useEffect(() => {
@@ -122,6 +147,21 @@ export function WalletMenu({
           }}
         />
       )}
+      {items?.map((it) => (
+        <span key={it.key} className="contents" data-wallet-menu-item={it.key} data-anatomy="H13.6">
+          <ToolsMenuItem
+            icon={it.icon}
+            title={it.title}
+            subtitle={it.subtitle}
+            internal
+            onClick={() => {
+              close();
+              startNavigationProgress(it.href);
+              router.push(it.href);
+            }}
+          />
+        </span>
+      ))}
     </>
   );
 
@@ -189,6 +229,7 @@ export function WalletMenu({
       {heading ? (
         <>
           <h1 className={`${WALLET_HEADING_NAME} min-w-0`}>{trigger}</h1>
+          {searched && <SearchedNameTag name={searched} />}
         </>
       ) : (
         trigger
@@ -213,5 +254,26 @@ export function WalletMenu({
           </div>
         ))}
     </div>
+  );
+}
+
+/** Beside the heading's name or address: the ENS name the reader searched,
+ *  where the reverse record does not name it. */
+function SearchedNameTag({ name }: { name: string }) {
+  const tip = `${name} resolves to this address.`;
+  return (
+    <span className="flex min-w-0 shrink-[100]">
+      <RevealTip
+        tip={<span className="block w-72 whitespace-normal">{tip}</span>}
+        label={tip}
+        focusable
+        className="min-w-0 focus-ring rounded-sm"
+      >
+        <span className="flex min-w-0 items-center gap-1" data-wallet-searched-name={name}>
+          <Search className="size-3.5 shrink-0" aria-hidden />
+          <span className="max-w-[40vw] truncate sm:max-w-xs">{`Searched ${name}`}</span>
+        </span>
+      </RevealTip>
+    </span>
   );
 }

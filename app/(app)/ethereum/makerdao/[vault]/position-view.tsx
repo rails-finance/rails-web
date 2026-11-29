@@ -92,6 +92,11 @@ import {
   type MakerMatStep,
   type MakerVaultHistory,
 } from "@/lib/makerdao/vault-history";
+import { searchedNameFor, type SearchedName } from "@/lib/wallet/searched-name";
+
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, MakerVaultCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
 
 /** How many of a vault's blocks the page reads the ilk at: the rows' price,
  *  minimum ratio and minimum debt, for the cards. Past it a row reads its own
@@ -137,6 +142,9 @@ function mergeView(chain: MakerVaultState | null, summary: MakerVaultSummary | n
       dustDai: chain.dustDai,
       lineDai: chain.lineDai,
       ilkDebtDai: chain.ilkDebtDai,
+      systemLineDai: chain.systemLineDai,
+      systemDebtDai: chain.systemDebtDai,
+      maxLineDai: chain.maxLineDai,
       priceCap: chain.priceCap ?? null,
       auction: chain.auction ?? null,
       lockstake: chain.lockstake ?? null,
@@ -166,6 +174,9 @@ interface MakerVaultViewProps {
    *  folders back between the ungrouped events, and its folders carry the
    *  arithmetic the whole-history reductions read. */
   initialGrouped: MakerGroupedTimelineResult | null;
+  /** The ENS name the reader searched (`?ens=`) and its address; the owner
+   *  line names the owner by it where the two match (ui-jobs 892). */
+  searched?: SearchedName | null;
 }
 
 // Named ...DetailView, not MakerVaultView: that name is already the imported
@@ -178,6 +189,7 @@ export default function MakerVaultDetailView({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  searched,
 }: MakerVaultViewProps) {
   // Keyed on the timeline, not the row: a vault the index has never seen is a
   // real answer the server can seed, and its `initialSummary` is null.
@@ -677,7 +689,11 @@ export default function MakerVaultDetailView({
         <div className="py-8 space-y-6">
           <DetailTopRow
             session="makerdao"
-            owner={{ wallet: cardView?.owner ?? view?.owner, pending: loading || !chainSettled }}
+            owner={{
+              wallet: cardView?.owner ?? view?.owner,
+              pending: loading || !chainSettled,
+              searchedName: searchedNameFor(searched, cardView?.owner ?? view?.owner),
+            }}
             assets={
               view && view.priceUsd != null && view.priceUsd > 0
                 ? [

@@ -3,7 +3,9 @@
 // RevealTip — the one gesture behind "show a compact form, reveal the exact
 // form on demand". Wraps any inline content; the `tip` opens on a click or a
 // tap, never on hover (Miles, 10 Oct 2026). A second click, Escape or a click
-// elsewhere closes it; a focusable tip opens on Enter or Space. Used for both
+// elsewhere closes it; a focusable tip opens on Enter or Space, and Enter or
+// Space on a link or button in an interactive bubble is that control's
+// (lib/shared/tip-key.ts, ui-jobs 877). Used for both
 // compact numbers (tip = the exact value) and token glyphs (tip = the ticker)
 // so the two read the same.
 // The bubble: rounded-2xl, p-3, medium-weight text on the tooltip tokens
@@ -22,6 +24,7 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { provInspector } from "@/components/shared/provenance";
 import { tipYieldsToTrace } from "@/lib/shared/tip-yields";
+import { tipKeyAction } from "@/lib/shared/tip-key";
 
 /** Inside a tip that already answers a hover (the closed ledger cell's USD
  *  tip), a nested RevealTip shows its children and opens no second bubble. */
@@ -43,6 +46,9 @@ export function RevealTip({
   align = "start",
   wrap,
   interactive = false,
+  open: openProp,
+  onOpenChange,
+  bubbleId,
 }: {
   tip: ReactNode;
   children: ReactNode;
@@ -61,8 +67,20 @@ export function RevealTip({
    *  takes pointer events, a click inside it is the control's, and focus
    *  moving into it keeps it open. */
   interactive?: boolean;
+  /** Held by the caller, which opens it (the spine's linked amount on a first
+   *  tap); a press elsewhere and Escape still close it, through `onOpenChange`. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** The bubble's id, for a caller that points `aria-describedby` at it. */
+  bubbleId?: string;
 }) {
-  const [open, setOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = openProp ?? ownOpen;
+  const setOpen = (next: boolean | ((o: boolean) => boolean)) => {
+    const v = typeof next === "function" ? next(open) : next;
+    if (onOpenChange) onOpenChange(v);
+    else setOwnOpen(v);
+  };
   const quiet = useContext(QuietTipsContext);
   const ref = useRef<HTMLSpanElement>(null);
   const bubbleRef = useRef<HTMLSpanElement>(null);
@@ -143,9 +161,22 @@ export function RevealTip({
           : undefined
       }
       onKeyDown={
-        focusable
+        focusable || interactive
           ? (e) => {
-              if (e.key !== "Enter" && e.key !== " ") return;
+              // Enter or Space on a control in the bubble is the control's
+              // (lib/shared/tip-key.ts).
+              const action = tipKeyAction({
+                key: e.key,
+                focusable: Boolean(focusable),
+                interactive,
+                target: e.target as Element,
+                bubble: bubbleRef.current,
+              });
+              if (action === "control") {
+                e.stopPropagation();
+                return;
+              }
+              if (action !== "toggle") return;
               if (tipYieldsToTrace(ref.current, provInspector.getArmed())) return;
               e.preventDefault();
               e.stopPropagation();
@@ -154,8 +185,15 @@ export function RevealTip({
           : undefined
       }
       onClick={(e) => {
-        // A click on the bubble's own control is the control's.
-        if (interactive && bubbleRef.current?.contains(e.target as Node)) return;
+        // A click in the bubble stops there. On its padding or arrow it also
+        // follows no link around the tip (a listing card's row); a control in
+        // the bubble that navigates starts the progress bar.
+        if (interactive && bubbleRef.current?.contains(e.target as Node)) {
+          const control = (e.target as Element).closest("a[href],button");
+          if (!control || !bubbleRef.current.contains(control)) e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
         // Inside a value the inspector can pick, the click traces it.
         if (tipYieldsToTrace(ref.current, provInspector.getArmed())) return;
         e.preventDefault();
@@ -182,6 +220,7 @@ export function RevealTip({
            the displayed value. */
         <span
           ref={bubbleRef}
+          id={bubbleId}
           role="tooltip"
           data-prov-hidden=""
           className={`${interactive ? "pointer-events-auto" : "pointer-events-none"} absolute ${below ? "top-full mt-2.5" : "bottom-full mb-2.5"} ${align === "end" ? "right-0" : "left-0"} z-[var(--z-dropdown)] ${wrap ? "w-max max-w-[min(20rem,calc(100vw-1.5rem))] whitespace-normal break-words" : "whitespace-nowrap"} rounded-2xl border p-3 text-xs font-medium tabular-nums text-foreground shadow-lg`}

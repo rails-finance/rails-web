@@ -1,4 +1,4 @@
-// One Polaris stability-pool deposit: /sepolia/polaris/stability-pool/<market>/<token id>
+// One Polaris Earn Pool deposit: /sepolia/polaris/stability-pool/<market>/<token id>
 // (rails-ops TO-DO-stability-pool-deposits.md §2). The server reads the
 // deposit's position row and its newest timeline rows from the index; the
 // pool's getters at head stay a client read (deposit-view.tsx). A token id
@@ -28,12 +28,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return positionMetadata({
     session: "polaris",
     subject: `#${id ?? rawId}`,
-    market: `${stable} Stability Pool`,
+    market: `${stable} Earn Pool`,
     noun: "Deposit",
     canonicalPath:
       market && id ? polarisDepositHref(market, id) : `/sepolia/polaris/stability-pool/${rawMarket}/${rawId}`,
     description: () =>
-      `A Rails replay of this Polaris stability-pool deposit on Sepolia: every operation from the pool's events, with a receipt on every number. Test tokens only.`,
+      `A Rails replay of this Polaris Earn Pool deposit on Sepolia: every operation from the pool's events, with a receipt on every number. Test tokens only.`,
   });
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-// The small parts the deposit and reserve-loan cards share: a compact figure
+// The small parts the deposit and Floor Loan cards share: a compact figure
 // with its exact amount in the tip, and a token icon that opens the asset's
 // panel. The CDP card keeps copies of them (polaris-position-card.tsx).
 

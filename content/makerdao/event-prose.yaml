@@ -399,6 +399,12 @@ position_words:
     Governance moved the minimum ratio from {mat_then} at the vault's newest event to {mat}.
   auctions_off: |-
     Governance has switched off liquidation auctions for {ilk}, so for now the vault would not be sold.
+  auctions_off_next: |-
+    Selling the collateral needs a governance vote to restart {ilk}'s auctions while Maker's price puts the vault under its minimum.
+  auctions_off_lift: |-
+    A higher {coll_symbol} price would lift the vault over its minimum instead. No date is known for either.
+  auctions_off_lift_capped: |-
+    A higher price cap would lift the vault over its minimum instead. No date is known for either.
   rate: |-
     The debt grows at the {fee_rate} stability fee, about {yearly} {debt_symbol} a year.
   exit_fee: |-
@@ -417,6 +423,8 @@ position_words:
     A single address ran all of them.
   operators_spread: |-
     The work is spread across {actors} addresses, the most active running {top_count} of them.
+  operators_role_unread: |-
+    Rails does not show the roles of addresses other than the owner.
   owner_one: |-
     It has had one owner since it opened: {owner}.
   owner_since: |-

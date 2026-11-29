@@ -29,7 +29,7 @@
 // absent, and never quietly sums a slice.
 //
 // THE OTHER KINDS (rails-ops TO-DO-stability-pool-deposits §1b). A wallet search
-// also reads the wallet's Stability Pool deposits and reserve loans, every
+// also reads the wallet's Earn Pool deposits and Floor Loans, every
 // status, one page each (lib/polaris/holder-kinds.tsx). They are counted in the
 // sentence and the band's two-position rules, and each is a separate leg: a
 // deposit is USDp or GOLDp in its pool, a loan's debt is WETH, and neither
@@ -48,6 +48,7 @@ import {
   POLARIS_MARKET_CONFIG,
   POLARIS_MARKETS,
   POLARIS_WETH,
+  isPolarisProtocolAddress,
   type PolarisMarket,
 } from "@/lib/polaris/asset-catalog";
 import { holderUsdReceipt, type UsdLeg } from "@/lib/shared/holder-usd-receipt";
@@ -58,6 +59,7 @@ import type { Provenance } from "@/components/shared/provenance";
 import type { PolarisDepositRow, PolarisLoanRow } from "@/lib/sources/api/polaris-sp-loans";
 import { kindsLine, type KindCount } from "@/lib/liquity/holder-deposits";
 import { big, units } from "./sp-loan-math";
+import { polarisPethAccountHref } from "./routes";
 
 const BOARD_VIA = "GET /api/chain/polaris/markets";
 const TESTNET = "A Sepolia testnet figure: a test dollar.";
@@ -75,7 +77,7 @@ const KIND_TIP = {
   loan: "As of each open loan's last touch. The fee built up since is left out.",
 } as const;
 
-/** The wallet's Stability Pool deposits and reserve loans, each every status,
+/** The wallet's Earn Pool deposits and Floor Loans, each every status,
  *  one page; a kind whose read failed is absent and goes unsaid. */
 export interface PolarisOtherKinds {
   deposits?: HolderKindPage<PolarisDepositRow>;
@@ -122,12 +124,7 @@ function otherKinds(o: PolarisOtherKinds): {
     return open;
   };
 
-  const deposits = kind(
-    o.deposits,
-    "deposit",
-    ["deposit", "deposits"],
-    ["Stability Pool deposit", "Stability Pool deposits"],
-  );
+  const deposits = kind(o.deposits, "deposit", ["deposit", "deposits"], ["Earn Pool deposit", "Earn Pool deposits"]);
   if (deposits) {
     const parts = POLARIS_MARKETS.map((m) => {
       const amount = units(deposits.filter((d) => d.market === m).reduce((s, d) => s + big(d.deposit_raw), BigInt(0)));
@@ -138,7 +135,7 @@ function otherKinds(o: PolarisOtherKinds): {
       const one = parts.length === 1 ? parts[0] : null;
       legs.push({
         id: "deposit",
-        label: deposits.length === 1 ? "Stability Pool deposit" : "Stability Pool deposits",
+        label: deposits.length === 1 ? "Earn Pool deposit" : "Earn Pool deposits",
         // Two pools, two tokens: each pool's amount, side by side.
         value: parts.map((p) => `${formatNumber(p.amount)} ${p.symbol}`).join(" · "),
         approx: true,
@@ -147,7 +144,7 @@ function otherKinds(o: PolarisOtherKinds): {
           ? { figure: { amount: one.amount, tokens: [{ symbol: one.symbol, address: one.address }], usd: null } }
           : {}),
         prov: sumProv(
-          "The wallet's open Stability Pool deposits: each pool's sum of the deposit recorded at each one's last touch, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last touch burn part of it; a deposit's page reads its pool at the latest block.",
+          "The wallet's open Earn Pool deposits: each pool's sum of the deposit recorded at each one's last touch, from the index. The USDp and GOLDp pools take different tokens, so each pool is summed separately. Liquidations since each deposit's last touch burn part of it; a deposit's page reads its pool at the latest block.",
           "GET /api/polaris/stability-pool?wallet=… · Σ deposit over the open rows, per pool",
           one
             ? { name: `Polaris ${one.symbol} StabilityPool`, address: POLARIS_MARKET_CONFIG[one.m].stabilityPool }
@@ -158,19 +155,19 @@ function otherKinds(o: PolarisOtherKinds): {
     }
   }
 
-  const loans = kind(o.loans, "loan", ["reserve loan", "reserve loans"], ["reserve loan", "reserve loans"]);
+  const loans = kind(o.loans, "loan", ["Floor Loan", "Floor Loans"], ["Floor Loan", "Floor Loans"]);
   if (loans) {
     const debt = units(loans.reduce((s, l) => s + big(l.debt_at_index_raw), BigInt(0)));
     if (debt > 0) {
       legs.push({
         id: "loan-debt",
-        label: "Reserve loan debt",
+        label: "Floor Loan debt",
         value: `${formatNumber(debt)} ${POLARIS_WETH.symbol}`,
         approx: true,
         tip: KIND_TIP.loan,
         figure: { amount: debt, tokens: [{ symbol: POLARIS_WETH.symbol, address: POLARIS_WETH.address }], usd: null },
         prov: sumProv(
-          "The WETH the wallet's open reserve loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed, from the index. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
+          "The WETH the wallet's open Floor Loans owe: each loan's shares at the debt per share the server last stored, rounded up, summed, from the index. The fee built up since that index is not in it; a loan's page reads getLoanDebt at the latest block.",
           "GET /api/polaris/reserve-loans?wallet=… · Σ debt_at_index over the open rows",
           { name: "Polaris ReserveLoansManager", address: POLARIS_CORE.reserveLoansManager },
           "Σ ceil(shares × debt per share ÷ 1e27) over the wallet's open loans",
@@ -224,11 +221,18 @@ export function polarisHolderStrip(
   passedOn = 0,
   /** The wallet the search names (an address or an ENS name), for the link. */
   wallet?: string,
-  /** The wallet's deposits and reserve loans (§1b); absent, the strip states
+  /** The wallet's deposits and Floor Loans (§1b); absent, the strip states
    *  its CDPs alone. */
   others: PolarisOtherKinds = {},
 ): HolderStripProps {
   const other = otherKinds(others);
+  // The wallet's pETH account (N7.4, ui-jobs 865): named by the search, an
+  // address or an ENS name, which the page resolves.
+  // A protocol contract has no account page.
+  const accountLink =
+    wallet && !isPolarisProtocolAddress(wallet)
+      ? { accountLink: { href: polarisPethAccountHref(wallet), label: "pETH account" } }
+      : {};
   const kinds = other.counts.length ? { kinds: other.counts } : {};
   // A CDP the wallet passed on is not its holding: left out of the counts,
   // the sums and the count it holds. Whether the page is the whole answer is
@@ -257,6 +261,7 @@ export function polarisHolderStrip(
       protocol: "polaris",
       // The other kinds are whole pages of their own: still counted.
       ...kinds,
+      ...accountLink,
       note: `Totals are stated for wallets holding up to ${perPage.toLocaleString("en-US")} positions; this wallet holds ${plural(held, "position", "positions")}.`,
     };
   }
@@ -445,5 +450,6 @@ export function polarisHolderStrip(
     wallet,
     protocol: "polaris",
     ...kinds,
+    ...accountLink,
   };
 }

@@ -26,6 +26,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { MAKER_ADDRESSES, ilkToCollateralSymbol, isLseIlk } from "@/lib/makerdao/asset-catalog";
 import { readAuctionStop, readLockstakeUrn, readPriceCap } from "./makerdao-lse-oracle";
+import { compoundedYearlyRate } from "./makerdao-fee";
 
 const RAY = BigInt(10) ** BigInt(27);
 const wad = (x: bigint): number => Number(x) / 1e18;
@@ -46,6 +47,11 @@ const LOCKSTAKE_ENGINE_ABI = parseAbi([
 const VAT_ABI = parseAbi([
   "function urns(bytes32, address) view returns (uint256 ink, uint256 art)",
   "function ilks(bytes32) view returns (uint256 Art, uint256 rate, uint256 spot, uint256 line, uint256 dust)",
+  "function debt() view returns (uint256)",
+  "function Line() view returns (uint256)",
+]);
+const AUTO_LINE_ABI = parseAbi([
+  "function ilks(bytes32) view returns (uint256 line, uint256 gap, uint48 ttl, uint48 last, uint48 lastInc)",
 ]);
 const SPOTTER_ABI = parseAbi([
   "function ilks(bytes32) view returns (address pip, uint256 mat)",
@@ -106,8 +112,7 @@ export interface MakerVaultState {
    *  failed. */
   stabilityFeeApr: number | null;
   /** The same per-second rate as a simple yearly rate: ((Jug.base + duty) /
-   *  RAY − 1) × seconds per year, uncompounded. The wallet page's debt tile
-   *  averages this form across protocols. Null if the Jug read failed. */
+   *  RAY − 1) × seconds per year, uncompounded. Null if the Jug read failed. */
   stabilityFeeSimple: number | null;
   /** The ilk's minimum vault debt (`dust`, RAD → DAI). RAD (1e45), NOT ray —
    *  the scale the verify script caught. */
@@ -116,6 +121,12 @@ export interface MakerVaultState {
   lineDai: number | null;
   /** The ilk's total normalized debt share of the ceiling — Art × rate (DAI). */
   ilkDebtDai: number | null;
+  /** The system debt ceiling (`Vat.Line`, RAD → DAI). */
+  systemLineDai: number | null;
+  /** The Vat's total debt (`Vat.debt`, RAD → DAI), the figure Line bounds. */
+  systemDebtDai: number | null;
+  /** The DssAutoLine's maximum for the ilk (RAD → DAI); null on a fixed line. */
+  maxLineDai: number | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it. `priceUsd` is the lower of the two. Null for a plain OSM. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;
@@ -211,7 +222,7 @@ export async function loadMakerVaultStateFromChain(
     }
   }
 
-  const [urnSlot, vatIlk, spotIlk, par, jugBase, jugIlk] = await client.multicall({
+  const [urnSlot, vatIlk, spotIlk, par, jugBase, jugIlk, vatDebt, vatLine, autoLine] = await client.multicall({
     allowFailure: false,
     contracts: [
       { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "urns", args: [ilkB, urn] },
@@ -220,6 +231,11 @@ export async function loadMakerVaultStateFromChain(
       { address: getAddress(MAKER_ADDRESSES.SPOTTER), abi: SPOTTER_ABI, functionName: "par", args: [] },
       { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "base", args: [] },
       { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "ilks", args: [ilkB] },
+      // The system ceiling and the debt it bounds, as the system loader reads them (ui-jobs 895).
+      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "debt", args: [] },
+      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "Line", args: [] },
+      // The DssAutoLine's maximum for the ilk; 0 where it does not manage the line.
+      { address: getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE), abi: AUTO_LINE_ABI, functionName: "ilks", args: [ilkB] },
     ],
     ...blk,
   });
@@ -243,7 +259,7 @@ export async function loadMakerVaultStateFromChain(
   // Stability fee: (base + duty) is the ilk's live per-second rate in ray;
   // compounding it over a year gives the APR the card captions.
   const perSecond = Number(jugBase + duty) / 1e27;
-  const stabilityFeeApr = perSecond >= 1 ? Math.pow(perSecond, SECONDS_PER_YEAR) - 1 : null;
+  const stabilityFeeApr = compoundedYearlyRate(perSecond);
   const stabilityFeeSimple = perSecond >= 1 ? (Number(jugBase + duty - RAY) / 1e27) * SECONDS_PER_YEAR : null;
   const ilk = bytes32ToStr(ilkB);
   const [priceCap, auction, lockstake] = await Promise.all([
@@ -282,6 +298,10 @@ export async function loadMakerVaultStateFromChain(
     dustDai: Number(dust) / 1e45,
     lineDai: Number(line) / 1e45,
     ilkDebtDai: Number((ilkArt * rate) / RAY) / 1e18,
+    // Vat.Line and Vat.debt are RAD, like line.
+    systemLineDai: Number(vatLine) / 1e45,
+    systemDebtDai: Number(vatDebt) / 1e45,
+    maxLineDai: autoLine[0] > BigInt(0) ? Number(autoLine[0]) / 1e45 : null,
     priceCap,
     auction,
     lockstake,

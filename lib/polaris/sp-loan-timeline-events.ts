@@ -1,4 +1,4 @@
-// A Polaris stability-pool deposit's and a reserve loan's rows as the shared
+// A Polaris Earn Pool deposit's and a Floor Loan's rows as the shared
 // timeline's events (components/shared/chain-truth-timeline.tsx). The event
 // carries what the timeline reads (coordinates, kind, label); the card reads
 // the row, which the page looks up by the event's id. No context: the timeline

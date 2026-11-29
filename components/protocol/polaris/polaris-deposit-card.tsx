@@ -1,6 +1,6 @@
 "use client";
 
-// A Polaris stability-pool deposit on the shared position card: one
+// A Polaris Earn Pool deposit on the shared position card: one
 // (market, token id) of the pool's deposit NFT (rails-ops
 // TO-DO-stability-pool-deposits.md §2).
 //

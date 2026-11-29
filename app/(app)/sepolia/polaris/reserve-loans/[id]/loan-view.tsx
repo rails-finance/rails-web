@@ -1,6 +1,6 @@
 "use client";
 
-// A Polaris reserve loan's page, in the three sections
+// A Polaris Floor Loan's page, in the three sections
 // (rails-ops standards/detail-page-anatomy.md) on the CDP page's shell: the
 // card, the Lifetime flows panel (lib/polaris/sp-loan-flow-timelines.ts), the
 // shared timeline. The loans manager's getters at head
@@ -23,7 +23,11 @@ import {
   useFlowFocusValue,
   FlowsStoreContext,
 } from "@/components/shared/flow-focus-context";
-import { CHAIN_TRUTH_DISPLAY_ITEMS, TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
+import {
+  CHAIN_TRUTH_DISPLAY_ITEMS,
+  PETH_ACCOUNT_LINKS_ITEM,
+  TimelineActivityHeader,
+} from "@/components/shared/timeline-toolbar";
 import { Prov } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -41,6 +45,7 @@ import {
 import { fetchPolarisLoanChain, type PolarisLoanChain } from "@/lib/api/fetch-polaris-sp-loans-chain";
 import { FPETH } from "@/lib/polaris/asset-catalog";
 import { POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { atFloor, big, loanLifetime, max0, units } from "@/lib/polaris/sp-loan-math";
 import { loanFlows } from "@/lib/polaris/sp-loan-flow-timelines";
 import { loanTimelineEvent } from "@/lib/polaris/sp-loan-timeline-events";
@@ -53,7 +58,14 @@ import {
   type PolarisLoanTimelineResponse,
 } from "@/lib/sources/api/polaris-sp-loans";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow, PolarisLoanCard, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+
 const NO_FOCUS: never[] = [];
+
+/** The preset and "Mark pETH account links" (ui-jobs 872). */
+const POLARIS_POSITION_DISPLAY_ITEMS = [...CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM];
 
 export default function LoanView({ loanId, initial }: { loanId: string; initial: PolarisLoanTimelineResponse | null }) {
   const [data, setData] = useState(initial);
@@ -181,6 +193,16 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
               wallet: holder,
               pending: !chainSettled,
               href: holder ? `${POLARIS_LOANS_PATH}?q=${holder}` : undefined,
+              menuItems: polarisOwnerMenuItems(
+                holder,
+                holder
+                  ? {
+                      href: `${POLARIS_LOANS_PATH}?q=${holder}`,
+                      title: "Floor Loans",
+                      subtitle: "The loans this wallet holds",
+                    }
+                  : undefined,
+              ),
               wrap: chain?.owner
                 ? (pill) => (
                     <Prov info={loanLiveProv("owner")} value={chain.owner ?? undefined}>
@@ -204,7 +226,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                 explanation={
                   <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-rb-500">
                     <li>
-                      A reserve loan borrows WETH from Polaris&rsquo;s reserve against {FPETH.symbol}, the floor part of
+                      A Floor Loan borrows WETH from Polaris&rsquo;s reserve against {FPETH.symbol}, the floor part of
                       pETH, whose price in WETH the protocol only raises.
                     </li>
                     <li>
@@ -232,7 +254,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
             persistKeyPrefix="polaris-loan"
             closed={!open}
             tl={tl}
-            displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
+            displayItems={POLARIS_POSITION_DISPLAY_ITEMS}
             emptyLabel="No operations recorded for this loan"
             toolbarLeading={<TimelineActivityHeader events={events} closed={!open} />}
             liveWindow={

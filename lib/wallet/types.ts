@@ -144,7 +144,14 @@ export type WalletCard =
   | { kind: "morpho-arbitrum"; row: ArbitrumReadRow }
   | { kind: "spark"; row: SparkPositionSummary }
   | { kind: "fluid"; row: FluidPositionSummary }
-  | { kind: "makerdao"; row: MakerVaultSummary }
+  | {
+      kind: "makerdao";
+      row: MakerVaultSummary;
+      /** From the head read: the ilk's auctions are switched off, and whether
+       *  Maker's price is held at its cap. The status tip of a vault under its
+       *  minimum reads it (ui-jobs 894). */
+      auctionsOff?: { capped: boolean };
+    }
   | { kind: "liquity-v2"; row: TroveSummary; prices: OraclePricesData | null }
   /** `head`: the deposit's head read on the wallet page, which its card
    *  shows in place of the last touch's figure. */
@@ -252,11 +259,11 @@ export interface WalletPosition {
   /** The family's own verdict that the position can be liquidated now
    *  (Compound's isLiquidatable, a health factor under 1). */
   liquidatable?: boolean;
-  /** The debt's simple yearly rate as a fraction, where the family has one, so
-   *  the Debt tile weights one form by `debtUsd`. A yearly rate the protocol
-   *  stores is handed as stored; a per-second rate is handed times the seconds
-   *  in a year (MakerDAO: (base + duty − 1) × seconds per year). Never
-   *  compounded. */
+  /** The debt's yearly rate as a fraction, where the family has one, which
+   *  the Debt tile weights by `debtUsd`. A yearly rate the protocol stores is
+   *  handed as stored; a per-second rate is handed times the seconds in a
+   *  year, uncompounded. MakerDAO hands its fee compounded, p^yr − 1, as its
+   *  vault pages state it (ui-jobs 897). */
   debtRate?: number;
   /** Collateral in dollars for the dust floor of the risk sort (open point
    *  5), where only a rank can be had: Morpho's collateral valued in a dollar
@@ -361,7 +368,7 @@ export interface LiquiditySourceRead {
   state: "ok" | "ceiling" | "refused" | "failed";
   /** The route answered part of the wallet's positions (`truncated`). */
   truncated: boolean;
-  /** Where the route found the wallet's positions only through a block (Balancer V3's tail unread), that block. */
+  /** Balancer V3 with its tail unread: the last block whose transfers were read; a position opened after it may be missing. */
   foundThrough?: number;
   /** Positions holding liquidity the route named. */
   held: number;

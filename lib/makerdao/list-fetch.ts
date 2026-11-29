@@ -10,8 +10,13 @@
 // request in the miss case alone, and keeps the search resolving both identities
 // the way the retired in-memory tier did (it matched the substring against
 // either column).
+//
+// An ENS name in the search box is resolved to its address first, through the
+// shared listing-search helper, so the count and the page both ask for that
+// owner (ui-jobs 891). A name that resolves to nothing answers an empty page.
 
 import { fetchMakerVaults } from "@/lib/api/fetch-makerdao-vaults";
+import { resolveMakerSearch } from "@/lib/makerdao/search";
 import type { MakerVaultSummary } from "@/lib/sources/api/makerdao-vaults";
 import { makerFiltersToFetchParams, type MakerListFilters, type MakerRosterState } from "./list-filter-dimensions";
 
@@ -30,7 +35,9 @@ export async function fetchMakerVaultPage(
   signal?: AbortSignal,
   headers?: HeadersInit,
 ): Promise<MakerVaultPage> {
-  return askMakerVaults(makerFiltersToFetchParams(filters, page, roster), baseUrl, signal, headers);
+  const resolved = await resolveMakerSearch(filters, baseUrl, signal);
+  if (!resolved) return EMPTY;
+  return askMakerVaults(makerFiltersToFetchParams(resolved, page, roster), baseUrl, signal, headers);
 }
 
 /** A selection's total, one row asked (the editors' "Show N", ui-jobs 805). */
@@ -38,7 +45,9 @@ export async function countMakerVaults(
   filters: MakerListFilters,
   roster: MakerRosterState | undefined,
 ): Promise<number> {
-  const params = makerFiltersToFetchParams(filters, 1, roster);
+  const resolved = await resolveMakerSearch(filters);
+  if (!resolved) return 0;
+  const params = makerFiltersToFetchParams(resolved, 1, roster);
   return (await askMakerVaults(params && { ...params, limit: 1, offset: 0 })).total;
 }
 

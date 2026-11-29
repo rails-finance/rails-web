@@ -5,7 +5,7 @@
 //     recorded slots, the entire-debt/entire-coll figures that add the pending
 //     legs, each pending leg, the ICR the contract computes, the rate and
 //     mode in force, the MCRs, the totals; the cdpNft's ownerOf; the
-//     stability pool's depth and P.
+//     Earn Pool's depth and P.
 //   • ORACLE — the protocol's own price legs: the market's price feed (pETH
 //     in the debt unit — what the ICR is judged at), the bonding curve (pETH
 //     in ETH) and the medianisers (ETH/USD, XAU/USD). USD on this explorer is
@@ -86,7 +86,7 @@ const PENDING: Record<PolarisPendingLeg, { method: string; summary: (stable: str
   bcTokenGain: {
     method: "getCDPBcTokenGain(id)",
     summary: () =>
-      "Reward pETH pending into the collateral — the cdpManager's own getCDPBcTokenGain(id) at the latest block: the position's share, in proportion to its debt, of the pETH the protocol pays out of its fees (bonding-curve swap fees, reserve-loan fees and pETH-to-POLAR conversions, per the Polaris docs), not yet settled. Added to the collateral at the next touch (the CDPUpdated's _bcTokenGain).",
+      "Reward pETH pending into the collateral — the cdpManager's own getCDPBcTokenGain(id) at the latest block: the position's share, in proportion to its debt, of the pETH the protocol pays out of its fees (bonding-curve swap fees, Floor Loan fees and pETH-to-POLAR conversions, per the Polaris docs), not yet settled. Added to the collateral at the next touch (the CDPUpdated's _bcTokenGain).",
   },
   mintRedeemColl: {
     method: "getCDPMintRedeemCollChange(id)",
@@ -347,7 +347,7 @@ export function liveSpDepositsProv(market: PolarisMarket): Provenance {
     kind: "chain",
     pclass: "state",
     verify: recompute("stabilityPool.getTotalStableTokenDeposits()"),
-    summary: `${stableOf(market)} deposited in the stability pool — the pool's own getTotalStableTokenDeposits() at the latest block: what stands ready to absorb a liquidation's debt in exchange for its collateral.`,
+    summary: `${stableOf(market)} deposited in the Earn Pool — the pool's own getTotalStableTokenDeposits() at the latest block: what stands ready to absorb a liquidation's debt in exchange for its collateral.`,
     contract: pool(market),
     via: `${BOARD_VIA} · getTotalStableTokenDeposits() @ head`,
   };
@@ -360,7 +360,7 @@ export function liveSpPProv(market: PolarisMarket): Provenance {
     pclass: "state",
     verify: recompute("stabilityPool.P()"),
     summary:
-      "The stability pool's running product P — the pool's own P() at the latest block, 1e36 at deploy: each liquidation the pool absorbs scales it down by the share of deposits consumed, which is how every depositor's compounded deposit is derived. Liquity V2's own mechanism, verbatim. The card states it as the fraction of deploy still standing; the value beside this receipt is the contract's raw integer.",
+      "The Earn Pool's running product P — the pool's own P() at the latest block, 1e36 at deploy: each liquidation the pool absorbs scales it down by the share of deposits consumed, which is how every depositor's compounded deposit is derived. Liquity V2's own mechanism, verbatim. The card states it as the fraction of deploy still standing; the value beside this receipt is the contract's raw integer.",
     contract: pool(market),
     via: `${BOARD_VIA} · P() @ head`,
   };

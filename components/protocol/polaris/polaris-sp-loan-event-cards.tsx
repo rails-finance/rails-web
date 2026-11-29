@@ -1,6 +1,6 @@
 "use client";
 
-// One timeline row of a Polaris stability-pool deposit or reserve loan, on
+// One timeline row of a Polaris Earn Pool deposit or Floor Loan, on
 // the shared event-card shell (components/shared/event-card.tsx): T1 the label
 // with the moved amounts on the spine, T2 the balance sheet
 // (polaris-sp-loan-sheet.ts; a transfer keeps its cells) and the price row
@@ -10,9 +10,7 @@
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
-import { BlockRef } from "@/components/shared/block-ref";
-import { Prov } from "@/components/shared/provenance";
-import { explorerUrl } from "@/lib/shared/chains";
+import { txCell } from "@/components/shared/event-tx-cell";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { FPETH, PETH, POLARIS_CHAIN_ID, POLARIS_MARKET_CONFIG, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
 import { big, exactUnits, feeAtTouch, units } from "@/lib/polaris/sp-loan-math";
@@ -23,37 +21,9 @@ import type { PolarisDepositEventRow, PolarisLoanEventRow } from "@/lib/sources/
 import type { Provenance } from "@/components/shared/provenance";
 import type { EventGas } from "@/components/shared/event-price-row";
 import { polarisDepositSheet, polarisLoanSheet } from "./polaris-sp-loan-sheet";
+import { usePethAccountPath, walletOwner } from "./polaris-peth-path";
 
 const ZERO = BigInt(0);
-const short = (h: string) => `${h.slice(0, 6)}…${h.slice(-4)}`;
-
-function txCell(txHash: string, block: string, info: Provenance): EventCellSpec {
-  return {
-    kind: "stat",
-    key: "tx",
-    label: "Transaction",
-    changed: false,
-    value: {
-      lines: [
-        <a
-          key="tx"
-          href={explorerUrl(POLARIS_CHAIN_ID, "tx", txHash)}
-          target="_blank"
-          rel="noopener"
-          className="link-muted font-mono text-xs"
-        >
-          {short(txHash)} ↗
-        </a>,
-        <span key="block" className="text-xs text-rb-500">
-          Block{" "}
-          <Prov info={info} value={block}>
-            <BlockRef block={Number(block)} chainId={POLARIS_CHAIN_ID} size={12} />
-          </Prov>
-        </span>,
-      ],
-    },
-  };
-}
 
 function amountCell(
   key: string,
@@ -118,6 +88,10 @@ export function PolarisDepositEventCard({
   const change = big(row.top_up_or_withdrawal);
   const bcClaimed = big(row.bc_gain_claimed);
   const gainClaimed = big(row.stable_gain_claimed);
+  // The pETH gain paid to the holder's wallet links the holder's pETH account
+  // (ui-jobs 872); the stablecoin's moves are not pETH, and a deposit the
+  // vault holds pays the vault.
+  const pethPath = usePethAccountPath(vaultHeld ? null : walletOwner(holder, row.tx_from), row.tx_hash, false);
 
   const tokens: SpineTokenRow[] = [];
   if (change !== ZERO)
@@ -137,6 +111,7 @@ export function PolarisDepositEventCard({
       popover: true,
       value: units(bcClaimed),
       verb: "claimed",
+      ...(pethPath ? { amountLink: pethPath } : {}),
     });
   if (gainClaimed > ZERO)
     tokens.push({
@@ -152,7 +127,14 @@ export function PolarisDepositEventCard({
 
   const cells: EventCellSpec[] =
     row.event_type === "transfer"
-      ? [txCell(row.tx_hash, row.block_number, coord("Block — the block the deposit NFT's Transfer was logged in."))]
+      ? [
+          txCell({
+            txHash: row.tx_hash,
+            block: row.block_number,
+            info: coord("Block — the block the deposit NFT's Transfer was logged in."),
+            chainId: POLARIS_CHAIN_ID,
+          }),
+        ]
       : [
           amountCell(
             "deposit-after",
@@ -204,7 +186,12 @@ export function PolarisDepositEventCard({
                 },
               ]
             : []),
-          txCell(row.tx_hash, row.block_number, coord("Block — the block this DepositOperation was logged in.")),
+          txCell({
+            txHash: row.tx_hash,
+            block: row.block_number,
+            info: coord("Block — the block this DepositOperation was logged in."),
+            chainId: POLARIS_CHAIN_ID,
+          }),
         ];
 
   const label = spEventLabel(row);
@@ -247,6 +234,9 @@ export function PolarisLoanEventCard({
   const coord = (summary: string) => touchProv(summary, row.tx_hash, row.block_number, "loans");
   const c = big(row.coll_change);
   const d = big(row.debt_change);
+  // The fpETH collateral's move with the borrower's wallet links the
+  // borrower's pETH account (ui-jobs 872).
+  const pethPath = usePethAccountPath(walletOwner(row.borrower, row.tx_from), row.tx_hash, c > ZERO);
   const tokens: SpineTokenRow[] = [];
   if (c !== ZERO)
     tokens.push({
@@ -256,6 +246,7 @@ export function PolarisLoanEventCard({
       popover: true,
       value: units(c > ZERO ? c : -c),
       verb: c > ZERO ? "deposited" : "returned",
+      ...(pethPath ? { amountLink: pethPath } : {}),
     });
   if (d !== ZERO)
     tokens.push({
@@ -272,7 +263,14 @@ export function PolarisLoanEventCard({
   const dps = row.debt_per_share;
   const cells: EventCellSpec[] =
     row.event_type === "transfer"
-      ? [txCell(row.tx_hash, row.block_number, coord("Block — the block the loan NFT's Transfer was logged in."))]
+      ? [
+          txCell({
+            txHash: row.tx_hash,
+            block: row.block_number,
+            info: coord("Block — the block the loan NFT's Transfer was logged in."),
+            chainId: POLARIS_CHAIN_ID,
+          }),
+        ]
       : [
           amountCell(
             "coll-after",
@@ -325,7 +323,12 @@ export function PolarisLoanEventCard({
                 },
               ]
             : []),
-          txCell(row.tx_hash, row.block_number, coord("Block — the block this touch was logged in.")),
+          txCell({
+            txHash: row.tx_hash,
+            block: row.block_number,
+            info: coord("Block — the block this touch was logged in."),
+            chainId: POLARIS_CHAIN_ID,
+          }),
         ];
 
   const label = loanEventLabel(row);

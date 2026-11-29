@@ -1,4 +1,4 @@
-// Lifetime flows for a Polaris stability-pool deposit and a reserve loan: the
+// Lifetime flows for a Polaris Earn Pool deposit and a Floor Loan: the
 // page's rows replayed into the day rows the Lifetime flows panel reads
 // (lib/shared/flows-timeline.ts), each side in its own token
 // (`FlowTimeline.sideUnits`, as Frankencoin and PWN draw theirs). Nothing is

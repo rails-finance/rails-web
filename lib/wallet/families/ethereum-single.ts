@@ -34,6 +34,7 @@ import { loadMorphoPositionFromChain } from "@/lib/sources/chain/morpho-position
 import { MORPHO_DEPLOYMENT } from "@/lib/sources/chain/morpho-deployments";
 import { withServerHead } from "@/lib/sources/api/lender-position-head";
 import { loadMakerVaultStateFromChain } from "@/lib/sources/chain/makerdao-position";
+import { auctionsSwitchedOff } from "@/lib/makerdao/auction-stop";
 import { loadFluidPositionFromChain } from "@/lib/sources/chain/fluid-position";
 import { chainClient } from "@/lib/sources/chain/rpc";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
@@ -49,6 +50,7 @@ import { apiHop, createLimiter, inChain } from "@/lib/wallet/api-hop";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { amountText, historyBase, opt, plural, storeStamp } from "@/lib/wallet/summary-row";
 import { formerHoldOf, movedHistory } from "@/lib/wallet/moved-row";
+import { makerWalletDebtRate } from "@/lib/sources/chain/makerdao-fee";
 import type { FamilyModule, HeadResult } from "./module";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -269,6 +271,13 @@ export const makerdao: FamilyModule = {
       const cr = st.collateralUsd != null && st.debtDai > 0 ? st.collateralUsd / st.debtDai : null;
       return {
         ...p,
+        card: {
+          kind: "makerdao",
+          row: s,
+          auctionsOff: auctionsSwitchedOff(st.auction)
+            ? { capped: st.priceCap?.oracleUsd != null && st.priceCap.oracleUsd > st.priceCap.capUsd }
+            : undefined,
+        },
         collateralUsd: st.collateralUsd ?? undefined,
         debtUsd: st.debtDai,
         usdSource: "MakerDAO OSM price, debt in DAI",
@@ -285,7 +294,8 @@ export const makerdao: FamilyModule = {
               }
             : undefined,
         liquidatable: cr != null && st.matRatio != null ? cr < st.matRatio : undefined,
-        debtRate: st.debtDai > 0 ? (st.stabilityFeeSimple ?? undefined) : undefined,
+        // Compounded, as the vault pages state it (Miles, 29 Nov 2026; ui-jobs 897).
+        debtRate: makerWalletDebtRate(st),
         headRead: "read",
         readAtBlock: st.atBlock,
         readAt: st.blockTimestamp,

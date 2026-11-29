@@ -19,8 +19,8 @@ const intro = (
   <>
     <p>
       Every Polaris position on Sepolia, with its history. A position is a loan: pETH locked as collateral, a stablecoin
-      borrowed against it. All numbers are test numbers, not money. Stability Pool deposits and reserve loans have pages
-      of their own.
+      borrowed against it. All numbers are test numbers, not money. Earn Pool deposits and Floor Loans have pages of
+      their own.
     </p>
 
     <h2 className={H}>How it works</h2>
@@ -87,11 +87,11 @@ const intro = (
       <li>Tokens are test tokens, and ETH and gold prices come from the protocol&apos;s testnet medianisers.</li>
     </ul>
 
-    <h2 className={H}>Stability Pool deposits</h2>
+    <h2 className={H}>Earn Pool deposits</h2>
     <ul className={UL}>
       <li>
-        Each market has a stability pool that repays the debt of liquidated positions. A deposit in it is an NFT, named
-        by its market and number. Each liquidation burns a share of every deposit and pays pETH in its place, and the
+        Each market has an Earn Pool that repays the debt of liquidated positions. A deposit in it is an NFT, named by
+        its market and number. Each liquidation burns a share of every deposit and pays pETH in its place, and the
         deposit also earns the market&apos;s stablecoin as yield.
       </li>
       <li>
@@ -105,10 +105,10 @@ const intro = (
       <li>Deposit #2 in each pool is held by the market&apos;s savings vault (sUSDp, sGOLDp).</li>
     </ul>
 
-    <h2 className={H}>Reserve loans</h2>
+    <h2 className={H}>Floor Loans</h2>
     <ul className={UL}>
       <li>
-        A reserve loan borrows WETH from the protocol&apos;s reserve against fpETH, the floor part of pETH. Its price in
+        A Floor Loan borrows WETH from the protocol&apos;s reserve against fpETH, the floor part of pETH. Its price in
         WETH only rises, so a loan against it can&apos;t be liquidated.
       </li>
       <li>
@@ -123,8 +123,10 @@ const intro = (
 
     <h2 className={H}>How Rails reads it</h2>
     <ul className={UL}>
-      <li>The USDp and GOLDp stability pools: every deposit operation and its getters at the latest block.</li>
-      <li>The reserve loans manager: every loan opened, adjusted and closed, and the debt per share.</li>
+      <li>The USDp and GOLDp Earn Pools: every deposit operation and its getters at the latest block.</li>
+      <li>
+        The Floor Loans contract, ReserveLoansManager: every loan opened, adjusted and closed, and the debt per share.
+      </li>
       <li>The loan NFT: who holds each loan.</li>
       <li>The bonding curve&apos;s floorPrice(): fpETH in WETH.</li>
     </ul>

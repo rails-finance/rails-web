@@ -1,5 +1,5 @@
 // The event page's contracts (rails-ops reference/app-anatomy.md, P4) for a
-// Polaris stability-pool deposit and a reserve loan, beside the CDP's
+// Polaris Earn Pool deposit and a Floor Loan, beside the CDP's
 // (lib/polaris/explorer.ts): the pool or the loans manager, the position's
 // number and its holder, then the shared rows. The page reads the row the
 // timeline holds for the event; the title is the row's kind and what it moved.
@@ -26,8 +26,8 @@ const WORDS = {
   holder: "Holder",
   reserve: "Polaris reserve",
   deposit_description: (stable: string, id: string, day: string) =>
-    `One transaction from the Polaris ${stable} Stability Pool deposit #${id}, on ${day}.`,
-  loan_description: (id: string, day: string) => `One transaction from the Polaris reserve loan #${id}, on ${day}.`,
+    `One transaction from the Polaris ${stable} Earn Pool deposit #${id}, on ${day}.`,
+  loan_description: (id: string, day: string) => `One transaction from the Polaris Floor Loan #${id}, on ${day}.`,
 };
 
 const ZERO = BigInt(0);
@@ -128,7 +128,7 @@ export function polarisDepositEventPage({
     heading: row ? spEventLabel(row) : event.actionLabel,
     title: row ? depositEventTitle(event, row) : makeEventTitle(event, event.actionLabel, []),
     facts: [
-      { key: "pool", label: WORDS.pool, value: `${stable} Stability Pool` },
+      { key: "pool", label: WORDS.pool, value: `${stable} Earn Pool` },
       { key: "deposit", label: WORDS.deposit, value: tokenId, mono: true, copy: WORDS.copy_deposit },
       ...holderFact(holder, POLARIS_SP_PATH),
     ],

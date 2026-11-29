@@ -3,7 +3,7 @@
 // The Polaris PROTOCOL view (/sepolia/polaris/markets) — the two markets side
 // by side. Each card states what the market's own contracts state at one head
 // block (the book's collateral and debt, the rate in force, mode and reserve
-// ratio, the minimum ratio in force, the stability pool's depth, the price
+// ratio, the minimum ratio in force, the Earn Pool's depth, the price
 // legs the protocol values pETH with) beside what the index holds for it (CDP
 // counts by status, the open book as the ledger last wrote it, the PSM and
 // liquidation counts). Present, don't rank: no score, no valence.
@@ -183,7 +183,7 @@ function MarketCard({
               </Prov>
             </Stat>
             <Stat
-              label="Stability pool"
+              label="Earn Pool"
               note={
                 <>
                   each {stable} deposited when the pool opened is now worth{" "}
@@ -306,12 +306,12 @@ function MarketCard({
               </Stat>
             )}
             {book.spDepositOps != null && (
-              <Stat label="Stability pool operations" note="deposits, withdrawals and gain claims">
+              <Stat label="Earn Pool operations" note="deposits, withdrawals and gain claims">
                 <Prov
                   info={bookCountProv(
-                    "Stability pool operations",
+                    "Earn Pool operations",
                     market,
-                    "DepositOperation logs on the market's stability pool: deposits, withdrawals and gain claims.",
+                    "DepositOperation logs on the market's Earn Pool: deposits, withdrawals and gain claims.",
                   )}
                 >
                   {book.spDepositOps}
@@ -373,13 +373,13 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
           medianiser takes the median of the oracles it reads. The rate is a primary rate, which moves with the
           PSM&rsquo;s mints and redemptions, plus a secondary rate that rises with the market&rsquo;s debt-to-reserve
           ratio. A market whose reserve-to-debt ratio falls below 1.10 enters defensive mode and its minimum rises to
-          150%. The stability pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
+          150%. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
           <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
-            Stability Pool
+            Earn Pool
           </Link>
-          . Reserve loans lend WETH against fpETH and are listed under{" "}
+          . Floor Loans lend WETH against fpETH and are listed under{" "}
           <Link href={POLARIS_LOANS_PATH} className={INLINE_LINK}>
-            Reserve loans
+            Floor Loans
           </Link>
           . fpETH is the floor part of pETH. Its price in WETH only rises, so a loan against it cannot be liquidated.
         </p>

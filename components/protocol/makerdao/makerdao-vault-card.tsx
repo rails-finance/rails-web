@@ -18,10 +18,15 @@
 // leaf — a DefiLlama price, a projection — would push it out; cf. Compound's
 // parked USD.)
 
+import Link from "next/link";
 import { ListingTag } from "@/components/shared/listing-tag";
+import { makerIlkHref } from "@/lib/makerdao/ilk-page";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { listingTagId, positionName, type PositionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
+import { PositionCardEdgeContext } from "@/components/shared/position-card-edge";
+import { auctionsOffNext } from "@/lib/makerdao/auctions-off";
 import { Check, Copy, Link2 } from "lucide-react";
 import {
   PositionCard,
@@ -102,6 +107,11 @@ export interface MakerVaultView {
   lineDai?: number | null;
   /** The ilk's total drawn debt (Art × rate, DAI). */
   ilkDebtDai?: number | null;
+  /** The system debt ceiling (Vat.Line, DAI) and the Vat's total debt. */
+  systemLineDai?: number | null;
+  systemDebtDai?: number | null;
+  /** The DssAutoLine's maximum for the ilk; null on a fixed line. */
+  maxLineDai?: number | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it; priceUsd is the lower. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;
@@ -215,6 +225,9 @@ export interface MakerVaultCardProps {
   /** The ⋮'s export shapes (`makerdaoExports`). Absent: the ⋮ holds the
    *  vault's rows and the provenance row alone. */
   exports?: PositionCardExports;
+  /** On the wallet: the head read found the ilk's auctions switched off. An
+   *  at-risk vault's status then says what a sale would need (ui-jobs 894). */
+  auctionsOff?: { capped: boolean };
 }
 
 /** The Maker vault's slots for the shared position card. */
@@ -255,8 +268,21 @@ export function makerVaultCardSlots({
   // The vault's kind labels the card. The listing adds the owner; the detail
   // page names the owner in its wallet row.
   const name = vaultName(v);
+  // The detail card's ilk opens its ilk page (ui-jobs 893); the page's trail
+  // names the vault and leaves the card's tag out, so the ilk stands here.
   const identity = detail ? (
-    <VaultKindChips v={v} />
+    <span className="flex items-center gap-2 text-xs">
+      <Link
+        href={makerIlkHref(v.ilk)}
+        prefetch={false}
+        className={INLINE_LINK}
+        aria-label={`${v.ilk} collateral type`}
+        data-maker-ilk-link=""
+      >
+        {v.ilk}
+      </Link>
+      <VaultKindChips v={v} />
+    </span>
   ) : (
     <span className="flex items-center gap-2 text-xs font-semibold text-rb-500">
       {v.owner ? (
@@ -267,10 +293,11 @@ export function makerVaultCardSlots({
       <VaultKindChips v={v} />
     </span>
   );
-  // The ilk and the vault's number or urn as the tag on both surfaces (ui-jobs 807).
+  // The ilk and the vault's number or urn as the tag on both surfaces (ui-jobs 807);
+  // on the vault's page the ilk stands in the identity instead, as its link.
   const tag = (
     <ListingTag
-      market={v.ilk}
+      market={detail ? undefined : v.ilk}
       id={
         v.cdpId == null ? (
           <RevealTip tip={URN_TIP} label={`${vaultIdentityLabel(v)}: ${URN_TIP}`} focusable>
@@ -413,7 +440,13 @@ export function makerVaultCardSlots({
 
 /** The Maker vault card: its slots, drawn by the shared card. */
 export function MakerVaultCard(props: MakerVaultCardProps) {
-  return <PositionCard slots={makerVaultCardSlots(props)} />;
+  const edge = useContext(PositionCardEdgeContext);
+  const slots = makerVaultCardSlots(props);
+  // The edge's "At risk" takes the tip a vault under its minimum has while its
+  // auctions are off; the status stays live.
+  if (edge?.atRisk && props.auctionsOff && props.v.status === "open")
+    slots.statusTip = auctionsOffNext(props.v.ilk, props.v.collateralSymbol, props.auctionsOff.capped);
+  return <PositionCard slots={slots} />;
 }
 
 /** Build a card view from a listing row (MakerVaultSummary, the api builder's presentation shape). */

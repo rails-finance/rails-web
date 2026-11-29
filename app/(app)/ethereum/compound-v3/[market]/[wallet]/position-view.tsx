@@ -95,6 +95,10 @@ import type { PositionCardExports } from "@/components/shared/position-card";
 import { compoundExports } from "@/components/protocol/compound/compound-export-menu";
 import { COMPOUND_V3_TERMS } from "@/lib/compound/product";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (CompoundPositionCard, DetailTopRow, LifetimeFlowsPanel and the timeline's cards), which hold the receipts scopes";
+
 /** Renders the single (market, wallet) position: the card, the live risk
  *  surfaces for that market (when its chain read landed), and the Lifetime
  *  flows panel (`flows`). */

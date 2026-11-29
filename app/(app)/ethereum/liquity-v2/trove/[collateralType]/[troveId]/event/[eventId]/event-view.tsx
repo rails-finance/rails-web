@@ -42,6 +42,10 @@ import { UnreadTokensProvider } from "@/components/shared/unread-tokens-context"
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its figures render inside the cards and panels it composes (DetailTopRow and LiquityEventCard, whose aside holds LiquityEventTitle), which hold the receipts scopes";
+
 export interface EventViewProps {
   collateralType: string;
   troveId: string;
@@ -228,7 +232,6 @@ export default function EventView({
                       <UnreadTokensProvider tokens={event.decimalsUnread}>
                         <LiquityEventCard
                           event={event}
-                          addressDisplay="hidden"
                           isLast
                           previousEvent={previous}
                           eventNumber={n}

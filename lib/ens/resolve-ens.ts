@@ -16,26 +16,47 @@ import { serverEnsNames, serverNameAddress } from "@/lib/sources/api/names-at-bl
  *
  * Source: rails-server's `/api/at-block/names` first; its answer is used only
  * where it found one (lib/sources/api/names-at-block.ts). Every other result,
- * and a route that cannot answer, reads the chain as below: `ENS_RPC_URL`, then
- * public endpoints, through mainnet's Universal Resolver. The caches sit in
- * front of both.
+ * and a route that cannot answer, reads the chain as below: `ENS_RPC_URL`, then,
+ * on a Vercel deployment, public endpoints, through mainnet's Universal Resolver.
+ * Anywhere else (next dev, a local next start, tests, scripts) with `ENS_RPC_URL`
+ * unset there is no chain read (`ensRpcUrls`, ui-jobs 880 and 884): a reverse
+ * name is none and a forward lookup did not answer. The caches sit in front of
+ * both.
  */
-const transports = [
-  process.env.ENS_RPC_URL,
+
+/** The public endpoints behind `ENS_RPC_URL` on a Vercel deployment, in the
+ *  order they are tried. */
+export const PUBLIC_ENS_RPCS = [
   "https://eth.llamarpc.com",
   "https://ethereum-rpc.publicnode.com",
   "https://cloudflare-eth.com",
-]
-  .filter((u): u is string => !!u)
-  .map((u) => http(u));
+] as const;
 
-const client = createPublicClient({
-  chain: mainnet,
-  transport: fallback(transports),
-  // Coalesce concurrent reads: a page of owner pills reverse-resolving at once
-  // collapses into Universal-Resolver multicalls rather than N round trips.
-  batch: { multicall: true },
-});
+/** The endpoints the ENS client reads, in order: `ENS_RPC_URL`, then the
+ *  public ones on a Vercel deployment (`VERCEL_ENV` "production" or "preview",
+ *  which Vercel sets at build and at runtime). Anywhere else only
+ *  `ENS_RPC_URL`, and with it unset none: a local render reads no chain it was
+ *  not given. Keyed on the deployment because a local `next start` runs with
+ *  `NODE_ENV` production too. */
+export function ensRpcUrls(env: { ENS_RPC_URL?: string; VERCEL_ENV?: string }): string[] {
+  const deployed = env.VERCEL_ENV === "production" || env.VERCEL_ENV === "preview";
+  return [env.ENS_RPC_URL, ...(deployed ? PUBLIC_ENS_RPCS : [])].filter((u): u is string => !!u);
+}
+
+// Each value read by its literal name, so a build that inlines `process.env.X`
+// still hands the right value in.
+const rpcUrls = ensRpcUrls({ ENS_RPC_URL: process.env.ENS_RPC_URL, VERCEL_ENV: process.env.VERCEL_ENV });
+
+const client =
+  rpcUrls.length > 0
+    ? createPublicClient({
+        chain: mainnet,
+        transport: fallback(rpcUrls.map((u) => http(u))),
+        // Coalesce concurrent reads: a page of owner pills reverse-resolving at once
+        // collapses into Universal-Resolver multicalls rather than N round trips.
+        batch: { multicall: true },
+      })
+    : null;
 
 // Best-effort in-process cache. Hits live longer than misses so a typo'd or
 // unregistered name doesn't pin a null for an hour, but a real name doesn't
@@ -83,6 +104,8 @@ export async function lookUpEnsAddress(name: string): Promise<{ address: string 
     cache.set(key, { address, expires: Date.now() + HIT_TTL_MS });
     return { address, failed: false };
   }
+  // No endpoint to read: the lookup did not answer, and nothing is cached.
+  if (!client) return { address: null, failed: true };
   try {
     const resolved = await client.getEnsAddress({ name: normalized });
     address = resolved ? getAddress(resolved) : null;
@@ -119,6 +142,8 @@ function cachedName(key: string): { name: string | null } | null {
 /** The chain read for one address the server did not find. */
 async function resolveOne(addr: string): Promise<string | null> {
   const key = addr.toLowerCase();
+  // No endpoint to read: no name, and nothing is cached.
+  if (!client) return null;
   let name: string | null = null;
   try {
     name = await client.getEnsName({ address: getAddress(addr) });

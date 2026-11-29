@@ -1,4 +1,4 @@
-// A Polaris stability-pool deposit's and a reserve loan's T2 as a balance
+// A Polaris Earn Pool deposit's and a Floor Loan's T2 as a balance
 // sheet (rails-ops reference/app-anatomy.md, T2): the card's `sheet` slot, as
 // the CDP card fills it (polaris-sheet.ts). The rows' figures are raw integers
 // from the index; no row carries a dollar price, so every side states its

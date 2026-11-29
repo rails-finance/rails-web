@@ -63,6 +63,8 @@ export function summaryCrumb(p: WalletCountsPosition, wallet: string): string {
           : entry
             ? POSITION_NOUN[entry.session]
             : "Position";
+  // Sepolia rows never reach the menu (countedRow), so every pool here is a
+  // Stability Pool.
   const market = p.market ?? (pool ? "Stability Pool" : stake ? "Staking" : undefined);
   const chainName = Object.values(CHAINS).find((c) => c.slug === p.chain)?.name;
   return summaryPositionCrumb({ positionId: p.positionId, market, noun, chainName }, wallet);

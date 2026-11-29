@@ -31,6 +31,7 @@ import {
 } from "@/lib/wallet/summary-counts";
 import { noneDrawnLine, undrawnWhereVaultsRead, vaultUndrawn } from "@/lib/wallet/trail-counts";
 import { WalletFilterBar } from "@/components/wallet/wallet-filter-bar";
+import { SearchedNameContext } from "@/components/wallet/searched-name-context";
 import {
   walletProtocol,
   WALLET_KINDS,
@@ -95,9 +96,10 @@ const TILE = "rounded-2xl border border-rb-300/40 bg-raised px-5 py-4 dark:borde
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 
 /** The Debt tile's rate: each family hands its stored simple yearly rate
- *  (WalletPosition.debtRate), so the average is in one form. */
+ *  (WalletPosition.debtRate), MakerDAO its compounded one as its vault pages
+ *  state it (ui-jobs 897). */
 const RATE_TIP =
-  "The borrow rates of the positions with debt, each as a simple yearly rate (the protocol's per-second or yearly rate, uncompounded), averaged by debt. Each protocol's page states its rate in its documented form.";
+  "The borrow rates of the positions with debt, each as a yearly rate (a per-second rate is multiplied out, MakerDAO's fee is compounded), averaged by debt. Each protocol's page states its rate in its documented form.";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -166,7 +168,7 @@ function Totals({
               "no debt"
             ) : rate == null || !debt?.figure ? undefined : (
               <>
-                <TipLabel text="simple yearly rate" tip={RATE_TIP} /> {pct(rate)}
+                <TipLabel text="yearly rate" tip={RATE_TIP} /> {pct(rate)}
                 {rated.length < owing.length && ` on ${rated.length} of ${owing.length} with debt`}
               </>
             )
@@ -426,6 +428,7 @@ const NO_TRAIL: WalletCountsPosition[] = [];
 export function WalletView({
   address,
   ensName,
+  searchedName = null,
   read,
   cow,
   liquidity,
@@ -437,6 +440,9 @@ export function WalletView({
 }: {
   address: string;
   ensName: string | null;
+  /** `?ens=`: the ENS name the reader searched, which the page checked
+   *  resolves to `address` (ui-jobs 892). */
+  searchedName?: string | null;
   read: WalletRead;
   /** The wallet's CoW trades, unawaited (`readCowWalletEntry`); W7. Null
    *  where one protocol is chosen, which is read alone. */
@@ -524,7 +530,7 @@ export function WalletView({
   const missing = unanswered.map((u) => u.what);
   // The reads that stop the wallet total (`total: false` stops none).
   const blocking = unanswered.filter((u) => u.total !== false).map((u) => u.what);
-  const sections = walletSections(all, { bands: !filtered, unanswered });
+  const sections = walletSections(all, { bands: !filtered, unanswered, address });
   // A vault protocol whose shares the trail counts and the read draws none
   // of (each past its chain's draw limit): its section is its name, its
   // count and its undrawn lines (ui-jobs 863). A vault share is a deposit.
@@ -612,234 +618,249 @@ export function WalletView({
   );
 
   return (
-    <ProvReceiptsScope registry={registry}>
-      <div
-        className="flex flex-col gap-7 py-8"
-        {...scoped.listProps}
-        data-wallet-view={address}
-        data-wallet-ms={read.ms}
-        data-wallet-server-ms={read.serverMs}
-        data-wallet-families={JSON.stringify(
-          // What each family answered and which fields it filled: the gap list
-          // decision 0050's step 3 is built from.
-          read.families.map((r) => {
-            const mine = open.filter(
-              (p) => `${p.family}:${p.chain}` === `${r.id.replace(/-(base|arbitrum|arc|optimism)$/, "")}:${r.chain}`,
-            );
-            return {
-              id: r.id,
-              head: r.headRead,
-              ms: r.ms,
-              reads: r.reads,
-              n: r.positions,
-              open: r.open,
-              usd: mine.filter((p) => p.collateralUsd != null || p.debtUsd != null).length,
-              buffer: mine.filter((p) => p.buffer != null).length,
-              stamp: mine.filter((p) => p.readAtBlock != null || p.readAt != null).length,
-              error: r.error,
-            };
-          }),
-        )}
-      >
-        <WalletHeader
-          address={address}
-          ensName={ensName}
-          narrowed={chosen != null}
-          lines={
-            <>
-              {chosen ? (
-                // Narrowed to one protocol, the line is the trail (H13.4): the
-                // positions menu, then the protocol as the page; under
-                // Focus, the scope's line under it (ui-jobs 856).
-                <>
-                  <WalletPositionsMenu
-                    wallet={address}
-                    page="wallet"
-                    search={`?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}`}
-                    positions={trail}
-                    // The vault shares alone are no summary row's protocol:
-                    // their crumb is the page (ui-jobs 856).
-                    pageCrumb={chosen.slug === "vaults" && !vault ? VAULTS_CRUMB : undefined}
-                  />
-                  {focused && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
-                </>
-              ) : focused ? (
-                <ScopeNote scoped={scoped} noun={["position", "positions"]} />
-              ) : (
-                // The dashboard's line is the positions menu, the trail's
-                // first crumb, as the current page, built from this read's
-                // trail: the stored positions and the ones read at visit,
-                // so it counts the cards drawn (H13.2; ui-jobs 856).
-                trail.length > 0 && (
-                  <div className="flex" data-wallet-count={trail.length}>
-                    <WalletPositionsMenu wallet={address} page="wallet" search="" onDashboard positions={trail} />
-                  </div>
-                )
-              )}
-              {scoped.on && scoped.peek && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
-            </>
-          }
-          end={
-            oldest != null && (
-              <span className="ml-auto flex shrink-0 items-center">
-                <ReadStamp at={oldest} label="Updated" />
-              </span>
-            )
-          }
-        />
-
-        {read.error ? (
-          <>
-            <section className="flex max-w-xl flex-col gap-3" data-wallet-error="">
-              <IndexNotice className="text-sm text-foreground/80" />
-            </section>
-            {liquiditySection}
-            {trades}
-          </>
-        ) : filtered && all.length === 0 && positions.length > 0 ? (
-          <>
-            {filterBar}
-            {body(
+    <SearchedNameContext.Provider value={searchedName}>
+      <ProvReceiptsScope registry={registry}>
+        <div
+          className="flex flex-col gap-7 py-8"
+          {...scoped.listProps}
+          data-wallet-view={address}
+          data-wallet-ms={read.ms}
+          data-wallet-server-ms={read.serverMs}
+          data-wallet-families={JSON.stringify(
+            // What each family answered and which fields it filled: the gap list
+            // decision 0050's step 3 is built from.
+            read.families.map((r) => {
+              const mine = open.filter(
+                (p) => `${p.family}:${p.chain}` === `${r.id.replace(/-(base|arbitrum|arc|optimism)$/, "")}:${r.chain}`,
+              );
+              return {
+                id: r.id,
+                head: r.headRead,
+                ms: r.ms,
+                reads: r.reads,
+                n: r.positions,
+                open: r.open,
+                usd: mine.filter((p) => p.collateralUsd != null || p.debtUsd != null).length,
+                buffer: mine.filter((p) => p.buffer != null).length,
+                stamp: mine.filter((p) => p.readAtBlock != null || p.readAt != null).length,
+                error: r.error,
+              };
+            }),
+          )}
+        >
+          <WalletHeader
+            address={address}
+            ensName={ensName}
+            searchedName={searchedName}
+            narrowed={chosen != null}
+            lines={
               <>
-                <p className="text-sm text-rb-500">
-                  {byKind
-                    ? "No position of this kind."
-                    : status === "open"
-                      ? "No open position."
-                      : "No closed position."}
-                </p>
-                {trades}
-              </>,
-            )}
-          </>
-        ) : all.length === 0 ? (
-          <>
-            {filterBar}
-            {body(
-              <>
-                <section className="flex max-w-xl flex-col gap-3" data-wallet-empty="">
-                  {missing.length > 0 ? (
-                    <p className="text-sm text-foreground/80" data-wallet-unanswered="">
-                      {andList(missing)} could not be read.
-                    </p>
-                  ) : chosen ? (
-                    undrawnTotal > 0 ? (
-                      // Every share the view counts is past the read's draw
-                      // limit: say so, with the lines a section draws.
-                      <>
-                        <p className="text-sm text-foreground/80" data-wallet-reads="">
-                          {noneDrawnLine(
-                            undrawnTotal,
-                            vault ? (vaultRootName(vault) ?? chosen.name) : chosen.name,
-                            status,
-                          )}
-                        </p>
-                        {undrawn.map((u) => {
-                          const n = undrawnCount(u, status);
-                          return (
-                            n > 0 && (
-                              <p key={`${u.family}:${u.chain}`} className="text-xs text-rb-500" data-wallet-undrawn={n}>
-                                {undrawnLine(u, chainMeta(u.chain).name, status)}
-                              </p>
-                            )
-                          );
-                        })}
-                      </>
-                    ) : (
-                      <p className="text-sm text-foreground/80" data-wallet-reads="">
-                        {chosen.slug === "vaults"
-                          ? `Rails holds no ${vault ? (vaultRootName(vault) ?? "vault") : "vault"} shares for this wallet.`
-                          : `Rails holds no ${chosen.name} position for this wallet.`}
-                      </p>
-                    )
-                  ) : liquidity && liquiditySection ? (
-                    // Drawn once the liquidity read settles with none (W9 lists any it finds).
-                    <LiquidityBoundary fallback={null}>
-                      <Suspense fallback={null}>
-                        <WhenLiquidityEmpty read={liquidity}>{noPositions}</WhenLiquidityEmpty>
-                      </Suspense>
-                    </LiquidityBoundary>
-                  ) : (
-                    noPositions
-                  )}{" "}
-                  {back && (
-                    <p className="text-sm">
-                      <Link
-                        href={back.href}
-                        className="text-foreground underline underline-offset-2 hover:text-rb-700 dark:hover:text-rb-300"
-                        data-wallet-back=""
-                      >
-                        Back to {back.name}
-                      </Link>
-                    </p>
-                  )}
-                  <WalletLookup positionHref={(w) => `/wallet/${w}`} placeholder="Wallet address or ENS name" />
-                  <StartHereLine />
-                </section>
-                {liquiditySection}
-                {trades}
-              </>,
-            )}
-          </>
-        ) : (
-          <>
-            {filterBar}
-            {body(
-              <>
-                {open.some((p) => !onTestnet(p)) && (
-                  <Totals sections={sections} filtered={filtered} unanswered={blocking} />
+                {chosen ? (
+                  // Narrowed to one protocol, the line is the trail (H13.4): the
+                  // positions menu, then the protocol as the page; under
+                  // Focus, the scope's line under it (ui-jobs 856).
+                  <>
+                    <WalletPositionsMenu
+                      wallet={address}
+                      page="wallet"
+                      search={`?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}`}
+                      searchedName={searchedName}
+                      positions={trail}
+                      // The vault shares alone are no summary row's protocol:
+                      // their crumb is the page (ui-jobs 856).
+                      pageCrumb={chosen.slug === "vaults" && !vault ? VAULTS_CRUMB : undefined}
+                    />
+                    {focused && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
+                  </>
+                ) : focused ? (
+                  <ScopeNote scoped={scoped} noun={["position", "positions"]} />
+                ) : (
+                  // The dashboard's line is the positions menu, the trail's
+                  // first crumb, as the current page, built from this read's
+                  // trail: the stored positions and the ones read at visit,
+                  // so it counts the cards drawn (H13.2; ui-jobs 856).
+                  trail.length > 0 && (
+                    <div className="flex" data-wallet-count={trail.length}>
+                      <WalletPositionsMenu
+                        wallet={address}
+                        page="wallet"
+                        search=""
+                        searchedName={searchedName}
+                        onDashboard
+                        positions={trail}
+                      />
+                    </div>
+                  )
                 )}
-                {sections.map((s) => (
-                  <Section
-                    key={s.slug}
-                    s={s}
-                    undrawn={undrawn.filter((u) => u.family === s.slug)}
-                    notes={notes.filter((n) => n.family === s.slug).map((n) => n.line)}
-                    status={status}
-                  />
-                ))}
-                {undrawnOnly.map(([slug, name]) => (
-                  <UndrawnSection
-                    key={slug}
-                    slug={slug}
-                    name={name}
-                    undrawn={undrawn.filter((u) => u.family === slug)}
-                    status={status}
-                  />
-                ))}
-                {/* What the filter bar leaves shown, with its noun: the bar
+                {scoped.on && scoped.peek && <ScopeNote scoped={scoped} noun={["position", "positions"]} />}
+              </>
+            }
+            end={
+              oldest != null && (
+                <span className="ml-auto flex shrink-0 items-center">
+                  <ReadStamp at={oldest} label="Updated" />
+                </span>
+              )
+            }
+          />
+
+          {read.error ? (
+            <>
+              <section className="flex max-w-xl flex-col gap-3" data-wallet-error="">
+                <IndexNotice className="text-sm text-foreground/80" />
+              </section>
+              {liquiditySection}
+              {trades}
+            </>
+          ) : filtered && all.length === 0 && positions.length > 0 ? (
+            <>
+              {filterBar}
+              {body(
+                <>
+                  <p className="text-sm text-rb-500">
+                    {byKind
+                      ? "No position of this kind."
+                      : status === "open"
+                        ? "No open position."
+                        : "No closed position."}
+                  </p>
+                  {trades}
+                </>,
+              )}
+            </>
+          ) : all.length === 0 ? (
+            <>
+              {filterBar}
+              {body(
+                <>
+                  <section className="flex max-w-xl flex-col gap-3" data-wallet-empty="">
+                    {missing.length > 0 ? (
+                      <p className="text-sm text-foreground/80" data-wallet-unanswered="">
+                        {andList(missing)} could not be read.
+                      </p>
+                    ) : chosen ? (
+                      undrawnTotal > 0 ? (
+                        // Every share the view counts is past the read's draw
+                        // limit: say so, with the lines a section draws.
+                        <>
+                          <p className="text-sm text-foreground/80" data-wallet-reads="">
+                            {noneDrawnLine(
+                              undrawnTotal,
+                              vault ? (vaultRootName(vault) ?? chosen.name) : chosen.name,
+                              status,
+                            )}
+                          </p>
+                          {undrawn.map((u) => {
+                            const n = undrawnCount(u, status);
+                            return (
+                              n > 0 && (
+                                <p
+                                  key={`${u.family}:${u.chain}`}
+                                  className="text-xs text-rb-500"
+                                  data-wallet-undrawn={n}
+                                >
+                                  {undrawnLine(u, chainMeta(u.chain).name, status)}
+                                </p>
+                              )
+                            );
+                          })}
+                        </>
+                      ) : (
+                        <p className="text-sm text-foreground/80" data-wallet-reads="">
+                          {chosen.slug === "vaults"
+                            ? `Rails holds no ${vault ? (vaultRootName(vault) ?? "vault") : "vault"} shares for this wallet.`
+                            : `Rails holds no ${chosen.name} position for this wallet.`}
+                        </p>
+                      )
+                    ) : liquidity && liquiditySection ? (
+                      // Drawn once the liquidity read settles with none (W9 lists any it finds).
+                      <LiquidityBoundary fallback={null}>
+                        <Suspense fallback={null}>
+                          <WhenLiquidityEmpty read={liquidity}>{noPositions}</WhenLiquidityEmpty>
+                        </Suspense>
+                      </LiquidityBoundary>
+                    ) : (
+                      noPositions
+                    )}{" "}
+                    {back && (
+                      <p className="text-sm">
+                        <Link
+                          href={back.href}
+                          className="text-foreground underline underline-offset-2 hover:text-rb-700 dark:hover:text-rb-300"
+                          data-wallet-back=""
+                        >
+                          Back to {back.name}
+                        </Link>
+                      </p>
+                    )}
+                    <WalletLookup positionHref={(w) => `/wallet/${w}`} placeholder="Wallet address or ENS name" />
+                    <StartHereLine />
+                  </section>
+                  {liquiditySection}
+                  {trades}
+                </>,
+              )}
+            </>
+          ) : (
+            <>
+              {filterBar}
+              {body(
+                <>
+                  {open.some((p) => !onTestnet(p)) && (
+                    <Totals sections={sections} filtered={filtered} unanswered={blocking} />
+                  )}
+                  {sections.map((s) => (
+                    <Section
+                      key={s.slug}
+                      s={s}
+                      undrawn={undrawn.filter((u) => u.family === s.slug)}
+                      notes={notes.filter((n) => n.family === s.slug).map((n) => n.line)}
+                      status={status}
+                    />
+                  ))}
+                  {undrawnOnly.map(([slug, name]) => (
+                    <UndrawnSection
+                      key={slug}
+                      slug={slug}
+                      name={name}
+                      undrawn={undrawn.filter((u) => u.family === slug)}
+                      status={status}
+                    />
+                  ))}
+                  {/* What the filter bar leaves shown, with its noun: the bar
                     draws no count (ui-jobs 801; Miles, 22 Nov 2026). */}
-                <p className="text-sm text-rb-500" data-wallet-shown={all.length} data-prov-exempt="">
-                  {plural(all.length, status ? `${status} position` : "position")}
-                </p>
-                {liquiditySection}
-                {trades}
-              </>,
-            )}
-          </>
-        )}
+                  <p className="text-sm text-rb-500" data-wallet-shown={all.length} data-prov-exempt="">
+                    {plural(all.length, status ? `${status} position` : "position")}
+                  </p>
+                  {liquiditySection}
+                  {trades}
+                </>,
+              )}
+            </>
+          )}
 
-        {/* How Arbitrum positions come to show: kept under a focus that takes in
+          {/* How Arbitrum positions come to show: kept under a focus that takes in
             Arbitrum, the only guidance there is for it. */}
-        {!read.error && (!chosen || chosen.arbitrum) && (!focused || scope.chains.includes(ARBITRUM_CHAIN_ID)) && (
-          <ArbitrumNote address={address} />
-        )}
+          {!read.error && (!chosen || chosen.arbitrum) && (!focused || scope.chains.includes(ARBITRUM_CHAIN_ID)) && (
+            <ArbitrumNote address={address} />
+          )}
 
-        {missing.length > 0 && all.length > 0 && (
-          <p className="text-xs text-rb-500" data-wallet-unanswered="">
-            {andList(missing)} could not be read.
-          </p>
-        )}
-        {unread.length > 0 && (
-          <p className="text-xs text-rb-500" data-wallet-unread={unread.map((r) => r.id).join(",")}>
-            Not read at head: {unread.map(familyChain).join(", ")}. Their cards show the stored figures.
-          </p>
-        )}
-      </div>
-      {/* The page's one inspector layer: the switch arms this route
+          {missing.length > 0 && all.length > 0 && (
+            <p className="text-xs text-rb-500" data-wallet-unanswered="">
+              {andList(missing)} could not be read.
+            </p>
+          )}
+          {unread.length > 0 && (
+            <p className="text-xs text-rb-500" data-wallet-unread={unread.map((r) => r.id).join(",")}>
+              Not read at head: {unread.map(familyChain).join(", ")}. Their cards show the stored figures.
+            </p>
+          )}
+        </div>
+        {/* The page's one inspector layer: the switch arms this route
           (lib/shared/prov-preference-routes.ts). */}
-      <ProvInspectorLayer />
-    </ProvReceiptsScope>
+        <ProvInspectorLayer />
+      </ProvReceiptsScope>
+    </SearchedNameContext.Provider>
   );
 }
 

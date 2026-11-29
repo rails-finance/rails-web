@@ -1,4 +1,4 @@
-// The arithmetic of a Polaris stability-pool deposit and a reserve loan, on
+// The arithmetic of a Polaris Earn Pool deposit and a Floor Loan, on
 // the raw integers the index and the chain answer (rails-ops
 // TO-DO-stability-pool-deposits.md §2, TO-DO-polaris-scoping.md §8b). Pure:
 // no imports, so scripts/test/polaris-sp-loans.test.mjs loads it directly.

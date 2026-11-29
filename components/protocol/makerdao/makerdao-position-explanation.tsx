@@ -34,6 +34,7 @@ import { makerTxHashOf } from "@/lib/makerdao/market-notes";
 import type { MakerAuctionOutcome } from "@/lib/makerdao/chain-history-types";
 import { positionWords } from "@/lib/makerdao/event-templates";
 import { positionNodes } from "@/lib/makerdao/position-nodes";
+import { auctionsOffSteps, auctionsSwitchedOff } from "@/lib/makerdao/auctions-off";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
@@ -207,7 +208,7 @@ export function MakerdaoPositionExplanation({
     );
 
   // ── Risk ──
-  const auctionsOff = hasDebt && v.auction != null && v.auction.stopped > 0;
+  const auctionsOff = hasDebt && auctionsSwitchedOff(v.auction);
   const ratioNode =
     ratio != null ? (
       <Prov
@@ -244,6 +245,9 @@ export function MakerdaoPositionExplanation({
       positionNodes("mat_moved", { mat_then: matPct(newestRead.mat), mat: <H>{matPct(v.matRatio)}</H> }),
     );
   if (auctionsOff && !below) add("risk", "auctions", positionNodes("auctions_off", { ilk: v.ilk }));
+  // Under the minimum with auctions off: what a sale would need (ui-jobs 894).
+  if (auctionsOff && below)
+    auctionsOffSteps(v.ilk, sym, capBinds).forEach((t, i) => add("risk", `auctions-next-${i}`, t));
 
   // ── Rate ──
   if (hasDebt && v.stabilityFeeApr != null)
@@ -306,6 +310,9 @@ export function MakerdaoPositionExplanation({
           }),
         );
     }
+    // An urn's operators are the engine's Hope grants, which the index does not
+    // carry yet (ui-jobs 898): said once here.
+    if (v.lse) add("history", "operators-role", positionNodes("operators_role_unread"));
   }
   ownerBullets(history, v.owner, (b) => add(b.group, `owner-${bullets.length}`, b.node));
 

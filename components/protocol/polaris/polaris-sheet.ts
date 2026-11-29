@@ -619,7 +619,7 @@ export function polarisSheet(
 }
 
 /** The market's parameters under Limits with the breakdown on: the
- *  normal-mode minimum ratio and the stability pool's penalty, constants of
+ *  normal-mode minimum ratio and the Earn Pool's penalty, constants of
  *  the deployment. The written rows and the live window's row share them. */
 export function polarisParamStats(coords: PolarisCoords): SheetStat[] {
   const mcr = POLARIS_LIQ_CONSTANTS.mcr;

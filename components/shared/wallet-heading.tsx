@@ -29,7 +29,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
-import { WalletMenu } from "@/components/shared/wallet-menu";
+import { WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
 import { WalletPositionsMenu } from "@/components/shared/wallet-positions-menu";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
@@ -46,6 +46,7 @@ import {
   useRegisterPositionTrail,
 } from "@/components/shared/position-card-strip";
 import { positionCrumb } from "@/lib/shared/position-name";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
 /** The facehash at 28px below md and 40px from md. */
@@ -306,6 +307,9 @@ export interface PositionOwner {
    *  where omitted. */
   chain?: ChainId;
   ensName?: string | null;
+  /** The ENS name the reader searched, which the page checked resolves to
+   *  `wallet` (`?ens=`, lib/wallet/searched-name.ts; ui-jobs 892). */
+  searchedName?: string | null;
   /** Where a pill (a vault, or a page passing `href`) filters its listing to
    *  this wallet. Defaults to the page's session; null leaves the label
    *  unlinked. The address menu opens the wallet view and ignores it. */
@@ -321,6 +325,10 @@ export interface PositionOwner {
   wrap?: (pill: ReactNode) => ReactNode;
   /** Drawn after the address (Alchemix's "V2 history →"). */
   extra?: ReactNode;
+  /** The explorer's own rows in the address menu, after its own (H13.6):
+   *  Polaris's pETH account (ui-jobs 865). With them a page that passes
+   *  `href` draws the menu, and carries that link as one of these rows. */
+  menuItems?: WalletMenuItem[];
 }
 
 export function PositionWalletHeading({
@@ -350,7 +358,7 @@ export function PositionWalletHeading({
   const chainId = (session ? protocolForSession(session)?.chainId : undefined) ?? owner.chain;
   // A wallet is its address menu (ui-jobs 271); a vault or a page that links
   // the address elsewhere (PWN's other side) keeps the pill.
-  const plain = !owner.vault && !owner.href;
+  const plain = !owner.vault && (!owner.href || (owner.menuItems?.length ?? 0) > 0);
   // The detail card's name, as the trail's last crumb.
   const card = usePositionCardName();
   const cardMenu = usePositionCardMenu();
@@ -359,7 +367,14 @@ export function PositionWalletHeading({
   useRegisterPositionTrail(page === "position" && !!owner.wallet);
   const pill = owner.wallet ? (
     plain ? (
-      <WalletMenu wallet={owner.wallet} ensName={owner.ensName ?? null} bookmark={bookmark} heading />
+      <WalletMenu
+        wallet={owner.wallet}
+        ensName={owner.ensName ?? null}
+        searchedName={owner.searchedName}
+        bookmark={bookmark}
+        heading
+        items={owner.menuItems}
+      />
     ) : (
       <WalletPill
         wallet={owner.wallet}
@@ -376,7 +391,9 @@ export function PositionWalletHeading({
   return (
     <WalletHeading
       address={owner.wallet}
-      dashboard={owner.wallet ? `/wallet/${owner.wallet.toLowerCase()}` : undefined}
+      dashboard={
+        owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
+      }
       className={className}
       data-anatomy="H13"
       data-position-wallet-row=""
@@ -409,6 +426,7 @@ export function PositionWalletHeading({
             mark={card?.mark}
             cardMenu={cardMenu}
             onCrumb={onCrumb}
+            searchedName={owner.searchedName}
           />
         ) : (
           <div className="flex h-5 items-center" data-wallet-positions-held="">

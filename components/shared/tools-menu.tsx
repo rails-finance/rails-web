@@ -175,8 +175,10 @@ export function ToolsMenu({
    *  the menu closes on action, so the trigger is where the answer lands. */
   copied?: boolean;
   /** The caller's rows. Handed the menu's close so a row can shut the panel
-   *  when it acts. */
-  children?: (close: () => void) => ReactNode;
+   *  when it acts, and the close that hands focus back to the trigger, for a
+   *  row the reader may want to choose again (the event menu's Show on the
+   *  map, ui-jobs 887). */
+  children?: (close: () => void, closeToTrigger: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -238,7 +240,7 @@ export function ToolsMenu({
     <>
       {leading?.(close)}
       {leading && children && <div className="mx-3 my-1 border-t border-rb-300 dark:border-rb-700" />}
-      {children?.(close)}
+      {children?.(close, closeToTrigger)}
     </>
   );
   // Nothing to offer: no trigger.

@@ -164,20 +164,84 @@ export function makerLiquidationPrice(
   return { price: shownPrice((d * m) / k), debt: amountText(d), mat: makerMatText(mat), ink: amountText(k) };
 }
 
-/** Room to borrow from the figures as shown: the collateral's dollars (the
- *  shown product) ÷ the mat at its grain, less the debt at six decimals. */
+/** The ceilings a draw must also fit under (Vat.frob): the ilk's `line`
+ *  against its total debt, and `Line` against `Vat.debt`. All in DAI. On a
+ *  DssAutoLine ilk anyone can `exec` the line up to `maxLine`, so the ilk's
+ *  bound is `maxLine − ilk debt` there (system-provenance ceilingProv). */
+export interface MakerCeilings {
+  line: number | null;
+  /** The DssAutoLine's maximum; null on a fixed-line ilk. */
+  maxLine?: number | null;
+  ilkDebt: number | null;
+  systemLine: number | null;
+  systemDebt: number | null;
+}
+
+/** Which bound sets the room: the minimum ratio, the ilk ceiling or the
+ *  system ceiling. */
+export type MakerRoomBound = "ratio" | "ilk" | "system";
+
+/** Room to borrow from the figures as shown (ui-jobs 895): the least of the
+ *  collateral's dollars (the shown product) ÷ the mat at its grain less the
+ *  debt at six decimals, `line − ilk debt` (`maxLine − ilk debt` on an
+ *  autoline ilk) and `Line − Vat.debt`, never below 0. A ceiling not read
+ *  leaves its bound out. On a tie the ratio names the bound. */
 export function makerBorrowRoom(
   collateralUsd: number,
   mat: number,
   debt: number,
-): { room: number; collateralUsd: number; mat: string; debt: string } | null {
+  ceilings?: MakerCeilings,
+): {
+  room: number;
+  bound: MakerRoomBound;
+  collateralUsd: number;
+  mat: string;
+  debt: string;
+  /** Each bound's room as shown; a ceiling's only where it was read. */
+  ratioRoom: number;
+  ilkRoom: number | null;
+  systemRoom: number | null;
+  /** The ilk's bound is the DssAutoLine's maxLine. */
+  autoline: boolean;
+} | null {
   const m = Number((mat * 100).toFixed(4)) / 100;
   if (!(m > 0)) return null;
   const d = shownAmount(debt);
+  const left = (cap: number | null | undefined, used: number | null | undefined): number | null =>
+    cap != null && used != null ? shownAmount(Math.max(0, cap - used)) : null;
+  const ratioRoom = shownAmount(Math.max(0, collateralUsd / m - d));
+  const autoline = ceilings?.maxLine != null && ceilings.maxLine > 0;
+  const ilkRoom = left(autoline ? ceilings?.maxLine : ceilings?.line, ceilings?.ilkDebt);
+  const systemRoom = left(ceilings?.systemLine, ceilings?.systemDebt);
+  let room = ratioRoom;
+  let bound: MakerRoomBound = "ratio";
+  if (ilkRoom != null && ilkRoom < room) [room, bound] = [ilkRoom, "ilk"];
+  if (systemRoom != null && systemRoom < room) [room, bound] = [systemRoom, "system"];
   return {
-    room: shownAmount(Math.max(0, collateralUsd / m - d)),
+    room,
+    bound,
     collateralUsd,
     mat: makerMatText(mat),
     debt: amountText(d),
+    ratioRoom,
+    ilkRoom,
+    systemRoom,
+    autoline,
   };
+}
+
+/** The ceiling that sets the room, as the Room to borrow row's second line;
+ *  none where the ratio does. A line of 0 with debt owed is the system page's
+ *  Closed. */
+export function makerCeilingSub(
+  room: { bound: MakerRoomBound; room: number; autoline: boolean },
+  ilk: string,
+  lineDai: number | null | undefined,
+): string | undefined {
+  if (room.bound === "ratio") return undefined;
+  if (room.bound === "ilk" && !room.autoline && lineDai === 0) return `the ${ilk} ceiling is closed`;
+  if (room.bound === "ilk" && room.autoline)
+    return room.room > 0 ? `up to the ${ilk} autoline maximum` : `the ${ilk} autoline maximum is reached`;
+  const name = room.bound === "ilk" ? `the ${ilk} ceiling` : "the global ceiling";
+  return room.room > 0 ? `up to ${name}` : `${name} is full`;
 }

@@ -59,13 +59,22 @@ import { PETH, POLARIS_MARKET_CONFIG, POLARIS_TESTNET_CLOSED, type PolarisMarket
 import { formatDate } from "@/lib/date";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
-import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
+import {
+  TimelineActivityHeader,
+  CHAIN_TRUTH_DISPLAY_ITEMS,
+  PETH_ACCOUNT_LINKS_ITEM,
+} from "@/components/shared/timeline-toolbar";
 import { polarisExports } from "@/components/protocol/polaris/polaris-export-menu";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { rateStepNotesFor, liveRateStepNote, type MarketNote } from "@/lib/shared/market-note";
 import { curvePriceAtBlockProv, liveCurvePriceProv, liveMedianiserProv } from "@/lib/polaris/live-provenance";
 import { usePolarisUiState } from "@/hooks/usePolarisUiState";
 import { polarisExplorer } from "@/lib/polaris/explorer";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
+
+// check:prov reads this (ui-jobs 874).
+const PROV_EXEMPT =
+  "a page shell: its chain figures render inside the cards and panels it composes (DetailTopRow, PolarisPositionCard, LifetimeFlowsPanel, SectionSidebar and the timeline's cards), which hold the receipts scopes; only a date sits outside them";
 
 /** What the ETH/USD row is, and why it is in the menu. */
 const ETH_USD_LABEL = "ETH/USD: the protocol's medianiser";
@@ -101,6 +110,9 @@ interface PolarisPositionViewProps {
    *  surfaces stay PENDING until it lands. An EMPTY array is a real answer. */
   initialEvents: BaseActivityEvent[] | null;
 }
+
+/** The preset and "Mark pETH account links" (ui-jobs 872). */
+const POLARIS_POSITION_DISPLAY_ITEMS = [...CHAIN_TRUTH_DISPLAY_ITEMS, PETH_ACCOUNT_LINKS_ITEM];
 
 export default function PolarisPositionView({
   market,
@@ -397,7 +409,12 @@ export default function PolarisPositionView({
         <DetailTopRow
           session="polaris"
           wallet={view?.owner ?? null}
-          owner={{ wallet: view?.owner ?? null, pending: loading, wrap: view ? polarisOwnerWrap(view) : undefined }}
+          owner={{
+            wallet: view?.owner ?? null,
+            pending: loading,
+            wrap: view ? polarisOwnerWrap(view) : undefined,
+            menuItems: polarisOwnerMenuItems(view?.owner),
+          }}
           assets={stripAssets}
           closed={view != null && view.status !== "open"}
           closing={closing}
@@ -506,7 +523,7 @@ export default function PolarisPositionView({
                     lastHolder: view.status !== "open" && polarisChangedHands,
                   })
                 }
-                displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
+                displayItems={POLARIS_POSITION_DISPLAY_ITEMS}
                 toolbarLeading={<TimelineActivityHeader events={polarisEvents} closed={view.status !== "open"} />}
                 renderCard={(event, meta) =>
                   isPolarisEvent(event) ? (

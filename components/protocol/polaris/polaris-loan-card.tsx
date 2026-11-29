@@ -1,6 +1,6 @@
 "use client";
 
-// A Polaris reserve loan on the shared position card: WETH borrowed from the
+// A Polaris Floor Loan on the shared position card: WETH borrowed from the
 // reserve against fpETH (rails-ops TO-DO-polaris-scoping.md §8b).
 //
 // On its page the headlines are the loans manager's getters at head: the
@@ -115,9 +115,9 @@ export function polarisLoanSlots({
 }: PolarisLoanCardProps): PositionCardSlots {
   const detail = surface === "detail";
   const closed = row.status === "closed";
-  const name = positionName({ noun: "Reserve loan", id: row.loan_id });
+  const name = positionName({ noun: "Floor Loan", id: row.loan_id });
   // The loan and its ID as the tag on both surfaces (ui-jobs 807).
-  const tag = <ListingTag market="Reserve loan" id={row.loan_id} />;
+  const tag = <ListingTag market="Floor Loan" id={row.loan_id} />;
   const counters = {
     lastActivityAt: Number(row.last_timestamp),
     eventCount: row.tx_count,
