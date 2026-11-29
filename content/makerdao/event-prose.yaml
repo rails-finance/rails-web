@@ -399,6 +399,12 @@ position_words:
     Governance moved the minimum ratio from {mat_then} at the vault's newest event to {mat}.
   auctions_off: |-
     Governance has switched off liquidation auctions for {ilk}, so for now the vault would not be sold.
+  auctions_off_next: |-
+    A sale needs a governance spell restarting {ilk}'s auctions while the vault is still under its minimum at Maker's price.
+  auctions_off_lift: |-
+    A higher {coll_symbol} price would lift the vault over its minimum instead. Rails cannot say when either happens.
+  auctions_off_lift_capped: |-
+    A higher price cap would lift the vault over its minimum instead. Rails cannot say when either happens.
   rate: |-
     The debt grows at the {fee_rate} stability fee, about {yearly} {debt_symbol} a year.
   exit_fee: |-
@@ -417,6 +423,8 @@ position_words:
     A single address ran all of them.
   operators_spread: |-
     The work is spread across {actors} addresses, the most active running {top_count} of them.
+  operators_role_unread: |-
+    Rails does not show the role of a non-owner address: the LockStake engine's operator grants are not indexed.
   owner_one: |-
     It has had one owner since it opened: {owner}.
   owner_since: |-

@@ -269,6 +269,14 @@ export const makerdao: FamilyModule = {
       const cr = st.collateralUsd != null && st.debtDai > 0 ? st.collateralUsd / st.debtDai : null;
       return {
         ...p,
+        card: {
+          kind: "makerdao",
+          row: s,
+          auctionsOff:
+            st.auction != null && st.auction.stopped > 0
+              ? { capped: st.priceCap?.oracleUsd != null && st.priceCap.oracleUsd > st.priceCap.capUsd }
+              : undefined,
+        },
         collateralUsd: st.collateralUsd ?? undefined,
         debtUsd: st.debtDai,
         usdSource: "MakerDAO OSM price, debt in DAI",

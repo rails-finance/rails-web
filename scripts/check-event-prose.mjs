@@ -357,7 +357,7 @@ const FAMILIES = {
     nodes: {
       section: "position_words",
       calls: ["positionWords", "positionNodes"],
-      readers: ["components/protocol/makerdao/makerdao-position-explanation.tsx"],
+      readers: ["components/protocol/makerdao/makerdao-position-explanation.tsx", "lib/makerdao/auctions-off.ts"],
     },
     faq: null,
     noProse: [

@@ -26,14 +26,37 @@ import { formatCompact } from "@/lib/shared/format-compact";
 import { formatLiquidationPrice } from "@/lib/utils/liquidation-utils";
 import type { MakerVaultView } from "./makerdao-vault-card";
 import { stampServerRead } from "@/lib/shared/server-head-read";
+import { auctionsOffNext } from "@/lib/makerdao/auctions-off";
 
 /** A minimum ratio at its own grain: 175%, 145%, 172.5%. */
 const pctWhole = (m: number): string => `${Number((m * 100).toFixed(2))}%`;
 
-/** The Clipper's breaker in one sentence. */
-const auctionsOffTip = (v: MakerVaultView): string =>
-  `Governance has switched ${v.ilk}'s auctions off: its auction contract refuses new auctions` +
-  `${(v.auction?.stopped ?? 0) >= 3 ? " and bids" : ""}, so for now a vault under the minimum is not sold.`;
+/** Under the ilk's minimum at Maker's price, from the figures the card shows. */
+function belowMinimum(v: MakerVaultView): boolean {
+  const coll = makerVaultCollateralUsd(v);
+  return coll != null && v.debtDai != null && v.debtDai > 0 && v.matRatio != null && coll.usd / v.debtDai < v.matRatio;
+}
+
+/** Maker's price held at governance's cap: the oracle reads above it. */
+const capBinds = (v: MakerVaultView): boolean =>
+  v.priceCap != null && v.priceCap.oracleUsd != null && v.priceCap.oracleUsd > v.priceCap.capUsd;
+
+/** A ceiling that sets the room, on the row's second line (ui-jobs 895). */
+function ceilingSub(bound: "ratio" | "ilk" | "system", room: number, ilk: string): string | undefined {
+  if (bound === "ratio") return undefined;
+  const name = bound === "ilk" ? `the ${ilk} ceiling` : "the system ceiling";
+  return room > 0 ? `up to ${name}` : `${name} is full`;
+}
+
+/** The Clipper's breaker in one sentence; under the minimum, what a sale
+ *  would need (ui-jobs 894). */
+const auctionsOffTip = (v: MakerVaultView): string => {
+  const off =
+    `Governance has switched ${v.ilk}'s auctions off: its auction contract refuses new auctions` +
+    `${(v.auction?.stopped ?? 0) >= 3 ? " and bids" : ""}`;
+  if (!belowMinimum(v)) return `${off}, so for now a vault under the minimum is not sold.`;
+  return `${off}. ${auctionsOffNext(v.ilk, v.collateralSymbol, capBinds(v))}`;
+};
 
 /** The panel's rows for an open vault. The live overlay supplies every row;
  *  on the replay summary alone the panel is empty and draws nothing. */
@@ -99,7 +122,12 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
     collUsd != null &&
     collUsd.usd > 0 &&
     v.matRatio != null
-      ? makerBorrowRoom(collUsd.usd, v.matRatio, v.debtDai)
+      ? makerBorrowRoom(collUsd.usd, v.matRatio, v.debtDai, {
+          line: v.lineDai ?? null,
+          ilkDebt: v.ilkDebtDai ?? null,
+          systemLine: v.systemLineDai ?? null,
+          systemDebt: v.systemDebtDai ?? null,
+        })
       : null;
   if (room && v.matRatio != null) {
     // How much more the vault could draw before crossing the ilk's minimum,
@@ -115,6 +143,27 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
               collateralUsd: formatUsdValue(room.collateralUsd),
               debt: `${room.debt} ${dsym}`,
               result: `${amountText(headroom)} ${dsym}`,
+              ceilings: {
+                ilk: v.ilk,
+                bound: room.bound,
+                ratioRoom: `${amountText(room.ratioRoom)} ${dsym}`,
+                ilkLine:
+                  room.ilkRoom != null && v.lineDai != null && v.ilkDebtDai != null
+                    ? {
+                        line: `${amountText(v.lineDai)} ${dsym}`,
+                        ilkDebt: `${amountText(v.ilkDebtDai)} ${dsym}`,
+                        room: `${amountText(room.ilkRoom)} ${dsym}`,
+                      }
+                    : undefined,
+                system:
+                  room.systemRoom != null && v.systemLineDai != null && v.systemDebtDai != null
+                    ? {
+                        line: `${amountText(v.systemLineDai)} ${dsym}`,
+                        debt: `${amountText(v.systemDebtDai)} ${dsym}`,
+                        room: `${amountText(room.systemRoom)} ${dsym}`,
+                      }
+                    : undefined,
+              },
             }),
             v.readBy,
           )}
@@ -123,7 +172,10 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
         </Prov>
       ),
       asset: { symbol: dsym, figure: `${formatExact(headroom)} ${dsym}` },
-      tip: `The ${dsym} the vault could still draw before its collateral ratio falls to the ${pctWhole(v.matRatio)} minimum: the collateral's value divided by the minimum, less the debt.`,
+      sub: ceilingSub(room.bound, room.room, v.ilk),
+      tip:
+        `The ${dsym} the vault could still draw: the least of the room before its collateral ratio falls to the ${pctWhole(v.matRatio)} minimum,` +
+        ` the room left under the ${v.ilk} debt ceiling and the room left under the system debt ceiling.`,
     });
   }
 

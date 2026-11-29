@@ -144,7 +144,14 @@ export type WalletCard =
   | { kind: "morpho-arbitrum"; row: ArbitrumReadRow }
   | { kind: "spark"; row: SparkPositionSummary }
   | { kind: "fluid"; row: FluidPositionSummary }
-  | { kind: "makerdao"; row: MakerVaultSummary }
+  | {
+      kind: "makerdao";
+      row: MakerVaultSummary;
+      /** From the head read: the ilk's auctions are switched off, and whether
+       *  Maker's price is held at its cap. The status tip of a vault under its
+       *  minimum reads it (ui-jobs 894). */
+      auctionsOff?: { capped: boolean };
+    }
   | { kind: "liquity-v2"; row: TroveSummary; prices: OraclePricesData | null }
   /** `head`: the deposit's head read on the wallet page, which its card
    *  shows in place of the last touch's figure. */

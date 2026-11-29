@@ -46,6 +46,8 @@ const LOCKSTAKE_ENGINE_ABI = parseAbi([
 const VAT_ABI = parseAbi([
   "function urns(bytes32, address) view returns (uint256 ink, uint256 art)",
   "function ilks(bytes32) view returns (uint256 Art, uint256 rate, uint256 spot, uint256 line, uint256 dust)",
+  "function debt() view returns (uint256)",
+  "function Line() view returns (uint256)",
 ]);
 const SPOTTER_ABI = parseAbi([
   "function ilks(bytes32) view returns (address pip, uint256 mat)",
@@ -116,6 +118,10 @@ export interface MakerVaultState {
   lineDai: number | null;
   /** The ilk's total normalized debt share of the ceiling — Art × rate (DAI). */
   ilkDebtDai: number | null;
+  /** The system debt ceiling (`Vat.Line`, RAD → DAI). */
+  systemLineDai: number | null;
+  /** The Vat's total debt (`Vat.debt`, RAD → DAI), the figure Line bounds. */
+  systemDebtDai: number | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it. `priceUsd` is the lower of the two. Null for a plain OSM. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;
@@ -211,7 +217,7 @@ export async function loadMakerVaultStateFromChain(
     }
   }
 
-  const [urnSlot, vatIlk, spotIlk, par, jugBase, jugIlk] = await client.multicall({
+  const [urnSlot, vatIlk, spotIlk, par, jugBase, jugIlk, vatDebt, vatLine] = await client.multicall({
     allowFailure: false,
     contracts: [
       { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "urns", args: [ilkB, urn] },
@@ -220,6 +226,9 @@ export async function loadMakerVaultStateFromChain(
       { address: getAddress(MAKER_ADDRESSES.SPOTTER), abi: SPOTTER_ABI, functionName: "par", args: [] },
       { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "base", args: [] },
       { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "ilks", args: [ilkB] },
+      // The system ceiling and the debt it bounds, as the system loader reads them (ui-jobs 895).
+      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "debt", args: [] },
+      { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "Line", args: [] },
     ],
     ...blk,
   });
@@ -282,6 +291,9 @@ export async function loadMakerVaultStateFromChain(
     dustDai: Number(dust) / 1e45,
     lineDai: Number(line) / 1e45,
     ilkDebtDai: Number((ilkArt * rate) / RAY) / 1e18,
+    // Vat.Line and Vat.debt are RAD, like line.
+    systemLineDai: Number(vatLine) / 1e45,
+    systemDebtDai: Number(vatDebt) / 1e45,
     priceCap,
     auction,
     lockstake,

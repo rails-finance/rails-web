@@ -164,20 +164,51 @@ export function makerLiquidationPrice(
   return { price: shownPrice((d * m) / k), debt: amountText(d), mat: makerMatText(mat), ink: amountText(k) };
 }
 
-/** Room to borrow from the figures as shown: the collateral's dollars (the
- *  shown product) ÷ the mat at its grain, less the debt at six decimals. */
+/** The ceilings a draw must also fit under (Vat.frob): the ilk's `line`
+ *  against its total debt, and `Line` against `Vat.debt`. All in DAI. */
+export interface MakerCeilings {
+  line: number | null;
+  ilkDebt: number | null;
+  systemLine: number | null;
+  systemDebt: number | null;
+}
+
+/** Which bound sets the room: the minimum ratio, the ilk ceiling or the
+ *  system ceiling. */
+export type MakerRoomBound = "ratio" | "ilk" | "system";
+
+/** Room to borrow from the figures as shown (ui-jobs 895): the least of the
+ *  collateral's dollars (the shown product) ÷ the mat at its grain less the
+ *  debt at six decimals, `line − ilk debt` and `Line − Vat.debt`, never below
+ *  0. A ceiling not read leaves its bound out. On a tie the ratio names the
+ *  bound. */
 export function makerBorrowRoom(
   collateralUsd: number,
   mat: number,
   debt: number,
-): { room: number; collateralUsd: number; mat: string; debt: string } | null {
+  ceilings?: MakerCeilings,
+): {
+  room: number;
+  bound: MakerRoomBound;
+  collateralUsd: number;
+  mat: string;
+  debt: string;
+  /** Each bound's room as shown; a ceiling's only where it was read. */
+  ratioRoom: number;
+  ilkRoom: number | null;
+  systemRoom: number | null;
+} | null {
   const m = Number((mat * 100).toFixed(4)) / 100;
   if (!(m > 0)) return null;
   const d = shownAmount(debt);
-  return {
-    room: shownAmount(Math.max(0, collateralUsd / m - d)),
-    collateralUsd,
-    mat: makerMatText(mat),
-    debt: amountText(d),
-  };
+  const left = (cap: number | null | undefined, used: number | null | undefined): number | null =>
+    cap != null && used != null ? shownAmount(Math.max(0, cap - used)) : null;
+  const ratioRoom = shownAmount(Math.max(0, collateralUsd / m - d));
+  const ilkRoom = left(ceilings?.line, ceilings?.ilkDebt);
+  const systemRoom = left(ceilings?.systemLine, ceilings?.systemDebt);
+  let room = ratioRoom;
+  let bound: MakerRoomBound = "ratio";
+  if (ilkRoom != null && ilkRoom < room) [room, bound] = [ilkRoom, "ilk"];
+  if (systemRoom != null && systemRoom < room) [room, bound] = [systemRoom, "system"];
+  return { room, bound, collateralUsd, mat: makerMatText(mat), debt: amountText(d), ratioRoom, ilkRoom, systemRoom };
 }

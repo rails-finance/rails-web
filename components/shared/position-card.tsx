@@ -552,10 +552,13 @@ function StatusPill({ status }: { status: PositionCardStatus | null }) {
   const word = status ? status.word : edge?.atRisk ? "At risk" : "Open";
   const tone: DotTone = status ? status.tone : edge?.atRisk ? "caution" : "open";
   const words = <span className="sr-only">{word}</span>;
+  // The wallet's card sits inside one link, so a status tip rides on the
+  // dot's title there (ui-jobs 894).
+  const title = edge?.surface === "wallet" && status?.tip ? `${word}. ${status.tip}` : word;
   return (
     <span
       className="inline-flex h-4 items-center"
-      title={word}
+      title={title}
       data-anatomy={status?.anatomy ? `C6 ${status.anatomy}` : "C6"}
       data-card-status-dot={tone}
     >
