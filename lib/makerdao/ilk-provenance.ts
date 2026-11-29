@@ -39,12 +39,12 @@ export function ilkDrawableProv(c: {
     summary: `What can be drawn against ${c.ilk} now. Its ceiling less its debt, held to what the whole Vat can still take, and never below zero.`,
     contract: VAT,
     via: `${c.via} · Vat.Line() and Vat.debt() @ head · derived`,
-    formula: "max(0, min(line − debt, Line − Vat debt))",
+    formula: "max(0, min(line − debt, Line − Vat.debt))",
     inputs: [
       { label: "line", value: c.lineDai, kind: "chain", pclass: "state", note: "Vat.ilks(ilk).line" },
       { label: "debt", value: c.debtDai, kind: "chain-derived", pclass: "state", note: "Art × rate" },
       {
-        label: "Line − Vat debt",
+        label: "Line − Vat.debt",
         value: c.globalRoomDai,
         kind: "chain-derived",
         pclass: "state",
@@ -121,7 +121,7 @@ export function stusdsTotalAssetsProv(c: { address: string; via: string; raw: st
     pclass: "state",
     summary: `The USDS held for stUSDS holders. It is the supply times the savings accumulator, carried forward at the savings rate to the block's time. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
-    via: `${c.via} · StUsds.totalAssets() = totalSupply × chi carried at str @ head · wad ÷10^18`,
+    via: `${c.via} · StUsds.totalAssets() @ head · wad ÷10^18`,
     scaling: { raw: c.raw, from: "call", places: 18, why: "USDS has 18 decimals" },
     verify: { kind: "recompute", text: `To check: ask any node for StUsds.totalAssets() at ${c.address}.` },
   };
@@ -162,7 +162,7 @@ export function stusdsWithdrawableProv(c: {
     pclass: "state",
     summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. Both accumulators are carried forward to the block's time, as the contract does. For one holder it is the lesser of this figure and the holder's assets. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
-    via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str() and clip(), Clipper.Due(), Vat.ilks(ilk), Jug.ilks(ilk) and Multicall3.getCurrentBlockTimestamp() @ head · derived · maxWithdraw(holder) = min(this, the holder's assets)`,
+    via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str(), clip(), Clipper.Due(), Vat.ilks(ilk), Jug.ilks(ilk) and Multicall3.getCurrentBlockTimestamp() @ head · derived`,
     formula:
       "max(0, totalSupply × chi′ − (Art × rate′ + Due)) ÷ RAY, chi′ = str^(t − rho) × chi, rate′ = duty^(t − Jug rho) × rate",
     inputs: [

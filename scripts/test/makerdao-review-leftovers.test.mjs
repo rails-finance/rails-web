@@ -13,7 +13,9 @@ registerAppResolver();
 const { makerBorrowRoom, makerAutolineReach, makerCeilingSub } = await import("../../lib/makerdao/usd-receipt.ts");
 const { borrowHeadroomProv } = await import("../../lib/makerdao/event-provenance.ts");
 const { drawableRad } = await import("../../lib/makerdao/ceiling-state.ts");
-const { availableProv } = await import("../../lib/makerdao/system-provenance.ts");
+const { availableProv, ceilingProv, ilkDebtProv, ilkDebtTotalProv, systemFeeProv } = await import(
+  "../../lib/makerdao/system-provenance.ts"
+);
 const ilkProv = await import("../../lib/makerdao/ilk-provenance.ts");
 const { ensMissLookup, ensSearchMissNote, lookUpEnsSearch, parseListingSearch } = await import(
   "../../lib/shared/listing-search.ts"
@@ -38,7 +40,7 @@ test("900.1: one exec lifts the line to min(debt + gap, maxLine) once ttl has pa
   assert.equal(makerAutolineReach(950, 2000, 900, null).reach, 2000);
 });
 
-test("900.1: room to borrow on an autoline ilk is the line one draw can reach, not maxLine", () => {
+test("900.1: room to borrow on an autoline ilk is the line one draw can reach", () => {
   const ceilings = { line: 950, maxLine: 2000, ilkDebt: 900, systemLine: 1e9, systemDebt: 0 };
   const ready = makerBorrowRoom(1e6, 1.5, 10, { ...ceilings, autoline: auto(5000) });
   assert.equal(ready.bound, "ilk");
@@ -93,6 +95,9 @@ test("900.1: the ceiling line names a lift only where one applies", () => {
   // The lift reaches maxLine, and a line at maxLine.
   assert.equal(sub(1950, 1950, 100, 5000), "up to the ETH-A autoline maximum");
   assert.equal(sub(2000, 2000, 100, 5000), "the ETH-A autoline maximum is reached");
+  // A line above a maxLine governance lowered is the ceiling as it stands.
+  assert.equal(sub(2500, 2400, 100, 5000), "up to the ETH-A ceiling");
+  assert.equal(sub(2500, 2500, 100, 5000), "the ETH-A ceiling is full");
   // No gap read: the bound is maxLine.
   assert.equal(
     makerCeilingSub({ bound: "ilk", room: 5, autoline: true, reach: null }, "ETH-A", 950),
@@ -140,10 +145,10 @@ test("900.6: the system page's Drawable is held to Line − Vat.debt and never b
   assert.equal(drawableRad(BigInt(-5) * RAD, BigInt(200) * RAD), 0);
   assert.equal(drawableRad(BigInt(50) * RAD, BigInt(-1) * RAD), 0);
   const p = availableProv("ETH-A", "500", "0", "200");
-  assert.equal(p.formula, "max(0, min(line − debt, Line − Vat debt))");
+  assert.equal(p.formula, "max(0, min(line − debt, Line − Vat.debt))");
   assert.deepEqual(
     p.inputs.map((i) => i.label),
-    ["line", "debt", "Line − Vat debt"],
+    ["line", "debt", "Line − Vat.debt"],
   );
 });
 
@@ -177,10 +182,22 @@ test("900.7: the ilk page's receipt summaries are in words; field names stay on 
       },
     }),
     ilkProv.stusdsRateProv({ address: "0x1", via, str: "1" }),
+    // The system lane's receipts the ilk page renders in its head.
+    ilkDebtProv("ETH-A", "1", "1", "DAI", via),
+    systemFeeProv("ETH-A", via),
+    ceilingProv("ETH-A", "auto", via),
+    ceilingProv("LSEV2-SKY-A", "stusds", via),
+    ceilingProv("ETH-A", "fixed", via),
+    ceilingProv("ETH-A", "closed", via),
+    ilkDebtTotalProv(40),
   ].map((p) => p.summary);
   for (const s of summaries) {
     assert.doesNotMatch(s, /`/, s);
-    assert.doesNotMatch(s, /\b(chi|str|duty|Art|art|line|Line|rho|maxWithdraw|totalAssets|STUSDS)\b|\(\)/, s);
+    assert.doesNotMatch(
+      s,
+      /\b(chi|str|duty|Art|art|line|Line|rho|maxWithdraw|totalAssets|STUSDS|ttl|maxLine|ilk|ray|rad|totalSupply|Due)\b|\(\)/,
+      s,
+    );
   }
 });
 

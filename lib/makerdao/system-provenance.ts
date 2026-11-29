@@ -156,7 +156,7 @@ export const reconcileProv = (reconciles: boolean, ilkCount: number): Provenance
 export const ilkDebtTotalProv = (ilkCount: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `Every collateral type's DAI debt, summed across all ${ilkCount} of them. Each term is that collateral type's \`Art × rate\` out of the Vat; the sum is taken in rad (10^-45 DAI) so the reconcile against Vat.debt is exact.`,
+  summary: `Every collateral type's DAI debt, summed across all ${ilkCount} of them. Each term is that collateral type's debt as the Vat holds it, and the sum is taken at the Vat's full precision, so the reconcile against the Vat's total debt is exact.`,
   contract: VAT,
   via: `${SYSTEM_VIA} · Σ over the roster · rad ÷10^45`,
   formula: "Σ (Vat.ilks(ilk).Art × Vat.ilks(ilk).rate)",
@@ -189,7 +189,7 @@ export const ilkDebtProv = (
 ): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `The ${debtSymbol} ${ilk} owes. The Vat stores normalized debt (\`Art\`) and a fee accumulator (\`rate\`) separately; the debt is their product, which is how the Vat itself computes it. Both operands are live slots.`,
+  summary: `The ${debtSymbol} ${ilk} owes. The Vat stores the collateral type's normalized debt and its fee accumulator separately; the debt is their product, as the Vat computes it. Both are live reads.`,
   contract: VAT,
   via: `${via} · Vat.ilks(ilk) @ head · Art × rate · rad ÷10^45`,
   formula: "Art × rate",
@@ -230,7 +230,7 @@ export const ilkGroupProv = (ilk: string, cls: number | null): Provenance => ({
 export const groupTotalProv = (label: string, ilkCount: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `The DAI minted by ${label} — the ${ilkCount} ilk${ilkCount === 1 ? "" : "s"} in this group, each one's \`Art × rate\` summed.`,
+  summary: `The DAI minted by ${label}. It is the debt of the ${ilkCount} collateral type${ilkCount === 1 ? "" : "s"} in this group, summed.`,
   contract: VAT,
   via: `${SYSTEM_VIA} · Σ Art × rate over the group`,
   formula: "Σ (Art × rate) for the group's ilks",
@@ -254,7 +254,7 @@ export const groupShareProv = (label: string): Provenance => ({
 export const userVaultShareProv = (vaultIlkCount: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `How much of Maker's debt is a user's vault. The ${vaultIlkCount} ilks a wallet can actually open a vault in, summed, over every ilk's debt. The rest is minted by modules — the PSM swapping DAI for stablecoins it holds, the Allocators funding protocol-owned strategies — which are Maker positions but nobody's position. That is why this explorer's roster is thousands of vaults against a system of billions.`,
+  summary: `How much of Maker's debt is a user's vault. The ${vaultIlkCount} collateral types a wallet can open a vault in, summed, over every collateral type's debt. The rest is minted by modules — the PSM swapping DAI for stablecoins it holds, the Allocators funding protocol-owned strategies — which are Maker positions but nobody's position. That is why this explorer's roster is thousands of vaults against a system of billions.`,
   contract: VAT,
   via: `${SYSTEM_VIA} · Σ Art × rate over the vault-type ilks ÷ Σ over all`,
   formula: "Σ vault-type ilk debt ÷ Σ ilk debt",
@@ -280,9 +280,9 @@ export const ceilingProv = (
     return {
       kind: "chain",
       pclass: "state",
-      summary: `${ilk}'s ceiling is set by stUSDS. stUSDS is a ward of the Vat (Vat.wards(stUSDS) reads 1) and its \`ilk\` names ${ilk} (StUsds.ilk()); on every deposit, withdrawal and drip it sets the \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
+      summary: `${ilk}'s ceiling is set by stUSDS. stUSDS is a ward of the Vat and names ${ilk} as the collateral type it sets; on every deposit, withdrawal and drip it sets the ceiling to its deposits less the debt in auctions, capped by a ceiling governance sets.`,
       contract: VAT,
-      via: `${via} · Vat.wards(stUSDS), StUsds.ilk() and Vat.ilks(ilk).line @ head`,
+      via: `${via} · Vat.wards(stUSDS), StUsds.ilk() and Vat.ilks(ilk).line @ head · line = totalSupply × chi − clip.Due(), capped`,
       inputs: [
         {
           label: `Vat.wards(${STUSDS_ADDRESS.slice(0, 6)}…${STUSDS_ADDRESS.slice(-4)})`,
@@ -304,9 +304,9 @@ export const ceilingProv = (
       verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds._setLine in sky-ecosystem/stusds on GitHub" },
     };
   const summary = {
-    auto: `What still can be drawn against ${ilk}. The DssAutoLine sets this ceiling, lifting \`line\` to stay a fixed \`gap\` above current debt, no more than once every \`ttl\` seconds, up to a hard \`maxLine\`. So \`line\` chases debt, and debt ÷ line would mostly restate the gap: the figure shown is maxLine, the most the ceiling can reach.`,
-    fixed: `What still can be drawn against ${ilk} — its \`line\`, a constant only a governance spell moves. Debt against it is a genuine measure here, unlike the autoline-managed ilks.`,
-    closed: `${ilk} is closed. Its \`line\` is 0 while debt is still outstanding, which is governance winding the ilk down: nothing new can be drawn, and the vaults that exist carry on and keep accruing the fee. This is not "fully utilised" — there is no ceiling left to be under.`,
+    auto: `What still can be drawn against ${ilk}. The DssAutoLine sets this ceiling, raising it to a fixed amount above current debt, no more than once per waiting period, up to a hard maximum. So the ceiling chases debt, and debt over the ceiling would only restate the gap: the figure shown is the maximum, the most the ceiling can reach.`,
+    fixed: `What still can be drawn against ${ilk}: its ceiling, a constant only a governance spell moves. Debt against it is a genuine measure here, unlike the autoline-managed collateral types.`,
+    closed: `${ilk} is closed. Its ceiling is 0 while debt is still outstanding, which is governance winding the collateral type down: nothing new can be drawn, and the vaults that exist carry on and keep accruing the fee. This is not "fully utilised" — there is no ceiling left to be under.`,
     dormant: `${ilk} is dormant — no ceiling and no debt. The Vat keeps the slot; the ilk does nothing.`,
   }[state];
   return {
@@ -316,7 +316,7 @@ export const ceilingProv = (
     contract: state === "auto" ? AUTO_LINE : VAT,
     via:
       state === "auto"
-        ? `${via} · DssAutoLine.ilks(ilk) @ head · line/gap/ttl · rad ÷10^45`
+        ? `${via} · DssAutoLine.ilks(ilk) @ head · line (maxLine), gap, ttl · rad ÷10^45`
         : `${via} · Vat.ilks(ilk).line @ head · rad ÷10^45`,
     verify: STATE_VERIFY,
   };
@@ -330,12 +330,12 @@ export const availableProv = (ilk: string, lineDai: string, debtDai: string, glo
   via: `${SYSTEM_VIA} · Vat.Line() and Vat.debt() @ head · derived`,
   // Names only what the inputs carry (the receipt self-audits this): the debt
   // leg's own Art × rate derivation is stated on that input, not here.
-  formula: "max(0, min(line − debt, Line − Vat debt))",
+  formula: "max(0, min(line − debt, Line − Vat.debt))",
   inputs: [
     { label: "line", value: lineDai, kind: "chain", pclass: "state", note: "Vat.ilks(ilk).line, the ceiling now" },
     { label: "debt", value: debtDai, kind: "chain-derived", pclass: "state", note: "Art × rate" },
     {
-      label: "Line − Vat debt",
+      label: "Line − Vat.debt",
       value: globalRoomDai,
       kind: "chain-derived",
       pclass: "state",
@@ -357,7 +357,7 @@ export const systemMatProv = (ilk: string): Provenance => ({
 export const systemFeeProv = (ilk: string, via = SYSTEM_VIA): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `The stability fee ${ilk} debt accrues — Maker's own per-second rate (Jug.base + the ilk's \`duty\`, ray) compounded over a year's seconds. Governance sets the duty; nothing about it responds to how much is drawn, so it is not a curve and there is no utilisation behind it. It is the current rate: a spell can change it at any block.`,
+  summary: `The stability fee ${ilk} debt accrues: Maker's per-second rate, the base rate plus the collateral type's, compounded over a year's seconds. Governance sets both; nothing about it responds to how much is drawn, so it is not a curve and there is no utilisation behind it. It is the current rate: a spell can change it at any block.`,
   contract: JUG,
   via: `${via} · Jug.base() + Jug.ilks(ilk).duty @ head · compounded`,
   formula: "((base + duty) ÷ RAY) ^ 31,536,000 − 1",

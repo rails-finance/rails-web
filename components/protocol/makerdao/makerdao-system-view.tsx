@@ -566,7 +566,7 @@ function GroupSection({
 
       <DataTable label={meta.label} stacked tableClassName="text-sm sm:min-w-[40rem]">
         <DataTableHead>
-          <DataTableHeader label="Ilk" />
+          <DataTableHeader label="Collateral type" />
           <DataTableHeader label="Debt" />
           <DataTableHeader label="Ceiling" />
           <DataTableHeader label="Fee" />
@@ -622,8 +622,8 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
       <section className="mt-8">
         <h2 className="text-sm font-semibold text-foreground">What mints it</h2>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
-          Maker is not one market: it is a set of isolated ilks that mint one currency against a shared ceiling. Most of
-          them are not a place a wallet can borrow.
+          Maker is not one market: it is a set of isolated collateral types that mint one currency against a shared
+          ceiling. Most of them are not a place a wallet can borrow.
         </p>
 
         <div className="mt-3 rounded-xl bg-raised px-4 py-3.5">

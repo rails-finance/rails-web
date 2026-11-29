@@ -452,6 +452,8 @@ export const borrowHeadroomProv = (
           liftReady?: boolean;
           /** A lift applies now: the reach is above line. */
           lifts?: boolean;
+          /** The reach is maxLine. */
+          atMax?: boolean;
         };
       };
       /** `lift`: what one exec adds to Line beside line, where a lift applies. */
@@ -502,12 +504,12 @@ export const borrowHeadroomProv = (
   const which =
     c.bound === "ilk"
       ? auto
-        ? lifted
+        ? lifted && !auto.atMax
           ? auto.lifts
-            ? `the ${c.ilk} ceiling applies, as high as one autoline lift raises it, less the ilk's total debt`
-            : `the ${c.ilk} ceiling applies as it stands, less the ilk's total debt`
-          : `the ${c.ilk} autoline maximum applies, less the ilk's total debt`
-        : `the ${c.ilk} ceiling applies, less the ilk's total debt`
+            ? `the ${c.ilk} ceiling applies, as high as one autoline lift raises it, less the collateral type's total debt`
+            : `the ${c.ilk} ceiling applies as it stands, less the collateral type's total debt`
+          : `the ${c.ilk} autoline maximum applies, less the collateral type's total debt`
+        : `the ${c.ilk} ceiling applies, less the collateral type's total debt`
       : c.bound === "system"
         ? `the global ceiling applies, less the Vat's total debt${c.system?.lift ? ", with the global ceiling raised by the same lift" : ""}`
         : `the ${matPct} minimum applies, collateral USD ÷ mat − debt`;
@@ -575,7 +577,7 @@ export const borrowHeadroomProv = (
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the ilk's debt, at most once per waiting period and never past its maximum.` : ""} Every input is a live chain read.`,
+    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the collateral type's debt, at most once per waiting period and never past its maximum.` : ""} Every input is a live chain read.`,
     contract: VAT,
     via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
     formula: `min(${terms.join(", ")})`,
@@ -594,7 +596,7 @@ export const borrowHeadroomProv = (
                     value: c.system.lift,
                     kind: "derived",
                     step: true,
-                    note: "reachable line − line; exec files Line − line + lineNew, so Line rises with it",
+                    note: "exec sets Line to Line − line + lineNew, so Line rises by it",
                   } as const,
                 ]
               : []),

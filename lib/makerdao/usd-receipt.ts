@@ -258,7 +258,9 @@ export function makerBorrowRoom(
       line: r.reach,
       lift: r.lift,
       liftReady: r.liftReady,
-      atMax: r.reach >= maxLine,
+      // At maxLine exactly: a line governance left above a lowered maxLine is
+      // the ceiling as it stands, which is what the receipt says too.
+      atMax: r.reach === maxLine,
       lifts: r.lift != null && r.reach > line,
       liftPending: r.lift != null && !r.liftReady && r.lift > line,
     };

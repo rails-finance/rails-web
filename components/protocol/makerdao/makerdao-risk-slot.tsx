@@ -148,6 +148,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
                                     reach: `${amountText(room.reach.line)} ${dsym}`,
                                     liftReady: room.reach.liftReady,
                                     lifts: room.reach.lifts,
+                                    atMax: room.reach.atMax,
                                   }
                                 : {}),
                             }
