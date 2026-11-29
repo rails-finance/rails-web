@@ -938,6 +938,11 @@ test("908 use-base-reserves: one request in flight, a refetch on each mount, a r
     await baseReserves.askAaveV4BaseReserves(root, "mount");
     assert.equal(f.asked.length, 4);
     assert.ok(f.asked.every((u) => u === `${root}/reserves`));
+    // The pane is handed only an answer fresher than STALE_MS; the notice any.
+    const later = Date.now() + baseReserves.STALE_MS + 1;
+    assert.deepEqual(baseReserves.heldAaveV4BaseReserves(root, "stale"), ANSWER);
+    assert.equal(baseReserves.heldAaveV4BaseReserves(root, "stale", later), null);
+    assert.deepEqual(baseReserves.heldAaveV4BaseReserves(root, "mount", later), ANSWER);
   } finally {
     f.restore();
   }
@@ -966,11 +971,11 @@ test("908 use-base-reserves: an empty store is asked by the pane, and the first 
 
 // ── The Aave V4 pane's room ──────────────────────────────────────────────────
 
-test("908 aave-v4: the room plan says the next step first, a stopping pause over the bonus", () => {
+test("908 aave-v4: the room plan says a stopping pause first, else the next step first", () => {
   assert.deepEqual(aaveV4PastLinePlan(0, false), { next: false, bonus: false, pause: false });
   assert.deepEqual(aaveV4PastLinePlan(0, true), { next: false, bonus: false, pause: false });
   assert.deepEqual(aaveV4PastLinePlan(1, false), { next: true, bonus: false, pause: false });
-  assert.deepEqual(aaveV4PastLinePlan(1, true), { next: true, bonus: false, pause: false });
+  assert.deepEqual(aaveV4PastLinePlan(1, true), { next: false, bonus: false, pause: true });
   assert.deepEqual(aaveV4PastLinePlan(2, false), { next: true, bonus: true, pause: false });
   assert.deepEqual(aaveV4PastLinePlan(2, true), { next: true, bonus: false, pause: true });
   assert.deepEqual(aaveV4PastLinePlan(3, true), { next: true, bonus: true, pause: true });
@@ -980,6 +985,6 @@ test("908 euler-v2: at a health score of exactly 1 no discount figure is said", 
   const bullets = eulerExplainer(eulerLoan(1, true))[0].bullets.map((b) =>
     b.map((x) => (typeof x === "string" ? x : x.fig)).join(""),
   );
-  assert.ok(bullets.includes("Anyone but the borrower can take over the debt for collateral of the same value."));
+  assert.ok(bullets.includes("Anyone but the borrower can take over the debt for collateral worth the debt."));
   assert.ok(!bullets.some((b) => /0%/.test(b)));
 });

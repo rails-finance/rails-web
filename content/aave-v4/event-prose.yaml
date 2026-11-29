@@ -430,6 +430,15 @@ position_words:
     The {paused_syms} reserves are paused, which stops any liquidation that uses them.
   pause_spoke_halted: |-
     The {spoke} spoke is halted, which stops every liquidation on it.
+  # Ethereum: the bonus at the position's config key (ui-jobs 908 phase B).
+  bonus_position_up_to: |-
+    The position gives up collateral worth the repayment plus up to {bonus}.
+  bonus_position_range: |-
+    The position gives up collateral worth the repayment plus a bonus of up to {bonus_min} to {bonus_max}, by asset.
+  next_not_borrower_to_target_unnamed: |-
+    Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.
+  pause_unread: |-
+    Rails does not read whether this position's reserves or spoke are paused.
   pause_spoke_inactive: |-
     The {spoke} spoke is inactive, which stops every liquidation on it.
   at_line: |-

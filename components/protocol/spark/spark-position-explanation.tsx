@@ -28,6 +28,8 @@ import { isGatewayWithdrawal } from "@/lib/spark/liquidation-fee";
 import { SPARK_WORDS, positionWords } from "@/lib/spark/event-templates";
 import { positionNodes } from "@/lib/spark/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
+import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
+import { aaveV3LiquidationTerms, aaveV3PastLine, SPARKLEND_RULES } from "@/lib/aave-v3/liquidation-terms";
 
 /** The page's rows counted by act; a withdrawal as ETH through the gateway
  *  counts as a withdrawal. */
@@ -131,6 +133,8 @@ export function SparkPositionExplanation({
     );
   }
 
+  const past = hasDebt && pastLiquidationLine(hf);
+
   if (hasDebt) {
     const debt_usd = <H>{fmtUsd(chain.totalDebtUsd).display}</H>;
     add(
@@ -210,7 +214,65 @@ export function SparkPositionExplanation({
     );
   }
 
+  // Past the line (ui-jobs 908): who can act, how much, what the position
+  // gives up, and what can stop it, said first in Risk. Risk holds four and
+  // the pane eight with its lead (prose-limits Z1): the sentences take what the other
+  // groups leave, and the other Risk bullets the rest.
+  if (past) {
+    const others = bullets.filter((b) => b.group !== "risk");
+    // The lead sits first in the first group where the pane is grouped.
+    const cap = Math.min(4, 8 - 1 - others.length);
+    const lines = sparkPastLine(chain, hf!, cap).map(
+      (node, i): Bullet => ({ group: "risk", node: <span key={`next-${i}`}>{node}</span> }),
+    );
+    const extras = bullets.filter((b) => b.group === "risk").slice(0, Math.max(0, cap - lines.length));
+    return <ProseExplainer paragraph={lead} items={arrange([...others, ...lines, ...extras])} />;
+  }
+
   return <ProseExplainer paragraph={lead} items={arrange(bullets)} />;
+}
+
+/** The sentences past the line, in order: SparkLend runs the V3.0 close rule
+ *  and has no grace period (lib/aave-v3/liquidation-terms.ts). */
+function sparkPastLine(chain: SparkPositionChainResponse, hf: number, cap: number): ReactNode[] {
+  const emode = chain.emode && chain.emode.id > 0 ? chain.emode : null;
+  const t = aaveV3LiquidationTerms(
+    chain.reserves.map((r) => ({
+      symbol: r.symbol,
+      collateral: r.isCollateral && r.supplyBalanceRaw !== "0",
+      debt: r.debtBalanceRaw !== "0",
+      liquidationBonusBps: r.liquidationBonusBps,
+      inEmode: emode != null && r.inEmode === true,
+      active: r.active,
+      paused: r.paused,
+    })),
+    emode?.liquidationBonusBps,
+    hf,
+  );
+  return aaveV3PastLine(t, SPARKLEND_RULES, cap).map((say) =>
+    positionNodes(
+      sayKey(say.id, [
+        "next_anyone_close_factor",
+        "next_anyone_all",
+        "bonus_figure",
+        "bonus_range",
+        "bonus_unread",
+        "pause_off",
+        "pause_unread",
+        "pause_on_one",
+        "pause_on_some",
+        "inactive_one",
+        "inactive_some",
+        "stopped_some",
+      ]),
+      {
+        bonus: <H>{say.vars.bonus}</H>,
+        bonus_min: <H>{say.vars.bonus_min}</H>,
+        bonus_max: <H>{say.vars.bonus_max}</H>,
+        paused_syms: <H>{joinSymbols(say.syms)}</H>,
+      },
+    ),
+  );
 }
 
 // ── Terminal accounts ────────────────────────────────────────────────────────

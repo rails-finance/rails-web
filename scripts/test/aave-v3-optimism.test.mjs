@@ -6,6 +6,10 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+// The words file reads lib/shared/liquidation-next by extensionless path (ui-jobs 908).
+registerAppResolver();
 
 const { opPosition, interestOf, supplyRaw, debtRaw } = await import("../../lib/aave-v3-optimism/position.ts");
 

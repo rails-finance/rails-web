@@ -1,0 +1,50 @@
+{
+  "_capture": {
+    "url": "/api/at-block/aave-v4/spoke-position?spoke=0x94e7a5dcbe816e498b89ab752661904e2f56c485&wallet=0x0fc9b8b7a341da6b41638c2f58cd1509bfa0afd3&block=26524018",
+    "at": "2026-11-29T23:27:18.000Z",
+    "shaped": true,
+    "derivedFrom": "v4-ethereum-0x0fc9.json",
+    "note": "Derived for a position past its line, which the live answer (supply only, no debt) is not: a USDC debt reserve (id 2, maxLiquidationBonusBps 10450) is added and the account reads a 0.975 health factor with one borrow. The WETH reserve and its 10555 are the live answer."
+  },
+  "spoke": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+  "wallet": "0x0fc9b8b7a341da6b41638c2f58cd1509bfa0afd3",
+  "block": 26524018,
+  "account": [
+    "0",
+    "840000000000000000",
+    "975000000000000000",
+    "1494627014450512585749000000",
+    "12000000000000000000000000000",
+    "1",
+    "1"
+  ],
+  "reserveCount": 15,
+  "reserves": [
+    {
+      "id": 0,
+      "underlying": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "hub": "0xcca852bc40e560adc3b1cc58ca5b55638ce826c9",
+      "decimals": "18",
+      "supplied": "9115858320985811",
+      "debt": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "dynamicConfigKey": 0,
+      "collateralFactor": "8400",
+      "maxLiquidationBonusBps": 10555
+    },
+    {
+      "id": 2,
+      "underlying": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "hub": "0xcca852bc40e560adc3b1cc58ca5b55638ce826c9",
+      "decimals": "6",
+      "supplied": "0",
+      "debt": "12000000",
+      "isCollateral": false,
+      "hasBorrow": true,
+      "dynamicConfigKey": 0,
+      "collateralFactor": "7800",
+      "maxLiquidationBonusBps": 10450
+    }
+  ]
+}

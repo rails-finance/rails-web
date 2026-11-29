@@ -90,9 +90,17 @@ export function askAaveV4BaseReserves(apiRoot: string, mode: "mount" | "stale", 
     });
 }
 
-/** The answer the store holds under `apiRoot`, or null. */
-export function heldAaveV4BaseReserves(apiRoot: string): AaveV4BaseReserves | null {
-  return store.get(apiRoot)?.data ?? null;
+/** The answer the store holds under `apiRoot`, or null. On `"stale"` an
+ *  answer older than STALE_MS is not handed back: the pane waits for its
+ *  ask rather than state terms left from an earlier page. */
+export function heldAaveV4BaseReserves(
+  apiRoot: string,
+  mode: "mount" | "stale" = "mount",
+  now = Date.now(),
+): AaveV4BaseReserves | null {
+  const e = store.get(apiRoot);
+  if (!e?.data) return null;
+  return mode === "stale" && now - e.at >= STALE_MS ? null : e.data;
 }
 
 /** The /reserves answer under `apiRoot`: null on the first render and
@@ -108,7 +116,7 @@ export function useAaveV4BaseReserves(
       return;
     }
     const e = entryOf(apiRoot);
-    const on = () => setData(heldAaveV4BaseReserves(apiRoot));
+    const on = () => setData(heldAaveV4BaseReserves(apiRoot, opts.fetch));
     e.listeners.add(on);
     on();
     void askAaveV4BaseReserves(apiRoot, opts.fetch);

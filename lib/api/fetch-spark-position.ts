@@ -40,6 +40,13 @@ export interface SparkChainReserve {
   reserveFactor?: number;
   /** Reserve utilization = total variable debt ÷ total supplied. */
   utilization?: number;
+  /** The liquidation terms rails-server's head read decodes from the
+   *  reserve's configuration word: 10000 plus the bonus in bps (0 on a
+   *  reserve that is no collateral), active and paused. Absent on the web's
+   *  chain read (ui-jobs 908). */
+  liquidationBonusBps?: number;
+  active?: boolean;
+  paused?: boolean;
 }
 
 export interface SparkPositionChainResponse {
@@ -63,7 +70,15 @@ export interface SparkPositionChainResponse {
   /** Reserves with non-zero supply or debt. */
   reserves: SparkChainReserve[];
   /** The wallet's e-mode category at head (id 0: none); null where unread. */
-  emode?: { id: number; label: string | null; ltv: number | null; lt: number | null } | null;
+  emode?: {
+    id: number;
+    label: string | null;
+    ltv: number | null;
+    lt: number | null;
+    /** The category's liquidation bonus (10000 plus the bonus in bps), for
+     *  the reserves in it; absent at id 0 and where unread. */
+    liquidationBonusBps?: number | null;
+  } | null;
   /** Set when rails-server read the position at the head. */
   head?: PositionHeadStamp;
 }

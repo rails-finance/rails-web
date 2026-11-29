@@ -1,0 +1,92 @@
+{
+  "_capture": {
+    "url": "/api/at-block/aave-v3/position?market=core&wallet=0xfb9395e0b216823c9a60d5dfcb8c6ef458232a71",
+    "at": "2026-11-29T23:27:14.000Z",
+    "shaped": false
+  },
+  "wallet": "0xfb9395e0b216823c9a60d5dfcb8c6ef458232a71",
+  "pool": "0x87870bca3f3fd6335c3f4ce8392d69350b4fa4e2",
+  "market": "core",
+  "blockNumber": 26524196,
+  "healthFactor": 3.2927119671624703,
+  "avgLiquidationThreshold": 0.8369,
+  "ltv": 0.7346,
+  "totalCollateralUsd": 148078.62011797,
+  "totalDebtUsd": 37640.35863182,
+  "availableBorrowsUsd": 71138.19570684,
+  "supplyAssetCount": 2,
+  "debtAssetCount": 2,
+  "emode": null,
+  "chainStale": false,
+  "reserves": [
+    {
+      "address": "0x514910771af9ca656af840dff83e8264ecf986ca",
+      "supplyBalanceRaw": "1527624463852347418481",
+      "debtBalanceRaw": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "lt": 0.71,
+      "supplyApr": 0.00013869134559284203,
+      "borrowApr": 0.005193050485090211,
+      "reserveFactor": 0.2,
+      "utilization": 0.033383909093683245,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10700,
+      "active": true,
+      "paused": false
+    },
+    {
+      "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      "supplyBalanceRaw": "0",
+      "debtBalanceRaw": "35860193593",
+      "isCollateral": false,
+      "hasBorrow": true,
+      "lt": 0.78,
+      "supplyApr": 0.026631303255273634,
+      "borrowApr": 0.03892225435966624,
+      "reserveFactor": 0.1,
+      "utilization": 0.7602458747059215,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10450,
+      "active": true,
+      "paused": false
+    },
+    {
+      "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "supplyBalanceRaw": "0",
+      "debtBalanceRaw": "1814329638",
+      "isCollateral": false,
+      "hasBorrow": true,
+      "lt": 0.78,
+      "supplyApr": 0.030363603023609315,
+      "borrowApr": 0.0425763143210719,
+      "reserveFactor": 0.1,
+      "utilization": 0.7924014707510226,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10450,
+      "active": true,
+      "paused": false
+    },
+    {
+      "address": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+      "supplyBalanceRaw": "227347953",
+      "debtBalanceRaw": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "lt": 0.85,
+      "supplyApr": 3.399852438988384e-5,
+      "borrowApr": 0.003170262445280481,
+      "reserveFactor": 0.5,
+      "utilization": 0.021448401687782944,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10500,
+      "active": true,
+      "paused": false
+    }
+  ],
+  "head": {
+    "blockTime": 1795994831,
+    "readAt": "2026-11-29T23:27:13.733Z",
+    "provider": "mainnet.gateway.tenderly.co"
+  }
+}

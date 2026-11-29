@@ -428,6 +428,33 @@ position_words:
     A fall of about {drop} in {symbol}, to {liq_price}, would make the account liquidatable.
   capacity: |-
     About {room} more could be borrowed at current prices.
+  # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
+  # on SparkLend's close rule (sparklend-v1-core: half of one debt asset, or
+  # all of it at 0.95 or below; anyone can act).
+  next_anyone_close_factor: |-
+    Anyone can now repay up to half of one debt asset in a call.
+  next_anyone_all: |-
+    Anyone can now repay all of one debt asset in a call.
+  bonus_figure: |-
+    The position gives up collateral worth the repayment plus {bonus}.
+  bonus_range: |-
+    The position gives up collateral worth the repayment plus {bonus_min} to {bonus_max}.
+  bonus_unread: |-
+    The position gives up collateral worth the repayment plus a bonus.
+  pause_off: |-
+    None of this position's reserves is paused.
+  pause_unread: |-
+    Rails does not read whether this position's reserves are paused.
+  pause_on_one: |-
+    The {paused_syms} reserve is paused, which stops any liquidation that uses it.
+  pause_on_some: |-
+    The {paused_syms} reserves are paused, which stops any liquidation that uses them.
+  inactive_one: |-
+    The {paused_syms} reserve is inactive, which stops any liquidation that uses it.
+  inactive_some: |-
+    The {paused_syms} reserves are inactive, which stops any liquidation that uses them.
+  stopped_some: |-
+    The {paused_syms} reserves are paused or inactive, which stops any liquidation that uses them.
   rate: |-
     The debt accrues at a {rate} borrow APY.
   rate_avg: |-

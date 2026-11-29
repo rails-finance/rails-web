@@ -76,6 +76,9 @@ export interface OpPositionRead {
     label: string | null;
     ltv: number | null;
     lt: number | null;
+    /** The category's liquidation bonus (bps, 10000 plus the bonus); absent
+     *  on answers from before rails-server ab11df92. */
+    liquidationBonusBps?: number | null;
     collateralBitmap: string | null;
   } | null;
   emodeThen: number | null;

@@ -263,6 +263,7 @@ export function patchSpokeCardWithChain(
         symbol: r.symbol,
         collateral: r.isCollateral && scaleChainBalance(r.supplyBalanceRaw, r.decimals) > 0,
         debt: scaleChainBalance(r.debtBalanceRaw, r.decimals) > 0,
+        ...(r.maxLiquidationBonusBps != null ? { maxLiquidationBonusBps: r.maxLiquidationBonusBps } : {}),
       }))
       .filter((r) => r.collateral || r.debt),
     // The shared lifecycle rule (holdsNothingOnChain): the listing card reads it too.
