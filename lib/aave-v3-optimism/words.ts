@@ -4,7 +4,10 @@
 
 import type { OpInterest, OpPositionFigures } from "./position";
 import { pastLiquidationLine, sayKey } from "../shared/liquidation-next";
-import { aaveV3LiquidationTerms, aaveV3PastLine } from "../aave-v3/liquidation-terms";
+import { aaveV3LiquidationTerms, aaveV3OriginRules, aaveV3PastLine } from "../aave-v3/liquidation-terms";
+
+/** Aave V3 Optimism's Pool runs revision 12 (rails-ops reference/official-docs/aave-v3.md, "Pool revisions"). */
+const AAVE_V3_OPTIMISM_RULES = aaveV3OriginRules(12);
 
 export const LABEL = "Aave V3";
 
@@ -98,13 +101,16 @@ function priceTogether(p: OpPositionFigures): string[] {
 const PAST_LINE = {
   next_not_borrower_close_factor: "Anyone but the borrower can now repay up to half of the debt.",
   next_not_borrower_all: "Anyone but the borrower can now repay all of the debt.",
+  next_not_borrower_all_one: "Anyone but the borrower can now repay all of one debt asset in a call.",
+  next_not_borrower_part: "Anyone but the borrower can now repay part or all of one debt asset in a call.",
   bonus_figure: "The position gives up collateral worth the repayment plus {bonus}.",
   bonus_range: "The position gives up collateral worth the repayment plus {bonus_min} to {bonus_max}.",
   bonus_unread: "The position gives up collateral worth the repayment plus a bonus.",
   small_debt_one: "This position owes under $2,000 of {syms}, so one call can repay all of it.",
   small_debt_some: "This position owes under $2,000 each of {syms}, so one call can repay any one in full.",
   small_coll_one: "This position holds under $2,000 of {syms} as collateral, so one call can take all of it.",
-  small_coll_some: "This position holds under $2,000 each of {syms} as collateral, so one call can take all of one.",
+  small_coll_some:
+    "This position holds under $2,000 each of {syms} as collateral, so one call can take any one in full.",
   pause_off_grace:
     "None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation.",
   pause_on_one: "The {syms} reserve is paused, which stops any liquidation that uses it.",
@@ -139,7 +145,7 @@ export function pastLineWords(p: OpPositionFigures, hf: number, cap = 4): string
     emode?.liquidationBonusBps,
     hf,
   );
-  return aaveV3PastLine(t, "v3_3", cap).map((say) => {
+  return aaveV3PastLine(t, AAVE_V3_OPTIMISM_RULES, cap).map((say) => {
     const vars: Record<string, string> = { ...say.vars, syms: joinSyms(say.syms) };
     return PAST_LINE[sayKey(say.id, PAST_LINE_IDS)].replace(/\{([a-z_]+)\}/g, (_, k: string) => vars[k] ?? "");
   });

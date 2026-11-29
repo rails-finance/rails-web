@@ -9,8 +9,11 @@
 // The two values come from the caller's environment; this script reads no
 // env file. The wallets are the repo's own fixtures' (capture-aave-config-
 // changes.mjs, aave-v3-optimism.test.mjs, gate/roster.json, the V4 lifetime
-// flows fixture). Until it runs, each file beside it is shaped from
-// rails-server ab11df92's answer code and says so in its header.
+// flows fixture). The five files beside it were captured live on 29 Nov 2026
+// (by ops, the token kept off this machine). The Optimism
+// file replaces the 11 Nov read the phase B draft reused. A `.shaped.json`
+// file is derived from one of them for a case the live answer lacks, and its
+// `_capture` names the fields changed.
 import { writeFileSync } from "node:fs";
 
 const base = process.env.RAILS_API_URL;

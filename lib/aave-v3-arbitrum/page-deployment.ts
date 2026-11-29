@@ -7,6 +7,7 @@
 //     witness, so an unconfirmed or disputed history holds back the peaks,
 //     the all-time interest, the lifetime flows and the "never touched" claim.
 
+import { aaveV3OriginRules } from "@/lib/aave-v3/liquidation-terms";
 import type { AaveV3PoolPageDeployment } from "@/components/protocol/aave-v3/aave-v3-pool-position-page";
 import {
   AAVE_V3_ARBITRUM_CHAIN_ID,
@@ -31,7 +32,7 @@ export const AAVE_V3_ARBITRUM_PAGE: AaveV3PoolPageDeployment = {
     accountSwitches: "/api/chain/aave-v3-arbitrum/account-switches",
   },
   // Revision 12 (rails-ops reference/official-docs/aave-v3.md, "Pool revisions").
-  closeRule: "v3_3",
+  liquidationRules: aaveV3OriginRules(12),
   marketKey: "arbitrum",
   explorerDeployment: "arbitrum",
   marketName: "Arbitrum",

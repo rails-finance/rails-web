@@ -28,6 +28,37 @@ import { liquidationNext } from "../shared/liquidation-next";
 
 export type AaveV3CloseRule = "v3_0" | "v3_3";
 
+/** What a deployment's Pool code says about who can liquidate, how much one
+ *  call repays, and whether a reserve can sit in a grace period. */
+export interface AaveV3LiquidationRules {
+  close: AaveV3CloseRule;
+  who: "anyone" | "not_borrower";
+  grace: boolean;
+}
+
+/** The rules of an aave-v3-origin Pool at `revision` (rails-ops
+ *  reference/official-docs/aave-v3.md, "Pool revisions"): the grace period
+ *  from v3.1.0 (4), the $2,000 close rule from v3.3.0 (7), the borrower kept
+ *  from liquidating itself from v3.4.0 (8). */
+export function aaveV3OriginRules(revision: number): AaveV3LiquidationRules {
+  return {
+    close: revision >= 7 ? "v3_3" : "v3_0",
+    who: revision >= 8 ? "not_borrower" : "anyone",
+    grace: revision >= 4,
+  };
+}
+
+/** SparkLend: its revision 4 is sparklend's own numbering. sparklend-v1-core
+ *  (v1.0.0 to v1.1.0-rc.1, POOL_REVISION 5) has the V3.0 close factor, no
+ *  liquidation grace period (Pool.sol) and no self-liquidation check
+ *  (ValidationLogic.sol validateLiquidationCall). */
+export const SPARKLEND_RULES: AaveV3LiquidationRules = { close: "v3_0", who: "anyone", grace: false };
+
+/** Core, Prime and EtherFi run revision 11. */
+export const AAVE_V3_ETHEREUM_RULES = aaveV3OriginRules(11);
+/** Seamless runs revision 2 of its V3.0 fork (rails-ops reference/official-docs/seamless.md). */
+export const SEAMLESS_RULES = aaveV3OriginRules(2);
+
 /** At or below this health factor one liquidation can repay all of the debt. */
 const AAVE_V3_CLOSE_ALL_HF = 0.95;
 
@@ -66,6 +97,10 @@ export interface AaveV3LiquidationTerms {
    *  collateral. */
   smallDebt: string[];
   smallCollateral: string[];
+  /** Every held reserve is priced, so the $2,000 check could be made. */
+  smallKnown: boolean;
+  /** How many debt assets the position owes. */
+  debtCount: number;
 }
 
 /** The $2,000 line of the V3.3 close rule. */
@@ -73,7 +108,7 @@ const CLOSE_ALL_USD = 2_000;
 
 /** The terms for a position holding `held` at health factor `hf`, the
  *  wallet's e-mode category paying `emodeBonusBps` (null or absent for
- *  none). */
+ *  none, or unread). */
 export function aaveV3LiquidationTerms(
   held: AaveV3HeldReserve[],
   emodeBonusBps: number | null | undefined,
@@ -81,9 +116,9 @@ export function aaveV3LiquidationTerms(
 ): AaveV3LiquidationTerms {
   const mine = held.filter((r) => r.collateral || r.debt);
   const coll = mine.filter((r) => r.collateral);
-  const bps = coll.map((r) =>
-    r.inEmode && emodeBonusBps != null && emodeBonusBps > 10_000 ? emodeBonusBps : r.liquidationBonusBps,
-  );
+  // A collateral the category counts takes the category's bonus; where that
+  // is unread, the bonus is unread, never the reserve's.
+  const bps = coll.map((r) => (r.inEmode ? (emodeBonusBps ?? undefined) : r.liquidationBonusBps));
   // A reserve at 0 is no collateral to the Pool: it is not taken.
   const paying = bps.filter((b): b is number => b != null && b > 10_000);
   const bonus =
@@ -92,16 +127,19 @@ export function aaveV3LiquidationTerms(
       : { min: Math.min(...paying) / 10_000 - 1, max: Math.max(...paying) / 10_000 - 1 };
   const switchesRead =
     mine.length > 0 && mine.every((r) => typeof r.paused === "boolean" && typeof r.active === "boolean");
+  const debts = mine.filter((r) => r.debt);
   return {
     repayAll: hf <= AAVE_V3_CLOSE_ALL_HF,
     bonus,
     switchesRead,
     paused: switchesRead ? mine.filter((r) => r.paused).map((r) => r.symbol) : [],
     inactive: switchesRead ? mine.filter((r) => !r.paused && r.active === false).map((r) => r.symbol) : [],
-    smallDebt: mine.filter((r) => r.debt && r.debtUsd != null && r.debtUsd < CLOSE_ALL_USD).map((r) => r.symbol),
+    smallDebt: debts.filter((r) => r.debtUsd != null && r.debtUsd < CLOSE_ALL_USD).map((r) => r.symbol),
     smallCollateral: coll
       .filter((r) => r.collateralUsd != null && r.collateralUsd < CLOSE_ALL_USD)
       .map((r) => r.symbol),
+    smallKnown: debts.every((r) => r.debtUsd != null) && coll.every((r) => r.collateralUsd != null),
+    debtCount: debts.length,
   };
 }
 
@@ -118,11 +156,18 @@ export interface AaveV3PastLineSay {
  *  the order they are said: who repays how much, what the position gives up,
  *  the $2,000 rule (v3_3 above 0.95, where a reserve is under it), then what
  *  can stop it. Where `cap` is short they are kept in this order of need:
- *  who repays, the pause, the bonus, the $2,000 rule, the grace period. */
-export function aaveV3PastLine(t: AaveV3LiquidationTerms, rule: AaveV3CloseRule, cap: number): AaveV3PastLineSay[] {
-  const v33 = rule === "v3_3";
+ *  who repays, the pause, the $2,000 rule, the bonus, the grace period. On
+ *  v3_3 above 0.95, where the $2,000 check cannot be made (a reserve
+ *  unpriced) or its sentence does not fit, the who sentence says "part or
+ *  all" rather than claim the half cap. */
+export function aaveV3PastLine(
+  t: AaveV3LiquidationTerms,
+  rules: AaveV3LiquidationRules,
+  cap: number,
+): AaveV3PastLineSay[] {
+  const v33 = rules.close === "v3_3";
   const next = liquidationNext({
-    who: v33 ? "not_borrower" : "anyone",
+    who: rules.who,
     repay: t.repayAll ? "all" : "close_factor",
     closeFactor: t.repayAll ? 1 : 0.5,
     bonus: t.bonus ? { kind: "range", ...t.bonus } : null,
@@ -134,40 +179,41 @@ export function aaveV3PastLine(t: AaveV3LiquidationTerms, rule: AaveV3CloseRule,
   });
   const vars = { bonus: next.vars.bonus, bonus_min: next.vars.bonus_min, bonus_max: next.vars.bonus_max };
   const say = (id: string, syms: string[] = []): AaveV3PastLineSay => ({ id, vars, syms });
-  const whoKey = next.key.replace(/_(figure|range)$/, "");
-  const lines: { rank: number; s: AaveV3PastLineSay }[] = [{ rank: 0, s: say(whoKey) }];
-  lines.push({
-    rank: 2,
-    s: say(!t.bonus ? "bonus_unread" : next.vars.bonus ? "bonus_figure" : "bonus_range"),
-  });
+  const who = say(next.key.replace(/_(figure|range)$/, ""));
+  const lines: { rank: number; s: AaveV3PastLineSay }[] = [{ rank: 0, s: who }];
+  lines.push({ rank: 3, s: say(!t.bonus ? "bonus_unread" : next.vars.bonus ? "bonus_figure" : "bonus_range") });
+  let small: AaveV3PastLineSay | null = null;
   if (v33 && !t.repayAll) {
     const n = (xs: string[]) => (xs.length === 1 ? "one" : "some");
-    if (t.smallDebt.length > 0) lines.push({ rank: 3, s: say(`small_debt_${n(t.smallDebt)}`, t.smallDebt) });
-    else if (t.smallCollateral.length > 0)
-      lines.push({ rank: 3, s: say(`small_coll_${n(t.smallCollateral)}`, t.smallCollateral) });
+    if (t.smallDebt.length > 0) small = say(`small_debt_${n(t.smallDebt)}`, t.smallDebt);
+    else if (t.smallCollateral.length > 0) small = say(`small_coll_${n(t.smallCollateral)}`, t.smallCollateral);
+    if (small) lines.push({ rank: 2, s: small });
   }
   const stopped = [...t.paused, ...t.inactive];
+  const g = rules.grace ? "_grace" : "";
   const pauseId =
     next.pauseKey === "pause_unread"
-      ? v33
-        ? "pause_unread_grace"
-        : "pause_unread"
+      ? `pause_unread${g}`
       : next.pauseKey === "pause_off"
-        ? v33
-          ? "pause_off_grace"
-          : "pause_off"
+        ? `pause_off${g}`
         : t.inactive.length === 0
           ? next.pauseKey!
           : t.paused.length === 0
             ? next.pauseKey!.replace("pause_on", "inactive")
             : "stopped_some";
   lines.push({ rank: 1, s: say(pauseId, stopped) });
-  if (v33 && stopped.length > 0) lines.push({ rank: 4, s: say("grace_unread") });
+  if (rules.grace && stopped.length > 0) lines.push({ rank: 4, s: say("grace_unread") });
   const kept = new Set(
     [...lines]
       .sort((a, b) => a.rank - b.rank)
       .slice(0, Math.max(0, cap))
       .map((l) => l.s),
   );
+  // Who, and how much: all of one asset where several are owed; part or all
+  // where the half cap may not hold and the pane cannot say why.
+  if (t.repayAll) {
+    if (rules.who === "not_borrower" && t.debtCount > 1) who.id = `${who.id}_one`;
+  } else if (v33 && (!t.smallKnown || (small != null && !kept.has(small))))
+    who.id = who.id.replace("_close_factor", "_part");
   return lines.map((l) => l.s).filter((s) => kept.has(s));
 }

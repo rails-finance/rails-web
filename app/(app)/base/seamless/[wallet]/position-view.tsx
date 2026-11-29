@@ -98,6 +98,7 @@ import { isAaveV3Event } from "@/lib/shared/types/event-shape";
 import { SweepInFlight } from "@/components/shared/sweep-in-flight";
 import { getProtocolContract } from "@/lib/shared/known-infrastructure";
 import { aaveV3LastBorrowRate } from "@/lib/aave-v3/last-borrow-rate";
+import { SEAMLESS_RULES } from "@/lib/aave-v3/liquidation-terms";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -706,7 +707,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
                           view={view}
                           externalActivity={externalActivity}
                           lastBorrowRate={lastBorrowRate}
-                          closeRule="v3_0"
+                          liquidationRules={SEAMLESS_RULES}
                         />
                       )
                     }

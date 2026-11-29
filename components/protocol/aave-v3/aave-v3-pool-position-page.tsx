@@ -52,7 +52,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 
 import { AaveV3PositionCard } from "@/components/protocol/aave-v3/aave-v3-position-card";
-import type { AaveV3CloseRule } from "@/lib/aave-v3/liquidation-terms";
+import type { AaveV3LiquidationRules } from "@/lib/aave-v3/liquidation-terms";
 import {
   AaveV3ClosedPositionExplanation,
   AaveV3PositionExplanation,
@@ -146,9 +146,9 @@ export interface AaveV3PoolPageDeployment {
     prices: string;
     accountSwitches: string;
   };
-  /** The Pool's close rule past the line, from its revision (ui-jobs 908;
-   *  lib/aave-v3/liquidation-terms.ts). */
-  closeRule: AaveV3CloseRule;
+  /** What the Pool's code says past the line, from its revision (ui-jobs 908;
+   *  lib/aave-v3/liquidation-terms.ts aaveV3OriginRules). */
+  liquidationRules: AaveV3LiquidationRules;
   /** The market key the view and the cards carry ("base", "arbitrum"); the
    *  cards' position-state read routes on it (hooks/useAaveV3PositionState). */
   marketKey: string;
@@ -762,7 +762,7 @@ export function AaveV3PoolPositionView({
                           captions={captions}
                           view={view}
                           externalActivity={externalActivity}
-                          closeRule={d.closeRule}
+                          liquidationRules={d.liquidationRules}
                         />
                       )
                     }

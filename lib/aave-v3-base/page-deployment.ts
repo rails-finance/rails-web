@@ -2,6 +2,7 @@
 // (components/protocol/aave-v3/aave-v3-pool-position-page.tsx): the Pool, its
 // routes, its keys and its words.
 
+import { aaveV3OriginRules } from "@/lib/aave-v3/liquidation-terms";
 import type { AaveV3PoolPageDeployment } from "@/components/protocol/aave-v3/aave-v3-pool-position-page";
 import { AAVE_V3_BASE_CHAIN_ID, AAVE_V3_BASE_POOL } from "./asset-catalog";
 import { AAVE_V3_BASE_LIVE_CARD_DEPLOYMENT } from "./position-provenance";
@@ -18,7 +19,7 @@ export const AAVE_V3_BASE_PAGE: AaveV3PoolPageDeployment = {
     accountSwitches: "/api/chain/aave-v3-base/account-switches",
   },
   // Revision 11 (rails-ops reference/official-docs/aave-v3.md, "Pool revisions").
-  closeRule: "v3_3",
+  liquidationRules: aaveV3OriginRules(11),
   marketKey: "base",
   explorerDeployment: "base",
   marketName: "Base",

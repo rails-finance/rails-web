@@ -34,7 +34,8 @@ import { PROSE, positionWords, V3_WORDS } from "@/lib/aave-v3/event-templates";
 import { positionNodes } from "@/lib/aave-v3/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
-import { aaveV3LiquidationTerms, aaveV3PastLine, type AaveV3CloseRule } from "@/lib/aave-v3/liquidation-terms";
+import { aaveV3LiquidationTerms, aaveV3PastLine, type AaveV3LiquidationRules } from "@/lib/aave-v3/liquidation-terms";
+import { aaveV3PriceOf } from "@/lib/aave-v3/usd-receipt";
 import { scaleV3ChainBalance } from "@/lib/api/fetch-aave-v3-position";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
@@ -66,11 +67,11 @@ export function AaveV3PositionExplanation({
   view,
   externalActivity,
   lastBorrowRate,
-  closeRule,
+  liquidationRules,
 }: {
-  /** The Pool's close rule past the line, from its revision (ui-jobs 908):
-   *  "v3_3" on Aave V3 at revision 7 and up, "v3_0" on Seamless. */
-  closeRule: AaveV3CloseRule;
+  /** What the Pool's code says past the line (ui-jobs 908): Aave V3 by its
+   *  revision (aaveV3OriginRules), Seamless at revision 2. */
+  liquidationRules: AaveV3LiquidationRules;
   /** The Pool's read at the current block. Null until it lands (or when it
    *  came back stale): the pane says what the card shows. */
   chain: AaveV3PositionChainResponse | null;
@@ -230,7 +231,7 @@ export function AaveV3PositionExplanation({
     const others = bullets.filter((b) => b.group !== "risk");
     // The lead sits first in the first group where the pane is grouped.
     const cap = Math.min(4, 8 - 1 - others.length);
-    const lines = pastLineBullets(chain, hf!, closeRule, view ?? null, cap).map(
+    const lines = pastLineBullets(chain, hf!, liquidationRules, view ?? null, cap).map(
       (node, i): Bullet => ({ group: "risk", node: <span key={`next-${i}`}>{node}</span> }),
     );
     const RANK: Record<string, number> = { emode: 0, ltv: 1, capacity: 2 };
@@ -251,7 +252,7 @@ const emodeCovered = (chain: AaveV3PositionChainResponse): string[] =>
 /** One side of a reserve in dollars at the card's oracle prices; null where
  *  the card has no price for it. */
 function reserveUsd(view: AaveV3PositionView | null, address: string, raw: string, decimals: number): number | null {
-  const price = view?.priceByAddress?.[address.toLowerCase()];
+  const price = aaveV3PriceOf(view?.priceByAddress, address);
   return price == null ? null : scaleV3ChainBalance(raw, decimals) * price;
 }
 
@@ -260,7 +261,7 @@ function reserveUsd(view: AaveV3PositionView | null, address: string, raw: strin
 function pastLineBullets(
   chain: AaveV3PositionChainResponse,
   hf: number,
-  rule: AaveV3CloseRule,
+  rules: AaveV3LiquidationRules,
   view: AaveV3PositionView | null,
   cap: number,
 ): ReactNode[] {
@@ -280,11 +281,14 @@ function pastLineBullets(
     emode?.liquidationBonusBps,
     hf,
   );
-  return aaveV3PastLine(t, rule, cap).map((say) =>
+  return aaveV3PastLine(t, rules, cap).map((say) =>
     positionNodes(
       sayKey(say.id, [
         "next_not_borrower_close_factor",
         "next_not_borrower_all",
+        "next_not_borrower_all_one",
+        "next_not_borrower_part",
+        "next_anyone_part",
         "next_anyone_close_factor",
         "next_anyone_all",
         "bonus_figure",

@@ -116,6 +116,7 @@ import {
 import { loadAaveFamilyReserveRates, type ReserveRateLookup } from "@/lib/api/fetch-aave-family-reserve-rates";
 import type { MarketNote } from "@/lib/shared/market-note";
 import { v3IndexLag, v3PageView } from "@/lib/aave-v3/chain-position-view";
+import { AAVE_V3_ETHEREUM_RULES } from "@/lib/aave-v3/liquidation-terms";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -920,7 +921,7 @@ export default function AaveV3PositionDetail({
                         captions={captions}
                         view={statedView}
                         externalActivity={externalActivity}
-                        closeRule="v3_3"
+                        liquidationRules={AAVE_V3_ETHEREUM_RULES}
                       />
                     )
                   }

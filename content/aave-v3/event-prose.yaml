@@ -447,6 +447,12 @@ position_words:
     Anyone but the borrower can now repay up to half of the debt.
   next_not_borrower_all: |-
     Anyone but the borrower can now repay all of the debt.
+  next_not_borrower_all_one: |-
+    Anyone but the borrower can now repay all of one debt asset in a call.
+  next_not_borrower_part: |-
+    Anyone but the borrower can now repay part or all of one debt asset in a call.
+  next_anyone_part: |-
+    Anyone can now repay part or all of one debt asset in a call.
   next_anyone_close_factor: |-
     Anyone can now repay up to half of one debt asset in a call.
   next_anyone_all: |-
@@ -464,7 +470,7 @@ position_words:
   small_coll_one: |-
     This position holds under $2,000 of {small_syms} as collateral, so one call can take all of it.
   small_coll_some: |-
-    This position holds under $2,000 each of {small_syms} as collateral, so one call can take all of one.
+    This position holds under $2,000 each of {small_syms} as collateral, so one call can take any one in full.
   pause_off: |-
     None of this position's reserves is paused.
   pause_off_grace: |-

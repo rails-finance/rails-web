@@ -434,7 +434,7 @@ position_words:
   bonus_position_up_to: |-
     The position gives up collateral worth the repayment plus up to {bonus}.
   bonus_position_range: |-
-    The position gives up collateral worth the repayment plus a bonus of at most {bonus_min} to {bonus_max}, by asset.
+    The position gives up collateral worth the repayment plus a bonus of up to {bonus_min} to {bonus_max}, by asset.
   next_not_borrower_to_target_unnamed: |-
     Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.
   pause_unread: |-

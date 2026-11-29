@@ -29,7 +29,7 @@ import { SPARK_WORDS, positionWords } from "@/lib/spark/event-templates";
 import { positionNodes } from "@/lib/spark/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
-import { aaveV3LiquidationTerms, aaveV3PastLine } from "@/lib/aave-v3/liquidation-terms";
+import { aaveV3LiquidationTerms, aaveV3PastLine, SPARKLEND_RULES } from "@/lib/aave-v3/liquidation-terms";
 
 /** The page's rows counted by act; a withdrawal as ETH through the gateway
  *  counts as a withdrawal. */
@@ -249,7 +249,7 @@ function sparkPastLine(chain: SparkPositionChainResponse, hf: number, cap: numbe
     emode?.liquidationBonusBps,
     hf,
   );
-  return aaveV3PastLine(t, "v3_0", cap).map((say) =>
+  return aaveV3PastLine(t, SPARKLEND_RULES, cap).map((say) =>
     positionNodes(
       sayKey(say.id, [
         "next_anyone_close_factor",

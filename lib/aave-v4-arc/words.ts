@@ -97,8 +97,8 @@ const PAST_LINE = {
     "Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.",
   bonus_up_to: "The position gives up collateral worth the repayment plus up to {bonus}.",
   bonus_range:
-    "The position gives up collateral worth the repayment plus a bonus of at most {bonus_min} to {bonus_max}, by asset.",
-  pause_off: "None of this position's reserves is paused.",
+    "The position gives up collateral worth the repayment plus a bonus of up to {bonus_min} to {bonus_max}, by asset.",
+  pause_off: "None of this position's reserves is paused; Rails does not read whether the spoke is.",
   pause_on_one: "The {paused_syms} reserve is paused, which stops any liquidation that uses it.",
   pause_on_some: "The {paused_syms} reserves are paused, which stops any liquidation that uses them.",
   pause_unread: "Rails does not read whether this position's reserves or spoke are paused.",
