@@ -28,7 +28,13 @@ import {
 import type { Provenance } from "@/components/shared/provenance";
 import { FPETH, PETH, VPETH } from "@/lib/polaris/asset-catalog";
 import { big, exactUnits, pethAmountText, pethKindLabel, pethWalletLines, ZERO } from "@/lib/polaris/peth-ledger";
-import { pethLineProv, pethLiquidationProv, pethRowEthProv } from "@/lib/polaris/peth-provenance";
+import {
+  pethLineProv,
+  pethLiquidationProv,
+  pethRowEthProv,
+  pethSumFormula,
+  pethSumVia,
+} from "@/lib/polaris/peth-provenance";
 import type { PethLedgerRow } from "@/lib/sources/api/polaris-peth";
 
 const TOKENS = [
@@ -69,7 +75,7 @@ const balanceProv = (row: PethLedgerRow, symbol: string, when: "before" | "after
   pclass: "indexed",
   summary: `${symbol} ${when === "before" ? "before" : "after"} this event — the ${symbol} this address held just ${when} this transaction.`,
   formula: `Σ ${symbol} transfers in − out, ${when === "before" ? "before" : "through"} this transaction`,
-  via: `${VIA} · balances`,
+  via: `${VIA} · Transfer · value`,
   source: { block: row.block_number, txHash: row.tx_hash },
 });
 
@@ -82,9 +88,8 @@ const toDateProv = (row: PethLedgerRow, what: "ethIn" | "ethOut" | "fees"): Prov
       : what === "ethOut"
         ? "ETH out to date — the ETH and WETH this address received for pETH and fpETH, through this transaction."
         : "Curve fees to date — the fees the bonding curve took on this address's trades, through this transaction, in pETH.",
-  formula:
-    what === "fees" ? "Σ feeAmount through this row" : `Σ ${what === "ethIn" ? "ETH in" : "ETH out"} through this row`,
-  via: `${VIA} · to_date`,
+  formula: `Through this row, ${pethSumFormula(what)}`,
+  via: pethSumVia(what),
   source: { block: row.block_number, txHash: row.tx_hash },
 });
 

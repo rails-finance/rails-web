@@ -1,13 +1,22 @@
 // Receipts for the Polaris pETH account page (ui-jobs 865): the ledger's sums
 // over the address's stored rows (rails-server mig 537), the head reads in
 // the route's one Multicall3, and each row's logs.
+//
+// THE ROW VIAS' LIMIT (ui-jobs 901): on shape 2 a row's ETH in and ETH out
+// vias are judged from its eth_leg lines; on the older shape, and for the fee
+// on both, from `row.zap`. `row.zap` is the last MultiSwap in the
+// transaction matched to the address and names no sender or recipient, so
+// with two zaps the via points at the last one, even if another address paid
+// for it.
 
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import {
   FPETH,
+  PETH,
   POLARIS_CORE,
   POLARIS_MARKET_CONFIG,
   POLARIS_VENUES,
+  POLARIS_WETH,
   POLARIS_ZAP_ROUTER,
   SVPETH,
   VPETH,
@@ -18,13 +27,50 @@ import { pethIsZapLeg, pethKindLabel, pethLineLabel } from "./peth-ledger";
 
 const VIA = "GET /api/polaris/peth/<address>";
 
-// The places' vias name the logs each figure comes from (ui-jobs 899), after
-// the custody segment the receipt drops (provenance-receipts grammar §3): the
-// last CDPUpdated, the last DepositUpdated, a loan's LoanOpened and every
-// LoanAdjusted. A head read names its calls.
+// Every via names the logs each figure comes from, after the custody segment
+// the receipt drops (provenance-receipts grammar §3): the places' (ui-jobs
+// 899), the ledger's sums and each row's (ui-jobs 901). One origin reads
+// `Log · field`, several `Log.field` listed with "and" (all are read) or "or"
+// (either is the source). A head read names its calls "@ head", a read at the
+// row's block "@ block N".
 const CDP_VIA = `${VIA} · CDPUpdated · _newColl`;
 const SP_VIA = `${VIA} · DepositUpdated · _stashedBcTokens`;
 const LOAN_VIA = `${VIA} · LoanOpened.fpCollateral and LoanAdjusted.collChange`;
+
+/** "a", "a and b", "a, b and c". */
+const listed = (xs: string[]): string =>
+  xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+type Origin = [log: string, field: string];
+const originsOf = (xs: Origin[]): string =>
+  xs.length === 1 ? `${xs[0][0]} · ${xs[0][1]}` : listed(xs.map(([l, f]) => `${l}.${f}`));
+
+/** Each ETH figure's logs: the ledger's sums and the sheet's
+ *  figures to date add every one of them. */
+const SUM_ORIGINS: Record<"ethIn" | "ethOut" | "fees", Origin[]> = {
+  ethIn: [
+    ["BcTokensBought", "reserveIn"],
+    ["MultiSwap", "amountIn"],
+    ["BuyFpToken", "reserveAmount"],
+  ],
+  ethOut: [
+    ["BcTokensSold", "reserveOut"],
+    ["MultiSwap", "amountOut"],
+    ["Redeem", "reserveAmount"],
+  ],
+  fees: [
+    ["BcTokensBought", "feeAmount"],
+    ["BcTokensSold", "feeAmount"],
+  ],
+};
+
+/** The formula of a sum over the ledger's rows (the card) or through a row
+ *  (the sheet's figures to date, which open "Through this row,"). */
+export const pethSumFormula = (what: "ethIn" | "ethOut" | "fees"): string =>
+  LEDGER_SUM[what === "fees" ? "curveFees" : what].formula;
+
+/** The via of a sum over the ledger's rows (the card) or through a row (the
+ *  sheet's figures to date). */
+export const pethSumVia = (what: "ethIn" | "ethOut" | "fees"): string => `${VIA} · ${originsOf(SUM_ORIGINS[what])}`;
 
 /** A counterparty the deployment names, in words. */
 const NAMED: Record<string, string> = {
@@ -54,17 +100,18 @@ const LEDGER_SUM: Record<LedgerSum, { summary: string; formula: string }> = {
     summary:
       "ETH in — the ETH and WETH this address paid for pETH and fpETH on its curve buys, its zap trades from ETH or WETH into pETH or fpETH and its fpETH buys. A zap trade counts the dust the router refunds, so it can read slightly high.",
     formula:
-      "Σ reserveIn (BcTokensBought) + Σ amountIn (MultiSwap, ETH or WETH in, pETH or fpETH out) + Σ BuyFpToken WETH",
+      "Σ BcTokensBought.reserveIn + Σ MultiSwap.amountIn (ETH or WETH in, pETH or fpETH out) + Σ BuyFpToken.reserveAmount",
   },
   ethOut: {
     summary:
       "ETH out — the ETH and WETH this address received from its curve sales, its zap trades from pETH or fpETH to ETH or WETH and its fpETH redemptions. PSM mints and POLAR conversions are valued on their rows and not counted here.",
-    formula: "Σ reserveOut (BcTokensSold) + Σ amountOut (MultiSwap, pETH or fpETH in, ETH or WETH out) + Σ Redeem WETH",
+    formula:
+      "Σ BcTokensSold.reserveOut + Σ MultiSwap.amountOut (pETH or fpETH in, ETH or WETH out) + Σ Redeem.reserveAmount",
   },
   curveFees: {
     summary:
       "Curve fees paid — the fees the bonding curve took, in pETH, on this address's trades and on the zap router's trades made for it.",
-    formula: "Σ feeAmount (BcTokensBought, BcTokensSold)",
+    formula: "Σ BcTokensBought.feeAmount + Σ BcTokensSold.feeAmount",
   },
 };
 
@@ -82,7 +129,7 @@ export function pethLedgerSumProv(what: LedgerSum, scannedTo: string | null, unc
     summary: s.summary + note,
     contract: curve,
     formula: s.formula,
-    via: `${VIA} · the stored ledger${scannedTo ? ` through block ${scannedTo}` : ""}`,
+    via: pethSumVia(what === "curveFees" ? "fees" : what),
     source: blockOf(scannedTo),
   };
 }
@@ -167,7 +214,6 @@ export function pethCdpPlaceProv(market: "usdp" | "goldp", cdpId: string, block:
     pclass: "emitted",
     verify: { kind: "recompute", text: "To check: open the transaction and read CDPUpdated's _newColl." },
     summary: `${m.stable.symbol} CDP #${cdpId}'s collateral — the pETH collateral recorded at its last touch. Reward pETH and PSM shares built up since land at its next touch.`,
-    formula: "newColl (the CDP's last CDPUpdated)",
     contract: { name: `Polaris ${m.stable.symbol} CdpManager`, address: m.cdpManager },
     via: CDP_VIA,
     source: { block, txHash: tx },
@@ -181,7 +227,6 @@ export function pethSpPlaceProv(market: "usdp" | "goldp", tokenId: string, block
     pclass: "emitted",
     verify: { kind: "recompute", text: "To check: open the transaction and read DepositUpdated's _stashedBcTokens." },
     summary: `${m.stable.symbol} deposit #${tokenId}'s pETH — the pETH gains it held unclaimed at its last touch. pETH paid in since is not counted.`,
-    formula: "stashed pETH (the deposit's last DepositUpdated)",
     contract: { name: `Polaris ${m.stable.symbol} StabilityPool`, address: m.stabilityPool },
     via: SP_VIA,
     source: { block, txHash: tx },
@@ -195,7 +240,7 @@ export function pethLoanPlaceProv(loanId: string): Provenance {
     verify: { kind: "recompute", text: "To check: add the collateral changes on the loan's page." },
     summary: `Loan #${loanId}'s fpETH collateral — the fpETH it opened with plus every adjustment since.`,
     contract: { name: "Polaris ReserveLoansManager", address: POLARIS_CORE.reserveLoansManager },
-    formula: "LoanOpened fpCollateral + Σ LoanAdjusted collChange",
+    formula: "LoanOpened.fpCollateral + Σ LoanAdjusted.collChange",
     via: LOAN_VIA,
   };
 }
@@ -214,7 +259,7 @@ export function pethCdpTotalProv(stored: boolean, block?: string | null): Proven
     summary:
       "CDP collateral — the sum of each CDP's collateral at its last touch, for the CDPs this address holds." +
       storedTail(stored),
-    formula: "Σ newColl (last CDPUpdated of each CDP held)",
+    formula: "Σ _newColl (last CDPUpdated of each CDP held)",
     via: CDP_VIA,
     ...atBlock(block),
   };
@@ -228,7 +273,7 @@ export function pethSpTotalProv(stored: boolean, block?: string | null): Provena
     summary:
       "Earn Pool pETH — the sum of the pETH gains each deposit this address holds left unclaimed at its last touch. pETH paid in since is not counted." +
       storedTail(stored),
-    formula: "Σ stashed pETH (last DepositUpdated of each deposit held)",
+    formula: "Σ _stashedBcTokens (last DepositUpdated of each deposit held)",
     via: SP_VIA,
     ...atBlock(block),
   };
@@ -242,7 +287,7 @@ export function pethLoanTotalProv(stored: boolean, block?: string | null): Prove
     summary:
       "Floor Loan collateral — the sum of the fpETH collateral of each open loan this address holds." +
       storedTail(stored),
-    formula: "Σ (LoanOpened fpCollateral + Σ LoanAdjusted collChange)",
+    formula: "Σ (LoanOpened.fpCollateral + Σ LoanAdjusted.collChange)",
     via: LOAN_VIA,
     ...atBlock(block),
   };
@@ -278,8 +323,14 @@ export function pethLpProv(venue: PolarisVenueKey, block: string | null): Proven
 
 // ── A row ─────────────────────────────────────────────────────────────────
 
+/** A line read from the zap router's MultiSwap: what the address paid in
+ *  (amountIn) or was paid out (amountOut). */
+const zapLineVia = (line: PethLedgerLine): string =>
+  `${VIA} · MultiSwap · ${line.direction === "out" ? "amountIn" : "amountOut"}`;
+
 /** A line of a row: the Transfer log it was read from, or for a zap's leg in
- *  a token the lane stores no transfer of, the MultiSwap. */
+ *  a token the lane stores no transfer of, the MultiSwap. A line with no log
+ *  index from anything but the zap router reads as a Transfer with no index. */
 export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: string): Provenance {
   if (line.rule === "liquidated") return pethLiquidationProv(row, line);
   if (pethIsZapLeg(line))
@@ -292,16 +343,16 @@ export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: s
           ? `the ${symbol} this address paid the zap router.`
           : `the ${symbol} the zap router paid this address.`
       }`,
-      via: `${VIA} · polaris_zap_swap`,
+      via: zapLineVia(line),
       source: { block: row.block_number, txHash: row.tx_hash },
     };
-  if (line.log_index == null)
+  if (line.log_index == null && (line.source === "multiswap" || line.counterparty_role === "zap_router"))
     return {
       kind: "chain",
       pclass: "emitted",
       verify: { kind: "recompute", text: "To check: open the transaction and read the zap router's MultiSwap." },
       summary: `${pethKindLabel(line.rule)} — the ${symbol} the zap router swapped for this address.`,
-      via: `${VIA} · polaris_zap_swap`,
+      via: zapLineVia(line),
       source: { block: row.block_number, txHash: row.tx_hash },
     };
   return {
@@ -309,7 +360,7 @@ export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: s
     pclass: "emitted",
     verify: { kind: "recompute", text: "To check: open the transaction and read the transfer." },
     summary: `${pethKindLabel(line.rule)} — ${symbol} ${line.direction === "in" ? "to this address from" : "from this address to"} ${NAMED[line.counterparty] ?? line.counterparty_role ?? line.counterparty}.`,
-    via: `${VIA} · polaris_token_transfer${line.log_index != null ? ` log ${line.log_index}` : ""}`,
+    via: `${VIA} · Transfer${line.log_index != null ? ` log #${line.log_index}` : ""} · value`,
     source: { block: row.block_number, txHash: row.tx_hash },
   };
 }
@@ -322,10 +373,58 @@ export function pethLiquidationProv(row: PethLedgerRow, line: PethLedgerLine): P
     pclass: "emitted",
     verify: { kind: "recompute", text: "To check: open the transaction and read the Liquidation event for the CDP." },
     summary: "CDP liquidated — the pETH collateral the liquidation took.",
-    formula: "collLiquidated (Liquidation)",
-    via: `${VIA} · polaris_liquidation${line.log_index != null ? ` log ${line.log_index}` : ""}`,
+    via: `${VIA} · Liquidation${line.log_index != null ? ` log #${line.log_index}` : ""} · _collLiquidated`,
     source: { block: row.block_number, txHash: row.tx_hash },
   };
+}
+
+const ETH_LIKE = new Set([
+  POLARIS_WETH.address,
+  "0x0000000000000000000000000000000000000000",
+  "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+]);
+const PETH_SIDE = new Set([PETH.address, FPETH.address]);
+const ethLike = (t: string) => ETH_LIKE.has(t.toLowerCase());
+const pethSide = (t: string) => PETH_SIDE.has(t.toLowerCase());
+
+/** The logs a row's ETH in, ETH out or curve fee adds, as the server sums
+ *  them (rails-server services/polaris-peth-ledger.ts, classifyTx): the
+ *  address's curve trade (its curve_buy or curve_sell line), its fpETH buy or
+ *  redemption (fp_buy, fp_redeem) and its zap when the zap trades ETH or WETH
+ *  for pETH or fpETH. The row does not say which side the zap router's curve
+ *  trades took, so a zap row's fee names both logs. */
+function rowEthVia(row: PethLedgerRow, what: "ethIn" | "ethOut" | "fee"): string {
+  const rules = new Set(row.lines.map((l) => l.rule));
+  const z = row.zap;
+  // A leg without counts_eth (an older server) is judged as on the older shape.
+  const ethLegs = row.lines.filter((l) => l.effect === "eth_leg" && typeof l.counts_eth === "boolean");
+  const zapCounts = (dir: "in" | "out") =>
+    ethLegs.length > 0
+      ? ethLegs.some((l) => l.counts_eth && l.direction === (dir === "in" ? "out" : "in"))
+      : z != null &&
+        (dir === "in" ? ethLike(z.token_in) && pethSide(z.token_out) : pethSide(z.token_in) && ethLike(z.token_out));
+  const sold = rules.has("curve_sell") || rules.has("curve_sell_fee");
+  if (what === "fee") {
+    if (z != null && (pethSide(z.token_in) || pethSide(z.token_out))) return pethSumVia("fees");
+    const xs: Origin[] = [
+      ...(rules.has("curve_buy") ? [["BcTokensBought", "feeAmount"] as Origin] : []),
+      ...(sold ? [["BcTokensSold", "feeAmount"] as Origin] : []),
+    ];
+    return xs.length ? `${VIA} · ${originsOf(xs)}` : pethSumVia("fees");
+  }
+  const xs: Origin[] =
+    what === "ethIn"
+      ? [
+          ...(rules.has("curve_buy") ? [["BcTokensBought", "reserveIn"] as Origin] : []),
+          ...(zapCounts("in") ? [["MultiSwap", "amountIn"] as Origin] : []),
+          ...(rules.has("fp_buy") ? [["BuyFpToken", "reserveAmount"] as Origin] : []),
+        ]
+      : [
+          ...(sold ? [["BcTokensSold", "reserveOut"] as Origin] : []),
+          ...(zapCounts("out") ? [["MultiSwap", "amountOut"] as Origin] : []),
+          ...(rules.has("fp_redeem") ? [["Redeem", "reserveAmount"] as Origin] : []),
+        ];
+  return xs.length ? `${VIA} · ${originsOf(xs)}` : pethSumVia(what);
 }
 
 /** The row's ETH in, ETH out or curve fee, from its trade logs. */
@@ -349,13 +448,22 @@ export function pethRowEthProv(row: PethLedgerRow, what: "ethIn" | "ethOut" | "f
     },
     summary,
     contract: curve,
-    via: `${VIA} · polaris_curve_trade, polaris_zap_swap, polaris_splitter_op`,
+    via: rowEthVia(row, what),
     source: { block: row.block_number, txHash: row.tx_hash },
   };
 }
 
+/** The fields each of the server's price sources divides
+ *  (classifyTx's eventPriceSource). */
+const PRICE_ORIGIN: Record<string, string> = {
+  BcTokensBought: "BcTokensBought · reserveIn, bcTokenOut and feeAmount",
+  BcTokensSold: "BcTokensSold · reserveOut, bcTokenIn and feeAmount",
+  MultiSwap: "MultiSwap · amountIn and amountOut",
+};
+
 /** The row's price: its trade's reserve over its pETH. */
 export function pethRowPriceProv(row: PethLedgerRow): Provenance {
+  const priceOrigin = PRICE_ORIGIN[(row.event_price_source ?? "").split(":")[0]];
   return {
     kind: "chain-derived",
     pclass: "emitted",
@@ -363,7 +471,7 @@ export function pethRowPriceProv(row: PethLedgerRow): Provenance {
     summary: "Price on this row — the ETH per pETH the trade's log states.",
     contract: curve,
     formula: row.event_price_source ?? undefined,
-    via: VIA,
+    ...(priceOrigin ? { via: `${VIA} · ${priceOrigin}` } : {}),
     source: { block: row.block_number, txHash: row.tx_hash },
   };
 }
@@ -394,9 +502,13 @@ export function pethRowValuationProv(row: PethLedgerRow, leg: "eth" | "spot" | "
         ? { name: "Polaris USDp PriceFeed", address: m.priceFeed }
         : { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
       formula: usdp
-        ? "USDp paid ÷ previewReservePriceInDebt() (ETH in USDp)"
-        : "GOLDp paid × XAU/USD ÷ ETH/USD (previewExternalPrice())",
-      via: `${VIA} · polaris_oracle_at_block`,
+        ? "(Minted.stablesOut + Minted.feeAmount) × 10¹⁸ ÷ previewReservePriceInDebt()"
+        : "(Minted.stablesOut + Minted.feeAmount) × XAU/USD previewExternalPrice() ÷ ETH/USD previewExternalPrice()",
+      via: `${VIA} · Minted.stablesOut, Minted.feeAmount${
+        usdp
+          ? " and previewReservePriceInDebt()"
+          : ", XAU/USD previewExternalPrice() and ETH/USD previewExternalPrice()"
+      } @ block ${row.block_number}`,
       source: { block: row.block_number, txHash: row.tx_hash },
     };
   }
@@ -412,8 +524,8 @@ export function pethRowValuationProv(row: PethLedgerRow, leg: "eth" | "spot" | "
     verify: curveAsk,
     summary: what,
     contract: curve,
-    formula: `pETH × ${leg === "spot" ? "currentPrice()" : "floorPrice()"} ÷ 10¹⁸`,
-    via: `${VIA} · polaris_oracle_at_block`,
+    formula: `Transfer.value × ${leg === "spot" ? "currentPrice()" : "floorPrice()"} ÷ 10¹⁸`,
+    via: `${VIA} · Transfer.value and ${leg === "spot" ? "currentPrice()" : "floorPrice()"} @ block ${row.block_number}`,
     source: { block: row.block_number, txHash: row.tx_hash },
   };
 }

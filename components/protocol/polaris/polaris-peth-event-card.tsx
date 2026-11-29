@@ -304,7 +304,6 @@ export function PolarisPethEventCard({
         kind: "chain",
         pclass: "emitted",
         summary: "Block — the block this transaction landed in.",
-        via: "GET /api/polaris/peth/<address>",
         source: { block: row.block_number, txHash: row.tx_hash },
       },
       chainId: SEPOLIA_CHAIN_ID,
