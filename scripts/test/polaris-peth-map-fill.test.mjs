@@ -150,13 +150,18 @@ test("CDPs and a loan: the zaps, the curve fees, the CDP and loan arrows, and th
   assert.equal(f.subject.asOf.block, "12229142");
 });
 
-test("zaps, pools and svpETH: only pETH and fpETH zaps carry ETH, and no zap to another token draws", () => {
+test("zaps, pools and svpETH: the ETH arrow carries ETH in and the vpETH zap's ETH, and no zap to another token draws", () => {
   const d = fx("map-c513");
   const f = buildPethMapFill(d, CTX);
-  // ETH in counts only pETH and fpETH trades: the vpETH, USDp, GOLDp and
-  // POLAR zaps put no ETH on the arrow.
-  assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: d.figures.eth_in.raw });
-  assert.equal(rowsOn(f, PM.eth, PM.zap), 2);
+  // ETH in counts only pETH and fpETH trades; the vpETH zap's 10 WETH is on
+  // the arrow too (Miles, 29 Nov 2026), outside ETH in; the USDp, GOLDp and
+  // POLAR zaps put no ETH on it.
+  assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: add(d.figures.eth_in.raw, "10000000000000000000") });
+  assert.equal(rowsOn(f, PM.eth, PM.zap), 3);
+  assert.match(
+    f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary,
+    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+  );
   // The older shape still lists the zaps between WETH and USDp, GOLDp or
   // POLAR; with the other tokens' box gone (ui-jobs 881) they draw no arrow.
   const others = d.rows.filter((r) => r.zap && [r.zap.token_in, r.zap.token_out].some((t) => CTX.others[t]));
@@ -646,7 +651,7 @@ const SPANS = {
     "holder->polaris:loan": ["11:30:12", "0x259e83f4", "11:30:12", "0x259e83f4"],
   },
   "map-c513": {
-    "polaris:eth->polaris:zap": ["04:09:00", "0x37b5fcbb", "04:18:48", "0x9184b990"],
+    "polaris:eth->polaris:zap": ["04:09:00", "0x37b5fcbb", "04:20:12", "0x27f53feb"],
     "polaris:zap->polaris:curve": ["04:09:00", "0x37b5fcbb", "04:18:48", "0x9184b990"],
     "polaris:curve->polaris:fee": ["04:09:00", "0x37b5fcbb", "04:18:48", "0x9184b990"],
     "holder->polaris:zap": ["04:34:48", "0xeb31cded", "04:34:48", "0xeb31cded"],
@@ -712,26 +717,35 @@ const legs881 = () => fx("legs-881").rows;
 const ETH_ZAP = pmEdge(PM.eth, PM.zap);
 const ZAP_ETH = pmEdge(PM.zap, PM.eth);
 
-test("shape 2: the ETH → zap arrow is the ledger's ETH in, summed and row by row", () => {
+test("shape 2: the ETH → zap arrow is the ledger's ETH in and the uncounted legs, summed and row by row", () => {
+  const uncounted = (r) =>
+    add(
+      "0",
+      ...r.lines
+        .filter((l) => l.effect === "eth_leg" && l.counts_eth === false && l.direction === "out")
+        .map((l) => l.amount_raw),
+    );
   for (const name of ["map-38d7", "map-c513"]) {
     const d = S2(name);
     assert.equal(d.shape, 2);
     const f = buildPethMapFill(d, CTX);
-    // The answer's ETH in, the rows' ETH in, and the arrow.
+    // The answer's ETH in, the rows' ETH in, and the arrow: ETH in and the
+    // uncounted legs, each once (Miles, 29 Nov 2026).
     const rowsIn = add(...d.rows.map((r) => r.eth_in_raw));
     assert.equal(rowsIn, d.figures.eth_in.raw, name);
-    assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: d.figures.eth_in.raw }, name);
+    assert.deepEqual(sums(f, PM.eth, PM.zap), { WETH: add(d.figures.eth_in.raw, ...d.rows.map(uncounted)) }, name);
     assert.equal(f.edges[ZAP_ETH], undefined, name);
-    // Each row alone: its arrow is its ETH in, though it carries an ETH leg
-    // where its ETH in is 0 (the WETH zap into vpETH).
+    // Each row alone: its arrow is its ETH in and its uncounted legs (the
+    // WETH zap into vpETH: ETH in 0, a 10 WETH leg).
     for (const r of d.rows) {
       const one = buildPethMapFill({ ...d, rows: [r], total_rows: 1 }, CTX);
-      assert.equal(sums(one, PM.eth, PM.zap)?.WETH ?? "0", r.eth_in_raw, `${name} ${r.tx_hash}`);
+      assert.equal(sums(one, PM.eth, PM.zap)?.WETH ?? "0", add(r.eth_in_raw, uncounted(r)), `${name} ${r.tx_hash}`);
     }
   }
   const vp = S2("map-c513").rows.find((r) => r.tx_hash.startsWith("0x27f53feb"));
   assert.ok(vp.lines.some((l) => l.effect === "eth_leg") && vp.eth_in_raw === "0");
-  assert.equal(rowsOn(buildPethMapFill(S2("map-c513"), CTX), PM.eth, PM.zap), 2);
+  assert.equal(uncounted(vp), "10000000000000000000");
+  assert.equal(rowsOn(buildPethMapFill(S2("map-c513"), CTX), PM.eth, PM.zap), 3);
 });
 
 test("shape 2: the fixtures' ETH legs carry counts_eth as rails-server a7411a50 marks them", () => {
@@ -750,14 +764,20 @@ test("shape 2: the fixtures' ETH legs carry counts_eth as rails-server a7411a50 
   }
   assert.deepEqual(seen, want);
   // The marked fixtures and the same answers with the marks taken off draw
-  // the ETH arrow alike: a counted leg is the row's ETH in.
-  for (const name of ["map-38d7", "map-c513"]) {
+  // the counted ETH alike: a counted leg is the row's ETH in. Only a leg
+  // marked false draws outside it (c513's 10 WETH vpETH zap); unmarked, that
+  // leg draws nothing.
+  for (const [name, outside] of [
+    ["map-38d7", "0"],
+    ["map-c513", "10000000000000000000"],
+  ]) {
     const d = S2(name);
     const bare = {
       ...d,
       rows: d.rows.map((r) => ({ ...r, lines: r.lines.map(({ counts_eth, ...l }) => l) })),
     };
-    assert.deepEqual(sums(buildPethMapFill(d, CTX), PM.eth, PM.zap), sums(buildPethMapFill(bare, CTX), PM.eth, PM.zap));
+    const marked = sums(buildPethMapFill(d, CTX), PM.eth, PM.zap).WETH;
+    assert.equal(marked, add(sums(buildPethMapFill(bare, CTX), PM.eth, PM.zap).WETH, outside), name);
   }
 });
 
@@ -925,16 +945,25 @@ test("shape 2: the ETH → zap arrow counts the legs the server marks counts_eth
       { ...leg, amount_raw: "10000000000000000000", ...(marked ? { counts_eth: false } : {}) },
     ],
   });
-  const arrow = (row) => sums(buildPethMapFill({ ...d, rows: [row], total_rows: 1 }, CTX), PM.eth, PM.zap);
-  assert.deepEqual(arrow(mixed(true)), { WETH: buy.eth_in_raw });
+  const fill = (row) => buildPethMapFill({ ...d, rows: [row], total_rows: 1 }, CTX);
+  const arrow = (row) => sums(fill(row), PM.eth, PM.zap);
+  // Marked: the counted 50 and the uncounted 10 both draw (Miles, 29 Nov
+  // 2026), and the receipt says the arrow holds ETH outside ETH in.
+  assert.deepEqual(arrow(mixed(true)), { WETH: "60000000000000000000" });
   assert.equal(buy.eth_in_raw, "50000000000000000000");
+  assert.match(
+    fill(mixed(true)).edges[ETH_ZAP].receipt.summary,
+    /zaps that ETH in does not count, such as zaps into vpETH or svpETH\.$/,
+  );
   // A server that marks no leg: every leg of a row trading pETH, the 60 WETH
-  // of the fill header's edge case.
+  // of the fill header's edge case, all counted.
   assert.deepEqual(arrow(mixed(false)), { WETH: "60000000000000000000" });
-  // A leg marked false alone draws no ETH arrow, and lends its row no ETH figures.
+  assert.doesNotMatch(fill(mixed(false)).edges[ETH_ZAP].receipt.summary, /does not count/);
+  // A leg marked false alone draws on the ETH arrow, and lends its row no ETH figures.
   const vp = d.rows.find((r) => r.tx_hash.startsWith("0x27f53feb"));
   const vpMarked = { ...vp, lines: vp.lines.map((l) => (l.effect === "eth_leg" ? { ...l, counts_eth: false } : l)) };
-  assert.ok(!pethMapRowEdges(vpMarked, CTX, 2).includes(ETH_ZAP));
+  assert.ok(pethMapRowEdges(vpMarked, CTX, 2).includes(ETH_ZAP));
+  assert.equal(vpMarked.eth_in_raw, "0");
 });
 
 test("an older answer's box counts leave out the rows the map does not draw", () => {

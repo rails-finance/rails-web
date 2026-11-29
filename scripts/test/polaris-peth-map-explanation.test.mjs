@@ -323,25 +323,29 @@ test("0x38d7: the drawer's words", () => {
   assert.equal(tab(x, "parts")[0].bullets[2].learnMore, "market");
 });
 
-test("0xc513: all seven steps, in order, and Now's one bullet", () => {
+test("0xc513: all six steps, in order, and Now's one bullet", () => {
   const x = pethMapExplanation(full("map-c513"), XC);
   const g = tab(x, "explanation");
   assert.deepEqual(
     g.map((x) => [x.id, x.heading ?? null, x.bullets.length]),
     [
-      ["did", "Its steps", 4],
+      ["did", "Its steps", 3],
       ["then", null, 3],
       ["now", "Now", 1],
     ],
   );
   assert.ok(!g.some((x) => x.id === "more"), "no more-steps line");
-  assert.equal(bulletCount(g), 8);
+  assert.equal(bulletCount(g), 7);
   const did = g[0].bullets.map((b) => text(b.parts));
-  assert.match(did[0], /^First, from 18 Aug 2026, 04:09 to 04:18, it paid 60 WETH through the zap router/);
+  // The vpETH zap's 10 WETH is on the ETH arrow (Miles, 29 Nov 2026), and the
+  // zap buy names vpETH; the zaps between WETH and USDp, GOLDp or POLAR are
+  // named nowhere (ui-jobs 881).
+  assert.equal(
+    did[0],
+    "First, from 18 Aug 2026, 04:09 to 04:20, it paid 70 WETH through the zap router for pETH, fpETH and vpETH.",
+  );
   assert.match(did[1], /^The bonding curve charged 0\.3637\d+ pETH in fees\.$/);
   assert.match(did[2], /^At 04:10, it received 20\.75\d+ pETH from other addresses\.$/);
-  // The zaps between WETH and USDp, GOLDp or POLAR are told nowhere (ui-jobs 881).
-  assert.equal(did[3], "At 04:20, it bought vpETH through the zap router.");
   assert.deepEqual(
     g[1].bullets.map((b) => text(b.parts)),
     [
@@ -395,8 +399,11 @@ test("no bullet names the zaps to other tokens, on either shape, read in full or
     const t = tab(x, "explanation").flatMap((g) => g.bullets.map((b) => text(b.parts)));
     assert.ok(!t.some((b) => /other tokens|USDp|GOLDp|POLAR/.test(b)), t.join(" | "));
     assert.ok(!tab(x, "explanation").some((g) => g.id === "more"), "no more-steps line");
-    // The vpETH zap is told from its rows, with amounts or without.
-    assert.ok(t.includes("At 04:20, it bought vpETH through the zap router."), t.join(" | "));
+    // The vpETH zap is named in the zap buy, with amounts or without.
+    assert.ok(
+      t.some((b) => /it paid (70 WETH|ETH) through the zap router for pETH, fpETH and vpETH\.$/.test(b)),
+      t.join(" | "),
+    );
   }
 });
 
@@ -405,7 +412,12 @@ test("a partial read tells the vpETH zap, on both shapes", () => {
     assert.ok(fill.counted.rows < fill.counted.total);
     assert.deepEqual(fill.edges[pmEdge(PM.zap, MAP_HOLDER)].amounts, []);
     const t = story(pethMapExplanation(fill, XC));
-    assert.ok(t.includes("At 04:20, it bought vpETH through the zap router."), t.join(" | "));
+    assert.ok(
+      t.includes(
+        "First, from 18 Aug 2026, 04:09 to 04:20, it paid ETH through the zap router for pETH, fpETH and vpETH.",
+      ),
+      t.join(" | "),
+    );
   }
 });
 
@@ -415,11 +427,10 @@ test("0xc513 in shape 2: the drawer tells the same story as the older shape", ()
   assert.deepEqual(words(full2("map-c513")), words(full("map-c513")));
   assert.deepEqual(words(full2("map-38d7")), words(full("map-38d7")));
   const did = words(full2("map-c513"))[0];
-  assert.match(
+  assert.equal(
     did[0],
-    /^First, from 18 Aug 2026, 04:09 to 04:18, it paid 60 WETH through the zap router for pETH and fpETH\.$/,
+    "First, from 18 Aug 2026, 04:09 to 04:20, it paid 70 WETH through the zap router for pETH, fpETH and vpETH.",
   );
-  assert.equal(did[3], "At 04:20, it bought vpETH through the zap router.");
 });
 
 /** A fill with ten steps, one a minute, each on its own arrow; `now` names
@@ -855,12 +866,15 @@ test("a zap → holder row with no vpETH (a USDp → pETH zap) is no vpETH step,
       const t = story(pethMapExplanation(buildPethMapFill({ ...d, total_rows: total }, CTX), XC));
       assert.ok(!t.some((b) => /vpETH through the zap/.test(b)), `${name} ${total}: ${t.join(" | ")}`);
     }
-    // With it, the vpETH zap is told at its own time, full and partial.
+    // With it, the vpETH zap is named in the zap buy, full and partial.
     const e = fx(name);
     e.rows = [...e.rows, row(shape)];
     for (const total of [e.rows.length, e.rows.length + 495]) {
       const t = story(pethMapExplanation(buildPethMapFill({ ...e, total_rows: total }, CTX), XC));
-      assert.ok(t.includes("At 04:20, it bought vpETH through the zap router."), `${name} ${total}: ${t.join(" | ")}`);
+      assert.ok(
+        t.some((b) => /through the zap router for pETH, fpETH and vpETH\.$/.test(b)),
+        `${name} ${total}: ${t.join(" | ")}`,
+      );
     }
   }
 });
