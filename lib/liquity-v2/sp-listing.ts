@@ -17,7 +17,7 @@ import type { BaseListFilters, SerializableDimension } from "@/lib/shared/list-f
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { resolveEnsQuery } from "@/lib/shared/ens-owner-search";
 import { setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
-import { parseTroveSearch } from "./search";
+import { namesNoHolder, parseTroveSearch } from "./search";
 import { defaultStatusChoice, statusChoice, statusParam } from "./sp-visibility";
 import { SP_BRANCHES } from "./sp-routes";
 import { LIQUITY_V2_SP, spPool, type SpDeployment } from "./sp-deployment";
@@ -103,9 +103,11 @@ interface Hop {
 /** The depositor the search names, as an address: an ENS name resolves first,
  *  through this deployment's resolver with a server render's hop headers
  *  (lib/shared/ens-owner-search.ts `resolveEnsQuery`; ui-jobs 906). `null` is a
- *  name that resolves to nothing, or one too short to be a name, and the page
+ *  name that resolves to nothing, or one too short to be a name (a bare ".eth"
+ *  among them), and the page
  *  is empty; a lookup that did not answer rejects with EnsLookupFailed. */
 async function depositorOf(q: string, hop: Hop): Promise<string | undefined | null> {
+  if (namesNoHolder(q)) return null;
   const resolved = await resolveEnsQuery({ q }, hop.baseUrl, hop.signal, hop.headers);
   if (!resolved) return null;
   const { ownerAddress, ownerEns } = parseTroveSearch(resolved.q);

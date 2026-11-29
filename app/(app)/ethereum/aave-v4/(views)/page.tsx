@@ -15,13 +15,16 @@
 import { AaveV4Listing } from "./aave-v4-listing";
 import { fetchAaveV4SpokePositionsServer } from "@/lib/api/fetch-aave-v4-spoke-positions-server";
 import type { AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
-import {
-  aaveV4ListDimensions,
-  aaveV4FiltersToFetchParams,
-  AAVE_V4_LIST_DEFAULTS,
-} from "@/lib/aave-v4/list-filter-dimensions";
+import { aaveV4ListDimensions, AAVE_V4_LIST_DEFAULTS } from "@/lib/aave-v4/list-filter-dimensions";
+import { aaveV4SearchParams } from "@/lib/aave-v4/list-fetch";
 import { listKey } from "@/lib/shared/list-filter";
-import { toURLSearchParams, ssrDecode, type RawSearchParams } from "@/lib/shared/listing-ssr";
+import {
+  toURLSearchParams,
+  ssrDecode,
+  ssrHop,
+  SSR_FETCH_TIMEOUT_MS,
+  type RawSearchParams,
+} from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
 export const dynamic = "force-dynamic";
@@ -44,12 +47,19 @@ async function AaveV4LandingPage({ searchParams }: { searchParams: Promise<RawSe
 
   // Best-effort SSR fetch. On failure, hand the client an empty page + a key that
   // can't match so it falls back to its own client fetch (the page still works,
-  // just without the first-paint win for this request).
+  // just without the first-paint win for this request). An ENS search resolves
+  // through the render's hop first; a lookup that did not answer lands here
+  // too, and the browser's fetch then draws the lookup's failure line.
   let initialItems: AaveV4SpokePositionRow[] = [];
   let initialTotal = 0;
   let initialKey = "__ssr_unavailable__";
   try {
-    const res = await fetchAaveV4SpokePositionsServer(aaveV4FiltersToFetchParams(filters, page));
+    const hop = await ssrHop();
+    const params = await aaveV4SearchParams(filters, page, {
+      ...hop,
+      signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
+    });
+    const res = params ? await fetchAaveV4SpokePositionsServer(params) : { rows: [], total: 0 };
     initialItems = res.rows;
     initialTotal = res.total;
     initialKey = listKey(dims, filters, AAVE_V4_LIST_DEFAULTS, page);

@@ -13,12 +13,8 @@
 // before this renders (proxy.ts, ui-jobs 738).
 
 import { LiquityV2Listing } from "./liquity-v2-listing";
-import { fetchTroves } from "@/lib/api/fetch-troves";
-import {
-  liquityV2ListDimensions,
-  liquityV2FiltersToFetchParams,
-  LIQUITY_V2_LIST_DEFAULTS,
-} from "@/lib/liquity-v2/list-filter-dimensions";
+import { fetchLiquityV2Page } from "@/lib/liquity-v2/list-fetch";
+import { liquityV2ListDimensions, LIQUITY_V2_LIST_DEFAULTS } from "@/lib/liquity-v2/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -45,11 +41,7 @@ async function LiquityV2ListingPage({ searchParams }: { searchParams: Promise<Ra
     filters,
     page,
     label: "Liquity V2",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchTroves({ ...liquityV2FiltersToFetchParams(filters, page), baseUrl, signal, headers }).then((r) => ({
-        data: r.data,
-        total: r.pagination.total,
-      })),
+    fetchPage: (baseUrl, signal, headers) => fetchLiquityV2Page(filters, page, baseUrl, signal, headers),
   });
 
   return <LiquityV2Listing {...initial} initialSearch={sp.toString()} />;

@@ -6,13 +6,16 @@
 import { AaveV4BaseListing } from "./aave-v4-base-listing";
 import { fetchAaveV4SpokePositionsServer } from "@/lib/api/fetch-aave-v4-spoke-positions-server";
 import type { AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
-import {
-  aaveV4BaseListDimensions,
-  aaveV4BaseFiltersToFetchParams,
-  AAVE_V4_BASE_LIST_DEFAULTS,
-} from "@/lib/aave-v4-base/list-filter-dimensions";
+import { aaveV4BaseListDimensions, AAVE_V4_BASE_LIST_DEFAULTS } from "@/lib/aave-v4-base/list-filter-dimensions";
+import { aaveV4BaseSearchParams } from "@/lib/aave-v4-base/list-fetch";
 import { listKey } from "@/lib/shared/list-filter";
-import { toURLSearchParams, ssrDecode, type RawSearchParams } from "@/lib/shared/listing-ssr";
+import {
+  toURLSearchParams,
+  ssrDecode,
+  ssrHop,
+  SSR_FETCH_TIMEOUT_MS,
+  type RawSearchParams,
+} from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
 export const dynamic = "force-dynamic";
@@ -35,7 +38,13 @@ async function AaveV4BaseListingPage({ searchParams }: { searchParams: Promise<R
   let initialTotal = 0;
   let initialKey = "__ssr_unavailable__";
   try {
-    const res = await fetchAaveV4SpokePositionsServer(aaveV4BaseFiltersToFetchParams(filters, page));
+    // An ENS search resolves through the render's hop first (ui-jobs 906).
+    const hop = await ssrHop();
+    const params = await aaveV4BaseSearchParams(filters, page, {
+      ...hop,
+      signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
+    });
+    const res = params ? await fetchAaveV4SpokePositionsServer(params) : { rows: [], total: 0 };
     initialItems = res.rows;
     initialTotal = res.total;
     initialKey = listKey(dims, filters, AAVE_V4_BASE_LIST_DEFAULTS, page);
