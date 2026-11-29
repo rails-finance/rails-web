@@ -58,13 +58,21 @@ export interface OpReserveFigures {
   debtInterest: OpInterest | null;
   frozen: boolean;
   paused: boolean;
+  /** Configuration bit 56: an inactive reserve cannot be liquidated. */
+  active: boolean;
+  /** Configuration bits 32-47: 10000 plus the liquidation bonus in bps; 0 on
+   *  a reserve that is no collateral. */
+  liquidationBonusBps: number;
+  /** The wallet's E-Mode category counts this reserve as collateral. */
+  inEmode: boolean;
 }
 
 export interface OpPositionFigures {
   wallet: string;
   healthFactor: number | null;
   roomToBorrowUsd: number;
-  emode: { id: number; label: string } | null;
+  /** `liquidationBonusBps`: the category's, null where unread. */
+  emode: { id: number; label: string; liquidationBonusBps: number | null } | null;
   reserves: OpReserveFigures[];
   supplied: OpReserveFigures[];
   borrowed: OpReserveFigures[];
@@ -122,6 +130,9 @@ export function opPosition(r: OpPositionRead): OpPositionFigures {
       debtInterest: debt > 0 ? interestOf("debt", x, price) : null,
       frozen: bit(conf, 57),
       paused: bit(conf, 60),
+      active: bit(conf, 56),
+      liquidationBonusBps: Number((conf >> BigInt(32)) & BigInt(0xffff)),
+      inEmode,
     };
   });
   const supplied = reserves.filter((x) => x.supplied > 0);
@@ -132,7 +143,13 @@ export function opPosition(r: OpPositionRead): OpPositionFigures {
     wallet: r.wallet,
     healthFactor: borrowed.length === 0 || !Number.isFinite(hf) || hf > HF_NONE ? null : hf,
     roomToBorrowUsd: Number(r.account.availableBorrowsBase) / 1e8,
-    emode: r.emode ? { id: r.emode.id, label: r.emode.label ?? `E-Mode ${r.emode.id}` } : null,
+    emode: r.emode
+      ? {
+          id: r.emode.id,
+          label: r.emode.label ?? `E-Mode ${r.emode.id}`,
+          liquidationBonusBps: r.emode.liquidationBonusBps ?? null,
+        }
+      : null,
     reserves,
     supplied,
     borrowed,

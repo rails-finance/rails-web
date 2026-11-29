@@ -121,6 +121,16 @@ export async function serverAaveV3Position(
   return { stored: false, answer: await nameAaveV3Answer(raw, chainId) };
 }
 
+/** A reserve's liquidation terms as the head read carries them (ui-jobs 908);
+ *  none where the answer leaves them out, so the pane says they are unread. */
+function liquidationTermsOf(r: Raw): { liquidationBonusBps?: number; active?: boolean; paused?: boolean } {
+  return {
+    ...(typeof r.liquidationBonusBps === "number" ? { liquidationBonusBps: r.liquidationBonusBps } : {}),
+    ...(typeof r.active === "boolean" ? { active: r.active } : {}),
+    ...(typeof r.paused === "boolean" ? { paused: r.paused } : {}),
+  };
+}
+
 /** The route's Aave V3 answer with the web's names, in the chain reader's shape. */
 export async function nameAaveV3Answer(raw: Raw, chainId: ChainId): Promise<AaveV3PositionChainResponse> {
   const reserves = raw.reserves as Raw[];
@@ -154,6 +164,7 @@ export async function nameAaveV3Answer(raw: Raw, chainId: ChainId): Promise<Aave
       reserveFactor: r.reserveFactor as number,
       utilization: r.utilization as number,
       emodeCollateral: r.emodeCollateral as boolean,
+      ...liquidationTermsOf(r),
       ...(r.ltZero ? { ltZero: true as const } : {}),
     };
   });
@@ -210,6 +221,7 @@ export async function nameSparkAnswer(raw: Raw): Promise<SparkPositionChainRespo
       borrowApr: r.borrowApr as number,
       reserveFactor: r.reserveFactor as number,
       utilization: r.utilization as number,
+      ...liquidationTermsOf(r),
     };
   });
   return {

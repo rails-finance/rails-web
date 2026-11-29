@@ -440,6 +440,41 @@ position_words:
     About {capacity} more could be borrowed at current prices.
   emode: |-
     The {emode} E-Mode category sets a {emode_lt} liquidation threshold for {emode_assets}.
+  # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these.
+  next_anyone_close_factor: |-
+    Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a bonus.
+  next_anyone_close_factor_figure: |-
+    Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a {bonus} bonus.
+  next_anyone_close_factor_range: |-
+    Anyone can now repay up to half the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.
+  next_anyone_all: |-
+    Anyone can now repay all of the debt, taking collateral worth the repayment plus a bonus.
+  next_anyone_all_figure: |-
+    Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus} bonus.
+  next_anyone_all_range: |-
+    Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.
+  close_small: |-
+    With under $2,000 of collateral or debt in a reserve, all of that debt can be repaid at once.
+  pause_off: |-
+    None of these reserves is paused.
+  pause_off_grace: |-
+    None of these reserves is paused, though Rails does not read whether a liquidation grace period is running.
+  pause_unread: |-
+    Rails does not read whether these reserves are paused.
+  pause_unread_grace: |-
+    Rails does not read whether these reserves are paused or in a liquidation grace period.
+  pause_on_one: |-
+    The {paused_syms} reserve is paused, which stops any liquidation that uses it.
+  pause_on_some: |-
+    The {paused_syms} reserves are paused, which stops any liquidation that uses them.
+  inactive_one: |-
+    The {paused_syms} reserve is inactive, which stops any liquidation that uses it.
+  inactive_some: |-
+    The {paused_syms} reserves are inactive, which stops any liquidation that uses them.
+  stopped_some: |-
+    The {paused_syms} reserves are paused or inactive, which stops any liquidation that uses them.
+  grace_unread: |-
+    Rails does not read whether a liquidation grace period is running.
   rate: |-
     The debt accrues at a {rate} borrow rate.
   rate_avg: |-
@@ -1774,7 +1809,7 @@ L5:
       - bold: |-
           How much one call takes
         text: |-
-          up to half the debt, or all of the debt asset at a health factor of 0.95 or below or under $2,000.
+          up to half the debt, or all of it under $2,000 or at health factor 0.95 or below; a partial one leaves $1,000 or more.
         text_seamless: |-
           up to half of the debt asset repaid, or all of it at a health factor of 0.95 or below.
       - bold: |-

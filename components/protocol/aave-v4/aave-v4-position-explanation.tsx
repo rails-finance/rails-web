@@ -148,12 +148,47 @@ function peaksBullet(spoke: AaveSpokeCardInfo, open: boolean): ReactNode | null 
   return null;
 }
 
+/** Past the line on Ethereum (ui-jobs 908, phase B): the position read
+ *  carries each reserve's maximum bonus at the position's own key where the
+ *  at-block or chain read answered (the head route leaves it out), and no
+ *  target health factor or pause flag, so the target goes unnamed and the
+ *  pause is unread. Four bullets a group, the lead counted where it sits
+ *  first in Risk; the bonus steps aside first. */
+function ethereumPastLine(spoke: AaveSpokeCardInfo, bullets: Bullet[]): [string, ReactNode][] {
+  const terms0 = { who: "not_borrower", repay: "to_target", bonus: null, pause: null } as const;
+  const nextKey = `${liquidationNext(terms0).key}_unnamed`;
+  const out: [string, ReactNode][] = [
+    ["next", positionNodes(sayKey(nextKey, ["next_not_borrower_to_target_unnamed"]))],
+  ];
+  const coll = (spoke.heldReserves ?? []).filter((r) => r.collateral);
+  const bps = coll.map((r) => r.maxLiquidationBonusBps);
+  const leadInRisk = !bullets.some((b) => b.group === "holdings");
+  const room = 4 - bullets.filter((b) => b.group === "risk").length - (leadInRisk ? 1 : 0);
+  if (coll.length > 0 && bps.every((b) => b != null && b > 10_000) && room >= 3) {
+    const fr = bps.map((b) => b! / 10_000 - 1);
+    const next = liquidationNext({ ...terms0, bonus: { kind: "range", min: Math.min(...fr), max: Math.max(...fr) } });
+    const range = next.vars.bonus === "";
+    out.push([
+      "bonus",
+      positionNodes(sayKey(range ? "bonus_range" : "bonus_up_to", ["bonus_up_to", "bonus_range"]), {
+        bonus: range ? "" : next.vars.bonus,
+        bonus_min: next.vars.bonus_min,
+        bonus_max: next.vars.bonus_max,
+      }),
+    ]);
+  }
+  const pause = liquidationNext({ ...terms0, pause: { state: "unread" } });
+  if (pause.pauseKey) out.push(["pause", positionNodes(sayKey(pause.pauseKey, ["pause_unread"]))]);
+  return out;
+}
+
 /** A read of the open position: a lead on what it holds and owes, then one
  *  bullet per fact under its heading. Every figure is read from the
  *  AaveSpokeCardInfo the card already computed. */
 function openBullets(
   spoke: AaveSpokeCardInfo,
   baseReserves: AaveV4BaseReserves | null,
+  ethereum = false,
 ): { lead: ReactNode; bullets: Bullet[] } {
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode | null) => {
@@ -330,6 +365,7 @@ function openBullets(
         ),
       );
   }
+  if (ethereum && buf.liquidatable) for (const [k, node] of ethereumPastLine(spoke, bullets)) add("risk", k, node);
   if (spoke.borrowingPowerUsd > 1)
     add("risk", "power", positionNodes("capacity", { capacity: usd(spoke.borrowingPowerUsd) }));
 
@@ -424,7 +460,7 @@ export function AaveV4PositionExplanation({
   // Base only: the reserve notice's read, shared; this pane asks for nothing.
   const deployment = useAaveV4Deployment();
   const baseReserves = useAaveV4BaseReserves(deployment.key === "base" ? deployment.apiRoot : null, { fetch: false });
-  const { lead, bullets } = openBullets(spoke, baseReserves);
+  const { lead, bullets } = openBullets(spoke, baseReserves, deployment.key === "ethereum");
 
   // The position managers that sent events on this spoke: the spoke's `caller`
   // against the owner, reduced over the spoke's history by the page. The

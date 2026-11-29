@@ -706,6 +706,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
                           view={view}
                           externalActivity={externalActivity}
                           lastBorrowRate={lastBorrowRate}
+                          closeRule="v3_0"
                         />
                       )
                     }

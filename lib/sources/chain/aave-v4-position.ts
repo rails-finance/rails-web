@@ -147,6 +147,7 @@ export async function readSpokePositionFromChain(
   // 0 while the reserve's key 1 reads 0%. The factor is read at the
   // position's own key, the one getUserAccountData.avgCollateralFactor uses.
   let factors: bigint[] = [];
+  let bonuses: number[] = [];
   if (touched.length > 0) {
     const positions = (await client.multicall({
       allowFailure: false,
@@ -173,8 +174,9 @@ export async function readSpokePositionFromChain(
             args: [BigInt(t.reserveId), positions[k].dynamicConfigKey],
           }) as const,
       ),
-    })) as { collateralFactor: bigint }[];
+    })) as { collateralFactor: bigint; maxLiquidationBonus: bigint }[];
     factors = cfgs.map((c) => c.collateralFactor);
+    bonuses = cfgs.map((c) => Number(c.maxLiquidationBonus));
   }
 
   return settleSpokePosition(
@@ -183,6 +185,6 @@ export async function readSpokePositionFromChain(
     spoke.name,
     Number(blockNumber),
     account as readonly bigint[],
-    touched.map((t, k) => ({ ...t, collateralFactor: factors[k] })),
+    touched.map((t, k) => ({ ...t, collateralFactor: factors[k], maxLiquidationBonusBps: bonuses[k] })),
   );
 }

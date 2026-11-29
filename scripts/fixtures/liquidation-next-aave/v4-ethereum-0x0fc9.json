@@ -1,0 +1,49 @@
+{
+  "_capture": {
+    "url": "/api/at-block/aave-v4/spoke-position?spoke=0x94e7a5dcbe816e498b89ab752661904e2f56c485&wallet=0x0fc9b8b7a341da6b41638c2f58cd1509bfa0afd3&block=<B>",
+    "at": null,
+    "shaped": true,
+    "note": "Shaped, not captured: the fields and their types as rails-server ab11df92 writes them (api/src/services/aave-v3-position-head.ts, aave-v4-at-block.ts); the figures are illustrative. No capture round ran in phase B, because the bearer token lives only in .env.local. capture.mjs beside this file replaces it with the live answer."
+  },
+  "spoke": "0x94e7a5dcbe816e498b89ab752661904e2f56c485",
+  "wallet": "0x0fc9b8b7a341da6b41638c2f58cd1509bfa0afd3",
+  "block": 23900000,
+  "account": [
+    "0",
+    "800000000000000000",
+    "975000000000000000",
+    "2971790000000000000000000000000000",
+    "2438360000000000000000000000000000",
+    "1",
+    "1"
+  ],
+  "reserveCount": 12,
+  "reserves": [
+    {
+      "id": 0,
+      "underlying": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "hub": "0x0000000000000000000000000000000000000001",
+      "decimals": "18",
+      "supplied": "1350001004040000000",
+      "debt": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "dynamicConfigKey": 0,
+      "collateralFactor": "8000",
+      "maxLiquidationBonusBps": 10500
+    },
+    {
+      "id": 2,
+      "underlying": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "hub": "0x0000000000000000000000000000000000000001",
+      "decimals": "6",
+      "supplied": "0",
+      "debt": "2438360000",
+      "isCollateral": false,
+      "hasBorrow": true,
+      "dynamicConfigKey": 0,
+      "collateralFactor": "7800",
+      "maxLiquidationBonusBps": 10450
+    }
+  ]
+}

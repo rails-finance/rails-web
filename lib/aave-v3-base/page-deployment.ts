@@ -17,6 +17,8 @@ export const AAVE_V3_BASE_PAGE: AaveV3PoolPageDeployment = {
     prices: "/api/chain/aave-v3-base/oracle-prices",
     accountSwitches: "/api/chain/aave-v3-base/account-switches",
   },
+  // Revision 11 (rails-ops reference/official-docs/aave-v3.md, "Pool revisions").
+  closeRule: "v3_3",
   marketKey: "base",
   explorerDeployment: "base",
   marketName: "Base",

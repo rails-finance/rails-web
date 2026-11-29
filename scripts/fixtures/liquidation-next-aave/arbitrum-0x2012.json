@@ -1,0 +1,83 @@
+{
+  "_capture": {
+    "url": "/api/at-block/aave-v3/position?market=arbitrum&wallet=0x2012395e71a4af2e621d522b175f6c29232398db",
+    "at": null,
+    "shaped": true,
+    "note": "Shaped, not captured: the fields and their types as rails-server ab11df92 writes them (api/src/services/aave-v3-position-head.ts, aave-v4-at-block.ts); the figures are illustrative. No capture round ran in phase B, because the bearer token lives only in .env.local. capture.mjs beside this file replaces it with the live answer."
+  },
+  "wallet": "0x2012395e71a4af2e621d522b175f6c29232398db",
+  "pool": "0x794a61358d6845594f94dc1db02a252b5b4814ad",
+  "market": "arbitrum",
+  "blockNumber": 405000000,
+  "healthFactor": 0.985,
+  "avgLiquidationThreshold": 0.95,
+  "ltv": 0.93,
+  "totalCollateralUsd": 5000,
+  "totalDebtUsd": 4822.34,
+  "availableBorrowsUsd": 0,
+  "supplyAssetCount": 2,
+  "debtAssetCount": 1,
+  "emode": {
+    "id": 1,
+    "label": "ETH correlated",
+    "lt": 0.95,
+    "ltv": 0.93,
+    "liquidationBonusBps": 10100
+  },
+  "chainStale": false,
+  "reserves": [
+    {
+      "address": "0x5979d7b546e38e414f7e9822514be443a4800529",
+      "supplyBalanceRaw": "1000000000000000000",
+      "debtBalanceRaw": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "lt": 0.79,
+      "supplyApr": 0.0002,
+      "borrowApr": 0.001,
+      "reserveFactor": 0.05,
+      "utilization": 0.02,
+      "emodeCollateral": true,
+      "liquidationBonusBps": 10600,
+      "active": true,
+      "paused": false
+    },
+    {
+      "address": "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+      "supplyBalanceRaw": "1000000000",
+      "debtBalanceRaw": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "lt": 0.78,
+      "supplyApr": 0.04,
+      "borrowApr": 0.05,
+      "reserveFactor": 0.1,
+      "utilization": 0.85,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10500,
+      "active": true,
+      "paused": false
+    },
+    {
+      "address": "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+      "supplyBalanceRaw": "0",
+      "debtBalanceRaw": "1500000000000000000",
+      "isCollateral": false,
+      "hasBorrow": true,
+      "lt": 0.83,
+      "supplyApr": 0.017,
+      "borrowApr": 0.023,
+      "reserveFactor": 0.15,
+      "utilization": 0.84,
+      "emodeCollateral": true,
+      "liquidationBonusBps": 10500,
+      "active": true,
+      "paused": false
+    }
+  ],
+  "head": {
+    "blockTime": 1795996800,
+    "readAt": "2026-11-29T23:00:00.000Z",
+    "provider": "shaped"
+  }
+}

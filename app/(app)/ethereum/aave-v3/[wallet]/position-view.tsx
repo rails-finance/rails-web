@@ -920,6 +920,7 @@ export default function AaveV3PositionDetail({
                         captions={captions}
                         view={statedView}
                         externalActivity={externalActivity}
+                        closeRule="v3_3"
                       />
                     )
                   }

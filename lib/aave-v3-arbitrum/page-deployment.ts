@@ -30,6 +30,8 @@ export const AAVE_V3_ARBITRUM_PAGE: AaveV3PoolPageDeployment = {
     prices: "/api/chain/aave-v3-arbitrum/oracle-prices",
     accountSwitches: "/api/chain/aave-v3-arbitrum/account-switches",
   },
+  // Revision 12 (rails-ops reference/official-docs/aave-v3.md, "Pool revisions").
+  closeRule: "v3_3",
   marketKey: "arbitrum",
   explorerDeployment: "arbitrum",
   marketName: "Arbitrum",

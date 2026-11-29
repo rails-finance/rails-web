@@ -45,6 +45,9 @@ export interface TouchedReserveRead {
   hasBorrowFlag: boolean;
   /** The collateral factor (bps) at the position's dynamic config key. */
   collateralFactor: bigint;
+  /** The maximum liquidation bonus (bps, 10000 plus the bonus) at the same
+   *  key; absent where the read did not carry it. */
+  maxLiquidationBonusBps?: number;
 }
 
 /** A spoke position from its reads: getUserAccountData's seven figures and the touched reserves. */
@@ -77,6 +80,7 @@ export function settleSpokePosition(
       hasBorrow,
       lt: Number(t.collateralFactor) / BPS,
       hub: HUB_KEY_BY_ADDR[t.hub.toLowerCase()] ?? null,
+      ...(t.maxLiquidationBonusBps != null ? { maxLiquidationBonusBps: t.maxLiquidationBonusBps } : {}),
     });
   }
   return {

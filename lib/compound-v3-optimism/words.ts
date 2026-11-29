@@ -4,6 +4,7 @@
 // compound-position-card.tsx, compound-risk-slot.tsx).
 
 import type { OpcAccountFigures, OpcInterest, OpcPositionFigures } from "./position";
+import { liquidationNext, sayKey } from "../shared/liquidation-next";
 
 export const LABEL = "Compound V3";
 
@@ -100,6 +101,37 @@ export const CARD_WORDS = {
       : "Dollar values use the Comet's price feeds at the same block.",
 };
 
+/** Past the liquidation point (ui-jobs 908, after Compound V3's on Ethereum
+ *  and Base): absorb takes all of the collateral, each at a penalty of
+ *  1 − liquidationFactor, and the pause guardian can pause it
+ *  (comet CometWithExtendedAssetList.sol `absorb`, `isAbsorbPaused`). */
+const PAST_LINE = {
+  next_anyone_all_figure:
+    "Absorb takes all of the collateral and counts its value, less a {bonus} penalty, against the debt.",
+  next_anyone_all_range:
+    "Absorb takes all of the collateral and counts its value, less a {bonus_min} to {bonus_max} penalty, against the debt.",
+  pause_unread: "Compound's pause guardian can pause absorb, and Rails does not read whether it has.",
+} as const;
+const PAST_LINE_IDS = Object.keys(PAST_LINE) as (keyof typeof PAST_LINE)[];
+const fill = (id: string, vars: Record<string, string>) =>
+  PAST_LINE[sayKey(id, PAST_LINE_IDS)].replace(/\{([a-z_]+)\}/g, (_, k: string) => vars[k] ?? "");
+
+/** What absorb does and whether it can be paused, for an account past the
+ *  liquidation point. */
+export function pastLineWords(p: OpcPositionFigures): string[] {
+  const penalties = p.collateral.filter((c) => c.amount > 0).map((c) => 1 - c.liquidationFactor);
+  const next = liquidationNext({
+    who: "anyone",
+    repay: "all",
+    bonus: penalties.length ? { kind: "range", min: Math.min(...penalties), max: Math.max(...penalties) } : null,
+    pause: { state: "unread" },
+  });
+  return [
+    ...(penalties.length ? [fill(next.key, next.vars)] : []),
+    ...(next.pauseKey ? [fill(next.pauseKey, {})] : []),
+  ];
+}
+
 /** The (i) explanation's groups for one account. */
 export function cardExplainer(p: OpcPositionFigures): { title: string; bullets: string[] }[] {
   const lend = p.supplied > 0;
@@ -124,8 +156,12 @@ export function cardExplainer(p: OpcPositionFigures): { title: string; bullets: 
       title: "How close it is to liquidation",
       bullets: [
         `It uses ${pctText(p.limitUsed, 0)} of its borrowing capacity, set by each collateral's Borrow CF.`,
-        `At ${pctText(p.lineReached ?? 0, 0)} of the liquidation point, set by the Liquidation CFs, ${p.isLiquidatable ? "it is liquidatable now" : "it is not liquidatable"}.`,
-        "When the debt passes the liquidation point, anyone can call absorb: the Comet takes the collateral and the debt, and pays the account each collateral's liquidation factor of its value.",
+        `At ${pctText(p.lineReached ?? 0, 0)} of the liquidation point, set by the Liquidation CFs, ${p.isLiquidatable ? "anyone can absorb it now" : "it is not liquidatable"}.`,
+        ...(p.isLiquidatable
+          ? pastLineWords(p)
+          : [
+              "When the debt passes the liquidation point, anyone can call absorb: the Comet takes the collateral and the debt, and pays the account each collateral's liquidation factor of its value.",
+            ]),
       ],
     });
   groups.push({

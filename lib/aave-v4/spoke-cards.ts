@@ -259,7 +259,15 @@ export interface AaveSpokeCardInfo {
   /** The spoke reserves the position holds now, by reserve id, from the
    *  chain read: a collateral-enabled supply, a debt, or both. Absent before
    *  the chain read lands. */
-  heldReserves?: { reserveId: number; symbol: string; collateral: boolean; debt: boolean }[];
+  heldReserves?: {
+    reserveId: number;
+    symbol: string;
+    collateral: boolean;
+    debt: boolean;
+    /** At the position's own key, where the read carried it (Ethereum's
+     *  at-block and chain reads; ui-jobs 908). */
+    maxLiquidationBonusBps?: number;
+  }[];
   /** Remaining USD that can be borrowed before HF=1. */
   borrowingPowerUsd: number;
   /** True when the wallet has ever been liquidated on this spoke. Drives the
