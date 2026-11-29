@@ -11,10 +11,12 @@
 // spoke is halted or inactive at the hub.
 //
 // /reserves serves each reserve's current dynamic configuration. A position
-// holds the configuration key it last took, which can be an older one, so
-// the bonus is stated as a ceiling ("up to"); reading the position's own
-// (getLiquidationBonus(reserveId, user, hf)) is ui-jobs 914. Pure, no
-// imports, so scripts/test/liquidation-next.test.mjs runs it.
+// keeps the Max Liquidation Bonus snapshotted into its own dynamic config
+// key, which can be an older one and can be higher or lower, so the pane
+// states the figure as the reserve's current terms, never as the position's
+// ceiling; reading the position's own (getLiquidationBonus(reserveId, user,
+// hf)) is ui-jobs 914. Pure, no imports, so
+// scripts/test/liquidation-next.test.mjs runs it.
 
 /** The bonus multiplier (1.05 = 5% over the debt repaid) at `hf`.
  *  `maxBonus` is a multiplier, `bonusFactor` a fraction. */
@@ -99,4 +101,14 @@ export function aaveV4LiquidationTerms(
         ? "inactive"
         : null,
   };
+}
+
+/** What the Risk group holds past the line, given `room`, the bullets it has
+ *  left under the four-a-group limit (prose-limits Z1): the next step first,
+ *  then, for a pause that stops liquidation, the pause over the bonus, and
+ *  otherwise the bonus over the unpaused line. */
+export function aaveV4PastLinePlan(room: number, stopped: boolean): { next: boolean; bonus: boolean; pause: boolean } {
+  const next = room >= 1;
+  const left = next ? room - 1 : 0;
+  return stopped ? { next, pause: left >= 1, bonus: left >= 2 } : { next, bonus: left >= 1, pause: left >= 2 };
 }

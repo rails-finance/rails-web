@@ -35,7 +35,7 @@ import { positionNodes } from "@/lib/aave-v4/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
 import { useAaveV4BaseReserves, type AaveV4BaseReserves } from "@/lib/aave-v4/use-base-reserves";
-import { aaveV4LiquidationTerms } from "@/lib/aave-v4/liquidation-terms";
+import { aaveV4LiquidationTerms, aaveV4PastLinePlan } from "@/lib/aave-v4/liquidation-terms";
 import { liquidationNext, liquidationPct, sayKey } from "@/lib/shared/liquidation-next";
 import {
   healthFactorProv,
@@ -170,11 +170,17 @@ function ethereumPastLine(spoke: AaveSpokeCardInfo, bullets: Bullet[]): [string,
     const range = next.vars.bonus === "";
     out.push([
       "bonus",
-      positionNodes(sayKey(range ? "bonus_range" : "bonus_up_to", ["bonus_up_to", "bonus_range"]), {
-        bonus: range ? "" : next.vars.bonus,
-        bonus_min: next.vars.bonus_min,
-        bonus_max: next.vars.bonus_max,
-      }),
+      positionNodes(
+        sayKey(range ? "bonus_position_range" : "bonus_position_up_to", [
+          "bonus_position_up_to",
+          "bonus_position_range",
+        ]),
+        {
+          bonus: range ? "" : next.vars.bonus,
+          bonus_min: next.vars.bonus_min,
+          bonus_max: next.vars.bonus_max,
+        },
+      ),
     ]);
   }
   const pause = liquidationNext({ ...terms0, pause: { state: "unread" } });
@@ -301,9 +307,9 @@ function openBullets(
   }
   // Past the line on Base, where the hub page's reserve read carries the
   // spoke's liquidation terms (ui-jobs 908). Ethereum and Arc keep the line
-  // above until their terms are read. The bonus is the reserves' current
-  // configuration, which a position can hold an older key of, so it reads
-  // as a ceiling; the dust rule, Aave's fee and the curve's maximum are the
+  // above until their terms are read. The bonus is stated as the reserves'
+  // current terms, which a position's own dynamic config key can differ from
+  // (ui-jobs 914 reads the position's); the dust rule, Aave's fee and the curve's maximum are the
   // card's "?" (L5.position, form past_line).
   const terms =
     buf.liquidatable && baseReserves && spoke.healthFactor != null && spoke.heldReserves
@@ -322,20 +328,23 @@ function openBullets(
           ? { state: "on", count: terms.spokeStop ? 1 : terms.paused.length }
           : { state: "off" },
     });
-    add(
-      "risk",
-      "next",
-      positionNodes(sayKey(liquidationNext({ ...terms0, bonus: null }).key, ["next_not_borrower_to_target"]), {
-        target: terms.targetHealthFactor.toFixed(2),
-      }),
-    );
     // Four bullets a group (prose-limits Z1), the lead counted where it sits
-    // first in Risk. With room for one, a pause that stops liquidation is
-    // said over the bonus, and an unpaused state is left out.
+    // first in Risk; aaveV4PastLinePlan says which of the three fit.
     const stopped = terms.spokeStop != null || terms.paused.length > 0;
     const leadInRisk = !bullets.some((b) => b.group === "holdings");
-    const room = 4 - bullets.filter((b) => b.group === "risk").length - (leadInRisk ? 1 : 0);
-    if (room >= 2 || !stopped) {
+    const plan = aaveV4PastLinePlan(
+      4 - bullets.filter((b) => b.group === "risk").length - (leadInRisk ? 1 : 0),
+      stopped,
+    );
+    if (plan.next)
+      add(
+        "risk",
+        "next",
+        positionNodes(sayKey(liquidationNext({ ...terms0, bonus: null }).key, ["next_not_borrower_to_target"]), {
+          target: terms.targetHealthFactor.toFixed(2),
+        }),
+      );
+    if (plan.bonus) {
       const bonusId = `bonus_${oneBonus ? "up_to" : "range"}${terms.rising ? "_rising" : ""}`;
       add(
         "risk",
@@ -355,7 +364,7 @@ function openBullets(
         : terms.spokeStop === "inactive"
           ? "pause_spoke_inactive"
           : next.pauseKey;
-    if (pauseId && (stopped || room >= 2))
+    if (pauseId && plan.pause)
       add(
         "risk",
         "pause",
@@ -457,9 +466,12 @@ export function AaveV4PositionExplanation({
   externalActivity?: ExternalActorSummary;
 }) {
   const leadName = useEnsName(externalActivity?.actors[0]?.address ?? null);
-  // Base only: the reserve notice's read, shared; this pane asks for nothing.
+  // Base only, and only past the line: the reserve notice's read, shared.
+  // The pane asks itself only where the store is empty or old (the notice
+  // is not mounted over a stale chain read).
   const deployment = useAaveV4Deployment();
-  const baseReserves = useAaveV4BaseReserves(deployment.key === "base" ? deployment.apiRoot : null, { fetch: false });
+  const wantsTerms = deployment.key === "base" && liquidationBuffer(spoke).liquidatable;
+  const baseReserves = useAaveV4BaseReserves(wantsTerms ? deployment.apiRoot : null, { fetch: "stale" });
   const { lead, bullets } = openBullets(spoke, baseReserves, deployment.key === "ethereum");
 
   // The position managers that sent events on this spoke: the spoke's `caller`

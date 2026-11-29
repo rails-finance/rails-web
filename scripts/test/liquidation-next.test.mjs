@@ -22,12 +22,14 @@ registerAppResolver();
 const { liquidationNext, liquidationPct, pastLiquidationLine, sayKey } = await import(
   "../../lib/shared/liquidation-next.ts"
 );
-const { aaveV4LiquidationBonus, aaveV4LiquidationTerms } = await import("../../lib/aave-v4/liquidation-terms.ts");
+const { aaveV4LiquidationBonus, aaveV4LiquidationTerms, aaveV4PastLinePlan } = await import(
+  "../../lib/aave-v4/liquidation-terms.ts"
+);
+const baseReserves = await import("../../lib/aave-v4/use-base-reserves.ts");
 const { positionText: aaveV4Text } = await import("../../lib/aave-v4/event-templates.ts");
 const { fxPastLineWords } = await import("../../lib/fx/statement-words.ts");
 const { fluidPastLineWords } = await import("../../lib/fluid-base/words.ts");
 const { cardExplainer: eulerExplainer } = await import("../../lib/euler/words.ts");
-const { priceText } = await import("../../lib/shared/shown-usd.ts");
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const esbuild = createRequire(createRequire(import.meta.url).resolve("tsx"))("esbuild");
@@ -50,6 +52,8 @@ try {
         'export { AaveV4DeploymentProvider, BASE_AAVE_V4 } from "@/lib/aave-v4/deployment";',
         'export { FxPositionExplanation } from "@/components/protocol/fx/fx-position-explanation";',
         'export { FluidPositionExplanation } from "@/components/protocol/fluid/fluid-position-explanation";',
+        'export { AaveV3PositionCard, viewFromSummary } from "@/components/protocol/aave-v3/aave-v3-position-card";',
+        'export { ComptrollerMarketPage } from "@/lib/comptroller/product";',
       ].join("\n"),
       resolveDir: ROOT,
       loader: "ts",
@@ -274,7 +278,7 @@ test("908 compound-v2: in shortfall, anyone but the borrower repays up to the cl
   const past = text(el);
   assert.match(
     past,
-    /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth 8% more\./,
+    /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
   );
   assert.match(past, /Compound's pause guardian can halt liquidations, and Rails does not read whether it has\./);
   withinFour(el);
@@ -284,13 +288,16 @@ test("908 compound-v2: in shortfall, anyone but the borrower repays up to the cl
 
 test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one states both, and the stub's zeros are not stated", () => {
   const dep = text(h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: true, borrow: "usdt" }) }));
-  assert.match(dep, /Anyone but the borrower can repay the USDT borrow in full, for collateral worth 8% more\./);
+  assert.match(
+    dep,
+    /Anyone but the borrower can repay the USDT borrow in full, for collateral worth the repayment plus 8%\./,
+  );
   assert.doesNotMatch(dep, /up to 50%|in a deprecated market/);
   const mixedEl = h(panes.CompoundV2PositionExplanation, { chain: twoBorrows() });
   const mixed = text(mixedEl);
   assert.match(
     mixed,
-    /Anyone but the borrower can repay USDT in full or up to 50% of another borrow, for collateral worth 8% more\./,
+    /Anyone but the borrower can repay USDT in full or up to 50% of another borrow, for collateral worth the repayment plus 8%\./,
   );
   assert.doesNotMatch(mixed, /in a deprecated market/);
   withinFour(mixedEl);
@@ -302,7 +309,8 @@ test("908 compound-v2: a deprecated borrow goes in full by name, a mixed one sta
   assert.doesNotMatch(stub, /Anyone but the borrower|0%/);
   // Without the sentence the deprecated bullet stays.
   assert.match(stub, /in a deprecated market, so it can be liquidated in full/);
-  assert.match(stub, /pause guardian/);
+  // The stub states nothing past the line, the pause line included.
+  assert.doesNotMatch(stub, /pause guardian/);
   // Out of shortfall the deprecated bullet says it as before.
   const sound = text(
     h(panes.CompoundV2PositionExplanation, { chain: comptroller({ shortfall: false, borrow: "usdt" }) }),
@@ -315,7 +323,7 @@ test("908 moonwell: in shortfall, the close-factor sentence and Moonwell's pause
   const past = text(el);
   assert.match(
     past,
-    /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth 8% more\./,
+    /Anyone but the borrower can repay up to 50% of one borrowed market's debt, for collateral worth the repayment plus 8%\./,
   );
   assert.match(past, /Moonwell's pause guardian can halt liquidations, and Rails does not read whether it has\./);
   withinFour(el);
@@ -405,7 +413,7 @@ test("908 liquity-v1: in the Recovery Mode band one sentence replaces the runway
   assert.doesNotMatch(band, /can fall about/);
   assert.match(
     band,
-    /Recovery Mode lets anyone liquidate the Trove for collateral worth its debt plus 10%, if the Stability Pool covers it\./,
+    /Recovery Mode lets anyone liquidate the Trove, if the Stability Pool covers its debt, for collateral worth the debt plus 10%\./,
   );
   assert.doesNotMatch(band, /system ratio|claim the rest/);
   // Ratio, queue, Recovery Mode and the next step fill the group; the pause line steps aside.
@@ -594,21 +602,18 @@ test("908 aave-v4: the Base pane past the line, from the shared reserve read, wi
     const el = v4Pane(v4Spoke(0.975, held([1, "AAPLc", true], [3, "USDC", false])));
     const past = text(el);
     assert.match(past, /Anyone but the borrower can repay debt to bring the health factor to 1\.05\./);
-    assert.match(
-      past,
-      /The position gives up collateral worth the repayment plus up to 3%, more as the health factor falls\./,
-    );
+    assert.match(past, /Current reserve terms allow a bonus of up to 3%, rising as the health factor falls\./);
     assert.match(past, /None of this position's reserves is paused\./);
     assert.doesNotMatch(past, /\$1,000/);
     withinFour(el);
     // With no Holdings bullet the lead sits first in Risk: the unpaused line steps aside.
     const bare = v4Pane({ ...v4Spoke(0.975, held([1, "AAPLc", true], [3, "USDC", false])), interestPnl: null });
     assert.doesNotMatch(text(bare), /None of this position's reserves/);
-    assert.match(text(bare), /plus up to 3%/);
+    assert.match(text(bare), /a bonus of up to 3%/);
     withinFour(bare);
     // At or under healthFactorForMaxBonus the bonus no longer grows; a paused collateral is named.
     const atMax = text(v4Pane(v4Spoke(0.9, held([2, "TSLAc", true], [3, "USDC", false]))));
-    assert.match(atMax, /plus up to 10%\./);
+    assert.match(atMax, /Current reserve terms allow a bonus of up to 10%\./);
     assert.match(atMax, /The TSLAc reserve is paused, which stops any liquidation that uses it\./);
     // A halted spoke is the one pause stated.
     const halted = { ...V4_READ, reserves: V4_READ.reserves.map((r) => ({ ...r, spokeHalted: true })) };
@@ -633,7 +638,7 @@ test("908 fx: past the rebalance line anyone can rebalance; past the liquidation
   const reb = fxPastLineWords("next_anyone_to_threshold_figure", { rebalance: 0.88, liquidate: 0.95, bonus: "2.5%" });
   assert.deepEqual(reb, [
     "The LTV at the min price is past the 88% rebalance line, so anyone can rebalance the position's tick.",
-    "A rebalance repays part of the tick's debt and takes collateral worth it plus the 2.5% bounty.",
+    "A rebalance repays part of the tick's debt and takes collateral worth the repayment plus the 2.5% bounty.",
     "Liquidation starts at 95%.",
   ]);
   const liq = fxPastLineWords("next_anyone_all_figure", { rebalance: 0.88, liquidate: 0.95, bonus: "5%" });
@@ -762,10 +767,8 @@ test("908 euler-v2: a liquidatable loan names the discount ceiling and the gover
     eulerExplainer(p).map((g) => g.bullets.map((b) => b.map((x) => (typeof x === "string" ? x : x.fig)).join("")));
   const [loan] = groups(eulerLoan(0.96, true));
   assert.ok(loan.length <= 4, `the loan group holds ${loan.length}`);
-  assert.ok(
-    loan.includes("Anyone but the borrower can now take over the debt for collateral at a discount of up to 4%."),
-  );
-  assert.ok(loan.includes("The vault's governor can switch liquidation off, and Rails does not read whether it has."));
+  assert.ok(loan.includes("Anyone but the borrower can take over the debt for collateral at a discount of up to 4%."));
+  assert.ok(loan.includes("The vault's governor can pause liquidation, and Rails does not read whether it has."));
   assert.ok(!loan.some((b) => /grows/.test(b)));
   const [sound] = groups(eulerLoan(1.2, false));
   assert.ok(!sound.some((b) => /Anyone but the borrower/.test(b)));
@@ -773,19 +776,210 @@ test("908 euler-v2: a liquidatable loan names the discount ceiling and the gover
 
 // ── The Aave V3 card's boundary, the Comptroller markets' price grain ────────
 
-test("908 aave-v3: the card's 'liquidatable now' follows pastLiquidationLine, so a health factor of exactly 1 is not liquidatable", () => {
-  const src = readFileSync(join(ROOT, "components/protocol/aave-v3/aave-v3-position-card.tsx"), "utf8");
-  assert.match(src, /pastLiquidationLine\(hfNow\)\s*\?\s*\{ id, label, value: "liquidatable now" \}/);
-  assert.doesNotMatch(src, /hfNow <= 1/);
-  assert.equal(pastLiquidationLine(1), false);
-  assert.equal(pastLiquidationLine(0.999), true);
+const v3Row = {
+  wallet: "0x1111111111111111111111111111111111111111",
+  market: "core",
+  status: "open",
+  reserves: [
+    {
+      symbol: "WETH",
+      address: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      decimals: 18,
+      supplyBalanceRaw: "1000000000000000000",
+      debtBalanceRaw: "0",
+      lt: 0.83,
+      usdPrice: 2000,
+      balanceSource: "reduced",
+    },
+    {
+      symbol: "USDC",
+      address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      decimals: 6,
+      supplyBalanceRaw: "0",
+      debtBalanceRaw: "1660000000",
+      lt: null,
+      usdPrice: 1,
+      balanceSource: "reduced",
+    },
+  ],
+  peakReserves: [],
+  liquidationCount: 0,
+  txCount: 1,
+  lastActivityAt: 1_700_000_000,
+  lastBlockNumber: 1,
+  priceByAddress: {},
+  chainHfStale: false,
+};
+const v3Card = (hf) =>
+  text(
+    h(panes.AaveV3PositionCard, {
+      v: { ...panes.viewFromSummary(v3Row), healthFactor: hf, chainHfStale: false },
+      receipts: true,
+    }),
+  );
+
+test("908 aave-v3: the card says 'liquidatable now' at a health factor of 0.99, and not at exactly 1", () => {
+  assert.match(v3Card(0.99), /Liquidates at\s*liquidatable now/);
+  const atOne = v3Card(1);
+  assert.doesNotMatch(atOne, /liquidatable now/);
+  assert.match(atOne, /Liquidates at\s*price unavailable/);
 });
 
-test("908 comptroller: the markets table prints prices at the position pages' grain", () => {
-  assert.equal(priceText(999.95), "$999.95");
-  assert.equal(priceText(0.999987), "$0.999987");
-  assert.equal(priceText(3412.56), "$3,412.56");
-  const src = readFileSync(join(ROOT, "lib/comptroller/product.tsx"), "utf8");
-  assert.match(src, /\{priceText\(m\.priceUsd\)\}/);
-  assert.doesNotMatch(src, /maximumSignificantDigits: 4 \}\)\}`/);
+const cmMarket = (priceUsd) => ({
+  key: "usdc",
+  market: "0x39aa39c021dfbae8fac545936693ac917d5e7563",
+  marketSymbol: "cUSDC",
+  underlying: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+  symbol: "USDC",
+  decimals: 6,
+  identityNote: null,
+  supplied: 100,
+  borrowed: 50,
+  cash: 50,
+  reserves: 1,
+  priceUsd,
+  priceHasFeed: true,
+  priceFeed: null,
+  collateralFactor: 0.8,
+  supplyCap: null,
+  supplyCapOneUnit: false,
+  borrowCap: null,
+  borrowCapOneUnit: false,
+  mintPaused: false,
+  borrowPaused: false,
+  supplyApr: 0.01,
+  borrowApr: 0.02,
+  supplyRatePerPeriodRaw: null,
+  borrowRatePerPeriodRaw: null,
+  modelPeriodsPerYear: null,
+  reserveFactor: 0.1,
+  irm: null,
+  rateModel: null,
+  deprecatedSince: null,
+});
+const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime.js");
+const navCtx = await import("next/dist/shared/lib/hooks-client-context.shared-runtime.js");
+/** The market page's "Oracle price" cell, rendered under a router. */
+const cmPrice = (priceUsd) => {
+  const router = { push() {}, replace() {}, refresh() {}, prefetch() {}, back() {}, forward() {} };
+  const read = {
+    family: "compound-v2",
+    blockNumber: 1,
+    readBy: null,
+    oracle: null,
+    closeFactor: 0.5,
+    liquidationIncentive: 1.08,
+    failed: false,
+    markets: [cmMarket(priceUsd)],
+  };
+  const page = text(
+    h(
+      AppRouterContext.Provider,
+      { value: router },
+      h(
+        navCtx.PathnameContext.Provider,
+        { value: "/ethereum/compound-v2/markets/usdc" },
+        h(
+          navCtx.SearchParamsContext.Provider,
+          { value: new URLSearchParams() },
+          h(panes.ComptrollerMarketPage, { read, asset: "usdc" }),
+        ),
+      ),
+    ),
+  );
+  return page.match(/Oracle price\s*(\$[\d.,]+)/)?.[1];
+};
+
+test("908 comptroller: the market page prints the oracle price at the position pages' grain", () => {
+  assert.equal(cmPrice(999.95), "$999.95");
+  assert.equal(cmPrice(0.999987), "$0.999987");
+  assert.equal(cmPrice(3412.56), "$3,412.56");
+});
+
+// ── The shared Aave V4 Base reserve read ─────────────────────────────────────
+
+/** Answer /reserves from `answers` in turn ("fail" rejects); record each URL. */
+function stubFetch(answers) {
+  const asked = [];
+  const real = globalThis.fetch;
+  let i = 0;
+  globalThis.fetch = async (url) => {
+    asked.push(String(url));
+    const a = answers[Math.min(i++, answers.length - 1)];
+    if (a === "fail") throw new Error("offline");
+    return new Response(JSON.stringify(a), { status: 200 });
+  };
+  return { asked, restore: () => (globalThis.fetch = real) };
+}
+const ANSWER = {
+  spokes: [],
+  reserves: [{ spoke: "mag7", reserveId: 1, symbol: "AAPLc", paused: false, frozen: false }],
+};
+
+test("908 use-base-reserves: one request in flight, a refetch on each mount, a retry after a failure", async () => {
+  const root = "/api/test-root-1";
+  const f = stubFetch(["fail", ANSWER, ANSWER]);
+  try {
+    // A failed request leaves nothing held, and the next ask tries again.
+    await baseReserves.askAaveV4BaseReserves(root, "mount");
+    assert.equal(baseReserves.heldAaveV4BaseReserves(root), null);
+    // Two asks at once make one request.
+    await Promise.all([
+      baseReserves.askAaveV4BaseReserves(root, "mount"),
+      baseReserves.askAaveV4BaseReserves(root, "mount"),
+    ]);
+    assert.equal(f.asked.length, 2);
+    assert.deepEqual(baseReserves.heldAaveV4BaseReserves(root), ANSWER);
+    // The notice asks on every mount; the pane only once the answer is old.
+    await baseReserves.askAaveV4BaseReserves(root, "stale");
+    assert.equal(f.asked.length, 2);
+    await baseReserves.askAaveV4BaseReserves(root, "stale", Date.now() + baseReserves.STALE_MS + 1);
+    assert.equal(f.asked.length, 3);
+    await baseReserves.askAaveV4BaseReserves(root, "mount");
+    assert.equal(f.asked.length, 4);
+    assert.ok(f.asked.every((u) => u === `${root}/reserves`));
+  } finally {
+    f.restore();
+  }
+});
+
+test("908 use-base-reserves: an empty store is asked by the pane, and the first render holds null", async () => {
+  const root = "/api/test-root-2";
+  const f = stubFetch([ANSWER]);
+  try {
+    await baseReserves.askAaveV4BaseReserves(root, "stale");
+    assert.equal(f.asked.length, 1);
+    assert.deepEqual(baseReserves.heldAaveV4BaseReserves(root), ANSWER);
+    // With the answer held, the server render still draws null: the store is
+    // read in the effect, so the server and the browser's first render match.
+    let seen = "unset";
+    const Probe = () => {
+      seen = baseReserves.useAaveV4BaseReserves(root, { fetch: "stale" });
+      return null;
+    };
+    renderToStaticMarkup(h(Probe));
+    assert.equal(seen, null);
+  } finally {
+    f.restore();
+  }
+});
+
+// ── The Aave V4 pane's room ──────────────────────────────────────────────────
+
+test("908 aave-v4: the room plan says the next step first, a stopping pause over the bonus", () => {
+  assert.deepEqual(aaveV4PastLinePlan(0, false), { next: false, bonus: false, pause: false });
+  assert.deepEqual(aaveV4PastLinePlan(0, true), { next: false, bonus: false, pause: false });
+  assert.deepEqual(aaveV4PastLinePlan(1, false), { next: true, bonus: false, pause: false });
+  assert.deepEqual(aaveV4PastLinePlan(1, true), { next: true, bonus: false, pause: false });
+  assert.deepEqual(aaveV4PastLinePlan(2, false), { next: true, bonus: true, pause: false });
+  assert.deepEqual(aaveV4PastLinePlan(2, true), { next: true, bonus: false, pause: true });
+  assert.deepEqual(aaveV4PastLinePlan(3, true), { next: true, bonus: true, pause: true });
+});
+
+test("908 euler-v2: at a health score of exactly 1 no discount figure is said", () => {
+  const bullets = eulerExplainer(eulerLoan(1, true))[0].bullets.map((b) =>
+    b.map((x) => (typeof x === "string" ? x : x.fig)).join(""),
+  );
+  assert.ok(bullets.includes("Anyone but the borrower can take over the debt for collateral of the same value."));
+  assert.ok(!bullets.some((b) => /0%/.test(b)));
 });

@@ -152,16 +152,22 @@ function windowBullet(p: EulerPosition): Seg[] {
  *  does not read, so the figure is a ceiling; the violator cannot liquidate
  *  itself), and the governor's switch Rails does not read. */
 function pastLineBullets(health: number): Seg[][] {
+  // At a health score of exactly 1 the discount is 0, so no figure is said.
+  const discount = 1 - health;
   const next = liquidationNext({
     who: "not_borrower",
     repay: "any",
-    bonus: { kind: "up_to", max: Math.max(0, 1 - health) },
+    bonus: discount > 0 ? { kind: "up_to", max: discount } : null,
     pause: { state: "unread" },
   });
-  sayKey(next.key, ["next_not_borrower_any_up_to"]);
+  const key = sayKey(next.key, ["next_not_borrower_any_up_to", "next_not_borrower_any"]);
   return [
-    [`Anyone but the borrower can now take over the debt for collateral at a discount of up to ${next.vars.bonus}.`],
-    ["The vault's governor can switch liquidation off, and Rails does not read whether it has."],
+    [
+      key === "next_not_borrower_any_up_to" && next.vars.bonus !== "0%"
+        ? `Anyone but the borrower can take over the debt for collateral at a discount of up to ${next.vars.bonus}.`
+        : "Anyone but the borrower can take over the debt for collateral of the same value.",
+    ],
+    ["The vault's governor can pause liquidation, and Rails does not read whether it has."],
   ];
 }
 

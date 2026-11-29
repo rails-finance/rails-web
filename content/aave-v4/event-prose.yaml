@@ -415,14 +415,13 @@ position_words:
   next_not_borrower_to_target: |-
     Anyone but the borrower can repay debt to bring the health factor to {target}.
   bonus_up_to: |-
-    The position gives up collateral worth the repayment plus up to {bonus}.
+    Current reserve terms allow a bonus of up to {bonus}.
   bonus_up_to_rising: |-
-    The position gives up collateral worth the repayment plus up to {bonus}, more as the health factor falls.
+    Current reserve terms allow a bonus of up to {bonus}, rising as the health factor falls.
   bonus_range: |-
-    The position gives up collateral worth the repayment plus a bonus capped at {bonus_min} to {bonus_max} by asset.
-  # prose-limit: words 22 (two caps and how the bonus moves)
+    Current reserve terms allow a bonus of up to {bonus_min} to {bonus_max} by asset.
   bonus_range_rising: |-
-    The position gives up collateral worth the repayment plus a bonus capped at {bonus_min} to {bonus_max}, rising as the health factor falls.
+    Current reserve terms allow a bonus of up to {bonus_min} to {bonus_max} by asset, rising as the health factor falls.
   pause_off: |-
     None of this position's reserves is paused.
   pause_on_one: |-
@@ -431,6 +430,11 @@ position_words:
     The {paused_syms} reserves are paused, which stops any liquidation that uses them.
   pause_spoke_halted: |-
     The {spoke} spoke is halted, which stops every liquidation on it.
+  # Ethereum: the bonus at the position's own config key (ui-jobs 908 phase B).
+  bonus_position_up_to: |-
+    The position gives up collateral worth the repayment plus up to {bonus}.
+  bonus_position_range: |-
+    The position gives up collateral worth the repayment plus a bonus capped at {bonus_min} to {bonus_max} by asset.
   next_not_borrower_to_target_unnamed: |-
     Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.
   pause_unread: |-
@@ -1565,7 +1569,7 @@ L5:
         text_liquidated: |-
           below 1 a liquidator repays one debt reserve and takes one collateral reserve, only from supplies enabled as collateral.
         text_past_line: |-
-          below 1 anyone but the borrower can liquidate; a remainder under $1,000 is liquidated whole, and Aave takes a share of the bonus.
+          below 1 anyone but the borrower can liquidate, and debt or collateral left under $1,000 is liquidated in full.
       - bold: |-
           Risk premium
         text: |-
@@ -1579,7 +1583,7 @@ L5:
         text: |-
           each spoke sets its collateral list, factors and limits, so the same assets can count differently on another spoke.
         text_past_line: |-
-          the liquidation bonus rises as the health factor falls, reaching each reserve's maximum at a health factor this spoke sets.
+          the bonus rises as the health factor falls to each reserve's maximum at a level this spoke sets; Aave takes a share as a fee.
         text_main: |-
           a broad collateral list borrowing from the hub it sits on, with rates that follow how much of Core is lent.
         text_bluechip: |-

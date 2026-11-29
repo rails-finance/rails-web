@@ -207,7 +207,7 @@ export function CompoundV2PositionExplanation({
             { close_factor: next.vars.close_factor, bonus: next.vars.bonus, deprecated_syms: deprecatedSyms },
           ),
         );
-      if (next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
+      if (statesNext && next.pauseKey) add("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_unread"])));
     }
     if (deprecatedBorrows.length > 0 && !statesNext)
       add(
