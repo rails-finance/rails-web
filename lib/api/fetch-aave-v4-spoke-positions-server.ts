@@ -2,15 +2,15 @@
 // box directly with bearer auth — the same thing the /api/aave-v4/spoke-positions
 // route handler does — but without the extra self-HTTP hop, so a Server Component
 // can await the first page of data and put it in the initial HTML (no
-// hydrate-then-fetch waterfall). Keep the ENS-resolution + URL shape in sync with
-// app/api/aave-v4/spoke-positions/route.ts.
+// hydrate-then-fetch waterfall). Keep the URL shape in sync with
+// app/api/aave-v4/spoke-positions/route.ts. An ENS search arrives already
+// resolved to `wallet` (lib/aave-v4/list-fetch.ts `aaveV4SearchParams`).
 //
 // SERVER-ONLY. Reads `RAILS_API_URL` + `API_BEARER_TOKEN` (both non-NEXT_PUBLIC
 // server env vars); imported only from the /aave-v4 Server Component page, never
 // a client component — the bearer token must not reach the browser bundle.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
-import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import {
   buildAaveV4SpokePositionsQuery,
@@ -29,22 +29,11 @@ import {
 const SSR_FETCH_TIMEOUT_MS = 8000;
 
 export async function fetchAaveV4SpokePositionsServer(
-  p: FetchAaveV4SpokePositionsParams,
+  params: FetchAaveV4SpokePositionsParams,
 ): Promise<AaveV4SpokePositionsResponse> {
   const RAILS_API_URL = process.env.RAILS_API_URL;
   if (!RAILS_API_URL) {
     throw new Error("RAILS_API_URL environment variable is not set");
-  }
-
-  // Forward-resolve ENS → wallet when no explicit wallet is given (mirrors the
-  // route handler). Best-effort: an unresolved name is left in place for the
-  // backend's reverse cache.
-  let params = p;
-  if (params.ownerEns && !params.wallet) {
-    const resolved = await resolveEnsAddress(params.ownerEns);
-    if (resolved) {
-      params = { ...params, wallet: resolved, ownerEns: undefined };
-    }
   }
 
   const readerIp = await readerIpFromHeaders();

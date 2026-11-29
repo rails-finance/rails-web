@@ -5,14 +5,17 @@
 // which imports visibility — hence the move. Same shape as the pilots (lib/liquity-v2/search.ts,
 // lib/polaris/search.ts).
 
+import { parseListingSearch } from "../shared/listing-search";
+
 /** The wallet / ENS search: an address (0x…40) or an ENS name (….eth), lowercased to match the
- *  old behaviour. A V4 row is a (wallet, spoke) position with no id of its own, so there is no
+ *  old behaviour. The listing resolves a name to its address before it asks (ui-jobs 906),
+ *  so `ownerEns` only tells the resting view that the query names a holder. A V4 row is a (wallet, spoke) position with no id of its own, so there is no
  *  third mode; anything else applies no identity filter. */
 export function parseAaveV4Search(q: string): { wallet?: string; ownerEns?: string } {
   const v = q.trim().toLowerCase();
   if (!v) return {};
   if (/^0x[a-f0-9]{40}$/.test(v)) return { wallet: v };
-  if (v.endsWith(".eth")) return { ownerEns: v };
+  if (parseListingSearch(v, false).kind === "ens") return { ownerEns: v };
   return {};
 }
 

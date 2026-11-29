@@ -10,12 +10,12 @@
 import { useEffect, useState } from "react";
 import { AaveV4PositionListingCard } from "@/components/aave-v4/AaveV4PositionListingCard";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { fetchAaveV4SpokePositions, type AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
+import { type AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
+import { fetchAaveV4BasePage, countAaveV4Base } from "@/lib/aave-v4-base/list-fetch";
 import { aaveV4CountLine } from "@/lib/aave-v4/listing-visibility";
 import { slugifySpoke } from "@/lib/aave-v4/spoke-meta";
 import {
   aaveV4BaseListDimensions,
-  aaveV4BaseFiltersToFetchParams,
   AAVE_V4_BASE_LIST_DEFAULTS,
   AAVE_V4_BASE_SORT_OPTIONS,
 } from "@/lib/aave-v4-base/list-filter-dimensions";
@@ -63,7 +63,7 @@ export function AaveV4BaseListing({ initialItems, initialTotal, initialKey, init
       basePath="/base/aave-v4"
       defaults={AAVE_V4_BASE_LIST_DEFAULTS}
       sortOptions={AAVE_V4_BASE_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(row) => <AaveV4PositionListingCard row={row} />}
       hrefFor={(row) =>
         `/base/aave-v4/spoke/${slugifySpoke(row.spokeName) ?? encodeURIComponent(row.spokeName)}/${row.wallet}`
@@ -74,16 +74,9 @@ export function AaveV4BaseListing({ initialItems, initialTotal, initialKey, init
         useExternalState: useAaveV4BaseAssetUniverse,
         reconcile: reconcileAaveV4Assets,
         itemsPerPage: AAVE_V4_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchAaveV4SpokePositions(aaveV4BaseFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.rows,
-            total: r.total,
-          })),
+        fetchPage: (filters, page) => fetchAaveV4BasePage(filters, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchAaveV4SpokePositions({ ...aaveV4BaseFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.total,
-          ),
+        countDraft: countAaveV4Base,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}
