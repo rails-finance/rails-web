@@ -70,8 +70,8 @@ export function WalletMenu({
   const resolved = useEnsName(ensName ? null : wallet);
   const name = ensName ?? resolved;
   // The tag names a searched name the reverse record does not. Both are
-  // normalised by here: the page normalised the searched one, and a reverse
-  // record names a normalised name, cased as it may be.
+  // normalised: the page normalised the searched one; a reverse record may
+  // differ in case.
   const searched = searchedName && searchedName !== name?.toLowerCase() ? searchedName : null;
   const label = name ?? short(wallet);
   // The page the reader is on rides along, so the wallet view can link back
@@ -260,7 +260,7 @@ export function WalletMenu({
 /** Beside the heading's name or address: the ENS name the reader searched,
  *  where the reverse record does not name it. */
 function SearchedNameTag({ name }: { name: string }) {
-  const tip = "The ENS name searched. It resolves to this address.";
+  const tip = "It resolves to this address.";
   return (
     <span className="flex min-w-0 shrink-[100]">
       <RevealTip

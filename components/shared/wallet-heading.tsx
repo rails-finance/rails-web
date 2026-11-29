@@ -46,6 +46,7 @@ import {
   useRegisterPositionTrail,
 } from "@/components/shared/position-card-strip";
 import { positionCrumb } from "@/lib/shared/position-name";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 import type { TrailPage } from "@/lib/wallet/summary-counts";
 
 /** The facehash at 28px below md and 40px from md. */
@@ -390,7 +391,9 @@ export function PositionWalletHeading({
   return (
     <WalletHeading
       address={owner.wallet}
-      dashboard={owner.wallet ? `/wallet/${owner.wallet.toLowerCase()}` : undefined}
+      dashboard={
+        owner.wallet ? withSearchedName(`/wallet/${owner.wallet.toLowerCase()}`, owner.searchedName) : undefined
+      }
       className={className}
       data-anatomy="H13"
       data-position-wallet-row=""
@@ -423,6 +426,7 @@ export function PositionWalletHeading({
             mark={card?.mark}
             cardMenu={cardMenu}
             onCrumb={onCrumb}
+            searchedName={owner.searchedName}
           />
         ) : (
           <div className="flex h-5 items-center" data-wallet-positions-held="">
