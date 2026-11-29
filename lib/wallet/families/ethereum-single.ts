@@ -49,6 +49,7 @@ import { apiHop, createLimiter, inChain } from "@/lib/wallet/api-hop";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { amountText, historyBase, opt, plural, storeStamp } from "@/lib/wallet/summary-row";
 import { formerHoldOf, movedHistory } from "@/lib/wallet/moved-row";
+import { makerWalletDebtRate } from "@/lib/sources/chain/makerdao-fee";
 import type { FamilyModule, HeadResult } from "./module";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
@@ -285,7 +286,8 @@ export const makerdao: FamilyModule = {
               }
             : undefined,
         liquidatable: cr != null && st.matRatio != null ? cr < st.matRatio : undefined,
-        debtRate: st.debtDai > 0 ? (st.stabilityFeeSimple ?? undefined) : undefined,
+        // Compounded, as the vault pages state it (Miles, 29 Nov 2026; ui-jobs 897).
+        debtRate: makerWalletDebtRate(st),
         headRead: "read",
         readAtBlock: st.atBlock,
         readAt: st.blockTimestamp,

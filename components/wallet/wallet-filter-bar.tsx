@@ -17,6 +17,8 @@ import {
   type WalletProtocolCount,
   type WalletStatus,
 } from "@/lib/wallet/wallet-filters";
+import { withSearchedName } from "@/lib/wallet/searched-name";
+import { useSearchedName } from "@/components/wallet/searched-name-context";
 
 export function WalletFilterBar({
   address,
@@ -60,6 +62,7 @@ export function WalletFilterBar({
     ...(statuses.length > 1 ? [statusDimension<WalletPillFilters>()] : []),
     ...(offered.length > 1 ? [kindDimension<WalletPillFilters>(offered)] : []),
   ];
+  const searchedName = useSearchedName();
   if (dims.length === 0) return null;
   const filters: WalletPillFilters = { q: "", sortBy: "risk", sortOrder: "asc", protocol, kinds, status };
   return (
@@ -81,12 +84,16 @@ export function WalletFilterBar({
           const k = next.kinds as WalletKind[];
           const s = next.status as WalletStatus | undefined;
           if (next.protocol !== protocol) {
-            navigate(walletHref(address, next.protocol, k, s));
+            navigate(withSearchedName(walletHref(address, next.protocol, k, s), searchedName));
             return;
           }
           setKinds(k);
           setStatus(s);
-          window.history.replaceState(null, "", walletHref(address, protocol, k, s, vault));
+          window.history.replaceState(
+            null,
+            "",
+            withSearchedName(walletHref(address, protocol, k, s, vault), searchedName),
+          );
         }}
       />
     </div>
