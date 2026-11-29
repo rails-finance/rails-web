@@ -235,8 +235,8 @@ export function WalletMenu({
         <>
           <h1 className={`${WALLET_HEADING_NAME} min-w-0`}>{trigger}</h1>
           {searchedTag ? (
-            // Nothing until the check settles: the tag takes its own line's
-            // place only (ui-jobs 904).
+            // Nothing until the check settles; the tag fills only its own
+            // slot (ui-jobs 904).
             <Suspense fallback={null}>
               <SearchedNameTagFrom check={searchedTag} reverse={name} />
             </Suspense>

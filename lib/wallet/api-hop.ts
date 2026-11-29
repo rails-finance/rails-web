@@ -20,13 +20,12 @@
 // first page asks for the priority lane (apiHop's `priority`), so it is
 // served before the normal lane (ui-jobs 903).
 //
-// The priority lane has no cap of its own (ui-jobs 904). What enters it is a
-// chain's later requests, and a chain is served once from the normal lane
-// before any of them, plus one summary first page per wallet read in flight;
-// so the lane grows only with work the normal lane has already admitted, and
-// a chain's requests are finite. A cap would hold back the head reads'
-// later requests behind fresh normal-lane work, which is the order ui-jobs
-// 813 set them ahead of.
+// The priority lane has no cap (ui-jobs 904). What enters it is a chain's
+// later requests, and a chain is served once from the normal lane before any
+// of them, plus one summary first page per wallet read in flight; so the lane
+// grows only with work the normal lane has admitted, and a chain's requests
+// are finite. A cap would queue the head reads' later requests behind fresh
+// normal-lane work, the order ui-jobs 813 reversed.
 //
 // The limiter caps requests in flight; under it, lib/api/api-pool.ts (ui-jobs
 // 825) caps the process's connections to the api host and keeps them open

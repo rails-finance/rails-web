@@ -32,7 +32,7 @@ import { toURLSearchParams, type RawSearchParams } from "@/lib/shared/listing-ss
 import { explorerName, protocolForPathname } from "@/lib/shared/protocols";
 import { holderListingMetadata } from "@/lib/shared/page-metadata";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
-import { resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
+import { lookUpEnsAddress, resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
 import { readCowWalletEntry } from "@/lib/sources/api/cow";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
@@ -119,7 +119,11 @@ export default async function WalletPage({ params, searchParams }: Props) {
       );
   // The reverse record names the h1, so the page waits on it; the searched
   // name's check does not hold the page, and its tag streams in (ui-jobs 904).
-  const ens = readWalletEns(address, sp.get(SEARCHED_NAME_PARAM), resolveEnsNames, resolveEnsAddress);
+  const ens = readWalletEns(address, sp.get(SEARCHED_NAME_PARAM), resolveEnsNames, async (name) => {
+    const { address: to, failed } = await lookUpEnsAddress(name);
+    if (failed) throw new Error("the ENS lookup did not answer");
+    return to;
+  });
   const [read, names] = await Promise.all([wallet, ens.names]);
   return (
     <WalletView

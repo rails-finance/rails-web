@@ -88,11 +88,12 @@ export function searchedBesideReverse(
   return normalizedEnsName(reverse) === searched ? null : searched;
 }
 
-/** How the reverse record's lookup ended: a name, none, or a lookup that threw. */
-type ReverseOutcome = "name" | "none" | "failed";
+/** How the reverse record's lookup ended: a name or none. `resolveEnsNames`
+ *  answers a failed lookup as no name, so a failure reads `none`. */
+type ReverseOutcome = "name" | "none";
 /** How the searched-name check ended: the name kept, none kept, none kept
- *  because the lookup outran `SEARCHED_NAME_TIMEOUT_MS`, a check that threw,
- *  or no name searched. */
+ *  because the lookup outran `SEARCHED_NAME_TIMEOUT_MS`, none kept because
+ *  the lookup did not answer (`resolve` threw), or no name searched. */
 type SearchedOutcome = "valid" | "none" | "timeout" | "failed" | "skip";
 
 /** Where the wallet page's two ENS lookups spent their time (ui-jobs 904), in
@@ -109,7 +110,7 @@ export interface EnsTiming {
  *  `[wallet-timing]`. Fixed words and numbers: it names no wallet and no name. */
 export const ensTimingLine = (t: EnsTiming): string =>
   `[wallet-ens-timing] reverseMs=${t.reverseMs} reverse=${t.reverse} ` +
-  `searchedMs=${t.searchedMs ?? "skip"} searched=${t.searched}`;
+  `searchedMs=${t.searchedMs ?? "-"} searched=${t.searched}`;
 
 /** The wallet page's ENS reads, started together (ui-jobs 904). */
 export interface WalletEns {
@@ -118,13 +119,14 @@ export interface WalletEns {
   names: Promise<Record<string, string | null>>;
   /** The searched name the page tags, where it resolves to the address and
    *  the reverse record does not name it (`searchedBesideReverse`); null for
-   *  no `?ens=`. The page does not await it: the tag streams in. */
+   *  no `?ens=`. Never rejects. The page does not await it: the tag streams in. */
   searched: Promise<string | null> | null;
 }
 
 /** Start the reverse lookup and the searched-name check for `address`, and
- *  write their `ensTimingLine` once both have settled. The marks await nothing
- *  the page waits on. */
+ *  write their `ensTimingLine` once both have settled. `resolve` throws where
+ *  the lookup did not answer (`lookUpEnsAddress`'s `failed`). The logging adds
+ *  no wait to the page. */
 export function readWalletEns(
   address: string,
   raw: string | null | undefined,
@@ -136,23 +138,30 @@ export function readWalletEns(
   }: { timeoutMs?: number; log?: (line: string) => void } = {},
 ): WalletEns {
   const t0 = Date.now();
-  const reverse = resolveNames([address]);
-  const names = reverse.catch(() => ({}) as Record<string, string | null>);
-  const valid = normalizedEnsName(raw) ? validSearchedName(raw, address, resolve, timeoutMs) : null;
+  const names = resolveNames([address]).catch(() => ({}) as Record<string, string | null>);
+  let failed = false;
+  const marked = (name: string) =>
+    resolve(name).catch((err: unknown) => {
+      failed = true;
+      throw err;
+    });
+  const valid = normalizedEnsName(raw) ? validSearchedName(raw, address, marked, timeoutMs) : null;
   const searched = valid
-    ? Promise.all([valid, names]).then(([name, n]) => searchedBesideReverse(name, n[address]))
+    ? Promise.all([valid, names])
+        .then(([name, n]) => searchedBesideReverse(name, n[address]))
+        .catch(() => null)
     : null;
 
   const since = () => Date.now() - t0;
-  const reverseMark = reverse.then(
-    (n) => ({ reverseMs: since(), reverse: (n[address] ? "name" : "none") as ReverseOutcome }),
-    () => ({ reverseMs: since(), reverse: "failed" as ReverseOutcome }),
-  );
+  const reverseMark = names.then((n) => ({
+    reverseMs: since(),
+    reverse: (n[address] ? "name" : "none") as ReverseOutcome,
+  }));
   const searchedMark = valid
     ? valid.then(
         (name) => {
           const ms = since();
-          const outcome: SearchedOutcome = name ? "valid" : ms >= timeoutMs ? "timeout" : "none";
+          const outcome: SearchedOutcome = name ? "valid" : ms >= timeoutMs ? "timeout" : failed ? "failed" : "none";
           return { searchedMs: ms, searched: outcome };
         },
         () => ({ searchedMs: since(), searched: "failed" as SearchedOutcome }),

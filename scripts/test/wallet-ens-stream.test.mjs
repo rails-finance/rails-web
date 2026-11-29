@@ -59,6 +59,7 @@ test("the tag's check keeps only a name that resolves here and the reverse recor
   assert.equal(await ens("nobody.eth").searched, null, "resolves to nothing");
   assert.equal(await ens("rune.eth", { names: reverseOf("Rune.eth") }).searched, null, "the reverse record names it");
   assert.equal(await ens("rune.eth", { names: async () => Promise.reject(new Error("down")) }).searched, "rune.eth");
+  assert.equal(await ens("rune.eth", { forward: async () => Promise.reject(new Error("down")) }).searched, null);
   assert.equal(ens(null).searched, null, "no ?ens=, no check");
   assert.equal(ens("rune").searched, null, "no .eth name, no check");
 });
@@ -71,23 +72,33 @@ test("one timing line once both settle, fixed words and numbers only", async () 
 
   const skip = ens(null);
   await skip.once;
-  assert.match(skip.lines[0], /^\[wallet-ens-timing\] reverseMs=\d+ reverse=none searchedMs=skip searched=skip$/);
+  assert.match(skip.lines[0], /^\[wallet-ens-timing\] reverseMs=\d+ reverse=none searchedMs=- searched=skip$/);
 
   const late = ens("rune.eth", { forward: never, timeoutMs: 30 });
   await late.once;
   assert.match(late.lines[0], / searchedMs=\d+ searched=timeout$/);
   assert.ok(Number(late.lines[0].match(/searchedMs=(\d+)/)[1]) >= 30);
 
-  const elsewhere = ens("vitalik.eth", { names: async () => Promise.reject(new Error("down")) });
+  const elsewhere = ens("vitalik.eth");
   await elsewhere.once;
-  assert.match(elsewhere.lines[0], /^\[wallet-ens-timing\] reverseMs=\d+ reverse=failed searchedMs=\d+ searched=none$/);
+  assert.match(elsewhere.lines[0], /^\[wallet-ens-timing\] reverseMs=\d+ reverse=none searchedMs=\d+ searched=none$/);
 
-  for (const l of [...valid.lines, ...skip.lines, ...late.lines, ...elsewhere.lines]) {
+  // The page's resolver throws where lookUpEnsAddress says the lookup failed.
+  const down = ens("rune.eth", {
+    forward: async () => {
+      throw new Error("the ENS lookup did not answer");
+    },
+  });
+  await down.once;
+  assert.match(down.lines[0], / searchedMs=\d+ searched=failed$/);
+  assert.equal(await down.searched, null);
+
+  for (const l of [...valid.lines, ...skip.lines, ...late.lines, ...elsewhere.lines, ...down.lines]) {
     assert.ok(!/0x|\.eth/i.test(l), `names nothing: ${l}`);
   }
   assert.equal(
     ensTimingLine({ reverseMs: 5, reverse: "none", searchedMs: null, searched: "skip" }),
-    "[wallet-ens-timing] reverseMs=5 reverse=none searchedMs=skip searched=skip",
+    "[wallet-ens-timing] reverseMs=5 reverse=none searchedMs=- searched=skip",
   );
 });
 
