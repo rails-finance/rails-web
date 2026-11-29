@@ -85,6 +85,7 @@ export const PETH_KINDS: Record<string, { effect: PethEffect; label: string }> =
   svpeth_shares_in: { effect: "change_of_place", label: "svpETH shares minted" },
   svpeth_shares_out: { effect: "change_of_place", label: "svpETH shares burned" },
   morpho_vpeth_not_decoded: { effect: "not_decoded", label: "Morpho Blue market (not decoded)" },
+  morpho_svpeth_not_decoded: { effect: "not_decoded", label: "Morpho Blue market, svpETH (not decoded)" },
   surplus_claim: { effect: "change_of_place", label: "Surplus claimed" },
   split: { effect: "change_of_place", label: "Split" },
   merge: { effect: "change_of_place", label: "Merge" },
@@ -153,7 +154,8 @@ export interface PethTokenNames {
   fpeth: { symbol: string; address: string };
   vpeth: { symbol: string; address: string };
   weth: { symbol: string; address: string };
-  /** svpETH, which a stake's line names "svpeth" where the server sends one. */
+  /** svpETH: a line names it "svpeth", or by address in shape 1's zap
+   *  fallback. */
   svpeth?: { symbol: string; address: string };
   /** Every other token the deployment names (USDp, GOLDp, POLAR…),
    *  by lower-cased address, so a zap line never shows a raw address for one. */
@@ -182,7 +184,8 @@ export function pethLineToken(
   }
   const t = token.toLowerCase();
   if (t === names.weth.address) return names.weth;
-  for (const n of [names.peth, names.fpeth, names.vpeth]) if (t === n.address) return n;
+  for (const n of [names.peth, names.fpeth, names.vpeth, names.svpeth])
+    if (n && t === n.address.toLowerCase()) return n;
   if (NATIVE.includes(t)) return { symbol: "ETH", address: names.weth.address };
   const other = names.others?.[t];
   if (other) return other;
@@ -417,8 +420,17 @@ export function pethAmountText(raw: bigint): string {
 
 /** The row's Explanation bullets, one fact each. */
 export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[] {
-  // A move Rails does not read: one bullet, and none of the sums.
-  if (pethRowEffect(r) === "not_decoded") return ["This vpETH move is in no ETH figure or valuation."];
+  // A move Rails does not read: one bullet naming its token, and none of the sums.
+  if (pethRowEffect(r) === "not_decoded") {
+    // The not-decoded line's token, else the kind's.
+    const l = r.lines.find((x) => x.effect === "not_decoded");
+    const symbol = l
+      ? pethLineToken(l.token, names, {}).symbol
+      : r.kind === "morpho_svpeth_not_decoded"
+        ? (names.svpeth?.symbol ?? "svpETH")
+        : names.vpeth.symbol;
+    return [`This ${symbol} move is in no ETH figure or valuation.`];
+  }
   const out: string[] = [];
   if (r.kind === "lp_received")
     out.push("The pool minted this share to the address without a deposit from it in this transaction.");

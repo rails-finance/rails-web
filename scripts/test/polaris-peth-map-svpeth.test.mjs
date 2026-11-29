@@ -1,11 +1,14 @@
-// lib/polaris/peth-map-fill.ts and peth-map-explanation.ts over svpETH share
-// lines (token "svpeth"), as rails-server wt/881-svpeth 47f6d4f5 sends them on
-// shape 2: shares minted on a stake (svpeth_shares_in) or burned
+// lib/polaris/peth-map-fill.ts, peth-map-explanation.ts and peth-ledger.ts
+// over svpETH lines (token "svpeth"), as rails-server wt/881-svpeth b1d37db3
+// sends them on shape 2: shares minted on a stake (svpeth_shares_in) or burned
 // (svpeth_shares_out) at the svpETH vault, pETH staked with shares minted
 // (svpeth_stake), a zap delivering svpETH (zap_in) and one paying it (zap_out)
-// at the zap. The rows are synthetic, built from map-c513's stake and vpETH
-// zap rows the way the server's tests build theirs. Checks the arrows on the
-// per-row path and the moves path, their parity, and the drawer's words.
+// at the zap, and svpETH with Morpho Blue (morpho_svpeth_not_decoded). The
+// made-up rows are built from map-c513's stake and vpETH zap rows the way the
+// server's tests build theirs; fixtures/polaris-peth/svpeth-b1d37db3.json is
+// the server's output for its own synthetic cases. Checks the arrows on the
+// per-row path and the moves path, their parity, the drawer's words and the
+// row's labels and bullets.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -414,7 +417,7 @@ test("the drawer tells the shares apart from what was staked, and names a zap in
   const all = story(buildPethMapFill(answer(svpRows()), CTX));
   const j = all.join(" | ");
   assert.ok(
-    all.some((b) => /it staked 6 pETH with vpETH in the svpETH vault and returned 5 svpETH to it\.$/.test(b)),
+    all.some((b) => /it staked 6 pETH with vpETH in the svpETH vault and burned 5 svpETH there\.$/.test(b)),
     j,
   );
   assert.ok(
@@ -430,17 +433,17 @@ test("the drawer tells the shares apart from what was staked, and names a zap in
     j,
   );
 
-  // Burns alone: returned, not staked.
+  // Burns alone: burned, not staked.
   const burnt = story(buildPethMapFill(answer([burn(3, E(5))]), CTX));
   assert.ok(
-    burnt.some((b) => /it returned 5 svpETH to the svpETH vault\.$/.test(b)),
+    burnt.some((b) => /it burned 5 svpETH at the svpETH vault\.$/.test(b)),
     burnt.join(" | "),
   );
   // A partial read, whose arrows carry no amounts, names the tokens from its rows.
   const d = answer([burn(3, E(5)), stake(1, "vpeth", E(20), E(19))]);
   const p = story(buildPethMapFill({ ...d, total_rows: 500 }, CTX));
   assert.ok(
-    p.some((b) => /it staked tokens in the svpETH vault and returned svpETH to it\.$/.test(b)),
+    p.some((b) => /it staked tokens in the svpETH vault and burned svpETH there\.$/.test(b)),
     p.join(" | "),
   );
   assert.ok(
@@ -463,16 +466,16 @@ test("an svpETH line named by the svp_token address draws as the key does", () =
   assert.deepEqual(flowsOf(upper), [[into(PM.svpeth), "svpETH", E(5)]]);
 });
 
-test("svpETH to and from Morpho Blue, not decoded, draws on the Morpho arrows as vpETH does", () => {
+test("svpETH to and from Morpho Blue (morpho_svpeth_not_decoded) draws on the Morpho arrows as vpETH does", () => {
   const morphoAt = "0x00000000000000000000000000000000000b1e00";
   const morpho = (n, token, dir, raw) => ({
     ...stakeRow,
     ...at(n),
-    kind: "morpho_vpeth_not_decoded",
+    kind: `morpho_${token}_not_decoded`,
     effect: "not_decoded",
     lines: [
       line({
-        rule: "morpho_vpeth_not_decoded",
+        rule: `morpho_${token}_not_decoded`,
         effect: "not_decoded",
         token,
         direction: dir,
@@ -497,4 +500,93 @@ test("svpETH to and from Morpho Blue, not decoded, draws on the Morpho arrows as
   // And from the server's groups.
   const moves = { block: base.ledger.scanned_to_block, groups: groupRows([...rows].reverse()) };
   assert.deepEqual(figures(buildPethMapFill({ ...answer(rows), rows: rows.slice(0, 1), moves }, CTX)), figures(f));
+});
+
+// ── The server's output (rails-server b1d37db3, generated) ──
+
+const SRV = fx("svpeth-b1d37db3");
+const serverLegs = (g) => g.legs.map(({ raw, ...f }) => `${legKey(f)} ${raw}`).sort();
+
+test("the server's svpETH rows: the web's legs are the server's, and the arrows it draws", () => {
+  // Every svpETH line the server sends names the token "svpeth".
+  const tokens = SRV.cases.flatMap((c) => c.rows.flatMap((r) => r.lines.map((l) => l.token)));
+  assert.ok(!tokens.includes(SRV.deployment.svp_token), "no line names svpETH by address");
+  assert.ok(tokens.filter((t) => t === "svpeth").length >= 9);
+  const arrows = {};
+  for (const c of SRV.cases) {
+    // The web's grouping of the server's rows is the server's grouping.
+    const mine = groupRows([...c.rows].reverse());
+    assert.equal(mine.length, c.moves.groups.length, c.label);
+    mine.forEach((g, i) => {
+      const s = c.moves.groups[i];
+      assert.deepEqual([g.kinds, g.transfer, g.rows], [s.kinds, s.transfer, s.rows], c.label);
+      assert.deepEqual(serverLegs(g), serverLegs(s), `${c.label}: legs`);
+    });
+    const d = { ...answer(c.rows), address: c.address };
+    const full = buildPethMapFill(d, CTX);
+    const fromMoves = buildPethMapFill({ ...d, rows: c.rows.slice(0, 1), moves: c.moves }, CTX);
+    assert.deepEqual(figures(fromMoves).edges, figures(full).edges, `${c.label}: moves`);
+    arrows[c.label] = Object.fromEntries(
+      Object.entries(edgeSums(full)).map(([id, a]) => [id, Object.keys(a).sort().join(",")]),
+    );
+  }
+  const svpIn = into(PM.svpeth);
+  const svpBack = back(PM.svpeth);
+  assert.deepEqual(arrows["stake vpETH"], { [svpIn]: "vpETH", [svpBack]: "svpETH" });
+  assert.deepEqual(arrows["stake pETH"], { [svpIn]: "pETH", [svpBack]: "svpETH" });
+  assert.deepEqual(arrows["shares burned"], { [svpIn]: "svpETH" });
+  // A zap into svpETH from ETH: no ETH figure, so no ETH arrow.
+  assert.deepEqual(arrows["zap ETH into svpETH, router"], { [back(PM.zap)]: "svpETH" });
+  assert.deepEqual(arrows["zap ETH into svpETH, minted"], { [back(PM.zap)]: "svpETH" });
+  // The fixture's transaction holds a curve trade, so its fee is drawn too.
+  assert.deepEqual(arrows["zap pETH into svpETH"], {
+    [into(PM.zap)]: "pETH",
+    [back(PM.zap)]: "svpETH",
+    [pmEdge(PM.zap, PM.curve)]: "",
+    [pmEdge(PM.curve, PM.fee)]: "pETH",
+  });
+  assert.deepEqual(arrows["zap svpETH into ETH"], { [into(PM.zap)]: "svpETH" });
+  assert.deepEqual(arrows["svpETH to Morpho Blue"], { [into(PM.morpho)]: "svpETH" });
+  assert.deepEqual(arrows["svpETH from Morpho Blue"], { [back(PM.morpho)]: "svpETH" });
+});
+
+// ── The row's labels and bullets (lib/polaris/peth-ledger.ts) ──
+
+const { PETH_ACTION_LEGS, pethKindLabel, pethLineToken, pethRowBullets, pethRowEffect } = await import(
+  "../../lib/polaris/peth-ledger.ts"
+);
+const NAMES = {
+  peth: CTX.peth,
+  fpeth: CTX.fpeth,
+  vpeth: CTX.vpeth,
+  svpeth: CTX.svpeth,
+  weth: CTX.weth,
+  others: CTX.others,
+};
+
+test("svpETH kinds have labels, and Morpho's svpETH kind sits under Not decoded", () => {
+  assert.equal(pethKindLabel("svpeth_shares_in"), "svpETH shares minted");
+  assert.equal(pethKindLabel("svpeth_shares_out"), "svpETH shares burned");
+  assert.equal(pethKindLabel("morpho_svpeth_not_decoded"), "Morpho Blue market, svpETH (not decoded)");
+  assert.equal(pethRowEffect({ kind: "morpho_svpeth_not_decoded", effect: "not_decoded" }), "not_decoded");
+  assert.deepEqual(
+    PETH_ACTION_LEGS["peth.not_decoded"].map((l) => l.key),
+    ["peth.not_decoded.morpho_vpeth_not_decoded", "peth.not_decoded.morpho_svpeth_not_decoded"],
+  );
+});
+
+test("a Morpho Blue move's bullet names its token", () => {
+  const rowOf = (label) => SRV.cases.find((c) => c.label === label).rows[0];
+  assert.deepEqual(pethRowBullets(rowOf("svpETH to Morpho Blue"), NAMES), [
+    "This svpETH move is in no ETH figure or valuation.",
+  ]);
+  const vp = { ...rowOf("svpETH from Morpho Blue"), kind: "morpho_vpeth_not_decoded" };
+  vp.lines = vp.lines.map((l) => ({ ...l, rule: "morpho_vpeth_not_decoded", token: "vpeth" }));
+  assert.deepEqual(pethRowBullets(vp, NAMES), ["This vpETH move is in no ETH figure or valuation."]);
+});
+
+test("pethLineToken names svpETH by its key and by the svp_token address", () => {
+  assert.deepEqual(pethLineToken("svpeth", NAMES, {}), CTX.svpeth);
+  assert.deepEqual(pethLineToken(CTX.svpeth.address, NAMES, {}), CTX.svpeth);
+  assert.deepEqual(pethLineToken(CTX.svpeth.address.toUpperCase().replace("0X", "0x"), NAMES, {}), CTX.svpeth);
 });

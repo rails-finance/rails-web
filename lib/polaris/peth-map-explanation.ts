@@ -324,12 +324,15 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[outsideOut]) step([outsideOut], [", it sent ", ...amountParts(E[outsideOut]), " to other addresses."]);
 
     // The svpETH vault's arrows carry its shares beside what was staked or
-    // unstaked: an arrow's svpETH is told apart from its other tokens. Where
-    // the arrow states no amount (a partial read), its rows' assets say which.
+    // unstaked: shares burned on the arrow in, minted on the arrow back. An
+    // arrow's svpETH is told apart from its other tokens; where the arrow
+    // states no amount (a partial read), its rows' assets say which. `share`
+    // words the shares alone, `also` after the other tokens.
     const svpParts = (
       id: string,
       rest: (x: MapTextPart[]) => MapTextPart[],
       share: (x: MapTextPart[]) => MapTextPart[],
+      also: (x: MapTextPart[]) => MapTextPart[],
     ): MapTextPart[] => {
       const e = E[id];
       const isShare = (asset: string) => asset === "svpETH";
@@ -339,9 +342,9 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
       const hasShares = e.amounts.length > 0 ? shares.length > 0 : named.has("svpETH");
       const hasOthers = e.amounts.length > 0 ? others.length > 0 : !hasShares || [...named].some((x) => !isShare(x));
       const r = rest(others.length > 0 ? figureWith(others, e.receipt) : ["tokens"]);
-      const sh = share(shares.length > 0 ? figureWith(shares, e.receipt) : ["svpETH"]);
-      if (hasOthers && hasShares) return [", it ", ...r, " and ", ...sh.slice(0, -1), "it."];
-      return [", it ", ...(hasShares ? sh : r), "."];
+      const sh = shares.length > 0 ? figureWith(shares, e.receipt) : ["svpETH"];
+      if (hasOthers && hasShares) return [", it ", ...r, " and ", ...also(sh), "."];
+      return [", it ", ...(hasShares ? share(sh) : r), "."];
     };
     const svpInto = pmEdge(MAP_HOLDER, PM.svpeth);
     const svpBack = pmEdge(PM.svpeth, MAP_HOLDER);
@@ -359,7 +362,8 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
             svpParts(
               svpInto,
               (x) => ["staked ", ...x, " in ", vault],
-              (x) => ["returned ", ...x, " to ", vault],
+              (x) => ["burned ", ...x, " at ", vault],
+              (x) => ["burned ", ...x, " there"],
             ),
           );
         if (E[svpBack])
@@ -369,6 +373,7 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
               svpBack,
               (x) => ["took ", ...x, " out of ", vault],
               (x) => ["received ", ...x, " from ", vault],
+              (x) => ["received ", ...x, " from it"],
             ),
           );
         continue;
