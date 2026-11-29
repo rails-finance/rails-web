@@ -290,29 +290,21 @@ const LISTING_LIMIT = 100;
  *  leaves the head reads their time and a hung one fails alone. */
 export const LISTING_BUDGET_MS = 4000;
 
-/**
- * The rows wallet_positions does not hold yet, read from the protocol
- * listings' routes for the wallet: Liquity V1's Troves, its Stability Pool
- * deposit, and the deposits on Liquity V2 (ui-jobs 794) and its forks
- * (ui-jobs 738). Every status, newest first. A read that fails leaves its rows
- * out and names its module.
- */
-export async function readListingRows(
-  address: string,
-  signal: AbortSignal,
-  readerIp?: string,
-  budgetMs = LISTING_BUDGET_MS,
-): Promise<{ rows: WalletSummaryRow[]; failed: ListingFailure[] }> {
+type ListingPage = { rows: WalletSummaryRow[]; total: number };
+interface ListingRead {
+  module: FamilyModule;
+  what: string;
+  heldOnly?: boolean;
+  read: (signal: AbortSignal) => Promise<ListingPage>;
+}
+type Listing = { rows: WalletSummaryRow[]; failed: ListingFailure[] };
+
+/** The listing reads for one wallet; building them makes no call. */
+function listingReads(address: string, readerIp?: string): ListingRead[] {
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "") ?? "";
   const hop = routeBoxHop(base, readerIp);
   const list = { wallet: address, sortBy: "recent", sortOrder: "desc", limit: String(LISTING_LIMIT), offset: "0" };
-  type Page = { rows: WalletSummaryRow[]; total: number };
-  const reads: {
-    module: FamilyModule;
-    what: string;
-    heldOnly?: boolean;
-    read: (signal: AbortSignal) => Promise<Page>;
-  }[] = [
+  return [
     {
       module: liquityV1,
       what: "Liquity V1 Troves",
@@ -366,10 +358,41 @@ export async function readListingRows(
       };
     }),
   ];
+}
+
+/** `p`, or a rejection with `signal`'s reason the moment it aborts: a read
+ *  that ignores the abort cannot hold the listing's answer. (Its api slot is
+ *  freed by its own budget, LISTING_BUDGET_MS, at the latest.) */
+function settledOnAbort<T>(p: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(signal.reason);
+    if (signal.aborted) onAbort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+    p.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
+  });
+}
+
+/**
+ * The rows wallet_positions does not hold yet, read from the protocol
+ * listings' routes for the wallet: Liquity V1's Troves, its Stability Pool
+ * deposit, and the deposits on Liquity V2 (ui-jobs 794) and its forks
+ * (ui-jobs 738). Every status, newest first. A read that fails leaves its rows
+ * out and names its module.
+ */
+export async function readListingRows(
+  address: string,
+  signal: AbortSignal,
+  readerIp?: string,
+  budgetMs = LISTING_BUDGET_MS,
+): Promise<Listing> {
+  const reads = listingReads(address, readerIp);
   const settled = await Promise.allSettled(
     reads.map(async (r) => {
       // The listing's budget runs from the slot, not from the queue.
-      const page = await apiHop(() => withBudget(budgetMs, (own) => r.read(AbortSignal.any([signal, own]))), signal);
+      const page = await settledOnAbort(
+        apiHop(() => withBudget(budgetMs, (own) => r.read(AbortSignal.any([signal, own]))), signal),
+        signal,
+      );
       if (page.total > page.rows.length) throw new Error(`answered ${page.rows.length} of ${page.total} rows`);
       return page.rows;
     }),
@@ -400,6 +423,10 @@ export const WALLET_API_SCOPE = "families=all&chains=ethereum,base,arbitrum,arc,
 export const walletSummaryUrl = (base: string, address: string, limit: number, offset: number): string =>
   `${base}/api/wallet/${address}/positions?limit=${limit}&offset=${offset}&former=${WALLET_FORMER_FAMILIES}&${WALLET_API_SCOPE}`;
 
+/** The listing's deadline sits this far inside the read's budget, so the
+ *  summary rows return before the outer timer drops them (ui-jobs 903). */
+const LISTING_MARGIN_MS = 1500;
+
 /**
  * The wallet's rows: rails-server's summary route, and beside it the listing
  * reads for the kinds the summary table does not hold (readListingRows).
@@ -409,9 +436,37 @@ export const walletSummaryUrl = (base: string, address: string, limit: number, o
  * rows 795 adds to the summary route must be deduplicated against these on
  * (family, positionId).
  */
-export async function readSummary(address: string, signal: AbortSignal, readerIp?: string): Promise<Summary> {
+export async function readSummary(
+  address: string,
+  signal: AbortSignal,
+  readerIp?: string,
+  listingWaitMs = WALLET_BUDGET_MS - LISTING_MARGIN_MS,
+): Promise<Summary> {
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "");
   if (!base) throw new Error("RAILS_API_URL is not set");
+  // At the deadline the listing stops: the reads that answered keep their
+  // rows, the rest fail with this error. A deadline already past stops it at
+  // once, with no timer to lose to the outer one.
+  const stop = new AbortController();
+  const late = new Error(`no answer within ${Number((listingWaitMs / 1000).toFixed(1))} s of the wallet read`);
+  const timer = listingWaitMs > 0 ? setTimeout(() => stop.abort(late), listingWaitMs) : undefined;
+  if (listingWaitMs <= 0) stop.abort(late);
+  try {
+    return await summaryWithListing(address, signal, readerIp, base, stop.signal);
+  } finally {
+    // A failed summary stops the listing too, so it holds no api slot.
+    clearTimeout(timer);
+    stop.abort();
+  }
+}
+
+async function summaryWithListing(
+  address: string,
+  signal: AbortSignal,
+  readerIp: string | undefined,
+  base: string,
+  stop: AbortSignal,
+): Promise<Summary> {
   // The summary's first page takes the first slot to the api host, ahead of
   // the listing reads (ui-jobs 813); each page is retried once on a reset
   // connection.
@@ -428,7 +483,7 @@ export async function readSummary(address: string, signal: AbortSignal, readerIp
       return (await res.json()) as WalletSummaryAnswer;
     }, signal);
   const firstPage = pageAt(0);
-  const listing = readListingRows(address, signal, readerIp);
+  const listing = readListingRows(address, AbortSignal.any([signal, stop]), readerIp);
   // Settled beside the summary, so a failed summary leaves no rejection unheard.
   listing.catch(() => {});
   let first: WalletSummaryAnswer | null = null;
