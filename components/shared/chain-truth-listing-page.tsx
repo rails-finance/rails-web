@@ -19,6 +19,9 @@
 
 import { listingSearchNote } from "@/lib/shared/listing-search";
 import { useEnsSearchMiss } from "@/components/shared/use-ens-search-miss";
+import { useEnsOwner } from "@/components/shared/use-ens-owner";
+import { ensLookupFailedName, memoryDraftCount, memoryOwnerGate, type EnsOwner } from "@/lib/shared/ens-owner-search";
+import { EnsLookupNotice } from "@/components/shared/index-notice";
 import { useRouter } from "next/navigation";
 import { walletSearchHref } from "@/lib/wallet/wallet-filters";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
@@ -51,6 +54,11 @@ export interface MemoryStrategy<T, F extends BaseListFilters> {
   dimensions: (rows: T[]) => ListDimension<F, T>[];
   /** Search predicate + sort accessors. */
   apply: ApplyConfig<T>;
+  /** An ENS name in the search resolves to its owner's address before the
+   *  in-memory match, which then runs on the address (ui-jobs 906); the rows
+   *  wait while the name resolves, and a name with no address matches none.
+   *  The predicate must match a row's owner by address. */
+  ownerSearch?: boolean;
 }
 
 /** Server strategy: page against the backend on every selection / page change.
@@ -156,6 +164,10 @@ export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = 
    *  the first paint so SSR + hydration agree before the client syncs to the live
    *  URL. Omit for a client-only listing (first paint reads no filters). */
   initialSearch?: string;
+  /** Memory tier with `ownerSearch`: the server render's resolver answer for
+   *  an ENS name in the seeded URL, so the first paint is already narrowed to
+   *  its owner (`lookUpEnsOwner`). */
+  initialEnsOwner?: EnsOwner;
   /** Render a bespoke failure state for a fetch rejection that means something
    *  more than "unreachable" (a gate statement); the shell renders the returned
    *  node in place of the row column. Return null, or omit the prop, for the
@@ -244,6 +256,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   initialTotal,
   initialKey,
   initialSearch,
+  initialEnsOwner,
   renderError,
   onFilters,
   headerExtra,
@@ -324,6 +337,13 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     [dims, searchParams, defaults],
   );
   const page = useMemo(() => Math.max(1, Number(searchParams.get("page")) || 1), [searchParams]);
+
+  // Memory tier, opt-in: the owner an ENS search names, resolved before the
+  // in-memory match (ui-jobs 906).
+  const ownerSearch = strategy.kind === "memory" && strategy.ownerSearch === true;
+  const ensOwner = useEnsOwner(filters.q, ownerSearch, initialEnsOwner);
+  const ensOwnerRef = useRef(ensOwner);
+  ensOwnerRef.current = ensOwner;
 
   // External state seam (opt-in, server tier): a config-supplied hook, keyed off
   // the filters (Aave V4's asset universe scoped to the selected market). Called
@@ -492,11 +512,17 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     pushFilters(next, 1);
   };
 
+  // The memory tier's match: the filters, or for an `ownerSearch` listing the
+  // ENS name's owner address, none while it resolves (lib/shared/ens-owner-search.ts).
+  const gate = useMemo(() => memoryOwnerGate(filters, ownerSearch, ensOwner), [filters, ownerSearch, ensOwner]);
   const visible = useMemo<T[]>(() => {
     const s = strategyRef.current;
-    if (s.kind === "memory") return applyListFilter(fetched, s.dimensions(fetched), filters, s.apply);
+    if (s.kind === "memory") {
+      return gate.match ? applyListFilter(fetched, s.dimensions(fetched), gate.match, s.apply) : [];
+    }
     return fetched;
-  }, [fetched, filters]);
+  }, [fetched, gate]);
+  const shownLoading = loading || gate.pending;
 
   // Cascade key. Memory: synchronous off the selection (q stripped so search
   // filters in place). Server: the key set when the last fetch landed.
@@ -515,7 +541,14 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       ? undefined
       : (draft: F): number | Promise<number> => {
           const s = strategyRef.current;
-          if (s.kind === "memory") return applyListFilter(fetched, s.dimensions(fetched), draft, s.apply).length;
+          if (s.kind === "memory") {
+            return memoryDraftCount(
+              draft,
+              s.ownerSearch === true,
+              ensOwnerRef.current,
+              (f) => applyListFilter(fetched, s.dimensions(fetched), f, s.apply).length,
+            );
+          }
           return s.countDraft ? s.countDraft(draft) : s.fetchPage(draft, 1).then((res) => res.total);
         };
 
@@ -573,7 +606,19 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     : undefined;
 
   // An ENS search whose page came back empty: say when the name has no address.
-  const ensMiss = useEnsSearchMiss(filters.q, !loading && !refreshing && error == null && shown.length === 0);
+  // An `ownerSearch` listing says it from its own lookup's answer.
+  const emptyNow = !shownLoading && !refreshing && error == null && shown.length === 0;
+  const ensMissSeparate = useEnsSearchMiss(filters.q, !ownerSearch && emptyNow);
+  const ensMiss = ownerSearch ? (emptyNow ? gate.note : null) : ensMissSeparate;
+
+  // A failed ENS lookup asked no index, so it says so rather than the index notice.
+  const ensFailedName = ensLookupFailedName(error);
+  const errorNode =
+    ensFailedName != null ? (
+      <EnsLookupNotice name={ensFailedName} onRetry={retry} />
+    ) : (
+      (renderError?.(error) ?? <ListingUnavailable onRetry={retry} />)
+    );
 
   const above = renderAbove
     ? renderAbove({ items: shown, total: strategy.kind === "server" ? total : shown.length, filters })
@@ -605,11 +650,11 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
         titleHidden={titleHidden}
         titleAs={titleAs}
         items={shown}
-        loading={loading}
+        loading={shownLoading}
         refreshing={refreshing}
         viewKey={viewKey}
         pagination={pagination}
-        error={error != null ? (renderError?.(error) ?? <ListingUnavailable onRetry={retry} />) : undefined}
+        error={error != null ? errorNode : undefined}
         renderCard={renderCard}
         hrefFor={hrefFor}
         keyFor={keyFor}
@@ -627,7 +672,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
           nounFor: (draft: F) => (strategy.kind === "server" ? countLine?.(draft)?.noun : undefined) ?? noun,
           chipsLead: chipsLead ?? (focusing ? <FocusLockChip /> : undefined),
           countNode:
-            !loading && error == null
+            !shownLoading && error == null
               ? countNode
                 ? countNode(total)
                 : focusCount

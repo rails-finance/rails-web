@@ -8,7 +8,7 @@
 import { fxCountLine } from "@/lib/fx/listing-visibility";
 import type { FxPositionSummary } from "@/lib/sources/api/fx-positions";
 import type { FxPoolStatsSummary } from "@/lib/sources/api/fx-stats";
-import { fetchFxPositions } from "@/lib/api/fetch-fx-positions";
+import { fetchFxPage, countFx } from "@/lib/fx/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { FxPositionCard, viewFromSummary } from "@/components/protocol/fx/fx-position-card";
 import { FxPoolStatsBand } from "@/components/protocol/fx/fx-pool-stats-band";
@@ -18,7 +18,6 @@ import { useMemo } from "react";
 import type { FxListingPrice } from "@/components/protocol/fx/fx-position-card";
 import {
   fxListDimensions,
-  fxFiltersToFetchParams,
   FX_LIST_DEFAULTS,
   FX_SORT_OPTIONS,
   FX_ITEMS_PER_PAGE,
@@ -66,23 +65,15 @@ export function FxListing({ initialItems, initialTotal, initialKey, initialSearc
       headerExtra={
         poolStats && poolStats.length > 0 ? <FxPoolStatsBand pools={poolStats} anchors={anchors} /> : undefined
       }
-      searchPlaceholder="Search owner address or position #"
+      searchPlaceholder="Owner address, ENS or position #"
       renderCard={(p) => <FxPositionCard v={viewFromSummary(p)} surface="listing" listingPx={anchors[p.pool]} />}
       hrefFor={(p) => `/ethereum/fx/${fxPositionSlug(p.pool, p.positionId)}`}
       keyFor={(p) => fxPositionSlug(p.pool, p.positionId)}
       strategy={serverStrategy<FxPositionSummary, FxListFilters>({
         dimensions: fxListDimensions(),
         itemsPerPage: FX_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchFxPositions(fxFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchFxPositions({ ...fxFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchFxPage(filters, page),
+        countDraft: countFx,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

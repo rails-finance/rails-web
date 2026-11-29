@@ -43,3 +43,24 @@ export function IndexNotice({
     </p>
   );
 }
+
+/** In the index notice's place on a listing searched by ENS name, where the
+ *  name's lookup did not answer and the index was not asked (ui-jobs 906). */
+export function EnsLookupNotice({
+  name,
+  onRetry,
+  className = "text-sm text-rb-500",
+}: {
+  name: string;
+  onRetry: () => void;
+  className?: string;
+}) {
+  return (
+    <p className={className} data-ens-lookup-failed="" data-anatomy="H17.1">
+      The ENS lookup for {name} did not answer.{" "}
+      <button type="button" onClick={onRetry} className={RETRY}>
+        Retry
+      </button>
+    </p>
+  );
+}

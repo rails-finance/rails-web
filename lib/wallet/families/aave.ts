@@ -10,6 +10,8 @@
 // it does not answer are read in one Multicall at one block, as before.
 
 import { parseAbi } from "viem";
+import { aprToApy } from "@/lib/aave-family/apy";
+import { weightedRate } from "@/lib/wallet/weighted-rate";
 import { buildAaveV3PositionRows, type RawV3WalletRow } from "@/lib/sources/api/aave-v3-positions";
 import {
   buildSparkPositionRows,
@@ -210,25 +212,6 @@ async function readAccounts(
     }
   }
   return { byPool, reads };
-}
-
-/** The debt-weighted rate over the borrowed legs, each at the row's oracle price. */
-function weightedRate(
-  legs: { address: string; amount: number }[],
-  price: Record<string, number> | undefined,
-  rateOf: (address: string) => number | undefined,
-): number | undefined {
-  let usd = 0;
-  let weighted = 0;
-  for (const l of legs) {
-    if (l.amount <= 0) continue;
-    const p = price?.[l.address.toLowerCase()];
-    const r = rateOf(l.address.toLowerCase());
-    if (p == null || r == null) return undefined;
-    usd += l.amount * p;
-    weighted += l.amount * p * r;
-  }
-  return usd > 0 ? weighted / usd : undefined;
 }
 
 function applyAccount(
@@ -456,10 +439,12 @@ export const spark: FamilyModule = {
         const card = scaledCards.get(p.positionId);
         // Where the head read answered, the amounts accrue to its block's time.
         const row = card && got.account ? accrueSparkRow(rowOf(p), card, indices, got.at) : rowOf(p);
-        // A borrow drawn "Not read" leaves the debt's weights unknown.
+        // A borrow drawn "Not read" leaves the debt's weights unknown. Each
+        // reserve's rate is compounded before the average, as the position
+        // page states SparkLend's borrow APY (ui-jobs 611, 909).
         const rate = row.borrows.some((b) => b.amountUnread)
           ? undefined
-          : weightedRate(row.borrows, row.priceByAddress, got.rateOf);
+          : weightedRate(row.borrows, row.priceByAddress, (x) => aprToApy(got.rateOf(x)) ?? undefined);
         const next = applyAccount(p, got.account, got.block, got.at, rate);
         return card && got.account ? { ...next, card: { kind: "spark", row } } : next;
       }),

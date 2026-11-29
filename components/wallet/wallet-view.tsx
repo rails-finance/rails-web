@@ -95,11 +95,13 @@ import type { UnreadExplorer } from "@/lib/wallet/read-wallet";
 const TILE = "rounded-2xl border border-rb-300/40 bg-raised px-5 py-4 dark:border-rb-700/40";
 const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
 
-/** The Debt tile's rate: each family hands its stored simple yearly rate
- *  (WalletPosition.debtRate), MakerDAO its compounded one as its vault pages
- *  state it (ui-jobs 897). */
+/** The Debt tile's rate: each family hands a yearly rate
+ *  (WalletPosition.debtRate); MakerDAO and SparkLend hand theirs compounded,
+ *  as their pages state them (ui-jobs 897, 909). Morpho on Ethereum hands its
+ *  Borrow APY too, and joins the average once it states debt dollars (ui-jobs
+ *  645). */
 const RATE_TIP =
-  "The borrow rates of the positions with debt, each as a yearly rate (a per-second rate is multiplied out, MakerDAO's fee is compounded), averaged by debt. Each protocol's page states its rate in its documented form.";
+  "The borrow rates of positions with debt as yearly rates, averaged by debt. MakerDAO's fee and SparkLend's borrow APY are compounded; a per-second rate is multiplied out to a year. Each protocol's page states its rate in its documented form.";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;

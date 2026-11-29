@@ -14,12 +14,8 @@
 // coverage / sessions registry flip belongs to the one go-live commit.
 
 import { LlamalendListing } from "./llamalend-listing";
-import { fetchLlamalendPositions } from "@/lib/api/fetch-llamalend-positions";
-import {
-  llamalendListDimensions,
-  llamalendFiltersToFetchParams,
-  LLAMALEND_LIST_DEFAULTS,
-} from "@/lib/llamalend/list-filter-dimensions";
+import { fetchLlamalendPage } from "@/lib/llamalend/list-fetch";
+import { llamalendListDimensions, LLAMALEND_LIST_DEFAULTS } from "@/lib/llamalend/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -45,13 +41,7 @@ async function LlamalendListingPage({ searchParams }: { searchParams: Promise<Ra
     filters,
     page,
     label: "LlamaLend",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchLlamalendPositions({ ...llamalendFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchLlamalendPage(filters, page, baseUrl, signal, headers),
   });
 
   return <LlamalendListing {...initial} initialSearch={sp.toString()} />;
