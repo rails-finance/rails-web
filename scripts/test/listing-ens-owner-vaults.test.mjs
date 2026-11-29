@@ -31,7 +31,7 @@ try {
       contents: [
         'export * from "@/lib/shared/ens-owner-search";',
         'export { listingSearchNote } from "@/lib/shared/listing-search";',
-        'export { fetchMaplePage, countMaple } from "@/lib/maple/list-fetch";',
+        'export { fetchMaplePage, countMaple, fetchMaplePoolState } from "@/lib/maple/list-fetch";',
         'export { MAPLE_LIST_DEFAULTS } from "@/lib/maple/list-filter-dimensions";',
         'export { namesIdentity as mapleNamesIdentity } from "@/lib/maple/search";',
         'export { fetchFluidPage, countFluid } from "@/lib/fluid/list-fetch";',
@@ -99,7 +99,7 @@ function stubFetch() {
       rows: [],
       total: 0,
       data: [],
-      poolState: {},
+      poolState: { syrupUSDC: { pool: "syrupUSDC" } },
       pagination: { total: 0, limit: 20, offset: 0 },
       asOf: { block: 1 },
       gate: { ok: true, block: 1 },
@@ -132,6 +132,8 @@ const FAMILIES = [
     name: "Maple",
     path: "/api/maple/positions",
     param: "wallet",
+    // A page with no rows to ask still reads the pool state alone (one wallet-less row).
+    poolStateRead: true,
     defaults: () => m.MAPLE_LIST_DEFAULTS,
     page: (f, h = {}) => m.fetchMaplePage(f, 1, h.baseUrl, undefined, h.headers),
     count: (f) => m.countMaple(f),
@@ -272,7 +274,11 @@ for (const L of FAMILIES) {
     withStub(async (s) => {
       empty(await L.page(f("nobody.eth")));
       if (L.count) assert.equal(await L.count(f("nobody.eth")), 0);
-      assert.equal(s.listing().length, 0);
+      const asks = s.listing();
+      if (L.poolStateRead) {
+        assert.equal(asks.length, 1);
+        assert.equal(asks[0].searchParams.get(L.param), null);
+      } else assert.equal(asks.length, 0);
     }));
 
   test(`906 ${L.name}: a lookup that did not answer rejects, and the index is not asked`, () =>
@@ -374,8 +380,38 @@ test("906 Sky Savings: text that is neither an address nor a name lists nothing,
 
 // ── The vault roster's wallet line (V6.1) ───────────────────────────────────
 
+test("906 Maple: a name with no address asks no rows, and the pool state is still read for the access band", () =>
+  withStub(async (s) => {
+    const f = { ...m.MAPLE_LIST_DEFAULTS, q: "nobody.eth" };
+    const r = await m.fetchMaplePage(f, 1, "https://dev.example", undefined, HOP);
+    assert.deepEqual(r.data, []);
+    assert.equal(r.total, 0);
+    assert.deepEqual(Object.keys(r.poolState), ["syrupUSDC"]);
+    // The one read is wallet-less and asks one row.
+    const [ask] = s.listing();
+    assert.equal(s.listing().length, 1);
+    assert.equal(ask.pathname, "/api/maple/positions");
+    assert.equal(ask.searchParams.get("wallet"), null);
+    assert.equal(ask.searchParams.get("limit"), "1");
+    assert.deepEqual(ask.headers, HOP);
+  }));
+
+test("906 Maple: a failed lookup still rejects, and the pool state reads alone", () =>
+  withStub(async (s) => {
+    await assert.rejects(m.fetchMaplePage({ ...m.MAPLE_LIST_DEFAULTS, q: "flaky.eth" }, 1), m.EnsLookupFailed);
+    assert.equal(s.listing().length, 0);
+    assert.deepEqual(Object.keys(await m.fetchMaplePoolState()), ["syrupUSDC"]);
+    assert.equal(s.listing()[0].searchParams.get("wallet"), null);
+  }));
+
 const VAULTS = [
-  { name: "Steakhouse USDC", symbol: "steakUSDC", address: "0x" + "a".repeat(40) },
+  {
+    name: "Steakhouse USDC",
+    symbol: "steakUSDC",
+    address: "0x" + "a".repeat(40),
+    asset: { address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48" },
+    steward: { address: "0x" + "d".repeat(40) },
+  },
   { name: "Gauntlet WETH Prime", catalogName: "Gauntlet WETH", symbol: "gtWETH", address: "0x" + "c".repeat(40) },
 ];
 
@@ -394,6 +430,15 @@ test("906 vault roster: a vault's address, a name or a short name draws no walle
   // The search still matches what a row prints.
   assert.equal(m.vaultMatchesQuery(VAULTS[1], "gauntlet weth"), true);
   assert.equal(m.vaultMatchesQuery(VAULTS[1], "rune.eth"), false);
+});
+
+test("906 vault roster: a vault's asset or steward address is a vault match, not a wallet", () => {
+  assert.equal(m.rosterWalletKind("0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", VAULTS), null);
+  assert.equal(m.rosterWalletKind("0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", VAULTS), null);
+  assert.equal(m.rosterWalletKind("0x" + "D".repeat(40), VAULTS), null);
+  // The asset's address finds its vault in the table too; part of it does not.
+  assert.equal(m.vaultMatchesQuery(VAULTS[0], "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"), true);
+  assert.equal(m.vaultMatchesQuery(VAULTS[0], "0xa0b8"), false);
 });
 
 test("906 vault roster: under Focus, a hidden vault's address still draws no wallet line", () => {

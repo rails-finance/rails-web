@@ -3,7 +3,7 @@
 // search goes out as the `user` param once resolved (lib/shared/ens-owner-search.ts
 // `ownerSearchParams`), and is never read as market-label text; any other query
 // maps onto the fetch params as before. Null is a selection nothing can match:
-// a name with no address, or what morphoFiltersToFetchParams already answers null.
+// a name with no address, or what morphoFiltersToFetchParams answers null.
 
 import type { FetchMorphoPositionsParams } from "@/lib/api/fetch-morpho-positions";
 import { ownerSearchParams, type ListingHop } from "@/lib/shared/ens-owner-search";

@@ -1,11 +1,12 @@
 // The vault roster's search and its wallet line (ui-jobs 906; app anatomy V6.1).
 // The roster's search narrows its vaults by what a row prints: the live name,
-// the catalogue's snapshot, the symbol and the address. It lists no holders, so
-// a wallet address or an ENS name that matches no vault draws one line saying
-// the roster searches vaults, with a link to that wallet's page (the Pendle
-// roster's wallet row, N1.1, is the model). A vault's address still finds the
-// vault, whether or not Focus shows it: the check reads the whole roster.
-// Tested in scripts/test/listing-ens-owner-vaults.test.mjs.
+// the catalogue's snapshot, the symbol and the address; a full address also
+// matches the vault's asset or steward. It lists no holders, so a wallet
+// address or an ENS name that matches no vault draws one line saying the roster
+// searches vaults, with a link to that wallet's page (the Pendle roster's
+// wallet row, N1.1, is the model). The check reads the whole roster, so a vault
+// Focus hides still counts. Tested in
+// scripts/test/listing-ens-owner-vaults.test.mjs.
 
 /** The fields of a vault the search reads. */
 export interface RosterSearchable {
@@ -13,13 +14,17 @@ export interface RosterSearchable {
   catalogName?: string | null;
   symbol?: string | null;
   address: string;
+  asset?: { address: string } | null;
+  steward?: { address: string } | null;
 }
 
 /** A vault matches a lowercased, trimmed query when any printed field holds it. */
 export function vaultMatchesQuery(v: RosterSearchable, want: string): boolean {
-  return (
-    want === "" || [v.name, v.catalogName, v.symbol, v.address].some((x) => x != null && x.toLowerCase().includes(want))
-  );
+  if (want === "") return true;
+  if ([v.name, v.catalogName, v.symbol, v.address].some((x) => x != null && x.toLowerCase().includes(want)))
+    return true;
+  // The other addresses a row carries match whole: the asset and the steward.
+  return [v.asset?.address, v.steward?.address].some((x) => x != null && x.toLowerCase() === want);
 }
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
