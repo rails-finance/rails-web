@@ -51,6 +51,7 @@ import type { MorphoMarketRosterEntry, MorphoMarketRosterResponse } from "@/lib/
 import { shortMarketId } from "@/lib/morpho/asset-catalog";
 import { transactionBounds, transactionsDimension } from "@/lib/shared/transactions-dimension";
 import { sizeBounds, sizeDimensions } from "@/lib/shared/size-dimensions";
+import { parseListingSearch } from "@/lib/shared/listing-search";
 import {
   defaultStatusChoice,
   endedByLiquidation,
@@ -268,6 +269,10 @@ const MARKET_RE = /^(0x)?[0-9a-f]{64}$/;
 export interface MorphoSearchTarget {
   /** An exact borrower address. */
   wallet?: string;
+  /** An ENS name (….eth): the borrower it names, which the listing resolves to
+   *  an address before it asks (lib/morpho/list-fetch.ts, ui-jobs 906). Never
+   *  matched against market labels. */
+  ens?: string;
   /** An exact market id, 64 hex without the 0x prefix. */
   market?: string;
   /** Anything else typed — matched against roster market labels. */
@@ -280,6 +285,7 @@ export function morphoSearchTarget(q: string): MorphoSearchTarget {
   if (!s) return {};
   if (WALLET_RE.test(s)) return { wallet: s };
   if (MARKET_RE.test(s)) return { market: s.replace(/^0x/, "") };
+  if (parseListingSearch(s, false).kind === "ens") return { ens: s };
   return { text: s };
 }
 
@@ -380,6 +386,8 @@ export function morphoFiltersToFetchParams(
 ): FetchMorphoPositionsParams | null {
   const roster = state?.status === "ready" ? state.roster : null;
   const target = morphoSearchTarget(filters.q);
+  // A name the listing has not resolved names no borrower yet.
+  if (target.ens) return null;
 
   const base: FetchMorphoPositionsParams = {
     user: target.wallet,
@@ -496,7 +504,7 @@ export function morphoMarketFetchParams(
 ): FetchMorphoPositionsParams | null {
   const target = morphoSearchTarget(filters.q);
   const id = marketId.toLowerCase().replace(/^0x/, "");
-  if (target.text || (target.market && target.market !== id)) return null;
+  if (target.text || target.ens || (target.market && target.market !== id)) return null;
   return {
     user: target.wallet,
     market: id,

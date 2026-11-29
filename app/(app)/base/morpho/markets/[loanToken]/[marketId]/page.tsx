@@ -19,12 +19,8 @@ import { morphoMarketHref } from "@/lib/morpho/market-routes";
 import { MORPHO_BASE_DEPLOYMENT } from "@/lib/sources/chain/morpho-deployments";
 import { MORPHO_BASE_CHAIN_ID } from "@/lib/morpho-base/asset-catalog";
 import { MorphoBaseListing } from "../../../(views)/morpho-base-listing";
-import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
-import {
-  morphoBaseMarketDefaults,
-  morphoBaseMarketDimensions,
-  morphoBaseMarketFetchParams,
-} from "@/lib/morpho-base/list-filter-dimensions";
+import { morphoBaseMarketFetch } from "@/lib/morpho-base/list-fetch";
+import { morphoBaseMarketDefaults, morphoBaseMarketDimensions } from "@/lib/morpho-base/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { unlaunchedRobotsForPath } from "@/lib/shared/page-metadata";
@@ -87,12 +83,7 @@ export default async function MorphoBaseMarketPage({ params, searchParams }: Par
       page,
       label: "Morpho Blue Base market",
       fetchPage: (baseUrl, signal, headers) =>
-        fetchMorphoPositions({ ...morphoBaseMarketFetchParams(filters, page, id), baseUrl, signal, headers }).then(
-          (r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          }),
-        ),
+        morphoBaseMarketFetch(id).fetchPage(filters, page, baseUrl, signal, headers),
     }),
   ]);
   if (!data || data.params.loanToken.toLowerCase() !== token) notFound();

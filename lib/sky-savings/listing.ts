@@ -6,9 +6,11 @@
 // Facets: Status (Open / Closed / All, ui-jobs 805; lib/sky-savings/listing-visibility.ts)
 // and Transactions (the holder's distinct transactions, sent as minTx / maxTx). Sorts: value (the default),
 // interest earned, last activity, events. Search: an address, or an ENS name
-// resolved through this deployment's resolver.
+// resolved through this deployment's resolver (lib/shared/ens-owner-search.ts
+// `resolveEnsQuery`, with a server render's hop headers); any other text names
+// no holder and lists nothing (ui-jobs 906).
 
-import { resolveEnsViaApi } from "@/lib/shared/listing-search";
+import { resolveEnsQuery } from "@/lib/shared/ens-owner-search";
 import type { SortOption } from "@/components/shared/filter-bar/sort-control";
 import { RECENT_ACTIVITY_LABEL } from "@/components/shared/filter-bar/sort-control";
 import type { BaseListFilters, SerializableDimension } from "@/lib/shared/list-filter";
@@ -99,8 +101,10 @@ export class SkyGateError extends Error {
 }
 
 /** One page and the index's total for the selection. Throws SkyGateError when
- *  the answer's gate is not ok, so the driver draws the refusal and no row.
- *  `limit` is the page size; a draft's count asks for one row. */
+ *  the answer's gate is not ok, so the driver draws the refusal and no row, and
+ *  EnsLookupFailed when an ENS name's lookup did not answer. A name with no
+ *  address, or text that is neither an address nor a name, answers an empty
+ *  page without asking. `limit` is the page size; a draft's count asks for one row. */
 export async function fetchSkyListingPage(
   filters: SkyListFilters,
   page: number,
@@ -120,12 +124,11 @@ export async function fetchSkyListingPage(
   const { minTx, maxTx } = transactionBounds(filters.tx);
   if (minTx != null) qs.set("minTx", String(minTx));
   if (maxTx != null) qs.set("maxTx", String(maxTx));
-  const search = parseSkySearch(filters.q);
-  if (search.ens) {
-    const address = await resolveEnsViaApi(search.ens, baseUrl, signal);
-    if (!address) return { data: [], total: 0 };
-    qs.set("owner", address.toLowerCase());
-  } else if (search.address) qs.set("owner", search.address);
+  const resolved = await resolveEnsQuery(filters, baseUrl, signal, headers);
+  if (!resolved) return { data: [], total: 0 };
+  const search = parseSkySearch(resolved.q);
+  if (search.unread) return { data: [], total: 0 };
+  if (search.address) qs.set("owner", search.address);
 
   const res = await fetch(`${baseUrl ?? ""}/api/sky-savings/positions?${qs.toString()}`, {
     cache: "no-store",
