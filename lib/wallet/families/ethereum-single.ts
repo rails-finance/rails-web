@@ -194,7 +194,8 @@ export const morphoEthereum: FamilyModule = {
         buffer: live.ltv != null && live.lltv > 0 ? 1 - live.ltv / live.lltv : undefined,
         riskFigure: live.ltv != null ? { value: `${pct(live.ltv)} LTV`, label: `LLTV ${pct(live.lltv)}` } : undefined,
         liquidatable: live.healthy === false,
-        // The Borrow APY, as the position card states it (ui-jobs 909).
+        // The Borrow APY, as the position card states it (ui-jobs 909). The
+        // Debt tile averages it once this row carries debtUsd (ui-jobs 645).
         debtRate: morphoApy(live.borrowApr) ?? undefined,
         dustUsd: dollarLoan ? live.collateralValue : undefined,
         headRead: "read",

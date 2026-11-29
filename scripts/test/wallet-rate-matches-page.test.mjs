@@ -1,7 +1,7 @@
 // The wallet's Debt tile takes the rate each explorer's page states: SparkLend's
 // borrow APY (each reserve compounded, then weighted by debt dollars) and
-// Morpho's Borrow APY (rails-ops ui-jobs 909). Aave V3 keeps its stored APR
-// on both sides. Run: npm test
+// Morpho's Borrow APY (rails-ops ui-jobs 909). Aave V3's tile and page both
+// keep the stored APR. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 
@@ -34,7 +34,7 @@ test("SparkLend: the tile's rate is the position page's borrow APY", () => {
   assert.equal(tile(wallet), tile(page));
   assert.equal((wallet * 100).toFixed(2), (page * 100).toFixed(2));
 
-  // The raw APR the tile passed before differs on its face.
+  // The raw APR the tile used before differs at the tile's precision.
   const before = weightedRate(legs, price, (x) => apr[x]);
   assert.notEqual(tile(before), tile(page));
 });
