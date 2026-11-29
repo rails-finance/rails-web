@@ -14,6 +14,7 @@ import {
   pethLineCells,
   pethSpineTokens,
   PETH_DROPPED_ZAP_WORDS,
+  PETH_ABOVE_WATERMARK_WORDS,
 } from "@/components/protocol/polaris/polaris-peth-event-card";
 import { pethLineProv } from "@/lib/polaris/peth-provenance";
 import { polarisPethSheet } from "@/components/protocol/polaris/polaris-peth-sheet";
@@ -91,4 +92,5 @@ out.receipts = {
   stored: pethLineProv(rows.zapBuy, rows.zapBuy.lines[0], "pETH").summary,
 };
 out.droppedWords = PETH_DROPPED_ZAP_WORDS;
+out.aboveWatermarkWords = PETH_ABOVE_WATERMARK_WORDS;
 process.stdout.write(JSON.stringify(out));

@@ -343,6 +343,10 @@ export type PethPinnedFetch = {
  *  pETH-family token, which shape 2 does not list. */
 export const PETH_DROPPED_ZAP_NOTE = "dropped_non_peth_zap";
 
+/** The route's `tx_row_note` for a transaction above the lane's scan point
+ *  (shape 2, ui-jobs 886): shape 2 lists it once the scan passes its block. */
+export const PETH_ABOVE_WATERMARK_NOTE = "above_watermark";
+
 /** Each row's shape, from the first answer that holds it, as the list keeps
  *  it. One page's rows can come from answers of both shapes while the api
  *  deploys (ui-jobs 881). */

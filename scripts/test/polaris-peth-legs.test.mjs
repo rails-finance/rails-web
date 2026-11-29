@@ -23,6 +23,7 @@ import {
   pethTimelineEvent,
   pethWalletLines,
   PETH_DROPPED_ZAP_NOTE,
+  PETH_ABOVE_WATERMARK_NOTE,
   pethRowShapes,
 } from "../../lib/polaris/peth-ledger.ts";
 import { PETH_SHAPE_FLAG, polarisPethQuery, readPolarisPeth } from "../../lib/sources/api/polaris-peth.ts";
@@ -308,13 +309,25 @@ test("the page gates each card on its row's shape and reads each older page's", 
   assert.match(src, /note: d\.tx_row_note \?\? null, shape: d\.shape/);
 });
 
+// ── A transaction newer than the lane has read, by ?tx= (ui-jobs 886) ──────
+
+test("the event page words a transaction above the ledger's scan point", () => {
+  assert.equal(PETH_ABOVE_WATERMARK_NOTE, "above_watermark");
+  assert.equal(
+    R.aboveWatermarkWords,
+    "This transaction is newer than the history shown for this address. Reload the page later to see it here.",
+  );
+  const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
+  assert.match(view, /pinnedNote === PETH_ABOVE_WATERMARK_NOTE\s*\?\s*PETH_ABOVE_WATERMARK_WORDS\s*:\s*undefined/);
+});
+
 // ── A zap the ledger does not list, read by ?tx= ───────────────────────────
 
 test("the event page words a zap the ledger does not list", () => {
   assert.equal(PETH_DROPPED_ZAP_NOTE, "dropped_non_peth_zap");
   assert.equal(R.droppedWords, "This zap moved no pETH-family token, so the pETH account doesn't list it.");
   const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
-  assert.match(view, /pinnedNotFound=\{pinnedNote === PETH_DROPPED_ZAP_NOTE \? PETH_DROPPED_ZAP_WORDS : undefined\}/);
+  assert.match(view, /pinnedNote === PETH_DROPPED_ZAP_NOTE\s*\?\s*PETH_DROPPED_ZAP_WORDS/);
   // The shared notice takes the words in place of its sentence, and keeps the
   // sentence where a family passes none.
   const tl = readFileSync(path.join(REPO, "components/shared/chain-truth-timeline.tsx"), "utf8");
