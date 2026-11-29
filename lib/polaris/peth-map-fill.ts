@@ -38,7 +38,9 @@
 // On either shape, a zap's change (`effect: "change"`) and a leg in a token the
 // lane stores no transfer of (`effect: "swap_leg"`: POLAR, USDp, GOLDp) feed no
 // arrow. Rows merged after the first read take their answer's shape
-// (`pethMapRowEdges`'s `shape`).
+// (`pethMapRowEdges`'s `shape`). Shape 2 also sends svpETH share lines (token
+// "svpeth", rails-server b1d37db3): shares minted or burned on a stake sit at
+// the svpETH vault, a zap's at the zap, and each draws as any other line.
 //
 // MOVES (ui-jobs 873.2). A shape-2 "ok" first page carries `moves`: every
 // ledger row grouped by move signature on the server (rails-server
@@ -219,6 +221,20 @@ function tradesPethOrFpeth(row: PethLedgerRow, ctx: PethMapContext): boolean {
 
 const lc = (a: string) => a.toLowerCase();
 
+/** The token a line or leg names: a family key ("peth", "fpeth", "vpeth",
+ *  "svpeth") or an address the deployment names, native ETH as ETH and the
+ *  reserve token as WETH. An LP token, or an address the deployment does not
+ *  name, is null and draws nothing. */
+function mapTokenOf(t: string, ctx: PethMapContext): PethMapToken | null {
+  if (t === "peth" || t === "fpeth" || t === "vpeth" || t === "svpeth") return ctx[t];
+  if (t.startsWith("lp_")) return null;
+  const a = lc(t);
+  for (const k of ["peth", "fpeth", "vpeth", "svpeth"] as const) if (a === lc(ctx[k].address)) return ctx[k];
+  if (NATIVE.includes(a)) return NATIVE_ETH;
+  if (a === lc(ctx.weth.address)) return ctx.weth;
+  return ctx.others[a] ?? null;
+}
+
 /** A leg of a row as the server's move groups carry it (PethMoveLeg), its
  *  `raw` read. */
 export type PethMapLeg = Omit<PethMoveLeg, "raw"> & { raw: bigint };
@@ -302,16 +318,8 @@ export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs
  *  the deployment does not name, and a leg of zero draw nothing. */
 export function legsToFlows(legs: readonly PethMapLeg[], ctx: PethMapContext): Flow[] {
   const out: Flow[] = [];
-  const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
   const ethToken = (a: string | undefined): PethMapToken => (a && NATIVE.includes(lc(a)) ? NATIVE_ETH : ctx.weth);
-  const tokenOf = (t: string): PethMapToken | null => {
-    if (t === "peth" || t === "fpeth" || t === "vpeth") return ctx[t];
-    if (t.startsWith("lp_")) return null;
-    const a = lc(t);
-    for (const k of ["peth", "fpeth", "vpeth", "svpeth"] as const) if (a === lc(ctx[k].address)) return ctx[k];
-    if (ethLike(a)) return ethToken(a);
-    return ctx.others[a] ?? null;
-  };
+  const tokenOf = (t: string) => mapTokenOf(t, ctx);
   const between = (node: string, dir: "in" | "out") =>
     dir === "out" ? pmEdge(MAP_HOLDER, node) : pmEdge(node, MAP_HOLDER);
   const zapEth = (dir: "in" | "out") => (dir === "out" ? pmEdge(PM.eth, PM.zap) : pmEdge(PM.zap, PM.eth));
@@ -344,14 +352,7 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
   const out: Flow[] = [];
   const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
   const ethToken = (a: string | undefined): PethMapToken => (a && NATIVE.includes(lc(a)) ? NATIVE_ETH : ctx.weth);
-  const tokenOf = (t: string): PethMapToken | null => {
-    if (t === "peth" || t === "fpeth" || t === "vpeth") return ctx[t];
-    if (t.startsWith("lp_")) return null;
-    const a = lc(t);
-    for (const k of ["peth", "fpeth", "vpeth", "svpeth"] as const) if (a === lc(ctx[k].address)) return ctx[k];
-    if (ethLike(a)) return ethToken(a);
-    return ctx.others[a] ?? null;
-  };
+  const tokenOf = (t: string) => mapTokenOf(t, ctx);
   const ethIn = big(row.eth_in_raw);
   const ethOut = big(row.eth_out_raw);
   const fee = big(row.curve_fee_raw);

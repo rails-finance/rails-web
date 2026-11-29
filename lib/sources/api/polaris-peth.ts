@@ -95,7 +95,7 @@ export type PethEffect =
 export interface PethLedgerLine {
   rule: string;
   effect: PethEffect;
-  /** "peth" | "fpeth" | "vpeth" | an LP token key | a token address. */
+  /** "peth" | "fpeth" | "vpeth" | "svpeth" | an LP token key | a token address. */
   token: string;
   direction: "in" | "out";
   amount_raw: string;
