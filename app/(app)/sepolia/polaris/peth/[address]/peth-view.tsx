@@ -37,6 +37,7 @@ import { PolarisPethPlaces, type PethPlaceEvents } from "@/components/protocol/p
 import {
   PETH_NAMES,
   PETH_DROPPED_ZAP_WORDS,
+  PETH_ABOVE_WATERMARK_WORDS,
   PETH_SPINE_KEY,
   PolarisPethEventCard,
 } from "@/components/protocol/polaris/polaris-peth-event-card";
@@ -60,6 +61,7 @@ import {
 import { PETH, POLARIS_VENUES } from "@/lib/polaris/asset-catalog";
 import {
   PETH_DROPPED_ZAP_NOTE,
+  PETH_ABOVE_WATERMARK_NOTE,
   pethAmountText,
   pethHeadlines,
   pethHeadRead,
@@ -661,7 +663,13 @@ export default function PethView({
           // The flanks' words follow the answer's shape (ui-jobs 881): the key
           // row, one per page, follows the first answer; each row below, its own.
           spineKey={data?.shape === 2 ? PETH_SPINE_KEY : undefined}
-          pinnedNotFound={pinnedNote === PETH_DROPPED_ZAP_NOTE ? PETH_DROPPED_ZAP_WORDS : undefined}
+          pinnedNotFound={
+            pinnedNote === PETH_DROPPED_ZAP_NOTE
+              ? PETH_DROPPED_ZAP_WORDS
+              : pinnedNote === PETH_ABOVE_WATERMARK_NOTE
+                ? PETH_ABOVE_WATERMARK_WORDS
+                : undefined
+          }
           pinnedRead={pethPinnedRead(pinnedFetch, pinnedTx, pinnedLoaded)}
           closed={false}
           tl={tl}

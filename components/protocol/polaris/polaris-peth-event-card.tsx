@@ -73,6 +73,12 @@ export const PETH_SPINE_KEY: SpineKey = { keyLeft: "to wallet", keyRight: "from 
  *  `tx_row_note` "dropped_non_peth_zap", ruled 28 Nov 2026). */
 export const PETH_DROPPED_ZAP_WORDS = "This zap moved no pETH-family token, so the pETH account doesn't list it.";
 
+/** The event page's notice for a transaction newer than the history shown
+ *  for the address (the route's `tx_row_note` "above_watermark", ui-jobs 886).
+ *  The page does not read again on its own, so the words ask for a reload. */
+export const PETH_ABOVE_WATERMARK_WORDS =
+  "This transaction is newer than the history shown for this address. Reload the page later to see it here.";
+
 const EFFECT_WORD = Object.fromEntries(PETH_EFFECTS.map((e) => [e.key, e.label]));
 
 function amountCell(
