@@ -1,6 +1,6 @@
 // A .eth name typed into a listing's search resolves to its owner (rails-ops
 // ui-jobs 906, group C): Maple, Fluid and Morpho Blue (Ethereum, Base, and the
-// market pages of each) ask their index for the resolved address in their own
+// market pages of each) ask their index for the resolved address in their
 // param on the browser fetch and the server render, through the shared
 // ownerSearchParams / ownerSearchFetch; a Morpho .eth is never read as market-
 // label text. Sky Savings resolves through the same helper with the render's
@@ -14,7 +14,7 @@
 // (tsx's copy, as listing-ens-owner-lending.test.mjs does) into node_modules/.cache.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -318,6 +318,46 @@ test("906 Morpho: a market label and a market id still search as before, with no
     assert.equal(s.asked.length, 0);
   }));
 
+test("906 Morpho: with a ready roster, a label search is market ids and a .eth is a user", () =>
+  withStub(async (s) => {
+    const ID_A = "0x" + "1".repeat(64);
+    const ID_B = "0x" + "2".repeat(64);
+    const roster = {
+      status: "ready",
+      roster: {
+        markets: [
+          {
+            marketId: ID_A,
+            label: "USDC / PT-reUSD-10DEC2026",
+            loanSymbol: "USDC",
+            collateralSymbol: "PT-reUSD-10DEC2026",
+            lltvFraction: 0.9,
+            positions: 5,
+          },
+          {
+            marketId: ID_B,
+            label: "WETH / wstETH",
+            loanSymbol: "WETH",
+            collateralSymbol: "wstETH",
+            lltvFraction: 0.9,
+            positions: 9,
+          },
+        ],
+        tokens: {},
+        total: 2,
+      },
+    };
+    const text = await m.morphoListParams({ ...m.MORPHO_LIST_DEFAULTS, q: "reusd" }, 1, roster);
+    assert.equal(text.market, "1".repeat(64));
+    assert.equal(text.user, undefined);
+    assert.equal(s.asked.length, 0);
+    const ens = await m.morphoListParams({ ...m.MORPHO_LIST_DEFAULTS, q: "rune.eth" }, 1, roster);
+    assert.equal(ens.user, RUNE);
+    assert.equal(ens.market, undefined);
+    assert.equal(s.asked.length, 1);
+    assert.equal(s.asked[0].pathname, "/api/ens/resolve");
+  }));
+
 test("906 Sky Savings: text that is neither an address nor a name lists nothing, and says what the box takes", () =>
   withStub(async (s) => {
     for (const q of ["hello", ".eth", "0x1234"]) {
@@ -346,7 +386,7 @@ test("906 vault roster: a wallet address or an ENS name that matches no vault dr
   assert.equal(m.rosterWalletHref(RUNE.toUpperCase().replace("0X", "0x")), `/wallet/${RUNE}`);
 });
 
-test("906 vault roster: a vault's own address, a name or a short name draws no wallet line", () => {
+test("906 vault roster: a vault's address, a name or a short name draws no wallet line", () => {
   assert.equal(m.rosterWalletKind("0x" + "A".repeat(40), VAULTS), null);
   assert.equal(m.rosterWalletKind("steak", VAULTS), null);
   assert.equal(m.rosterWalletKind("a.eth", VAULTS), null);
@@ -354,4 +394,19 @@ test("906 vault roster: a vault's own address, a name or a short name draws no w
   // The search still matches what a row prints.
   assert.equal(m.vaultMatchesQuery(VAULTS[1], "gauntlet weth"), true);
   assert.equal(m.vaultMatchesQuery(VAULTS[1], "rune.eth"), false);
+});
+
+test("906 vault roster: under Focus, a hidden vault's address still draws no wallet line", () => {
+  // The roster passes its whole reading (allVaults), not Focus's rows: a vault
+  // Focus hides is still a vault, not a wallet.
+  const focusRows = [VAULTS[0]];
+  const hidden = VAULTS[1].address;
+  assert.equal(m.rosterWalletKind(hidden, VAULTS), null);
+  // The scoped rows alone would have read it as a wallet.
+  assert.equal(m.rosterWalletKind(hidden, focusRows), "address");
+});
+
+test("906 vault roster: the roster checks the wallet line against its whole reading", () => {
+  const src = readFileSync(join(ROOT, "components/vaults/vault-roster.tsx"), "utf8");
+  assert.match(src, /rosterWalletKind\(typed, allVaults\)/);
 });

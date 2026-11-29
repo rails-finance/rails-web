@@ -3,9 +3,9 @@
 // the catalogue's snapshot, the symbol and the address. It lists no holders, so
 // a wallet address or an ENS name that matches no vault draws one line saying
 // the roster searches vaults, with a link to that wallet's page (the Pendle
-// roster's wallet row, N1.1, is the model). A vault's own address still finds
-// the vault. Relative imports of modules with no imports of their own, so the
-// unit test reads this file (scripts/test/vault-roster-wallet.test.mjs).
+// roster's wallet row, N1.1, is the model). A vault's address still finds the
+// vault, whether or not Focus shows it: the check reads the whole roster.
+// Tested in scripts/test/listing-ens-owner-vaults.test.mjs.
 
 /** The fields of a vault the search reads. */
 export interface RosterSearchable {

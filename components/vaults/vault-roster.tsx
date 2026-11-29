@@ -312,11 +312,11 @@ export function VaultRoster({
   const passes = passesFor(state);
 
   // A wallet typed into the vault search (ui-jobs 906, V6.1): where it matches
-  // no vault of the roster, whatever the facets, one line says the roster
+  // no vault of the roster, whatever the facets and Focus, one line says the roster
   // searches vaults and links the wallet's page. ↓ in the field moves focus to
   // the link, Enter opens it, as on the Pendle roster's wallet row (N1.1).
   const typed = query.trim();
-  const wallet = rosterWalletKind(typed, vaults);
+  const wallet = rosterWalletKind(typed, allVaults);
   const onSearchKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     if (wallet == null || (e.key !== "ArrowDown" && e.key !== "Enter")) return;
     e.preventDefault();
