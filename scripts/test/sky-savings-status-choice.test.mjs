@@ -50,10 +50,12 @@ test("old links read as the choice: one token is that choice, both are All", () 
   assert.equal(statusChoice({ status: ["liquidated"], q: "" }), "closed");
 });
 
-test("the search parser names an address or an ENS name", () => {
+test("the search parser names an address or an ENS name, and marks any other text unread", () => {
   assert.deepEqual(parseSkySearch(HOLDER.toUpperCase().replace("0X", "0x")), { address: HOLDER });
   assert.deepEqual(parseSkySearch("someone.eth"), { ens: "someone.eth" });
-  assert.deepEqual(parseSkySearch("hello"), {});
+  assert.deepEqual(parseSkySearch("hello"), { unread: true });
+  assert.deepEqual(parseSkySearch(".eth"), { unread: true });
+  assert.deepEqual(parseSkySearch("  "), {});
 });
 
 test("the count line names the choice", () => {

@@ -17,9 +17,9 @@
 // dimensions.tsx, "fixed to one market").
 
 import { morphoBaseCountLine } from "@/lib/morpho-base/listing-visibility";
-import { useCallback, useRef } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
-import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
+import { fetchMorphoBasePage, countMorphoBase, morphoBaseMarketFetch } from "@/lib/morpho-base/list-fetch";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { MorphoPositionCard, viewFromSummary } from "@/components/protocol/morpho/morpho-position-card";
@@ -37,10 +37,8 @@ import { MORPHO_BASE_POSITIONS_ROUTE, morphoBasePositionHref } from "@/lib/morph
 import { morphoBaseVaultOwnerNote } from "@/lib/morpho-base/vault-owner-note";
 import {
   morphoBaseListDimensions,
-  morphoBaseFiltersToFetchParams,
   morphoBaseMarketDefaults,
   morphoBaseMarketDimensions,
-  morphoBaseMarketFetchParams,
   morphoBaseSearchTarget,
   morphoBaseSortOptions,
   MORPHO_BASE_ITEMS_PER_PAGE,
@@ -83,6 +81,12 @@ export function MorphoBaseListing({
     },
     [setWallets],
   );
+  // The fetch pair: the directory's, or the market page's with its market fixed.
+  const marketId = market?.id;
+  const fetcher = useMemo(
+    () => (marketId ? morphoBaseMarketFetch(marketId) : { fetchPage: fetchMorphoBasePage, count: countMorphoBase }),
+    [marketId],
+  );
 
   return (
     <ChainTruthListingPage<MorphoPositionSummary, MorphoBaseListFilters>
@@ -95,7 +99,7 @@ export function MorphoBaseListing({
       basePath={market ? market.path : "/base/morpho"}
       defaults={market ? morphoBaseMarketDefaults(market.loanToken) : MORPHO_BASE_LIST_DEFAULTS}
       sortOptions={morphoBaseSortOptions}
-      searchPlaceholder={market ? "Search wallet address" : "Search wallet address or market id"}
+      searchPlaceholder={market ? "Wallet address or ENS" : "Wallet address, ENS or market id"}
       renderCard={(p) => (
         <MorphoPositionCard
           v={{ ...viewFromSummary(p), vaultOwner: morphoBaseVaultOwnerNote(p.owner) }}
@@ -108,24 +112,10 @@ export function MorphoBaseListing({
       strategy={serverStrategy<MorphoPositionSummary, MorphoBaseListFilters>({
         dimensions: market ? morphoBaseMarketDimensions : morphoBaseListDimensions,
         itemsPerPage: MORPHO_BASE_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchMorphoPositions(
-            market
-              ? morphoBaseMarketFetchParams(filters, page, market.id)
-              : morphoBaseFiltersToFetchParams(filters, page),
-          ).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
+        // An ENS name resolves to its borrower first (ui-jobs 906).
+        fetchPage: (filters, page) => fetcher.fetchPage(filters, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchMorphoPositions({
-            ...(market
-              ? morphoBaseMarketFetchParams(filters, 1, market.id)
-              : morphoBaseFiltersToFetchParams(filters, 1)),
-            limit: 1,
-            offset: 0,
-          }).then((r) => r.pagination.total),
+        countDraft: fetcher.count,
         // The Debt/Collateral sort only means anything once loanTokens has
         // narrowed to exactly one address (morphoBaseSortOptions gates the
         // menu on the same test); if the facet widens or clears while one of

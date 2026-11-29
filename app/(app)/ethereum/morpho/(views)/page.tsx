@@ -13,9 +13,9 @@
 import { MorphoListing } from "./morpho-listing";
 import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
 import { fetchMorphoMarketRoster } from "@/lib/api/fetch-morpho-market-roster";
+import { morphoListParams } from "@/lib/morpho/list-fetch";
 import {
   morphoListDimensions,
-  morphoFiltersToFetchParams,
   morphoSelectionNeedsRoster,
   MORPHO_LIST_DEFAULTS,
   type MorphoRosterState,
@@ -63,7 +63,7 @@ async function MorphoListingPage({ searchParams }: { searchParams: Promise<RawSe
     page,
     label: "Morpho",
     fetchPage: async (baseUrl, signal, headers) => {
-      const params = morphoFiltersToFetchParams(filters, page, roster);
+      const params = await morphoListParams(filters, page, roster, { baseUrl, signal, headers });
       if (!params) return { data: [], total: 0 };
       const r = await fetchMorphoPositions({ ...params, baseUrl, signal, headers });
       return { data: r.data, total: r.pagination.total };

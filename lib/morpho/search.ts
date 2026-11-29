@@ -4,18 +4,22 @@
 // onto /api/morpho/positions's `user` param. Same shape as the pilots
 // (lib/liquity-v2/search.ts, lib/polaris/search.ts).
 
-/** What the search box can name here: a holder address (0x…40). the box also takes a market
- *  name or a market id, and neither names a holder or a position — a market query is browsing
- *  one slice of the directory, so the resting view holds there, and the box resolves no ENS
- *  name, so anything else names no identity. */
-export function parseMorphoSearch(q: string): { ownerAddress?: string } {
+import { parseListingSearch } from "../shared/listing-search";
+
+/** What the search box can name here: a holder address (0x…40), or an ENS name (….eth), which
+ *  names its owner and which the listing resolves to an address before it asks (ui-jobs 906).
+ *  The box also takes a market name or a market id, and neither names a holder or a position —
+ *  a market query is browsing one slice of the directory, so the resting view holds there. */
+export function parseMorphoSearch(q: string): { ownerAddress?: string; ownerEns?: string } {
   const v = q.trim();
   if (/^0x[a-fA-F0-9]{40}$/.test(v)) return { ownerAddress: v };
+  if (parseListingSearch(v, false).kind === "ens") return { ownerEns: v };
   return {};
 }
 
 /** True when the query names a holder — someone looking up a position they know about, as
  *  opposed to browsing the directory. */
 export function namesIdentity(q: string | undefined): boolean {
-  return Boolean(parseMorphoSearch(q ?? "").ownerAddress);
+  const { ownerAddress, ownerEns } = parseMorphoSearch(q ?? "");
+  return Boolean(ownerAddress ?? ownerEns);
 }

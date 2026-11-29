@@ -431,7 +431,7 @@ export function MakerIlkListing({
       basePath={makerIlkHref(ilk)}
       defaults={MAKER_ILK_LIST_DEFAULTS}
       sortOptions={MAKER_SORT_OPTIONS}
-      searchPlaceholder="Search wallet or vault #"
+      searchPlaceholder="Wallet address, ENS or vault #"
       renderCard={(s) => <IlkVaultCard s={s} d={d} />}
       hrefFor={(s) => `${ROOT}/${s.cdpId ?? s.urn}`}
       keyFor={(s) => s.urn}
