@@ -10,7 +10,7 @@
 // chevron.
 
 import { CANVAS_HOVER, CANVAS_HOVER_ON } from "@/components/nav/chrome-hover";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Bookmark, Check, ChevronDown, Copy, Search, Wallet } from "lucide-react";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
@@ -41,6 +41,7 @@ export function WalletMenu({
   wallet,
   ensName,
   searchedName = null,
+  searchedTag = null,
   bookmark = true,
   heading = false,
   view = true,
@@ -51,6 +52,10 @@ export function WalletMenu({
   /** The ENS name the reader searched, checked by the page to resolve to
    *  this wallet (lib/wallet/searched-name.ts). */
   searchedName?: string | null;
+  /** The wallet view's check of that name, unawaited (ui-jobs 904): where
+   *  given, the heading's tag streams in from it under its own Suspense, and
+   *  `searchedName` carries the name on links only. */
+  searchedTag?: Promise<string | null> | null;
   /** The Bookmark row; false for none. */
   bookmark?: boolean;
   /** The trigger as the page's h1 (the wallet heading, H13): the name or
@@ -229,7 +234,15 @@ export function WalletMenu({
       {heading ? (
         <>
           <h1 className={`${WALLET_HEADING_NAME} min-w-0`}>{trigger}</h1>
-          {searched && <SearchedNameTag name={searched} />}
+          {searchedTag ? (
+            // Nothing until the check settles: the tag takes its own line's
+            // place only (ui-jobs 904).
+            <Suspense fallback={null}>
+              <SearchedNameTagFrom check={searchedTag} reverse={name} />
+            </Suspense>
+          ) : (
+            searched && <SearchedNameTag name={searched} />
+          )}
         </>
       ) : (
         trigger
@@ -255,6 +268,13 @@ export function WalletMenu({
         ))}
     </div>
   );
+}
+
+/** The tag from the page's unawaited check, as `searched` above: none where
+ *  the check kept no name or the reverse record read here names it. */
+export function SearchedNameTagFrom({ check, reverse }: { check: Promise<string | null>; reverse: string | null }) {
+  const name = use(check);
+  return name && !sameEnsName(name, reverse) ? <SearchedNameTag name={name} /> : null;
 }
 
 /** Beside the heading's name or address: the ENS name the reader searched,

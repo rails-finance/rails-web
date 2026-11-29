@@ -14,7 +14,7 @@
 // `?protocol=vaults` keeps one vault protocol's shares (ui-jobs 856).
 // `?ens=` is the name the reader searched, which the redirect from a name
 // adds; it shows only where it resolves to this address (ui-jobs 892,
-// lib/wallet/searched-name.ts).
+// lib/wallet/searched-name.ts), and streams in after the page (ui-jobs 904).
 
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -37,7 +37,7 @@ import { readCowWalletEntry } from "@/lib/sources/api/cow";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
 import { SEARCHED_NAME_PARAM, withSearchedName } from "@/lib/wallet/searched-name";
-import { normalizedEnsName, searchedBesideReverse, validSearchedName } from "@/lib/wallet/searched-name-server";
+import { normalizedEnsName, readWalletEns } from "@/lib/wallet/searched-name-server";
 
 export const dynamic = "force-dynamic";
 // The read's budget (8 s) sits under it.
@@ -117,16 +117,15 @@ export default async function WalletPage({ params, searchParams }: Props) {
         () => readWalletLiquidity(address, ip, pageStart),
         () => readWalletLiquidity(address, ip, pageStart),
       );
-  const [read, names, searched] = await Promise.all([
-    wallet,
-    resolveEnsNames([address]).catch(() => ({}) as Record<string, string | null>),
-    validSearchedName(sp.get(SEARCHED_NAME_PARAM), address, resolveEnsAddress),
-  ]);
+  // The reverse record names the h1, so the page waits on it; the searched
+  // name's check does not hold the page, and its tag streams in (ui-jobs 904).
+  const ens = readWalletEns(address, sp.get(SEARCHED_NAME_PARAM), resolveEnsNames, resolveEnsAddress);
+  const [read, names] = await Promise.all([wallet, ens.names]);
   return (
     <WalletView
       address={address}
       ensName={names[address] ?? null}
-      searchedName={searchedBesideReverse(searched, names[address])}
+      searchedName={ens.searched}
       read={read}
       cow={cow}
       liquidity={liquidity}

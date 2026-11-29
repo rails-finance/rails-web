@@ -31,7 +31,7 @@ import {
 } from "@/lib/wallet/summary-counts";
 import { noneDrawnLine, undrawnWhereVaultsRead, vaultUndrawn } from "@/lib/wallet/trail-counts";
 import { WalletFilterBar } from "@/components/wallet/wallet-filter-bar";
-import { SearchedNameContext } from "@/components/wallet/searched-name-context";
+import { SearchedNameContext, useSettledSearchedName } from "@/components/wallet/searched-name-context";
 import {
   walletProtocol,
   WALLET_KINDS,
@@ -428,7 +428,7 @@ const NO_TRAIL: WalletCountsPosition[] = [];
 export function WalletView({
   address,
   ensName,
-  searchedName = null,
+  searchedName: searchedCheck = null,
   read,
   cow,
   liquidity,
@@ -440,9 +440,10 @@ export function WalletView({
 }: {
   address: string;
   ensName: string | null;
-  /** `?ens=`: the ENS name the reader searched, which the page checked
-   *  resolves to `address` (ui-jobs 892). */
-  searchedName?: string | null;
+  /** `?ens=`: the page's check of the ENS name the reader searched, unawaited
+   *  (ui-jobs 892, 904): the name where it resolves to `address` and the
+   *  reverse record does not name it, else null. Null for no `?ens=`. */
+  searchedName?: Promise<string | null> | null;
   read: WalletRead;
   /** The wallet's CoW trades, unawaited (`readCowWalletEntry`); W7. Null
    *  where one protocol is chosen, which is read alone. */
@@ -464,6 +465,9 @@ export function WalletView({
    *  protocol is chosen. */
   notRead: UnreadExplorer[];
 }) {
+  // Links carry the searched name once its check has settled; the heading's
+  // tag streams in from the check under its own Suspense.
+  const searchedName = useSettledSearchedName(searchedCheck);
   // AIM (ui-jobs 557): the positions naming an AIM asset (lib/wallet/aim-assets.ts),
   // the reader's own wallet included.
   const positions = useMemo(
@@ -652,6 +656,7 @@ export function WalletView({
             address={address}
             ensName={ensName}
             searchedName={searchedName}
+            searchedTag={searchedCheck}
             narrowed={chosen != null}
             lines={
               <>
