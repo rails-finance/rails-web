@@ -85,7 +85,7 @@ export const PETH_KINDS: Record<string, { effect: PethEffect; label: string }> =
   svpeth_shares_in: { effect: "change_of_place", label: "svpETH shares minted" },
   svpeth_shares_out: { effect: "change_of_place", label: "svpETH shares burned" },
   morpho_vpeth_not_decoded: { effect: "not_decoded", label: "Morpho Blue market (not decoded)" },
-  morpho_svpeth_not_decoded: { effect: "not_decoded", label: "Morpho Blue market, svpETH (not decoded)" },
+  morpho_svpeth_not_decoded: { effect: "not_decoded", label: "Morpho Blue market (svpETH, not decoded)" },
   surplus_claim: { effect: "change_of_place", label: "Surplus claimed" },
   split: { effect: "change_of_place", label: "Split" },
   merge: { effect: "change_of_place", label: "Merge" },

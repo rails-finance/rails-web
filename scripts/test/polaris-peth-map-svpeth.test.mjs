@@ -429,7 +429,7 @@ test("the drawer tells the shares apart from what was staked, and names a zap in
     j,
   );
   assert.ok(
-    all.some((b) => /it sold 4 pETH with svpETH through the zap router\.$/.test(b)),
+    all.some((b) => /it sold 4 pETH with svpETH through the zap router for svpETH\.$/.test(b)),
     j,
   );
 
@@ -567,7 +567,7 @@ const NAMES = {
 test("svpETH kinds have labels, and Morpho's svpETH kind sits under Not decoded", () => {
   assert.equal(pethKindLabel("svpeth_shares_in"), "svpETH shares minted");
   assert.equal(pethKindLabel("svpeth_shares_out"), "svpETH shares burned");
-  assert.equal(pethKindLabel("morpho_svpeth_not_decoded"), "Morpho Blue market, svpETH (not decoded)");
+  assert.equal(pethKindLabel("morpho_svpeth_not_decoded"), "Morpho Blue market (svpETH, not decoded)");
   assert.equal(pethRowEffect({ kind: "morpho_svpeth_not_decoded", effect: "not_decoded" }), "not_decoded");
   assert.deepEqual(
     PETH_ACTION_LEGS["peth.not_decoded"].map((l) => l.key),
@@ -589,4 +589,30 @@ test("pethLineToken names svpETH by its key and by the svp_token address", () =>
   assert.deepEqual(pethLineToken("svpeth", NAMES, {}), CTX.svpeth);
   assert.deepEqual(pethLineToken(CTX.svpeth.address, NAMES, {}), CTX.svpeth);
   assert.deepEqual(pethLineToken(CTX.svpeth.address.toUpperCase().replace("0X", "0x"), NAMES, {}), CTX.svpeth);
+});
+
+test("a zap selling pETH for svpETH or vpETH names what came back, per row and from moves", () => {
+  const one = [zapFromPeth(6, E(4), E(3))];
+  const vp = {
+    ...zapFromPeth(6, E(4), E(3)),
+    lines: zapFromPeth(6, E(4), E(3)).lines.map((l) => (l.token === "svpeth" ? { ...l, token: "vpeth" } : l)),
+  };
+  for (const [rows, want] of [
+    [one, "it sold 4 pETH through the zap router for svpETH."],
+    [[vp], "it sold 4 pETH through the zap router for vpETH."],
+  ]) {
+    const d = answer(rows);
+    const full = story(buildPethMapFill(d, CTX));
+    assert.equal(full.length, 1, full.join(" | "));
+    assert.ok(full[0].endsWith(want), full[0]);
+    const moves = { block: base.ledger.scanned_to_block, groups: groupRows([...rows].reverse()) };
+    const fromMoves = story(buildPethMapFill({ ...d, total_rows: 40, moves }, CTX));
+    assert.deepEqual(fromMoves, full);
+  }
+  // A zap paying svpETH for ETH names nothing after it.
+  const out = story(buildPethMapFill(answer([zapOut(7, E(2), E(1))]), CTX));
+  assert.ok(
+    out.some((b) => b.endsWith("it sold 2 svpETH through the zap router.")),
+    out.join(" | "),
+  );
 });

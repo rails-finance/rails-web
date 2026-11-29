@@ -269,7 +269,32 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
       );
     }
     if (E[zapEth]) step([zapEth], [", it received ", ...amountParts(E[zapEth], "ETH"), " from the zap router."]);
-    if (E[holderZap]) step([holderZap], [", it sold ", ...amountParts(E[holderZap]), " through the zap router."]);
+    // A token sold into the zap router, and the vpETH or svpETH it gave back
+    // in the same rows ("for svpETH"); those rows' back arrow is told here. A
+    // row whose back arrow also carries pETH or fpETH is left out: on the
+    // older shape that vpETH is the router's change.
+    const unvalued = ["vpETH", "svpETH"];
+    const zapRows: { edgeIds: string[]; assets?: Record<string, string[]> }[] =
+      fill.totals === "ledger" ? (fill.groups ?? []) : fill.rows;
+    const soldFor = unvalued.filter((t) =>
+      zapRows.some(
+        (r) =>
+          r.edgeIds.includes(holderZap) &&
+          r.assets?.[zapHolder]?.includes(t) === true &&
+          r.assets[zapHolder].every((x) => unvalued.includes(x)),
+      ),
+    );
+    if (E[holderZap])
+      step(
+        [holderZap, ...(soldFor.length > 0 && E[zapHolder] ? [zapHolder] : [])],
+        [
+          ", it sold ",
+          ...amountParts(E[holderZap]),
+          " through the zap router",
+          ...(soldFor.length > 0 ? [" for ", { list: soldFor }] : []),
+          ".",
+        ],
+      );
 
     // Zaps to vpETH or svpETH: named, with no ETH figure. Their rows are the
     // ones whose vpETH or svpETH came back on the router's arrow with no ETH
@@ -278,7 +303,6 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     // Not reachable today: a row zapping ETH into vpETH and pETH has the ETH arrow, so its vpETH drops out here.
     // Under server totals, read from the server's groups of rows, which
     // cover the whole history.
-    const unvalued = ["vpETH", "svpETH"];
     const zapsToVp = (r: { edgeIds: string[]; assets?: Record<string, string[]> }) =>
       unvalued.some((t) => r.assets?.[zapHolder]?.includes(t) === true) &&
       !r.edgeIds.some((id) => id === ethZap || id === holderZap);
