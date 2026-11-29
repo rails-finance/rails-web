@@ -18,6 +18,14 @@ import { pethIsZapLeg, pethKindLabel, pethLineLabel } from "./peth-ledger";
 
 const VIA = "GET /api/polaris/peth/<address>";
 
+// The places' vias name the logs each figure comes from (ui-jobs 899), after
+// the custody segment the receipt drops (provenance-receipts grammar §3): the
+// last CDPUpdated, the last DepositUpdated, a loan's LoanOpened and every
+// LoanAdjusted. A head read names its calls.
+const CDP_VIA = `${VIA} · CDPUpdated · _newColl`;
+const SP_VIA = `${VIA} · DepositUpdated · _stashedBcTokens`;
+const LOAN_VIA = `${VIA} · LoanOpened.fpCollateral and LoanAdjusted.collChange`;
+
 /** A counterparty the deployment names, in words. */
 const NAMED: Record<string, string> = {
   [SVPETH.address]: `the ${SVPETH.symbol} vault`,
@@ -147,7 +155,7 @@ export function pethValuedProv(what: "pethSpot" | "pethFloor" | "fpethFloor", bl
         : `${token} held at the floor — the balance times the bonding curve's floor price, both at the head block, in ETH.`,
     contract: curve,
     formula: `balanceOf(address) × ${at} ÷ 10¹⁸`,
-    via: `${VIA} · Multicall3 @ head`,
+    via: `${VIA} · balanceOf(address) and ${at} @ head`,
     source: blockOf(block),
   };
 }
@@ -157,11 +165,11 @@ export function pethCdpPlaceProv(market: "usdp" | "goldp", cdpId: string, block:
   return {
     kind: "chain",
     pclass: "emitted",
-    verify: { kind: "recompute", text: "To check: open the transaction and read CDPUpdated's newColl." },
+    verify: { kind: "recompute", text: "To check: open the transaction and read CDPUpdated's _newColl." },
     summary: `${m.stable.symbol} CDP #${cdpId}'s collateral — the pETH collateral recorded at its last touch. Reward pETH and PSM shares built up since land at its next touch.`,
     formula: "newColl (the CDP's last CDPUpdated)",
     contract: { name: `Polaris ${m.stable.symbol} CdpManager`, address: m.cdpManager },
-    via: `${VIA} · polaris_cdp_updated`,
+    via: CDP_VIA,
     source: { block, txHash: tx },
   };
 }
@@ -171,11 +179,11 @@ export function pethSpPlaceProv(market: "usdp" | "goldp", tokenId: string, block
   return {
     kind: "chain",
     pclass: "emitted",
-    verify: { kind: "recompute", text: "To check: open the transaction and read DepositUpdated's stashed pETH." },
+    verify: { kind: "recompute", text: "To check: open the transaction and read DepositUpdated's _stashedBcTokens." },
     summary: `${m.stable.symbol} deposit #${tokenId}'s pETH — the pETH gains it held unclaimed at its last touch. pETH paid in since is not counted.`,
     formula: "stashed pETH (the deposit's last DepositUpdated)",
     contract: { name: `Polaris ${m.stable.symbol} StabilityPool`, address: m.stabilityPool },
-    via: `${VIA} · polaris_sp_deposit_updated`,
+    via: SP_VIA,
     source: { block, txHash: tx },
   };
 }
@@ -188,7 +196,7 @@ export function pethLoanPlaceProv(loanId: string): Provenance {
     summary: `Loan #${loanId}'s fpETH collateral — the fpETH it opened with plus every adjustment since.`,
     contract: { name: "Polaris ReserveLoansManager", address: POLARIS_CORE.reserveLoansManager },
     formula: "LoanOpened fpCollateral + Σ LoanAdjusted collChange",
-    via: `${VIA} · polaris_loan_opened + polaris_loan_adjusted`,
+    via: LOAN_VIA,
   };
 }
 
@@ -207,7 +215,7 @@ export function pethCdpTotalProv(stored: boolean, block?: string | null): Proven
       "CDP collateral — the sum of each CDP's collateral at its last touch, for the CDPs this address holds." +
       storedTail(stored),
     formula: "Σ newColl (last CDPUpdated of each CDP held)",
-    via: `${VIA} · polaris_cdp_updated`,
+    via: CDP_VIA,
     ...atBlock(block),
   };
 }
@@ -221,7 +229,7 @@ export function pethSpTotalProv(stored: boolean, block?: string | null): Provena
       "Earn Pool pETH — the sum of the pETH gains each deposit this address holds left unclaimed at its last touch. pETH paid in since is not counted." +
       storedTail(stored),
     formula: "Σ stashed pETH (last DepositUpdated of each deposit held)",
-    via: `${VIA} · polaris_sp_deposit_updated`,
+    via: SP_VIA,
     ...atBlock(block),
   };
 }
@@ -235,7 +243,7 @@ export function pethLoanTotalProv(stored: boolean, block?: string | null): Prove
       "Floor Loan collateral — the sum of the fpETH collateral of each open loan this address holds." +
       storedTail(stored),
     formula: "Σ (LoanOpened fpCollateral + Σ LoanAdjusted collChange)",
-    via: `${VIA} · polaris_loan_opened + polaris_loan_adjusted`,
+    via: LOAN_VIA,
     ...atBlock(block),
   };
 }
@@ -247,14 +255,15 @@ export function pethLpTotalProv(block: string | null): Provenance {
     pclass: "state",
     summary: "Pool shares — the sum of this address's share of the pETH in the three pools, at the head block.",
     formula: "Σ balanceOf(address) × pool pETH ÷ totalSupply()",
-    via: `${VIA} · Multicall3 @ head`,
+    via: `${VIA} · balanceOf(address), totalSupply(), balances(0) and getReserves() @ head`,
     ...atBlock(block),
   };
 }
 
 export function pethLpProv(venue: PolarisVenueKey, block: string | null): Provenance {
   const v = POLARIS_VENUES[venue];
-  const reserve = venue === "venue_curve_tripool" ? "balances(0)" : "getReserves() reserve0";
+  const curvePool = venue === "venue_curve_tripool";
+  const reserve = curvePool ? "balances(0)" : "getReserves() reserve0";
   return {
     kind: "chain-derived",
     pclass: "state",
@@ -262,7 +271,7 @@ export function pethLpProv(venue: PolarisVenueKey, block: string | null): Proven
     summary: `pETH in the ${v.label} — this address's share of the pool's pETH: its LP balance over the LP supply, times the pETH the pool holds, at the head block. LP staked in another contract is not counted.`,
     contract: { name: v.label, address: v.address },
     formula: `balanceOf(address) × ${reserve} ÷ totalSupply()`,
-    via: `${VIA} · Multicall3 @ head`,
+    via: `${VIA} · balanceOf(address), totalSupply() and ${curvePool ? "balances(0)" : "getReserves()"} @ head`,
     source: blockOf(block),
   };
 }

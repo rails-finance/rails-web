@@ -53,7 +53,7 @@
 // line at the zap is the zap's only where `row.zap` delivers vpETH; any other
 // is the router's change, which draws but names no asset of the row.
 // THE VIA'S LIMIT (ui-jobs 888): an arrow's via names the arrow's logs
-// (`EDGE_ORIGIN`), not each row's. Where a row's ETH place is not where its
+// (`EDGE_ORIGIN`). Where a row's ETH place is not where its
 // ETH was traded, the via names another log. A direct curve or splitter trade
 // with no line at that place puts its ETH on the zap's ETH arrow
 // ("MultiSwap · amountIn") or between the address and the row's first place
