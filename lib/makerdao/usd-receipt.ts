@@ -165,9 +165,13 @@ export function makerLiquidationPrice(
 }
 
 /** The ceilings a draw must also fit under (Vat.frob): the ilk's `line`
- *  against its total debt, and `Line` against `Vat.debt`. All in DAI. */
+ *  against its total debt, and `Line` against `Vat.debt`. All in DAI. On a
+ *  DssAutoLine ilk anyone can `exec` the line up to `maxLine`, so the ilk's
+ *  bound is `maxLine − ilk debt` there (system-provenance ceilingProv). */
 export interface MakerCeilings {
   line: number | null;
+  /** The DssAutoLine's maximum; null on a fixed-line ilk. */
+  maxLine?: number | null;
   ilkDebt: number | null;
   systemLine: number | null;
   systemDebt: number | null;
@@ -179,9 +183,9 @@ export type MakerRoomBound = "ratio" | "ilk" | "system";
 
 /** Room to borrow from the figures as shown (ui-jobs 895): the least of the
  *  collateral's dollars (the shown product) ÷ the mat at its grain less the
- *  debt at six decimals, `line − ilk debt` and `Line − Vat.debt`, never below
- *  0. A ceiling not read leaves its bound out. On a tie the ratio names the
- *  bound. */
+ *  debt at six decimals, `line − ilk debt` (`maxLine − ilk debt` on an
+ *  autoline ilk) and `Line − Vat.debt`, never below 0. A ceiling not read
+ *  leaves its bound out. On a tie the ratio names the bound. */
 export function makerBorrowRoom(
   collateralUsd: number,
   mat: number,
@@ -197,6 +201,8 @@ export function makerBorrowRoom(
   ratioRoom: number;
   ilkRoom: number | null;
   systemRoom: number | null;
+  /** The ilk's bound is the DssAutoLine's maxLine. */
+  autoline: boolean;
 } | null {
   const m = Number((mat * 100).toFixed(4)) / 100;
   if (!(m > 0)) return null;
@@ -204,11 +210,22 @@ export function makerBorrowRoom(
   const left = (cap: number | null | undefined, used: number | null | undefined): number | null =>
     cap != null && used != null ? shownAmount(Math.max(0, cap - used)) : null;
   const ratioRoom = shownAmount(Math.max(0, collateralUsd / m - d));
-  const ilkRoom = left(ceilings?.line, ceilings?.ilkDebt);
+  const autoline = ceilings?.maxLine != null && ceilings.maxLine > 0;
+  const ilkRoom = left(autoline ? ceilings?.maxLine : ceilings?.line, ceilings?.ilkDebt);
   const systemRoom = left(ceilings?.systemLine, ceilings?.systemDebt);
   let room = ratioRoom;
   let bound: MakerRoomBound = "ratio";
   if (ilkRoom != null && ilkRoom < room) [room, bound] = [ilkRoom, "ilk"];
   if (systemRoom != null && systemRoom < room) [room, bound] = [systemRoom, "system"];
-  return { room, bound, collateralUsd, mat: makerMatText(mat), debt: amountText(d), ratioRoom, ilkRoom, systemRoom };
+  return {
+    room,
+    bound,
+    collateralUsd,
+    mat: makerMatText(mat),
+    debt: amountText(d),
+    ratioRoom,
+    ilkRoom,
+    systemRoom,
+    autoline,
+  };
 }

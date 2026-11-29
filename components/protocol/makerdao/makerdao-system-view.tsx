@@ -203,8 +203,7 @@ function VatCard({ data, readBy }: { data: MakerSystemChainResponse; readBy?: Se
       <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
         The Vat&apos;s internal ledger, not DAI&apos;s token supply: the ERC-20 figure is only the portion withdrawn
         through a Join. Governance sets the global ceiling directly, so unlike a per-ilk line it measures something. DAI
-        and USDS debt are one unit in the Vat: LockStake urns owe USDS, every other ilk DAI, and these totals count
-        both.
+        and USDS are one unit in the Vat. This page labels LockStake ilks&apos; debt USDS, the others DAI.
       </p>
     </div>
   );
@@ -354,6 +353,10 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
   // it's this ilk's. A user vault type's whole row opens it (D4).
   const href = row.userVaultType ? `/ethereum/makerdao?ilk=${encodeURIComponent(row.ilk)}` : undefined;
 
+  // A LockStake ilk's figures are labelled USDS; the others stay unlabelled
+  // under the page's DAI (ui-jobs 896).
+  const unit = ilkDebtMeta(row.ilk).symbol;
+  const rowUnit = unit !== DEBT_SYMBOL ? <> {unit}</> : null;
   return (
     <DataTableRow data-maker-ilk={row.ilk} href={href}>
       {/* Ilk */}
@@ -409,8 +412,7 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
             value={formatExact(row.debtDai)}
           >
             <AmountText value={row.debtDai} format="compact" />
-            {/* A LockStake urn owes USDS (ui-jobs 896). */}
-            {ilkDebtMeta(row.ilk).symbol !== DEBT_SYMBOL && <> {ilkDebtMeta(row.ilk).symbol}</>}
+            {rowUnit}
           </Prov>
         </div>
         {row.debtShare != null && row.debtShare > 0 && (
@@ -432,6 +434,7 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
               info={stampHeadRead(availableProv(row.ilk, formatExact(row.lineDai), formatExact(row.debtDai)), readBy)}
             >
               <AmountText value={row.availableDai} format="compact" />
+              {rowUnit}
             </Prov>{" "}
             drawable
             {row.maxLineDai != null && (
@@ -444,6 +447,7 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
                 >
                   <span>
                     up to <AmountText value={row.maxLineDai} format="compact" />
+                    {rowUnit}
                   </span>
                 </Prov>
               </>

@@ -311,7 +311,7 @@ export function MakerdaoPositionExplanation({
         );
     }
     // An urn's operators are the engine's Hope grants, which the index does not
-    // carry yet (ui-jobs 898): said once here, not on each event.
+    // carry yet (ui-jobs 898): said once here.
     if (v.lse) add("history", "operators-role", positionNodes("operators_role_unread"));
   }
   ownerBullets(history, v.owner, (b) => add(b.group, `owner-${bullets.length}`, b.node));

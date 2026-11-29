@@ -436,7 +436,8 @@ export const borrowHeadroomProv = (
       ilk: string;
       bound: "ratio" | "ilk" | "system";
       ratioRoom: string;
-      ilkLine?: { line: string; ilkDebt: string; room: string };
+      /** `autoline`: `line` is the DssAutoLine's maxLine. */
+      ilkLine?: { line: string; ilkDebt: string; room: string; autoline?: boolean };
       system?: { line: string; debt: string; room: string };
     };
   },
@@ -477,30 +478,40 @@ export const borrowHeadroomProv = (
           }
         : {}),
     };
+  const auto = c.ilkLine?.autoline === true;
+  const lineLabel = auto ? "maxLine" : "line";
   const which =
     c.bound === "ilk"
-      ? `the ${c.ilk} debt ceiling applies, its line less the ilk's total debt`
+      ? auto
+        ? `the ${c.ilk} autoline maximum applies, maxLine less the ilk's total debt`
+        : `the ${c.ilk} debt ceiling applies, its line less the ilk's total debt`
       : c.bound === "system"
-        ? "the system debt ceiling applies, Line less the Vat's total debt"
+        ? "the global ceiling applies, Line less the Vat's total debt"
         : `the ${matPct} minimum applies, collateral USD ÷ mat − debt`;
   const terms = [
     "collateral USD ÷ mat − debt",
-    ...(c.ilkLine ? ["line − ilk debt"] : []),
+    ...(c.ilkLine ? [`${lineLabel} − ilk debt`] : []),
     ...(c.system ? ["Line − Vat.debt"] : []),
   ];
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the system debt ceiling. Here ${which}. Every input is a live chain read.`,
+    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the global ceiling. The binding bound: ${which}.${auto ? ` ${c.ilk}'s line rises toward maxLine as the DssAutoLine is run.` : ""} Every input is a live chain read.`,
     contract: VAT,
-    via: "least of the ratio, ilk-ceiling and system-ceiling bounds",
+    via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
     formula: `min(${terms.join(", ")})`,
     inputs: [
       ...ratioRows,
       { label: "collateral USD ÷ mat − debt", value: c.ratioRoom, kind: "derived", step: true },
       ...(c.ilkLine
         ? ([
-            { label: "line", value: c.ilkLine.line, kind: "chain", pclass: "state", note: "Vat.ilks(ilk).line" },
+            {
+              label: lineLabel,
+              value: c.ilkLine.line,
+              kind: "chain",
+              pclass: "state",
+              note: auto ? "DssAutoLine.ilks(ilk).line, the most exec can raise line to" : "Vat.ilks(ilk).line",
+            },
             {
               label: "ilk debt",
               value: c.ilkLine.ilkDebt,
@@ -508,7 +519,7 @@ export const borrowHeadroomProv = (
               pclass: "state",
               note: "Art × rate (Vat.ilks)",
             },
-            { label: "line − ilk debt", value: c.ilkLine.room, kind: "derived", step: true },
+            { label: `${lineLabel} − ilk debt`, value: c.ilkLine.room, kind: "derived", step: true },
           ] satisfies ProvInput[])
         : []),
       ...(c.system

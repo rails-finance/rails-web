@@ -107,6 +107,8 @@ export interface MakerVaultView {
   /** The system debt ceiling (Vat.Line, DAI) and the Vat's total debt. */
   systemLineDai?: number | null;
   systemDebtDai?: number | null;
+  /** The DssAutoLine's maximum for the ilk; null on a fixed line. */
+  maxLineDai?: number | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it; priceUsd is the lower. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;
@@ -423,14 +425,10 @@ export function makerVaultCardSlots({
 export function MakerVaultCard(props: MakerVaultCardProps) {
   const edge = useContext(PositionCardEdgeContext);
   const slots = makerVaultCardSlots(props);
-  // The shared at-risk word, with the tip a vault under its minimum takes while
-  // its auctions are off.
+  // The edge's "At risk" takes the tip a vault under its minimum has while its
+  // auctions are off; the status stays live.
   if (edge?.atRisk && props.auctionsOff && props.v.status === "open")
-    slots.status = {
-      word: "At risk",
-      tone: "caution",
-      tip: auctionsOffNext(props.v.ilk, props.v.collateralSymbol, props.auctionsOff.capped),
-    };
+    slots.statusTip = auctionsOffNext(props.v.ilk, props.v.collateralSymbol, props.auctionsOff.capped);
   return <PositionCard slots={slots} />;
 }
 

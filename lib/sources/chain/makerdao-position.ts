@@ -49,6 +49,9 @@ const VAT_ABI = parseAbi([
   "function debt() view returns (uint256)",
   "function Line() view returns (uint256)",
 ]);
+const AUTO_LINE_ABI = parseAbi([
+  "function ilks(bytes32) view returns (uint256 line, uint256 gap, uint48 ttl, uint48 last, uint48 lastInc)",
+]);
 const SPOTTER_ABI = parseAbi([
   "function ilks(bytes32) view returns (address pip, uint256 mat)",
   "function par() view returns (uint256)",
@@ -122,6 +125,8 @@ export interface MakerVaultState {
   systemLineDai: number | null;
   /** The Vat's total debt (`Vat.debt`, RAD → DAI), the figure Line bounds. */
   systemDebtDai: number | null;
+  /** The DssAutoLine's maximum for the ilk (RAD → DAI); null on a fixed line. */
+  maxLineDai: number | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it. `priceUsd` is the lower of the two. Null for a plain OSM. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;
@@ -217,7 +222,7 @@ export async function loadMakerVaultStateFromChain(
     }
   }
 
-  const [urnSlot, vatIlk, spotIlk, par, jugBase, jugIlk, vatDebt, vatLine] = await client.multicall({
+  const [urnSlot, vatIlk, spotIlk, par, jugBase, jugIlk, vatDebt, vatLine, autoLine] = await client.multicall({
     allowFailure: false,
     contracts: [
       { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "urns", args: [ilkB, urn] },
@@ -229,6 +234,8 @@ export async function loadMakerVaultStateFromChain(
       // The system ceiling and the debt it bounds, as the system loader reads them (ui-jobs 895).
       { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "debt", args: [] },
       { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "Line", args: [] },
+      // The DssAutoLine's maximum for the ilk; 0 where it does not manage the line.
+      { address: getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE), abi: AUTO_LINE_ABI, functionName: "ilks", args: [ilkB] },
     ],
     ...blk,
   });
@@ -294,6 +301,7 @@ export async function loadMakerVaultStateFromChain(
     // Vat.Line and Vat.debt are RAD, like line.
     systemLineDai: Number(vatLine) / 1e45,
     systemDebtDai: Number(vatDebt) / 1e45,
+    maxLineDai: autoLine[0] > BigInt(0) ? Number(autoLine[0]) / 1e45 : null,
     priceCap,
     auction,
     lockstake,

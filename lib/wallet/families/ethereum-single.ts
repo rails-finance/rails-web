@@ -34,6 +34,7 @@ import { loadMorphoPositionFromChain } from "@/lib/sources/chain/morpho-position
 import { MORPHO_DEPLOYMENT } from "@/lib/sources/chain/morpho-deployments";
 import { withServerHead } from "@/lib/sources/api/lender-position-head";
 import { loadMakerVaultStateFromChain } from "@/lib/sources/chain/makerdao-position";
+import { auctionsSwitchedOff } from "@/lib/makerdao/auction-stop";
 import { loadFluidPositionFromChain } from "@/lib/sources/chain/fluid-position";
 import { chainClient } from "@/lib/sources/chain/rpc";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
@@ -272,10 +273,9 @@ export const makerdao: FamilyModule = {
         card: {
           kind: "makerdao",
           row: s,
-          auctionsOff:
-            st.auction != null && st.auction.stopped > 0
-              ? { capped: st.priceCap?.oracleUsd != null && st.priceCap.oracleUsd > st.priceCap.capUsd }
-              : undefined,
+          auctionsOff: auctionsSwitchedOff(st.auction)
+            ? { capped: st.priceCap?.oracleUsd != null && st.priceCap.oracleUsd > st.priceCap.capUsd }
+            : undefined,
         },
         collateralUsd: st.collateralUsd ?? undefined,
         debtUsd: st.debtDai,

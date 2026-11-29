@@ -143,6 +143,7 @@ function mergeView(chain: MakerVaultState | null, summary: MakerVaultSummary | n
       ilkDebtDai: chain.ilkDebtDai,
       systemLineDai: chain.systemLineDai,
       systemDebtDai: chain.systemDebtDai,
+      maxLineDai: chain.maxLineDai,
       priceCap: chain.priceCap ?? null,
       auction: chain.auction ?? null,
       lockstake: chain.lockstake ?? null,

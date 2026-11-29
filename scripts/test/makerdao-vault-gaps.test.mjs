@@ -1,12 +1,18 @@
 // MakerDAO gaps found on the rune.eth check (rails-ops ui-jobs 891, 894, 895):
 // a .eth search resolves to its owner before the listing asks; a vault under
 // its minimum with auctions off says what a sale would need; room to borrow is
-// the least of the ratio, ilk-ceiling and system-ceiling bounds.
+// the least of the ratio, ilk-ceiling and global-ceiling bounds.
 // Run: npm test
 //
 // The modules import through `@/` and read a `.yaml` file (scripts/lib/app-resolver.mjs).
+// The listing fetch reaches a .tsx registry, so it is bundled with esbuild
+// (tsx's copy, as cow-trade-notes.test.mjs does) into node_modules/.cache.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
@@ -17,6 +23,42 @@ const { positionText } = await import("../../lib/makerdao/event-templates.ts");
 const { makerBorrowRoom } = await import("../../lib/makerdao/usd-receipt.ts");
 
 const RUNE = "0xf65475e74c1ed6d004d5240b06e3088724dfda5d";
+
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
+const esbuild = createRequire(createRequire(import.meta.url).resolve("tsx"))("esbuild");
+mkdirSync(join(ROOT, "node_modules/.cache"), { recursive: true });
+const dir = mkdtempSync(join(ROOT, "node_modules/.cache/maker-list-fetch-"));
+let listFetch, MAKER_LIST_DEFAULTS;
+try {
+  const out = join(dir, "list-fetch.mjs");
+  await esbuild.build({
+    stdin: {
+      contents:
+        'export * from "@/lib/makerdao/list-fetch"; export { MAKER_LIST_DEFAULTS } from "@/lib/makerdao/list-filter-dimensions";',
+      resolveDir: ROOT,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    jsx: "automatic",
+    outfile: out,
+    tsconfig: join(ROOT, "tsconfig.json"),
+    packages: "external",
+    loader: { ".yaml": "text" },
+    plugins: [
+      {
+        name: "next-subpaths",
+        setup: (b) => b.onResolve({ filter: /^next\/[a-z-]+$/ }, (a) => ({ path: `${a.path}.js`, external: true })),
+      },
+    ],
+    logLevel: "silent",
+  });
+  listFetch = await import(pathToFileURL(out).href);
+  ({ MAKER_LIST_DEFAULTS } = listFetch);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
 
 /** Answer /api/ens/resolve from a table; record each URL asked. */
 function stubEns(table) {
@@ -59,16 +101,46 @@ test("891: an ilk name, an address and a vault number pass through without a loo
   }
 });
 
+test("891: the count and the page for rune.eth ask what its address asks", async () => {
+  const asked = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    const u = new URL(String(url), "http://x");
+    if (u.pathname === "/api/ens/resolve")
+      return new Response(JSON.stringify({ address: u.searchParams.get("name") === "rune.eth" ? RUNE : null }));
+    asked.push(u.searchParams.toString());
+    return new Response(JSON.stringify({ data: [], pagination: { total: 4, limit: 20, offset: 0 } }));
+  };
+  try {
+    const ask = async (q) => {
+      asked.length = 0;
+      const f = { ...MAKER_LIST_DEFAULTS, q };
+      await listFetch.fetchMakerVaultPage(f, 1, undefined);
+      await listFetch.countMakerVaults(f, undefined);
+      return [...asked];
+    };
+    const byName = await ask("rune.eth");
+    const byAddress = await ask(RUNE);
+    assert.equal(byName.length, 2);
+    assert.deepEqual(byName, byAddress);
+    assert.match(byName[0], new RegExp(`owner=${RUNE}`));
+    assert.match(byName[1], /limit=1&offset=0/);
+  } finally {
+    globalThis.fetch = real;
+  }
+});
+
 test("894: under the minimum with auctions off, the next step names the spell and no date", () => {
   assert.equal(auctionsSwitchedOff({ stopped: 3 }), true);
   assert.equal(auctionsSwitchedOff({ stopped: 0 }), false);
   assert.equal(auctionsSwitchedOff(null), false);
 
   const capped = auctionsOffNext("LSEV2-SKY-A", "SKY", true);
-  assert.match(capped, /governance spell restarting LSEV2-SKY-A's auctions/);
-  assert.match(capped, /still under its minimum at Maker's price\. /);
+  // The wallet's tip reads alone: the breaker, the spell, the lift, no date.
+  assert.match(capped, /^Governance has switched off liquidation auctions for LSEV2-SKY-A\. /);
+  assert.match(capped, /governance spell restarting LSEV2-SKY-A's auctions while the vault is under its minimum/);
   assert.match(capped, /A higher price cap would lift the vault over its minimum instead/);
-  assert.match(capped, /Rails cannot say when either happens\.$/);
+  assert.match(capped, /No date is known for either\.$/);
   assert.match(auctionsOffNext("ETH-A", "ETH", false), /A higher ETH price would lift the vault/);
   // No placeholder left, and nothing says a sale is on its way.
   for (const s of [capped, positionText("ratio_below_off"), positionText("auctions_off")]) {
@@ -116,4 +188,43 @@ test("895: room to borrow is the least of the three bounds, and names the one th
   assert.equal(bare.room, 500_000);
   assert.equal(bare.ilkRoom, null);
   assert.equal(bare.systemRoom, null);
+});
+
+test("895: an autoline ilk is bounded by maxLine, not the line it holds just above debt", () => {
+  // line ≈ debt, as the DssAutoLine keeps it: the room is maxLine − debt, never 0.
+  const chasing = makerBorrowRoom(1_200_000, 1.2, 500_000, {
+    line: 2_000_000_100,
+    maxLine: 3_000_000_000,
+    ilkDebt: 2_000_000_000,
+    systemLine: 1e11,
+    systemDebt: 5e9,
+  });
+  assert.equal(chasing.autoline, true);
+  assert.equal(chasing.bound, "ratio");
+  assert.equal(chasing.room, 500_000);
+  assert.equal(chasing.ilkRoom, 1_000_000_000);
+
+  // At maxLine the autoline maximum is reached.
+  const atMax = makerBorrowRoom(1_200_000, 1.2, 500_000, {
+    line: 3_000_000_000,
+    maxLine: 3_000_000_000,
+    ilkDebt: 3_000_000_000,
+    systemLine: 1e11,
+    systemDebt: 5e9,
+  });
+  assert.equal(atMax.autoline, true);
+  assert.equal(atMax.bound, "ilk");
+  assert.equal(atMax.room, 0);
+
+  // A fixed line (maxLine null) keeps line − debt.
+  const fixed = makerBorrowRoom(1_200_000, 1.2, 500_000, {
+    line: 2_000_000,
+    maxLine: null,
+    ilkDebt: 2_000_000,
+    systemLine: 1e11,
+    systemDebt: 5e9,
+  });
+  assert.equal(fixed.autoline, false);
+  assert.equal(fixed.bound, "ilk");
+  assert.equal(fixed.room, 0);
 });

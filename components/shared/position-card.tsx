@@ -271,6 +271,9 @@ interface PositionCardSlotsCommon {
   /** `null` for a live position, else the tag (detail) or the lifecycle
    *  pill's word (listing). A live listing card shows OPEN. */
   status: PositionCardStatus | null;
+  /** A tip for a live position's dot, where `status` is null: on the wallet
+   *  it rides on the dot's title beside the edge's "At risk" (ui-jobs 894). */
+  statusTip?: string;
   /** 1 to 4 headlines, left to right, on a grid of four at lg, two below it,
    *  one on a phone. A closed card passes its peaks. */
   heads: PositionCardHead[];
@@ -545,7 +548,7 @@ function DetailPill({ status }: { status: PositionCardStatus | null }) {
  *  has one; every card draws it, on the wallet view too ("At risk" there in
  *  the caution tone, `PositionCardEdge`). An open position the wallet stamps
  *  "Not read" (`edge.unread`) draws none, that stamp its one mark. */
-function StatusPill({ status }: { status: PositionCardStatus | null }) {
+function StatusPill({ status, liveTip }: { status: PositionCardStatus | null; liveTip?: string }) {
   const edge = useContext(PositionCardEdgeContext);
   // An unread open position carries one mark, the wallet's "Not read" stamp.
   if (edge?.unread) return null;
@@ -554,7 +557,8 @@ function StatusPill({ status }: { status: PositionCardStatus | null }) {
   const words = <span className="sr-only">{word}</span>;
   // The wallet's card sits inside one link, so a status tip rides on the
   // dot's title there (ui-jobs 894).
-  const title = edge?.surface === "wallet" && status?.tip ? `${word}. ${status.tip}` : word;
+  const tip = status ? status.tip : liveTip;
+  const title = edge?.surface === "wallet" && tip ? `${word}. ${tip}` : word;
   return (
     <span
       className="inline-flex h-4 items-center"
@@ -1109,7 +1113,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
             </>
           ) : (
             <>
-              {slots.lead ?? <StatusPill status={slots.status} />}
+              {slots.lead ?? <StatusPill status={slots.status} liveTip={slots.statusTip} />}
               {slots.tag && <QuietTipsContext.Provider value={true}>{slots.tag}</QuietTipsContext.Provider>}
               {slots.identity}
             </>
