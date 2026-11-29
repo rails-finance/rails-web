@@ -3,9 +3,8 @@
 // figures from one read of the ilk at a head block, then every vault in it
 // through the listing fixed to the ilk, each with its share of the ilk's debt.
 //
-// The 404 needs a real answer: the roster without the ilk and the chain not
-// knowing it either, or no roster and a chain read that does not know it. An
-// ilk the chain knows with no indexed vault draws with an empty listing; a
+// The 404 is the Vat's answer that it never inited the name (ilkRouteOutcome).
+// An ilk the chain knows with no indexed vault draws with an empty listing; a
 // failed read draws the error state. A lower-case path redirects to the
 // chain's capitals, its query kept.
 
@@ -17,7 +16,7 @@ import { loadMakerIlkFromChain } from "@/lib/sources/chain/makerdao-ilk";
 import { fetchMakerIlkRoster } from "@/lib/api/fetch-makerdao-ilk-roster";
 import { fetchMakerVaultPage } from "@/lib/makerdao/list-fetch";
 import { makerIlkDimensions, MAKER_ILK_LIST_DEFAULTS } from "@/lib/makerdao/ilk-listing";
-import { makerIlkHref, parseIlkParam } from "@/lib/makerdao/ilk-page";
+import { ilkRouteOutcome, makerIlkHref, parseIlkParam } from "@/lib/makerdao/ilk-page";
 import { ilkDebtSymbol } from "@/lib/makerdao/asset-catalog";
 import { toURLSearchParams, ssrDecode, ssrHop, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -78,9 +77,7 @@ export default async function MakerIlkRoute({ params, searchParams }: Params) {
         fetchMakerVaultPage({ ...filters, ilks: [ilk] }, page, undefined, baseUrl, signal, headers),
     }),
   ]);
-  // `unknown` is the chain's answer that the Vat never inited the ilk.
-  if (read.state === "unknown" && known !== true) notFound();
-  if (known === false && read.state !== "ok") notFound();
+  if (ilkRouteOutcome(known, read.state) === "not-found") notFound();
 
   const d: MakerIlkHeadData | null = read.state === "ok" ? { ...read.ilk, debtSymbol: ilkDebtSymbol(ilk) } : null;
 

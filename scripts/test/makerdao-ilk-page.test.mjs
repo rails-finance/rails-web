@@ -1,10 +1,11 @@
 // The MakerDAO ilk page (lib/makerdao/ilk-page.ts, ui-jobs 893): the path's ilk
-// name and a vault's share of the ilk's
-// debt at one head block.
+// name, a vault's share of the ilk's debt, when the route is a 404, and the
+// ceiling state (lib/makerdao/ceiling-state.ts).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseIlkParam, makerIlkHref, ilkVaultShare, shareText } from "../../lib/makerdao/ilk-page.ts";
+import { parseIlkParam, makerIlkHref, ilkVaultShare, shareText, ilkRouteOutcome } from "../../lib/makerdao/ilk-page.ts";
+import { ceilingStateOf, STUSDS_ILK } from "../../lib/makerdao/ceiling-state.ts";
 
 test("parseIlkParam takes an ilk name in the chain's capitals", () => {
   assert.equal(parseIlkParam("LSEV2-SKY-A"), "LSEV2-SKY-A");
@@ -62,4 +63,31 @@ test("shareText writes two decimals and never a false zero", () => {
   assert.equal(shareText(0.4712), "47.12%");
   assert.equal(shareText(0.00001), "<0.01%");
   assert.equal(shareText(0), "0.00%");
+});
+
+test("ilkRouteOutcome: a 404 only where the Vat never inited the name", () => {
+  assert.equal(ilkRouteOutcome(false, "unknown"), "not-found");
+  assert.equal(ilkRouteOutcome(null, "unknown"), "not-found");
+  // The index holds it and the Vat does not: a read to question, not a 404.
+  assert.equal(ilkRouteOutcome(true, "unknown"), "error");
+  // A failed read is never a 404, whatever the roster says.
+  assert.equal(ilkRouteOutcome(false, "failed"), "error");
+  assert.equal(ilkRouteOutcome(null, "failed"), "error");
+  assert.equal(ilkRouteOutcome(true, "failed"), "error");
+  // The chain knows it: the page, with an empty listing where nothing is indexed.
+  assert.equal(ilkRouteOutcome(false, "ok"), "page");
+  assert.equal(ilkRouteOutcome(null, "ok"), "page");
+  assert.equal(ilkRouteOutcome(true, "ok"), "page");
+});
+
+test("ceilingStateOf: stUSDS's ilk is set by stUSDS only with a line and no autoline", () => {
+  const one = BigInt(1);
+  const zero = BigInt(0);
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one), "stusds");
+  assert.equal(ceilingStateOf(STUSDS_ILK, true, one, one), "auto");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, one), "closed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, zero), "dormant");
+  assert.equal(ceilingStateOf("ETH-A", false, one, one), "fixed");
+  assert.equal(ceilingStateOf("ETH-A", true, one, one), "auto");
+  assert.equal(ceilingStateOf("ETH-A", false, zero, one), "closed");
 });

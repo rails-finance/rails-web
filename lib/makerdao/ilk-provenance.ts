@@ -8,15 +8,50 @@ import { MAKER_ADDRESSES } from "./asset-catalog";
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const n = (v: number) => v.toLocaleString("en-US");
 
+/** The read behind every figure in the ilk page's head: the via line's lead. */
+export function ilkHeadVia(block: number): string {
+  return `Vat, Jug and DssAutoLine ilks(ilk) at block ${n(block)}`;
+}
+
 /** The ilk's `line`, the ceiling figure. `ceilingProv` explains what sets it. */
-export function ilkLineProv(ilk: string, debtSymbol: string): Provenance {
+export function ilkLineProv(ilk: string, debtSymbol: string, via: string): Provenance {
   return {
     kind: "chain",
     pclass: "state",
     summary: `${ilk}'s ceiling. The most ${debtSymbol} the collateral type's vaults may owe now, as the Vat stores it.`,
     contract: VAT,
-    via: "Vat.ilks(ilk).line @ head · rad ÷10^45",
+    via: `${via} · Vat.ilks(ilk).line @ head · rad ÷10^45`,
     verify: { kind: "recompute", text: `To check: ask any node for Vat.ilks("${ilk}") and divide line by 10^45.` },
+  };
+}
+
+/** What can be drawn against the ilk now: its room, clamped by the system's. */
+export function ilkDrawableProv(c: {
+  ilk: string;
+  via: string;
+  lineDai: string;
+  debtDai: string;
+  globalRoomDai: string;
+}): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary: `What can be drawn against ${c.ilk} now. Its \`line\` less its debt, held to what the whole Vat can still take (Line less debt), and never below zero.`,
+    contract: VAT,
+    via: `${c.via} · Vat.Line() and Vat.debt() @ head · derived`,
+    formula: "max(0, min(line − debt, Line − Vat debt))",
+    inputs: [
+      { label: "line", value: c.lineDai, kind: "chain", pclass: "state", note: "Vat.ilks(ilk).line" },
+      { label: "debt", value: c.debtDai, kind: "chain-derived", pclass: "state", note: "Art × rate" },
+      {
+        label: "Line − Vat debt",
+        value: c.globalRoomDai,
+        kind: "chain-derived",
+        pclass: "state",
+        note: "the Vat's room",
+      },
+    ],
+    verify: { kind: "recompute", text: `To check: ask any node for Vat.ilks("${c.ilk}"), Vat.Line() and Vat.debt().` },
   };
 }
 

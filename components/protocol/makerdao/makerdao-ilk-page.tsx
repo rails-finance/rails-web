@@ -22,8 +22,8 @@ import { makerCountLine } from "@/lib/makerdao/listing-visibility";
 import { MAKER_ITEMS_PER_PAGE, MAKER_SORT_OPTIONS, type MakerListFilters } from "@/lib/makerdao/list-filter-dimensions";
 import { makerIlkDimensions, MAKER_ILK_LIST_DEFAULTS } from "@/lib/makerdao/ilk-listing";
 import { ilkVaultShare, makerIlkHref, shareText } from "@/lib/makerdao/ilk-page";
-import { ilkLineProv, ilkVaultShareProv } from "@/lib/makerdao/ilk-provenance";
-import { availableProv, ceilingProv, ilkDebtProv, systemFeeProv } from "@/lib/makerdao/system-provenance";
+import { ilkDrawableProv, ilkHeadVia, ilkLineProv, ilkVaultShareProv } from "@/lib/makerdao/ilk-provenance";
+import { ceilingProv, ilkDebtProv, systemFeeProv } from "@/lib/makerdao/system-provenance";
 import { MAKER_ADDRESSES } from "@/lib/makerdao/asset-catalog";
 import { serverReadAt, stampHeadRead, type ServerRead } from "@/lib/shared/server-head-read";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -54,6 +54,7 @@ const CEILING_WORD: Record<MakerCeilingState, string> = {
 
 function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketModel["head"] {
   const r = d;
+  const via = ilkHeadVia(d.blockNumber);
   const sym = d.debtSymbol;
   // line − debt in floats leaves dust where the line sits on the debt
   // (LSEV2-SKY-A: 3e-8); to the cent, that is nothing to draw.
@@ -96,7 +97,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
     subtitle: (
       <p className="mt-1 text-[13px] text-rb-500" data-maker-ilk-line="">
         {r.collateralSymbol} locked against {sym} · ceiling{" "}
-        <Prov info={stampHeadRead(ceilingProv(r.ilk, r.ceilingState), readBy)}>
+        <Prov info={stampHeadRead(ceilingProv(r.ilk, r.ceilingState, via), readBy)}>
           <span data-maker-ceiling-state={r.ceilingState}>{CEILING_WORD[r.ceilingState]}</span>
         </Prov>{" "}
         ·{" "}
@@ -112,7 +113,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         tip: `The most ${sym} this collateral type may owe now: the Vat's line`,
         value: (
           <span data-vital="line">
-            <Prov info={stampHeadRead(ilkLineProv(r.ilk, sym), readBy)} value={formatExact(r.lineDai)}>
+            <Prov info={stampHeadRead(ilkLineProv(r.ilk, sym, via), readBy)} value={formatExact(r.lineDai)}>
               {amount(r.lineDai)}
             </Prov>
           </span>
@@ -125,7 +126,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         value: (
           <span data-vital="debt">
             <Prov
-              info={stampHeadRead(ilkDebtProv(r.ilk, formatExact(Number(r.artRaw) / 1e18), r.rate, sym), readBy)}
+              info={stampHeadRead(ilkDebtProv(r.ilk, formatExact(Number(r.artRaw) / 1e18), r.rate, sym, via), readBy)}
               value={formatExact(r.debtDai)}
             >
               {amount(r.debtDai)}
@@ -136,11 +137,20 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
       {
         slot: "sizeFree",
         label: "Drawable",
-        tip: "What can still be drawn now: the ceiling less the debt",
+        tip: "What can still be drawn now: the ceiling less the debt, within what the whole Vat can still take",
         value: (
           <span data-vital="drawable">
             <Prov
-              info={stampHeadRead(availableProv(r.ilk, formatExact(r.lineDai), formatExact(r.debtDai)), readBy)}
+              info={stampHeadRead(
+                ilkDrawableProv({
+                  ilk: r.ilk,
+                  via,
+                  lineDai: formatExact(r.lineDai),
+                  debtDai: formatExact(r.debtDai),
+                  globalRoomDai: formatExact(r.globalRoomDai),
+                }),
+                readBy,
+              )}
               value={formatExact(drawable)}
             >
               {amount(drawable)}
@@ -155,7 +165,10 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         value: (
           <span data-vital="fee">
             {r.stabilityFeeApr != null ? (
-              <Prov info={stampHeadRead(systemFeeProv(r.ilk), readBy)} value={formatExact(r.stabilityFeeApr * 100)}>
+              <Prov
+                info={stampHeadRead(systemFeeProv(r.ilk, via), readBy)}
+                value={formatExact(r.stabilityFeeApr * 100)}
+              >
                 {pct(r.stabilityFeeApr)}
               </Prov>
             ) : (
@@ -170,7 +183,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
         <span>
           The autoline can lift the ceiling to{" "}
           <span className="text-foreground">
-            <Prov info={stampHeadRead(ceilingProv(r.ilk, "auto"), readBy)} value={formatExact(r.maxLineDai)} echo>
+            <Prov info={stampHeadRead(ceilingProv(r.ilk, "auto", via), readBy)} value={formatExact(r.maxLineDai)} echo>
               {amount(r.maxLineDai)}
             </Prov>
           </span>
@@ -208,7 +221,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
 }
 
 const OVER_TIP =
-  "The index's record of this vault is older than the read of its collateral type, so no share is stated.";
+  "The index's record of this vault is older than the read of its collateral type, so it states no share.";
 
 /** One listing card with its share of the collateral type's debt as a fourth headline. */
 function IlkVaultCard({ s, d }: { s: MakerVaultSummary; d: MakerIlkHeadData }) {

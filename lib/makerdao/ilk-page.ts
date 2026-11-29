@@ -27,6 +27,20 @@ export function parseIlkParam(segment: string): string | null {
   return ILK_RE.test(s) ? s : null;
 }
 
+/**
+ * What the ilk route draws: the 404 where the Vat says it never inited the
+ * name and the index holds no vault under it; the page where the chain read
+ * the ilk; else the error state (the read failed, or the index holds a name
+ * the Vat does not know).
+ */
+export function ilkRouteOutcome(
+  inRoster: boolean | null,
+  read: "ok" | "unknown" | "failed",
+): "not-found" | "page" | "error" {
+  if (read === "unknown" && inRoster !== true) return "not-found";
+  return read === "ok" ? "page" : "error";
+}
+
 /** The ilk page's path. */
 export function makerIlkHref(ilk: string): string {
   return `/ethereum/makerdao/ilks/${encodeURIComponent(ilk)}`;

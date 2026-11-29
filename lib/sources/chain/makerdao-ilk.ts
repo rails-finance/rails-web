@@ -1,6 +1,6 @@
 // Live state of ONE MakerDAO ilk, for its page (/ethereum/makerdao/ilks/<ilk>,
-// ui-jobs 893): the Vat's slot, the fee and the autoline entry, in one
-// multicall beside the block number. The system loader (makerdao-system.ts)
+// ui-jobs 893): the Vat's slot, the fee, the autoline entry and the system's
+// Line and debt, in one multicall beside the block number. The system loader (makerdao-system.ts)
 // reads every ilk; this page needs one, so it reads one.
 //
 // SERVER-ONLY (reads through lib/sources/api/head-reads-client).
@@ -12,7 +12,7 @@ import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { MAKER_ADDRESSES, ilkToCollateralSymbol } from "@/lib/makerdao/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
-import { ceilingStateOf, type MakerCeilingState } from "./makerdao-system";
+import { ceilingStateOf, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 const VAT = getAddress(MAKER_ADDRESSES.VAT);
 const JUG = getAddress(MAKER_ADDRESSES.JUG);
@@ -20,6 +20,8 @@ const AUTO_LINE = getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE);
 
 const VAT_ABI = parseAbi([
   "function ilks(bytes32) view returns (uint256 Art, uint256 rate, uint256 spot, uint256 line, uint256 dust)",
+  "function Line() view returns (uint256)",
+  "function debt() view returns (uint256)",
 ]);
 const JUG_ABI = parseAbi([
   "function base() view returns (uint256)",
@@ -47,8 +49,11 @@ export interface MakerIlkHead {
   debtDai: number;
   /** The Vat's `line`, rad → DAI. */
   lineDai: number;
-  /** max(0, line − debt), DAI. */
+  /** What can be drawn now: max(0, min(line − debt, Vat.Line − Vat.debt)),
+   *  the ilk's room clamped by the system's, DAI. */
   availableDai: number;
+  /** The system's room, Vat.Line − Vat.debt, DAI (may be negative). */
+  globalRoomDai: number;
   ceilingState: MakerCeilingState;
   /** The autoline's cap, where it runs. */
   maxLineDai: number | null;
@@ -73,17 +78,29 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
           { address: JUG, abi: JUG_ABI, functionName: "base" },
           { address: JUG, abi: JUG_ABI, functionName: "ilks", args: [b32] },
           { address: AUTO_LINE, abi: AUTO_LINE_ABI, functionName: "ilks", args: [b32] },
+          { address: VAT, abi: VAT_ABI, functionName: "Line" },
+          { address: VAT, abi: VAT_ABI, functionName: "debt" },
         ],
       }),
     ]);
-    const [vatR, baseR, jugR, alR] = reads;
-    if (vatR.status !== "success" || baseR.status !== "success") return { state: "failed" };
+    const [vatR, baseR, jugR, alR, globalLineR, globalDebtR] = reads;
+    if (
+      vatR.status !== "success" ||
+      baseR.status !== "success" ||
+      globalLineR.status !== "success" ||
+      globalDebtR.status !== "success"
+    )
+      return { state: "failed" };
     const [Art, rate, , line] = vatR.result;
     if (rate === ZERO) return { state: "unknown" };
 
     const debtRad = Art * rate;
     const debtDai = Number(debtRad / RAY) / 1e18;
     const lineDai = rad(line);
+    // In rad, before any rounding: the ilk's room, clamped by the system's.
+    const ilkRoom = line - debtRad;
+    const globalRoom = globalLineR.result - globalDebtR.result;
+    const room = ilkRoom < globalRoom ? ilkRoom : globalRoom;
     const al = alR.status === "success" ? alR.result : null;
     const autoOn = al != null && al[0] > ZERO;
     const duty = jugR.status === "success" ? jugR.result[0] : ZERO;
@@ -100,7 +117,8 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
         rate: rate.toString(),
         debtDai,
         lineDai,
-        availableDai: Math.max(0, lineDai - debtDai),
+        availableDai: room > ZERO ? rad(room) : 0,
+        globalRoomDai: rad(globalRoom),
         ceilingState: ceilingStateOf(ilk, autoOn, line, Art),
         maxLineDai: autoOn ? rad(al[0]) : null,
         stabilityFeeApr: jugR.status === "success" && perSecond >= 1 ? Math.pow(perSecond, SECONDS_PER_YEAR) - 1 : null,

@@ -180,12 +180,18 @@ export const rosterProv = (listedCount: number, unlistedCount: number): Provenan
 });
 
 /** An ilk's debt — the Vat's §2 multiply. */
-export const ilkDebtProv = (ilk: string, artHuman: string, rateRay: string, debtSymbol = "DAI"): Provenance => ({
+export const ilkDebtProv = (
+  ilk: string,
+  artHuman: string,
+  rateRay: string,
+  debtSymbol = "DAI",
+  via = SYSTEM_VIA,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `The ${debtSymbol} ${ilk} owes. The Vat stores normalized debt (\`Art\`) and a fee accumulator (\`rate\`) separately; the debt is their product, which is how the Vat itself computes it. Both operands are live slots.`,
   contract: VAT,
-  via: `${SYSTEM_VIA} · Vat.ilks(ilk) @ head · Art × rate · rad ÷10^45`,
+  via: `${via} · Vat.ilks(ilk) @ head · Art × rate · rad ÷10^45`,
   formula: "Art × rate",
   inputs: [
     { label: "Art", value: artHuman, kind: "chain", pclass: "state", note: "normalized debt, wad" },
@@ -265,14 +271,18 @@ export const userVaultShareProv = (vaultIlkCount: number): Provenance => ({
 /** stUSDS's source, where `_setLine` sets LSEV2-SKY-A's ceiling. */
 const STUSDS_SOURCE = "https://github.com/sky-ecosystem/stusds/blob/master/src/StUsds.sol";
 
-export const ceilingProv = (ilk: string, state: "auto" | "fixed" | "stusds" | "closed" | "dormant"): Provenance => {
+export const ceilingProv = (
+  ilk: string,
+  state: "auto" | "fixed" | "stusds" | "closed" | "dormant",
+  via = SYSTEM_VIA,
+): Provenance => {
   if (state === "stusds")
     return {
       kind: "chain",
       pclass: "state",
-      summary: `${ilk}'s ceiling is set by stUSDS. On every deposit, withdrawal and drip, stUSDS sets the ilk's \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
+      summary: `${ilk}'s ceiling is set by stUSDS. On every deposit, withdrawal and drip, stUSDS sets its \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
       contract: VAT,
-      via: `${SYSTEM_VIA} · Vat.ilks(ilk).line @ head · set by StUsds._setLine`,
+      via: `${via} · Vat.ilks(ilk).line @ head · set by StUsds._setLine`,
       verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds._setLine in sky-ecosystem/stusds on GitHub" },
     };
   const summary = {
@@ -288,8 +298,8 @@ export const ceilingProv = (ilk: string, state: "auto" | "fixed" | "stusds" | "c
     contract: state === "auto" ? AUTO_LINE : VAT,
     via:
       state === "auto"
-        ? `${SYSTEM_VIA} · DssAutoLine.ilks(ilk) @ head · line/gap/ttl · rad ÷10^45`
-        : `${SYSTEM_VIA} · Vat.ilks(ilk).line @ head · rad ÷10^45`,
+        ? `${via} · DssAutoLine.ilks(ilk) @ head · line/gap/ttl · rad ÷10^45`
+        : `${via} · Vat.ilks(ilk).line @ head · rad ÷10^45`,
     verify: STATE_VERIFY,
   };
 };
@@ -319,12 +329,12 @@ export const systemMatProv = (ilk: string): Provenance => ({
   verify: STATE_VERIFY,
 });
 
-export const systemFeeProv = (ilk: string): Provenance => ({
+export const systemFeeProv = (ilk: string, via = SYSTEM_VIA): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
   summary: `The stability fee ${ilk} debt accrues — Maker's own per-second rate (Jug.base + the ilk's \`duty\`, ray) compounded over a year's seconds. Governance sets the duty; nothing about it responds to how much is drawn, so it is not a curve and there is no utilisation behind it. It is the current rate: a spell can change it at any block.`,
   contract: JUG,
-  via: `${SYSTEM_VIA} · Jug.base() + Jug.ilks(ilk).duty @ head · compounded`,
+  via: `${via} · Jug.base() + Jug.ilks(ilk).duty @ head · compounded`,
   formula: "((base + duty) ÷ RAY) ^ 31,536,000 − 1",
   verify: STATE_VERIFY,
 });

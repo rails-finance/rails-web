@@ -1,4 +1,4 @@
-// The 404 body for an ilk name the MakerDAO index holds no vaults under. No
+// The 404 body for a name the Vat has never inited as a collateral type. No
 // loading boundary sits above this route, so the status is a real 404; see
 // components/shared/route-not-found.tsx.
 import { RouteNotFound } from "@/components/shared/route-not-found";
@@ -11,7 +11,7 @@ export default function MakerIlkNotFound() {
       backHref="/ethereum/makerdao/system"
       backLabel="Browse MakerDAO collateral types"
     >
-      The name in the URL is not a collateral type the MakerDAO index holds vaults in.
+      MakerDAO has no collateral type with the name in the URL.
     </RouteNotFound>
   );
 }
