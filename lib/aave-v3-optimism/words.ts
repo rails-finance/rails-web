@@ -101,11 +101,10 @@ const PAST_LINE = {
   bonus_figure: "The position gives up collateral worth the repayment plus {bonus}.",
   bonus_range: "The position gives up collateral worth the repayment plus {bonus_min} to {bonus_max}.",
   bonus_unread: "The position gives up collateral worth the repayment plus a bonus.",
-  small_debt_one: "The {syms} reserve holds under $2,000, so one call can repay all of its debt.",
-  small_debt_some: "The {syms} reserves hold under $2,000, so one call can repay all of their debt.",
-  small_coll_one: "The {syms} collateral is under $2,000, so a call that takes it can repay all of the debt.",
-  small_coll_some:
-    "Each of the {syms} collateral reserves holds under $2,000, so a call taking one can repay all of the debt.",
+  small_debt_one: "This position owes under $2,000 of {syms}, so one call can repay all of it.",
+  small_debt_some: "This position owes under $2,000 each of {syms}, so one call can repay any one in full.",
+  small_coll_one: "This position holds under $2,000 of {syms} as collateral, so one call can take all of it.",
+  small_coll_some: "This position holds under $2,000 each of {syms} as collateral, so one call can take all of one.",
   pause_off_grace:
     "None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation.",
   pause_on_one: "The {syms} reserve is paused, which stops any liquidation that uses it.",

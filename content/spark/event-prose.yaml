@@ -429,12 +429,12 @@ position_words:
   capacity: |-
     About {room} more could be borrowed at current prices.
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
-  # on SparkLend's close rule (sparklend-v1-core: half of the debt asset, or
+  # on SparkLend's close rule (sparklend-v1-core: half of one debt asset, or
   # all of it at 0.95 or below; anyone can act).
   next_anyone_close_factor: |-
-    Anyone can now repay up to half of the debt asset.
+    Anyone can now repay up to half of one debt asset in a call.
   next_anyone_all: |-
-    Anyone can now repay all of the debt asset.
+    Anyone can now repay all of one debt asset in a call.
   bonus_figure: |-
     The position gives up collateral worth the repayment plus {bonus}.
   bonus_range: |-

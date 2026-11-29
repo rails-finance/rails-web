@@ -9,14 +9,15 @@
 // aave-v3.md, "Pool revisions"):
 //   - "v3_3", revision 7 and up (Core, Prime, EtherFi and Base at 11, Arbitrum
 //     and Optimism at 12): half of the debt, or all of it at a health factor
-//     of 0.95 or below, or where the position's collateral or debt in a
-//     reserve is under $2,000 (aave-v3-origin LiquidationLogic.sol,
-//     MIN_BASE_MAX_CLOSE_FACTOR_THRESHOLD); from v3.4.0 (revision 8) the
+//     of 0.95 or below; where the position's debt or collateral in a reserve
+//     is under $2,000 the half cap is lifted for that reserve, and a call can
+//     still take no more collateral than it holds (aave-v3-origin v3.7.0
+//     LiquidationLogic.sol, MIN_BASE_MAX_CLOSE_FACTOR_THRESHOLD); from v3.4.0 (revision 8) the
 //     borrower cannot liquidate itself (ValidationLogic, SelfLiquidation);
 //     a reserve can sit in a liquidation grace period, which Rails does not
 //     read;
 //   - "v3_0", SparkLend (sparklend-v1-core) and Seamless (revision 2): half of
-//     the debt asset, or all of it at 0.95 or below, anyone acting, with no
+//     one debt asset in a call, or all of it at 0.95 or below, anyone acting, with no
 //     dollar threshold and no grace period.
 // The bonus is the collateral reserve's (configuration bits 32-47), or the
 // wallet's e-mode category's where the category counts that collateral. A

@@ -278,7 +278,15 @@ test("908b aave-v3 core: a reserve under $2,000 is named; at 0.95 or below, all 
   const small = named(CORE, 0.97, (r) => (r.symbol === "USDC" ? { ...r, debtBalanceRaw: "1500000000" } : r));
   assert.match(
     text(v3Priced(small, "v3_3")),
-    /The USDC reserve holds under \$2,000, so one call can repay all of its debt\./,
+    /This position owes under \$2,000 of USDC, so one call can repay all of it\./,
+  );
+  // A small collateral lifts the half cap for what it covers: the call can take all of it.
+  const smallColl = named(CORE, 0.97, (r) =>
+    r.symbol === "WETH" ? { ...r, supplyBalanceRaw: "500000000000000000" } : r,
+  );
+  assert.match(
+    text(v3Priced(smallColl, "v3_3")),
+    /This position holds under \$2,000 of WETH as collateral, so one call can take all of it\./,
   );
   // Unpriced, it is not said.
   assert.doesNotMatch(text(v3Pane(small, "v3_3")), /\$2,000/);
@@ -372,16 +380,16 @@ test("908b aave-v3 arbitrum: a stored answer says the switches and the bonus are
 
 // ── Seamless (revision 2) ────────────────────────────────────────────────────
 
-test("908b seamless: the V3.0 rule, anyone, half of the debt asset, no $2,000 sentence and no grace period", () => {
+test("908b seamless: the V3.0 rule, anyone, half of one debt asset, no $2,000 sentence and no grace period", () => {
   const seamless = { ...CORE, market: "seamless" };
   const small = named(seamless, 0.97, (r) => (r.symbol === "USDC" ? { ...r, debtBalanceRaw: "1500000000" } : r));
   const el = v3Priced(small, "v3_0");
   const s = text(el);
-  assert.match(s, /Anyone can now repay up to half of the debt asset\./);
+  assert.match(s, /Anyone can now repay up to half of one debt asset in a call\./);
   assert.match(s, /plus 5%\./);
   assert.match(s, /None of this position's reserves is paused\./);
   assert.doesNotMatch(s, /\$2,000|grace|but the borrower/);
-  assert.match(text(v3Pane(named(seamless, 0.9), "v3_0")), /Anyone can now repay all of the debt asset\./);
+  assert.match(text(v3Pane(named(seamless, 0.9), "v3_0")), /Anyone can now repay all of one debt asset in a call\./);
   assert.match(
     text(v3Pane(stored(named(seamless, 0.97)), "v3_0")),
     /Rails does not read whether this position's reserves are paused\./,
@@ -392,16 +400,16 @@ test("908b seamless: the V3.0 rule, anyone, half of the debt asset, no $2,000 se
 // ── SparkLend (revision 4, sparklend-v1-core) ────────────────────────────────
 
 const sparkPane = (chain, extra = {}) => h(panes.SparkPositionExplanation, { chain, ...extra });
-test("908b spark: anyone, half of the debt asset or all at 0.95, the bonus, the pause read, no grace period", () => {
+test("908b spark: anyone, half of one debt asset or all at 0.95, the bonus, the pause read, no grace period", () => {
   const el = sparkPane(named(SPARK, 0.96));
   const s = text(el);
-  assert.match(s, /Anyone can now repay up to half of the debt asset\./);
+  assert.match(s, /Anyone can now repay up to half of one debt asset in a call\./);
   assert.match(s, /The position gives up collateral worth the repayment plus 7%\./);
   assert.match(s, /None of this position's reserves is paused\./);
   assert.doesNotMatch(s, /\$2,000|grace|but the borrower/);
   withinFour(el);
   withinSentence(s);
-  assert.match(text(sparkPane(named(SPARK, 0.95))), /repay all of the debt asset/);
+  assert.match(text(sparkPane(named(SPARK, 0.95))), /repay all of one debt asset in a call/);
   assert.doesNotMatch(text(sparkPane(named(SPARK, 1.3))), /Anyone can now/);
   const em = named(
     { ...SPARK, emode: { id: 1, label: "ETH", ltv: 0.9, lt: 0.93, liquidationBonusBps: 10100 } },
@@ -450,7 +458,7 @@ test("908b aave-v3-optimism: past the line the revision-12 sentences, decoded fr
   assert.match(s, /Anyone but the borrower can now repay up to half of the debt\./);
   assert.match(s, /The position gives up collateral worth the repayment plus 5% to 7\.2%\./);
   // The WETH debt is a few hundred dollars at the oracle: under $2,000.
-  assert.match(s, /The WETH reserve holds under \$2,000, so one call can repay all of its debt\./);
+  assert.match(s, /This position owes under \$2,000 of WETH, so one call can repay all of it\./);
   assert.match(
     s,
     /None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation\./,
