@@ -15,7 +15,9 @@ const { borrowHeadroomProv } = await import("../../lib/makerdao/event-provenance
 const { drawableRad } = await import("../../lib/makerdao/ceiling-state.ts");
 const { availableProv } = await import("../../lib/makerdao/system-provenance.ts");
 const ilkProv = await import("../../lib/makerdao/ilk-provenance.ts");
-const { ensSearchMissNote, lookUpEnsSearch, parseListingSearch } = await import("../../lib/shared/listing-search.ts");
+const { ensMissLookup, ensSearchMissNote, lookUpEnsSearch, parseListingSearch } = await import(
+  "../../lib/shared/listing-search.ts"
+);
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 
@@ -41,7 +43,14 @@ test("900.1: room to borrow on an autoline ilk is the line one draw can reach, n
   const ready = makerBorrowRoom(1e6, 1.5, 10, { ...ceilings, autoline: auto(5000) });
   assert.equal(ready.bound, "ilk");
   assert.equal(ready.ilkRoom, 100);
-  assert.deepEqual(ready.reach, { line: 1000, lift: 1000, liftReady: true, atMax: false });
+  assert.deepEqual(ready.reach, {
+    line: 1000,
+    lift: 1000,
+    liftReady: true,
+    atMax: false,
+    lifts: true,
+    liftPending: false,
+  });
   const waiting = makerBorrowRoom(1e6, 1.5, 10, { ...ceilings, autoline: auto(2000) });
   assert.equal(waiting.ilkRoom, 50);
   // The old bound, with no gap read.
@@ -49,12 +58,46 @@ test("900.1: room to borrow on an autoline ilk is the line one draw can reach, n
   assert.equal(makerBorrowRoom(1e6, 1.5, 10, ceilings).reach.atMax, true);
 });
 
-test("900.1: the ceiling line names a lift, a wait and a reached maximum", () => {
-  const sub = (room, atMax) => makerCeilingSub({ bound: "ilk", room, autoline: true, reach: { atMax } }, "ETH-A", 950);
-  assert.equal(sub(100, false), "up to the ETH-A ceiling after one autoline lift");
-  assert.equal(sub(0, false), "the ETH-A ceiling is full until the next autoline lift");
-  assert.equal(sub(100, true), "up to the ETH-A autoline maximum");
-  assert.equal(sub(0, true), "the ETH-A autoline maximum is reached");
+test("900.1: a lift raises the global ceiling's room by as much as the ilk's", () => {
+  const base = { line: 950, maxLine: 2000, ilkDebt: 900, systemLine: 1000, systemDebt: 960 };
+  const ready = makerBorrowRoom(1e6, 1.5, 10, { ...base, autoline: auto(5000) });
+  assert.equal(ready.systemLift, 50);
+  assert.equal(ready.systemRoom, 90);
+  assert.equal(ready.bound, "system");
+  const waiting = makerBorrowRoom(1e6, 1.5, 10, { ...base, autoline: auto(2000) });
+  assert.equal(waiting.systemLift, 0);
+  assert.equal(waiting.systemRoom, 40);
+});
+
+test("900.1: the ceiling line names a lift only where one applies", () => {
+  const SYS = { systemLine: 1e9, systemDebt: 0 };
+  const sub = (line, ilkDebt, gapDai, at) => {
+    const r = makerBorrowRoom(1e6, 1.5, 10, {
+      line,
+      maxLine: 2000,
+      ilkDebt,
+      ...SYS,
+      autoline: { gapDai, ttlSeconds: 3600, lastIncAt: 1000, at },
+    });
+    return makerCeilingSub(r, "ETH-A", line);
+  };
+  // A lift applies: ttl has passed and debt + gap is above line.
+  assert.equal(sub(950, 900, 100, 5000), "up to the ETH-A ceiling after one autoline lift");
+  // Waiting on ttl with room under the line as it stands.
+  assert.equal(sub(950, 900, 100, 2000), "up to the ETH-A ceiling");
+  // Waiting on ttl with the line full: the lift will come.
+  assert.equal(sub(900, 900, 100, 2000), "the ETH-A ceiling is full until the next autoline lift");
+  // Line at or above debt + gap: no lift applies.
+  assert.equal(sub(1500, 900, 100, 5000), "up to the ETH-A ceiling");
+  assert.equal(sub(900, 900, 0, 5000), "the ETH-A ceiling is full");
+  // The lift reaches maxLine, and a line at maxLine.
+  assert.equal(sub(1950, 1950, 100, 5000), "up to the ETH-A autoline maximum");
+  assert.equal(sub(2000, 2000, 100, 5000), "the ETH-A autoline maximum is reached");
+  // No gap read: the bound is maxLine.
+  assert.equal(
+    makerCeilingSub({ bound: "ilk", room: 5, autoline: true, reach: null }, "ETH-A", 950),
+    "up to the ETH-A autoline maximum",
+  );
   // Fixed lines keep their words.
   assert.equal(makerCeilingSub({ bound: "ilk", room: 0, autoline: false }, "ETH-A", 0), "the ETH-A ceiling is closed");
   assert.equal(makerCeilingSub({ bound: "ilk", room: 0, autoline: false }, "ETH-A", 5), "the ETH-A ceiling is full");
@@ -144,10 +187,10 @@ test("900.7: the ilk page's receipt summaries are in words; field names stay on 
 // ── 4. The shared listing search: an ENS name with no address ─────────────
 
 test("900.4: an ENS search with no address gets one line naming the name", () => {
-  assert.equal(ensSearchMissNote("Nobody.eth", { address: null }), "nobody.eth does not resolve to an address.");
+  assert.equal(ensSearchMissNote("Nobody.eth", { address: null }), "nobody.eth resolves to no address.");
   assert.equal(
     ensSearchMissNote("nobody.eth", { address: null, failed: true }),
-    "nobody.eth could not be looked up. Try again shortly.",
+    "The ENS lookup for nobody.eth did not answer. Try again shortly.",
   );
   assert.equal(ensSearchMissNote("vitalik.eth", { address: "0xd8da6bf26964af9d7eed9e03e53415d37aa96045" }), null);
   assert.equal(ensSearchMissNote("0xd8da6bf26964af9d7eed9e03e53415d37aa96045", { address: null }), null);
@@ -167,15 +210,15 @@ test("900.4: a name under 7 characters, which the search accepts and the resolve
   try {
     for (const q of ["a.eth", "ab.eth"]) {
       assert.equal(parseListingSearch(q, false).kind, "ens");
-      assert.equal(ensSearchMissNote(q, await lookUpEnsSearch(q)), `${q} does not resolve to an address.`);
+      assert.equal(ensSearchMissNote(q, await lookUpEnsSearch(q)), `${q} resolves to no address.`);
     }
     assert.equal(asked.length, 0);
     assert.equal(
       ensSearchMissNote("nobody.eth", await lookUpEnsSearch("nobody.eth")),
-      "nobody.eth does not resolve to an address.",
+      "nobody.eth resolves to no address.",
     );
-    assert.match(ensSearchMissNote("broken.eth", await lookUpEnsSearch("broken.eth")), /could not be looked up/);
-    assert.match(ensSearchMissNote("slowly.eth", await lookUpEnsSearch("slowly.eth")), /could not be looked up/);
+    assert.match(ensSearchMissNote("broken.eth", await lookUpEnsSearch("broken.eth")), /did not answer/);
+    assert.match(ensSearchMissNote("slowly.eth", await lookUpEnsSearch("slowly.eth")), /did not answer/);
     assert.equal(ensSearchMissNote("rune.eth", await lookUpEnsSearch("rune.eth")), null);
   } finally {
     globalThis.fetch = real;
@@ -203,11 +246,91 @@ test("900.4: every adopter of the shared ENS search renders the shared listing p
   const page = readFileSync(`${ROOT}components/shared/chain-truth-listing-page.tsx`, "utf8");
   assert.match(
     page,
-    /const ensMiss = useEnsSearchMiss\(filters\.q, !loading && error == null && shown\.length === 0\)/,
+    /const ensMiss = useEnsSearchMiss\(filters\.q, !loading && !refreshing && error == null && shown\.length === 0\)/,
   );
   assert.match(page, /\?\?\s*ensMiss\s*\?\?/);
   for (const f of ADOPTERS) {
     const src = readFileSync(`${ROOT}${f}`, "utf8");
     assert.match(src, /<ChainTruthListingPage\b/, f);
   }
+});
+
+test("900.4: the empty page's lookup waits for the name to settle and asks once per name", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const asked = [];
+  const look = async (name, _base, signal) => {
+    asked.push({ name, signal });
+    return { address: null };
+  };
+  const l = ensMissLookup({ look });
+  const notes = [];
+  // Typing "nobody.eth" a key at a time: only the settled name is asked.
+  for (const q of ["n.eth", "no.eth", "nob.eth", "nobo.eth", "nobod.eth", "nobody.eth"]) {
+    l.ask(q, (n) => notes.push(n));
+    t.mock.timers.tick(100);
+  }
+  assert.equal(asked.length, 0);
+  t.mock.timers.tick(400);
+  assert.deepEqual(
+    asked.map((a) => a.name),
+    ["nobody.eth"],
+  );
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(notes, ["nobody.eth resolves to no address."]);
+  // Asked again, the answer is kept: no second request.
+  l.ask("nobody.eth", (n) => notes.push(n));
+  assert.equal(asked.length, 1);
+  assert.equal(notes.length, 2);
+});
+
+test("900.4: a lookup cancelled while in flight leaves no note", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let release;
+  const look = (_name, _base, signal) =>
+    new Promise((resolve) => {
+      release = () => resolve(signal.aborted ? { address: null, failed: true } : { address: null });
+    });
+  const l = ensMissLookup({ look });
+  const notes = [];
+  l.ask("nobody.eth", (n) => notes.push(n));
+  t.mock.timers.tick(400);
+  l.cancel();
+  release();
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(notes, []);
+});
+
+test("900.1: where a lift applies, the receipt's global rows add it to Line", () => {
+  const p = borrowHeadroomProv("150%", {
+    collateralUsd: "$1,000,000.00",
+    debt: "10 DAI",
+    result: "90 DAI",
+    ceilings: {
+      ilk: "ETH-A",
+      bound: "system",
+      ratioRoom: "666,656.67 DAI",
+      ilkLine: {
+        line: "950 DAI",
+        ilkDebt: "900 DAI",
+        room: "100 DAI",
+        autoline: {
+          maxLine: "2,000 DAI",
+          gap: "100 DAI",
+          ttl: "3,600 s",
+          reach: "1,000 DAI",
+          liftReady: true,
+          lifts: true,
+        },
+      },
+      system: { line: "1,000 DAI", debt: "960 DAI", room: "90 DAI", lift: "50 DAI" },
+    },
+  });
+  const rows = Object.fromEntries(p.inputs.map((i) => [i.label, i]));
+  assert.equal(rows.lift.value, "50 DAI");
+  assert.match(rows.lift.note, /Line − line \+ lineNew/);
+  assert.equal(rows["Line + lift − Vat.debt"].value, "90 DAI");
+  assert.match(p.formula, /Line \+ lift − Vat\.debt/);
+  assert.match(p.summary, /raised by the same lift/);
 });

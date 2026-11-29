@@ -444,9 +444,18 @@ export const borrowHeadroomProv = (
         line: string;
         ilkDebt: string;
         room: string;
-        autoline?: { maxLine: string; gap?: string; ttl?: string; reach?: string; liftReady?: boolean };
+        autoline?: {
+          maxLine: string;
+          gap?: string;
+          ttl?: string;
+          reach?: string;
+          liftReady?: boolean;
+          /** A lift applies now: the reach is above line. */
+          lifts?: boolean;
+        };
       };
-      system?: { line: string; debt: string; room: string };
+      /** `lift`: what one exec adds to Line beside line, where a lift applies. */
+      system?: { line: string; debt: string; room: string; lift?: string };
     };
   },
 ): Provenance => {
@@ -494,11 +503,13 @@ export const borrowHeadroomProv = (
     c.bound === "ilk"
       ? auto
         ? lifted
-          ? `the ${c.ilk} debt ceiling applies, as high as one autoline lift can raise it, less the ilk's total debt`
+          ? auto.lifts
+            ? `the ${c.ilk} ceiling applies, as high as one autoline lift raises it, less the ilk's total debt`
+            : `the ${c.ilk} ceiling applies as it stands, less the ilk's total debt`
           : `the ${c.ilk} autoline maximum applies, less the ilk's total debt`
-        : `the ${c.ilk} debt ceiling applies, its line less the ilk's total debt`
+        : `the ${c.ilk} ceiling applies, less the ilk's total debt`
       : c.bound === "system"
-        ? "the global ceiling applies, Line less the Vat's total debt"
+        ? `the global ceiling applies, less the Vat's total debt${c.system?.lift ? ", with the global ceiling raised by the same lift" : ""}`
         : `the ${matPct} minimum applies, collateral USD ÷ mat − debt`;
   const ilkRows: ProvInput[] = [];
   if (c.ilkLine) {
@@ -548,21 +559,23 @@ export const borrowHeadroomProv = (
         value: auto.reach as string,
         kind: "derived",
         step: true,
-        note: auto.liftReady
-          ? "the higher of line and min(ilk debt + gap, maxLine), what one exec lifts line to"
-          : "line, since ttl has not passed and exec cannot lift it yet",
+        note: auto.lifts
+          ? "min(ilk debt + gap, maxLine), what one exec lifts line to"
+          : auto.liftReady
+            ? "line, at or above what exec would set it to"
+            : "line, since ttl has not passed and exec cannot lift it yet",
       });
     ilkRows.push({ label: `${lineLabel} − ilk debt`, value: c.ilkLine.room, kind: "derived", step: true });
   }
   const terms = [
     "collateral USD ÷ mat − debt",
     ...(c.ilkLine ? [`${lineLabel} − ilk debt`] : []),
-    ...(c.system ? ["Line − Vat.debt"] : []),
+    ...(c.system ? [c.system.lift ? "Line + lift − Vat.debt" : "Line − Vat.debt"] : []),
   ];
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the ilk's debt, at most once per waiting period and never past its maximum.` : ""} Every input is a live chain read.`,
+    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the ilk's debt, at most once per waiting period and never past its maximum.` : ""} Every input is a live chain read.`,
     contract: VAT,
     via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
     formula: `min(${terms.join(", ")})`,
@@ -574,7 +587,23 @@ export const borrowHeadroomProv = (
         ? ([
             { label: "Line", value: c.system.line, kind: "chain", pclass: "state", note: "Vat.Line" },
             { label: "Vat.debt", value: c.system.debt, kind: "chain", pclass: "state", note: "Vat.debt" },
-            { label: "Line − Vat.debt", value: c.system.room, kind: "derived", step: true },
+            ...(c.system.lift
+              ? [
+                  {
+                    label: "lift",
+                    value: c.system.lift,
+                    kind: "derived",
+                    step: true,
+                    note: "reachable line − line; exec files Line − line + lineNew, so Line rises with it",
+                  } as const,
+                ]
+              : []),
+            {
+              label: c.system.lift ? "Line + lift − Vat.debt" : "Line − Vat.debt",
+              value: c.system.room,
+              kind: "derived",
+              step: true,
+            },
           ] satisfies ProvInput[])
         : []),
       { label: "the least", value: shown.result, kind: "derived", step: true },

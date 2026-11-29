@@ -69,7 +69,7 @@ export function ilkVaultShareProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The vault's debt over the collateral type's debt. Both grow by the same fee accumulator, so the share is the vault's normalized debt over the collateral type's: the vault's as of its last indexed event, the collateral type's at block ${n(c.block)}.`,
+    summary: `The vault's debt over the collateral type's debt. Both grow by the same fee accumulator, so the share needs no accrual step: the vault's as of its last indexed event, the collateral type's at block ${n(c.block)}.`,
     contract: VAT,
     source: { block: c.block },
     via: `Vat.ilks(ilk) @ block ${n(c.block)} · art ÷ Art`,
@@ -160,7 +160,7 @@ export function stusdsWithdrawableProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. The savings accumulator and the collateral type's fee accumulator are each carried forward at their rates to the block's time, as the contract does. For one holder, the most is the lesser of this figure and the holder's assets. ${WHERE}`,
+    summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. Both accumulators are carried forward to the block's time, as the contract does. For one holder it is the lesser of this figure and the holder's assets. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
     via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str() and clip(), Clipper.Due(), Vat.ilks(ilk), Jug.ilks(ilk) and Multicall3.getCurrentBlockTimestamp() @ head · derived · maxWithdraw(holder) = min(this, the holder's assets)`,
     formula:

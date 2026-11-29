@@ -103,7 +103,7 @@ export interface MakerVaultView {
   stabilityFeeApr?: number | null;
   /** The ilk's minimum vault debt (dust, DAI). */
   dustDai?: number | null;
-  /** The ilk's debt ceiling (line, DAI). */
+  /** The ilk's ceiling (line, DAI). */
   lineDai?: number | null;
   /** The ilk's total drawn debt (Art × rate, DAI). */
   ilkDebtDai?: number | null;

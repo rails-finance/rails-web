@@ -147,6 +147,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
                                     ttl: `${v.autoline.ttlSeconds.toLocaleString("en-US")} s`,
                                     reach: `${amountText(room.reach.line)} ${dsym}`,
                                     liftReady: room.reach.liftReady,
+                                    lifts: room.reach.lifts,
                                   }
                                 : {}),
                             }
@@ -159,6 +160,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
                         line: `${amountText(v.systemLineDai)} ${dsym}`,
                         debt: `${amountText(v.systemDebtDai)} ${dsym}`,
                         room: `${amountText(room.systemRoom)} ${dsym}`,
+                        ...(room.systemLift > 0 ? { lift: `${amountText(room.systemLift)} ${dsym}` } : {}),
                       }
                     : undefined,
               },
@@ -171,7 +173,7 @@ export function makerdaoPanelColumns(v: MakerVaultView): PositionPanelColumns {
       ),
       asset: { symbol: dsym, figure: `${formatExact(headroom)} ${dsym}` },
       sub: makerCeilingSub(room, v.ilk, v.lineDai),
-      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} debt ceiling (as high as one autoline lift raises it, where it has one) and the room under the global ceiling.`,
+      tip: `The ${dsym} the vault could still draw: the least of the room above the ${pctWhole(v.matRatio)} minimum, the room under the ${v.ilk} ceiling (as high as one autoline lift raises it, where it has one) and the room under the global ceiling.`,
     });
   }
 

@@ -573,7 +573,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     : undefined;
 
   // An ENS search whose page came back empty: say when the name has no address.
-  const ensMiss = useEnsSearchMiss(filters.q, !loading && error == null && shown.length === 0);
+  const ensMiss = useEnsSearchMiss(filters.q, !loading && !refreshing && error == null && shown.length === 0);
 
   const above = renderAbove
     ? renderAbove({ items: shown, total: strategy.kind === "server" ? total : shown.length, filters })

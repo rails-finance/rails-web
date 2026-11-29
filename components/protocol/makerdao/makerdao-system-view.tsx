@@ -113,9 +113,9 @@ const priceUsd = (x: number) => (x > 0 ? usdPrice(x, formatUsdValue) : formatUsd
  *  a 100% mat and a 0% fee on a $5bn row are not risk settings. */
 const GROUP_META: Record<MakerIlkGroup, { label: string; blurb: string }> = {
   vault: {
-    label: "Vault collateral types",
+    label: "Vault types",
     blurb:
-      "The collateral types a wallet can open a vault in: lock collateral, draw DAI, pay the fee, get liquidated if the ratio slips. These are the only rows where the liquidation ratio, the fee and the dust floor are risk settings someone chose, and they are what this explorer indexes.",
+      "The collateral types a wallet can open a vault in: lock collateral, draw DAI, pay the fee, get liquidated if the ratio slips. These are the only rows where the liquidation ratio, the fee and the dust floor are risk settings someone chose.",
   },
   psm: {
     label: "Peg stability modules",
@@ -205,7 +205,7 @@ function VatCard({ data, readBy }: { data: MakerSystemChainResponse; readBy?: Se
       <p className="mt-2.5 text-[11px] leading-relaxed text-rb-500">
         The Vat&apos;s internal ledger, not DAI&apos;s token supply: the ERC-20 figure is only the portion withdrawn
         through a Join. Governance sets the global ceiling directly, so unlike a per-ilk line it measures something. DAI
-        and USDS are one unit in the Vat. This page labels LockStake ilks&apos; debt USDS, the others DAI.
+        and USDS are one unit in the Vat. This page labels LockStake collateral types&apos; debt USDS, the others DAI.
       </p>
     </div>
   );
@@ -224,14 +224,14 @@ function ReconcileCard({ data, readBy }: { data: MakerSystemChainResponse; readB
               readBy,
             )}
           >
-            {data.ilks.length} ilks
+            {data.ilks.length} collateral types
           </Prov>
         </span>
       </div>
 
       <div className="mt-3 space-y-1.5 text-xs tabular-nums">
         <div className="flex items-baseline justify-between gap-2">
-          <span className="text-rb-500">every ilk&apos;s debt, added up</span>
+          <span className="text-rb-500">every collateral type&apos;s debt, added up</span>
           <Prov
             info={stampHeadRead(ilkDebtTotalProv(data.ilks.length), readBy)}
             value={formatExact(data.ilkDebtTotalDai)}
@@ -262,7 +262,7 @@ function ReconcileCard({ data, readBy }: { data: MakerSystemChainResponse; readB
           ) : (
             <span className="text-red-500">
               Does not reconcile: <AmountText value={Math.abs(data.residualDai)} /> {DEBT_SYMBOL} of the Vat&apos;s
-              total is unaccounted for below. An ilk carrying debt is missing from this read.
+              total is unaccounted for below. A collateral type carrying debt is missing from this read.
             </span>
           )}
         </Prov>
@@ -604,7 +604,7 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
   }
 
   const vaultIlkCount = data.ilks.filter((r) => r.userVaultType).length;
-  // The vault collateral types are the point; the rest is the context that makes them
+  // The vault types are the point; the rest is the context that makes them
   // small. Show the first group and let the reader ask for the plumbing.
   const visible = showAll ? GROUPS : (["vault"] as MakerIlkGroup[]);
 
@@ -641,7 +641,7 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
             </span>
             <span className="text-[11px] tabular-nums text-rb-500">
               <Prov
-                info={stampHeadRead(groupTotalProv("vault collateral types", vaultIlkCount), readBy)}
+                info={stampHeadRead(groupTotalProv("vault types", vaultIlkCount), readBy)}
                 value={formatExact(data.userVaultDebtDai)}
                 echo
               >
@@ -698,14 +698,13 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold text-foreground">The collateral types</h2>
           <button type="button" onClick={() => setShowAll((s) => !s)} className={`text-[11px] ${INPLACE_TEXT}`}>
-            {showAll ? "Show vault collateral types only" : `Show all ${data.ilks.length} collateral types`}
+            {showAll ? "Show vault types only" : `Show all ${data.ilks.length} collateral types`}
           </button>
         </div>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
-          Every collateral type on the terms governance set for it. There is no utilisation column: Maker mints DAI
-          rather than lending it out, so nothing here responds to how much is drawn, and where the DssAutoLine manages
-          the ceiling it holds <code>line</code> just above current debt, which would make <code>debt ÷ line</code> a
-          restatement of the gap.
+          Every collateral type on the terms governance set for it. There is no utilisation column. Maker mints DAI, so
+          nothing here responds to how much is drawn. Where the DssAutoLine manages the ceiling it holds{" "}
+          <code>line</code> just above debt, so <code>debt ÷ line</code> would only restate the gap.
         </p>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
           Ceiling: Auto means the DssAutoLine raises and lowers it as debt moves; Fixed means governance set it and only

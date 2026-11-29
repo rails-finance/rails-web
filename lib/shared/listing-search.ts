@@ -41,8 +41,46 @@ export function ensSearchMissNote(q: string, answer: { address: string | null; f
   if (s.kind !== "ens" || answer.address) return null;
   const name = s.name.toLowerCase();
   return answer.failed
-    ? `${name} could not be looked up. Try again shortly.`
-    : `${name} does not resolve to an address.`;
+    ? `The ENS lookup for ${name} did not answer. Try again shortly.`
+    : `${name} resolves to no address.`;
+}
+
+/** Names the listing's own resolve answered with an address, in the browser,
+ *  so a second lookup that does not answer draws no line (ui-jobs 900). */
+const resolvedByListing = new Set<string>();
+
+/** The empty page's lookup for an ENS search (ui-jobs 900): asked `delayMs`
+ *  after the name stops changing, the one in flight cancelled when it
+ *  changes, and each answered name kept for the controller's life. `done`
+ *  hears nothing from a cancelled lookup. */
+export function ensMissLookup(opts?: { delayMs?: number; look?: typeof lookUpEnsSearch }) {
+  const delayMs = opts?.delayMs ?? 400;
+  const look = opts?.look ?? lookUpEnsSearch;
+  const memo = new Map<string, string | null>();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let ctrl: AbortController | undefined;
+  const cancel = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    ctrl?.abort();
+    ctrl = undefined;
+  };
+  const ask = (name: string, done: (note: string | null) => void) => {
+    cancel();
+    if (memo.has(name)) return done(memo.get(name) ?? null);
+    timer = setTimeout(() => {
+      timer = undefined;
+      const c = new AbortController();
+      ctrl = c;
+      void look(name, undefined, c.signal).then((a) => {
+        if (c.signal.aborted) return;
+        const note = a.failed && resolvedByListing.has(name) ? null : ensSearchMissNote(name, a);
+        if (!a.failed) memo.set(name, note);
+        done(note);
+      });
+    }, delayMs);
+  };
+  return { ask, cancel };
 }
 
 /** Ask the resolver route about an ENS search, for the empty page's line: the
@@ -76,6 +114,7 @@ export async function resolveEnsViaApi(name: string, baseUrl?: string, signal?: 
     });
     if (!res.ok) return null;
     const { address } = (await res.json()) as { address: string | null };
+    if (address && typeof window !== "undefined") resolvedByListing.add(name.toLowerCase());
     return address ?? null;
   } catch {
     return null;

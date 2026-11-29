@@ -50,8 +50,7 @@ export const systemDebtProv = (): Provenance => ({
 export const globalLineProv = (): Provenance => ({
   kind: "chain",
   pclass: "state",
-  summary:
-    "The most DAI the whole system may owe, the Vat's global ceiling. No autoline moves it: only a governance spell changes it.",
+  summary: "The most DAI the whole system may owe, the Vat's global ceiling. Only a governance spell changes it.",
   contract: VAT,
   via: `${SYSTEM_VIA} · Vat.Line() @ head · rad ÷10^45`,
   verify: STATE_VERIFY,
@@ -157,7 +156,7 @@ export const reconcileProv = (reconciles: boolean, ilkCount: number): Provenance
 export const ilkDebtTotalProv = (ilkCount: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `Every ilk's DAI debt, summed across all ${ilkCount} of them. Each term is that ilk's own \`Art × rate\` out of the Vat; the sum is taken in rad (10^-45 DAI) so the reconcile against Vat.debt is exact.`,
+  summary: `Every collateral type's DAI debt, summed across all ${ilkCount} of them. Each term is that collateral type's own \`Art × rate\` out of the Vat; the sum is taken in rad (10^-45 DAI) so the reconcile against Vat.debt is exact.`,
   contract: VAT,
   via: `${SYSTEM_VIA} · Σ over the roster · rad ÷10^45`,
   formula: "Σ (Vat.ilks(ilk).Art × Vat.ilks(ilk).rate)",
@@ -305,7 +304,7 @@ export const ceilingProv = (
       verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds._setLine in sky-ecosystem/stusds on GitHub" },
     };
   const summary = {
-    auto: `What still can be drawn against ${ilk}. Governance doesn't set this ceiling directly — the DssAutoLine does, lifting \`line\` to stay a fixed \`gap\` above current debt, no more than once every \`ttl\` seconds, up to a hard \`maxLine\`. So \`line\` chases debt, and debt ÷ line would mostly restate the gap: the figure shown is maxLine, the most the ceiling can reach.`,
+    auto: `What still can be drawn against ${ilk}. The DssAutoLine sets this ceiling, lifting \`line\` to stay a fixed \`gap\` above current debt, no more than once every \`ttl\` seconds, up to a hard \`maxLine\`. So \`line\` chases debt, and debt ÷ line would mostly restate the gap: the figure shown is maxLine, the most the ceiling can reach.`,
     fixed: `What still can be drawn against ${ilk} — its \`line\`, a constant only a governance spell moves. Debt against it is a genuine measure here, unlike the autoline-managed ilks.`,
     closed: `${ilk} is closed. Its \`line\` is 0 while debt is still outstanding, which is governance winding the ilk down: nothing new can be drawn, and the vaults that exist carry on and keep accruing the fee. This is not "fully utilised" — there is no ceiling left to be under.`,
     dormant: `${ilk} is dormant — no ceiling and no debt. The Vat keeps the slot; the ilk does nothing.`,
