@@ -437,6 +437,8 @@ interface SummaryTiming {
   summaryMs: number | null;
   pages: number;
   listingMs: number | null;
+  /** The listing's timer fired, whenever that was before the line is written:
+   *  set by the timer, not read off the listing's settle. */
   deadlineFired: boolean;
   unfinished: number;
 }
@@ -470,8 +472,6 @@ export async function readSummary(
   // once, with no timer to lose to the outer one.
   const stop = new AbortController();
   const late = new Error(`no answer within ${Number((listingWaitMs / 1000).toFixed(1))} s of the wallet read`);
-  const timer = listingWaitMs > 0 ? setTimeout(() => stop.abort(late), listingWaitMs) : undefined;
-  if (listingWaitMs <= 0) stop.abort(late);
   const timing: SummaryTiming = {
     firstPageQueueMs: null,
     summaryMs: null,
@@ -480,6 +480,12 @@ export async function readSummary(
     deadlineFired: false,
     unfinished: 0,
   };
+  const fire = () => {
+    timing.deadlineFired = true;
+    stop.abort(late);
+  };
+  const timer = listingWaitMs > 0 ? setTimeout(fire, listingWaitMs) : undefined;
+  if (listingWaitMs <= 0) fire();
   let outcome: "ok" | "failed" = "failed";
   try {
     const summary = await summaryWithListing(address, signal, readerIp, base, stop.signal, late, timing);
@@ -529,7 +535,6 @@ async function summaryWithListing(
   listing.then(
     (l) => {
       timing.listingMs = Date.now() - t0;
-      timing.deadlineFired = stop.reason === late;
       timing.unfinished = l.failed.filter((f) => f.error === late.message).length;
     },
     () => {},

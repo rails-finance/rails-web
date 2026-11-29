@@ -15,6 +15,7 @@ export function WalletHeader({
   address,
   ensName,
   searchedName = null,
+  searchedTag = null,
   lines,
   end,
   narrowed = false,
@@ -25,6 +26,9 @@ export function WalletHeader({
   ensName: string | null;
   /** The ENS name the reader searched, checked to resolve to `address`. */
   searchedName?: string | null;
+  /** The check behind the heading's Searched tag, unawaited: the tag streams
+   *  in once it settles (ui-jobs 904). */
+  searchedTag?: Promise<string | null> | null;
   /** The view is narrowed to one protocol: the facehash and the address
    *  menu's Wallet dashboard open the whole view. */
   narrowed?: boolean;
@@ -44,7 +48,14 @@ export function WalletHeader({
         // narrows the view.
         title={
           address ? (
-            <WalletMenu wallet={address} ensName={ensName} searchedName={searchedName} heading view={narrowed} />
+            <WalletMenu
+              wallet={address}
+              ensName={ensName}
+              searchedName={searchedName}
+              searchedTag={searchedTag}
+              heading
+              view={narrowed}
+            />
           ) : (
             <h1 className={`${WALLET_HEADING_NAME} min-w-0 truncate`}>{ensName}</h1>
           )
