@@ -33,12 +33,13 @@ import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
 import { PROSE, positionWords, V3_WORDS } from "@/lib/aave-v3/event-templates";
 import { positionNodes } from "@/lib/aave-v3/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
-import { liquidationNext, pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
-import { aaveV3LiquidationTerms, aaveV3NextSay, type AaveV3CloseRule } from "@/lib/aave-v3/liquidation-terms";
+import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
+import { aaveV3LiquidationTerms, aaveV3PastLine, type AaveV3CloseRule } from "@/lib/aave-v3/liquidation-terms";
+import { scaleV3ChainBalance } from "@/lib/api/fetch-aave-v3-position";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
-type Bullet = { group: Group; node: ReactNode };
+type Bullet = { group: Group; node: ReactNode; key?: string };
 
 const arrange = (bullets: Bullet[]) => {
   const heading: Record<Group, string> = {
@@ -112,7 +113,7 @@ export function AaveV3PositionExplanation({
 
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode) =>
-    bullets.push({ group, node: <span key={key}>{node}</span> });
+    bullets.push({ group, key, node: <span key={key}>{node}</span> });
 
   // ── Holdings ──
   const collUsd = <H>{formatUsd(chain.totalCollateralUsd)}</H>;
@@ -138,16 +139,11 @@ export function AaveV3PositionExplanation({
     );
 
   // ── Risk ──
-  // Past the line (ui-jobs 908): who can act, how much, at what bonus, and
-  // what can stop it, said first; the other Risk bullets fill what is left
-  // of the four (prose-limits Z1), the LTV bullet last.
   const past = hasDebt && pastLiquidationLine(hf);
-  if (past) for (const node of pastLineBullets(chain, hf!, closeRule)) add("risk", `next-${bullets.length}`, node);
-  const room = () => 4 - bullets.filter((b) => b.group === "risk").length;
   if (hasDebt) {
     // A cap of 0 (every collateral reserve's LTV set to 0, as a freeze does)
     // says so: the Pool lends nothing more against this collateral.
-    if (chain.totalCollateralUsd > 0 && (!past || room() > (emodeCovered(chain).length > 0 ? 1 : 0))) {
+    if (chain.totalCollateralUsd > 0) {
       const ltv = <H>{pct(chain.totalDebtUsd / chain.totalCollateralUsd)}</H>;
       add(
         "risk",
@@ -173,7 +169,7 @@ export function AaveV3PositionExplanation({
       );
     else if (!same && drop) add("risk", "liq", positionNodes("liq_basket", { drop }));
     // Under a cent the room prints as "< $0.01" and says nothing.
-    if (chain.availableBorrowsUsd >= 0.01 && (!past || room() > 0))
+    if (chain.availableBorrowsUsd >= 0.01)
       add(
         "risk",
         "capacity",
@@ -182,7 +178,7 @@ export function AaveV3PositionExplanation({
   }
   if (emode) {
     const covered = emodeCovered(chain);
-    if (covered.length > 0 && (!past || room() > 0))
+    if (covered.length > 0)
       add(
         "risk",
         "emode",
@@ -226,6 +222,25 @@ export function AaveV3PositionExplanation({
     );
   }
 
+  // Past the line (ui-jobs 908): who can act, how much, what the position
+  // gives up, and what can stop it, said first in Risk. Risk holds four and
+  // the pane eight with its lead (prose-limits Z1): the sentences take what the other
+  // groups leave, and the other Risk bullets the rest, e-mode first.
+  if (past) {
+    const others = bullets.filter((b) => b.group !== "risk");
+    // The lead sits first in the first group where the pane is grouped.
+    const cap = Math.min(4, 8 - 1 - others.length);
+    const lines = pastLineBullets(chain, hf!, closeRule, view ?? null, cap).map(
+      (node, i): Bullet => ({ group: "risk", node: <span key={`next-${i}`}>{node}</span> }),
+    );
+    const RANK: Record<string, number> = { emode: 0, ltv: 1, capacity: 2 };
+    const extras = bullets
+      .filter((b) => b.group === "risk")
+      .sort((a, b) => (RANK[a.key ?? ""] ?? 3) - (RANK[b.key ?? ""] ?? 3))
+      .slice(0, Math.max(0, cap - lines.length));
+    return <ProseExplainer paragraph={lead} items={arrange([...others, ...lines, ...extras])} />;
+  }
+
   return <ProseExplainer paragraph={lead} items={arrange(bullets)} />;
 }
 
@@ -233,8 +248,22 @@ export function AaveV3PositionExplanation({
 const emodeCovered = (chain: AaveV3PositionChainResponse): string[] =>
   chain.emode ? chain.reserves.filter((r) => r.supplyBalanceRaw !== "0" && r.emodeCollateral).map((r) => r.symbol) : [];
 
-/** The sentences past the line, in order (lib/aave-v3/liquidation-terms.ts). */
-function pastLineBullets(chain: AaveV3PositionChainResponse, hf: number, rule: AaveV3CloseRule): ReactNode[] {
+/** One side of a reserve in dollars at the card's oracle prices; null where
+ *  the card has no price for it. */
+function reserveUsd(view: AaveV3PositionView | null, address: string, raw: string, decimals: number): number | null {
+  const price = view?.priceByAddress?.[address.toLowerCase()];
+  return price == null ? null : scaleV3ChainBalance(raw, decimals) * price;
+}
+
+/** The sentences past the line, at most `cap`, in order
+ *  (lib/aave-v3/liquidation-terms.ts). */
+function pastLineBullets(
+  chain: AaveV3PositionChainResponse,
+  hf: number,
+  rule: AaveV3CloseRule,
+  view: AaveV3PositionView | null,
+  cap: number,
+): ReactNode[] {
   const emode = chain.emode ?? null;
   const t = aaveV3LiquidationTerms(
     chain.reserves.map((r) => ({
@@ -245,28 +274,26 @@ function pastLineBullets(chain: AaveV3PositionChainResponse, hf: number, rule: A
       inEmode: emode != null && r.emodeCollateral === true,
       active: r.active,
       paused: r.paused,
+      collateralUsd: reserveUsd(view, r.address, r.supplyBalanceRaw, r.decimals),
+      debtUsd: reserveUsd(view, r.address, r.debtBalanceRaw, r.decimals),
     })),
     emode?.liquidationBonusBps,
     hf,
   );
-  const next = liquidationNext({
-    who: "anyone",
-    repay: t.repayAll ? "all" : "close_factor",
-    closeFactor: t.repayAll ? 1 : 0.5,
-    bonus: t.bonus ? { kind: "range", ...t.bonus } : null,
-    pause: null,
-  });
-  const say = aaveV3NextSay(t, rule, next.key);
-  return say.ids.map((id) =>
+  return aaveV3PastLine(t, rule, cap).map((say) =>
     positionNodes(
-      sayKey(id, [
+      sayKey(say.id, [
+        "next_not_borrower_close_factor",
+        "next_not_borrower_all",
         "next_anyone_close_factor",
-        "next_anyone_close_factor_figure",
-        "next_anyone_close_factor_range",
         "next_anyone_all",
-        "next_anyone_all_figure",
-        "next_anyone_all_range",
-        "close_small",
+        "bonus_figure",
+        "bonus_range",
+        "bonus_unread",
+        "small_debt_one",
+        "small_debt_some",
+        "small_coll_one",
+        "small_coll_some",
         "pause_off",
         "pause_off_grace",
         "pause_unread",
@@ -279,10 +306,11 @@ function pastLineBullets(chain: AaveV3PositionChainResponse, hf: number, rule: A
         "grace_unread",
       ]),
       {
-        bonus: <H>{next.vars.bonus}</H>,
-        bonus_min: <H>{next.vars.bonus_min}</H>,
-        bonus_max: <H>{next.vars.bonus_max}</H>,
-        paused_syms: <H>{joinSymbols(say.stopped)}</H>,
+        bonus: <H>{say.vars.bonus}</H>,
+        bonus_min: <H>{say.vars.bonus_min}</H>,
+        bonus_max: <H>{say.vars.bonus_max}</H>,
+        paused_syms: <H>{joinSymbols(say.syms)}</H>,
+        small_syms: <H>{joinSymbols(say.syms)}</H>,
       },
     ),
   );

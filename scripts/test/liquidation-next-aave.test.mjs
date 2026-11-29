@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
-const { aaveV3LiquidationTerms, aaveV3NextSay } = await import("../../lib/aave-v3/liquidation-terms.ts");
+const { aaveV3LiquidationTerms, aaveV3PastLine } = await import("../../lib/aave-v3/liquidation-terms.ts");
 const { opPosition } = await import("../../lib/aave-v3-optimism/position.ts");
 const { cardExplainer: opExplainer } = await import("../../lib/aave-v3-optimism/words.ts");
 const { arcPosition } = await import("../../lib/aave-v4-arc/position.ts");
@@ -194,55 +194,108 @@ test("908b terms: the bonus is the reserve's, or the e-mode category's for the c
   assert.equal(unread.switchesRead, false);
 });
 
-test("908b terms: what each rule says past the line, in order", () => {
-  const t = (o) => ({ repayAll: false, bonus: null, switchesRead: true, paused: [], inactive: [], ...o });
-  assert.deepEqual(aaveV3NextSay(t({}), "v3_3", "k").ids, ["k", "close_small", "pause_off_grace"]);
-  assert.deepEqual(aaveV3NextSay(t({ repayAll: true }), "v3_3", "k").ids, ["k", "pause_off_grace"]);
-  assert.deepEqual(aaveV3NextSay(t({}), "v3_0", "k").ids, ["k", "pause_off"]);
-  assert.deepEqual(aaveV3NextSay(t({ switchesRead: false }), "v3_3", "k").ids, [
-    "k",
-    "close_small",
+const T = (o) => ({
+  repayAll: false,
+  bonus: { min: 0.05, max: 0.05 },
+  switchesRead: true,
+  paused: [],
+  inactive: [],
+  smallDebt: [],
+  smallCollateral: [],
+  ...o,
+});
+const ids = (t, rule, cap = 4) => aaveV3PastLine(t, rule, cap).map((x) => x.id);
+test("908b terms: what each rule says past the line, in order, and what a short room keeps", () => {
+  assert.deepEqual(ids(T({}), "v3_3"), ["next_not_borrower_close_factor", "bonus_figure", "pause_off_grace"]);
+  assert.deepEqual(ids(T({ repayAll: true }), "v3_3"), ["next_not_borrower_all", "bonus_figure", "pause_off_grace"]);
+  assert.deepEqual(ids(T({}), "v3_0"), ["next_anyone_close_factor", "bonus_figure", "pause_off"]);
+  assert.deepEqual(ids(T({ bonus: null, switchesRead: false }), "v3_3"), [
+    "next_not_borrower_close_factor",
+    "bonus_unread",
     "pause_unread_grace",
   ]);
-  assert.deepEqual(aaveV3NextSay(t({ switchesRead: false }), "v3_0", "k").ids, ["k", "pause_unread"]);
-  assert.deepEqual(aaveV3NextSay(t({ paused: ["WETH"] }), "v3_3", "k").ids, [
-    "k",
-    "close_small",
+  assert.deepEqual(ids(T({ switchesRead: false }), "v3_0"), [
+    "next_anyone_close_factor",
+    "bonus_figure",
+    "pause_unread",
+  ]);
+  // The $2,000 sentence only where a reserve is under it, and only above 0.95.
+  assert.deepEqual(ids(T({ smallDebt: ["USDC"] }), "v3_3"), [
+    "next_not_borrower_close_factor",
+    "bonus_figure",
+    "small_debt_one",
+    "pause_off_grace",
+  ]);
+  assert.ok(!ids(T({ smallDebt: ["USDC"], repayAll: true }), "v3_3").includes("small_debt_one"));
+  assert.ok(!ids(T({ smallDebt: ["USDC"] }), "v3_0").some((x) => x.startsWith("small")));
+  assert.deepEqual(ids(T({ smallCollateral: ["A", "B"] }), "v3_3")[2], "small_coll_some");
+  // A paused reserve, then the grace period; a short room keeps who, the pause, the bonus.
+  const paused = T({ paused: ["WETH"], smallDebt: ["USDC"] });
+  assert.deepEqual(ids(paused, "v3_3", 5), [
+    "next_not_borrower_close_factor",
+    "bonus_figure",
+    "small_debt_one",
     "pause_on_one",
     "grace_unread",
   ]);
-  assert.deepEqual(aaveV3NextSay(t({ inactive: ["A", "B"] }), "v3_0", "k").ids, ["k", "inactive_some"]);
-  assert.deepEqual(aaveV3NextSay(t({ paused: ["A"], inactive: ["B"] }), "v3_0", "k").stopped, ["A", "B"]);
+  assert.deepEqual(ids(paused, "v3_3", 3), ["next_not_borrower_close_factor", "bonus_figure", "pause_on_one"]);
+  assert.deepEqual(ids(paused, "v3_3", 2), ["next_not_borrower_close_factor", "pause_on_one"]);
+  assert.deepEqual(ids(T({ inactive: ["A", "B"] }), "v3_0")[2], "inactive_some");
+  assert.deepEqual(aaveV3PastLine(T({ paused: ["A"], inactive: ["B"] }), "v3_0", 4)[2], {
+    id: "stopped_some",
+    vars: { bonus: "5%", bonus_min: "", bonus_max: "" },
+    syms: ["A", "B"],
+  });
 });
 
 // ── Aave V3 Core, Base and Arbitrum (revision 11 and 12) ─────────────────────
 
-test("908b aave-v3 core: past the line, half the debt, the $2,000 rule, the reserves unpaused and the grace period unread", () => {
-  const el = v3Pane(named(CORE, 0.97), "v3_3");
+/** The card view the pane reads prices from (the oracle's, by address). */
+const viewOf = (hf, prices) => ({ healthFactor: hf, priceByAddress: prices, supplies: [], borrows: [] });
+const CORE_PRICES = {
+  "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3000,
+  "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": 1,
+};
+const v3Priced = (chain, closeRule, prices = CORE_PRICES) =>
+  h(panes.AaveV3PositionExplanation, { chain, closeRule, view: viewOf(chain.healthFactor, prices) });
+
+test("908b aave-v3 core: past the line, anyone but the borrower, half of the debt, the bonus, unpaused with the grace period unread", () => {
+  const el = v3Priced(named(CORE, 0.97), "v3_3");
   const s = text(el);
+  assert.match(s, /Anyone but the borrower can now repay up to half of the debt\./);
+  assert.match(s, /The position gives up collateral worth the repayment plus 5%\./);
   assert.match(
     s,
-    /Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a 5% bonus\./,
+    /None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation\./,
   );
-  assert.match(s, /With under \$2,000 of collateral or debt in a reserve, all of that debt can be repaid at once\./);
-  assert.match(
-    s,
-    /None of these reserves is paused, though Rails does not read whether a liquidation grace period is running\./,
-  );
+  assert.doesNotMatch(s, /\$2,000/, "no reserve is under $2,000");
+  assert.doesNotMatch(s, /a 5% bonus|these reserves/);
   assert.deepEqual(withinFour(el), { "": 5 }, "a flat pane: one Holdings bullet does not make a group");
   withinSentence(s);
 });
 
-test("908b aave-v3 core: at 0.95 or below, all of the debt and no $2,000 sentence", () => {
-  const s = text(v3Pane(named(CORE, 0.93), "v3_3"));
-  assert.match(s, /Anyone can now repay all of the debt, taking collateral worth the repayment plus a 5% bonus\./);
-  assert.doesNotMatch(s, /\$2,000/);
+test("908b aave-v3 core: a reserve under $2,000 is named; at 0.95 or below, all of the debt and no $2,000 sentence", () => {
+  const small = named(CORE, 0.97, (r) => (r.symbol === "USDC" ? { ...r, debtBalanceRaw: "1500000000" } : r));
+  assert.match(
+    text(v3Priced(small, "v3_3")),
+    /The USDC reserve holds under \$2,000, so one call can repay all of its debt\./,
+  );
+  // Unpriced, it is not said.
+  assert.doesNotMatch(text(v3Pane(small, "v3_3")), /\$2,000/);
+  const all = text(
+    v3Priced(
+      named(CORE, 0.93, (r) => (r.symbol === "USDC" ? { ...r, debtBalanceRaw: "1500000000" } : r)),
+      "v3_3",
+    ),
+  );
+  assert.match(all, /Anyone but the borrower can now repay all of the debt\./);
+  assert.doesNotMatch(all, /\$2,000/);
 });
 
 test("908b aave-v3 core: under the line, and exactly at 1, nothing is said about liquidating", () => {
   for (const hf of [1.2, 1]) {
     const s = text(v3Pane(named(CORE, hf), "v3_3"));
-    assert.doesNotMatch(s, /Anyone can now|paused|grace period/);
+    assert.doesNotMatch(s, /Anyone|paused|grace period/);
   }
 });
 
@@ -253,10 +306,9 @@ test("908b aave-v3: a paused reserve is named, and the grace period line follows
   );
   const s = text(el);
   assert.match(s, /The USDC reserve is paused, which stops any liquidation that uses it\./);
-  assert.match(s, /Rails does not read whether a liquidation grace period is running\./);
-  assert.doesNotMatch(s, /None of these reserves/);
-  assert.deepEqual(withinFour(el), { "": 5 }, "a flat pane: one Holdings bullet does not make a group");
-  // An inactive one reads as stopped too.
+  assert.match(s, /Rails does not read whether a grace period delays liquidation\./);
+  assert.doesNotMatch(s, /None of this position's reserves/);
+  withinFour(el);
   const inactive = text(
     v3Pane(
       named(CORE, 0.97, (r) => (r.symbol === "WETH" ? { ...r, active: false } : r)),
@@ -266,18 +318,45 @@ test("908b aave-v3: a paused reserve is named, and the grace period line follows
   assert.match(inactive, /The WETH reserve is inactive, which stops any liquidation that uses it\./);
 });
 
+test("908b aave-v3: a grouped pane at its worst stays within four a group and eight in all", () => {
+  // An inert supply (Holdings 2), the rate (Rate 1), other senders (History 1),
+  // e-mode, a reserve under $2,000 and a paused one: Risk takes what is left.
+  const base = named(ARB, 0.985, (r) =>
+    r.symbol === "USDC" ? { ...r, lt: 0, emodeCollateral: false } : r.symbol === "WETH" ? { ...r, paused: true } : r,
+  );
+  const prices = {
+    "0x5979d7b546e38e414f7e9822514be443a4800529": 3600,
+    "0xaf88d065e77c8cc2239327c5edb3a432268e5831": 1,
+    "0x82af49447d8a07e3bd95bd0d56f35241523fbab1": 3000,
+  };
+  const el = h(panes.AaveV3PositionExplanation, {
+    chain: base,
+    closeRule: "v3_3",
+    view: viewOf(0.985, prices),
+    captions: { borrowRate: { pct: 2.3, avg: false } },
+    externalActivity: { external: 3, total: 10, actors: [{ address: "0x1111111111111111111111111111111111111111" }] },
+  });
+  const c = withinFour(el);
+  const total = Object.values(c).reduce((a, n) => a + n, 0);
+  assert.ok(total <= 8, `${total} bullets: ${JSON.stringify(c)} ${text(el)}`);
+  assert.ok(c.Risk <= 4, `Risk ${c.Risk}`);
+  const s = text(el);
+  assert.match(s, /Anyone but the borrower can now repay/);
+  assert.match(s, /The WETH reserve is paused/);
+  withinSentence(s);
+});
+
 test("908b aave-v3 base: the same Pool code (revision 11), the same sentences", () => {
   const base = { ...CORE, market: "base", pool: "0xa238dd80c259a72e81d7e4664a9801593f98d1c5" };
   const s = text(v3Pane(named(base, 0.97), "v3_3"));
-  assert.match(s, /up to half of the debt/);
-  assert.match(s, /liquidation grace period/);
+  assert.match(s, /Anyone but the borrower can now repay up to half of the debt\./);
+  assert.match(s, /grace period delays liquidation/);
 });
 
 test("908b aave-v3 arbitrum: the e-mode category's bonus for the collateral it counts, a range across the collateral", () => {
   const el = v3Pane(named(ARB, 0.985), "v3_3");
   const s = text(el);
-  assert.match(s, /plus a 1% to 5% bonus\./);
-  assert.match(s, /\$2,000/);
+  assert.match(s, /The position gives up collateral worth the repayment plus 1% to 5%\./);
   withinFour(el);
   withinSentence(s);
 });
@@ -285,61 +364,75 @@ test("908b aave-v3 arbitrum: the e-mode category's bonus for the collateral it c
 test("908b aave-v3 arbitrum: a stored answer says the switches and the bonus are unread, never 'not paused'", () => {
   const el = v3Pane(stored(named(ARB, 0.985)), "v3_3");
   const s = text(el);
-  assert.match(s, /taking collateral worth the repayment plus a bonus\./);
-  assert.match(s, /Rails does not read whether these reserves are paused or in a liquidation grace period\./);
-  assert.doesNotMatch(s, /None of these reserves|is paused,/);
+  assert.match(s, /The position gives up collateral worth the repayment plus a bonus\./);
+  assert.match(s, /Rails does not read whether this position's reserves are paused or in a grace period\./);
+  assert.doesNotMatch(s, /None of this position's reserves|is paused,/);
   withinFour(el);
 });
 
 // ── Seamless (revision 2) ────────────────────────────────────────────────────
 
-test("908b seamless: the V3.0 rule, half or all, no $2,000 sentence and no grace period", () => {
+test("908b seamless: the V3.0 rule, anyone, half of the debt asset, no $2,000 sentence and no grace period", () => {
   const seamless = { ...CORE, market: "seamless" };
-  const el = v3Pane(named(seamless, 0.97), "v3_0");
+  const small = named(seamless, 0.97, (r) => (r.symbol === "USDC" ? { ...r, debtBalanceRaw: "1500000000" } : r));
+  const el = v3Priced(small, "v3_0");
   const s = text(el);
-  assert.match(
-    s,
-    /Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a 5% bonus\./,
-  );
-  assert.match(s, /None of these reserves is paused\./);
-  assert.doesNotMatch(s, /\$2,000|grace/);
-  assert.match(text(v3Pane(named(seamless, 0.9), "v3_0")), /repay all of the debt/);
+  assert.match(s, /Anyone can now repay up to half of the debt asset\./);
+  assert.match(s, /plus 5%\./);
+  assert.match(s, /None of this position's reserves is paused\./);
+  assert.doesNotMatch(s, /\$2,000|grace|but the borrower/);
+  assert.match(text(v3Pane(named(seamless, 0.9), "v3_0")), /Anyone can now repay all of the debt asset\./);
   assert.match(
     text(v3Pane(stored(named(seamless, 0.97)), "v3_0")),
-    /Rails does not read whether these reserves are paused\./,
+    /Rails does not read whether this position's reserves are paused\./,
   );
   withinFour(el);
 });
 
 // ── SparkLend (revision 4, sparklend-v1-core) ────────────────────────────────
 
-const sparkPane = (chain) => h(panes.SparkPositionExplanation, { chain });
-test("908b spark: half or all at 0.95, the bonus, the pause read, no grace period", () => {
+const sparkPane = (chain, extra = {}) => h(panes.SparkPositionExplanation, { chain, ...extra });
+test("908b spark: anyone, half of the debt asset or all at 0.95, the bonus, the pause read, no grace period", () => {
   const el = sparkPane(named(SPARK, 0.96));
   const s = text(el);
-  assert.match(
-    s,
-    /Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a 7% bonus\./,
-  );
-  assert.match(s, /None of these reserves is paused\./);
-  assert.doesNotMatch(s, /\$2,000|grace/);
+  assert.match(s, /Anyone can now repay up to half of the debt asset\./);
+  assert.match(s, /The position gives up collateral worth the repayment plus 7%\./);
+  assert.match(s, /None of this position's reserves is paused\./);
+  assert.doesNotMatch(s, /\$2,000|grace|but the borrower/);
   withinFour(el);
   withinSentence(s);
-  assert.match(text(sparkPane(named(SPARK, 0.95))), /repay all of the debt/);
+  assert.match(text(sparkPane(named(SPARK, 0.95))), /repay all of the debt asset/);
   assert.doesNotMatch(text(sparkPane(named(SPARK, 1.3))), /Anyone can now/);
-  // In e-mode the category's bonus applies to the collateral in it.
   const em = named(
     { ...SPARK, emode: { id: 1, label: "ETH", ltv: 0.9, lt: 0.93, liquidationBonusBps: 10100 } },
     0.96,
     (r) => (r.symbol === "wstETH" ? { ...r, inEmode: true } : r),
   );
-  assert.match(text(sparkPane(em)), /plus a 1% bonus\./);
-  // A paused reserve; a read without the fields.
+  assert.match(text(sparkPane(em)), /plus 1%\./);
   assert.match(
     text(sparkPane(named(SPARK, 0.96, (r) => (r.symbol === "DAI" ? { ...r, paused: true } : r)))),
     /The DAI reserve is paused, which stops any liquidation that uses it\./,
   );
-  assert.match(text(sparkPane(stored(named(SPARK, 0.96)))), /Rails does not read whether these reserves are paused\./);
+  assert.match(
+    text(sparkPane(stored(named(SPARK, 0.96)))),
+    /Rails does not read whether this position's reserves are paused\./,
+  );
+});
+
+test("908b spark: a grouped pane at its worst stays within four a group and eight in all", () => {
+  const el = sparkPane(
+    named(SPARK, 0.96, (r) => (r.symbol === "DAI" ? { ...r, paused: true } : r)),
+    {
+      captions: { borrowRate: { pct: 5.25, avg: false } },
+      view: { txCount: 80 },
+      activity: { supply: 10, withdraw: 10, borrow: 30, repay: 30 },
+      externalActivity: { external: 2, total: 80, actors: [] },
+    },
+  );
+  const c = withinFour(el);
+  const total = Object.values(c).reduce((a, n) => a + n, 0);
+  assert.ok(total <= 8, `${total} bullets: ${JSON.stringify(c)} ${text(el)}`);
+  assert.match(text(el), /The DAI reserve is paused/);
 });
 
 // ── Aave V3 Optimism (revision 12), from the configuration word ─────────────
@@ -354,14 +447,13 @@ const opGroup = (read) => opExplainer(opPosition(read)).find((g) => g.title === 
 test("908b aave-v3-optimism: past the line the revision-12 sentences, decoded from the configuration word", () => {
   const g = opGroup(opAt("970000000000000000"));
   const s = g.bullets.join(" ");
+  assert.match(s, /Anyone but the borrower can now repay up to half of the debt\./);
+  assert.match(s, /The position gives up collateral worth the repayment plus 5% to 7\.2%\./);
+  // The WETH debt is a few hundred dollars at the oracle: under $2,000.
+  assert.match(s, /The WETH reserve holds under \$2,000, so one call can repay all of its debt\./);
   assert.match(
     s,
-    /Anyone can now repay up to half the debt, taking collateral worth the repayment plus a 5% to 7\.2% bonus\./,
-  );
-  assert.match(s, /\$2,000/);
-  assert.match(
-    s,
-    /None of these reserves is paused, though Rails does not read whether a liquidation grace period is running\./,
+    /None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation\./,
   );
   assert.doesNotMatch(s, /If the health factor falls below 1/);
   assert.ok(g.bullets.length <= 4, `${g.bullets.length} bullets`);
@@ -377,16 +469,24 @@ test("908b aave-v3-optimism: a paused reserve, read from bit 60; the e-mode bonu
     r.symbol === "USDC" ? { ...r, configuration: (BigInt(r.configuration) | (BigInt(1) << BigInt(60))).toString() } : r;
   const g = opGroup(opAt("970000000000000000", paused));
   assert.match(g.bullets.join(" "), /The USDC reserve is paused, which stops any liquidation that uses it\./);
-  assert.match(g.bullets.join(" "), /Rails does not read whether a liquidation grace period is running\./);
   assert.ok(g.bullets.length <= 4, `${g.bullets.length} bullets`);
+  // With room for four, the grace period line gives way to the $2,000 one.
+  assert.doesNotMatch(g.bullets.join(" "), /grace period/);
   const weth = OP.reserves.find((r) => r.symbol === "WETH").id;
   const wst = OP.reserves.find((r) => r.symbol === "wstETH").id;
   const bitmap = ((BigInt(1) << BigInt(weth)) | (BigInt(1) << BigInt(wst))).toString();
   const em = {
     ...opAt("970000000000000000"),
-    emode: { id: 1, label: "ETH correlated", ltv: 0.9, lt: 0.93, liquidationBonusBps: 10100, collateralBitmap: bitmap },
+    emode: {
+      id: 1,
+      label: "ETH correlated",
+      ltv: 9000,
+      lt: 9300,
+      liquidationBonusBps: 10100,
+      collateralBitmap: bitmap,
+    },
   };
-  assert.match(opGroup(em).bullets.join(" "), /plus a 1% bonus\./);
+  assert.match(opGroup(em).bullets.join(" "), /plus 1%\./);
 });
 
 // ── Aave V4 on Ethereum ──────────────────────────────────────────────────────
@@ -433,7 +533,7 @@ test("908b aave-v4 ethereum: past the line, toward the spoke's target, up to the
   const s = text(el);
   assert.match(s, /Anyone but the borrower can repay debt to bring the health factor back to the spoke's target\./);
   assert.match(s, /The position gives up collateral worth the repayment plus up to 5%\./);
-  assert.match(s, /Rails does not read whether these reserves are paused\./);
+  assert.match(s, /Rails does not read whether this position's reserves or spoke are paused\./);
   withinFour(el);
   withinSentence(s);
   // The head route carries no bonus: the sentence steps aside.
@@ -441,7 +541,7 @@ test("908b aave-v4 ethereum: past the line, toward the spoke's target, up to the
   // With the lead first in Risk, the bonus steps aside and the pause stays.
   const bare = v4Pane(v4Spoke(0.975, { interest: false }));
   assert.doesNotMatch(text(bare), /gives up collateral/);
-  assert.match(text(bare), /Rails does not read whether these reserves are paused\./);
+  assert.match(text(bare), /Rails does not read whether this position's reserves or spoke are paused\./);
   withinFour(bare);
   // Under the line, nothing.
   assert.doesNotMatch(text(v4Pane(v4Spoke(1.3))), /Anyone but the borrower|Rails does not read/);
@@ -520,7 +620,11 @@ test("908b aave-v4-arc: past the line, the spoke's target, up to the position's 
   const s = g.bullets.join(" ");
   assert.match(s, /Anyone but the borrower can repay debt to bring the health factor to 1\.05\./);
   assert.match(s, /plus up to 6%\./);
-  assert.match(s, /Rails does not read whether these reserves are paused\./, "one reserve's flag did not answer");
+  assert.match(
+    s,
+    /Rails does not read whether this position's reserves or spoke are paused\./,
+    "one reserve's flag did not answer",
+  );
   assert.ok(g.bullets.length <= 4);
   withinSentence(s);
   const read = arcRead("970000000000000000", { target: null, paused: true });
@@ -544,7 +648,10 @@ const opcGroup = (liquidatable) =>
 test("908b compound-v3-optimism: past the liquidation point, absorb's penalty range and the pause guardian unread", () => {
   const g = opcGroup(true);
   const s = g.bullets.join(" ");
-  assert.match(s, /anyone can absorb it now\./);
+  assert.match(s, /anyone can call absorb on it now\./);
+  assert.doesNotMatch(s, /borrowing capacity/);
+  const all = opcExplainer(opcFigures({ ...OPC, account: { ...OPC.account, isLiquidatable: true } }));
+  assert.ok(all.reduce((a, x) => a + x.bullets.length, 0) <= 8, "eight in the pane");
   assert.match(
     s,
     /Absorb takes all of the collateral and counts its value, less a 7% to 20% penalty, against the debt\./,
@@ -554,4 +661,129 @@ test("908b compound-v3-optimism: past the liquidation point, absorb's penalty ra
   const under = opcGroup(false).bullets.join(" ");
   assert.match(under, /it is not liquidatable/);
   assert.doesNotMatch(under, /pause guardian/);
+});
+
+// ── The mappers, fed the fixtures ────────────────────────────────────────────
+// The web's namers and the V4 at-block path, bundled with the token reads
+// answered from SYMBOLS (no chain read) and the route's answer stubbed.
+
+const mdir = mkdtempSync(join(ROOT, "node_modules/.cache/liquidation-next-aave-map-"));
+let mappers;
+try {
+  const out = join(mdir, "mappers.mjs");
+  const metaStub = `
+    const S = ${JSON.stringify(SYMBOLS)};
+    const meta = (as) => new Map(as.map((a) => [a.toLowerCase(), { symbol: S[a.toLowerCase()]?.[0] ?? "?", decimals: S[a.toLowerCase()]?.[1] ?? 18 }]));
+    export async function resolveV3Tokens(as) { return meta(as); }
+    export async function resolveErc20Meta(as) { return meta(as); }
+    export function assertDecimalsRead() {}
+    export function decimalsUnreadFlag() { return {}; }
+    export function erc20NameOf() { return undefined; }
+  `;
+  await esbuild.build({
+    stdin: {
+      contents: [
+        'export { nameAaveV3Answer, nameSparkAnswer, liquidationTermsOf } from "@/lib/sources/api/aave-v3-position-head";',
+        'export { serverAaveV4SpokePositionAt } from "@/lib/sources/api/aave-v4-at-block";',
+        'export { patchSpokeCardWithChain } from "@/lib/aave-v4/apply-chain-truth";',
+      ].join("\n"),
+      resolveDir: ROOT,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "node",
+    outfile: out,
+    tsconfig: join(ROOT, "tsconfig.json"),
+    packages: "external",
+    plugins: [
+      {
+        name: "stubs",
+        setup: (b) => {
+          b.onResolve({ filter: /^server-only$/ }, () => ({ path: "server-only", namespace: "stub" }));
+          b.onResolve({ filter: /^@\/lib\/sources\/chain\/(aave-v3-tokens|erc20-meta)$/ }, (a) => ({
+            path: a.path,
+            namespace: "stub",
+          }));
+          b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
+            contents: a.path === "server-only" ? "" : metaStub,
+            loader: "js",
+          }));
+        },
+      },
+      {
+        name: "content-yaml",
+        setup: (b) =>
+          b.onLoad({ filter: /\.yaml$/ }, (a) => ({ contents: toModule(readFileSync(a.path, "utf8")), loader: "js" })),
+      },
+    ],
+    logLevel: "silent",
+  });
+  mappers = await import(pathToFileURL(out).href);
+} finally {
+  rmSync(mdir, { recursive: true, force: true });
+}
+
+test("908b mappers: liquidationTermsOf copies the three fields where the answer carries them, and none where it does not", () => {
+  const r = CORE.reserves[0];
+  assert.deepEqual(mappers.liquidationTermsOf(r), { liquidationBonusBps: 10500, active: true, paused: false });
+  assert.deepEqual(mappers.liquidationTermsOf(stored(CORE).reserves[0]), {});
+});
+
+test("908b mappers: nameAaveV3Answer and nameSparkAnswer keep the liquidation fields and the e-mode bonus", async () => {
+  const { _capture, ...core } = CORE;
+  const a = await mappers.nameAaveV3Answer(core, 1);
+  assert.deepEqual(
+    a.reserves.map((r) => [r.symbol, r.liquidationBonusBps, r.active, r.paused]),
+    [
+      ["WETH", 10500, true, false],
+      ["USDC", 10450, true, false],
+    ],
+  );
+  const { _capture: _a, ...arb } = ARB;
+  const b = await mappers.nameAaveV3Answer(arb, 42161);
+  assert.equal(b.emode.liquidationBonusBps, 10100);
+  assert.equal(b.reserves[0].emodeCollateral, true);
+  const st = await mappers.nameAaveV3Answer(stored(arb), 42161);
+  assert.ok(st.reserves.every((r) => !("paused" in r) && !("liquidationBonusBps" in r)));
+  const { _capture: _s, ...spark } = SPARK;
+  const sp = await mappers.nameSparkAnswer(spark);
+  assert.deepEqual(
+    sp.reserves.map((r) => [r.symbol, r.liquidationBonusBps, r.paused, r.inEmode]),
+    [
+      ["wstETH", 10700, false, false],
+      ["DAI", 0, false, false],
+    ],
+  );
+});
+
+test("908b mappers: the V4 at-block answer carries maxLiquidationBonusBps through settle and the card patch to heldReserves", async () => {
+  const real = globalThis.fetch;
+  const prev = process.env.RAILS_API_URL;
+  process.env.RAILS_API_URL = "http://stub.invalid";
+  const { _capture, ...answer } = V4;
+  globalThis.fetch = async () => new Response(JSON.stringify(answer), { status: 200 });
+  try {
+    const chain = await mappers.serverAaveV4SpokePositionAt(V4.wallet, "main", "Main", V4.spoke, V4.block);
+    assert.ok(chain, "the route answered");
+    assert.deepEqual(
+      chain.reserves.map((r) => [r.reserveId, r.maxLiquidationBonusBps]),
+      [
+        [0, 10500],
+        [2, 10450],
+      ],
+    );
+    const card = mappers.patchSpokeCardWithChain(v4Spoke(0.975, { bonus: false }), chain, {});
+    assert.deepEqual(
+      card.heldReserves.map((r) => [r.reserveId, r.collateral, r.debt, r.maxLiquidationBonusBps]),
+      [
+        [0, true, false, 10500],
+        [2, false, true, 10450],
+      ],
+    );
+  } finally {
+    globalThis.fetch = real;
+    if (prev == null) delete process.env.RAILS_API_URL;
+    else process.env.RAILS_API_URL = prev;
+  }
 });

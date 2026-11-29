@@ -429,23 +429,22 @@ position_words:
   capacity: |-
     About {room} more could be borrowed at current prices.
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these,
-  # on SparkLend's close rule (sparklend-v1-core: half, or all at 0.95 or below).
+  # on SparkLend's close rule (sparklend-v1-core: half of the debt asset, or
+  # all of it at 0.95 or below; anyone can act).
   next_anyone_close_factor: |-
-    Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a bonus.
-  next_anyone_close_factor_figure: |-
-    Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a {bonus} bonus.
-  next_anyone_close_factor_range: |-
-    Anyone can now repay up to half the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.
+    Anyone can now repay up to half of the debt asset.
   next_anyone_all: |-
-    Anyone can now repay all of the debt, taking collateral worth the repayment plus a bonus.
-  next_anyone_all_figure: |-
-    Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus} bonus.
-  next_anyone_all_range: |-
-    Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.
+    Anyone can now repay all of the debt asset.
+  bonus_figure: |-
+    The position gives up collateral worth the repayment plus {bonus}.
+  bonus_range: |-
+    The position gives up collateral worth the repayment plus {bonus_min} to {bonus_max}.
+  bonus_unread: |-
+    The position gives up collateral worth the repayment plus a bonus.
   pause_off: |-
-    None of these reserves is paused.
+    None of this position's reserves is paused.
   pause_unread: |-
-    Rails does not read whether these reserves are paused.
+    Rails does not read whether this position's reserves are paused.
   pause_on_one: |-
     The {paused_syms} reserve is paused, which stops any liquidation that uses it.
   pause_on_some: |-

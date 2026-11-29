@@ -48,7 +48,7 @@
       "debtBalanceRaw": "24843750000000000000000",
       "isCollateral": false,
       "hasBorrow": true,
-      "lt": 0.0,
+      "lt": null,
       "ltv": 0.0,
       "inEmode": false,
       "supplyApr": 0.05,
@@ -57,7 +57,8 @@
       "utilization": 0.6,
       "liquidationBonusBps": 0,
       "active": true,
-      "paused": false
+      "paused": false,
+      "ltZero": true
     }
   ],
   "head": {

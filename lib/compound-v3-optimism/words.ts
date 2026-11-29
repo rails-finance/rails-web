@@ -154,9 +154,13 @@ export function cardExplainer(p: OpcPositionFigures): { title: string; bullets: 
   if (p.limitUsed != null)
     groups.push({
       title: "How close it is to liquidation",
+      // Past the point the borrowing-capacity line steps aside for absorb's
+      // terms: eight bullets in the pane (prose-limits Z1).
       bullets: [
-        `It uses ${pctText(p.limitUsed, 0)} of its borrowing capacity, set by each collateral's Borrow CF.`,
-        `At ${pctText(p.lineReached ?? 0, 0)} of the liquidation point, set by the Liquidation CFs, ${p.isLiquidatable ? "anyone can absorb it now" : "it is not liquidatable"}.`,
+        ...(p.isLiquidatable
+          ? []
+          : [`It uses ${pctText(p.limitUsed, 0)} of its borrowing capacity, set by each collateral's Borrow CF.`]),
+        `At ${pctText(p.lineReached ?? 0, 0)} of the liquidation point, set by the Liquidation CFs, ${p.isLiquidatable ? "anyone can call absorb on it now" : "it is not liquidatable"}.`,
         ...(p.isLiquidatable
           ? pastLineWords(p)
           : [

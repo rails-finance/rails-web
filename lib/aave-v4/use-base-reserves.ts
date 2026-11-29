@@ -91,7 +91,7 @@ export function askAaveV4BaseReserves(apiRoot: string, mode: "mount" | "stale", 
 }
 
 /** The answer the store holds under `apiRoot`, or null. On `"stale"` an
- *  answer older than STALE_MS is not handed back: the pane waits for its own
+ *  answer older than STALE_MS is not handed back: the pane waits for its
  *  ask rather than state terms left from an earlier page. */
 export function heldAaveV4BaseReserves(
   apiRoot: string,

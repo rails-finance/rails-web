@@ -123,7 +123,7 @@ export async function serverAaveV3Position(
 
 /** A reserve's liquidation terms as the head read carries them (ui-jobs 908);
  *  none where the answer leaves them out, so the pane says they are unread. */
-function liquidationTermsOf(r: Raw): { liquidationBonusBps?: number; active?: boolean; paused?: boolean } {
+export function liquidationTermsOf(r: Raw): { liquidationBonusBps?: number; active?: boolean; paused?: boolean } {
   return {
     ...(typeof r.liquidationBonusBps === "number" ? { liquidationBonusBps: r.liquidationBonusBps } : {}),
     ...(typeof r.active === "boolean" ? { active: r.active } : {}),

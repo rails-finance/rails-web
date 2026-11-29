@@ -264,7 +264,7 @@ export interface AaveSpokeCardInfo {
     symbol: string;
     collateral: boolean;
     debt: boolean;
-    /** At the position's own key, where the read carried it (Ethereum's
+    /** At the position's key, where the read carried it (Ethereum's
      *  at-block and chain reads; ui-jobs 908). */
     maxLiquidationBonusBps?: number;
   }[];

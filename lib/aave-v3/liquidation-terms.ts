@@ -1,24 +1,29 @@
 // What a liquidation of an Aave V3 family position past its line repays and
 // pays, and what can stop it (rails-ops ui-jobs 908, phase B): Aave V3 on
-// Ethereum, Base, Arbitrum and Optimism, SparkLend and Seamless. Pure, no
-// imports, so scripts/test/liquidation-next-aave.test.mjs runs it; the
-// sentences are each family's (position_words, or Optimism's words file),
-// keyed by what `aaveV3NextSay` returns.
+// Ethereum, Base, Arbitrum and Optimism, SparkLend and Seamless. Pure, and
+// imports only the chooser, so scripts/test/liquidation-next-aave.test.mjs
+// runs it; the sentences are each family's (position_words, or Optimism's
+// words file), keyed by what `aaveV3PastLine` returns.
 //
 // The close rule follows the Pool's revision (rails-ops reference/official-docs/
 // aave-v3.md, "Pool revisions"):
 //   - "v3_3", revision 7 and up (Core, Prime, EtherFi and Base at 11, Arbitrum
 //     and Optimism at 12): half of the debt, or all of it at a health factor
-//     of 0.95 or below, or where the collateral or the debt in a reserve is
-//     under $2,000 (aave-v3-origin LiquidationLogic.sol,
-//     MIN_BASE_MAX_CLOSE_FACTOR_THRESHOLD); a reserve can sit in a
-//     liquidation grace period, which Rails does not read;
-//   - "v3_0", SparkLend (sparklend-v1-core) and Seamless (revision 2): half,
-//     or all at 0.95 or below, with no dollar threshold and no grace period.
+//     of 0.95 or below, or where the position's collateral or debt in a
+//     reserve is under $2,000 (aave-v3-origin LiquidationLogic.sol,
+//     MIN_BASE_MAX_CLOSE_FACTOR_THRESHOLD); from v3.4.0 (revision 8) the
+//     borrower cannot liquidate itself (ValidationLogic, SelfLiquidation);
+//     a reserve can sit in a liquidation grace period, which Rails does not
+//     read;
+//   - "v3_0", SparkLend (sparklend-v1-core) and Seamless (revision 2): half of
+//     the debt asset, or all of it at 0.95 or below, anyone acting, with no
+//     dollar threshold and no grace period.
 // The bonus is the collateral reserve's (configuration bits 32-47), or the
 // wallet's e-mode category's where the category counts that collateral. A
 // paused or inactive reserve (bits 60 and 56) stops any liquidation that uses
 // it. A stored answer carries none of these, and the pane says so.
+
+import { liquidationNext } from "../shared/liquidation-next";
 
 export type AaveV3CloseRule = "v3_0" | "v3_3";
 
@@ -39,6 +44,10 @@ export interface AaveV3HeldReserve {
   inEmode?: boolean;
   active?: boolean;
   paused?: boolean;
+  /** The position's collateral and debt in this reserve, in dollars at the
+   *  Pool's oracle; null or absent where unpriced. */
+  collateralUsd?: number | null;
+  debtUsd?: number | null;
 }
 
 export interface AaveV3LiquidationTerms {
@@ -52,7 +61,14 @@ export interface AaveV3LiquidationTerms {
   paused: string[];
   /** Inactive and not paused. */
   inactive: string[];
+  /** Reserves the position holds under $2,000 in, priced: owed, and as
+   *  collateral. */
+  smallDebt: string[];
+  smallCollateral: string[];
 }
+
+/** The $2,000 line of the V3.3 close rule. */
+const CLOSE_ALL_USD = 2_000;
 
 /** The terms for a position holding `held` at health factor `hf`, the
  *  wallet's e-mode category paying `emodeBonusBps` (null or absent for
@@ -81,29 +97,76 @@ export function aaveV3LiquidationTerms(
     switchesRead,
     paused: switchesRead ? mine.filter((r) => r.paused).map((r) => r.symbol) : [],
     inactive: switchesRead ? mine.filter((r) => !r.paused && r.active === false).map((r) => r.symbol) : [],
+    smallDebt: mine.filter((r) => r.debt && r.debtUsd != null && r.debtUsd < CLOSE_ALL_USD).map((r) => r.symbol),
+    smallCollateral: coll
+      .filter((r) => r.collateralUsd != null && r.collateralUsd < CLOSE_ALL_USD)
+      .map((r) => r.symbol),
   };
 }
 
-/** The sentence ids that close a pane past the line, in the order they are
- *  said: who repays how much at what bonus, the $2,000 rule (v3_3 above
- *  0.95), then what can stop it; and the stopped reserves' symbols (for
- *  `paused_syms`). The `next` id is built as lib/shared/liquidation-next.ts builds it
- *  (`next_<who>_<repay>_<bonus kind>`); the caller checks it with sayKey. */
-export function aaveV3NextSay(
-  t: AaveV3LiquidationTerms,
-  rule: AaveV3CloseRule,
-  nextKey: string,
-): { ids: string[]; stopped: string[] } {
-  const ids: string[] = [nextKey];
-  if (rule === "v3_3" && !t.repayAll) ids.push("close_small");
-  const grace = rule === "v3_3";
-  const stopped = [...t.paused, ...t.inactive];
-  if (!t.switchesRead) ids.push(grace ? "pause_unread_grace" : "pause_unread");
-  else if (stopped.length === 0) ids.push(grace ? "pause_off_grace" : "pause_off");
-  else {
-    const n = stopped.length === 1 ? "one" : "some";
-    ids.push(t.inactive.length === 0 ? `pause_on_${n}` : t.paused.length === 0 ? `inactive_${n}` : "stopped_some");
-    if (grace) ids.push("grace_unread");
+/** One sentence past the line: its id and which symbols it names. */
+export interface AaveV3PastLineSay {
+  id: string;
+  /** The printed bonus figures, from the chooser. */
+  vars: { bonus: string; bonus_min: string; bonus_max: string };
+  /** The stopped reserves (`paused_syms`) or the small ones (`small_syms`). */
+  syms: string[];
+}
+
+/** The sentences that close a pane past the line, at most `cap` of them, in
+ *  the order they are said: who repays how much, what the position gives up,
+ *  the $2,000 rule (v3_3 above 0.95, where a reserve is under it), then what
+ *  can stop it. Where `cap` is short they are kept in this order of need:
+ *  who repays, the pause, the bonus, the $2,000 rule, the grace period. */
+export function aaveV3PastLine(t: AaveV3LiquidationTerms, rule: AaveV3CloseRule, cap: number): AaveV3PastLineSay[] {
+  const v33 = rule === "v3_3";
+  const next = liquidationNext({
+    who: v33 ? "not_borrower" : "anyone",
+    repay: t.repayAll ? "all" : "close_factor",
+    closeFactor: t.repayAll ? 1 : 0.5,
+    bonus: t.bonus ? { kind: "range", ...t.bonus } : null,
+    pause: !t.switchesRead
+      ? { state: "unread" }
+      : t.paused.length + t.inactive.length > 0
+        ? { state: "on", count: t.paused.length + t.inactive.length }
+        : { state: "off" },
+  });
+  const vars = { bonus: next.vars.bonus, bonus_min: next.vars.bonus_min, bonus_max: next.vars.bonus_max };
+  const say = (id: string, syms: string[] = []): AaveV3PastLineSay => ({ id, vars, syms });
+  const whoKey = next.key.replace(/_(figure|range)$/, "");
+  const lines: { rank: number; s: AaveV3PastLineSay }[] = [{ rank: 0, s: say(whoKey) }];
+  lines.push({
+    rank: 2,
+    s: say(!t.bonus ? "bonus_unread" : next.vars.bonus ? "bonus_figure" : "bonus_range"),
+  });
+  if (v33 && !t.repayAll) {
+    const n = (xs: string[]) => (xs.length === 1 ? "one" : "some");
+    if (t.smallDebt.length > 0) lines.push({ rank: 3, s: say(`small_debt_${n(t.smallDebt)}`, t.smallDebt) });
+    else if (t.smallCollateral.length > 0)
+      lines.push({ rank: 3, s: say(`small_coll_${n(t.smallCollateral)}`, t.smallCollateral) });
   }
-  return { ids, stopped };
+  const stopped = [...t.paused, ...t.inactive];
+  const pauseId =
+    next.pauseKey === "pause_unread"
+      ? v33
+        ? "pause_unread_grace"
+        : "pause_unread"
+      : next.pauseKey === "pause_off"
+        ? v33
+          ? "pause_off_grace"
+          : "pause_off"
+        : t.inactive.length === 0
+          ? next.pauseKey!
+          : t.paused.length === 0
+            ? next.pauseKey!.replace("pause_on", "inactive")
+            : "stopped_some";
+  lines.push({ rank: 1, s: say(pauseId, stopped) });
+  if (v33 && stopped.length > 0) lines.push({ rank: 4, s: say("grace_unread") });
+  const kept = new Set(
+    [...lines]
+      .sort((a, b) => a.rank - b.rank)
+      .slice(0, Math.max(0, cap))
+      .map((l) => l.s),
+  );
+  return lines.map((l) => l.s).filter((s) => kept.has(s));
 }

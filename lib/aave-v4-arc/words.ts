@@ -89,7 +89,7 @@ export const CARD_WORDS = {
 
 /** Past the line (ui-jobs 908, after Aave V4's): anyone but the borrower
  *  repays toward the spoke's target (aave-v4 LiquidationLogic.sol), the bonus
- *  a ceiling at the position's own config key, and the reserves' paused flags
+ *  a ceiling at the position's config key, and the reserves' paused flags
  *  as the read carries them. */
 const PAST_LINE = {
   next_not_borrower_to_target: "Anyone but the borrower can repay debt to bring the health factor to {target}.",
@@ -97,11 +97,11 @@ const PAST_LINE = {
     "Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.",
   bonus_up_to: "The position gives up collateral worth the repayment plus up to {bonus}.",
   bonus_range:
-    "The position gives up collateral worth the repayment plus a bonus capped at {bonus_min} to {bonus_max} by asset.",
+    "The position gives up collateral worth the repayment plus a bonus of at most {bonus_min} to {bonus_max}, by asset.",
   pause_off: "None of this position's reserves is paused.",
   pause_on_one: "The {paused_syms} reserve is paused, which stops any liquidation that uses it.",
   pause_on_some: "The {paused_syms} reserves are paused, which stops any liquidation that uses them.",
-  pause_unread: "Rails does not read whether these reserves are paused.",
+  pause_unread: "Rails does not read whether this position's reserves or spoke are paused.",
 } as const;
 type PastLineId = keyof typeof PAST_LINE;
 const PAST_LINE_IDS = Object.keys(PAST_LINE) as PastLineId[];

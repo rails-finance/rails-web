@@ -149,7 +149,7 @@ function peaksBullet(spoke: AaveSpokeCardInfo, open: boolean): ReactNode | null 
 }
 
 /** Past the line on Ethereum (ui-jobs 908, phase B): the position read
- *  carries each reserve's maximum bonus at the position's own key where the
+ *  carries each reserve's maximum bonus at the position's key where the
  *  at-block or chain read answered (the head route leaves it out), and no
  *  target health factor or pause flag, so the target goes unnamed and the
  *  pause is unread. Four bullets a group, the lead counted where it sits

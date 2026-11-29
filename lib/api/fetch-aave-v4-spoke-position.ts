@@ -32,7 +32,7 @@ export interface AaveV4SpokeChainReserve {
    *  this is what tells those reserves apart. */
   hub?: string | null;
   /** The maximum liquidation bonus (bps, 10000 plus the bonus: 10500 pays up
-   *  to 5% over the debt repaid) at the position's own dynamic config key, the
+   *  to 5% over the debt repaid) at the position's dynamic config key, the
    *  key a liquidation reads. Carried by the at-block read and the web's chain
    *  read; the head route (/api/aave-v4/spoke-position) leaves it out. */
   maxLiquidationBonusBps?: number;

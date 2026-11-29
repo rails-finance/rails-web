@@ -28,8 +28,8 @@ import { isGatewayWithdrawal } from "@/lib/spark/liquidation-fee";
 import { SPARK_WORDS, positionWords } from "@/lib/spark/event-templates";
 import { positionNodes } from "@/lib/spark/position-nodes";
 import { arrangeByHeading } from "@/lib/shared/event-prose/nodes";
-import { liquidationNext, pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
-import { aaveV3LiquidationTerms, aaveV3NextSay } from "@/lib/aave-v3/liquidation-terms";
+import { pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
+import { aaveV3LiquidationTerms, aaveV3PastLine } from "@/lib/aave-v3/liquidation-terms";
 
 /** The page's rows counted by act; a withdrawal as ETH through the gateway
  *  counts as a withdrawal. */
@@ -133,12 +133,7 @@ export function SparkPositionExplanation({
     );
   }
 
-  // Past the line (ui-jobs 908): who can act, how much, at what bonus, and
-  // what can stop it, said first in Risk; the other Risk bullets fill what
-  // is left of the four (prose-limits Z1).
   const past = hasDebt && pastLiquidationLine(hf);
-  if (past) for (const node of sparkPastLine(chain, hf!)) add("risk", `next-${bullets.length}`, node);
-  const room = () => 4 - bullets.filter((b) => b.group === "risk").length;
 
   if (hasDebt) {
     const debt_usd = <H>{fmtUsd(chain.totalDebtUsd).display}</H>;
@@ -152,7 +147,7 @@ export function SparkPositionExplanation({
 
     // The borrow limit (max LTV) against where the account stands; the
     // liquidation point is the fall below.
-    if (chain.totalCollateralUsd > 0 && chain.avgLiquidationThreshold > 0 && (!past || room() > 0)) {
+    if (chain.totalCollateralUsd > 0 && chain.avgLiquidationThreshold > 0) {
       const ltv = <H>{pct(chain.totalDebtUsd / chain.totalCollateralUsd)}</H>;
       const max_ltv = <H>{pct(chain.ltv)}</H>;
       // A limit of 0 (every collateral reserve's LTV set to 0, as a freeze
@@ -180,7 +175,7 @@ export function SparkPositionExplanation({
     } else if (dropPct != null) {
       add("risk", "drop", positionNodes("drop", { drop: <H>{dropPct}%</H> }));
     }
-    if (chain.availableBorrowsUsd > 0 && (!past || room() > 0)) {
+    if (chain.availableBorrowsUsd > 0) {
       add("risk", "capacity", positionNodes("capacity", { room: <H>{fmtUsd(chain.availableBorrowsUsd).display}</H> }));
     }
     if (captions?.borrowRate) {
@@ -219,12 +214,27 @@ export function SparkPositionExplanation({
     );
   }
 
+  // Past the line (ui-jobs 908): who can act, how much, what the position
+  // gives up, and what can stop it, said first in Risk. Risk holds four and
+  // the pane eight with its lead (prose-limits Z1): the sentences take what the other
+  // groups leave, and the other Risk bullets the rest.
+  if (past) {
+    const others = bullets.filter((b) => b.group !== "risk");
+    // The lead sits first in the first group where the pane is grouped.
+    const cap = Math.min(4, 8 - 1 - others.length);
+    const lines = sparkPastLine(chain, hf!, cap).map(
+      (node, i): Bullet => ({ group: "risk", node: <span key={`next-${i}`}>{node}</span> }),
+    );
+    const extras = bullets.filter((b) => b.group === "risk").slice(0, Math.max(0, cap - lines.length));
+    return <ProseExplainer paragraph={lead} items={arrange([...others, ...lines, ...extras])} />;
+  }
+
   return <ProseExplainer paragraph={lead} items={arrange(bullets)} />;
 }
 
 /** The sentences past the line, in order: SparkLend runs the V3.0 close rule
  *  and has no grace period (lib/aave-v3/liquidation-terms.ts). */
-function sparkPastLine(chain: SparkPositionChainResponse, hf: number): ReactNode[] {
+function sparkPastLine(chain: SparkPositionChainResponse, hf: number, cap: number): ReactNode[] {
   const emode = chain.emode && chain.emode.id > 0 ? chain.emode : null;
   const t = aaveV3LiquidationTerms(
     chain.reserves.map((r) => ({
@@ -239,23 +249,14 @@ function sparkPastLine(chain: SparkPositionChainResponse, hf: number): ReactNode
     emode?.liquidationBonusBps,
     hf,
   );
-  const next = liquidationNext({
-    who: "anyone",
-    repay: t.repayAll ? "all" : "close_factor",
-    closeFactor: t.repayAll ? 1 : 0.5,
-    bonus: t.bonus ? { kind: "range", ...t.bonus } : null,
-    pause: null,
-  });
-  const say = aaveV3NextSay(t, "v3_0", next.key);
-  return say.ids.map((id) =>
+  return aaveV3PastLine(t, "v3_0", cap).map((say) =>
     positionNodes(
-      sayKey(id, [
+      sayKey(say.id, [
         "next_anyone_close_factor",
-        "next_anyone_close_factor_figure",
-        "next_anyone_close_factor_range",
         "next_anyone_all",
-        "next_anyone_all_figure",
-        "next_anyone_all_range",
+        "bonus_figure",
+        "bonus_range",
+        "bonus_unread",
         "pause_off",
         "pause_unread",
         "pause_on_one",
@@ -265,10 +266,10 @@ function sparkPastLine(chain: SparkPositionChainResponse, hf: number): ReactNode
         "stopped_some",
       ]),
       {
-        bonus: <H>{next.vars.bonus}</H>,
-        bonus_min: <H>{next.vars.bonus_min}</H>,
-        bonus_max: <H>{next.vars.bonus_max}</H>,
-        paused_syms: <H>{joinSymbols(say.stopped)}</H>,
+        bonus: <H>{say.vars.bonus}</H>,
+        bonus_min: <H>{say.vars.bonus_min}</H>,
+        bonus_max: <H>{say.vars.bonus_max}</H>,
+        paused_syms: <H>{joinSymbols(say.syms)}</H>,
       },
     ),
   );

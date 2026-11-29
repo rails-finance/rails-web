@@ -3,8 +3,8 @@
 // (components/protocol/aave-v3/aave-v3-position-card.tsx) and Aave V4 on Arc's.
 
 import type { OpInterest, OpPositionFigures } from "./position";
-import { liquidationNext, pastLiquidationLine, sayKey } from "../shared/liquidation-next";
-import { aaveV3LiquidationTerms, aaveV3NextSay } from "../aave-v3/liquidation-terms";
+import { pastLiquidationLine, sayKey } from "../shared/liquidation-next";
+import { aaveV3LiquidationTerms, aaveV3PastLine } from "../aave-v3/liquidation-terms";
 
 export const LABEL = "Aave V3";
 
@@ -96,26 +96,24 @@ function priceTogether(p: OpPositionFigures): string[] {
  *  rule and the grace period hold (lib/aave-v3/liquidation-terms.ts; rails-ops
  *  reference/official-docs/aave-v3.md, "Pool revisions"). */
 const PAST_LINE = {
-  next_anyone_close_factor:
-    "Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a bonus.",
-  next_anyone_close_factor_figure:
-    "Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a {bonus} bonus.",
-  next_anyone_close_factor_range:
-    "Anyone can now repay up to half the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.",
-  next_anyone_all: "Anyone can now repay all of the debt, taking collateral worth the repayment plus a bonus.",
-  next_anyone_all_figure:
-    "Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus} bonus.",
-  next_anyone_all_range:
-    "Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.",
-  close_small: "With under $2,000 of collateral or debt in a reserve, all of that debt can be repaid at once.",
+  next_not_borrower_close_factor: "Anyone but the borrower can now repay up to half of the debt.",
+  next_not_borrower_all: "Anyone but the borrower can now repay all of the debt.",
+  bonus_figure: "The position gives up collateral worth the repayment plus {bonus}.",
+  bonus_range: "The position gives up collateral worth the repayment plus {bonus_min} to {bonus_max}.",
+  bonus_unread: "The position gives up collateral worth the repayment plus a bonus.",
+  small_debt_one: "The {syms} reserve holds under $2,000, so one call can repay all of its debt.",
+  small_debt_some: "The {syms} reserves hold under $2,000, so one call can repay all of their debt.",
+  small_coll_one: "The {syms} collateral is under $2,000, so a call that takes it can repay all of the debt.",
+  small_coll_some:
+    "Each of the {syms} collateral reserves holds under $2,000, so a call taking one can repay all of the debt.",
   pause_off_grace:
-    "None of these reserves is paused, though Rails does not read whether a liquidation grace period is running.",
-  pause_on_one: "The {paused_syms} reserve is paused, which stops any liquidation that uses it.",
-  pause_on_some: "The {paused_syms} reserves are paused, which stops any liquidation that uses them.",
-  inactive_one: "The {paused_syms} reserve is inactive, which stops any liquidation that uses it.",
-  inactive_some: "The {paused_syms} reserves are inactive, which stops any liquidation that uses them.",
-  stopped_some: "The {paused_syms} reserves are paused or inactive, which stops any liquidation that uses them.",
-  grace_unread: "Rails does not read whether a liquidation grace period is running.",
+    "None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation.",
+  pause_on_one: "The {syms} reserve is paused, which stops any liquidation that uses it.",
+  pause_on_some: "The {syms} reserves are paused, which stops any liquidation that uses them.",
+  inactive_one: "The {syms} reserve is inactive, which stops any liquidation that uses it.",
+  inactive_some: "The {syms} reserves are inactive, which stops any liquidation that uses them.",
+  stopped_some: "The {syms} reserves are paused or inactive, which stops any liquidation that uses them.",
+  grace_unread: "Rails does not read whether a grace period delays liquidation.",
 } as const;
 type PastLineId = keyof typeof PAST_LINE;
 const PAST_LINE_IDS = Object.keys(PAST_LINE) as PastLineId[];
@@ -123,9 +121,9 @@ const PAST_LINE_IDS = Object.keys(PAST_LINE) as PastLineId[];
 const joinSyms = (xs: string[]) =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-/** The sentences past the line, in order; the configuration word is read for
- *  every reserve, so the pause is never unread here. */
-export function pastLineWords(p: OpPositionFigures, hf: number): string[] {
+/** The sentences past the line, at most `cap`, in order; the configuration
+ *  word is read for every reserve, so the pause is never unread here. */
+export function pastLineWords(p: OpPositionFigures, hf: number, cap = 4): string[] {
   const emode = p.emode;
   const t = aaveV3LiquidationTerms(
     p.reserves.map((x) => ({
@@ -136,22 +134,16 @@ export function pastLineWords(p: OpPositionFigures, hf: number): string[] {
       inEmode: emode != null && x.inEmode,
       active: x.active,
       paused: x.paused,
+      collateralUsd: x.suppliedUsd,
+      debtUsd: x.debtUsd,
     })),
     emode?.liquidationBonusBps,
     hf,
   );
-  const next = liquidationNext({
-    who: "anyone",
-    repay: t.repayAll ? "all" : "close_factor",
-    closeFactor: t.repayAll ? 1 : 0.5,
-    bonus: t.bonus ? { kind: "range", ...t.bonus } : null,
-    pause: null,
+  return aaveV3PastLine(t, "v3_3", cap).map((say) => {
+    const vars: Record<string, string> = { ...say.vars, syms: joinSyms(say.syms) };
+    return PAST_LINE[sayKey(say.id, PAST_LINE_IDS)].replace(/\{([a-z_]+)\}/g, (_, k: string) => vars[k] ?? "");
   });
-  const say = aaveV3NextSay(t, "v3_3", next.key);
-  const vars: Record<string, string> = { ...next.vars, paused_syms: joinSyms(say.stopped) };
-  return say.ids.map((id) =>
-    PAST_LINE[sayKey(id, PAST_LINE_IDS)].replace(/\{([a-z_]+)\}/g, (_, k: string) => vars[k] ?? ""),
-  );
 }
 
 /** The (i) explanation's groups for one account. */
@@ -176,13 +168,15 @@ export function cardExplainer(p: OpPositionFigures): { title: string; bullets: s
   ];
   if (p.healthFactor != null) {
     const hfLine = `Its health factor is ${hfText(p.healthFactor)}: collateral at its liquidation thresholds is ${hfText(p.healthFactor)} times its debt.`;
-    // Past the line the liquidation's terms are said, and the health factor
-    // line steps aside where they fill the four (prose-limits Z1).
-    const past = pastLiquidationLine(p.healthFactor) ? pastLineWords(p, p.healthFactor) : null;
+    // Past the line the liquidation's terms are said: four a group, eight
+    // in the pane with the interest group's two (prose-limits Z1), and the
+    // health factor line steps aside where they fill it.
+    const cap = Math.min(4, 8 - groups[0].bullets.length - 2);
+    const past = pastLiquidationLine(p.healthFactor) ? pastLineWords(p, p.healthFactor, cap) : null;
     groups.push({
       title: "How close it is to liquidation",
       bullets: past
-        ? past.length < 4
+        ? past.length < cap
           ? [hfLine, ...past]
           : past
         : [

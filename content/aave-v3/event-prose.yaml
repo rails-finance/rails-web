@@ -441,28 +441,38 @@ position_words:
   emode: |-
     The {emode} E-Mode category sets a {emode_lt} liquidation threshold for {emode_assets}.
   # Past the line (ui-jobs 908): lib/aave-v3/liquidation-terms.ts picks these.
+  # Revision 7 and up on Aave V3 (anyone but the borrower from revision 8);
+  # Seamless runs the V3.0 rule (anyone, half of the debt asset).
+  next_not_borrower_close_factor: |-
+    Anyone but the borrower can now repay up to half of the debt.
+  next_not_borrower_all: |-
+    Anyone but the borrower can now repay all of the debt.
   next_anyone_close_factor: |-
-    Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a bonus.
-  next_anyone_close_factor_figure: |-
-    Anyone can now repay up to half of the debt, taking collateral worth the repayment plus a {bonus} bonus.
-  next_anyone_close_factor_range: |-
-    Anyone can now repay up to half the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.
+    Anyone can now repay up to half of the debt asset.
   next_anyone_all: |-
-    Anyone can now repay all of the debt, taking collateral worth the repayment plus a bonus.
-  next_anyone_all_figure: |-
-    Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus} bonus.
-  next_anyone_all_range: |-
-    Anyone can now repay all of the debt, taking collateral worth the repayment plus a {bonus_min} to {bonus_max} bonus.
-  close_small: |-
-    With under $2,000 of collateral or debt in a reserve, all of that debt can be repaid at once.
+    Anyone can now repay all of the debt asset.
+  bonus_figure: |-
+    The position gives up collateral worth the repayment plus {bonus}.
+  bonus_range: |-
+    The position gives up collateral worth the repayment plus {bonus_min} to {bonus_max}.
+  bonus_unread: |-
+    The position gives up collateral worth the repayment plus a bonus.
+  small_debt_one: |-
+    The {small_syms} reserve holds under $2,000, so one call can repay all of its debt.
+  small_debt_some: |-
+    The {small_syms} reserves hold under $2,000, so one call can repay all of their debt.
+  small_coll_one: |-
+    The {small_syms} collateral is under $2,000, so a call that takes it can repay all of the debt.
+  small_coll_some: |-
+    Each of the {small_syms} collateral reserves holds under $2,000, so a call taking one can repay all of the debt.
   pause_off: |-
-    None of these reserves is paused.
+    None of this position's reserves is paused.
   pause_off_grace: |-
-    None of these reserves is paused, though Rails does not read whether a liquidation grace period is running.
+    None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation.
   pause_unread: |-
-    Rails does not read whether these reserves are paused.
+    Rails does not read whether this position's reserves are paused.
   pause_unread_grace: |-
-    Rails does not read whether these reserves are paused or in a liquidation grace period.
+    Rails does not read whether this position's reserves are paused or in a grace period.
   pause_on_one: |-
     The {paused_syms} reserve is paused, which stops any liquidation that uses it.
   pause_on_some: |-
@@ -474,7 +484,7 @@ position_words:
   stopped_some: |-
     The {paused_syms} reserves are paused or inactive, which stops any liquidation that uses them.
   grace_unread: |-
-    Rails does not read whether a liquidation grace period is running.
+    Rails does not read whether a grace period delays liquidation.
   rate: |-
     The debt accrues at a {rate} borrow rate.
   rate_avg: |-
@@ -1808,8 +1818,9 @@ L5:
           Seamless can keep a share of the bonus; it is 0 on most reserves, so the liquidator keeps all of it.
       - bold: |-
           How much one call takes
+        # prose-limit: words 29 (the close rule and the leftover it keeps, one concept)
         text: |-
-          up to half the debt, or all of it under $2,000 or at health factor 0.95 or below; a partial one leaves $1,000 or more.
+          up to half the debt, or all at a health factor of 0.95 or below or under $2,000; a partial call leaves at least $1,000 of debt and collateral.
         text_seamless: |-
           up to half of the debt asset repaid, or all of it at a health factor of 0.95 or below.
       - bold: |-
