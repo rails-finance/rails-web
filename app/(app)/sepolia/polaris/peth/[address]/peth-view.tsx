@@ -26,6 +26,7 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
+import { EventRowMapContext } from "@/components/shared/event-card-menu";
 import { CHAIN_TRUTH_DISPLAY_ITEMS, TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -711,33 +712,31 @@ export default function PethView({
             // A click on a row selects it on the map (ui-jobs 873), and a
             // selection on the map marks its rows here. A click on a link or
             // a button inside the card belongs to the card. "Show on the map"
-            // is the row's keyboard control.
+            // in the row's ⋮ is its keyboard control (ui-jobs 887).
             const lit = hot?.any === true && hot.rows.has(event.id);
             const chosen = selection?.type === "row" && selection.id === event.id;
             const select = () => setSelection({ type: "row", id: event.id });
             return (
-              <div
-                className={`rounded-xl ${lit ? "ring-2 ring-[var(--focus-ring)]" : ""}`}
-                data-map-row={event.id}
-                data-map-lit={lit ? "" : undefined}
-                data-anatomy="L12·polaris"
-                onClick={(e) => {
-                  if ((e.target as HTMLElement).closest("a, button")) return;
-                  select();
+              <EventRowMapContext.Provider
+                value={{
+                  kind: pethKindLabel(r.kind),
+                  checked: chosen,
+                  toggle: () => setSelection(chosen ? null : { type: "row", id: event.id }),
                 }}
               >
-                {card}
-                <div className="flex justify-end px-3 pb-1">
-                  <button
-                    type="button"
-                    className={`${INLINE_LINK} cursor-pointer rounded text-xs focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]`}
-                    aria-pressed={chosen}
-                    onClick={() => setSelection(chosen ? null : { type: "row", id: event.id })}
-                  >
-                    Show on the map<span className="sr-only">: {pethKindLabel(r.kind)}</span>
-                  </button>
+                <div
+                  className={`rounded-xl ${lit ? "ring-2 ring-[var(--focus-ring)]" : ""}`}
+                  data-map-row={event.id}
+                  data-map-lit={lit ? "" : undefined}
+                  data-anatomy="L12·polaris"
+                  onClick={(e) => {
+                    if ((e.target as HTMLElement).closest("a, button")) return;
+                    select();
+                  }}
+                >
+                  {card}
                 </div>
-              </div>
+              </EventRowMapContext.Provider>
             );
           }}
         />

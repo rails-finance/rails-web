@@ -1,0 +1,85 @@
+// The Polaris pETH row's "Show on the map" lives in the row's ⋮ (ui-jobs
+// 887): a switch row named with the row's kind, choosing it closes the menu
+// and toggles the selection once, and only the pETH view provides it.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const R = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/event-row-map-item.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8" },
+  ),
+);
+const text = (html) => html.replace(/<[^>]+>/g, "");
+
+test("the row is a menuitemcheckbox named Show on the map: <kind>", () => {
+  for (const [html, checked] of [
+    [R.off, "false"],
+    [R.on, "true"],
+  ]) {
+    assert.match(html, /^<button type="button" role="menuitemcheckbox"/);
+    assert.match(html, new RegExp(`aria-checked="${checked}"`));
+    assert.match(html, /data-menu-item="show-on-map"/);
+    assert.match(html, /Show on the map<span class="sr-only">: Zap buy<\/span>/);
+  }
+  assert.equal(text(R.off), "Show on the map: Zap buyTrace the arrows this event used");
+  assert.equal(text(R.on), "Show on the map: Zap buyChoose again to clear the map");
+});
+
+test("choosing the row closes the menu and toggles once", () => {
+  assert.deepEqual(R.calls, { close: 1, toggle: 1 });
+});
+
+test("the ⋮ draws the row after Open event page, closing to its trigger", () => {
+  const menu = readFileSync(path.join(REPO, "components/shared/event-card-menu.tsx"), "utf8");
+  const page = menu.indexOf('item="view-page"');
+  const row = menu.indexOf("<EventRowMapItem map={map}");
+  const hash = menu.indexOf('item="copy-hash"');
+  assert.ok(page > 0 && row > page && hash > row, "after Open event page, before Copy transaction hash");
+  // Choosing it hands focus back to the ⋮ (the static render cannot press
+  // it, so the wiring is read): the menu passes its close-to-trigger, which
+  // focuses the trigger, and only this row takes it.
+  assert.match(menu.slice(row, menu.indexOf("/>", row)), /close=\{closeToTrigger\}/);
+  assert.equal(menu.split("closeToTrigger").length, 3, "the render prop and this row");
+  const tools = readFileSync(path.join(REPO, "components/shared/tools-menu.tsx"), "utf8");
+  assert.match(tools, /children\?\.\(close, closeToTrigger\)/);
+  const toTrigger = tools.slice(
+    tools.indexOf("const closeToTrigger"),
+    tools.indexOf("};", tools.indexOf("const closeToTrigger")),
+  );
+  assert.match(toTrigger, /triggerRef\.current\?\.focus\(\)/);
+  // A closed group's row keeps its items.
+  const group = menu.slice(menu.indexOf("groupShow ? ("), menu.indexOf(") : ("));
+  assert.ok(!group.includes("EventRowMapItem"));
+});
+
+test("the pETH view provides it on map rows only, and the old button is gone", () => {
+  const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
+  const start = view.indexOf("renderCard={(event, meta) => {");
+  const slice = view.slice(start, view.indexOf("<ProvInspectorLayer", start));
+  assert.ok(start > 0 && slice.length > 0, "renderCard found");
+  const code = slice
+    .split("\n")
+    .filter((l) => !l.trim().startsWith("//"))
+    .join("\n");
+  const bare = code.indexOf("return card;");
+  const provider = code.indexOf("<EventRowMapContext.Provider");
+  assert.ok(bare > 0 && provider > bare, "provided only past the bare-card return");
+  assert.ok(!code.includes("Show on the map"), "no Show on the map text in the row");
+  assert.ok(!code.includes("<button"), "no button under the card");
+  assert.equal(view.split("<EventRowMapContext.Provider").length, 2, "one provider");
+  for (const hook of ["data-map-row={event.id}", 'data-map-lit={lit ? "" : undefined}', 'data-anatomy="L12·polaris"'])
+    assert.ok(code.includes(hook), hook);
+});
