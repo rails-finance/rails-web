@@ -429,7 +429,7 @@ test("the drawer tells the shares apart from what was staked, and names a zap in
     j,
   );
   assert.ok(
-    all.some((b) => /it sold 4 pETH with svpETH through the zap router for svpETH\.$/.test(b)),
+    all.some((b) => /it sold 4 pETH with svpETH through the zap router\.$/.test(b)),
     j,
   );
 
@@ -614,5 +614,56 @@ test("a zap selling pETH for svpETH or vpETH names what came back, per row and f
   assert.ok(
     out.some((b) => b.endsWith("it sold 2 svpETH through the zap router.")),
     out.join(" | "),
+  );
+});
+
+test("a sale into the zap router names no token back unless every sale got only vpETH or svpETH", () => {
+  // Older shape: an fpETH → ETH zap whose router change in vpETH came back.
+  const old = {
+    ...zapRow,
+    ...at(10),
+    kind: "zap_out",
+    effect: "sale",
+    eth_in_raw: "0",
+    eth_out_raw: E(1),
+    curve_fee_raw: "0",
+    lines: [
+      line({
+        rule: "zap_out",
+        effect: "sale",
+        token: "fpeth",
+        direction: "out",
+        amount_raw: E(2),
+        counterparty: ZAP,
+        counterparty_role: "zap_router",
+      }),
+      line({
+        rule: "zap_out",
+        effect: "acquisition",
+        token: "vpeth",
+        direction: "in",
+        amount_raw: E(1),
+        counterparty: ZAP,
+        counterparty_role: "zap_router",
+      }),
+    ],
+    zap: { token_in: CTX.fpeth.address, token_out: CTX.weth.address, amount_in: E(2), amount_out: E(1) },
+    place: zap,
+    places: [zap],
+  };
+  const f = buildPethMapFill({ ...answer([old]), shape: undefined }, CTX);
+  assert.ok(f.edges[pmEdge(PM.zap, PM.eth)], "the sale's ETH arrow");
+  assert.deepEqual(f.rows[0].assets[back(PM.zap)], ["vpETH"]);
+  const t = story(f);
+  assert.ok(
+    t.some((b) => b.endsWith("it sold 2 fpETH through the zap router.")),
+    t.join(" | "),
+  );
+  assert.ok(!t.some((b) => / for vpETH/.test(b)), t.join(" | "));
+  // Beside a sale for svpETH, a sale paying svpETH for ETH: no tail.
+  const mixed = story(buildPethMapFill(answer([zapOut(7, E(2), E(1)), zapFromPeth(6, E(4), E(3))]), CTX));
+  assert.ok(
+    mixed.some((b) => b.endsWith("it sold 4 pETH with svpETH through the zap router.")),
+    mixed.join(" | "),
   );
 });

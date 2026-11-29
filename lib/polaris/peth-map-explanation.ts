@@ -270,20 +270,21 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     }
     if (E[zapEth]) step([zapEth], [", it received ", ...amountParts(E[zapEth], "ETH"), " from the zap router."]);
     // A token sold into the zap router, and the vpETH or svpETH it gave back
-    // in the same rows ("for svpETH"); those rows' back arrow is told here. A
-    // row whose back arrow also carries pETH or fpETH is left out: on the
-    // older shape that vpETH is the router's change.
+    // ("for svpETH"), where every row on the arrow into the router got only
+    // vpETH or svpETH back and no ETH; that back arrow is then told here. A
+    // back arrow with pETH or fpETH, or a sale for ETH, says nothing of the
+    // vpETH: on the older shape it is the router's change.
     const unvalued = ["vpETH", "svpETH"];
     const zapRows: { edgeIds: string[]; assets?: Record<string, string[]> }[] =
       fill.totals === "ledger" ? (fill.groups ?? []) : fill.rows;
-    const soldFor = unvalued.filter((t) =>
-      zapRows.some(
-        (r) =>
-          r.edgeIds.includes(holderZap) &&
-          r.assets?.[zapHolder]?.includes(t) === true &&
-          r.assets[zapHolder].every((x) => unvalued.includes(x)),
-      ),
-    );
+    const sales = zapRows.filter((r) => r.edgeIds.includes(holderZap));
+    const backOf = (r: (typeof sales)[number]) => r.assets?.[zapHolder] ?? [];
+    const soldForAll =
+      sales.length > 0 &&
+      sales.every(
+        (r) => !r.edgeIds.includes(zapEth) && backOf(r).length > 0 && backOf(r).every((x) => unvalued.includes(x)),
+      );
+    const soldFor = soldForAll ? unvalued.filter((t) => sales.some((r) => backOf(r).includes(t))) : [];
     if (E[holderZap])
       step(
         [holderZap, ...(soldFor.length > 0 && E[zapHolder] ? [zapHolder] : [])],
