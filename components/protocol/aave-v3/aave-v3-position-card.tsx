@@ -21,6 +21,7 @@
 // find a position, and risk is read live on the position page — whose Pool
 // getUserAccountData read is the only HF this card ever shows.
 
+import { pastLiquidationLine } from "@/lib/shared/liquidation-next";
 import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { ListingTag } from "@/components/shared/listing-tag";
@@ -1034,8 +1035,9 @@ export function useAaveV3CardSlots({
   // that the one supplied reserve that passes it whatever its price. Once the
   // reads settle, a liquidation row the read leaves empty keeps its cell with
   // words in it, so the row does not vanish: "liquidatable now" at a health
-  // factor of 1 or under, "no liquidation price" at 100 or over, "health
-  // factor unavailable" when the Pool read is missing. A Pool read of no debt
+  // factor under 1 (Aave liquidates below 1; at 1 the position is at the
+  // line), "no liquidation price" at 100 or over, "health factor
+  // unavailable" when the Pool read is missing. A Pool read of no debt
   // drops the row, and the notice above the card says why.
   const readPending = detail && hfPending && v.borrows.length > 0;
   const pricePending = detail && pricesPending && v.borrows.length > 0;
@@ -1045,7 +1047,7 @@ export function useAaveV3CardSlots({
   const liqHoldsCell = detail && v.borrows.length > 0 && !noDebtRead;
   const hfNow = hfRead ? v.healthFactor : null;
   const liqSettled = (id: string, label: string): PositionPanelRow =>
-    hfNow != null && hfNow <= 1
+    pastLiquidationLine(hfNow)
       ? { id, label, value: "liquidatable now" }
       : {
           id,

@@ -33,6 +33,7 @@ import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import type { SectionMenuLink } from "@/components/shared/section-menu";
 import { fmtUsd } from "@/lib/aave-v4/format";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { priceText } from "@/lib/shared/shown-usd";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
@@ -297,9 +298,9 @@ function figuresOf(x: Ctx, m: ComptrollerMarket) {
   const price =
     m.priceUsd != null ? (
       <Prov info={cmPriceProv(x.v, c, m.priceHasFeed)}>
-        {m.priceUsd >= 1000
-          ? `$${m.priceUsd.toLocaleString("en-US", { maximumFractionDigits: 0 })}`
-          : `$${m.priceUsd.toLocaleString("en-US", { maximumSignificantDigits: 4 })}`}
+        {/* The position pages' price grain (ui-jobs 908): a stablecoin at
+            $0.999987 and a price of $999.95 read as they are. */}
+        {priceText(m.priceUsd)}
       </Prov>
     ) : (
       DASH
