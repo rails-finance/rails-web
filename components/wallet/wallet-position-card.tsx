@@ -260,7 +260,7 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
     case "fluid":
       return <FluidPositionCard v={fluidView(card.row)} surface="listing" />;
     case "makerdao":
-      return <MakerVaultCard v={makerView(card.row)} surface="listing" />;
+      return <MakerVaultCard v={makerView(card.row)} surface="listing" auctionsOff={card.auctionsOff} />;
     case "liquity-v2":
       return liquityV2TroveCard(card.row, card.prices, state);
     case "liquity-v2-deposit":

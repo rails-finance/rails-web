@@ -55,6 +55,7 @@ import {
   makerStatusBuckets,
   statusChoice,
 } from "@/lib/makerdao/listing-visibility";
+import { parseMakerSearch } from "@/lib/makerdao/search";
 import { ENDED_BY_LIQUIDATION, setStatusChoice, STATUS_CHOICE_OPTIONS } from "@/lib/shared/status-choice";
 
 /** The backend caps `limit` at 500; 20 is the page size the whole tier uses. */
@@ -226,6 +227,8 @@ export interface MakerSearchTarget {
   address?: string;
   /** A CdpManager vault number. */
   cdpId?: string;
+  /** An ENS name — list-fetch.ts resolves it to an owner address before asking. */
+  ens?: string;
   /** Anything else typed — matched against the roster's collateral types. */
   text?: string;
 }
@@ -236,6 +239,7 @@ export function makerSearchTarget(q: string): MakerSearchTarget {
   if (!s) return {};
   if (ADDRESS_RE.test(s)) return { address: s };
   if (CDP_RE.test(s)) return { cdpId: s };
+  if (parseMakerSearch(s).ownerEns) return { ens: s };
   return { text: s };
 }
 
@@ -297,6 +301,9 @@ export function makerFiltersToFetchParams(
 
   // Ilk chips need no roster — a chip's value IS the backend's ilk string.
   let ilks: string[] | null = filters.ilks.length > 0 ? filters.ilks : null;
+
+  // An unresolved ENS name names no owner yet (list-fetch.ts resolves it first).
+  if (target.ens) return null;
 
   if (target.text) {
     // A typed name is only answerable against the roster. Without one, an empty

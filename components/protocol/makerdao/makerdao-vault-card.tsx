@@ -21,7 +21,9 @@
 import { ListingTag } from "@/components/shared/listing-tag";
 import { listingTagId, positionName, type PositionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useContext, useState } from "react";
+import { PositionCardEdgeContext } from "@/components/shared/position-card-edge";
+import { auctionsOffNext } from "@/lib/makerdao/auctions-off";
 import { Check, Copy, Link2 } from "lucide-react";
 import {
   PositionCard,
@@ -102,6 +104,11 @@ export interface MakerVaultView {
   lineDai?: number | null;
   /** The ilk's total drawn debt (Art × rate, DAI). */
   ilkDebtDai?: number | null;
+  /** The system debt ceiling (Vat.Line, DAI) and the Vat's total debt. */
+  systemLineDai?: number | null;
+  systemDebtDai?: number | null;
+  /** The DssAutoLine's maximum for the ilk; null on a fixed line. */
+  maxLineDai?: number | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it; priceUsd is the lower. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;
@@ -215,6 +222,9 @@ export interface MakerVaultCardProps {
   /** The ⋮'s export shapes (`makerdaoExports`). Absent: the ⋮ holds the
    *  vault's rows and the provenance row alone. */
   exports?: PositionCardExports;
+  /** On the wallet: the head read found the ilk's auctions switched off. An
+   *  at-risk vault's status then says what a sale would need (ui-jobs 894). */
+  auctionsOff?: { capped: boolean };
 }
 
 /** The Maker vault's slots for the shared position card. */
@@ -413,7 +423,13 @@ export function makerVaultCardSlots({
 
 /** The Maker vault card: its slots, drawn by the shared card. */
 export function MakerVaultCard(props: MakerVaultCardProps) {
-  return <PositionCard slots={makerVaultCardSlots(props)} />;
+  const edge = useContext(PositionCardEdgeContext);
+  const slots = makerVaultCardSlots(props);
+  // The edge's "At risk" takes the tip a vault under its minimum has while its
+  // auctions are off; the status stays live.
+  if (edge?.atRisk && props.auctionsOff && props.v.status === "open")
+    slots.statusTip = auctionsOffNext(props.v.ilk, props.v.collateralSymbol, props.auctionsOff.capped);
+  return <PositionCard slots={slots} />;
 }
 
 /** Build a card view from a listing row (MakerVaultSummary, the api builder's presentation shape). */
