@@ -29,9 +29,9 @@
 // GOLDp or POLAR get no step: the map draws no arrow of their own, and on the
 // older shape their box is gone (ui-jobs 881). Their ETH is on no arrow: the
 // map draws an uncounted ETH leg only where its zap token is vpETH or svpETH
-// (lib/polaris/peth-map-fill.ts, THE SHAPE GATE). A time links to its event on the timeline
-// (`?at=`), or to the event's page where its row was read after the page's
-// first read and the timeline may not hold it.
+// (lib/polaris/peth-map-fill.ts, THE SHAPE GATE). A time links to its event
+// on the timeline (`?at=`), or to the event's page where its row was read
+// after the page's first read and the timeline may not hold it.
 
 import { formatDate } from "../date";
 import type {

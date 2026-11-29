@@ -14,8 +14,9 @@
 // Every figure carries a receipt (MapReceipt). An arrow and a box's "in" sum
 // rows; a box's "now" is the same figure as the places section's and takes
 // that section's receipt, from lib/polaris/peth-provenance.ts through the
-// context (`receipts`). Each arrow also names its earliest and latest row
-// (`first`, `last`), over the rows read.
+// context (`receipts`). An arrow's via line names the logs its amounts come
+// from (`EDGE_ORIGIN`, ui-jobs 888). Each arrow also names its earliest and
+// latest row (`first`, `last`), over the rows read.
 //
 // THE ETH ARROWS carry the row's ETH in and ETH out, the figures the card
 // states, which count only zaps and trades into or out of pETH or fpETH, and
@@ -38,7 +39,7 @@
 // USDp, GOLDp or POLAR among them, and names that other side in `zap_token`
 // (rails-server 6cfa42d4). An uncounted leg draws where its `zap_token` is
 // "vpeth" or "svpeth" and nowhere else, by one rule on a row and in a move
-// group; an uncounted leg without the field draws nothing.
+// group, so one without the field draws nothing.
 // A server that marks no leg: every ETH leg of a row whose primary line moves
 // pETH or fpETH counts, and the others draw nothing. There a transaction
 // holding an ETH → pETH zap and an ETH → vpETH zap would put both legs on the
@@ -51,6 +52,14 @@
 // paid for with this one as recipient draws as this address's ETH. A vpETH
 // line at the zap is the zap's only where `row.zap` delivers vpETH; any other
 // is the router's change, which draws but names no asset of the row.
+// THE VIA'S LIMIT (ui-jobs 888): an arrow's via names the arrow's logs
+// (`EDGE_ORIGIN`), not each row's. Where a row's ETH place is not where its
+// ETH was traded, the via names another log. A direct curve or splitter trade
+// with no line at that place puts its ETH on the zap's ETH arrow
+// ("MultiSwap · amountIn") or between the address and the row's first place
+// ("Transfer · value"). On the older shape a row at the curve and the zap
+// puts its MultiSwap ETH on the curve's arrows, and a row at the curve and the
+// splitter its BuyFpToken or Redeem ETH.
 // On either shape, a zap's change (`effect: "change"`) and a leg in a token the
 // lane stores no transfer of (`effect: "swap_leg"`: POLAR, USDp, GOLDp) feed no
 // arrow. Rows merged after the first read take their answer's shape
@@ -143,6 +152,35 @@ export interface PethMapReceipts {
 
 const NATIVE_ETH: PethMapToken = { symbol: "ETH" };
 const VIA = "GET /api/polaris/peth/<address>";
+
+/** The logs each arrow's amounts come from, by edge id (ui-jobs 888): a
+ *  line's Transfer, and the ETH, reserve token and fee figures' curve,
+ *  splitter and zap router events (rails-server
+ *  services/polaris-peth-ledger.ts). A zap with no stored transfer of the
+ *  address's takes its line from its MultiSwap, so the address's arrows with
+ *  the zap name both. An arrow not named here carries Transfer lines only.
+ *  One origin reads `Log · field`; several read `Log.field` joined by "and" or
+ *  "or". The zap's arrow to the curve states no amount: it marks the zap
+ *  router's curve trade, whose fee curve → fee router carries, and takes that
+ *  arrow's origin. */
+const TRANSFER = "Transfer · value";
+const CURVE_FEE = "BcTokensBought.feeAmount or BcTokensSold.feeAmount";
+const EDGE_ORIGIN = new Map<string, string>([
+  [pmEdge(PM.eth, PM.zap), "MultiSwap · amountIn"],
+  [pmEdge(PM.zap, PM.eth), "MultiSwap · amountOut"],
+  [pmEdge(MAP_HOLDER, PM.zap), "Transfer.value or MultiSwap.amountIn"],
+  [pmEdge(PM.zap, MAP_HOLDER), "Transfer.value or MultiSwap.amountOut"],
+  [pmEdge(PM.zap, PM.curve), CURVE_FEE],
+  [pmEdge(PM.curve, PM.fee), CURVE_FEE],
+  [pmEdge(MAP_HOLDER, PM.curve), "Transfer.value and BcTokensBought.reserveIn"],
+  [pmEdge(PM.curve, MAP_HOLDER), "Transfer.value and BcTokensSold.reserveOut"],
+  [pmEdge(MAP_HOLDER, PM.splitter), "Transfer.value and BuyFpToken.reserveAmount"],
+  [pmEdge(PM.splitter, MAP_HOLDER), "Transfer.value and Redeem.reserveAmount"],
+]);
+
+/** An arrow's via line: the custody segment, which the receipt drops
+ *  (provenance-receipts grammar §3), then the logs its amounts come from. */
+const viaOf = (edgeId: string): string => `${VIA} · ${EDGE_ORIGIN.get(edgeId) ?? TRANSFER}`;
 
 /** Kinds with no single place (872) that moved pETH to or from another address. */
 const TRANSFER_KINDS = new Set([
@@ -538,12 +576,12 @@ const PLACES_WORD: Record<string, string> = {
 };
 
 /** The receipt of a sum over an arrow's rows (an arrow, a box's "in"). */
-function arrowReceipt(name: string, n: number, what: string, block: string | null): MapReceipt {
+function arrowReceipt(edgeId: string, name: string, n: number, what: string, block: string | null): MapReceipt {
   return {
     summary: `${name} — the amounts ${what}, summed over ${plural(n, "transaction")}.`,
     kind: "chain-derived",
     pclass: "indexed",
-    via: `${VIA} · rows`,
+    via: viaOf(edgeId),
     formula: "Σ amount over this arrow's transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
@@ -553,13 +591,13 @@ function arrowReceipt(name: string, n: number, what: string, block: string | nul
 /** The receipt of a sum over the whole ledger's move groups (`moves`): an
  *  arrow, or a box's "in", where the page may list fewer rows. `block`: the
  *  groups' watermark, `moves.block`. */
-function ledgerReceipt(name: string, n: number, what: string, block: string | null): MapReceipt {
+function ledgerReceipt(edgeId: string, name: string, n: number, what: string, block: string | null): MapReceipt {
   const all = n === 1 ? "1 transaction" : `all ${plural(n, "transaction")}`;
   return {
     summary: `${name} — the amounts ${what}, summed over ${all}.`,
     kind: "chain-derived",
     pclass: "indexed",
-    via: `${VIA} · all transactions`,
+    via: viaOf(edgeId),
     formula: "Σ amount over this arrow's transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
@@ -568,21 +606,26 @@ function ledgerReceipt(name: string, n: number, what: string, block: string | nu
 
 /** An amount receipt of the zap's ETH arrows where some of their ETH is
  *  outside the address's ETH in or ETH out (a zap into or out of vpETH or
- *  svpETH): the summary says so, and the via line names the MultiSwap field
- *  that ETH is read from. */
+ *  svpETH): the summary says so. */
 function withZapEth(edgeId: string, s: { outside?: true }, r: MapReceipt): MapReceipt {
   const paid = edgeId === pmEdge(PM.eth, PM.zap);
   if ((!paid && edgeId !== pmEdge(PM.zap, PM.eth)) || !s.outside) return r;
   const more = paid
     ? " It includes ETH and WETH paid on zaps into vpETH or svpETH, which ETH in does not count."
     : " It includes ETH and WETH received on zaps out of vpETH or svpETH, which ETH out does not count.";
-  return { ...r, summary: r.summary + more, via: `${r.via} · MultiSwap · ${paid ? "amountIn" : "amountOut"}` };
+  return { ...r, summary: r.summary + more };
 }
 
 /** The receipt of an arrow that states a count and no amounts: a read of the
  *  newest rows only, or rows merged after the first read. `counted`: the rows
  *  loaded, of the address's total. */
-function countReceipt(name: string, n: number, counted: MapFill["counted"], block: string | null): MapReceipt {
+function countReceipt(
+  edgeId: string,
+  name: string,
+  n: number,
+  counted: MapFill["counted"],
+  block: string | null,
+): MapReceipt {
   const partial = counted.rows < counted.total;
   const of = `${partial ? "the newest " : "the "}${plural(counted.rows, "transaction")}`;
   return {
@@ -592,7 +635,7 @@ function countReceipt(name: string, n: number, counted: MapFill["counted"], bloc
         : `${name} — this arrow carries ${n.toLocaleString("en-US")} of ${of}.`,
     kind: "chain-derived",
     pclass: "indexed",
-    via: `${VIA} · rows`,
+    via: viaOf(edgeId),
     formula: "count of the loaded transactions on this arrow",
     rows: n,
     ...(block ? { source: { block } } : {}),
@@ -614,7 +657,7 @@ const edgeName = (edgeId: string): string => {
 export function pethMapNewEdge(ctx: PethMapContext, ledgerBlock: string | null): MapCountEdge {
   return (edgeId, n, counted) => ({
     timelineHref: ctx.timelineHref(edgeId),
-    receipt: countReceipt(edgeName(edgeId), n, counted, ledgerBlock),
+    receipt: countReceipt(edgeId, edgeName(edgeId), n, counted, ledgerBlock),
   });
 }
 
@@ -787,8 +830,8 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   const total = ok ? (d.total_rows ?? rows.length) : 0;
   const full = rows.length >= total;
   const whole = full || moves != null;
-  const sumReceipt = (name: string, n: number, what: string) =>
-    moves ? ledgerReceipt(name, n, what, moves.block) : arrowReceipt(name, n, what, ledgerBlock);
+  const sumReceipt = (edgeId: string, name: string, n: number, what: string) =>
+    moves ? ledgerReceipt(edgeId, name, n, what, moves.block) : arrowReceipt(edgeId, name, n, what, ledgerBlock);
   const edges: MapFill["edges"] = {};
   for (const e of POLARIS_MAP_LAYOUT.edges) {
     const s = sums.get(e.id);
@@ -802,8 +845,8 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       // Past the first read without moves the arrow is a count, and its
       // receipt says so.
       receipt: whole
-        ? withZapEth(e.id, s, sumReceipt(name, s.rows, "this address moved along this arrow"))
-        : countReceipt(name, s.rows, { rows: rows.length, total }, ledgerBlock),
+        ? withZapEth(e.id, s, sumReceipt(e.id, name, s.rows, "this address moved along this arrow"))
+        : countReceipt(e.id, name, s.rows, { rows: rows.length, total }, ledgerBlock),
       ...(span?.first ? { first: span.first } : {}),
       ...(span?.last ? { last: span.last } : {}),
     };
@@ -851,7 +894,12 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       ? {
           label: "in",
           amounts: e.amounts,
-          receipt: sumReceipt(`${TITLE.get(node)}, in`, e.rowCount, "this address put into it"),
+          receipt: sumReceipt(
+            pmEdge(MAP_HOLDER, node),
+            `${TITLE.get(node)}, in`,
+            e.rowCount,
+            "this address put into it",
+          ),
         }
       : null;
   };

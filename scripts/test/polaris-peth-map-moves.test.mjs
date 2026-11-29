@@ -351,7 +351,8 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
   );
   assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /, summed over 1 transaction\.$/);
   for (const e of Object.values(f.edges)) {
-    assert.match(e.receipt.via, / · all transactions$/);
+    assert.match(e.receipt.via, /^GET \/api\/polaris\/peth\/<address> · \S/);
+    assert.doesNotMatch(e.receipt.via, /all transactions/);
     assert.equal(e.receipt.formula, "Σ amount over this arrow's transactions");
     assert.deepEqual(e.receipt.source, { block: "12000009" });
     assert.equal(e.receipt.rows, e.rowCount);
