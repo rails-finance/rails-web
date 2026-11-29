@@ -566,7 +566,7 @@ const NAMES = {
 
 test("svpETH kinds have labels, and Morpho's svpETH kind sits under Not decoded", () => {
   assert.equal(pethKindLabel("svpeth_shares_in"), "svpETH minted");
-  assert.equal(pethKindLabel("svpeth_shares_out"), "svpETH burned");
+  assert.equal(pethKindLabel("svpeth_shares_out"), "svpETH redeemed");
   assert.equal(pethKindLabel("morpho_svpeth_not_decoded"), "Morpho Blue market (svpETH, not decoded)");
   assert.equal(pethRowEffect({ kind: "morpho_svpeth_not_decoded", effect: "not_decoded" }), "not_decoded");
   assert.deepEqual(

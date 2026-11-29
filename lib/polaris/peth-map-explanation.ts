@@ -346,8 +346,8 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[outsideOut]) step([outsideOut], [", it sent ", ...amountParts(E[outsideOut]), " to other addresses."]);
 
     // The svpETH vault's arrows carry its shares beside what was staked or
-    // unstaked: shares redeemed on the arrow in (ERC-4626 `redeem`, which
-    // burns them at the vault), minted on the arrow back. An
+    // unstaked: shares redeemed on the arrow in (burned at the vault),
+    // minted on the arrow back. An
     // arrow's svpETH is told apart from its other tokens; where the arrow
     // states no amount (a partial read), its rows' assets say which. `share`
     // words the shares alone, `also` after the other tokens.
