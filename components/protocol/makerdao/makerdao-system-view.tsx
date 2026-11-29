@@ -113,7 +113,7 @@ const priceUsd = (x: number) => (x > 0 ? usdPrice(x, formatUsdValue) : formatUsd
  *  a 100% mat and a 0% fee on a $5bn row are not risk settings. */
 const GROUP_META: Record<MakerIlkGroup, { label: string; blurb: string }> = {
   vault: {
-    label: "Vault types",
+    label: "Vaults",
     blurb:
       "The collateral types a wallet can open a vault in: lock collateral, draw DAI, pay the fee, get liquidated if the ratio slips. These are the only rows where the liquidation ratio, the fee and the dust floor are risk settings someone chose.",
   },
@@ -604,7 +604,7 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
   }
 
   const vaultIlkCount = data.ilks.filter((r) => r.userVaultType).length;
-  // The vault types are the point; the rest is the context that makes them
+  // The vaults are the point; the rest is the context that makes them
   // small. Show the first group and let the reader ask for the plumbing.
   const visible = showAll ? GROUPS : (["vault"] as MakerIlkGroup[]);
 
@@ -641,7 +641,7 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
             </span>
             <span className="text-[11px] tabular-nums text-rb-500">
               <Prov
-                info={stampHeadRead(groupTotalProv("vault types", vaultIlkCount), readBy)}
+                info={stampHeadRead(groupTotalProv("vaults", vaultIlkCount), readBy)}
                 value={formatExact(data.userVaultDebtDai)}
                 echo
               >
@@ -698,7 +698,7 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="text-sm font-semibold text-foreground">The collateral types</h2>
           <button type="button" onClick={() => setShowAll((s) => !s)} className={`text-[11px] ${INPLACE_TEXT}`}>
-            {showAll ? "Show vault types only" : `Show all ${data.ilks.length} collateral types`}
+            {showAll ? "Show vaults only" : `Show all ${data.ilks.length} collateral types`}
           </button>
         </div>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">

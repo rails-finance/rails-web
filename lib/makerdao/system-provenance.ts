@@ -156,7 +156,7 @@ export const reconcileProv = (reconciles: boolean, ilkCount: number): Provenance
 export const ilkDebtTotalProv = (ilkCount: number): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `Every collateral type's DAI debt, summed across all ${ilkCount} of them. Each term is that collateral type's own \`Art × rate\` out of the Vat; the sum is taken in rad (10^-45 DAI) so the reconcile against Vat.debt is exact.`,
+  summary: `Every collateral type's DAI debt, summed across all ${ilkCount} of them. Each term is that collateral type's \`Art × rate\` out of the Vat; the sum is taken in rad (10^-45 DAI) so the reconcile against Vat.debt is exact.`,
   contract: VAT,
   via: `${SYSTEM_VIA} · Σ over the roster · rad ÷10^45`,
   formula: "Σ (Vat.ilks(ilk).Art × Vat.ilks(ilk).rate)",
