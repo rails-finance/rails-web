@@ -92,6 +92,7 @@ import {
   type MakerMatStep,
   type MakerVaultHistory,
 } from "@/lib/makerdao/vault-history";
+import { searchedNameFor, type SearchedName } from "@/lib/wallet/searched-name";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -170,6 +171,9 @@ interface MakerVaultViewProps {
    *  folders back between the ungrouped events, and its folders carry the
    *  arithmetic the whole-history reductions read. */
   initialGrouped: MakerGroupedTimelineResult | null;
+  /** The ENS name the reader searched (`?ens=`) and its address; the owner
+   *  line names the owner by it where the two match (ui-jobs 892). */
+  searched?: SearchedName | null;
 }
 
 // Named ...DetailView, not MakerVaultView: that name is already the imported
@@ -182,6 +186,7 @@ export default function MakerVaultDetailView({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  searched,
 }: MakerVaultViewProps) {
   // Keyed on the timeline, not the row: a vault the index has never seen is a
   // real answer the server can seed, and its `initialSummary` is null.
@@ -681,7 +686,11 @@ export default function MakerVaultDetailView({
         <div className="py-8 space-y-6">
           <DetailTopRow
             session="makerdao"
-            owner={{ wallet: cardView?.owner ?? view?.owner, pending: loading || !chainSettled }}
+            owner={{
+              wallet: cardView?.owner ?? view?.owner,
+              pending: loading || !chainSettled,
+              searchedName: searchedNameFor(searched, cardView?.owner ?? view?.owner),
+            }}
             assets={
               view && view.priceUsd != null && view.priceUsd > 0
                 ? [

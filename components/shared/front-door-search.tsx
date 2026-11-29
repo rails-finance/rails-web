@@ -51,6 +51,7 @@ import {
   type SuggestBookmark,
 } from "@/lib/search/suggest";
 import { loadSearchIndex } from "@/lib/search/index-client";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 
 /** What the field takes, said on the field (Arbitrum item 31). */
 export const SEARCH_PLACEHOLDER = "Wallet address or ENS name";
@@ -240,18 +241,21 @@ export function SearchBox({
 }
 
 /** The lookup: an address passes as it is, an ENS name is resolved; either
- *  lands on `href(address)`. The Pendle roster's wallet row runs it too. */
+ *  lands on `href(address)`. A name that lands on the wallet view rides along
+ *  as `?ens=` (ui-jobs 892), which the page checks. The Pendle roster's
+ *  wallet row runs it too. */
 export function useLookup(href: (address: string) => string, onDone?: () => void) {
   const router = useRouter();
   const [problem, setProblem] = useState<string | null>(null);
   const [resolving, setResolving] = useState(false);
 
   const go = useCallback(
-    (address: string) => {
+    (address: string, name?: string) => {
       setProblem(null);
       onDone?.();
       // A push is invisible to the progress bar's link listener (ui-jobs 495).
-      const to = href(address.toLowerCase());
+      const landing = href(address.toLowerCase());
+      const to = name && landing.startsWith("/wallet/") ? withSearchedName(landing, name) : landing;
       startNavigationProgress(to);
       router.push(to);
     },
@@ -271,7 +275,7 @@ export function useLookup(href: (address: string) => string, onDone?: () => void
       try {
         const res = await fetch(`/api/ens/resolve?name=${encodeURIComponent(typed.toLowerCase())}`);
         const body = res.ok ? ((await res.json()) as { address?: string | null; failed?: boolean }) : null;
-        if (body?.address && ADDRESS.test(body.address)) go(body.address);
+        if (body?.address && ADDRESS.test(body.address)) go(body.address, typed);
         else if (!body || body.failed) setProblem("Couldn't reach ENS. Try again, or paste the address.");
         else setProblem(`${typed} has no address set on ENS.`);
       } catch {

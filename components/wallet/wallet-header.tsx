@@ -13,6 +13,7 @@ import { PROFILE_CLEARANCE, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar"
 export function WalletHeader({
   address,
   ensName,
+  searchedName = null,
   lines,
   end,
   narrowed = false,
@@ -21,6 +22,8 @@ export function WalletHeader({
    *  with no address menu. */
   address: string | null;
   ensName: string | null;
+  /** The ENS name the reader searched, checked to resolve to `address`. */
+  searchedName?: string | null;
   /** The view is narrowed to one protocol: the facehash and the address
    *  menu's Wallet dashboard open the whole view. */
   narrowed?: boolean;
@@ -40,7 +43,7 @@ export function WalletHeader({
         // narrows the view.
         title={
           address ? (
-            <WalletMenu wallet={address} ensName={ensName} heading view={narrowed} />
+            <WalletMenu wallet={address} ensName={ensName} searchedName={searchedName} heading view={narrowed} />
           ) : (
             <h1 className={`${WALLET_HEADING_NAME} min-w-0 truncate`}>{ensName}</h1>
           )

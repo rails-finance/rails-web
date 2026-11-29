@@ -7,6 +7,8 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadMakerVaultTail } from "@/lib/makerdao/position-page-data";
+import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
+import { resolveSearchedName, SEARCHED_NAME_PARAM } from "@/lib/wallet/searched-name";
 import MakerVaultDetailView from "./position-view";
 
 interface Props {
@@ -50,10 +52,18 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
   const { vault } = await params;
   if (!CDP_ID.test(vault) && !URN_ADDRESS.test(vault)) notFound();
 
+  const query = await searchParams;
   // Rows by default; `?folders=0` reads the flat window.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
+  const grouped = servedFoldersFromParam(query.folders);
+  // `?ens=`: the name the reader searched on the wallet page, resolved here; the
+  // owner line shows it where it resolves to the owner (ui-jobs 892).
+  const ens = query[SEARCHED_NAME_PARAM];
   // The card states the Vat read where the figures stand on it, else the index head (ui-jobs 512).
-  const [tail, indexRead] = await Promise.all([loadMakerVaultTail(vault, grouped), indexReadAt(MAINNET_CHAIN_ID)]);
+  const [tail, indexRead, searched] = await Promise.all([
+    loadMakerVaultTail(vault, grouped),
+    indexReadAt(MAINNET_CHAIN_ID),
+    resolveSearchedName(typeof ens === "string" ? ens : null, resolveEnsAddress),
+  ]);
   const read = await timedRead(tail.summary ? (readOfHeadAnswer(tail.chain) ?? indexRead) : null, MAINNET_CHAIN_ID);
 
   return (
@@ -69,6 +79,7 @@ export default async function MakerVaultPage({ params, searchParams }: Props) {
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
+        searched={searched}
       />
     </PositionReadProvider>
   );

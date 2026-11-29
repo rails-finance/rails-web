@@ -8,14 +8,18 @@
 // icons that sat beside the address on the wallet row are these rows now; a
 // bookmarked address shows a small filled Bookmark between its label and the
 // chevron.
+// The name the reader searched (`searchedName`, ui-jobs 892) labels the
+// address where it has no reverse name, and beside the heading's trigger a
+// Searched tag says the name came from the search.
 
 import { CANVAS_HOVER, CANVAS_HOVER_ON } from "@/components/nav/chrome-hover";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Bookmark, Check, ChevronDown, Copy, Wallet } from "lucide-react";
+import { Bookmark, Check, ChevronDown, Copy, Search, Wallet } from "lucide-react";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { Facehash } from "@/components/shared/facehash";
 import { MobileSheet } from "@/components/shared/mobile-sheet";
+import { RevealTip } from "@/components/shared/reveal-tip";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useEnsName } from "@/lib/ens/use-ens-names";
@@ -38,6 +42,7 @@ export interface WalletMenuItem {
 export function WalletMenu({
   wallet,
   ensName,
+  searchedName = null,
   bookmark = true,
   heading = false,
   view = true,
@@ -45,6 +50,9 @@ export function WalletMenu({
 }: {
   wallet: string;
   ensName: string | null;
+  /** The ENS name the reader searched, checked by the page to resolve to
+   *  this wallet (lib/wallet/searched-name.ts). */
+  searchedName?: string | null;
   /** The Bookmark row; false for none. */
   bookmark?: boolean;
   /** The trigger as the page's h1 (the wallet heading, H13): the name or
@@ -62,7 +70,10 @@ export function WalletMenu({
   const ref = useRef<HTMLDivElement>(null);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const resolved = useEnsName(ensName ? null : wallet);
-  const name = ensName ?? resolved;
+  const reverse = ensName ?? resolved;
+  const name = reverse ?? searchedName;
+  // The tag names a searched name the reverse record does not.
+  const searched = searchedName && searchedName !== reverse?.toLowerCase() ? searchedName : null;
   const label = name ?? short(wallet);
   // The page the reader is on rides along, so the wallet view can link back
   // to its explorer.
@@ -216,6 +227,7 @@ export function WalletMenu({
       {heading ? (
         <>
           <h1 className={`${WALLET_HEADING_NAME} min-w-0`}>{trigger}</h1>
+          {searched && <SearchedNameTag name={searched} labelled={name === searched} />}
         </>
       ) : (
         trigger
@@ -240,5 +252,27 @@ export function WalletMenu({
           </div>
         ))}
     </div>
+  );
+}
+
+/** Beside the heading's name: the name came from the reader's search. Where
+ *  the wallet's reverse name labels the heading, the tag names the searched
+ *  one. */
+function SearchedNameTag({ name, labelled }: { name: string; labelled: boolean }) {
+  const tip = `${labelled ? "The ENS name you searched" : `You searched ${name}`}, which resolves to this address.`;
+  return (
+    <span className="flex min-w-0 shrink-[100]">
+      <RevealTip
+        tip={<span className="block w-72 whitespace-normal">{tip}</span>}
+        label={tip}
+        focusable
+        className="min-w-0 focus-ring rounded-sm"
+      >
+        <span className="flex min-w-0 items-center gap-1" data-wallet-searched-name={name}>
+          <Search className="size-3.5 shrink-0" aria-hidden />
+          <span className="max-w-[40vw] truncate sm:max-w-xs">{labelled ? "Searched" : `Searched ${name}`}</span>
+        </span>
+      </RevealTip>
+    </span>
   );
 }

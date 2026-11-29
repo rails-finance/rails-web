@@ -306,6 +306,9 @@ export interface PositionOwner {
    *  where omitted. */
   chain?: ChainId;
   ensName?: string | null;
+  /** The ENS name the reader searched, which the page checked resolves to
+   *  `wallet` (`?ens=`, lib/wallet/searched-name.ts; ui-jobs 892). */
+  searchedName?: string | null;
   /** Where a pill (a vault, or a page passing `href`) filters its listing to
    *  this wallet. Defaults to the page's session; null leaves the label
    *  unlinked. The address menu opens the wallet view and ignores it. */
@@ -366,6 +369,7 @@ export function PositionWalletHeading({
       <WalletMenu
         wallet={owner.wallet}
         ensName={owner.ensName ?? null}
+        searchedName={owner.searchedName}
         bookmark={bookmark}
         heading
         items={owner.menuItems}
