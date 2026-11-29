@@ -436,8 +436,16 @@ export const borrowHeadroomProv = (
       ilk: string;
       bound: "ratio" | "ilk" | "system";
       ratioRoom: string;
-      /** `autoline`: `line` is the DssAutoLine's maxLine. */
-      ilkLine?: { line: string; ilkDebt: string; room: string; autoline?: boolean };
+      /** `line` is the Vat's current line. `autoline`, on a DssAutoLine
+       *  ilk: its maxLine, and with the gap and ttl the line one draw can
+       *  reach (`reach`) and whether ttl has passed since the last lift.
+       *  Without them the bound is maxLine (ui-jobs 900). */
+      ilkLine?: {
+        line: string;
+        ilkDebt: string;
+        room: string;
+        autoline?: { maxLine: string; gap?: string; ttl?: string; reach?: string; liftReady?: boolean };
+      };
       system?: { line: string; debt: string; room: string };
     };
   },
@@ -478,16 +486,74 @@ export const borrowHeadroomProv = (
           }
         : {}),
     };
-  const auto = c.ilkLine?.autoline === true;
-  const lineLabel = auto ? "maxLine" : "line";
+  const auto = c.ilkLine?.autoline;
+  // With the gap read, the bound is the line one draw can reach; without it, maxLine.
+  const lifted = auto?.reach != null;
+  const lineLabel = !auto ? "line" : lifted ? "reachable line" : "maxLine";
   const which =
     c.bound === "ilk"
       ? auto
-        ? `the ${c.ilk} autoline maximum applies, maxLine less the ilk's total debt`
+        ? lifted
+          ? `the ${c.ilk} debt ceiling applies, as high as one autoline lift can raise it, less the ilk's total debt`
+          : `the ${c.ilk} autoline maximum applies, less the ilk's total debt`
         : `the ${c.ilk} debt ceiling applies, its line less the ilk's total debt`
       : c.bound === "system"
         ? "the global ceiling applies, Line less the Vat's total debt"
         : `the ${matPct} minimum applies, collateral USD ÷ mat − debt`;
+  const ilkRows: ProvInput[] = [];
+  if (c.ilkLine) {
+    if (!auto || lifted)
+      ilkRows.push({
+        label: "line",
+        value: c.ilkLine.line,
+        kind: "chain",
+        pclass: "state",
+        note: "Vat.ilks(ilk).line",
+      });
+    if (auto) {
+      ilkRows.push({
+        label: "maxLine",
+        value: auto.maxLine,
+        kind: "chain",
+        pclass: "state",
+        note: "DssAutoLine.ilks(ilk).line, the most exec can raise line to",
+      });
+      if (auto.gap != null)
+        ilkRows.push({
+          label: "gap",
+          value: auto.gap,
+          kind: "chain",
+          pclass: "state",
+          note: "DssAutoLine.ilks(ilk).gap, how far above the ilk debt exec sets line",
+        });
+      if (auto.ttl != null)
+        ilkRows.push({
+          label: "ttl",
+          value: auto.ttl,
+          kind: "chain",
+          pclass: "state",
+          note: `DssAutoLine.ilks(ilk).ttl, the wait after a lift (lastInc) before the next; ${auto.liftReady ? "passed" : "not passed"} at this block`,
+        });
+    }
+    ilkRows.push({
+      label: "ilk debt",
+      value: c.ilkLine.ilkDebt,
+      kind: "chain-derived",
+      pclass: "state",
+      note: "Art × rate (Vat.ilks)",
+    });
+    if (lifted)
+      ilkRows.push({
+        label: "reachable line",
+        value: auto.reach as string,
+        kind: "derived",
+        step: true,
+        note: auto.liftReady
+          ? "the higher of line and min(ilk debt + gap, maxLine), what one exec lifts line to"
+          : "line, since ttl has not passed and exec cannot lift it yet",
+      });
+    ilkRows.push({ label: `${lineLabel} − ilk debt`, value: c.ilkLine.room, kind: "derived", step: true });
+  }
   const terms = [
     "collateral USD ÷ mat − debt",
     ...(c.ilkLine ? [`${lineLabel} − ilk debt`] : []),
@@ -496,32 +562,14 @@ export const borrowHeadroomProv = (
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` ${c.ilk}'s line rises toward maxLine as the DssAutoLine is run.` : ""} Every input is a live chain read.`,
+    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` On ${c.ilk} anyone can run the autoline, which raises the ceiling to a set amount above the ilk's debt, at most once per waiting period and never past its maximum.` : ""} Every input is a live chain read.`,
     contract: VAT,
     via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
     formula: `min(${terms.join(", ")})`,
     inputs: [
       ...ratioRows,
       { label: "collateral USD ÷ mat − debt", value: c.ratioRoom, kind: "derived", step: true },
-      ...(c.ilkLine
-        ? ([
-            {
-              label: lineLabel,
-              value: c.ilkLine.line,
-              kind: "chain",
-              pclass: "state",
-              note: auto ? "DssAutoLine.ilks(ilk).line, the most exec can raise line to" : "Vat.ilks(ilk).line",
-            },
-            {
-              label: "ilk debt",
-              value: c.ilkLine.ilkDebt,
-              kind: "chain-derived",
-              pclass: "state",
-              note: "Art × rate (Vat.ilks)",
-            },
-            { label: `${lineLabel} − ilk debt`, value: c.ilkLine.room, kind: "derived", step: true },
-          ] satisfies ProvInput[])
-        : []),
+      ...ilkRows,
       ...(c.system
         ? ([
             { label: "Line", value: c.system.line, kind: "chain", pclass: "state", note: "Vat.Line" },

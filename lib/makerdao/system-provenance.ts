@@ -51,7 +51,7 @@ export const globalLineProv = (): Provenance => ({
   kind: "chain",
   pclass: "state",
   summary:
-    "The most DAI the whole system may owe — the Vat's global ceiling, set by governance. Unlike a per-ilk `line`, no autoline touches this one: it is a fixed number a spell must change, so measuring debt against it means something.",
+    "The most DAI the whole system may owe, the Vat's global ceiling. No autoline moves it: only a governance spell changes it.",
   contract: VAT,
   via: `${SYSTEM_VIA} · Vat.Line() @ head · rad ÷10^45`,
   verify: STATE_VERIFY,
@@ -61,7 +61,7 @@ export const globalFillProv = (debtDai: string, lineDai: string): Provenance => 
   kind: "chain-derived",
   pclass: "state",
   summary:
-    "How much of the system's global ceiling is drawn. Both operands are single Vat slots and the global Line is a governance constant, so this ratio states a real limit — which is precisely why the per-ilk table opposite shows no such figure.",
+    "How much of the global ceiling is drawn. Only a governance spell moves that ceiling, so the share says how near the system is to it. The collateral-type table opposite shows no such share, because an autoline keeps a collateral type's ceiling a set amount above its debt.",
   contract: VAT,
   via: `${SYSTEM_VIA} · derived ratio`,
   formula: "Vat.debt ÷ Vat.Line",
@@ -305,7 +305,7 @@ export const ceilingProv = (
       verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds._setLine in sky-ecosystem/stusds on GitHub" },
     };
   const summary = {
-    auto: `What still can be drawn against ${ilk}. Governance doesn't set this ceiling directly — the DssAutoLine does, lifting \`line\` to stay a fixed \`gap\` above current debt, no more than once every \`ttl\` seconds, up to a hard \`maxLine\`. So \`line\` chases debt, and debt ÷ line would mostly restate the gap: the real limit is maxLine, which is why that is the figure shown.`,
+    auto: `What still can be drawn against ${ilk}. Governance doesn't set this ceiling directly — the DssAutoLine does, lifting \`line\` to stay a fixed \`gap\` above current debt, no more than once every \`ttl\` seconds, up to a hard \`maxLine\`. So \`line\` chases debt, and debt ÷ line would mostly restate the gap: the figure shown is maxLine, the most the ceiling can reach.`,
     fixed: `What still can be drawn against ${ilk} — its \`line\`, a constant only a governance spell moves. Debt against it is a genuine measure here, unlike the autoline-managed ilks.`,
     closed: `${ilk} is closed. Its \`line\` is 0 while debt is still outstanding, which is governance winding the ilk down: nothing new can be drawn, and the vaults that exist carry on and keep accruing the fee. This is not "fully utilised" — there is no ceiling left to be under.`,
     dormant: `${ilk} is dormant — no ceiling and no debt. The Vat keeps the slot; the ilk does nothing.`,
@@ -323,18 +323,25 @@ export const ceilingProv = (
   };
 };
 
-export const availableProv = (ilk: string, lineDai: string, debtDai: string): Provenance => ({
+export const availableProv = (ilk: string, lineDai: string, debtDai: string, globalRoomDai: string): Provenance => ({
   kind: "chain-derived",
   pclass: "state",
-  summary: `What can be drawn against ${ilk} right now — its current \`line\` less its current debt, floored at zero (a ceiling cut below outstanding debt leaves nothing to draw).`,
+  summary: `What can be drawn against ${ilk} now. Its ceiling less its debt, held to what the whole Vat can still take, and never below zero.`,
   contract: VAT,
-  via: `${SYSTEM_VIA} · derived`,
+  via: `${SYSTEM_VIA} · Vat.Line() and Vat.debt() @ head · derived`,
   // Names only what the inputs carry (the receipt self-audits this): the debt
   // leg's own Art × rate derivation is stated on that input, not here.
-  formula: "max(0, line − debt)",
+  formula: "max(0, min(line − debt, Line − Vat debt))",
   inputs: [
     { label: "line", value: lineDai, kind: "chain", pclass: "state", note: "Vat.ilks(ilk).line, the ceiling now" },
     { label: "debt", value: debtDai, kind: "chain-derived", pclass: "state", note: "Art × rate" },
+    {
+      label: "Line − Vat debt",
+      value: globalRoomDai,
+      kind: "chain-derived",
+      pclass: "state",
+      note: "the Vat's room",
+    },
   ],
   verify: STATE_VERIFY,
 });

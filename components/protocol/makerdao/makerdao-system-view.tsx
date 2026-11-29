@@ -113,9 +113,9 @@ const priceUsd = (x: number) => (x > 0 ? usdPrice(x, formatUsdValue) : formatUsd
  *  a 100% mat and a 0% fee on a $5bn row are not risk settings. */
 const GROUP_META: Record<MakerIlkGroup, { label: string; blurb: string }> = {
   vault: {
-    label: "Vault types",
+    label: "Vault collateral types",
     blurb:
-      "The ilks a wallet can open a vault in: lock collateral, draw DAI, pay the fee, get liquidated if the ratio slips. These are the only rows where the liquidation ratio, the fee and the dust floor are risk settings someone chose, and they are what this explorer indexes.",
+      "The collateral types a wallet can open a vault in: lock collateral, draw DAI, pay the fee, get liquidated if the ratio slips. These are the only rows where the liquidation ratio, the fee and the dust floor are risk settings someone chose, and they are what this explorer indexes.",
   },
   psm: {
     label: "Peg stability modules",
@@ -345,7 +345,16 @@ function ilkProtocol(ilk: string): string | null {
   return null;
 }
 
-function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null }) {
+function IlkRow({
+  row,
+  globalRoomDai,
+  readBy,
+}: {
+  row: MakerIlkRow;
+  /** Vat.Line − Vat.debt, the room every ilk's Drawable is held to. */
+  globalRoomDai: number;
+  readBy?: ServerRead | null;
+}) {
   const showPrice = row.priceUsd != null && (row.group === "vault" || row.group === "rwa");
 
   // A user vault type's whole row opens its ilk page (D4, ui-jobs 893).
@@ -429,7 +438,10 @@ function IlkRow({ row, readBy }: { row: MakerIlkRow; readBy?: ServerRead | null 
           <div className="mt-0.5 text-[11px] tabular-nums text-rb-500">
             <Prov
               value={formatExact(row.availableDai)}
-              info={stampHeadRead(availableProv(row.ilk, formatExact(row.lineDai), formatExact(row.debtDai)), readBy)}
+              info={stampHeadRead(
+                availableProv(row.ilk, formatExact(row.lineDai), formatExact(row.debtDai), formatExact(globalRoomDai)),
+                readBy,
+              )}
             >
               <AmountText value={row.availableDai} format="compact" />
               {rowUnit}
@@ -552,7 +564,7 @@ function GroupSection({
         <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-rb-500">{meta.blurb}</p>
       </div>
 
-      <DataTable label={`${meta.label} ilks`} stacked tableClassName="text-sm sm:min-w-[40rem]">
+      <DataTable label={meta.label} stacked tableClassName="text-sm sm:min-w-[40rem]">
         <DataTableHead>
           <DataTableHeader label="Ilk" />
           <DataTableHeader label="Debt" />
@@ -562,7 +574,7 @@ function GroupSection({
         </DataTableHead>
         <DataTableBody>
           {rows.map((r) => (
-            <IlkRow readBy={readBy} key={r.ilk} row={r} />
+            <IlkRow readBy={readBy} key={r.ilk} row={r} globalRoomDai={data.lineDai - data.debtDai} />
           ))}
         </DataTableBody>
       </DataTable>
@@ -592,7 +604,7 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
   }
 
   const vaultIlkCount = data.ilks.filter((r) => r.userVaultType).length;
-  // The vault types are the point; the rest is the context that makes them
+  // The vault collateral types are the point; the rest is the context that makes them
   // small. Show the first group and let the reader ask for the plumbing.
   const visible = showAll ? GROUPS : (["vault"] as MakerIlkGroup[]);
 
@@ -629,7 +641,7 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
             </span>
             <span className="text-[11px] tabular-nums text-rb-500">
               <Prov
-                info={stampHeadRead(groupTotalProv("vault types", vaultIlkCount), readBy)}
+                info={stampHeadRead(groupTotalProv("vault collateral types", vaultIlkCount), readBy)}
                 value={formatExact(data.userVaultDebtDai)}
                 echo
               >
@@ -677,23 +689,23 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
             <Link href="/ethereum/makerdao" className={INLINE_LINK}>
               the vault roster
             </Link>{" "}
-            covers the {vaultIlkCount} ilks above the line and states the rest here.
+            covers the {vaultIlkCount} collateral types above the line and states the rest here.
           </p>
         </div>
       </section>
 
       <section className="mt-8">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="text-sm font-semibold text-foreground">The ilks</h2>
+          <h2 className="text-sm font-semibold text-foreground">The collateral types</h2>
           <button type="button" onClick={() => setShowAll((s) => !s)} className={`text-[11px] ${INPLACE_TEXT}`}>
-            {showAll ? "Show vault types only" : `Show all ${data.ilks.length} ilks`}
+            {showAll ? "Show vault collateral types only" : `Show all ${data.ilks.length} collateral types`}
           </button>
         </div>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
-          Every ilk on the terms governance set for it. There is no utilisation column: Maker mints DAI rather than
-          lending it out, so nothing here responds to how much is drawn, and where the DssAutoLine manages the ceiling
-          it holds <code>line</code> just above current debt, which would make <code>debt ÷ line</code> a restatement of
-          the gap.
+          Every collateral type on the terms governance set for it. There is no utilisation column: Maker mints DAI
+          rather than lending it out, so nothing here responds to how much is drawn, and where the DssAutoLine manages
+          the ceiling it holds <code>line</code> just above current debt, which would make <code>debt ÷ line</code> a
+          restatement of the gap.
         </p>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
           Ceiling: Auto means the DssAutoLine raises and lowers it as debt moves; Fixed means governance set it and only

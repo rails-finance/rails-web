@@ -28,6 +28,43 @@ export function listingSearchNote(q: string, takesId: boolean): string | null {
     : "Search takes a full address or an ENS name.";
 }
 
+/** The resolver route's rule (app/api/ens/resolve): a name under 7 characters
+ *  ("ab.eth") is no .eth registration, so it is answered without asking. */
+export const ENS_MIN_NAME_LENGTH = 7;
+
+/** The line under an empty page for an ENS search, from what the resolver
+ *  answered (ui-jobs 900): a name with no address says so; a lookup that did
+ *  not answer says that instead. Null where the name resolved, or the query
+ *  names no ENS name. */
+export function ensSearchMissNote(q: string, answer: { address: string | null; failed?: boolean }): string | null {
+  const s = parseListingSearch(q, false);
+  if (s.kind !== "ens" || answer.address) return null;
+  const name = s.name.toLowerCase();
+  return answer.failed
+    ? `${name} could not be looked up. Try again shortly.`
+    : `${name} does not resolve to an address.`;
+}
+
+/** Ask the resolver route about an ENS search, for the empty page's line: the
+ *  address, or null with `failed` where the route did not answer. A name the
+ *  route refuses for its length is answered here without a request. */
+export async function lookUpEnsSearch(
+  name: string,
+  baseUrl?: string,
+  signal?: AbortSignal,
+): Promise<{ address: string | null; failed?: boolean }> {
+  if (name.length < ENS_MIN_NAME_LENGTH) return { address: null };
+  try {
+    const res = await fetch(`${baseUrl ?? ""}/api/ens/resolve?name=${encodeURIComponent(name)}`, { signal });
+    if (res.status === 400) return { address: null };
+    if (!res.ok) return { address: null, failed: true };
+    const body = (await res.json()) as { address: string | null; failed?: boolean };
+    return { address: body.address ?? null, failed: body.failed === true };
+  } catch {
+    return { address: null, failed: true };
+  }
+}
+
 /** Forward-resolve an ENS name through this deployment's own resolver route.
  *  Best-effort: an unreachable resolver reads as "no address", which the caller
  *  turns into an empty page. */
