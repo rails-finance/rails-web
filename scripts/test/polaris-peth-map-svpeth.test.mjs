@@ -1,0 +1,500 @@
+// lib/polaris/peth-map-fill.ts and peth-map-explanation.ts over svpETH share
+// lines (token "svpeth"), as rails-server wt/881-svpeth 47f6d4f5 sends them on
+// shape 2: shares minted on a stake (svpeth_shares_in) or burned
+// (svpeth_shares_out) at the svpETH vault, pETH staked with shares minted
+// (svpeth_stake), a zap delivering svpETH (zap_in) and one paying it (zap_out)
+// at the zap. The rows are synthetic, built from map-c513's stake and vpETH
+// zap rows the way the server's tests build theirs. Checks the arrows on the
+// per-row path and the moves path, their parity, and the drawer's words.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const { buildPethMapFill, legsToFlows, pethMapFillRow, rowLegs } = await import("../../lib/polaris/peth-map-fill.ts");
+const { pethMapExplanation } = await import("../../lib/polaris/peth-map-explanation.ts");
+const { PM, pmEdge } = await import("../../lib/polaris/peth-map-layout.ts");
+const { MAP_HOLDER, mapExact, mapPartText } = await import("../../lib/shared/protocol-map/types.ts");
+
+const fx = (name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url), "utf8"));
+
+const T = (symbol, address) => ({ symbol, address });
+const CTX = {
+  chain: "sepolia",
+  peth: T("pETH", "0x07ea2ff889e6228cded329a09f66e370f12c705e"),
+  fpeth: T("fpETH", "0x94220c1c340336527c719bcf06067ca7769ac185"),
+  vpeth: T("vpETH", "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e"),
+  svpeth: T("svpETH", "0x7b118bd63bbe9023a2a509cecd48bc283d150539"),
+  weth: T("WETH", "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89"),
+  others: {
+    "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6": T("USDp", "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6"),
+  },
+  marketSymbol: { usdp: "USDp", goldp: "GOLDp" },
+  venueLabel: { venue_curve_tripool: "Curve pool" },
+  timelineHref: (id) => `/sepolia/polaris/peth/x?map=${encodeURIComponent(id)}`,
+  receipts: {
+    held: (what) => ({ kind: "chain", summary: `held ${what}` }),
+    cdpTotal: () => ({ kind: "chain-derived", summary: "cdpTotal" }),
+    cdp: (market, id) => ({ kind: "chain", summary: `cdp ${market} ${id}` }),
+    spTotal: () => ({ kind: "chain-derived", summary: "spTotal" }),
+    sp: (market, id) => ({ kind: "chain", summary: `sp ${market} ${id}` }),
+    loanTotal: () => ({ kind: "chain-derived", summary: "loanTotal" }),
+    loan: (id) => ({ kind: "chain-derived", summary: `loan ${id}` }),
+    lpTotal: () => ({ kind: "chain-derived", summary: "lpTotal" }),
+    lp: (venue) => ({ kind: "chain-derived", summary: `lp ${venue}` }),
+  },
+};
+const XC = {
+  eventHref: (id, later) => (later ? `/x/event/${id}` : `/x?at=${id}`),
+  edgesHref: (ids) => `/x?map=${ids.join(",")}`,
+  marketOrder: ["USDp", "GOLDp"],
+};
+
+const E = (n) => `${n}000000000000000000`;
+const ZERO = "0x0000000000000000000000000000000000000000";
+const ZAP = "0xd09416d328dfaa07a422a1df233d1d968b80fbf8";
+const VAULT = CTX.svpeth.address;
+
+const base = fx("map-c513.shape2-synthetic");
+const stakeRow = base.rows.find((r) => r.tx_hash.startsWith("0xa4b9e976"));
+const zapRow = base.rows.find((r) => r.tx_hash.startsWith("0x27f53feb"));
+
+const line = (over) => ({
+  counterparty_code_size: null,
+  log_index: 1,
+  ...over,
+});
+const at = (n) => ({
+  tx_hash: `0x${n.toString(16).padStart(64, "0")}`,
+  block_number: String(12_000_000 + n),
+  block_timestamp: String(1_787_100_000 + n * 600),
+});
+const vault = { kind: "svpeth", address: VAULT };
+const zap = { kind: "zap", address: ZAP };
+const sharesIn = (raw) =>
+  line({
+    rule: "svpeth_shares_in",
+    effect: "change_of_place",
+    token: "svpeth",
+    direction: "in",
+    amount_raw: raw,
+    counterparty: ZERO,
+    counterparty_role: "zero",
+    place_index: 0,
+  });
+
+/** A stake: `paid` ("vpeth" or "peth") to the vault, shares minted back. */
+const stake = (n, paid, raw, shares) => ({
+  ...stakeRow,
+  ...at(n),
+  kind: "svpeth_stake",
+  effect: "change_of_place",
+  lines: [
+    line({
+      rule: "svpeth_stake",
+      effect: "change_of_place",
+      token: paid,
+      direction: "out",
+      amount_raw: raw,
+      counterparty: VAULT,
+      counterparty_role: "svp_token",
+      place_index: 0,
+    }),
+    sharesIn(shares),
+  ],
+  place: vault,
+  places: [vault],
+});
+/** Shares burned with no zap. */
+const burn = (n, raw) => ({
+  ...stakeRow,
+  ...at(n),
+  kind: "svpeth_shares_out",
+  effect: "change_of_place",
+  lines: [
+    line({
+      rule: "svpeth_shares_out",
+      effect: "change_of_place",
+      token: "svpeth",
+      direction: "out",
+      amount_raw: raw,
+      counterparty: ZERO,
+      counterparty_role: "zero",
+      place_index: 0,
+    }),
+  ],
+  place: vault,
+  places: [vault],
+});
+const ethLeg = (dir, raw, counts) =>
+  line({
+    rule: dir === "out" ? "zap_in" : "zap_out",
+    effect: "eth_leg",
+    token: CTX.weth.address,
+    direction: dir,
+    amount_raw: raw,
+    counterparty: ZAP,
+    counterparty_role: "zap_router",
+    log_index: null,
+    source: "multiswap",
+    place_index: 0,
+    ...(counts === undefined ? {} : { counts_eth: counts }),
+  });
+/** A zap from ETH into svpETH: the shares sent on by the router (or minted,
+ *  from zero), the ETH leg the server marks uncounted, no ETH figure. */
+const zapIn = (n, shares, paid, { minted = false, counts = false } = {}) => ({
+  ...zapRow,
+  ...at(n),
+  kind: "zap_in",
+  effect: "acquisition",
+  eth_in_raw: "0",
+  eth_out_raw: "0",
+  curve_fee_raw: "0",
+  lines: [
+    line({
+      rule: "zap_in",
+      effect: "acquisition",
+      token: "svpeth",
+      direction: "in",
+      amount_raw: shares,
+      counterparty: minted ? ZERO : ZAP,
+      counterparty_role: minted ? "zero" : "zap_router",
+      place_index: 0,
+    }),
+    ethLeg("out", paid, counts),
+  ],
+  zap: { token_in: CTX.weth.address, token_out: VAULT, amount_in: paid, amount_out: shares },
+  place: zap,
+  places: [zap],
+});
+/** A zap from pETH into svpETH: the pETH sold, the svpETH bought. */
+const zapFromPeth = (n, peth, shares) => ({
+  ...zapIn(n, shares, "0"),
+  lines: [
+    line({
+      rule: "zap_out",
+      effect: "sale",
+      token: "peth",
+      direction: "out",
+      amount_raw: peth,
+      counterparty: ZAP,
+      counterparty_role: "zap_router",
+      place_index: 0,
+    }),
+    line({
+      rule: "zap_in",
+      effect: "acquisition",
+      token: "svpeth",
+      direction: "in",
+      amount_raw: shares,
+      counterparty: ZAP,
+      counterparty_role: "zap_router",
+      place_index: 0,
+    }),
+  ],
+  zap: { token_in: CTX.peth.address, token_out: VAULT, amount_in: peth, amount_out: shares },
+});
+/** A zap paying svpETH for ETH: the shares to the zap, its ETH leg uncounted. */
+const zapOut = (n, shares, got) => ({
+  ...zapIn(n, "0", "0"),
+  kind: "zap_out",
+  effect: "sale",
+  lines: [
+    line({
+      rule: "zap_out",
+      effect: "sale",
+      token: "svpeth",
+      direction: "out",
+      amount_raw: shares,
+      counterparty: ZAP,
+      counterparty_role: "zap_router",
+      place_index: 0,
+    }),
+    ethLeg("in", got, false),
+  ],
+  zap: { token_in: VAULT, token_out: CTX.weth.address, amount_in: shares, amount_out: got },
+});
+
+/** Every svpETH case, newest first as the route sends rows. */
+const svpRows = () => [
+  zapOut(7, E(2), E(1)),
+  zapFromPeth(6, E(4), E(3)),
+  zapIn(5, E(9), E(1), { minted: true }),
+  zapIn(4, E(8), E(1)),
+  burn(3, E(5)),
+  stake(2, "peth", E(6), E(6)),
+  stake(1, "vpeth", E(20), E(19)),
+];
+const answer = (rows) => ({ ...base, rows, total_rows: rows.length, place_counts: undefined, moves: undefined });
+
+const edgeSums = (f) =>
+  Object.fromEntries(
+    Object.entries(f.edges).map(([id, e]) => [id, Object.fromEntries(e.amounts.map((a) => [a.asset, a.raw]))]),
+  );
+const flowsOf = (r) => legsToFlows(rowLegs(r, CTX).legs, CTX).map((f) => [f.edgeId, f.token?.symbol, String(f.raw)]);
+
+const into = (n) => pmEdge(MAP_HOLDER, n);
+const back = (n) => pmEdge(n, MAP_HOLDER);
+
+test("a stake draws what was paid into the svpETH vault and the shares back, in vpETH or pETH", () => {
+  assert.deepEqual(flowsOf(stake(1, "vpeth", E(20), E(19))), [
+    [into(PM.svpeth), "vpETH", E(20)],
+    [back(PM.svpeth), "svpETH", E(19)],
+  ]);
+  assert.deepEqual(flowsOf(stake(2, "peth", E(6), E(6))), [
+    [into(PM.svpeth), "pETH", E(6)],
+    [back(PM.svpeth), "svpETH", E(6)],
+  ]);
+  // Shares burned: svpETH into the vault.
+  assert.deepEqual(flowsOf(burn(3, E(5))), [[into(PM.svpeth), "svpETH", E(5)]]);
+  // The per-row path the timeline highlight reads.
+  assert.deepEqual(pethMapFillRow(stake(1, "vpeth", E(20), E(19)), CTX, 2).assets, {
+    [into(PM.svpeth)]: ["vpETH"],
+    [back(PM.svpeth)]: ["svpETH"],
+  });
+});
+
+test("a zap into svpETH from ETH: svpETH on the router's arrow back, and its uncounted ETH leg on no arrow", () => {
+  for (const minted of [false, true]) {
+    const r = zapIn(4, E(8), E(1), { minted });
+    const legs = rowLegs(r, CTX).legs.filter((l) => l.raw > 0n);
+    assert.deepEqual(
+      legs.map((l) => [l.kind, l.dir, l.token, l.measure, l.counts_eth]),
+      [
+        ["zap", "in", "svpeth", "line", undefined],
+        ["zap", "out", CTX.weth.address, "eth_leg", false],
+      ],
+      `minted ${minted}`,
+    );
+    assert.deepEqual(flowsOf(r), [[back(PM.zap), "svpETH", E(8)]], `minted ${minted}`);
+  }
+  // A server that marks no leg: the primary line is svpETH, so the leg counts on no arrow either.
+  const unmarked = zapIn(4, E(8), E(1), { counts: undefined });
+  assert.deepEqual(flowsOf(unmarked), [[back(PM.zap), "svpETH", E(8)]]);
+  // The ETH arrows of a fill with the zap: none, so nothing is counted twice.
+  const f = buildPethMapFill(answer([zapIn(4, E(8), E(1))]), CTX);
+  assert.equal(f.edges[pmEdge(PM.eth, PM.zap)], undefined);
+  assert.equal(f.edges[pmEdge(PM.zap, PM.eth)], undefined);
+});
+
+test("a zap from pETH into svpETH, and a zap paying svpETH", () => {
+  assert.deepEqual(flowsOf(zapFromPeth(6, E(4), E(3))), [
+    [into(PM.zap), "pETH", E(4)],
+    [back(PM.zap), "svpETH", E(3)],
+  ]);
+  assert.deepEqual(flowsOf(zapOut(7, E(2), E(1))), [[into(PM.zap), "svpETH", E(2)]]);
+});
+
+test("every svpETH case: the fill's arrows and boxes", () => {
+  const f = buildPethMapFill(answer(svpRows()), CTX);
+  const s = edgeSums(f);
+  assert.deepEqual(s[into(PM.svpeth)], { vpETH: E(20), pETH: E(6), svpETH: E(5) });
+  assert.deepEqual(s[back(PM.svpeth)], { svpETH: "25000000000000000000" });
+  assert.deepEqual(s[back(PM.zap)], { svpETH: "20000000000000000000" });
+  assert.deepEqual(s[into(PM.zap)], { pETH: E(4), svpETH: E(2) });
+  assert.equal(s[pmEdge(PM.eth, PM.zap)], undefined);
+  assert.equal(s[pmEdge(PM.zap, PM.eth)], undefined);
+  assert.equal(f.nodes[PM.svpeth].rowCount, 3);
+  assert.equal(f.nodes[PM.zap].rowCount, 4);
+});
+
+// The server's grouping (services/move-groups.ts), as the moves tests copy it:
+// legs of one key summed within a row, sums of zero or less dropped, rows of
+// one signature in one group.
+const legKey = (f) =>
+  JSON.stringify(
+    Object.keys(f)
+      .filter((k) => f[k] !== undefined)
+      .sort()
+      .map((k) => [k, f[k]]),
+  );
+function groupRows(rows) {
+  const groups = new Map();
+  for (const r of rows) {
+    const { kinds, transfer, legs } = rowLegs(r, CTX);
+    const own = new Map();
+    for (const { raw, ...fields } of legs) {
+      const k = legKey(fields);
+      const hit = own.get(k);
+      if (hit) hit.sum += raw;
+      else own.set(k, { fields, sum: raw });
+    }
+    for (const [k, v] of own) if (v.sum <= 0n) own.delete(k);
+    const ks = [...new Set(kinds)].sort();
+    const keys = [...own.keys()].sort();
+    const sig = JSON.stringify([ks, transfer, keys]);
+    const end = { tx_hash: r.tx_hash, block_number: r.block_number, block_timestamp: r.block_timestamp };
+    const hit = groups.get(sig);
+    if (!hit) {
+      groups.set(sig, {
+        g: { kinds: ks, transfer, rows: 1, first: end, last: end },
+        legs: new Map(keys.map((k) => [k, { ...own.get(k) }])),
+      });
+      continue;
+    }
+    hit.g.rows++;
+    hit.g.last = end;
+    for (const k of keys) hit.legs.get(k).sum += own.get(k).sum;
+  }
+  return [...groups.values()].map(({ g, legs }) => ({
+    ...g,
+    legs: [...legs.values()].map(({ fields, sum }) => ({ ...fields, raw: sum.toString() })),
+  }));
+}
+const figures = (f) => ({
+  edges: Object.fromEntries(
+    Object.entries(f.edges).map(([id, e]) => [
+      id,
+      {
+        amounts: e.amounts.map((a) => `${a.raw} ${a.asset}`).sort(),
+        rowCount: e.rowCount,
+        first: e.first ? [e.first.at, e.first.id] : null,
+        last: e.last ? [e.last.at, e.last.id] : null,
+      },
+    ]),
+  ),
+  nodes: Object.fromEntries(Object.entries(f.nodes).map(([id, n]) => [id, n.rowCount ?? null])),
+});
+
+test("moves: the svpETH cases from the server's groups and the newest N rows equal the fill from every row", () => {
+  // With the fixture's rows too, so the shares sit beside the other arrows.
+  const rows = [...svpRows(), ...base.rows];
+  const d = answer(rows);
+  const moves = { block: d.ledger.scanned_to_block, groups: groupRows([...rows].reverse()) };
+  assert.equal(
+    moves.groups.reduce((s, g) => s + g.rows, 0),
+    rows.length,
+  );
+  // The shares arrive as legs in token "svpeth", measure "line".
+  const svp = moves.groups.flatMap((g) => g.legs).filter((l) => l.token === "svpeth");
+  assert.ok(svp.length >= 4 && svp.every((l) => l.measure === "line"));
+  const full = buildPethMapFill(d, CTX);
+  for (let n = 1; n <= rows.length; n++) {
+    const part = buildPethMapFill({ ...d, rows: rows.slice(0, n), moves }, CTX);
+    assert.equal(part.totals, "ledger");
+    assert.deepEqual(figures(part), figures(full), `the newest ${n}`);
+    assert.deepEqual(part.rows, full.rows.slice(0, n), `${n}: rows`);
+  }
+  assert.deepEqual(edgeSums(full)[back(PM.svpeth)], { svpETH: "25000000000000000000" });
+});
+
+const text = (parts) => parts.map((p) => mapPartText(p, (a) => mapExact(a))).join("");
+const story = (f) =>
+  pethMapExplanation(f, XC)
+    .tabs.find((t) => t.key === "explanation")
+    .groups.filter((g) => !g.id.startsWith("now"))
+    .flatMap((g) => g.bullets.map((b) => text(b.parts)));
+
+test("the drawer tells the shares apart from what was staked, and names a zap into svpETH", () => {
+  const one = story(buildPethMapFill(answer([stake(1, "vpeth", E(20), E(19))]), CTX));
+  assert.ok(
+    one.some((b) => /it staked 20 vpETH in the svpETH vault\.$/.test(b)),
+    one.join(" | "),
+  );
+  assert.ok(
+    one.some((b) => /it received 19 svpETH from the svpETH vault\.$/.test(b)),
+    one.join(" | "),
+  );
+  assert.ok(!one.some((b) => /took .*svpETH|staked .*svpETH in/.test(b)), one.join(" | "));
+
+  const all = story(buildPethMapFill(answer(svpRows()), CTX));
+  const j = all.join(" | ");
+  assert.ok(
+    all.some((b) => /it staked 6 pETH with vpETH in the svpETH vault and returned 5 svpETH to it\.$/.test(b)),
+    j,
+  );
+  assert.ok(
+    all.some((b) => /it received 25 svpETH from the svpETH vault\.$/.test(b)),
+    j,
+  );
+  assert.ok(
+    all.some((b) => /it bought svpETH through the zap router\.$/.test(b)),
+    j,
+  );
+  assert.ok(
+    all.some((b) => /it sold 4 pETH with svpETH through the zap router\.$/.test(b)),
+    j,
+  );
+
+  // Burns alone: returned, not staked.
+  const burnt = story(buildPethMapFill(answer([burn(3, E(5))]), CTX));
+  assert.ok(
+    burnt.some((b) => /it returned 5 svpETH to the svpETH vault\.$/.test(b)),
+    burnt.join(" | "),
+  );
+  // A partial read, whose arrows carry no amounts, names the tokens from its rows.
+  const d = answer([burn(3, E(5)), stake(1, "vpeth", E(20), E(19))]);
+  const p = story(buildPethMapFill({ ...d, total_rows: 500 }, CTX));
+  assert.ok(
+    p.some((b) => /it staked tokens in the svpETH vault and returned svpETH to it\.$/.test(b)),
+    p.join(" | "),
+  );
+  assert.ok(
+    p.some((b) => /it received svpETH from the svpETH vault\.$/.test(b)),
+    p.join(" | "),
+  );
+});
+
+test("an svpETH line named by the svp_token address draws as the key does", () => {
+  // The address of svpETH in the Sepolia deployment (lib/polaris/asset-catalog.ts).
+  assert.equal(CTX.svpeth.address, "0x7b118bd63bbe9023a2a509cecd48bc283d150539");
+  const byAddress = (r) => ({ ...r, lines: r.lines.map((l) => (l.token === "svpeth" ? { ...l, token: VAULT } : l)) });
+  for (const r of [stake(1, "vpeth", E(20), E(19)), burn(3, E(5)), zapIn(4, E(8), E(1)), zapOut(7, E(2), E(1))])
+    assert.deepEqual(flowsOf(byAddress(r)), flowsOf(r), r.kind);
+  // Upper case too, as a checksummed address would arrive.
+  const upper = {
+    ...burn(3, E(5)),
+    lines: burn(3, E(5)).lines.map((l) => ({ ...l, token: VAULT.toUpperCase().replace("0X", "0x") })),
+  };
+  assert.deepEqual(flowsOf(upper), [[into(PM.svpeth), "svpETH", E(5)]]);
+});
+
+test("svpETH to and from Morpho Blue, not decoded, draws on the Morpho arrows as vpETH does", () => {
+  const morphoAt = "0x00000000000000000000000000000000000b1e00";
+  const morpho = (n, token, dir, raw) => ({
+    ...stakeRow,
+    ...at(n),
+    kind: "morpho_vpeth_not_decoded",
+    effect: "not_decoded",
+    lines: [
+      line({
+        rule: "morpho_vpeth_not_decoded",
+        effect: "not_decoded",
+        token,
+        direction: dir,
+        amount_raw: raw,
+        counterparty: morphoAt,
+        counterparty_role: "morpho_blue",
+        place_index: 0,
+      }),
+    ],
+    place: { kind: "morpho", address: morphoAt },
+    places: [{ kind: "morpho", address: morphoAt }],
+  });
+  for (const dir of ["out", "in"]) {
+    const edge = dir === "out" ? into(PM.morpho) : back(PM.morpho);
+    assert.deepEqual(flowsOf(morpho(8, "vpeth", dir, E(3))), [[edge, "vpETH", E(3)]], `vpETH ${dir}`);
+    assert.deepEqual(flowsOf(morpho(8, "svpeth", dir, E(3))), [[edge, "svpETH", E(3)]], `svpETH ${dir}`);
+  }
+  const rows = [morpho(9, "svpeth", "in", E(1)), morpho(8, "svpeth", "out", E(3)), morpho(7, "vpeth", "out", E(2))];
+  const f = buildPethMapFill(answer(rows), CTX);
+  assert.deepEqual(edgeSums(f)[into(PM.morpho)], { svpETH: E(3), vpETH: E(2) });
+  assert.deepEqual(edgeSums(f)[back(PM.morpho)], { svpETH: E(1) });
+  // And from the server's groups.
+  const moves = { block: base.ledger.scanned_to_block, groups: groupRows([...rows].reverse()) };
+  assert.deepEqual(figures(buildPethMapFill({ ...answer(rows), rows: rows.slice(0, 1), moves }, CTX)), figures(f));
+});

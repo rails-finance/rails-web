@@ -22,12 +22,13 @@
 // line goes.
 //
 // Every figure is a fill amount with the receipt the map shows it with. A zap
-// to vpETH carries no ETH figure (ui-jobs 865), so its bullet names the token
-// and no amount. Zaps between ETH and USDp, GOLDp or POLAR get no step:
-// shape 2 has no row for them, and on the older shape their box is gone
-// (ui-jobs 881). A time links to its event on
-// the timeline (`?at=`), or to the event's page where its row was read after
-// the page's first read and the timeline may not hold it.
+// to vpETH or svpETH carries no ETH figure (ui-jobs 865), so its bullet names
+// the token and no amount. The svpETH vault's arrows tell its shares (svpETH)
+// apart from what was staked or unstaked. Zaps between ETH and USDp, GOLDp or
+// POLAR get no step: shape 2 has no row for them, and on the older shape
+// their box is gone (ui-jobs 881). A time links to its event on the timeline
+// (`?at=`), or to the event's page where its row was read after the page's
+// first read and the timeline may not hold it.
 
 import { formatDate } from "../date";
 import type {
@@ -270,15 +271,19 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[zapEth]) step([zapEth], [", it received ", ...amountParts(E[zapEth], "ETH"), " from the zap router."]);
     if (E[holderZap]) step([holderZap], [", it sold ", ...amountParts(E[holderZap]), " through the zap router."]);
 
-    // Zaps to vpETH: named, with no ETH figure. Their rows are the ones whose
-    // vpETH came back on the router's arrow with no ETH or token going in,
-    // read from each row's assets so a partial read, whose arrows carry no
-    // amounts, tells them too.
+    // Zaps to vpETH or svpETH: named, with no ETH figure. Their rows are the
+    // ones whose vpETH or svpETH came back on the router's arrow with no ETH
+    // or token going in, read from each row's assets so a partial read, whose
+    // arrows carry no amounts, tells them too.
     // Not reachable today: a row zapping ETH into vpETH and pETH has the ETH arrow, so its vpETH drops out here.
     // Under server totals, read from the server's groups of rows, which
     // cover the whole history.
+    const unvalued = ["vpETH", "svpETH"];
     const zapsToVp = (r: { edgeIds: string[]; assets?: Record<string, string[]> }) =>
-      r.assets?.[zapHolder]?.includes("vpETH") === true && !r.edgeIds.some((id) => id === ethZap || id === holderZap);
+      unvalued.some((t) => r.assets?.[zapHolder]?.includes(t) === true) &&
+      !r.edgeIds.some((id) => id === ethZap || id === holderZap);
+    const vpRows: { edgeIds: string[]; assets?: Record<string, string[]> }[] =
+      fill.totals === "ledger" ? (fill.groups ?? []).filter(zapsToVp) : fill.rows.filter(zapsToVp);
     const vpEnds: MapEdgeEnd[] =
       fill.totals === "ledger"
         ? (fill.groups ?? []).filter(zapsToVp).flatMap((g) => [g.first, g.last].filter((x) => x != null))
@@ -287,8 +292,8 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
             .flatMap((r) =>
               r.at == null ? [] : [{ at: r.at, id: r.id, ...(r.later ? { later: true as const } : {}) }],
             );
-    const vpAny = fill.totals === "ledger" ? (fill.groups ?? []).some(zapsToVp) : fill.rows.some(zapsToVp);
-    if (vpAny) {
+    const vpTokens = unvalued.filter((t) => vpRows.some((r) => r.assets?.[zapHolder]?.includes(t) === true));
+    if (vpTokens.length > 0) {
       let first: MapEdgeEnd | undefined;
       let last: MapEdgeEnd | undefined;
       for (const end of vpEnds) {
@@ -297,7 +302,7 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
       }
       step(
         [zapHolder],
-        [", it bought ", { list: ["vpETH"] }, " through the zap router."],
+        [", it bought ", { list: vpTokens }, " through the zap router."],
         [],
         first && last ? { first, last } : null,
       );
@@ -318,23 +323,66 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[outsideIn]) step([outsideIn], [", it received ", ...amountParts(E[outsideIn]), " from other addresses."]);
     if (E[outsideOut]) step([outsideOut], [", it sent ", ...amountParts(E[outsideOut]), " to other addresses."]);
 
+    // The svpETH vault's arrows carry its shares beside what was staked or
+    // unstaked: an arrow's svpETH is told apart from its other tokens. Where
+    // the arrow states no amount (a partial read), its rows' assets say which.
+    const svpParts = (
+      id: string,
+      rest: (x: MapTextPart[]) => MapTextPart[],
+      share: (x: MapTextPart[]) => MapTextPart[],
+    ): MapTextPart[] => {
+      const e = E[id];
+      const isShare = (asset: string) => asset === "svpETH";
+      const shares = e.amounts.filter((a) => isShare(a.asset));
+      const others = e.amounts.filter((a) => !isShare(a.asset));
+      const named = new Set(fill.rows.flatMap((r) => r.assets?.[id] ?? []));
+      const hasShares = e.amounts.length > 0 ? shares.length > 0 : named.has("svpETH");
+      const hasOthers = e.amounts.length > 0 ? others.length > 0 : !hasShares || [...named].some((x) => !isShare(x));
+      const r = rest(others.length > 0 ? figureWith(others, e.receipt) : ["tokens"]);
+      const sh = share(shares.length > 0 ? figureWith(shares, e.receipt) : ["svpETH"]);
+      if (hasOthers && hasShares) return [", it ", ...r, " and ", ...sh.slice(0, -1), "it."];
+      return [", it ", ...(hasShares ? sh : r), "."];
+    };
+    const svpInto = pmEdge(MAP_HOLDER, PM.svpeth);
+    const svpBack = pmEdge(PM.svpeth, MAP_HOLDER);
+
     // Into and out of each mechanism.
     for (const m of MECHANISMS) {
       const into = pmEdge(MAP_HOLDER, m);
       const back = pmEdge(m, MAP_HOLDER);
       const name = placeName[m];
+      if (m === PM.svpeth) {
+        const vault = placeName[PM.svpeth];
+        if (E[svpInto])
+          step(
+            [svpInto],
+            svpParts(
+              svpInto,
+              (x) => ["staked ", ...x, " in ", vault],
+              (x) => ["returned ", ...x, " to ", vault],
+            ),
+          );
+        if (E[svpBack])
+          step(
+            [svpBack],
+            svpParts(
+              svpBack,
+              (x) => ["took ", ...x, " out of ", vault],
+              (x) => ["received ", ...x, " from ", vault],
+            ),
+          );
+        continue;
+      }
       if (E[into]) {
         const amt = amountParts(E[into]);
         const tail: MapTextPart[] =
           m === PM.sp
             ? [", it deposited ", ...amt, " into ", name, "."]
-            : m === PM.svpeth
-              ? [", it staked ", ...amt, " in ", name, "."]
-              : m === PM.loan
-                ? [", it put ", ...amt, " into ", name, " as collateral."]
-                : m === PM.morpho
-                  ? [", it moved ", ...amt, " into ", name, "."]
-                  : [", it put ", ...amt, " into ", name, "."];
+            : m === PM.loan
+              ? [", it put ", ...amt, " into ", name, " as collateral."]
+              : m === PM.morpho
+                ? [", it moved ", ...amt, " into ", name, "."]
+                : [", it put ", ...amt, " into ", name, "."];
         step([into], tail);
       }
       if (E[back]) step([back], [", it took ", ...amountParts(E[back]), " out of ", name, "."]);
