@@ -64,6 +64,13 @@ export type ValueHeldPlace = {
   href: string | null;
 };
 
+/** The `data-figures-explorer` hook on an explorer's link on /about/figures:
+ *  chain, name and, for a vault surface, the surface, so an explorer's markets
+ *  and vaults links carry distinct values ("1:Aave V3", "1:Aave V3:vaults"). */
+export function figuresExplorerHook(place: Pick<ValueHeldPlace, "chainId" | "surface">, label: string): string {
+  return `${place.chainId}:${label}${place.surface ? `:${place.surface}` : ""}`;
+}
+
 export type ValueHeldRow = ValueHeldPlace & {
   key: string;
   label: string;

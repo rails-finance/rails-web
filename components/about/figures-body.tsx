@@ -3,7 +3,7 @@ import Link from "next/link";
 import { HistoryTag } from "@/components/shared/history-tag";
 import { formatFlowUsd } from "@/lib/shared/flows-timeline";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import type { ValueHeld, ValueHeldPlace } from "@/lib/home/value-held";
+import { figuresExplorerHook, type ValueHeld, type ValueHeldPlace } from "@/lib/home/value-held";
 import type { ChainId } from "@/lib/shared/chains";
 import {
   DataTable,
@@ -99,7 +99,7 @@ function PlaceCells({ place, label, tagged }: { place: ValueHeldPlace; label: st
           <DataTableLeadMark protocol={place.protocol} chain={place.chainId as ChainId} />
           <span>
             {place.href ? (
-              <Link href={place.href} className={INLINE_LINK} data-figures-explorer={`${place.chainId}:${label}`}>
+              <Link href={place.href} className={INLINE_LINK} data-figures-explorer={figuresExplorerHook(place, label)}>
                 {label}
               </Link>
             ) : (
