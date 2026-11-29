@@ -11,6 +11,7 @@
 import type { LiquityV1PositionSummary } from "@/lib/sources/api/liquity-v1-positions";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import { readListQuery } from "@/lib/shared/list-filter";
+import { parseListingSearch } from "@/lib/shared/listing-search";
 import { fetchLiquityV1Page, countLiquityV1 } from "@/lib/liquity-v1/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { HolderStrip } from "@/components/shared/holder-strip";
@@ -53,11 +54,12 @@ export function LiquityV1Listing({ initialItems, initialTotal, initialKey, initi
   const stakes = reads[LIQUITY_V1_STAKES.id];
 
   // The strip states the wallet, so it mounts only where the page is the
-  // wallet's whole set of Troves: the search names an address and no pill
-  // narrows the rows. It waits for the deposit's and the stake's reads; a
-  // failed one leaves its kind unsaid.
+  // wallet's whole set of Troves: the search names an address, or an ENS name
+  // resolved to one (`wallet`), and no pill narrows the rows. It waits for the
+  // deposit's and the stake's reads; a failed one leaves its kind unsaid.
   const holderStrip = (items: LiquityV1PositionSummary[], total: number, f: LiquityV1ListFilters) =>
-    ADDRESS.test(f.q.trim()) &&
+    wallet != null &&
+    (ADDRESS.test(f.q.trim()) || parseListingSearch(f.q, false).kind === "ens") &&
     statusChoice(f) === "all" &&
     !f.liquidations.length &&
     !f.redemptions.length &&
@@ -71,7 +73,7 @@ export function LiquityV1Listing({ initialItems, initialTotal, initialKey, initi
           { rows: items, total },
           deposits === "failed" ? undefined : (deposits as HolderKindPage<LiquityV1DepositRow>),
           LIQUITY_V1_ITEMS_PER_PAGE,
-          f.q.trim(),
+          wallet,
           stakes === "failed" ? undefined : (stakes as HolderKindPage<LiquityV1StakeRow>),
         )}
       />

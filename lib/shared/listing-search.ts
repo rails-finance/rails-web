@@ -52,11 +52,13 @@ const resolvedByListing = new Set<string>();
 /** The empty page's lookup for an ENS search (ui-jobs 900): asked `delayMs`
  *  after the name stops changing, the one in flight cancelled when it
  *  changes, and each answered name kept for the controller's life. `done`
- *  hears nothing from a cancelled lookup. */
+ *  hears the line and the resolver's answer, and nothing from a cancelled
+ *  lookup. A lookup that did not answer is not kept, so the next ask asks
+ *  again. */
 export function ensMissLookup(opts?: { delayMs?: number; look?: typeof lookUpEnsSearch }) {
   const delayMs = opts?.delayMs ?? 400;
   const look = opts?.look ?? lookUpEnsSearch;
-  const memo = new Map<string, string | null>();
+  const memo = new Map<string, { note: string | null; answer: EnsAnswer }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let ctrl: AbortController | undefined;
   const cancel = () => {
@@ -65,9 +67,10 @@ export function ensMissLookup(opts?: { delayMs?: number; look?: typeof lookUpEns
     ctrl?.abort();
     ctrl = undefined;
   };
-  const ask = (name: string, done: (note: string | null) => void) => {
+  const ask = (name: string, done: (note: string | null, answer: EnsAnswer) => void) => {
     cancel();
-    if (memo.has(name)) return done(memo.get(name) ?? null);
+    const hit = memo.get(name);
+    if (hit) return done(hit.note, hit.answer);
     timer = setTimeout(() => {
       timer = undefined;
       const c = new AbortController();
@@ -75,22 +78,25 @@ export function ensMissLookup(opts?: { delayMs?: number; look?: typeof lookUpEns
       void look(name, undefined, c.signal).then((a) => {
         if (c.signal.aborted) return;
         const note = a.failed && resolvedByListing.has(name) ? null : ensSearchMissNote(name, a);
-        if (!a.failed) memo.set(name, note);
-        done(note);
+        if (!a.failed) memo.set(name, { note, answer: a });
+        done(note, a);
       });
     }, delayMs);
   };
   return { ask, cancel };
 }
 
+/** What the resolver route answered for a name: its address, or null with
+ *  `failed` where the route did not answer. */
+export interface EnsAnswer {
+  address: string | null;
+  failed?: boolean;
+}
+
 /** Ask the resolver route about an ENS search, for the empty page's line: the
  *  address, or null with `failed` where the route did not answer. A name the
  *  route refuses for its length is answered here without a request. */
-export async function lookUpEnsSearch(
-  name: string,
-  baseUrl?: string,
-  signal?: AbortSignal,
-): Promise<{ address: string | null; failed?: boolean }> {
+export async function lookUpEnsSearch(name: string, baseUrl?: string, signal?: AbortSignal): Promise<EnsAnswer> {
   if (name.length < ENS_MIN_NAME_LENGTH) return { address: null };
   try {
     const res = await fetch(`${baseUrl ?? ""}/api/ens/resolve?name=${encodeURIComponent(name)}`, { signal });

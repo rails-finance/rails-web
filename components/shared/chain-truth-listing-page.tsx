@@ -20,7 +20,7 @@
 import { listingSearchNote } from "@/lib/shared/listing-search";
 import { useEnsSearchMiss } from "@/components/shared/use-ens-search-miss";
 import { useEnsOwner } from "@/components/shared/use-ens-owner";
-import { memoryOwnerFilters, type EnsOwner } from "@/lib/shared/ens-owner-search";
+import { memoryOwnerGate, type EnsOwner } from "@/lib/shared/ens-owner-search";
 import { useRouter } from "next/navigation";
 import { walletSearchHref } from "@/lib/wallet/wallet-filters";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
@@ -511,20 +511,17 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     pushFilters(next, 1);
   };
 
-  const matchFilters = useMemo(
-    () => (ownerSearch ? memoryOwnerFilters(filters, ensOwner) : filters),
-    [ownerSearch, filters, ensOwner],
-  );
-  const ensPending = matchFilters === "pending";
+  // The memory tier's match: the filters, or for an `ownerSearch` listing the
+  // ENS name's owner address, none while it resolves (lib/shared/ens-owner-search.ts).
+  const gate = useMemo(() => memoryOwnerGate(filters, ownerSearch, ensOwner), [filters, ownerSearch, ensOwner]);
   const visible = useMemo<T[]>(() => {
     const s = strategyRef.current;
     if (s.kind === "memory") {
-      if (!matchFilters || matchFilters === "pending") return [];
-      return applyListFilter(fetched, s.dimensions(fetched), matchFilters, s.apply);
+      return gate.match ? applyListFilter(fetched, s.dimensions(fetched), gate.match, s.apply) : [];
     }
     return fetched;
-  }, [fetched, matchFilters]);
-  const shownLoading = loading || ensPending;
+  }, [fetched, gate]);
+  const shownLoading = loading || gate.pending;
 
   // Cascade key. Memory: synchronous off the selection (q stripped so search
   // filters in place). Server: the key set when the last fetch landed.
@@ -544,8 +541,8 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       : (draft: F): number | Promise<number> => {
           const s = strategyRef.current;
           if (s.kind === "memory") {
-            const f = s.ownerSearch ? memoryOwnerFilters(draft, ensOwnerRef.current) : draft;
-            return f && f !== "pending" ? applyListFilter(fetched, s.dimensions(fetched), f, s.apply).length : 0;
+            const { match } = memoryOwnerGate(draft, s.ownerSearch === true, ensOwnerRef.current);
+            return match ? applyListFilter(fetched, s.dimensions(fetched), match, s.apply).length : 0;
           }
           return s.countDraft ? s.countDraft(draft) : s.fetchPage(draft, 1).then((res) => res.total);
         };
@@ -604,7 +601,10 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     : undefined;
 
   // An ENS search whose page came back empty: say when the name has no address.
-  const ensMiss = useEnsSearchMiss(filters.q, !shownLoading && !refreshing && error == null && shown.length === 0);
+  // An `ownerSearch` listing says it from its own lookup's answer.
+  const emptyNow = !shownLoading && !refreshing && error == null && shown.length === 0;
+  const ensMissSeparate = useEnsSearchMiss(filters.q, !ownerSearch && emptyNow);
+  const ensMiss = ownerSearch ? (emptyNow ? gate.note : null) : ensMissSeparate;
 
   const above = renderAbove
     ? renderAbove({ items: shown, total: strategy.kind === "server" ? total : shown.length, filters })

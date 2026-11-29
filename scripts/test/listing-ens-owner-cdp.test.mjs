@@ -37,10 +37,12 @@ try {
         'export { fetchLlamalendPage, countLlamalend } from "@/lib/llamalend/list-fetch";',
         'export { LLAMALEND_LIST_DEFAULTS } from "@/lib/llamalend/list-filter-dimensions";',
         'export { namesIdentity as llamalendNamesIdentity } from "@/lib/llamalend/search";',
-        'export { EBISU_APPLY } from "@/lib/ebisu/list-filter-dimensions";',
-        'export { ASYMMETRY_APPLY } from "@/lib/asymmetry/list-filter-dimensions";',
-        'export { BASEDOLLAR_APPLY } from "@/lib/basedollar/list-filter-dimensions";',
-        'export { PWN_APPLY } from "@/lib/pwn/list-filter-dimensions";',
+        'export { applyListFilter } from "@/lib/shared/list-filter";',
+        'export { defaultStatusChoice as liquityV1DefaultStatus } from "@/lib/liquity-v1/listing-visibility";',
+        'export { EBISU_APPLY, EBISU_LIST_DEFAULTS, ebisuListDimensions } from "@/lib/ebisu/list-filter-dimensions";',
+        'export { ASYMMETRY_APPLY, ASYMMETRY_LIST_DEFAULTS, asymmetryListDimensions } from "@/lib/asymmetry/list-filter-dimensions";',
+        'export { BASEDOLLAR_APPLY, BASEDOLLAR_LIST_DEFAULTS, basedollarListDimensions } from "@/lib/basedollar/list-filter-dimensions";',
+        'export { PWN_APPLY, PWN_LIST_DEFAULTS, pwnListDimensions } from "@/lib/pwn/list-filter-dimensions";',
         'export { namesIdentity as pwnNamesIdentity } from "@/lib/pwn/search";',
       ].join("\n"),
       resolveDir: ROOT,
@@ -149,7 +151,7 @@ for (const L of SERVER) {
     }
   });
 
-  test(`906 ${L.name}: the server render with ?q=rune.eth resolves through its own origin`, async () => {
+  test(`906 ${L.name}: the server render with ?q=rune.eth resolves through the request's origin`, async () => {
     const s = stubFetch();
     try {
       await m[L.page](f("rune.eth"), 1, "https://dev.example", undefined, { "x-reader": "1" });
@@ -193,93 +195,152 @@ test("906: a .eth search names an identity, so the resting status opens to all",
     assert.equal(m[n]("rune.eth"), true, n);
     assert.equal(m[n]("weth"), false, n);
   }
+  // Liquity V1's status pill and count line read the same default the fetch asks.
+  assert.equal(m.liquityV1DefaultStatus({ q: "rune.eth" }), "all");
+  assert.equal(m.liquityV1DefaultStatus({ q: RUNE }), "all");
+  assert.equal(m.liquityV1DefaultStatus({ q: "weth" }), "open");
 });
 
 // ── Memory listings ─────────────────────────────────────────────────────────
 
-/** What the driver matches for a memory listing with `ownerSearch`. */
-function match(rows, apply, q, owner) {
-  const f = m.memoryOwnerFilters({ q }, owner);
-  if (f === "pending") return "pending";
-  if (!f) return [];
-  const needle = f.q.trim().toLowerCase();
-  return rows.filter((r) => apply.search(r, needle));
+/** What the shared listing page shows for a memory listing with `ownerSearch`:
+ *  its gate (memoryOwnerGate), then the in-memory filter it calls. */
+function view(L, q, owner) {
+  const filters = { ...m[L.defaults], q };
+  const gate = m.memoryOwnerGate(filters, true, owner);
+  const rows = gate.match ? m.applyListFilter(L.rows, m[L.dims](L.rows), gate.match, m[L.apply]) : [];
+  return { ids: rows.map((r) => r[L.key]), pending: gate.pending, note: gate.note };
 }
 
 const trove = (id, owner) => ({
   id,
   collateralType: "weth",
+  status: "active",
   owner,
   lastOwner: null,
   ownerEns: null,
   formerHolders: [],
 });
 const TROVES = [trove("101", RUNE), trove("102", OTHER)];
-const LOANS = [
-  { loanId: "7", lender: OTHER, borrower: RUNE },
-  { loanId: "8", lender: RUNE, borrower: OTHER },
-  { loanId: "9", lender: OTHER, borrower: OTHER },
-];
+const loan = (loanId, lender, borrower) => ({ loanId, lender, borrower, status: "running" });
+const LOANS = [loan("7", OTHER, RUNE), loan("8", RUNE, OTHER), loan("9", OTHER, OTHER)];
 
 const MEMORY = [
-  { name: "Ebisu", apply: "EBISU_APPLY", rows: TROVES, mine: ["101"], key: "id" },
-  { name: "Asymmetry", apply: "ASYMMETRY_APPLY", rows: TROVES, mine: ["101"], key: "id" },
-  { name: "Basedollar", apply: "BASEDOLLAR_APPLY", rows: TROVES, mine: ["101"], key: "id" },
-  { name: "PWN", apply: "PWN_APPLY", rows: LOANS, mine: ["7", "8"], key: "loanId" },
-];
+  { name: "Ebisu", fam: "EBISU", dims: "ebisuListDimensions", rows: TROVES, mine: ["101"], key: "id" },
+  { name: "Asymmetry", fam: "ASYMMETRY", dims: "asymmetryListDimensions", rows: TROVES, mine: ["101"], key: "id" },
+  { name: "Basedollar", fam: "BASEDOLLAR", dims: "basedollarListDimensions", rows: TROVES, mine: ["101"], key: "id" },
+  { name: "PWN", fam: "PWN", dims: "pwnListDimensions", rows: LOANS, mine: ["7", "8"], key: "loanId" },
+].map((L) => ({ ...L, apply: `${L.fam}_APPLY`, defaults: `${L.fam}_LIST_DEFAULTS` }));
 
 for (const L of MEMORY) {
-  const apply = m[L.apply];
-  const ids = (r) => (Array.isArray(r) ? r.map((x) => x[L.key]) : r);
-
-  test(`906 ${L.name}: rune.eth matches its owner's rows by address once resolved`, async () => {
-    const s = stubFetch();
-    try {
-      const owner = await m.lookUpEnsOwner("rune.eth");
-      assert.deepEqual(owner, { name: "rune.eth", address: RUNE });
-      assert.deepEqual(ids(match(L.rows, apply, "rune.eth", owner)), L.mine);
-      // Before the answer the rows wait.
-      assert.equal(match(L.rows, apply, "rune.eth", undefined), "pending");
-      // Matched against the server's null ENS column alone, nothing would.
-      assert.deepEqual(ids(L.rows.filter((r) => apply.search(r, "rune.eth"))), []);
-    } finally {
-      s.restore();
-    }
+  test(`906 ${L.name}: rune.eth waits on the resolver, then matches its owner's rows by address`, () => {
+    assert.deepEqual(view(L, "rune.eth", undefined), { ids: [], pending: true, note: null });
+    const owner = { name: "rune.eth", address: RUNE };
+    assert.deepEqual(view(L, "rune.eth", owner), { ids: L.mine, pending: false, note: null });
+    // An answer for another name is no answer for this one.
+    assert.equal(view(L, "rune.eth", { name: "other.eth", address: OTHER }).pending, true);
   });
 
-  test(`906 ${L.name}: the server render's answer for ?q=rune.eth seeds the match`, async () => {
+  test(`906 ${L.name}: the server render's answer for ?q=Rune.eth seeds the match`, async () => {
     const s = stubFetch();
     try {
       const owner = await m.lookUpEnsOwner("Rune.eth", "https://dev.example");
       assert.equal(s.asked[0].origin, "https://dev.example");
-      assert.deepEqual(ids(match(L.rows, apply, "Rune.eth", owner)), L.mine);
+      assert.deepEqual(view(L, "Rune.eth", owner).ids, L.mine);
     } finally {
       s.restore();
     }
   });
 
-  test(`906 ${L.name}: a name with no address matches no rows`, async () => {
-    const s = stubFetch();
-    try {
-      const owner = await m.lookUpEnsOwner("nobody.eth");
-      assert.deepEqual(owner, { name: "nobody.eth", address: null });
-      assert.deepEqual(match(L.rows, apply, "nobody.eth", owner), []);
-    } finally {
-      s.restore();
-    }
+  test(`906 ${L.name}: a name with no address, or a lookup that failed, shows no rows and says which`, () => {
+    assert.deepEqual(view(L, "nobody.eth", { name: "nobody.eth", address: null }), {
+      ids: [],
+      pending: false,
+      note: "nobody.eth resolves to no address.",
+    });
+    assert.deepEqual(view(L, "rune.eth", { name: "rune.eth", address: null, failed: true }), {
+      ids: [],
+      pending: false,
+      note: "The ENS lookup for rune.eth did not answer. Try again shortly.",
+    });
   });
 
   test(`906 ${L.name}: an address and plain text match as before`, () => {
-    assert.deepEqual(ids(match(L.rows, apply, RUNE, undefined)), L.mine);
-    assert.equal(match(L.rows, apply, L.mine[0], undefined).length >= 1, true);
+    assert.deepEqual(view(L, RUNE, undefined).ids, L.mine);
+    assert.ok(view(L, L.mine[0], undefined).ids.includes(L.mine[0]));
   });
 }
 
-test("906: a lookup that does not answer leaves the browser to ask again", async () => {
+test("906: without ownerSearch the gate passes the filters through", () => {
+  const f = { q: "rune.eth" };
+  assert.deepEqual(m.memoryOwnerGate(f, false, undefined), { match: f, pending: false, note: null });
+});
+
+// ── The browser's lookup (useEnsOwner's controller) ─────────────────────────
+
+test("906: one lookup per settled search, kept for the next ask", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const asked = [];
+  const look = async (name) => {
+    asked.push(name);
+    return { address: NAMES[name] ?? null };
+  };
+  const l = m.ensOwnerLookup({ look });
+  const got = [];
+  for (const q of ["r.eth", "ru.eth", "run.eth", "rune.eth"]) l.ask(q, (o) => got.push(o));
+  t.mock.timers.tick(250);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.deepEqual(asked, ["rune.eth"]);
+  assert.deepEqual(got, [{ name: "rune.eth", address: RUNE }]);
+  l.ask("rune.eth", (o) => got.push(o));
+  assert.deepEqual(asked, ["rune.eth"]);
+  assert.equal(got.length, 2);
+});
+
+test("906: a failed lookup is said, not kept, and asked once more", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let fail = true;
+  const asked = [];
+  const look = async (name) => {
+    asked.push(name);
+    return fail ? { address: null, failed: true } : { address: NAMES[name] ?? null };
+  };
+  const l = m.ensOwnerLookup({ look, retryMs: 3000 });
+  const got = [];
+  const settle = async (ms) => {
+    t.mock.timers.tick(ms);
+    for (let i = 0; i < 3; i++) await Promise.resolve();
+  };
+  l.ask("rune.eth", (o) => got.push(o));
+  await settle(250);
+  assert.deepEqual(got, [{ name: "rune.eth", address: null, failed: true }]);
+  // The single delayed retry answers.
+  fail = false;
+  await settle(3000);
+  await settle(250);
+  assert.deepEqual(asked, ["rune.eth", "rune.eth"]);
+  assert.deepEqual(got[1], { name: "rune.eth", address: RUNE });
+  // A second failure gets no more than the one retry.
+  fail = true;
+  l.ask("nobody.eth", (o) => got.push(o));
+  await settle(250);
+  await settle(3000);
+  await settle(250);
+  await settle(3000);
+  await settle(250);
+  assert.equal(asked.filter((n) => n === "nobody.eth").length, 2);
+  // It was not kept: the next ask for it asks again.
+  l.ask("nobody.eth", (o) => got.push(o));
+  await settle(250);
+  assert.equal(asked.filter((n) => n === "nobody.eth").length, 3);
+});
+
+test("906: a server-render lookup that did not answer seeds nothing, so the browser asks", async () => {
   const real = globalThis.fetch;
   globalThis.fetch = async () => new Response("", { status: 502 });
   try {
-    assert.equal(await m.lookUpEnsOwner("rune.eth"), undefined);
+    assert.equal(await m.lookUpEnsOwner("rune.eth", "https://dev.example"), undefined);
   } finally {
     globalThis.fetch = real;
   }

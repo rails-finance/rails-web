@@ -261,10 +261,10 @@ const ADOPTERS = [
 
 test("900.4: every adopter of the shared ENS search renders the shared listing page, which draws the line", () => {
   const page = readFileSync(`${ROOT}components/shared/chain-truth-listing-page.tsx`, "utf8");
-  assert.match(
-    page,
-    /const ensMiss = useEnsSearchMiss\(filters\.q, !shownLoading && !refreshing && error == null && shown\.length === 0\)/,
-  );
+  assert.match(page, /const emptyNow = !shownLoading && !refreshing && error == null && shown\.length === 0;/);
+  // An ownerSearch listing (ui-jobs 906) says it from its own lookup's answer.
+  assert.match(page, /useEnsSearchMiss\(filters\.q, !ownerSearch && emptyNow\)/);
+  assert.match(page, /const ensMiss = ownerSearch \? \(emptyNow \? gate\.note : null\) : ensMissSeparate;/);
   assert.match(page, /\?\?\s*ensMiss\s*\?\?/);
   for (const f of ADOPTERS) {
     const src = readFileSync(`${ROOT}${f}`, "utf8");

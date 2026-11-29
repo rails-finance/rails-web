@@ -1,6 +1,6 @@
 // The server render's answer for an ENS name in a memory listing's seeded URL
 // (ui-jobs 906), so its first paint is already narrowed to the name's owner.
-// Server-only: it reads the request's host. Bounded like the listing's own SSR
+// Server-only: it reads the request's host. Bounded like the listing's SSR
 // fetch; a lookup that does not answer leaves the browser to ask.
 
 import { ssrOrigin, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
