@@ -45,6 +45,7 @@ import type { TroveSummary } from "@/types/api/trove";
 import type { OraclePricesData, OraclePricesResponse } from "@/types/api/oracle";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { morphoHasDebt } from "@/lib/morpho/position-legs";
+import { morphoApy } from "@/lib/morpho/terms";
 import { morphoCardAtHead, storedMorphoCard } from "./morpho-card";
 import { apiHop, createLimiter, inChain } from "@/lib/wallet/api-hop";
 import type { WalletPosition } from "@/lib/wallet/types";
@@ -193,7 +194,8 @@ export const morphoEthereum: FamilyModule = {
         buffer: live.ltv != null && live.lltv > 0 ? 1 - live.ltv / live.lltv : undefined,
         riskFigure: live.ltv != null ? { value: `${pct(live.ltv)} LTV`, label: `LLTV ${pct(live.lltv)}` } : undefined,
         liquidatable: live.healthy === false,
-        debtRate: live.borrowApr,
+        // The Borrow APY, as the position card states it (ui-jobs 909).
+        debtRate: morphoApy(live.borrowApr) ?? undefined,
         dustUsd: dollarLoan ? live.collateralValue : undefined,
         headRead: "read",
         readAtBlock: live.blockNumber,
