@@ -425,44 +425,114 @@ export const stabilityFeeAprProv = (ilk: string): Provenance => ({
  *  before crossing the ilk's minimum collateralization. */
 export const borrowHeadroomProv = (
   matPct: string,
-  /** The inputs as shown and the result (ui-jobs 743). */
-  shown?: { collateralUsd: string; debt: string; result: string },
-): Provenance => ({
-  kind: "chain-derived",
-  pclass: "state",
-  summary: `How much more DAI this vault could draw before crossing the ${matPct} minimum collateralization — collateral USD ÷ mat − current DAI debt. Every input is a live chain read (Vat slots + the OSM price); the algebra rearranges Maker's own safety line.`,
-  contract: VAT,
-  via: "collateral USD ÷ mat − DAI debt",
-  formula: "collateral USD ÷ mat − debt",
-  ...(shown
-    ? {
-        inputs: [
-          {
-            label: "collateral USD",
-            value: shown.collateralUsd,
-            kind: "chain-derived" as const,
-            pclass: "oracle" as const,
-            note: "ink × the OSM price, the card's figure",
-          },
-          {
-            label: "mat",
-            value: matPct,
-            kind: "chain" as const,
-            pclass: "state" as const,
-            note: "Spotter.ilks(ilk).mat",
-          },
-          {
-            label: "debt",
-            value: shown.debt,
-            kind: "chain-derived" as const,
-            pclass: "state" as const,
-            note: "art × rate (Vat)",
-          },
-          { label: "collateral USD ÷ mat − debt", value: shown.result, kind: "derived" as const, step: true as const },
-        ],
-      }
-    : {}),
-});
+  /** The inputs as shown and the result (ui-jobs 743). With `ceilings`, the
+   *  room is the least of the three bounds and `bound` names the one that
+   *  applies (ui-jobs 895). */
+  shown?: {
+    collateralUsd: string;
+    debt: string;
+    result: string;
+    ceilings?: {
+      ilk: string;
+      bound: "ratio" | "ilk" | "system";
+      ratioRoom: string;
+      /** `autoline`: `line` is the DssAutoLine's maxLine. */
+      ilkLine?: { line: string; ilkDebt: string; room: string; autoline?: boolean };
+      system?: { line: string; debt: string; room: string };
+    };
+  },
+): Provenance => {
+  const c = shown?.ceilings;
+  const ratioRows: ProvInput[] = shown
+    ? [
+        {
+          label: "collateral USD",
+          value: shown.collateralUsd,
+          kind: "chain-derived",
+          pclass: "oracle",
+          note: "ink × the OSM price, the card's figure",
+        },
+        { label: "mat", value: matPct, kind: "chain", pclass: "state", note: "Spotter.ilks(ilk).mat" },
+        { label: "debt", value: shown.debt, kind: "chain-derived", pclass: "state", note: "art × rate (Vat)" },
+      ]
+    : [];
+  if (!c)
+    return {
+      kind: "chain-derived",
+      pclass: "state",
+      summary: `How much more DAI this vault could draw before crossing the ${matPct} minimum collateralization — collateral USD ÷ mat − current DAI debt. Every input is a live chain read (Vat slots + the OSM price); the algebra rearranges Maker's own safety line.`,
+      contract: VAT,
+      via: "collateral USD ÷ mat − DAI debt",
+      formula: "collateral USD ÷ mat − debt",
+      ...(shown
+        ? {
+            inputs: [
+              ...ratioRows,
+              {
+                label: "collateral USD ÷ mat − debt",
+                value: shown.result,
+                kind: "derived" as const,
+                step: true as const,
+              },
+            ],
+          }
+        : {}),
+    };
+  const auto = c.ilkLine?.autoline === true;
+  const lineLabel = auto ? "maxLine" : "line";
+  const which =
+    c.bound === "ilk"
+      ? auto
+        ? `the ${c.ilk} autoline maximum applies, maxLine less the ilk's total debt`
+        : `the ${c.ilk} debt ceiling applies, its line less the ilk's total debt`
+      : c.bound === "system"
+        ? "the global ceiling applies, Line less the Vat's total debt"
+        : `the ${matPct} minimum applies, collateral USD ÷ mat − debt`;
+  const terms = [
+    "collateral USD ÷ mat − debt",
+    ...(c.ilkLine ? [`${lineLabel} − ilk debt`] : []),
+    ...(c.system ? ["Line − Vat.debt"] : []),
+  ];
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    summary: `How much more the vault could draw. It is the least of the room before its ratio falls to the ${matPct} minimum, the room under the ${c.ilk} debt ceiling and the room under the global ceiling. The one that applies: ${which}.${auto ? ` ${c.ilk}'s line rises toward maxLine as the DssAutoLine is run.` : ""} Every input is a live chain read.`,
+    contract: VAT,
+    via: "least of the ratio, ilk-ceiling and global-ceiling bounds",
+    formula: `min(${terms.join(", ")})`,
+    inputs: [
+      ...ratioRows,
+      { label: "collateral USD ÷ mat − debt", value: c.ratioRoom, kind: "derived", step: true },
+      ...(c.ilkLine
+        ? ([
+            {
+              label: lineLabel,
+              value: c.ilkLine.line,
+              kind: "chain",
+              pclass: "state",
+              note: auto ? "DssAutoLine.ilks(ilk).line, the most exec can raise line to" : "Vat.ilks(ilk).line",
+            },
+            {
+              label: "ilk debt",
+              value: c.ilkLine.ilkDebt,
+              kind: "chain-derived",
+              pclass: "state",
+              note: "Art × rate (Vat.ilks)",
+            },
+            { label: `${lineLabel} − ilk debt`, value: c.ilkLine.room, kind: "derived", step: true },
+          ] satisfies ProvInput[])
+        : []),
+      ...(c.system
+        ? ([
+            { label: "Line", value: c.system.line, kind: "chain", pclass: "state", note: "Vat.Line" },
+            { label: "Vat.debt", value: c.system.debt, kind: "chain", pclass: "state", note: "Vat.debt" },
+            { label: "Line − Vat.debt", value: c.system.room, kind: "derived", step: true },
+          ] satisfies ProvInput[])
+        : []),
+      { label: "the least", value: shown.result, kind: "derived", step: true },
+    ],
+  };
+};
 
 /** Collateralization ratio — collateral USD (ink × OSM price) ÷ DAI debt (art ×
  *  rate), as a percentage. More than one derivation step from chain, but EVERY

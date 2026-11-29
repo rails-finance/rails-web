@@ -741,17 +741,19 @@ test("an uncounted ETH leg draws once beside ETH in, and the rest of ETH in is n
   const fm = buildPethMapFill({ ...answer([row]), moves }, CTX);
   assert.deepEqual(figures(fm).edges, figures(f).edges);
   // Without the uncounted leg the arrow is ETH in alone: its receipt reads as
-  // on a page with no outside ETH, its via naming no MultiSwap field.
+  // on a page with no outside ETH.
   const counted = { ...row, lines: row.lines.filter((l) => !(l.effect === "eth_leg" && l.counts_eth === false)) };
   const fc = buildPethMapFill(answer([counted]), CTX);
   assert.deepEqual(edgeSums(fc)[pmEdge(PM.eth, PM.zap)], { WETH: E(8) });
   assert.doesNotMatch(fc.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /does not count/);
-  assert.doesNotMatch(fc.edges[pmEdge(PM.eth, PM.zap)].receipt.via, /MultiSwap/);
-  // A direct trade's ETH alone (no zap leg) names no MultiSwap field.
+  assert.match(fc.edges[pmEdge(PM.eth, PM.zap)].receipt.via, / · MultiSwap · amountIn$/);
+  // A direct trade's ETH alone (no zap leg) on the zap's arrow. THE LIMIT
+  // (ui-jobs 888): the via names the arrow's usual log, MultiSwap's amountIn,
+  // where this ETH was traded on the curve or the splitter.
   const direct = { ...row, lines: row.lines.filter((l) => l.effect !== "eth_leg") };
   const fd = buildPethMapFill(answer([direct]), CTX);
   assert.deepEqual(edgeSums(fd)[pmEdge(PM.eth, PM.zap)], { WETH: E(8) });
-  assert.doesNotMatch(fd.edges[pmEdge(PM.eth, PM.zap)].receipt.via, /MultiSwap/);
+  assert.match(fd.edges[pmEdge(PM.eth, PM.zap)].receipt.via, / · MultiSwap · amountIn$/);
 });
 
 test("the ETH arrows' receipt where they carry ETH outside the figures: summary and via", () => {
@@ -786,12 +788,12 @@ test("the older shape draws a vpETH zap's ETH from its zap amounts, outside ETH 
   assert.deepEqual(t, ["At 18 Aug 2026, 04:20, it paid 10 WETH through the zap router for vpETH."]);
 });
 
-test("a count-only ETH arrow (a partial read without moves) carries neither the sentence nor the MultiSwap field", () => {
+test("a count-only ETH arrow (a partial read without moves): no sentence, and its arrow's via", () => {
   const f = buildPethMapFill({ ...answer([zapIn(4, E(8), E(1))]), total_rows: 30 }, CTX);
   const r = f.edges[pmEdge(PM.eth, PM.zap)].receipt;
   assert.deepEqual(f.edges[pmEdge(PM.eth, PM.zap)].amounts, []);
   assert.doesNotMatch(r.summary, /does not count/);
-  assert.doesNotMatch(r.via, /MultiSwap/);
+  assert.match(r.via, / · MultiSwap · amountIn$/);
 });
 
 test("older shape: an fpETH → USDp zap whose only token back is the router's vpETH change names no tail", () => {
@@ -881,7 +883,7 @@ test("a WETH → pETH zap beside a WETH → USDp zap: the USDp zap's uncounted E
   assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: E(5) });
   const r = f.edges[pmEdge(PM.eth, PM.zap)].receipt;
   assert.doesNotMatch(r.summary, /does not count/);
-  assert.doesNotMatch(r.via, /MultiSwap/);
+  assert.match(r.via, / · MultiSwap · amountIn$/);
   // From the server's groups, which keep no swap leg: the uncounted leg's
   // zap_token is USDp's, so it is not drawn there either.
   const moves = { block: base.ledger.scanned_to_block, groups: groupRows([row]) };
