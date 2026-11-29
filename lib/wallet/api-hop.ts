@@ -16,7 +16,9 @@
 // The queue has two lanes. Each family's head read, each row of a per-row head
 // read and each module read at visit is a chain (`inChain`); once one of a
 // chain's requests has had a slot, its later requests take the priority lane,
-// which a freed slot serves before the normal lane.
+// which a freed slot serves before the normal lane. The wallet summary's
+// first page asks for the priority lane (apiHop's `priority`), so it is
+// served before the normal lane (ui-jobs 903).
 //
 // The limiter caps requests in flight; under it, lib/api/api-pool.ts (ui-jobs
 // 825) caps the process's connections to the api host and keeps them open
@@ -188,11 +190,12 @@ const pastDeadline = () => Object.assign(new Error("the wallet read's deadline h
  *  aborts) and run once granted, so a budget it sets runs from then. Past the
  *  read's deadline it is refused, before the queue or when its turn comes,
  *  and frees the slot at once. A call already holding a slot runs at once. A
- *  call whose chain has been served queues in the priority lane.
+ *  call whose chain has been served, or one asking for `priority`, queues in
+ *  the priority lane.
  *
  *  A slot callback makes one request and must not fan out: an apiSlot or
  *  apiHop call inside it inherits `holding` and runs uncapped. */
-function inSlot<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
+function inSlot<T>(fn: () => Promise<T>, signal?: AbortSignal, priority = false): Promise<T> {
   const store = shared.scope.getStore();
   if (store?.holding) return fn();
   const deadline = store?.deadline;
@@ -209,7 +212,7 @@ function inSlot<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
       }
     },
     signal,
-    chain?.served === true,
+    priority || chain?.served === true,
   );
 }
 
@@ -222,7 +225,8 @@ export function apiSlot<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<
 }
 
 /** One wallet-page request to the api host with no chain read behind it:
- *  always in a slot, and retried once on a connection failure. */
-export function apiHop<T>(fn: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  return inSlot(() => retryOnConnectionFailure(fn, signal), signal);
+ *  always in a slot, and retried once on a connection failure. `priority`
+ *  queues it in the priority lane. */
+export function apiHop<T>(fn: () => Promise<T>, signal?: AbortSignal, priority = false): Promise<T> {
+  return inSlot(() => retryOnConnectionFailure(fn, signal), signal, priority);
 }
