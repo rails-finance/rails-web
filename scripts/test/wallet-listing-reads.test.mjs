@@ -79,6 +79,7 @@ const noPageRows = [
 let v2sp = "ok";
 let ebisuSp = [];
 let calls = [];
+let hangSignals = [];
 let summaryUrls = [];
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -134,8 +135,10 @@ globalThis.fetch = async (input, init = {}) => {
     });
   if (url.pathname === "/api/liquity-v2/stability-pool") {
     if (v2sp === "fail") return json({ error: "down" }, 500);
-    if (v2sp === "hang")
+    if (v2sp === "hang") {
+      hangSignals.push(init.signal);
       return new Promise((_, reject) => init.signal?.addEventListener("abort", () => reject(new Error("aborted"))));
+    }
     if (v2sp === "truncated")
       return json({ rows: [{ collateral_type: "WETH", depositor: W, status: "open" }], pagination: { total: 4 } });
     return json({
@@ -249,9 +252,14 @@ test("the summary carries the listing rows and their failures", async () => {
 // ui-jobs 903: the listing is raced against a deadline inside the read's budget.
 test("a listing past its deadline: the summary rows stand and every listing read is marked unread", async () => {
   v2sp = "hang";
+  hangSignals = [];
   const ac = new AbortController();
   const t0 = Date.now();
   const s = await readSummary(W2, ac.signal, undefined, 50);
+  assert.equal(hangSignals.length, 1);
+  assert.equal(hangSignals[0].aborted, true, "the dropped listing read is stopped");
+  assert.equal(ac.signal.aborted, false);
+  await new Promise((r) => setTimeout(r, 0));
   ac.abort();
   assert.ok(Date.now() - t0 < 2000);
   assert.ok(s.rows.length > 0);
@@ -272,7 +280,14 @@ test("a listing past its deadline: the summary rows stand and every listing read
     s.listingFailed.filter((f) => f.heldOnly).map((f) => f.module.summaryFamily),
     ["ebisu", "asymmetry", "basedollar"],
   );
-  assert.match(s.listingFailed[0].error, /no answer/);
+  assert.equal(s.listingFailed[0].error, "no answer within 0.1 s of the wallet read");
+});
+
+test("a deadline already past at the race marks the listing unread at once", async () => {
+  v2sp = "ok";
+  const s = await readSummary(W, signal(), undefined, -1);
+  assert.equal(s.listingFailed.length, 7);
+  assert.equal(s.total, 0);
 });
 
 test("a listing inside its deadline still merges its rows", async () => {

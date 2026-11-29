@@ -413,21 +413,27 @@ export const walletSummaryUrl = (base: string, address: string, limit: number, o
 const LISTING_MARGIN_MS = 1500;
 
 /** The listing's answer, or at `deadline` (or an abort) every listing read
- *  marked unread; the listing runs on, unheard. */
+ *  marked unread and the listing stopped, so its reads free their api slots. */
 async function listingBy(
   listing: Promise<Listing>,
   deadline: number,
   signal: AbortSignal,
+  stop: AbortController,
   unread: () => ListingFailure[],
 ): Promise<Listing> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let onAbort: (() => void) | undefined;
   const late = new Promise<Listing>((resolve) => {
-    const fire = () => resolve({ rows: [], failed: unread() });
+    const fire = () => {
+      stop.abort();
+      resolve({ rows: [], failed: unread() });
+    };
     onAbort = fire;
-    if (signal.aborted) return fire();
+    const left = deadline - Date.now();
+    // Past the deadline already: no timer, which could lose to the outer one.
+    if (signal.aborted || left <= 0) return fire();
     signal.addEventListener("abort", fire, { once: true });
-    timer = setTimeout(fire, Math.max(0, deadline - Date.now()));
+    timer = setTimeout(fire, left);
   });
   try {
     return await Promise.race([listing, late]);
@@ -471,7 +477,8 @@ export async function readSummary(
       return (await res.json()) as WalletSummaryAnswer;
     }, signal);
   const firstPage = pageAt(0);
-  const listing = readListingRows(address, signal, readerIp);
+  const stop = new AbortController();
+  const listing = readListingRows(address, AbortSignal.any([signal, stop.signal]), readerIp);
   // Settled beside the summary, so a failed summary leaves no rejection unheard.
   listing.catch(() => {});
   let first: WalletSummaryAnswer | null = null;
@@ -482,12 +489,12 @@ export async function readSummary(
     rows.push(...page.rows);
     if (rows.length >= page.total || page.rows.length < PAGE) break;
   }
-  const extra = await listingBy(listing, listingDeadline, signal, () =>
+  const extra = await listingBy(listing, listingDeadline, signal, stop, () =>
     listingReads(address, readerIp).map((r) => ({
       module: r.module,
       what: r.what,
       heldOnly: r.heldOnly,
-      error: `no answer within ${Math.round(listingWaitMs / 1000)} s`,
+      error: `no answer within ${Number((listingWaitMs / 1000).toFixed(1))} s of the wallet read`,
     })),
   );
   const open = extra.rows.filter((r) => r.status === "open").length;
