@@ -4,8 +4,12 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { register } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
 import {
   exemptionOf,
+  figuresExplorerHook,
   formatValueHeld,
   groupLeftOut,
   settleValueHeld,
@@ -146,6 +150,101 @@ test("rows match on slug and chain; the vaults surface reads after the chain", (
     },
   ]);
   assert.equal(v.rows[0].surface, "vaults");
+});
+
+// Aave's vaults are Aave V3 Ethereum's Vaults section (ui-jobs 789): the server
+// sends aave-v3@1 twice, the markets row and the vaults row (ui-jobs 905). The
+// roster entry is built from the real roster as lib/home/value-held-data.ts maps
+// it, so a renamed vaults sub-page fails here. protocols.ts imports through `@/`,
+// so this resolves `@/` and extensionless paths as chain-launch.test.mjs does.
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = pathToFileURL(REPO + "/").href;
+const hook = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const ROOT = ${JSON.stringify(ROOT)};
+export async function resolve(spec, ctx, next) {
+  let url = null;
+  if (spec.startsWith("@/")) url = ROOT + spec.slice(2);
+  else if (spec.startsWith("./") || spec.startsWith("../")) url = new URL(spec, ctx.parentURL).href;
+  if (url) {
+    if (!/\\.[a-z]+$/.test(url)) {
+      for (const ext of [".ts", ".tsx", "/index.ts"]) {
+        if (existsSync(fileURLToPath(url + ext))) { url += ext; break; }
+      }
+    }
+    return next(url, ctx);
+  }
+  return next(spec, ctx);
+}
+`;
+register("data:text/javascript," + encodeURIComponent(hook));
+const { LAUNCHED_PROTOCOLS } = await import("../../lib/shared/protocols.ts");
+const { CHAINS } = await import("../../lib/shared/chains.ts");
+
+const aaveV3 = LAUNCHED_PROTOCOLS.find((p) => p.id === "aave-v3" && p.chainId === 1);
+const aaveRoster = [
+  {
+    id: aaveV3.id,
+    slug: aaveV3.slug,
+    protocolKey: aaveV3.protocolKey,
+    chainId: aaveV3.chainId,
+    label: aaveV3.label,
+    chainName: CHAINS[aaveV3.chainId].name,
+    href: aaveV3.listingHref,
+    vaultsHref: aaveV3.subPages.find((s) => s.segment === "vaults")?.href,
+  },
+];
+
+/** Runs fn with console.error captured, restoring it whatever fn does. */
+const withErrors = (fn) => {
+  const orig = console.error;
+  const said = [];
+  console.error = (...a) => said.push(a.join(" "));
+  try {
+    return { result: fn(), said };
+  } finally {
+    console.error = orig;
+  }
+};
+
+test("Aave V3 Ethereum's markets and vaults rows are both stated and both add", () => {
+  const { result: v, said } = withErrors(() =>
+    settleValueHeld(
+      data([row("aave-v3", { usd: 300 }), row("aave-v3", { surface: "vaults", usd: 100 })], 400),
+      aaveRoster,
+    ),
+  );
+  assert.ok(aaveRoster[0].vaultsHref, "Aave V3 Ethereum has a vaults sub-page");
+  assert.deepEqual(
+    v.rows.map((r) => [r.key, r.chainName, r.surface, r.href]),
+    [
+      ["aave-v3:", "Ethereum", null, aaveV3.listingHref],
+      ["aave-v3:vaults", "Ethereum vaults", "vaults", `${aaveV3.href}/vaults`],
+    ],
+  );
+  assert.equal(v.totalUsd, 400);
+  assert.equal(
+    said.some((s) => s.includes("outside the roster")),
+    false,
+  );
+  // The /about/figures links carry distinct hooks.
+  assert.deepEqual(
+    v.rows.map((r) => figuresExplorerHook(r, r.label)),
+    ["1:Aave V3", "1:Aave V3:vaults"],
+  );
+});
+
+test('a counted row under the retired protocol "aave" is logged and left out of the headline', () => {
+  const { result: v, said } = withErrors(() =>
+    settleValueHeld(data([row("aave-v3", { usd: 300 }), row("aave", { usd: 100 })], 400), aaveRoster),
+  );
+  assert.deepEqual(
+    v.rows.map((r) => r.key),
+    ["aave-v3:"],
+  );
+  assert.equal(v.totalUsd, 300);
+  assert.ok(said.includes("value-held: counted rows outside the roster, not stated: aave@1"));
 });
 
 test("stale assets read as one line per explorer", () => {
