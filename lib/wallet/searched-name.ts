@@ -21,6 +21,19 @@ export function searchedNameOf(raw: string | null | undefined): string | null {
   return name;
 }
 
+/** A normalised searched name and a reverse record are the same name, case
+ *  and emoji presentation (U+FE0F) aside: the client's check, without the
+ *  normaliser the server runs. */
+export function sameEnsName(searched: string, reverse: string | null | undefined): boolean {
+  return (
+    !!reverse &&
+    reverse
+      .trim()
+      .toLowerCase()
+      .replace(/\uFE0F/g, "") === searched
+  );
+}
+
 /** A searched name and the address it resolves to today. */
 export interface SearchedName {
   /** ENS-normalised. */

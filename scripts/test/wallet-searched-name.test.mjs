@@ -6,8 +6,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { searchedNameOf, searchedNameFor, withSearchedName } = await import("../../lib/wallet/searched-name.ts");
-const { normalizedEnsName, resolveSearchedName, validSearchedName } = await import(
+const { sameEnsName, searchedNameOf, searchedNameFor, withSearchedName } = await import(
+  "../../lib/wallet/searched-name.ts"
+);
+const { normalizedEnsName, resolveSearchedName, searchedBesideReverse, validSearchedName, withinMs } = await import(
   "../../lib/wallet/searched-name-server.ts"
 );
 
@@ -84,4 +86,32 @@ test("a name is shown and compared in its ENS-normalised form", async () => {
   assert.equal(await validSearchedName("ru_ne.eth", RUNE, resolve), null);
   // A reverse record spelt in capitals matches the searched name: no tag.
   assert.equal(normalizedEnsName("Rune.eth"), "rune.eth");
+});
+
+test("a lookup that never settles keeps no name, and a fast one clears its timer", async () => {
+  const never = () => new Promise(() => {});
+  const started = Date.now();
+  assert.equal(await validSearchedName("rune.eth", RUNE, never, 30), null);
+  assert.equal(await resolveSearchedName("rune.eth", never, 30), null);
+  assert.ok(Date.now() - started < 1000);
+  // The race's answer is the work's where it wins; the cleared timer leaves
+  // nothing pending (node:test would wait on a 60 s timer).
+  assert.equal(await withinMs(Promise.resolve("x"), 60_000), "x");
+  assert.equal(await validSearchedName("rune.eth", RUNE, resolve, 60_000), "rune.eth");
+});
+
+test("a reverse record that names the searched name draws no tag", () => {
+  // Emoji presentation: U+FE0F is dropped by the normaliser.
+  const searched = normalizedEnsName("rune\u2764\uFE0F.eth");
+  assert.equal(searched, "rune\u2764.eth");
+  assert.equal(searchedBesideReverse(searched, "rune\u2764\uFE0F.eth"), null);
+  assert.equal(searchedBesideReverse("rune.eth", "Rune.eth"), null);
+  assert.equal(searchedBesideReverse("rune.eth", "other.eth"), "rune.eth");
+  assert.equal(searchedBesideReverse("rune.eth", null), "rune.eth");
+  assert.equal(searchedBesideReverse(null, "rune.eth"), null);
+  // The client's check on a reverse record read in the browser.
+  assert.equal(sameEnsName(searched, "rune\u2764\uFE0F.eth"), true);
+  assert.equal(sameEnsName("rune.eth", "RUNE.eth"), true);
+  assert.equal(sameEnsName("rune.eth", "other.eth"), false);
+  assert.equal(sameEnsName("rune.eth", null), false);
 });

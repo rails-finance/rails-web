@@ -99,7 +99,7 @@ const H2 = "text-sm font-semibold uppercase tracking-wide text-foreground/80";
  *  (WalletPosition.debtRate), MakerDAO its compounded one as its vault pages
  *  state it (ui-jobs 897). */
 const RATE_TIP =
-  "The borrow rates of the positions with debt, each as a simple yearly rate (the protocol's per-second or yearly rate, uncompounded; MakerDAO's fee compounded), averaged by debt. Each protocol's page states its rate in its documented form.";
+  "The borrow rates of the positions with debt, each as a yearly rate (a per-second rate is multiplied out, MakerDAO's fee is compounded), averaged by debt. Each protocol's page states its rate in its documented form.";
 
 const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -168,7 +168,7 @@ function Totals({
               "no debt"
             ) : rate == null || !debt?.figure ? undefined : (
               <>
-                <TipLabel text="simple yearly rate" tip={RATE_TIP} /> {pct(rate)}
+                <TipLabel text="yearly rate" tip={RATE_TIP} /> {pct(rate)}
                 {rated.length < owing.length && ` on ${rated.length} of ${owing.length} with debt`}
               </>
             )

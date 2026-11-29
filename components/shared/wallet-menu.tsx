@@ -22,7 +22,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
-import { withSearchedName } from "@/lib/wallet/searched-name";
+import { sameEnsName, withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
 import { OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
 
@@ -69,10 +69,10 @@ export function WalletMenu({
   const isPhone = useMediaQuery(PHONE_QUERY);
   const resolved = useEnsName(ensName ? null : wallet);
   const name = ensName ?? resolved;
-  // The tag names a searched name the reverse record does not. Both are
-  // normalised: the page normalised the searched one; a reverse record may
-  // differ in case.
-  const searched = searchedName && searchedName !== name?.toLowerCase() ? searchedName : null;
+  // The page drops a searched name its reverse record names (compared
+  // normalised, `searchedBesideReverse`); this catches a reverse record read
+  // here only, compared without the normaliser (`sameEnsName`).
+  const searched = searchedName && !sameEnsName(searchedName, name) ? searchedName : null;
   const label = name ?? short(wallet);
   // The page the reader is on rides along, so the wallet view can link back
   // to its explorer.
@@ -260,12 +260,12 @@ export function WalletMenu({
 /** Beside the heading's name or address: the ENS name the reader searched,
  *  where the reverse record does not name it. */
 function SearchedNameTag({ name }: { name: string }) {
-  const tip = "It resolves to this address.";
+  const tip = `${name} resolves to this address.`;
   return (
     <span className="flex min-w-0 shrink-[100]">
       <RevealTip
         tip={<span className="block w-72 whitespace-normal">{tip}</span>}
-        label={`Searched ${name}. ${tip}`}
+        label={tip}
         focusable
         className="min-w-0 focus-ring rounded-sm"
       >

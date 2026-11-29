@@ -37,7 +37,7 @@ import { readCowWalletEntry } from "@/lib/sources/api/cow";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
 import { SEARCHED_NAME_PARAM, withSearchedName } from "@/lib/wallet/searched-name";
-import { normalizedEnsName, validSearchedName } from "@/lib/wallet/searched-name-server";
+import { normalizedEnsName, searchedBesideReverse, validSearchedName } from "@/lib/wallet/searched-name-server";
 
 export const dynamic = "force-dynamic";
 // The read's budget (8 s) sits under it.
@@ -126,7 +126,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
     <WalletView
       address={address}
       ensName={names[address] ?? null}
-      searchedName={searched}
+      searchedName={searchedBesideReverse(searched, names[address])}
       read={read}
       cow={cow}
       liquidity={liquidity}
