@@ -8,7 +8,8 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadMakerVaultTail } from "@/lib/makerdao/position-page-data";
 import { resolveEnsAddress } from "@/lib/ens/resolve-ens";
-import { resolveSearchedName, SEARCHED_NAME_PARAM } from "@/lib/wallet/searched-name";
+import { SEARCHED_NAME_PARAM } from "@/lib/wallet/searched-name";
+import { resolveSearchedName } from "@/lib/wallet/searched-name-server";
 import MakerVaultDetailView from "./position-view";
 
 interface Props {

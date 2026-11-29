@@ -41,6 +41,7 @@ import { CHAINS, chainMeta, type ChainId } from "@/lib/shared/chains";
 import { ChainProvider } from "@/lib/shared/chain-context";
 import { menuProtocolOf, protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
 import { walletProtocol, walletProtocolHref } from "@/lib/wallet/wallet-filters";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 import {
   MENU_TESTNETS,
   rowIsPage,
@@ -190,6 +191,7 @@ export function WalletPositionsMenu({
   wallet,
   page = "position",
   search: givenSearch,
+  searchedName = null,
   positions: given,
   pageCrumb,
   position,
@@ -205,6 +207,9 @@ export function WalletPositionsMenu({
   /** The page's query where the page knows it better than the URL (the
    *  wallet view's chosen protocol, which it changes in place). */
   search?: string;
+  /** The ENS name the reader searched (`?ens=`, lib/wallet/searched-name.ts),
+   *  which the links to the wallet view keep (ui-jobs 892). */
+  searchedName?: string | null;
   /** The wallet's positions where the page has read them (the wallet view's
    *  `read.trail`): no summary read is made (ui-jobs 856). */
   positions?: WalletCountsPosition[];
@@ -229,6 +234,7 @@ export function WalletPositionsMenu({
   const params = useSearchParams();
   const query = params?.toString() ?? "";
   const search = givenSearch ?? (query ? `?${query}` : "");
+  const keep = (href: string) => (href.startsWith("/wallet/") ? withSearchedName(href, searchedName) : href);
   const address = wallet.toLowerCase();
   const valid = ADDRESS.test(address);
   const handed = given != null;
@@ -335,7 +341,7 @@ export function WalletPositionsMenu({
           ) : (
             <Link
               key={g.key}
-              href={g.href}
+              href={keep(g.href)}
               prefetch={false}
               role="menuitem"
               aria-label={label}
@@ -504,7 +510,7 @@ export function WalletPositionsMenu({
                 })}
                 {more > 0 && (
                   <Link
-                    href={crumb.row.listing}
+                    href={keep(crumb.row.listing)}
                     prefetch={false}
                     role="menuitem"
                     className={`${ROW_LINK} text-sm text-[var(--text-link)]`}
@@ -558,7 +564,7 @@ export function WalletPositionsMenu({
                 </span>
               ) : (
                 <Link
-                  href={crumb.href}
+                  href={keep(crumb.href)}
                   prefetch={false}
                   className="relative -mx-1 flex h-5 shrink-0 items-center gap-1 rounded-md px-1 text-rb-500 transition-colors hover:text-foreground focus-ring after:absolute after:-inset-y-2 after:inset-x-0 after:content-['']"
                   data-wallet-trail-protocol={crumb.row.key}

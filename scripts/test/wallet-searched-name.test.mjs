@@ -6,8 +6,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { searchedNameOf, resolveSearchedName, searchedNameFor, validSearchedName, withSearchedName } = await import(
-  "../../lib/wallet/searched-name.ts"
+const { searchedNameOf, searchedNameFor, withSearchedName } = await import("../../lib/wallet/searched-name.ts");
+const { normalizedEnsName, resolveSearchedName, validSearchedName } = await import(
+  "../../lib/wallet/searched-name-server.ts"
 );
 
 const RUNE = "0x1111111111111111111111111111111111111111";
@@ -44,6 +45,7 @@ test("a value that is no .eth name is never looked up", async () => {
   }
   assert.equal(asked, 0);
   assert.equal(searchedNameOf("Rune.ETH"), "rune.eth");
+  assert.equal(normalizedEnsName("Rune.ETH"), "rune.eth");
 });
 
 test("the resolved pair matches only its own wallet", async () => {
@@ -66,4 +68,20 @@ test("the name rides on the href beside its query and hash", () => {
   assert.equal(withSearchedName(`/wallet/${RUNE}?ens=vitalik.eth`, "rune.eth"), `/wallet/${RUNE}?ens=rune.eth`);
   assert.equal(withSearchedName(`/wallet/${RUNE}`, null), `/wallet/${RUNE}`);
   assert.equal(withSearchedName(`/wallet/${RUNE}`, "not-a-name"), `/wallet/${RUNE}`);
+});
+
+test("a name is shown and compared in its ENS-normalised form", async () => {
+  // Fullwidth letters, a soft hyphen and the long s normalise to the plain
+  // name, so each is looked up, shown and matched as that name.
+  assert.equal(normalizedEnsName("\uFF32\uFF35\uFF2E\uFF25.eth"), "rune.eth");
+  assert.equal(normalizedEnsName("ru\u00ADne.eth"), "rune.eth");
+  assert.equal(normalizedEnsName("\u017Fafe.eth"), "safe.eth");
+  assert.equal(await validSearchedName("ru\u00ADne.eth", RUNE, resolve), "rune.eth");
+  // The redirect carries the normalised name.
+  assert.equal(withSearchedName(`/wallet/${RUNE}`, normalizedEnsName("\uFF32une.eth")), `/wallet/${RUNE}?ens=rune.eth`);
+  // A name ENS refuses to normalise names nothing.
+  assert.equal(normalizedEnsName("ru_ne.eth"), null);
+  assert.equal(await validSearchedName("ru_ne.eth", RUNE, resolve), null);
+  // A reverse record spelt in capitals matches the searched name: no tag.
+  assert.equal(normalizedEnsName("Rune.eth"), "rune.eth");
 });

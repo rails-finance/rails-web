@@ -36,7 +36,8 @@ import { resolveEnsAddress, resolveEnsNames } from "@/lib/ens/resolve-ens";
 import { readCowWalletEntry } from "@/lib/sources/api/cow";
 import { readWalletLiquidity } from "@/lib/wallet/liquidity/read-liquidity";
 import { isVaultRoot, VAULT_SHARES_FAMILY } from "@/lib/wallet/summary-counts";
-import { SEARCHED_NAME_PARAM, validSearchedName, withSearchedName } from "@/lib/wallet/searched-name";
+import { SEARCHED_NAME_PARAM, withSearchedName } from "@/lib/wallet/searched-name";
+import { normalizedEnsName, validSearchedName } from "@/lib/wallet/searched-name-server";
 
 export const dynamic = "force-dynamic";
 // The read's budget (8 s) sits under it.
@@ -92,7 +93,7 @@ export default async function WalletPage({ params, searchParams }: Props) {
   if (isWalletEnsName(typed)) {
     const resolved = await resolveEnsAddress(typed.toLowerCase());
     if (!resolved || !ADDRESS.test(resolved)) return <WalletUnresolved name={typed.toLowerCase()} back={back} />;
-    redirect(withSearchedName(`/wallet/${resolved.toLowerCase()}${keep}`, typed));
+    redirect(withSearchedName(`/wallet/${resolved.toLowerCase()}${keep}`, normalizedEnsName(typed)));
   }
   if (!ADDRESS.test(typed)) notFound();
   const address = typed.toLowerCase();

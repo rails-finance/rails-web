@@ -663,6 +663,7 @@ export function WalletView({
                       wallet={address}
                       page="wallet"
                       search={`?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}`}
+                      searchedName={searchedName}
                       positions={trail}
                       // The vault shares alone are no summary row's protocol:
                       // their crumb is the page (ui-jobs 856).
@@ -679,7 +680,14 @@ export function WalletView({
                   // so it counts the cards drawn (H13.2; ui-jobs 856).
                   trail.length > 0 && (
                     <div className="flex" data-wallet-count={trail.length}>
-                      <WalletPositionsMenu wallet={address} page="wallet" search="" onDashboard positions={trail} />
+                      <WalletPositionsMenu
+                        wallet={address}
+                        page="wallet"
+                        search=""
+                        searchedName={searchedName}
+                        onDashboard
+                        positions={trail}
+                      />
                     </div>
                   )
                 )}

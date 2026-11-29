@@ -8,6 +8,7 @@
 import type { ReactNode } from "react";
 import { HeadingRow, WalletHeading } from "@/components/shared/wallet-heading";
 import { WalletMenu } from "@/components/shared/wallet-menu";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 import { PROFILE_CLEARANCE, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
 
 export function WalletHeader({
@@ -36,7 +37,7 @@ export function WalletHeader({
     <header data-anatomy="W1" className="-mb-3">
       <WalletHeading
         address={address}
-        dashboard={narrowed && address ? `/wallet/${address}` : undefined}
+        dashboard={narrowed && address ? withSearchedName(`/wallet/${address}`, searchedName) : undefined}
         className={PROFILE_CLEARANCE}
         // The address menu a position page draws (ui-jobs 430): Copy the
         // address and Bookmark it; Wallet dashboard only where one protocol

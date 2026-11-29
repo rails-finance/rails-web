@@ -8,9 +8,6 @@
 // icons that sat beside the address on the wallet row are these rows now; a
 // bookmarked address shows a small filled Bookmark between its label and the
 // chevron.
-// The name the reader searched (`searchedName`, ui-jobs 892) labels the
-// address where it has no reverse name, and beside the heading's trigger a
-// Searched tag says the name came from the search.
 
 import { CANVAS_HOVER, CANVAS_HOVER_ON } from "@/components/nav/chrome-hover";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -25,6 +22,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { PICKABLE_SELECTOR } from "@/lib/shared/tip-yields";
 import { walletHref } from "@/components/shared/front-door-search";
+import { withSearchedName } from "@/lib/wallet/searched-name";
 import { isBookmarked, toggleBookmark, SESSIONS_CHANGED_EVENT } from "@/lib/shared/sessions";
 import { OVERLAY_HEADING, WALLET_HEADING_NAME } from "@/lib/shared/ui-grammar";
 
@@ -70,15 +68,19 @@ export function WalletMenu({
   const ref = useRef<HTMLDivElement>(null);
   const isPhone = useMediaQuery(PHONE_QUERY);
   const resolved = useEnsName(ensName ? null : wallet);
-  const reverse = ensName ?? resolved;
-  const name = reverse ?? searchedName;
-  // The tag names a searched name the reverse record does not.
-  const searched = searchedName && searchedName !== reverse?.toLowerCase() ? searchedName : null;
+  const name = ensName ?? resolved;
+  // The tag names a searched name the reverse record does not. Both are
+  // normalised by here: the page normalised the searched one, and a reverse
+  // record names a normalised name, cased as it may be.
+  const searched = searchedName && searchedName !== name?.toLowerCase() ? searchedName : null;
   const label = name ?? short(wallet);
   // The page the reader is on rides along, so the wallet view can link back
   // to its explorer.
   const pathname = usePathname();
-  const href = pathname ? `${walletHref(wallet)}?from=${encodeURIComponent(pathname)}` : walletHref(wallet);
+  const href = withSearchedName(
+    pathname ? `${walletHref(wallet)}?from=${encodeURIComponent(pathname)}` : walletHref(wallet),
+    searchedName,
+  );
   const close = () => setOpen(false);
 
   useEffect(() => {
@@ -227,7 +229,7 @@ export function WalletMenu({
       {heading ? (
         <>
           <h1 className={`${WALLET_HEADING_NAME} min-w-0`}>{trigger}</h1>
-          {searched && <SearchedNameTag name={searched} labelled={name === searched} />}
+          {searched && <SearchedNameTag name={searched} />}
         </>
       ) : (
         trigger
@@ -255,22 +257,21 @@ export function WalletMenu({
   );
 }
 
-/** Beside the heading's name: the name came from the reader's search. Where
- *  the wallet's reverse name labels the heading, the tag names the searched
- *  one. */
-function SearchedNameTag({ name, labelled }: { name: string; labelled: boolean }) {
-  const tip = `${labelled ? "The ENS name you searched" : `You searched ${name}`}, which resolves to this address.`;
+/** Beside the heading's name or address: the ENS name the reader searched,
+ *  where the reverse record does not name it. */
+function SearchedNameTag({ name }: { name: string }) {
+  const tip = "The ENS name searched. It resolves to this address.";
   return (
     <span className="flex min-w-0 shrink-[100]">
       <RevealTip
         tip={<span className="block w-72 whitespace-normal">{tip}</span>}
-        label={tip}
+        label={`Searched ${name}. ${tip}`}
         focusable
         className="min-w-0 focus-ring rounded-sm"
       >
         <span className="flex min-w-0 items-center gap-1" data-wallet-searched-name={name}>
           <Search className="size-3.5 shrink-0" aria-hidden />
-          <span className="max-w-[40vw] truncate sm:max-w-xs">{labelled ? "Searched" : `Searched ${name}`}</span>
+          <span className="max-w-[40vw] truncate sm:max-w-xs">{`Searched ${name}`}</span>
         </span>
       </RevealTip>
     </span>
