@@ -22,11 +22,12 @@
 // line goes.
 //
 // Every figure is a fill amount with the receipt the map shows it with. A zap
-// to vpETH or svpETH carries no ETH figure (ui-jobs 865), so its bullet names
-// the token and no amount. The svpETH vault's arrows tell its shares (svpETH)
-// apart from what was staked or unstaked. Zaps between ETH and USDp, GOLDp or
-// POLAR get no step: shape 2 has no row for them, and on the older shape
-// their box is gone (ui-jobs 881). A time links to its event on the timeline
+// from ETH to vpETH or svpETH is in no ETH figure (ui-jobs 865) and its ETH is
+// on the map's ETH arrow (Miles, 29 Nov 2026), so the zap buy names the token
+// beside pETH and fpETH. The svpETH vault's arrows state its shares (svpETH)
+// separately from what was staked or unstaked. Zaps between ETH and USDp,
+// GOLDp or POLAR get no step: shape 2 has no row for them, and on the older
+// shape their box is gone (ui-jobs 881). A time links to its event on the timeline
 // (`?at=`), or to the event's page where its row was read after the page's
 // first read and the timeline may not hold it.
 
@@ -250,10 +251,25 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
       return [{ parts: ["The bonding curve charged ", fig(a, fee.receipt), " in fees."] }];
     };
 
-    // The zap buy: ETH in, and the pETH and fpETH the router gave back.
+    // The rows, or under server totals the groups, each with its arrows' assets.
+    const unvalued = ["vpETH", "svpETH"];
+    const zapRows: { edgeIds: string[]; assets?: Record<string, string[]> }[] =
+      fill.totals === "ledger" ? (fill.groups ?? []) : fill.rows;
+    const backOf = (r: (typeof zapRows)[number]) => r.assets?.[zapHolder] ?? [];
+
+    // The zap buy: ETH in, and what the router gave back for it: the pETH and
+    // fpETH on its arrow back, and the vpETH or svpETH of rows that paid ETH
+    // (Miles, 29 Nov 2026: the map draws those zaps' ETH).
     if (E[ethZap]) {
       const e = E[ethZap];
-      const bought = (E[zapHolder]?.amounts ?? []).map((a) => a.asset).filter((s) => ethTokens.has(s));
+      const paidEth = zapRows.filter((r) => r.edgeIds.includes(ethZap));
+      // A partial read's arrow back states no amount: its rows say which.
+      const back = E[zapHolder]?.amounts ?? [];
+      const valued =
+        back.length > 0
+          ? back.map((a) => a.asset).filter((s) => ethTokens.has(s))
+          : [...ethTokens].filter((t) => paidEth.some((r) => backOf(r).includes(t)));
+      const bought = [...valued, ...unvalued.filter((t) => paidEth.some((r) => backOf(r).includes(t)))];
       const [first, ...rest] = e.amounts;
       const feeMore = feeBullet();
       step(
@@ -269,19 +285,18 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
       );
     }
     if (E[zapEth]) step([zapEth], [", it received ", ...amountParts(E[zapEth], "ETH"), " from the zap router."]);
-    // A sale into the zap router for svpETH reads "… for svpETH." where every
-    // row on the arrow into the router got only svpETH back and used no zap →
-    // ETH arrow; only then is the back arrow told in this step.
-    // Any other sale reads as on pages before svpETH was drawn.
-    const unvalued = ["vpETH", "svpETH"];
-    const zapRows: { edgeIds: string[]; assets?: Record<string, string[]> }[] =
-      fill.totals === "ledger" ? (fill.groups ?? []) : fill.rows;
+    // A sale into the zap router names what came back ("… for svpETH.") where
+    // every row on the arrow into the router got only vpETH or svpETH back and
+    // used no zap → ETH arrow; only then does the back arrow join this step.
+    // A sale for ETH, or one whose back arrow also carries pETH or fpETH,
+    // names nothing after "through the zap router".
     const sales = zapRows.filter((r) => r.edgeIds.includes(holderZap));
-    const backOf = (r: (typeof sales)[number]) => r.assets?.[zapHolder] ?? [];
-    const forSvp =
+    const forUnvalued =
       sales.length > 0 &&
-      sales.every((r) => !r.edgeIds.includes(zapEth) && backOf(r).length > 0 && backOf(r).every((x) => x === "svpETH"));
-    const soldFor = forSvp ? ["svpETH"] : [];
+      sales.every(
+        (r) => !r.edgeIds.includes(zapEth) && backOf(r).length > 0 && backOf(r).every((x) => unvalued.includes(x)),
+      );
+    const soldFor = forUnvalued ? unvalued.filter((t) => sales.some((r) => backOf(r).includes(t))) : [];
     if (E[holderZap])
       step(
         [holderZap, ...(soldFor.length > 0 && E[zapHolder] ? [zapHolder] : [])],
@@ -294,13 +309,10 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
         ],
       );
 
-    // Zaps to vpETH or svpETH: named, with no ETH figure. Their rows are the
-    // ones whose vpETH or svpETH came back on the router's arrow with no ETH
-    // or token going in, read from each row's assets so a partial read, whose
-    // arrows carry no amounts, tells them too.
-    // Not reachable today: a row zapping ETH into vpETH and pETH has the ETH arrow, so its vpETH drops out here.
-    // Under server totals, read from the server's groups of rows, which
-    // cover the whole history.
+    // Zaps to vpETH or svpETH with no ETH or token going in on the map (a row
+    // whose ETH the answer does not state): named, with no figure. Read from
+    // each row's assets, or under server totals each group's. A zap paid in
+    // ETH is the zap buy above.
     const zapsToVp = (r: { edgeIds: string[]; assets?: Record<string, string[]> }) =>
       unvalued.some((t) => r.assets?.[zapHolder]?.includes(t) === true) &&
       !r.edgeIds.some((id) => id === ethZap || id === holderZap);
@@ -346,11 +358,11 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     if (E[outsideOut]) step([outsideOut], [", it sent ", ...amountParts(E[outsideOut]), " to other addresses."]);
 
     // The svpETH vault's arrows carry its shares beside what was staked or
-    // unstaked: shares redeemed on the arrow in (burned at the vault),
-    // minted on the arrow back. An
-    // arrow's svpETH is told apart from its other tokens; where the arrow
-    // states no amount (a partial read), its rows' assets say which. `share`
-    // words the shares alone, `also` after the other tokens.
+    // unstaked: shares redeemed on the arrow in (burned at the vault), minted
+    // on the arrow back. An arrow's svpETH is stated separately from its other
+    // tokens; where the arrow states no amount (a partial read), its rows'
+    // assets say which. `share` words the shares alone, `also` after the other
+    // tokens.
     const svpParts = (
       id: string,
       rest: (x: MapTextPart[]) => MapTextPart[],
@@ -464,21 +476,22 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
         ...(end.later ? { later: true as const } : {}),
       };
     };
-    const told = [...did, ...then];
+    // The steps the drawer writes.
+    const stated = [...did, ...then];
     // "Most recently" only on a step whose last row is the latest of all
     // steps, skipped ones included: the steps run in the order of their first
     // rows, so the last of them may have ended before another.
     const latest = Math.max(...steps.map((s) => s.span?.last.at ?? -Infinity));
-    const lastStep = told[told.length - 1];
+    const lastStep = stated[stated.length - 1];
     const mostRecent = lastStep?.span != null && lastStep.span.last.at === latest ? lastStep : null;
     const bulletsOf = (xs: Step[], startsThen: boolean): MapBullet[] =>
       xs.flatMap((s, i) => {
         const opener =
-          told.length < 2
+          stated.length < 2
             ? ""
             : s === mostRecent
               ? "Most recently, "
-              : s === told[0]
+              : s === stated[0]
                 ? "First, "
                 : startsThen && i === 0
                   ? "Then, "
@@ -513,13 +526,14 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
         bullets: bulletsOf(did, false),
       });
       if (skipped.length > 0) {
-        // The skipped steps' own arrows: an arrow a told step also reads (the
-        // zap router's arrow back, say) would bring that step's rows too.
-        const toldEdges = new Set(told.flatMap((s) => s.edges));
+        // The skipped steps' own arrows: an arrow a step the drawer writes also
+        // reads (the zap router's arrow back, say) would bring that step's
+        // rows too.
+        const statedEdges = new Set(stated.flatMap((s) => s.edges));
         const ids = [
           ...new Set(
             skipped.flatMap((s) => {
-              const own = s.edges.filter((id) => E[id] && !toldEdges.has(id));
+              const own = s.edges.filter((id) => E[id] && !statedEdges.has(id));
               return own.length > 0 ? own : s.edges.slice(0, 1);
             }),
           ),

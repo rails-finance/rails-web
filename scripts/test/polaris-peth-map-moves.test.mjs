@@ -350,8 +350,10 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
     / — the amounts this address moved along this arrow, summed over all 3 transactions\.$/,
   );
   assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /, summed over 1 transaction\.$/);
+  // The ETH arrow's via names the MultiSwap field its zap ETH is read from.
+  assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.via, / · all transactions · MultiSwap · amountIn$/);
   for (const e of Object.values(f.edges)) {
-    assert.match(e.receipt.via, / · all transactions$/);
+    assert.match(e.receipt.via, / · all transactions( · MultiSwap · amountIn)?$/);
     assert.equal(e.receipt.formula, "Σ amount over this arrow's transactions");
     assert.deepEqual(e.receipt.source, { block: "12000009" });
     assert.equal(e.receipt.rows, e.rowCount);
@@ -362,7 +364,7 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
   assert.match(cdpIn.receipt.summary, /put into it, summed over 1 transaction\.$/);
 });
 
-test("an uncounted ETH leg draws nothing and a counted one is counted once", () => {
+test("an uncounted ETH leg draws outside ETH in and a counted one is counted once", () => {
   const leg = (counts_eth, raw) => ({
     kind: "zap",
     dir: "out",
@@ -399,15 +401,20 @@ test("an uncounted ETH leg draws nothing and a counted one is counted once", () 
   };
   const f = buildPethMapFill({ ...S2("map-c513"), rows: [], total_rows: 5, moves }, CTX);
   const e = f.edges[pmEdge(PM.eth, PM.zap)];
+  // The counted 5 and the uncounted 7 and 2, each once (Miles, 29 Nov 2026).
   assert.deepEqual(
     e.amounts.map((a) => a.raw),
-    [E(5)],
+    [E(14)],
   );
-  assert.equal(e.rowCount, 1);
+  assert.equal(e.rowCount, 5);
+  assert.match(e.receipt.summary, /which ETH in does not count\.$/);
   assert.equal(f.edges[pmEdge(PM.zap, MAP_HOLDER)].rowCount, 5);
-  // The same in legsToFlows: a leg marked false or unmarked draws nothing.
-  assert.deepEqual(legsToFlows([{ ...leg(false, BigInt(E(1))) }], CTX), []);
+  // The same in legsToFlows: a leg marked false draws outside ETH in, an
+  // unmarked one draws nothing.
+  const one = { edgeId: pmEdge(PM.eth, PM.zap), place: "zap", token: CTX.weth, raw: BigInt(E(1)), swap: true };
+  assert.deepEqual(legsToFlows([{ ...leg(false, BigInt(E(1))) }], CTX), [{ ...one, outside: true }]);
   assert.deepEqual(legsToFlows([{ ...leg(undefined, BigInt(E(1))) }], CTX), []);
+  assert.deepEqual(legsToFlows([{ ...leg(true, BigInt(E(1))) }], CTX), [one]);
 });
 
 test("the legs no arrow draws: a liquidation, an LP token, an unnamed token; Morpho's undecoded vpETH draws", () => {
@@ -520,13 +527,13 @@ test("the explanation over moves and the newest row says what it says over every
     assert.deepEqual(plain(part), plain(full), name);
     assert.ok(!JSON.stringify(part).includes("These steps cover the newest"), name);
   }
-  // The vpETH zap, a row the partial read does not hold, is told from the
-  // groups.
+  // The vpETH zap, a row the partial read does not hold, is named in the zap
+  // buy from the groups.
   const d = S2("map-c513");
   const part = buildPethMapFill({ ...d, rows: d.rows.slice(0, 1), moves: movesOf(d) }, CTX);
   assert.ok(!part.rows.some((r) => r.id.startsWith("0x27f53feb")));
   const text = JSON.stringify(pethMapExplanation(part, XC));
-  assert.match(text, /it bought ",\{"list":\["vpETH"\]\}," through the zap router\./);
+  assert.match(text, /" through the zap router"," for ",\{"list":\["pETH","fpETH","vpETH"\]\},"\."/);
 });
 
 test("the server's code (3acfdacb) groups the fixture rows as rowLegs and the test-local grouping do", () => {
