@@ -17,6 +17,7 @@
 
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { MAKER_ADDRESSES } from "./asset-catalog";
+import { STUSDS_ADDRESS } from "./ceiling-state";
 
 const VAT = { name: "Vat", address: MAKER_ADDRESSES.VAT };
 const SPOTTER = { name: "Spotter", address: MAKER_ADDRESSES.SPOTTER };
@@ -280,9 +281,19 @@ export const ceilingProv = (
     return {
       kind: "chain",
       pclass: "state",
-      summary: `${ilk}'s ceiling is set by stUSDS. On every deposit, withdrawal and drip, stUSDS sets the \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
+      summary: `${ilk}'s ceiling is set by stUSDS. stUSDS is a ward of the Vat (Vat.wards(stUSDS) reads 1), and on every deposit, withdrawal and drip it sets the \`line\` to its deposits (totalSupply × chi) less the debt in auctions (clip.Due()), capped by a governance line.`,
       contract: VAT,
-      via: `${via} · Vat.ilks(ilk).line @ head · set by StUsds._setLine`,
+      via: `${via} · Vat.wards(stUSDS) and Vat.ilks(ilk).line @ head`,
+      inputs: [
+        {
+          label: "Vat.wards(stUSDS)",
+          value: "1",
+          kind: "chain",
+          pclass: "state",
+          note: "stUSDS may set the line",
+          contract: { name: "StUsds", address: STUSDS_ADDRESS },
+        },
+      ],
       verify: { kind: "link", href: STUSDS_SOURCE, text: "StUsds._setLine in sky-ecosystem/stusds on GitHub" },
     };
   const summary = {

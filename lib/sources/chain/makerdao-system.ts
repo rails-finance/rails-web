@@ -60,7 +60,7 @@ import {
   type MakerIlkGroup,
 } from "@/lib/makerdao/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
-import { ceilingStateOf, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
+import { ceilingStateOf, STUSDS_ADDRESS, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 const REGISTRY = getAddress(MAKER_ADDRESSES.ILK_REGISTRY);
 const VAT = getAddress(MAKER_ADDRESSES.VAT);
@@ -69,6 +69,7 @@ const JUG = getAddress(MAKER_ADDRESSES.JUG);
 const DOG = getAddress(MAKER_ADDRESSES.DOG);
 const VOW = getAddress(MAKER_ADDRESSES.VOW);
 const AUTO_LINE = getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE);
+const STUSDS = getAddress(STUSDS_ADDRESS);
 
 const REG_ABI = parseAbi([
   "function list() view returns (bytes32[])",
@@ -80,6 +81,7 @@ const VAT_ABI = parseAbi([
   "function Line() view returns (uint256)",
   "function vice() view returns (uint256)",
   "function live() view returns (uint256)",
+  "function wards(address) view returns (uint256)",
   "function dai(address) view returns (uint256)",
   "function sin(address) view returns (uint256)",
 ]);
@@ -289,10 +291,11 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
           { address: VAT, abi: VAT_ABI, functionName: "sin", args: [VOW] },
           { address: SPOTTER, abi: SPOTTER_ABI, functionName: "par" },
           { address: JUG, abi: JUG_ABI, functionName: "base" },
+          { address: VAT, abi: VAT_ABI, functionName: "wards", args: [STUSDS] },
         ],
       }),
     ]);
-    const [debtRad, lineRad, viceRad, liveRaw, vowDaiRad, vowSinRad, par, jugBase] = scalars;
+    const [debtRad, lineRad, viceRad, liveRaw, vowDaiRad, vowSinRad, par, jugBase, stusdsWard] = scalars;
 
     // The roster: the registry's list PLUS the ilks it has forgotten. Without
     // the supplement the reconcile below misses by exactly their dust, and a
@@ -416,7 +419,7 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
       const debtDai = Number(debtRadIlk / RAY) / 1e18;
       const lineDai = rad(line);
 
-      const ceilingState = ceilingStateOf(ilk, autoOn, line, Art);
+      const ceilingState = ceilingStateOf(ilk, autoOn, line, Art, stusdsWard === BigInt(1));
 
       rows.push({
         ilk,

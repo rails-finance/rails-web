@@ -23,7 +23,10 @@ export function parseIlkParam(segment: string): string | null {
   } catch {
     return null;
   }
-  s = s.trim().toUpperCase();
+  s = s.trim();
+  // ASCII before the case fold: "ı" and "ß" upper-case to ASCII letters.
+  if (!/^[A-Za-z0-9-]+$/.test(s)) return null;
+  s = s.toUpperCase();
   return ILK_RE.test(s) ? s : null;
 }
 

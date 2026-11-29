@@ -697,7 +697,8 @@ export function MakerSystemView({ data }: { data: MakerSystemChainResponse }) {
         </p>
         <p className="mt-1.5 max-w-3xl text-[13px] leading-relaxed text-rb-500">
           Ceiling: Auto means the DssAutoLine raises and lowers it as debt moves; Fixed means governance set it and only
-          a vote moves it; Closed means it is zero with debt still owed; Dormant means no ceiling and no debt.
+          a vote moves it; stUSDS means the stUSDS contract sets it from its deposits, under a governance cap; Closed
+          means it is zero with debt still owed; Dormant means no ceiling and no debt.
         </p>
 
         <div className="mt-3 space-y-3">

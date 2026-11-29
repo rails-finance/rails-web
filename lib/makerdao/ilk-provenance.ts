@@ -69,10 +69,10 @@ export function ilkVaultShareProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The vault's debt over the collateral type's debt. Both carry the same rate, so the share is art ÷ Art. The vault's art is the index's record as of its last event; Art is the Vat's at block ${n(c.block)}.`,
+    summary: `The vault's debt over the collateral type's debt. Both carry the same rate, so the share is art ÷ Art, with art as of the vault's last indexed event and Art the Vat's at block ${n(c.block)}.`,
     contract: VAT,
     source: { block: c.block },
-    via: `Vat.ilks(ilk) @ block ${n(c.block)} · art from the index at the vault's last event · art ÷ Art`,
+    via: `Vat.ilks(ilk) @ block ${n(c.block)} · art ÷ Art`,
     formula: "art × rate ÷ (Art × rate)",
     inputs: [
       {
@@ -80,7 +80,7 @@ export function ilkVaultShareProv(c: {
         value: c.artRaw,
         kind: "chain",
         pclass: "indexed",
-        note: "the vault's normalized debt, wad, as of its last indexed event",
+        note: "the vault's normalized debt, wad, from the index",
       },
       {
         label: "Art",

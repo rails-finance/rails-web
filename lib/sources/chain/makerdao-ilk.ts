@@ -1,6 +1,6 @@
 // Live state of ONE MakerDAO ilk, for its page (/ethereum/makerdao/ilks/<ilk>,
-// ui-jobs 893): the Vat's slot, the fee, the autoline entry and the system's
-// Line and debt, in one multicall beside the block number. The system loader (makerdao-system.ts)
+// ui-jobs 893): the Vat's slot, the fee, the autoline entry, the system's
+// Line and debt, and whether stUSDS is a Vat ward, in one multicall beside the block number. The system loader (makerdao-system.ts)
 // reads every ilk; this page needs one, so it reads one.
 //
 // SERVER-ONLY (reads through lib/sources/api/head-reads-client).
@@ -12,16 +12,18 @@ import type { PositionHeadStamp } from "@/lib/api/fetch-aave-v3-position";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { MAKER_ADDRESSES, ilkToCollateralSymbol } from "@/lib/makerdao/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
-import { ceilingStateOf, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
+import { ceilingStateOf, STUSDS_ADDRESS, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 const VAT = getAddress(MAKER_ADDRESSES.VAT);
 const JUG = getAddress(MAKER_ADDRESSES.JUG);
 const AUTO_LINE = getAddress(MAKER_ADDRESSES.DSS_AUTO_LINE);
+const STUSDS = getAddress(STUSDS_ADDRESS);
 
 const VAT_ABI = parseAbi([
   "function ilks(bytes32) view returns (uint256 Art, uint256 rate, uint256 spot, uint256 line, uint256 dust)",
   "function Line() view returns (uint256)",
   "function debt() view returns (uint256)",
+  "function wards(address) view returns (uint256)",
 ]);
 const JUG_ABI = parseAbi([
   "function base() view returns (uint256)",
@@ -80,10 +82,11 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
           { address: AUTO_LINE, abi: AUTO_LINE_ABI, functionName: "ilks", args: [b32] },
           { address: VAT, abi: VAT_ABI, functionName: "Line" },
           { address: VAT, abi: VAT_ABI, functionName: "debt" },
+          { address: VAT, abi: VAT_ABI, functionName: "wards", args: [STUSDS] },
         ],
       }),
     ]);
-    const [vatR, baseR, jugR, alR, globalLineR, globalDebtR] = reads;
+    const [vatR, baseR, jugR, alR, globalLineR, globalDebtR, wardR] = reads;
     if (
       vatR.status !== "success" ||
       baseR.status !== "success" ||
@@ -119,7 +122,7 @@ export async function loadMakerIlkFromChain(ilk: string): Promise<MakerIlkRead> 
         lineDai,
         availableDai: room > ZERO ? rad(room) : 0,
         globalRoomDai: rad(globalRoom),
-        ceilingState: ceilingStateOf(ilk, autoOn, line, Art),
+        ceilingState: ceilingStateOf(ilk, autoOn, line, Art, wardR.status === "success" && wardR.result === BigInt(1)),
         maxLineDai: autoOn ? rad(al[0]) : null,
         stabilityFeeApr: jugR.status === "success" && perSecond >= 1 ? Math.pow(perSecond, SECONDS_PER_YEAR) - 1 : null,
       },

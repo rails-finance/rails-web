@@ -25,6 +25,10 @@ test("parseIlkParam refuses what cannot be a bytes32 ilk name", () => {
   assert.equal(parseIlkParam("ETH A"), null);
   assert.equal(parseIlkParam("ETH/A"), null);
   assert.equal(parseIlkParam("%E0%A4%A"), null);
+  // Letters that upper-case to ASCII are not ASCII: "ı" → "I", "ß" → "SS".
+  assert.equal(parseIlkParam("eth-ı"), null);
+  assert.equal(parseIlkParam("ßky-a"), null);
+  assert.equal(parseIlkParam(encodeURIComponent("eth-ı")), null);
   assert.equal(parseIlkParam("A".repeat(33)), null);
   assert.equal(parseIlkParam("A".repeat(32)), "A".repeat(32));
 });
@@ -80,14 +84,16 @@ test("ilkRouteOutcome: a 404 only where the Vat never inited the name", () => {
   assert.equal(ilkRouteOutcome(true, "ok"), "page");
 });
 
-test("ceilingStateOf: stUSDS's ilk is set by stUSDS only with a line and no autoline", () => {
+test("ceilingStateOf: stUSDS's ilk is set by stUSDS only as a Vat ward, with a line and no autoline", () => {
   const one = BigInt(1);
   const zero = BigInt(0);
-  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one), "stusds");
-  assert.equal(ceilingStateOf(STUSDS_ILK, true, one, one), "auto");
-  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, one), "closed");
-  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, zero), "dormant");
-  assert.equal(ceilingStateOf("ETH-A", false, one, one), "fixed");
-  assert.equal(ceilingStateOf("ETH-A", true, one, one), "auto");
-  assert.equal(ceilingStateOf("ETH-A", false, zero, one), "closed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, true), "stusds");
+  // stUSDS no longer a Vat ward: governance holds the line.
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, one, one, false), "fixed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, true, one, one, true), "auto");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, one, true), "closed");
+  assert.equal(ceilingStateOf(STUSDS_ILK, false, zero, zero, true), "dormant");
+  assert.equal(ceilingStateOf("ETH-A", false, one, one, true), "fixed");
+  assert.equal(ceilingStateOf("ETH-A", true, one, one, true), "auto");
+  assert.equal(ceilingStateOf("ETH-A", false, zero, one, true), "closed");
 });

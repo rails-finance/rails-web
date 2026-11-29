@@ -56,8 +56,8 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
   const r = d;
   const via = ilkHeadVia(d.blockNumber);
   const sym = d.debtSymbol;
-  // line − debt in floats leaves dust where the line sits on the debt
-  // (LSEV2-SKY-A: 3e-8); to the cent, that is nothing to draw.
+  // Where the line sits on the debt the room is a sliver (LSEV2-SKY-A: 3e-8);
+  // the figure shows it to the cent and the receipt keeps the exact value.
   const drawable = Math.round(r.availableDai * 100) / 100;
   const links: SectionMenuLink[] = [
     {
@@ -151,7 +151,7 @@ function headOf(d: MakerIlkHeadData, readBy: ServerRead | undefined): MarketMode
                 }),
                 readBy,
               )}
-              value={formatExact(drawable)}
+              value={formatExact(r.availableDai)}
             >
               {amount(drawable)}
             </Prov>
@@ -235,12 +235,12 @@ function IlkVaultCard({ s, d }: { s: MakerVaultSummary; d: MakerIlkHeadData }) {
   if (share == null) return <PositionCard slots={slots} />;
   const head: PositionCardHead = {
     id: "ilk-share",
-    label: "Share of debt",
+    label: "Share of collateral type debt",
     tier: "measure",
     // Over 100%: the vault's art (its last indexed event) and Art (the head) disagree.
     value:
       share > 1 ? (
-        <RevealTip tip={OVER_TIP} label={`Share of debt: ${OVER_TIP}`} focusable>
+        <RevealTip tip={OVER_TIP} label={`Share of collateral type debt: ${OVER_TIP}`} focusable>
           <span className="text-rb-500" data-maker-ilk-share="over">
             —
           </span>

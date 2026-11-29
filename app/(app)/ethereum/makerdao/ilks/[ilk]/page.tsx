@@ -64,8 +64,7 @@ export default async function MakerIlkRoute({ params, searchParams }: Params) {
   const dims = makerIlkDimensions(MAKER_ILK_LIST_DEFAULTS);
   const { filters, page } = ssrDecode(dims, sp, MAKER_ILK_LIST_DEFAULTS);
 
-  const [known, read, initial] = await Promise.all([
-    inRoster(ilk),
+  const [read, initial] = await Promise.all([
     loadIlk(ilk),
     ssrInitial({
       dims,
@@ -77,6 +76,8 @@ export default async function MakerIlkRoute({ params, searchParams }: Params) {
         fetchMakerVaultPage({ ...filters, ilks: [ilk] }, page, undefined, baseUrl, signal, headers),
     }),
   ]);
+  // The roster is asked only where the Vat says it never inited the name.
+  const known = read.state === "unknown" ? await inRoster(ilk) : null;
   if (ilkRouteOutcome(known, read.state) === "not-found") notFound();
 
   const d: MakerIlkHeadData | null = read.state === "ok" ? { ...read.ilk, debtSymbol: ilkDebtSymbol(ilk) } : null;
