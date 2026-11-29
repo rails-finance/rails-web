@@ -396,21 +396,29 @@ test("every summed figure carries its receipt: the rows and the block", () => {
 
 test("every arrow's via line names the logs its amounts come from, after the custody segment (ui-jobs 888)", () => {
   const T = "Transfer · value";
-  const fee = "BcTokensBought / BcTokensSold · feeAmount";
+  const fee = "BcTokensBought.feeAmount or BcTokensSold.feeAmount";
   const origin = new Map([
     [pmEdge(PM.eth, PM.zap), "MultiSwap · amountIn"],
     [pmEdge(PM.zap, PM.eth), "MultiSwap · amountOut"],
+    [pmEdge(MAP_HOLDER, PM.zap), "Transfer.value or MultiSwap.amountIn"],
+    [pmEdge(PM.zap, MAP_HOLDER), "Transfer.value or MultiSwap.amountOut"],
     [pmEdge(PM.zap, PM.curve), fee],
     [pmEdge(PM.curve, PM.fee), fee],
-    [pmEdge(MAP_HOLDER, PM.curve), "Transfer.value / BcTokensBought.reserveIn"],
-    [pmEdge(PM.curve, MAP_HOLDER), "Transfer.value / BcTokensSold.reserveOut"],
-    [pmEdge(MAP_HOLDER, PM.splitter), "Transfer.value / BuyFpToken.reserveAmount"],
-    [pmEdge(PM.splitter, MAP_HOLDER), "Transfer.value / Redeem.reserveAmount"],
+    [pmEdge(MAP_HOLDER, PM.curve), "Transfer.value and BcTokensBought.reserveIn"],
+    [pmEdge(PM.curve, MAP_HOLDER), "Transfer.value and BcTokensSold.reserveOut"],
+    [pmEdge(MAP_HOLDER, PM.splitter), "Transfer.value and BuyFpToken.reserveAmount"],
+    [pmEdge(PM.splitter, MAP_HOLDER), "Transfer.value and Redeem.reserveAmount"],
   ]);
   const via = (id) => `GET /api/polaris/peth/<address> · ${origin.get(id) ?? T}`;
   // Every edge of the layout, through the count receipt of rows merged later.
   const count = pethMapNewEdge(CTX, "1");
-  for (const e of POLARIS_MAP_LAYOUT.edges) assert.equal(count(e.id, 1, { rows: 1, total: 1 }).receipt.via, via(e.id));
+  for (const e of POLARIS_MAP_LAYOUT.edges) {
+    const v = count(e.id, 1, { rows: 1, total: 1 }).receipt.via;
+    assert.equal(v, via(e.id));
+    // What the receipt shows: the via less its first " · " segment
+    // (components/shared/provenance.tsx), the whole origin.
+    assert.equal(v.split(" · ").slice(1).join(" · "), origin.get(e.id) ?? T);
+  }
   // The amount receipts of two addresses' arrows and their boxes' "in" lines.
   for (const name of ["map-c513", "map-38d7"]) {
     const f = buildPethMapFill(fx(name), CTX);

@@ -15,9 +15,8 @@
 // rows; a box's "now" is the same figure as the places section's and takes
 // that section's receipt, from lib/polaris/peth-provenance.ts through the
 // context (`receipts`). An arrow's via line names the logs its amounts come
-// from (`EDGE_ORIGIN`, ui-jobs 888), after the custody segment the receipt
-// drops (provenance-receipts grammar §3). Each arrow also names its earliest
-// and latest row (`first`, `last`), over the rows read.
+// from (`EDGE_ORIGIN`, ui-jobs 888). Each arrow also names its earliest and
+// latest row (`first`, `last`), over the rows read.
 //
 // THE ETH ARROWS carry the row's ETH in and ETH out, the figures the card
 // states, which count only zaps and trades into or out of pETH or fpETH, and
@@ -53,13 +52,14 @@
 // paid for with this one as recipient draws as this address's ETH. A vpETH
 // line at the zap is the zap's only where `row.zap` delivers vpETH; any other
 // is the router's change, which draws but names no asset of the row.
-// On either shape the via line names the arrow's usual logs (`EDGE_ORIGIN`),
-// so where a row's ETH place is not where its ETH was traded the via names
-// another log: a direct curve or splitter trade with no line at that place
-// puts its ETH on the zap's ETH arrow ("MultiSwap · amountIn") or between the
-// address and the row's first place ("Transfer · value"), and on the older
-// shape a row at the curve and the zap puts its MultiSwap ETH, and one at the
-// curve and the splitter its BuyFpToken or Redeem ETH, on the curve's arrows.
+// THE VIA'S LIMIT (ui-jobs 888): an arrow's via names the arrow's logs
+// (`EDGE_ORIGIN`), not each row's. Where a row's ETH place is not where its
+// ETH was traded, the via names another log. A direct curve or splitter trade
+// with no line at that place puts its ETH on the zap's ETH arrow
+// ("MultiSwap · amountIn") or between the address and the row's first place
+// ("Transfer · value"). On the older shape a row at the curve and the zap
+// puts its MultiSwap ETH on the curve's arrows, and a row at the curve and the
+// splitter its BuyFpToken or Redeem ETH.
 // On either shape, a zap's change (`effect: "change"`) and a leg in a token the
 // lane stores no transfer of (`effect: "swap_leg"`: POLAR, USDp, GOLDp) feed no
 // arrow. Rows merged after the first read take their answer's shape
@@ -156,26 +156,30 @@ const VIA = "GET /api/polaris/peth/<address>";
 /** The logs each arrow's amounts come from, by edge id (ui-jobs 888): a
  *  line's Transfer, and the ETH, reserve token and fee figures' curve,
  *  splitter and zap router events (rails-server
- *  services/polaris-peth-ledger.ts). An arrow not named here carries Transfer
- *  lines only. One origin reads `Log · field`; several, `Log.field` joined by
- *  " / ". The zap's arrow to the curve states no amount: it marks the zap
+ *  services/polaris-peth-ledger.ts). A zap with no stored transfer of the
+ *  address's takes its line from its MultiSwap, so the address's arrows with
+ *  the zap name both. An arrow not named here carries Transfer lines only.
+ *  One origin reads `Log · field`; several read `Log.field` joined by "and" or
+ *  "or". The zap's arrow to the curve states no amount: it marks the zap
  *  router's curve trade, whose fee curve → fee router carries, and takes that
  *  arrow's origin. */
 const TRANSFER = "Transfer · value";
-const CURVE_FEE = "BcTokensBought / BcTokensSold · feeAmount";
+const CURVE_FEE = "BcTokensBought.feeAmount or BcTokensSold.feeAmount";
 const EDGE_ORIGIN = new Map<string, string>([
   [pmEdge(PM.eth, PM.zap), "MultiSwap · amountIn"],
   [pmEdge(PM.zap, PM.eth), "MultiSwap · amountOut"],
+  [pmEdge(MAP_HOLDER, PM.zap), "Transfer.value or MultiSwap.amountIn"],
+  [pmEdge(PM.zap, MAP_HOLDER), "Transfer.value or MultiSwap.amountOut"],
   [pmEdge(PM.zap, PM.curve), CURVE_FEE],
   [pmEdge(PM.curve, PM.fee), CURVE_FEE],
-  [pmEdge(MAP_HOLDER, PM.curve), "Transfer.value / BcTokensBought.reserveIn"],
-  [pmEdge(PM.curve, MAP_HOLDER), "Transfer.value / BcTokensSold.reserveOut"],
-  [pmEdge(MAP_HOLDER, PM.splitter), "Transfer.value / BuyFpToken.reserveAmount"],
-  [pmEdge(PM.splitter, MAP_HOLDER), "Transfer.value / Redeem.reserveAmount"],
+  [pmEdge(MAP_HOLDER, PM.curve), "Transfer.value and BcTokensBought.reserveIn"],
+  [pmEdge(PM.curve, MAP_HOLDER), "Transfer.value and BcTokensSold.reserveOut"],
+  [pmEdge(MAP_HOLDER, PM.splitter), "Transfer.value and BuyFpToken.reserveAmount"],
+  [pmEdge(PM.splitter, MAP_HOLDER), "Transfer.value and Redeem.reserveAmount"],
 ]);
 
-/** An arrow's via line: the custody segment, which the receipt drops, then
- *  the logs its amounts come from. */
+/** An arrow's via line: the custody segment, which the receipt drops
+ *  (provenance-receipts grammar §3), then the logs its amounts come from. */
 const viaOf = (edgeId: string): string => `${VIA} · ${EDGE_ORIGIN.get(edgeId) ?? TRANSFER}`;
 
 /** Kinds with no single place (872) that moved pETH to or from another address. */
