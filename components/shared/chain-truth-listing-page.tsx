@@ -20,7 +20,8 @@
 import { listingSearchNote } from "@/lib/shared/listing-search";
 import { useEnsSearchMiss } from "@/components/shared/use-ens-search-miss";
 import { useEnsOwner } from "@/components/shared/use-ens-owner";
-import { memoryOwnerGate, type EnsOwner } from "@/lib/shared/ens-owner-search";
+import { ensLookupFailedName, memoryDraftCount, memoryOwnerGate, type EnsOwner } from "@/lib/shared/ens-owner-search";
+import { EnsLookupNotice } from "@/components/shared/index-notice";
 import { useRouter } from "next/navigation";
 import { walletSearchHref } from "@/lib/wallet/wallet-filters";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
@@ -541,8 +542,12 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
       : (draft: F): number | Promise<number> => {
           const s = strategyRef.current;
           if (s.kind === "memory") {
-            const { match } = memoryOwnerGate(draft, s.ownerSearch === true, ensOwnerRef.current);
-            return match ? applyListFilter(fetched, s.dimensions(fetched), match, s.apply).length : 0;
+            return memoryDraftCount(
+              draft,
+              s.ownerSearch === true,
+              ensOwnerRef.current,
+              (f) => applyListFilter(fetched, s.dimensions(fetched), f, s.apply).length,
+            );
           }
           return s.countDraft ? s.countDraft(draft) : s.fetchPage(draft, 1).then((res) => res.total);
         };
@@ -606,6 +611,15 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   const ensMissSeparate = useEnsSearchMiss(filters.q, !ownerSearch && emptyNow);
   const ensMiss = ownerSearch ? (emptyNow ? gate.note : null) : ensMissSeparate;
 
+  // A failed ENS lookup asked no index, so it says so rather than the index notice.
+  const ensFailedName = ensLookupFailedName(error);
+  const errorNode =
+    ensFailedName != null ? (
+      <EnsLookupNotice name={ensFailedName} onRetry={retry} />
+    ) : (
+      (renderError?.(error) ?? <ListingUnavailable onRetry={retry} />)
+    );
+
   const above = renderAbove
     ? renderAbove({ items: shown, total: strategy.kind === "server" ? total : shown.length, filters })
     : undefined;
@@ -640,7 +654,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
         refreshing={refreshing}
         viewKey={viewKey}
         pagination={pagination}
-        error={error != null ? (renderError?.(error) ?? <ListingUnavailable onRetry={retry} />) : undefined}
+        error={error != null ? errorNode : undefined}
         renderCard={renderCard}
         hrefFor={hrefFor}
         keyFor={keyFor}

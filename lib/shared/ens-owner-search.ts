@@ -23,11 +23,19 @@ import {
 
 /** A lookup that did not answer, for a server listing: the fetch rejects, so a
  *  server render falls back to the browser's fetch and the browser draws the
- *  listing's failure state with its retry. */
+ *  ENS lookup's failure line with its retry (`EnsLookupNotice`), not the
+ *  index's, since the index was not asked. */
 export class EnsLookupFailed extends Error {
-  constructor(readonly name: string) {
-    super(`The ENS lookup for ${name} did not answer`);
+  constructor(readonly ensName: string) {
+    super(`The ENS lookup for ${ensName} did not answer`);
+    this.name = "EnsLookupFailed";
   }
+}
+
+/** The name whose lookup a listing's fetch failed on, or null for any other
+ *  failure (which the index notice words). */
+export function ensLookupFailedName(err: unknown): string | null {
+  return err instanceof EnsLookupFailed ? err.ensName : null;
 }
 
 /** Answered names in the browser, the last ENS_QUERY_MEMO of them, so a page
@@ -119,6 +127,22 @@ export function memoryOwnerGate<F extends { q: string }>(
       ? `The ENS lookup for ${owner.name} did not answer.`
       : ensSearchMissNote(filters.q, owner);
   return { match: f, pending: false, note };
+}
+
+/** A memory listing's draft count for the editors' "Show {n}": the rows the
+ *  gate's filters match, or a rejection (the editors read "Apply") while the
+ *  name resolves or after its lookup failed, since no count is known then. */
+export function memoryDraftCount<F extends { q: string }>(
+  draft: F,
+  ownerSearch: boolean,
+  owner: EnsOwner | undefined,
+  count: (filters: F) => number,
+): number | Promise<number> {
+  const gate = memoryOwnerGate(draft, ownerSearch, owner);
+  if (gate.pending || (!gate.match && owner?.failed)) {
+    return Promise.reject(new EnsLookupFailed(ensNameOf(draft.q) ?? draft.q));
+  }
+  return gate.match ? count(gate.match) : 0;
 }
 
 /** The browser's lookup for a memory listing's ENS search: ensMissLookup's

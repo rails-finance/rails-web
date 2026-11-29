@@ -9,7 +9,7 @@
 // (tsx's copy, as makerdao-vault-gaps.test.mjs does) into node_modules/.cache.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -426,4 +426,41 @@ test("906: a name a server listing resolved draws no failure line from the empty
   } finally {
     delete globalThis.window;
   }
+});
+
+test("906: a failed lookup reaches the listing page as itself, for its own line", async () => {
+  const s = stubFetch();
+  try {
+    const err = await m.fetchFrankencoinPage({ ...m.FRANKENCOIN_LIST_DEFAULTS, q: "flaky.eth" }, 1).catch((e) => e);
+    assert.equal(m.ensLookupFailedName(err), "flaky.eth");
+    assert.equal(m.ensLookupFailedName(new Error("Frankencoin positions: 503")), null);
+    assert.equal(s.listing().length, 0);
+  } finally {
+    s.restore();
+  }
+  const page = readFileSync(`${ROOT}components/shared/chain-truth-listing-page.tsx`, "utf8");
+  assert.match(page, /const ensFailedName = ensLookupFailedName\(error\);/);
+  assert.match(page, /<EnsLookupNotice name=\{ensFailedName\} onRetry=\{retry\} \/>/);
+  const notice = readFileSync(`${ROOT}components/shared/index-notice.tsx`, "utf8");
+  const ens = notice.slice(notice.indexOf("export function EnsLookupNotice"));
+  assert.match(ens, /data-ens-lookup-failed=""/);
+  assert.doesNotMatch(ens, /data-index-down/);
+  assert.match(ens, /The ENS lookup for \{name\} did not answer\./);
+});
+
+test("906: a memory listing's draft count is unknown while the name resolves or after it failed", async () => {
+  const count = (f) => (f.q === RUNE ? 2 : 9);
+  // Pending and failed reject, so the editors read "Apply".
+  await assert.rejects(Promise.resolve(m.memoryDraftCount({ q: "rune.eth" }, true, undefined, count)));
+  await assert.rejects(
+    Promise.resolve(
+      m.memoryDraftCount({ q: "rune.eth" }, true, { name: "rune.eth", address: null, failed: true }, count),
+    ),
+  );
+  // Answered: the owner's rows, or none for a name with no address.
+  assert.equal(m.memoryDraftCount({ q: "rune.eth" }, true, { name: "rune.eth", address: RUNE }, count), 2);
+  assert.equal(m.memoryDraftCount({ q: "nobody.eth" }, true, { name: "nobody.eth", address: null }, count), 0);
+  // Other queries and listings without ownerSearch count as before.
+  assert.equal(m.memoryDraftCount({ q: "weth" }, true, undefined, count), 9);
+  assert.equal(m.memoryDraftCount({ q: "rune.eth" }, false, undefined, count), 9);
 });

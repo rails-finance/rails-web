@@ -49,7 +49,7 @@ export function ensSearchMissNote(q: string, answer: { address: string | null; f
  *  so a second lookup that does not answer draws no line (ui-jobs 900). */
 const resolvedByListing = new Set<string>();
 
-/** Note a name the listing's own resolve answered with an address (browser
+/** Note a name the listing's resolve answered with an address (browser
  *  only), for a listing that resolves without resolveEnsViaApi (ui-jobs 906). */
 export function markResolvedByListing(name: string): void {
   if (typeof window !== "undefined") resolvedByListing.add(name.toLowerCase());
