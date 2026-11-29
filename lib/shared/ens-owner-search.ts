@@ -13,7 +13,13 @@
 // Any other query passes through untouched, so an address, a position id and
 // plain text search as they did before.
 
-import { ensMissLookup, ensSearchMissNote, lookUpEnsSearch, parseListingSearch } from "./listing-search";
+import {
+  ensMissLookup,
+  ensSearchMissNote,
+  lookUpEnsSearch,
+  markResolvedByListing,
+  parseListingSearch,
+} from "./listing-search";
 
 /** A lookup that did not answer, for a server listing: the fetch rejects, so a
  *  server render falls back to the browser's fetch and the browser draws the
@@ -56,15 +62,20 @@ export async function resolveEnsQuery<F extends { q: string }>(
     address = a.address ? a.address.toLowerCase() : null;
     if (browser) remember(name, address);
   }
+  // The empty page's second lookup (useEnsSearchMiss) then draws no failure
+  // line for a name this resolve answered.
+  if (address) markResolvedByListing(name);
   return address ? { ...filters, q: address } : null;
 }
 
-/** What the resolver answered for one name: its address, null for none, and
- *  `failed` where the lookup did not answer. */
+/** What the resolver answered for one name: its address, null for none,
+ *  `failed` where the lookup did not answer, and `retried` where that failure
+ *  came on ensOwnerLookup's one retry. */
 export interface EnsOwner {
   name: string;
   address: string | null;
   failed?: boolean;
+  retried?: boolean;
 }
 
 /** The ENS name a query names, lowercased, or null. */
@@ -101,8 +112,12 @@ export function memoryOwnerGate<F extends { q: string }>(
   const f = memoryOwnerFilters(filters, owner);
   if (f === "pending") return { match: null, pending: true, note: null };
   if (f || !owner) return { match: f, pending: false, note: null };
-  // A failed lookup was asked once more already; the line says so and stops.
-  const note = owner.failed ? `The ENS lookup for ${owner.name} did not answer.` : ensSearchMissNote(filters.q, owner);
+  // A first failure has a retry behind it, so its line says to try again; the
+  // failure after that retry says only that the lookup did not answer.
+  const note =
+    owner.failed && owner.retried
+      ? `The ENS lookup for ${owner.name} did not answer.`
+      : ensSearchMissNote(filters.q, owner);
   return { match: f, pending: false, note };
 }
 
@@ -124,7 +139,8 @@ export function ensOwnerLookup(opts?: { delayMs?: number; retryMs?: number; look
     let retried = false;
     const go = () =>
       inner.ask(name, (_note, a) => {
-        done({ name, address: a.address ? a.address.toLowerCase() : null, ...(a.failed ? { failed: true } : {}) });
+        const failed = a.failed ? { failed: true, ...(retried ? { retried: true } : {}) } : {};
+        done({ name, address: a.address ? a.address.toLowerCase() : null, ...failed });
         if (a.failed && !retried) {
           retried = true;
           retry = setTimeout(() => {

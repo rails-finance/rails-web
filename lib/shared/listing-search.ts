@@ -49,6 +49,12 @@ export function ensSearchMissNote(q: string, answer: { address: string | null; f
  *  so a second lookup that does not answer draws no line (ui-jobs 900). */
 const resolvedByListing = new Set<string>();
 
+/** Note a name the listing's own resolve answered with an address (browser
+ *  only), for a listing that resolves without resolveEnsViaApi (ui-jobs 906). */
+export function markResolvedByListing(name: string): void {
+  if (typeof window !== "undefined") resolvedByListing.add(name.toLowerCase());
+}
+
 /** The empty page's lookup for an ENS search (ui-jobs 900): asked `delayMs`
  *  after the name stops changing, the one in flight cancelled when it
  *  changes, and each answered name kept for the controller's life. `done`
@@ -132,7 +138,7 @@ export async function resolveEnsViaApi(
     });
     if (!res.ok) return null;
     const { address } = (await res.json()) as { address: string | null };
-    if (address && typeof window !== "undefined") resolvedByListing.add(name.toLowerCase());
+    if (address) markResolvedByListing(name);
     return address ?? null;
   } catch {
     return null;

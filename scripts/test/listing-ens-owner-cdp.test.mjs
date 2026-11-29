@@ -25,7 +25,7 @@ try {
     stdin: {
       contents: [
         'export * from "@/lib/shared/ens-owner-search";',
-        'export { ensSearchMissNote } from "@/lib/shared/listing-search";',
+        'export { ensMissLookup, ensSearchMissNote } from "@/lib/shared/listing-search";',
         'export { fetchLiquityV1Page, countLiquityV1 } from "@/lib/liquity-v1/list-fetch";',
         'export { LIQUITY_V1_LIST_DEFAULTS } from "@/lib/liquity-v1/list-filter-dimensions";',
         'export { fetchFrankencoinPage, countFrankencoin } from "@/lib/frankencoin/list-fetch";',
@@ -84,7 +84,7 @@ function stubFetch() {
     asked.push(u);
     if (u.pathname === "/api/ens/resolve") {
       const a = NAMES[u.searchParams.get("name")] ?? null;
-      // The route's own "did not answer": a 200 with `failed`.
+      // The route's "did not answer": a 200 with `failed`.
       const body = a === "FAIL" ? { address: null, failed: true } : { address: a };
       return new Response(JSON.stringify(body), { status: 200 });
     }
@@ -301,7 +301,14 @@ for (const L of MEMORY) {
       pending: false,
       note: "nobody.eth resolves to no address.",
     });
+    // The first failure has a retry behind it.
     assert.deepEqual(view(L, "rune.eth", { name: "rune.eth", address: null, failed: true }), {
+      ids: [],
+      pending: false,
+      note: "The ENS lookup for rune.eth did not answer. Try again shortly.",
+    });
+    // The failure after the retry says only that.
+    assert.deepEqual(view(L, "rune.eth", { name: "rune.eth", address: null, failed: true, retried: true }), {
       ids: [],
       pending: false,
       note: "The ENS lookup for rune.eth did not answer.",
@@ -373,6 +380,12 @@ test("906: a failed lookup is said, not kept, and asked once more", async (t) =>
   await settle(3000);
   await settle(250);
   assert.equal(asked.filter((n) => n === "nobody.eth").length, 2);
+  // The first failure is handed on as such, the one after the retry as retried.
+  const nobody = got.filter((o) => o.name === "nobody.eth");
+  assert.deepEqual(nobody, [
+    { name: "nobody.eth", address: null, failed: true },
+    { name: "nobody.eth", address: null, failed: true, retried: true },
+  ]);
   // It was not kept: the next ask for it asks again.
   l.ask("nobody.eth", (o) => got.push(o));
   await settle(250);
@@ -386,5 +399,31 @@ test("906: a server-render lookup that did not answer seeds nothing, so the brow
     assert.equal(await m.lookUpEnsOwner("rune.eth", "https://dev.example"), undefined);
   } finally {
     globalThis.fetch = real;
+  }
+});
+
+test("906: a name a server listing resolved draws no failure line from the empty page's second lookup", async (t) => {
+  const s = stubFetch();
+  globalThis.window = {};
+  try {
+    await m.fetchFrankencoinPage({ ...m.FRANKENCOIN_LIST_DEFAULTS, q: "rune.eth" }, 1);
+  } finally {
+    s.restore();
+  }
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  try {
+    const failing = async () => ({ address: null, failed: true });
+    const notes = [];
+    const l = m.ensMissLookup({ look: failing });
+    l.ask("rune.eth", (n) => notes.push(n));
+    t.mock.timers.tick(400);
+    for (let i = 0; i < 3; i++) await Promise.resolve();
+    const other = m.ensMissLookup({ look: failing });
+    other.ask("stranger.eth", (n) => notes.push(n));
+    t.mock.timers.tick(400);
+    for (let i = 0; i < 3; i++) await Promise.resolve();
+    assert.deepEqual(notes, [null, "The ENS lookup for stranger.eth did not answer. Try again shortly."]);
+  } finally {
+    delete globalThis.window;
   }
 });

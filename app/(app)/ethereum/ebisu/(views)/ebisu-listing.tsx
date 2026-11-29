@@ -55,7 +55,7 @@ export function EbisuListing({
       basePath="/ethereum/ebisu"
       defaults={EBISU_LIST_DEFAULTS}
       sortOptions={EBISU_SORT_OPTIONS}
-      searchPlaceholder="Trove id or collateral; an address or ENS opens the wallet"
+      searchPlaceholder="Trove id, collateral, address or ENS"
       renderCard={(t) => <EbisuPositionCard v={viewFromSummary(t)} compact />}
       walletSearch="ebisu"
       hrefFor={(t) => `/ethereum/ebisu/${t.collateralType}/${t.id}`}
