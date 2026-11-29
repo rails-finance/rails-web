@@ -39,6 +39,7 @@ process.env.RAILS_API_URL = "http://box.test";
 
 const W = "0x2291f52bddc937b5b840d15e551e1da8c80c2b3c";
 const W2 = "0x9999999999999999999999999999999999999999";
+const W3 = "0x3333333333333333333333333333333333333333";
 const E18 = "000000000000000000";
 // A summary row with no page (href null), as a Morpho Vault V2 holding is stored,
 // and the same row under a family a wallet module takes.
@@ -87,6 +88,11 @@ globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   calls.push(url.pathname);
   if (/^\/api\/wallet\/[^/]+\/positions$/.test(url.pathname)) summaryUrls.push(url);
+  // W3's summary fails once the listing reads have their slots.
+  if (url.pathname === `/api/wallet/${W3}/positions`) {
+    await new Promise((r) => setTimeout(r, 30));
+    return json({ error: "down" }, 500);
+  }
   if (url.pathname === `/api/wallet/${W2}/positions`)
     return json({
       address: W2,
@@ -249,45 +255,61 @@ test("the summary carries the listing rows and their failures", async () => {
   );
 });
 
-// ui-jobs 903: the listing is raced against a deadline inside the read's budget.
-test("a listing past its deadline: the summary rows stand and every listing read is marked unread", async () => {
+// ui-jobs 903: the listing stops at a deadline inside the read's budget.
+const NAMES = [
+  "Liquity V1 Troves",
+  "Liquity V1 Stability Pool deposits",
+  "Liquity V1 LQTY stakes",
+  "Liquity V2 Stability Pool deposits",
+  "Ebisu Stability Pool deposits",
+  "Asymmetry Stability Pool deposits",
+  "Basedollar Stability Pool deposits",
+];
+
+test("a listing past its deadline: the reads that answered keep their rows, the hung one is named and stopped", async () => {
   v2sp = "hang";
   hangSignals = [];
   const ac = new AbortController();
   const t0 = Date.now();
-  const s = await readSummary(W2, ac.signal, undefined, 50);
-  assert.equal(hangSignals.length, 1);
-  assert.equal(hangSignals[0].aborted, true, "the dropped listing read is stopped");
-  assert.equal(ac.signal.aborted, false);
-  await new Promise((r) => setTimeout(r, 0));
-  ac.abort();
+  const s = await readSummary(W2, ac.signal, undefined, 100);
+  v2sp = "ok";
   assert.ok(Date.now() - t0 < 2000);
-  assert.ok(s.rows.length > 0);
+  assert.equal(hangSignals.length, 1);
+  assert.equal(hangSignals[0].aborted, true, "the hung listing read is stopped");
+  assert.equal(ac.signal.aborted, false);
+  assert.ok(
+    s.rows.some((r) => r.family === "morpho-vault-v2"),
+    "the summary rows stand",
+  );
+  assert.deepEqual(
+    s.rows.filter((r) => r.family === "liquity-v1").map((r) => r.kind ?? "troves"),
+    ["troves", "deposits", "stakes"],
+  );
+  assert.deepEqual(
+    s.listingFailed.map((f) => [f.what, f.error]),
+    [["Liquity V2 Stability Pool deposits", "no answer within 0.1 s of the wallet read"]],
+  );
+});
+
+test("a deadline already past: the summary rows stand and every listing read is named", async () => {
+  v2sp = "ok";
+  const s = await readSummary(W2, signal(), undefined, -1);
+  assert.ok(s.rows.some((r) => r.family === "morpho-vault-v2"));
   assert.ok(s.rows.every((r) => r.family !== "liquity-v1"));
   assert.deepEqual(
     s.listingFailed.map((f) => f.what),
-    [
-      "Liquity V1 Troves",
-      "Liquity V1 Stability Pool deposits",
-      "Liquity V1 LQTY stakes",
-      "Liquity V2 Stability Pool deposits",
-      "Ebisu Stability Pool deposits",
-      "Asymmetry Stability Pool deposits",
-      "Basedollar Stability Pool deposits",
-    ],
+    NAMES,
   );
-  assert.deepEqual(
-    s.listingFailed.filter((f) => f.heldOnly).map((f) => f.module.summaryFamily),
-    ["ebisu", "asymmetry", "basedollar"],
-  );
-  assert.equal(s.listingFailed[0].error, "no answer within 0.1 s of the wallet read");
+  assert.ok(s.listingFailed.every((f) => /^no answer within .* s of the wallet read$/.test(f.error)));
 });
 
-test("a deadline already past at the race marks the listing unread at once", async () => {
+test("a summary that fails stops the listing", async () => {
+  v2sp = "hang";
+  hangSignals = [];
+  await assert.rejects(readSummary(W3, signal(), undefined, 5000), /answered 500/);
   v2sp = "ok";
-  const s = await readSummary(W, signal(), undefined, -1);
-  assert.equal(s.listingFailed.length, 7);
-  assert.equal(s.total, 0);
+  assert.equal(hangSignals.length, 1);
+  assert.equal(hangSignals[0].aborted, true);
 });
 
 test("a listing inside its deadline still merges its rows", async () => {
