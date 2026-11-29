@@ -22,8 +22,8 @@
 // line goes.
 //
 // Every figure is a fill amount with the receipt the map shows it with. A zap
-// from ETH to vpETH or svpETH is in no ETH figure (ui-jobs 865) and its ETH is
-// on the map's ETH arrow (Miles, 29 Nov 2026), so the zap buy names the token
+// from ETH to vpETH or svpETH is in no ETH figure (ui-jobs 865). Its ETH is on
+// the map's ETH arrow (Miles, 29 Nov 2026), so the zap buy names the token
 // beside pETH and fpETH. The svpETH vault's arrows state its shares (svpETH)
 // separately from what was staked or unstaked. Zaps between ETH and USDp,
 // GOLDp or POLAR get no step: shape 2 has no row for them, and on the older

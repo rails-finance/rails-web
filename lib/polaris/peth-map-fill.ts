@@ -27,22 +27,32 @@
 // yet (ui-jobs 871), and the box says so.
 //
 // THE SHAPE GATE (ui-jobs 881). On an answer of shape 2 (`shape: 2`), the ETH
-// and the zap router's arrows read each zap's ETH leg (`effect: "eth_leg"`):
-// a leg the server marks `counts_eth: true` is in the row's ETH in or ETH out,
-// and one it marks `false` is drawn outside them; `row.zap` is not read. The
-// row's ETH in less its counted buy legs, and its ETH out less its counted
-// sale legs (a direct curve or splitter trade in the same transaction), go to
-// the row's ETH place, so a row's arrows sum to its ETH in and ETH out and the
-// outside legs. A server that marks no leg: every ETH leg of a row whose
-// primary line moves pETH or fpETH counts, and the others draw nothing. There
-// a transaction holding an ETH → pETH zap and an ETH → vpETH zap would put
-// both legs on the arrow, more than the ledger's ETH in, since a leg names no
-// zap. Rows of the older shape keep the ETH figures, and a zap between ETH and
-// vpETH or svpETH draws its `row.zap` amount outside them. There `row.zap` is
-// the address's last MultiSwap in the transaction, so a transaction with an
-// ETH → pETH zap and an ETH → vpETH zap draws only the counted ETH; a vpETH
-// line at the zap is the zap's own only where `row.zap` delivers vpETH, and
-// any other is the router's change, which draws but names no asset of the row.
+// and the zap router's arrows read each zap's ETH leg (`effect: "eth_leg"`);
+// `row.zap` is not read. A leg the server marks `counts_eth: true` is in the
+// row's ETH in or ETH out. The row's ETH in less its counted buy legs, and its
+// ETH out less its counted sale legs (a direct curve or splitter trade in the
+// same transaction), go to the row's ETH place, so a row's arrows sum to its
+// ETH in and ETH out. A leg marked `false` is drawn outside those figures
+// where it is a zap's into or out of vpETH or svpETH. The server marks `false`
+// any ETH leg whose other side is not pETH or fpETH, a zap into USDp, GOLDp or
+// POLAR among them, and a leg names no zap; so, as an interim rule, an
+// uncounted leg draws only where the legs hold a zap line in vpETH or svpETH
+// the other way and, on a row, where the row has no swap leg
+// (`effect: "swap_leg"`). The limit: a move group keeps no swap leg, so a
+// group of rows holding a vpETH zap and a USDp zap in one transaction draws
+// both zaps' ETH, where the rows read alone draw neither.
+// A server that marks no leg: every ETH leg of a row whose primary line moves
+// pETH or fpETH counts, and the others draw nothing. There a transaction
+// holding an ETH → pETH zap and an ETH → vpETH zap would put both legs on the
+// arrow, more than the ledger's ETH in, since a leg names no zap.
+// Rows of the older shape keep the ETH figures, and a zap between ETH and
+// vpETH or svpETH draws its `row.zap` amount outside them. Two limits there:
+// `row.zap` is the address's last MultiSwap in the transaction, so a
+// transaction with an ETH → pETH zap and an ETH → vpETH zap draws only the
+// counted ETH; and it names no sender or recipient, so a zap another address
+// paid for with this one as recipient draws as this address's ETH. A vpETH
+// line at the zap is the zap's only where `row.zap` delivers vpETH; any other
+// is the router's change, which draws but names no asset of the row.
 // On either shape, a zap's change (`effect: "change"`) and a leg in a token the
 // lane stores no transfer of (`effect: "swap_leg"`: POLAR, USDp, GOLDp) feed no
 // arrow. Rows merged after the first read take their answer's shape
@@ -206,16 +216,14 @@ const amount = (t: PethMapToken, raw: bigint): MapAmount => ({
   decimals: 18,
 });
 
-/** `swap`: a zap's ETH, read from its MultiSwap. `outside`: such ETH that the
- *  row's ETH in and ETH out do not count (a zap into or out of vpETH or
- *  svpETH). `change`: an older-shape router's change, summed on its arrow but
- *  named in no asset of the row. */
+/** `outside`: a zap's ETH that the row's ETH in and ETH out do not count (a
+ *  zap into or out of vpETH or svpETH). `change`: an older-shape router's
+ *  change, summed on its arrow but named in no asset of the row. */
 type Flow = {
   edgeId: string;
   place: string;
   token?: PethMapToken;
   raw?: bigint;
-  swap?: true;
   outside?: true;
   change?: true;
 };
@@ -339,8 +347,21 @@ export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs
  *  on curve → fee router, with the zap's arrow to the curve where the fee
  *  sits at the zap. A liquidated CDP's exit, a leg in an LP token or a token
  *  the deployment does not name, and a leg of zero draw nothing. */
-export function legsToFlows(legs: readonly PethMapLeg[], ctx: PethMapContext): Flow[] {
+export function legsToFlows(
+  legs: readonly PethMapLeg[],
+  ctx: PethMapContext,
+  opts: { noOutside?: boolean } = {},
+): Flow[] {
   const out: Flow[] = [];
+  // An uncounted ETH leg draws where the legs hold a zap line in vpETH or
+  // svpETH the other way (ETH paid, vpETH received), and on a row with no
+  // swap leg (`noOutside`): a zap into USDp, GOLDp or POLAR is also uncounted.
+  const unvaluedAt = (dir: "in" | "out") =>
+    legs.some((x) => {
+      if (x.measure !== "line" || x.kind !== "zap" || x.dir === dir || x.raw <= ZERO) return false;
+      const t = mapTokenOf(x.token, ctx);
+      return t === ctx.vpeth || t === ctx.svpeth;
+    });
   const ethToken = (a: string | undefined): PethMapToken => (a && NATIVE.includes(lc(a)) ? NATIVE_ETH : ctx.weth);
   const tokenOf = (t: string) => mapTokenOf(t, ctx);
   const between = (node: string, dir: "in" | "out") =>
@@ -361,14 +382,15 @@ export function legsToFlows(legs: readonly PethMapLeg[], ctx: PethMapContext): F
       if (l.kind === "zap") out.push({ edgeId: pmEdge(PM.zap, PM.curve), place: "zap" });
       out.push({ edgeId: pmEdge(PM.curve, PM.fee), place: l.kind, token: ctx.peth, raw });
     } else if (l.measure === "eth_leg" && l.counts_eth !== undefined) {
-      // Miles, 29 Nov 2026: the map draws each marked zap ETH leg, counted
-      // or not; an unmarked one draws nothing.
+      // Miles, 29 Nov 2026: the map draws each counted zap ETH leg, and an
+      // uncounted one of a zap into or out of vpETH or svpETH; an unmarked
+      // leg draws nothing.
+      if (l.counts_eth === false && (opts.noOutside || !unvaluedAt(l.dir))) continue;
       out.push({
         edgeId: zapEth(l.dir),
         place: "zap",
         token: ethToken(l.token),
         raw,
-        swap: true,
         ...(l.counts_eth === true ? {} : { outside: true as const }),
       });
     }
@@ -380,7 +402,8 @@ export function legsToFlows(legs: readonly PethMapLeg[], ctx: PethMapContext): F
 /** The edges one row adds to, with what it adds. `shape`: the row's answer's.
  *  Shape 2 reads the row's legs (`rowLegs`, `legsToFlows`). */
 function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
-  if (shape === 2) return legsToFlows(rowLegs(row, ctx).legs, ctx);
+  if (shape === 2)
+    return legsToFlows(rowLegs(row, ctx).legs, ctx, { noOutside: row.lines.some((l) => l.effect === "swap_leg") });
   const out: Flow[] = [];
   const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
   const ethToken = (a: string | undefined): PethMapToken => (a && NATIVE.includes(lc(a)) ? NATIVE_ETH : ctx.weth);
@@ -431,7 +454,6 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
             place: "zap",
             token: ethToken(z?.token_in),
             raw: ethIn,
-            swap: true,
           });
         else if (z && ethLike(z.token_in) && unvalued(z.token_out) && big(z.amount_in) > ZERO)
           out.push({
@@ -439,7 +461,6 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
             place: "zap",
             token: ethToken(z.token_in),
             raw: big(z.amount_in),
-            swap: true,
             outside: true,
           });
         if (ethOut > ZERO)
@@ -448,7 +469,6 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
             place: "zap",
             token: ethToken(z?.token_out),
             raw: ethOut,
-            swap: true,
           });
         else if (z && ethLike(z.token_out) && unvalued(z.token_in) && big(z.amount_out) > ZERO)
           out.push({
@@ -456,7 +476,6 @@ function rowFlows(row: PethLedgerRow, ctx: PethMapContext, shape?: 2): Flow[] {
             place: "zap",
             token: ethToken(z.token_out),
             raw: big(z.amount_out),
-            swap: true,
             outside: true,
           });
       } else {
@@ -561,18 +580,16 @@ function ledgerReceipt(name: string, n: number, what: string, block: string | nu
   };
 }
 
-/** An amount receipt of the zap's ETH arrows: where the arrow carries a
- *  zap's ETH, the via line names the MultiSwap field it is read from; where
- *  some of it is outside the address's ETH in or ETH out (a zap into or out of
- *  vpETH or svpETH), the summary says so. */
-function withZapEth(edgeId: string, s: { swap?: true; outside?: true }, r: MapReceipt): MapReceipt {
+/** An amount receipt of the zap's ETH arrows where some of their ETH is
+ *  outside the address's ETH in or ETH out (a zap into or out of vpETH or
+ *  svpETH): the summary says so, and the via line names the MultiSwap field
+ *  that ETH is read from. */
+function withZapEth(edgeId: string, s: { outside?: true }, r: MapReceipt): MapReceipt {
   const paid = edgeId === pmEdge(PM.eth, PM.zap);
-  if ((!paid && edgeId !== pmEdge(PM.zap, PM.eth)) || !s.swap) return r;
-  const more = !s.outside
-    ? ""
-    : paid
-      ? " It includes the ETH and WETH this address paid on zaps into vpETH or svpETH, which ETH in does not count."
-      : " It includes the ETH and WETH this address received on zaps out of vpETH or svpETH, which ETH out does not count.";
+  if ((!paid && edgeId !== pmEdge(PM.zap, PM.eth)) || !s.outside) return r;
+  const more = paid
+    ? " It includes the ETH and WETH this address paid on zaps into vpETH or svpETH, which ETH in does not count."
+    : " It includes the ETH and WETH this address received on zaps out of vpETH or svpETH, which ETH out does not count.";
   return { ...r, summary: r.summary + more, via: `${r.via} · MultiSwap · ${paid ? "amountIn" : "amountOut"}` };
 }
 
@@ -677,7 +694,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   // A shape-2 answer's move groups, where they pass `parseMoves`: the whole
   // ledger's amounts and counts.
   const moves = known && d.shape === 2 ? parseMoves(d.moves) : null;
-  const sums = new Map<string, { s: Sums; rows: number; swap?: true; outside?: true }>();
+  const sums = new Map<string, { s: Sums; rows: number; outside?: true }>();
   const fillRows: MapFill["rows"] = [];
   // The rows at each box, once per row.
   const boxRows = new Map<string, number>();
@@ -690,7 +707,6 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       for (const f of flows) {
         const e = sums.get(f.edgeId) ?? { s: new Sums(), rows: 0 };
         if (f.token && f.raw != null) e.s.add(f.token, f.raw);
-        if (f.swap && f.raw != null && f.raw > ZERO) e.swap = true;
         if (f.outside && f.raw != null && f.raw > ZERO) e.outside = true;
         if (!used.has(f.edgeId)) e.rows++;
         used.add(f.edgeId);
@@ -752,7 +768,6 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       for (const f of flows) {
         const e = sums.get(f.edgeId) ?? { s: new Sums(), rows: 0 };
         if (f.token && f.raw != null) e.s.add(f.token, f.raw);
-        if (f.swap && f.raw != null && f.raw > ZERO) e.swap = true;
         if (f.outside && f.raw != null && f.raw > ZERO) e.outside = true;
         if (!used.has(f.edgeId)) e.rows += g.rows;
         used.add(f.edgeId);

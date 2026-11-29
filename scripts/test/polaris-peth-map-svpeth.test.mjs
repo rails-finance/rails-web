@@ -732,13 +732,13 @@ test("an uncounted ETH leg draws once beside ETH in, and the rest of ETH in is n
   const moves = { block: base.ledger.scanned_to_block, groups: groupRows([row]) };
   const fm = buildPethMapFill({ ...answer([row]), moves }, CTX);
   assert.deepEqual(figures(fm).edges, figures(f).edges);
-  // Without the uncounted leg the arrow is ETH in alone: its receipt names no
-  // outside ETH, and its via still names the counted leg's MultiSwap field.
+  // Without the uncounted leg the arrow is ETH in alone: its receipt reads as
+  // on a page with no outside ETH, its via naming no MultiSwap field.
   const counted = { ...row, lines: row.lines.filter((l) => !(l.effect === "eth_leg" && l.counts_eth === false)) };
   const fc = buildPethMapFill(answer([counted]), CTX);
   assert.deepEqual(edgeSums(fc)[pmEdge(PM.eth, PM.zap)], { WETH: E(8) });
   assert.doesNotMatch(fc.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /does not count/);
-  assert.match(fc.edges[pmEdge(PM.eth, PM.zap)].receipt.via, / · MultiSwap · amountIn$/);
+  assert.doesNotMatch(fc.edges[pmEdge(PM.eth, PM.zap)].receipt.via, /MultiSwap/);
   // A direct trade's ETH alone (no zap leg) names no MultiSwap field.
   const direct = { ...row, lines: row.lines.filter((l) => l.effect !== "eth_leg") };
   const fd = buildPethMapFill(answer([direct]), CTX);
@@ -832,4 +832,72 @@ test("older shape: an fpETH → USDp zap whose only token back is the router's v
     t2.some((b) => b.endsWith("it sold 3 fpETH through the zap router for vpETH.")),
     t2.join(" | "),
   );
+});
+
+test("a WETH → pETH zap beside a WETH → USDp zap: the USDp zap's uncounted ETH is not drawn", () => {
+  // Made up, as drawShape2 (rails-server b1d37db3) writes such a row: the
+  // pETH zap's 5 WETH counted, the USDp zap's 3 WETH uncounted, its USDp a
+  // swap leg. ETH in is the 5.
+  const usdp = Object.keys(CTX.others)[0];
+  const pethIn = line({
+    rule: "zap_in",
+    effect: "acquisition",
+    token: "peth",
+    direction: "in",
+    amount_raw: E(4),
+    counterparty: ZAP,
+    counterparty_role: "zap_router",
+    place_index: 0,
+  });
+  const usdpIn = line({
+    rule: "zap_in",
+    effect: "swap_leg",
+    token: usdp,
+    direction: "in",
+    amount_raw: E(9000),
+    counterparty: ZAP,
+    counterparty_role: "zap_router",
+    log_index: null,
+    source: "multiswap",
+    place_index: 0,
+  });
+  const row = {
+    ...zapIn(13, E(1), E(1)),
+    eth_in_raw: E(5),
+    lines: [pethIn, ethLeg("out", E(5), true), usdpIn, ethLeg("out", E(3), false)],
+  };
+  const f = buildPethMapFill(answer([row]), CTX);
+  assert.deepEqual(edgeSums(f)[pmEdge(PM.eth, PM.zap)], { WETH: E(5) });
+  const r = f.edges[pmEdge(PM.eth, PM.zap)].receipt;
+  assert.doesNotMatch(r.summary, /does not count/);
+  assert.doesNotMatch(r.via, /MultiSwap/);
+  // From the server's groups, which keep no swap leg: the group holds no
+  // vpETH or svpETH line, so the uncounted leg is not drawn there either.
+  const moves = { block: base.ledger.scanned_to_block, groups: groupRows([row]) };
+  assert.ok(!moves.groups[0].legs.some((l) => l.effect === "swap_leg"));
+  const fm = buildPethMapFill({ ...answer([row]), moves }, CTX);
+  assert.deepEqual(figures(fm).edges, figures(f).edges);
+});
+
+test("the limit: a vpETH zap and a USDp zap in one transaction draw neither uncounted leg per row, and both from a group", () => {
+  const usdp = Object.keys(CTX.others)[0];
+  const usdpIn = line({
+    rule: "zap_in",
+    effect: "swap_leg",
+    token: usdp,
+    direction: "in",
+    amount_raw: E(9000),
+    counterparty: ZAP,
+    counterparty_role: "zap_router",
+    log_index: null,
+    source: "multiswap",
+    place_index: 0,
+  });
+  const vp = zapIn(14, E(8), E(2));
+  const row = { ...vp, lines: [{ ...vp.lines[0], token: "vpeth" }, vp.lines[1], usdpIn, ethLeg("out", E(3), false)] };
+  const f = buildPethMapFill(answer([row]), CTX);
+  assert.equal(f.edges[pmEdge(PM.eth, PM.zap)], undefined);
+  const moves = { block: base.ledger.scanned_to_block, groups: groupRows([row]) };
+  const fm = buildPethMapFill({ ...answer([row]), moves }, CTX);
+  assert.deepEqual(edgeSums(fm)[pmEdge(PM.eth, PM.zap)], { WETH: E(5) });
 });

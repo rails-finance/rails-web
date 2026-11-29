@@ -350,10 +350,8 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
     / — the amounts this address moved along this arrow, summed over all 3 transactions\.$/,
   );
   assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /, summed over 1 transaction\.$/);
-  // The ETH arrow's via names the MultiSwap field its zap ETH is read from.
-  assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.via, / · all transactions · MultiSwap · amountIn$/);
   for (const e of Object.values(f.edges)) {
-    assert.match(e.receipt.via, / · all transactions( · MultiSwap · amountIn)?$/);
+    assert.match(e.receipt.via, / · all transactions$/);
     assert.equal(e.receipt.formula, "Σ amount over this arrow's transactions");
     assert.deepEqual(e.receipt.source, { block: "12000009" });
     assert.equal(e.receipt.rows, e.rowCount);
@@ -409,12 +407,16 @@ test("an uncounted ETH leg draws outside ETH in and a counted one is counted onc
   assert.equal(e.rowCount, 5);
   assert.match(e.receipt.summary, /which ETH in does not count\.$/);
   assert.equal(f.edges[pmEdge(PM.zap, MAP_HOLDER)].rowCount, 5);
-  // The same in legsToFlows: a leg marked false draws outside ETH in, an
+  // The same in legsToFlows: a leg marked false draws outside ETH in beside
+  // a zap line into vpETH, and nothing alone (it may be a USDp zap's); an
   // unmarked one draws nothing.
-  const one = { edgeId: pmEdge(PM.eth, PM.zap), place: "zap", token: CTX.weth, raw: BigInt(E(1)), swap: true };
-  assert.deepEqual(legsToFlows([{ ...leg(false, BigInt(E(1))) }], CTX), [{ ...one, outside: true }]);
-  assert.deepEqual(legsToFlows([{ ...leg(undefined, BigInt(E(1))) }], CTX), []);
-  assert.deepEqual(legsToFlows([{ ...leg(true, BigInt(E(1))) }], CTX), [one]);
+  const one = { edgeId: pmEdge(PM.eth, PM.zap), place: "zap", token: CTX.weth, raw: BigInt(E(1)) };
+  const vpIn = { kind: "zap", dir: "in", token: "vpeth", measure: "line", effect: "acquisition", raw: BigInt(E(1)) };
+  const eth = (legs) => legsToFlows(legs, CTX).filter((f) => f.edgeId === one.edgeId);
+  assert.deepEqual(eth([leg(false, BigInt(E(1))), vpIn]), [{ ...one, outside: true }]);
+  assert.deepEqual(eth([leg(false, BigInt(E(1)))]), []);
+  assert.deepEqual(eth([leg(undefined, BigInt(E(1))), vpIn]), []);
+  assert.deepEqual(eth([leg(true, BigInt(E(1)))]), [one]);
 });
 
 test("the legs no arrow draws: a liquidation, an LP token, an unnamed token; Morpho's undecoded vpETH draws", () => {
