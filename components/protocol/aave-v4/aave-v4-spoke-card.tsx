@@ -361,7 +361,10 @@ export function useAaveV4SpokeCardSlots({
       )
     ) : null,
   };
-  const learnMore = showInfo ? aaveV4PositionModal(spoke.name, spoke.wasLiquidated) : null;
+  // Past the line on Base, the "?" carries the liquidation rules the pane
+  // leaves out (ui-jobs 908).
+  const pastLine = !isClosed && session === "aave-v4-base" && liquidationBuffer(spoke).liquidatable;
+  const learnMore = showInfo ? aaveV4PositionModal(spoke.name, spoke.wasLiquidated, pastLine) : null;
   const menu = {
     leading: pagePath ? () => <AaveV4MenuRows pagePath={pagePath} /> : undefined,
     exports: exports ?? null,

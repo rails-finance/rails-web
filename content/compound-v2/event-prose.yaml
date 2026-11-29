@@ -318,6 +318,18 @@ position_words:
     Compound's risk check shows {liquidity} of account liquidity, the room left to borrow.
   shortfall: |-
     Compound's risk check shows a {shortfall} shortfall: the account is liquidatable now.
+  # prose-limit: words 21 (the close factor and the bonus in one sentence)
+  next_not_borrower_close_factor_figure: |-
+    Anyone but the borrower can repay up to {close_factor} of one borrowed market's debt, for collateral worth the repayment plus {bonus}.
+  next_not_borrower_deprecated_figure: |-
+    Anyone but the borrower can repay the {deprecated_syms} borrow in full, for collateral worth the repayment plus {bonus}.
+  next_not_borrower_deprecated_many_figure: |-
+    Anyone but the borrower can repay the {deprecated_syms} borrows in full, for collateral worth the repayment plus {bonus}.
+  # prose-limit: words 23 (both repay rules in one sentence)
+  next_not_borrower_close_factor_and_deprecated_figure: |-
+    Anyone but the borrower can repay {deprecated_syms} in full or up to {close_factor} of another borrow, for collateral worth the repayment plus {bonus}.
+  pause_unread: |-
+    Compound's pause guardian can halt liquidations, and Rails does not read whether it has.
   idle_room: |-
     At current prices, the entered collateral could back up to {liquidity} of borrowing.
   liq_line: |-

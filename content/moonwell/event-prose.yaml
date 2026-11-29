@@ -316,6 +316,11 @@ position_words:
     The supply in {count} markets is not entered as collateral, so it backs no borrowing.
   shortfall: |-
     The shortfall is {shortfall_usd}, the debt the collateral no longer covers.
+  # prose-limit: words 21 (the close factor and the bonus in one sentence)
+  next_not_borrower_close_factor_figure: |-
+    Anyone but the borrower can repay up to {close_factor} of one borrowed market's debt, for collateral worth the repayment plus {bonus}.
+  pause_unread: |-
+    Moonwell's pause guardian can halt liquidations, and Rails does not read whether it has.
   capacity: |-
     Credit remaining is {liquidity_usd}, what the account can still borrow.
   rate: |-
@@ -870,7 +875,7 @@ L5:
       - bold: |-
           Account liquidity
         text: |-
-          the credit limit, each entered market's supply times its collateral factor, less the debt; a negative figure is a shortfall, and anyone can liquidate.
+          the credit limit, each entered market's supply times its collateral factor, less the debt; below zero, anyone but the borrower can liquidate.
       - bold: |-
           Credit remaining
         text: |-
@@ -965,7 +970,7 @@ L5:
       - bold: |-
           Account liquidity
         text: |-
-          the credit limit less the debt; a negative figure is a shortfall and anyone can liquidate the account.
+          the credit limit less the debt; a negative figure is a shortfall and anyone but the borrower can liquidate the account.
     links:
       - label: |-
           Avoiding liquidation

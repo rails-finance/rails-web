@@ -89,10 +89,12 @@ export function aaveV4Modal(key: AaveV4L5Key): LearnMoreContent {
  *  the file has it (the slug, `-` written `_`), with the liquidation form for
  *  a position liquidators touched. A spoke the file does not name reads the
  *  general wording. */
-export function aaveV4PositionModal(spokeName: string, liquidated = false): LearnMoreContent {
+export function aaveV4PositionModal(spokeName: string, liquidated = false, pastLine = false): LearnMoreContent {
   const slug = slugifySpoke(spokeName);
   const form = slug ? [slug.replace(/-/g, "_")] : [];
-  return PROSE.modal(FILE.L5.position, liquidated ? ["liquidated", ...form] : form);
+  // Past the line (ui-jobs 908): the liquidation rules the pane leaves to it.
+  const lead = [...(pastLine ? ["past_line"] : []), ...(liquidated ? ["liquidated"] : [])];
+  return PROSE.modal(FILE.L5.position, [...lead, ...form]);
 }
 
 /** The info pages' glossary (both deployments): each term with its definition

@@ -4,6 +4,7 @@
 
 import type { EulerPosition, EulerWalletRow, UnitShow } from "./position";
 import { EULER_INDEXED, type EulerChainId } from "./types";
+import { liquidationNext, sayKey } from "../shared/liquidation-next";
 
 export const LABEL = "Euler V2";
 export const CHAIN_NAME: Record<EulerChainId, string> = { 8453: "Base", 42161: "Arbitrum" };
@@ -145,6 +146,31 @@ function windowBullet(p: EulerPosition): Seg[] {
       ];
 }
 
+/** A loan at or past the line (rails-ops ui-jobs 908): who can act and the
+ *  discount, as euler-vault-kit src/EVault/modules/Liquidation.sol computes
+ *  it (1 − health, capped at the vault's maxLiquidationDiscount, which Rails
+ *  does not read, so the figure is a ceiling; the violator cannot liquidate
+ *  itself), and the governor's switch Rails does not read. */
+function pastLineBullets(health: number): Seg[][] {
+  // At a health score of exactly 1 the discount is 0, so no figure is said.
+  const discount = 1 - health;
+  const next = liquidationNext({
+    who: "not_borrower",
+    repay: "any",
+    bonus: discount > 0 ? { kind: "up_to", max: discount } : null,
+    pause: { state: "unread" },
+  });
+  const key = sayKey(next.key, ["next_not_borrower_any_up_to", "next_not_borrower_any"]);
+  return [
+    [
+      key === "next_not_borrower_any_up_to" && next.vars.bonus !== "0%"
+        ? `Anyone but the borrower can take over the debt for collateral at a discount of up to ${next.vars.bonus}.`
+        : "Anyone but the borrower can take over the debt for collateral of the same value.",
+    ],
+    ["The vault's governor can pause liquidation, and Rails does not read whether it has."],
+  ];
+}
+
 export function cardExplainer(p: EulerPosition): ExplainGroupWords[] {
   const groups: ExplainGroupWords[] = [];
   if (p.kind === "loan") {
@@ -161,6 +187,7 @@ export function cardExplainer(p: EulerPosition): ExplainGroupWords[] {
           { fig: p.health === null ? "–" : healthText(p.health) },
           ". It is the collateral's value at each vault's liquidation LTV over the debt's value, both priced by this vault's oracle.",
         ],
+        ...(p.liquidatable === true && p.health !== null ? pastLineBullets(p.health) : []),
       ],
     });
   } else {

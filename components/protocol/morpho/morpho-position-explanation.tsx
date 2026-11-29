@@ -26,6 +26,7 @@ import { isMorphoEvent, type BaseActivityEvent } from "@/lib/shared/types/event-
 import type { MorphoPositionView } from "./morpho-position-card";
 import type { ServedFolder } from "@/lib/shared/timeline-folder";
 import { newestActivityFolder } from "@/lib/shared/timeline-folder-reductions";
+import { liquidationNext, pastLiquidationLine, sayKey } from "@/lib/shared/liquidation-next";
 
 const GROUPS = ["holdings", "risk", "rate", "history"] as const;
 type Group = (typeof GROUPS)[number];
@@ -156,6 +157,25 @@ export function MorphoPositionExplanation({
           : null;
     if (health) bullets.push(bulletOf("risk", "health", health));
   }
+  // Past the line: who can act and for what (ui-jobs 908). The LIF is stated
+  // here, so the penalty bullet below steps aside.
+  const past = hasDebt && pastLiquidationLine(hf);
+  if (past) {
+    const next = liquidationNext({
+      who: "anyone",
+      repay: "any",
+      bonus: { kind: "figure", value: chain.lif - 1 },
+      pause: { state: "none" },
+    });
+    bullets.push(
+      bulletOf(
+        "risk",
+        "next",
+        positionNodes(sayKey(next.key, ["next_anyone_any_figure"]), { coll_symbol: coll, lif: lifText(chain.lif) }),
+      ),
+    );
+    if (next.pauseKey) bullets.push(bulletOf("risk", "pause", positionNodes(sayKey(next.pauseKey, ["pause_none"]))));
+  }
 
   if (hasDebt && chain.maxBorrow > chain.currentDebt)
     bullets.push(
@@ -177,7 +197,7 @@ export function MorphoPositionExplanation({
       ),
     );
 
-  if (hasDebt)
+  if (hasDebt && !past)
     bullets.push(
       bulletOf(
         "risk",
