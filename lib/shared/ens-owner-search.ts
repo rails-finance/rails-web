@@ -45,7 +45,7 @@ const ENS_QUERY_MEMO = 50;
 const answered = new Map<string, string | null>();
 /** Browser lookups still on the wire, so a second reader of the same name waits
  *  for the answer instead of asking again. */
-const inflight = new Map<string, Promise<unknown>>();
+const inflight = new Map<string, ReturnType<typeof lookUpEnsSearch>>();
 
 function remember(name: string, address: string | null) {
   answered.delete(name);
@@ -68,8 +68,10 @@ export async function resolveEnsQuery<F extends { q: string }>(
   const browser = typeof window !== "undefined";
   let address: string | null | undefined = browser ? answered.get(name) : undefined;
   if (address === undefined) {
-    const asking = lookUpEnsSearch(name, baseUrl, signal, headers);
-    if (browser) {
+    // A browser lookup already on the wire answers this reader too.
+    const joined = browser ? inflight.get(name) : undefined;
+    const asking = joined ?? lookUpEnsSearch(name, baseUrl, signal, headers);
+    if (browser && !joined) {
       inflight.set(name, asking);
       const clear = () => inflight.get(name) === asking && inflight.delete(name);
       asking.then(clear, clear);
@@ -86,12 +88,12 @@ export async function resolveEnsQuery<F extends { q: string }>(
 }
 
 /** The address an ENS name resolves to, read in the browser from the answer the
- *  listing's own fetch asked for (`resolveEnsQuery`): the memo, or that lookup
- *  once it lands. Only when no answer is to be had does it ask. Null for no
+ *  listing's fetch asked for (`resolveEnsQuery`): the memo, or that lookup
+ *  once it lands, and it joins a lookup on the wire, so either reader may go first. Null for no
  *  address or a lookup that did not answer. */
 export async function resolvedEnsAddress(name: string): Promise<string | null> {
   const key = name.toLowerCase();
-  if (!answered.has(key)) await inflight.get(key)?.catch(() => undefined);
+  if (!ensNameOf(key)) return null;
   if (answered.has(key)) return answered.get(key) ?? null;
   try {
     return (await resolveEnsQuery({ q: key }))?.q ?? null;

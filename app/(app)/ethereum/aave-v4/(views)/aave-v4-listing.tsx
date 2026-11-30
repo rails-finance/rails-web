@@ -92,7 +92,7 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
       }
       if (ownerEns) {
         (async () => {
-          // The listing's own fetch resolves the name; this reads its answer.
+          // The listing's fetch resolves the name; this reads its answer.
           const address = await resolvedEnsAddress(ownerEns);
           if (address) setWallets([address], { [address]: ownerEns });
         })();

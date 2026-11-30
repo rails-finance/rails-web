@@ -292,7 +292,7 @@ test("906 Aave V4: a .eth search still names a holder for the resting view", () 
 // A browser answers a name once: the listing's fetch resolves it, and the wallet
 // pill (aave-v4-listing.tsx onFilters) reads that answer through
 // resolvedEnsAddress instead of asking again. The memo is browser-only, so
-// window is stood in for the run.
+// the run stubs window.
 for (const L of LISTINGS) {
   test(`906 ${L.name}: one ENS search makes one resolve call, whichever reads first`, async () => {
     // The memo outlives a test, so each listing asks about its own names.
@@ -310,11 +310,21 @@ for (const L of LISTINGS) {
       await m[L.page](f(L, b), 1);
       assert.equal(await m.resolvedEnsAddress(b), RUNE);
       await m[L.count](f(L, b));
+      // Pill first, as the page's effects run it: the fetch joins its lookup.
+      const c = a.replace("once-a", "once-c");
+      NAMES[c] = NAMES["rune.eth"];
+      const pill = m.resolvedEnsAddress(c);
+      await m[L.page](f(L, c), 1);
+      assert.equal(await pill, RUNE);
       const resolves = s.asked.filter((u) => u.pathname === "/api/ens/resolve");
       assert.deepEqual(
         resolves.map((u) => u.searchParams.get("name")),
-        [a, b],
+        [a, b, c],
       );
+      // A query that is not an ENS name is no pill.
+      assert.equal(await m.resolvedEnsAddress(RUNE), null);
+      assert.equal(await m.resolvedEnsAddress("weth"), null);
+      assert.equal(s.asked.filter((u) => u.pathname === "/api/ens/resolve").length, 3);
     } finally {
       delete globalThis.window;
       s.restore();
