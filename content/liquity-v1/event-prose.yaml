@@ -384,8 +384,7 @@ words:
 # ── The position card's explanation (zone Z1): an unheaded lead, then bullets
 # under Holdings, Risk and History when two of them hold two or more bullets
 # (Liquity V1 has no rate). Risk holds at most four: the ratio and its runway,
-# the room to borrow, the redemption queue, Recovery Mode while it is on. When
-# recovery_tcr_route joins them, the room to borrow gives way.
+# the room to borrow, the redemption queue, Recovery Mode while it is on.
 # Read by positionWords / positionNodes (lib/liquity-v1/event-templates.ts). ──
 position_words:
   heading_holdings: |-
@@ -426,8 +425,9 @@ position_words:
     {debt_in_front} LUSD of debt would be redeemed before this Trove.
   recovery_on: |-
     The system is in Recovery Mode: its total collateral ratio is {tcr}, below {ccr}.
+  # prose-limit: words 24 (the Stability Pool condition)
   recovery_tcr_route: |-
-    Repayments by other Troves can lift the total collateral ratio above {icr}, and then this Trove can also be liquidated.
+    If other Troves' activity lifts the total collateral ratio above this Trove's {icr}, it can be liquidated, provided the Stability Pool covers its debt.
   # ── A life the index still has open and the chain has closed ──
   superseded_owner: |-
     The chain shows this Trove closed by its owner.
