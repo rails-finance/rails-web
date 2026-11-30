@@ -2,8 +2,9 @@
 // edge, the same for each address. lib/polaris/peth-map-fill.ts fills it per
 // address. The map draws a box for each place the address transacted with
 // directly (ui-jobs 927): ETH and WETH paid into or out of the zap count in
-// the zap router's box, and the zap's trades through the bonding curve, with
-// the curve's fee to the fee router, are a line in it. A zap between
+// the zap router's box. The bonding curve, which the zaps trade through, has
+// its box under the zap router's, with the curve's fee to the fee router a
+// line in it (Miles, 30 Nov 2026). A zap between
 // ETH and another token makes no pETH row (ui-jobs 881), so no box stands for
 // USDp, GOLDp or POLAR. Pure, and imports nothing through `@/`, so
 // scripts/test loads it directly.
@@ -64,6 +65,7 @@ const nodes: MapNode[] = [
     band: "source",
     title: "Bonding curve",
     blurb: "mints and burns pETH against ETH",
+    via: PM.zap,
   },
   {
     id: PM.outside,

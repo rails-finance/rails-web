@@ -90,7 +90,8 @@ test("the used set: the holder, each box a filled arrow touches, each box with a
 test("the drawing's places, CDPs and a loan: the zap, the CDPs and the loan; with all routes, every place", () => {
   const f = buildPethMapFill(fx("map-38d7"), CTX);
   const ids = (all) => mapPlaces(POLARIS_MAP_LAYOUT, f, all).map((p) => p.id);
-  assert.deepEqual(ids(false), [PM.zap, PM.cdp, PM.loan]);
+  // The curve, which the zaps traded through, sits under the zap.
+  assert.deepEqual(ids(false), [PM.zap, PM.curve, PM.cdp, PM.loan]);
   // ETH and WETH, and the fee router, are never boxes: no edge counts at them.
   assert.deepEqual(ids(true), [
     PM.zap,
@@ -149,7 +150,7 @@ test("a partial read: a box for each place the newest rows reached, with its row
   const places = mapPlaces(POLARIS_MAP_LAYOUT, f, false);
   assert.deepEqual(
     places.map((p) => p.id),
-    [PM.zap, PM.outside, PM.pools, PM.svpeth],
+    [PM.zap, PM.curve, PM.outside, PM.pools, PM.svpeth],
   );
   // The edges state counts and no amounts: a box gives none, and sits by its rows.
   for (const p of places) assert.equal(p.toHolder.length + p.fromHolder.length, 0, p.id);

@@ -60,6 +60,8 @@ import {
   mapPlaces,
   mapStarLines,
   mapStarNothingUnused,
+  mapLinesToHolder,
+  mapThroughLine,
   mapTxLink,
   type MapPlace,
   type MapStarLine,
@@ -657,20 +659,30 @@ export function ProtocolMap({
   const places = useMemo(() => mapPlaces(layout, fill, all), [layout, fill, all]);
   const node = (id: string) => layout.nodes.find((n) => n.id === id);
   const title = (id: string) => node(id)?.title ?? id;
-  const lines = useMemo((): MapStarLine[] => {
+  // Each place's line to the address, and a place reached through another's
+  // short line to its host's box.
+  const lines = useMemo((): { line: MapStarLine; through: boolean }[] => {
     const h = geo?.boxes[MAP_HOLDER];
     // Hidden (the phone's list), the boxes measure nothing.
     if (!geo || !h || h.w === 0 || unknown) return [];
-    return mapStarLines(
+    const toHolder = mapStarLines(
       h,
       places
-        .filter((p) => geo.boxes[p.id])
+        .filter((p) => geo.boxes[p.id] && mapLinesToHolder(p))
         .map((p) => ({ id: p.id, side: p.side, r: geo.boxes[p.id], atHolder: p.inward, atBox: p.outward })),
-    );
+    ).map((line) => ({ line, through: false }));
+    const through = places
+      .filter((p) => p.through && geo.boxes[p.id] && geo.boxes[p.through.host])
+      .map((p) => ({
+        line: mapThroughLine(p.id, geo.boxes[p.through!.host], geo.boxes[p.id], p.through!.toPlace, p.through!.toHost),
+        through: true,
+      }));
+    return [...toHolder, ...through];
   }, [geo, places, unknown]);
   const toggle = (s: NonNullable<MapSelection>) =>
     onSelect(selection && selection.type === s.type && selection.id === s.id ? null : s);
-  const lineHot = (p: MapPlace) => p.edges.some((id) => hot.edges.has(id));
+  const lineHot = (p: MapPlace, through = false) =>
+    (through ? (p.through?.edges ?? []) : p.edges).some((id) => hot.edges.has(id));
   const boxHot = (p: MapPlace) => hot.nodes.has(p.id) || lineHot(p);
 
   let sentence: ReactNode = null;
@@ -769,8 +781,12 @@ export function ProtocolMap({
           boxRefs.current[p.id] = el;
         }}
         className={cls}
+        // A place reached through another stands a little further under it,
+        // room for the line between them.
+        style={p.through ? { marginTop: 12 } : undefined}
         data-map-node={p.id}
         data-map-side={p.side}
+        data-map-through={p.through?.host}
         data-anatomy="O2"
         data-map-idle={p.used ? undefined : ""}
         onClick={
@@ -868,13 +884,21 @@ export function ProtocolMap({
             return (
               <li
                 key={p.id}
-                className={`flex flex-col gap-1 border-t border-[var(--card-border)] px-0.5 py-3 ${
-                  isHot ? "bg-blue-500/5" : ""
-                } ${p.used ? "" : "opacity-60"}`}
+                className={`flex flex-col gap-1 border-t border-[var(--card-border)] py-3 ${
+                  p.through ? "pl-4 pr-0.5" : "px-0.5"
+                } ${isHot ? "bg-blue-500/5" : ""} ${p.used ? "" : "opacity-60"}`}
                 data-map-phone-place={p.id}
               >
                 <div className="flex items-baseline justify-between gap-2">
-                  <span className="text-sm font-semibold text-foreground">{title(p.id)}</span>
+                  <span className="min-w-0">
+                    <span className="block text-sm font-semibold text-foreground">{title(p.id)}</span>
+                    {/* A place reached through another follows its row, indented. */}
+                    {p.through && (
+                      <span className="block text-xs text-rb-500" data-map-phone-through="">
+                        through the {title(p.through.host)}
+                      </span>
+                    )}
+                  </span>
                   {txLink(p)}
                 </div>
                 <FlowLine words="received" amounts={p.toHolder} cap echo />
@@ -902,9 +926,9 @@ export function ProtocolMap({
             height={geo?.h ?? 0}
             aria-hidden="true"
           >
-            {lines.map((x) => {
+            {lines.map(({ line: x, through }) => {
               const p = places.find((q) => q.id === x.id)!;
-              const isHot = lineHot(p);
+              const isHot = lineHot(p, through);
               const dim = hot.any && !isHot;
               const tone = !p.used
                 ? "text-rb-300 dark:text-rb-500"
@@ -915,9 +939,10 @@ export function ProtocolMap({
               const last = pts.length - 1;
               return (
                 <g
-                  key={x.id}
+                  key={through ? `${x.id}:through` : x.id}
                   className={`${tone} ${dim && p.used ? "opacity-20" : ""}`}
                   data-map-edge={x.id}
+                  data-map-through={through ? p.through!.host : undefined}
                   data-map-heads={`${x.atBox ? "box" : ""}${x.atBox && x.atHolder ? " " : ""}${x.atHolder ? "holder" : ""}`}
                   data-anatomy="O3"
                   data-map-used={p.used ? "" : undefined}

@@ -30,6 +30,10 @@ export interface MapNode {
   blurb: string;
   /** The words over the box's "now" line ("held now"); "now" where unset. */
   nowLabel?: string;
+  /** The place the address reaches it through (the Polaris bonding curve,
+   *  through the zap router): its box sits under that place's, joined to it
+   *  (star.ts). */
+  via?: string;
   /** Where the protocol's docs explain it. */
   learnMore?: string;
 }

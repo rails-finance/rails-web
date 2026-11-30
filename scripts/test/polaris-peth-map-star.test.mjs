@@ -29,8 +29,16 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { buildPethMapFill } = await import("../../lib/polaris/peth-map-fill.ts");
 const { POLARIS_MAP_LAYOUT, PM, pmEdge, pethMapHolderName } = await import("../../lib/polaris/peth-map-layout.ts");
 const { MAP_HOLDER, mapExact } = await import("../../lib/shared/protocol-map/types.ts");
-const { mapEdgeBox, mapLineCrosses, mapPhoneOrder, mapPlaces, mapStarLines, mapStarNothingUnused, mapTxLink } =
-  await import("../../lib/shared/protocol-map/star.ts");
+const {
+  mapEdgeBox,
+  mapLineCrosses,
+  mapLinesToHolder,
+  mapPhoneOrder,
+  mapPlaces,
+  mapStarLines,
+  mapStarNothingUnused,
+  mapTxLink,
+} = await import("../../lib/shared/protocol-map/star.ts");
 
 const fx = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url), "utf8"));
@@ -65,13 +73,26 @@ const fillOf = (name) => buildPethMapFill(fx(name), CTX);
 const amounts = (xs) => Object.fromEntries(xs.map((a) => [a.asset, mapExact(a)]));
 
 for (const name of ["map-c513", "map-c513.shape2-synthetic"])
-  test(`c513's boxes (${name}): the places it dealt with directly, no ETH, curve or fee-router box`, () => {
+  test(`c513's boxes (${name}): the places it dealt with, the curve under the zap, no ETH or fee-router box`, () => {
     const places = mapPlaces(POLARIS_MAP_LAYOUT, fillOf(name), false);
     assert.deepEqual(
       places.map((p) => p.id),
-      [PM.zap, PM.outside, PM.pools, PM.svpeth],
+      [PM.zap, PM.curve, PM.outside, PM.pools, PM.svpeth],
     );
-    for (const id of [PM.eth, PM.curve, PM.fee]) assert.ok(!places.some((p) => p.id === id), id);
+    for (const id of [PM.eth, PM.fee]) assert.ok(!places.some((p) => p.id === id), id);
+    // The curve: used, through the zap, on the zap's side, with no line to
+    // the address; its line to the zap has a head at the curve.
+    const curve = places.find((p) => p.id === PM.curve);
+    assert.equal(curve.used, true);
+    assert.equal(curve.side, "left");
+    assert.deepEqual(curve.through, {
+      host: PM.zap,
+      edges: [pmEdge(PM.zap, PM.curve)],
+      toPlace: true,
+      toHost: false,
+    });
+    assert.equal(mapLinesToHolder(curve), false);
+    assert.equal(curve.rows, 2);
     const zap = places.find((p) => p.id === PM.zap);
     // The WETH paid into the zap is "from this address" in the zap's box.
     assert.equal(amounts(zap.fromHolder).WETH, "70");
@@ -87,18 +108,40 @@ for (const name of ["map-c513", "map-c513.shape2-synthetic"])
       assert.equal(mapEdgeBox(POLARIS_MAP_LAYOUT.edges.find((e) => e.id === id)), null, id);
   });
 
-test("the zap's box carries the via line, with the curve's fee from the data", () => {
+test("the curve's box carries its line and the fee to the fee router; the zap's box has none", () => {
   const f = fillOf("map-c513");
-  const via = f.nodes[PM.zap].lines.filter((l) => l.via);
+  const via = f.nodes[PM.curve].lines.filter((l) => l.via);
   assert.equal(via.length, 1);
-  assert.equal(via[0].text, "via the bonding curve, which mints and burns pETH;");
+  assert.equal(via[0].text, "mints and burns pETH;");
   assert.equal(via[0].after, "in fees went to the fee router");
   assert.deepEqual(amounts(via[0].amounts), { pETH: "0.363701755726164583" });
-  // The fee is the curve's fee arrow's, all of it through the zap here.
-  assert.deepEqual(amounts(via[0].amounts), amounts(f.edges[pmEdge(PM.curve, PM.fee)].amounts));
-  assert.match(via[0].amounts[0].receipt.summary, /through|zaps/);
-  // No curve box, so no fee line there.
-  assert.equal(f.nodes[PM.curve]?.lines.some((l) => l.via) ?? false, false);
+  // The fee and its receipt are the curve → fee router edge's.
+  const fee = f.edges[pmEdge(PM.curve, PM.fee)];
+  assert.deepEqual(amounts(via[0].amounts), amounts(fee.amounts));
+  assert.equal(via[0].receipt, fee.receipt);
+  assert.match(via[0].receipt.summary, /^Bonding curve → Fee router — /);
+  assert.equal(f.nodes[PM.zap]?.lines.some((l) => l.via) ?? false, false);
+});
+
+test("a direct trade with the curve: its box takes a line to the address", () => {
+  const f = fillOf("map-c513");
+  const one = f.edges[pmEdge(PM.zap, MAP_HOLDER)];
+  const direct = { ...f, edges: { ...f.edges, [pmEdge(PM.curve, MAP_HOLDER)]: one } };
+  const curve = mapPlaces(POLARIS_MAP_LAYOUT, direct, false).find((p) => p.id === PM.curve);
+  assert.equal(curve.inward, true);
+  assert.equal(mapLinesToHolder(curve), true);
+  // Still under the zap, joined to it too.
+  assert.equal(curve.through.host, PM.zap);
+  // With no route through it, the curve is a dashed box only with all routes.
+  const none = Object.fromEntries(
+    Object.entries(f.edges).filter(([id]) => id !== pmEdge(PM.zap, PM.curve) && id !== pmEdge(PM.curve, PM.fee)),
+  );
+  const unused = { ...f, edges: none };
+  assert.ok(!mapPlaces(POLARIS_MAP_LAYOUT, unused, false).some((p) => p.id === PM.curve));
+  const dashed = mapPlaces(POLARIS_MAP_LAYOUT, unused, true).find((p) => p.id === PM.curve);
+  assert.equal(dashed.used, false);
+  assert.equal(dashed.through.edges.length, 0);
+  assert.equal(mapLinesToHolder(dashed), false);
 });
 
 test("a two-way place sits on the side of its larger flow", () => {
@@ -120,7 +163,7 @@ test("the phone's list: the places sent to first, then those received from", () 
   const places = mapPlaces(POLARIS_MAP_LAYOUT, fillOf("map-c513"), false);
   assert.deepEqual(
     mapPhoneOrder(places).map((p) => p.id),
-    [PM.pools, PM.svpeth, PM.zap, PM.outside],
+    [PM.pools, PM.svpeth, PM.zap, PM.curve, PM.outside],
   );
 });
 
@@ -128,7 +171,7 @@ test("show unused routes: every place an edge can count at, the unused ones mark
   const f = fillOf("map-c513");
   const all = mapPlaces(POLARIS_MAP_LAYOUT, f, true);
   assert.ok(!all.some((p) => [PM.eth, PM.fee, MAP_HOLDER].includes(p.id)));
-  assert.ok(all.find((p) => p.id === PM.curve).used === false);
+  assert.ok(all.find((p) => p.id === PM.cdp).used === false);
   assert.equal(mapStarNothingUnused(POLARIS_MAP_LAYOUT, f), false);
   assert.equal(mapStarNothingUnused(POLARIS_MAP_LAYOUT, { ...f, edgesUnknown: true }), true);
 });
@@ -285,7 +328,9 @@ const ssr = R2.html;
 
 test("rendered: the phone list's rows, the address first, in the drawing's order", () => {
   const order = [...ssr.matchAll(/data-map-phone-place="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order, [MAP_HOLDER, PM.pools, PM.svpeth, PM.zap, PM.outside]);
+  assert.deepEqual(order, [MAP_HOLDER, PM.pools, PM.svpeth, PM.zap, PM.curve, PM.outside]);
+  const curveRow = ssr.slice(ssr.indexOf(`data-map-phone-place="${PM.curve}"`));
+  assert.match(curveRow.slice(0, curveRow.indexOf("</li>")), /data-map-phone-through="">through the Zap router</);
   assert.match(ssr, />Show map<\/button>/);
   // The toggle's label says what a press shows, with no pressed state, and it
   // names only mounted elements.
@@ -323,18 +368,23 @@ test("rendered: the address's box is its face, named for a screen reader, with n
   assert.match(holderBox, /All 11 transactions →/);
 });
 
-test("rendered: the drawing's boxes, the via line in the zap's, and no amount on a line", () => {
+test("rendered: the drawing's boxes, the fee line in the curve's, and no amount on a line", () => {
   const nodes = [...ssr.matchAll(/data-map-node="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(nodes, [PM.zap, PM.outside, MAP_HOLDER, PM.pools, PM.svpeth]);
+  assert.deepEqual(nodes, [PM.zap, PM.curve, PM.outside, MAP_HOLDER, PM.pools, PM.svpeth]);
   assert.doesNotMatch(ssr, /data-map-receipt/);
-  const zap = ssr.slice(ssr.indexOf(`data-map-node="${PM.zap}"`), ssr.indexOf(`data-map-node="${PM.outside}"`));
-  assert.match(
-    zap.replace(/<[^>]+>/g, ""),
-    /via the bonding curve, which mints and burns pETH; 0\.36pETH in fees went to the fee router/,
-  );
+  const box = (id, next) => ssr.slice(ssr.indexOf(`data-map-node="${id}"`), ssr.indexOf(`data-map-node="${next}"`));
+  const zap = box(PM.zap, PM.curve);
+  assert.doesNotMatch(zap, /data-map-via/);
   assert.match(zap, /data-map-box-link="polaris:zap"[^>]*>4 tx →/);
   assert.match(zap, /from this address/);
   assert.match(zap, /to this address/);
+  const curve = box(PM.curve, PM.outside);
+  assert.match(curve, /data-map-through="polaris:zap"/);
+  assert.match(curve.replace(/<[^>]+>/g, ""), /mints and burns pETH; 0\.36pETH in fees went to the fee router/);
+  // The fee carries its receipt.
+  const via = curve.slice(curve.indexOf("data-map-via"));
+  assert.match(via, /class="prov-locate-box"/);
+  assert.match(curve, /data-map-box-link="polaris:curve"[^>]*>2 tx →/);
 });
 
 test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line has a head at each end", async (t) => {
@@ -363,6 +413,7 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
           })),
           lines: [...document.querySelectorAll("[data-map-edge]")].map((g) => ({
             id: g.getAttribute("data-map-edge"),
+            through: g.getAttribute("data-map-through"),
             heads: g.querySelectorAll("polygon").length,
             points: g
               .querySelector("polyline")
@@ -378,11 +429,23 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
           })),
         };
       });
+      const toHolder = got.lines.filter((l) => !l.through);
       assert.deepEqual(
-        got.lines.map((l) => l.id).sort(),
+        toHolder.map((l) => l.id).sort(),
         [PM.zap, PM.outside, PM.pools, PM.svpeth].sort(),
-        "one line per place",
+        "one line per place to the address, none from the curve",
       );
+      // The curve's line runs to the zap's box, one head, at the curve.
+      const through = got.lines.filter((l) => l.through);
+      assert.deepEqual(
+        through.map((l) => [l.id, l.through, l.heads]),
+        [[PM.curve, PM.zap, 1]],
+      );
+      const zapBox = got.boxes.find((b) => b.id === PM.zap).r;
+      const curveBox = got.boxes.find((b) => b.id === PM.curve).r;
+      const [[, y0], [, y1]] = through[0].points;
+      assert.equal(Math.round(y0), Math.round(curveBox.y));
+      assert.equal(Math.round(y1), Math.round(zapBox.y + zapBox.h));
       for (const ln of got.lines)
         for (const b of got.boxes) assert.ok(!mapLineCrosses(ln, b.r), `${width}px: ${ln.id} crosses ${b.id}`);
       assert.equal(got.loose, 0, "every amount sits in a box");

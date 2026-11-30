@@ -14,6 +14,13 @@
 // edge at the place states a count and no amounts (a read of the newest rows
 // only), the rows each way decide instead, so an edge with no amounts never
 // loses to one with amounts for having none. A tie goes by the layout band.
+//
+// A PLACE REACHED THROUGH ANOTHER (`MapNode.via`, Miles, 30 Nov 2026): the
+// Polaris bonding curve, which the address's zaps reach through the zap
+// router. Where an edge between it and its host is filled, its box sits
+// directly under the host's, in the host's column, joined to it by a short
+// line with a head toward each end an edge runs to; it takes a line to the
+// address only where the address traded with it directly.
 
 import {
   MAP_HOLDER,
@@ -59,6 +66,9 @@ export interface MapPlace {
   /** The rows on its edges: over the whole history under server totals,
    *  else over the rows the fill holds. */
   rows: number;
+  /** Reached through another place (`MapNode.via`): the host, the filled
+   *  edges between them, and the heads of the line between their boxes. */
+  through?: { host: string; edges: string[]; toPlace: boolean; toHost: boolean };
 }
 
 type EdgeAt = { e: MapEdge; f: MapEdgeFill };
@@ -134,9 +144,14 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
     if (n.id === MAP_HOLDER) continue;
     const at = layout.edges.filter((e) => mapEdgeBox(e)?.node === n.id);
     const now = (fill.nodes[n.id]?.lines ?? []).some((l) => l.label === "now");
-    if (at.length === 0 && !now) continue;
-    const filled = fill.edgesUnknown ? [] : at.filter((e) => fill.edges[e.id]);
-    const used = filled.length > 0 || now;
+    if (at.length === 0 && !now && !n.via) continue;
+    const isFilled = (e: MapEdge) => !fill.edgesUnknown && fill.edges[e.id] != null;
+    const filled = at.filter(isFilled);
+    // Through its host: the filled edges between them.
+    const hostEdges = n.via
+      ? layout.edges.filter((e) => isFilled(e) && [e.from, e.to].sort().join() === [n.via, n.id].sort().join())
+      : [];
+    const used = filled.length > 0 || now || hostEdges.length > 0;
     if (!used && !(all && !fill.edgesUnknown)) continue;
     const side = (toHolder: boolean) =>
       filled.filter((e) => mapEdgeBox(e)!.toHolder === toHolder).map((e) => ({ e, f: fill.edges[e.id] }));
@@ -151,7 +166,14 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
     const amounts = [...inward, ...outward].every((x) => x.f.amounts.length > 0);
     const a = amounts ? units(toHolder) : rowsIn;
     const b = amounts ? units(fromHolder) : rowsOut;
-    const edges = filled.map((e) => e.id);
+    // Its timeline filter: the edges that count at it, and for a place
+    // reached through another every filled edge it is an end of (the
+    // curve's fee to the fee router among them).
+    const edges = n.via
+      ? layout.edges
+          .filter((e) => isFilled(e) && (filled.includes(e) || e.from === n.id || e.to === n.id))
+          .map((e) => e.id)
+      : filled.map((e) => e.id);
     out.push({
       id: n.id,
       side: a > b ? "left" : a < b ? "right" : byBand,
@@ -162,9 +184,46 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
       inward: inward.length > 0,
       outward: outward.length > 0,
       rows: edges.length > 0 ? mapRowsOn(fill, edges) : 0,
+      ...(n.via && (hostEdges.length > 0 || (!used && all))
+        ? {
+            through: {
+              host: n.via,
+              edges: hostEdges.map((e) => e.id),
+              toPlace: hostEdges.some((e) => e.to === n.id),
+              toHost: hostEdges.some((e) => e.to === n.via),
+            },
+          }
+        : {}),
     });
   }
+  // A place reached through another sits directly under its host, on its side.
+  for (const p of out.filter((x) => x.through)) {
+    const host = out.find((x) => x.id === p.through!.host);
+    if (!host) continue;
+    out.splice(out.indexOf(p), 1);
+    out.splice(out.indexOf(host) + 1, 0, { ...p, side: host.side });
+  }
   return out;
+}
+
+/** Whether a place's box has a line to the address: an edge between them is
+ *  filled, or, unused and reached through no other place, it is drawn dashed. */
+export const mapLinesToHolder = (p: MapPlace): boolean => p.inward || p.outward || (!p.used && !p.through);
+
+/** The short line between a place reached through another and its host,
+ *  from the place's top to the host's bottom, down the middle of the column
+ *  the two boxes share. */
+export function mapThroughLine(id: string, host: Rect, box: Rect, toPlace: boolean, toHost: boolean): MapStarLine {
+  const x = Math.min(host.x + host.w / 2, box.x + box.w / 2);
+  return {
+    id,
+    points: [
+      [x, box.y],
+      [x, host.y + host.h],
+    ],
+    atBox: toPlace,
+    atHolder: toHost,
+  };
 }
 
 /** A box's timeline link: "4 tx →", or past the first read, where its rows
@@ -317,9 +376,13 @@ export function mapLineCrosses(line: Pick<MapStarLine, "points">, r: Rect): bool
 }
 
 /** An arrowhead at a line's end, pointing along its last segment (every
- *  segment runs across or along, so the head is level). */
+ *  segment runs across or along). */
 export function mapArrowHead(tip: [number, number], from: [number, number], s = 5): string {
   const [x, y] = tip;
+  if (Math.abs(y - from[1]) > Math.abs(x - from[0])) {
+    const dir = Math.sign(y - from[1]) || 1;
+    return `${x},${y} ${x - s},${y - dir * s * 1.4} ${x + s},${y - dir * s * 1.4}`;
+  }
   const dir = Math.sign(x - from[0]) || 1;
   return `${x},${y} ${x - dir * s * 1.4},${y - s} ${x - dir * s * 1.4},${y + s}`;
 }

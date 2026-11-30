@@ -26,7 +26,7 @@ import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { Facehash } from "@/components/shared/facehash";
 import { polarisPethAccountHref } from "@/lib/polaris/routes";
 import { CARD_PAD_X, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import { pethMapHolderName, POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
+import { pethMapHolderName, PM, pmEdge, POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import type { MapFill, MapSelection } from "@/lib/shared/protocol-map/types";
 
 const MAP_TITLE = "Polaris map";
@@ -108,6 +108,9 @@ export function PolarisPethMap({
             <p className="mt-1 text-sm leading-relaxed text-rb-500">
               The map below draws each place this address dealt with directly: those it received from on the left, those
               it sent to on the right.{" "}
+              {!boxesOnly &&
+                fill.edges[pmEdge(PM.zap, PM.curve)] &&
+                "The bonding curve sits under the zap router: this address’s zaps traded through it. "}
               {boxesOnly
                 ? "Each box gives what sits there now, in its token."
                 : "Each box gives what went each way and what sits there now, each in its token. Click a box or a timeline row to trace it."}

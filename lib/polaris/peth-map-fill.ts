@@ -27,11 +27,11 @@
 // are not decoded. The fee router's rewards back to the address are not read
 // yet (ui-jobs 871), and the box says so.
 //
-// THE VIA LINE (ui-jobs 927). The map draws no box for the bonding curve or
-// the fee router where the address reached them through the zap: the zap's
-// box carries one via line, its amount the curve's fee summed over the flows
-// at the zap (`feeBy`). A direct trade with the curve gives the curve a box,
-// whose via line carries the fee of those trades.
+// THE CURVE'S LINE (ui-jobs 927). The bonding curve's box, under the zap
+// router's where the zaps traded through it (lib/shared/protocol-map/star.ts,
+// `MapNode.via`), carries one via line: it mints and burns pETH, and its
+// fee to the fee router, the curve → fee router edge's amount with that
+// edge's receipt. The fee router has no box.
 //
 // THE SHAPE GATE (ui-jobs 881). On an answer of shape 2 (`shape: 2`), the ETH
 // and the zap router's arrows read each zap's ETH leg (`effect: "eth_leg"`);
@@ -768,17 +768,6 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   // ledger's amounts and counts.
   const moves = known && d.shape === 2 ? parseMoves(d.moves) : null;
   const sums = new Map<string, { s: Sums; rows: number; outside?: true }>();
-  // The curve's fee to the fee router by the place the address traded at
-  // (the zap, or the curve direct): the zap's box states its share.
-  const FEE_EDGE = pmEdge(PM.curve, PM.fee);
-  const feeBy = new Map<string, { s: Sums; rows: number }>();
-  const addFee = (f: Flow, rows: number) => {
-    if (f.edgeId !== FEE_EDGE || !f.token || f.raw == null) return;
-    const e = feeBy.get(f.place) ?? { s: new Sums(), rows: 0 };
-    e.s.add(f.token, f.raw);
-    e.rows += rows;
-    feeBy.set(f.place, e);
-  };
   const fillRows: MapFill["rows"] = [];
   // The rows at each box, once per row.
   const boxRows = new Map<string, number>();
@@ -795,7 +784,6 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
         if (!used.has(f.edgeId)) e.rows++;
         used.add(f.edgeId);
         sums.set(f.edgeId, e);
-        addFee(f, 1);
       }
       const boxes = new Set(
         pethMapPlaces(r)
@@ -857,7 +845,6 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
         if (!used.has(f.edgeId)) e.rows += g.rows;
         used.add(f.edgeId);
         sums.set(f.edgeId, e);
-        addFee(f, g.rows);
       }
       const boxes = new Set((g.transfer ? ["transfer"] : g.kinds).map((k) => PM_NODE_OF_PLACE[k]).filter(Boolean));
       for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + g.rows);
@@ -1120,34 +1107,26 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       : null,
   ]);
 
-  // The fee at a place, as a via line's amount, where the fill sums amounts.
-  const feeAt = (place: string, name: string, what: string): MapAmount[] => {
-    const f = feeBy.get(place);
-    if (!whole || !f) return [];
-    const receipt = sumReceipt(FEE_EDGE, name, f.rows, what);
-    return f.s.amounts().map((a) => ({ ...a, receipt }));
-  };
-  // The zap's trades through the bonding curve: one line in the zap's box.
-  const zapFee = feeAt("zap", "Fee router, from the zap", "this address paid in curve fees on its zaps");
-  put(PM.zap, [
-    edges[pmEdge(PM.zap, PM.curve)]
-      ? zapFee.length > 0
+  // The bonding curve, used through the zap or direct: what it does and its
+  // fee to the fee router, one line in its box.
+  const feeEdge = edges[pmEdge(PM.curve, PM.fee)];
+  const curveUsed = [pmEdge(PM.zap, PM.curve), pmEdge(MAP_HOLDER, PM.curve), pmEdge(PM.curve, MAP_HOLDER)].some(
+    (id) => edges[id] != null,
+  );
+  put(PM.zap, []);
+  put(PM.curve, [
+    !curveUsed
+      ? null
+      : feeEdge && feeEdge.amounts.length > 0
         ? {
             label: "note",
             via: true,
-            text: "via the bonding curve, which mints and burns pETH;",
-            amounts: zapFee,
+            text: "mints and burns pETH;",
+            amounts: feeEdge.amounts,
+            receipt: feeEdge.receipt,
             after: "in fees went to the fee router",
           }
-        : { label: "note", via: true, text: "via the bonding curve, which mints and burns pETH", amounts: [] }
-      : null,
-  ]);
-  // A direct trade with the curve: its fee is a line in the curve's box.
-  const curveFee = feeAt("curve", "Fee router, from the bonding curve", "this address paid in curve fees");
-  put(PM.curve, [
-    curveFee.length > 0
-      ? { label: "note", via: true, text: "", amounts: curveFee, after: "in fees went to the fee router" }
-      : null,
+        : { label: "note", via: true, text: "mints and burns pETH", amounts: [] },
   ]);
   put(PM.outside, []);
   put(PM.splitter, [inLine(PM.splitter)]);
