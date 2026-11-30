@@ -56,6 +56,7 @@ import {
 } from "@/lib/shared/protocol-map/types";
 import {
   mapArrowHead,
+  mapKeepSides,
   mapPhoneOrder,
   mapPlaces,
   mapStarLines,
@@ -65,6 +66,7 @@ import {
   mapThroughLine,
   mapTxLink,
   type MapPlace,
+  type MapSide,
   type MapStarLine,
   type Rect,
 } from "@/lib/shared/protocol-map/star";
@@ -130,6 +132,7 @@ function Amounts({
 }
 
 function Line({ line, hot, echo }: { line: MapLine; hot?: boolean; echo?: boolean }) {
+  if (line.sentence) return <SentenceLine line={line} echo={echo} hook="data-map-sentence" />;
   const words = [line.label !== "note" ? line.label : null, line.text].filter(Boolean).join(" ");
   return (
     <div
@@ -458,8 +461,22 @@ function FlowLine({
 
 /** A box's via line: one muted sentence, its amounts inline. */
 function ViaLine({ line, echo }: { line: MapLine; echo?: boolean }) {
-  return (
-    <p className="text-xs leading-snug text-rb-500" data-map-via="">
+  return <SentenceLine line={line} echo={echo} hook="data-map-via" />;
+}
+
+/** One muted sentence, its amounts inline: a via line, or a note marked
+ *  `sentence`. */
+function SentenceLine({
+  line,
+  echo,
+  hook,
+}: {
+  line: MapLine;
+  echo?: boolean;
+  hook: "data-map-via" | "data-map-sentence";
+}) {
+  const body = (
+    <>
       {line.text}
       {line.text && line.amounts.length > 0 ? " " : ""}
       {line.amounts.map((a, i) => (
@@ -468,7 +485,17 @@ function ViaLine({ line, echo }: { line: MapLine; echo?: boolean }) {
         </span>
       ))}
       {line.after ? ` ${line.after}` : ""}
+    </>
+  );
+  // A note sits inside the notes' span, so it is a block span there.
+  return hook === "data-map-via" ? (
+    <p className="text-xs leading-snug text-rb-500" data-map-via="">
+      {body}
     </p>
+  ) : (
+    <span className="block text-xs leading-snug text-rb-500" data-map-sentence="">
+      {body}
+    </span>
   );
 }
 
@@ -657,7 +684,17 @@ export function ProtocolMap({
   const all = !unknown && routes === "all";
   // Nothing unused: the switch is not drawn, nor the legend's dashed entry.
   const nothingUnused = useMemo(() => mapStarNothingUnused(layout, fill), [layout, fill]);
-  const places = useMemo(() => mapPlaces(layout, fill, all), [layout, fill, all]);
+  // A box keeps the side it was first placed on for the page's life, so it
+  // does not change column as older rows load (`mapKeepSides`); a new
+  // address or layout starts afresh.
+  const kept = useRef<{ key: string; sides: Map<string, MapSide> }>({ key: "", sides: new Map() });
+  const places = useMemo(() => {
+    const ps = mapPlaces(layout, fill, all);
+    if (unknown) return ps;
+    const key = `${layout.id}|${fill.subject.address}`;
+    if (kept.current.key !== key) kept.current = { key, sides: new Map() };
+    return mapKeepSides(ps, kept.current.sides);
+  }, [layout, fill, all, unknown]);
   const node = (id: string) => layout.nodes.find((n) => n.id === id);
   const title = (id: string) => node(id)?.title ?? id;
   const throughName = (id: string) => node(id)?.throughWords ?? title(id);
@@ -731,15 +768,17 @@ export function ProtocolMap({
     );
   }
 
-  /** A box's "N tx →": the timeline filtered to the place's rows. */
-  const txLink = (p: MapPlace) => {
+  /** A box's "N tx →": the timeline filtered to the place's rows. The phone
+   *  list's copy takes a phone hook, so a query for the drawing's finds it. */
+  const txLink = (p: MapPlace, phone = false) => {
     const link = mapTxLink(p, title(p.id), fill);
     return link ? (
       <a
         href={edgesHref(p.edges)}
         className={`${INLINE_LINK} shrink-0 whitespace-nowrap text-xs tabular-nums`}
         aria-label={link.label}
-        data-map-box-link={p.id}
+        data-map-box-link={phone ? undefined : p.id}
+        data-map-phone-box-link={phone ? p.id : undefined}
         data-anatomy="O2.2"
         onClick={(ev) => inPlace(ev, onFilterEdges ? () => onFilterEdges(p.edges) : null)}
       >
@@ -862,7 +901,7 @@ export function ProtocolMap({
           <li className="mb-1.5 rounded-xl bg-blue-500/10 p-3 dark:bg-blue-400/15" data-map-phone-place={MAP_HOLDER}>
             <div className="flex items-center justify-between gap-2">
               <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                <span role="img" aria-label={holder.name} className="inline-flex" data-map-face="">
+                <span role="img" aria-label={holder.name} className="inline-flex" data-map-phone-face="">
                   {holder.faceSmall}
                 </span>
                 {holderLabel.charAt(0).toUpperCase() + holderLabel.slice(1)}
@@ -906,7 +945,7 @@ export function ProtocolMap({
                       </span>
                     )}
                   </span>
-                  {txLink(p)}
+                  {txLink(p, true)}
                 </div>
                 <FlowLine words="received" amounts={p.toHolder} cap echo />
                 <FlowLine words="sent" amounts={p.fromHolder} cap echo />

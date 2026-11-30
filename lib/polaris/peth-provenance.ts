@@ -293,6 +293,24 @@ export function pethLoanTotalProv(stored: boolean, block?: string | null): Prove
   };
 }
 
+/** The pETH rewards owed to the address that the fee router holds for the
+ *  svpETH vault and has not forwarded: an estimate, at the head block. */
+export function pethSvpethRewardsProv(block: string | null): Provenance {
+  return {
+    kind: "chain-derived",
+    pclass: "state",
+    verify: ask(
+      "getClaimableRewards(svpETH) on the fee router, and balanceOf(address) and totalSupply() on the svpETH vault,",
+    ),
+    summary:
+      "pETH rewards owed, not forwarded — an estimate: the fee router's claimable rewards for the svpETH vault, times this address's svpETH shares, over the vault's total supply, all at the head block. The vault's per-share reward accumulator moves only when its rewards are poked, so the figure is an estimate.",
+    contract: { name: "Polaris Fee Router", address: POLARIS_CORE.feeRouter },
+    formula: "getClaimableRewards(svpETH) × balanceOf(address) ÷ totalSupply()",
+    via: `${VIA} · getClaimableRewards(svpETH), balanceOf(address) and totalSupply() @ head`,
+    source: blockOf(block),
+  };
+}
+
 /** The address's pETH share across the pools, summed at the head. */
 export function pethLpTotalProv(block: string | null): Provenance {
   return {

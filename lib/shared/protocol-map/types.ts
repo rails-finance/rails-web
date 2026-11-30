@@ -58,6 +58,9 @@ export interface MapLayout {
   id: string;
   nodes: MapNode[];
   edges: MapEdge[];
+  /** Assets the side sum leaves out (star.ts, THE SIDE RULE): those a unit of
+   *  which is not about one unit of the rest. */
+  sideUncounted?: readonly string[];
 }
 
 /** An amount of one asset. `address` is the icon's key. */
@@ -80,8 +83,11 @@ export interface MapLine {
   amounts: MapAmount[];
   /** Words before the amounts (a note's sentence, an item's name). */
   text?: string;
-  /** Words after the amounts, on a `via` line. */
+  /** Words after the amounts, on a `via` or `sentence` line. */
   after?: string;
+  /** A note read as one muted sentence, its amounts inline between `text`
+   *  and `after`, in its place among the notes. */
+  sentence?: true;
   /** How the box's place reached others for the address: one muted
    *  sentence, its amounts inline, drawn last. */
   via?: true;

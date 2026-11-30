@@ -155,6 +155,9 @@ export const PM_NODE_OF_PLACE: Record<string, string> = {
 export const POLARIS_MAP_LAYOUT: MapLayout = {
   id: P,
   nodes,
+  // A vpETH or svpETH is not about one ETH: the side sum leaves them out
+  // (star.ts, THE SIDE RULE; Miles, 30 Nov 2026).
+  sideUncounted: ["vpETH", "svpETH"],
   edges: [
     // The address's ETH and WETH paid into the zap, and paid back out.
     edge(PM.eth, PM.zap, ["zap"], { node: PM.zap, toHolder: false }),

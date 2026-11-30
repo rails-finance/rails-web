@@ -68,8 +68,19 @@ export interface PethRollup {
   lp: PethLpPlace[];
   wallet_vpeth: PethHeadStamp & { raw: string | null; valued: false };
   /** svpETH shares and the vpETH they convert to; absent on a server before
-   *  47579eb0, null with the head unread. */
-  wallet_svpeth?: (PethHeadStamp & { raw: string | null; vpeth_raw: string | null; valued: false }) | null;
+   *  47579eb0, null with the head unread. `total_supply_raw` and
+   *  `router_claimable_raw` (the fee router's getClaimableRewards(svpETH)),
+   *  same head block: absent on a server before ui-jobs 928, null where the
+   *  call failed. */
+  wallet_svpeth?:
+    | (PethHeadStamp & {
+        raw: string | null;
+        vpeth_raw: string | null;
+        total_supply_raw?: string | null;
+        router_claimable_raw?: string | null;
+        valued: false;
+      })
+    | null;
 }
 
 /** `not_decoded`: a move Rails does not read yet (vpETH with Morpho Blue),

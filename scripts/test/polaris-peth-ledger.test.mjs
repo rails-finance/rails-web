@@ -173,7 +173,27 @@ test("svpETH is a place with the vpETH it converts to; svpETH moves are changes 
       },
     },
   };
-  assert.deepEqual(pethPlaces(d).svpeth, { raw: BigInt("2000000000000000000"), vpeth: BigInt("2100000000000000000") });
+  // An answer from a server before the rewards reads: no rewards figure.
+  assert.deepEqual(pethPlaces(d).svpeth, {
+    raw: BigInt("2000000000000000000"),
+    vpeth: BigInt("2100000000000000000"),
+    owed: null,
+  });
+  // With them: the router's claimable for the vault × shares ÷ supply.
+  const rewards = (over) => ({ ...d, rollup: { ...d.rollup, wallet_svpeth: { ...d.rollup.wallet_svpeth, ...over } } });
+  assert.equal(
+    pethPlaces(rewards({ total_supply_raw: "8000000000000000000", router_claimable_raw: "4000000000000000000" })).svpeth
+      .owed,
+    BigInt("1000000000000000000"),
+  );
+  assert.equal(
+    pethPlaces(rewards({ total_supply_raw: "8000000000000000000", router_claimable_raw: "0" })).svpeth.owed,
+    null,
+  );
+  assert.equal(
+    pethPlaces(rewards({ total_supply_raw: null, router_claimable_raw: "4000000000000000000" })).svpeth.owed,
+    null,
+  );
   assert.equal(pethPlaces(base).svpeth, null);
   for (const k of ["svpeth_stake", "svpeth_vpeth_in"]) assert.equal(PETH_KINDS[k].effect, "change_of_place");
   // vpETH with Morpho Blue is out of v1: its own effect, never a change of place.

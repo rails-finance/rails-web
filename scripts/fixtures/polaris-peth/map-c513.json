@@ -1,5 +1,5 @@
 {
-  "_note": "Production answer of GET /api/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2, read 28 Nov 2026, with `place`, `places` and `place_counts` ADDED BY HAND in ui-jobs 872's shape (ui-jobs 873), before the route sends them.",
+  "_note": "Production answer of GET /api/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2, read 28 Nov 2026, with `place`, `places` and `place_counts` ADDED BY HAND in ui-jobs 872's shape (ui-jobs 873), before the route sends them. rollup.wallet_svpeth.total_supply_raw and router_claimable_raw ADDED BY HAND (ui-jobs 928): svpETH totalSupply() and the fee router's getClaimableRewards(svpETH) as read on Sepolia at block 12,244,837, not at this answer's head block.",
   "status": "ok",
   "reason": null,
   "address": "0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2",
@@ -118,6 +118,8 @@
     "wallet_svpeth": {
       "raw": "19999713948939849029",
       "vpeth_raw": "20053398120281420363",
+      "total_supply_raw": "66916180245744061048566",
+      "router_claimable_raw": "328943078504069665839",
       "valued": false,
       "block": "12229142",
       "source": "multicall at head (POLARIS_RPC_URL)"

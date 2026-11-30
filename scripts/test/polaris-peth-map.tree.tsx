@@ -9,6 +9,8 @@ import { buildPethMapFill } from "@/lib/polaris/peth-map-fill";
 import { pethMapContext, pethMapExplainContext } from "@/lib/polaris/peth-map-context";
 import { pethMapHolderName, POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import type { PolarisPethResponse } from "@/lib/sources/api/polaris-peth";
+import { PolarisPethPlaces } from "@/components/protocol/polaris/polaris-peth-places";
+import { pethPlaces } from "@/lib/polaris/peth-ledger";
 
 export function PethMapTree({
   answer,
@@ -42,4 +44,15 @@ export function PethMapTree({
   );
 }
 
+/** The places section (C24·polaris) from a saved answer. */
+export function PethPlacesTree({ answer, registry }: { answer: unknown; registry: ReceiptRegistry }) {
+  const d = answer as PolarisPethResponse;
+  return (
+    <ProvReceiptsScope registry={registry}>
+      <PolarisPethPlaces places={pethPlaces(d)} headRead headBlock={d.ledger?.head_block ?? null} />
+    </ProvReceiptsScope>
+  );
+}
+
 export { ReceiptRegistry };
+export { pethSvpethRewardsProv } from "@/lib/polaris/peth-provenance";
