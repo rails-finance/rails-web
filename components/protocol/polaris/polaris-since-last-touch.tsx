@@ -64,7 +64,7 @@ import {
   type PolarisSinceLastTouch,
 } from "@/lib/polaris/since-last-touch";
 import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
-import { POLARIS_XAU_FALLBACK, POLARIS_XAU_NO_LIVE } from "@/lib/polaris/price-notes";
+import { polarisHeadFallbackNote } from "@/lib/polaris/price-notes";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -80,6 +80,15 @@ const Signed = ({ value, unit }: { value: number; unit: string }) => (
 );
 
 const XAU_LEG = "XAU/USD medianiser";
+const ETH_LEG = "ETH/USD medianiser";
+
+/** A medianiser leg's head-block note suffix (ui-jobs 921). */
+const headFallback = (w: PolarisSinceLastTouch, label: string): string =>
+  label === XAU_LEG
+    ? polarisHeadFallbackNote("xau", w.to.xauState)
+    : label === ETH_LEG
+      ? polarisHeadFallbackNote("eth", w.to.ethState)
+      : "";
 
 /** The feed's own legs at one end, as receipt inputs. Stated, never split into
  *  shares of the figure: apportioning one price move between three
@@ -87,7 +96,7 @@ const XAU_LEG = "XAU/USD medianiser";
 function feedLegInputs(w: PolarisSinceLastTouch, market: "usdp" | "goldp") {
   const ends: Array<[string, number | undefined, number | undefined]> = [
     ["bonding-curve price", w.from.curve, w.to.curve],
-    ["ETH/USD medianiser", w.from.ethUsd, w.to.ethUsd],
+    [ETH_LEG, w.from.ethUsd, w.to.ethUsd],
     ...(market === "goldp"
       ? ([[XAU_LEG, w.from.xauUsd, w.to.xauUsd]] as Array<[string, number | undefined, number | undefined]>)
       : []),
@@ -99,11 +108,7 @@ function feedLegInputs(w: PolarisSinceLastTouch, market: "usdp" | "goldp") {
       value: `${formatCompact(a as number)} → ${formatCompact(b as number)}`,
       kind: "chain-derived" as const,
       pclass: "oracle" as const,
-      note: `a leg of previewPrice(); the feed's move is not apportioned between the legs${
-        label === XAU_LEG && w.to.xauState === "fallback"
-          ? `; at the head block it is ${POLARIS_XAU_FALLBACK}, as ${POLARIS_XAU_NO_LIVE}`
-          : ""
-      }`,
+      note: `a leg of previewPrice(); the feed's move is not apportioned between the legs${headFallback(w, label)}`,
     }));
 }
 

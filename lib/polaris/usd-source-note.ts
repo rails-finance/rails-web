@@ -8,7 +8,7 @@
 
 import { POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import type { PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
-import { POLARIS_XAU_FALLBACK, POLARIS_XAU_NO_LIVE } from "@/lib/polaris/price-notes";
+import { POLARIS_NO_LIVE, POLARIS_XAU_FALLBACK } from "@/lib/polaris/price-notes";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -37,6 +37,6 @@ export function polarisUsdSourceNote(usd: PolarisUsdValuation | null, xau?: Pola
     gold &&
     Math.abs(gold.debtUnitUsd - xau.usd) <= 1e-9 * Math.abs(xau.usd)
   )
-    line += ` GOLDp is valued at ${POLARIS_XAU_FALLBACK}, as ${POLARIS_XAU_NO_LIVE}.`;
+    line += ` GOLDp is valued at ${POLARIS_XAU_FALLBACK}; ${POLARIS_NO_LIVE}.`;
   return line;
 }

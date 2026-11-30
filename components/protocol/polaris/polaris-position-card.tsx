@@ -873,7 +873,13 @@ function usdOf(
   market: PolarisMarket,
   coll: number,
   debt: number,
-  price: { curve: number; ethUsd: number; xauUsd: number | null; xauState?: MedianiserState | null } | null,
+  price: {
+    curve: number;
+    ethUsd: number;
+    xauUsd: number | null;
+    xauState?: MedianiserState | null;
+    ethState?: MedianiserState | null;
+  } | null,
   block: number | null,
   via: string,
 ): Pick<PolarisPositionView, "collUsd" | "collUsdProv" | "debtUsd" | "debtUsdProv"> {
@@ -884,6 +890,7 @@ function usdOf(
         amountNote: "the CDP's pETH collateral",
         curve: price.curve,
         ethUsd: price.ethUsd,
+        ethState: price.ethState,
         block,
         via,
       })

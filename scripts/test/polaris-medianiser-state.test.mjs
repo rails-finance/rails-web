@@ -36,9 +36,12 @@ register("data:text/javascript," + encodeURIComponent(hook));
 const { decodeMedianiserState, positionStateOffsets, boardStateOffsets, MEDIANISER_STATE_CALLS } = await import(
   ROOT + "lib/polaris/medianiser-state.ts"
 );
-const { polarisXauNote } = await import(ROOT + "lib/polaris/price-notes.ts");
+const { polarisXauNote, polarisPethUsdNote, polarisHeadFallbackNote } = await import(
+  ROOT + "lib/polaris/price-notes.ts"
+);
 const { liveMedianiserProv, livePethInDebtProv } = await import(ROOT + "lib/polaris/live-provenance.ts");
-const { polarisDebtUsd } = await import(ROOT + "lib/polaris/usd-receipt.ts");
+const { polarisDebtUsd, polarisPethUsd } = await import(ROOT + "lib/polaris/usd-receipt.ts");
+const { polarisPositionCalls, polarisBoardCalls } = await import(ROOT + "lib/sources/chain/polaris-calls.ts");
 const { polarisUsdSourceNote } = await import(ROOT + "lib/polaris/usd-source-note.ts");
 
 const okRes = (result) => ({ status: "success", result });
@@ -46,8 +49,10 @@ const fail = { status: "failure", error: new Error("reverted") };
 const slot = (live) => okRes([BigInt(172800), "0x1fb6C105bF4CB26081fECbF5b09AE4E1921DD88e", 8, live]);
 const reads = (ask, ...live) => [okRes(ask), ...live.map(slot)];
 const BLOCK = 9_123_456;
-const NO_LIVE = "none of its oracles is live";
+const NO_LIVE = "none of the medianiser's oracles is flagged live";
 const LAST = "the XAU/USD medianiser's last accepted price";
+const LAST_ETH = "the ETH/USD medianiser's last accepted price";
+const NOT_FALLBACK = ["median", "first-of-one", "first-of-two", null, undefined];
 const STATES = ["median", "first-of-two", "first-of-one", "fallback", null, undefined];
 
 test("the state: median with three live, first with one or two, fallback with none, null when unknown", () => {
@@ -86,27 +91,65 @@ test("the index arithmetic: the state reads sit after the price calls, and after
   assert.equal(decodeMedianiserState(at(layout.xau)), "fallback");
 });
 
+test("the offsets tie to the arrays the reads send: the last state read ends each multicall", () => {
+  for (const market of ["usdp", "goldp"]) {
+    const c = polarisPositionCalls(market, BigInt(7));
+    const end = (c.state.xau ?? c.state.eth) + MEDIANISER_STATE_CALLS;
+    assert.equal(end, c.contracts.length, market);
+    for (const [at, medianiser] of [
+      [c.state.eth, "0x1cbc98793da57bb3ec659058434870fae89532de"],
+      ...(c.state.xau != null ? [[c.state.xau, "0x331ed8031be714d2b43df97f31542d89dc5df50e"]] : []),
+    ]) {
+      assert.equal(c.contracts[at].functionName, "askOracle");
+      assert.deepEqual(
+        c.contracts.slice(at + 1, at + 4).map((x) => [x.functionName, Number(x.args[0])]),
+        [
+          ["oracles", 0],
+          ["oracles", 1],
+          ["oracles", 2],
+        ],
+      );
+      for (const x of c.contracts.slice(at, at + 4)) assert.equal(x.address.toLowerCase(), medianiser);
+    }
+    assert.equal(c.contracts[c.price].functionName, "previewPrice");
+    assert.equal(c.contracts[c.price + 3].address.toLowerCase(), "0x1cbc98793da57bb3ec659058434870fae89532de");
+    assert.equal(c.contracts[c.price + 4].address.toLowerCase(), "0x331ed8031be714d2b43df97f31542d89dc5df50e");
+  }
+  assert.equal(polarisPositionCalls("usdp", BigInt(7)).state.xau, null);
+  const b = polarisBoardCalls();
+  assert.equal(b.layout.xau + MEDIANISER_STATE_CALLS, b.contracts.length);
+  assert.equal(b.layout.eth + MEDIANISER_STATE_CALLS, b.layout.xau);
+  assert.equal(b.contracts[b.layout.eth].address.toLowerCase(), "0x1cbc98793da57bb3ec659058434870fae89532de");
+  assert.equal(b.contracts[b.layout.xau].address.toLowerCase(), "0x331ed8031be714d2b43df97f31542d89dc5df50e");
+  for (const at of [b.layout.eth, b.layout.xau]) assert.equal(b.contracts[at].functionName, "askOracle");
+  // Each market's block starts with its first board getter.
+  for (const start of b.layout.starts) assert.equal(b.contracts[start].functionName, "getInterestRate");
+});
+
 test("the gold price note: the last accepted price in the fallback, previewExternalPrice() otherwise", () => {
   assert.equal(
     polarisXauNote(BLOCK, "fallback"),
-    `XAU/USD, the medianiser's last accepted price, at block 9,123,456, as ${NO_LIVE}`,
+    `XAU/USD, the medianiser's last accepted price, at block 9,123,456; ${NO_LIVE}`,
   );
-  for (const state of ["median", "first-of-one", "first-of-two", null, undefined])
+  for (const state of NOT_FALLBACK)
     assert.equal(polarisXauNote(BLOCK, state), "XAU/USD, the medianiser's previewExternalPrice(), at block 9,123,456");
 });
 
-test("both medianisers' receipts: a median only with three live, the first live oracle with one or two, the last accepted price with none", () => {
+test("both medianisers' receipts state how many oracles are flagged live, and what it answers only with none", () => {
   for (const which of ["eth", "xau"]) {
     const sum = (state) => liveMedianiserProv(which, true, BLOCK, state).summary;
-    assert.match(sum("median"), /All three of its oracles are live, so it answers their median\./);
-    assert.match(sum("first-of-two"), /Two of its oracles are live, so it answers the first of them\./);
-    assert.match(sum("first-of-one"), /One of its oracles is live, so it answers that oracle's price\./);
-    assert.match(sum("fallback"), /None of its oracles is live, so it answers the last price it accepted\./);
-    for (const state of [null, undefined])
-      assert.doesNotMatch(sum(state), /\bmedian\b|oracles are|oracle is|accepted/i);
+    assert.match(sum("median"), /\. All three of its oracles are flagged live\. A testnet price/);
+    assert.match(sum("first-of-two"), /\. Two of its three oracles are flagged live\. A testnet price/);
+    assert.match(sum("first-of-one"), /\. One of its three oracles is flagged live\. A testnet price/);
+    assert.match(
+      sum("fallback"),
+      /\. None of its oracles is flagged live, so it answers its last accepted price\. A testnet price/,
+    );
+    for (const state of [null, undefined]) assert.doesNotMatch(sum(state), /flagged|\bmedian\b|accepted/i);
     for (const state of STATES) {
       const p = liveMedianiserProv(which, true, BLOCK, state);
-      if (state !== "median") assert.doesNotMatch(p.summary, /\bmedian\b/);
+      // No state claims which feed answers: the flag is configuration.
+      assert.doesNotMatch(p.summary, /\bmedian\b|answers their|first of them|that oracle's price/);
       assert.doesNotMatch(p.summary, /lastGoodPrice|fallback price| own /);
       assert.match(p.summary, /previewExternalPrice\(\) at block 9,123,456/);
       if (state === "fallback") assert.match(p.via, / · oracles\(0\.\.2\)\.isLive: false, false, false$/);
@@ -115,11 +158,11 @@ test("both medianisers' receipts: a median only with three live, the first live 
   }
   assert.equal(
     liveMedianiserProv("xau", true, BLOCK, "fallback").summary,
-    "Gold in USD — the XAU/USD medianiser's previewExternalPrice() at block 9,123,456. None of its oracles is live, so it answers the last price it accepted. A testnet price: a test figure, not the market.",
+    "Gold in USD — the XAU/USD medianiser's previewExternalPrice() at block 9,123,456. None of its oracles is flagged live, so it answers its last accepted price. A testnet price: a test figure, not the market.",
   );
   assert.equal(
     liveMedianiserProv("eth", true, BLOCK, "first-of-one").summary,
-    "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()). One of its oracles is live, so it answers that oracle's price. A testnet price: a test figure, not the market.",
+    "ETH in USD — the ETH/USD medianiser's previewExternalPrice() at block 9,123,456 (the view twin of getExternalPrice()). One of its three oracles is flagged live. A testnet price: a test figure, not the market.",
   );
   assert.equal(
     liveMedianiserProv("eth", true, BLOCK, null).summary,
@@ -127,11 +170,52 @@ test("both medianisers' receipts: a median only with three live, the first live 
   );
 });
 
-test("the GOLDp feed receipt's XAU/USD input names the last accepted price only in the fallback", () => {
-  const xau = (state) => livePethInDebtProv("goldp", true, BLOCK, state).inputs.find((i) => i.label === "XAU/USD").note;
-  assert.equal(xau("fallback"), `${LAST}, as ${NO_LIVE}`);
-  for (const state of ["median", "first-of-one", "first-of-two", null, undefined])
-    assert.equal(xau(state), "the XAU/USD medianiser's previewExternalPrice()");
+test("the feed receipt's medianiser inputs name the last accepted price only in the fallback, ETH and XAU each", () => {
+  const input = (label, xauState, ethState) =>
+    livePethInDebtProv("goldp", true, BLOCK, xauState, ethState).inputs.find((i) => i.label === label).note;
+  assert.equal(input("XAU/USD", "fallback", "first-of-one"), `${LAST}; ${NO_LIVE}`);
+  assert.equal(input("ETH/USD", "fallback", "first-of-one"), "the ETH/USD medianiser's previewExternalPrice()");
+  assert.equal(input("ETH/USD", "median", "fallback"), `${LAST_ETH}; ${NO_LIVE}`);
+  assert.equal(input("XAU/USD", "median", "fallback"), "the XAU/USD medianiser's previewExternalPrice()");
+  for (const state of NOT_FALLBACK) {
+    assert.equal(input("XAU/USD", state, state), "the XAU/USD medianiser's previewExternalPrice()");
+    assert.equal(input("ETH/USD", state, state), "the ETH/USD medianiser's previewExternalPrice()");
+  }
+  const usdpEth = livePethInDebtProv("usdp", true, BLOCK, null, "fallback").inputs.find((i) => i.label === "ETH/USD");
+  assert.equal(usdpEth.note, `${LAST_ETH}; ${NO_LIVE}`);
+});
+
+test("pETH in dollars names ETH/USD's last accepted price in the fallback", () => {
+  const note = (ethState) => polarisPethUsdNote({ curve: 2.845679, ethUsd: 1656.22, block: BLOCK, ethState });
+  assert.equal(
+    note("fallback"),
+    `2.845679 ETH (the bonding curve's currentPrice(), pETH in ETH) × $1,656.22 (ETH/USD, the medianiser's last accepted price), at block 9,123,456; ${NO_LIVE}`,
+  );
+  for (const state of NOT_FALLBACK)
+    assert.equal(
+      note(state),
+      "2.845679 ETH (the bonding curve's currentPrice(), pETH in ETH) × $1,656.22 (ETH/USD, the medianiser's previewExternalPrice()), at block 9,123,456",
+    );
+  const r = polarisPethUsd({
+    what: "x",
+    coll: 1,
+    amountNote: "",
+    curve: 2.845679,
+    ethUsd: 1656.22,
+    ethState: "fallback",
+    block: BLOCK,
+    via: "",
+  });
+  assert.equal(r.prov.inputs.find((i) => i.label === "pETH price").note, note("fallback"));
+});
+
+test("since-last-touch appends the last accepted price to the leg's note, ETH and XAU each", () => {
+  assert.equal(polarisHeadFallbackNote("xau", "fallback"), `; at the head block it is ${LAST}; ${NO_LIVE}`);
+  assert.equal(polarisHeadFallbackNote("eth", "fallback"), `; at the head block it is ${LAST_ETH}; ${NO_LIVE}`);
+  for (const state of NOT_FALLBACK) {
+    assert.equal(polarisHeadFallbackNote("xau", state), "");
+    assert.equal(polarisHeadFallbackNote("eth", state), "");
+  }
 });
 
 test("GOLDp debt in USD names the last accepted price in its price row", () => {
@@ -144,7 +228,7 @@ test("GOLDp debt in USD names the last accepted price in its price row", () => {
       block: BLOCK,
       via: "",
     }).prov.inputs.find((i) => i.label === "GOLDp price").note;
-  assert.equal(note("fallback"), `XAU/USD, the medianiser's last accepted price, at block 9,123,456, as ${NO_LIVE}`);
+  assert.equal(note("fallback"), `XAU/USD, the medianiser's last accepted price, at block 9,123,456; ${NO_LIVE}`);
   assert.match(note("median"), /previewExternalPrice\(\), at block 9,123,456$/);
 });
 
@@ -159,7 +243,7 @@ test("the listing's source line names the last accepted price when the GOLDp row
   const plain = "At the Polaris oracle, block 100.";
   assert.equal(
     polarisUsdSourceNote(usd, { usd: 3820.14531916, fallback: true }),
-    `${plain} GOLDp is valued at ${LAST}, as ${NO_LIVE}.`,
+    `${plain} GOLDp is valued at ${LAST}; ${NO_LIVE}.`,
   );
   assert.equal(polarisUsdSourceNote(usd, { usd: 3820.14531916, fallback: false }), plain);
   assert.equal(polarisUsdSourceNote(usd, { usd: 3900, fallback: true }), plain);

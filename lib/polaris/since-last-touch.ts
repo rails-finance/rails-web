@@ -67,6 +67,7 @@ export interface PolarisSinceTouchChain {
     ethUsd?: number | null;
     xauUsd?: number | null;
     xauState?: MedianiserState | null;
+    ethState?: MedianiserState | null;
   } | null;
 }
 
@@ -82,8 +83,9 @@ export interface PolarisFeedEnd {
   curve?: number;
   ethUsd?: number;
   xauUsd?: number;
-  /** The head end only: the XAU/USD medianiser's live oracles (ui-jobs 921). */
+  /** The head end only: each medianiser's oracles flagged live (ui-jobs 921). */
   xauState?: MedianiserState | null;
+  ethState?: MedianiserState | null;
 }
 
 export interface PolarisSinceLastTouch {
@@ -216,6 +218,7 @@ export function polarisSinceLastTouch(
       ethUsd: chain.price.ethUsd ?? undefined,
       xauUsd: chain.price.xauUsd ?? undefined,
       xauState: chain.price.xauState ?? null,
+      ethState: chain.price.ethState ?? null,
     },
     collAtTouch,
     debtAtTouch,

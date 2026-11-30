@@ -37,7 +37,7 @@
 // side by side with no total. A kind past one page states its count and no leg.
 
 import { shownComposedPrice } from "@/lib/shared/shown-usd";
-import { POLARIS_XAU_FALLBACK, POLARIS_XAU_NO_LIVE, polarisPethUsdNote } from "./price-notes";
+import { POLARIS_NO_LIVE, POLARIS_XAU_FALLBACK, polarisPethUsdNote } from "./price-notes";
 import type { HolderKindCount, HolderLeg, HolderStripProps } from "@/components/shared/holder-strip";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 // Type-only — lib/sources/chain/* is server-only, and an `import type` is
@@ -292,7 +292,7 @@ export function polarisHolderStrip(
           price,
           priceNote:
             boardFor(m)?.price.xauState === "fallback"
-              ? `GOLDp / USD: a troy ounce of gold at ${POLARIS_XAU_FALLBACK}, as ${POLARIS_XAU_NO_LIVE}`
+              ? `GOLDp / USD: a troy ounce of gold at ${POLARIS_XAU_FALLBACK}; ${POLARIS_NO_LIVE}`
               : "GOLDp / USD: a troy ounce of gold at the XAU/USD medianiser's previewExternalPrice()",
           priceContract: { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
         };
@@ -309,7 +309,12 @@ export function polarisHolderStrip(
     boardPrice && boardPrice.curve > 0 && boardPrice.ethUsd > 0
       ? {
           usd: shownComposedPrice(boardPrice.curve, boardPrice.ethUsd),
-          note: polarisPethUsdNote({ curve: boardPrice.curve, ethUsd: boardPrice.ethUsd, block: markets.blockNumber }),
+          note: polarisPethUsdNote({
+            curve: boardPrice.curve,
+            ethUsd: boardPrice.ethUsd,
+            block: markets.blockNumber,
+            ethState: boardPrice.ethState,
+          }),
         }
       : null;
   const legs: HolderLeg[] = [];

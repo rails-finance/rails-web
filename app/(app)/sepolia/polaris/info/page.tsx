@@ -85,10 +85,7 @@ const intro = (
     <h2 className={H}>Testnet note</h2>
     <ul className={UL}>
       <li>Tokens are test tokens, and ETH and gold prices come from the protocol&apos;s testnet medianisers.</li>
-      <li>
-        A medianiser with no live oracle answers the last price it accepted. The gold price&apos;s receipts say when
-        that is so.
-      </li>
+      <li>A medianiser with no oracle flagged live answers its last accepted price. The price receipts say when.</li>
     </ul>
 
     <h2 className={H}>Earn Pool deposits</h2>

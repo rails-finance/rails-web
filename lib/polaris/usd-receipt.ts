@@ -33,6 +33,8 @@ export function polarisPethUsd(o: {
   amountNote: string;
   curve: number | null | undefined;
   ethUsd: number | null | undefined;
+  /** The head read's ETH/USD medianiser state (ui-jobs 921). */
+  ethState?: MedianiserState | null;
   block: number | null | undefined;
   via: string;
 }): PolarisUsd | null {
@@ -45,7 +47,7 @@ export function polarisPethUsd(o: {
         amount: o.coll,
         amountNote: o.amountNote,
         price: shownComposedPrice(o.curve, o.ethUsd),
-        priceNote: polarisPethUsdNote({ curve: o.curve, ethUsd: o.ethUsd, block: o.block }),
+        priceNote: polarisPethUsdNote({ curve: o.curve, ethUsd: o.ethUsd, block: o.block, ethState: o.ethState }),
         priceContract: { name: "Polaris BondingCurve", address: POLARIS_CORE.bondingCurve },
       },
     ],

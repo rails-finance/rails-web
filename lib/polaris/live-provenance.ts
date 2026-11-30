@@ -20,8 +20,9 @@ import { POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset
 import { formatExact } from "@/lib/utils/format";
 import { priceText } from "@/lib/shared/shown-usd";
 import {
+  POLARIS_ETH_FALLBACK,
+  POLARIS_NO_LIVE,
   POLARIS_XAU_FALLBACK,
-  POLARIS_XAU_NO_LIVE,
   medianiserStateSentence,
   polarisFeedPriceNote,
 } from "./price-notes";
@@ -380,8 +381,9 @@ export function livePethInDebtProv(
   board = false,
   /** The read's block, named on the receipt (ui-jobs 743). */
   block?: number | null,
-  /** The XAU/USD medianiser's live oracles (ui-jobs 921). */
+  /** The medianisers' oracles flagged live (ui-jobs 921). */
   xauState?: MedianiserState | null,
+  ethState?: MedianiserState | null,
 ): Provenance {
   const stable = stableOf(market);
   return {
@@ -397,7 +399,15 @@ export function livePethInDebtProv(
     formula: market === "usdp" ? "currentPrice × ETH/USD" : "currentPrice × ETH/USD ÷ XAU/USD",
     inputs: [
       { label: "curve", kind: "chain", pclass: "oracle", note: "bondingCurve.currentPrice() — pETH in ETH" },
-      { label: "ETH/USD", kind: "chain", pclass: "oracle", note: "the ETH/USD medianiser's previewExternalPrice()" },
+      {
+        label: "ETH/USD",
+        kind: "chain",
+        pclass: "oracle",
+        note:
+          ethState === "fallback"
+            ? `${POLARIS_ETH_FALLBACK}; ${POLARIS_NO_LIVE}`
+            : "the ETH/USD medianiser's previewExternalPrice()",
+      },
       ...(market === "goldp"
         ? [
             {
@@ -406,7 +416,7 @@ export function livePethInDebtProv(
               pclass: "oracle" as const,
               note:
                 xauState === "fallback"
-                  ? `${POLARIS_XAU_FALLBACK}, as ${POLARIS_XAU_NO_LIVE}`
+                  ? `${POLARIS_XAU_FALLBACK}; ${POLARIS_NO_LIVE}`
                   : "the XAU/USD medianiser's previewExternalPrice()",
             },
           ]

@@ -9,7 +9,7 @@
 // in scope on the detail page — no fetching.
 
 import { polarisEquity } from "@/lib/polaris/usd-receipt";
-import { POLARIS_XAU_NO_LIVE } from "@/lib/polaris/price-notes";
+import { POLARIS_NO_LIVE } from "@/lib/polaris/price-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import type { PolarisPositionView } from "@/components/protocol/polaris/polaris-position-card";
@@ -44,6 +44,8 @@ import {
   type MarketNote,
 } from "@/lib/shared/market-note";
 
+/** A medianiser figure at its last accepted price (ui-jobs 921). */
+const LAST_ACCEPTED = ` (the medianiser's last accepted price; ${POLARIS_NO_LIVE})`;
 export interface PolarisPositionMarkdownArgs {
   view: PolarisPositionView;
   /** The live per-CDP chain read; null (or stale) simply omits the live lines. */
@@ -181,7 +183,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
     }
     if (live.price) {
       lines.push(
-        `- **pETH price (protocol feed):** ${amt(live.price.pethInDebt)} ${stable} — bonding curve ${num(live.price.curve, 4)} ETH per pETH × ETH/USD ${usd(live.price.ethUsd)}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauState === "fallback" ? `, the medianiser's last accepted price, as ${POLARIS_XAU_NO_LIVE}` : ""}` : ""}`,
+        `- **pETH price (protocol feed):** ${amt(live.price.pethInDebt)} ${stable} — bonding curve ${num(live.price.curve, 4)} ETH per pETH × ETH/USD ${usd(live.price.ethUsd)}${live.price.ethState === "fallback" ? LAST_ACCEPTED : ""}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauState === "fallback" ? LAST_ACCEPTED : ""}` : ""}`,
       );
       if (live.entireColl > 0) {
         // The card's figure: from the shown rows (ui-jobs 743).
