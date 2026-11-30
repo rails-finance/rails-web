@@ -27,6 +27,12 @@
 // are not decoded. The fee router's rewards back to the address are not read
 // yet (ui-jobs 871), and the box says so.
 //
+// THE CURVE'S LINE (ui-jobs 927). The bonding curve's box, under the zap
+// router's where the zaps traded through it (lib/shared/protocol-map/star.ts,
+// `MapNode.via`), carries one via line: it mints and burns pETH, and its
+// fee to the fee router, the curve → fee router edge's amount with that
+// edge's receipt. The fee router has no box.
+//
 // THE SHAPE GATE (ui-jobs 881). On an answer of shape 2 (`shape: 2`), the ETH
 // and the zap router's arrows read each zap's ETH leg (`effect: "eth_leg"`);
 // `row.zap` is not read. A leg the server marks `counts_eth: true` is in the
@@ -606,7 +612,7 @@ function arrowReceipt(edgeId: string, name: string, n: number, what: string, blo
     kind: "chain-derived",
     pclass: "indexed",
     via: viaOf(edgeId),
-    formula: "Σ amount over this arrow's transactions",
+    formula: "Σ amount over these transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
   };
@@ -622,7 +628,7 @@ function ledgerReceipt(edgeId: string, name: string, n: number, what: string, bl
     kind: "chain-derived",
     pclass: "indexed",
     via: viaOf(edgeId),
-    formula: "Σ amount over this arrow's transactions",
+    formula: "Σ amount over these transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
   };
@@ -655,12 +661,12 @@ function countReceipt(
   return {
     summary:
       !partial && n === counted.rows
-        ? `${name} — this arrow carries ${plural(n, "transaction")}.`
-        : `${name} — this arrow carries ${n.toLocaleString("en-US")} of ${of}.`,
+        ? `${name} — ${plural(n, "transaction")} went this way.`
+        : `${name} — ${n.toLocaleString("en-US")} of ${of} went this way.`,
     kind: "chain-derived",
     pclass: "indexed",
     via: viaOf(edgeId),
-    formula: "count of the loaded transactions on this arrow",
+    formula: "count of the loaded transactions that went this way",
     rows: n,
     ...(block ? { source: { block } } : {}),
   };
@@ -669,6 +675,19 @@ function countReceipt(
 /** The block the fill's receipts name: the ledger's, else the answer's. */
 export const pethMapLedgerBlock = (d: Pick<PolarisPethResponse, "ledger" | "scanned_to_block"> | null): string | null =>
   d?.ledger?.scanned_to_block ?? d?.scanned_to_block ?? null;
+
+/** What an edge's amounts are, in a receipt's words: "this address sent to
+ *  Pools", "Zap router sent this address". */
+const edgeWords = (edgeId: string): string => {
+  const e = EDGES.get(edgeId);
+  if (!e) return "moved this way";
+  const t = (id: string) => TITLE.get(id) ?? id;
+  if (e.from === MAP_HOLDER) return `this address sent to ${t(e.to)}`;
+  if (e.to === MAP_HOLDER) return `${t(e.from)} sent this address`;
+  if (e.from === PM.eth) return `this address paid ${t(e.to)}`;
+  if (e.to === PM.eth) return `${t(e.from)} paid this address`;
+  return `${t(e.from)} passed to ${t(e.to)} on this address's trades`;
+};
 
 const edgeName = (edgeId: string): string => {
   const e = EDGES.get(edgeId);
@@ -694,6 +713,8 @@ export function pethRowAt(r: Pick<PethLedgerRow, "block_timestamp">): number | n
   const ms = Date.parse(t);
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
 }
+
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 
@@ -869,7 +890,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       // Past the first read without moves the arrow is a count, and its
       // receipt says so.
       receipt: whole
-        ? withZapEth(e.id, s, sumReceipt(e.id, name, s.rows, "this address moved along this arrow"))
+        ? withZapEth(e.id, s, sumReceipt(e.id, name, s.rows, edgeWords(e.id)))
         : countReceipt(e.id, name, s.rows, { rows: rows.length, total }, ledgerBlock),
       ...(span?.first ? { first: span.first } : {}),
       ...(span?.last ? { last: span.last } : {}),
@@ -895,10 +916,19 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       return n ? { rowCount: n } : {};
     }
     const t = placeTally.get(id);
+    // The curve: place_counts counts a zap through it under the zap router,
+    // so its count, where it has one, is its direct trades alone.
+    if (id === PM.curve) {
+      const through = edges[pmEdge(PM.zap, PM.curve)] != null;
+      const direct = t ? `${plural(t.rows, "direct trade")} in all` : null;
+      const zaps = "the zaps through it are counted in the zap router's transactions";
+      const text = direct && through ? `${direct}; ${zaps}` : (direct ?? (through ? upperFirst(zaps) : null));
+      return text ? { ...(t ? { rowCount: t.rows } : {}), line: { label: "note", amounts: [], text } } : {};
+    }
     if (!t) return {};
     const text =
       t.places > 1 && PLACES_WORD[id]
-        ? `${plural(t.rows, "transaction")} across ${t.places.toLocaleString("en-US")} ${PLACES_WORD[id]}`
+        ? `${plural(t.rows, "transaction")} in all, across ${t.places.toLocaleString("en-US")} ${PLACES_WORD[id]}`
         : `${plural(t.rows, "transaction")} in all`;
     return { rowCount: t.rows, line: { label: "note", amounts: [], text } };
   };
@@ -1086,10 +1116,32 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
           receipt: rc.held("svpethVpeth", sv.block ?? headBlock),
         }
       : null,
+    // Where its vpETH goes; Morpho Blue keeps its box, unused unless the
+    // address moved vpETH there.
+    { label: "note", amounts: [], text: "The vault supplies its vpETH to Morpho Blue." },
   ]);
 
+  // The bonding curve, used through the zap or direct: what it does and its
+  // fee to the fee router, one line in its box.
+  const feeEdge = edges[pmEdge(PM.curve, PM.fee)];
+  const curveUsed = [pmEdge(PM.zap, PM.curve), pmEdge(MAP_HOLDER, PM.curve), pmEdge(PM.curve, MAP_HOLDER)].some(
+    (id) => edges[id] != null,
+  );
   put(PM.zap, []);
-  put(PM.curve, []);
+  put(PM.curve, [
+    !curveUsed
+      ? null
+      : feeEdge && feeEdge.amounts.length > 0
+        ? {
+            label: "note",
+            via: true,
+            text: "mints and burns pETH;",
+            amounts: feeEdge.amounts,
+            receipt: feeEdge.receipt,
+            after: "in fees went to the fee router",
+          }
+        : { label: "note", via: true, text: "mints and burns pETH", amounts: [] },
+  ]);
   put(PM.outside, []);
   put(PM.splitter, [inLine(PM.splitter)]);
   put(PM.morpho, [inLine(PM.morpho)]);

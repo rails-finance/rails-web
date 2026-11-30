@@ -76,7 +76,7 @@ export function pethMapContext(address: string): PethMapContext {
 
 /** The explanation drawer's links: an event on the timeline (its `?at=`
  *  landing), or on its event page where its row was read after the first
- *  read, and the timeline filtered to several arrows. */
+ *  read, and the timeline filtered to several edges. */
 export function pethMapExplainContext(address: string): PethMapExplainContext {
   const base = polarisPethAccountHref(address);
   return {

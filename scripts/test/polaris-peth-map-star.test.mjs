@@ -1,0 +1,494 @@
+// The Polaris map's fixed three-column drawing (ui-jobs 927,
+// lib/shared/protocol-map/star.ts): a box for each place the address
+// transacted with directly, its amounts in the box, one plain line per pair
+// run in the gutters, the phone's list and the address's face. Fixture:
+// 0xc513…acc2's saved answer (scripts/fixtures/polaris-peth/map-c513.json).
+// The geometry runs in a browser (dom-harness.mjs): skipped without a
+// launchable Chromium, a failure with REQUIRE_BROWSER=1.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+import path from "node:path";
+import { bundle, launch, openPage, REPO } from "./dom-harness.mjs";
+
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const { buildPethMapFill } = await import("../../lib/polaris/peth-map-fill.ts");
+const { POLARIS_MAP_LAYOUT, PM, pmEdge, pethMapHolderName } = await import("../../lib/polaris/peth-map-layout.ts");
+const { MAP_HOLDER, mapExact } = await import("../../lib/shared/protocol-map/types.ts");
+const {
+  mapEdgeBox,
+  mapLineHot,
+  mapLineCrosses,
+  mapLinesToHolder,
+  mapPhoneOrder,
+  mapPlaces,
+  mapStarLines,
+  mapStarNothingUnused,
+  mapTxLink,
+} = await import("../../lib/shared/protocol-map/star.ts");
+
+const fx = (name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url), "utf8"));
+
+const T = (symbol, address) => ({ symbol, address });
+const R = (summary) => () => ({ kind: "chain-derived", summary });
+const CTX = {
+  chain: "sepolia",
+  peth: T("pETH", "0x07ea2ff889e6228cded329a09f66e370f12c705e"),
+  fpeth: T("fpETH", "0x94220c1c340336527c719bcf06067ca7769ac185"),
+  vpeth: T("vpETH", "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e"),
+  svpeth: T("svpETH", "0x7b118bd63bbe9023a2a509cecd48bc283d150539"),
+  weth: T("WETH", "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89"),
+  others: {},
+  marketSymbol: { usdp: "USDp", goldp: "GOLDp" },
+  venueLabel: {},
+  timelineHref: (id) => `/sepolia/polaris/peth/x?map=${encodeURIComponent(id)}`,
+  receipts: {
+    held: R("held"),
+    cdpTotal: R("cdpTotal"),
+    cdp: R("cdp"),
+    spTotal: R("spTotal"),
+    sp: R("sp"),
+    loanTotal: R("loanTotal"),
+    loan: R("loan"),
+    lpTotal: R("lpTotal"),
+    lp: R("lp"),
+  },
+};
+
+const fillOf = (name) => buildPethMapFill(fx(name), CTX);
+const amounts = (xs) => Object.fromEntries(xs.map((a) => [a.asset, mapExact(a)]));
+
+for (const name of ["map-c513", "map-c513.shape2-synthetic"])
+  test(`c513's boxes (${name}): the places it dealt with, the curve under the zap, no ETH or fee-router box`, () => {
+    const places = mapPlaces(POLARIS_MAP_LAYOUT, fillOf(name), false);
+    assert.deepEqual(
+      places.map((p) => p.id),
+      [PM.zap, PM.curve, PM.outside, PM.pools, PM.svpeth],
+    );
+    for (const id of [PM.eth, PM.fee]) assert.ok(!places.some((p) => p.id === id), id);
+    // The curve: used, through the zap, on the zap's side, with no line to
+    // the address; its line to the zap has a head at the curve.
+    const curve = places.find((p) => p.id === PM.curve);
+    assert.equal(curve.used, true);
+    assert.equal(curve.side, "left");
+    assert.deepEqual(curve.through, {
+      host: PM.zap,
+      edges: [pmEdge(PM.zap, PM.curve)],
+      toPlace: true,
+      toHost: false,
+    });
+    assert.equal(mapLinesToHolder(curve), false);
+    assert.equal(curve.rows, 2);
+    const zap = places.find((p) => p.id === PM.zap);
+    // The WETH paid into the zap is "from this address" in the zap's box.
+    assert.equal(amounts(zap.fromHolder).WETH, "70");
+    assert.equal(amounts(zap.toHolder).pETH, "31.786698396948795008");
+    assert.equal(zap.rows, 4);
+    // Every ETH and WETH edge counts at the zap.
+    assert.deepEqual(mapEdgeBox(POLARIS_MAP_LAYOUT.edges.find((e) => e.id === pmEdge(PM.eth, PM.zap))), {
+      node: PM.zap,
+      toHolder: false,
+    });
+    // The zap's trade through the curve and the curve's fee count at no box.
+    for (const id of [pmEdge(PM.zap, PM.curve), pmEdge(PM.curve, PM.fee)])
+      assert.equal(mapEdgeBox(POLARIS_MAP_LAYOUT.edges.find((e) => e.id === id)), null, id);
+  });
+
+test("the curve's box carries its line and the fee to the fee router; the zap's box has none", () => {
+  const f = fillOf("map-c513");
+  const via = f.nodes[PM.curve].lines.filter((l) => l.via);
+  assert.equal(via.length, 1);
+  assert.equal(via[0].text, "mints and burns pETH;");
+  assert.equal(via[0].after, "in fees went to the fee router");
+  assert.deepEqual(amounts(via[0].amounts), { pETH: "0.363701755726164583" });
+  // The fee and its receipt are the curve → fee router edge's.
+  const fee = f.edges[pmEdge(PM.curve, PM.fee)];
+  assert.deepEqual(amounts(via[0].amounts), amounts(fee.amounts));
+  assert.equal(via[0].receipt, fee.receipt);
+  assert.match(via[0].receipt.summary, /^Bonding curve → Fee router — /);
+  assert.equal(f.nodes[PM.zap]?.lines.some((l) => l.via) ?? false, false);
+});
+
+test("a direct trade with the curve: its box takes a line to the address", () => {
+  const f = fillOf("map-c513");
+  const one = f.edges[pmEdge(PM.zap, MAP_HOLDER)];
+  const direct = { ...f, edges: { ...f.edges, [pmEdge(PM.curve, MAP_HOLDER)]: one } };
+  const curve = mapPlaces(POLARIS_MAP_LAYOUT, direct, false).find((p) => p.id === PM.curve);
+  assert.equal(curve.inward, true);
+  assert.equal(mapLinesToHolder(curve), true);
+  // Still under the zap, joined to it too.
+  assert.equal(curve.through.host, PM.zap);
+  // With no route through it, the curve is a dashed box only with all routes.
+  const none = Object.fromEntries(
+    Object.entries(f.edges).filter(([id]) => id !== pmEdge(PM.zap, PM.curve) && id !== pmEdge(PM.curve, PM.fee)),
+  );
+  const unused = { ...f, edges: none };
+  assert.ok(!mapPlaces(POLARIS_MAP_LAYOUT, unused, false).some((p) => p.id === PM.curve));
+  const dashed = mapPlaces(POLARIS_MAP_LAYOUT, unused, true).find((p) => p.id === PM.curve);
+  assert.equal(dashed.used, false);
+  assert.equal(dashed.through.edges.length, 0);
+  assert.equal(mapLinesToHolder(dashed), false);
+});
+
+test("a two-way place sits on the side of its larger flow", () => {
+  const [c513, d38] = ["map-c513", "map-38d7"].map((n) => mapPlaces(POLARIS_MAP_LAYOUT, fillOf(n), false));
+  const side = (ps, id) => ps.find((p) => p.id === id).side;
+  // c513 received about 83.7 tokens from the zap and sent it about 72.1: left.
+  assert.equal(side(c513, PM.zap), "left");
+  const zap = c513.find((p) => p.id === PM.zap);
+  assert.ok(zap.inward && zap.outward, "both arrowheads");
+  // 38d7 received about 20.2 and sent 30 WETH: right.
+  assert.equal(side(d38, PM.zap), "right");
+  // One-way places: received from on the left, sent to on the right.
+  assert.equal(side(c513, PM.outside), "left");
+  assert.equal(side(c513, PM.pools), "right");
+  assert.equal(side(c513, PM.svpeth), "right");
+});
+
+test("a zap-only row lights the curve's line to the zap, never its line to the address", () => {
+  const f = fillOf("map-c513");
+  const one = f.edges[pmEdge(PM.zap, MAP_HOLDER)];
+  // The curve traded direct as well, so it has both lines.
+  const both = { ...f, edges: { ...f.edges, [pmEdge(PM.curve, MAP_HOLDER)]: one } };
+  const curve = mapPlaces(POLARIS_MAP_LAYOUT, both, false).find((p) => p.id === PM.curve);
+  assert.deepEqual(curve.holderEdges, [pmEdge(PM.curve, MAP_HOLDER)]);
+  // A zap buy through the curve: ETH into the zap, the curve's fee, tokens back.
+  const zapRow = new Set([
+    pmEdge(PM.eth, PM.zap),
+    pmEdge(PM.zap, PM.curve),
+    pmEdge(PM.curve, PM.fee),
+    pmEdge(PM.zap, MAP_HOLDER),
+  ]);
+  assert.equal(mapLineHot(curve, zapRow, false), false);
+  assert.equal(mapLineHot(curve, zapRow, true), true);
+  // A direct sale to the curve lights its line to the address only.
+  const direct = new Set([pmEdge(PM.curve, MAP_HOLDER)]);
+  assert.equal(mapLineHot(curve, direct, false), true);
+  assert.equal(mapLineHot(curve, direct, true), false);
+});
+
+test("the phone's list: the places sent to first, then those received from", () => {
+  const places = mapPlaces(POLARIS_MAP_LAYOUT, fillOf("map-c513"), false);
+  assert.deepEqual(
+    mapPhoneOrder(places).map((p) => p.id),
+    [PM.pools, PM.svpeth, PM.zap, PM.curve, PM.outside],
+  );
+});
+
+test("show unused routes: every place an edge can count at, the unused ones marked", () => {
+  const f = fillOf("map-c513");
+  const all = mapPlaces(POLARIS_MAP_LAYOUT, f, true);
+  assert.ok(!all.some((p) => [PM.eth, PM.fee, MAP_HOLDER].includes(p.id)));
+  assert.ok(all.find((p) => p.id === PM.cdp).used === false);
+  assert.equal(mapStarNothingUnused(POLARIS_MAP_LAYOUT, f), false);
+  assert.equal(mapStarNothingUnused(POLARIS_MAP_LAYOUT, { ...f, edgesUnknown: true }), true);
+});
+
+test("lines run in the gutters: none crosses a box, however the boxes stack", () => {
+  const holder = { x: 340, y: 120, w: 240, h: 200 };
+  // Tall and short boxes, above, beside and below the address.
+  const col = (x, hs) => {
+    let y = 0;
+    return hs.map((h) => {
+      const r = { x, y, w: 260, h };
+      y += h + 16;
+      return r;
+    });
+  };
+  const L = col(16, [220, 80, 140]);
+  const Rt = col(644, [60, 60, 60, 300, 40]);
+  const boxes = [
+    ...L.map((r, i) => ({ id: `l${i}`, side: "left", r, atHolder: true, atBox: i === 0 })),
+    ...Rt.map((r, i) => ({ id: `r${i}`, side: "right", r, atHolder: false, atBox: true })),
+  ];
+  const lines = mapStarLines(holder, boxes);
+  assert.equal(lines.length, boxes.length);
+  const rects = [holder, ...L, ...Rt];
+  for (const ln of lines) for (const r of rects) assert.ok(!mapLineCrosses(ln, r), `${ln.id} crosses a box`);
+  // Every line meets its box and the address at their facing edges.
+  for (const ln of lines) {
+    const b = boxes.find((x) => x.id === ln.id);
+    const [x0] = ln.points[0];
+    const [x1] = ln.points[ln.points.length - 1];
+    assert.equal(x0, b.side === "left" ? b.r.x + b.r.w : b.r.x);
+    assert.equal(x1, b.side === "left" ? holder.x : holder.x + holder.w);
+  }
+  // A line through a box is caught.
+  assert.ok(
+    mapLineCrosses(
+      {
+        points: [
+          [0, 50],
+          [700, 50],
+        ],
+      },
+      Rt[0],
+    ),
+  );
+});
+
+// ── A small layout: one place, both ways ─────────────────────────────────────
+
+const ONE = {
+  id: "t",
+  nodes: [
+    { id: MAP_HOLDER, band: "holder", title: "This address", blurb: "" },
+    { id: "t:a", band: "mechanism", title: "Pool A", blurb: "" },
+  ],
+  edges: [
+    { id: "h>a", protocol: "t", from: MAP_HOLDER, to: "t:a", places: ["a"] },
+    { id: "a>h", protocol: "t", from: "t:a", to: MAP_HOLDER, places: ["a"] },
+    { id: "w>a", protocol: "t", from: "t:w", to: "t:a", places: ["a"], box: { node: "t:a", toHolder: false } },
+  ],
+};
+const E18 = BigInt(10) ** BigInt(18);
+const amt = (asset, units) => ({ asset, raw: (BigInt(units) * E18).toString(), decimals: 18 });
+const edge = (amounts, rowCount, summary) => ({
+  amounts,
+  rowCount,
+  timelineHref: "",
+  receipt: { kind: "chain-derived", summary, via: `GET x · ${summary}`, rows: rowCount, source: { block: "9" } },
+});
+const fillWith = (edges, rows, counted = { rows: rows.length, total: rows.length }) => ({
+  subject: { address: "0x", chain: "t", asOf: { block: null, time: null } },
+  nodes: {},
+  edges,
+  rows,
+  counted,
+});
+
+test("the side rule: a tie goes by the band; with no amounts, rows decide; a count-only edge does not lose for its empty amounts", () => {
+  const side = (fill) => mapPlaces(ONE, fill, false)[0].side;
+  // A tie in units: the band (a mechanism, on the right).
+  const tie = fillWith({ "h>a": edge([amt("pETH", 5)], 1, "out"), "a>h": edge([amt("pETH", 5)], 1, "in") }, []);
+  assert.equal(side(tie), "right");
+  // Units decide where every edge states amounts.
+  const more = fillWith({ "h>a": edge([amt("pETH", 2)], 3, "out"), "a>h": edge([amt("WETH", 6)], 1, "in") }, []);
+  assert.equal(side(more), "left");
+  // A partial read: no amounts, the rows each way decide.
+  const partial = fillWith({ "h>a": edge([], 1, "out"), "a>h": edge([], 4, "in") }, [], { rows: 5, total: 900 });
+  assert.equal(side(partial), "left");
+  // One edge with amounts, one with a count only: rows decide, so the
+  // count-only side (4 rows) wins over 50 units on 1 row.
+  const mixed = fillWith({ "h>a": edge([amt("pETH", 50)], 1, "out"), "a>h": edge([], 4, "in") }, []);
+  assert.equal(side(mixed), "left");
+});
+
+test("an asset summed over two edges at one box carries one receipt naming both, its rows counted once", () => {
+  const rows = [
+    { id: "0x1", edgeIds: ["h>a", "w>a"] },
+    { id: "0x2", edgeIds: ["w>a"] },
+  ];
+  const f = fillWith(
+    { "h>a": edge([amt("WETH", 2)], 1, "A"), "w>a": edge([amt("WETH", 3), amt("pETH", 1)], 2, "B") },
+    rows,
+  );
+  const [p] = mapPlaces(ONE, f, false);
+  const weth = p.fromHolder.find((a) => a.asset === "WETH");
+  assert.equal(weth.raw, (BigInt(5) * E18).toString());
+  assert.equal(
+    weth.receipt.summary,
+    "Pool A, from this address — the WETH summed over this address → Pool A and t:w → Pool A, over 2 transactions.",
+  );
+  assert.equal(weth.receipt.rows, 2);
+  assert.equal(weth.receipt.via, "GET x · A; GET x · B");
+  assert.deepEqual(weth.receipt.source, { block: "9" });
+  // An asset on one edge keeps that edge's receipt.
+  assert.equal(p.fromHolder.find((a) => a.asset === "pETH").receipt.summary, "B");
+  // Every figure in every c513 box carries a receipt.
+  for (const pl of mapPlaces(POLARIS_MAP_LAYOUT, fillOf("map-c513"), false))
+    for (const a of [...pl.toHolder, ...pl.fromHolder]) assert.ok(a.receipt?.summary, `${pl.id} ${a.asset}`);
+});
+
+test("a box's tx link: its words lead its accessible name; past the first read it says newest", () => {
+  const place = { id: "t:a", rows: 4 };
+  const whole = mapTxLink(place, "Zap router", fillWith({}, [], { rows: 11, total: 11 }));
+  assert.deepEqual(whole, { text: "4 tx →", label: "4 tx: show the 4 transactions with Zap router in the timeline" });
+  const one = mapTxLink({ id: "t:a", rows: 1 }, "Pools", fillWith({}, [], { rows: 11, total: 11 }));
+  assert.equal(one.label, "1 tx: show 1 transaction with Pools in the timeline");
+  const partial = mapTxLink({ id: "t:a", rows: 12 }, "Pools", fillWith({}, [], { rows: 500, total: 4000 }));
+  assert.deepEqual(partial, {
+    text: "12 newest tx →",
+    label: "12 newest tx: show 12 of the newest 500 transactions with Pools in the timeline",
+  });
+  // Under server totals the count is the whole history's.
+  const ledger = mapTxLink(place, "Pools", { ...fillWith({}, [], { rows: 500, total: 4000 }), totals: "ledger" });
+  assert.equal(ledger.text, "4 tx →");
+  assert.equal(mapTxLink({ id: "t:a", rows: 0 }, "Pools", fillWith({}, [])), null);
+  for (const l of [whole, one, partial]) assert.ok(l.label.startsWith(l.text.replace(/ →$/, "")), l.label);
+});
+
+// ── The rendered map ────────────────────────────────────────────────────────
+
+const R2 = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/polaris-peth-map.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8" },
+  ),
+);
+const ssr = R2.html;
+
+test("rendered: the phone list's rows, the address first, in the drawing's order", () => {
+  const order = [...ssr.matchAll(/data-map-phone-place="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(order, [MAP_HOLDER, PM.pools, PM.svpeth, PM.zap, PM.curve, PM.outside]);
+  const curveRow = ssr.slice(ssr.indexOf(`data-map-phone-place="${PM.curve}"`));
+  assert.match(curveRow.slice(0, curveRow.indexOf("</li>")), /data-map-phone-through="">through the zap router</);
+  assert.match(ssr, />Show map<\/button>/);
+  // The toggle's label says what a press shows, with no pressed state, and it
+  // names only mounted elements.
+  const toggle = ssr.match(/<button[^>]*data-map-phone-toggle=""[^>]*>/)[0];
+  assert.doesNotMatch(toggle, /aria-pressed/);
+  for (const id of toggle.match(/aria-controls="([^"]+)"/)[1].split(" "))
+    assert.match(ssr, new RegExp(`id="${id}"`), id);
+});
+
+test("rendered: every 'now' figure carries its receipt, a CDP's collateral and the pools' shares among them", () => {
+  const flow = (html, node, words) => {
+    const box = html.slice(html.indexOf(`data-map-node="${node}"`));
+    const at = box.indexOf(`data-map-flow="${words.replace(/'/g, "&#x27;")}"`);
+    assert.ok(at > 0, `${node}: ${words}`);
+    return box.slice(at, box.indexOf("</div>", at));
+  };
+  assert.match(flow(R2.cdp, PM.cdp, "collateral now"), /class="prov-locate-box"/);
+  assert.match(flow(R2.cdp, PM.loan, "collateral now"), /class="prov-locate-box"/);
+  assert.match(flow(ssr, PM.pools, "its share of the pools' pETH"), /class="prov-locate-box"/);
+  assert.match(flow(ssr, PM.svpeth, "held now"), /class="prov-locate-box"/);
+  assert.match(flow(ssr, PM.zap, "from this address"), /class="prov-locate-box"/);
+});
+
+test("rendered: the address's box is its face, named for a screen reader, with no address text", () => {
+  const name = pethMapHolderName("0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2");
+  assert.equal(name, "This address, 0xc513…acc2");
+  const box = ssr.slice(ssr.indexOf(`data-map-node="${MAP_HOLDER}"`));
+  assert.match(
+    box,
+    new RegExp(`^[^>]*>\\s*<span role="img" aria-label="${name}"[^>]*data-map-face=""><svg width="44"`),
+  );
+  const holderBox = box.slice(0, box.indexOf("data-map-column"));
+  assert.doesNotMatch(holderBox.replace(/<[^>]+>/g, " "), /0xc513/);
+  assert.match(holderBox, /holds now/);
+  assert.match(holderBox, /All 11 transactions →/);
+});
+
+test("rendered: the drawing's boxes, the fee line in the curve's, and no amount on a line", () => {
+  const nodes = [...ssr.matchAll(/data-map-node="([^"]+)"/g)].map((m) => m[1]);
+  assert.deepEqual(nodes, [PM.zap, PM.curve, PM.outside, MAP_HOLDER, PM.pools, PM.svpeth]);
+  assert.doesNotMatch(ssr, /data-map-receipt/);
+  const box = (id, next) => ssr.slice(ssr.indexOf(`data-map-node="${id}"`), ssr.indexOf(`data-map-node="${next}"`));
+  const zap = box(PM.zap, PM.curve);
+  assert.doesNotMatch(zap, /data-map-via/);
+  assert.match(zap, /data-map-box-link="polaris:zap"[^>]*>4 tx →/);
+  assert.match(zap, /from this address/);
+  assert.match(zap, /to this address/);
+  const curve = box(PM.curve, PM.outside);
+  assert.match(curve, /data-map-through="polaris:zap"/);
+  assert.match(curve, /data-map-through-words="">through the zap router</);
+  const svpeth = ssr.slice(ssr.indexOf(`data-map-node="${PM.svpeth}"`));
+  assert.match(svpeth.replace(/<[^>]+>/g, ""), /The vault supplies its vpETH to Morpho Blue\./);
+  const pools = box(PM.pools, PM.svpeth);
+  assert.match(pools, /Liquidity pools<\/button>/);
+  assert.match(curve.replace(/<[^>]+>/g, ""), /mints and burns pETH; 0\.36pETH in fees went to the fee router/);
+  // The fee carries its receipt.
+  const via = curve.slice(curve.indexOf("data-map-via"));
+  assert.match(via, /class="prov-locate-box"/);
+  assert.match(curve, /data-map-box-link="polaris:curve"[^>]*>2 tx →/);
+});
+
+test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line has a head at each end", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("polaris-peth-map.dom.tsx");
+    const html = `<!doctype html><html><head><style>body{margin:0;font:14px sans-serif}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
+    for (const width of [760, 1100]) {
+      const { ctx, page } = await openPage(browser, { html, js });
+      await page.setViewportSize({ width: width + 40, height: 1200 });
+      await page.evaluate((w) => window.probe.render(w), width);
+      await page.waitForSelector("[data-map-edge] polyline", { state: "attached" });
+      await page.waitForTimeout(50);
+      const got = await page.evaluate(() => {
+        const frame = document.querySelector("[data-map-scroller] > div").getBoundingClientRect();
+        const rect = (el) => {
+          const r = el.getBoundingClientRect();
+          return { x: r.left - frame.left, y: r.top - frame.top, w: r.width, h: r.height };
+        };
+        const drawing = document.querySelector("[data-map-scroller]");
+        return {
+          boxes: [...drawing.querySelectorAll("[data-map-node]")].map((el) => ({
+            id: el.getAttribute("data-map-node"),
+            r: rect(el),
+          })),
+          lines: [...document.querySelectorAll("[data-map-edge]")].map((g) => ({
+            id: g.getAttribute("data-map-edge"),
+            through: g.getAttribute("data-map-through"),
+            heads: g.querySelectorAll("polygon").length,
+            points: g
+              .querySelector("polyline")
+              .getAttribute("points")
+              .split(" ")
+              .map((p) => p.split(",").map(Number)),
+          })),
+          loose: [...drawing.querySelectorAll("[data-map-amount]")].filter((a) => !a.closest("[data-map-node]")).length,
+          svgText: drawing.querySelectorAll("svg text, svg foreignObject").length,
+          receipts: window.probe.registry.getEntries().map((e) => ({
+            echo: e.echo === true,
+            phone: e.el != null && e.el.closest("[data-map-phone-list]") != null,
+          })),
+        };
+      });
+      const toHolder = got.lines.filter((l) => !l.through);
+      assert.deepEqual(
+        toHolder.map((l) => l.id).sort(),
+        [PM.zap, PM.outside, PM.pools, PM.svpeth].sort(),
+        "one line per place to the address, none from the curve",
+      );
+      // The curve's line runs to the zap's box, one head, at the curve.
+      const through = got.lines.filter((l) => l.through);
+      assert.deepEqual(
+        through.map((l) => [l.id, l.through, l.heads]),
+        [[PM.curve, PM.zap, 1]],
+      );
+      const zapBox = got.boxes.find((b) => b.id === PM.zap).r;
+      const curveBox = got.boxes.find((b) => b.id === PM.curve).r;
+      const [[, y0], [, y1]] = through[0].points;
+      assert.equal(Math.round(y0), Math.round(curveBox.y));
+      assert.equal(Math.round(y1), Math.round(zapBox.y + zapBox.h));
+      for (const ln of got.lines)
+        for (const b of got.boxes) assert.ok(!mapLineCrosses(ln, b.r), `${width}px: ${ln.id} crosses ${b.id}`);
+      assert.equal(got.loose, 0, "every amount sits in a box");
+      assert.equal(got.svgText, 0, "no words on a line");
+      assert.equal(got.lines.find((l) => l.id === PM.zap).heads, 2, "the zap's line: a head at each end");
+      assert.equal(got.lines.find((l) => l.id === PM.pools).heads, 1);
+      // The phone list repeats the drawing's figures as echoes: one receipt row each.
+      assert.ok(
+        got.receipts.some((r) => r.phone),
+        "the list's figures register",
+      );
+      for (const r of got.receipts) assert.equal(r.echo, r.phone, JSON.stringify(r));
+      await ctx.close();
+    }
+  } finally {
+    await browser.close();
+  }
+});

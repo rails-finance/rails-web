@@ -378,11 +378,11 @@ test("every summed figure carries its receipt: the rows and the block", () => {
   assert.deepEqual(e.receipt.source, { block: "12229120" });
   assert.equal(
     e.receipt.summary,
-    "Zap router → This address — the amounts this address moved along this arrow, summed over 4 transactions.",
+    "Zap router → This address — the amounts Zap router sent this address, summed over 4 transactions.",
   );
-  assert.equal(e.receipt.formula, "Σ amount over this arrow's transactions");
+  assert.equal(e.receipt.formula, "Σ amount over these transactions");
   const pools = f.nodes[PM.pools].lines;
-  assert.match(pools[0].receipt.summary, /^Pools, in — the amounts this address put into it, summed over 2 /);
+  assert.match(pools[0].receipt.summary, /^Liquidity pools, in — the amounts this address put into it, summed over 2 /);
   // A box's "now" takes the places section's receipt.
   assert.deepEqual(pools[1].receipt, { kind: "chain-derived", summary: "lpTotal", source: { block: "12229142" } });
   assert.deepEqual(
@@ -443,7 +443,7 @@ test("a box counts each row once; past the first read, several places count visi
   assert.equal(buildPethMapFill(two, CTX).nodes[PM.pools].rowCount, 2);
   two.total_rows = 900;
   const partial = buildPethMapFill(two, CTX);
-  assert.ok(partial.nodes[PM.pools].lines.some((l) => l.text === "2 transactions across 2 pools"));
+  assert.ok(partial.nodes[PM.pools].lines.some((l) => l.text === "2 transactions in all, across 2 pools"));
   // place_counts is the server's: on the older shape it still counts them.
   assert.ok(partial.nodes[PM.zap].lines.some((l) => l.text === "7 transactions in all"));
 });
@@ -520,10 +520,7 @@ test("a count-only arrow's receipt states its count among the rows loaded, with 
   const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
   // A read of the newest rows only: the arrow is a count, and so is its receipt.
   assert.deepEqual(f.edges[cdpIn].amounts, []);
-  assert.equal(
-    f.edges[cdpIn].receipt.summary,
-    "This address → CDPs — this arrow carries 2 of the newest 5 transactions.",
-  );
+  assert.equal(f.edges[cdpIn].receipt.summary, "This address → CDPs — 2 of the newest 5 transactions went this way.");
   assert.equal(f.edges[cdpIn].receipt.rows, 2);
   assert.doesNotMatch(f.edges[cdpIn].receipt.formula, /Σ/);
   const spIn = pmEdge(MAP_HOLDER, PM.sp);
@@ -538,7 +535,7 @@ test("a count-only arrow's receipt states its count among the rows loaded, with 
   // An arrow the fill had takes the recounted rows.
   assert.equal(m.edges[cdpIn].rowCount, 3);
   assert.equal(m.edges[cdpIn].receipt.rows, 3);
-  assert.equal(m.edges[cdpIn].receipt.summary, "This address → CDPs — this arrow carries 3 of the 7 transactions.");
+  assert.equal(m.edges[cdpIn].receipt.summary, "This address → CDPs — 3 of the 7 transactions went this way.");
   // An arrow only the older rows use.
   assert.equal(m.edges[spIn].receipt.rows, 1);
   assert.doesNotMatch(m.edges[spIn].receipt.summary, /summed/);
@@ -552,24 +549,24 @@ test("a count receipt reads at one transaction, and where the arrow carries ever
   const cdpIn = pmEdge(MAP_HOLDER, PM.cdp);
   assert.equal(
     c(cdpIn, 1, { rows: 5, total: 7 }).receipt.summary,
-    "This address → CDPs — this arrow carries 1 of the newest 5 transactions.",
+    "This address → CDPs — 1 of the newest 5 transactions went this way.",
   );
   assert.equal(
     c(cdpIn, 1, { rows: 7, total: 7 }).receipt.summary,
-    "This address → CDPs — this arrow carries 1 of the 7 transactions.",
+    "This address → CDPs — 1 of the 7 transactions went this way.",
   );
   assert.equal(
     c(cdpIn, 7, { rows: 7, total: 7 }).receipt.summary,
-    "This address → CDPs — this arrow carries 7 transactions.",
+    "This address → CDPs — 7 transactions went this way.",
   );
   assert.equal(
     c(cdpIn, 1, { rows: 1, total: 1 }).receipt.summary,
-    "This address → CDPs — this arrow carries 1 transaction.",
+    "This address → CDPs — 1 transaction went this way.",
   );
   // Rows left to read: never "every row", even where the arrow carries all those loaded.
   assert.equal(
     c(cdpIn, 5, { rows: 5, total: 7 }).receipt.summary,
-    "This address → CDPs — this arrow carries 5 of the newest 5 transactions.",
+    "This address → CDPs — 5 of the newest 5 transactions went this way.",
   );
 });
 

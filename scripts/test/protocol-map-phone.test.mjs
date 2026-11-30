@@ -60,13 +60,12 @@ test("a drawer time's tooltip names the event and where it opens", () => {
 test("a box selects only through a filled arrow: one used through a 'now' line or a count alone selects nothing", () => {
   const layout = {
     id: "t",
-    columns: 3,
     nodes: [
-      { id: MAP_HOLDER, band: "holder", col: 2, span: 1, row: 2, title: "You", blurb: "" },
-      { id: "t:a", band: "source", col: 1, span: 1, row: 1, title: "A", blurb: "" },
-      { id: "t:b", band: "mechanism", col: 2, span: 1, row: 3, title: "B", blurb: "" },
-      { id: "t:c", band: "mechanism", col: 3, span: 1, row: 3, title: "C", blurb: "" },
-      { id: "t:d", band: "source", col: 3, span: 1, row: 1, title: "D", blurb: "" },
+      { id: MAP_HOLDER, band: "holder", title: "You", blurb: "" },
+      { id: "t:a", band: "source", title: "A", blurb: "" },
+      { id: "t:b", band: "mechanism", title: "B", blurb: "" },
+      { id: "t:c", band: "mechanism", title: "C", blurb: "" },
+      { id: "t:d", band: "source", title: "D", blurb: "" },
     ],
     edges: [{ id: "a>h", protocol: "t", from: "t:a", to: MAP_HOLDER }],
   };
