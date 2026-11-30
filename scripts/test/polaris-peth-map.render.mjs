@@ -1,7 +1,8 @@
 // Run by scripts/test/polaris-peth-map-star.test.mjs through tsx (the map is
 // .tsx and imports through `@/`): the Polaris map from a saved answer
-// (scripts/fixtures/polaris-peth/map-c513.json, and map-38d7.json for a CDP's
-// figures), rendered on the server, printed as JSON.
+// (scripts/fixtures/polaris-peth/map-c513.json, its shape-2 rewrite for the
+// zap router's curve trades, and map-38d7.json for a CDP's figures), rendered
+// on the server, printed as JSON.
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -25,6 +26,7 @@ const cases = {
 process.stdout.write(
   JSON.stringify({
     html: render("map-c513"),
+    shape2: render("map-c513.shape2-synthetic"),
     cdp: render("map-38d7"),
     places: render("map-c513", PethPlacesTree),
     rewardsReceipt: pethSvpethRewardsProv("12229142"),

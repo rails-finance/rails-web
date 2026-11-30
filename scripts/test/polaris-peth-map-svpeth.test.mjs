@@ -170,6 +170,12 @@ const zapIn = (n, shares, paid, { minted = false, counts = false } = {}) => ({
   eth_in_raw: "0",
   eth_out_raw: "0",
   curve_fee_raw: "0",
+  // No curve trade of the zap router's (the base row's are c513's vpETH zap).
+  zap_curve_reserve_in_raw: "0",
+  zap_curve_bc_token_out_raw: "0",
+  zap_curve_bc_token_in_raw: "0",
+  zap_curve_reserve_out_raw: "0",
+  zap_curve_fee_raw: "0",
   lines: [
     line({
       rule: "zap_in",

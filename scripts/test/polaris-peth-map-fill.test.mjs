@@ -694,9 +694,14 @@ const SPANS = {
     "holder->polaris:svpeth": ["04:21:48", "0xa4b9e976", "04:21:48", "0xa4b9e976"],
   },
 };
-// The synthetic shape-2 answers draw the same arrows over the same rows.
+// The synthetic shape-2 answers draw the same arrows over the same rows, but
+// c513's zap into vpETH (0x27f53feb) traded through the curve: its zap router
+// curve trades put it on the zap's arrow to the curve.
 SPANS["map-38d7.shape2-synthetic"] = SPANS["map-38d7"];
-SPANS["map-c513.shape2-synthetic"] = SPANS["map-c513"];
+SPANS["map-c513.shape2-synthetic"] = {
+  ...SPANS["map-c513"],
+  "polaris:zap->polaris:curve": ["04:09:00", "0x37b5fcbb", "04:20:12", "0x27f53feb"],
+};
 for (const [name, want] of Object.entries(SPANS))
   test(`each arrow's first and last row on ${name}`, () => {
     const f = buildPethMapFill(fx(name), CTX);

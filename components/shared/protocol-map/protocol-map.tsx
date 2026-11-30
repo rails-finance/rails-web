@@ -501,8 +501,9 @@ function SentenceLine({
 }
 
 /** A box's lines after its amounts each way: what sits there now under the
- *  layout's words, its notes and its list, then its via line. A box's "in"
- *  line repeats its "from this address" amounts, so it is not drawn. */
+ *  layout's words, its `flow` notes (amounts one way under their words), its
+ *  notes and its list, then its via line. A box's "in" line repeats its
+ *  "from this address" amounts, so it is not drawn. */
 function PlaceLines({
   lines,
   list,
@@ -520,7 +521,8 @@ function PlaceLines({
   echo?: boolean;
 }) {
   const now = lines.filter((l) => l.label === "now");
-  const rest = lines.filter((l) => l.label === "note" && !l.via);
+  const flows = lines.filter((l) => l.flow);
+  const rest = lines.filter((l) => l.label === "note" && !l.via && !l.flow);
   const via = lines.filter((l) => l.via);
   return (
     <>
@@ -528,6 +530,16 @@ function PlaceLines({
         <FlowLine
           key={`now-${i}`}
           words={nowLabel ?? "now"}
+          amounts={l.amounts}
+          receipt={l.receipt}
+          cap={cap}
+          echo={echo}
+        />
+      ))}
+      {flows.map((l, i) => (
+        <FlowLine
+          key={`flow-${i}`}
+          words={l.text ?? ""}
           amounts={l.amounts}
           receipt={l.receipt}
           cap={cap}

@@ -84,7 +84,8 @@ for (const name of ["map-c513", "map-c513.shape2-synthetic"])
     );
     for (const id of [PM.eth, PM.fee]) assert.ok(!places.some((p) => p.id === id), id);
     // The curve: used, through the zap, on the zap's side, with no line to
-    // the address; its line to the zap has a head at the curve.
+    // the address; its line to the zap has a head at each end (WETH into
+    // the curve, pETH back to the zap router).
     const curve = places.find((p) => p.id === PM.curve);
     assert.equal(curve.used, true);
     assert.equal(curve.side, "right");
@@ -92,10 +93,12 @@ for (const name of ["map-c513", "map-c513.shape2-synthetic"])
       host: PM.zap,
       edges: [pmEdge(PM.zap, PM.curve)],
       toPlace: true,
-      toHost: false,
+      toHost: true,
     });
     assert.equal(mapLinesToHolder(curve), false);
-    assert.equal(curve.rows, 2);
+    // Shape 2 carries the zap router's curve trades, its zap into vpETH's
+    // (0x27f53feb) among them.
+    assert.equal(curve.rows, name === "map-c513" ? 2 : 3);
     const zap = places.find((p) => p.id === PM.zap);
     // The WETH paid into the zap is "from this address" in the zap's box.
     assert.equal(amounts(zap.fromHolder).WETH, "70");
@@ -111,19 +114,183 @@ for (const name of ["map-c513", "map-c513.shape2-synthetic"])
       assert.equal(mapEdgeBox(POLARIS_MAP_LAYOUT.edges.find((e) => e.id === id)), null, id);
   });
 
-test("the curve's box carries its line and the fee to the fee router; the zap's box has none", () => {
-  const f = fillOf("map-c513");
-  const via = f.nodes[PM.curve].lines.filter((l) => l.via);
-  assert.equal(via.length, 1);
-  assert.equal(via[0].text, "mints and burns pETH;");
-  assert.equal(via[0].after, "in fees went to the fee router");
-  assert.deepEqual(amounts(via[0].amounts), { pETH: "0.363701755726164583" });
-  // The fee and its receipt are the curve → fee router edge's.
-  const fee = f.edges[pmEdge(PM.curve, PM.fee)];
-  assert.deepEqual(amounts(via[0].amounts), amounts(fee.amounts));
-  assert.equal(via[0].receipt, fee.receipt);
-  assert.match(via[0].receipt.summary, /^Bonding curve → Fee router — /);
-  assert.equal(f.nodes[PM.zap]?.lines.some((l) => l.via) ?? false, false);
+const BOUGHT = "takes the zap router’s WETH into its reserve and mints pETH back";
+const SOLD = "burns the zap router’s pETH and pays WETH out of its reserve";
+const BOTH = `${BOUGHT}, or burns pETH and pays out of its reserve`;
+
+for (const name of ["map-c513", "map-c513.shape2-synthetic"])
+  test(`the curve's box (${name}): what it does both ways, and the fee to the fee router; the zap's box has none`, () => {
+    const f = fillOf(name);
+    const via = f.nodes[PM.curve].lines.filter((l) => l.via);
+    assert.equal(via.length, 1);
+    // c513's zaps bought through the curve and sold nothing.
+    assert.equal(via[0].text, `${BOUGHT};`);
+    assert.equal(via[0].after, "in fees went to the fee router");
+    const fee = f.edges[pmEdge(PM.curve, PM.fee)];
+    // The curve fees paid are unchanged: zaps with a pETH or fpETH side.
+    assert.deepEqual(amounts(fee.amounts), { pETH: "0.363701755726164583" });
+    if (name === "map-c513") {
+      // No trades sent: the fee and its receipt are the curve → fee router edge's.
+      assert.deepEqual(amounts(via[0].amounts), amounts(fee.amounts));
+      assert.equal(via[0].receipt, fee.receipt);
+    } else {
+      // The fee on the zap router's curve trades in c513's zaps into or out
+      // of pETH, fpETH, vpETH or svpETH, the vpETH zap's included, with its
+      // receipt.
+      assert.deepEqual(amounts(via[0].amounts), { pETH: "0.404597971038760642" });
+      const r = via[0].amounts[0].receipt;
+      assert.equal(
+        r.summary,
+        "Bonding curve → Fee router — the fees on the zap router’s curve trades in this address’s zaps into or out of pETH, fpETH, vpETH or svpETH, summed over 3 transactions.",
+      );
+      assert.equal(r.via, "GET /api/polaris/peth/<address> · BcTokensBought.feeAmount or BcTokensSold.feeAmount");
+      assert.equal(r.rows, 3);
+    }
+    assert.match((via[0].receipt ?? via[0].amounts[0].receipt).summary, /^Bonding curve → Fee router — /);
+    assert.equal(f.nodes[PM.zap]?.lines.some((l) => l.via) ?? false, false);
+  });
+
+const flows = (f) => f.nodes[PM.curve].lines.filter((l) => l.flow);
+
+test("the curve's box: the zap router's trades each way where the answer carries them, each figure with its field's receipt", () => {
+  const f = fillOf("map-c513.shape2-synthetic");
+  const ls = flows(f);
+  assert.deepEqual(
+    ls.map((l) => [l.text, amounts(l.amounts)]),
+    [
+      ["from the zap router", { WETH: "66.767501831054258266" }],
+      ["to the zap router", { pETH: "40.055199132837303791" }],
+    ],
+  );
+  const [weth] = ls[0].amounts;
+  const [peth] = ls[1].amounts;
+  assert.equal(weth.receipt.via, "GET /api/polaris/peth/<address> · BcTokensBought · reserveIn");
+  assert.equal(peth.receipt.via, "GET /api/polaris/peth/<address> · BcTokensBought · bcTokenOut");
+  assert.equal(weth.receipt.rows, 3);
+  assert.equal(
+    weth.receipt.summary,
+    "Bonding curve, from the zap router — the WETH paid into the curve’s reserve, on the zap router’s curve trades in this address’s zaps into or out of pETH, fpETH, vpETH or svpETH, summed over 3 transactions.",
+  );
+  // The zap's box still shows the 70 WETH this address paid in, and the ETH
+  // figures stay as they were.
+  const zap = mapPlaces(POLARIS_MAP_LAYOUT, f, false).find((p) => p.id === PM.zap);
+  assert.equal(amounts(zap.fromHolder).WETH, "70");
+  const d = fx("map-c513.shape2-synthetic");
+  assert.deepEqual(
+    [d.figures.eth_in.raw, d.figures.curve_fees_paid.raw],
+    ["60000000000000000000", "363701755726164583"],
+  );
+  assert.equal(weth.receipt.formula, "Σ BcTokensBought.reserveIn over these transactions");
+  // The via line comes after them.
+  const lines = f.nodes[PM.curve].lines;
+  assert.ok(lines.indexOf(ls[1]) < lines.findIndex((l) => l.via));
+});
+
+test("the curve's box: no figure each way where the answer carries no trades, or the page read only the newest rows", () => {
+  // The older shape carries none.
+  assert.deepEqual(flows(fillOf("map-c513")), []);
+  // A shape-2 answer from a server before the fields.
+  const d = fx("map-c513.shape2-synthetic");
+  const bare = {
+    ...d,
+    rows: d.rows.map((r) => {
+      const {
+        zap_curve_reserve_in_raw,
+        zap_curve_bc_token_out_raw,
+        zap_curve_bc_token_in_raw,
+        zap_curve_reserve_out_raw,
+        zap_curve_fee_raw,
+        ...rest
+      } = r;
+      return rest;
+    }),
+  };
+  const f = buildPethMapFill(bare, CTX);
+  assert.deepEqual(flows(f), []);
+  assert.equal(f.nodes[PM.curve].lines.find((l) => l.via).text, `${BOUGHT};`);
+  // The newest rows of a longer ledger, no moves: the box states no figure.
+  assert.deepEqual(flows(buildPethMapFill({ ...d, total_rows: 400 }, CTX)), []);
+});
+
+test("the curve's box: zaps that sold through the curve add the burn and the payout, on the matching sides", () => {
+  const d = fx("map-c513.shape2-synthetic");
+  const E = (n) => `${n}000000000000000000`;
+  const sale = d.rows.find((r) => r.tx_hash.startsWith("0x9184b990"));
+  const rows = d.rows.map((r) =>
+    r === sale ? { ...r, zap_curve_bc_token_in_raw: E(3), zap_curve_reserve_out_raw: E(2) } : r,
+  );
+  const f = buildPethMapFill({ ...d, rows }, CTX);
+  assert.deepEqual(
+    flows(f).map((l) => [l.text, amounts(l.amounts)]),
+    [
+      ["from the zap router", { WETH: "66.767501831054258266", pETH: "3" }],
+      ["to the zap router", { pETH: "40.055199132837303791", WETH: "2" }],
+    ],
+  );
+  const vias = flows(f).flatMap((l) => l.amounts.map((a) => a.receipt.via.split(" · ").slice(1).join(".")));
+  assert.deepEqual(vias, [
+    "BcTokensBought.reserveIn",
+    "BcTokensSold.bcTokenIn",
+    "BcTokensBought.bcTokenOut",
+    "BcTokensSold.reserveOut",
+  ]);
+  assert.equal(f.nodes[PM.curve].lines.find((l) => l.via).text, `${BOTH};`);
+});
+
+/** The curve box's via sentence on c513's shape-2 answer, its rows' trades
+ *  changed by `edit`. */
+const curveSentence = (edit, more = {}) => {
+  const d = fx("map-c513.shape2-synthetic");
+  const f = buildPethMapFill({ ...d, rows: d.rows.map(edit), ...more }, CTX);
+  return f.nodes[PM.curve].lines.find((l) => l.via).text;
+};
+const ETHER = (n) => `${n}000000000000000000`;
+const isSale = (r) => r.tx_hash.startsWith("0x9184b990");
+
+test("the curve's sentence says what the zaps did: buys only, sales only, or both", () => {
+  // Buys only: c513 as it is.
+  assert.equal(
+    curveSentence((r) => r),
+    `${BOUGHT};`,
+  );
+  // Sales only: no reserveIn on any row, a bcTokenIn on one.
+  const salesOnly = (r) => ({
+    ...r,
+    zap_curve_reserve_in_raw: "0",
+    zap_curve_bc_token_out_raw: "0",
+    ...(isSale(r) ? { zap_curve_bc_token_in_raw: ETHER(3), zap_curve_reserve_out_raw: ETHER(2) } : {}),
+  });
+  assert.equal(curveSentence(salesOnly), `${SOLD};`);
+  // Both: a sale beside the buys.
+  assert.equal(
+    curveSentence((r) => (isSale(r) ? { ...r, zap_curve_bc_token_in_raw: ETHER(3) } : r)),
+    `${BOTH};`,
+  );
+});
+
+test("the curve's sentence on a read of the newest rows only: buys assumed, a sale only from counted ETH back", () => {
+  const strip = (r) => {
+    const {
+      zap_curve_reserve_in_raw,
+      zap_curve_bc_token_out_raw,
+      zap_curve_bc_token_in_raw,
+      zap_curve_reserve_out_raw,
+      zap_curve_fee_raw,
+      ...rest
+    } = r;
+    return rest;
+  };
+  // A sales-only shape-2 page of a longer ledger: the trades read decide.
+  const salesOnly = (r) => ({
+    ...r,
+    zap_curve_reserve_in_raw: "0",
+    zap_curve_bc_token_out_raw: "0",
+    ...(isSale(r) ? { zap_curve_bc_token_in_raw: ETHER(3) } : {}),
+  });
+  // The arrows state no amount on such a read, so the sentence names no fee.
+  assert.equal(curveSentence(salesOnly, { total_rows: 400 }), BOTH);
+  // No trades sent: c513's zaps paid it no ETH back, so buys only.
+  assert.equal(curveSentence(strip), `${BOUGHT};`);
 });
 
 test("a direct trade with the curve: its box takes a line to the address", () => {
@@ -505,23 +672,48 @@ test("rendered: the drawing's boxes, the fee line in the curve's, and no amount 
   assert.match(svpeth.replace(/<[^>]+>/g, ""), /The vault supplies its vpETH to Morpho Blue\./);
   const pools = box(PM.pools, PM.svpeth);
   assert.match(pools, /Liquidity pools<\/button>/);
-  assert.match(curve.replace(/<[^>]+>/g, ""), /mints and burns pETH; 0\.36pETH in fees went to the fee router/);
+  assert.match(
+    curve.replace(/<[^>]+>/g, ""),
+    /takes the zap router’s WETH into its reserve and mints pETH back; 0\.36pETH in fees went to the fee router/,
+  );
+  // The older answer carries no trades each way.
+  assert.doesNotMatch(curve, /zap router" /);
+  assert.doesNotMatch(curve, /data-map-flow="from the zap router"/);
   // The fee carries its receipt.
   const via = curve.slice(curve.indexOf("data-map-via"));
   assert.match(via, /class="prov-locate-box"/);
   assert.match(curve, /data-map-box-link="polaris:curve"[^>]*>2 tx →/);
 });
 
-test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line has a head at each end", async (t) => {
+test("rendered: the curve's box states the zap router's trades each way, each figure with its receipt", () => {
+  const html = R2.shape2;
+  const curve = html.slice(html.indexOf(`data-map-node="${PM.curve}"`), html.indexOf(`data-map-node="${PM.pools}"`));
+  for (const words of ["from the zap router", "to the zap router"]) {
+    const at = curve.indexOf(`data-map-flow="${words}"`);
+    assert.ok(at > 0, words);
+    assert.match(curve.slice(at, curve.indexOf("</div>", at)), /class="prov-locate-box"/, words);
+  }
+  assert.ok(curve.indexOf('data-map-flow="from the zap router"') < curve.indexOf("data-map-via"));
+  // The phone list says them too, capitalised.
+  const phone = html.slice(html.indexOf(`data-map-phone-place="${PM.curve}"`));
+  assert.match(phone, /data-map-flow="from the zap router"[^>]*><span class="text-rb-500">From the zap router</);
+});
+
+test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line and the curve's each have a head at each end", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const js = await bundle("polaris-peth-map.dom.tsx");
     const html = `<!doctype html><html><head><style>body{margin:0;font:14px sans-serif}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;
-    for (const width of [760, 1100]) {
+    for (const [width, shape2] of [
+      [760, false],
+      [1100, false],
+      [760, true],
+      [1100, true],
+    ]) {
       const { ctx, page } = await openPage(browser, { html, js });
       await page.setViewportSize({ width: width + 40, height: 1200 });
-      await page.evaluate((w) => window.probe.render(w), width);
+      await page.evaluate(([w, s]) => window.probe.render(w, s), [width, shape2]);
       await page.waitForSelector("[data-map-edge] polyline", { state: "attached" });
       await page.waitForTimeout(50);
       const got = await page.evaluate(() => {
@@ -561,11 +753,11 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
         [PM.zap, PM.outside, PM.pools, PM.svpeth].sort(),
         "one line per place to the address, none from the curve",
       );
-      // The curve's line runs to the zap's box, one head, at the curve.
+      // The curve's line runs to the zap's box, a head at each end.
       const through = got.lines.filter((l) => l.through);
       assert.deepEqual(
         through.map((l) => [l.id, l.through, l.heads]),
-        [[PM.curve, PM.zap, 1]],
+        [[PM.curve, PM.zap, 2]],
       );
       const zapBox = got.boxes.find((b) => b.id === PM.zap).r;
       const curveBox = got.boxes.find((b) => b.id === PM.curve).r;
@@ -573,7 +765,8 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
       assert.equal(Math.round(y0), Math.round(curveBox.y));
       assert.equal(Math.round(y1), Math.round(zapBox.y + zapBox.h));
       for (const ln of got.lines)
-        for (const b of got.boxes) assert.ok(!mapLineCrosses(ln, b.r), `${width}px: ${ln.id} crosses ${b.id}`);
+        for (const b of got.boxes)
+          assert.ok(!mapLineCrosses(ln, b.r), `${width}px${shape2 ? ", shape 2" : ""}: ${ln.id} crosses ${b.id}`);
       assert.equal(got.loose, 0, "every amount sits in a box");
       assert.equal(got.svgText, 0, "no words on a line");
       assert.equal(got.lines.find((l) => l.id === PM.zap).heads, 2, "the zap's line: a head at each end");

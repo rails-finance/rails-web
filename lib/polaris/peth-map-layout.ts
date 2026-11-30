@@ -162,7 +162,9 @@ export const POLARIS_MAP_LAYOUT: MapLayout = {
     // The address's ETH and WETH paid into the zap, and paid back out.
     edge(PM.eth, PM.zap, ["zap"], { node: PM.zap, toHolder: false }),
     edge(PM.zap, PM.eth, ["zap"], { node: PM.zap, toHolder: true }),
-    edge(PM.zap, PM.curve, ["zap"]),
+    // The zap router's trades through the curve run both ways: WETH into
+    // its reserve and pETH back, or pETH in and WETH back.
+    { ...edge(PM.zap, PM.curve, ["zap"]), twoWay: true },
     edge(PM.curve, PM.fee, ["zap", "curve"]),
     ...pair(PM.zap, ["zap"]),
     ...pair(PM.curve, ["curve"]),
