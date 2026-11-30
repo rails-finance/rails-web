@@ -298,7 +298,8 @@ export function pethLpTotalProv(block: string | null): Provenance {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: "Pool shares — the sum of this address's share of the pETH in the three pools, at the head block.",
+    summary:
+      "Share of the pools' pETH — the sum of this address's share of the pETH in the three pools, at the head block; the other token in each pool is not counted.",
     formula: "Σ balanceOf(address) × pool pETH ÷ totalSupply()",
     via: `${VIA} · balanceOf(address), totalSupply(), balances(0) and getReserves() @ head`,
     ...atBlock(block),

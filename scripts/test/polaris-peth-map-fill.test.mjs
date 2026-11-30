@@ -382,7 +382,7 @@ test("every summed figure carries its receipt: the rows and the block", () => {
   );
   assert.equal(e.receipt.formula, "Σ amount over these transactions");
   const pools = f.nodes[PM.pools].lines;
-  assert.match(pools[0].receipt.summary, /^Pools, in — the amounts this address put into it, summed over 2 /);
+  assert.match(pools[0].receipt.summary, /^Liquidity pools, in — the amounts this address put into it, summed over 2 /);
   // A box's "now" takes the places section's receipt.
   assert.deepEqual(pools[1].receipt, { kind: "chain-derived", summary: "lpTotal", source: { block: "12229142" } });
   assert.deepEqual(

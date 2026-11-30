@@ -310,7 +310,7 @@ test("0x38d7: the drawer's words", () => {
     [
       null,
       [
-        `Not used by this address: the ${POLARIS_POOL_NAME}, the Splitter, the pools, the svpETH vault and Morpho Blue.`,
+        `Not used by this address: the ${POLARIS_POOL_NAME}, the Splitter, liquidity pools, the svpETH vault and Morpho Blue.`,
       ],
     ],
   ]);
@@ -350,14 +350,16 @@ test("0xc513: all six steps, in order, and Now's one bullet", () => {
     g[1].bullets.map((b) => text(b.parts)),
     [
       "Then, at 04:21, it staked 20 vpETH in the svpETH vault.",
-      "From 04:30 to 04:33, it put 9.569186061655532494 pETH with fpETH and vpETH into the pools.",
+      "From 04:30 to 04:33, it put 9.569186061655532494 pETH with fpETH and vpETH into the liquidity pools.",
       "Most recently, at 04:34, it sold 2.107623962359256268 fpETH through the zap router.",
     ],
   );
   // Now: the mechanisms' figures only; the svpETH the address holds is a balance.
   assert.deepEqual(
     g[2].bullets.map((b) => text(b.parts)),
-    ["Its pool shares hold 44.216482017978976895 pETH, and its svpETH converts to 20.053398120281420363 vpETH."],
+    [
+      "Its share of the liquidity pools' pETH is 44.216482017978976895 pETH, and its svpETH converts to 20.053398120281420363 vpETH.",
+    ],
   );
   assert.equal(
     text(tab(x, "parts").find((g) => g.id === "unused").bullets[0].parts),
@@ -510,7 +512,10 @@ test("with Now in the pane, the story takes what is left of eight bullets", () =
   assert.match(text(g[2].bullets[2].parts), /^Most recently, at 10:09, /);
   assert.deepEqual(
     g[3].bullets.map((b) => text(b.parts)),
-    ["Its CDPs held 1 pETH at their last touch, and its Floor Loans hold 1 pETH.", "Its pool shares hold 1 pETH."],
+    [
+      "Its CDPs held 1 pETH at their last touch, and its Floor Loans hold 1 pETH.",
+      "Its share of the liquidity pools' pETH is 1 pETH.",
+    ],
   );
 });
 
@@ -611,7 +616,9 @@ test("Now names a line's other assets and keeps one figure a clause", () => {
   const now = tab(pethMapExplanation(f, XC), "explanation").find((g) => g.id === "now");
   assert.deepEqual(
     now.bullets.map((b) => text(b.parts)),
-    ["Its CDPs held 1 pETH at their last touch, and its pool shares hold 1 pETH with fpETH and vpETH."],
+    [
+      "Its CDPs held 1 pETH at their last touch, and its share of the liquidity pools' pETH is 1 pETH with fpETH and vpETH.",
+    ],
   );
   assert.equal(now.bullets[0].parts.filter((p) => typeof p === "object" && "figure" in p).length, 2);
 });

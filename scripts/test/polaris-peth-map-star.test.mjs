@@ -343,13 +343,13 @@ test("rendered: the phone list's rows, the address first, in the drawing's order
 test("rendered: every 'now' figure carries its receipt, a CDP's collateral and the pools' shares among them", () => {
   const flow = (html, node, words) => {
     const box = html.slice(html.indexOf(`data-map-node="${node}"`));
-    const at = box.indexOf(`data-map-flow="${words}"`);
+    const at = box.indexOf(`data-map-flow="${words.replace(/'/g, "&#x27;")}"`);
     assert.ok(at > 0, `${node}: ${words}`);
     return box.slice(at, box.indexOf("</div>", at));
   };
   assert.match(flow(R2.cdp, PM.cdp, "collateral now"), /class="prov-locate-box"/);
   assert.match(flow(R2.cdp, PM.loan, "collateral now"), /class="prov-locate-box"/);
-  assert.match(flow(ssr, PM.pools, "its shares now"), /class="prov-locate-box"/);
+  assert.match(flow(ssr, PM.pools, "its share of the pools' pETH"), /class="prov-locate-box"/);
   assert.match(flow(ssr, PM.svpeth, "held now"), /class="prov-locate-box"/);
   assert.match(flow(ssr, PM.zap, "from this address"), /class="prov-locate-box"/);
 });
@@ -380,6 +380,11 @@ test("rendered: the drawing's boxes, the fee line in the curve's, and no amount 
   assert.match(zap, /to this address/);
   const curve = box(PM.curve, PM.outside);
   assert.match(curve, /data-map-through="polaris:zap"/);
+  assert.match(curve, /data-map-through-words="">through the Zap router</);
+  const svpeth = ssr.slice(ssr.indexOf(`data-map-node="${PM.svpeth}"`));
+  assert.match(svpeth.replace(/<[^>]+>/g, ""), /The vault supplies its vpETH to Morpho Blue\./);
+  const pools = box(PM.pools, PM.svpeth);
+  assert.match(pools, /Liquidity pools<\/button>/);
   assert.match(curve.replace(/<[^>]+>/g, ""), /mints and burns pETH; 0\.36pETH in fees went to the fee router/);
   // The fee carries its receipt.
   const via = curve.slice(curve.indexOf("data-map-via"));

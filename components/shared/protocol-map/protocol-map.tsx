@@ -820,6 +820,12 @@ export function ProtocolMap({
           )}
           {txLink(p)}
         </div>
+        {/* A place reached through another names it, as its phone row does. */}
+        {p.through && (
+          <span className="-mt-1 text-xs text-rb-500" data-map-through-words="">
+            through the {title(p.through.host)}
+          </span>
+        )}
         <FlowLine words="to this address" amounts={p.toHolder} />
         <FlowLine words="from this address" amounts={p.fromHolder} />
         <PlaceLines lines={f?.lines ?? []} list={f?.list} nowLabel={n.nowLabel} hotItems={hotItems} />

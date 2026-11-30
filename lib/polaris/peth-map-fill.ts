@@ -1105,6 +1105,9 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
           receipt: rc.held("svpethVpeth", sv.block ?? headBlock),
         }
       : null,
+    // Where its vpETH goes; Morpho Blue keeps its box, unused unless the
+    // address moved vpETH there.
+    { label: "note", amounts: [], text: "The vault supplies its vpETH to Morpho Blue." },
   ]);
 
   // The bonding curve, used through the zap or direct: what it does and its

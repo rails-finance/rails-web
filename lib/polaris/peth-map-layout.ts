@@ -98,9 +98,12 @@ const nodes: MapNode[] = [
   {
     id: PM.pools,
     band: "mechanism",
-    title: "Pools",
+    // "Liquidity pools", so the box reads apart from the Earn Pools.
+    title: "Liquidity pools",
     blurb: "Curve pETH/fpETH/vpETH, Uniswap pETH/POLAR and pETH/WETH",
-    nowLabel: "its shares now",
+    // The address's share of each pool's pETH reserve only: the other side
+    // of each pair is not counted.
+    nowLabel: "its share of the pools' pETH",
   },
   {
     id: PM.svpeth,

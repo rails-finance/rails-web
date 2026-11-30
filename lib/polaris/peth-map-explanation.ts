@@ -149,7 +149,7 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
     [PM.sp]: spMarkets.length === 1 ? `the ${spMarkets[0]} ${POOL_ONE}` : `the ${POLARIS_POOL_NAME}`,
     [PM.loan]: twoOr(loanNames, `its ${POLARIS_LOAN_NAME}`),
     [PM.splitter]: "the Splitter",
-    [PM.pools]: "the pools",
+    [PM.pools]: "the liquidity pools",
     [PM.svpeth]: "the svpETH vault",
     [PM.morpho]: "Morpho Blue",
   };
@@ -189,7 +189,7 @@ export function pethMapExplanation(fill: MapFill, ctx: PethMapExplainContext): M
           : [`its ${POLARIS_LOAN_NAME} hold `, ...nowFig(loan)],
       );
     const pools = now(PM.pools);
-    if (pools) clauses.push(["its pool shares hold ", ...nowFig(pools)]);
+    if (pools) clauses.push(["its share of the liquidity pools' pETH is ", ...nowFig(pools)]);
     const conv = lines(PM.svpeth).find((l) => l.label === "note" && l.text === "Converts to" && l.amounts.length > 0);
     if (conv) clauses.push(["its svpETH converts to ", ...nowFig(conv)]);
 
@@ -612,7 +612,7 @@ const PART_WORDS: Record<string, string> = {
   [PM.sp]: `${POLARIS_POOL_NAME}: hold USDp or GOLDp deposits that repay liquidated debt and receive the pETH collateral.`,
   [PM.loan]: `${POLARIS_LOAN_NAME}: borrow ETH from the bonding curve reserve against fpETH collateral.`,
   [PM.splitter]: "Splitter: splits pETH into fpETH and vpETH, and merges them back.",
-  [PM.pools]: "Pools: hold pETH paired with other tokens for trading.",
+  [PM.pools]: "Liquidity pools: hold pETH paired with other tokens for trading.",
   [PM.svpeth]: "svpETH vault: stakes vpETH and supplies it to Morpho Blue.",
   [PM.morpho]: "Morpho Blue: lends vpETH against ETH collateral.",
 };
@@ -634,7 +634,8 @@ const UNUSED_NAME: Record<string, string> = {
   [PM.sp]: `the ${POLARIS_POOL_NAME}`,
   [PM.loan]: POLARIS_LOAN_NAME,
   [PM.splitter]: "the Splitter",
-  [PM.pools]: "the pools",
+  // No article, as CDPs: the line keeps Z1's twenty words with every box in it.
+  [PM.pools]: "liquidity pools",
   [PM.svpeth]: "the svpETH vault",
   [PM.morpho]: "Morpho Blue",
 };
