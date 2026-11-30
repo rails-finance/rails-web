@@ -42,8 +42,8 @@ const beforeNames = (s) =>
     .replaceAll("Floor Loan #", "reserve loan #")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter
     // stamp, and an LP share's placeholder draws "LP" where it drew "P".
-    // Neither answer moves svpETH, whose disc the stamp also replaced.
-    .replace(/<span class="absolute [^"]*" style="[^"]*" data-kind-stamp="[fv]" aria-hidden="true">[fv]<\/span>/g, "")
+    // No captured answer draws svpETH from 20px, whose disc the stamp also replaced.
+    .replace(/<span class="absolute [^>]*data-kind-stamp="[fv]"[^>]*>[fv]<\/span>/g, "")
     .replace(
       /style="width:(\d+)px;height:\1px;font-size:[\d.]+px" role="img" aria-label="([^"]* LP)">LP</g,
       (_, w, label) =>

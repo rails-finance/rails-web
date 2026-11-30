@@ -108,6 +108,7 @@ function LetterStamp({ ring, size, offset }: { ring: TokenKindRing; size: number
         background: "var(--spine-ground, var(--background))",
       }}
       data-kind-stamp={STAMP[ring]}
+      data-anatomy="L3.4"
       aria-hidden
     >
       {STAMP[ring]}

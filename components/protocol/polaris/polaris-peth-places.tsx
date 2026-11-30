@@ -100,6 +100,7 @@ function Place({
         <div
           className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 pl-3 text-xs"
           data-peth-place-list=""
+          data-anatomy="C24.2·polaris"
         >
           <span className="min-w-0 text-rb-500">{summary}</span>
           <ListToggle open={open} count={n} panelId={panelId} onToggle={() => setOpen(!open)} />
@@ -159,6 +160,8 @@ const linkRow = (link: ReactNode, events: ReactNode) => (
 );
 
 const PLACES_TITLE = "Where this address\u2019s pETH sits";
+/** The toggle's name after "Show"/"Hide". */
+const PLACES_LABEL = "where this address\u2019s pETH sits";
 
 export function PolarisPethPlaces({
   places: p,
@@ -200,21 +203,25 @@ export function PolarisPethPlaces({
           suppressHydrationWarning
         >
           <SectionCollapseScript collapseKey={collapseKey} />
-          <h2 className="pointer-events-none relative z-10 flex min-h-[28px] items-center" data-peth-places-head="">
-            {collapseKey ? (
+          <div className="pointer-events-none relative z-10 flex min-h-[28px] items-center" data-peth-places-head="">
+            {/* The heading holds the title alone; the toggle beside it says
+                Show or Hide (F1's row). */}
+            <h2
+              id="peth-places-heading"
+              className={collapseKey ? "sr-only" : `${SECTION_HEADING} pointer-events-auto text-rb-500`}
+            >
+              {PLACES_TITLE}
+            </h2>
+            {collapseKey && (
               <SectionCollapseToggle
                 title={PLACES_TITLE}
-                titleId="peth-places-heading"
+                label={PLACES_LABEL}
                 collapsed={collapsed}
                 bodyId="peth-places-body"
                 onToggle={() => setCollapsed(!collapsed)}
               />
-            ) : (
-              <span id="peth-places-heading" className={`${SECTION_HEADING} text-rb-500`}>
-                {PLACES_TITLE}
-              </span>
             )}
-          </h2>
+          </div>
           <div id="peth-places-body" {...(collapseKey ? { "data-flows-body": "" } : {})}>
             <p className="mt-1 text-sm leading-relaxed text-rb-500">
               The list below shows one figure for each place, in its token.

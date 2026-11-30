@@ -7,7 +7,7 @@
 // same key (lib/shared/flows-collapse-store.ts), restored before paint by the
 // section's inline script, and `app/globals.css` hides its `data-flows-body`.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import {
@@ -44,6 +44,19 @@ export function useSectionCollapse(key: string | null) {
   return { collapsed, set, sectionAttrs };
 }
 
+/** Opens a section closed under `key` when `asks` rises past the last count
+ *  seen, which starts at the count the section mounts with: a section that
+ *  mounts again (its data gone and back) does not open on an old ask. */
+export function useOpenOnAsk(asks: number, key: string | null, open: () => void) {
+  const seen = useRef(asks);
+  useEffect(() => {
+    if (asks <= seen.current) return;
+    seen.current = asks;
+    if (key && isFlowsCollapsed(key)) open();
+    // The ask alone opens: `open` is a new function each render.
+  }, [asks, key]);
+}
+
 /** The pre-paint script, as the FIRST child of the section it restores. */
 export function SectionCollapseScript({ collapseKey }: { collapseKey: string | null }) {
   if (!collapseKey) return null;
@@ -52,19 +65,19 @@ export function SectionCollapseScript({ collapseKey }: { collapseKey: string | n
 
 /** The heading's disclosure row: the title and its chevron, which turn on the
  *  same hover, at the same 150ms ease, and light no ground (ui-jobs 730).
- *  `titleId` names the title for the section's aria-labelledby. */
+ *  `label` is the button's name after "Show"/"Hide", the title by default. */
 export function SectionCollapseToggle({
   title,
   collapsed,
   bodyId,
   onToggle,
-  titleId,
+  label = title,
 }: {
   title: string;
   collapsed: boolean;
   bodyId: string;
   onToggle: () => void;
-  titleId?: string;
+  label?: string;
 }) {
   return (
     <button
@@ -72,12 +85,12 @@ export function SectionCollapseToggle({
       onClick={onToggle}
       aria-expanded={!collapsed}
       aria-controls={bodyId}
-      aria-label={collapsed ? `Show ${title}` : `Hide ${title}`}
+      aria-label={collapsed ? `Show ${label}` : `Hide ${label}`}
       className="disc-row pointer-events-auto -ml-2 inline-flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-start rounded-md px-2 text-rb-500 transition-colors duration-150 ease-[ease] hover:text-foreground focus-visible:text-foreground"
       data-flows-toggle=""
     >
       <span className="flex min-w-0 items-center gap-1.5">
-        <span id={titleId} className={`${SECTION_HEADING} truncate`} data-flows-title="">
+        <span className={`${SECTION_HEADING} truncate`} data-flows-title="">
           {title}
         </span>
         <DiscChevron isOpen={!collapsed} />

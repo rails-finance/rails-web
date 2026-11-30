@@ -1,0 +1,71 @@
+// A browser harness for the tests that need a DOM (no jsdom in the repo):
+// a .tsx entry bundled with tsx's esbuild and served from memory to
+// Playwright's Chromium at http://dom.test/, every other request refused.
+// `launch()` answers null where Chromium cannot start, and the test skips.
+import { readFileSync, realpathSync } from "node:fs";
+import { createRequire } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+
+export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+
+/** globals.css's rule that hides a collapsed section's body. */
+export function collapseRule() {
+  const css = readFileSync(path.join(REPO, "app/globals.css"), "utf8");
+  const m = css.match(/\[data-flows-collapsed="1"\][^{]*\{[^}]*\}/);
+  if (!m) throw new Error("globals.css has no rule for a collapsed section's body");
+  return m[0];
+}
+
+/** The entry (a path under scripts/test) bundled for the browser. */
+export async function bundle(entry) {
+  // tsx's own esbuild, found from tsx's real path (pnpm links it).
+  const esbuild = createRequire(realpathSync(path.join(REPO, "node_modules/tsx/package.json")))("esbuild");
+  const out = await esbuild.build({
+    entryPoints: [path.join(REPO, "scripts/test", entry)],
+    bundle: true,
+    write: false,
+    format: "iife",
+    platform: "browser",
+    jsx: "automatic",
+    absWorkingDir: REPO,
+    tsconfig: path.join(REPO, "tsconfig.json"),
+    define: { "process.env.NODE_ENV": '"production"' },
+    // Next's modules read process.env beyond NODE_ENV; a page has none.
+    banner: { js: 'var process = { env: { NODE_ENV: "production" } };' },
+    logLevel: "silent",
+  });
+  return out.outputFiles[0].text;
+}
+
+export async function launch() {
+  const { chromium } = await import(pathToFileURL(path.join(REPO, "node_modules/playwright/index.mjs")).href);
+  try {
+    return await chromium.launch();
+  } catch {
+    return null;
+  }
+}
+
+/** A page at http://dom.test/ serving `html`, and `js` at /bundle.js;
+ *  `stored` is the flows collapse store's value before anything runs. */
+export async function openPage(browser, { html, js = "", stored }) {
+  const ctx = await browser.newContext();
+  await ctx.route("**/*", (r) => {
+    const url = r.request().url();
+    if (url === "http://dom.test/") return r.fulfill({ contentType: "text/html", body: html });
+    if (url === "http://dom.test/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    return r.abort();
+  });
+  if (stored) await ctx.addInitScript((v) => localStorage.setItem("rails-flows-collapsed-v1", v), stored);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("http://dom.test/");
+  if (errors.length) throw new Error(`the page threw: ${errors.join("; ")}`);
+  return { ctx, page };
+}
+
+/** A page shell: globals.css's collapse rule, `#root`, the bundle. */
+export const shell = (rule) =>
+  `<!doctype html><html><head><style>${rule}</style></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>`;

@@ -1,6 +1,6 @@
 "use client";
 
-// The Show N / Hide control under a closed list's summary
+// The Show all N / Hide control under a closed list's summary
 // (lib/shared/list-summary.ts): muted, foreground on hover and focus, its
 // chevron turning with it. The protocol map's boxes and the pETH page's
 // places panel draw it.
@@ -20,15 +20,16 @@ export function ListToggle({
   panelId: string;
   onToggle: () => void;
 }) {
+  const n = count.toLocaleString("en-US");
   return (
     <button
       {...disclosureProps(open, panelId, onToggle)}
       className="ml-auto inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded text-rb-500 hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-      aria-label={open ? `Hide the ${count} places listed` : `Show the ${count} places listed`}
+      aria-label={open ? `Hide the ${n} places` : `Show all ${n} places`}
       data-list-toggle=""
       onClick={onToggle}
     >
-      {open ? "Hide" : `Show ${count.toLocaleString("en-US")}`}
+      {open ? "Hide" : `Show all ${n}`}
       <svg
         className={`h-3 w-3 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
         viewBox="0 0 24 24"

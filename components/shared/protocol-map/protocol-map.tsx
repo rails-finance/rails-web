@@ -175,7 +175,11 @@ function BoxLines({ lines, list, hotItems }: { lines: MapLine[]; list?: string; 
   return (
     <>
       {lines.slice(0, first).map(listed)}
-      <div className="flex flex-wrap items-start justify-between gap-x-1.5 text-xs leading-5" data-map-list="">
+      <div
+        className="flex flex-wrap items-start justify-between gap-x-1.5 text-xs leading-5"
+        data-map-list=""
+        data-anatomy="O2.1"
+      >
         <span className="min-w-0 text-rb-500">{list ?? ""}</span>
         <ListToggle open={open} count={items.length} panelId={`${domId}-panel`} onToggle={toggle} />
       </div>

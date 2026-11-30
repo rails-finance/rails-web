@@ -3,8 +3,8 @@
 // added the Polaris kinds (scripts/fixtures/kind-rings/expected.json); the
 // token chip's plain and PT-stamp cases render the markup of b14ec95e2
 // (chips.json); and fpETH, vpETH and svpETH draw pETH's mark in their ring at
-// every size, 1px wide below 20px, with a tooltip naming the token. svpETH's
-// disc draws its lock from 28px. The icons are .tsx and import through `@/`,
+// every size, 1px wide below 20px, with a tooltip naming the token; from 20px
+// each wears its letter stamp ("f", "v", "sv"), and below it svpETH its disc. The icons are .tsx and import through `@/`,
 // so the render runs in tsx (kind-rings.render.mjs).
 // Run: npm test
 import test from "node:test";

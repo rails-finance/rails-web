@@ -6,10 +6,15 @@
 // drawer (lib/polaris/peth-map-explanation.ts). The page holds the selection,
 // which it shares with the timeline below.
 
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
-import { flowsCollapseKeyForPathname, isFlowsCollapsed } from "@/lib/shared/flows-collapse-store";
+import {
+  SectionCollapseScript,
+  SectionCollapseToggle,
+  useOpenOnAsk,
+  useSectionCollapse,
+} from "@/components/shared/section-collapse";
+import { flowsCollapseKeyForPathname } from "@/lib/shared/flows-collapse-store";
 import { ProtocolMap } from "@/components/shared/protocol-map/protocol-map";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { polarisModal, type PolarisL5Key } from "@/lib/polaris/event-templates";
@@ -19,6 +24,8 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { CARD_PAD_X, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import type { MapFill, MapSelection } from "@/lib/shared/protocol-map/types";
+
+const MAP_TITLE = "Polaris map";
 
 export function PolarisPethMap({
   address,
@@ -59,10 +66,7 @@ export function PolarisPethMap({
   const explorer = flowsCollapseKeyForPathname(usePathname());
   const collapseKey = explorer ? `${explorer}:peth-map` : null;
   const { collapsed, set: setCollapsed, sectionAttrs } = useSectionCollapse(collapseKey);
-  useEffect(() => {
-    if (openAsks > 0 && collapseKey && isFlowsCollapsed(collapseKey)) setCollapsed(false);
-    // The ask alone reopens: setCollapsed is a new function each render.
-  }, [openAsks, collapseKey]);
+  useOpenOnAsk(openAsks, collapseKey, () => setCollapsed(false));
   return (
     <ProvReceiptsScope registry={registry}>
       <section
@@ -75,21 +79,24 @@ export function PolarisPethMap({
         suppressHydrationWarning
       >
         <SectionCollapseScript collapseKey={collapseKey} />
-        <h2 className="pointer-events-none relative z-10 flex min-h-[28px] items-center" data-peth-map-head="">
-          {collapseKey ? (
+        <div className="pointer-events-none relative z-10 flex min-h-[28px] items-center" data-peth-map-head="">
+          {/* The heading holds the title alone; the toggle beside it says
+              Show or Hide (F1's row). */}
+          <h2
+            id="peth-map-heading"
+            className={collapseKey ? "sr-only" : `${SECTION_HEADING} pointer-events-auto text-rb-500`}
+          >
+            {MAP_TITLE}
+          </h2>
+          {collapseKey && (
             <SectionCollapseToggle
-              title="Polaris map"
-              titleId="peth-map-heading"
+              title={MAP_TITLE}
               collapsed={collapsed}
               bodyId="peth-map-body"
               onToggle={() => setCollapsed(!collapsed)}
             />
-          ) : (
-            <span id="peth-map-heading" className={`${SECTION_HEADING} text-rb-500`}>
-              Polaris map
-            </span>
           )}
-        </h2>
+        </div>
         <div id="peth-map-body" {...(collapseKey ? { "data-flows-body": "" } : {})}>
           <p className="mt-1 text-sm leading-relaxed text-rb-500">
             The map below draws Polaris with this address&rsquo;s activity on it: sources above this address, the
