@@ -7,6 +7,7 @@
 // `usePathname()` reads, is provided here as the app router would, so the
 // panel derives its collapse key from the route.
 import type { ReactNode } from "react";
+// Next exports PathnameContext from no public path; recheck this import on a Next upgrade.
 import { PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import { LifetimeFlowsPanel, type LifetimeFlowsPanelProps } from "@/components/shared/lifetime-flows-panel";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";

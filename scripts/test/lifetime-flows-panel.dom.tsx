@@ -3,6 +3,8 @@
 // stored-closed restore and "View on chart". `mountWatched` mounts the way a
 // page does (no flushSync) and records the toggle's state at the first commit
 // that drew it: a MutationObserver's callback runs before the browser paints.
+// A toggle that never draws resolves nulls after two seconds, so the test fails
+// in place of hanging.
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -19,10 +21,15 @@ const store = createFlowFocusStore();
   mountWatched(name: string): Promise<Frame> {
     const el = document.getElementById("root")!;
     return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        seen.disconnect();
+        resolve({ expanded: null, collapsed: null });
+      }, 2000);
       const seen = new MutationObserver(() => {
         const toggle = el.querySelector("[data-flows-toggle]");
         if (!toggle) return;
         seen.disconnect();
+        clearTimeout(timer);
         resolve({
           expanded: toggle.getAttribute("aria-expanded"),
           collapsed: el.querySelector("[data-flows-collapse-key]")?.getAttribute("data-flows-collapsed") ?? null,

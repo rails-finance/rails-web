@@ -18,8 +18,8 @@ import {
   setFlowsCollapsed,
 } from "@/lib/shared/flows-collapse-store";
 
-/** A layout effect in the browser, an effect on the server (where neither runs
- *  and useLayoutEffect would warn). */
+/** A layout effect in the browser, an effect on the server (where effects do
+ *  not run and useLayoutEffect would warn). */
 const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 /** A section's collapse state under `key` (null: the section does not

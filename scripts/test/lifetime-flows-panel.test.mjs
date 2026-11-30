@@ -11,11 +11,11 @@
 // "chart, key from the route" renders under a trove route (ROUTES in the
 // cases file), so its key comes from `usePathname()` as on a page.
 // Apart from the recording, a stored-closed panel mounted as a page mounts it
-// must draw closed at its first commit, before any paint (ui-jobs 925; the
-// base drew it open for a frame).
-// Without a launchable Chromium the browser half is skipped. To make that a
-// failure, where the browser half must run: REQUIRE_BROWSER=1 npm test (or
-// REQUIRE_BROWSER=1 node --test scripts/test/lifetime-flows-panel.test.mjs).
+// must draw closed at its first commit (ui-jobs 925; the base drew it open
+// for a frame).
+// Without a launchable Chromium the browser half is skipped. To make that skip
+// a failure, run with REQUIRE_BROWSER=1 (npm test, or node --test
+// scripts/test/lifetime-flows-panel.test.mjs).
 // Record from another tree: F1_RECORD=<out.json> node scripts/test/lifetime-flows-panel.test.mjs,
 // then Prettier the file.
 // Run: npm test
@@ -76,7 +76,12 @@ async function browserSteps(ssr) {
       steps[`${name}: opened by Enter`] = await read(page);
       await page.locator("[data-flows-toggle]").click();
       await page.evaluate(() => window.f1.viewOnChart());
-      await page.waitForTimeout(50);
+      // "View on chart" opens the panel on the store's next render.
+      await page.waitForFunction(
+        () => document.querySelector("[data-flows-toggle]")?.getAttribute("aria-expanded") === "true",
+        null,
+        { timeout: 2000 },
+      );
       steps[`${name}: closed, then View on chart`] = await read(page);
     }
     await ctx.close();
@@ -84,14 +89,12 @@ async function browserSteps(ssr) {
   {
     const { ctx, page } = await open(shell, JSON.stringify({ "liquity-v2": true }));
     await page.evaluate(() => window.f1.mount("chart, keyed"));
-    await page.waitForTimeout(50);
     steps["stored closed: mounted"] = await read(page);
     await ctx.close();
   }
   {
     const { ctx, page } = await open(shell, JSON.stringify({ liquity: true }));
     await page.evaluate(() => window.f1.mount("chart, key from the route"));
-    await page.waitForTimeout(50);
     steps["stored closed, key from the route: mounted"] = await read(page);
     await ctx.close();
   }
