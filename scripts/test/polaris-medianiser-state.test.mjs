@@ -89,7 +89,7 @@ test("the index arithmetic: the state reads sit after the price calls, and after
 test("the gold price note: the last accepted price in the fallback, previewExternalPrice() otherwise", () => {
   assert.equal(
     polarisXauNote(BLOCK, "fallback"),
-    `XAU/USD, the medianiser's last accepted price at block 9,123,456, as ${NO_LIVE}`,
+    `XAU/USD, the medianiser's last accepted price, at block 9,123,456, as ${NO_LIVE}`,
   );
   for (const state of ["median", "first-of-one", "first-of-two", null, undefined])
     assert.equal(polarisXauNote(BLOCK, state), "XAU/USD, the medianiser's previewExternalPrice(), at block 9,123,456");
@@ -144,7 +144,7 @@ test("GOLDp debt in USD names the last accepted price in its price row", () => {
       block: BLOCK,
       via: "",
     }).prov.inputs.find((i) => i.label === "GOLDp price").note;
-  assert.equal(note("fallback"), `XAU/USD, the medianiser's last accepted price at block 9,123,456, as ${NO_LIVE}`);
+  assert.equal(note("fallback"), `XAU/USD, the medianiser's last accepted price, at block 9,123,456, as ${NO_LIVE}`);
   assert.match(note("median"), /previewExternalPrice\(\), at block 9,123,456$/);
 });
 

@@ -42,7 +42,7 @@ export function medianiserStateSentence(state: MedianiserState | null | undefine
  *  at-block note leaves it out. */
 export const polarisXauNote = (block: number | null | undefined, state?: MedianiserState | null): string =>
   state === "fallback"
-    ? `XAU/USD, the medianiser's last accepted price ${blockText(block)}, as ${POLARIS_XAU_NO_LIVE}`
+    ? `XAU/USD, the medianiser's last accepted price, ${blockText(block)}, as ${POLARIS_XAU_NO_LIVE}`
     : `XAU/USD, the medianiser's previewExternalPrice(), ${blockText(block)}`;
 
 /** USDp at its dollar: the market's feed prices pETH in USDp as the curve ×
