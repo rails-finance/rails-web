@@ -164,6 +164,24 @@ export function LiquityV1PositionExplanation({
       </>,
     );
 
+  // The route no price move takes (ui-jobs 916): the Trove's ratio and the
+  // total both scale with the ETH price, so only other Troves' activity can
+  // lift the total over this Trove's ratio: repayments, top-ups, redemptions,
+  // new Troves at 150% or more, and liquidations of Troves below it (earlier
+  // ones in the same batch included). That opens `_liquidateRecoveryMode`'s
+  // band, which runs only while the total is under 150%, so a Trove at or
+  // over 150% stays clear; under 110% the sentence past the line says it.
+  if (
+    hasDebt &&
+    chain.recoveryMode &&
+    chain.tcr > 0 &&
+    chain.icr != null &&
+    chain.icr >= chain.tcr &&
+    chain.icr < chain.ccr &&
+    chain.icr >= chain.mcr
+  )
+    add("risk", "tcr-route", positionNodes("recovery_tcr_route", { icr: <H>{(chain.icr * 100).toFixed(1)}%</H> }));
+
   // Past the line (ui-jobs 908), after the risk facts it follows from. The
   // pause line goes where it would take the risk group past four bullets.
   if (hasDebt && (underMcr || recoveryBand)) {

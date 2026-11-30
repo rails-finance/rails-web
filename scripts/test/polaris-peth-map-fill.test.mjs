@@ -1120,3 +1120,29 @@ test("each fill row names the assets it moved along each edge, and merged rows k
     assert.deepEqual(later.assets[zh], ["vpETH"], name);
   }
 });
+
+test("a box's places carry keys, a summary by market, and the rows that touched them", () => {
+  const d = fx("map-38d7");
+  // Widened to 19 CDPs over both markets, as a long list.
+  const base = d.rollup.cdp_collateral.items[0];
+  for (let i = 0; i < 17; i++)
+    d.rollup.cdp_collateral.items.push({ ...base, market: i < 5 ? "goldp" : "usdp", cdp_id: String(100 + i) });
+  const f = buildPethMapFill(d, CTX);
+  const cdp = f.nodes[PM.cdp];
+  assert.equal(cdp.list, "19 CDPs · 13 USDp, 6 GOLDp");
+  const items = cdp.lines.filter((l) => l.item);
+  assert.equal(items.length, 19);
+  assert.ok(items.some((l) => l.item === "cdp:goldp:22"));
+  assert.equal(f.nodes[PM.loan].list, "1 Floor Loan");
+  assert.deepEqual(
+    f.nodes[PM.loan].lines.filter((l) => l.item).map((l) => l.item),
+    ["loan::28"],
+  );
+  // Each row names the listed places it touched, as the box lines key them.
+  const keys = new Set(items.map((l) => l.item));
+  const touched = f.rows.flatMap((r) => r.items ?? []);
+  assert.ok(touched.includes("cdp:goldp:22") && touched.includes("cdp:usdp:36") && touched.includes("loan::28"));
+  for (const k of touched.filter((x) => x.startsWith("cdp:"))) assert.ok(keys.has(k), k);
+  // A box with no list of places carries no summary.
+  assert.equal(f.nodes[MAP_HOLDER].list, undefined);
+});

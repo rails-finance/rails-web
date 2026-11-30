@@ -3,8 +3,8 @@
 // added the Polaris kinds (scripts/fixtures/kind-rings/expected.json); the
 // token chip's plain and PT-stamp cases render the markup of b14ec95e2
 // (chips.json); and fpETH, vpETH and svpETH draw pETH's mark in their ring at
-// every size, 1px wide below 20px, with a tooltip naming the token. svpETH's
-// disc draws its lock from 28px. The icons are .tsx and import through `@/`,
+// every size, 1px wide below 20px, with a tooltip naming the token; from 20px
+// each wears its letter stamp ("f", "v", "sv"), and below it svpETH its disc. The icons are .tsx and import through `@/`,
 // so the render runs in tsx (kind-rings.render.mjs).
 // Run: npm test
 import test from "node:test";
@@ -60,6 +60,7 @@ const TIPS = {
   svpETH: "svpETH, staked vpETH",
 };
 const RING = { fpETH: "fpeth", vpETH: "vpeth", svpETH: "svpeth" };
+const STAMP = { fpETH: "f", vpETH: "v", svpETH: "sv" };
 const RING_COLOUR = {
   fpETH: 'border-rb-500"',
   vpETH: "border-purple-600 dark:border-purple-400",
@@ -86,8 +87,10 @@ for (const symbol of Object.keys(TIPS))
         assert.ok(html.includes(`width="${size - 2 * (w + 1)}"`), "the mark inside the ring");
         // Below 20px the icon may narrow in a tight row; from 20px it holds.
         assert.equal(html.includes("min-w-0 shrink items-center sm:shrink-0"), size < 20, "the icon's shrink");
-        assert.equal(html.includes("data-staked-mark"), symbol === "svpETH", "svpETH's staked disc");
-        assert.equal(html.includes("lucide-lock"), symbol === "svpETH" && size >= 28, "the lock from 28px");
+        // From 20px each wears its prefix as a letter stamp; below, svpETH
+        // alone keeps its staked disc.
+        assert.equal(html.includes("data-staked-mark"), symbol === "svpETH" && size < 20, "svpETH's staked disc");
+        assert.equal(html.includes(`data-kind-stamp="${STAMP[symbol]}"`), size >= 20, "the letter stamp from 20px");
       });
     }
 

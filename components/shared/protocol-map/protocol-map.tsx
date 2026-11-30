@@ -4,7 +4,7 @@
 // address's activity. The layout and the fill (lib/shared/protocol-map/types.ts)
 // carry everything about the protocol; this file names none. Sources sit above
 // the address's box, mechanisms below it. Each filled edge is an arrow with its
-// receipt (the summed amounts, each with its asset's icon) and a link to the
+// receipt (the summed amounts, each with its asset's icon and symbol) and a link to the
 // timeline filtered to it. By default the map draws only the boxes and arrows
 // the address used, its empty columns dropped (`mapCompactGrid`); its "Show unused routes"
 // switch, kept in the URL as `?routes=all`, draws the whole layout, an edge or
@@ -21,6 +21,8 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { CardTabStrip, INFO_PATH } from "@/components/shared/info-disclosure";
+import { ListToggle } from "@/components/shared/list-disclosure";
+import { LIST_OPEN_MAX } from "@/lib/shared/list-summary";
 import { EXPLAIN_GROUP_RULE, ExplainBullet, ExplainHeading } from "@/components/shared/explain-groups";
 import {
   hotSets,
@@ -70,13 +72,20 @@ function receiptProv(r: MapReceipt): Provenance {
   return info;
 }
 
-/** One amount: the compact figure, then its asset's icon. With a receipt the
- *  figure carries it; `echo` marks a repeat of a figure shown elsewhere. */
+/** One amount: its asset's icon, the compact figure, then the asset's symbol,
+ *  so tokens that share a mark (pETH and its split tokens) read apart. With a
+ *  receipt the figure carries it; `echo` marks a repeat of a figure shown
+ *  elsewhere. */
 function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean }) {
   const exact = mapExact(a);
   const figure = formatCompact(mapUnits(a));
   return (
-    <span className="inline-flex items-center gap-1 tabular-nums" title={`${exact} ${a.asset}`}>
+    <span
+      className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums"
+      title={`${exact} ${a.asset}`}
+      data-map-amount=""
+    >
+      <TokenChipIcon symbol={a.asset} address={a.address} size={14} filterable={false} untitled />
       {(a.receipt ?? receipt) ? (
         <Prov info={receiptProv((a.receipt ?? receipt)!)} value={exact} symbol={a.asset} echo={echo}>
           {figure}
@@ -84,14 +93,32 @@ function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo
       ) : (
         figure
       )}
-      <TokenChipIcon symbol={a.asset} address={a.address} size={14} filterable={false} untitled />
+      <span className="text-rb-500" data-map-symbol="">
+        {a.asset}
+      </span>
     </span>
   );
 }
 
-function Amounts({ amounts, receipt, echo }: { amounts: MapAmount[]; receipt?: MapReceipt; echo?: boolean }) {
+/** A run of amounts; `stack` sets them one under another, right-aligned, as
+ *  an arrow's receipt does, so a chip keeps a narrow footprint. */
+function Amounts({
+  amounts,
+  receipt,
+  echo,
+  stack,
+}: {
+  amounts: MapAmount[];
+  receipt?: MapReceipt;
+  echo?: boolean;
+  stack?: boolean;
+}) {
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-0.5">
+    <span
+      className={
+        stack ? "inline-flex flex-col items-end gap-y-0.5" : "inline-flex flex-wrap items-center gap-x-2 gap-y-0.5"
+      }
+    >
       {amounts.map((a, i) => (
         <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={receipt} echo={echo} />
       ))}
@@ -99,11 +126,17 @@ function Amounts({ amounts, receipt, echo }: { amounts: MapAmount[]; receipt?: M
   );
 }
 
-function Line({ line }: { line: MapLine }) {
+function Line({ line, hot }: { line: MapLine; hot?: boolean }) {
   const words = [line.label !== "note" ? line.label : null, line.text].filter(Boolean).join(" ");
   return (
-    <div className="flex items-start justify-between gap-x-1.5 text-xs leading-5">
-      {words && <span className="min-w-0 text-rb-500">{words}</span>}
+    <div
+      className={`flex flex-wrap items-start justify-between gap-x-1.5 text-xs leading-5 ${
+        hot ? "-mx-1 rounded bg-blue-500/10 px-1 dark:bg-blue-400/15" : ""
+      }`}
+      data-map-item={line.item}
+      data-map-item-hot={hot ? "" : undefined}
+    >
+      {words && <span className={`min-w-0 ${hot ? "font-semibold text-foreground" : "text-rb-500"}`}>{words}</span>}
       {line.amounts.length > 0 && (
         <span className="ml-auto flex flex-wrap justify-end gap-x-2">
           {line.amounts.map((a, i) => (
@@ -112,6 +145,51 @@ function Line({ line }: { line: MapLine }) {
         </span>
       )}
     </div>
+  );
+}
+
+/** A box's lines. A list of more than LIST_OPEN_MAX places (`item`
+ *  lines) stands closed under the fill's one-line summary, with a Show/Hide
+ *  control; a selected row that touched a place in it opens it and marks the
+ *  place's line, until the reader closes it again. */
+function BoxLines({ lines, list, hotItems }: { lines: MapLine[]; list?: string; hotItems: ReadonlySet<string> }) {
+  const domId = `map-list-${useId().replace(/:/g, "")}`;
+  const items = lines.filter((l) => l.item);
+  const hotKey = items
+    .filter((l) => hotItems.has(l.item!))
+    .map((l) => l.item)
+    .join("|");
+  // The reader's choice, dropped when the selection lights other places here.
+  const [chosen, setChosen] = useState<boolean | null>(null);
+  const [seenHot, setSeenHot] = useState(hotKey);
+  if (seenHot !== hotKey) {
+    setSeenHot(hotKey);
+    setChosen(null);
+  }
+  const listed = (l: MapLine, i: number) => <Line key={i} line={l} hot={l.item != null && hotItems.has(l.item)} />;
+  if (items.length <= LIST_OPEN_MAX) return <>{lines.map(listed)}</>;
+  const open = chosen ?? hotKey !== "";
+  const first = lines.indexOf(items[0]);
+  const last = lines.lastIndexOf(items[items.length - 1]);
+  const toggle = () => setChosen(!open);
+  return (
+    <>
+      {lines.slice(0, first).map(listed)}
+      <div
+        className="flex flex-wrap items-start justify-between gap-x-1.5 text-xs leading-5"
+        data-map-list=""
+        data-anatomy="O2.1"
+      >
+        <span className="min-w-0 text-rb-500">{list ?? ""}</span>
+        <ListToggle open={open} count={items.length} panelId={`${domId}-panel`} onToggle={toggle} />
+      </div>
+      {open && (
+        <span id={`${domId}-panel`} className="flex flex-col" data-map-list-panel="">
+          {lines.slice(first, last + 1).map((l, i) => listed(l, first + i))}
+        </span>
+      )}
+      {lines.slice(last + 1).map((l, i) => listed(l, last + 1 + i))}
+    </>
   );
 }
 
@@ -519,6 +597,11 @@ export function ProtocolMap({
   // filled arrow, is drawn as used and selects nothing.
   const selectable = useMemo(() => mapSelectableNodes(layout, fill), [layout, fill]);
   const hot = useMemo(() => hotSets(layout, fill, selection), [layout, fill, selection]);
+  // The list places a selected row touched, which open their box's list.
+  const hotItems = useMemo(
+    () => new Set(selection?.type === "row" ? (fill.rows.find((r) => r.id === selection.id)?.items ?? []) : []),
+    [fill, selection],
+  );
   // With the edges unknown, the map draws every box and no arrow, and has no
   // switch.
   const unknown = fill.edgesUnknown === true;
@@ -636,6 +719,7 @@ export function ProtocolMap({
               const isHot = hot.nodes.has(n.id);
               const holder = n.id === MAP_HOLDER;
               const lines = fill.nodes[n.id]?.lines ?? [];
+              const list = fill.nodes[n.id]?.list;
               const frameCls = holder
                 ? "border-2 border-blue-500/60 dark:border-blue-400/60"
                 : unknown
@@ -664,9 +748,7 @@ export function ProtocolMap({
                   {n.blurb && <span className="text-xs leading-snug text-rb-500">{n.blurb}</span>}
                   {lines.length > 0 && (
                     <span className="mt-1.5 flex flex-col">
-                      {lines.map((l, i) => (
-                        <Line key={i} line={l} />
-                      ))}
+                      <BoxLines lines={lines} list={list} hotItems={hotItems} />
                     </span>
                   )}
                 </>
@@ -736,7 +818,7 @@ export function ProtocolMap({
                       {title(x.edge.from)} → {title(x.edge.to)}:{" "}
                     </span>
                     {f.amounts.length > 0 ? (
-                      <Amounts amounts={f.amounts} receipt={f.receipt} />
+                      <Amounts amounts={f.amounts} receipt={f.receipt} stack />
                     ) : (
                       // A count of index rows, which carries no receipt.
                       <span data-prov-exempt="">{plural(f.rowCount, "transaction")}</span>

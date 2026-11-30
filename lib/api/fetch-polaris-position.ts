@@ -14,6 +14,7 @@
 // Every figure ships as a scaled number beside its raw integer string.
 
 import type { PolarisMarket } from "@/lib/polaris/asset-catalog";
+import type { MedianiserState } from "@/lib/polaris/medianiser-state";
 
 export interface PolarisPriceLegs {
   /** priceFeed.previewPrice() — pETH in the market's debt unit (USDp: USD;
@@ -30,6 +31,12 @@ export interface PolarisPriceLegs {
   ethUsdRaw: string;
   /** The XAU/USD medianiser's previewExternalPrice() — GOLDp only. */
   xauUsd: number | null;
+  /** How many of each medianiser's oracles are flagged live; with none, its
+   *  price is its last accepted price (lib/polaris/medianiser-state.ts,
+   *  ui-jobs 921). Null when unknown:
+   *  a failed read, an admin price, or XAU/USD on USDp. */
+  ethState?: MedianiserState | null;
+  xauState?: MedianiserState | null;
   /** curve × ethUsd — pETH in USD by the protocol's own two legs. On USDp
    *  this equals `pethInDebt`; on GOLDp it is the USD leg the GOLDp feed
    *  divides by XAU/USD to reach its own unit. */

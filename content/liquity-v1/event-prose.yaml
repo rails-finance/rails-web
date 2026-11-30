@@ -425,6 +425,9 @@ position_words:
     {debt_in_front} LUSD of debt would be redeemed before this Trove.
   recovery_on: |-
     The system is in Recovery Mode: its total collateral ratio is {tcr}, below {ccr}.
+  # prose-limit: words 24 (the Stability Pool condition)
+  recovery_tcr_route: |-
+    This Trove can be liquidated if other Troves' activity lifts the total collateral ratio above its {icr} and the Stability Pool covers its debt.
   # ── A life the index still has open and the chain has closed ──
   superseded_owner: |-
     The chain shows this Trove closed by its owner.

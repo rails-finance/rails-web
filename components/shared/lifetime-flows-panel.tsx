@@ -18,7 +18,6 @@
 
 import { useEffect, useId, useLayoutEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { DiscChevron } from "@/components/shared/expand-chevron";
 import {
   FlowsKey,
   FlowsKeyContext,
@@ -52,14 +51,8 @@ import { LearnMoreButton, LearnMoreModal, type LearnMoreContent } from "@/compon
 import { lifetimeFlowsBarsContent } from "@/lib/shared/learn-more-content";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { CARD_PAD_X, CTRL_GHOST, CTRL_OFF, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import {
-  COLLAPSE_KEY_ATTR,
-  COLLAPSED_ATTR,
-  collapseScript,
-  flowsCollapseKeyForPathname,
-  isFlowsCollapsed,
-  setFlowsCollapsed,
-} from "@/lib/shared/flows-collapse-store";
+import { flowsCollapseKeyForPathname, isFlowsCollapsed } from "@/lib/shared/flows-collapse-store";
+import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
 
 /** Where the scrubber's timeline read stands. `withheld`: the page made no
  *  read, because the history it holds is not whole (a capped sweep, a horizon,
@@ -140,15 +133,8 @@ export function LifetimeFlowsPanel({
   const [life, setLife] = useState<FlowsLife>("full");
   // Whether the body draws its sections, each with its "?".
   const [sections, setSections] = useState(false);
-  // Collapsed, per protocol. No collapsed attribute is written until the
-  // store has been read: the pre-paint script owns it for the first frames.
-  const [collapsed, setCollapsed] = useState(false);
-  const [settled, setSettled] = useState(false);
-  useEffect(() => {
-    if (!collapseKey) return;
-    setCollapsed(isFlowsCollapsed(collapseKey));
-    setSettled(true);
-  }, [collapseKey]);
+  // Collapsed, per protocol (components/shared/section-collapse.tsx).
+  const { collapsed, set: setCollapsed, sectionAttrs } = useSectionCollapse(collapseKey);
   // collapseKey anchors the id so it matches between server and browser.
   const reactId = useId();
   const bodyId = collapseKey ? `flows-body-${collapseKey}` : reactId;
@@ -157,9 +143,8 @@ export function LifetimeFlowsPanel({
   const move = useFlowFocusState((s) => s.move?.n ?? 0);
   useEffect(() => {
     if (move === 0 || !collapseKey || !isFlowsCollapsed(collapseKey)) return;
-    setFlowsCollapsed(collapseKey, false);
     setCollapsed(false);
-    setSettled(true);
+    // The move alone reopens: setCollapsed is a new function each render.
   }, [move, collapseKey]);
   // The (i) open, or the history still loading: the height is not the one a
   // return visit should reserve (TO-DO-ui-jobs §266).
@@ -213,8 +198,7 @@ export function LifetimeFlowsPanel({
           data-flows-life={scrubber != null ? life : undefined}
           hidden={none || undefined}
           data-anatomy="P2"
-          {...(collapseKey ? { [COLLAPSE_KEY_ATTR]: collapseKey } : {})}
-          {...(collapseKey && settled ? { [COLLAPSED_ATTR]: collapsed ? "1" : "0" } : {})}
+          {...sectionAttrs}
           suppressHydrationWarning
           className={`rounded-2xl bg-raised ${CARD_PAD_X} py-4`}
           // The remembered height is another position's on this route shape:
@@ -225,7 +209,7 @@ export function LifetimeFlowsPanel({
               : undefined
           }
         >
-          {collapseKey && <script dangerouslySetInnerHTML={{ __html: collapseScript() }} suppressHydrationWarning />}
+          <SectionCollapseScript collapseKey={collapseKey} />
           {/* The chevron follows the heading. The button is the disclosure row,
               so its words and chevron turn on the same hover, at the same
               150ms ease, and it lights no ground (ui-jobs 730, Miles). */}
@@ -234,27 +218,12 @@ export function LifetimeFlowsPanel({
             data-anatomy="F1"
           >
             {collapseKey ? (
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !collapsed;
-                  setCollapsed(next);
-                  setSettled(true);
-                  setFlowsCollapsed(collapseKey, next);
-                }}
-                aria-expanded={!collapsed}
-                aria-controls={bodyId}
-                aria-label={collapsed ? `Show ${title}` : `Hide ${title}`}
-                className="disc-row pointer-events-auto -ml-2 inline-flex h-7 min-w-0 flex-1 cursor-pointer items-center justify-start rounded-md px-2 text-rb-500 transition-colors duration-150 ease-[ease] hover:text-foreground focus-visible:text-foreground"
-                data-flows-toggle=""
-              >
-                <span className="flex min-w-0 items-center gap-1.5">
-                  <span className={`${SECTION_HEADING} truncate`} data-flows-title="">
-                    {title}
-                  </span>
-                  <DiscChevron isOpen={!collapsed} />
-                </span>
-              </button>
+              <SectionCollapseToggle
+                title={title}
+                collapsed={collapsed}
+                bodyId={bodyId}
+                onToggle={() => setCollapsed(!collapsed)}
+              />
             ) : (
               <span className={`${SECTION_HEADING} pointer-events-auto min-w-0 text-rb-500`}>{title}</span>
             )}
