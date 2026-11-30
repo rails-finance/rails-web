@@ -9,8 +9,14 @@
 // 872), which narrows the timeline to that place's rows on the Place axis.
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { ListToggle } from "@/components/shared/list-disclosure";
+import { LIST_OPEN_MAX, listSummary } from "@/lib/shared/list-summary";
+import { POLARIS_LOAN_NAME, POLARIS_LOAN_ONE } from "@/lib/polaris/peth-map-layout";
+import { usePathname } from "next/navigation";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
+import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
+import { flowsCollapseKeyForPathname } from "@/lib/shared/flows-collapse-store";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { CARD_PAD_X, INLINE_LINK, SECTION_HEADING } from "@/lib/shared/ui-grammar";
@@ -62,6 +68,7 @@ function Place({
   note,
   figure,
   items,
+  summary,
   after,
 }: {
   id: string;
@@ -69,9 +76,16 @@ function Place({
   note?: string;
   figure: ReactNode;
   items?: ReactNode[];
+  /** The list's one line while it stands closed (more than LIST_OPEN_MAX
+   *  items), as the protocol map's boxes say it. */
+  summary?: string | null;
   /** A line under the note: the place's "N events" link. */
   after?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const panelId = `peth-place-${id}-${useId().replace(/:/g, "")}`;
+  const n = items?.length ?? 0;
+  const closes = n > LIST_OPEN_MAX;
   return (
     <li className="py-2.5 first:pt-0 last:pb-0" data-peth-place={id}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -82,8 +96,18 @@ function Place({
         </div>
         <div className="text-sm">{figure}</div>
       </div>
-      {items && items.length > 0 && (
-        <ul className="mt-1.5 space-y-1 pl-3">
+      {closes && (
+        <div
+          className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 pl-3 text-xs"
+          data-peth-place-list=""
+          data-anatomy="C24.2·polaris"
+        >
+          <span className="min-w-0 text-rb-500">{summary}</span>
+          <ListToggle open={open} count={n} panelId={panelId} onToggle={() => setOpen(!open)} />
+        </div>
+      )}
+      {items && n > 0 && (!closes || open) && (
+        <ul id={closes ? panelId : undefined} className="mt-1.5 space-y-1 pl-3">
           {items.map((it, i) => (
             <li key={i} className="flex flex-wrap items-center justify-between gap-x-4 text-xs text-rb-500">
               {it}
@@ -135,6 +159,10 @@ const linkRow = (link: ReactNode, events: ReactNode) => (
   </span>
 );
 
+const PLACES_TITLE = "Where this address\u2019s pETH sits";
+/** The toggle's name after "Show"/"Hide". */
+const PLACES_LABEL = "where this address\u2019s pETH sits";
+
 export function PolarisPethPlaces({
   places: p,
   headRead,
@@ -152,6 +180,11 @@ export function PolarisPethPlaces({
   storedAsOf?: boolean;
 }) {
   const registry = useReceiptRegistry();
+  // Collapsed by its heading as the Lifetime flows panel is (F1), under the
+  // explorer's key and this panel's name.
+  const explorer = flowsCollapseKeyForPathname(usePathname());
+  const collapseKey = explorer ? `${explorer}:peth-places` : null;
+  const { collapsed, set: setCollapsed, sectionAttrs } = useSectionCollapse(collapseKey);
   const asOfWords = pethAsOfWords(storedAsOf === true);
   const headUnread = unread(headRead ? "Not read" : PETH_UNREAD.head);
   const lpTotal = p.lp.every((x) => x.share != null) ? p.lp.reduce((s, x) => s + (x.share ?? ZERO), ZERO) : null;
@@ -166,235 +199,278 @@ export function PolarisPethPlaces({
           data-prov-scope="peth-places"
           data-anatomy="C24·polaris"
           aria-labelledby="peth-places-heading"
+          {...sectionAttrs}
+          suppressHydrationWarning
         >
-          <div className="flex min-h-[28px] items-center">
-            <h2 id="peth-places-heading" className={`${SECTION_HEADING} text-rb-500`}>
-              Where this address&rsquo;s pETH sits
+          <SectionCollapseScript collapseKey={collapseKey} />
+          <div className="pointer-events-none relative z-10 flex min-h-[28px] items-center" data-peth-places-head="">
+            {/* The heading holds the title alone; the toggle beside it says
+                Show or Hide (F1's row). */}
+            <h2
+              id="peth-places-heading"
+              className={collapseKey ? "sr-only" : `${SECTION_HEADING} pointer-events-auto text-rb-500`}
+            >
+              {PLACES_TITLE}
             </h2>
+            {collapseKey && (
+              <SectionCollapseToggle
+                title={PLACES_TITLE}
+                label={PLACES_LABEL}
+                collapsed={collapsed}
+                bodyId="peth-places-body"
+                onToggle={() => setCollapsed(!collapsed)}
+              />
+            )}
           </div>
-          <p className="mt-1 text-sm leading-relaxed text-rb-500">
-            The list below shows one figure for each place, in its token.
-          </p>
-          <ul className="mt-3 divide-y divide-[var(--edge-raised)]">
-            <Place
-              id="wallet"
-              label="In the wallet"
-              figure={
-                p.wallet != null ? (
-                  <Figure
-                    raw={p.wallet}
-                    symbol={PETH.symbol}
-                    address={PETH.address}
-                    info={pethHeadProv("pethHeld", headBlock)}
-                  />
-                ) : (
-                  headUnread
-                )
-              }
-            />
-            <Place
-              id="cdp"
-              label="CDP collateral"
-              note={`At each CDP's last touch${asOfWords}.`}
-              figure={
-                p.cdp ? (
-                  <Figure
-                    raw={p.cdp.total}
-                    symbol={PETH.symbol}
-                    address={PETH.address}
-                    info={pethCdpTotalProv(storedAsOf === true)}
-                  />
-                ) : (
-                  unread("Not read")
-                )
-              }
-              items={p.cdp?.items.map((c) => (
-                <>
-                  {linkRow(
-                    <Link href={polarisPositionHref(c.market, c.id)} prefetch={false} className={INLINE_LINK}>
-                      {POLARIS_MARKET_CONFIG[c.market].stable.symbol} CDP #{c.id}
-                    </Link>,
-                    <EventsLink
-                      events={events}
-                      match={(p) => p.kind === "cdp" && p.market === c.market && p.id === c.id}
-                    />,
-                  )}
-                  <Figure
-                    raw={c.raw}
-                    symbol={PETH.symbol}
-                    address={PETH.address}
-                    info={pethCdpPlaceProv(c.market, c.id, c.block, c.tx)}
-                  />
-                </>
-              ))}
-            />
-            <Place
-              id="sp"
-              label="Earn Pool deposits"
-              note={`pETH gains unclaimed at each deposit's last touch${asOfWords}. Gains paid in since are not counted.`}
-              figure={
-                p.sp ? (
-                  <Figure
-                    raw={p.sp.total}
-                    symbol={PETH.symbol}
-                    address={PETH.address}
-                    info={pethSpTotalProv(storedAsOf === true)}
-                  />
-                ) : (
-                  unread("Not read")
-                )
-              }
-              items={p.sp?.items.map((s) => (
-                <>
-                  {linkRow(
-                    <Link href={polarisDepositHref(s.market, s.id)} prefetch={false} className={INLINE_LINK}>
-                      {POLARIS_MARKET_CONFIG[s.market].stable.symbol} deposit #{s.id}
-                    </Link>,
-                    <EventsLink
-                      events={events}
-                      match={(p) => p.kind === "sp_deposit" && p.market === s.market && p.id === s.id}
-                    />,
-                  )}
-                  <Figure
-                    raw={s.raw}
-                    symbol={PETH.symbol}
-                    address={PETH.address}
-                    info={pethSpPlaceProv(s.market, s.id, s.block, s.tx)}
-                  />
-                </>
-              ))}
-            />
-            <Place
-              id="loans"
-              label="Floor Loan collateral"
-              note={`fpETH, the floor part of pETH, held by the loans${asOfWords}.`}
-              figure={
-                p.loans ? (
-                  <Figure
-                    raw={p.loans.total}
-                    symbol={FPETH.symbol}
-                    address={FPETH.address}
-                    info={pethLoanTotalProv(storedAsOf === true)}
-                  />
-                ) : (
-                  unread("Not read")
-                )
-              }
-              items={p.loans?.items.map((l) => (
-                <>
-                  {linkRow(
-                    <Link href={polarisLoanHref(l.id)} prefetch={false} className={INLINE_LINK}>
-                      Floor Loan #{l.id}
-                    </Link>,
-                    <EventsLink events={events} match={(p) => p.kind === "loan" && p.id === l.id} />,
-                  )}
-                  <Figure raw={l.raw} symbol={FPETH.symbol} address={FPETH.address} info={pethLoanPlaceProv(l.id)} />
-                </>
-              ))}
-            />
-            <Place
-              id="fpeth"
-              label="fpETH in the wallet"
-              note="Valued at the floor."
-              figure={
-                p.fpeth ? (
-                  <span className="flex flex-col items-end gap-0.5">
+          <div id="peth-places-body" {...(collapseKey ? { "data-flows-body": "" } : {})}>
+            <p className="mt-1 text-sm leading-relaxed text-rb-500">
+              The list below shows one figure for each place, in its token.
+            </p>
+            <ul className="mt-3 divide-y divide-[var(--edge-raised)]">
+              <Place
+                id="wallet"
+                label="In the wallet"
+                figure={
+                  p.wallet != null ? (
                     <Figure
-                      raw={p.fpeth.raw}
-                      symbol={FPETH.symbol}
-                      address={FPETH.address}
-                      info={pethHeadProv("fpethHeld", headBlock)}
-                    />
-                    {p.fpeth.atFloor != null && p.fpeth.raw > ZERO && (
-                      <Figure
-                        raw={p.fpeth.atFloor}
-                        symbol="ETH"
-                        address={POLARIS_WETH.address}
-                        info={pethValuedProv("fpethFloor", headBlock)}
-                      />
-                    )}
-                  </span>
-                ) : (
-                  headUnread
-                )
-              }
-            />
-            <Place
-              id="lp"
-              label="Pool shares"
-              note="This address's share of the pETH in three pools. LP tokens staked in another contract are not counted."
-              figure={
-                lpTotal != null ? (
-                  <Figure raw={lpTotal} symbol={PETH.symbol} address={PETH.address} info={pethLpTotalProv(headBlock)} />
-                ) : (
-                  headUnread
-                )
-              }
-              items={lpHeld.map((x) => (
-                <>
-                  {linkRow(
-                    <span>{POLARIS_VENUES[x.venue as PolarisVenueKey]?.label ?? x.address}</span>,
-                    <EventsLink events={events} match={(p) => p.kind === "venue" && p.market === x.venue} />,
-                  )}
-                  {x.share != null ? (
-                    <Figure
-                      raw={x.share}
+                      raw={p.wallet}
                       symbol={PETH.symbol}
                       address={PETH.address}
-                      info={pethLpProv(x.venue as PolarisVenueKey, headBlock)}
+                      info={pethHeadProv("pethHeld", headBlock)}
                     />
                   ) : (
                     headUnread
-                  )}
-                </>
-              ))}
-            />
-            <Place
-              id="vpeth"
-              label="vpETH in the wallet"
-              note="The part of pETH above the floor. Splitting one pETH gives one fpETH and one vpETH, and merging them gives the pETH back. Not valued here."
-              figure={
-                p.vpeth != null ? (
-                  <Figure
-                    raw={p.vpeth}
-                    symbol={VPETH.symbol}
-                    address={VPETH.address}
-                    info={pethHeadProv("vpethHeld", headBlock)}
-                  />
-                ) : (
-                  headUnread
-                )
-              }
-            />
-            <Place
-              id="svpeth"
-              label="svpETH in the wallet"
-              note="vpETH deposited in the svpETH vault, which supplies it to a Morpho Blue market. Shown with the vpETH it converts to. Not valued here."
-              after={<EventsLink events={events} match={(p) => p.kind === "svpeth"} />}
-              figure={
-                p.svpeth ? (
-                  <span className="flex flex-col items-end gap-0.5">
+                  )
+                }
+              />
+              <Place
+                id="cdp"
+                label="CDP collateral"
+                note={`At each CDP's last touch${asOfWords}.`}
+                figure={
+                  p.cdp ? (
                     <Figure
-                      raw={p.svpeth.raw}
-                      symbol={SVPETH.symbol}
-                      address={SVPETH.address}
-                      info={pethHeadProv("svpethHeld", headBlock)}
+                      raw={p.cdp.total}
+                      symbol={PETH.symbol}
+                      address={PETH.address}
+                      info={pethCdpTotalProv(storedAsOf === true)}
                     />
-                    {p.svpeth.vpeth != null && p.svpeth.raw > ZERO && (
-                      <Figure
-                        raw={p.svpeth.vpeth}
-                        symbol={VPETH.symbol}
-                        address={VPETH.address}
-                        info={pethHeadProv("svpethVpeth", headBlock)}
-                      />
+                  ) : (
+                    unread("Not read")
+                  )
+                }
+                summary={
+                  p.cdp &&
+                  listSummary(
+                    p.cdp.items.length,
+                    "CDP",
+                    "CDPs",
+                    p.cdp.items.map((c) => POLARIS_MARKET_CONFIG[c.market].stable.symbol),
+                  )
+                }
+                items={p.cdp?.items.map((c) => (
+                  <>
+                    {linkRow(
+                      <Link href={polarisPositionHref(c.market, c.id)} prefetch={false} className={INLINE_LINK}>
+                        {POLARIS_MARKET_CONFIG[c.market].stable.symbol} CDP #{c.id}
+                      </Link>,
+                      <EventsLink
+                        events={events}
+                        match={(p) => p.kind === "cdp" && p.market === c.market && p.id === c.id}
+                      />,
                     )}
-                  </span>
-                ) : (
-                  headUnread
-                )
-              }
-            />
-          </ul>
+                    <Figure
+                      raw={c.raw}
+                      symbol={PETH.symbol}
+                      address={PETH.address}
+                      info={pethCdpPlaceProv(c.market, c.id, c.block, c.tx)}
+                    />
+                  </>
+                ))}
+              />
+              <Place
+                id="sp"
+                label="Earn Pool deposits"
+                note={`pETH gains unclaimed at each deposit's last touch${asOfWords}. Gains paid in since are not counted.`}
+                figure={
+                  p.sp ? (
+                    <Figure
+                      raw={p.sp.total}
+                      symbol={PETH.symbol}
+                      address={PETH.address}
+                      info={pethSpTotalProv(storedAsOf === true)}
+                    />
+                  ) : (
+                    unread("Not read")
+                  )
+                }
+                summary={
+                  p.sp &&
+                  listSummary(
+                    p.sp.items.length,
+                    "deposit",
+                    "deposits",
+                    p.sp.items.map((s) => POLARIS_MARKET_CONFIG[s.market].stable.symbol),
+                  )
+                }
+                items={p.sp?.items.map((s) => (
+                  <>
+                    {linkRow(
+                      <Link href={polarisDepositHref(s.market, s.id)} prefetch={false} className={INLINE_LINK}>
+                        {POLARIS_MARKET_CONFIG[s.market].stable.symbol} deposit #{s.id}
+                      </Link>,
+                      <EventsLink
+                        events={events}
+                        match={(p) => p.kind === "sp_deposit" && p.market === s.market && p.id === s.id}
+                      />,
+                    )}
+                    <Figure
+                      raw={s.raw}
+                      symbol={PETH.symbol}
+                      address={PETH.address}
+                      info={pethSpPlaceProv(s.market, s.id, s.block, s.tx)}
+                    />
+                  </>
+                ))}
+              />
+              <Place
+                id="loans"
+                label="Floor Loan collateral"
+                note={`fpETH, the floor part of pETH, held by the loans${asOfWords}.`}
+                figure={
+                  p.loans ? (
+                    <Figure
+                      raw={p.loans.total}
+                      symbol={FPETH.symbol}
+                      address={FPETH.address}
+                      info={pethLoanTotalProv(storedAsOf === true)}
+                    />
+                  ) : (
+                    unread("Not read")
+                  )
+                }
+                summary={p.loans && listSummary(p.loans.items.length, POLARIS_LOAN_ONE, POLARIS_LOAN_NAME, [])}
+                items={p.loans?.items.map((l) => (
+                  <>
+                    {linkRow(
+                      <Link href={polarisLoanHref(l.id)} prefetch={false} className={INLINE_LINK}>
+                        Floor Loan #{l.id}
+                      </Link>,
+                      <EventsLink events={events} match={(p) => p.kind === "loan" && p.id === l.id} />,
+                    )}
+                    <Figure raw={l.raw} symbol={FPETH.symbol} address={FPETH.address} info={pethLoanPlaceProv(l.id)} />
+                  </>
+                ))}
+              />
+              <Place
+                id="fpeth"
+                label="fpETH in the wallet"
+                note="Valued at the floor."
+                figure={
+                  p.fpeth ? (
+                    <span className="flex flex-col items-end gap-0.5">
+                      <Figure
+                        raw={p.fpeth.raw}
+                        symbol={FPETH.symbol}
+                        address={FPETH.address}
+                        info={pethHeadProv("fpethHeld", headBlock)}
+                      />
+                      {p.fpeth.atFloor != null && p.fpeth.raw > ZERO && (
+                        <Figure
+                          raw={p.fpeth.atFloor}
+                          symbol="ETH"
+                          address={POLARIS_WETH.address}
+                          info={pethValuedProv("fpethFloor", headBlock)}
+                        />
+                      )}
+                    </span>
+                  ) : (
+                    headUnread
+                  )
+                }
+              />
+              <Place
+                id="lp"
+                label="Pool shares"
+                note="This address's share of the pETH in three pools. LP tokens staked in another contract are not counted."
+                figure={
+                  lpTotal != null ? (
+                    <Figure
+                      raw={lpTotal}
+                      symbol={PETH.symbol}
+                      address={PETH.address}
+                      info={pethLpTotalProv(headBlock)}
+                    />
+                  ) : (
+                    headUnread
+                  )
+                }
+                items={lpHeld.map((x) => (
+                  <>
+                    {linkRow(
+                      <span>{POLARIS_VENUES[x.venue as PolarisVenueKey]?.label ?? x.address}</span>,
+                      <EventsLink events={events} match={(p) => p.kind === "venue" && p.market === x.venue} />,
+                    )}
+                    {x.share != null ? (
+                      <Figure
+                        raw={x.share}
+                        symbol={PETH.symbol}
+                        address={PETH.address}
+                        info={pethLpProv(x.venue as PolarisVenueKey, headBlock)}
+                      />
+                    ) : (
+                      headUnread
+                    )}
+                  </>
+                ))}
+              />
+              <Place
+                id="vpeth"
+                label="vpETH in the wallet"
+                note="The part of pETH above the floor. Splitting one pETH gives one fpETH and one vpETH, and merging them gives the pETH back. Not valued here."
+                figure={
+                  p.vpeth != null ? (
+                    <Figure
+                      raw={p.vpeth}
+                      symbol={VPETH.symbol}
+                      address={VPETH.address}
+                      info={pethHeadProv("vpethHeld", headBlock)}
+                    />
+                  ) : (
+                    headUnread
+                  )
+                }
+              />
+              <Place
+                id="svpeth"
+                label="svpETH in the wallet"
+                note="vpETH deposited in the svpETH vault, which supplies it to a Morpho Blue market. Shown with the vpETH it converts to. Not valued here."
+                after={<EventsLink events={events} match={(p) => p.kind === "svpeth"} />}
+                figure={
+                  p.svpeth ? (
+                    <span className="flex flex-col items-end gap-0.5">
+                      <Figure
+                        raw={p.svpeth.raw}
+                        symbol={SVPETH.symbol}
+                        address={SVPETH.address}
+                        info={pethHeadProv("svpethHeld", headBlock)}
+                      />
+                      {p.svpeth.vpeth != null && p.svpeth.raw > ZERO && (
+                        <Figure
+                          raw={p.svpeth.vpeth}
+                          symbol={VPETH.symbol}
+                          address={VPETH.address}
+                          info={pethHeadProv("svpethVpeth", headBlock)}
+                        />
+                      )}
+                    </span>
+                  ) : (
+                    headUnread
+                  )
+                }
+              />
+            </ul>
+          </div>
         </section>
       </ProvReceiptsScope>
     </SectionSidebar>

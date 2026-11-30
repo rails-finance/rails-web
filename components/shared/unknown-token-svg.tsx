@@ -23,8 +23,11 @@ export interface UnknownTokenSvgProps {
 
 export function UnknownTokenSvg({ size = 16, symbol, clickProps, clickClass, untitled }: UnknownTokenSvgProps) {
   // A principal token's symbol always begins "PT-", so its first letter says
-  // nothing; it draws "PT". Everything else draws its first character.
-  const initial = /^PT-/i.test(symbol ?? "") ? "PT" : (symbol ?? "?").slice(0, 1).toUpperCase();
+  // nothing; it draws "PT". A pool share named "<pair> LP" (Polaris's
+  // "pETH/WETH LP") draws "LP", where its first letter would be the pair's.
+  // Everything else draws its first character.
+  const s = symbol ?? "";
+  const initial = /^PT-/i.test(s) ? "PT" : /\sLP$/.test(s) ? "LP" : (symbol ?? "?").slice(0, 1).toUpperCase();
   const label = symbol ?? "Unknown token";
   return (
     <span

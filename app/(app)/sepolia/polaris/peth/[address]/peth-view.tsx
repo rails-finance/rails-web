@@ -410,6 +410,8 @@ export default function PethView({
     );
   }, [baseFill, older, mapCtx, data, shapeById]);
   const [selection, setSelection] = useState<MapSelection>(null);
+  // Each "Show on the map" turned on, which opens a collapsed map.
+  const [mapAsks, setMapAsks] = useState(0);
   // The arrows the timeline is filtered to: one from the map, several from
   // the explanation's "more steps" line.
   const [filterEdges, setFilterEdges] = useState<string[]>([]);
@@ -653,6 +655,7 @@ export default function PethView({
               onEdges={(ids) => applyFilter(mapEdgesIn(ids, fill))}
               rowLabel={rowLabel}
               handAddedPlaces={handAddedPlaces}
+              openAsks={mapAsks}
             />
           )}
         </>
@@ -729,7 +732,10 @@ export default function PethView({
                 value={{
                   kind: pethKindLabel(r.kind),
                   checked: chosen,
-                  toggle: () => setSelection(chosen ? null : { type: "row", id: event.id }),
+                  toggle: () => {
+                    setSelection(chosen ? null : { type: "row", id: event.id });
+                    if (!chosen) setMapAsks((n) => n + 1);
+                  },
                 }}
               >
                 <div
