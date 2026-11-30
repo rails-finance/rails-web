@@ -29,9 +29,17 @@
 //
 // THE CURVE'S LINE (ui-jobs 927). The bonding curve's box, under the zap
 // router's where the zaps traded through it (lib/shared/protocol-map/star.ts,
-// `MapNode.via`), carries one via line: it mints and burns pETH, and its
-// fee to the fee router, the curve → fee router edge's amount with that
-// edge's receipt. The fee router has no box.
+// `MapNode.via`), carries one via line: what it does, and its fee to the fee
+// router, the curve → fee router edge's amount with that edge's receipt. The
+// fee router has no box. The zap↔curve line has a head at each end (the
+// layout's `twoWay`): a zap buy pays WETH into the curve's reserve and takes
+// pETH back, a sale the reverse. The via line says so ("takes the zap's WETH
+// into its reserve and mints pETH back"), adding "or burns it and pays out of
+// its reserve" where the zaps also sold through it. Above it, "from the zap
+// router" and "to the zap router" state the zap router's trades each way
+// (`ZapCurveSums`, from the server's `zap_curve` legs or the rows'
+// `zap_curve_*` fields), each figure's receipt naming its event field; an
+// answer without them, or a read of the newest rows only, states none.
 //
 // THE SHAPE GATE (ui-jobs 881). On an answer of shape 2 (`shape: 2`), the ETH
 // and the zap router's arrows read each zap's ETH leg (`effect: "eth_leg"`);
@@ -339,8 +347,11 @@ export const pethLegLiquidated = (l: Pick<PethMapLeg, "liquidated">): boolean =>
  *  each zap ETH leg at the zap with its `counts_eth` (where the server marks
  *  none, true on a row trading pETH or fpETH) and its `zap_token`; the row's
  *  ETH in and ETH out beyond its counted legs at its ETH place (`eth_rest`);
- *  its curve fee at its first curve place, else its first zap. A leg of zero stays here and draws
- *  nothing (`legsToFlows`); the server's grouping drops it. */
+ *  its curve fee at its first curve place, else its first zap, and there the
+ *  zap router's curve trades each way (`zap_curve`, from the row's
+ *  `zap_curve_*` fields), which no arrow draws (`ZapCurveSums` sums them). A
+ *  leg of zero stays here and draws nothing (`legsToFlows`); the server's
+ *  grouping drops it. */
 export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs {
   const ethLike = (a: string) => NATIVE.includes(lc(a)) || lc(a) === lc(ctx.weth.address);
   const ethLegs = row.lines.filter((l) => l.effect === "eth_leg");
@@ -378,6 +389,14 @@ export function rowLegs(row: PethLedgerRow, ctx: PethMapContext): PethMapRowLegs
     }
     if (!feeDone && (g.kind === "curve" || (g.kind === "zap" && !groups.some((x) => x.kind === "curve")))) {
       legs.push({ kind: g.kind, dir: "out", token: "peth", measure: "curve_fee", raw: big(row.curve_fee_raw) });
+      const reserve = lc(ctx.weth.address);
+      for (const [dir, token, raw] of [
+        ["out", reserve, row.zap_curve_reserve_in_raw],
+        ["in", "peth", row.zap_curve_bc_token_out_raw],
+        ["out", "peth", row.zap_curve_bc_token_in_raw],
+        ["in", reserve, row.zap_curve_reserve_out_raw],
+      ] as const)
+        legs.push({ kind: g.kind, dir, token, measure: "zap_curve", raw: big(raw) });
       feeDone = true;
     }
   });
@@ -761,6 +780,97 @@ export function parseMoves(m: unknown): PethMoves | null {
   return m as PethMoves;
 }
 
+/** One of the zap router's curve trade figures (a `zap_curve` leg): its
+ *  token, its event field, and the words of its receipt. */
+const ZAP_CURVE = {
+  reserveIn: {
+    peth: false,
+    field: "BcTokensBought · reserveIn",
+    words: "the WETH the zap router paid into the curve’s reserve on this address’s zap buys",
+  },
+  bcTokenIn: {
+    peth: true,
+    field: "BcTokensSold · bcTokenIn",
+    words: "the pETH the zap router paid in on this address’s zap sales, burned but for the fee to the fee router",
+  },
+  bcTokenOut: {
+    peth: true,
+    field: "BcTokensBought · bcTokenOut",
+    words: "the pETH the curve minted to the zap router on this address’s zap buys",
+  },
+  reserveOut: {
+    peth: false,
+    field: "BcTokensSold · reserveOut",
+    words: "the WETH the curve paid out of its reserve to the zap router on this address’s zap sales",
+  },
+} as const;
+type ZapCurveFigure = keyof typeof ZAP_CURVE;
+
+/** The zap router's curve trades each way, summed over a fill's rows or move
+ *  groups: each figure's amount and the rows that carry it. `served`: a row
+ *  or a group carried the trades (rails-server fc22553e); an older answer
+ *  carries none, and the curve's box then states no figure. */
+class ZapCurveSums {
+  private m = new Map<ZapCurveFigure, { raw: bigint; rows: number }>();
+  served = false;
+  private figureOf(l: Pick<PethMapLeg, "dir" | "token">): ZapCurveFigure {
+    const peth = l.token === "peth";
+    return l.dir === "out" ? (peth ? "bcTokenIn" : "reserveIn") : peth ? "bcTokenOut" : "reserveOut";
+  }
+  private add(legs: readonly (Pick<PethMapLeg, "dir" | "token" | "measure"> & { raw: bigint })[], rows: number) {
+    for (const l of legs) {
+      if (l.measure !== "zap_curve" || l.raw <= ZERO) continue;
+      const k = this.figureOf(l);
+      const hit = this.m.get(k) ?? { raw: ZERO, rows: 0 };
+      this.m.set(k, { raw: hit.raw + l.raw, rows: hit.rows + rows });
+    }
+  }
+  addRow(row: PethLedgerRow, legs: readonly PethMapLeg[]) {
+    if (row.zap_curve_reserve_in_raw !== undefined) this.served = true;
+    this.add(legs, 1);
+  }
+  addGroup(g: PethMoveGroup) {
+    if (g.legs.some((l) => l.measure === "zap_curve")) this.served = true;
+    this.add(
+      g.legs.map((l) => ({ ...l, raw: big(l.raw) })),
+      g.rows,
+    );
+  }
+  get(k: ZapCurveFigure): { raw: bigint; rows: number } {
+    return this.m.get(k) ?? { raw: ZERO, rows: 0 };
+  }
+  /** The curve box's two lines: "from the zap router" (WETH into the
+   *  reserve, pETH paid in on a sale) and "to the zap router" (pETH minted,
+   *  WETH paid out on a sale), each figure with its event field's receipt.
+   *  A line with no figure is none. */
+  lines(ctx: PethMapContext, block: string | null, ledger: boolean): MapLine[] {
+    const side = (words: string, ks: ZapCurveFigure[]): MapLine | null => {
+      const amounts = ks
+        .filter((k) => this.get(k).raw > ZERO)
+        .map((k) => {
+          const f = ZAP_CURVE[k];
+          const { raw, rows } = this.get(k);
+          const all = ledger && rows > 1 ? `all ${plural(rows, "transaction")}` : plural(rows, "transaction");
+          const receipt: MapReceipt = {
+            summary: `Bonding curve, ${words} — ${f.words}, summed over ${all}.`,
+            kind: "chain-derived",
+            pclass: "indexed",
+            via: `${VIA} · ${f.field}`,
+            formula: `Σ ${f.field.replace(" · ", ".")} over these transactions`,
+            rows,
+            ...(block ? { source: { block } } : {}),
+          };
+          return { ...amount(f.peth ? ctx.peth : ctx.weth, raw), receipt };
+        });
+      return amounts.length > 0 ? { label: "note", flow: true, text: words, amounts } : null;
+    };
+    return [
+      side("from the zap router", ["reserveIn", "bcTokenIn"]),
+      side("to the zap router", ["bcTokenOut", "reserveOut"]),
+    ].filter((l): l is MapLine => l != null);
+  }
+}
+
 export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): MapFill {
   const ok = (d.status == null || d.status === "ok") && d.ledger?.complete !== false;
   const served = pethPlacesServed(d);
@@ -774,6 +884,8 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   // ledger's amounts and counts.
   const moves = known && d.shape === 2 ? parseMoves(d.moves) : null;
   const sums = new Map<string, { s: Sums; rows: number; outside?: true }>();
+  // The zap router's curve trades each way, from the moves or the rows read.
+  const zapCurve = new ZapCurveSums();
   const fillRows: MapFill["rows"] = [];
   // The rows at each box, once per row.
   const boxRows = new Map<string, number>();
@@ -783,6 +895,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       const flows = rowFlows(r, ctx, d.shape);
       fillRows.push(fillRowOf(r, flows));
       if (moves) continue;
+      if (d.shape === 2) zapCurve.addRow(r, rowLegs(r, ctx).legs);
       for (const f of flows) {
         const e = sums.get(f.edgeId) ?? { s: new Sums(), rows: 0 };
         if (f.token && f.raw != null) e.s.add(f.token, f.raw);
@@ -852,6 +965,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
         used.add(f.edgeId);
         sums.set(f.edgeId, e);
       }
+      zapCurve.addGroup(g);
       const boxes = new Set((g.transfer ? ["transfer"] : g.kinds).map((k) => PM_NODE_OF_PLACE[k]).filter(Boolean));
       for (const b of boxes) boxRows.set(b, (boxRows.get(b) ?? 0) + g.rows);
       const first = endOf(g.first, g);
@@ -1139,25 +1253,35 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   ]);
 
   // The bonding curve, used through the zap or direct: what it does and its
-  // fee to the fee router, one line in its box.
+  // fee to the fee router, one line in its box, and the zap router's trades
+  // with it each way (THE CURVE'S LINE).
   const feeEdge = edges[pmEdge(PM.curve, PM.fee)];
-  const curveUsed = [pmEdge(PM.zap, PM.curve), pmEdge(MAP_HOLDER, PM.curve), pmEdge(PM.curve, MAP_HOLDER)].some(
-    (id) => edges[id] != null,
-  );
+  const through = edges[pmEdge(PM.zap, PM.curve)] != null;
+  const curveUsed =
+    through || [pmEdge(MAP_HOLDER, PM.curve), pmEdge(PM.curve, MAP_HOLDER)].some((id) => edges[id] != null);
+  // Whether the zaps sold through the curve: the zap router's bcTokenIn where
+  // the server sends the trades and every row is summed; else any row read
+  // with it, or ETH the zap router paid this address.
+  const sold =
+    zapCurve.get("bcTokenIn").raw > ZERO || (!(whole && zapCurve.served) && edges[pmEdge(PM.zap, PM.eth)] != null);
+  const does = through
+    ? `takes the zap’s WETH into its reserve and mints pETH back${sold ? ", or burns it and pays out of its reserve" : ""}`
+    : "mints and burns pETH";
   put(PM.zap, []);
   put(PM.curve, [
+    ...(through && whole ? zapCurve.lines(ctx, moves ? moves.block : ledgerBlock, moves != null) : []),
     !curveUsed
       ? null
       : feeEdge && feeEdge.amounts.length > 0
         ? {
             label: "note",
             via: true,
-            text: "mints and burns pETH;",
+            text: `${does};`,
             amounts: feeEdge.amounts,
             receipt: feeEdge.receipt,
             after: "in fees went to the fee router",
           }
-        : { label: "note", via: true, text: "mints and burns pETH", amounts: [] },
+        : { label: "note", via: true, text: does, amounts: [] },
   ]);
   put(PM.outside, []);
   put(PM.splitter, [inLine(PM.splitter)]);

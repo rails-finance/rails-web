@@ -541,10 +541,10 @@ test("the explanation over moves and the newest row says what it says over every
   assert.match(text, /" through the zap router"," for ",\{"list":\["pETH","fpETH","vpETH"\]\},"\."/);
 });
 
-test("the server's code (6cfa42d4) groups the fixture rows as rowLegs and the test-local grouping do", () => {
-  // moves-server-6cfa42d4.json: groupMoves(pethMoveRow(…)) run over each
+test("the server's code (fc22553e) groups the fixture rows as rowLegs and the test-local grouping do", () => {
+  // moves-server-fc22553e.json: groupMoves(pethMoveRow(…)) run over each
   // shape-2 fixture's rows (its _note says how).
-  const server = fx("moves-server-6cfa42d4");
+  const server = fx("moves-server-fc22553e");
   for (const name of ["map-38d7", "map-c513"]) {
     const d = S2(name);
     assert.deepEqual(movesOf(d), server[name], name);
@@ -644,7 +644,7 @@ test("moves that are not well formed are not read: the fill sums the rows read",
   assert.equal(parseMoves(good), good);
   assert.equal(parseMoves({ ...good, block: null }) != null, true, "a null block passes");
   // The server's moves pass: their blocks and block numbers are strings.
-  for (const m of Object.values(fx("moves-server-6cfa42d4")).filter((x) => typeof x === "object"))
+  for (const m of Object.values(fx("moves-server-fc22553e")).filter((x) => typeof x === "object"))
     assert.notEqual(parseMoves(m), null);
   assert.notEqual(parseMoves(fx("moves-3acfdacb").moves), null);
   assert.equal(parseMoves(null), null);

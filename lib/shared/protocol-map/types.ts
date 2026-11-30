@@ -52,6 +52,10 @@ export interface MapEdge {
    *  from it, or null for none; unset, the place an edge from or to the
    *  address joins (star.ts `mapEdgeBox`). */
   box?: { node: string; toHolder: boolean } | null;
+  /** A route that runs both ways whenever it is used (the Polaris zap
+   *  router's trades through the bonding curve: WETH in, pETH back): its line
+   *  takes a head at each end. */
+  twoWay?: true;
 }
 
 export interface MapLayout {
@@ -83,6 +87,9 @@ export interface MapLine {
   amounts: MapAmount[];
   /** Words before the amounts (a note's sentence, an item's name). */
   text?: string;
+  /** A note drawn as a box's amounts one way: `text` the muted words over
+   *  the amounts, as "from this address" is. */
+  flow?: true;
   /** Words after the amounts, on a `via` or `sentence` line. */
   after?: string;
   /** A note read as one muted sentence, its amounts inline between `text`

@@ -24,8 +24,9 @@
 // Polaris bonding curve, which the address's zaps reach through the zap
 // router. Where an edge between it and its host is filled, its box sits
 // directly under the host's, in the host's column, joined to it by a short
-// line with a head toward each end an edge runs to; it takes a line to the
-// address only where the address traded with it directly.
+// line with a head toward each end an edge runs to, and at both ends where
+// the edge is `twoWay`; it takes a line to the address only where the
+// address traded with it directly.
 
 import {
   MAP_HOLDER,
@@ -204,8 +205,8 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
             through: {
               host: n.via,
               edges: hostEdges.map((e) => e.id),
-              toPlace: hostEdges.some((e) => e.to === n.id),
-              toHost: hostEdges.some((e) => e.to === n.via),
+              toPlace: hostEdges.some((e) => e.to === n.id || e.twoWay === true),
+              toHost: hostEdges.some((e) => e.to === n.via || e.twoWay === true),
             },
           }
         : {}),
