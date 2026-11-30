@@ -123,7 +123,7 @@ export function PolarisListing({
   // fallback, for the same line (ui-jobs 921).
   const goldBoard = markets?.markets.find((m) => m.market === "goldp")?.price;
   const xauUsd = goldBoard?.xauUsd ?? null;
-  const xauFallback = goldBoard?.xauFallback ?? null;
+  const xauFallback = goldBoard?.xauState === "fallback";
   const sizeSource = useMemo<PolarisSizeSource>(
     () => ({ usd, xau: { usd: xauUsd, fallback: xauFallback } }),
     [usd, xauUsd, xauFallback],

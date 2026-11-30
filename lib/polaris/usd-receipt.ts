@@ -10,6 +10,7 @@ import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { holderUsdReceipt } from "@/lib/shared/holder-usd-receipt";
 import { amountText, priceText, shownAmount, shownComposedPrice, shownPrice } from "@/lib/shared/shown-usd";
 import { POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
+import type { MedianiserState } from "./medianiser-state";
 import {
   POLARIS_TEST_DOLLAR,
   POLARIS_USDP_FACE,
@@ -59,8 +60,8 @@ export function polarisDebtUsd(o: {
   market: PolarisMarket;
   debt: number;
   xauUsd: number | null | undefined;
-  /** The head read's XAU/USD fallback flag (ui-jobs 921). */
-  xauFallback?: boolean | null;
+  /** The head read's XAU/USD medianiser state (ui-jobs 921). */
+  xauState?: MedianiserState | null;
   block: number | null | undefined;
   via: string;
 }): PolarisUsd | null {
@@ -76,7 +77,7 @@ export function polarisDebtUsd(o: {
         amount: o.debt,
         amountNote: `the CDP's ${stable} debt, getCDPEntireDebt(id)`,
         price: gold ? (o.xauUsd as number) : 1,
-        priceNote: gold ? polarisXauNote(o.block, o.xauFallback) : POLARIS_USDP_FACE,
+        priceNote: gold ? polarisXauNote(o.block, o.xauState) : POLARIS_USDP_FACE,
         ...(gold
           ? { priceContract: { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser } }
           : { face: true }),

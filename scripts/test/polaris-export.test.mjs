@@ -247,19 +247,20 @@ test("a live read with no move states the rate at the head", () => {
   assert.doesNotMatch(section, /live read was unavailable/);
 });
 
-test("the pETH price line names the gold price as the medianiser's fallback only while it is one (ui-jobs 921)", () => {
+test("the pETH price line names the gold price as the last accepted price only while it is one (ui-jobs 921)", () => {
   const rated = [touch(1, 100, { type: "open" })];
-  const line = (xauFallback) =>
+  const line = (xauState) =>
     exportOf(rated, {
       view: OPEN_VIEW,
-      chain: { ...CHAIN, price: { ...CHAIN.price, xauFallback } },
+      chain: { ...CHAIN, price: { ...CHAIN.price, xauState } },
       liveNotes: [],
     })
       .split("\n")
       .find((l) => l.startsWith("- **pETH price (protocol feed):**"));
   assert.match(
-    line(true),
-    /÷ XAU\/USD \$2,500(\.00)?, the medianiser's fallback price \(lastGoodPrice\), as none of its oracles is live$/,
+    line("fallback"),
+    /÷ XAU\/USD \$2,500(\.00)?, the medianiser's last accepted price, as none of its oracles is live$/,
   );
-  for (const state of [false, null, undefined]) assert.doesNotMatch(line(state), /fallback/);
+  for (const state of ["median", "first-of-one", "first-of-two", null, undefined])
+    assert.doesNotMatch(line(state), /accepted|fallback/);
 });

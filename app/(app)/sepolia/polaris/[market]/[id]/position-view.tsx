@@ -339,7 +339,7 @@ export default function PolarisPositionView({
         symbol: "ETH",
         price: chain.price.ethUsd,
         label: ETH_USD_LABEL,
-        info: liveMedianiserProv("eth", false, chain.blockNumber),
+        info: liveMedianiserProv("eth", false, chain.blockNumber, chain.price.ethState),
       });
     const stableUsd = market === "usdp" ? 1 : chain.price.xauUsd;
     if (stableUsd != null)
@@ -348,10 +348,10 @@ export default function PolarisPositionView({
         address: cfg.stable.address,
         price: stableUsd,
         // The gold price as the XAU/USD medianiser's fallback (ui-jobs 921).
-        ...(market === "goldp" && chain.price.xauFallback === true
+        ...(market === "goldp" && chain.price.xauState === "fallback"
           ? {
               label: `${stable}/USD: ${POLARIS_XAU_FALLBACK}`,
-              info: liveMedianiserProv("xau", false, chain.blockNumber, true),
+              info: liveMedianiserProv("xau", false, chain.blockNumber, "fallback"),
             }
           : {}),
       });

@@ -22,9 +22,9 @@
 //     two preview getters but names neither medianiser. So the medianisers are
 //     read at their catalog addresses directly.
 //   • medianiser.previewExternalPrice() — the VIEW twin of getExternalPrice();
-//     ETH/USD on one, XAU/USD on the other, 1e18. On XAU/USD also
-//     askOracle() and oracles(0..2) (probed 2026-11-30: all three isLive
-//     false, so it answers its fallback; lastGoodPrice has no getter).
+//     ETH/USD on one, XAU/USD on the other, 1e18. On each also askOracle()
+//     and oracles(0..2) (probed 2026-11-30: XAU/USD has no live slot, so it
+//     answers lastGoodPrice, which has no getter; ETH/USD has one).
 //   • bondingCurve.currentPrice() — pETH in ETH, 1e18.
 //   • stabilityPool.P() and getTotalStableTokenDeposits().
 //
@@ -42,7 +42,12 @@ import {
   type PolarisMarket,
 } from "@/lib/polaris/asset-catalog";
 import type { PolarisChainResponse, PolarisPriceLegs } from "@/lib/api/fetch-polaris-position";
-import { decodeXauFallback } from "@/lib/polaris/xau-fallback";
+import {
+  MEDIANISER_STATE_CALLS,
+  boardStateOffsets,
+  decodeMedianiserState,
+  positionStateOffsets,
+} from "@/lib/polaris/medianiser-state";
 
 export const CDP_MANAGER_ABI = parseAbi([
   "function getCDP(uint256 _id) view returns ((uint256 coll, uint256 debt, uint256 gasCompDeposit, uint256 snapshotTimeWeightedRateSum, uint256 snapshotStableRewardSum, uint256 snapshotBcTokenRewardSum, int256 snapshotMintRedeemDebtSum, uint128 snapshotMintRedeemCollProd, uint64 snapshotRate, uint48 lastTouchTime, uint48 snapshotLastRateUpdateTime, bool isOpen))",
@@ -153,6 +158,7 @@ function priceLegs(
   curveRes: Res,
   ethRes: Res,
   xauRes: Res | undefined,
+  ethState: Res[],
   xauState: Res[] | null,
 ): PolarisPriceLegs {
   const pethInDebt = ok<bigint>(pf[0]);
@@ -169,7 +175,8 @@ function priceLegs(
     ethUsd: n18(ethUsd),
     ethUsdRaw: raw(ethUsd),
     xauUsd: xauUsd != null ? n18(xauUsd) : null,
-    xauFallback: market === "goldp" && xauState ? decodeXauFallback(xauState[0], xauState.slice(1)) : null,
+    ethState: decodeMedianiserState(ethState),
+    xauState: market === "goldp" && xauState ? decodeMedianiserState(xauState) : null,
     pethUsd: n18(curve) * n18(ethUsd),
   };
 }
@@ -185,20 +192,20 @@ const priceCalls = (market: PolarisMarket) => {
   ] as const;
 };
 
-/** Whether the XAU/USD medianiser answers its fallback (ui-jobs 921):
- *  askOracle() and the three slots' isLive, appended to the multicall that
- *  reads its price. lib/polaris/xau-fallback.ts decodes them. */
-const xauStateCalls = () =>
+/** How many of a medianiser's oracles are live (ui-jobs 921): askOracle()
+ *  and the three slots' isLive, appended to the multicall that reads its
+ *  price. lib/polaris/medianiser-state.ts decodes them. */
+const stateCalls = (medianiser: string) =>
   [
-    { address: getAddress(POLARIS_CORE.xauUsdMedianiser), abi: MEDIANISER_ABI, functionName: "askOracle" },
+    { address: getAddress(medianiser), abi: MEDIANISER_ABI, functionName: "askOracle" },
     ...[0, 1, 2].map((i) => ({
-      address: getAddress(POLARIS_CORE.xauUsdMedianiser),
+      address: getAddress(medianiser),
       abi: MEDIANISER_ABI,
       functionName: "oracles" as const,
       args: [BigInt(i)] as const,
     })),
   ] as const;
-const XAU_STATE_CALLS = 4;
+const slice4 = (res: Res[], at: number): Res[] => res.slice(at, at + MEDIANISER_STATE_CALLS);
 
 /** The cdpManager getters read for one CDP, in call order. */
 const CDP_FNS = [
@@ -257,7 +264,8 @@ export async function loadPolarisPositionFromChain(
         ...MARKET_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName })),
         { address: getAddress(cfg.cdpNft), abi: CDP_NFT_ABI, functionName: "ownerOf", args: [id] },
         ...priceCalls(market),
-        ...(market === "goldp" ? xauStateCalls() : []),
+        ...stateCalls(POLARIS_CORE.ethUsdMedianiser),
+        ...(market === "goldp" ? stateCalls(POLARIS_CORE.xauUsdMedianiser) : []),
       ] as const,
     })) as Res[];
 
@@ -282,8 +290,16 @@ export async function loadPolarisPositionFromChain(
     const defensiveMcr = ok<bigint>(res[m + 6]);
     const owner = ok<string>(res[m + 7]);
     const p = m + 8;
-    const xauState = market === "goldp" ? res.slice(p + 5, p + 5 + XAU_STATE_CALLS) : null;
-    const price = priceLegs(market, [res[p], res[p + 1]], res[p + 2], res[p + 3], res[p + 4], xauState);
+    const at = positionStateOffsets(p, priceCalls(market).length, market === "goldp");
+    const price = priceLegs(
+      market,
+      [res[p], res[p + 1]],
+      res[p + 2],
+      res[p + 3],
+      res[p + 4],
+      slice4(res, at.eth),
+      at.xau != null ? slice4(res, at.xau) : null,
+    );
 
     return {
       market,
@@ -415,16 +431,19 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
         ...priceCalls(market),
       ] as const;
     });
-    // The XAU/USD medianiser's state is one read for both markets, after them.
-    const contracts = [...perMarket, ...xauStateCalls()];
-    const per = BOARD_FNS.length + 2 + 5;
-    const xauAt = POLARIS_MARKETS.length * per;
+    // Each medianiser's state is one read for both markets, after them.
+    const contracts = [
+      ...perMarket,
+      ...stateCalls(POLARIS_CORE.ethUsdMedianiser),
+      ...stateCalls(POLARIS_CORE.xauUsdMedianiser),
+    ];
+    const layout = boardStateOffsets(POLARIS_MARKETS.map((m) => BOARD_FNS.length + 2 + priceCalls(m).length));
     const [blockNumber, res] = await Promise.all([
       client.getBlockNumber().then(Number),
       client.multicall({ allowFailure: true, contracts }) as Promise<Res[]>,
     ]);
     const markets = POLARIS_MARKETS.map((market, i) => {
-      const at = (j: number) => res[i * per + j];
+      const at = (j: number) => res[layout.starts[i] + j];
       const b = BOARD_FNS.length;
       const totalColl = ok<bigint>(at(b - 2));
       const totalDebt = ok<bigint>(at(b - 1));
@@ -453,7 +472,8 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
           at(p + 2),
           at(p + 3),
           at(p + 4),
-          res.slice(xauAt, xauAt + XAU_STATE_CALLS),
+          slice4(res, layout.eth),
+          slice4(res, layout.xau),
         ),
       };
     });

@@ -64,7 +64,7 @@ import {
   type PolarisSinceLastTouch,
 } from "@/lib/polaris/since-last-touch";
 import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
-import { POLARIS_XAU_NO_LIVE } from "@/lib/polaris/price-notes";
+import { POLARIS_XAU_FALLBACK, POLARIS_XAU_NO_LIVE } from "@/lib/polaris/price-notes";
 import { AmountText } from "@/components/shared/amount-text";
 import { BlockRef } from "@/components/shared/block-ref";
 import { formatCompact } from "@/lib/shared/format-compact";
@@ -99,10 +99,11 @@ function feedLegInputs(w: PolarisSinceLastTouch, market: "usdp" | "goldp") {
       value: `${formatCompact(a as number)} → ${formatCompact(b as number)}`,
       kind: "chain-derived" as const,
       pclass: "oracle" as const,
-      note:
-        label === XAU_LEG && w.to.xauFallback === true
-          ? `a leg of previewPrice(); at the head block it is the medianiser's fallback price (lastGoodPrice), as ${POLARIS_XAU_NO_LIVE}`
-          : "a leg of previewPrice(); the feed's move is not apportioned between the legs",
+      note: `a leg of previewPrice(); the feed's move is not apportioned between the legs${
+        label === XAU_LEG && w.to.xauState === "fallback"
+          ? `; at the head block it is ${POLARIS_XAU_FALLBACK}, as ${POLARIS_XAU_NO_LIVE}`
+          : ""
+      }`,
     }));
 }
 

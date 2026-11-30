@@ -203,7 +203,7 @@ function MarketCard({
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             <Stat label={`pETH in ${stable}`}>
               <Prov
-                info={livePethInDebtProv(market, true, block, chain.price.xauFallback)}
+                info={livePethInDebtProv(market, true, block, chain.price.xauState)}
                 value={formatExact(chain.price.pethInDebt)}
               >
                 <AmountText value={chain.price.pethInDebt} /> {unit}
@@ -215,14 +215,17 @@ function MarketCard({
               </Prov>
             </Stat>
             <Stat label={market === "usdp" ? "ETH/USD" : "ETH/USD · XAU/USD"}>
-              <Prov info={liveMedianiserProv("eth", true, block)} value={formatExact(chain.price.ethUsd)}>
+              <Prov
+                info={liveMedianiserProv("eth", true, block, chain.price.ethState)}
+                value={formatExact(chain.price.ethUsd)}
+              >
                 {formatUsdValue(chain.price.ethUsd)}
               </Prov>
               {chain.price.xauUsd != null && (
                 <>
                   <span className="mx-1 text-rb-400">·</span>
                   <Prov
-                    info={liveMedianiserProv("xau", true, block, chain.price.xauFallback)}
+                    info={liveMedianiserProv("xau", true, block, chain.price.xauState)}
                     value={formatExact(chain.price.xauUsd)}
                   >
                     {formatUsdValue(chain.price.xauUsd)}
@@ -346,7 +349,7 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
   // Focus (ui-jobs 557): the markets whose stablecoin or collateral is in focus.
   const scoped = useScopedRows([...POLARIS_MARKETS], polarisMarketKeys, () => POLARIS_CHAIN_ID);
   // The gold price is the XAU/USD medianiser's fallback (ui-jobs 921).
-  const xauFallback = chain.markets.find((m) => m.market === "goldp")?.price.xauFallback === true;
+  const xauFallback = chain.markets.find((m) => m.market === "goldp")?.price.xauState === "fallback";
   if (chain.chainStale && book.bookStale) {
     return (
       <div className="py-12 text-center text-rb-500">
@@ -378,7 +381,7 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
           Both markets mint against the same collateral, pETH, which ETH buys from the protocol&rsquo;s bonding curve at
           a price that rises as ETH enters it. They differ in the unit they price it in: USDp values it through the
           ETH/USD medianiser, GOLDp through ETH/USD and XAU/USD, so a GOLDp debt is a claim on ounces of gold. A
-          medianiser takes the median of its live oracles when all three answer, the first answer when fewer do, and the
+          medianiser takes the median of its three oracles when all answer, the first answer when one or two do, and the
           last price it accepted when none does.
           {xauFallback && (
             <span data-polaris-xau-fallback="">

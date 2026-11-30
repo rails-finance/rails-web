@@ -291,7 +291,7 @@ export function polarisHolderStrip(
           amountNote,
           price,
           priceNote:
-            boardFor(m)?.price.xauFallback === true
+            boardFor(m)?.price.xauState === "fallback"
               ? `GOLDp / USD: a troy ounce of gold at ${POLARIS_XAU_FALLBACK}, as ${POLARIS_XAU_NO_LIVE}`
               : "GOLDp / USD: a troy ounce of gold at the XAU/USD medianiser's previewExternalPrice()",
           priceContract: { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },

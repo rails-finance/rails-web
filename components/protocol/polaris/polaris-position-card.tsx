@@ -31,6 +31,7 @@
 // the detail page).
 
 import { polarisDebtUsd, polarisEquity, polarisPethUsd } from "@/lib/polaris/usd-receipt";
+import type { MedianiserState } from "@/lib/polaris/medianiser-state";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { positionName, shortPositionId } from "@/lib/shared/position-name";
@@ -872,7 +873,7 @@ function usdOf(
   market: PolarisMarket,
   coll: number,
   debt: number,
-  price: { curve: number; ethUsd: number; xauUsd: number | null; xauFallback?: boolean | null } | null,
+  price: { curve: number; ethUsd: number; xauUsd: number | null; xauState?: MedianiserState | null } | null,
   block: number | null,
   via: string,
 ): Pick<PolarisPositionView, "collUsd" | "collUsdProv" | "debtUsd" | "debtUsdProv"> {
@@ -887,9 +888,7 @@ function usdOf(
         via,
       })
     : null;
-  const d = price
-    ? polarisDebtUsd({ market, debt, xauUsd: price.xauUsd, xauFallback: price.xauFallback, block, via })
-    : null;
+  const d = price ? polarisDebtUsd({ market, debt, xauUsd: price.xauUsd, xauState: price.xauState, block, via }) : null;
   return {
     collUsd: c?.usd ?? null,
     collUsdProv: c?.prov ?? null,
