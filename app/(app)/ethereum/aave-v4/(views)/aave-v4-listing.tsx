@@ -36,6 +36,7 @@ import {
   AAVE_V4_ITEMS_PER_PAGE,
   type AaveV4ListFilters,
 } from "@/lib/aave-v4/list-filter-dimensions";
+import { resolvedEnsAddress } from "@/lib/shared/ens-owner-search";
 import { parseAaveV4Search } from "@/lib/aave-v4/search";
 
 export interface AaveV4ListingProps {
@@ -91,16 +92,9 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
       }
       if (ownerEns) {
         (async () => {
-          try {
-            const res = await fetch(`/api/ens/resolve?name=${encodeURIComponent(ownerEns)}`);
-            if (!res.ok) return;
-            const { address } = (await res.json()) as { address: string | null };
-            if (!address) return;
-            const lower = address.toLowerCase();
-            setWallets([lower], { [lower]: ownerEns });
-          } catch {
-            /* best-effort — the listing still loads via the proxy */
-          }
+          // The listing's own fetch resolves the name; this reads its answer.
+          const address = await resolvedEnsAddress(ownerEns);
+          if (address) setWallets([address], { [address]: ownerEns });
         })();
       }
     },

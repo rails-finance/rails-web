@@ -101,7 +101,21 @@ function stubFetch() {
       const body = a === "FAIL" ? { address: null, failed: true } : { address: a };
       return new Response(JSON.stringify(body), { status: 200 });
     }
-    const body = { rows: [], total: 0, data: [], pagination: { total: 0, limit: 20, offset: 0, passedOn: 0 } };
+    // The index holds one position for OTHER, whose stored reverse name is
+    // stale.eth. It comes back for a name sent as ownerEns (the server-side
+    // match on stored names), for any .eth param, and for any wallet that is not
+    // the one the name resolves to; a request for RUNE alone finds nothing.
+    const sentName = [...u.searchParams].some(([k, v]) => k === "ownerEns" || v.endsWith(".eth"));
+    const asksRune = [u.searchParams.get("ownerAddress"), u.searchParams.get("wallet")].includes(RUNE);
+    const stale = sentName || !asksRune;
+    const row = { wallet: OTHER, owner: OTHER, ownerAddress: OTHER };
+    const rows = stale ? [row] : [];
+    const body = {
+      rows,
+      total: rows.length,
+      data: rows,
+      pagination: { total: rows.length, limit: 20, offset: 0, passedOn: 0 },
+    };
     return new Response(JSON.stringify(body), { status: 200 });
   };
   return {
@@ -117,6 +131,8 @@ function carriesNoName(u) {
   for (const [, v] of u.searchParams) assert.ok(!v.endsWith(".eth"), `${u.pathname} carries ${v}`);
 }
 
+const f = (L, q) => ({ ...m[L.defaults], q });
+
 const LISTINGS = [
   ["Liquity V2", "/api/troves", "ownerAddress", "fetchLiquityV2Page", "countLiquityV2", "LIQUITY_V2_LIST_DEFAULTS"],
   ["Aave V4", "/api/aave-v4/spoke-positions", "wallet", "fetchAaveV4Page", "countAaveV4", "AAVE_V4_LIST_DEFAULTS"],
@@ -131,12 +147,12 @@ const LISTINGS = [
 ].map(([name, path, param, page, count, defaults]) => ({ name, path, param, page, count, defaults }));
 
 for (const L of LISTINGS) {
-  const f = (q) => ({ ...m[L.defaults], q });
+  const F = (q) => f(L, q);
 
   test(`906 ${L.name}: rune.eth resolves, and the page asks for its owner`, async () => {
     const s = stubFetch();
     try {
-      await m[L.page](f("rune.eth"), 1);
+      await m[L.page](F("rune.eth"), 1);
       assert.equal(s.asked[0].pathname, "/api/ens/resolve");
       assert.equal(s.asked[0].searchParams.get("name"), "rune.eth");
       const [ask] = s.listing();
@@ -151,7 +167,7 @@ for (const L of LISTINGS) {
   test(`906 ${L.name}: the draft count asks for the owner, one row`, async () => {
     const s = stubFetch();
     try {
-      await m[L.count](f("rune.eth"));
+      await m[L.count](F("rune.eth"));
       const [ask] = s.listing();
       assert.equal(ask.searchParams.get(L.param), RUNE);
       assert.equal(ask.searchParams.get("limit"), "1");
@@ -164,12 +180,16 @@ for (const L of LISTINGS) {
   test(`906 ${L.name}: a name whose reverse record is stale follows the forward resolve`, async () => {
     const s = stubFetch();
     try {
-      await m[L.page](f("stale.eth"), 1);
-      await m[L.count](f("stale.eth"));
+      const page = await m[L.page](F("stale.eth"), 1);
+      const count = await m[L.count](F("stale.eth"));
+      // The stale position (OTHER) is what a name sent to the index would find.
+      assert.deepEqual(page.data, []);
+      assert.equal(page.total, 0);
+      assert.equal(count, 0);
       assert.equal(s.listing().length, 2);
       for (const ask of s.listing()) {
         assert.equal(ask.searchParams.get(L.param), RUNE);
-        assert.notEqual(ask.searchParams.get(L.param), OTHER);
+        assert.ok(!ask.search.toLowerCase().includes(OTHER.slice(2)), `${ask.search} reaches OTHER`);
         carriesNoName(ask);
       }
     } finally {
@@ -180,8 +200,8 @@ for (const L of LISTINGS) {
   test(`906 ${L.name}: a name with no address answers no rows without asking the index`, async () => {
     const s = stubFetch();
     try {
-      assert.deepEqual(await m[L.page](f("nobody.eth"), 1), { data: [], total: 0 });
-      assert.equal(await m[L.count](f("nobody.eth")), 0);
+      assert.deepEqual(await m[L.page](F("nobody.eth"), 1), { data: [], total: 0 });
+      assert.equal(await m[L.count](F("nobody.eth")), 0);
       assert.equal(s.listing().length, 0);
       assert.equal(m.ensSearchMissNote("nobody.eth", { address: null }), "nobody.eth resolves to no address.");
     } finally {
@@ -192,8 +212,8 @@ for (const L of LISTINGS) {
   test(`906 ${L.name}: a lookup that did not answer rejects, and the index is not asked`, async () => {
     const s = stubFetch();
     try {
-      await assert.rejects(m[L.page](f("flaky.eth"), 1), m.EnsLookupFailed);
-      await assert.rejects(m[L.count](f("flaky.eth")), m.EnsLookupFailed);
+      await assert.rejects(m[L.page](F("flaky.eth"), 1), m.EnsLookupFailed);
+      await assert.rejects(m[L.count](F("flaky.eth")), m.EnsLookupFailed);
       assert.equal(m.ensLookupFailedName(new m.EnsLookupFailed("flaky.eth")), "flaky.eth");
       assert.equal(s.listing().length, 0);
     } finally {
@@ -204,7 +224,7 @@ for (const L of LISTINGS) {
   test(`906 ${L.name}: an address searches as before, with no lookup`, async () => {
     const s = stubFetch();
     try {
-      await m[L.page](f(OTHER), 1);
+      await m[L.page](F(OTHER), 1);
       assert.equal(s.asked.length, 1);
       assert.equal(s.asked[0].pathname, L.path);
       assert.equal(s.asked[0].searchParams.get(L.param), OTHER);
@@ -268,6 +288,39 @@ test("906 Aave V4: a .eth search still names a holder for the resting view", () 
   assert.equal(m.aaveV4NamesIdentity(RUNE), true);
   assert.equal(m.aaveV4NamesIdentity("weth"), false);
 });
+
+// A browser answers a name once: the listing's fetch resolves it, and the wallet
+// pill (aave-v4-listing.tsx onFilters) reads that answer through
+// resolvedEnsAddress instead of asking again. The memo is browser-only, so
+// window is stood in for the run.
+for (const L of LISTINGS) {
+  test(`906 ${L.name}: one ENS search makes one resolve call, whichever reads first`, async () => {
+    // The memo outlives a test, so each listing asks about its own names.
+    const a = `once-a-${L.param.toLowerCase()}-${L.path.length}.eth`;
+    const b = a.replace("once-a", "once-b");
+    NAMES[a] = NAMES[b] = NAMES["rune.eth"];
+    const s = stubFetch();
+    globalThis.window = {};
+    try {
+      // Pill read while the fetch's lookup is on the wire.
+      const fetching = m[L.page](f(L, a), 1);
+      assert.equal(await m.resolvedEnsAddress(a), RUNE);
+      await fetching;
+      // Pill read after the answer is kept, and a count after that.
+      await m[L.page](f(L, b), 1);
+      assert.equal(await m.resolvedEnsAddress(b), RUNE);
+      await m[L.count](f(L, b));
+      const resolves = s.asked.filter((u) => u.pathname === "/api/ens/resolve");
+      assert.deepEqual(
+        resolves.map((u) => u.searchParams.get("name")),
+        [a, b],
+      );
+    } finally {
+      delete globalThis.window;
+      s.restore();
+    }
+  });
+}
 
 for (const L of LISTINGS) {
   test(`906 ${L.name}: a bare .eth names no holder, so it lists nothing and asks nothing`, async () => {

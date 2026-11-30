@@ -1,8 +1,7 @@
 // The Liquity V2 Trove listing's page fetch, shared by the browser and the SSR first
 // paint so both ask the same question (ui-jobs 906). An ENS name in the search
 // resolves forward first and goes out as the `ownerAddress` param, so the index
-// matches the address the name resolves to and never its stored reverse names
-// (`ownerEns`); any other query maps onto the fetch params as before
+// matches the address the name resolves to; any other query maps onto the fetch params as before
 // (lib/shared/ens-owner-search.ts `ownerSearchFetch`). A bare ".eth" names no
 // holder, so it answers an empty page without asking the index, as on Polaris.
 
