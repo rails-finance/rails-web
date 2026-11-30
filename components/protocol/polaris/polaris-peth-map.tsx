@@ -3,8 +3,9 @@
 // The Polaris map on a pETH account page (ui-jobs 873): the shared protocol
 // map (components/shared/protocol-map/) on the Polaris layout, filled with
 // this address's activity, in the places panel's frame, and its explanation
-// drawer (lib/polaris/peth-map-explanation.ts). The page holds the selection,
-// which it shares with the timeline below.
+// drawer (lib/polaris/peth-map-explanation.ts). The address's box is its face
+// (ui-jobs 927). The page holds the selection, which it shares with the
+// timeline below.
 
 import { useMemo } from "react";
 import { usePathname } from "next/navigation";
@@ -21,8 +22,10 @@ import { polarisModal, type PolarisL5Key } from "@/lib/polaris/event-templates";
 import { pethMapExplanation } from "@/lib/polaris/peth-map-explanation";
 import { pethMapExplainContext } from "@/lib/polaris/peth-map-context";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { Facehash } from "@/components/shared/facehash";
+import { polarisPethAccountHref } from "@/lib/polaris/routes";
 import { CARD_PAD_X, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import { POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
+import { pethMapHolderName, POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import type { MapFill, MapSelection } from "@/lib/shared/protocol-map/types";
 
 const MAP_TITLE = "Polaris map";
@@ -58,7 +61,8 @@ export function PolarisPethMap({
   const { rows, total } = fill.counted;
   const registry = useReceiptRegistry();
   // The drawer's words (O8·polaris), from the fill alone.
-  const explanation = useMemo(() => pethMapExplanation(fill, pethMapExplainContext(address)), [fill, address]);
+  const explainCtx = useMemo(() => pethMapExplainContext(address), [address]);
+  const explanation = useMemo(() => pethMapExplanation(fill, explainCtx), [fill, explainCtx]);
   // Without arrows, the intro speaks of the boxes alone.
   const boxesOnly = fill.edgesUnknown === true || ledgerGap != null;
   // Collapsed by its heading as the Lifetime flows panel is (F1), under the
@@ -99,11 +103,11 @@ export function PolarisPethMap({
         </div>
         <div id="peth-map-body" {...(collapseKey ? { "data-flows-body": "" } : {})}>
           <p className="mt-1 text-sm leading-relaxed text-rb-500">
-            The map below draws Polaris with this address&rsquo;s activity on it: sources above this address, the
-            mechanisms it used below.{" "}
+            The map below draws each place this address dealt with directly: those it received from on the left, those
+            it sent to on the right.{" "}
             {boxesOnly
               ? "Each box gives what sits there now, in its token."
-              : "Each arrow sums what moved along it. Each box gives what went in and what sits there now, each in its token. Click an arrow, a timeline row or a box on an arrow to trace it."}
+              : "Each box gives what went each way and what sits there now, each in its token. Click a box or a timeline row to trace it."}
           </p>
           {ledgerGap != null && (
             <p className="mt-1 text-sm leading-relaxed text-rb-500">
@@ -162,7 +166,20 @@ export function PolarisPethMap({
               selection={selection}
               onSelect={onSelect}
               onFilter={onFilter}
-              holderNote={<span className="font-mono">{`${address.slice(0, 6)}…${address.slice(-4)}`}</span>}
+              holder={{
+                face: <Facehash address={address} size={44} />,
+                faceSmall: <Facehash address={address} size={22} />,
+                name: pethMapHolderName(address),
+                timelineHref: `${polarisPethAccountHref(address)}#peth-timeline`,
+                onAll: onEdges
+                  ? () => {
+                      onEdges([]);
+                      document.getElementById("peth-timeline")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }
+                  : undefined,
+              }}
+              onFilterEdges={onEdges}
+              edgesHref={explainCtx.edgesHref}
               rowLabel={rowLabel}
               explanation={explanation}
               learnMore={(key) => <LearnMore inline content={polarisModal(key as PolarisL5Key)} />}

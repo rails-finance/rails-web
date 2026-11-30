@@ -5,9 +5,9 @@
 //
 // Ids are namespaced by protocol ("polaris:cdp"); the address's box is the one
 // shared node, `holder`. An edge may join nodes of two protocols, so an edge
-// names its `protocol`. The layout lists every possible edge. The map draws
-// only the used nodes and filled edges, or with `?routes=all` every one, an
-// edge with no fill and a node the address did not use (`usedNodes`) dashed.
+// names its `protocol`. The layout lists every possible edge. The map draws a
+// box for each place the address used (star.ts, ui-jobs 927), or with
+// `?routes=all` every place an edge can count at, one it did not use dashed.
 //
 // "in" and "now" are valuations side by side. The fill has no field for a
 // gain. Pure, and imports only types: scripts/test loads it directly.
@@ -21,16 +21,15 @@ export type MapBand = "source" | "holder" | "mechanism";
 
 export interface MapNode {
   id: string;
-  /** Above the address, the address, below it. */
+  /** A source the address draws from, the address, or a mechanism it uses:
+   *  the side an unused place takes (star.ts). */
   band: MapBand;
-  /** 1-based grid column, its span and its grid row. */
-  col: number;
-  span: number;
-  row: number;
   /** The protocol's documented term. */
   title: string;
-  /** One line of what it does. */
+  /** One line of what it does: the box title's tooltip. */
   blurb: string;
+  /** The words over the box's "now" line ("held now"); "now" where unset. */
+  nowLabel?: string;
   /** Where the protocol's docs explain it. */
   learnMore?: string;
 }
@@ -40,16 +39,16 @@ export interface MapEdge {
   protocol: string;
   from: string;
   to: string;
-  /** Separates a two-way pair (into the zap router, back from it). */
-  lane?: -1 | 0 | 1;
   /** Which row place kinds sum into this edge. */
   places: string[];
+  /** The box whose amounts this edge counts in, toward the address or away
+   *  from it, or null for none; unset, the place an edge from or to the
+   *  address joins (star.ts `mapEdgeBox`). */
+  box?: { node: string; toHolder: boolean } | null;
 }
 
 export interface MapLayout {
   id: string;
-  /** The grid's width in columns. */
-  columns: number;
   nodes: MapNode[];
   edges: MapEdge[];
 }
@@ -74,6 +73,11 @@ export interface MapLine {
   amounts: MapAmount[];
   /** Words before the amounts (a note's sentence, an item's name). */
   text?: string;
+  /** Words after the amounts, on a `via` line. */
+  after?: string;
+  /** How the box's place reached others for the address: one muted
+   *  sentence, its amounts inline, drawn last. */
+  via?: true;
   /** The amounts' receipt. */
   receipt?: MapReceipt;
   /** One place in the box's list (a CDP, a loan), by the key a row's
@@ -209,114 +213,8 @@ export function mapSelectableNodes(layout: MapLayout, fill: MapFill): Set<string
 }
 
 // ── Used routes only (ui-jobs 882) ─────────────────────────────────────────
-// By default the map draws only the nodes this address used (`usedNodes`)
-// and its filled edges, its empty columns dropped; `?routes=all` draws the whole
-// layout, the unused parts muted.
-
-/** Where a node sits on the drawn grid: 1-based column, span and row. */
-export interface MapCell {
-  col: number;
-  span: number;
-  row: number;
-}
-
-/** The grid the map draws: its width in columns, its rows, each drawn node's
- *  cell, and the layout's columns that one grid column stands for. */
-export interface MapGrid {
-  columns: number;
-  rows: number;
-  cells: Record<string, MapCell>;
-  /** The layout's columns per grid column, for the frame's least width. */
-  scale: number;
-}
-
-/** The whole layout, as it is written. */
-export function mapFullGrid(layout: MapLayout): MapGrid {
-  const cells: Record<string, MapCell> = {};
-  for (const n of layout.nodes) cells[n.id] = { col: n.col, span: n.span, row: n.row };
-  return { columns: layout.columns, rows: Math.max(...layout.nodes.map((n) => n.row)), cells, scale: 1 };
-}
-
-/** The layout with only the `shown` nodes, compacted by columns. Each shown
- *  node keeps its layout column and span; a row with no shown node is
- *  dropped, and so is every layout column that no shown node covers in any
- *  row, so the nodes left stay aligned between rows. Two neighbours in a row
- *  that `joined` names (an arrow between them) keep one layout column
- *  between them where the layout has one, room for the arrow's receipt.
- *  Where the layout centres the holder, empty columns added at the shorter
- *  edge keep it centred. With every node shown, the full grid. */
-export function mapCompactGrid(
-  layout: MapLayout,
-  shown: ReadonlySet<string>,
-  joined: (a: string, b: string) => boolean = () => false,
-): MapGrid {
-  if (layout.nodes.every((n) => shown.has(n.id))) return mapFullGrid(layout);
-  const kept = layout.nodes.filter((n) => shown.has(n.id));
-  // The layout columns kept, 1-based.
-  const keep = new Array<boolean>(layout.columns + 1).fill(false);
-  for (const n of kept) for (let c = n.col; c < n.col + n.span; c++) keep[c] = true;
-  const rowNums = [...new Set(kept.map((n) => n.row))].sort((a, b) => a - b);
-  for (const r of rowNums) {
-    const xs = kept.filter((n) => n.row === r).sort((a, b) => a.col - b.col);
-    for (let i = 1; i < xs.length; i++) {
-      const from = xs[i - 1].col + xs[i - 1].span;
-      const to = xs[i].col - 1;
-      if (from > to || !joined(xs[i - 1].id, xs[i].id)) continue;
-      let room = false;
-      for (let c = from; c <= to; c++) room ||= keep[c];
-      if (!room) keep[from + Math.floor((to - from) / 2)] = true;
-    }
-  }
-  // Each layout column's place among the kept ones, 1-based.
-  const at = new Array<number>(layout.columns + 2).fill(0);
-  for (let c = 1; c <= layout.columns; c++) at[c] = at[c - 1] + (keep[c] ? 1 : 0);
-  const total = at[layout.columns];
-  // Padding at the shorter edge, where the layout centres the holder.
-  let padLeft = 0;
-  let padRight = 0;
-  const holder = kept.find((n) => n.id === MAP_HOLDER);
-  if (holder) {
-    const end = holder.col + holder.span - 1;
-    const centred = holder.col - 1 === layout.columns - end;
-    const left = at[holder.col - 1];
-    const right = total - at[end];
-    if (centred) {
-      padLeft = Math.max(0, right - left);
-      padRight = Math.max(0, left - right);
-    }
-  }
-  const cells: Record<string, MapCell> = {};
-  for (const n of kept)
-    cells[n.id] = {
-      col: padLeft + at[n.col],
-      span: at[n.col + n.span - 1] - at[n.col] + 1,
-      row: rowNums.indexOf(n.row) + 1,
-    };
-  const columns = padLeft + total + padRight;
-  return { columns, rows: rowNums.length, cells, scale: columns / layout.columns };
-}
-
-/** Whether the map has nothing unused to show: every node used, and every
- *  edge filled or the reverse of a filled one (an unused edge beside its
- *  used reverse is not drawn). With the edges unknown, nothing to show. */
-export function mapNothingUnused(layout: MapLayout, fill: MapFill): boolean {
-  if (fill.edgesUnknown) return true;
-  const used = usedNodes(layout, fill);
-  if (!layout.nodes.every((n) => used.has(n.id))) return false;
-  const filled = new Set(layout.edges.filter((e) => fill.edges[e.id]).map((e) => `${e.from}|${e.to}`));
-  return layout.edges.every((e) => filled.has(`${e.from}|${e.to}`) || filled.has(`${e.to}|${e.from}`));
-}
-
-/** Whether a filled edge joins two nodes, either way. */
-export function mapJoined(layout: MapLayout, fill: MapFill): (a: string, b: string) => boolean {
-  const pairs = new Set<string>();
-  for (const e of layout.edges)
-    if (fill.edges[e.id]) {
-      pairs.add(`${e.from}|${e.to}`);
-      pairs.add(`${e.to}|${e.from}`);
-    }
-  return (a, b) => pairs.has(`${a}|${b}`);
-}
+// By default the map draws only the places this address used; `?routes=all`
+// draws every place, the unused ones muted (star.ts).
 
 /** The query param that draws the whole layout: `?routes=all`. */
 export const MAP_ROUTES_PARAM = "routes";

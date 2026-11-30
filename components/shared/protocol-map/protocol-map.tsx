@@ -1,17 +1,21 @@
 "use client";
 
-// A protocol map (ui-jobs 873): one protocol's fixed diagram, filled with one
+// A protocol map (ui-jobs 873): one protocol's places, filled with one
 // address's activity. The layout and the fill (lib/shared/protocol-map/types.ts)
-// carry everything about the protocol; this file names none. Sources sit above
-// the address's box, mechanisms below it. Each filled edge is an arrow with its
-// receipt (the summed amounts, each with its asset's icon and symbol) and a link to the
-// timeline filtered to it. By default the map draws only the boxes and arrows
-// the address used, its empty columns dropped (`mapCompactGrid`); its "Show unused routes"
-// switch, kept in the URL as `?routes=all`, draws the whole layout, an edge or
-// box with no fill dashed (ui-jobs 882).
+// carry everything about the protocol; this file names none. The drawing is
+// fixed in three columns (lib/shared/protocol-map/star.ts, ui-jobs 927): a box
+// for each place the address transacted with directly, those it received from
+// on the left, those it sent to on the right, the address between them. Each
+// box carries its amounts each way, what sits there now and a link to its
+// timeline rows; a line carries no amount, one per pair, with an arrowhead at
+// each end the address used, and runs only in the gutters. Below sm the places
+// are a list, with a "Show map" button for the drawing. By default the map
+// draws only the places the address used; its "Show unused routes" switch,
+// kept in the URL as `?routes=all`, draws every place, an unused one dashed
+// (ui-jobs 882).
 //
-// Clicking a box, a receipt or a timeline row selects it: the page holds the
-// selection and passes it back, and `hotSets` says what it lights.
+// Clicking a box or a timeline row selects it: the page holds the selection
+// and passes it back, and `hotSets` says what it lights.
 
 import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -31,20 +35,14 @@ import {
   mapAtTip,
   mapCentreScroll,
   MAP_ROUTES_PARAM,
-  mapCompactGrid,
   mapExact,
-  mapFullGrid,
-  mapJoined,
   mapPlainClick,
-  mapNothingUnused,
   mapRoutesFromParam,
   mapRoutesHref,
   mapSelectableNodes,
   mapSeries,
   mapUnits,
-  usedNodes,
   type MapAmount,
-  type MapEdge,
   type MapExplanation,
   type MapTextPart,
   type MapWhenEnd,
@@ -56,15 +54,16 @@ import {
   type MapSelection,
   mapUnusedWords,
 } from "@/lib/shared/protocol-map/types";
-
-interface Box {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-type Pt = [number, number];
+import {
+  mapArrowHead,
+  mapPhoneOrder,
+  mapPlaces,
+  mapStarLines,
+  mapStarNothingUnused,
+  type MapPlace,
+  type MapStarLine,
+  type Rect,
+} from "@/lib/shared/protocol-map/star";
 
 /** A map receipt is a provenance receipt plus `rows`, which only the map reads. */
 function receiptProv(r: MapReceipt): Provenance {
@@ -191,126 +190,6 @@ function BoxLines({ lines, list, hotItems }: { lines: MapLine[]; list?: string; 
       {lines.slice(last + 1).map((l, i) => listed(l, last + 1 + i))}
     </>
   );
-}
-
-const bezier = (p: [Pt, Pt, Pt, Pt], t: number): Pt => {
-  const u = 1 - t;
-  const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-  return [0, 1].map((i) => k.reduce((s, c, j) => s + c * p[j][i], 0)) as Pt;
-};
-
-/** The full layout's least width, which the frame scrolls below. */
-const MAP_MIN_WIDTH = 1040;
-
-interface DrawnEdge {
-  edge: MapEdge;
-  used: boolean;
-  d: string;
-  head: string | null;
-  chip: Pt;
-}
-
-/** Each edge's path. An unused edge whose reverse is used, or listed first,
- *  is left out: an unused pair draws as one dashed line. */
-function drawEdges(layout: MapLayout, fill: MapFill, boxes: Record<string, Box>, width: number): DrawnEdge[] {
-  const node = new Map(layout.nodes.map((n) => [n.id, n]));
-  const index = new Map(layout.edges.map((e, i) => [`${e.from}|${e.to}`, i]));
-  const out: DrawnEdge[] = [];
-  layout.edges.forEach((e, i) => {
-    const a = boxes[e.from];
-    const b = boxes[e.to];
-    const na = node.get(e.from);
-    const nb = node.get(e.to);
-    if (!a || !b || !na || !nb) return;
-    const used = fill.edges[e.id] != null;
-    const rev = index.get(`${e.to}|${e.from}`);
-    if (!used && rev != null && (fill.edges[layout.edges[rev].id] != null || rev < i)) return;
-    const lane = used ? (e.lane ?? 0) * 9 : 0;
-    const cx = (r: Box) => r.x + r.w / 2;
-    // Where an edge meets the holder's long side: spread by where the other
-    // end sits across the grid, so a fan of arrows does not meet at one point.
-    const onHolder = (r: Box, other: Box) =>
-      r.x + r.w * Math.min(0.92, Math.max(0.08, (cx(other) - 0) / Math.max(1, width)));
-    const xOf = (id: string, r: Box, other: Box) => (id === MAP_HOLDER ? onHolder(r, other) : cx(r));
-    let p: [Pt, Pt, Pt, Pt];
-    let dir: "up" | "down" | "left" | "right";
-    if (na.row === nb.row) {
-      const left = b.x < a.x;
-      const y1 = a.y + a.h / 2 + lane;
-      const y2 = b.y + b.h / 2 + lane;
-      const x1 = left ? a.x : a.x + a.w;
-      const x2 = left ? b.x + b.w : b.x;
-      const mx = (x1 + x2) / 2;
-      p = [
-        [x1, y1],
-        [mx, y1],
-        [mx, y2],
-        [x2, y2],
-      ];
-      dir = left ? "left" : "right";
-    } else {
-      const down = nb.row > na.row;
-      const x1 = xOf(e.from, a, b) + lane;
-      const x2 = xOf(e.to, b, a) + lane;
-      const y1 = down ? a.y + a.h : a.y;
-      const y2 = down ? b.y : b.y + b.h;
-      const my = (y1 + y2) / 2;
-      p = [
-        [x1, y1],
-        [x1, my],
-        [x2, my],
-        [x2, y2],
-      ];
-      dir = down ? "down" : "up";
-    }
-    const [x2, y2] = p[3];
-    const s = 5;
-    const head = used
-      ? {
-          down: `${x2},${y2} ${x2 - s},${y2 - s * 1.4} ${x2 + s},${y2 - s * 1.4}`,
-          up: `${x2},${y2} ${x2 - s},${y2 + s * 1.4} ${x2 + s},${y2 + s * 1.4}`,
-          right: `${x2},${y2} ${x2 - s * 1.4},${y2 - s} ${x2 - s * 1.4},${y2 + s}`,
-          left: `${x2},${y2} ${x2 + s * 1.4},${y2 - s} ${x2 + s * 1.4},${y2 + s}`,
-        }[dir]
-      : null;
-    // A receipt sits nearer the end away from the holder, where arrows spread.
-    const t = e.from === MAP_HOLDER ? 0.66 : e.to === MAP_HOLDER ? 0.36 : 0.5;
-    out.push({
-      edge: e,
-      used,
-      d: `M${p[0][0]},${p[0][1]} C${p[1][0]},${p[1][1]} ${p[2][0]},${p[2][1]} ${p[3][0]},${p[3][1]}`,
-      head,
-      chip: bezier(p, t),
-    });
-  });
-  return out;
-}
-
-const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-
-export interface ProtocolMapProps {
-  layout: MapLayout;
-  fill: MapFill;
-  selection: MapSelection;
-  onSelect: (s: MapSelection) => void;
-  /** A filled edge's "N transactions" link was followed on this page. */
-  onFilter?: (edgeId: string) => void;
-  /** Under the holder box's title (the address, shortened). */
-  holderNote?: ReactNode;
-  /** The words of a selected timeline row, for the selection's sentence. */
-  rowLabel?: (rowId: string) => string | null;
-  /** The explanation drawer under the legend: the protocol's words, or none. */
-  explanation?: MapExplanation | null;
-  /** A bullet's "?" (the protocol's modal), by the key the bullet names. */
-  learnMore?: (key: string) => ReactNode;
-  /** The app-anatomy code of the protocol's words in the drawer ("O8·polaris"). */
-  explanationAnatomy?: string;
-  /** A drawer time's click, handled in place: land on that event on the
-   *  page's timeline. Unset, the link's href loads. */
-  onExplanationAt?: (eventId: string) => void;
-  /** A drawer link to several edges, handled in place: filter the page's
-   *  timeline to them. Unset, the link's href loads. */
-  onExplanationEdges?: (edgeIds: string[]) => void;
 }
 
 /** The page's in-place handlers for the drawer's links; each link keeps its
@@ -519,13 +398,142 @@ function MapExplanationDrawer({
   );
 }
 
+/** The drawing's least width, which the frame scrolls below. */
+const MAP_MIN_WIDTH = 720;
+
+/** Three columns, the address's a little narrower, and the gutters the
+ *  lines run in. */
+const GRID: React.CSSProperties = {
+  position: "relative",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) minmax(0, 0.85fr) minmax(0, 1fr)",
+  columnGap: 64,
+  rowGap: 8,
+};
+const COLUMN: React.CSSProperties = { display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 };
+
+/** A box's amounts one way: the muted words, then the amounts, wrapping. */
+function FlowLine({ words, amounts, cap }: { words: string; amounts: MapAmount[]; cap?: boolean }) {
+  if (amounts.length === 0) return null;
+  return (
+    <div className="text-xs leading-5" data-map-flow={words}>
+      <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>
+      <span className="flex flex-wrap gap-x-2.5">
+        {amounts.map((a, i) => (
+          <Amount key={`${a.address ?? a.asset}-${i}`} a={a} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+/** A box's via line: one muted sentence, its amounts inline. */
+function ViaLine({ line }: { line: MapLine }) {
+  return (
+    <p className="text-xs leading-snug text-rb-500" data-map-via="">
+      {line.text}
+      {line.text && line.amounts.length > 0 ? " " : ""}
+      {line.amounts.map((a, i) => (
+        <span key={i} className="inline-flex align-bottom text-foreground">
+          <Amount a={a} />
+        </span>
+      ))}
+      {line.after ? ` ${line.after}` : ""}
+    </p>
+  );
+}
+
+/** A box's lines after its amounts each way: what sits there now under the
+ *  layout's words, its notes and its list, then its via line. A box's "in"
+ *  line repeats its "from this address" amounts, so it is not drawn. */
+function PlaceLines({
+  lines,
+  list,
+  nowLabel,
+  hotItems,
+  cap,
+}: {
+  lines: MapLine[];
+  list?: string;
+  nowLabel?: string;
+  hotItems: ReadonlySet<string>;
+  cap?: boolean;
+}) {
+  const now = lines.filter((l) => l.label === "now");
+  const rest = lines.filter((l) => l.label === "note" && !l.via);
+  const via = lines.filter((l) => l.via);
+  return (
+    <>
+      {now.map((l, i) => (
+        <FlowLine key={`now-${i}`} words={nowLabel ?? "now"} amounts={l.amounts} cap={cap} />
+      ))}
+      {rest.length > 0 && (
+        <span className="flex flex-col">
+          <BoxLines lines={rest} list={list} hotItems={hotItems} />
+        </span>
+      )}
+      {via.map((l, i) => (
+        <ViaLine key={`via-${i}`} line={l} />
+      ))}
+    </>
+  );
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+
+/** The address's box: its face, named for a screen reader. */
+export interface MapHolder {
+  /** The address's face, drawn about 44px. */
+  face: ReactNode;
+  /** The face's small form, for the phone list's row. */
+  faceSmall: ReactNode;
+  /** The box's accessible name: "This address, 0xc513…acc2". */
+  name: string;
+  /** The timeline, unfiltered: "All N transactions →". */
+  timelineHref: string;
+  /** Its plain click, handled in place. Unset, the link's href loads. */
+  onAll?: () => void;
+}
+
+export interface ProtocolMapProps {
+  layout: MapLayout;
+  fill: MapFill;
+  selection: MapSelection;
+  onSelect: (s: MapSelection) => void;
+  /** The address's box. */
+  holder: MapHolder;
+  /** The selection line's "Show only these in the timeline" for one edge. */
+  onFilter?: (edgeId: string) => void;
+  /** A box's "N tx →": the timeline filtered to its edges, handled in place.
+   *  Unset, the link's href loads. */
+  onFilterEdges?: (edgeIds: string[]) => void;
+  /** The timeline filtered to several edges, for a box's link. */
+  edgesHref: (edgeIds: string[]) => string;
+  /** The words of a selected timeline row, for the selection's sentence. */
+  rowLabel?: (rowId: string) => string | null;
+  /** The explanation drawer under the legend: the protocol's words, or none. */
+  explanation?: MapExplanation | null;
+  /** A bullet's "?" (the protocol's modal), by the key the bullet names. */
+  learnMore?: (key: string) => ReactNode;
+  /** The app-anatomy code of the protocol's words in the drawer ("O8·polaris"). */
+  explanationAnatomy?: string;
+  /** A drawer time's click, handled in place: land on that event on the
+   *  page's timeline. Unset, the link's href loads. */
+  onExplanationAt?: (eventId: string) => void;
+  /** A drawer link to several edges, handled in place: filter the page's
+   *  timeline to them. Unset, the link's href loads. */
+  onExplanationEdges?: (edgeIds: string[]) => void;
+}
+
 export function ProtocolMap({
   layout,
   fill,
   selection,
   onSelect,
+  holder,
   onFilter,
-  holderNote,
+  onFilterEdges,
+  edgesHref,
   rowLabel,
   explanation,
   learnMore,
@@ -536,8 +544,8 @@ export function ProtocolMap({
   const scroller = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const boxRefs = useRef<Record<string, HTMLElement | null>>({});
-  const [geo, setGeo] = useState<{ w: number; h: number; boxes: Record<string, Box> } | null>(null);
-  // Used routes only, or the whole layout (`?routes=all`): seeded from the
+  const [geo, setGeo] = useState<{ w: number; h: number; boxes: Record<string, Rect> } | null>(null);
+  // Used routes only, or every place (`?routes=all`): seeded from the
   // request's query, so the server render and the first paint agree.
   const params = useSearchParams();
   const [routes, setRoutes] = useState<MapRoutes>(() => mapRoutesFromParam(params?.get(MAP_ROUTES_PARAM)));
@@ -545,12 +553,15 @@ export function ProtocolMap({
     setRoutes(next);
     window.history.replaceState(window.history.state, "", mapRoutesHref(window.location.href, next));
   };
+  // Below sm: the list, or the drawing once the reader asks for it.
+  const [phoneMap, setPhoneMap] = useState(false);
+  const domId = `map-${useId().replace(/:/g, "")}`;
 
   const measure = useCallback(() => {
     const f = frame.current;
     if (!f) return;
     const base = f.getBoundingClientRect();
-    const boxes: Record<string, Box> = {};
+    const boxes: Record<string, Rect> = {};
     for (const [id, el] of Object.entries(boxRefs.current)) {
       if (!el) continue;
       const r = el.getBoundingClientRect();
@@ -559,9 +570,9 @@ export function ProtocolMap({
     setGeo({ w: base.width, h: base.height, boxes });
   }, []);
 
-  // The routes the frame was last centred for: once per mount and per switch,
-  // never on a resize, so it does not fight the reader's scroll.
-  const centredFor = useRef<MapRoutes | null>(null);
+  // Where the frame was last centred for: once per mount, per switch and per
+  // "Show map", never on a resize, so it does not fight the reader's scroll.
+  const centredFor = useRef<string | null>(null);
   const centre = useCallback((switched: boolean) => {
     const s = scroller.current;
     const f = frame.current;
@@ -581,20 +592,19 @@ export function ProtocolMap({
 
   useLayoutEffect(() => {
     measure();
-    if (centredFor.current !== routes) {
+    const key = `${routes}|${phoneMap}`;
+    if (centredFor.current !== key) {
       centre(centredFor.current != null);
-      centredFor.current = routes;
+      centredFor.current = key;
     }
     const f = frame.current;
     if (!f || typeof ResizeObserver === "undefined") return;
     const ro = new ResizeObserver(() => measure());
     ro.observe(f);
     return () => ro.disconnect();
-  }, [measure, centre, fill, routes]);
+  }, [measure, centre, fill, routes, phoneMap]);
 
-  const used = useMemo(() => usedNodes(layout, fill), [layout, fill]);
-  // A box used only through a "now" line, or with rows counted at it and no
-  // filled arrow, is drawn as used and selects nothing.
+  // A box selects only where a filled edge counts at it, which lights rows.
   const selectable = useMemo(() => mapSelectableNodes(layout, fill), [layout, fill]);
   const hot = useMemo(() => hotSets(layout, fill, selection), [layout, fill, selection]);
   // The list places a selected row touched, which open their box's list.
@@ -602,32 +612,38 @@ export function ProtocolMap({
     () => new Set(selection?.type === "row" ? (fill.rows.find((r) => r.id === selection.id)?.items ?? []) : []),
     [fill, selection],
   );
-  // With the edges unknown, the map draws every box and no arrow, and has no
-  // switch.
+  // With the edges unknown, the map draws the places with a "now" line, no
+  // line, and has no switch.
   const unknown = fill.edgesUnknown === true;
-  const all = unknown || routes === "all";
+  const all = !unknown && routes === "all";
   // Nothing unused: the switch is not drawn, nor the legend's dashed entry.
-  const nothingUnused = useMemo(() => mapNothingUnused(layout, fill), [layout, fill]);
-  const grid = useMemo(
-    () => (all ? mapFullGrid(layout) : mapCompactGrid(layout, used, mapJoined(layout, fill))),
-    [all, layout, used, fill],
-  );
-  const edges = useMemo(() => {
-    if (!geo || unknown) return [];
-    const drawn = drawEdges(layout, fill, geo.boxes, geo.w);
-    return all ? drawn : drawn.filter((x) => x.used);
-  }, [layout, fill, geo, unknown, all]);
-  const title = (id: string) => layout.nodes.find((n) => n.id === id)?.title ?? id;
+  const nothingUnused = useMemo(() => mapStarNothingUnused(layout, fill), [layout, fill]);
+  const places = useMemo(() => mapPlaces(layout, fill, all), [layout, fill, all]);
+  const node = (id: string) => layout.nodes.find((n) => n.id === id);
+  const title = (id: string) => node(id)?.title ?? id;
+  const lines = useMemo((): MapStarLine[] => {
+    const h = geo?.boxes[MAP_HOLDER];
+    // Hidden (the phone's list), the boxes measure nothing.
+    if (!geo || !h || h.w === 0 || unknown) return [];
+    return mapStarLines(
+      h,
+      places
+        .filter((p) => geo.boxes[p.id])
+        .map((p) => ({ id: p.id, side: p.side, r: geo.boxes[p.id], atHolder: p.inward, atBox: p.outward })),
+    );
+  }, [geo, places, unknown]);
   const toggle = (s: NonNullable<MapSelection>) =>
     onSelect(selection && selection.type === s.type && selection.id === s.id ? null : s);
+  const lineHot = (p: MapPlace) => p.edges.some((id) => hot.edges.has(id));
+  const boxHot = (p: MapPlace) => hot.nodes.has(p.id) || lineHot(p);
 
   let sentence: ReactNode = null;
-  let filterEdge: string | null = null;
+  let filterTo: (() => void) | null = null;
   if (selection?.type === "edge") {
     const e = layout.edges.find((x) => x.id === selection.id);
     const f = fill.edges[selection.id];
     if (e && f) {
-      filterEdge = e.id;
+      if (onFilter) filterTo = () => onFilter(e.id);
       sentence = (
         <>
           <span className="font-semibold text-foreground">
@@ -645,6 +661,8 @@ export function ProtocolMap({
       );
     }
   } else if (selection?.type === "node") {
+    const p = places.find((x) => x.id === selection.id);
+    if (p && p.edges.length > 0 && onFilterEdges) filterTo = () => onFilterEdges(p.edges);
     sentence = (
       <>
         <span className="font-semibold text-foreground">{title(selection.id)}</span>:{" "}
@@ -654,197 +672,264 @@ export function ProtocolMap({
       </>
     );
   } else if (selection?.type === "row") {
-    const via = [...hot.edges].map((id) => {
-      const e = layout.edges.find((x) => x.id === id)!;
-      return `${title(e.from)} → ${title(e.to)}`;
-    });
+    // The places the row reached, by their boxes.
+    const via = places.filter((p) => p.edges.some((id) => hot.edges.has(id))).map((p) => title(p.id));
     sentence = (
       <>
         <span className="font-semibold text-foreground">{rowLabel?.(selection.id) ?? "This transaction"}</span>
-        {via.length > 0 ? `: ${via.join(", ")}.` : ": on no arrow of this map."}
+        {via.length > 0 ? `: with ${mapSeries(via)}.` : ": at no place on this map."}
       </>
     );
   }
 
+  /** A box's "N tx →": the timeline filtered to the place's rows. */
+  const txLink = (p: MapPlace, cls = "") =>
+    p.rows > 0 ? (
+      <a
+        href={edgesHref(p.edges)}
+        className={`${INLINE_LINK} shrink-0 whitespace-nowrap text-xs tabular-nums ${cls}`}
+        aria-label={`Show the ${plural(p.rows, "transaction")} with ${title(p.id)} in the timeline`}
+        data-map-box-link={p.id}
+        data-anatomy="O2.2"
+        onClick={(ev) => inPlace(ev, onFilterEdges ? () => onFilterEdges(p.edges) : null)}
+      >
+        {p.rows.toLocaleString("en-US")} tx →
+      </a>
+    ) : null;
+
+  const holderNow = fill.nodes[MAP_HOLDER]?.lines ?? [];
+  const holderLabel = node(MAP_HOLDER)?.nowLabel ?? "now";
+  const allLink = (
+    <a
+      href={holder.timelineHref}
+      className={`${INLINE_LINK} text-sm`}
+      data-map-all=""
+      onClick={(ev) => inPlace(ev, holder.onAll ?? null)}
+    >
+      All {plural(fill.counted.total, "transaction")} →
+    </a>
+  );
+
+  const placeBox = (p: MapPlace) => {
+    const n = node(p.id)!;
+    const clickable = selectable.has(p.id);
+    const isHot = boxHot(p);
+    const f = fill.nodes[p.id];
+    const frameCls = unknown
+      ? "border border-[var(--card-border)]"
+      : p.used
+        ? "border border-blue-500/40 dark:border-blue-400/40"
+        : "border border-dashed border-rb-300 dark:border-rb-500";
+    const titleCls = `text-sm ${p.used ? "font-semibold text-foreground" : "font-medium text-rb-500"}`;
+    const cls = `flex min-w-0 flex-col gap-1 rounded-xl bg-[var(--card-background)] px-3 py-2.5 text-left ${frameCls} ${
+      isHot ? "ring-2 ring-[var(--focus-ring)]" : ""
+    } ${hot.any && !isHot && p.used ? "opacity-50" : ""} ${clickable ? "cursor-pointer hover:bg-[var(--surface-hover)]" : ""}`;
+    return (
+      <div
+        key={p.id}
+        ref={(el) => {
+          boxRefs.current[p.id] = el;
+        }}
+        className={cls}
+        data-map-node={p.id}
+        data-map-side={p.side}
+        data-anatomy="O2"
+        data-map-idle={p.used ? undefined : ""}
+        onClick={
+          clickable
+            ? (e) => {
+                // A press anywhere on the box selects it, except on a receipt,
+                // a link or a button.
+                if ((e.target as HTMLElement).closest("a, button, [data-prov-inspect], .prov-locate-box")) return;
+                toggle({ type: "node", id: p.id });
+              }
+            : undefined
+        }
+      >
+        <div className="flex items-baseline justify-between gap-2">
+          {clickable ? (
+            // The box's control is its title, so the receipts inside the box
+            // are not nested in a button.
+            <button
+              type="button"
+              className={`${titleCls} min-w-0 cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]`}
+              aria-pressed={isHot}
+              title={n.blurb || undefined}
+              onClick={() => toggle({ type: "node", id: p.id })}
+            >
+              {n.title}
+            </button>
+          ) : (
+            <span className={`${titleCls} min-w-0`} title={n.blurb || undefined}>
+              {n.title}
+            </span>
+          )}
+          {txLink(p)}
+        </div>
+        <FlowLine words="to this address" amounts={p.toHolder} />
+        <FlowLine words="from this address" amounts={p.fromHolder} />
+        <PlaceLines lines={f?.lines ?? []} list={f?.list} nowLabel={n.nowLabel} hotItems={hotItems} />
+      </div>
+    );
+  };
+
+  const left = places.filter((p) => p.side === "left");
+  const right = places.filter((p) => p.side === "right");
+  // Below sm, the drawing shows once the reader asks for it.
+  const drawn = phoneMap ? "" : "hidden sm:block";
+
   return (
     <div className="space-y-3" data-protocol-map={layout.id} data-map-routes={all ? "all" : "used"} data-anatomy="O1">
-      <div ref={scroller} className="overflow-x-auto" data-map-scroller="">
-        <div ref={frame} className="relative py-1" style={{ minWidth: Math.round(MAP_MIN_WIDTH * grid.scale) }}>
+      {/* O10: below sm, the places as a list, in the drawing's order, sent to
+          first; "Show map" draws the map instead. */}
+      <div className="flex justify-end sm:hidden">
+        <button
+          type="button"
+          className="cursor-pointer rounded-full border border-[var(--card-border)] px-3 py-1 text-sm text-foreground hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
+          aria-pressed={phoneMap}
+          aria-controls={`${domId}-list ${domId}-drawing`}
+          data-map-phone-toggle=""
+          onClick={() => setPhoneMap((v) => !v)}
+        >
+          {phoneMap ? "Show list" : "Show map"}
+        </button>
+      </div>
+      {!phoneMap && (
+        <ol id={`${domId}-list`} className="sm:hidden" data-map-phone-list="" data-anatomy="O10">
+          <li className="mb-1.5 rounded-xl bg-blue-500/10 p-3 dark:bg-blue-400/15" data-map-phone-place={MAP_HOLDER}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <span role="img" aria-label={holder.name} className="inline-flex" data-map-face="">
+                  {holder.faceSmall}
+                </span>
+                {holderLabel.charAt(0).toUpperCase() + holderLabel.slice(1)}
+              </span>
+              {allLink}
+            </div>
+            <span className="mt-1 flex flex-wrap gap-x-2.5 text-xs">
+              {holderNow
+                .filter((l) => l.label === "now")
+                .flatMap((l) => l.amounts)
+                .map((a, i) => (
+                  <Amount key={i} a={a} />
+                ))}
+              {holderNow
+                .filter((l) => l.label === "note")
+                .map((l, i) => (
+                  <span key={`n-${i}`} className="text-rb-500">
+                    {l.text}
+                  </span>
+                ))}
+            </span>
+          </li>
+          {mapPhoneOrder(places).map((p) => {
+            const f = fill.nodes[p.id];
+            const isHot = boxHot(p);
+            return (
+              <li
+                key={p.id}
+                className={`flex flex-col gap-1 border-t border-[var(--card-border)] px-0.5 py-3 ${
+                  isHot ? "bg-blue-500/5" : ""
+                } ${p.used ? "" : "opacity-60"}`}
+                data-map-phone-place={p.id}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <span className="text-sm font-semibold text-foreground">{title(p.id)}</span>
+                  {txLink(p)}
+                </div>
+                <FlowLine words="received" amounts={p.toHolder} cap />
+                <FlowLine words="sent" amounts={p.fromHolder} cap />
+                <PlaceLines
+                  lines={f?.lines ?? []}
+                  list={f?.list}
+                  nowLabel={node(p.id)?.nowLabel}
+                  hotItems={hotItems}
+                  cap
+                />
+              </li>
+            );
+          })}
+        </ol>
+      )}
+      <div id={`${domId}-drawing`} ref={scroller} className={`overflow-x-auto ${drawn}`} data-map-scroller="">
+        <div ref={frame} className="py-1" style={{ position: "relative", minWidth: MAP_MIN_WIDTH }}>
+          {/* The lines first, the boxes over them. */}
           <svg
-            className="pointer-events-none absolute inset-0 overflow-visible"
+            className="pointer-events-none"
+            style={{ position: "absolute", inset: 0, overflow: "visible" }}
             width={geo?.w ?? 0}
             height={geo?.h ?? 0}
             aria-hidden="true"
           >
-            {edges.map((x) => {
-              const isHot = hot.edges.has(x.edge.id);
+            {lines.map((x) => {
+              const p = places.find((q) => q.id === x.id)!;
+              const isHot = lineHot(p);
               const dim = hot.any && !isHot;
-              const tone = !x.used
+              const tone = !p.used
                 ? "text-rb-300 dark:text-rb-500"
                 : isHot
                   ? "text-blue-600 dark:text-blue-400"
                   : "text-blue-500/70 dark:text-blue-400/70";
+              const pts = x.points;
+              const last = pts.length - 1;
               return (
                 <g
-                  key={x.edge.id}
-                  className={`${tone} ${dim && x.used ? "opacity-20" : ""}`}
-                  data-map-edge={x.edge.id}
+                  key={x.id}
+                  className={`${tone} ${dim && p.used ? "opacity-20" : ""}`}
+                  data-map-edge={x.id}
+                  data-map-heads={`${x.atBox ? "box" : ""}${x.atBox && x.atHolder ? " " : ""}${x.atHolder ? "holder" : ""}`}
                   data-anatomy="O3"
-                  data-map-used={x.used ? "" : undefined}
+                  data-map-used={p.used ? "" : undefined}
                 >
-                  <path
-                    d={x.d}
+                  <polyline
+                    points={pts.map((q) => q.join(",")).join(" ")}
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth={x.used ? (isHot ? 2.5 : 1.75) : 1.25}
-                    strokeDasharray={x.used ? undefined : "3 4"}
+                    strokeWidth={p.used ? (isHot ? 2.5 : 1.75) : 1.25}
+                    strokeDasharray={p.used ? undefined : "3 4"}
                   />
-                  {x.head && <polygon points={x.head} fill="currentColor" />}
+                  {p.used && x.atHolder && (
+                    <polygon points={mapArrowHead(pts[last], pts[last - 1])} fill="currentColor" />
+                  )}
+                  {p.used && x.atBox && <polygon points={mapArrowHead(pts[0], pts[1])} fill="currentColor" />}
                 </g>
               );
             })}
           </svg>
-          <div
-            className="relative grid items-start gap-x-4 gap-y-20"
-            style={{
-              gridTemplateColumns: `repeat(${grid.columns}, minmax(0, 1fr))`,
-              gridTemplateRows: `repeat(${grid.rows}, auto)`,
-            }}
-          >
-            {layout.nodes.map((n) => {
-              const cell = grid.cells[n.id];
-              if (!cell) return null;
-              const isUsed = used.has(n.id);
-              const clickable = selectable.has(n.id);
-              const isHot = hot.nodes.has(n.id);
-              const holder = n.id === MAP_HOLDER;
-              const lines = fill.nodes[n.id]?.lines ?? [];
-              const list = fill.nodes[n.id]?.list;
-              const frameCls = holder
-                ? "border-2 border-blue-500/60 dark:border-blue-400/60"
-                : unknown
-                  ? "border border-[var(--card-border)]"
-                  : isUsed
-                    ? "border border-blue-500/40 dark:border-blue-400/40"
-                    : "border border-dashed border-rb-300 dark:border-rb-500";
-              const titleCls = `text-sm ${isUsed ? "font-semibold text-foreground" : "font-medium text-rb-500"}`;
-              const body = (
-                <>
-                  {clickable ? (
-                    // The box's control is its title, so the receipts inside
-                    // the box are not nested in a button.
-                    <button
-                      type="button"
-                      className={`${titleCls} cursor-pointer self-start rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]`}
-                      aria-pressed={isHot}
-                      onClick={() => toggle({ type: "node", id: n.id })}
-                    >
-                      {n.title}
-                    </button>
-                  ) : (
-                    <span className={titleCls}>{n.title}</span>
-                  )}
-                  {holder && holderNote && <span className="text-xs text-rb-500">{holderNote}</span>}
-                  {n.blurb && <span className="text-xs leading-snug text-rb-500">{n.blurb}</span>}
-                  {lines.length > 0 && (
-                    <span className="mt-1.5 flex flex-col">
-                      <BoxLines lines={lines} list={list} hotItems={hotItems} />
-                    </span>
-                  )}
-                </>
-              );
-              const cls = `flex min-w-0 flex-col gap-0.5 rounded-xl bg-[var(--card-background)] px-3 py-2.5 text-left ${frameCls} ${
-                isHot ? "ring-2 ring-[var(--focus-ring)]" : ""
-              } ${hot.any && !isHot && isUsed ? "opacity-50" : ""}`;
-              const style = { gridColumn: `${cell.col} / span ${cell.span}`, gridRow: String(cell.row) };
-              return clickable ? (
-                // A press anywhere on the box selects it too, except on a
-                // receipt, a link or the title's button.
-                <div
-                  key={n.id}
-                  ref={(el) => {
-                    boxRefs.current[n.id] = el;
-                  }}
-                  className={`${cls} cursor-pointer hover:bg-[var(--surface-hover)]`}
-                  style={style}
-                  data-map-node={n.id}
-                  data-anatomy="O2"
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("a, button, [data-prov-inspect], .prov-locate-box")) return;
-                    toggle({ type: "node", id: n.id });
-                  }}
-                >
-                  {body}
-                </div>
-              ) : (
-                <div
-                  key={n.id}
-                  ref={(el) => {
-                    boxRefs.current[n.id] = el;
-                  }}
-                  className={cls}
-                  style={style}
-                  data-map-node={n.id}
-                  data-anatomy="O2"
-                  data-map-idle={isUsed ? undefined : ""}
-                >
-                  {body}
-                </div>
-              );
-            })}
+          {/* The columns and gutters in inline styles: the lines are measured
+              from them, and scripts/test reads them without the stylesheet. */}
+          <div style={GRID}>
+            <span className="text-xs text-rb-500">{left.length > 0 ? "Received from" : ""}</span>
+            <span aria-hidden="true" />
+            <span className="text-xs text-rb-500">{right.length > 0 ? "Sent to" : ""}</span>
+            <div style={COLUMN} data-map-column="left">
+              {left.map(placeBox)}
+            </div>
+            <div style={COLUMN}>
+              <div
+                ref={(el) => {
+                  boxRefs.current[MAP_HOLDER] = el;
+                }}
+                className="flex min-w-0 flex-col gap-2 rounded-2xl border-2 border-blue-500/60 bg-[var(--card-background)] px-4 py-3.5 dark:border-blue-400/60"
+                data-map-node={MAP_HOLDER}
+                data-anatomy="O2"
+              >
+                <span role="img" aria-label={holder.name} className="inline-flex self-start" data-map-face="">
+                  {holder.face}
+                </span>
+                <PlaceLines lines={holderNow} nowLabel={holderLabel} hotItems={hotItems} />
+                {allLink}
+              </div>
+            </div>
+            <div style={COLUMN} data-map-column="right">
+              {right.map(placeBox)}
+            </div>
           </div>
-          {edges
-            .filter((x) => x.used)
-            .map((x) => {
-              const f = fill.edges[x.edge.id];
-              const isHot = hot.edges.has(x.edge.id);
-              return (
-                <div
-                  key={x.edge.id}
-                  className={`absolute z-10 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1.5 whitespace-nowrap rounded-md border bg-raised px-1.5 py-0.5 text-xs shadow-sm ${
-                    isHot ? "border-blue-500 dark:border-blue-400" : "border-[var(--card-border)]"
-                  } ${hot.any && !isHot ? "opacity-40" : ""}`}
-                  style={{ left: x.chip[0], top: x.chip[1] }}
-                  data-map-receipt={x.edge.id}
-                  data-anatomy="O4"
-                >
-                  <button
-                    type="button"
-                    className="cursor-pointer text-foreground"
-                    aria-pressed={isHot}
-                    onClick={() => toggle({ type: "edge", id: x.edge.id })}
-                  >
-                    <span className="sr-only">
-                      {title(x.edge.from)} → {title(x.edge.to)}:{" "}
-                    </span>
-                    {f.amounts.length > 0 ? (
-                      <Amounts amounts={f.amounts} receipt={f.receipt} stack />
-                    ) : (
-                      // A count of index rows, which carries no receipt.
-                      <span data-prov-exempt="">{plural(f.rowCount, "transaction")}</span>
-                    )}
-                  </button>
-                  <a
-                    href={f.timelineHref}
-                    className={`${INLINE_LINK} tabular-nums`}
-                    title={`The timeline filtered to ${plural(f.rowCount, "transaction")} on this arrow`}
-                    aria-label={`Show this arrow's ${plural(f.rowCount, "transaction")} in the timeline`}
-                    onClick={(ev) => {
-                      if (!onFilter || ev.metaKey || ev.ctrlKey || ev.shiftKey) return;
-                      ev.preventDefault();
-                      onFilter(x.edge.id);
-                    }}
-                  >
-                    {f.amounts.length > 0 ? `${f.rowCount}↓` : "↓"}
-                  </a>
-                </div>
-              );
-            })}
         </div>
       </div>
       {!unknown && (
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-rb-500" data-anatomy="O6">
-          <span className="inline-flex items-center gap-1.5">
+          <span className={`items-center gap-1.5 ${phoneMap ? "inline-flex" : "hidden sm:inline-flex"}`}>
             <span className="inline-block w-6 border-t-2 border-blue-500/70" aria-hidden="true" />
             Used by this address
           </span>
@@ -857,7 +942,7 @@ export function ProtocolMap({
               {mapUnusedWords(fill)}
             </span>
           )}
-          <span>Each arrow&rsquo;s ↓ link opens the timeline filtered to its transactions.</span>
+          <span>A box&rsquo;s &ldquo;tx →&rdquo; link opens the timeline filtered to its transactions.</span>
           {/* O9: the routes switch, at the legend's right end; below sm on a
               line of its own. */}
           {!nothingUnused && (
@@ -897,8 +982,8 @@ export function ProtocolMap({
         >
           <p className="min-w-0">{sentence}</p>
           <span className="flex gap-4">
-            {filterEdge && onFilter && (
-              <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={() => onFilter(filterEdge!)}>
+            {filterTo && (
+              <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={filterTo}>
                 Show only these in the timeline
               </button>
             )}
