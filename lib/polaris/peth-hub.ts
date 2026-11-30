@@ -24,7 +24,7 @@
 // boxes read the rows' `zap_psm` and `zap_conversions`, over the rows read and
 // the protocol rows; past the first read the box says it counts the newest.
 //
-// THE LINKS. Each box's "tx →" opens the pETH account's timeline filtered to
+// THE LINKS. Each box's "tx" link opens the pETH account's timeline filtered to
 // its transactions: a place's by its edges (`?map=`), a hub box's by its
 // edges and its transactions' hashes (`?txs=`), which the account page lists
 // with the protocol rows (lib/polaris/peth-ledger.ts `pethListedRows`).
@@ -101,7 +101,7 @@ const link = (
   const n = count.toLocaleString("en-US");
   const words = newest ? `${n} newest tx` : `${n} tx`;
   return {
-    text: `${words} →`,
+    text: words,
     label: `${words}: show ${count === 1 ? "the transaction" : `the ${plural(count, "transaction")}`} with the ${title} in the timeline`,
     href: ctx.filterHref(edges, txs),
     edges,

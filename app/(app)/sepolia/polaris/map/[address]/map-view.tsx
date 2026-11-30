@@ -5,7 +5,7 @@
 // family panel's frame, on the model the server built
 // (lib/polaris/peth-hub.ts). The head names the address by its face, the
 // heading and the full address, and links up to the wallet and across to
-// the pETH account. Each box's "tx →" opens the account's timeline filtered
+// the pETH account. Each box's "tx" link opens the account's timeline filtered
 // to the box's transactions.
 
 import Link from "next/link";
@@ -119,7 +119,7 @@ export default function MapView({ address, state }: { address: string; state: Ma
                 legend={{
                   holder: "This address’s transfers",
                   hub: "The curve’s routes",
-                  links: "A box’s “tx →” link opens the pETH timeline filtered to its transactions.",
+                  links: "A box’s “tx” link opens the pETH timeline filtered to its transactions.",
                 }}
                 priceWords="price now, floor"
               />

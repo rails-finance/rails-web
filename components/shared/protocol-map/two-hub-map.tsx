@@ -5,7 +5,7 @@
 // places stand in the left column, the address beside them, the router
 // between the address and the hub, the hub on the right with its routes
 // under it. Each box carries its amounts each way with their receipts and a
-// "tx →" link to the timeline filtered to its transactions; a line carries
+// "tx" link to the timeline filtered to its transactions; a line carries
 // no amount. Blue lines are the address's transfers, amber lines the hub's
 // routes. Below sm the boxes are a list in `hubPhoneOrder`, with a "Show map"
 // button for the drawing. The protocol names nothing here: the model does.
@@ -38,8 +38,8 @@ const TONE = {
   hub: "text-amber-600/80 dark:text-amber-400/80",
 } as const;
 
-/** The hub's small picture: price against supply rising, the point now
- *  marked. An illustration: it states no axis values. */
+/** The hub's small picture: price rising against supply. An illustration:
+ *  it states no axis values. */
 function CurveSketch() {
   return (
     <span className="flex items-end gap-1.5 text-[10px] leading-none text-rb-500" data-hub-curve-sketch="">
@@ -54,7 +54,6 @@ function CurveSketch() {
         >
           <path d="M2 2 V54 H130" fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
           <path d="M4 50 C 40 48, 80 38, 128 6" fill="none" stroke="currentColor" strokeWidth={1.75} />
-          <circle cx="92" cy="30" r="3.5" fill="currentColor" />
         </svg>
         <span className="self-end">pETH supply →</span>
       </span>
@@ -210,7 +209,7 @@ export function TwoHubMap({ model, face, faceSmall, name, headings, legend, pric
   );
   const allLink = (
     <a href={model.holder.allHref} className={`${INLINE_LINK} text-sm`} data-hub-all="">
-      All {model.holder.total.toLocaleString("en-US")} {model.holder.total === 1 ? "transaction" : "transactions"} →
+      All {model.holder.total.toLocaleString("en-US")} {model.holder.total === 1 ? "transaction" : "transactions"}
     </a>
   );
 

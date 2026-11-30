@@ -87,7 +87,7 @@ test("the curve counts every zap of c513's: 87.21 WETH in, 52.30 pETH minted, 0.
   assert.equal(fig(c, "to the zap router, minted", "pETH").raw, "52303920074646322998");
   assert.equal(fig(c, "fees to the fee router", "pETH").raw, "528322424996427500");
   assert.equal(flow(c, "from the zap router, sold back").length, 0, "no sale");
-  assert.equal(c.tx.text, "6 tx →");
+  assert.equal(c.tx.text, "6 tx");
   near(c.spot, 3.2001);
   near(c.floor, 2.019);
 });
@@ -99,7 +99,7 @@ test("the PSMs, POLAR and the zap router's added amounts", () => {
   // The USDp redeems on 0x17aebbe6 (POLAR) and 0x27f53feb (vpETH).
   near(fig(usdp, "USDp redeemed", "USDp"), 10672.1963, 0.001);
   near(fig(usdp, "pETH out", "pETH"), 3.2848);
-  assert.equal(usdp.tx.text, "3 tx →");
+  assert.equal(usdp.tx.text, "3 tx");
   const goldp = model.routes.find((r) => r.id === HUB.psmGoldp);
   near(fig(goldp, "pETH in", "pETH"), 4.5495);
   near(fig(goldp, "GOLDp minted", "GOLDp"), 3.0088);
@@ -114,7 +114,7 @@ test("the PSMs, POLAR and the zap router's added amounts", () => {
   );
   near(fig(zap, "to this address", "USDp"), 18253.5561, 0.001);
   near(fig(zap, "to this address", "GOLDp"), 3.9463);
-  assert.equal(zap.tx.text, "7 tx →");
+  assert.equal(zap.tx.text, "7 tx");
 });
 
 test("every amount on the map carries a receipt", () => {
@@ -147,7 +147,7 @@ test("every box's link resolves: its edges are the fill's, its hashes are rows t
     assert.deepEqual(txsFromParam(url.searchParams.get("txs")), b.tx.txs, b.id);
     for (const h of b.tx.txs) assert.ok(listed.has(h), `${b.id}: ${h}`);
     assert.ok(b.tx.edges.length + b.tx.txs.length > 0, b.id);
-    assert.ok(b.tx.label.startsWith(b.tx.text.replace(/ →$/, "")), b.tx.label);
+    assert.ok(b.tx.label.startsWith(b.tx.text), b.tx.label);
   }
   // The PSM's: its three transactions by hash.
   const usdp = model.routes.find((r) => r.id === HUB.psmUsdp);
@@ -218,7 +218,7 @@ test("rendered: every box, each with its receipts and its link", () => {
     assert.match(box(id), new RegExp(`data-hub-box-link="${id}"`), `${id}: a link`);
   }
   assert.match(box(PM.curve), /data-hub-curve-sketch/);
-  assert.match(box("holder"), /All 11 transactions →/);
+  assert.match(box("holder"), /All 11 transactions</);
   assert.doesNotMatch(box("holder").replace(/<[^>]+>/g, " "), /0xc513/, "the face names the address, no text");
 });
 
