@@ -106,6 +106,7 @@ import type {
 } from "../shared/protocol-map/types";
 import { MAP_HOLDER, spanWith } from "../shared/protocol-map/types";
 import { pethIsPrimaryLine, pethIsZapLeg } from "./peth-ledger";
+import { SVPETH_REWARDS_WORDS, svpethRewardsOwed } from "./svpeth-rewards";
 import {
   PM,
   PM_NODE_OF_PLACE,
@@ -153,7 +154,10 @@ export interface PethMapContext {
  *  (lib/polaris/peth-provenance.ts). `stored`: the chain did not answer and
  *  the figure is the stored index's. */
 export interface PethMapReceipts {
-  held: (what: "peth" | "fpeth" | "vpeth" | "svpeth" | "svpethVpeth", block: string | null) => MapReceipt;
+  held: (
+    what: "peth" | "fpeth" | "vpeth" | "svpeth" | "svpethVpeth" | "svpethRewards",
+    block: string | null,
+  ) => MapReceipt;
   cdpTotal: (stored: boolean, block: string | null) => MapReceipt;
   cdp: (market: "usdp" | "goldp", id: string, block: string, tx: string) => MapReceipt;
   spTotal: (stored: boolean, block: string | null) => MapReceipt;
@@ -1099,6 +1103,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   ]);
 
   const sv = r.wallet_svpeth;
+  const owed = sv ? svpethRewardsOwed(sv.raw, sv.total_supply_raw, sv.router_claimable_raw) : null;
   put(PM.svpeth, [
     inLine(PM.svpeth),
     sv?.raw != null && big(sv.raw) > ZERO
@@ -1114,6 +1119,18 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
           text: "Converts to",
           amounts: [amount(ctx.vpeth, big(sv.vpeth_raw))],
           receipt: rc.held("svpethVpeth", sv.block ?? headBlock),
+        }
+      : null,
+    // The pETH rewards owed to its shares that the fee router has not
+    // forwarded: an estimate (lib/polaris/svpeth-rewards.ts).
+    owed != null
+      ? {
+          label: "note",
+          sentence: true,
+          text: SVPETH_REWARDS_WORDS.before,
+          after: SVPETH_REWARDS_WORDS.after,
+          amounts: [amount(ctx.peth, owed)],
+          receipt: rc.held("svpethRewards", sv?.block ?? headBlock),
         }
       : null,
     // Where its vpETH goes; Morpho Blue keeps its box, unused unless the

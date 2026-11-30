@@ -266,8 +266,10 @@ export interface PethPlaces {
   fpeth: { raw: bigint; atFloor: bigint | null } | null;
   lp: { venue: string; address: string; share: bigint | null; lp: bigint | null }[];
   vpeth: bigint | null;
-  /** svpETH shares and the vpETH they convert to; null where not read. */
-  svpeth: { raw: bigint; vpeth: bigint | null } | null;
+  /** svpETH shares, the vpETH they convert to, the vault's supply and the
+   *  fee router's claimable for the vault (`svpethRewardsOwed` reads the last
+   *  two, lib/polaris/svpeth-rewards.ts); null where not read. */
+  svpeth: { raw: bigint; vpeth: bigint | null; supply: bigint | null; claimable: bigint | null } | null;
 }
 
 export function pethPlaces(d: PolarisPethResponse): PethPlaces {
@@ -318,7 +320,14 @@ export function pethPlaces(d: PolarisPethResponse): PethPlaces {
     })),
     vpeth: orNull(r.wallet_vpeth.raw),
     svpeth:
-      r.wallet_svpeth?.raw != null ? { raw: big(r.wallet_svpeth.raw), vpeth: orNull(r.wallet_svpeth.vpeth_raw) } : null,
+      r.wallet_svpeth?.raw != null
+        ? {
+            raw: big(r.wallet_svpeth.raw),
+            vpeth: orNull(r.wallet_svpeth.vpeth_raw),
+            supply: orNull(r.wallet_svpeth.total_supply_raw),
+            claimable: orNull(r.wallet_svpeth.router_claimable_raw),
+          }
+        : null,
   };
 }
 

@@ -43,8 +43,10 @@ import {
   pethLoanPlaceProv,
   pethLpProv,
   pethSpPlaceProv,
+  pethSvpethRewardsProv,
   pethValuedProv,
 } from "@/lib/polaris/peth-provenance";
+import { SVPETH_REWARDS_WORDS, svpethRewardsOwed } from "@/lib/polaris/svpeth-rewards";
 import { RawFigure } from "./polaris-sp-loan-parts";
 import { pethAsOfWords } from "@/lib/polaris/peth-as-of";
 import { PETH_UNREAD } from "./polaris-peth-card";
@@ -120,6 +122,32 @@ function Place({
 }
 
 const unread = (why: string) => <span className="text-xs text-rb-500">{why}</span>;
+
+/** The svpETH row's line of the pETH rewards owed to the address that the
+ *  fee router has not forwarded (lib/polaris/svpeth-rewards.ts), with the
+ *  estimate's receipt; the map's svpETH box says the same. */
+function SvpethRewardsLine({
+  svpeth,
+  headBlock,
+}: {
+  svpeth: NonNullable<PethPlaces["svpeth"]>;
+  headBlock: string | null;
+}) {
+  const owed = svpethRewardsOwed(svpeth.raw, svpeth.supply, svpeth.claimable);
+  if (owed == null) return null;
+  return (
+    <div className="text-xs text-rb-500" data-peth-svpeth-rewards="">
+      {SVPETH_REWARDS_WORDS.before}{" "}
+      <span className="tabular-nums text-foreground">
+        <Prov info={pethSvpethRewardsProv(headBlock)}>
+          <RawFigure raw={owed} symbol={PETH.symbol} />
+        </Prov>{" "}
+        {PETH.symbol}
+      </span>{" "}
+      {SVPETH_REWARDS_WORDS.after}
+    </div>
+  );
+}
 
 /** What a place's "N events" link needs: the place's row count, the link
  *  that opens the timeline narrowed to it, and the in-page apply. */
@@ -445,7 +473,12 @@ export function PolarisPethPlaces({
                 id="svpeth"
                 label="svpETH in the wallet"
                 note="vpETH deposited in the svpETH vault, which supplies it to a Morpho Blue market. Shown with the vpETH it converts to. Not valued here."
-                after={<EventsLink events={events} match={(p) => p.kind === "svpeth"} />}
+                after={
+                  <>
+                    {p.svpeth && <SvpethRewardsLine svpeth={p.svpeth} headBlock={headBlock} />}
+                    <EventsLink events={events} match={(p) => p.kind === "svpeth"} />
+                  </>
+                }
                 figure={
                   p.svpeth ? (
                     <span className="flex flex-col items-end gap-0.5">

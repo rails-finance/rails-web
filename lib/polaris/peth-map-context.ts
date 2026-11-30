@@ -27,6 +27,7 @@ import {
   pethLpTotalProv,
   pethSpPlaceProv,
   pethSpTotalProv,
+  pethSvpethRewardsProv,
 } from "@/lib/polaris/peth-provenance";
 import type { PolarisVenueKey } from "@/lib/polaris/asset-catalog";
 
@@ -59,7 +60,8 @@ export function pethMapContext(address: string): PethMapContext {
     // The places section's receipts (C24·polaris), so a figure both sections
     // show reads the same in each.
     receipts: {
-      held: (what, block) => pethHeadProv(HELD[what], block),
+      held: (what, block) =>
+        what === "svpethRewards" ? pethSvpethRewardsProv(block) : pethHeadProv(HELD[what], block),
       cdpTotal: pethCdpTotalProv,
       cdp: pethCdpPlaceProv,
       spTotal: pethSpTotalProv,

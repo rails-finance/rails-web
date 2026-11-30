@@ -31,7 +31,9 @@ const { POLARIS_MAP_LAYOUT, PM, pmEdge, pethMapHolderName } = await import("../.
 const { MAP_HOLDER, mapExact } = await import("../../lib/shared/protocol-map/types.ts");
 const {
   mapEdgeBox,
+  mapKeepSides,
   mapLineHot,
+  mapSideKey,
   mapLineCrosses,
   mapLinesToHolder,
   mapPhoneOrder,
@@ -85,7 +87,7 @@ for (const name of ["map-c513", "map-c513.shape2-synthetic"])
     // the address; its line to the zap has a head at the curve.
     const curve = places.find((p) => p.id === PM.curve);
     assert.equal(curve.used, true);
-    assert.equal(curve.side, "left");
+    assert.equal(curve.side, "right");
     assert.deepEqual(curve.through, {
       host: PM.zap,
       edges: [pmEdge(PM.zap, PM.curve)],
@@ -148,16 +150,89 @@ test("a direct trade with the curve: its box takes a line to the address", () =>
 test("a two-way place sits on the side of its larger flow", () => {
   const [c513, d38] = ["map-c513", "map-38d7"].map((n) => mapPlaces(POLARIS_MAP_LAYOUT, fillOf(n), false));
   const side = (ps, id) => ps.find((p) => p.id === id).side;
-  // c513 received about 83.7 tokens from the zap and sent it about 72.1: left.
-  assert.equal(side(c513, PM.zap), "left");
+  // c513 received 31.79 pETH + 6.77 fpETH (+ 45.17 vpETH, left out of the
+  // sum) from the zap and sent it 70 WETH + 2.11 fpETH: 38.56 against 72.11,
+  // so "Sent to" on the right. The curve sits under it there.
+  assert.equal(side(c513, PM.zap), "right");
+  assert.equal(side(c513, PM.curve), "right");
   const zap = c513.find((p) => p.id === PM.zap);
   assert.ok(zap.inward && zap.outward, "both arrowheads");
   // 38d7 received about 20.2 and sent 30 WETH: right.
   assert.equal(side(d38, PM.zap), "right");
+  assert.equal(side(d38, PM.curve), "right");
   // One-way places: received from on the left, sent to on the right.
   assert.equal(side(c513, PM.outside), "left");
   assert.equal(side(c513, PM.pools), "right");
   assert.equal(side(c513, PM.svpeth), "right");
+});
+
+test("the side sum leaves vpETH and svpETH out: a pure split ties to its band", () => {
+  // A synthetic split on c513's fill: 3 pETH to the splitter, 3 fpETH and
+  // 3 vpETH back. Counted, 3 each way: a tie, so the splitter (a mechanism)
+  // sits on the right. With vpETH counted it would read 6 against 3, left.
+  const f = fillOf("map-c513");
+  const one = f.edges[pmEdge(PM.zap, MAP_HOLDER)];
+  const E3 = (asset) => ({ asset, raw: (BigInt(3) * BigInt(10) ** BigInt(18)).toString(), decimals: 18 });
+  const split = {
+    ...f,
+    edges: {
+      ...f.edges,
+      [pmEdge(MAP_HOLDER, PM.splitter)]: { ...one, amounts: [E3("pETH")], rowCount: 1 },
+      [pmEdge(PM.splitter, MAP_HOLDER)]: { ...one, amounts: [E3("fpETH"), E3("vpETH")], rowCount: 1 },
+    },
+  };
+  const splitter = mapPlaces(POLARIS_MAP_LAYOUT, split, false).find((p) => p.id === PM.splitter);
+  assert.equal(splitter.side, "right");
+  assert.deepEqual(POLARIS_MAP_LAYOUT.sideUncounted, ["vpETH", "svpETH"]);
+});
+
+test("a box keeps the side it was first placed on; a place under its host follows it", () => {
+  // As if an earlier, partial read had placed the zap on the left.
+  const kept = new Map([[PM.zap, "left"]]);
+  const places = mapPlaces(POLARIS_MAP_LAYOUT, fillOf("map-c513"), false);
+  assert.equal(places.find((p) => p.id === PM.zap).side, "right", "the whole read alone says right");
+  const held = mapKeepSides(places, kept);
+  const side = (id) => held.find((p) => p.id === id).side;
+  assert.equal(side(PM.zap), "left");
+  assert.equal(side(PM.curve), "left", "the curve stays under the zap");
+  assert.equal(side(PM.pools), "right");
+  // Every place is now kept, and the drawing's order stands.
+  assert.deepEqual([...kept.keys()].sort(), places.map((p) => p.id).sort());
+  assert.deepEqual(
+    held.map((p) => p.id),
+    places.map((p) => p.id),
+  );
+  assert.deepEqual(
+    mapKeepSides(places, kept).map((p) => p.side),
+    held.map((p) => p.side),
+    "the same again",
+  );
+});
+
+test("kept sides hold while a partial read loads and settle once when it turns whole", () => {
+  const f = fillOf("map-c513");
+  const partial = { ...f, counted: { rows: 5, total: 900 } };
+  const more = { ...f, counted: { rows: 400, total: 900 } };
+  const whole = { ...f, counted: { rows: 900, total: 900 } };
+  assert.equal(mapSideKey(POLARIS_MAP_LAYOUT, partial), mapSideKey(POLARIS_MAP_LAYOUT, more), "older rows load: kept");
+  assert.notEqual(mapSideKey(POLARIS_MAP_LAYOUT, more), mapSideKey(POLARIS_MAP_LAYOUT, whole), "turns whole: afresh");
+  // Under server totals the read is whole from the first page.
+  assert.equal(mapSideKey(POLARIS_MAP_LAYOUT, { ...partial, totals: "ledger" }), mapSideKey(POLARIS_MAP_LAYOUT, whole));
+  assert.notEqual(
+    mapSideKey(POLARIS_MAP_LAYOUT, whole),
+    mapSideKey(POLARIS_MAP_LAYOUT, { ...whole, subject: { ...whole.subject, address: "0x1" } }),
+  );
+  // The component's use: a side kept under the partial key is dropped with
+  // the key, so the whole read's side stands (the zap: right).
+  let key = mapSideKey(POLARIS_MAP_LAYOUT, partial);
+  let kept = new Map([[PM.zap, "left"]]);
+  const side = (fill) => {
+    const k = mapSideKey(POLARIS_MAP_LAYOUT, fill);
+    if (k !== key) [key, kept] = [k, new Map()];
+    return mapKeepSides(mapPlaces(POLARIS_MAP_LAYOUT, fill, false), kept).find((p) => p.id === PM.zap).side;
+  };
+  assert.equal(side(more), "left");
+  assert.equal(side(whole), "right");
 });
 
 test("a zap-only row lights the curve's line to the zap, never its line to the address", () => {
@@ -186,7 +261,7 @@ test("the phone's list: the places sent to first, then those received from", () 
   const places = mapPlaces(POLARIS_MAP_LAYOUT, fillOf("map-c513"), false);
   assert.deepEqual(
     mapPhoneOrder(places).map((p) => p.id),
-    [PM.pools, PM.svpeth, PM.zap, PM.curve, PM.outside],
+    [PM.zap, PM.curve, PM.pools, PM.svpeth, PM.outside],
   );
 });
 
@@ -289,6 +364,20 @@ test("the side rule: a tie goes by the band; with no amounts, rows decide; a cou
   assert.equal(side(mixed), "left");
 });
 
+test("the side rule with uncounted assets: none counted, a whole read ties to the band and a partial read goes by rows", () => {
+  const UNC = { ...ONE, sideUncounted: ["vpETH", "svpETH"] };
+  const side = (fill) => mapPlaces(UNC, fill, false)[0].side;
+  // 20 vpETH sent on 1 row, 19 svpETH back on 3: nothing counted.
+  const edges = { "h>a": edge([amt("vpETH", 20)], 1, "out"), "a>h": edge([amt("svpETH", 19)], 3, "in") };
+  assert.equal(side(fillWith(edges, [])), "right", "a whole read: a tie, the band");
+  assert.equal(side(fillWith(edges, [], { rows: 4, total: 900 })), "left", "a partial read: 3 rows in against 1 out");
+  // Under server totals the read is whole: the band.
+  assert.equal(side({ ...fillWith(edges, [], { rows: 4, total: 900 }), totals: "ledger", groups: [] }), "right");
+  // Counted amounts beside uncounted ones: the counted decide.
+  const mixed = { "h>a": edge([amt("pETH", 2), amt("vpETH", 40)], 1, "out"), "a>h": edge([amt("fpETH", 3)], 1, "in") };
+  assert.equal(side(fillWith(mixed, [])), "left");
+});
+
 test("an asset summed over two edges at one box carries one receipt naming both, its rows counted once", () => {
   const rows = [
     { id: "0x1", edgeIds: ["h>a", "w>a"] },
@@ -351,7 +440,15 @@ const ssr = R2.html;
 
 test("rendered: the phone list's rows, the address first, in the drawing's order", () => {
   const order = [...ssr.matchAll(/data-map-phone-place="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(order, [MAP_HOLDER, PM.pools, PM.svpeth, PM.zap, PM.curve, PM.outside]);
+  // The list's copies of the face and the box links take phone hooks, so a
+  // query for the drawing's finds the drawing's first.
+  assert.equal((ssr.match(/data-map-face=""/g) ?? []).length, 1);
+  assert.equal((ssr.match(/data-map-phone-face=""/g) ?? []).length, 1);
+  for (const id of [PM.zap, PM.curve]) {
+    assert.equal((ssr.match(new RegExp(`data-map-box-link="${id}"`, "g")) ?? []).length, 1, id);
+    assert.equal((ssr.match(new RegExp(`data-map-phone-box-link="${id}"`, "g")) ?? []).length, 1, id);
+  }
+  assert.deepEqual(order, [MAP_HOLDER, PM.zap, PM.curve, PM.pools, PM.svpeth, PM.outside]);
   const curveRow = ssr.slice(ssr.indexOf(`data-map-phone-place="${PM.curve}"`));
   assert.match(curveRow.slice(0, curveRow.indexOf("</li>")), /data-map-phone-through="">through the zap router</);
   assert.match(ssr, />Show map<\/button>/);
@@ -393,7 +490,7 @@ test("rendered: the address's box is its face, named for a screen reader, with n
 
 test("rendered: the drawing's boxes, the fee line in the curve's, and no amount on a line", () => {
   const nodes = [...ssr.matchAll(/data-map-node="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(nodes, [PM.zap, PM.curve, PM.outside, MAP_HOLDER, PM.pools, PM.svpeth]);
+  assert.deepEqual(nodes, [PM.outside, MAP_HOLDER, PM.zap, PM.curve, PM.pools, PM.svpeth]);
   assert.doesNotMatch(ssr, /data-map-receipt/);
   const box = (id, next) => ssr.slice(ssr.indexOf(`data-map-node="${id}"`), ssr.indexOf(`data-map-node="${next}"`));
   const zap = box(PM.zap, PM.curve);
@@ -401,7 +498,7 @@ test("rendered: the drawing's boxes, the fee line in the curve's, and no amount 
   assert.match(zap, /data-map-box-link="polaris:zap"[^>]*>4 tx →/);
   assert.match(zap, /from this address/);
   assert.match(zap, /to this address/);
-  const curve = box(PM.curve, PM.outside);
+  const curve = box(PM.curve, PM.pools);
   assert.match(curve, /data-map-through="polaris:zap"/);
   assert.match(curve, /data-map-through-words="">through the zap router</);
   const svpeth = ssr.slice(ssr.indexOf(`data-map-node="${PM.svpeth}"`));
@@ -454,6 +551,7 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
           receipts: window.probe.registry.getEntries().map((e) => ({
             echo: e.echo === true,
             phone: e.el != null && e.el.closest("[data-map-phone-list]") != null,
+            rewards: e.el != null && e.el.closest("[data-map-sentence]") != null,
           })),
         };
       });
@@ -486,9 +584,91 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
         "the list's figures register",
       );
       for (const r of got.receipts) assert.equal(r.echo, r.phone, JSON.stringify(r));
+      // The svpETH rewards figure: once in the drawing, once as the list's echo.
+      assert.deepEqual(
+        got.receipts
+          .filter((r) => r.rewards)
+          .map((r) => [r.phone, r.echo])
+          .sort(),
+        [
+          [false, false],
+          [true, true],
+        ],
+      );
       await ctx.close();
     }
   } finally {
     await browser.close();
   }
+});
+
+// ── svpETH rewards the fee router has not forwarded (ui-jobs 928) ────────────
+// c513's fixture: 19.9997 svpETH, the router's claimable for the vault
+// 328.94 pETH and a supply of 66,916.18 (read on Sepolia at block 12,244,837).
+
+const REWARDS = "pETH rewards not forwarded since 16 Nov: about";
+const OWED = "0.098313553633890726";
+const text = (html) => html.replace(/<[^>]+>/g, "");
+
+test("svpETH rewards: the fill's line in the svpETH box, its estimate and its receipt", async () => {
+  const { svpethRewardsOwed, SVPETH_REWARDS_MIN_CLAIMABLE } = await import("../../lib/polaris/svpeth-rewards.ts");
+  const f = fillOf("map-c513");
+  const line = f.nodes[PM.svpeth].lines.find((l) => l.sentence);
+  assert.equal(line.text, REWARDS);
+  assert.equal(line.after, "owed to this address");
+  assert.equal(amounts(line.amounts).pETH, OWED);
+  assert.equal(line.receipt.summary, "held");
+  // claimable × shares ÷ supply; no figure at 0, on a failed read or with no shares.
+  const sv = fx("map-c513").rollup.wallet_svpeth;
+  assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, sv.router_claimable_raw), BigInt("98313553633890726"));
+  assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, "0"), null);
+  // Under 1 pETH claimable, the pace of a working keeper: no line.
+  assert.equal(SVPETH_REWARDS_MIN_CLAIMABLE, BigInt("1000000000000000000"));
+  assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, "500000000000000000"), null);
+  assert.ok(svpethRewardsOwed(sv.raw, sv.total_supply_raw, "1000000000000000000") > BigInt(0), "1 pETH shows it");
+  assert.equal(svpethRewardsOwed(sv.raw, null, sv.router_claimable_raw), null);
+  assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, null), null);
+  assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, undefined), null, "a server before the fields");
+  assert.equal(svpethRewardsOwed("0", sv.total_supply_raw, sv.router_claimable_raw), null);
+  // 38d7 holds no svpETH: no line.
+  assert.ok(!fillOf("map-38d7").nodes[PM.svpeth]?.lines.some((l) => l.sentence));
+});
+
+test("rendered: the svpETH rewards line in the map's box, the phone list and the places section, each with its receipt", () => {
+  const box = ssr.slice(ssr.indexOf(`data-map-node="${PM.svpeth}"`));
+  const drawn = box.slice(box.indexOf("data-map-sentence"));
+  assert.ok(box.includes("data-map-sentence"), "drawn in the box");
+  assert.match(text(drawn), /^[^<]*pETH rewards not forwarded since 16 Nov: about 0\.10pETH owed to this address/);
+  assert.match(drawn.slice(0, drawn.indexOf("owed to this address")), /class="prov-locate-box"/);
+  // The phone list's copy (its receipt an echo: the browser test above).
+  const phone = ssr.slice(ssr.indexOf(`data-map-phone-place="${PM.svpeth}"`));
+  assert.ok(phone.slice(0, phone.indexOf("</li>")).includes("data-map-sentence"), "in the phone list");
+  // The places section's svpETH row.
+  const row = R2.places.slice(R2.places.indexOf('data-peth-place="svpeth"'));
+  const line = row.slice(row.indexOf("data-peth-svpeth-rewards"));
+  assert.ok(row.includes("data-peth-svpeth-rewards"), "in the places section");
+  // The figure's tip carries the exact amount after the compact one.
+  assert.match(
+    text(line),
+    /^[^<]*pETH rewards not forwarded since 16 Nov: about 0\.10(0\.098313553633890726 pETH)? pETH owed to this address/,
+  );
+  assert.match(line.slice(0, line.indexOf("owed to this address")), /class="prov-locate-box"/);
+  // No line at 0, at 0.5 pETH claimable, on a failed read, or with no shares.
+  for (const [k, r] of Object.entries(R2.rewards)) {
+    assert.doesNotMatch(r.map, /data-map-sentence|not forwarded/, `map: ${k}`);
+    assert.doesNotMatch(r.places, /data-peth-svpeth-rewards|not forwarded/, `places: ${k}`);
+  }
+});
+
+test("the svpETH rewards receipt names the estimate, its reads at the head block, and why it is an estimate", () => {
+  const r = R2.rewardsReceipt;
+  assert.equal(r.kind, "chain-derived");
+  assert.equal(r.formula, "getClaimableRewards(svpETH) × balanceOf(address) ÷ totalSupply()");
+  assert.equal(
+    r.summary,
+    "pETH rewards owed, not forwarded. The fee router's claimable rewards for the svpETH vault, times this address's svpETH shares, over the vault's total supply, all at the head block. An estimate, because the vault's per-share reward accumulator moves only when its rewards are poked.",
+  );
+  assert.deepEqual(r.contract, { name: "Polaris Fee Router", address: "0x133e695512bf7b11ad5f7c2739971e99ea5b0965" });
+  assert.deepEqual(r.source, { block: "12229142" });
+  assert.match(r.via, /getClaimableRewards\(svpETH\), balanceOf\(address\) and totalSupply\(\) @ head$/);
 });

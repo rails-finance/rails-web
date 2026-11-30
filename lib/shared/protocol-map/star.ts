@@ -9,11 +9,16 @@
 //
 // THE SIDE RULE. A place sits on the side of its larger flow (Miles, 30 Nov
 // 2026). "Larger" is read as the sum of the token units each way, added
-// across assets: the Polaris map's tokens (pETH, fpETH, vpETH, svpETH, ETH,
-// WETH) are each worth about one ETH, so units stand in for value. Where an
-// edge at the place states a count and no amounts (a read of the newest rows
-// only), the rows each way decide instead, so an edge with no amounts never
-// loses to one with amounts for having none. A tie goes by the layout band.
+// across assets: on the Polaris map pETH, fpETH, ETH and WETH are each worth
+// about one ETH, so units stand in for value. The assets a layout names in
+// `sideUncounted` stay out of the sum (Polaris: vpETH and svpETH, so a split
+// of 1 pETH into 1 fpETH and 1 vpETH counts 1 each way). Where an edge at the
+// place states a count and no amounts (a read of the newest rows only), the
+// rows each way decide instead, so an edge with no amounts never loses to one
+// with amounts for having none. A place whose amounts are all left out of
+// the sum falls back the same way: on a partial read (the newest rows only,
+// no server totals) the rows each way decide, and on a whole read it is a
+// tie. A tie goes by the layout band.
 //
 // A PLACE REACHED THROUGH ANOTHER (`MapNode.via`, Miles, 30 Nov 2026): the
 // Polaris bonding curve, which the address's zaps reach through the zap
@@ -125,7 +130,10 @@ function sumAt(layout: MapLayout, fill: MapFill, place: string, words: string, e
   });
 }
 
-const units = (xs: MapAmount[]): number => xs.reduce((s, a) => s + mapUnits(a), 0);
+/** The units the side sum counts: every amount but the layout's
+ *  `sideUncounted` assets. */
+const units = (layout: MapLayout, xs: MapAmount[]): number =>
+  xs.reduce((s, a) => s + (layout.sideUncounted?.includes(a.asset) ? 0 : mapUnits(a)), 0);
 
 /** The rows on any of the edges: the server's groups under server totals,
  *  else the rows the fill holds. */
@@ -165,10 +173,13 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
     const rowsIn = inward.reduce((s, x) => s + x.f.rowCount, 0);
     const rowsOut = outward.reduce((s, x) => s + x.f.rowCount, 0);
     const byBand: MapSide = n.band === "source" ? "left" : "right";
-    // Units where every edge states amounts, else rows (THE SIDE RULE).
+    // Units where every edge states amounts and some are counted, else rows
+    // on a partial read and a tie on a whole one (THE SIDE RULE).
     const amounts = [...inward, ...outward].every((x) => x.f.amounts.length > 0);
-    const a = amounts ? units(toHolder) : rowsIn;
-    const b = amounts ? units(fromHolder) : rowsOut;
+    const [uIn, uOut] = [units(layout, toHolder), units(layout, fromHolder)];
+    const counted = amounts && (uIn > 0 || uOut > 0);
+    const partial = fill.counted.rows < fill.counted.total && fill.totals !== "ledger";
+    const [a, b] = counted ? [uIn, uOut] : !amounts || partial ? [rowsIn, rowsOut] : [0, 0];
     // Its timeline filter: the edges that count at it, and for a place
     // reached through another every filled edge it is an end of (the
     // curve's fee to the fee router among them).
@@ -207,6 +218,30 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
     out.splice(out.indexOf(p), 1);
     out.splice(out.indexOf(host) + 1, 0, { ...p, side: host.side });
   }
+  return out;
+}
+
+/** What kept sides (`mapKeepSides`) hold for: one layout, one address and
+ *  one kind of read. A partial read (the newest rows only, no server totals)
+ *  keeps its sides while older rows load; when the read turns whole the key
+ *  changes, so the boxes settle once on the whole history's sides. */
+export function mapSideKey(layout: MapLayout, fill: MapFill): string {
+  const partial = fill.counted.rows < fill.counted.total && fill.totals !== "ledger";
+  return `${layout.id}|${fill.subject.address}|${partial ? "partial" : "whole"}`;
+}
+
+/** The places with each box on the side it was first placed on: a side in
+ *  `kept` stands, a place reached through another takes its host's, and a
+ *  place not yet in `kept` is added to it. On a partial read the rows each
+ *  way can change as older rows load; kept sides hold a box in its column.
+ *  Run again on the same places it answers the same. */
+export function mapKeepSides(places: MapPlace[], kept: Map<string, MapSide>): MapPlace[] {
+  const placed = places.map((p) => (p.through ? p : { ...p, side: kept.get(p.id) ?? p.side }));
+  const sideOf = new Map(placed.map((p) => [p.id, p.side]));
+  const out = placed.map((p) =>
+    p.through ? { ...p, side: sideOf.get(p.through.host) ?? kept.get(p.id) ?? p.side } : p,
+  );
+  for (const p of out) if (!kept.has(p.id)) kept.set(p.id, p.side);
   return out;
 }
 
