@@ -82,7 +82,7 @@ function receiptProv(r: MapReceipt): Provenance {
  *  so tokens that share a mark (pETH and its split tokens) read apart. With a
  *  receipt the figure carries it; `echo` marks a repeat of a figure shown
  *  elsewhere. */
-function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean }) {
+export function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean }) {
   const exact = mapExact(a);
   const figure = formatCompact(mapUnits(a));
   return (
@@ -434,7 +434,7 @@ const COLUMN: React.CSSProperties = { display: "flex", flexDirection: "column", 
 
 /** A box's amounts one way: the muted words, then the amounts, wrapping,
  *  each with its receipt, or the line's. */
-function FlowLine({
+export function FlowLine({
   words,
   amounts,
   receipt,
@@ -504,7 +504,7 @@ function SentenceLine({
  *  layout's words, its `flow` notes (amounts one way under their words), its
  *  notes and its list, then its via line. A box's "in" line repeats its
  *  "from this address" amounts, so it is not drawn. */
-function PlaceLines({
+export function PlaceLines({
   lines,
   list,
   nowLabel,

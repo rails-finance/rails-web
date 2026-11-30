@@ -188,6 +188,21 @@ export function pethHeadProv(what: HeadRead, block: string | null): Provenance {
   };
 }
 
+/** USDp, GOLDp or POLAR this address holds at the head block (the route's
+ *  `rollup.wallet_tokens`, ui-jobs 931). */
+export function pethTokenHeldProv(symbol: string, token: string, block: string | null): Provenance {
+  return {
+    kind: "chain",
+    pclass: "state",
+    verify: ask("balanceOf(address)"),
+    summary: `${symbol} in the wallet — the ${symbol} this address holds at the head block. It is not valued.`,
+    contract: { name: `Polaris ${symbol}`, address: token },
+    formula: "balanceOf(address)",
+    via: `${VIA} · balanceOf(address) @ head`,
+    source: blockOf(block),
+  };
+}
+
 /** A holding at the curve's spot or floor, at the head block. */
 export function pethValuedProv(what: "pethSpot" | "pethFloor" | "fpethFloor", block: string | null): Provenance {
   const at = what === "pethSpot" ? "currentPrice()" : "floorPrice()";

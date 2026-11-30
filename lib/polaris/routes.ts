@@ -25,6 +25,17 @@ export function polarisPethAccountHref(address: string): string {
   return `${POLARIS_PETH_PATH}/${/^0x[0-9a-fA-F]{40}$/.test(a) ? a.toLowerCase() : encodeURIComponent(a)}`;
 }
 
+/** How one address used Polaris, as a map (ui-jobs 931): `/map/<address>`,
+ *  a static segment, so it outranks the `[market]` slot. */
+export const POLARIS_MAP_PATH = `${POLARIS_BASE_PATH}/map`;
+
+/** The map page of an address (lower-cased) or an ENS name, which the page
+ *  resolves and redirects. */
+export function polarisMapHref(address: string): string {
+  const a = address.trim();
+  return `${POLARIS_MAP_PATH}/${/^0x[0-9a-fA-F]{40}$/.test(a) ? a.toLowerCase() : encodeURIComponent(a)}`;
+}
+
 /** One transaction of an address's pETH account, on its event page. */
 export function polarisPethEventHref(address: string, txHash: string): string {
   return `${polarisPethAccountHref(address)}/event/${txHash.toLowerCase()}`;

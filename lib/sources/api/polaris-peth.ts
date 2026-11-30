@@ -81,6 +81,11 @@ export interface PethRollup {
         valued: false;
       })
     | null;
+  /** The address's USDp, GOLDp and POLAR balances at the head block (rails-server
+   *  f7280c4e), each `raw` null where unread; absent before. */
+  wallet_tokens?: Partial<
+    Record<"usdp" | "goldp" | "polar", PethHeadStamp & { token: string | null; raw: string | null }>
+  >;
 }
 
 /** `not_decoded`: a move Rails does not read yet (vpETH with Morpho Blue),
@@ -224,6 +229,18 @@ export interface PethLedgerRow {
   zap_curve_bc_token_in_raw?: string;
   zap_curve_reserve_out_raw?: string;
   zap_curve_fee_raw?: string;
+  /** Shape 2, from rails-server f7280c4e: the zap router's PSM legs in this
+   *  address's zaps, matched to its MultiSwaps by log order, as each Minted
+   *  (pETH in, the stablecoin minted) or Redeemed (the stablecoin in, pETH
+   *  out) states them. Absent before f7280c4e. */
+  zap_psm?: PethZapPsmLeg[];
+  /** Shape 2, from f7280c4e: the zap router's FeeBurnAndRebuy conversions of
+   *  pETH into POLAR in this address's zaps; `burnt_raw` counts the fee
+   *  router's fee pETH burnt beside the router's. */
+  zap_conversions?: { log_index: number; burnt_raw: string }[];
+  /** "protocol" on a `protocol_rows` row (from f7280c4e): a zap of the
+   *  address that moved no pETH-family token of its, in no ledger figure. */
+  scope?: "protocol";
   /** ETH per pETH, 1e18, from the row's event (trade rows only). */
   event_price_raw: string | null;
   event_price_source: string | null;
@@ -245,6 +262,18 @@ export interface PethLedgerRow {
   place?: PethPlace | null;
   /** Every place the row's lines touch, in line order, once each. */
   places?: PethPlace[];
+}
+
+/** One PSM leg of the zap router's in this address's zaps. */
+export interface PethZapPsmLeg {
+  log_index: number;
+  market: string;
+  kind: "minted" | "redeemed";
+  /** pETH: paid in on a mint, paid out on a redeem. */
+  coll_raw: string;
+  /** The stablecoin: minted on a mint, paid in on a redeem. */
+  stables_raw: string;
+  fee_raw: string;
 }
 
 /** A row's place (api services/polaris-peth-ledger.ts, placesOf): a CDP, a
@@ -320,6 +349,11 @@ export interface PolarisPethResponse {
    *  whole ledger's rows grouped by move signature (rails-server 3acfdacb).
    *  Absent in every other case. */
   moves?: PethMoves;
+  /** Sent with `moves` (rails-server f7280c4e): the address's zaps the
+   *  ledger leaves out, those that moved no pETH-family token of its (WETH
+   *  into USDp, GOLDp or POLAR), newest first, each `scope: "protocol"`.
+   *  No figure, to_date, total_rows, place count or move counts them. */
+  protocol_rows?: PethLedgerRow[];
   /** With `?tx=`: the hash asked for, and on a too-heavy address why the
    *  row's balances and figures to date are null. */
   tx?: string;

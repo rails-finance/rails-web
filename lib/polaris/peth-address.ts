@@ -11,17 +11,22 @@ import { polarisPethAccountHref } from "@/lib/polaris/routes";
 export const PETH_ACCOUNT_DESCRIPTION =
   "A Rails replay of this address's Polaris pETH on Sepolia: the ETH it paid and received, the curve fees, the pETH it holds and where it sits. Test tokens only.";
 
-/** The lower-cased address the URL names; `rest` rides any redirect. */
-export async function pethAddressOf(raw: string, rest = ""): Promise<string> {
+/** The lower-cased address the URL names; `rest` rides any redirect, to
+ *  the page `href` names (the pETH account's, or the map's). */
+export async function pethAddressOf(
+  raw: string,
+  rest = "",
+  href: (address: string) => string = polarisPethAccountHref,
+): Promise<string> {
   const typed = decodeURIComponent(raw).trim();
   if (isWalletEnsName(typed)) {
     const resolved = await resolveEnsAddress(typed.toLowerCase());
     if (!resolved || !WALLET_ADDRESS.test(resolved)) notFound();
-    redirect(`${polarisPethAccountHref(resolved)}${rest}`);
+    redirect(`${href(resolved)}${rest}`);
   }
   if (!WALLET_ADDRESS.test(typed)) notFound();
   const address = typed.toLowerCase();
-  if (address !== raw) redirect(`${polarisPethAccountHref(address)}${rest}`);
+  if (address !== raw) redirect(`${href(address)}${rest}`);
   return address;
 }
 

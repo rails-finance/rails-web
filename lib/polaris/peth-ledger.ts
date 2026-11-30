@@ -336,6 +336,40 @@ export function pethPlaces(d: PolarisPethResponse): PethPlaces {
 /** The row's key on the page: its transaction (one row per transaction). */
 export const pethRowId = (r: Pick<PethLedgerRow, "tx_hash">): string => r.tx_hash.toLowerCase();
 
+/** Chain order, newest first: block, then transaction index, then first
+ *  log index (a missing index sorts after a present one), then hash. */
+function newestFirst(x: PethLedgerRow, y: PethLedgerRow): number {
+  const bx = BigInt(x.block_number);
+  const by = BigInt(y.block_number);
+  if (bx !== by) return bx > by ? -1 : 1;
+  const ix = x.tx_index ?? Number.MAX_SAFE_INTEGER;
+  const iy = y.tx_index ?? Number.MAX_SAFE_INTEGER;
+  if (ix !== iy) return iy - ix;
+  const lx = x.first_log_index ?? Number.MAX_SAFE_INTEGER;
+  const ly = y.first_log_index ?? Number.MAX_SAFE_INTEGER;
+  if (lx !== ly) return ly - lx;
+  return x.tx_hash < y.tx_hash ? 1 : x.tx_hash > y.tx_hash ? -1 : 0;
+}
+
+/** The rows the account's timeline lists, oldest first, each transaction
+ *  once: the ledger's rows read, the answer's protocol rows (zaps into or out
+ *  of USDp, GOLDp or POLAR alone, which no ledger figure counts; ui-jobs 931)
+ *  and the pinned row. The protocol rows join in chain order. */
+export function pethListedRows(
+  reads: (PethLedgerRow[] | null | undefined)[],
+  protocol: PethLedgerRow[] | null | undefined,
+): PethLedgerRow[] {
+  const seen = new Set<string>();
+  const out: PethLedgerRow[] = [];
+  for (const r of [...reads.flatMap((x) => x ?? []), ...(protocol ?? [])]) {
+    const id = pethRowId(r);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(r);
+  }
+  return (protocol ?? []).length > 0 ? out.sort(newestFirst).reverse() : out.reverse();
+}
+
 /** The event page's read of a row by `tx` (peth-view.tsx), kept with the tx it
  *  was for, so a read for one pinned event never answers for the next. */
 export type PethPinnedFetch = {
