@@ -95,6 +95,7 @@ import {
   sparkLifetimeWithOpening,
 } from "@/lib/spark/economics";
 import { sparkEconomicsExplanation, sparkEconomicsContent } from "@/lib/spark/economics-explanation";
+import { sparkViewWithLiveRead } from "@/lib/spark/chain-position-view";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -974,22 +975,4 @@ export default function SparkPositionDetail({
       </div>
     </FlowFocusContext.Provider>
   );
-}
-
-function sparkViewWithLiveRead(view: SparkPositionView, chain: SparkPositionChainResponse): SparkPositionView {
-  const live: SparkPositionView = {
-    ...view,
-    healthFactor: chain.healthFactor,
-    chainHfStale: false,
-    readBy: chain.head && { ...chain.head, block: chain.blockNumber },
-  };
-  const holdsNothing = chain.reserves.every((r) => r.supplyBalanceRaw === "0" && r.debtBalanceRaw === "0");
-  if (view.status !== "open" || !holdsNothing) return live;
-  return {
-    ...live,
-    status: view.liquidationCount > 0 ? "liquidated" : "closed",
-    supplies: [],
-    borrows: [],
-    atBlock: chain.blockNumber,
-  };
 }

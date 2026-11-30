@@ -5,7 +5,7 @@
 // slot (SectionExplainer, defaultOpen) over SparkPositionExplanation with the
 // props app/(app)/ethereum/spark/[wallet]/position-view.tsx derives: the
 // route's answer named by nameSparkAnswer, the listing view through
-// viewFromSummary and the page's sparkViewWithLiveRead, the card captions from
+// viewFromSummary and sparkViewWithLiveRead, the card captions from
 // computeSparkCardCaptions, the activity counts and the external-actor
 // summary. Run: npm test
 import test from "node:test";
@@ -17,20 +17,12 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const SPARK = JSON.parse(readFileSync(join(ROOT, "scripts/fixtures/liquidation-next-aave/spark-0x79af.json"), "utf8"));
-const PAGE = join(ROOT, "app/(app)/ethereum/spark/[wallet]/position-view.tsx");
 const esbuild = createRequire(createRequire(import.meta.url).resolve("tsx"))("esbuild");
 const { toModule } = createRequire(import.meta.url)("../yaml-loader.cjs");
 
 const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const CBBTC = "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf";
 const SYMBOLS = { [USDC]: ["USDC", 6], [CBBTC]: ["cbBTC", 8] };
-
-// The page's live-read merge is a module-private function of the page; the
-// bundle takes its source text from the page file, so the test runs the
-// page's own code without the page exporting it.
-const pageSource = readFileSync(PAGE, "utf8");
-const liveReadFn = pageSource.match(/^function sparkViewWithLiveRead\([\s\S]*?^}\n/m);
-assert.ok(liveReadFn, "position-view.tsx defines sparkViewWithLiveRead");
 
 mkdirSync(join(ROOT, "node_modules/.cache"), { recursive: true });
 const dir = mkdtempSync(join(ROOT, "node_modules/.cache/spark-explainer-full-"));
@@ -57,7 +49,7 @@ try {
         'export { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";',
         'export { withFolderActors } from "@/lib/shared/timeline-folder-reductions";',
         'export { hfLabelV4 } from "@/lib/aave-v4/format";',
-        'export { sparkViewWithLiveRead } from "page-live-read";',
+        'export { sparkViewWithLiveRead } from "@/lib/spark/chain-position-view";',
       ].join("\n"),
       resolveDir: ROOT,
       loader: "ts",
@@ -82,14 +74,9 @@ try {
             path: a.path,
             namespace: "stub",
           }));
-          b.onResolve({ filter: /^page-live-read$/ }, () => ({ path: "page-live-read", namespace: "page" }));
           b.onLoad({ filter: /.*/, namespace: "stub" }, (a) => ({
             contents: a.path === "server-only" ? "" : metaStub,
             loader: "js",
-          }));
-          b.onLoad({ filter: /.*/, namespace: "page" }, () => ({
-            contents: `${liveReadFn[0]}\nexport { sparkViewWithLiveRead };`,
-            loader: "ts",
           }));
         },
       },
@@ -134,8 +121,10 @@ const reserveAmounts = (rs, side) =>
       amountRaw: r[side],
       balanceSource: "reduced",
     }));
-/** The listing row the page reads (fetchSparkPositions) for this answer. */
-const summaryOf = (raw) => ({
+/** A stand-in for the listing row the page reads (fetchSparkPositions): its
+ *  balances and prices are built from the fixture, its other fields are
+ *  illustrative. `over` replaces fields. */
+const summaryOf = (raw, over = {}) => ({
   wallet: raw.wallet,
   status: "open",
   supplies: reserveAmounts(raw.reserves, "supplyBalanceRaw"),
@@ -152,6 +141,7 @@ const summaryOf = (raw) => ({
   priceByAddress: PRICES,
   priceBlock: raw.blockNumber,
   chainHfStale: true,
+  ...over,
 });
 /** The page's rows, as the page hands them to summariseExternalActors: a
  *  Summer.fi DPM proxy, opened by its owner's transaction and run after by
@@ -165,10 +155,10 @@ const rowsOf = (wallet) => [
 
 /** Everything position-view.tsx passes to SparkPositionExplanation for an open
  *  account whose whole history is on the page (no folders, no opening). */
-async function pageProps(raw) {
+async function pageProps(raw, summaryOver = {}) {
   const { _capture, ...answer } = raw;
   const chain = await P.nameSparkAnswer(answer);
-  const liveView = P.sparkViewWithLiveRead(P.viewFromSummary(summaryOf(answer)), chain);
+  const liveView = P.sparkViewWithLiveRead(P.viewFromSummary(summaryOf(answer, summaryOver)), chain);
   const captions = P.computeSparkCardCaptions(liveView, [], chain, undefined, [], null);
   const externalActivity = P.withFolderActors(
     P.withOpeningActors(P.summariseExternalActors(rowsOf(chain.wallet)), undefined, 0),
@@ -231,6 +221,15 @@ test("920 spark (live 0x79af…17aa, full page props): the opened slot draws the
   for (const g of ["Holdings", "Risk", "Rate", "History"]) {
     assert.match(html, new RegExp(`data-explain-group="${g}"`), `the ${g} group`);
   }
+  // externalActivity draws the operator bullet; activity draws the counts line
+  // only on a record of 50 transactions or more, so not on these six.
+  assert.match(s, /Of the 6 events on this account's timeline, 5 were executed by an address other than the owner's\./);
+  assert.doesNotMatch(s, /Most of its \d+ transactions/);
+  // The listing row's count raised to 80 (derived): the counts line draws,
+  // from the same activity (three of six acts borrow or repay).
+  const long = text(slotHtml(await pageProps(SPARK, { txCount: 80 })));
+  assert.match(long, /Most of its 80 transactions were repeated borrowing and repaying\./);
+  assert.match(long, /5 were executed by an address other than the owner's\./);
 });
 
 test("920 spark (live 0x79af…17aa): closed, the slot keeps the same pane mounted in a hidden wrapper", async () => {
