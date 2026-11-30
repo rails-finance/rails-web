@@ -1,7 +1,9 @@
 // A browser harness for the tests that need a DOM (no jsdom in the repo):
 // a .tsx entry bundled with tsx's esbuild and served from memory to
 // Playwright's Chromium at http://dom.test/, every other request refused.
-// `launch()` answers null where Chromium cannot start, and the test skips.
+// `launch()` answers null where Chromium cannot start, and the test skips;
+// with REQUIRE_BROWSER=1 in the environment it throws instead, so a run that
+// must cover the browser half fails where it would have skipped.
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -42,7 +44,10 @@ export async function launch() {
   const { chromium } = await import(pathToFileURL(path.join(REPO, "node_modules/playwright/index.mjs")).href);
   try {
     return await chromium.launch();
-  } catch {
+  } catch (e) {
+    if (process.env.REQUIRE_BROWSER === "1") {
+      throw new Error(`REQUIRE_BROWSER=1 and Chromium did not start: ${e instanceof Error ? e.message : e}`);
+    }
     return null;
   }
 }
