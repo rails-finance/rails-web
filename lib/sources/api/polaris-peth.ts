@@ -145,13 +145,14 @@ export interface PethMoveEnd {
  *  beyond its counted legs, the curve fee, or the zap router's curve trades
  *  (`zap_curve`: "out" into the curve, reserveIn in the reserve token or
  *  bcTokenIn in pETH; "in" out of it, bcTokenOut in pETH or reserveOut in the
- *  reserve token; absent before rails-server fc22553e). `raw`: a 1e18 decimal integer
+ *  reserve token; absent before rails-server fc22553e), or their fee
+ *  (`zap_curve_fee`, from rails-server 1ba3b480). `raw`: a 1e18 decimal integer
  *  string, read with BigInt. Every field but `raw` is part of the group's key. */
 export interface PethMoveLeg {
   kind: string;
   dir: "in" | "out";
   token: string;
-  measure: "line" | "eth_leg" | "eth_rest" | "curve_fee" | "zap_curve";
+  measure: "line" | "eth_leg" | "eth_rest" | "curve_fee" | "zap_curve" | "zap_curve_fee";
   raw: string;
   /** On a line leg: the line's effect. */
   effect?: PethEffect;
@@ -212,13 +213,16 @@ export interface PethLedgerRow {
   eth_in_raw: string;
   eth_out_raw: string;
   curve_fee_raw: string;
-  /** Shape 2, from rails-server fc22553e: the zap router's curve trades whose
-   *  fees `curve_fee_raw` counts, summed per event field: BcTokensBought
-   *  reserveIn and bcTokenOut, BcTokensSold bcTokenIn and reserveOut. */
+  /** Shape 2, from rails-server 1ba3b480: every curve trade of the zap router
+   *  in a transaction whose MultiSwap names the address (wider than
+   *  `curve_fee_raw`, which counts only zaps with a pETH or fpETH side),
+   *  summed per event field: BcTokensBought reserveIn and bcTokenOut,
+   *  BcTokensSold bcTokenIn and reserveOut, and their feeAmount. */
   zap_curve_reserve_in_raw?: string;
   zap_curve_bc_token_out_raw?: string;
   zap_curve_bc_token_in_raw?: string;
   zap_curve_reserve_out_raw?: string;
+  zap_curve_fee_raw?: string;
   /** ETH per pETH, 1e18, from the row's event (trade rows only). */
   event_price_raw: string | null;
   event_price_source: string | null;

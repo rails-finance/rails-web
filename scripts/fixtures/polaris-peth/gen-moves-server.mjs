@@ -1,6 +1,6 @@
 // Generator of moves-server-<sha>.json (beside this file). Not run by npm test.
 //
-// Server: rails-server <sha> (the fixture's file name says which; fc22553e
+// Server: rails-server <sha> (the fixture's file name says which; 1ba3b480
 // now). Extract its files into a directory, keeping their paths under api/src:
 //
 //   S=<scratch dir>; mkdir -p $S/services
