@@ -41,11 +41,13 @@
 // (`ZapCurveSums`, from the server's `zap_curve` legs or the rows'
 // `zap_curve_*` fields), each figure's receipt naming its event field; an
 // answer without them, or a read of the newest rows only, states none. Those
-// figures, and the via line's fee where they are read, count every curve
-// trade of the zap router in the address's zap transactions, a zap into or
-// out of vpETH or svpETH included (Miles, 30 Nov 2026), and the zap's arrow to
-// the curve takes those transactions too; the curve → fee router arrow, the
-// ETH figures and the curve fees paid keep to zaps with a pETH or fpETH side.
+// figures, and the via line's fee where they are read, count the zap
+// router's curve trades in this address's zaps into or out of pETH, fpETH,
+// vpETH or svpETH (Miles, 30 Nov 2026); a zap into or out of POLAR, USDp or
+// GOLDp alone has no row on this map, so its trades are not counted. The
+// zap's arrow to the curve takes those transactions too; the curve → fee
+// router arrow, the ETH figures and the curve fees paid keep to zaps with a
+// pETH or fpETH side.
 //
 // THE SHAPE GATE (ui-jobs 881). On an answer of shape 2 (`shape: 2`), the ETH
 // and the zap router's arrows read each zap's ETH leg (`effect: "eth_leg"`);
@@ -810,7 +812,7 @@ const ZAP_CURVE = {
   bcTokenIn: {
     peth: true,
     field: "BcTokensSold · bcTokenIn",
-    words: "the pETH paid in, burned but for the fee to the fee router",
+    words: "the pETH paid in, the fee included",
   },
   bcTokenOut: {
     peth: true,
@@ -826,15 +828,16 @@ const ZAP_CURVE = {
 type ZapCurveFigure = keyof typeof ZAP_CURVE;
 
 /** What the zap router's curve figures count, in their receipts' words. */
-const ZAP_TRADES = "the zap router’s curve trades in this address’s zap transactions";
+const ZAP_TRADES = "the zap router’s curve trades in this address’s zaps into or out of pETH, fpETH, vpETH or svpETH";
 
 /** The zap router's curve trades each way, and their fee, summed over a
  *  fill's rows or move groups: each figure's amount and the rows that carry
- *  it. They are every curve trade of the zap router in the address's zap
- *  transactions, a zap into or out of vpETH or svpETH included (rails-server
- *  1ba3b480), wider than the row's curve fee, which counts only zaps with a
- *  pETH or fpETH side. `served`: a row or a group carried them; an older
- *  answer carries none, and the curve's box then states no figure. */
+ *  it. They are the zap router's curve trades in this address's zaps into or
+ *  out of pETH, fpETH, vpETH or svpETH (rails-server 1ba3b480; a zap into or
+ *  out of POLAR, USDp or GOLDp alone has no row), wider than the row's curve
+ *  fee, which counts only zaps with a pETH or fpETH side. `served`: a row or
+ *  a group carried them; an older answer carries none, and the curve's box
+ *  then states no figure. */
 class ZapCurveSums {
   private m = new Map<ZapCurveFigure, { raw: bigint; rows: number }>();
   fee = { raw: ZERO, rows: 0 };

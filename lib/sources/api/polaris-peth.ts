@@ -213,9 +213,10 @@ export interface PethLedgerRow {
   eth_in_raw: string;
   eth_out_raw: string;
   curve_fee_raw: string;
-  /** Shape 2, from rails-server 1ba3b480: every curve trade of the zap router
-   *  in a transaction whose MultiSwap names the address (wider than
-   *  `curve_fee_raw`, which counts only zaps with a pETH or fpETH side),
+  /** Shape 2, from rails-server 1ba3b480: the zap router's curve trades in
+   *  this address's zaps into or out of pETH, fpETH, vpETH or svpETH (wider
+   *  than `curve_fee_raw`, which counts only zaps with a pETH or fpETH side;
+   *  a zap into or out of POLAR, USDp or GOLDp alone has no row),
    *  summed per event field: BcTokensBought reserveIn and bcTokenOut,
    *  BcTokensSold bcTokenIn and reserveOut, and their feeAmount. */
   zap_curve_reserve_in_raw?: string;

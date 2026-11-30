@@ -134,13 +134,14 @@ for (const name of ["map-c513", "map-c513.shape2-synthetic"])
       assert.deepEqual(amounts(via[0].amounts), amounts(fee.amounts));
       assert.equal(via[0].receipt, fee.receipt);
     } else {
-      // The fee on every curve trade of the zap router in c513's zap
-      // transactions, the vpETH zap's included, with its own receipt.
+      // The fee on the zap router's curve trades in c513's zaps into or out
+      // of pETH, fpETH, vpETH or svpETH, the vpETH zap's included, with its
+      // receipt.
       assert.deepEqual(amounts(via[0].amounts), { pETH: "0.404597971038760642" });
       const r = via[0].amounts[0].receipt;
       assert.equal(
         r.summary,
-        "Bonding curve → Fee router — the fees on the zap router’s curve trades in this address’s zap transactions, summed over 3 transactions.",
+        "Bonding curve → Fee router — the fees on the zap router’s curve trades in this address’s zaps into or out of pETH, fpETH, vpETH or svpETH, summed over 3 transactions.",
       );
       assert.equal(r.via, "GET /api/polaris/peth/<address> · BcTokensBought.feeAmount or BcTokensSold.feeAmount");
       assert.equal(r.rows, 3);
@@ -168,7 +169,7 @@ test("the curve's box: the zap router's trades each way where the answer carries
   assert.equal(weth.receipt.rows, 3);
   assert.equal(
     weth.receipt.summary,
-    "Bonding curve, from the zap router — the WETH paid into the curve’s reserve, on the zap router’s curve trades in this address’s zap transactions, summed over 3 transactions.",
+    "Bonding curve, from the zap router — the WETH paid into the curve’s reserve, on the zap router’s curve trades in this address’s zaps into or out of pETH, fpETH, vpETH or svpETH, summed over 3 transactions.",
   );
   // The zap's box still shows the 70 WETH this address paid in, and the ETH
   // figures stay as they were.
