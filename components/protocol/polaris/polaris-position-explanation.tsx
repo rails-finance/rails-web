@@ -160,7 +160,7 @@ export function PolarisPositionExplanation({
       positionNodes("worth", {
         price: (
           <Prov
-            info={livePethInDebtProv(chain.market, false, chain.blockNumber)}
+            info={livePethInDebtProv(chain.market, false, chain.blockNumber, chain.price.xauFallback)}
             value={formatExact(pethInDebt)}
             symbol={stableSymbol}
           >

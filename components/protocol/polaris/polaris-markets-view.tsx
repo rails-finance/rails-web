@@ -202,7 +202,10 @@ function MarketCard({
 
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             <Stat label={`pETH in ${stable}`}>
-              <Prov info={livePethInDebtProv(market, true, block)} value={formatExact(chain.price.pethInDebt)}>
+              <Prov
+                info={livePethInDebtProv(market, true, block, chain.price.xauFallback)}
+                value={formatExact(chain.price.pethInDebt)}
+              >
                 <AmountText value={chain.price.pethInDebt} /> {unit}
               </Prov>
             </Stat>
@@ -218,7 +221,10 @@ function MarketCard({
               {chain.price.xauUsd != null && (
                 <>
                   <span className="mx-1 text-rb-400">·</span>
-                  <Prov info={liveMedianiserProv("xau", true, block)} value={formatExact(chain.price.xauUsd)}>
+                  <Prov
+                    info={liveMedianiserProv("xau", true, block, chain.price.xauFallback)}
+                    value={formatExact(chain.price.xauUsd)}
+                  >
                     {formatUsdValue(chain.price.xauUsd)}
                   </Prov>
                 </>
@@ -339,6 +345,8 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
   const registry = useReceiptRegistry();
   // Focus (ui-jobs 557): the markets whose stablecoin or collateral is in focus.
   const scoped = useScopedRows([...POLARIS_MARKETS], polarisMarketKeys, () => POLARIS_CHAIN_ID);
+  // The gold price is the XAU/USD medianiser's fallback (ui-jobs 921).
+  const xauFallback = chain.markets.find((m) => m.market === "goldp")?.price.xauFallback === true;
   if (chain.chainStale && book.bookStale) {
     return (
       <div className="py-12 text-center text-rb-500">
@@ -370,10 +378,18 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
           Both markets mint against the same collateral, pETH, which ETH buys from the protocol&rsquo;s bonding curve at
           a price that rises as ETH enters it. They differ in the unit they price it in: USDp values it through the
           ETH/USD medianiser, GOLDp through ETH/USD and XAU/USD, so a GOLDp debt is a claim on ounces of gold. A
-          medianiser takes the median of the oracles it reads. The rate is a primary rate, which moves with the
-          PSM&rsquo;s mints and redemptions, plus a secondary rate that rises with the market&rsquo;s debt-to-reserve
-          ratio. A market whose reserve-to-debt ratio falls below 1.10 enters defensive mode and its minimum rises to
-          150%. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
+          medianiser takes the median of its live oracles when all three answer, the first answer when fewer do, and the
+          last price it accepted when none does.
+          {xauFallback && (
+            <span data-polaris-xau-fallback="">
+              {" "}
+              None of the XAU/USD medianiser&rsquo;s oracles is live now, so the gold price is that last accepted price.
+            </span>
+          )}{" "}
+          The rate is a primary rate, which moves with the PSM&rsquo;s mints and redemptions, plus a secondary rate that
+          rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 1.10
+          enters defensive mode and its minimum rises to 150%. The Earn Pool is what absorbs a liquidation&rsquo;s debt;
+          each deposit in it is listed under{" "}
           <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
             Earn Pool
           </Link>

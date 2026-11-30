@@ -30,6 +30,11 @@ export interface PolarisPriceLegs {
   ethUsdRaw: string;
   /** The XAU/USD medianiser's previewExternalPrice() — GOLDp only. */
   xauUsd: number | null;
+  /** True when the XAU/USD medianiser asks its oracles and none is live, so
+   *  `xauUsd` is its fallback lastGoodPrice; false when one is live; null
+   *  when unknown (a failed read, an admin price, or USDp). Read with
+   *  askOracle() and oracles(0..2) in the price's multicall (ui-jobs 921). */
+  xauFallback?: boolean | null;
   /** curve × ethUsd — pETH in USD by the protocol's own two legs. On USDp
    *  this equals `pethInDebt`; on GOLDp it is the USD leg the GOLDp feed
    *  divides by XAU/USD to reach its own unit. */

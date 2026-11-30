@@ -9,6 +9,7 @@
 // in scope on the detail page — no fetching.
 
 import { polarisEquity } from "@/lib/polaris/usd-receipt";
+import { POLARIS_XAU_NO_LIVE } from "@/lib/polaris/price-notes";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import type { PolarisPositionView } from "@/components/protocol/polaris/polaris-position-card";
@@ -180,7 +181,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
     }
     if (live.price) {
       lines.push(
-        `- **pETH price (protocol feed):** ${amt(live.price.pethInDebt)} ${stable} — bonding curve ${num(live.price.curve, 4)} ETH per pETH × ETH/USD ${usd(live.price.ethUsd)}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}` : ""}`,
+        `- **pETH price (protocol feed):** ${amt(live.price.pethInDebt)} ${stable} — bonding curve ${num(live.price.curve, 4)} ETH per pETH × ETH/USD ${usd(live.price.ethUsd)}${live.price.xauUsd != null ? ` ÷ XAU/USD ${usd(live.price.xauUsd)}${live.price.xauFallback === true ? `, the medianiser's fallback price (lastGoodPrice), as ${POLARIS_XAU_NO_LIVE}` : ""}` : ""}`,
       );
       if (live.entireColl > 0) {
         // The card's figure: from the shown rows (ui-jobs 743).

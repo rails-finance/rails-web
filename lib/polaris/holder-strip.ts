@@ -37,7 +37,7 @@
 // side by side with no total. A kind past one page states its count and no leg.
 
 import { shownComposedPrice } from "@/lib/shared/shown-usd";
-import { polarisPethUsdNote } from "./price-notes";
+import { POLARIS_XAU_FALLBACK, POLARIS_XAU_NO_LIVE, polarisPethUsdNote } from "./price-notes";
 import type { HolderKindCount, HolderLeg, HolderStripProps } from "@/components/shared/holder-strip";
 import type { PolarisPositionSummary } from "@/lib/sources/api/polaris-positions";
 // Type-only — lib/sources/chain/* is server-only, and an `import type` is
@@ -290,7 +290,10 @@ export function polarisHolderStrip(
           amount,
           amountNote,
           price,
-          priceNote: "GOLDp / USD: a troy ounce of gold at the XAU/USD medianiser's previewExternalPrice()",
+          priceNote:
+            boardFor(m)?.price.xauFallback === true
+              ? `GOLDp / USD: a troy ounce of gold at ${POLARIS_XAU_FALLBACK}, as ${POLARIS_XAU_NO_LIVE}`
+              : "GOLDp / USD: a troy ounce of gold at the XAU/USD medianiser's previewExternalPrice()",
           priceContract: { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
         };
   };

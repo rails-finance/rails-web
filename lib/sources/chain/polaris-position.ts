@@ -22,7 +22,9 @@
 //     two preview getters but names neither medianiser. So the medianisers are
 //     read at their catalog addresses directly.
 //   • medianiser.previewExternalPrice() — the VIEW twin of getExternalPrice();
-//     ETH/USD on one, XAU/USD on the other, 1e18.
+//     ETH/USD on one, XAU/USD on the other, 1e18. On XAU/USD also
+//     askOracle() and oracles(0..2) (probed 2026-11-30: all three isLive
+//     false, so it answers its fallback; lastGoodPrice has no getter).
 //   • bondingCurve.currentPrice() — pETH in ETH, 1e18.
 //   • stabilityPool.P() and getTotalStableTokenDeposits().
 //
@@ -40,6 +42,7 @@ import {
   type PolarisMarket,
 } from "@/lib/polaris/asset-catalog";
 import type { PolarisChainResponse, PolarisPriceLegs } from "@/lib/api/fetch-polaris-position";
+import { decodeXauFallback } from "@/lib/polaris/xau-fallback";
 
 export const CDP_MANAGER_ABI = parseAbi([
   "function getCDP(uint256 _id) view returns ((uint256 coll, uint256 debt, uint256 gasCompDeposit, uint256 snapshotTimeWeightedRateSum, uint256 snapshotStableRewardSum, uint256 snapshotBcTokenRewardSum, int256 snapshotMintRedeemDebtSum, uint128 snapshotMintRedeemCollProd, uint64 snapshotRate, uint48 lastTouchTime, uint48 snapshotLastRateUpdateTime, bool isOpen))",
@@ -71,7 +74,11 @@ export const PRICE_FEED_ABI = parseAbi([
   "function previewReservePriceInDebt() view returns (uint256)",
 ]);
 
-export const MEDIANISER_ABI = parseAbi(["function previewExternalPrice() view returns (uint256)"]);
+export const MEDIANISER_ABI = parseAbi([
+  "function previewExternalPrice() view returns (uint256)",
+  "function askOracle() view returns (bool)",
+  "function oracles(uint256) view returns (uint256 stalenessThreshold, address aggregator, uint8 decimals, bool isLive)",
+]);
 
 export const BONDING_CURVE_ABI = parseAbi(["function currentPrice() view returns (uint256)"]);
 
@@ -146,6 +153,7 @@ function priceLegs(
   curveRes: Res,
   ethRes: Res,
   xauRes: Res | undefined,
+  xauState: Res[] | null,
 ): PolarisPriceLegs {
   const pethInDebt = ok<bigint>(pf[0]);
   const ethInDebt = ok<bigint>(pf[1]);
@@ -161,6 +169,7 @@ function priceLegs(
     ethUsd: n18(ethUsd),
     ethUsdRaw: raw(ethUsd),
     xauUsd: xauUsd != null ? n18(xauUsd) : null,
+    xauFallback: market === "goldp" && xauState ? decodeXauFallback(xauState[0], xauState.slice(1)) : null,
     pethUsd: n18(curve) * n18(ethUsd),
   };
 }
@@ -175,6 +184,21 @@ const priceCalls = (market: PolarisMarket) => {
     { address: getAddress(POLARIS_CORE.xauUsdMedianiser), abi: MEDIANISER_ABI, functionName: "previewExternalPrice" },
   ] as const;
 };
+
+/** Whether the XAU/USD medianiser answers its fallback (ui-jobs 921):
+ *  askOracle() and the three slots' isLive, appended to the multicall that
+ *  reads its price. lib/polaris/xau-fallback.ts decodes them. */
+const xauStateCalls = () =>
+  [
+    { address: getAddress(POLARIS_CORE.xauUsdMedianiser), abi: MEDIANISER_ABI, functionName: "askOracle" },
+    ...[0, 1, 2].map((i) => ({
+      address: getAddress(POLARIS_CORE.xauUsdMedianiser),
+      abi: MEDIANISER_ABI,
+      functionName: "oracles" as const,
+      args: [BigInt(i)] as const,
+    })),
+  ] as const;
+const XAU_STATE_CALLS = 4;
 
 /** The cdpManager getters read for one CDP, in call order. */
 const CDP_FNS = [
@@ -233,6 +257,7 @@ export async function loadPolarisPositionFromChain(
         ...MARKET_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName })),
         { address: getAddress(cfg.cdpNft), abi: CDP_NFT_ABI, functionName: "ownerOf", args: [id] },
         ...priceCalls(market),
+        ...(market === "goldp" ? xauStateCalls() : []),
       ] as const,
     })) as Res[];
 
@@ -257,7 +282,8 @@ export async function loadPolarisPositionFromChain(
     const defensiveMcr = ok<bigint>(res[m + 6]);
     const owner = ok<string>(res[m + 7]);
     const p = m + 8;
-    const price = priceLegs(market, [res[p], res[p + 1]], res[p + 2], res[p + 3], res[p + 4]);
+    const xauState = market === "goldp" ? res.slice(p + 5, p + 5 + XAU_STATE_CALLS) : null;
+    const price = priceLegs(market, [res[p], res[p + 1]], res[p + 2], res[p + 3], res[p + 4], xauState);
 
     return {
       market,
@@ -378,7 +404,7 @@ export function loadPolarisMarketsFromChain(now: number = Date.now()): Promise<P
 async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
   try {
     const client = chainClient(POLARIS_CHAIN_ID);
-    const contracts = POLARIS_MARKETS.flatMap((market) => {
+    const perMarket = POLARIS_MARKETS.flatMap((market) => {
       const cfg = POLARIS_MARKET_CONFIG[market];
       const manager = getAddress(cfg.cdpManager);
       const pool = getAddress(cfg.stabilityPool);
@@ -389,7 +415,10 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
         ...priceCalls(market),
       ] as const;
     });
+    // The XAU/USD medianiser's state is one read for both markets, after them.
+    const contracts = [...perMarket, ...xauStateCalls()];
     const per = BOARD_FNS.length + 2 + 5;
+    const xauAt = POLARIS_MARKETS.length * per;
     const [blockNumber, res] = await Promise.all([
       client.getBlockNumber().then(Number),
       client.multicall({ allowFailure: true, contracts }) as Promise<Res[]>,
@@ -418,7 +447,14 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
         spDeposits: n18(spDeposits),
         spDepositsRaw: raw(spDeposits),
         spP: raw(spP),
-        price: priceLegs(market, [at(p), at(p + 1)], at(p + 2), at(p + 3), at(p + 4)),
+        price: priceLegs(
+          market,
+          [at(p), at(p + 1)],
+          at(p + 2),
+          at(p + 3),
+          at(p + 4),
+          res.slice(xauAt, xauAt + XAU_STATE_CALLS),
+        ),
       };
     });
     return { blockNumber, markets, chainStale: false };

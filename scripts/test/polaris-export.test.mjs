@@ -246,3 +246,20 @@ test("a live read with no move states the rate at the head", () => {
   );
   assert.doesNotMatch(section, /live read was unavailable/);
 });
+
+test("the pETH price line names the gold price as the medianiser's fallback only while it is one (ui-jobs 921)", () => {
+  const rated = [touch(1, 100, { type: "open" })];
+  const line = (xauFallback) =>
+    exportOf(rated, {
+      view: OPEN_VIEW,
+      chain: { ...CHAIN, price: { ...CHAIN.price, xauFallback } },
+      liveNotes: [],
+    })
+      .split("\n")
+      .find((l) => l.startsWith("- **pETH price (protocol feed):**"));
+  assert.match(
+    line(true),
+    /÷ XAU\/USD \$2,500(\.00)?, the medianiser's fallback price \(lastGoodPrice\), as none of its oracles is live$/,
+  );
+  for (const state of [false, null, undefined]) assert.doesNotMatch(line(state), /fallback/);
+});

@@ -872,7 +872,7 @@ function usdOf(
   market: PolarisMarket,
   coll: number,
   debt: number,
-  price: { curve: number; ethUsd: number; xauUsd: number | null } | null,
+  price: { curve: number; ethUsd: number; xauUsd: number | null; xauFallback?: boolean | null } | null,
   block: number | null,
   via: string,
 ): Pick<PolarisPositionView, "collUsd" | "collUsdProv" | "debtUsd" | "debtUsdProv"> {
@@ -887,7 +887,9 @@ function usdOf(
         via,
       })
     : null;
-  const d = price ? polarisDebtUsd({ market, debt, xauUsd: price.xauUsd, block, via }) : null;
+  const d = price
+    ? polarisDebtUsd({ market, debt, xauUsd: price.xauUsd, xauFallback: price.xauFallback, block, via })
+    : null;
   return {
     collUsd: c?.usd ?? null,
     collUsdProv: c?.prov ?? null,

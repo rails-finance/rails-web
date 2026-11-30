@@ -68,6 +68,7 @@ import { polarisExports } from "@/components/protocol/polaris/polaris-export-men
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { rateStepNotesFor, liveRateStepNote, type MarketNote } from "@/lib/shared/market-note";
 import { curvePriceAtBlockProv, liveCurvePriceProv, liveMedianiserProv } from "@/lib/polaris/live-provenance";
+import { POLARIS_XAU_FALLBACK } from "@/lib/polaris/price-notes";
 import { usePolarisUiState } from "@/hooks/usePolarisUiState";
 import { polarisExplorer } from "@/lib/polaris/explorer";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
@@ -341,7 +342,19 @@ export default function PolarisPositionView({
         info: liveMedianiserProv("eth", false, chain.blockNumber),
       });
     const stableUsd = market === "usdp" ? 1 : chain.price.xauUsd;
-    if (stableUsd != null) out.push({ symbol: stable, address: cfg.stable.address, price: stableUsd });
+    if (stableUsd != null)
+      out.push({
+        symbol: stable,
+        address: cfg.stable.address,
+        price: stableUsd,
+        // The gold price as the XAU/USD medianiser's fallback (ui-jobs 921).
+        ...(market === "goldp" && chain.price.xauFallback === true
+          ? {
+              label: `${stable}/USD: ${POLARIS_XAU_FALLBACK}`,
+              info: liveMedianiserProv("xau", false, chain.blockNumber, true),
+            }
+          : {}),
+      });
     return out;
   }, [chain, market, stable]);
 

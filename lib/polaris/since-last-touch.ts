@@ -65,6 +65,7 @@ export interface PolarisSinceTouchChain {
     curve?: number | null;
     ethUsd?: number | null;
     xauUsd?: number | null;
+    xauFallback?: boolean | null;
   } | null;
 }
 
@@ -80,6 +81,9 @@ export interface PolarisFeedEnd {
   curve?: number;
   ethUsd?: number;
   xauUsd?: number;
+  /** The head end only: the XAU/USD medianiser answering its fallback
+   *  (ui-jobs 921). */
+  xauFallback?: boolean | null;
 }
 
 export interface PolarisSinceLastTouch {
@@ -211,6 +215,7 @@ export function polarisSinceLastTouch(
       curve: chain.price.curve ?? undefined,
       ethUsd: chain.price.ethUsd ?? undefined,
       xauUsd: chain.price.xauUsd ?? undefined,
+      xauFallback: chain.price.xauFallback ?? null,
     },
     collAtTouch,
     debtAtTouch,
