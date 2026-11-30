@@ -33,9 +33,10 @@
 // router, the curve → fee router edge's amount with that edge's receipt. The
 // fee router has no box. The zap↔curve line has a head at each end (the
 // layout's `twoWay`): a zap buy pays WETH into the curve's reserve and takes
-// pETH back, a sale the reverse. The via line says so ("takes the zap's WETH
-// into its reserve and mints pETH back"), adding "or burns it and pays out of
-// its reserve" where the zaps also sold through it. Above it, "from the zap
+// pETH back, a sale the reverse. The via line says which happened
+// (`CURVE_DOES`): "takes the zap router's WETH into its reserve and mints
+// pETH back" for buys, "burns the zap router's pETH and pays WETH out of its
+// reserve" for sales, both joined by "or" where there were both. Above it, "from the zap
 // router" and "to the zap router" state the zap router's trades each way
 // (`ZapCurveSums`, from the server's `zap_curve` legs or the rows'
 // `zap_curve_*` fields), each figure's receipt naming its event field; an
@@ -780,6 +781,14 @@ export function parseMoves(m: unknown): PethMoves | null {
   return m as PethMoves;
 }
 
+/** The curve box's via sentence where the zaps traded through it, by what
+ *  they did there (THE CURVE'S LINE). */
+const CURVE_DOES = {
+  bought: "takes the zap router’s WETH into its reserve and mints pETH back",
+  sold: "burns the zap router’s pETH and pays WETH out of its reserve",
+  both: "takes the zap router’s WETH into its reserve and mints pETH back, or burns pETH and pays out of its reserve",
+} as const;
+
 /** One of the zap router's curve trade figures (a `zap_curve` leg): its
  *  token, its event field, and the words of its receipt. */
 const ZAP_CURVE = {
@@ -883,7 +892,8 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   // A shape-2 answer's move groups, where they pass `parseMoves`: the whole
   // ledger's amounts and counts.
   const moves = known && d.shape === 2 ? parseMoves(d.moves) : null;
-  const sums = new Map<string, { s: Sums; rows: number; outside?: true }>();
+  // `counted`: an edge carries ETH inside the ledger's ETH figures.
+  const sums = new Map<string, { s: Sums; rows: number; outside?: true; counted?: true }>();
   // The zap router's curve trades each way, from the moves or the rows read.
   const zapCurve = new ZapCurveSums();
   const fillRows: MapFill["rows"] = [];
@@ -900,6 +910,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
         const e = sums.get(f.edgeId) ?? { s: new Sums(), rows: 0 };
         if (f.token && f.raw != null) e.s.add(f.token, f.raw);
         if (f.outside && f.raw != null && f.raw > ZERO) e.outside = true;
+        if (!f.outside && f.raw != null && f.raw > ZERO) e.counted = true;
         if (!used.has(f.edgeId)) e.rows++;
         used.add(f.edgeId);
         sums.set(f.edgeId, e);
@@ -961,6 +972,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
         const e = sums.get(f.edgeId) ?? { s: new Sums(), rows: 0 };
         if (f.token && f.raw != null) e.s.add(f.token, f.raw);
         if (f.outside && f.raw != null && f.raw > ZERO) e.outside = true;
+        if (!f.outside && f.raw != null && f.raw > ZERO) e.counted = true;
         if (!used.has(f.edgeId)) e.rows += g.rows;
         used.add(f.edgeId);
         sums.set(f.edgeId, e);
@@ -1259,14 +1271,18 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   const through = edges[pmEdge(PM.zap, PM.curve)] != null;
   const curveUsed =
     through || [pmEdge(MAP_HOLDER, PM.curve), pmEdge(PM.curve, MAP_HOLDER)].some((id) => edges[id] != null);
-  // Whether the zaps sold through the curve: the zap router's bcTokenIn where
-  // the server sends the trades and every row is summed; else any row read
-  // with it, or ETH the zap router paid this address.
+  // What the zaps did through the curve: where the server sends the trades
+  // and every row is summed, buys where the zap router's reserveIn is above
+  // zero and sales where its bcTokenIn is. Otherwise buys are assumed, and a
+  // sale is any row read with bcTokenIn, or ETH the zap router paid this
+  // address inside the ETH figures (zap router → ETH, its uncounted vpETH and
+  // svpETH exits left out). That fallback's limit: a zap from fpETH to ETH
+  // is counted there too, and may not have sold through the curve.
+  const tradesRead = whole && zapCurve.served;
+  const bought = zapCurve.get("reserveIn").raw > ZERO || !tradesRead;
   const sold =
-    zapCurve.get("bcTokenIn").raw > ZERO || (!(whole && zapCurve.served) && edges[pmEdge(PM.zap, PM.eth)] != null);
-  const does = through
-    ? `takes the zap’s WETH into its reserve and mints pETH back${sold ? ", or burns it and pays out of its reserve" : ""}`
-    : "mints and burns pETH";
+    zapCurve.get("bcTokenIn").raw > ZERO || (!tradesRead && sums.get(pmEdge(PM.zap, PM.eth))?.counted === true);
+  const does = through ? CURVE_DOES[sold ? (bought ? "both" : "sold") : "bought"] : "mints and burns pETH";
   put(PM.zap, []);
   put(PM.curve, [
     ...(through && whole ? zapCurve.lines(ctx, moves ? moves.block : ledgerBlock, moves != null) : []),

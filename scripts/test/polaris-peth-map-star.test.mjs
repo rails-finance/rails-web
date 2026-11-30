@@ -112,8 +112,9 @@ for (const name of ["map-c513", "map-c513.shape2-synthetic"])
       assert.equal(mapEdgeBox(POLARIS_MAP_LAYOUT.edges.find((e) => e.id === id)), null, id);
   });
 
-const BOUGHT = "takes the zap’s WETH into its reserve and mints pETH back";
-const BOTH = `${BOUGHT}, or burns it and pays out of its reserve`;
+const BOUGHT = "takes the zap router’s WETH into its reserve and mints pETH back";
+const SOLD = "burns the zap router’s pETH and pays WETH out of its reserve";
+const BOTH = `${BOUGHT}, or burns pETH and pays out of its reserve`;
 
 for (const name of ["map-c513", "map-c513.shape2-synthetic"])
   test(`the curve's box (${name}): what it does both ways, and the fee to the fee router; the zap's box has none`, () => {
@@ -207,6 +208,61 @@ test("the curve's box: zaps that sold through the curve add the burn and the pay
     "BcTokensSold.reserveOut",
   ]);
   assert.equal(f.nodes[PM.curve].lines.find((l) => l.via).text, `${BOTH};`);
+});
+
+/** The curve box's via sentence on c513's shape-2 answer, its rows' trades
+ *  changed by `edit`. */
+const curveSentence = (edit, more = {}) => {
+  const d = fx("map-c513.shape2-synthetic");
+  const f = buildPethMapFill({ ...d, rows: d.rows.map(edit), ...more }, CTX);
+  return f.nodes[PM.curve].lines.find((l) => l.via).text;
+};
+const ETHER = (n) => `${n}000000000000000000`;
+const isSale = (r) => r.tx_hash.startsWith("0x9184b990");
+
+test("the curve's sentence says what the zaps did: buys only, sales only, or both", () => {
+  // Buys only: c513 as it is.
+  assert.equal(
+    curveSentence((r) => r),
+    `${BOUGHT};`,
+  );
+  // Sales only: no reserveIn on any row, a bcTokenIn on one.
+  const salesOnly = (r) => ({
+    ...r,
+    zap_curve_reserve_in_raw: "0",
+    zap_curve_bc_token_out_raw: "0",
+    ...(isSale(r) ? { zap_curve_bc_token_in_raw: ETHER(3), zap_curve_reserve_out_raw: ETHER(2) } : {}),
+  });
+  assert.equal(curveSentence(salesOnly), `${SOLD};`);
+  // Both: a sale beside the buys.
+  assert.equal(
+    curveSentence((r) => (isSale(r) ? { ...r, zap_curve_bc_token_in_raw: ETHER(3) } : r)),
+    `${BOTH};`,
+  );
+});
+
+test("the curve's sentence on a read of the newest rows only: buys assumed, a sale only from counted ETH back", () => {
+  const strip = (r) => {
+    const {
+      zap_curve_reserve_in_raw,
+      zap_curve_bc_token_out_raw,
+      zap_curve_bc_token_in_raw,
+      zap_curve_reserve_out_raw,
+      ...rest
+    } = r;
+    return rest;
+  };
+  // A sales-only shape-2 page of a longer ledger: the trades read decide.
+  const salesOnly = (r) => ({
+    ...r,
+    zap_curve_reserve_in_raw: "0",
+    zap_curve_bc_token_out_raw: "0",
+    ...(isSale(r) ? { zap_curve_bc_token_in_raw: ETHER(3) } : {}),
+  });
+  // The arrows state no amount on such a read, so the sentence names no fee.
+  assert.equal(curveSentence(salesOnly, { total_rows: 400 }), BOTH);
+  // No trades sent: c513's zaps paid it no ETH back, so buys only.
+  assert.equal(curveSentence(strip), `${BOUGHT};`);
 });
 
 test("a direct trade with the curve: its box takes a line to the address", () => {
@@ -590,7 +646,7 @@ test("rendered: the drawing's boxes, the fee line in the curve's, and no amount 
   assert.match(pools, /Liquidity pools<\/button>/);
   assert.match(
     curve.replace(/<[^>]+>/g, ""),
-    /takes the zap’s WETH into its reserve and mints pETH back; 0\.36pETH in fees went to the fee router/,
+    /takes the zap router’s WETH into its reserve and mints pETH back; 0\.36pETH in fees went to the fee router/,
   );
   // The older answer carries no trades each way.
   assert.doesNotMatch(curve, /zap router" /);
