@@ -9,7 +9,10 @@
 // 872), which narrows the timeline to that place's rows on the Place axis.
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { ListToggle } from "@/components/shared/list-disclosure";
+import { LIST_OPEN_MAX, listSummary } from "@/lib/shared/list-summary";
+import { POLARIS_LOAN_NAME, POLARIS_LOAN_ONE } from "@/lib/polaris/peth-map-layout";
 import { usePathname } from "next/navigation";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
@@ -65,6 +68,7 @@ function Place({
   note,
   figure,
   items,
+  summary,
   after,
 }: {
   id: string;
@@ -72,9 +76,16 @@ function Place({
   note?: string;
   figure: ReactNode;
   items?: ReactNode[];
+  /** The list's one line while it stands closed (more than LIST_OPEN_MAX
+   *  items), as the protocol map's boxes say it. */
+  summary?: string | null;
   /** A line under the note: the place's "N events" link. */
   after?: ReactNode;
 }) {
+  const [open, setOpen] = useState(false);
+  const panelId = `peth-place-${id}-${useId().replace(/:/g, "")}`;
+  const n = items?.length ?? 0;
+  const closes = n > LIST_OPEN_MAX;
   return (
     <li className="py-2.5 first:pt-0 last:pb-0" data-peth-place={id}>
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
@@ -85,8 +96,17 @@ function Place({
         </div>
         <div className="text-sm">{figure}</div>
       </div>
-      {items && items.length > 0 && (
-        <ul className="mt-1.5 space-y-1 pl-3">
+      {closes && (
+        <div
+          className="mt-1.5 flex flex-wrap items-center justify-between gap-x-4 pl-3 text-xs"
+          data-peth-place-list=""
+        >
+          <span className="min-w-0 text-rb-500">{summary}</span>
+          <ListToggle open={open} count={n} panelId={panelId} onToggle={() => setOpen(!open)} />
+        </div>
+      )}
+      {items && n > 0 && (!closes || open) && (
+        <ul id={closes ? panelId : undefined} className="mt-1.5 space-y-1 pl-3">
           {items.map((it, i) => (
             <li key={i} className="flex flex-wrap items-center justify-between gap-x-4 text-xs text-rb-500">
               {it}
@@ -232,6 +252,15 @@ export function PolarisPethPlaces({
                     unread("Not read")
                   )
                 }
+                summary={
+                  p.cdp &&
+                  listSummary(
+                    p.cdp.items.length,
+                    "CDP",
+                    "CDPs",
+                    p.cdp.items.map((c) => POLARIS_MARKET_CONFIG[c.market].stable.symbol),
+                  )
+                }
                 items={p.cdp?.items.map((c) => (
                   <>
                     {linkRow(
@@ -266,6 +295,15 @@ export function PolarisPethPlaces({
                     />
                   ) : (
                     unread("Not read")
+                  )
+                }
+                summary={
+                  p.sp &&
+                  listSummary(
+                    p.sp.items.length,
+                    "deposit",
+                    "deposits",
+                    p.sp.items.map((s) => POLARIS_MARKET_CONFIG[s.market].stable.symbol),
                   )
                 }
                 items={p.sp?.items.map((s) => (
@@ -304,6 +342,7 @@ export function PolarisPethPlaces({
                     unread("Not read")
                   )
                 }
+                summary={p.loans && listSummary(p.loans.items.length, POLARIS_LOAN_ONE, POLARIS_LOAN_NAME, [])}
                 items={p.loans?.items.map((l) => (
                   <>
                     {linkRow(

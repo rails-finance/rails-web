@@ -77,14 +77,10 @@ export interface MapLine {
   /** The amounts' receipt. */
   receipt?: MapReceipt;
   /** One place in the box's list (a CDP, a loan), by the key a row's
-   *  `items` names it with. A box with more than MAP_LIST_OPEN_MAX such lines
-   *  draws them closed under its `list` summary. */
+   *  `items` names it with. A box with more than LIST_OPEN_MAX such lines
+   *  draws them closed under its `list` summary (lib/shared/list-summary.ts). */
   item?: string;
 }
-
-/** A box's list of places shows whole up to this many lines; past it, the
- *  list is closed under its summary until opened. */
-export const MAP_LIST_OPEN_MAX = 3;
 
 /** One end of an edge's span: a row's block time (unix seconds) and the id
  *  of the timeline event the row is. */

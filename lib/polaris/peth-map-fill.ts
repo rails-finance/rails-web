@@ -108,6 +108,7 @@ import {
   POLARIS_MAP_LAYOUT,
   pmEdge,
 } from "./peth-map-layout";
+import { listSummary } from "../shared/list-summary";
 
 const ZERO = BigInt(0);
 const big = (raw: string | null | undefined): bigint => {
@@ -569,17 +570,6 @@ function fillRowOf(row: PethLedgerRow, flows: Flow[]): MapFillRow {
 export function pethItemKey(kind: string, market: string | undefined, id: string | undefined): string | null {
   if (id == null || (kind !== "cdp" && kind !== "loan" && kind !== "sp_deposit")) return null;
   return `${kind}:${kind === "loan" ? "" : (market ?? "")}:${id}`;
-}
-
-/** A box list's summary: the count in the box's word, then, where the list
- *  spans markets, each market's count ("19 CDPs · 13 USDp, 6 GOLDp"). */
-function listSummary(n: number, one: string, many: string, markets: string[]): string {
-  const head = `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
-  const by = new Map<string, number>();
-  for (const m of markets) by.set(m, (by.get(m) ?? 0) + 1);
-  if (by.size < 2) return head;
-  const parts = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([m, k]) => `${k.toLocaleString("en-US")} ${m}`);
-  return `${head} · ${parts.join(", ")}`;
 }
 
 /** The assets flows move along each edge, by edge id, in their order; an

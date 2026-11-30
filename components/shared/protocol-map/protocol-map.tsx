@@ -21,12 +21,12 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { CardTabStrip, INFO_PATH } from "@/components/shared/info-disclosure";
-import { disclosureProps } from "@/components/shared/disclosure";
+import { ListToggle } from "@/components/shared/list-disclosure";
+import { LIST_OPEN_MAX } from "@/lib/shared/list-summary";
 import { EXPLAIN_GROUP_RULE, ExplainBullet, ExplainHeading } from "@/components/shared/explain-groups";
 import {
   hotSets,
   MAP_HOLDER,
-  MAP_LIST_OPEN_MAX,
   mapAtFollow,
   mapAtTip,
   mapCentreScroll,
@@ -148,7 +148,7 @@ function Line({ line, hot }: { line: MapLine; hot?: boolean }) {
   );
 }
 
-/** A box's lines. A list of more than MAP_LIST_OPEN_MAX places (`item`
+/** A box's lines. A list of more than LIST_OPEN_MAX places (`item`
  *  lines) stands closed under the fill's one-line summary, with a Show/Hide
  *  control; a selected row that touched a place in it opens it and marks the
  *  place's line, until the reader closes it again. */
@@ -167,7 +167,7 @@ function BoxLines({ lines, list, hotItems }: { lines: MapLine[]; list?: string; 
     setChosen(null);
   }
   const listed = (l: MapLine, i: number) => <Line key={i} line={l} hot={l.item != null && hotItems.has(l.item)} />;
-  if (items.length <= MAP_LIST_OPEN_MAX) return <>{lines.map(listed)}</>;
+  if (items.length <= LIST_OPEN_MAX) return <>{lines.map(listed)}</>;
   const open = chosen ?? hotKey !== "";
   const first = lines.indexOf(items[0]);
   const last = lines.lastIndexOf(items[items.length - 1]);
@@ -177,27 +177,7 @@ function BoxLines({ lines, list, hotItems }: { lines: MapLine[]; list?: string; 
       {lines.slice(0, first).map(listed)}
       <div className="flex flex-wrap items-start justify-between gap-x-1.5 text-xs leading-5" data-map-list="">
         <span className="min-w-0 text-rb-500">{list ?? ""}</span>
-        <button
-          {...disclosureProps(open, `${domId}-panel`, toggle)}
-          className="group/maplist ml-auto inline-flex shrink-0 cursor-pointer items-center gap-0.5 rounded text-rb-500 hover:text-foreground focus-visible:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-          aria-label={open ? `Hide the ${items.length} places listed` : `Show the ${items.length} places listed`}
-          data-map-list-toggle=""
-          onClick={toggle}
-        >
-          {open ? "Hide" : `Show ${items.length.toLocaleString("en-US")}`}
-          <svg
-            className={`h-3 w-3 transition-transform duration-200 ${open ? "rotate-180" : ""}`}
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.5"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </button>
+        <ListToggle open={open} count={items.length} panelId={`${domId}-panel`} onToggle={toggle} />
       </div>
       {open && (
         <span id={`${domId}-panel`} className="flex flex-col" data-map-list-panel="">
