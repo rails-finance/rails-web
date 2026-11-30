@@ -10,12 +10,8 @@
 // split as /ethereum/morpho and /ethereum/morpho/markets.
 
 import { MorphoBaseListing } from "./morpho-base-listing";
-import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
-import {
-  morphoBaseListDimensions,
-  morphoBaseFiltersToFetchParams,
-  MORPHO_BASE_LIST_DEFAULTS,
-} from "@/lib/morpho-base/list-filter-dimensions";
+import { fetchMorphoBasePage } from "@/lib/morpho-base/list-fetch";
+import { morphoBaseListDimensions, MORPHO_BASE_LIST_DEFAULTS } from "@/lib/morpho-base/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -43,13 +39,7 @@ async function MorphoBaseListingPage({ searchParams }: { searchParams: Promise<R
     filters,
     page,
     label: "Morpho Blue Base",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchMorphoPositions({ ...morphoBaseFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchMorphoBasePage(filters, page, baseUrl, signal, headers),
   });
 
   return <MorphoBaseListing {...initial} initialSearch={sp.toString()} />;

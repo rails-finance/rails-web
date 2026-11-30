@@ -36,15 +36,15 @@ export function ilkDrawableProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `What can be drawn against ${c.ilk} now. Its \`line\` less its debt, held to what the whole Vat can still take (Line less debt), and never below zero.`,
+    summary: `What can be drawn against ${c.ilk} now. Its ceiling less its debt, held to what the whole Vat can still take, and never below zero.`,
     contract: VAT,
     via: `${c.via} · Vat.Line() and Vat.debt() @ head · derived`,
-    formula: "max(0, min(line − debt, Line − Vat debt))",
+    formula: "max(0, min(line − debt, Line − Vat.debt))",
     inputs: [
       { label: "line", value: c.lineDai, kind: "chain", pclass: "state", note: "Vat.ilks(ilk).line" },
       { label: "debt", value: c.debtDai, kind: "chain-derived", pclass: "state", note: "Art × rate" },
       {
-        label: "Line − Vat debt",
+        label: "Line − Vat.debt",
         value: c.globalRoomDai,
         kind: "chain-derived",
         pclass: "state",
@@ -69,7 +69,7 @@ export function ilkVaultShareProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The vault's debt over the collateral type's debt. Both carry the same rate, so the share is art ÷ Art, with art as of the vault's last indexed event and Art the Vat's at block ${n(c.block)}.`,
+    summary: `The vault's debt over the collateral type's debt. Both grow by the same fee accumulator, so the share needs no accrual step: the vault's as of its last indexed event, the collateral type's at block ${n(c.block)}.`,
     contract: VAT,
     source: { block: c.block },
     via: `Vat.ilks(ilk) @ block ${n(c.block)} · art ÷ Art`,
@@ -107,11 +107,11 @@ export function ilkVaultShareProv(c: {
 // ── The stUSDS strip (ui-jobs 902) ──────────────────────────────────────────
 
 const STUSDS_SOURCE = "https://github.com/sky-ecosystem/stusds/blob/master/src/StUsds.sol";
-const WHERE = "stUSDS's address is the chainlog's STUSDS entry, read in the same multicall.";
+const WHERE = "stUSDS's address comes from the chainlog, read in the same multicall.";
 
 /** The via line's lead for the strip's figures. */
 export function stusdsStripVia(block: number): string {
-  return `One read of StUsds, the chainlog, the clipper, Vat and Jug at block ${n(block)}`;
+  return `One read of StUsds, the chainlog (STUSDS), the clipper, Vat and Jug at block ${n(block)}`;
 }
 
 /** StUsds.totalAssets(): deposits with the savings carried to the block's time. */
@@ -119,7 +119,7 @@ export function stusdsTotalAssetsProv(c: { address: string; via: string; raw: st
   return {
     kind: "chain",
     pclass: "state",
-    summary: `The USDS held for stUSDS holders. It is the supply times \`chi\`, the savings accumulator carried forward at \`str\` to the block's time, as StUsds.totalAssets() returns it. ${WHERE}`,
+    summary: `The USDS held for stUSDS holders. It is the supply times the savings accumulator, carried forward at the savings rate to the block's time. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
     via: `${c.via} · StUsds.totalAssets() @ head · wad ÷10^18`,
     scaling: { raw: c.raw, from: "call", places: 18, why: "USDS has 18 decimals" },
@@ -160,9 +160,9 @@ export function stusdsWithdrawableProv(c: {
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. \`chi\` (at \`str\`) and the ilk's \`rate\` (at its Jug \`duty\`) are carried to the block's time, as StUsds.maxWithdraw does. For one holder, maxWithdraw(holder) is the lesser of this figure and the holder's assets. ${WHERE}`,
+    summary: `The most USDS stUSDS lets out now, across all its holders. Its total assets less what ${c.ilk}'s vaults owe and the debt in auctions, never below zero. Both accumulators are carried forward to the block's time, as the contract does. For one holder it is the lesser of this figure and the holder's assets. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
-    via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str() and clip(), Clipper.Due(), Vat.ilks(ilk), Jug.ilks(ilk) and Multicall3.getCurrentBlockTimestamp() @ head · derived`,
+    via: `${c.via} · StUsds.totalSupply(), chi(), rho(), str(), clip(), Clipper.Due(), Vat.ilks(ilk), Jug.ilks(ilk) and Multicall3.getCurrentBlockTimestamp() @ head · derived`,
     formula:
       "max(0, totalSupply × chi′ − (Art × rate′ + Due)) ÷ RAY, chi′ = str^(t − rho) × chi, rate′ = duty^(t − Jug rho) × rate",
     inputs: [
@@ -201,7 +201,7 @@ export function stusdsRateProv(c: { address: string; via: string; str: string })
   return {
     kind: "chain-derived",
     pclass: "state",
-    summary: `stUSDS's savings rate. Deposits earn the contract's per-second rate (\`str\`, ray) compounded over a year's seconds. It is the current rate: its wards can change it at any block. ${WHERE}`,
+    summary: `stUSDS's savings rate. Deposits earn the contract's per-second rate compounded over a year's seconds. It is the current rate: its wards can change it at any block. ${WHERE}`,
     contract: { name: "StUsds", address: c.address },
     via: `${c.via} · StUsds.str() @ head · compounded`,
     formula: "(str ÷ RAY) ^ 31,536,000 − 1",

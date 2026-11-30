@@ -121,12 +121,16 @@ export interface MakerVaultState {
   lineDai: number | null;
   /** The ilk's total normalized debt share of the ceiling — Art × rate (DAI). */
   ilkDebtDai: number | null;
-  /** The system debt ceiling (`Vat.Line`, RAD → DAI). */
+  /** The global ceiling (`Vat.Line`, RAD → DAI). */
   systemLineDai: number | null;
   /** The Vat's total debt (`Vat.debt`, RAD → DAI), the figure Line bounds. */
   systemDebtDai: number | null;
   /** The DssAutoLine's maximum for the ilk (RAD → DAI); null on a fixed line. */
   maxLineDai: number | null;
+  /** The rest of the ilk's DssAutoLine entry, where it runs: how far above
+   *  the ilk's debt one exec lifts `line` (DAI), the seconds between lifts,
+   *  the last lift's time, and the block's time to measure it against. */
+  autoline: { gapDai: number; ttlSeconds: number; lastIncAt: number; at: number } | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it. `priceUsd` is the lower of the two. Null for a plain OSM. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;
@@ -231,7 +235,7 @@ export async function loadMakerVaultStateFromChain(
       { address: getAddress(MAKER_ADDRESSES.SPOTTER), abi: SPOTTER_ABI, functionName: "par", args: [] },
       { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "base", args: [] },
       { address: getAddress(MAKER_ADDRESSES.JUG), abi: JUG_ABI, functionName: "ilks", args: [ilkB] },
-      // The system ceiling and the debt it bounds, as the system loader reads them (ui-jobs 895).
+      // The global ceiling and the debt it bounds, as the system loader reads them (ui-jobs 895).
       { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "debt", args: [] },
       { address: getAddress(MAKER_ADDRESSES.VAT), abi: VAT_ABI, functionName: "Line", args: [] },
       // The DssAutoLine's maximum for the ilk; 0 where it does not manage the line.
@@ -302,6 +306,15 @@ export async function loadMakerVaultStateFromChain(
     systemLineDai: Number(vatLine) / 1e45,
     systemDebtDai: Number(vatDebt) / 1e45,
     maxLineDai: autoLine[0] > BigInt(0) ? Number(autoLine[0]) / 1e45 : null,
+    autoline:
+      autoLine[0] > BigInt(0)
+        ? {
+            gapDai: Number(autoLine[1]) / 1e45,
+            ttlSeconds: Number(autoLine[2]),
+            lastIncAt: Number(autoLine[4]),
+            at: Number(head.timestamp),
+          }
+        : null,
     priceCap,
     auction,
     lockstake,

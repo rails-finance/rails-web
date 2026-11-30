@@ -23,19 +23,20 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AaveV4PositionListingCard } from "@/components/aave-v4/AaveV4PositionListingCard";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
-import { fetchAaveV4SpokePositions, type AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
+import { type AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
+import { fetchAaveV4Page, countAaveV4 } from "@/lib/aave-v4/list-fetch";
 import { fetchAaveV4AssetUniverse, type AaveV4AssetUniverseEntry } from "@/lib/api/fetch-aave-v4-asset-universe";
 import { aaveV4CountLine } from "@/lib/aave-v4/listing-visibility";
 import { slugifySpoke } from "@/lib/aave-v4/spoke-meta";
 import {
   aaveV4ListDimensions,
-  aaveV4FiltersToFetchParams,
   reconcileAaveV4Assets,
   AAVE_V4_LIST_DEFAULTS,
   AAVE_V4_SORT_OPTIONS,
   AAVE_V4_ITEMS_PER_PAGE,
   type AaveV4ListFilters,
 } from "@/lib/aave-v4/list-filter-dimensions";
+import { resolvedEnsAddress } from "@/lib/shared/ens-owner-search";
 import { parseAaveV4Search } from "@/lib/aave-v4/search";
 
 export interface AaveV4ListingProps {
@@ -91,16 +92,9 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
       }
       if (ownerEns) {
         (async () => {
-          try {
-            const res = await fetch(`/api/ens/resolve?name=${encodeURIComponent(ownerEns)}`);
-            if (!res.ok) return;
-            const { address } = (await res.json()) as { address: string | null };
-            if (!address) return;
-            const lower = address.toLowerCase();
-            setWallets([lower], { [lower]: ownerEns });
-          } catch {
-            /* best-effort — the listing still loads via the proxy */
-          }
+          // The listing's fetch resolves the name; this reads its answer.
+          const address = await resolvedEnsAddress(ownerEns);
+          if (address) setWallets([address], { [address]: ownerEns });
         })();
       }
     },
@@ -115,7 +109,7 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
       basePath="/ethereum/aave-v4"
       defaults={AAVE_V4_LIST_DEFAULTS}
       sortOptions={AAVE_V4_SORT_OPTIONS}
-      searchPlaceholder="Address or ENS"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(row) => <AaveV4PositionListingCard row={row} />}
       hrefFor={(row) =>
         `/ethereum/aave-v4/spoke/${slugifySpoke(row.spokeName) ?? encodeURIComponent(row.spokeName)}/${row.wallet}`
@@ -126,16 +120,9 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
         useExternalState: useAaveV4AssetUniverse,
         reconcile: reconcileAaveV4Assets,
         itemsPerPage: AAVE_V4_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchAaveV4SpokePositions(aaveV4FiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.rows,
-            total: r.total,
-          })),
+        fetchPage: (filters, page) => fetchAaveV4Page(filters, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchAaveV4SpokePositions({ ...aaveV4FiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.total,
-          ),
+        countDraft: countAaveV4,
       })}
       onFilters={onFilters}
       initialItems={initialItems}

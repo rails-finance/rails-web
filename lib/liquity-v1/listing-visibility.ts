@@ -12,7 +12,7 @@
 // `status` on the filter object carries RAW user intent: [] is "no opinion" and resolves here
 // at read time, one value is an explicit choice.
 //
-// Relative imports of modules with no imports of their own, so the unit test reads this file
+// Relative imports of modules with no `@/` imports, so the unit test reads this file
 // (scripts/test/liquity-v1-status-choice.test.mjs).
 
 import {
@@ -22,8 +22,7 @@ import {
   statusNoun,
   type StatusChoice,
 } from "../shared/status-choice";
-
-const WALLET = /^0x[0-9a-fA-F]{40}$/;
+import { parseListingSearch } from "../shared/listing-search";
 
 /** Just the filter fields visibility depends on — structural, so the page's
  *  LiquityV1ListFilters satisfies it without an import cycle. */
@@ -34,9 +33,10 @@ export interface LiquityV1VisibilityInput {
 }
 
 /** The contextual default: the open Troves while the search names no wallet, every status
- *  once it does. */
+ *  once it names one by address or ENS name (ui-jobs 906). */
 export function defaultStatusChoice(f: LiquityV1VisibilityInput): StatusChoice {
-  return WALLET.test((f.q ?? "").trim()) ? "all" : "open";
+  const kind = parseListingSearch(f.q ?? "", false).kind;
+  return kind === "address" || kind === "ens" ? "all" : "open";
 }
 
 /** The choice in effect: an explicit one wins; none resolves to the contextual default. */

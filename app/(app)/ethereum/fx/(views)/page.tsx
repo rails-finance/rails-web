@@ -6,9 +6,9 @@
 // matches the SSR'd key.
 
 import { FxListing } from "./fx-listing";
-import { fetchFxPositions } from "@/lib/api/fetch-fx-positions";
+import { fetchFxPage } from "@/lib/fx/list-fetch";
 import { fetchFxPoolStats } from "@/lib/api/fetch-fx-stats";
-import { fxListDimensions, fxFiltersToFetchParams, FX_LIST_DEFAULTS } from "@/lib/fx/list-filter-dimensions";
+import { fxListDimensions, FX_LIST_DEFAULTS } from "@/lib/fx/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, ssrHop, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -37,11 +37,7 @@ async function FxListingPage({ searchParams }: { searchParams: Promise<RawSearch
       filters,
       page,
       label: "f(x)",
-      fetchPage: (baseUrl, signal, headers) =>
-        fetchFxPositions({ ...fxFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then((r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        })),
+      fetchPage: (baseUrl, signal, headers) => fetchFxPage(filters, page, baseUrl, signal, headers),
     }),
     ssrHop().then((hop) => (hop ? fetchFxPoolStats(hop) : [])),
   ]);

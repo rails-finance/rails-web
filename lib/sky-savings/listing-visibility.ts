@@ -14,13 +14,16 @@
 // (scripts/test/sky-savings-status-choice.test.mjs).
 
 import { readStatusParam, statusNoun, type StatusChoice } from "../shared/status-choice";
+import { parseListingSearch } from "../shared/listing-search";
 
-/** An address or an ENS name in the search box. Anything else filters nothing. */
-export function parseSkySearch(q: string): { address?: string; ens?: string } {
-  const v = q.trim();
-  if (/^0x[a-fA-F0-9]{40}$/.test(v)) return { address: v.toLowerCase() };
-  if (v.toLowerCase().endsWith(".eth")) return { ens: v };
-  return {};
+/** An address or an ENS name in the search box, read as every listing reads it
+ *  (lib/shared/listing-search.ts). `unread` is any other text: it names no holder,
+ *  so the listing lists nothing for it (ui-jobs 906). */
+export function parseSkySearch(q: string): { address?: string; ens?: string; unread?: true } {
+  const s = parseListingSearch(q, false);
+  if (s.kind === "address") return { address: s.address };
+  if (s.kind === "ens") return { ens: s.name };
+  return s.kind === "unread" ? { unread: true } : {};
 }
 
 function namesWallet(q: string | undefined): boolean {

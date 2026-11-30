@@ -103,15 +103,18 @@ export interface MakerVaultView {
   stabilityFeeApr?: number | null;
   /** The ilk's minimum vault debt (dust, DAI). */
   dustDai?: number | null;
-  /** The ilk's debt ceiling (line, DAI). */
+  /** The ilk's ceiling (line, DAI). */
   lineDai?: number | null;
   /** The ilk's total drawn debt (Art × rate, DAI). */
   ilkDebtDai?: number | null;
-  /** The system debt ceiling (Vat.Line, DAI) and the Vat's total debt. */
+  /** The global ceiling (Vat.Line, DAI) and the Vat's total debt. */
   systemLineDai?: number | null;
   systemDebtDai?: number | null;
   /** The DssAutoLine's maximum for the ilk; null on a fixed line. */
   maxLineDai?: number | null;
+  /** The rest of the ilk's DssAutoLine entry (gap, ttl, last lift) and the
+   *  block's time; null on a fixed line. */
+  autoline?: { gapDai: number; ttlSeconds: number; lastIncAt: number; at: number } | null;
   /** A capped price feed (LockStake): the governance cap and the OSM price
    *  behind it; priceUsd is the lower. */
   priceCap?: { capUsd: number; oracleUsd: number | null } | null;

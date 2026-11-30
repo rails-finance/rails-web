@@ -1,7 +1,7 @@
 // How a MakerDAO ilk's ceiling behaves (the system page's Ceiling column, the
 // ilk page's subtitle). Pure: no imports (scripts/test/makerdao-ilk-page.test.mjs).
 //
-//   auto    — the DssAutoLine maintains `line`; its cap is the real limit.
+//   auto    — the DssAutoLine maintains `line`, up to its cap `maxLine`.
 //   fixed   — `line` is a constant only a governance spell moves.
 //   stusds  — stUSDS sets `line` from its deposits less auction debt, under a
 //             governance cap (StUsds._setLine, sky-ecosystem/stusds).
@@ -43,4 +43,12 @@ export function ceilingStateOf(
   if (line > ZERO) return ilk === STUSDS_ILK && stusds.ward && stusds.ilk === ilk ? "stusds" : "fixed";
   if (Art > ZERO) return "closed";
   return "dormant";
+}
+
+/** What an ilk can still draw, in DAI, from its room (`line − Art × rate`)
+ *  and the Vat's (`Line − Vat.debt`), both rad: the lesser, never below 0
+ *  (ui-jobs 900; the ilk page reads the same clamp). */
+export function drawableRad(ilkRoom: bigint, globalRoom: bigint): number {
+  const room = ilkRoom < globalRoom ? ilkRoom : globalRoom;
+  return room > BigInt(0) ? Number(room / BigInt(10) ** BigInt(27)) / 1e18 : 0;
 }

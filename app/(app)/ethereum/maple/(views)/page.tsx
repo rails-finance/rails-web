@@ -10,13 +10,17 @@
 // captured out of the fetchPage closure.
 
 import { MapleListing } from "./maple-listing";
-import { fetchMaplePositions } from "@/lib/api/fetch-maple-positions";
+import { fetchMaplePage, fetchMaplePoolState } from "@/lib/maple/list-fetch";
+import { ensNameOf } from "@/lib/shared/ens-owner-search";
+import { mapleListDimensions, MAPLE_LIST_DEFAULTS } from "@/lib/maple/list-filter-dimensions";
 import {
-  mapleListDimensions,
-  mapleFiltersToFetchParams,
-  MAPLE_LIST_DEFAULTS,
-} from "@/lib/maple/list-filter-dimensions";
-import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
+  toURLSearchParams,
+  ssrDecode,
+  ssrHop,
+  ssrInitial,
+  SSR_FETCH_TIMEOUT_MS,
+  type RawSearchParams,
+} from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 import type { MaplePoolState } from "@/lib/sources/chain/maple-pool-state";
 
@@ -44,11 +48,22 @@ async function MapleListingPage({ searchParams }: { searchParams: Promise<RawSea
     page,
     label: "Maple",
     fetchPage: (baseUrl, signal, headers) =>
-      fetchMaplePositions({ ...mapleFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then((r) => {
+      fetchMaplePage(filters, page, baseUrl, signal, headers).then((r) => {
         poolState = r.poolState;
-        return { data: r.data, total: r.pagination.total };
+        return { data: r.data, total: r.total };
       }),
   });
+  // An ENS search whose lookup did not answer rejected before any read: the
+  // access band still draws, from the pool state read alone.
+  if (Object.keys(poolState).length === 0 && ensNameOf(filters.q)) {
+    try {
+      const hop = await ssrHop();
+      if (hop)
+        poolState = await fetchMaplePoolState(hop.baseUrl, AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS), hop.headers);
+    } catch {
+      /* the listing draws without the band */
+    }
+  }
 
   return <MapleListing {...initial} initialSearch={sp.toString()} poolState={poolState} />;
 }

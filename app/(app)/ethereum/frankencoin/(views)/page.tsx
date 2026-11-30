@@ -11,12 +11,8 @@
 // Frankencoin is oracle-free and no USD renders anywhere on this explorer.
 
 import { FrankencoinListing } from "./frankencoin-listing";
-import { fetchFrankencoinPositions } from "@/lib/api/fetch-frankencoin-positions";
-import {
-  frankencoinListDimensions,
-  frankencoinFiltersToFetchParams,
-  FRANKENCOIN_LIST_DEFAULTS,
-} from "@/lib/frankencoin/list-filter-dimensions";
+import { fetchFrankencoinPage } from "@/lib/frankencoin/list-fetch";
+import { frankencoinListDimensions, FRANKENCOIN_LIST_DEFAULTS } from "@/lib/frankencoin/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -42,13 +38,7 @@ async function FrankencoinListingPage({ searchParams }: { searchParams: Promise<
     filters,
     page,
     label: "Frankencoin",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchFrankencoinPositions({ ...frankencoinFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchFrankencoinPage(filters, page, baseUrl, signal, headers),
   });
 
   return <FrankencoinListing {...initial} initialSearch={sp.toString()} />;

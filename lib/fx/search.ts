@@ -4,19 +4,23 @@
 // maps `q` onto /api/fx/positions's `owner` param. Same shape as the pilots
 // (lib/liquity-v2/search.ts, lib/polaris/search.ts).
 
-/** What the search box can name here: a position number (all digits), or a holder address
- *  (0x…40). Anything else names no identity. */
-export function parseFxSearch(q: string): { positionId?: string; ownerAddress?: string } {
+import { parseListingSearch } from "../shared/listing-search";
+
+/** What the search box can name here: a position number (all digits), a holder address (0x…40), or an
+ *  ENS name (….eth), which the listing resolves to its address before it matches (ui-jobs 906).
+ *  Anything else names no identity. */
+export function parseFxSearch(q: string): { positionId?: string; ownerAddress?: string; ownerEns?: string } {
   const v = q.trim();
   if (!v) return {};
   if (/^\d+$/.test(v)) return { positionId: v };
   if (/^0x[a-fA-F0-9]{40}$/.test(v)) return { ownerAddress: v };
+  if (parseListingSearch(v, false).kind === "ens") return { ownerEns: v };
   return {};
 }
 
 /** True when the query names a holder or a single position — someone looking up something they
  *  know about, as opposed to browsing the directory. */
 export function namesIdentity(q: string | undefined): boolean {
-  const { positionId, ownerAddress } = parseFxSearch(q ?? "");
-  return Boolean(positionId ?? ownerAddress);
+  const { positionId, ownerAddress, ownerEns } = parseFxSearch(q ?? "");
+  return Boolean(positionId ?? ownerAddress ?? ownerEns);
 }

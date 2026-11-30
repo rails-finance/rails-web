@@ -6,12 +6,8 @@
 // fetch when the mount URL matches the SSR'd key.
 
 import { MoonwellListing } from "./moonwell-listing";
-import { fetchMoonwellPositions } from "@/lib/api/fetch-moonwell-positions";
-import {
-  moonwellListDimensions,
-  moonwellFiltersToFetchParams,
-  MOONWELL_LIST_DEFAULTS,
-} from "@/lib/moonwell/list-filter-dimensions";
+import { fetchMoonwellPage } from "@/lib/moonwell/list-fetch";
+import { moonwellListDimensions, MOONWELL_LIST_DEFAULTS } from "@/lib/moonwell/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -37,13 +33,7 @@ async function MoonwellListingPage({ searchParams }: { searchParams: Promise<Raw
     filters,
     page,
     label: "Moonwell",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchMoonwellPositions({ ...moonwellFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-        (r) => ({
-          data: r.data,
-          total: r.pagination.total,
-        }),
-      ),
+    fetchPage: (baseUrl, signal, headers) => fetchMoonwellPage(filters, page, baseUrl, signal, headers),
   });
 
   return <MoonwellListing {...initial} initialSearch={sp.toString()} />;

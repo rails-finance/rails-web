@@ -50,6 +50,18 @@ export interface AaveV3ChainReserve {
    *  The client needs the verdict, not the mechanism. Absent when the wallet is
    *  in no category, where `lt` stands on its own. */
   emodeCollateral?: boolean;
+  /** The liquidation terms rails-server's head read decodes from the
+   *  reserve's configuration word at the block (bits 32-47, 56 and 60).
+   *  Absent on a stored answer and on the web's chain read: there the pane
+   *  says Rails does not read them (ui-jobs 908).
+   *
+   *  10000 plus the bonus in bps (10500 pays 5% over the debt repaid); 0 on a
+   *  reserve that is no collateral. */
+  liquidationBonusBps?: number;
+  /** The reserve is active; an inactive one cannot be liquidated. */
+  active?: boolean;
+  /** The reserve is paused, which stops any liquidation that uses it. */
+  paused?: boolean;
 }
 
 /** The wallet's own eMode category, read from the Pool for every V3-family
@@ -65,6 +77,10 @@ export interface AaveV3EMode {
   lt: number;
   /** Category max loan-to-value (0..1). */
   ltv: number;
+  /** The category's liquidation bonus (10000 plus the bonus in bps), which
+   *  replaces the reserve's own for the collateral the category counts.
+   *  Absent where the head read did not carry it. */
+  liquidationBonusBps?: number | null;
 }
 
 /** Who read a head position and when: rails-server's head read

@@ -30,7 +30,8 @@ import { useFxPoolTerms, useFxPricesAt } from "@/lib/fx/use-event-state";
 import { formatNumber } from "@/lib/utils/format";
 import type { FxNoTxParts } from "@/lib/fx/no-tx-parts";
 import { FX_LIQUIDATION_RULE } from "@/lib/fx/row-figures";
-import { fxBountyWords } from "@/lib/fx/statement-words";
+import { fxBountyWords, fxPastLineWords } from "@/lib/fx/statement-words";
+import { liquidationNext, sayKey } from "@/lib/shared/liquidation-next";
 
 /** "5,568.943 fxUSD by rebalances, 355.055 by redemptions and …": each part
  *  of the debt the pool moved, where it is there. */
@@ -328,6 +329,21 @@ export function FxPositionExplanation({
             liquidation repays the debt and takes collateral worth it plus the bounty.
           </span>,
         );
+      } else if (terms && px) {
+        // Past the rebalance line (ui-jobs 908): who can act and the bounty.
+        const ltv = debts / (colls * px.min);
+        const liquidating = ltv >= terms.liquidateRatio;
+        const next = liquidationNext({
+          who: "anyone",
+          repay: liquidating ? "all" : "to_threshold",
+          bonus: { kind: "figure", value: liquidating ? terms.liquidateBonus : terms.rebalanceBonus },
+          pause: null,
+        });
+        fxPastLineWords(sayKey(next.key, ["next_anyone_to_threshold_figure", "next_anyone_all_figure"]), {
+          rebalance: terms.rebalanceRatio,
+          liquidate: terms.liquidateRatio,
+          bonus: next.vars.bonus,
+        }).forEach((line, i) => bullets.push(<span key={`past-line-${i}`}>{line}</span>));
       }
       if (terms) {
         bullets.push(

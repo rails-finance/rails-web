@@ -166,26 +166,56 @@ export function makerLiquidationPrice(
 
 /** The ceilings a draw must also fit under (Vat.frob): the ilk's `line`
  *  against its total debt, and `Line` against `Vat.debt`. All in DAI. On a
- *  DssAutoLine ilk anyone can `exec` the line up to `maxLine`, so the ilk's
- *  bound is `maxLine − ilk debt` there (system-provenance ceilingProv). */
+ *  DssAutoLine ilk anyone can `exec`, which lifts `line` to
+ *  `min(ilk debt + gap, maxLine)` once `ttl` seconds have passed since the
+ *  last lift; one draw can take the higher of `line` and that lift. */
 export interface MakerCeilings {
   line: number | null;
   /** The DssAutoLine's maximum; null on a fixed-line ilk. */
   maxLine?: number | null;
+  /** The rest of the DssAutoLine entry and the block's time. Without it an
+   *  autoline ilk's bound is `maxLine`. */
+  autoline?: { gapDai: number; ttlSeconds: number; lastIncAt: number; at: number } | null;
   ilkDebt: number | null;
   systemLine: number | null;
   systemDebt: number | null;
 }
 
 /** Which bound sets the room: the minimum ratio, the ilk ceiling or the
- *  system ceiling. */
+ *  global ceiling. */
 export type MakerRoomBound = "ratio" | "ilk" | "system";
 
-/** Room to borrow from the figures as shown (ui-jobs 895): the least of the
- *  collateral's dollars (the shown product) ÷ the mat at its grain less the
- *  debt at six decimals, `line − ilk debt` (`maxLine − ilk debt` on an
- *  autoline ilk) and `Line − Vat.debt`, never below 0. A ceiling not read
- *  leaves its bound out. On a tie the ratio names the bound. */
+/** The line one draw can reach on an autoline ilk: `line`, or the line one
+ *  exec lifts it to where `ttl` has passed and that is higher. Without the
+ *  gap and ttl, `maxLine`. */
+export function makerAutolineReach(
+  line: number,
+  maxLine: number,
+  ilkDebt: number,
+  autoline?: { gapDai: number; ttlSeconds: number; lastIncAt: number; at: number } | null,
+): { reach: number; lift: number | null; liftReady: boolean } {
+  if (!autoline) return { reach: maxLine, lift: null, liftReady: true };
+  const lift = Math.min(ilkDebt + autoline.gapDai, maxLine);
+  const liftReady = autoline.at >= autoline.lastIncAt + autoline.ttlSeconds;
+  return { reach: liftReady ? Math.max(line, lift) : line, lift, liftReady };
+}
+
+/** The line one draw can reach on an autoline ilk, and what sets it. */
+export interface MakerReach {
+  line: number;
+  lift: number | null;
+  liftReady: boolean;
+  atMax: boolean;
+  lifts: boolean;
+  liftPending: boolean;
+}
+
+/** Room to borrow from the figures as shown (ui-jobs 895, 900): the least of
+ *  the collateral's dollars (the shown product) ÷ the mat at its grain less
+ *  the debt at six decimals, `line − ilk debt` (on an autoline ilk the line
+ *  one draw can reach, `makerAutolineReach`) and `Line − Vat.debt`, never
+ *  below 0. A ceiling not read leaves its bound out. On a tie the ratio names
+ *  the bound. */
 export function makerBorrowRoom(
   collateralUsd: number,
   mat: number,
@@ -201,8 +231,16 @@ export function makerBorrowRoom(
   ratioRoom: number;
   ilkRoom: number | null;
   systemRoom: number | null;
-  /** The ilk's bound is the DssAutoLine's maxLine. */
+  /** The ilk's line is run by the DssAutoLine. */
   autoline: boolean;
+  /** On an autoline ilk: the line one draw can reach, the line one exec
+   *  lifts to (null without the gap), whether `ttl` has passed, whether the
+   *  reach is `maxLine`, whether a lift applies now (`lifts`, the reach above
+   *  `line`) and whether one waits on `ttl` (`liftPending`). */
+  reach: MakerReach | null;
+  /** What a lift adds to `Line` (exec files `Line − line + lineNew`); 0
+   *  where no lift applies. */
+  systemLift: number;
 } | null {
   const m = Number((mat * 100).toFixed(4)) / 100;
   if (!(m > 0)) return null;
@@ -210,9 +248,27 @@ export function makerBorrowRoom(
   const left = (cap: number | null | undefined, used: number | null | undefined): number | null =>
     cap != null && used != null ? shownAmount(Math.max(0, cap - used)) : null;
   const ratioRoom = shownAmount(Math.max(0, collateralUsd / m - d));
-  const autoline = ceilings?.maxLine != null && ceilings.maxLine > 0;
-  const ilkRoom = left(autoline ? ceilings?.maxLine : ceilings?.line, ceilings?.ilkDebt);
-  const systemRoom = left(ceilings?.systemLine, ceilings?.systemDebt);
+  const maxLine = ceilings?.maxLine;
+  const autoline = maxLine != null && maxLine > 0;
+  let reach: MakerReach | null = null;
+  if (autoline && ceilings?.line != null && ceilings.ilkDebt != null) {
+    const line = ceilings.line;
+    const r = makerAutolineReach(line, maxLine, ceilings.ilkDebt, ceilings.autoline);
+    reach = {
+      line: r.reach,
+      lift: r.lift,
+      liftReady: r.liftReady,
+      // At maxLine exactly: a line governance left above a lowered maxLine is
+      // the ceiling as it stands, which is what the receipt says too.
+      atMax: r.reach === maxLine,
+      lifts: r.lift != null && r.reach > line,
+      liftPending: r.lift != null && !r.liftReady && r.lift > line,
+    };
+  }
+  // A lift raises the global ceiling by as much as it raises the ilk's.
+  const systemLift = reach?.lifts && ceilings?.line != null ? reach.line - ceilings.line : 0;
+  const ilkRoom = left(reach ? reach.line : ceilings?.line, ceilings?.ilkDebt);
+  const systemRoom = left(ceilings?.systemLine != null ? ceilings.systemLine + systemLift : null, ceilings?.systemDebt);
   let room = ratioRoom;
   let bound: MakerRoomBound = "ratio";
   if (ilkRoom != null && ilkRoom < room) [room, bound] = [ilkRoom, "ilk"];
@@ -227,6 +283,8 @@ export function makerBorrowRoom(
     ilkRoom,
     systemRoom,
     autoline,
+    reach,
+    systemLift,
   };
 }
 
@@ -234,14 +292,24 @@ export function makerBorrowRoom(
  *  none where the ratio does. A line of 0 with debt owed is the system page's
  *  Closed. */
 export function makerCeilingSub(
-  room: { bound: MakerRoomBound; room: number; autoline: boolean },
+  room: {
+    bound: MakerRoomBound;
+    room: number;
+    autoline: boolean;
+    reach?: Pick<MakerReach, "atMax" | "lifts" | "liftPending"> | null;
+  },
   ilk: string,
   lineDai: number | null | undefined,
 ): string | undefined {
   if (room.bound === "ratio") return undefined;
   if (room.bound === "ilk" && !room.autoline && lineDai === 0) return `the ${ilk} ceiling is closed`;
-  if (room.bound === "ilk" && room.autoline)
-    return room.room > 0 ? `up to the ${ilk} autoline maximum` : `the ${ilk} autoline maximum is reached`;
+  const max = room.room > 0 ? `up to the ${ilk} autoline maximum` : `the ${ilk} autoline maximum is reached`;
+  if (room.bound === "ilk" && room.autoline) {
+    // Without the gap read, the bound is maxLine.
+    if (!room.reach || room.reach.atMax) return max;
+    if (room.reach.lifts) return `up to the ${ilk} ceiling after one autoline lift`;
+    if (room.room <= 0 && room.reach.liftPending) return `the ${ilk} ceiling is full until the next autoline lift`;
+  }
   const name = room.bound === "ilk" ? `the ${ilk} ceiling` : "the global ceiling";
   return room.room > 0 ? `up to ${name}` : `${name} is full`;
 }

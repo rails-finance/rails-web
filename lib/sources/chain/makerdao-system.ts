@@ -60,7 +60,7 @@ import {
   type MakerIlkGroup,
 } from "@/lib/makerdao/asset-catalog";
 import { rethrowAtBuild } from "@/lib/sources/api/route-gate";
-import { ceilingStateOf, STUSDS_ADDRESS, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
+import { ceilingStateOf, drawableRad, STUSDS_ADDRESS, type MakerCeilingState } from "@/lib/makerdao/ceiling-state";
 
 const REGISTRY = getAddress(MAKER_ADDRESSES.ILK_REGISTRY);
 const VAT = getAddress(MAKER_ADDRESSES.VAT);
@@ -122,7 +122,7 @@ const strToBytes32 = (s: string): `0x${string}` => stringToHex(s, { size: 32 });
  *
  *   auto   — the DssAutoLine maintains `line`, raising it by up to `gap` above
  *            current debt every `ttl` seconds, capped at `maxLine`. `line` is a
- *            moving target, so the real limit is maxLine.
+ *            moving target, so the bound shown is maxLine.
  *   fixed  — `line` is a constant governance set and only a spell changes.
  *   closed — `line` is 0 while debt is still outstanding: the ilk is wound down.
  *            Existing vaults live on and still accrue the fee; nothing new can
@@ -156,7 +156,8 @@ export interface MakerIlkRow {
   ceilingState: MakerCeilingState;
   /** `line` — the ceiling enforceable RIGHT NOW (rad → DAI). */
   lineDai: number;
-  /** What can still be drawn at this instant: max(0, line − debt). */
+  /** What can still be drawn at this instant: max(0, min(line − debt,
+   *  Vat.Line − Vat.debt)). */
   availableDai: number;
   /** The DssAutoLine's cap, i.e. the ceiling `line` may climb to. Null unless
    *  ceilingState is "auto". */
@@ -441,7 +442,9 @@ export async function loadMakerSystemFromChain(): Promise<MakerSystemChainRespon
         rate: rate.toString(),
         ceilingState,
         lineDai,
-        availableDai: Math.max(0, lineDai - debtDai),
+        // In rad, before any rounding: the ilk's room, clamped by the Vat's,
+        // as the ilk page and a vault's room to borrow do (ui-jobs 900).
+        availableDai: drawableRad(line - debtRadIlk, lineRad - debtRad),
         maxLineDai: autoOn ? rad(al[0]) : null,
         gapDai: autoOn ? rad(al[1]) : null,
         ttlSeconds: autoOn ? Number(al[2]) : null,

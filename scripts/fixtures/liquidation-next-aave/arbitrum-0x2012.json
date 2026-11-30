@@ -1,0 +1,76 @@
+{
+  "_capture": {
+    "url": "/api/at-block/aave-v3/position?market=arbitrum&wallet=0x2012395e71a4af2e621d522b175f6c29232398db",
+    "at": "2026-11-29T23:27:15.000Z",
+    "shaped": false
+  },
+  "wallet": "0x2012395e71a4af2e621d522b175f6c29232398db",
+  "pool": "0x794a61358d6845594f94dc1db02a252b5b4814ad",
+  "market": "arbitrum",
+  "blockNumber": 528684577,
+  "healthFactor": 1.1701645880532114,
+  "avgLiquidationThreshold": 0.82,
+  "ltv": 0.78,
+  "totalCollateralUsd": 1767.82422972,
+  "totalDebtUsd": 1238.81365337,
+  "availableBorrowsUsd": 140.08924581,
+  "supplyAssetCount": 2,
+  "debtAssetCount": 1,
+  "emode": null,
+  "chainStale": false,
+  "reserves": [
+    {
+      "address": "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+      "supplyBalanceRaw": "0",
+      "debtBalanceRaw": "1238915009",
+      "isCollateral": false,
+      "hasBorrow": true,
+      "lt": 0.78,
+      "supplyApr": 0.0437387635936304,
+      "borrowApr": 0.0524832325404502,
+      "reserveFactor": 0.1,
+      "utilization": 0.9259925749751304,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10500,
+      "active": true,
+      "paused": false
+    },
+    {
+      "address": "0x2f2a2543b76a4166549f7aab2e75bef0aefc5b0f",
+      "supplyBalanceRaw": "2987096",
+      "debtBalanceRaw": "0",
+      "isCollateral": true,
+      "hasBorrow": false,
+      "lt": 0.82,
+      "supplyApr": 0.00011255606227354316,
+      "borrowApr": 0.006683970248624024,
+      "reserveFactor": 0.5,
+      "utilization": 0.03367945076429767,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10700,
+      "active": true,
+      "paused": false
+    },
+    {
+      "address": "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
+      "supplyBalanceRaw": "22108",
+      "debtBalanceRaw": "0",
+      "isCollateral": false,
+      "hasBorrow": false,
+      "lt": 0.78,
+      "supplyApr": 0.04376971973919007,
+      "borrowApr": 0.05356090371199639,
+      "reserveFactor": 0.1,
+      "utilization": 0.9080136540826101,
+      "emodeCollateral": false,
+      "liquidationBonusBps": 10500,
+      "active": true,
+      "paused": false
+    }
+  ],
+  "head": {
+    "blockTime": 1795994832,
+    "readAt": "2026-11-29T23:27:13.873Z",
+    "provider": "arbitrum.gateway.tenderly.co"
+  }
+}

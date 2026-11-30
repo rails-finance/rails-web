@@ -18,7 +18,7 @@ import { troveWords } from "@/lib/liquity/event-templates";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import type { FilterOptionDef } from "@/components/shared/filter-bar/types";
-import { fetchTroves } from "@/lib/api/fetch-troves";
+import { fetchLiquityV2Page, countLiquityV2 } from "@/lib/liquity-v2/list-fetch";
 import type { TroveSummary } from "@/types/api/trove";
 import { liquityV2TroveCard, liquityV2TroveHref, liquityV2TroveKey } from "@/lib/liquity-v2/listing-cards";
 import { useLiquityV2Prices } from "@/hooks/useLiquityV2Prices";
@@ -28,7 +28,6 @@ import { normalizeCcrBranch } from "@/lib/liquity-v2/branch-ccr";
 import { troveCountLine } from "@/lib/liquity-v2/listing-visibility";
 import {
   liquityV2ListDimensions,
-  liquityV2FiltersToFetchParams,
   LIQUITY_V2_LIST_DEFAULTS,
   LIQUITY_V2_SORT_OPTIONS,
   LIQUITY_V2_ITEMS_PER_PAGE,
@@ -80,16 +79,9 @@ export function LiquityV2Listing({ initialItems, initialTotal, initialKey, initi
       strategy={serverStrategy<TroveSummary, LiquityV2ListFilters>({
         dimensions: liquityV2ListDimensions(collateralOptions),
         itemsPerPage: LIQUITY_V2_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchTroves(liquityV2FiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
+        fetchPage: (filters, page) => fetchLiquityV2Page(filters, page),
         // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchTroves({ ...liquityV2FiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        countDraft: countLiquityV2,
       })}
       walletSearch="liquity-v2"
       onFilters={(f) => setCollateralFacet((f.collateralTypes?.length ?? 0) > 0)}

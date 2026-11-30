@@ -5,12 +5,8 @@
 // matches the SSR'd key.
 
 import { FluidListing } from "./fluid-listing";
-import { fetchFluidPositions } from "@/lib/api/fetch-fluid-positions";
-import {
-  fluidListDimensions,
-  fluidFiltersToFetchParams,
-  FLUID_LIST_DEFAULTS,
-} from "@/lib/fluid/list-filter-dimensions";
+import { fetchFluidPage } from "@/lib/fluid/list-fetch";
+import { fluidListDimensions, FLUID_LIST_DEFAULTS } from "@/lib/fluid/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -36,11 +32,7 @@ async function FluidListingPage({ searchParams }: { searchParams: Promise<RawSea
     filters,
     page,
     label: "Fluid",
-    fetchPage: (baseUrl, signal, headers) =>
-      fetchFluidPositions({ ...fluidFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then((r) => ({
-        data: r.data,
-        total: r.pagination.total,
-      })),
+    fetchPage: (baseUrl, signal, headers) => fetchFluidPage(filters, page, baseUrl, signal, headers),
   });
 
   return <FluidListing {...initial} initialSearch={sp.toString()} />;

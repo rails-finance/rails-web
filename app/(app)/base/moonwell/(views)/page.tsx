@@ -4,17 +4,13 @@
 // first-paint data, coverage included.
 
 import { MoonwellBaseListing } from "./moonwell-base-listing";
-import { fetchMoonwellPositions } from "@/lib/api/fetch-moonwell-positions";
+import { fetchMoonwellBasePage } from "@/lib/moonwell-base/list-fetch";
 import {
   fetchMoonwellBaseMarkets,
   MOONWELL_BASE_ROSTER_UNAVAILABLE,
   type MoonwellBaseRosterState,
 } from "@/lib/api/fetch-moonwell-base-markets";
-import {
-  moonwellBaseListDimensions,
-  moonwellBaseFiltersToFetchParams,
-  MOONWELL_BASE_LIST_DEFAULTS,
-} from "@/lib/moonwell-base/list-filter-dimensions";
+import { moonwellBaseListDimensions, MOONWELL_BASE_LIST_DEFAULTS } from "@/lib/moonwell-base/list-filter-dimensions";
 import { toURLSearchParams, ssrDecode, ssrInitial, ssrHop, type RawSearchParams } from "@/lib/shared/listing-ssr";
 import { listingMetadata } from "@/lib/shared/page-metadata";
 
@@ -61,13 +57,7 @@ async function MoonwellBaseListingPage({ searchParams }: { searchParams: Promise
       filters,
       page,
       label: "Moonwell Base",
-      fetchPage: (baseUrl, signal, headers) =>
-        fetchMoonwellPositions({ ...moonwellBaseFiltersToFetchParams(filters, page), baseUrl, signal, headers }).then(
-          (r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          }),
-        ),
+      fetchPage: (baseUrl, signal, headers) => fetchMoonwellBasePage(filters, page, baseUrl, signal, headers),
     }),
     ssrRoster(),
   ]);

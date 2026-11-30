@@ -146,7 +146,6 @@ export interface FetchAaveV4SpokePositionsParams {
    *  provided. */
   hubs?: string[];
   wallet?: string;
-  ownerEns?: string;
   hasDebt?: boolean;
   noDebt?: boolean;
   /** Tri-state filter on liquidation history. true → only liquidated
@@ -197,7 +196,6 @@ export function buildAaveV4SpokePositionsQuery(p: FetchAaveV4SpokePositionsParam
   if (p.spokes && p.spokes.length > 0) qs.set("spokes", p.spokes.join(","));
   if (p.hubs && p.hubs.length > 0) qs.set("hubs", p.hubs.join(","));
   if (p.wallet) qs.set("wallet", p.wallet);
-  if (p.ownerEns) qs.set("ownerEns", p.ownerEns);
   if (p.hasDebt) qs.set("hasDebt", "true");
   if (p.noDebt) qs.set("noDebt", "true");
   if (p.hasLiquidations === true) qs.set("hasLiquidations", "true");

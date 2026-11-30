@@ -373,10 +373,12 @@ export function aaveV4ListDimensions(
 }
 
 /** Map the decoded selection + page onto the spoke-positions fetch params — the
- *  server-driven counterpart of the retired listFiltersToFetchParams. */
+ *  server-driven counterpart of the retired listFiltersToFetchParams. Only an
+ *  address reaches `wallet`: an ENS name is resolved to one before this runs
+ *  (lib/aave-v4/list-fetch.ts, ui-jobs 906), so no name goes to the index. */
 export function aaveV4FiltersToFetchParams(filters: AaveV4ListFilters, page: number): FetchAaveV4SpokePositionsParams {
   return {
-    ...parseAaveV4Search(filters.q),
+    wallet: parseAaveV4Search(filters.q).wallet,
     spokes: filters.spokes,
     hubs: filters.hubs,
     supplyAssets: filters.supplyAssets,

@@ -12,6 +12,7 @@
 // carries a twin. A closed position gets its pane too (the old pane rendered
 // nothing there).
 
+import { fluidPastLineWords } from "@/lib/fluid-base/words";
 import { formatNumber } from "@/lib/utils/format";
 import type { FluidPositionChainResponse } from "@/lib/api/fetch-fluid-position";
 import { fluidLegName, fluidPairText, type FluidPositionView } from "@/components/protocol/fluid/fluid-position-card";
@@ -343,6 +344,17 @@ export function FluidPositionExplanation({
         limit, {pct(live.liquidationMaxLimit)}, 100% of it gets liquidated.
       </>,
     );
+    // Past the threshold (ui-jobs 908): who can act, the penalty, the pause.
+    for (const line of fluidPastLineWords(
+      {
+        ratio: live.ratio,
+        liquidationThreshold: live.liquidationThreshold,
+        liquidationMaxLimit: live.liquidationMaxLimit,
+        liquidationPenalty: live.liquidationPenalty,
+      },
+      "ethereum",
+    ) ?? [])
+      list.push(<>{line}</>);
     const dropPct =
       live.oraclePriceLiquidateDebtPerCol != null &&
       live.liqPriceDebtPerCol != null &&

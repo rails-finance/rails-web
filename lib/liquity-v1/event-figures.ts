@@ -17,6 +17,8 @@ import type { LiquityV1Context } from "@/lib/shared/types/event-shape";
 
 /** LUSD_GAS_COMPENSATION: the reserve every Trove's debt carries. */
 export const LIQUITY_V1_RESERVE = 200;
+/** The liquidator's share of a liquidated Trove's ETH: 1 ÷ PERCENT_DIVISOR (200). */
+export const LIQUITY_V1_COLL_COMPENSATION = 0.005;
 /** The least debt a Trove may hold: MIN_NET_DEBT (1,800 LUSD) plus the reserve. */
 export const LIQUITY_V1_MIN_DEBT = 2000;
 /** What a liquidation does to each side, as the timeline row and the lifetime

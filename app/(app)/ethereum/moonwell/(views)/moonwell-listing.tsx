@@ -7,12 +7,11 @@
 
 import { moonwellCountLine } from "@/lib/moonwell/listing-visibility";
 import type { MoonwellPositionSummary } from "@/lib/sources/api/moonwell-positions";
-import { fetchMoonwellPositions } from "@/lib/api/fetch-moonwell-positions";
+import { fetchMoonwellPage, countMoonwell } from "@/lib/moonwell/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { MoonwellPositionCard, viewFromSummary } from "@/components/protocol/moonwell/moonwell-position-card";
 import {
   moonwellListDimensions,
-  moonwellFiltersToFetchParams,
   MOONWELL_LIST_DEFAULTS,
   MOONWELL_SORT_OPTIONS,
   MOONWELL_ITEMS_PER_PAGE,
@@ -35,23 +34,15 @@ export function MoonwellListing({ initialItems, initialTotal, initialKey, initia
       basePath="/ethereum/moonwell"
       defaults={MOONWELL_LIST_DEFAULTS}
       sortOptions={MOONWELL_SORT_OPTIONS}
-      searchPlaceholder="Search wallet address"
+      searchPlaceholder="Wallet address or ENS"
       renderCard={(p) => <MoonwellPositionCard v={viewFromSummary(p)} surface="listing" />}
       hrefFor={(p) => `/ethereum/moonwell/${p.wallet}`}
       keyFor={(p) => p.wallet}
       strategy={serverStrategy<MoonwellPositionSummary, MoonwellListFilters>({
         dimensions: moonwellListDimensions(),
         itemsPerPage: MOONWELL_ITEMS_PER_PAGE,
-        fetchPage: (filters, page) =>
-          fetchMoonwellPositions(moonwellFiltersToFetchParams(filters, page)).then((r) => ({
-            data: r.data,
-            total: r.pagination.total,
-          })),
-        // A draft's total, one row asked (the editors' "Show N", ui-jobs 805).
-        countDraft: (filters) =>
-          fetchMoonwellPositions({ ...moonwellFiltersToFetchParams(filters, 1), limit: 1, offset: 0 }).then(
-            (r) => r.pagination.total,
-          ),
+        fetchPage: (filters, page) => fetchMoonwellPage(filters, page),
+        countDraft: countMoonwell,
       })}
       initialItems={initialItems}
       initialTotal={initialTotal}

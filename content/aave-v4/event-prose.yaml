@@ -412,6 +412,35 @@ position_words:
     This collateral could carry up to {capacity} of debt before the health factor reaches 1.
   hf_only: |-
     Health factor {hf}: below 1 the position can be liquidated.
+  next_not_borrower_to_target: |-
+    Anyone but the borrower can repay debt to bring the health factor to {target}.
+  bonus_up_to: |-
+    Current reserve terms allow a bonus of up to {bonus}.
+  bonus_up_to_rising: |-
+    Current reserve terms allow a bonus of up to {bonus}, rising as the health factor falls.
+  bonus_range: |-
+    Current reserve terms allow a bonus of up to {bonus_min} to {bonus_max} by asset.
+  bonus_range_rising: |-
+    Current reserve terms allow a bonus of up to {bonus_min} to {bonus_max} by asset, rising as the health factor falls.
+  pause_off: |-
+    None of this position's reserves is paused.
+  pause_on_one: |-
+    The {paused_syms} reserve is paused, which stops any liquidation that uses it.
+  pause_on_some: |-
+    The {paused_syms} reserves are paused, which stops any liquidation that uses them.
+  pause_spoke_halted: |-
+    The {spoke} spoke is halted, which stops every liquidation on it.
+  # Ethereum: the bonus at the position's config key (ui-jobs 908 phase B).
+  bonus_position_up_to: |-
+    The position gives up collateral worth the repayment plus up to {bonus}.
+  bonus_position_range: |-
+    The position gives up collateral worth the repayment plus a bonus of up to {bonus_min} to {bonus_max}, by asset.
+  next_not_borrower_to_target_unnamed: |-
+    Anyone but the borrower can repay debt to bring the health factor back to the spoke's target.
+  pause_unread: |-
+    Rails does not read whether this position's reserves or spoke are paused.
+  pause_spoke_inactive: |-
+    The {spoke} spoke is inactive, which stops every liquidation on it.
   at_line: |-
     At the liquidation line: a small fall in {liq_symbol}'s price or added interest takes it below 1.
   at_line_against: |-
@@ -1301,7 +1330,7 @@ L5:
     title: |-
       How liquidations work
     intro: |-
-      A position can be liquidated once its health factor falls below 1. Anyone can do it, and automated bots usually do.
+      A position can be liquidated once its health factor falls below 1. Anyone but the borrower can do it, and automated bots usually do.
     detailsHeading: |-
       Key concepts:
     details:
@@ -1539,6 +1568,8 @@ L5:
           the counted collateral divided by the debt; a borrow or withdrawal must leave it at or above 1, and below 1 liquidation starts.
         text_liquidated: |-
           below 1 a liquidator repays one debt reserve and takes one collateral reserve, only from supplies enabled as collateral.
+        text_past_line: |-
+          below 1 anyone but the borrower can liquidate, and debt or collateral left under $1,000 is liquidated in full.
       - bold: |-
           Risk premium
         text: |-
@@ -1551,6 +1582,8 @@ L5:
           This spoke
         text: |-
           each spoke sets its collateral list, factors and limits, so the same assets can count differently on another spoke.
+        text_past_line: |-
+          the bonus rises as the health factor falls to each reserve's maximum at a level this spoke sets; Aave takes a share as a fee.
         text_main: |-
           a broad collateral list borrowing from the hub it sits on, with rates that follow how much of Core is lent.
         text_bluechip: |-
@@ -1742,7 +1775,7 @@ glossary:
   - bold: |-
       Liquidation
     text: |-
-      Liquidation happens when a position's health factor falls below 1.0: anyone may then repay part of its debt and take its collateral at a bonus. That person is the liquidator, and the bonus is higher when the health factor is lower.
+      Liquidation happens when a position's health factor falls below 1.0: anyone but the borrower may then repay part of its debt and take its collateral at a bonus. That person is the liquidator, and the bonus is higher when the health factor is lower.
     sources: [{ label: "Liquidations", doc: OVERVIEW_LIQUIDATIONS }]
   - bold: |-
       Position

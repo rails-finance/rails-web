@@ -33,7 +33,7 @@
 import { ScopeNote, useScopedRows } from "@/components/shared/asset-scope-note";
 import { assetParamNames, vaultHasAsset } from "@/lib/vaults/asset-param";
 import { assetKey } from "@/lib/shared/asset-family";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { isoSeconds, RosterReadStamp } from "@/components/vaults/roster-read-stamp";
 import { InfoDisclosureTrigger } from "@/components/shared/info-disclosure";
@@ -46,12 +46,13 @@ import { VaultIndexTable, useVaultIndexSort } from "@/components/vaults/vault-in
 import type { ChainId } from "@/lib/shared/chains";
 import type { BaseListFilters } from "@/lib/shared/list-filter";
 import { notifyUrlChanged, useUrlSearchParams } from "@/lib/shared/use-url-search-params";
-import { PAGE_LINK } from "@/lib/shared/ui-grammar";
+import { INLINE_LINK, PAGE_LINK } from "@/lib/shared/ui-grammar";
 import { vaultRosterShownProv } from "@/lib/vaults/roster-provenance";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
 import { vaultDisplayName, type VaultSummary } from "@/lib/vaults/summary";
 import type { VaultYield } from "@/lib/vaults/yield";
 import { ROSTER_HOLDERS_MIN, inRosterPreset } from "@/lib/vaults/roster-preset";
+import { rosterWalletHref, rosterWalletKind, vaultMatchesQuery } from "@/lib/vaults/roster-wallet";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const ZERO = BigInt(0);
@@ -306,10 +307,23 @@ export function VaultRoster({
     return (v: VaultSummary) =>
       (!preset || inRosterPreset(v)) &&
       all.every((f) => (s.facets[f.id]?.length ?? 0) === 0 || s.facets[f.id].includes(f.valueOf(v))) &&
-      (want === "" ||
-        [v.name, v.catalogName, v.symbol, v.address].some((x) => x != null && x.toLowerCase().includes(want)));
+      vaultMatchesQuery(v, want);
   };
   const passes = passesFor(state);
+
+  // A wallet typed into the vault search (ui-jobs 906, V6.1): where it matches
+  // no vault of the roster, whatever the facets and Focus, one line says the roster
+  // searches vaults and links the wallet's page. ↓ in the field moves focus to
+  // the link, Enter opens it, as on the Pendle roster's wallet row (N1.1).
+  const typed = query.trim();
+  const wallet = rosterWalletKind(typed, allVaults);
+  const onSearchKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (wallet == null || (e.key !== "ArrowDown" && e.key !== "Enter")) return;
+    e.preventDefault();
+    const link = document.querySelector<HTMLAnchorElement>("[data-vault-wallet-row] a");
+    if (e.key === "ArrowDown") link?.focus();
+    else link?.click();
+  };
   const filtering = presetOn || needle !== "" || Object.values(filters).some((x) => x.length > 0);
 
   const fundedShown = useMemo(() => funded.filter(passes), [funded, filters, needle, presetOn]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -434,11 +448,19 @@ export function VaultRoster({
         countFor={(draft) => funded.filter(passesFor(draft)).length}
         mobileSort={mobileSort}
         skel={`${skel}-facets`}
+        onSearchKeyDown={onSearchKeyDown}
       />
 
       {/* ── the funded vaults, one flat table ───────────────────────────── */}
       <div data-skel-section={`${skel}-groups`} data-filters-results="">
-        {fundedShown.length === 0 ? (
+        {wallet ? (
+          <p className="mb-6 text-[13px] text-rb-500" data-anatomy="V6.1" data-vault-wallet-row={wallet}>
+            This roster searches vaults.{" "}
+            <Link href={rosterWalletHref(typed)} className={INLINE_LINK}>
+              View {wallet === "ens" ? typed : shortAddress(typed)}’s wallet
+            </Link>
+          </p>
+        ) : fundedShown.length === 0 ? (
           <p className="mb-6 text-[13px] text-rb-500">
             {blockNumber > 0 ? `No funded vault matches at block ${n(blockNumber)}.` : "No funded vault matches."}
           </p>

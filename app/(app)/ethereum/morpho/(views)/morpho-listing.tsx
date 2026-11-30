@@ -29,14 +29,13 @@ import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
 import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
 import { fetchMorphoMarketRoster } from "@/lib/api/fetch-morpho-market-roster";
+import { morphoListParams, morphoMarketListParams } from "@/lib/morpho/list-fetch";
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { MorphoPositionCard, viewFromSummary } from "@/components/protocol/morpho/morpho-position-card";
 import { MorphoMarketPageLine } from "@/components/protocol/morpho/morpho-market-link";
 import {
   morphoListDimensions,
-  morphoFiltersToFetchParams,
   morphoMarketDimensions,
-  morphoMarketFetchParams,
   morphoSearchTarget,
   morphoSearchTruncation,
   morphoSelectionNeedsRoster,
@@ -197,7 +196,8 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
   /** The fetch with AIM's markets under it; null where it leaves nothing to ask. */
   const aimParams = async (f: MorphoListFilters, page: number) => {
     const state = await ensureRoster();
-    const params = morphoFiltersToFetchParams(f, page, state);
+    // An ENS name resolves to its borrower first (ui-jobs 906).
+    const params = await morphoListParams(f, page, state);
     const keys = aimRef.current;
     if (!keys) return { params, all: params, truncated: 0 };
     if (state.status !== "ready" || !state.roster) return { params: null, all: null, truncated: 0 };
@@ -247,7 +247,7 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
       basePath={market ? market.path : "/ethereum/morpho"}
       defaults={MORPHO_LIST_DEFAULTS}
       sortOptions={MORPHO_SORT_OPTIONS}
-      searchPlaceholder={market ? "Search wallet address" : "Search wallet, market name, or market id"}
+      searchPlaceholder={market ? "Wallet address or ENS" : "Wallet address, ENS, market name or id"}
       renderCard={(p) => <MorphoPositionCard v={viewFromSummary(p)} />}
       hrefFor={(p) => `/ethereum/morpho/${encodeURIComponent(p.positionId)}`}
       keyFor={(p) => p.positionId}
@@ -258,7 +258,7 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
         itemsPerPage: MORPHO_ITEMS_PER_PAGE,
         fetchPage: async (f, page) => {
           if (market) {
-            const params = morphoMarketFetchParams(f, page, market.id);
+            const params = await morphoMarketListParams(f, page, market.id);
             if (!params) return { data: [], total: 0 };
             const r = await fetchMorphoPositions(params);
             return { data: r.data, total: r.pagination.total };
@@ -284,7 +284,7 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
         // The same selection's total, one row asked, leaving the AIM cut and
         // the unscoped figure to the applied page.
         countDraft: async (f) => {
-          const params = market ? morphoMarketFetchParams(f, 1, market.id) : (await aimParams(f, 1)).params;
+          const params = market ? await morphoMarketListParams(f, 1, market.id) : (await aimParams(f, 1)).params;
           return params ? (await fetchMorphoPositions({ ...params, limit: 1, offset: 0 })).pagination.total : 0;
         },
       })}
