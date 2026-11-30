@@ -762,7 +762,7 @@ test("the ETH arrows' receipt where they carry ETH outside the figures: summary 
   const got = f.edges[pmEdge(PM.zap, PM.eth)].receipt;
   assert.equal(
     paid.summary,
-    "ETH and WETH → Zap router — the amounts this address moved along this arrow, summed over 1 transaction. It includes ETH and WETH paid on zaps into vpETH or svpETH, which ETH in does not count.",
+    "ETH and WETH → Zap router — the amounts this address paid Zap router, summed over 1 transaction. It includes ETH and WETH paid on zaps into vpETH or svpETH, which ETH in does not count.",
   );
   assert.match(paid.via, / · MultiSwap · amountIn$/);
   assert.match(
@@ -770,7 +770,7 @@ test("the ETH arrows' receipt where they carry ETH outside the figures: summary 
     /It includes ETH and WETH received on zaps out of vpETH or svpETH, which ETH out does not count\.$/,
   );
   assert.match(got.via, / · MultiSwap · amountOut$/);
-  assert.equal(paid.formula, "Σ amount over this arrow's transactions");
+  assert.equal(paid.formula, "Σ amount over these transactions");
 });
 
 test("the older shape draws a vpETH zap's ETH from its zap amounts, outside ETH in", () => {

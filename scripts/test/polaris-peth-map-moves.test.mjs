@@ -347,13 +347,13 @@ test("the server's moves (3acfdacb): each arrow's amounts, rows, first and last,
   // moves' block.
   assert.match(
     out.receipt.summary,
-    / — the amounts this address moved along this arrow, summed over all 3 transactions\.$/,
+    / — the amounts Other addresses sent this address, summed over all 3 transactions\.$/,
   );
   assert.match(f.edges[pmEdge(PM.eth, PM.zap)].receipt.summary, /, summed over 1 transaction\.$/);
   for (const e of Object.values(f.edges)) {
     assert.match(e.receipt.via, /^GET \/api\/polaris\/peth\/<address> · \S/);
     assert.doesNotMatch(e.receipt.via, /all transactions/);
-    assert.equal(e.receipt.formula, "Σ amount over this arrow's transactions");
+    assert.equal(e.receipt.formula, "Σ amount over these transactions");
     assert.deepEqual(e.receipt.source, { block: "12000009" });
     assert.equal(e.receipt.rows, e.rowCount);
     assert.ok(!e.receipt.summary.includes("block"), "the block is the source's");

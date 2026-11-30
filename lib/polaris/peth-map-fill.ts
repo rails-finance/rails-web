@@ -612,7 +612,7 @@ function arrowReceipt(edgeId: string, name: string, n: number, what: string, blo
     kind: "chain-derived",
     pclass: "indexed",
     via: viaOf(edgeId),
-    formula: "Σ amount over this arrow's transactions",
+    formula: "Σ amount over these transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
   };
@@ -628,7 +628,7 @@ function ledgerReceipt(edgeId: string, name: string, n: number, what: string, bl
     kind: "chain-derived",
     pclass: "indexed",
     via: viaOf(edgeId),
-    formula: "Σ amount over this arrow's transactions",
+    formula: "Σ amount over these transactions",
     rows: n,
     ...(block ? { source: { block } } : {}),
   };
@@ -661,12 +661,12 @@ function countReceipt(
   return {
     summary:
       !partial && n === counted.rows
-        ? `${name} — this arrow carries ${plural(n, "transaction")}.`
-        : `${name} — this arrow carries ${n.toLocaleString("en-US")} of ${of}.`,
+        ? `${name} — ${plural(n, "transaction")} went this way.`
+        : `${name} — ${n.toLocaleString("en-US")} of ${of} went this way.`,
     kind: "chain-derived",
     pclass: "indexed",
     via: viaOf(edgeId),
-    formula: "count of the loaded transactions on this arrow",
+    formula: "count of the loaded transactions that went this way",
     rows: n,
     ...(block ? { source: { block } } : {}),
   };
@@ -675,6 +675,19 @@ function countReceipt(
 /** The block the fill's receipts name: the ledger's, else the answer's. */
 export const pethMapLedgerBlock = (d: Pick<PolarisPethResponse, "ledger" | "scanned_to_block"> | null): string | null =>
   d?.ledger?.scanned_to_block ?? d?.scanned_to_block ?? null;
+
+/** What an edge's amounts are, in a receipt's words: "this address sent to
+ *  Pools", "Zap router sent this address". */
+const edgeWords = (edgeId: string): string => {
+  const e = EDGES.get(edgeId);
+  if (!e) return "moved this way";
+  const t = (id: string) => TITLE.get(id) ?? id;
+  if (e.from === MAP_HOLDER) return `this address sent to ${t(e.to)}`;
+  if (e.to === MAP_HOLDER) return `${t(e.from)} sent this address`;
+  if (e.from === PM.eth) return `this address paid ${t(e.to)}`;
+  if (e.to === PM.eth) return `${t(e.from)} paid this address`;
+  return `${t(e.from)} passed to ${t(e.to)} on this address's trades`;
+};
 
 const edgeName = (edgeId: string): string => {
   const e = EDGES.get(edgeId);
@@ -888,7 +901,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       // Past the first read without moves the arrow is a count, and its
       // receipt says so.
       receipt: whole
-        ? withZapEth(e.id, s, sumReceipt(e.id, name, s.rows, "this address moved along this arrow"))
+        ? withZapEth(e.id, s, sumReceipt(e.id, name, s.rows, edgeWords(e.id)))
         : countReceipt(e.id, name, s.rows, { rows: rows.length, total }, ledgerBlock),
       ...(span?.first ? { first: span.first } : {}),
       ...(span?.last ? { last: span.last } : {}),

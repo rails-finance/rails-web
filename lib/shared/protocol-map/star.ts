@@ -6,8 +6,26 @@
 // end the address used. Every line runs in the gutter between two columns, so
 // none crosses a box. Pure, and imports only types: scripts/test loads it
 // directly.
+//
+// THE SIDE RULE. A place sits on the side of its larger flow (Miles, 30 Nov
+// 2026). "Larger" is read as the sum of the token units each way, added
+// across assets: the Polaris map's tokens (pETH, fpETH, vpETH, svpETH, ETH,
+// WETH) are each worth about one ETH, so units stand in for value. Where an
+// edge at the place states a count and no amounts (a read of the newest rows
+// only), the rows each way decide instead, so an edge with no amounts never
+// loses to one with amounts for having none. A tie goes by the layout band.
 
-import { MAP_HOLDER, mapUnits, type MapAmount, type MapEdge, type MapFill, type MapLayout } from "./types";
+import {
+  MAP_HOLDER,
+  mapSeries,
+  mapUnits,
+  type MapAmount,
+  type MapEdge,
+  type MapEdgeFill,
+  type MapFill,
+  type MapLayout,
+  type MapReceipt,
+} from "./types";
 
 /** Where an edge counts in the drawing: at a place's box, toward the address
  *  or away from it. An edge between the address and a place counts at the
@@ -43,20 +61,53 @@ export interface MapPlace {
   rows: number;
 }
 
-/** Amounts summed by asset, each keeping the first receipt it came with. */
-function merge(xs: { a: MapAmount; receipt: MapAmount["receipt"] }[]): MapAmount[] {
-  const out = new Map<string, MapAmount & { sum: bigint }>();
-  for (const { a, receipt } of xs) {
-    const k = `${(a.address ?? "").toLowerCase()}|${a.asset}`;
-    const hit = out.get(k);
-    if (hit) {
-      hit.sum += BigInt(a.raw);
-      // A figure summed over two edges takes neither edge's receipt.
-      delete hit.receipt;
-    } else
-      out.set(k, { ...a, ...((a.receipt ?? receipt) ? { receipt: a.receipt ?? receipt } : {}), sum: BigInt(a.raw) });
-  }
-  return [...out.values()].map(({ sum, ...a }) => ({ ...a, raw: sum.toString() }));
+type EdgeAt = { e: MapEdge; f: MapEdgeFill };
+
+const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
+
+/** The amounts of a box's edges one way, summed by asset. An asset on one
+ *  edge keeps that edge's receipt; an asset summed over several edges takes
+ *  one receipt naming them all, its rows the rows on any of them. */
+function sumAt(layout: MapLayout, fill: MapFill, place: string, words: string, edges: EdgeAt[]): MapAmount[] {
+  const title = (id: string) => layout.nodes.find((n) => n.id === id)?.title ?? id;
+  const by = new Map<string, { a: MapAmount; sum: bigint; from: EdgeAt[] }>();
+  for (const x of edges)
+    for (const a of x.f.amounts) {
+      const k = `${(a.address ?? "").toLowerCase()}|${a.asset}`;
+      const hit = by.get(k);
+      if (hit) {
+        hit.sum += BigInt(a.raw);
+        if (!hit.from.includes(x)) hit.from.push(x);
+      } else by.set(k, { a, sum: BigInt(a.raw), from: [x] });
+    }
+  return [...by.values()].map(({ a, sum, from }) => {
+    const { receipt: own, ...rest } = a;
+    const receipt: MapReceipt =
+      from.length === 1
+        ? (own ?? from[0].f.receipt)
+        : (() => {
+            const rows = mapRowsOn(
+              fill,
+              from.map((x) => x.e.id),
+            );
+            const vias = [...new Set(from.map((x) => x.f.receipt.via).filter((v): v is string => v != null))];
+            // A sentence an edge's receipt adds after its summary ("It includes …").
+            const more = from
+              .map((x) => x.f.receipt.summary.match(/ It includes .*$/)?.[0] ?? "")
+              .filter((t, i, xs) => t !== "" && xs.indexOf(t) === i)
+              .join("");
+            return {
+              ...from[0].f.receipt,
+              summary: `${place}, ${words} — the ${a.asset} summed over ${mapSeries(
+                from.map((x) => `${title(x.e.from)} → ${title(x.e.to)}`),
+              )}, over ${plural(rows, "transaction")}.${more}`,
+              ...(vias.length > 0 ? { via: vias.join("; ") } : {}),
+              formula: "Σ amount over the transactions on these routes",
+              rows,
+            };
+          })();
+    return { ...rest, raw: sum.toString(), receipt };
+  });
 }
 
 const units = (xs: MapAmount[]): number => xs.reduce((s, a) => s + mapUnits(a), 0);
@@ -71,10 +122,9 @@ export function mapRowsOn(fill: MapFill, edges: readonly string[]): number {
 
 /** The places the drawing shows, in the layout's order: those the address
  *  used, or with `all` every node an edge can count at. A place sits on the
- *  side of its larger flow, summed in its tokens' units: what it sent the
- *  address on the left, what the address sent it on the right; with no
- *  amounts, the side with more rows; a tie, and a place not used, by its
- *  band (a source on the left). With the edges unknown, every place a "now"
+ *  side of its larger flow (THE SIDE RULE): what it sent the address on the
+ *  left, what the address sent it on the right; a tie, and a place not
+ *  used, by its band (a source on the left). With the edges unknown, every place a "now"
  *  line names, on its band's side. */
 export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPlace[] {
   const out: MapPlace[] = [];
@@ -90,12 +140,13 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
       filled.filter((e) => mapEdgeBox(e)!.toHolder === toHolder).map((e) => ({ e, f: fill.edges[e.id] }));
     const inward = side(true);
     const outward = side(false);
-    const toHolder = merge(inward.flatMap(({ f }) => f.amounts.map((a) => ({ a, receipt: f.receipt }))));
-    const fromHolder = merge(outward.flatMap(({ f }) => f.amounts.map((a) => ({ a, receipt: f.receipt }))));
+    const toHolder = sumAt(layout, fill, n.title, "to this address", inward);
+    const fromHolder = sumAt(layout, fill, n.title, "from this address", outward);
     const rowsIn = inward.reduce((s, x) => s + x.f.rowCount, 0);
     const rowsOut = outward.reduce((s, x) => s + x.f.rowCount, 0);
     const byBand: MapSide = n.band === "source" ? "left" : "right";
-    const amounts = toHolder.length > 0 || fromHolder.length > 0;
+    // Units where every edge states amounts, else rows (THE SIDE RULE).
+    const amounts = [...inward, ...outward].every((x) => x.f.amounts.length > 0);
     const a = amounts ? units(toHolder) : rowsIn;
     const b = amounts ? units(fromHolder) : rowsOut;
     const edges = filled.map((e) => e.id);
@@ -112,6 +163,20 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
     });
   }
   return out;
+}
+
+/** A box's timeline link: "4 tx →", or past the first read, where its rows
+ *  are the newest ones the page holds and the box's "in all" line counts the
+ *  rest, "4 newest tx →". The accessible name starts with the visible words. */
+export function mapTxLink(p: MapPlace, title: string, fill: MapFill): { text: string; label: string } | null {
+  if (p.rows === 0) return null;
+  const n = p.rows.toLocaleString("en-US");
+  const partial = fill.counted.rows < fill.counted.total && fill.totals !== "ledger";
+  const words = partial ? `${n} newest tx` : `${n} tx`;
+  const which = partial
+    ? `${n} of the newest ${plural(fill.counted.rows, "transaction")}`
+    : `${p.rows === 1 ? "" : "the "}${plural(p.rows, "transaction")}`;
+  return { text: `${words} →`, label: `${words}: show ${which} with ${title} in the timeline` };
 }
 
 /** The phone's list: the places sent to first, then those received from,

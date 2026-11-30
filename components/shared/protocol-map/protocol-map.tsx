@@ -60,6 +60,7 @@ import {
   mapPlaces,
   mapStarLines,
   mapStarNothingUnused,
+  mapTxLink,
   type MapPlace,
   type MapStarLine,
   type Rect,
@@ -125,7 +126,7 @@ function Amounts({
   );
 }
 
-function Line({ line, hot }: { line: MapLine; hot?: boolean }) {
+function Line({ line, hot, echo }: { line: MapLine; hot?: boolean; echo?: boolean }) {
   const words = [line.label !== "note" ? line.label : null, line.text].filter(Boolean).join(" ");
   return (
     <div
@@ -139,7 +140,7 @@ function Line({ line, hot }: { line: MapLine; hot?: boolean }) {
       {line.amounts.length > 0 && (
         <span className="ml-auto flex flex-wrap justify-end gap-x-2">
           {line.amounts.map((a, i) => (
-            <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={line.receipt} />
+            <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={line.receipt} echo={echo} />
           ))}
         </span>
       )}
@@ -151,7 +152,17 @@ function Line({ line, hot }: { line: MapLine; hot?: boolean }) {
  *  lines) stands closed under the fill's one-line summary, with a Show/Hide
  *  control; a selected row that touched a place in it opens it and marks the
  *  place's line, until the reader closes it again. */
-function BoxLines({ lines, list, hotItems }: { lines: MapLine[]; list?: string; hotItems: ReadonlySet<string> }) {
+function BoxLines({
+  lines,
+  list,
+  hotItems,
+  echo,
+}: {
+  lines: MapLine[];
+  list?: string;
+  hotItems: ReadonlySet<string>;
+  echo?: boolean;
+}) {
   const domId = `map-list-${useId().replace(/:/g, "")}`;
   const items = lines.filter((l) => l.item);
   const hotKey = items
@@ -165,7 +176,9 @@ function BoxLines({ lines, list, hotItems }: { lines: MapLine[]; list?: string; 
     setSeenHot(hotKey);
     setChosen(null);
   }
-  const listed = (l: MapLine, i: number) => <Line key={i} line={l} hot={l.item != null && hotItems.has(l.item)} />;
+  const listed = (l: MapLine, i: number) => (
+    <Line key={i} line={l} hot={l.item != null && hotItems.has(l.item)} echo={echo} />
+  );
   if (items.length <= LIST_OPEN_MAX) return <>{lines.map(listed)}</>;
   const open = chosen ?? hotKey !== "";
   const first = lines.indexOf(items[0]);
@@ -412,15 +425,28 @@ const GRID: React.CSSProperties = {
 };
 const COLUMN: React.CSSProperties = { display: "flex", flexDirection: "column", justifyContent: "center", gap: 16 };
 
-/** A box's amounts one way: the muted words, then the amounts, wrapping. */
-function FlowLine({ words, amounts, cap }: { words: string; amounts: MapAmount[]; cap?: boolean }) {
+/** A box's amounts one way: the muted words, then the amounts, wrapping,
+ *  each with its receipt, or the line's. */
+function FlowLine({
+  words,
+  amounts,
+  receipt,
+  cap,
+  echo,
+}: {
+  words: string;
+  amounts: MapAmount[];
+  receipt?: MapReceipt;
+  cap?: boolean;
+  echo?: boolean;
+}) {
   if (amounts.length === 0) return null;
   return (
     <div className="text-xs leading-5" data-map-flow={words}>
       <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>
       <span className="flex flex-wrap gap-x-2.5">
         {amounts.map((a, i) => (
-          <Amount key={`${a.address ?? a.asset}-${i}`} a={a} />
+          <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={receipt} echo={echo} />
         ))}
       </span>
     </div>
@@ -428,14 +454,14 @@ function FlowLine({ words, amounts, cap }: { words: string; amounts: MapAmount[]
 }
 
 /** A box's via line: one muted sentence, its amounts inline. */
-function ViaLine({ line }: { line: MapLine }) {
+function ViaLine({ line, echo }: { line: MapLine; echo?: boolean }) {
   return (
     <p className="text-xs leading-snug text-rb-500" data-map-via="">
       {line.text}
       {line.text && line.amounts.length > 0 ? " " : ""}
       {line.amounts.map((a, i) => (
         <span key={i} className="inline-flex align-bottom text-foreground">
-          <Amount a={a} />
+          <Amount a={a} receipt={line.receipt} echo={echo} />
         </span>
       ))}
       {line.after ? ` ${line.after}` : ""}
@@ -452,12 +478,15 @@ function PlaceLines({
   nowLabel,
   hotItems,
   cap,
+  echo,
 }: {
   lines: MapLine[];
   list?: string;
   nowLabel?: string;
   hotItems: ReadonlySet<string>;
   cap?: boolean;
+  /** The phone list's twin of the drawing's figures: its receipts are echoes. */
+  echo?: boolean;
 }) {
   const now = lines.filter((l) => l.label === "now");
   const rest = lines.filter((l) => l.label === "note" && !l.via);
@@ -465,15 +494,22 @@ function PlaceLines({
   return (
     <>
       {now.map((l, i) => (
-        <FlowLine key={`now-${i}`} words={nowLabel ?? "now"} amounts={l.amounts} cap={cap} />
+        <FlowLine
+          key={`now-${i}`}
+          words={nowLabel ?? "now"}
+          amounts={l.amounts}
+          receipt={l.receipt}
+          cap={cap}
+          echo={echo}
+        />
       ))}
       {rest.length > 0 && (
         <span className="flex flex-col">
-          <BoxLines lines={rest} list={list} hotItems={hotItems} />
+          <BoxLines lines={rest} list={list} hotItems={hotItems} echo={echo} />
         </span>
       )}
       {via.map((l, i) => (
-        <ViaLine key={`via-${i}`} line={l} />
+        <ViaLine key={`via-${i}`} line={l} echo={echo} />
       ))}
     </>
   );
@@ -683,19 +719,21 @@ export function ProtocolMap({
   }
 
   /** A box's "N tx →": the timeline filtered to the place's rows. */
-  const txLink = (p: MapPlace, cls = "") =>
-    p.rows > 0 ? (
+  const txLink = (p: MapPlace) => {
+    const link = mapTxLink(p, title(p.id), fill);
+    return link ? (
       <a
         href={edgesHref(p.edges)}
-        className={`${INLINE_LINK} shrink-0 whitespace-nowrap text-xs tabular-nums ${cls}`}
-        aria-label={`Show the ${plural(p.rows, "transaction")} with ${title(p.id)} in the timeline`}
+        className={`${INLINE_LINK} shrink-0 whitespace-nowrap text-xs tabular-nums`}
+        aria-label={link.label}
         data-map-box-link={p.id}
         data-anatomy="O2.2"
         onClick={(ev) => inPlace(ev, onFilterEdges ? () => onFilterEdges(p.edges) : null)}
       >
-        {p.rows.toLocaleString("en-US")} tx →
+        {link.text}
       </a>
     ) : null;
+  };
 
   const holderNow = fill.nodes[MAP_HOLDER]?.lines ?? [];
   const holderLabel = node(MAP_HOLDER)?.nowLabel ?? "now";
@@ -781,13 +819,15 @@ export function ProtocolMap({
   return (
     <div className="space-y-3" data-protocol-map={layout.id} data-map-routes={all ? "all" : "used"} data-anatomy="O1">
       {/* O10: below sm, the places as a list, in the drawing's order, sent to
-          first; "Show map" draws the map instead. */}
+          first; "Show map" draws the map instead. The drawing stays mounted
+          beside it, so the list's figures are echoes of the drawing's
+          receipts (Prov `echo`): one receipt row each in the inspector. */}
       <div className="flex justify-end sm:hidden">
         <button
           type="button"
           className="cursor-pointer rounded-full border border-[var(--card-border)] px-3 py-1 text-sm text-foreground hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-          aria-pressed={phoneMap}
-          aria-controls={`${domId}-list ${domId}-drawing`}
+          // The label says what a press shows; it names only what is mounted.
+          aria-controls={phoneMap ? `${domId}-drawing` : `${domId}-list ${domId}-drawing`}
           data-map-phone-toggle=""
           onClick={() => setPhoneMap((v) => !v)}
         >
@@ -811,7 +851,7 @@ export function ProtocolMap({
                 .filter((l) => l.label === "now")
                 .flatMap((l) => l.amounts)
                 .map((a, i) => (
-                  <Amount key={i} a={a} />
+                  <Amount key={i} a={a} echo />
                 ))}
               {holderNow
                 .filter((l) => l.label === "note")
@@ -837,14 +877,15 @@ export function ProtocolMap({
                   <span className="text-sm font-semibold text-foreground">{title(p.id)}</span>
                   {txLink(p)}
                 </div>
-                <FlowLine words="received" amounts={p.toHolder} cap />
-                <FlowLine words="sent" amounts={p.fromHolder} cap />
+                <FlowLine words="received" amounts={p.toHolder} cap echo />
+                <FlowLine words="sent" amounts={p.fromHolder} cap echo />
                 <PlaceLines
                   lines={f?.lines ?? []}
                   list={f?.list}
                   nowLabel={node(p.id)?.nowLabel}
                   hotItems={hotItems}
                   cap
+                  echo
                 />
               </li>
             );

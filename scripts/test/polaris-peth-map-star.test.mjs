@@ -29,9 +29,8 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { buildPethMapFill } = await import("../../lib/polaris/peth-map-fill.ts");
 const { POLARIS_MAP_LAYOUT, PM, pmEdge, pethMapHolderName } = await import("../../lib/polaris/peth-map-layout.ts");
 const { MAP_HOLDER, mapExact } = await import("../../lib/shared/protocol-map/types.ts");
-const { mapEdgeBox, mapLineCrosses, mapPhoneOrder, mapPlaces, mapStarLines, mapStarNothingUnused } = await import(
-  "../../lib/shared/protocol-map/star.ts"
-);
+const { mapEdgeBox, mapLineCrosses, mapPhoneOrder, mapPlaces, mapStarLines, mapStarNothingUnused, mapTxLink } =
+  await import("../../lib/shared/protocol-map/star.ts");
 
 const fx = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url), "utf8"));
@@ -177,9 +176,100 @@ test("lines run in the gutters: none crosses a box, however the boxes stack", ()
   );
 });
 
+// ── A small layout: one place, both ways ─────────────────────────────────────
+
+const ONE = {
+  id: "t",
+  nodes: [
+    { id: MAP_HOLDER, band: "holder", title: "This address", blurb: "" },
+    { id: "t:a", band: "mechanism", title: "Pool A", blurb: "" },
+  ],
+  edges: [
+    { id: "h>a", protocol: "t", from: MAP_HOLDER, to: "t:a", places: ["a"] },
+    { id: "a>h", protocol: "t", from: "t:a", to: MAP_HOLDER, places: ["a"] },
+    { id: "w>a", protocol: "t", from: "t:w", to: "t:a", places: ["a"], box: { node: "t:a", toHolder: false } },
+  ],
+};
+const E18 = BigInt(10) ** BigInt(18);
+const amt = (asset, units) => ({ asset, raw: (BigInt(units) * E18).toString(), decimals: 18 });
+const edge = (amounts, rowCount, summary) => ({
+  amounts,
+  rowCount,
+  timelineHref: "",
+  receipt: { kind: "chain-derived", summary, via: `GET x · ${summary}`, rows: rowCount, source: { block: "9" } },
+});
+const fillWith = (edges, rows, counted = { rows: rows.length, total: rows.length }) => ({
+  subject: { address: "0x", chain: "t", asOf: { block: null, time: null } },
+  nodes: {},
+  edges,
+  rows,
+  counted,
+});
+
+test("the side rule: a tie goes by the band; with no amounts, rows decide; a count-only edge does not lose for its empty amounts", () => {
+  const side = (fill) => mapPlaces(ONE, fill, false)[0].side;
+  // A tie in units: the band (a mechanism, on the right).
+  const tie = fillWith({ "h>a": edge([amt("pETH", 5)], 1, "out"), "a>h": edge([amt("pETH", 5)], 1, "in") }, []);
+  assert.equal(side(tie), "right");
+  // Units decide where every edge states amounts.
+  const more = fillWith({ "h>a": edge([amt("pETH", 2)], 3, "out"), "a>h": edge([amt("WETH", 6)], 1, "in") }, []);
+  assert.equal(side(more), "left");
+  // A partial read: no amounts, the rows each way decide.
+  const partial = fillWith({ "h>a": edge([], 1, "out"), "a>h": edge([], 4, "in") }, [], { rows: 5, total: 900 });
+  assert.equal(side(partial), "left");
+  // One edge with amounts, one with a count only: rows decide, so the
+  // count-only side (4 rows) wins over 50 units on 1 row.
+  const mixed = fillWith({ "h>a": edge([amt("pETH", 50)], 1, "out"), "a>h": edge([], 4, "in") }, []);
+  assert.equal(side(mixed), "left");
+});
+
+test("an asset summed over two edges at one box carries one receipt naming both, its rows counted once", () => {
+  const rows = [
+    { id: "0x1", edgeIds: ["h>a", "w>a"] },
+    { id: "0x2", edgeIds: ["w>a"] },
+  ];
+  const f = fillWith(
+    { "h>a": edge([amt("WETH", 2)], 1, "A"), "w>a": edge([amt("WETH", 3), amt("pETH", 1)], 2, "B") },
+    rows,
+  );
+  const [p] = mapPlaces(ONE, f, false);
+  const weth = p.fromHolder.find((a) => a.asset === "WETH");
+  assert.equal(weth.raw, (BigInt(5) * E18).toString());
+  assert.equal(
+    weth.receipt.summary,
+    "Pool A, from this address — the WETH summed over This address → Pool A and t:w → Pool A, over 2 transactions.",
+  );
+  assert.equal(weth.receipt.rows, 2);
+  assert.equal(weth.receipt.via, "GET x · A; GET x · B");
+  assert.deepEqual(weth.receipt.source, { block: "9" });
+  // An asset on one edge keeps that edge's receipt.
+  assert.equal(p.fromHolder.find((a) => a.asset === "pETH").receipt.summary, "B");
+  // Every figure in every c513 box carries a receipt.
+  for (const pl of mapPlaces(POLARIS_MAP_LAYOUT, fillOf("map-c513"), false))
+    for (const a of [...pl.toHolder, ...pl.fromHolder]) assert.ok(a.receipt?.summary, `${pl.id} ${a.asset}`);
+});
+
+test("a box's tx link: its words lead its accessible name; past the first read it says newest", () => {
+  const place = { id: "t:a", rows: 4 };
+  const whole = mapTxLink(place, "Zap router", fillWith({}, [], { rows: 11, total: 11 }));
+  assert.deepEqual(whole, { text: "4 tx →", label: "4 tx: show the 4 transactions with Zap router in the timeline" });
+  const one = mapTxLink({ id: "t:a", rows: 1 }, "Pools", fillWith({}, [], { rows: 11, total: 11 }));
+  assert.equal(one.label, "1 tx: show 1 transaction with Pools in the timeline");
+  const partial = mapTxLink({ id: "t:a", rows: 12 }, "Pools", fillWith({}, [], { rows: 500, total: 4000 }));
+  assert.deepEqual(partial, {
+    text: "12 newest tx →",
+    label: "12 newest tx: show 12 of the newest 500 transactions with Pools in the timeline",
+  });
+  // Under server totals the count is the whole history's.
+  const ledger = mapTxLink(place, "Pools", { ...fillWith({}, [], { rows: 500, total: 4000 }), totals: "ledger" });
+  assert.equal(ledger.text, "4 tx →");
+  assert.equal(mapTxLink({ id: "t:a", rows: 0 }, "Pools", fillWith({}, [])), null);
+  for (const l of [whole, one, partial]) assert.ok(l.label.startsWith(l.text.replace(/ →$/, "")), l.label);
+});
+
 // ── The rendered map ────────────────────────────────────────────────────────
 
-const ssr = JSON.parse(
+const R2 = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -190,12 +280,33 @@ const ssr = JSON.parse(
     ],
     { cwd: REPO, encoding: "utf8" },
   ),
-).html;
+);
+const ssr = R2.html;
 
 test("rendered: the phone list's rows, the address first, in the drawing's order", () => {
   const order = [...ssr.matchAll(/data-map-phone-place="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, [MAP_HOLDER, PM.pools, PM.svpeth, PM.zap, PM.outside]);
   assert.match(ssr, />Show map<\/button>/);
+  // The toggle's label says what a press shows, with no pressed state, and it
+  // names only mounted elements.
+  const toggle = ssr.match(/<button[^>]*data-map-phone-toggle=""[^>]*>/)[0];
+  assert.doesNotMatch(toggle, /aria-pressed/);
+  for (const id of toggle.match(/aria-controls="([^"]+)"/)[1].split(" "))
+    assert.match(ssr, new RegExp(`id="${id}"`), id);
+});
+
+test("rendered: every 'now' figure carries its receipt, a CDP's collateral and the pools' shares among them", () => {
+  const flow = (html, node, words) => {
+    const box = html.slice(html.indexOf(`data-map-node="${node}"`));
+    const at = box.indexOf(`data-map-flow="${words}"`);
+    assert.ok(at > 0, `${node}: ${words}`);
+    return box.slice(at, box.indexOf("</div>", at));
+  };
+  assert.match(flow(R2.cdp, PM.cdp, "collateral now"), /class="prov-locate-box"/);
+  assert.match(flow(R2.cdp, PM.loan, "collateral now"), /class="prov-locate-box"/);
+  assert.match(flow(ssr, PM.pools, "its shares now"), /class="prov-locate-box"/);
+  assert.match(flow(ssr, PM.svpeth, "held now"), /class="prov-locate-box"/);
+  assert.match(flow(ssr, PM.zap, "from this address"), /class="prov-locate-box"/);
 });
 
 test("rendered: the address's box is its face, named for a screen reader, with no address text", () => {
@@ -261,6 +372,10 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
           })),
           loose: [...drawing.querySelectorAll("[data-map-amount]")].filter((a) => !a.closest("[data-map-node]")).length,
           svgText: drawing.querySelectorAll("svg text, svg foreignObject").length,
+          receipts: window.probe.registry.getEntries().map((e) => ({
+            echo: e.echo === true,
+            phone: e.el != null && e.el.closest("[data-map-phone-list]") != null,
+          })),
         };
       });
       assert.deepEqual(
@@ -274,6 +389,12 @@ test("in a browser: no line crosses a box, amounts sit in boxes, the zap's line 
       assert.equal(got.svgText, 0, "no words on a line");
       assert.equal(got.lines.find((l) => l.id === PM.zap).heads, 2, "the zap's line: a head at each end");
       assert.equal(got.lines.find((l) => l.id === PM.pools).heads, 1);
+      // The phone list repeats the drawing's figures as echoes: one receipt row each.
+      assert.ok(
+        got.receipts.some((r) => r.phone),
+        "the list's figures register",
+      );
+      for (const r of got.receipts) assert.equal(r.echo, r.phone, JSON.stringify(r));
       await ctx.close();
     }
   } finally {
