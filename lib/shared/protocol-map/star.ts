@@ -66,6 +66,9 @@ export interface MapPlace {
   /** The rows on its edges: over the whole history under server totals,
    *  else over the rows the fill holds. */
   rows: number;
+  /** The filled edges between it and the address: what its line to the
+   *  address carries. */
+  holderEdges: string[];
   /** Reached through another place (`MapNode.via`): the host, the filled
    *  edges between them, and the heads of the line between their boxes. */
   through?: { host: string; edges: string[]; toPlace: boolean; toHost: boolean };
@@ -181,6 +184,7 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
       toHolder,
       fromHolder,
       edges,
+      holderEdges: filled.map((e) => e.id),
       inward: inward.length > 0,
       outward: outward.length > 0,
       rows: edges.length > 0 ? mapRowsOn(fill, edges) : 0,
@@ -205,6 +209,12 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
   }
   return out;
 }
+
+/** Whether a line is lit by the selection's edges: a line to the address by
+ *  the place's edges with the address alone, the line to its host by the
+ *  edges between them. */
+export const mapLineHot = (p: MapPlace, hot: ReadonlySet<string>, through: boolean): boolean =>
+  (through ? (p.through?.edges ?? []) : p.holderEdges).some((id) => hot.has(id));
 
 /** Whether a place's box has a line to the address: an edge between them is
  *  filled, or, unused and reached through no other place, it is drawn dashed. */

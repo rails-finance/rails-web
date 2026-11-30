@@ -30,6 +30,9 @@ export interface MapNode {
   blurb: string;
   /** The words over the box's "now" line ("held now"); "now" where unset. */
   nowLabel?: string;
+  /** Its name mid-sentence, where a place reached through it names it
+   *  ("through the zap router"); the title where unset. */
+  throughWords?: string;
   /** The place the address reaches it through (the Polaris bonding curve,
    *  through the zap router): its box sits under that place's, joined to it
    *  (star.ts). */

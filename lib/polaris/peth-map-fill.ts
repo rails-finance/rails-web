@@ -714,6 +714,8 @@ export function pethRowAt(r: Pick<PethLedgerRow, "block_timestamp">): number | n
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : null;
 }
 
+const upperFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : `${one}s`}`;
 
 const DIGITS = /^\d+$/;
@@ -914,6 +916,15 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
       return n ? { rowCount: n } : {};
     }
     const t = placeTally.get(id);
+    // The curve: place_counts counts a zap through it under the zap router,
+    // so its count, where it has one, is its direct trades alone.
+    if (id === PM.curve) {
+      const through = edges[pmEdge(PM.zap, PM.curve)] != null;
+      const direct = t ? `${plural(t.rows, "direct trade")} in all` : null;
+      const zaps = "the zaps through it are counted in the zap router's transactions";
+      const text = direct && through ? `${direct}; ${zaps}` : (direct ?? (through ? upperFirst(zaps) : null));
+      return text ? { ...(t ? { rowCount: t.rows } : {}), line: { label: "note", amounts: [], text } } : {};
+    }
     if (!t) return {};
     const text =
       t.places > 1 && PLACES_WORD[id]

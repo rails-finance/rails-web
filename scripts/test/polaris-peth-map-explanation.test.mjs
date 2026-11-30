@@ -609,16 +609,14 @@ test("mergeFillRows marks the rows it adds, and their ends carry it", async () =
 test("Now names a line's other assets and keeps one figure a clause", () => {
   const f = fillOf({
     nodes: {
-      [PM.pools]: { lines: [{ label: "now", amounts: [one("fpETH"), one("pETH"), one("vpETH")], receipt: R("lp") }] },
+      [PM.loan]: { lines: [{ label: "now", amounts: [one("fpETH"), one("vpETH")], receipt: R("loan") }] },
       [PM.cdp]: { lines: [{ label: "now", amounts: [one("pETH")], receipt: R("cdp") }] },
     },
   });
   const now = tab(pethMapExplanation(f, XC), "explanation").find((g) => g.id === "now");
   assert.deepEqual(
     now.bullets.map((b) => text(b.parts)),
-    [
-      "Its CDPs held 1 pETH at their last touch, and its share of the liquidity pools' pETH is 1 pETH with fpETH and vpETH.",
-    ],
+    ["Its CDPs held 1 pETH at their last touch, and its Floor Loans hold 1 fpETH with vpETH."],
   );
   assert.equal(now.bullets[0].parts.filter((p) => typeof p === "object" && "figure" in p).length, 2);
 });

@@ -391,7 +391,7 @@ export function PolarisPethPlaces({
               />
               <Place
                 id="lp"
-                label="Pool shares"
+                label="Share of the liquidity pools' pETH"
                 note="This address's share of the pETH in three pools. LP tokens staked in another contract are not counted."
                 figure={
                   lpTotal != null ? (

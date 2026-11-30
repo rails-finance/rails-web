@@ -58,6 +58,7 @@ const nodes: MapNode[] = [
     id: PM.zap,
     band: "source",
     title: "Zap router",
+    throughWords: "zap router",
     blurb: "one-click trades between ETH and Polaris tokens",
   },
   {

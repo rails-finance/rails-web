@@ -31,6 +31,7 @@ const { POLARIS_MAP_LAYOUT, PM, pmEdge, pethMapHolderName } = await import("../.
 const { MAP_HOLDER, mapExact } = await import("../../lib/shared/protocol-map/types.ts");
 const {
   mapEdgeBox,
+  mapLineHot,
   mapLineCrosses,
   mapLinesToHolder,
   mapPhoneOrder,
@@ -157,6 +158,28 @@ test("a two-way place sits on the side of its larger flow", () => {
   assert.equal(side(c513, PM.outside), "left");
   assert.equal(side(c513, PM.pools), "right");
   assert.equal(side(c513, PM.svpeth), "right");
+});
+
+test("a zap-only row lights the curve's line to the zap, never its line to the address", () => {
+  const f = fillOf("map-c513");
+  const one = f.edges[pmEdge(PM.zap, MAP_HOLDER)];
+  // The curve traded direct as well, so it has both lines.
+  const both = { ...f, edges: { ...f.edges, [pmEdge(PM.curve, MAP_HOLDER)]: one } };
+  const curve = mapPlaces(POLARIS_MAP_LAYOUT, both, false).find((p) => p.id === PM.curve);
+  assert.deepEqual(curve.holderEdges, [pmEdge(PM.curve, MAP_HOLDER)]);
+  // A zap buy through the curve: ETH into the zap, the curve's fee, tokens back.
+  const zapRow = new Set([
+    pmEdge(PM.eth, PM.zap),
+    pmEdge(PM.zap, PM.curve),
+    pmEdge(PM.curve, PM.fee),
+    pmEdge(PM.zap, MAP_HOLDER),
+  ]);
+  assert.equal(mapLineHot(curve, zapRow, false), false);
+  assert.equal(mapLineHot(curve, zapRow, true), true);
+  // A direct sale to the curve lights its line to the address only.
+  const direct = new Set([pmEdge(PM.curve, MAP_HOLDER)]);
+  assert.equal(mapLineHot(curve, direct, false), true);
+  assert.equal(mapLineHot(curve, direct, true), false);
 });
 
 test("the phone's list: the places sent to first, then those received from", () => {
@@ -330,7 +353,7 @@ test("rendered: the phone list's rows, the address first, in the drawing's order
   const order = [...ssr.matchAll(/data-map-phone-place="([^"]+)"/g)].map((m) => m[1]);
   assert.deepEqual(order, [MAP_HOLDER, PM.pools, PM.svpeth, PM.zap, PM.curve, PM.outside]);
   const curveRow = ssr.slice(ssr.indexOf(`data-map-phone-place="${PM.curve}"`));
-  assert.match(curveRow.slice(0, curveRow.indexOf("</li>")), /data-map-phone-through="">through the Zap router</);
+  assert.match(curveRow.slice(0, curveRow.indexOf("</li>")), /data-map-phone-through="">through the zap router</);
   assert.match(ssr, />Show map<\/button>/);
   // The toggle's label says what a press shows, with no pressed state, and it
   // names only mounted elements.
@@ -380,7 +403,7 @@ test("rendered: the drawing's boxes, the fee line in the curve's, and no amount 
   assert.match(zap, /to this address/);
   const curve = box(PM.curve, PM.outside);
   assert.match(curve, /data-map-through="polaris:zap"/);
-  assert.match(curve, /data-map-through-words="">through the Zap router</);
+  assert.match(curve, /data-map-through-words="">through the zap router</);
   const svpeth = ssr.slice(ssr.indexOf(`data-map-node="${PM.svpeth}"`));
   assert.match(svpeth.replace(/<[^>]+>/g, ""), /The vault supplies its vpETH to Morpho Blue\./);
   const pools = box(PM.pools, PM.svpeth);

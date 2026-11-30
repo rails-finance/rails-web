@@ -155,6 +155,23 @@ test("a partial read: a box for each place the newest rows reached, with its row
   // The edges state counts and no amounts: a box gives none, and sits by its rows.
   for (const p of places) assert.equal(p.toHolder.length + p.fromHolder.length, 0, p.id);
   assert.equal(places.find((p) => p.id === PM.zap).rows, 4);
+  // The curve has no count: place_counts counts the zaps through
+  // it under the zap router, and its line says so.
+  assert.deepEqual(
+    f.nodes[PM.curve].lines.filter((l) => !l.via).map((l) => l.text),
+    ["The zaps through it are counted in the zap router's transactions"],
+  );
+  assert.equal(f.nodes[PM.curve].rowCount, undefined);
+  // With direct trades counted too, the line names what its count covers.
+  const direct = fx("map-c513");
+  direct.total_rows = 40000;
+  direct.place_counts = [...direct.place_counts, { place: { kind: "curve", address: "0xc" }, rows: 3 }];
+  const g = buildPethMapFill(direct, CTX);
+  assert.deepEqual(
+    g.nodes[PM.curve].lines.filter((l) => !l.via).map((l) => l.text),
+    ["3 direct trades in all; the zaps through it are counted in the zap router's transactions"],
+  );
+  assert.equal(g.nodes[PM.curve].rowCount, 3);
 });
 
 test("?routes=: all draws the whole layout; anything else, or none, the used routes", () => {

@@ -61,6 +61,7 @@ import {
   mapStarLines,
   mapStarNothingUnused,
   mapLinesToHolder,
+  mapLineHot,
   mapThroughLine,
   mapTxLink,
   type MapPlace,
@@ -659,6 +660,7 @@ export function ProtocolMap({
   const places = useMemo(() => mapPlaces(layout, fill, all), [layout, fill, all]);
   const node = (id: string) => layout.nodes.find((n) => n.id === id);
   const title = (id: string) => node(id)?.title ?? id;
+  const throughName = (id: string) => node(id)?.throughWords ?? title(id);
   // Each place's line to the address, and a place reached through another's
   // short line to its host's box.
   const lines = useMemo((): { line: MapStarLine; through: boolean }[] => {
@@ -681,9 +683,8 @@ export function ProtocolMap({
   }, [geo, places, unknown]);
   const toggle = (s: NonNullable<MapSelection>) =>
     onSelect(selection && selection.type === s.type && selection.id === s.id ? null : s);
-  const lineHot = (p: MapPlace, through = false) =>
-    (through ? (p.through?.edges ?? []) : p.edges).some((id) => hot.edges.has(id));
-  const boxHot = (p: MapPlace) => hot.nodes.has(p.id) || lineHot(p);
+  const lineHot = (p: MapPlace, through = false) => mapLineHot(p, hot.edges, through);
+  const boxHot = (p: MapPlace) => hot.nodes.has(p.id) || p.edges.some((id) => hot.edges.has(id));
 
   let sentence: ReactNode = null;
   let filterTo: (() => void) | null = null;
@@ -823,7 +824,7 @@ export function ProtocolMap({
         {/* A place reached through another names it, as its phone row does. */}
         {p.through && (
           <span className="-mt-1 text-xs text-rb-500" data-map-through-words="">
-            through the {title(p.through.host)}
+            through the {throughName(p.through.host)}
           </span>
         )}
         <FlowLine words="to this address" amounts={p.toHolder} />
@@ -901,7 +902,7 @@ export function ProtocolMap({
                     {/* A place reached through another follows its row, indented. */}
                     {p.through && (
                       <span className="block text-xs text-rb-500" data-map-phone-through="">
-                        through the {title(p.through.host)}
+                        through the {throughName(p.through.host)}
                       </span>
                     )}
                   </span>

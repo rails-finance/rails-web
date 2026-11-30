@@ -110,7 +110,7 @@ export function PolarisPethMap({
               it sent to on the right.{" "}
               {!boxesOnly &&
                 fill.edges[pmEdge(PM.zap, PM.curve)] &&
-                "The bonding curve sits under the zap router: this address’s zaps traded through it. "}
+                "This address’s zaps traded through the bonding curve. "}
               {boxesOnly
                 ? "Each box gives what sits there now, in its token."
                 : "Each box gives what went each way and what sits there now, each in its token. Click a box or a timeline row to trace it."}
