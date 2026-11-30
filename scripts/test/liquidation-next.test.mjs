@@ -424,6 +424,63 @@ test("908 liquity-v1: in the Recovery Mode band one sentence replaces the runway
   assert.doesNotMatch(over, /lets anyone liquidate|Anyone can liquidate/);
 });
 
+// ui-jobs 916: in Recovery Mode at or over the total collateral ratio, the
+// runway to 110% stays (a price move scales both ratios) and one bullet names
+// the route no price move takes.
+const TCR_ROUTE =
+  /Repayments by other Troves can lift the total collateral ratio above (\d+\.\d)%, and then this Trove can also be liquidated\./;
+const RUNWAY = /ETH can fall about \d+% before the Trove can be liquidated/;
+
+test("916 liquity-v1: Normal Mode keeps the runway and adds no total-ratio route", () => {
+  const el = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.6, recovery: false, tcr: 1.8 }) });
+  const s = text(el);
+  assert.match(s, RUNWAY);
+  assert.doesNotMatch(s, TCR_ROUTE);
+  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 2 });
+});
+
+test("916 liquity-v1: Recovery Mode over the total ratio adds the route beside the runway", () => {
+  const el = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.4, recovery: true, tcr: 1.3 }) });
+  const s = text(el);
+  assert.match(s, RUNWAY);
+  assert.equal(s.match(TCR_ROUTE)?.[1], "140.0");
+  assert.match(s, /total collateral ratio is 130\.0%, below 150%/);
+  // Ratio, Recovery Mode and the route; under 150% there is no room to borrow.
+  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 3 });
+  // At exactly the total ratio the route still applies (liquidation needs ICR < TCR).
+  assert.match(
+    text(h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.3, recovery: true, tcr: 1.3 }) })),
+    TCR_ROUTE,
+  );
+});
+
+test("916 liquity-v1: with the risk group full, the room to borrow gives way to the route", () => {
+  const chain = { ...trove({ icr: 1.6, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 };
+  const el = h(panes.LiquityV1PositionExplanation, { chain });
+  const s = text(el);
+  assert.match(s, RUNWAY);
+  assert.match(s, TCR_ROUTE);
+  assert.match(s, /would be redeemed before this Trove/);
+  assert.doesNotMatch(s, /more could be borrowed/);
+  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 4 });
+  // Without the queue the group has room, and the room to borrow stays.
+  const roomy = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.6, recovery: true, tcr: 1.3 }) });
+  assert.match(text(roomy), /more could be borrowed before the ratio falls to 150%/);
+  assert.deepEqual(withinFour(roomy), { Holdings: 3, Risk: 4 });
+});
+
+test("916 liquity-v1: the Recovery Mode band and the line under 110% carry no route", () => {
+  const bandChain = { ...trove({ icr: 1.2, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 };
+  const band = h(panes.LiquityV1PositionExplanation, { chain: bandChain });
+  assert.match(text(band), /Recovery Mode lets anyone liquidate the Trove/);
+  assert.doesNotMatch(text(band), TCR_ROUTE);
+  assert.deepEqual(withinFour(band), { Holdings: 3, Risk: 4 });
+  const under = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.05, recovery: false }) });
+  assert.match(text(under), /Anyone can liquidate the Trove now/);
+  assert.doesNotMatch(text(under), TCR_ROUTE);
+  assert.deepEqual(withinFour(under), { Holdings: 3, Risk: 3 });
+});
+
 // ── Dolomite ─────────────────────────────────────────────────────────────────
 
 const dolomite = (c) => ({

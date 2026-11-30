@@ -43,7 +43,7 @@ const EPS_ETH = 5e-5;
 
 const GROUPS = ["holdings", "risk", "history"] as const;
 type Group = (typeof GROUPS)[number];
-type Bullet = { group: Group; node: ReactNode };
+type Bullet = { group: Group; key?: string; node: ReactNode };
 
 const arrange = (bullets: Bullet[]) => {
   const heading: Record<Group, string> = {
@@ -98,7 +98,7 @@ export function LiquityV1PositionExplanation({
     chain.recoveryMode && chain.icr != null && chain.icr >= chain.mcr && chain.tcr > 0 && chain.icr < chain.tcr;
   const bullets: Bullet[] = [];
   const add = (group: Group, key: string, node: ReactNode) =>
-    bullets.push({ group, node: <span key={key}>{node}</span> });
+    bullets.push({ group, key, node: <span key={key}>{node}</span> });
 
   if (collUsd > 0) add("holdings", "worth", positionNodes("coll_worth", { coll_usd: fmtUsd(collUsd).display }));
   if (hasDebt) add("holdings", "parts", positionNodes("debt_parts"));
@@ -163,6 +163,18 @@ export function LiquityV1PositionExplanation({
         </span>
       </>,
     );
+
+  // The route no price move takes (ui-jobs 916): the Trove's ratio and the
+  // total both scale with the ETH price, so only other Troves' repayments,
+  // top-ups or liquidations can lift the total over this Trove's ratio, which
+  // opens `_liquidateRecoveryMode`'s band. It takes the room to borrow's
+  // place when the risk group already holds four.
+  if (hasDebt && chain.recoveryMode && chain.tcr > 0 && chain.icr != null && chain.icr >= chain.tcr) {
+    const risk = bullets.filter((b) => b.group === "risk");
+    const room = risk.length >= 4 ? risk.find((b) => b.key === "capacity") : undefined;
+    if (room) bullets.splice(bullets.indexOf(room), 1);
+    add("risk", "tcr-route", positionNodes("recovery_tcr_route", { icr: <H>{(chain.icr * 100).toFixed(1)}%</H> }));
+  }
 
   // Past the line (ui-jobs 908), after the risk facts it follows from. The
   // pause line goes where it would take the risk group past four bullets.
