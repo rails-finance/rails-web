@@ -18,6 +18,7 @@ const sv = (over) => (d) => ({
 });
 const cases = {
   zero: sv({ router_claimable_raw: "0" }),
+  half: sv({ router_claimable_raw: "500000000000000000" }),
   failed: sv({ total_supply_raw: null }),
   noShares: sv({ raw: "0", vpeth_raw: "0" }),
 };

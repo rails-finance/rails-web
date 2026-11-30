@@ -58,6 +58,7 @@ import {
   mapArrowHead,
   mapKeepSides,
   mapPhoneOrder,
+  mapSideKey,
   mapPlaces,
   mapStarLines,
   mapStarNothingUnused,
@@ -684,14 +685,14 @@ export function ProtocolMap({
   const all = !unknown && routes === "all";
   // Nothing unused: the switch is not drawn, nor the legend's dashed entry.
   const nothingUnused = useMemo(() => mapStarNothingUnused(layout, fill), [layout, fill]);
-  // A box keeps the side it was first placed on for the page's life, so it
-  // does not change column as older rows load (`mapKeepSides`); a new
-  // address or layout starts afresh.
+  // A box keeps the side it was first placed on while older rows load
+  // (`mapKeepSides`); a new address or layout, and a read turning whole,
+  // start afresh (`mapSideKey`).
   const kept = useRef<{ key: string; sides: Map<string, MapSide> }>({ key: "", sides: new Map() });
   const places = useMemo(() => {
     const ps = mapPlaces(layout, fill, all);
     if (unknown) return ps;
-    const key = `${layout.id}|${fill.subject.address}`;
+    const key = mapSideKey(layout, fill);
     if (kept.current.key !== key) kept.current = { key, sides: new Map() };
     return mapKeepSides(ps, kept.current.sides);
   }, [layout, fill, all, unknown]);

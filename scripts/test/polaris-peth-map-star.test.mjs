@@ -33,6 +33,7 @@ const {
   mapEdgeBox,
   mapKeepSides,
   mapLineHot,
+  mapSideKey,
   mapLineCrosses,
   mapLinesToHolder,
   mapPhoneOrder,
@@ -206,6 +207,32 @@ test("a box keeps the side it was first placed on; a place under its host follow
     held.map((p) => p.side),
     "the same again",
   );
+});
+
+test("kept sides hold while a partial read loads and settle once when it turns whole", () => {
+  const f = fillOf("map-c513");
+  const partial = { ...f, counted: { rows: 5, total: 900 } };
+  const more = { ...f, counted: { rows: 400, total: 900 } };
+  const whole = { ...f, counted: { rows: 900, total: 900 } };
+  assert.equal(mapSideKey(POLARIS_MAP_LAYOUT, partial), mapSideKey(POLARIS_MAP_LAYOUT, more), "older rows load: kept");
+  assert.notEqual(mapSideKey(POLARIS_MAP_LAYOUT, more), mapSideKey(POLARIS_MAP_LAYOUT, whole), "turns whole: afresh");
+  // Under server totals the read is whole from the first page.
+  assert.equal(mapSideKey(POLARIS_MAP_LAYOUT, { ...partial, totals: "ledger" }), mapSideKey(POLARIS_MAP_LAYOUT, whole));
+  assert.notEqual(
+    mapSideKey(POLARIS_MAP_LAYOUT, whole),
+    mapSideKey(POLARIS_MAP_LAYOUT, { ...whole, subject: { ...whole.subject, address: "0x1" } }),
+  );
+  // The component's use: a side kept under the partial key is dropped with
+  // the key, so the whole read's side stands (the zap: right).
+  let key = mapSideKey(POLARIS_MAP_LAYOUT, partial);
+  let kept = new Map([[PM.zap, "left"]]);
+  const side = (fill) => {
+    const k = mapSideKey(POLARIS_MAP_LAYOUT, fill);
+    if (k !== key) [key, kept] = [k, new Map()];
+    return mapKeepSides(mapPlaces(POLARIS_MAP_LAYOUT, fill, false), kept).find((p) => p.id === PM.zap).side;
+  };
+  assert.equal(side(more), "left");
+  assert.equal(side(whole), "right");
 });
 
 test("a zap-only row lights the curve's line to the zap, never its line to the address", () => {
@@ -584,7 +611,7 @@ const OWED = "0.098313553633890726";
 const text = (html) => html.replace(/<[^>]+>/g, "");
 
 test("svpETH rewards: the fill's line in the svpETH box, its estimate and its receipt", async () => {
-  const { svpethRewardsOwed } = await import("../../lib/polaris/peth-ledger.ts");
+  const { svpethRewardsOwed, SVPETH_REWARDS_MIN_CLAIMABLE } = await import("../../lib/polaris/svpeth-rewards.ts");
   const f = fillOf("map-c513");
   const line = f.nodes[PM.svpeth].lines.find((l) => l.sentence);
   assert.equal(line.text, REWARDS);
@@ -595,6 +622,10 @@ test("svpETH rewards: the fill's line in the svpETH box, its estimate and its re
   const sv = fx("map-c513").rollup.wallet_svpeth;
   assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, sv.router_claimable_raw), BigInt("98313553633890726"));
   assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, "0"), null);
+  // Under 1 pETH claimable, the pace of a working keeper: no line.
+  assert.equal(SVPETH_REWARDS_MIN_CLAIMABLE, BigInt("1000000000000000000"));
+  assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, "500000000000000000"), null);
+  assert.ok(svpethRewardsOwed(sv.raw, sv.total_supply_raw, "1000000000000000000") > BigInt(0), "1 pETH shows it");
   assert.equal(svpethRewardsOwed(sv.raw, null, sv.router_claimable_raw), null);
   assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, null), null);
   assert.equal(svpethRewardsOwed(sv.raw, sv.total_supply_raw, undefined), null, "a server before the fields");
@@ -622,7 +653,7 @@ test("rendered: the svpETH rewards line in the map's box, the phone list and the
     /^[^<]*pETH rewards not forwarded since 16 Nov: about 0\.10(0\.098313553633890726 pETH)? pETH owed to this address/,
   );
   assert.match(line.slice(0, line.indexOf("owed to this address")), /class="prov-locate-box"/);
-  // No line at 0, on a failed read, or with no shares.
+  // No line at 0, at 0.5 pETH claimable, on a failed read, or with no shares.
   for (const [k, r] of Object.entries(R2.rewards)) {
     assert.doesNotMatch(r.map, /data-map-sentence|not forwarded/, `map: ${k}`);
     assert.doesNotMatch(r.places, /data-peth-svpeth-rewards|not forwarded/, `places: ${k}`);
@@ -633,13 +664,9 @@ test("the svpETH rewards receipt names the estimate, its reads at the head block
   const r = R2.rewardsReceipt;
   assert.equal(r.kind, "chain-derived");
   assert.equal(r.formula, "getClaimableRewards(svpETH) × balanceOf(address) ÷ totalSupply()");
-  assert.match(
+  assert.equal(
     r.summary,
-    /the fee router's claimable rewards for the svpETH vault, times this address's svpETH shares, over the vault's total supply, all at the head block/,
-  );
-  assert.match(
-    r.summary,
-    /per-share reward accumulator moves only when its rewards are poked, so the figure is an estimate/,
+    "pETH rewards owed, not forwarded. The fee router's claimable rewards for the svpETH vault, times this address's svpETH shares, over the vault's total supply, all at the head block. An estimate, because the vault's per-share reward accumulator moves only when its rewards are poked.",
   );
   assert.deepEqual(r.contract, { name: "Polaris Fee Router", address: "0x133e695512bf7b11ad5f7c2739971e99ea5b0965" });
   assert.deepEqual(r.source, { block: "12229142" });

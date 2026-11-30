@@ -46,7 +46,7 @@ import {
   pethSvpethRewardsProv,
   pethValuedProv,
 } from "@/lib/polaris/peth-provenance";
-import { SVPETH_REWARDS_WORDS } from "@/lib/polaris/svpeth-rewards";
+import { SVPETH_REWARDS_WORDS, svpethRewardsOwed } from "@/lib/polaris/svpeth-rewards";
 import { RawFigure } from "./polaris-sp-loan-parts";
 import { pethAsOfWords } from "@/lib/polaris/peth-as-of";
 import { PETH_UNREAD } from "./polaris-peth-card";
@@ -126,7 +126,15 @@ const unread = (why: string) => <span className="text-xs text-rb-500">{why}</spa
 /** The svpETH row's line of the pETH rewards owed to the address that the
  *  fee router has not forwarded (lib/polaris/svpeth-rewards.ts), with the
  *  estimate's receipt; the map's svpETH box says the same. */
-function SvpethRewardsLine({ owed, headBlock }: { owed: bigint; headBlock: string | null }) {
+function SvpethRewardsLine({
+  svpeth,
+  headBlock,
+}: {
+  svpeth: NonNullable<PethPlaces["svpeth"]>;
+  headBlock: string | null;
+}) {
+  const owed = svpethRewardsOwed(svpeth.raw, svpeth.supply, svpeth.claimable);
+  if (owed == null) return null;
   return (
     <div className="text-xs text-rb-500" data-peth-svpeth-rewards="">
       {SVPETH_REWARDS_WORDS.before}{" "}
@@ -467,7 +475,7 @@ export function PolarisPethPlaces({
                 note="vpETH deposited in the svpETH vault, which supplies it to a Morpho Blue market. Shown with the vpETH it converts to. Not valued here."
                 after={
                   <>
-                    {p.svpeth?.owed != null && <SvpethRewardsLine owed={p.svpeth.owed} headBlock={headBlock} />}
+                    {p.svpeth && <SvpethRewardsLine svpeth={p.svpeth} headBlock={headBlock} />}
                     <EventsLink events={events} match={(p) => p.kind === "svpeth"} />
                   </>
                 }

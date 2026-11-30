@@ -105,8 +105,8 @@ import type {
   MapReceipt,
 } from "../shared/protocol-map/types";
 import { MAP_HOLDER, spanWith } from "../shared/protocol-map/types";
-import { pethIsPrimaryLine, pethIsZapLeg, svpethRewardsOwed } from "./peth-ledger";
-import { SVPETH_REWARDS_WORDS } from "./svpeth-rewards";
+import { pethIsPrimaryLine, pethIsZapLeg } from "./peth-ledger";
+import { SVPETH_REWARDS_WORDS, svpethRewardsOwed } from "./svpeth-rewards";
 import {
   PM,
   PM_NODE_OF_PLACE,

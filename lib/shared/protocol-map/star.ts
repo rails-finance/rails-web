@@ -221,6 +221,15 @@ export function mapPlaces(layout: MapLayout, fill: MapFill, all: boolean): MapPl
   return out;
 }
 
+/** What kept sides (`mapKeepSides`) hold for: one layout, one address and
+ *  one kind of read. A partial read (the newest rows only, no server totals)
+ *  keeps its sides while older rows load; when the read turns whole the key
+ *  changes, so the boxes settle once on the whole history's sides. */
+export function mapSideKey(layout: MapLayout, fill: MapFill): string {
+  const partial = fill.counted.rows < fill.counted.total && fill.totals !== "ledger";
+  return `${layout.id}|${fill.subject.address}|${partial ? "partial" : "whole"}`;
+}
+
 /** The places with each box on the side it was first placed on: a side in
  *  `kept` stands, a place reached through another takes its host's, and a
  *  place not yet in `kept` is added to it. On a partial read the rows each

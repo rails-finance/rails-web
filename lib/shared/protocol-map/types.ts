@@ -58,8 +58,8 @@ export interface MapLayout {
   id: string;
   nodes: MapNode[];
   edges: MapEdge[];
-  /** Assets the side sum leaves out (star.ts, THE SIDE RULE): those a unit of
-   *  which is not about one unit of the rest. */
+  /** Assets the side sum leaves out (star.ts, THE SIDE RULE): assets whose
+   *  unit is not worth about one unit of the rest. */
   sideUncounted?: readonly string[];
 }
 

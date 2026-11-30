@@ -266,26 +266,10 @@ export interface PethPlaces {
   fpeth: { raw: bigint; atFloor: bigint | null } | null;
   lp: { venue: string; address: string; share: bigint | null; lp: bigint | null }[];
   vpeth: bigint | null;
-  /** svpETH shares, the vpETH they convert to, and the estimate of the pETH
-   *  rewards owed to them that the fee router has not forwarded
-   *  (`svpethRewardsOwed`); null where not read. */
-  svpeth: { raw: bigint; vpeth: bigint | null; owed: bigint | null } | null;
-}
-
-/** The pETH rewards owed to an svpETH holder that the fee router holds for
- *  the vault and has not forwarded, estimated as claimable × shares ÷ supply
- *  (lib/polaris/svpeth-rewards.ts); null where no line is shown: a read
- *  failed or is absent, the router holds nothing for the vault, the holder
- *  has no shares, or the supply is 0. */
-export function svpethRewardsOwed(
-  shares: string | null | undefined,
-  supply: string | null | undefined,
-  claimable: string | null | undefined,
-): bigint | null {
-  if (shares == null || supply == null || claimable == null) return null;
-  const [s, t, c] = [BigInt(shares), BigInt(supply), BigInt(claimable)];
-  if (s <= ZERO || t <= ZERO || c <= ZERO) return null;
-  return (c * s) / t;
+  /** svpETH shares, the vpETH they convert to, the vault's supply and the
+   *  fee router's claimable for the vault (`svpethRewardsOwed` reads the last
+   *  two, lib/polaris/svpeth-rewards.ts); null where not read. */
+  svpeth: { raw: bigint; vpeth: bigint | null; supply: bigint | null; claimable: bigint | null } | null;
 }
 
 export function pethPlaces(d: PolarisPethResponse): PethPlaces {
@@ -340,11 +324,8 @@ export function pethPlaces(d: PolarisPethResponse): PethPlaces {
         ? {
             raw: big(r.wallet_svpeth.raw),
             vpeth: orNull(r.wallet_svpeth.vpeth_raw),
-            owed: svpethRewardsOwed(
-              r.wallet_svpeth.raw,
-              r.wallet_svpeth.total_supply_raw,
-              r.wallet_svpeth.router_claimable_raw,
-            ),
+            supply: orNull(r.wallet_svpeth.total_supply_raw),
+            claimable: orNull(r.wallet_svpeth.router_claimable_raw),
           }
         : null,
   };
