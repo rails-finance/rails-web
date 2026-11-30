@@ -2,8 +2,7 @@
 // a .tsx entry bundled with tsx's esbuild and served from memory to
 // Playwright's Chromium at http://dom.test/, every other request refused.
 // `launch()` answers null where Chromium cannot start, and the test skips;
-// with REQUIRE_BROWSER=1 in the environment it throws instead, so a run that
-// must cover the browser half fails where it would have skipped.
+// with REQUIRE_BROWSER=1 in the environment it throws instead.
 import { readFileSync, realpathSync } from "node:fs";
 import { createRequire } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
