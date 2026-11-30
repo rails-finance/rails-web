@@ -5,9 +5,10 @@
 // previewExternalPrice() answers the stored `lastGoodPrice`. With slots
 // flagged live, which answer it takes also depends on each oracle's
 // staleness window, which Rails does not read, so the state is the flagged
-// count only. With `askOracle` off it answers `adminPrice`. `lastGoodPrice` has no getter (storage slot 20), so
-// the state is read from the slots: `askOracle()` and `oracles(0..2)`, in the
-// multicall that reads the price. Pure, so
+// count only. With `askOracle` off it answers `adminPrice`. `lastGoodPrice`
+// has no getter (storage slot 20), so the state is read from the slots:
+// `askOracle()` and `oracles(0..2)`, in the multicall that reads the price.
+// Pure, so
 // scripts/test/polaris-medianiser-state.test.mjs asserts it.
 
 type Res = { status: string; result?: unknown } | undefined;
