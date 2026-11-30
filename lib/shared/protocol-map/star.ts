@@ -69,7 +69,9 @@ const plural = (n: number, one: string) => `${n.toLocaleString("en-US")} ${n ===
  *  edge keeps that edge's receipt; an asset summed over several edges takes
  *  one receipt naming them all, its rows the rows on any of them. */
 function sumAt(layout: MapLayout, fill: MapFill, place: string, words: string, edges: EdgeAt[]): MapAmount[] {
-  const title = (id: string) => layout.nodes.find((n) => n.id === id)?.title ?? id;
+  // The address by its words mid-sentence, a place by its title.
+  const title = (id: string) =>
+    id === MAP_HOLDER ? "this address" : (layout.nodes.find((n) => n.id === id)?.title ?? id);
   const by = new Map<string, { a: MapAmount; sum: bigint; from: EdgeAt[] }>();
   for (const x of edges)
     for (const a of x.f.amounts) {

@@ -443,7 +443,7 @@ test("a box counts each row once; past the first read, several places count visi
   assert.equal(buildPethMapFill(two, CTX).nodes[PM.pools].rowCount, 2);
   two.total_rows = 900;
   const partial = buildPethMapFill(two, CTX);
-  assert.ok(partial.nodes[PM.pools].lines.some((l) => l.text === "2 transactions across 2 pools"));
+  assert.ok(partial.nodes[PM.pools].lines.some((l) => l.text === "2 transactions in all, across 2 pools"));
   // place_counts is the server's: on the older shape it still counts them.
   assert.ok(partial.nodes[PM.zap].lines.some((l) => l.text === "7 transactions in all"));
 });

@@ -237,7 +237,7 @@ test("an asset summed over two edges at one box carries one receipt naming both,
   assert.equal(weth.raw, (BigInt(5) * E18).toString());
   assert.equal(
     weth.receipt.summary,
-    "Pool A, from this address — the WETH summed over This address → Pool A and t:w → Pool A, over 2 transactions.",
+    "Pool A, from this address — the WETH summed over this address → Pool A and t:w → Pool A, over 2 transactions.",
   );
   assert.equal(weth.receipt.rows, 2);
   assert.equal(weth.receipt.via, "GET x · A; GET x · B");

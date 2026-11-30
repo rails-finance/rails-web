@@ -930,7 +930,7 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
     if (!t) return {};
     const text =
       t.places > 1 && PLACES_WORD[id]
-        ? `${plural(t.rows, "transaction")} across ${t.places.toLocaleString("en-US")} ${PLACES_WORD[id]}`
+        ? `${plural(t.rows, "transaction")} in all, across ${t.places.toLocaleString("en-US")} ${PLACES_WORD[id]}`
         : `${plural(t.rows, "transaction")} in all`;
     return { rowCount: t.rows, line: { label: "note", amounts: [], text } };
   };
