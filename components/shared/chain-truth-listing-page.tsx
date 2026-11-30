@@ -71,8 +71,10 @@ export interface ServerStrategy<T, F extends BaseListFilters, Ext = undefined> {
    *  selection or on external state (e.g. Aave V4: spoke options scoped to the
    *  chosen hubs, supply/borrow options from the fetched asset universe). Only a
    *  dimension's `options` may vary — its `param` / `get` / `set` (the URL codec)
-   *  must not, so decode / encode / keying stay well-defined. */
-  dimensions: SerializableDimension<F>[] | ((filters: F, ext: Ext) => SerializableDimension<F>[]);
+   *  must not, so decode / encode / keying stay well-defined. `ext` is undefined
+   *  when the driver builds the codec dims (first render, server render
+   *  included), before any external state exists, so a builder must accept it. */
+  dimensions: SerializableDimension<F>[] | ((filters: F, ext: Ext | undefined) => SerializableDimension<F>[]);
   /** Map the selection + page onto a backend fetch; returns the slice + total. */
   fetchPage: (filters: F, page: number) => Promise<{ data: T[]; total: number }>;
   /** The total a staged selection would give, for the editors' "Show {n}"
@@ -327,7 +329,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
     if (s.kind === "memory") return s.dimensions(fetched);
     if (serverCodecDimsRef.current === null) {
       serverCodecDimsRef.current =
-        typeof s.dimensions === "function" ? s.dimensions(defaults, undefined as Ext) : s.dimensions;
+        typeof s.dimensions === "function" ? s.dimensions(defaults, undefined) : s.dimensions;
     }
     return serverCodecDimsRef.current;
   }, [fetched, defaults]);

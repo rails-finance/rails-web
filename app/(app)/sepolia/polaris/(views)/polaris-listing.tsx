@@ -191,8 +191,9 @@ export function PolarisListing({
       keyFor={polarisCdpKey}
       strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>({
         // The valuation is external state, so the Size panel's source line
-        // re-renders when the read lands.
-        dimensions: (_f, u) => polarisListDimensions(marketOptions, polarisUsdSourceNote(u.usd, u.xau)),
+        // re-renders when the read lands. `u` is undefined when the driver
+        // builds the codec dims (server render included): no note then.
+        dimensions: (_f, u) => polarisListDimensions(marketOptions, u ? polarisUsdSourceNote(u.usd, u.xau) : null),
         useExternalState: () => sizeSource,
         itemsPerPage: POLARIS_ITEMS_PER_PAGE,
         fetchPage: (filters, page) =>
