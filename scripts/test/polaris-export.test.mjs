@@ -246,3 +246,25 @@ test("a live read with no move states the rate at the head", () => {
   );
   assert.doesNotMatch(section, /live read was unavailable/);
 });
+
+test("the pETH price line names each medianiser's last accepted price only while it is one (ui-jobs 921)", () => {
+  const rated = [touch(1, 100, { type: "open" })];
+  const line = (xauState, ethState) =>
+    exportOf(rated, {
+      view: OPEN_VIEW,
+      chain: { ...CHAIN, price: { ...CHAIN.price, xauState, ethState } },
+      liveNotes: [],
+    })
+      .split("\n")
+      .find((l) => l.startsWith("- **pETH price (protocol feed):**"));
+  assert.match(
+    line("fallback", "first-of-one"),
+    /× ETH\/USD \$3,000(\.00)? ÷ XAU\/USD \$2,500(\.00)? \(the medianiser's last accepted price; none of the medianiser's oracles is flagged live\)$/,
+  );
+  assert.match(
+    line("median", "fallback"),
+    /× ETH\/USD \$3,000(\.00)? \(the medianiser's last accepted price; none of the medianiser's oracles is flagged live\) ÷ XAU\/USD \$2,500(\.00)?$/,
+  );
+  for (const state of ["median", "first-of-one", "first-of-two", null, undefined])
+    assert.doesNotMatch(line(state, state), /accepted|fallback|flagged/);
+});

@@ -22,7 +22,9 @@
 //     two preview getters but names neither medianiser. So the medianisers are
 //     read at their catalog addresses directly.
 //   • medianiser.previewExternalPrice() — the VIEW twin of getExternalPrice();
-//     ETH/USD on one, XAU/USD on the other, 1e18.
+//     ETH/USD on one, XAU/USD on the other, 1e18. On each also askOracle()
+//     and oracles(0..2) (probed 2026-11-30: XAU/USD has no live slot, so it
+//     answers lastGoodPrice, which has no getter; ETH/USD has one).
 //   • bondingCurve.currentPrice() — pETH in ETH, 1e18.
 //   • stabilityPool.P() and getTotalStableTokenDeposits().
 //
@@ -30,55 +32,11 @@
 // in debt (USDp 2.0825 × 2453.17 = 5108.77 ✓; GOLDp 2.0825 × 0.5495 = 1.1444 ✓,
 // where 0.5495 = ETH/USD ÷ XAU/USD).
 
-import { parseAbi, getAddress } from "viem";
 import { chainClient } from "./rpc";
-import {
-  POLARIS_CHAIN_ID,
-  POLARIS_CORE,
-  POLARIS_MARKET_CONFIG,
-  POLARIS_MARKETS,
-  type PolarisMarket,
-} from "@/lib/polaris/asset-catalog";
+import { POLARIS_CHAIN_ID, POLARIS_MARKETS, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import type { PolarisChainResponse, PolarisPriceLegs } from "@/lib/api/fetch-polaris-position";
-
-export const CDP_MANAGER_ABI = parseAbi([
-  "function getCDP(uint256 _id) view returns ((uint256 coll, uint256 debt, uint256 gasCompDeposit, uint256 snapshotTimeWeightedRateSum, uint256 snapshotStableRewardSum, uint256 snapshotBcTokenRewardSum, int256 snapshotMintRedeemDebtSum, uint128 snapshotMintRedeemCollProd, uint64 snapshotRate, uint48 lastTouchTime, uint48 snapshotLastRateUpdateTime, bool isOpen))",
-  "function getCDPEntireDebt(uint256 _id) view returns (int256)",
-  "function getCDPEntireColl(uint256 _id) view returns (uint256)",
-  "function getCDPAccruedInterest(uint256 _id) view returns (uint256)",
-  "function getCDPAccruedStables(uint256 _id) view returns (uint256)",
-  "function getCDPBcTokenGain(uint256 _id) view returns (uint256)",
-  "function getCDPMintRedeemCollChange(uint256 _id) view returns (int256)",
-  "function getCDPMintRedeemDebtChange(uint256 _id) view returns (int256)",
-  "function getICR(uint256 _id) view returns (uint256)",
-  "function getInterestRate() view returns (uint256)",
-  "function primaryRate() view returns (uint256)",
-  "function secondaryRate() view returns (uint256)",
-  "function isDefensiveMode() view returns (bool)",
-  "function getReserveToDebtRatio() view returns (uint256)",
-  "function MCR() view returns (uint256)",
-  "function DEFENSIVE_MODE_MCR() view returns (uint256)",
-  "function getTotalColl() view returns (uint256)",
-  "function getTotalDebt() view returns (uint256)",
-  "function stabilityPool() view returns (address)",
-  "function priceFeed() view returns (address)",
-]);
-
-export const CDP_NFT_ABI = parseAbi(["function ownerOf(uint256 tokenId) view returns (address)"]);
-
-export const PRICE_FEED_ABI = parseAbi([
-  "function previewPrice() view returns (uint256)",
-  "function previewReservePriceInDebt() view returns (uint256)",
-]);
-
-export const MEDIANISER_ABI = parseAbi(["function previewExternalPrice() view returns (uint256)"]);
-
-export const BONDING_CURVE_ABI = parseAbi(["function currentPrice() view returns (uint256)"]);
-
-export const STABILITY_POOL_ABI = parseAbi([
-  "function P() view returns (uint256)",
-  "function getTotalStableTokenDeposits() view returns (uint256)",
-]);
+import { MEDIANISER_STATE_CALLS, decodeMedianiserState } from "@/lib/polaris/medianiser-state";
+import { BOARD_FNS, CDP_FNS, polarisBoardCalls, polarisPositionCalls } from "./polaris-calls";
 
 type Res = { status: string; result?: unknown };
 const ok = <T>(r: Res | undefined): T | null => (r?.status === "success" && r.result != null ? (r.result as T) : null);
@@ -146,6 +104,8 @@ function priceLegs(
   curveRes: Res,
   ethRes: Res,
   xauRes: Res | undefined,
+  ethState: Res[],
+  xauState: Res[] | null,
 ): PolarisPriceLegs {
   const pethInDebt = ok<bigint>(pf[0]);
   const ethInDebt = ok<bigint>(pf[1]);
@@ -161,42 +121,13 @@ function priceLegs(
     ethUsd: n18(ethUsd),
     ethUsdRaw: raw(ethUsd),
     xauUsd: xauUsd != null ? n18(xauUsd) : null,
+    ethState: decodeMedianiserState(ethState),
+    xauState: market === "goldp" && xauState ? decodeMedianiserState(xauState) : null,
     pethUsd: n18(curve) * n18(ethUsd),
   };
 }
 
-const priceCalls = (market: PolarisMarket) => {
-  const cfg = POLARIS_MARKET_CONFIG[market];
-  return [
-    { address: getAddress(cfg.priceFeed), abi: PRICE_FEED_ABI, functionName: "previewPrice" },
-    { address: getAddress(cfg.priceFeed), abi: PRICE_FEED_ABI, functionName: "previewReservePriceInDebt" },
-    { address: getAddress(POLARIS_CORE.bondingCurve), abi: BONDING_CURVE_ABI, functionName: "currentPrice" },
-    { address: getAddress(POLARIS_CORE.ethUsdMedianiser), abi: MEDIANISER_ABI, functionName: "previewExternalPrice" },
-    { address: getAddress(POLARIS_CORE.xauUsdMedianiser), abi: MEDIANISER_ABI, functionName: "previewExternalPrice" },
-  ] as const;
-};
-
-/** The cdpManager getters read for one CDP, in call order. */
-const CDP_FNS = [
-  "getCDP",
-  "getCDPEntireDebt",
-  "getCDPEntireColl",
-  "getCDPAccruedInterest",
-  "getCDPAccruedStables",
-  "getCDPBcTokenGain",
-  "getCDPMintRedeemCollChange",
-  "getCDPMintRedeemDebtChange",
-  "getICR",
-] as const;
-const MARKET_FNS = [
-  "getInterestRate",
-  "primaryRate",
-  "secondaryRate",
-  "isDefensiveMode",
-  "getReserveToDebtRatio",
-  "MCR",
-  "DEFENSIVE_MODE_MCR",
-] as const;
+const slice4 = (res: Res[], at: number): Res[] => res.slice(at, at + MEDIANISER_STATE_CALLS);
 
 interface CdpStruct {
   coll: bigint;
@@ -214,8 +145,6 @@ export async function loadPolarisPositionFromChain(
   market: PolarisMarket,
   cdpId: string,
 ): Promise<PolarisChainResponse> {
-  const cfg = POLARIS_MARKET_CONFIG[market];
-  const manager = getAddress(cfg.cdpManager);
   const id = BigInt(cdpId);
   try {
     const client = chainClient(POLARIS_CHAIN_ID);
@@ -225,15 +154,11 @@ export async function loadPolarisPositionFromChain(
     // page states are one block's figures and add up (the pending legs move
     // every block; two blocks' reads do not).
     const head = await client.getBlock();
+    const calls = polarisPositionCalls(market, id);
     const res = (await client.multicall({
       allowFailure: true,
       blockNumber: head.number,
-      contracts: [
-        ...CDP_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName, args: [id] })),
-        ...MARKET_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName })),
-        { address: getAddress(cfg.cdpNft), abi: CDP_NFT_ABI, functionName: "ownerOf", args: [id] },
-        ...priceCalls(market),
-      ] as const,
+      contracts: calls.contracts,
     })) as Res[];
 
     const cdp = ok<CdpStruct>(res[0]);
@@ -256,8 +181,17 @@ export async function loadPolarisPositionFromChain(
     const mcr = ok<bigint>(res[m + 5]);
     const defensiveMcr = ok<bigint>(res[m + 6]);
     const owner = ok<string>(res[m + 7]);
-    const p = m + 8;
-    const price = priceLegs(market, [res[p], res[p + 1]], res[p + 2], res[p + 3], res[p + 4]);
+    const p = calls.price;
+    const at = calls.state;
+    const price = priceLegs(
+      market,
+      [res[p], res[p + 1]],
+      res[p + 2],
+      res[p + 3],
+      res[p + 4],
+      slice4(res, at.eth),
+      at.xau != null ? slice4(res, at.xau) : null,
+    );
 
     return {
       market,
@@ -332,8 +266,6 @@ export interface PolarisMarketsChainResponse {
   chainStale: boolean;
 }
 
-const BOARD_FNS = [...MARKET_FNS, "getTotalColl", "getTotalDebt"] as const;
-
 // ── The board memo ───────────────────────────────────────────────────────────
 // The board read takes no argument — it is the same read for every caller —
 // and five callers make it: the markets page, /api/chain/polaris/markets, the
@@ -378,24 +310,13 @@ export function loadPolarisMarketsFromChain(now: number = Date.now()): Promise<P
 async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
   try {
     const client = chainClient(POLARIS_CHAIN_ID);
-    const contracts = POLARIS_MARKETS.flatMap((market) => {
-      const cfg = POLARIS_MARKET_CONFIG[market];
-      const manager = getAddress(cfg.cdpManager);
-      const pool = getAddress(cfg.stabilityPool);
-      return [
-        ...BOARD_FNS.map((functionName) => ({ address: manager, abi: CDP_MANAGER_ABI, functionName })),
-        { address: pool, abi: STABILITY_POOL_ABI, functionName: "getTotalStableTokenDeposits" },
-        { address: pool, abi: STABILITY_POOL_ABI, functionName: "P" },
-        ...priceCalls(market),
-      ] as const;
-    });
-    const per = BOARD_FNS.length + 2 + 5;
+    const { contracts, layout } = polarisBoardCalls();
     const [blockNumber, res] = await Promise.all([
       client.getBlockNumber().then(Number),
       client.multicall({ allowFailure: true, contracts }) as Promise<Res[]>,
     ]);
     const markets = POLARIS_MARKETS.map((market, i) => {
-      const at = (j: number) => res[i * per + j];
+      const at = (j: number) => res[layout.starts[i] + j];
       const b = BOARD_FNS.length;
       const totalColl = ok<bigint>(at(b - 2));
       const totalDebt = ok<bigint>(at(b - 1));
@@ -418,7 +339,15 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
         spDeposits: n18(spDeposits),
         spDepositsRaw: raw(spDeposits),
         spP: raw(spP),
-        price: priceLegs(market, [at(p), at(p + 1)], at(p + 2), at(p + 3), at(p + 4)),
+        price: priceLegs(
+          market,
+          [at(p), at(p + 1)],
+          at(p + 2),
+          at(p + 3),
+          at(p + 4),
+          slice4(res, layout.eth),
+          slice4(res, layout.xau),
+        ),
       };
     });
     return { blockNumber, markets, chainStale: false };

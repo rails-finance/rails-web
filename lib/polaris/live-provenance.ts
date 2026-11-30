@@ -19,7 +19,14 @@ import type { Provenance, ProvVerify } from "@/components/shared/provenance";
 import { POLARIS_CORE, POLARIS_MARKET_CONFIG, type PolarisMarket } from "./asset-catalog";
 import { formatExact } from "@/lib/utils/format";
 import { priceText } from "@/lib/shared/shown-usd";
-import { polarisFeedPriceNote } from "./price-notes";
+import {
+  POLARIS_ETH_FALLBACK,
+  POLARIS_NO_LIVE,
+  POLARIS_XAU_FALLBACK,
+  medianiserStateSentence,
+  polarisFeedPriceNote,
+} from "./price-notes";
+import type { MedianiserState } from "./medianiser-state";
 import type { PolarisAgainstHolding } from "./against-holding";
 
 const LANE_VIA = "GET /api/chain/polaris/position";
@@ -374,6 +381,9 @@ export function livePethInDebtProv(
   board = false,
   /** The read's block, named on the receipt (ui-jobs 743). */
   block?: number | null,
+  /** The medianisers' oracles flagged live (ui-jobs 921). */
+  xauState?: MedianiserState | null,
+  ethState?: MedianiserState | null,
 ): Provenance {
   const stable = stableOf(market);
   return {
@@ -389,14 +399,25 @@ export function livePethInDebtProv(
     formula: market === "usdp" ? "currentPrice × ETH/USD" : "currentPrice × ETH/USD ÷ XAU/USD",
     inputs: [
       { label: "curve", kind: "chain", pclass: "oracle", note: "bondingCurve.currentPrice() — pETH in ETH" },
-      { label: "ETH/USD", kind: "chain", pclass: "oracle", note: "the ETH/USD medianiser's previewExternalPrice()" },
+      {
+        label: "ETH/USD",
+        kind: "chain",
+        pclass: "oracle",
+        note:
+          ethState === "fallback"
+            ? `${POLARIS_ETH_FALLBACK}; ${POLARIS_NO_LIVE}`
+            : "the ETH/USD medianiser's previewExternalPrice()",
+      },
       ...(market === "goldp"
         ? [
             {
               label: "XAU/USD",
               kind: "chain" as const,
               pclass: "oracle" as const,
-              note: "the XAU/USD medianiser's previewExternalPrice()",
+              note:
+                xauState === "fallback"
+                  ? `${POLARIS_XAU_FALLBACK}; ${POLARIS_NO_LIVE}`
+                  : "the XAU/USD medianiser's previewExternalPrice()",
             },
           ]
         : []),
@@ -429,21 +450,32 @@ export function curvePriceAtBlockProv(block: number): Provenance {
   };
 }
 
-/** A medianiser's previewExternalPrice() — ETH/USD or XAU/USD. */
-export function liveMedianiserProv(which: "eth" | "xau", board = false, block?: number | null): Provenance {
+/** A medianiser's previewExternalPrice() — ETH/USD or XAU/USD. `state` is
+ *  the head read's count of its oracles flagged live
+ *  (lib/polaris/medianiser-state.ts, ui-jobs 921): the summary states that
+ *  count, says which price it answers only when none is flagged live, and
+ *  makes no claim when the count is unknown. */
+export function liveMedianiserProv(
+  which: "eth" | "xau",
+  board = false,
+  block?: number | null,
+  state?: MedianiserState | null,
+): Provenance {
+  const slots = state === "fallback" ? " · oracles(0..2).isLive: false, false, false" : "";
+  const how = medianiserStateSentence(state) ? ` ${medianiserStateSentence(state)}` : "";
   return {
     kind: "chain",
     pclass: "oracle",
     verify: recompute("medianiser.previewExternalPrice()"),
     summary:
       which === "eth"
-        ? `ETH in USD — the ETH/USD medianiser's own previewExternalPrice() ${readAt(block)} (the view twin of getExternalPrice()), the median over its configured Sepolia oracles (Chainlink's Sepolia ETH/USD feed among them). A testnet price: a test figure, not the market.`
-        : `Gold in USD — the XAU/USD medianiser's own previewExternalPrice() ${readAt(block)}, the median over its configured Sepolia oracles. A testnet price: a test figure, not the market.`,
+        ? `ETH in USD — the ETH/USD medianiser's previewExternalPrice() ${readAt(block)} (the view twin of getExternalPrice()).${how} A testnet price: a test figure, not the market.`
+        : `Gold in USD — the XAU/USD medianiser's previewExternalPrice() ${readAt(block)}.${how} A testnet price: a test figure, not the market.`,
     contract:
       which === "eth"
         ? { name: "Polaris ETH/USD Medianiser", address: POLARIS_CORE.ethUsdMedianiser }
         : { name: "Polaris XAU/USD Medianiser", address: POLARIS_CORE.xauUsdMedianiser },
-    via: `${board ? BOARD_VIA : LANE_VIA} · previewExternalPrice() @ ${readVia(block)} (÷ 1e18)`,
+    via: `${board ? BOARD_VIA : LANE_VIA} · previewExternalPrice() @ ${readVia(block)} (÷ 1e18)${slots}`,
   };
 }
 

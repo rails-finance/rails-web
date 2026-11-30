@@ -100,6 +100,7 @@ function MarketCard({
         amountNote: "the market's total collateral, PSM shares included",
         curve: chain.price.curve,
         ethUsd: chain.price.ethUsd,
+        ethState: chain.price.ethState,
         block,
         via: "GET /api/chain/polaris/markets · the market board's prices",
       })
@@ -202,7 +203,10 @@ function MarketCard({
 
           <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             <Stat label={`pETH in ${stable}`}>
-              <Prov info={livePethInDebtProv(market, true, block)} value={formatExact(chain.price.pethInDebt)}>
+              <Prov
+                info={livePethInDebtProv(market, true, block, chain.price.xauState, chain.price.ethState)}
+                value={formatExact(chain.price.pethInDebt)}
+              >
                 <AmountText value={chain.price.pethInDebt} /> {unit}
               </Prov>
             </Stat>
@@ -212,13 +216,19 @@ function MarketCard({
               </Prov>
             </Stat>
             <Stat label={market === "usdp" ? "ETH/USD" : "ETH/USD · XAU/USD"}>
-              <Prov info={liveMedianiserProv("eth", true, block)} value={formatExact(chain.price.ethUsd)}>
+              <Prov
+                info={liveMedianiserProv("eth", true, block, chain.price.ethState)}
+                value={formatExact(chain.price.ethUsd)}
+              >
                 {formatUsdValue(chain.price.ethUsd)}
               </Prov>
               {chain.price.xauUsd != null && (
                 <>
                   <span className="mx-1 text-rb-400">·</span>
-                  <Prov info={liveMedianiserProv("xau", true, block)} value={formatExact(chain.price.xauUsd)}>
+                  <Prov
+                    info={liveMedianiserProv("xau", true, block, chain.price.xauState)}
+                    value={formatExact(chain.price.xauUsd)}
+                  >
                     {formatUsdValue(chain.price.xauUsd)}
                   </Prov>
                 </>
@@ -339,6 +349,8 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
   const registry = useReceiptRegistry();
   // Focus (ui-jobs 557): the markets whose stablecoin or collateral is in focus.
   const scoped = useScopedRows([...POLARIS_MARKETS], polarisMarketKeys, () => POLARIS_CHAIN_ID);
+  // The gold price is the XAU/USD medianiser's fallback (ui-jobs 921).
+  const xauFallback = chain.markets.find((m) => m.market === "goldp")?.price.xauState === "fallback";
   if (chain.chainStale && book.bookStale) {
     return (
       <div className="py-12 text-center text-rb-500">
@@ -370,10 +382,18 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
           Both markets mint against the same collateral, pETH, which ETH buys from the protocol&rsquo;s bonding curve at
           a price that rises as ETH enters it. They differ in the unit they price it in: USDp values it through the
           ETH/USD medianiser, GOLDp through ETH/USD and XAU/USD, so a GOLDp debt is a claim on ounces of gold. A
-          medianiser takes the median of the oracles it reads. The rate is a primary rate, which moves with the
-          PSM&rsquo;s mints and redemptions, plus a secondary rate that rises with the market&rsquo;s debt-to-reserve
-          ratio. A market whose reserve-to-debt ratio falls below 1.10 enters defensive mode and its minimum rises to
-          150%. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
+          medianiser asks its oracles that are flagged live; with none flagged live it answers its last accepted price.
+          {xauFallback && (
+            <span data-polaris-xau-fallback="">
+              {" "}
+              None of the XAU/USD medianiser&rsquo;s oracles is flagged live now, so the gold price is that
+              medianiser&rsquo;s last accepted price.
+            </span>
+          )}{" "}
+          The rate is a primary rate, which moves with the PSM&rsquo;s mints and redemptions, plus a secondary rate that
+          rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 1.10
+          enters defensive mode and its minimum rises to 150%. The Earn Pool is what absorbs a liquidation&rsquo;s debt;
+          each deposit in it is listed under{" "}
           <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
             Earn Pool
           </Link>

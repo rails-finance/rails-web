@@ -36,6 +36,7 @@
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import { flowsReconcile } from "@/lib/shared/chain-truth-economics";
+import type { MedianiserState } from "@/lib/polaris/medianiser-state";
 import { polarisEquityAtFeed, polarisPendingAtFeed } from "@/lib/polaris/economics";
 import { formatCompact } from "@/lib/shared/format-compact";
 
@@ -65,6 +66,8 @@ export interface PolarisSinceTouchChain {
     curve?: number | null;
     ethUsd?: number | null;
     xauUsd?: number | null;
+    xauState?: MedianiserState | null;
+    ethState?: MedianiserState | null;
   } | null;
 }
 
@@ -80,6 +83,9 @@ export interface PolarisFeedEnd {
   curve?: number;
   ethUsd?: number;
   xauUsd?: number;
+  /** The head end only: each medianiser's oracles flagged live (ui-jobs 921). */
+  xauState?: MedianiserState | null;
+  ethState?: MedianiserState | null;
 }
 
 export interface PolarisSinceLastTouch {
@@ -211,6 +217,8 @@ export function polarisSinceLastTouch(
       curve: chain.price.curve ?? undefined,
       ethUsd: chain.price.ethUsd ?? undefined,
       xauUsd: chain.price.xauUsd ?? undefined,
+      xauState: chain.price.xauState ?? null,
+      ethState: chain.price.ethState ?? null,
     },
     collAtTouch,
     debtAtTouch,

@@ -40,7 +40,7 @@ import { polarisHolderStrip } from "@/lib/polaris/holder-strip";
 import { namesHolder, parsePolarisSearch } from "@/lib/polaris/search";
 import { polarisCountLine, statusChoice } from "@/lib/polaris/listing-visibility";
 import type { PolarisUsdValuation } from "@/lib/sources/api/polaris-positions";
-import { polarisUsdSourceNote } from "@/lib/polaris/usd-source-note";
+import { polarisUsdSourceNote, type PolarisXauAtHead } from "@/lib/polaris/usd-source-note";
 import {
   polarisListDimensions,
   polarisSortOptions,
@@ -61,6 +61,13 @@ import type { PolarisDepositRow, PolarisLoanRow } from "@/lib/sources/api/polari
 import { readListQuery } from "@/lib/shared/list-filter";
 import { useUrlSearchParams } from "@/lib/shared/use-url-search-params";
 import { usePolarisMarkets } from "@/hooks/usePolarisMarkets";
+
+/** The Size panel's source line's inputs: the valuation and the board's gold
+ *  price. */
+interface PolarisSizeSource {
+  usd: PolarisUsdValuation | null;
+  xau: PolarisXauAtHead;
+}
 
 export interface PolarisListingProps {
   initialItems?: PolarisPositionSummary[];
@@ -112,6 +119,16 @@ export function PolarisListing({
     };
   }, []);
 
+  // The board's gold price and whether it is the XAU/USD medianiser's
+  // fallback, for the same line (ui-jobs 921).
+  const goldBoard = markets?.markets.find((m) => m.market === "goldp")?.price;
+  const xauUsd = goldBoard?.xauUsd ?? null;
+  const xauFallback = goldBoard?.xauState === "fallback";
+  const sizeSource = useMemo<PolarisSizeSource>(
+    () => ({ usd, xau: { usd: xauUsd, fallback: xauFallback } }),
+    [usd, xauUsd, xauFallback],
+  );
+
   // Market facet options carry the stable's token glyph (matches the card's own
   // chip); the SSR half decodes with the bare options and derives the same key.
   const marketOptions = useMemo<FilterOptionDef[]>(
@@ -161,7 +178,7 @@ export function PolarisListing({
   );
 
   return (
-    <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>
+    <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>
       title="Polaris positions"
       noun="Positions"
       countLine={polarisCountLine}
@@ -172,11 +189,11 @@ export function PolarisListing({
       renderCard={(p) => polarisCdpCard(p, markets, !marketsSettled)}
       hrefFor={polarisCdpHref}
       keyFor={polarisCdpKey}
-      strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisUsdValuation | null>({
+      strategy={serverStrategy<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>({
         // The valuation is external state, so the Size panel's source line
         // re-renders when the read lands.
-        dimensions: (_f, u) => polarisListDimensions(marketOptions, polarisUsdSourceNote(u)),
-        useExternalState: () => usd,
+        dimensions: (_f, u) => polarisListDimensions(marketOptions, polarisUsdSourceNote(u.usd, u.xau)),
+        useExternalState: () => sizeSource,
         itemsPerPage: POLARIS_ITEMS_PER_PAGE,
         fetchPage: (filters, page) =>
           fetchPolarisListingPage(filters, page).then((r) => {
