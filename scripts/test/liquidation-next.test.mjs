@@ -424,6 +424,79 @@ test("908 liquity-v1: in the Recovery Mode band one sentence replaces the runway
   assert.doesNotMatch(over, /lets anyone liquidate|Anyone can liquidate/);
 });
 
+// ui-jobs 916: in Recovery Mode with this Trove's ratio from the total up to
+// 150%, the runway to 110% stays (a price move scales both ratios) and one
+// bullet names the route no price move takes.
+const TCR_ROUTE =
+  /This Trove can be liquidated if other Troves' activity lifts the total collateral ratio above its (\d+\.\d)% and the Stability Pool covers its debt\./;
+const RUNWAY = /ETH can fall about \d+% before the Trove can be liquidated/;
+
+test("916 liquity-v1: Normal Mode keeps the runway and adds no total-ratio route", () => {
+  const el = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.6, recovery: false, tcr: 1.8 }) });
+  const s = text(el);
+  assert.match(s, RUNWAY);
+  assert.doesNotMatch(s, TCR_ROUTE);
+  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 2 });
+});
+
+test("916 liquity-v1: Recovery Mode with the ratio from the total to 150% adds the route beside the runway", () => {
+  const el = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.4, recovery: true, tcr: 1.3 }) });
+  const s = text(el);
+  assert.match(s, RUNWAY);
+  assert.equal(s.match(TCR_ROUTE)?.[1], "140.0");
+  assert.match(s, /total collateral ratio is 130\.0%, below 150%/);
+  // Ratio, Recovery Mode and the route; under 150% there is no room to borrow.
+  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 3 });
+  // At exactly the total ratio the route still applies (liquidation needs ICR < TCR).
+  assert.match(
+    text(h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.3, recovery: true, tcr: 1.3 }) })),
+    TCR_ROUTE,
+  );
+  // With the queue on, the group holds ratio, queue, Recovery Mode and the route.
+  const queued = h(panes.LiquityV1PositionExplanation, {
+    chain: { ...trove({ icr: 1.4, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 },
+  });
+  const q = text(queued);
+  assert.match(q, RUNWAY);
+  assert.match(q, TCR_ROUTE);
+  assert.match(q, /would be redeemed before this Trove/);
+  assert.deepEqual(withinFour(queued), { Holdings: 3, Risk: 4 });
+});
+
+test("916 liquity-v1: at 150% or more in Recovery Mode there is no route, and the room to borrow stays", () => {
+  const chain = { ...trove({ icr: 1.6, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 };
+  const el = h(panes.LiquityV1PositionExplanation, { chain });
+  const s = text(el);
+  assert.match(s, RUNWAY);
+  assert.doesNotMatch(s, TCR_ROUTE);
+  assert.match(s, /more could be borrowed before the ratio falls to 150%/);
+  assert.deepEqual(withinFour(el), { Holdings: 3, Risk: 4 });
+  assert.doesNotMatch(
+    text(h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.5, recovery: true, tcr: 1.3 }) })),
+    TCR_ROUTE,
+  );
+});
+
+test("916 liquity-v1: the Recovery Mode band and the line under 110% carry no route", () => {
+  const bandChain = { ...trove({ icr: 1.2, recovery: true, tcr: 1.3 }), debtInFront: 5000, queueDebtTotal: 20_000 };
+  const band = h(panes.LiquityV1PositionExplanation, { chain: bandChain });
+  assert.match(text(band), /Recovery Mode lets anyone liquidate the Trove/);
+  assert.doesNotMatch(text(band), TCR_ROUTE);
+  assert.deepEqual(withinFour(band), { Holdings: 3, Risk: 4 });
+  const under = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.05, recovery: false }) });
+  assert.match(text(under), /Anyone can liquidate the Trove now/);
+  assert.doesNotMatch(text(under), TCR_ROUTE);
+  assert.deepEqual(withinFour(under), { Holdings: 3, Risk: 3 });
+  // With the total under 110% and this Trove from the total to 110%, the
+  // sentence past the line speaks and the route stays off.
+  const low = h(panes.LiquityV1PositionExplanation, { chain: trove({ icr: 1.08, recovery: true, tcr: 1.05 }) });
+  const l = text(low);
+  assert.match(l, /Anyone can liquidate the Trove now/);
+  assert.doesNotMatch(l, TCR_ROUTE);
+  const c = withinFour(low);
+  assert.ok(c.Risk <= 4);
+});
+
 // ── Dolomite ─────────────────────────────────────────────────────────────────
 
 const dolomite = (c) => ({
