@@ -31,9 +31,9 @@ export interface PolarisPriceLegs {
   ethUsdRaw: string;
   /** The XAU/USD medianiser's previewExternalPrice() — GOLDp only. */
   xauUsd: number | null;
-  /** How many of each medianiser's oracles are live, which says whether its
-   *  price is a median, the first live oracle's answer or its last accepted
-   *  price (lib/polaris/medianiser-state.ts, ui-jobs 921). Null when unknown:
+  /** How many of each medianiser's oracles are flagged live; with none, its
+   *  price is its last accepted price (lib/polaris/medianiser-state.ts,
+   *  ui-jobs 921). Null when unknown:
    *  a failed read, an admin price, or XAU/USD on USDp. */
   ethState?: MedianiserState | null;
   xauState?: MedianiserState | null;

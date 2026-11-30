@@ -386,8 +386,8 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
           {xauFallback && (
             <span data-polaris-xau-fallback="">
               {" "}
-              None of the XAU/USD medianiser&rsquo;s oracles is flagged live now, so the gold price is its last accepted
-              price.
+              None of the XAU/USD medianiser&rsquo;s oracles is flagged live now, so the gold price is that
+              medianiser&rsquo;s last accepted price.
             </span>
           )}{" "}
           The rate is a primary rate, which moves with the PSM&rsquo;s mints and redemptions, plus a secondary rate that

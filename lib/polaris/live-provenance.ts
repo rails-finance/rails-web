@@ -451,8 +451,9 @@ export function curvePriceAtBlockProv(block: number): Provenance {
 }
 
 /** A medianiser's previewExternalPrice() — ETH/USD or XAU/USD. `state` is
- *  the head read's count of its live oracles (lib/polaris/medianiser-state.ts,
- *  ui-jobs 921): the summary claims a median only with all three live, and
+ *  the head read's count of its oracles flagged live
+ *  (lib/polaris/medianiser-state.ts, ui-jobs 921): the summary states that
+ *  count, says which price it answers only when none is flagged live, and
  *  makes no claim when the count is unknown. */
 export function liveMedianiserProv(
   which: "eth" | "xau",

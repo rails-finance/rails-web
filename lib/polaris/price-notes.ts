@@ -16,8 +16,8 @@ export const POLARIS_XAU_FALLBACK = "the XAU/USD medianiser's last accepted pric
 export const POLARIS_ETH_FALLBACK = "the ETH/USD medianiser's last accepted price";
 export const POLARIS_NO_LIVE = "none of the medianiser's oracles is flagged live";
 
-/** The suffix a since-last-touch leg's note takes when the medianiser is at
- *  its last accepted price at the head block; empty otherwise. */
+/** The suffix a since-last-touch leg's note takes when the medianiser
+ *  answers its last accepted price at the head block; empty otherwise. */
 export function polarisHeadFallbackNote(which: "eth" | "xau", state: MedianiserState | null | undefined): string {
   if (state !== "fallback") return "";
   return `; at the head block it is ${which === "eth" ? POLARIS_ETH_FALLBACK : POLARIS_XAU_FALLBACK}; ${POLARIS_NO_LIVE}`;

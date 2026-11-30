@@ -62,7 +62,7 @@ const priceCalls = (market: PolarisMarket) => {
   ] as const;
 };
 
-/** How many of a medianiser's oracles are live (ui-jobs 921): askOracle()
+/** How many of a medianiser's oracles are flagged live (ui-jobs 921): askOracle()
  *  and the three slots' isLive, appended to the multicall that reads its
  *  price. lib/polaris/medianiser-state.ts decodes them. */
 const stateCalls = (medianiser: string) =>
