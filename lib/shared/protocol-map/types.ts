@@ -76,7 +76,15 @@ export interface MapLine {
   text?: string;
   /** The amounts' receipt. */
   receipt?: MapReceipt;
+  /** One place in the box's list (a CDP, a loan), by the key a row's
+   *  `items` names it with. A box with more than MAP_LIST_OPEN_MAX such lines
+   *  draws them closed under its `list` summary. */
+  item?: string;
 }
+
+/** A box's list of places shows whole up to this many lines; past it, the
+ *  list is closed under its summary until opened. */
+export const MAP_LIST_OPEN_MAX = 3;
 
 /** One end of an edge's span: a row's block time (unix seconds) and the id
  *  of the timeline event the row is. */
@@ -112,6 +120,9 @@ export interface MapFillRow {
    *  protocol's words can name per row where the edges' amounts are not
    *  summed (a partial read, or rows merged later). */
   assets?: Record<string, string[]>;
+  /** The box list places the row touched (`MapLine.item`): a selected row
+   *  opens a closed list holding one and marks its line. */
+  items?: string[];
 }
 
 /** Widens an edge's first and last to take in one row. Ties keep the end
@@ -140,8 +151,9 @@ export interface MapFillGroup {
 export interface MapFill {
   subject: { address: string; chain: string; asOf: { block: string | null; time: string | null } };
   /** Each box's lines, and the rows at it over the whole history where the
-   *  fill could not sum every row. */
-  nodes: Record<string, { lines: MapLine[]; rowCount?: number }>;
+   *  fill could not sum every row, and `list`, the one-line summary a closed
+   *  list of places stands under ("19 CDPs · 13 USDp, 6 GOLDp"). */
+  nodes: Record<string, { lines: MapLine[]; rowCount?: number; list?: string }>;
   edges: Record<string, MapEdgeFill>;
   /** The rows the fill summed, each naming its edges. */
   rows: MapFillRow[];

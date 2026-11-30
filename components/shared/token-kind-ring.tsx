@@ -5,17 +5,18 @@
 // same split. Polaris's fpETH, vpETH and svpETH wear pETH's mark inside a ring
 // (ui-jobs 871): fpETH, the floor part, a ring in the muted-text grey (rb-500);
 // vpETH, the part above the floor, a ring in purple, the hue of pETH's mark;
-// svpETH, staked vpETH, vpETH's ring with a purple disc top-right (a lock in it
-// from 28px), a corner the spine's badges leave free. Pendle's rings start at
-// 20px; Polaris's are drawn at every size, 1px wide below 20px, since the mark
-// alone would read as pETH.
+// svpETH, staked vpETH, vpETH's ring. From 20px each also wears its symbol's
+// prefix as a letter stamp top-right, "f", "v" or "sv", in its ring's hue, a
+// corner the spine's badges leave free; below 20px svpETH keeps a purple disc
+// there instead, and the caller sets the symbol beside the icon (the protocol
+// map's amounts). Pendle's rings start at 20px; Polaris's are drawn at every
+// size, 1px wide below 20px, since the mark alone would read as pETH.
 //
 // The ring sits inside the icon's box, the mark shrunk to fit with a gap of
 // page ground between them, so a ringed node keeps the footprint of a bare one
 // and the corner badges sit on top of it. Pendle's LP and SY take no ring; the
 // flank unit names them.
 
-import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 
 export type TokenKindRing = "pt" | "yt" | "fpeth" | "vpeth" | "svpeth";
@@ -75,26 +76,55 @@ export function KindRing({
       data-kind-ring={ring}
     >
       {children}
-      {ring === "svpeth" && <StakedMark size={size} offset={width} />}
+      {STAMP[ring] && size >= STAMP_FROM ? (
+        <LetterStamp ring={ring} size={size} offset={width} />
+      ) : (
+        ring === "svpeth" && <StakedMark size={size} offset={width} />
+      )}
     </span>
   );
 }
 
-/** The smallest icon whose staked disc draws the lock. */
-const LOCK_FROM = 28;
+/** The smallest icon that wears a Polaris split token's letter stamp. */
+const STAMP_FROM = 20;
 
-/** svpETH's staked mark: a disc in the ring's purple at the icon's top-right
- *  corner, with the corner badges' ring of page ground, and a white lock in it
- *  from an icon of 28px, where the disc is 10px and the lock 6px. Below 28px
- *  the lock shrinks toward 4px (at 20px) and crowds its disc, too small to
- *  read, so the disc is drawn alone; it still tells svpETH from vpETH.
+/** Each Polaris split token's stamp: its symbol's prefix on pETH. */
+const STAMP: Partial<Record<TokenKindRing, string>> = { fpeth: "f", vpeth: "v", svpeth: "sv" };
+
+/** A Polaris split token's letter stamp: its prefix in the ring's hue on page
+ *  ground, ringed in the same hue, at the icon's top-right corner. */
+function LetterStamp({ ring, size, offset }: { ring: TokenKindRing; size: number; offset: number }) {
+  const h = Math.max(13, Math.round(size * 0.55));
+  return (
+    <span
+      className={`absolute inline-flex items-center justify-center rounded-full border font-semibold leading-none ${RING_UNIT_CLASS[ring]} ${RING_CLASS[ring]}`}
+      style={{
+        top: -offset - 2,
+        right: -offset - 3,
+        height: h,
+        minWidth: h,
+        paddingInline: Math.max(1, Math.round(size * 0.06)),
+        fontSize: Math.max(10, Math.round(size * 0.42)),
+        background: "var(--spine-ground, var(--background))",
+      }}
+      data-kind-stamp={STAMP[ring]}
+      aria-hidden
+    >
+      {STAMP[ring]}
+    </span>
+  );
+}
+
+/** svpETH's staked mark below STAMP_FROM: a disc in the ring's purple at the
+ *  icon's top-right corner, with the corner badges' ring of page ground. It
+ *  tells svpETH from vpETH where the letter stamp would be too small to read.
  *  `offset` is the ring's width: the disc is placed against the icon's box,
  *  outside the border. */
 function StakedMark({ size, offset }: { size: number; offset: number }) {
   const d = Math.max(6, Math.round(size * 0.36));
   return (
     <span
-      className="absolute inline-flex items-center justify-center rounded-full bg-purple-600 text-white dark:bg-purple-400 dark:text-rb-900"
+      className="absolute inline-flex rounded-full bg-purple-600 dark:bg-purple-400"
       style={{
         top: -offset,
         right: -offset,
@@ -104,8 +134,6 @@ function StakedMark({ size, offset }: { size: number; offset: number }) {
       }}
       data-staked-mark=""
       aria-hidden
-    >
-      {size >= LOCK_FROM && <Lock size={Math.round(d * 0.64)} strokeWidth={3} aria-hidden />}
-    </span>
+    />
   );
 }

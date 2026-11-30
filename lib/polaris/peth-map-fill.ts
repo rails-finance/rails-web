@@ -100,7 +100,14 @@ import type {
 } from "../shared/protocol-map/types";
 import { MAP_HOLDER, spanWith } from "../shared/protocol-map/types";
 import { pethIsPrimaryLine, pethIsZapLeg } from "./peth-ledger";
-import { PM, PM_NODE_OF_PLACE, POLARIS_LOAN_ONE, POLARIS_MAP_LAYOUT, pmEdge } from "./peth-map-layout";
+import {
+  PM,
+  PM_NODE_OF_PLACE,
+  POLARIS_LOAN_NAME,
+  POLARIS_LOAN_ONE,
+  POLARIS_MAP_LAYOUT,
+  pmEdge,
+} from "./peth-map-layout";
 
 const ZERO = BigInt(0);
 const big = (raw: string | null | undefined): bigint => {
@@ -545,7 +552,34 @@ export function pethMapFillRow(row: PethLedgerRow, ctx: PethMapContext, shape?: 
 
 function fillRowOf(row: PethLedgerRow, flows: Flow[]): MapFillRow {
   const assets = assetsOf(flows);
-  return { id: row.tx_hash.toLowerCase(), edgeIds: Object.keys(assets), at: pethRowAt(row), assets };
+  const items = pethMapPlaces(row)
+    .map((g) => (g.place ? pethItemKey(g.place.kind, g.place.market, g.place.id) : null))
+    .filter((k): k is string => k != null);
+  return {
+    id: row.tx_hash.toLowerCase(),
+    edgeIds: Object.keys(assets),
+    at: pethRowAt(row),
+    assets,
+    ...(items.length > 0 ? { items } : {}),
+  };
+}
+
+/** A box list line's key (`MapLine.item`), and a row's place's: the place's
+ *  kind, market and id. Null for a place no box lists one by one. */
+export function pethItemKey(kind: string, market: string | undefined, id: string | undefined): string | null {
+  if (id == null || (kind !== "cdp" && kind !== "loan" && kind !== "sp_deposit")) return null;
+  return `${kind}:${kind === "loan" ? "" : (market ?? "")}:${id}`;
+}
+
+/** A box list's summary: the count in the box's word, then, where the list
+ *  spans markets, each market's count ("19 CDPs · 13 USDp, 6 GOLDp"). */
+function listSummary(n: number, one: string, many: string, markets: string[]): string {
+  const head = `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
+  const by = new Map<string, number>();
+  for (const m of markets) by.set(m, (by.get(m) ?? 0) + 1);
+  if (by.size < 2) return head;
+  const parts = [...by.entries()].sort((a, b) => b[1] - a[1]).map(([m, k]) => `${k.toLocaleString("en-US")} ${m}`);
+  return `${head} · ${parts.join(", ")}`;
 }
 
 /** The assets flows move along each edge, by edge id, in their order; an
@@ -880,13 +914,17 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
   };
 
   const nodes: MapFill["nodes"] = {};
-  const put = (id: string, lines: (MapLine | null)[]) => {
+  const put = (id: string, lines: (MapLine | null)[], list?: string) => {
     const c = boxCount(id);
     const ls = [...lines, c.line ?? null].filter(
       (l): l is MapLine => l != null && (l.amounts.length > 0 || l.text != null),
     );
     if (ls.length > 0 || c.rowCount != null)
-      nodes[id] = { lines: ls, ...(c.rowCount != null ? { rowCount: c.rowCount } : {}) };
+      nodes[id] = {
+        lines: ls,
+        ...(c.rowCount != null ? { rowCount: c.rowCount } : {}),
+        ...(list && ls.some((l) => l.item) ? { list } : {}),
+      };
   };
   const inLine = (node: string): MapLine | null => {
     const e = edges[pmEdge(MAP_HOLDER, node)];
@@ -928,68 +966,93 @@ export function buildPethMapFill(d: PolarisPethResponse, ctx: PethMapContext): M
 
   const cdps = r.cdp_collateral.items ?? [];
   const cdpBlock = latest(cdps.map((c) => c.as_of_block));
-  put(PM.cdp, [
-    inLine(PM.cdp),
-    cdps.length > 0 && r.cdp_collateral.raw != null
-      ? {
-          label: "now",
-          amounts: [amount(ctx.peth, big(r.cdp_collateral.raw))],
-          receipt: rc.cdpTotal(stored, cdpBlock),
-        }
-      : null,
-    ...cdps.map((c) => {
-      const text = `${ctx.marketSymbol[c.market] ?? c.market} CDP #${c.cdp_id}`;
-      return {
-        label: "note" as const,
-        text,
-        amounts: [amount(ctx.peth, big(c.coll_raw))],
-        receipt: rc.cdp(c.market, c.cdp_id, c.as_of_block, c.as_of_tx),
-      };
-    }),
-    cdps.length > 0 ? { label: "note", amounts: [], text: "At each CDP's last touch" } : null,
-  ]);
+  put(
+    PM.cdp,
+    [
+      inLine(PM.cdp),
+      cdps.length > 0 && r.cdp_collateral.raw != null
+        ? {
+            label: "now",
+            amounts: [amount(ctx.peth, big(r.cdp_collateral.raw))],
+            receipt: rc.cdpTotal(stored, cdpBlock),
+          }
+        : null,
+      ...cdps.map((c) => {
+        const text = `${ctx.marketSymbol[c.market] ?? c.market} CDP #${c.cdp_id}`;
+        return {
+          label: "note" as const,
+          text,
+          amounts: [amount(ctx.peth, big(c.coll_raw))],
+          receipt: rc.cdp(c.market, c.cdp_id, c.as_of_block, c.as_of_tx),
+          item: pethItemKey("cdp", c.market, c.cdp_id) ?? undefined,
+        };
+      }),
+      cdps.length > 0 ? { label: "note", amounts: [], text: "At each CDP's last touch" } : null,
+    ],
+    listSummary(
+      cdps.length,
+      "CDP",
+      "CDPs",
+      cdps.map((c) => ctx.marketSymbol[c.market] ?? c.market),
+    ),
+  );
 
   const sps = r.sp_peth.items ?? [];
-  put(PM.sp, [
-    inLine(PM.sp),
-    sps.length > 0 && r.sp_peth.raw != null
-      ? {
-          label: "now",
-          amounts: [amount(ctx.peth, big(r.sp_peth.raw))],
-          receipt: rc.spTotal(stored, latest(sps.map((x) => x.as_of_block))),
-        }
-      : null,
-    ...sps.map((s) => {
-      const text = `${ctx.marketSymbol[s.market] ?? s.market} deposit #${s.token_id}`;
-      return {
-        label: "note" as const,
-        text,
-        amounts: [amount(ctx.peth, big(s.peth_raw))],
-        receipt: rc.sp(s.market, s.token_id, s.as_of_block, s.as_of_tx),
-      };
-    }),
-  ]);
+  put(
+    PM.sp,
+    [
+      inLine(PM.sp),
+      sps.length > 0 && r.sp_peth.raw != null
+        ? {
+            label: "now",
+            amounts: [amount(ctx.peth, big(r.sp_peth.raw))],
+            receipt: rc.spTotal(stored, latest(sps.map((x) => x.as_of_block))),
+          }
+        : null,
+      ...sps.map((s) => {
+        const text = `${ctx.marketSymbol[s.market] ?? s.market} deposit #${s.token_id}`;
+        return {
+          label: "note" as const,
+          text,
+          amounts: [amount(ctx.peth, big(s.peth_raw))],
+          receipt: rc.sp(s.market, s.token_id, s.as_of_block, s.as_of_tx),
+          item: pethItemKey("sp_deposit", s.market, s.token_id) ?? undefined,
+        };
+      }),
+    ],
+    listSummary(
+      sps.length,
+      "deposit",
+      "deposits",
+      sps.map((s) => ctx.marketSymbol[s.market] ?? s.market),
+    ),
+  );
 
   const loans = r.loans_fpeth.items ?? [];
-  put(PM.loan, [
-    inLine(PM.loan),
-    loans.length > 0 && r.loans_fpeth.raw != null
-      ? {
-          label: "now",
-          amounts: [amount(ctx.fpeth, big(r.loans_fpeth.raw))],
-          receipt: rc.loanTotal(stored, null),
-        }
-      : null,
-    ...loans.map((l) => {
-      const text = `${POLARIS_LOAN_ONE} #${l.loan_id}`;
-      return {
-        label: "note" as const,
-        text,
-        amounts: [amount(ctx.fpeth, big(l.fpeth_raw))],
-        receipt: rc.loan(l.loan_id),
-      };
-    }),
-  ]);
+  put(
+    PM.loan,
+    [
+      inLine(PM.loan),
+      loans.length > 0 && r.loans_fpeth.raw != null
+        ? {
+            label: "now",
+            amounts: [amount(ctx.fpeth, big(r.loans_fpeth.raw))],
+            receipt: rc.loanTotal(stored, null),
+          }
+        : null,
+      ...loans.map((l) => {
+        const text = `${POLARIS_LOAN_ONE} #${l.loan_id}`;
+        return {
+          label: "note" as const,
+          text,
+          amounts: [amount(ctx.fpeth, big(l.fpeth_raw))],
+          receipt: rc.loan(l.loan_id),
+          item: pethItemKey("loan", undefined, l.loan_id) ?? undefined,
+        };
+      }),
+    ],
+    listSummary(loans.length, POLARIS_LOAN_ONE, POLARIS_LOAN_NAME, []),
+  );
 
   const lps = r.lp.filter((x) => big(x.lp_balance_raw) > ZERO);
   const share = lps.reduce((s, x) => s + big(x.peth_share_raw), ZERO);
