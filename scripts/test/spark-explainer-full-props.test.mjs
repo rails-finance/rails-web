@@ -222,7 +222,7 @@ test("920 spark (live 0x79af…17aa, full page props): the opened slot draws the
     assert.match(html, new RegExp(`data-explain-group="${g}"`), `the ${g} group`);
   }
   // externalActivity draws the operator bullet; activity draws the counts line
-  // only on a record of 50 transactions or more, so not on these six.
+  // only on a record of 50 transactions or more.
   assert.match(s, /Of the 6 events on this account's timeline, 5 were executed by an address other than the owner's\./);
   assert.doesNotMatch(s, /Most of its \d+ transactions/);
   // The listing row's count raised to 80 (derived): the counts line draws,
