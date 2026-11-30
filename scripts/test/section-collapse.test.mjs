@@ -2,7 +2,7 @@
 // opens when the ask count rises, and a section that mounts again with a
 // count it has already answered stays closed (the pETH page's map, whose
 // fill can go and come back). In a browser (dom-harness.mjs); skipped
-// without a launchable Chromium.
+// without a launchable Chromium, a failure with REQUIRE_BROWSER=1.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";

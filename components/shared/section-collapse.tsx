@@ -7,7 +7,7 @@
 // same key (lib/shared/flows-collapse-store.ts), restored before paint by the
 // section's inline script, and `app/globals.css` hides its `data-flows-body`.
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import {
@@ -18,13 +18,19 @@ import {
   setFlowsCollapsed,
 } from "@/lib/shared/flows-collapse-store";
 
+/** A layout effect in the browser, an effect on the server (where neither runs
+ *  and useLayoutEffect would warn). */
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
+
 /** A section's collapse state under `key` (null: the section does not
  *  collapse). No collapsed attribute is written until the store has been read:
- *  the pre-paint script owns it for the first frames. */
+ *  the pre-paint script owns it for the first frames. The store is read in a
+ *  layout effect, so a section mounted on the client, where no pre-paint script
+ *  runs, draws its stored state at its first paint (ui-jobs 925). */
 export function useSectionCollapse(key: string | null) {
   const [collapsed, setCollapsed] = useState(false);
   const [settled, setSettled] = useState(false);
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     if (!key) return;
     setCollapsed(isFlowsCollapsed(key));
     setSettled(true);
