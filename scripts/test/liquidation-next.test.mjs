@@ -428,7 +428,7 @@ test("908 liquity-v1: in the Recovery Mode band one sentence replaces the runway
 // 150%, the runway to 110% stays (a price move scales both ratios) and one
 // bullet names the route no price move takes.
 const TCR_ROUTE =
-  /If other Troves' activity lifts the total collateral ratio above this Trove's (\d+\.\d)%, it can be liquidated, provided the Stability Pool covers its debt\./;
+  /This Trove can be liquidated if other Troves' activity lifts the total collateral ratio above its (\d+\.\d)% and the Stability Pool covers its debt\./;
 const RUNWAY = /ETH can fall about \d+% before the Trove can be liquidated/;
 
 test("916 liquity-v1: Normal Mode keeps the runway and adds no total-ratio route", () => {
