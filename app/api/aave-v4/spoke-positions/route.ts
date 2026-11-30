@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
     const params = new URLSearchParams(request.nextUrl.searchParams);
 
     // The listing resolves an ENS name to its address before it asks
-    // (lib/aave-v4/list-fetch.ts, ui-jobs 906). A name is not forwarded.
+    // (lib/aave-v4/list-fetch.ts, ui-jobs 906).
     params.delete("ownerEns");
 
     // A transaction or USD bound is forwarded only as a whole number.

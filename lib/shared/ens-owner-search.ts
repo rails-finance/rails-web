@@ -43,6 +43,9 @@ export function ensLookupFailedName(err: unknown): string | null {
  *  A failed lookup is never kept. The server asks once per render. */
 const ENS_QUERY_MEMO = 50;
 const answered = new Map<string, string | null>();
+/** Browser lookups still on the wire, so a second reader of the same name waits
+ *  for the answer instead of asking again. */
+const inflight = new Map<string, ReturnType<typeof lookUpEnsSearch>>();
 
 function remember(name: string, address: string | null) {
   answered.delete(name);
@@ -65,7 +68,15 @@ export async function resolveEnsQuery<F extends { q: string }>(
   const browser = typeof window !== "undefined";
   let address: string | null | undefined = browser ? answered.get(name) : undefined;
   if (address === undefined) {
-    const a = await lookUpEnsSearch(name, baseUrl, signal, headers);
+    // A browser lookup already on the wire answers this reader too.
+    const joined = browser ? inflight.get(name) : undefined;
+    const asking = joined ?? lookUpEnsSearch(name, baseUrl, signal, headers);
+    if (browser && !joined) {
+      inflight.set(name, asking);
+      const clear = () => inflight.get(name) === asking && inflight.delete(name);
+      asking.then(clear, clear);
+    }
+    const a = await asking;
     if (a.failed) throw new EnsLookupFailed(name);
     address = a.address ? a.address.toLowerCase() : null;
     if (browser) remember(name, address);
@@ -74,6 +85,21 @@ export async function resolveEnsQuery<F extends { q: string }>(
   // line for a name this resolve answered.
   if (address) markResolvedByListing(name);
   return address ? { ...filters, q: address } : null;
+}
+
+/** The address an ENS name resolves to, read in the browser from the answer the
+ *  listing's fetch asked for (`resolveEnsQuery`): the memo, or that lookup
+ *  once it lands, and it joins a lookup on the wire, so either reader may go first. Null for no
+ *  address or a lookup that did not answer. */
+export async function resolvedEnsAddress(name: string): Promise<string | null> {
+  const key = name.toLowerCase();
+  if (!ensNameOf(key)) return null;
+  if (answered.has(key)) return answered.get(key) ?? null;
+  try {
+    return (await resolveEnsQuery({ q: key }))?.q ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** A server render's hop for a listing fetch: this deployment's origin, the

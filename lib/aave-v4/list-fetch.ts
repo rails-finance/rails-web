@@ -2,8 +2,7 @@
 // SSR first paint so both ask the same question (ui-jobs 906). An ENS name in the
 // search resolves forward here and goes out as the `wallet` param; a name with
 // no address lists nothing, and a lookup that did not answer rejects
-// (EnsLookupFailed), so the listing says so and no stored reverse name stands in
-// for it (lib/shared/ens-owner-search.ts `ownerSearchFetch`). Any other query
+// (EnsLookupFailed), so the listing says so (lib/shared/ens-owner-search.ts `ownerSearchFetch`). Any other query
 // maps onto the fetch params as before. A bare ".eth" names no holder and
 // answers an empty page without asking the index (`namesNoHolder`).
 
