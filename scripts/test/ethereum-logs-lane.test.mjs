@@ -132,6 +132,7 @@ function mockChain(t) {
       const reply = (result) => ({ jsonrpc: "2.0", id: body.id, result });
       if (body.method === "eth_getTransactionReceipt") return reply(receiptFor(body.params[0]));
       if (body.method === "eth_getLogs") return reply([]);
+      if (body.method === "eth_chainId") return reply("0x1");
       if (body.method === "eth_call")
         return reply(
           encodeAbiParameters([{ type: "address" }, { type: "uint256" }], [URN, BigInt(15) * BigInt(10) ** BigInt(26)]),
@@ -207,9 +208,10 @@ test("Sepolia: an Alchemy eth-mainnet ALCHEMY_URL derives the eth-sepolia host",
   const seen = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     seen.push(String(url));
-    const { id } = JSON.parse(init.body);
-    return new Response(JSON.stringify({ jsonrpc: "2.0", id, result: "0x1" }), { status: 200 });
+    const { id, method } = JSON.parse(init.body);
+    const result = method === "eth_chainId" ? "0xaa36a7" : "0x1";
+    return new Response(JSON.stringify({ jsonrpc: "2.0", id, result }), { status: 200 });
   });
   await chainClient(11155111).getBlockNumber();
-  assert.deepEqual(seen, ["https://eth-sepolia.g.alchemy.com/v2/test-key"]);
+  assert.deepEqual([...new Set(seen)], ["https://eth-sepolia.g.alchemy.com/v2/test-key"]);
 });

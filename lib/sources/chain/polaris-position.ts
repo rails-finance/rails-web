@@ -307,6 +307,8 @@ export function loadPolarisMarketsFromChain(now: number = Date.now()): Promise<P
   return slot.promise;
 }
 
+const staleBoard = (): PolarisMarketsChainResponse => ({ blockNumber: 0, markets: [], chainStale: true });
+
 async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
   try {
     const client = chainClient(POLARIS_CHAIN_ID);
@@ -315,6 +317,11 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
       client.getBlockNumber().then(Number),
       client.multicall({ allowFailure: true, contracts }) as Promise<Res[]>,
     ]);
+    // A market whose totals did not answer was not read: its manager has no
+    // code at that address, or the call failed. The board is stale, never zeros.
+    const totalsAt = (i: number) => layout.starts[i] + BOARD_FNS.length - 2;
+    if (POLARIS_MARKETS.some((_, i) => ok(res[totalsAt(i)]) == null || ok(res[totalsAt(i) + 1]) == null))
+      return staleBoard();
     const markets = POLARIS_MARKETS.map((market, i) => {
       const at = (j: number) => res[layout.starts[i] + j];
       const b = BOARD_FNS.length;
@@ -352,6 +359,6 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
     });
     return { blockNumber, markets, chainStale: false };
   } catch {
-    return { blockNumber: 0, markets: [], chainStale: true };
+    return staleBoard();
   }
 }

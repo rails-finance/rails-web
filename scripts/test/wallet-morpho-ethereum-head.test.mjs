@@ -57,7 +57,7 @@ globalThis.fetch = async (input, init = {}) => {
   const url = new URL(typeof input === "string" ? input : input.url);
   if (url.host === "rpc.test") {
     const q = JSON.parse(init.body);
-    const one = (x) => ({ jsonrpc: "2.0", id: x.id, result: "0x16c8a40" });
+    const one = (x) => ({ jsonrpc: "2.0", id: x.id, result: x.method === "eth_chainId" ? "0x1" : "0x16c8a40" });
     return new Response(JSON.stringify(Array.isArray(q) ? q.map(one) : one(q)), { status: 200 });
   }
   if (url.pathname === "/api/reference/erc20") {
