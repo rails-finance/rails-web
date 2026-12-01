@@ -8,8 +8,11 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { register } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 const hooks = `
 import { existsSync } from "node:fs";
@@ -23,6 +26,7 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const L = await import("../../lib/polaris/rail-map-layout.ts");
 const R = await import("../../lib/polaris/rail-map.ts");
 const { pethBoxTxs, boxFromParam } = await import("../../lib/polaris/peth-hub.ts");
@@ -90,6 +94,11 @@ const CTX = {
         key: "venue_univ2_polar_peth",
         label: "Uniswap V2 pETH/POLAR pair",
         address: "0xdce2d72d07760cdb29604baee6271fcb1f3a7565",
+      },
+      {
+        key: "venue_univ2_peth_weth",
+        label: "Uniswap V2 pETH/WETH pair",
+        address: "0xb3348b1c358aa118b6304a91c48f3ee5a13f06a8",
       },
     ],
   },
@@ -186,7 +195,7 @@ test("burn & rebuy: still touched by a conversion, and its pop-up says what the 
   assert.ok(R.railLaneTouched("burn-rebuy", new Set(["convert"]), null));
   assert.ok(!R.railLaneTouched("burn-rebuy", new Set(["mint-burn"]), null));
   assert.equal(m513.lanes["burn-rebuy"].touched, true);
-  assert.match(m513.lanes["burn-rebuy"].note, /to the curve at the floor price, and the curve burns it/);
+  assert.match(m513.lanes["burn-rebuy"].note, /to the curve at the floor price\. The curve burns it\./);
   assert.match(m513.lanes["burn-rebuy"].note, /WETH loan fees/);
   assert.match(m513.lanes["burn-rebuy"].note, /rewards for the CDPs and the svpETH vault/);
 });
@@ -456,18 +465,24 @@ test("touched rules: the table's rows", () => {
   const s = (...xs) => new Set(xs);
   assert.ok(R.railLaneTouched("fees", s("mint-burn"), null));
   assert.ok(R.railLaneTouched("fees", s("floor-loan"), null));
-  assert.ok(!R.railLaneTouched("fees", s("pools"), null));
+  assert.equal(R.railLaneTouched("fees", s("pools"), null), false);
   assert.ok(R.railLaneTouched("burn-rebuy", s("convert"), null));
   assert.ok(R.railLaneTouched("triggers-burn", s("convert"), null));
-  assert.ok(!R.railLaneTouched("rewards-svpeth", s("svpeth", "splitter", "mint-burn"), null));
+  assert.equal(R.railLaneTouched("rewards-svpeth", s("svpeth", "splitter", "mint-burn"), null), false);
   assert.ok(R.railLaneTouched("rewards-cdps", s("peg-swap:goldp"), null));
   assert.ok(R.railLaneTouched("interest-vepolar", s("borrow:usdp"), null));
   assert.ok(R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), "usdp"));
-  assert.ok(!R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), "goldp"));
+  // A CDP flow nothing counted touched names Borrow, which Rails can't see
+  // whole: not counted (null), never "not touched".
+  assert.equal(R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), "goldp"), null);
+  assert.equal(R.railLaneTouched("rewards-cdps", s("mint-burn"), null), null);
+  assert.equal(R.railLaneBlind("interest-vepolar"), "borrow");
+  assert.equal(R.railLaneBlind("fees"), null);
+  assert.equal(R.railLaneBlind("liquidations"), null);
   assert.ok(R.railLaneTouched("interest-25", s("borrow:goldp"), "goldp"));
   assert.ok(R.railLaneTouched("liquidations", s("liquidation:usdp"), "usdp"));
-  assert.ok(!R.railLaneTouched("liquidations", s("peg-swap:usdp", "borrow:usdp"), "usdp"));
-  assert.ok(!R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), null), "a market lane needs its market");
+  assert.equal(R.railLaneTouched("liquidations", s("peg-swap:usdp", "borrow:usdp"), "usdp"), false);
+  assert.notEqual(R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), null), true, "a market lane needs its market");
 });
 
 test("c513: the flows its activity touched", () => {
@@ -498,7 +513,11 @@ test("c513: the pop-up notes the design asks for", () => {
   assert.deepEqual(m513.routes.bootstrap.notes, [], "the station's blurb names the contract once");
   assert.ok(m513.routes.bootstrap.places[0].href.endsWith("0x7565d3b95206b7c2c447b781530d49c954100ac6"));
   assert.match(m513.stations.bootstrap.blurb, /0x7565d3b95206b7c2c447b781530d49c954100ac6/);
-  assert.match(m513.routes.pools.notes.join(" "), /Curve pETH\/fpETH\/vpETH pool and the Uniswap V2 pETH\/POLAR pair/);
+  assert.match(
+    m513.routes.pools.notes.join(" "),
+    /The pools are the Curve pETH\/fpETH\/vpETH pool, the Uniswap V2 pETH\/POLAR pair and the Uniswap V2 pETH\/WETH pair\./,
+  );
+  assert.match(m513.stations.pools.blurb, /^The Curve .* and the Uniswap V2 pETH\/WETH pair\.$/);
   assert.match(m513.lanes["psm-cdps:usdp"].note, /the peg fee stays with the CDPs/);
   assert.match(m513.stations["cdps:usdp"].blurb, /credited back against each CDP’s debt/);
   assert.equal(
@@ -526,9 +545,164 @@ test("?box=route:<id>: the account page resolves the same transactions the map c
   assert.equal(boxFromParam("route:peg-swap:usdp"), "route:peg-swap:usdp");
   assert.equal(boxFromParam("route:splitter"), "route:splitter");
   assert.equal(boxFromParam("route:Bad"), null);
-  assert.equal(boxFromParam("pool:venue_curve_tripool"), "pool:venue_curve_tripool");
+  // The 931 box keys nothing links to any more are gone.
+  for (const old of ["zap", "curve", "psm-usdp", "polar", "pool:venue_curve_tripool"]) {
+    assert.equal(boxFromParam(old), null, old);
+    assert.deepEqual(pethBoxTxs(c513, old, CTX), [], old);
+  }
   for (const id of ["splitter", "peg-swap:usdp", "mint-burn", "convert"])
     assert.deepEqual(pethBoxTxs(c513, `route:${id}`, CTX), m513.routes[id].txs, id);
   assert.deepEqual(pethBoxTxs(c513, "route:splitter"), [], "no context, no route");
   assert.equal(R.railBoxKey("peg-swap:usdp"), "route:peg-swap:usdp");
+});
+
+// ── Second review round ─────────────────────────────────────────────────────
+
+test("c513: Liquidity pools sum each pool's LP token apart", () => {
+  const from = m513.routes.pools.flows.find((f) => f.words === "from the pools");
+  const syms = from.amounts.map((a) => a.asset).sort();
+  assert.deepEqual(syms, ["pETH/POLAR LP", "pETH/fpETH/vpETH LP"]);
+  const tri = from.amounts.find((a) => a.asset === "pETH/fpETH/vpETH LP");
+  assert.equal(tri.address, "0x28b6f412904834dee78a4fa464f2089f5264770c");
+  assert.ok(!syms.includes("LP"));
+});
+
+test("an address with nothing on a CDP flow: the flow is not counted and says Rails can't see it", () => {
+  const boot = c513.rows.filter((r) => r.tx_hash.startsWith("0xc96f2196"));
+  const m = R.buildRailModel({ ...c513, rows: boot, protocol_rows: [], total_rows: boot.length }, CTX);
+  for (const id of ["rewards-cdps", "interest-vepolar", "psm-cdps:usdp", "reward-peth:goldp", "interest-25:usdp"]) {
+    assert.equal(m.lanes[id].touched, null, id);
+    assert.equal(m.lanes[id].part, R.RAIL_NOT_COUNTED.borrow.lane, id);
+  }
+  assert.equal(m.lanes.fees.touched, false);
+  assert.equal(m.lanes["liquidations:usdp"].touched, false);
+  assert.ok(!Object.values(m.lanes).some((l) => /no CDP change/.test(l.part)));
+});
+
+test("a partial read: unused routes and flows say what the newest rows held, never that the address did not use them", () => {
+  const m = R.buildRailModel({ ...c513, total_rows: 600 }, CTX);
+  assert.deepEqual(m.partial, { read: 8, total: 600 });
+  const r = m.routes["floor-loan"];
+  assert.equal(r.state, "untouched");
+  assert.deepEqual(r.notes, ["Not in the newest 8 transactions read."]);
+  assert.equal(r.status, "not in the newest 8 transactions");
+  assert.equal(
+    m.lanes.fees.part,
+    "This address paid trade fees on 6 transactions. It took no Floor Loan in the newest 8 transactions read.",
+  );
+  assert.equal(
+    m.lanes["liquidations:usdp"].part,
+    "This address had no USDp CDP liquidated and no Earn Pool gain in the newest 8 transactions read.",
+  );
+  const all = [...Object.values(m.routes).flatMap((x) => x.notes), ...Object.values(m.lanes).map((l) => l.part)].join(
+    " ",
+  );
+  assert.doesNotMatch(all, /did not use|made no curve trade\.|converted nothing to POLAR\./);
+  // In full, the plain words.
+  assert.deepEqual(m513.routes["floor-loan"].notes, ["This address did not use this route."]);
+  assert.equal(m513.routes["floor-loan"].status, "not touched");
+});
+
+test("the ledger's gap: a missing status with ledger.complete false reads as still being read", () => {
+  const m = R.buildRailModel({ ...c513, status: undefined, ledger: { ...c513.ledger, complete: false } }, CTX);
+  assert.equal(m.gap, "reading");
+  assert.ok(Object.values(m.routes).every((r) => r.state === "not-counted"));
+  assert.equal(R.buildRailModel({ ...c513, status: undefined }, CTX).gap, null);
+});
+
+test("Floor Loan: the fees flow says the address used a loan, not that it paid fees", () => {
+  const m = R.buildRailModel(d38, CTX);
+  assert.match(m.lanes.fees.part, /It used a Floor Loan on 1 transaction\./);
+  assert.doesNotMatch(m.lanes.fees.part, /paid loan fees/);
+});
+
+test("a direct PSM mint with two mint lines states the stablecoin minted once", () => {
+  const line = (amount) => ({
+    rule: "psm_mint",
+    effect: "sale",
+    token: "peth",
+    direction: "out",
+    amount_raw: amount,
+    counterparty: "0xbdc1fe97e787ae7f653ffbccd74ec49814fe6aa1",
+    counterparty_role: "usdp_cdp_manager",
+    counterparty_code_size: null,
+    log_index: 1,
+  });
+  const row = {
+    tx_hash: "0x" + "cd".repeat(32),
+    block_number: "100",
+    block_timestamp: null,
+    kind: "psm_mint",
+    effect: "sale",
+    lines: [line("100"), line("50")],
+    peth_delta_raw: "-150",
+    fpeth_delta_raw: "0",
+    vpeth_delta_raw: "0",
+    eth_in_raw: "0",
+    eth_out_raw: "0",
+    curve_fee_raw: "0",
+    event_price_raw: null,
+    event_price_source: null,
+    valuation: {
+      kind: "psm_mint",
+      peth_raw: "150",
+      basis: "x",
+      market: "usdp",
+      stables_raw: "999",
+      block: "1",
+      source: "x",
+      price_at_block_filled: true,
+      eth_raw: null,
+      eth_at_spot_raw: null,
+      eth_at_floor_raw: null,
+    },
+    zap: null,
+  };
+  const legs = R.railRowRoutes(row, CTX).routes.get("peg-swap:usdp").legs;
+  const stables = legs.filter((l) => l.token.symbol === "USDp");
+  assert.equal(stables.length, 1);
+  assert.equal(stables[0].raw, 999n);
+  assert.equal(
+    legs.filter((l) => l.token.symbol === "pETH").reduce((a, l) => a + l.raw, 0n),
+    150n,
+  );
+});
+
+// ── The page rendered on the server ─────────────────────────────────────────
+
+const SSR = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/polaris-rail-map.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8" },
+  ),
+);
+
+test("rendered on the server: c513's map page through the page's context", () => {
+  const html = SSR.c513;
+  assert.match(html, /data-rail-map="" data-rail-view="overview"/);
+  for (const id of ["bootstrap", "mint-burn", "splitter", "svpeth", "convert", "pools", "lock"])
+    assert.match(html, new RegExp(`data-rail-pill="${id}"`), id);
+  assert.match(html, /11 transactions; one can travel several routes\. Open a market for its full map\./);
+  assert.match(html, /data-rail-holder=""/);
+  assert.match(html, /Not counted: Rails can’t see this route/);
+});
+
+test("rendered on the server: a gap answer draws, counts nothing and says why", () => {
+  const html = SSR.gap;
+  assert.match(html, /data-polaris-map-gap="reading"/);
+  assert.match(html, /still being read/);
+  assert.doesNotMatch(html, /transactions; one can travel several routes/);
+  assert.doesNotMatch(html, /data-rail-touched=""/);
+  assert.match(html, /data-rail-map=""/);
+});
+
+test("rendered on the server: a refused address and an unread answer", () => {
+  assert.match(SSR.refused, /data-polaris-map-refused/);
+  assert.match(SSR.unread, /The index did not answer for this address/);
 });

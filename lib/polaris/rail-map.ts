@@ -25,6 +25,7 @@
 
 import type { PethLedgerLine, PethLedgerRow, PethPlace, PolarisPethResponse } from "../sources/api/polaris-peth";
 import type { MapAmount, MapReceipt } from "../shared/protocol-map/types";
+import { pethLedgerGap, pethLineToken } from "./peth-ledger";
 import {
   RAIL_MARKET_ROUTES,
   RAIL_MARKETS,
@@ -47,7 +48,7 @@ const VIA = "GET /api/polaris/peth/<address>";
  *  c0e458ff). `short`: the pop-up's line where the route still has a
  *  counted transaction. Remove an entry when the server records the route. */
 export const RAIL_NOT_COUNTED: Partial<
-  Record<RailRouteKind, { when: "always" | "without-zap-splits"; short: string }>
+  Record<RailRouteKind, { when: "always" | "without-zap-splits"; short: string; lane?: string }>
 > = {
   "save-earn": {
     when: "always",
@@ -59,11 +60,12 @@ export const RAIL_NOT_COUNTED: Partial<
     when: "always",
     short:
       "Rails’ ledger records a CDP change only when pETH collateral moves, so a change of debt alone is missing and this count can be short.",
+    lane: "Rails’ ledger does not record a CDP change that moves only debt, so the map can’t say whether this address touched this flow.",
   },
   splitter: {
     when: "without-zap-splits",
     short:
-      "Rails does not record which Zap transactions split or merged, so the count covers only this address’s splitter calls and can be short.",
+      "Rails’ ledger does not record which Zap transactions split or merged here, so the count covers only this address’s splitter calls and can be short.",
   },
 };
 
@@ -71,7 +73,7 @@ export const RAIL_NOT_COUNTED: Partial<
 export const RAIL_NOT_COUNTED_LINE =
   "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it.";
 export const RAIL_NOT_COUNTED_SPLITS_LINE =
-  "Rails does not yet record the Zap’s splits and merges here, so the map can’t say whether this address used this route.";
+  "Rails’ ledger does not record the Zap’s splits and merges here, so the map can’t say whether this address used this route.";
 
 /** The line for a ledger that is not served: the panel's, every route's and
  *  every flow's pop-up. */
@@ -84,7 +86,10 @@ export function railGapLine(gap: "reading" | "too_heavy"): string {
 /** What touches each protocol flow: route ids ("peg-swap:*" any market),
  *  or "liquidation:<m>" (a CDP of the address liquidated, or an Earn Pool
  *  gain, in market m). `{m}` stands for the market map's market. An empty
- *  list: nothing an address does touches it. */
+ *  list: nothing an address does touches it. A flow whose rule names a route
+ *  in RAIL_NOT_COUNTED ("always") and that nothing counted touched is not
+ *  counted either (`railLaneTouched` null): Rails can't see whether the
+ *  address touched it. */
 export const RAIL_LANE_RULES: Record<string, readonly string[]> = {
   // The overview.
   fees: ["mint-burn", "floor-loan"],
@@ -103,18 +108,34 @@ export const RAIL_LANE_RULES: Record<string, readonly string[]> = {
 };
 
 /** Whether a flow is touched, given the signals the address's rows raised
- *  (route ids used, "liquidation:<m>"). */
-export function railLaneTouched(lane: string, signals: ReadonlySet<string>, market: RailMarketKey | null): boolean {
-  const rule = RAIL_LANE_RULES[lane] ?? [];
-  return rule.some((s) => {
-    const want = market ? s.replace("{m}", market) : s;
-    if (want.includes("{m}")) return false;
+ *  (route ids used, "liquidation:<m>"): true, false, or null where nothing
+ *  counted touched it and its rule names a route Rails can't see. */
+export function railLaneTouched(
+  lane: string,
+  signals: ReadonlySet<string>,
+  market: RailMarketKey | null,
+): boolean | null {
+  const rule = (RAIL_LANE_RULES[lane] ?? [])
+    .map((s) => (market ? s.replace("{m}", market) : s))
+    .filter((s) => !s.includes("{m}"));
+  const hit = rule.some((want) => {
     if (want.endsWith(":*")) {
       const kind = want.slice(0, -2);
       return [...signals].some((x) => x.startsWith(`${kind}:`));
     }
     return signals.has(want);
   });
+  if (hit) return true;
+  return railLaneBlind(lane) ? null : false;
+}
+
+/** The route kind Rails can't see that a flow's rule names, if any. */
+export function railLaneBlind(lane: string): RailRouteKind | null {
+  for (const s of RAIL_LANE_RULES[lane] ?? []) {
+    const kind = s.split(":")[0] as RailRouteKind;
+    if (RAIL_NOT_COUNTED[kind]?.when === "always") return kind;
+  }
+  return null;
 }
 
 /** The routes the Zap can serve, whose pill says "via Zap" or "direct". */
@@ -150,6 +171,10 @@ export interface RailRoute {
   direct: number;
   /** "3 tx · via Zap"; null with no count. */
   pill: string | null;
+  /** Its state in a few words, for a station's pop-up and an aria-label:
+   *  the pill, "not counted", "not touched", or on a partial read "not in
+   *  the newest N transactions". */
+  status: string;
   flows: RailFlow[];
   notes: string[];
   places: RailLink[];
@@ -292,6 +317,14 @@ interface Hit {
   places: PethPlace[];
 }
 
+/** The names `pethLineToken` reads; an LP token needs only the venues. */
+const LP_NAMES = {
+  peth: { symbol: "pETH", address: "peth" },
+  fpeth: { symbol: "fpETH", address: "fpeth" },
+  vpeth: { symbol: "vpETH", address: "vpeth" },
+  weth: { symbol: "WETH", address: "weth" },
+};
+
 const PRIMARY = (l: PethLedgerLine) => l.effect !== "change" && l.effect !== "eth_leg" && l.effect !== "swap_leg";
 
 /** Each route a row travelled, with its legs: the row's lines and the
@@ -313,7 +346,9 @@ export function railRowRoutes(
     if (x === lc(t.weth.address)) return t.weth;
     if (x === lc(t.polar.address)) return t.polar;
     for (const s of Object.values(t.stables)) if (x === lc(s.address)) return s;
-    return { symbol: /^lp_/.test(x) ? "LP" : `${x.slice(0, 6)}…`, ...(x.startsWith("0x") ? { address: x } : {}) };
+    // Each pool's LP token by its pool, as the ledger names it.
+    if (x.startsWith("lp_")) return pethLineToken(x, LP_NAMES, Object.fromEntries(c.venues.map((v) => [v.key, v])));
+    return { symbol: `${x.slice(0, 6)}…`, ...(x.startsWith("0x") ? { address: x } : {}) };
   };
   const hit = (id: string, zap: boolean, legs: Leg[], places: PethPlace[] = []) => {
     const h = routes.get(id) ?? { zap: false, legs: [], places: [] };
@@ -421,12 +456,17 @@ export function railRowRoutes(
     ]);
 
   // Peg swaps: the address's PSM legs, and the Zap's.
+  // The row's valuation states the stablecoin minted once for the row.
+  let mintedStated = false;
   for (const l of rules("psm_mint", "psm_redeem")) {
     const m = roleMarket(l.counterparty_role) ?? r.valuation?.market ?? null;
     if (!m) continue;
     const legs = [lineLeg(l, l.rule === "psm_mint" ? "Transfer · value (Minted · coll)" : "Transfer · value")];
-    if (l.rule === "psm_mint" && r.valuation?.kind === "psm_mint" && r.valuation.stables_raw)
-      legs.push({ way: "from", token: t.stables[m], raw: big(r.valuation.stables_raw), field: "Minted · stables" });
+    const v = r.valuation;
+    if (l.rule === "psm_mint" && !mintedStated && v?.kind === "psm_mint" && v.stables_raw && (v.market ?? m) === m) {
+      legs.push({ way: "from", token: t.stables[m], raw: big(v.stables_raw), field: "Minted · stables" });
+      mintedStated = true;
+    }
     hit(`peg-swap:${m}`, false, legs);
   }
   for (const p of r.zap_psm ?? []) {
@@ -647,8 +687,13 @@ function flowsOf(
 
 /** The address's rail map, from its answer. */
 export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailModel {
-  const gap = d.status === "incomplete" ? "reading" : d.status === "too_heavy" ? "too_heavy" : null;
+  const gap = pethLedgerGap(d);
   const rows = gap ? [] : allRows(d);
+  const partial =
+    !gap && d.total_rows != null && (d.rows ?? []).length < d.total_rows
+      ? { read: (d.rows ?? []).length, total: d.total_rows }
+      : null;
+  const unseen = partial ? `Not in the newest ${txWords(partial.read)} read.` : null;
   const block = d.moves?.block ?? d.ledger?.scanned_to_block ?? null;
   const splitsServed = rows.some((r) => r.zap_splits !== undefined);
 
@@ -687,6 +732,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
     const notes: string[] = [];
     if (state === "not-counted")
       notes.push(gap ? railGapLine(gap) : kind === "splitter" ? RAIL_NOT_COUNTED_SPLITS_LINE : RAIL_NOT_COUNTED_LINE);
+    else if (state === "untouched") notes.push(unseen ?? "This address did not use this route.");
     else if (state === "used" && rule && (rule.when === "always" || !splitsServed)) notes.push(rule.short);
     routes[id] = {
       id,
@@ -699,6 +745,14 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
       zap,
       direct: n - zap,
       pill: n > 0 ? railPillText(kind, n, zap) : null,
+      status:
+        n > 0
+          ? railPillText(kind, n, zap)
+          : state === "not-counted"
+            ? "not counted"
+            : partial
+              ? `not in the newest ${txWords(partial.read)}`
+              : "not touched",
       flows: e ? flowsOf(kind, market, e.legs, ctx, block) : [],
       notes,
       places: placeLinks(e?.places ?? [], ctx),
@@ -741,7 +795,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
   }
   const pools = routes.pools;
   if (pools) {
-    pools.notes.push(`The pools are the ${ctx.contracts.venues.map((v) => v.label).join(" and the ")}.`);
+    pools.notes.push(`The pools are ${listWords(ctx.contracts.venues.map((v) => `the ${v.label}`))}.`);
     if (pools.places.length === 0)
       pools.places = ctx.contracts.venues.map((v) => ({
         label: v.label,
@@ -752,13 +806,10 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
 
   return {
     total: rows.length,
-    partial:
-      !gap && d.total_rows != null && (d.rows ?? []).length < d.total_rows
-        ? { read: (d.rows ?? []).length, total: d.total_rows }
-        : null,
+    partial,
     gap,
     routes,
-    lanes: laneModels(rows, routes, signals, gap, ctx, block),
+    lanes: laneModels(rows, routes, signals, gap, partial, ctx, block),
     stations: stationModels(ctx),
     signals: [...signals].sort(),
     holder: holderFlows(d, ctx),
@@ -836,6 +887,8 @@ function holderFlows(d: PolarisPethResponse, ctx: RailContext): RailFlow[] {
   return out;
 }
 
+const txWords = (k: number) => `${k.toLocaleString("en-US")} ${k === 1 ? "transaction" : "transactions"}`;
+
 const listWords = (xs: string[]) =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
@@ -880,13 +933,17 @@ function laneModels(
   routes: Record<string, RailRoute>,
   signals: Set<string>,
   gap: "reading" | "too_heavy" | null,
+  partial: { read: number; total: number } | null,
   ctx: RailContext,
   block: string | null,
 ): Record<string, RailLaneModel> {
   const out: Record<string, RailLaneModel> = {};
   const touched = (lane: string, m: RailMarketKey | null) => (gap ? null : railLaneTouched(lane, signals, m));
   const n = (id: string) => routes[id]?.txs.length ?? 0;
-  const tx = (k: number) => `${k.toLocaleString("en-US")} ${k === 1 ? "transaction" : "transactions"}`;
+  const tx = txWords;
+  // A flow nothing read touched: on a partial read, it says so of the rows
+  // read; in full, the sentence given.
+  const none = (full: string) => (partial ? full.replace(/\.$/, ` in the newest ${tx(partial.read)} read.`) : full);
 
   // Trade fees: what this address's curve trades paid, the Zap's included.
   let fee = ZERO;
@@ -931,10 +988,10 @@ function laneModels(
     note: "Curve trades pay their fee in pETH; Floor Loans pay theirs in WETH from the curve’s reserve. Both go to the Fee Router.",
     part:
       trade + loans === 0
-        ? "This address made no curve trade and took no Floor Loan."
+        ? none("This address made no curve trade and took no Floor Loan.")
         : [
-            trade ? `This address paid trade fees on ${tx(trade)}.` : "This address made no curve trade.",
-            loans ? `It paid loan fees on ${tx(loans)}.` : "It took no Floor Loan.",
+            trade ? `This address paid trade fees on ${tx(trade)}.` : none("This address made no curve trade."),
+            loans ? `It used a Floor Loan on ${tx(loans)}.` : none("It took no Floor Loan."),
           ].join(" "),
     amounts: feeAmounts,
   };
@@ -942,10 +999,10 @@ function laneModels(
   out["burn-rebuy"] = {
     id: "burn-rebuy",
     touched: touched("burn-rebuy", null),
-    note: "The Fee Router sells its fee pETH, and the pETH from conversions to POLAR, to the curve at the floor price, and the curve burns it. The router then buys pETH back with that WETH and the WETH loan fees it holds, and keeps the pETH as rewards for the CDPs and the svpETH vault.",
+    note: "The Fee Router sells its fee pETH, and the pETH from conversions to POLAR, to the curve at the floor price. The curve burns it. The router buys pETH back with that WETH and the WETH loan fees it holds. It keeps the rebought pETH as rewards for the CDPs and the svpETH vault.",
     part: conv
       ? `This address’s conversions to POLAR set it off on ${tx(conv)}.`
-      : "This address converted nothing to POLAR.",
+      : none("This address converted nothing to POLAR."),
     amounts: [],
   };
   out["triggers-burn"] = {
@@ -974,7 +1031,7 @@ function laneModels(
     });
     return parts.length
       ? `This address’s ${listWords(parts)} touched it.`
-      : "This address made no PSM swap and no CDP change here.";
+      : none("This address made no PSM swap and no CDP change here.");
   };
   out["rewards-cdps"] = {
     id: "rewards-cdps",
@@ -1008,10 +1065,15 @@ function laneModels(
       `A liquidated ${sym} CDP’s pETH goes to the Earn Pool.`,
       signals.has(`liquidation:${m.key}`)
         ? `This address had a ${sym} CDP liquidated or an Earn Pool gain.`
-        : `This address had no ${sym} CDP liquidated and no Earn Pool gain.`,
+        : none(`This address had no ${sym} CDP liquidated and no Earn Pool gain.`),
     );
   }
-  // A ledger not served says so on every flow, and states nothing it lacks.
+  // A flow Rails can't see says so in place of "nothing touched it"; a
+  // ledger not served says so on every flow, and states nothing it lacks.
+  for (const l of Object.values(out)) {
+    const blind = l.touched === null ? railLaneBlind(l.id) : null;
+    if (blind) l.part = RAIL_NOT_COUNTED[blind]?.lane ?? RAIL_NOT_COUNTED_LINE;
+  }
   if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
   return out;
 }
@@ -1078,7 +1140,7 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
     pools: {
       id: "pools",
       name: "Liquidity pools",
-      blurb: `The ${c.venues.map((v) => v.label).join(" and the ")}.`,
+      blurb: `${listWords(c.venues.map((v) => `the ${v.label}`)).replace(/^t/, "T")}.`,
       link: null,
     },
     "dex-swaps": { id: "dex-swaps", name: "DEX swaps", blurb: "Swaps on those pools.", link: null },

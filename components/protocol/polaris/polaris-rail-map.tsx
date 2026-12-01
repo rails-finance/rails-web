@@ -74,6 +74,9 @@ interface Open {
 
 /** A name mid-sentence: a common noun lower-cased ("mint & burn"), a
  *  proper name or an acronym kept ("Floor Loan", "DEX swaps"). */
+const POPUP_ID = "rail-popup";
+const FOCUSABLE = 'a[href], button, [tabindex]:not([tabindex="-1"])';
+
 const lowerFirst = (s: string) => {
   const [first, ...rest] = s.split(" ");
   const proper = /[A-Z]/.test(first.slice(1)) || rest.some((w) => /^[A-Z][a-z]/.test(w));
@@ -127,9 +130,10 @@ const bestState = (xs: RailRouteState[]): RailRouteState =>
   xs.includes("used") ? "used" : xs.includes("not-counted") ? "not-counted" : "untouched";
 
 export function PolarisRailMap({ model }: { model: RailModel }) {
+  // Null outside the app router (a server render in a test): the overview.
   const params = useSearchParams();
-  const pathname = usePathname();
-  const market = railMarketFromParam(params.get("market"));
+  const pathname = usePathname() ?? "";
+  const market = railMarketFromParam(params?.get("market"));
   const view = useMemo(() => railView(market), [market]);
   const size = RAIL_VIEW_SIZE[market ? "market" : "overview"];
   const outer = useRef<HTMLDivElement>(null);
@@ -217,17 +221,27 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   const stationUsed = (id: string) =>
     Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && routeOf(r)?.state === "used");
 
-  const lead = "Coloured: this address’s own routes. Muted: protocol flows its activity touched. Dotted: not touched.";
+  // The key under the map says what each line means; the subtitle gives
+  // the count.
   const subtitle = market
-    ? lead
-    : `${lead} Open a market for its full map.${
+    ? null
+    : `${
         model.gap != null
           ? ""
           : model.total === 1
-            ? " 1 transaction."
-            : ` ${model.total.toLocaleString("en-US")} transactions; one can travel several routes.`
-      }`;
+            ? "1 transaction. "
+            : `${model.total.toLocaleString("en-US")} transactions; one can travel several routes. `
+      }Open a market for its full map.`;
   const marketMeta = market ? RAIL_MARKETS.find((m) => m.key === market) : undefined;
+
+  /** A control that opens a pop-up: pointer and keyboard, and its state. */
+  const isOpen = (p: Popup) => open != null && open.popup.kind === p.kind && open.popup.id === p.id;
+  const trigger = (p: Popup) => ({
+    ...press((el) => show(p, el)),
+    "aria-haspopup": "dialog" as const,
+    "aria-expanded": isOpen(p),
+    "aria-controls": isOpen(p) ? POPUP_ID : undefined,
+  });
 
   /** The route whose pill a track carries, if it carries one now: the
    *  svpETH route's sits on the Zap's stretch where every one of its
@@ -265,7 +279,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           markerEnd={l.way === "one" ? marker : undefined}
         />
         <g
-          {...press((el) => show({ kind: "lane", id: l.id }, el))}
+          {...trigger({ kind: "lane", id: l.id })}
           aria-label={`open ${l.label}${on ? ", touched" : ""}`}
           aria-haspopup="dialog"
           data-rail-lane-label={l.id}
@@ -305,8 +319,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
             strokeWidth={16}
             {...(keyed
               ? {
-                  ...press(open),
-                  "aria-label": `open ${lowerFirst(r.name)}${marketMeta ? `, ${marketMeta.stable} market` : ""}: ${r.state === "not-counted" ? "not counted" : "not touched"}`,
+                  ...trigger({ kind: "route", id: r.id }),
+                  "aria-label": `open ${lowerFirst(r.name)}${marketMeta ? `, ${marketMeta.stable} market` : ""}: ${r.status}`,
                   "aria-haspopup": "dialog" as const,
                   "data-rail-track-control": r.id,
                 }
@@ -336,7 +350,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
       <g
         key={`pill-${t.route}`}
         data-rail-pill-on={t.route}
-        {...press((el) => show({ kind: "route", id: r.id }, el))}
+        {...trigger({ kind: "route", id: r.id })}
         aria-label={`open ${lowerFirst(r.name)}${marketMeta ? `, ${marketMeta.stable} market` : ""}: ${text}`}
         aria-haspopup="dialog"
         data-rail-pill={r.id}
@@ -398,7 +412,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     return (
       <g key={`station-${s.id}`}>
         <g
-          {...press((el) => show({ kind: "station", id: s.id }, el))}
+          {...trigger({ kind: "station", id: s.id })}
           aria-label={`open ${lowerFirst(s.label)}`}
           aria-haspopup="dialog"
           data-rail-station={s.id}
@@ -506,8 +520,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           return (
             <g
               key={r.id}
-              {...press((el) => show({ kind: "route", id: r.id }, el))}
-              aria-label={`open ${lowerFirst(r.name)}, ${m.stable} market: ${r.pill ?? (nc ? "not counted" : "not touched")}`}
+              {...trigger({ kind: "route", id: r.id })}
+              aria-label={`open ${lowerFirst(r.name)}, ${m.stable} market: ${r.status}`}
               aria-haspopup="dialog"
               data-rail-chip={r.id}
               data-rail-state={r.state}
@@ -562,9 +576,11 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           <h3 className="text-lg font-semibold text-foreground">{marketMeta.stable} market</h3>
         </div>
       )}
-      <p className="text-sm leading-relaxed text-rb-500" data-rail-subtitle="">
-        {subtitle}
-      </p>
+      {subtitle && (
+        <p className="text-sm leading-relaxed text-rb-500" data-rail-subtitle="">
+          {subtitle}
+        </p>
+      )}
       {model.partial && (
         <p className="text-sm leading-relaxed text-rb-500" data-rail-partial="">
           The counts cover the newest {model.partial.read.toLocaleString("en-US")} of this address’s{" "}
@@ -657,7 +673,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
               );
             })}
             <g
-              {...press((el) => show({ kind: "holder", id: "holder" }, el))}
+              {...trigger({ kind: "holder", id: "holder" })}
               aria-label="open this address: what it holds now and the curve’s price"
               aria-haspopup="dialog"
               data-rail-holder=""
@@ -740,8 +756,30 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
         {open && (
           <div
             ref={card}
+            id={POPUP_ID}
             tabIndex={-1}
             role="dialog"
+            onKeyDown={(e) => {
+              // Tab cycles inside the pop-up while it is open.
+              if (e.key !== "Tab" || !card.current) return;
+              const els = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
+                (el) => !el.hasAttribute("disabled"),
+              );
+              if (els.length === 0) {
+                e.preventDefault();
+                return;
+              }
+              const first = els[0];
+              const last = els[els.length - 1];
+              const at = document.activeElement;
+              if (e.shiftKey && (at === first || at === card.current)) {
+                e.preventDefault();
+                last.focus();
+              } else if (!e.shiftKey && at === last) {
+                e.preventDefault();
+                first.focus();
+              }
+            }}
             aria-label={popupTitle(open.popup, model, market)}
             className="absolute z-20 w-[min(320px,calc(100%-16px))] space-y-2 rounded-xl border border-edge-raised bg-raised p-3 text-sm shadow-lg outline-none"
             style={{ left: open.x, top: open.y }}
@@ -804,7 +842,6 @@ function PopupBody({ popup, model, market }: { popup: Popup; model: RailModel; m
             {r.pill}
           </p>
         )}
-        {r.state === "untouched" && <p className="text-rb-500">This address did not use this route.</p>}
         {r.flows.map((f) => (
           <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap />
         ))}
@@ -848,10 +885,7 @@ function PopupBody({ popup, model, market }: { popup: Popup; model: RailModel; m
         {s && <p className="text-xs leading-5 text-rb-500">{s.blurb}</p>}
         {routes.map((r) => (
           <p key={r.id} className="text-xs" data-rail-popup-route={r.id}>
-            <span className="text-foreground">{r.name}</span>{" "}
-            <span className="text-rb-500">
-              {r.state === "used" ? r.pill : r.state === "not-counted" ? "not counted" : "not touched"}
-            </span>
+            <span className="text-foreground">{r.name}</span> <span className="text-rb-500">{r.status}</span>
           </p>
         ))}
         {s?.link && (
@@ -918,7 +952,7 @@ function RailKey({ market }: { market: string | null }) {
         <Sample>
           <path d="M1 6 H25" stroke="var(--rail-outside)" strokeOpacity={0.45} strokeWidth={6} strokeDasharray="10 7" />
         </Sample>
-        Not counted: Rails can’t count this route here
+        Not counted: Rails can’t see this route
       </li>
       <li className={item}>
         <Sample>

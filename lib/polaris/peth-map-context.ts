@@ -125,7 +125,7 @@ export function pethRailContext(address: string): RailContext {
       vault: by((m) => POLARIS_MARKET_CONFIG[m].vault.address),
       stabilityPool: by((m) => POLARIS_MARKET_CONFIG[m].stabilityPool),
       cdpManager: by((m) => POLARIS_MARKET_CONFIG[m].cdpManager),
-      venues: [POLARIS_VENUES.venue_curve_tripool, POLARIS_VENUES.venue_univ2_polar_peth].map((v) => ({
+      venues: Object.values(POLARIS_VENUES).map((v) => ({
         key: v.key,
         label: v.label,
         address: v.address,
