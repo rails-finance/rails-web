@@ -771,16 +771,18 @@ export default function PethView({
               />
             );
             // "Show on the Polaris map" in the row's ⋮: the map page drawn
-            // for this transaction.
-            const card = mapTxs.has(r.tx_hash.toLowerCase()) ? (
-              <EventRowLinkContext.Provider
-                value={{ ...RAIL_MAP_ROW_LINK, href: polarisMapTxHref(address, r.tx_hash) }}
-              >
-                {plain}
-              </EventRowLinkContext.Provider>
-            ) : (
-              plain
-            );
+            // for this transaction. Not on the event page, as "Show on the
+            // map" is not.
+            const card =
+              !onEventPage && mapTxs.has(r.tx_hash.toLowerCase()) ? (
+                <EventRowLinkContext.Provider
+                  value={{ ...RAIL_MAP_ROW_LINK, href: polarisMapTxHref(address, r.tx_hash) }}
+                >
+                  {plain}
+                </EventRowLinkContext.Provider>
+              ) : (
+                plain
+              );
             if (onEventPage || !fill || fill.edgesUnknown) return card;
             // A click on a row selects it on the map (ui-jobs 873), and a
             // selection on the map marks its rows here. A click on a link or

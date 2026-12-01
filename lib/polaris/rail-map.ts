@@ -27,9 +27,10 @@
 // one row (`railRowRoutes`, the same rule table): its routes are used, with
 // its amounts only; every other route is "faded", and so is every flow it
 // did not touch. Not touched is a claim about the whole address, so a
-// transaction's map does not draw it; a route Rails can't see, and a flow
-// whose rule names one, stay not counted, since the map can't say whether
-// the transaction used them. A value that is not a hash, or a hash not among
+// transaction's map does not draw it; a route Rails can't see, a flow whose
+// rule names one, and DEX swaps on a Zap router transaction (its pool swaps
+// are not recorded) stay not counted, since the map can't say whether the
+// transaction used them. A value that is not a hash, or a hash not among
 // the rows read (or any hash while the ledger is not served), gives the
 // whole map and a notice (`txNotice`).
 
@@ -731,6 +732,10 @@ export const RAIL_TX_BLIND_SPLITS_LINE =
 export const RAIL_TX_NOT_COUNTED_STATUS = "not counted: Rails can’t see whether this transaction used it";
 export const RAIL_TX_LANE_NOT_COUNTED = "not counted: Rails can’t see whether this transaction touched it";
 
+/** DEX swaps' pop-up line on a Zap router transaction that counted none. */
+export const RAIL_TX_ZAP_POOLS_ROUTE_LINE =
+  "Rails’ ledger does not record the Zap router’s pool swaps yet, so the map can’t say whether this transaction used this route.";
+
 /** The header strip's line for a transaction through the Zap router. */
 export const RAIL_TX_ZAP_POOLS_LINE =
   "Rails’ ledger does not record the Zap router’s pool swaps yet, so a step through a pool may be missing from this map.";
@@ -745,7 +750,7 @@ export const RAIL_TX_MALFORMED_LINE = "This is not a transaction hash, so the ma
 export function railTxNotice(partial: { read: number } | null, gap: boolean): string {
   if (gap) return "This transaction is not in what Rails read for this address.";
   return partial
-    ? `This transaction is not in the newest ${txWords(partial.read)} Rails read for this address, so the map shows all of them.`
+    ? `This transaction is not in the newest ${txWords(partial.read)} Rails read for this address, so the map shows all its transactions.`
     : "This transaction is not in what Rails read for this address, so the map shows all its transactions.";
 }
 
@@ -836,20 +841,24 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
     const rule = RAIL_NOT_COUNTED[kind];
     const blind = rule != null && (rule.when === "always" || !splitsServed);
     // On one transaction's map a route Rails can't see stays not counted:
-    // the map can't say the transaction left it unused.
+    // the map can't say the transaction left it unused. So do DEX swaps on
+    // a Zap router transaction, whose pool swaps the ledger does not record.
+    const zapPools = one && pickedZap && kind === "dex-swaps";
     const state: RailRouteState = gap
       ? "not-counted"
       : one
         ? n > 0
           ? "used"
-          : blind
+          : blind || zapPools
             ? "not-counted"
             : "faded"
         : railRouteState(kind, n, splitsServed);
     if (state === "used") signals.add(id);
     const notes: string[] = [];
     if (state === "not-counted" && one)
-      notes.push(kind === "splitter" ? RAIL_TX_BLIND_SPLITS_LINE : RAIL_TX_BLIND_LINE);
+      notes.push(
+        zapPools ? RAIL_TX_ZAP_POOLS_ROUTE_LINE : kind === "splitter" ? RAIL_TX_BLIND_SPLITS_LINE : RAIL_TX_BLIND_LINE,
+      );
     else if (state === "not-counted")
       notes.push(gap ? railGapLine(gap) : kind === "splitter" ? RAIL_NOT_COUNTED_SPLITS_LINE : RAIL_NOT_COUNTED_LINE);
     else if (state === "faded") notes.push(RAIL_TX_UNUSED_LINE);

@@ -113,7 +113,10 @@ test("the Polaris map row: a link after Show on the map to that transaction's ma
 test("the pETH view links each row the map page draws to its transaction's map", () => {
   const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
   assert.equal(view.split("<EventRowLinkContext.Provider").length, 2, "one provider");
-  assert.match(view, /mapTxs\.has\(r\.tx_hash\.toLowerCase\(\)\)/);
+  // Only on the timeline: the event page's row draws neither map row.
+  assert.match(view, /const card =\s+!onEventPage && mapTxs\.has\(r\.tx_hash\.toLowerCase\(\)\) \?/);
+  const at = view.indexOf("!onEventPage && mapTxs.has");
+  assert.ok(at > 0 && at < view.indexOf("if (onEventPage || !fill || fill.edgesUnknown) return card;"));
   // The map page's transactions, none on a gap answer (railMapTxs, tested in
   // polaris-rail-map.test.mjs).
   assert.match(view, /const mapTxs = useMemo\(\(\) => railMapTxs\(data\), \[data\]\)/);

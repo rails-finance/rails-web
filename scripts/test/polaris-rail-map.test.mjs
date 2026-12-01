@@ -787,6 +787,11 @@ test("?tx: a Zap router transaction colours its routes only, with its amounts", 
       assert.equal(r.pill, "1 tx · via Zap router", r.id);
       assert.equal(r.status, "1 tx · via Zap router, in this transaction", r.id);
       assert.equal(r.timelineHref, null, `${r.id}: no route filter on one transaction's map`);
+    } else if (r.kind === "dex-swaps") {
+      // The Zap router's pool swaps are not recorded: not counted.
+      assert.equal(r.state, "not-counted");
+      assert.equal(r.status, R.RAIL_TX_NOT_COUNTED_STATUS);
+      assert.deepEqual(r.notes, [R.RAIL_TX_ZAP_POOLS_ROUTE_LINE]);
     } else if (R.RAIL_NOT_COUNTED[r.kind]) {
       // Save & earn, the lock and Borrow: Rails can't see them, so they stay
       // not counted on one transaction's map.
@@ -867,6 +872,10 @@ test("?tx: the bootstrap transaction, direct, with no Zap router line", () => {
   for (const [k, l] of Object.entries(m.lanes))
     assert.ok(R.railLaneBlind(l.id) ? l.touched === null && !l.faded : l.faded, k);
   assert.equal(m.lanes.fees.part, "This transaction made no curve trade and took no Floor Loan.");
+  // No Zap router: DEX swaps say it did not use them.
+  assert.equal(m.routes["dex-swaps"].state, "faded");
+  assert.deepEqual(m.routes["dex-swaps"].notes, [R.RAIL_TX_UNUSED_LINE]);
+  assert.equal(m.routes["dex-swaps"].status, "not in this transaction");
 });
 
 test("?tx: an unknown or a malformed hash draws the whole map with its notice; an empty one none", () => {
@@ -900,7 +909,7 @@ test("?tx: on a partial read the notice names the newest N; on a gap answer it s
   const m = R.buildRailModel(partial, CTX, { tx: `0x${"cd".repeat(32)}` });
   assert.equal(
     m.txNotice,
-    `This transaction is not in the newest ${c513.rows.length} transactions Rails read for this address, so the map shows all of them.`,
+    `This transaction is not in the newest ${c513.rows.length} transactions Rails read for this address, so the map shows all its transactions.`,
   );
   // A transaction among the rows read still draws on a partial read.
   assert.equal(R.buildRailModel(partial, CTX, { tx: ZAP_TX }).tx?.hash, ZAP_TX);
