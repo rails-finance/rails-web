@@ -93,9 +93,10 @@ export default function MapView({ address, state }: { address: string; state: Ma
               Polaris map
             </h2>
             <p className="mt-1 text-sm leading-relaxed text-rb-500">
-              The map below has two centres: this address, with its places on the left, and the bonding curve on the
-              right, with the routes its pETH took under it. The zap router sits between them. Each box gives what went
-              each way and links to its transactions.
+              This address sits between the protocols it used: Polaris to its right, other protocols to its left, other
+              addresses above. Each box shows a name and one figure; hover for what it does, press to open the rest.
+              What moved is written on the line between two places; press a label for every amount on that leg and the
+              transactions behind it.
             </p>
             {state.gap != null && (
               <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-gap={state.gap}>
@@ -106,22 +107,20 @@ export default function MapView({ address, state }: { address: string; state: Ma
             )}
             {state.model.partial && (
               <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-partial="">
-                The PSM and POLAR boxes count the newest transactions the page reads; the other boxes count every one.
+                The PSM and POLAR legs count the newest transactions the page reads; the other legs count every one.
               </p>
             )}
             <div className="mt-4">
               <TwoHubMap
                 model={state.model}
-                face={<Facehash address={address} size={44} />}
-                faceSmall={<Facehash address={address} size={22} />}
+                face={<Facehash address={address} size={34} />}
                 name={pethMapHolderName(address)}
-                headings={{ places: "This address’s places", hub: "The protocol’s centre" }}
                 legend={{
-                  holder: "This address’s transfers",
-                  hub: "The curve’s routes",
-                  links: "A box’s “tx” link opens the pETH timeline filtered to its transactions.",
+                  lines: "A label’s glyph points the way the value moved: ▸ right, ◂ left, ▾ down, ▴ up.",
+                  toward:
+                    "Blue labels carry value to this address, or back to the zap router from the places it trades with.",
+                  labels: "A label opens every amount on its leg and its transactions.",
                 }}
-                priceWords="price now, floor"
               />
             </div>
           </section>

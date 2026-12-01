@@ -33,9 +33,9 @@ import type { PethLedgerRow, PethLedgerLine, PolarisPethResponse } from "../sour
 import type { MapAmount, MapFill, MapLine, MapReceipt } from "../shared/protocol-map/types";
 import { MAP_HOLDER } from "../shared/protocol-map/types";
 import { mapPlaces, type MapPlace } from "../shared/protocol-map/star";
-import type { HubBox, HubFlow, HubLink, HubModel } from "../shared/protocol-map/two-hub";
+import type { HubLeg, HubLegSide, HubLink, HubModel, HubNode } from "../shared/protocol-map/two-hub";
 import { PM, pmEdge, POLARIS_MAP_LAYOUT } from "./peth-map-layout";
-import type { PethMapContext, PethMapToken } from "./peth-map-fill";
+import { pethMapPlaces, type PethMapContext, type PethMapToken } from "./peth-map-fill";
 
 const ZERO = BigInt(0);
 const big = (raw: string | null | undefined): bigint =>
@@ -249,6 +249,44 @@ function curveSums(d: PolarisPethResponse, protocol: PethLedgerRow[]) {
 
 const isTx = (h: string) => /^0x[0-9a-f]{64}$/.test(h);
 
+/** A side of a leg from Sums, each amount with its receipt. */
+function sideOf(
+  words: string,
+  parts: { x: Sums; what: (sym: string) => string; via: string; formula: string }[],
+  box: string,
+  block: string | null,
+): HubLegSide {
+  const amounts: MapAmount[] = [];
+  for (const p of parts)
+    for (const e of p.x.list())
+      amounts.push(
+        amount(e.t, e.raw, {
+          summary: `${box}, ${words} — ${p.what(e.t.symbol)}, summed over ${plural(e.rows.size, "transaction")}.`,
+          kind: "chain-derived",
+          pclass: "indexed",
+          via: `${VIA} · ${p.via}`,
+          formula: p.formula,
+          rows: e.rows.size,
+          ...(block ? { source: { block } } : {}),
+        }),
+      );
+  return { words, amounts };
+}
+
+/** Words joined for a leg side that carries several kinds of amount. */
+const joinWords = (xs: [boolean, string][], none: string) =>
+  xs
+    .filter(([on]) => on)
+    .map(([, w]) => w)
+    .join(", ") || none;
+
+/** The first amount of a box's "now" line, for its closed figure. */
+const nowFigure = (lines: MapLine[]): MapAmount | undefined => {
+  const l = lines.find((x) => x.label === "now");
+  const a = l?.amounts[0];
+  return a && { ...a, ...((a.receipt ?? l?.receipt) ? { receipt: a.receipt ?? l!.receipt } : {}) };
+};
+
 export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHubContext): HubModel {
   const m = ctx.map;
   const protocol = (d.protocol_rows ?? []).filter((r) => isTx(r.tx_hash));
@@ -257,61 +295,221 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
   const headBlock = d.head?.block ?? null;
   const partial = (d.total_rows ?? rows.length) > rows.length;
   const places = mapPlaces(POLARIS_MAP_LAYOUT, fill, false);
-  const node = (id: string) => POLARIS_MAP_LAYOUT.nodes.find((n) => n.id === id);
+  const node = (id: string) => POLARIS_MAP_LAYOUT.nodes.find((n) => n.id === id)!;
   const newest = fill.counted.rows < fill.counted.total && fill.totals !== "ledger";
+  const nodes: HubNode[] = [];
+  const legs: HubLeg[] = [];
+  const txText = (l: HubLink | null) => l?.text ?? "no tx";
+  // Each ledger row's places, as the fill reads them (`pethMapPlaces`).
+  const rowPlaces = rows.map((r) => ({ r, ps: pethMapPlaces(r) }));
+  const hashesAt = (kind: string, market?: string) =>
+    rowPlaces
+      .filter(({ ps }) => ps.some((p) => p.kind === kind && (market == null || p.place?.market === market)))
+      .map(({ r }) => r.tx_hash.toLowerCase());
 
-  const placeBox = (p: MapPlace): HubBox => {
-    const n = node(p.id)!;
+  // ── This address ────────────────────────────────────────────────────────
+  const holderNode = node(MAP_HOLDER);
+  const total = fill.counted.total + protocol.length;
+  const tokens: MapAmount[] = [];
+  for (const k of ["usdp", "goldp", "polar"] as const) {
+    const w = d.rollup?.wallet_tokens?.[k];
+    if (!w?.raw || !w.token || big(w.raw) <= ZERO) continue;
+    const t = tokenOf(w.token, m);
+    tokens.push(amount(t, big(w.raw), ctx.held(t.symbol, w.token, w.block ?? headBlock)));
+  }
+  // The other tokens held join the first "now" line, each with its receipt.
+  const holderNow = fill.nodes[MAP_HOLDER]?.lines ?? [];
+  const firstNow = holderNow.findIndex((l) => l.label === "now");
+  const holderLines: MapLine[] =
+    tokens.length === 0
+      ? holderNow
+      : firstNow < 0
+        ? [{ label: "now", amounts: tokens }, ...holderNow]
+        : holderNow.map((l, i) => (i === firstNow ? { ...l, amounts: [...l.amounts, ...tokens] } : l));
+  const allText = `All ${plural(total, "transaction")}`;
+  nodes.push({
+    id: MAP_HOLDER,
+    title: "This address",
+    tip: "",
+    slot: "holder",
+    figure: { text: `${total.toLocaleString("en-US")} tx` },
+    detail: holderLines,
+    nowLabel: holderNode.nowLabel,
+    link: null,
+    all: { text: allText, href: ctx.allHref },
+  });
+
+  // ── Places: other addresses above, other protocols left, the Polaris places
+  //    at the bottom of the right column ─────────────────────────────────
+  const placeLeg = (p: MapPlace, kind: HubLeg["kind"], outer: string, txs: string[]): HubLeg => ({
+    id: outer,
+    kind,
+    inner: MAP_HOLDER,
+    outer,
+    in: { words: "to this address", amounts: p.toHolder },
+    out: { words: "from this address", amounts: p.fromHolder },
+    txs,
+    link: link(node(p.id).title, p.rows, p.edges, [], ctx, newest),
+  });
+  const placeNode = (p: MapPlace, slot: HubNode["slot"], figure: HubNode["figure"]): HubNode => {
+    const n = node(p.id);
     return {
       id: p.id,
       title: n.title,
-      blurb: n.blurb,
-      flows: [
-        { words: "to this address", amounts: p.toHolder },
-        { words: "from this address", amounts: p.fromHolder },
-      ],
-      lines: fill.nodes[p.id]?.lines ?? [],
+      tip: n.blurb.charAt(0).toUpperCase() + n.blurb.slice(1) + ".",
+      slot,
+      figure,
+      detail: fill.nodes[p.id]?.lines ?? [],
       nowLabel: n.nowLabel,
-      tx: link(n.title, p.rows, p.edges, [], ctx, newest),
-      toHub: p.inward,
-      fromHub: p.outward,
+      link: link(n.title, p.rows, p.edges, [], ctx, newest),
     };
   };
-  const hubIds = new Set<string>([PM.zap, PM.curve, PM.fee, PM.eth]);
-  const own = places.filter((p) => !hubIds.has(p.id));
-
-  // The zap router: the fill's box, with the protocol rows' amounts added.
-  const zapPlace = places.find((p) => p.id === PM.zap);
-  const legs = protocolZapLegs(protocol, m);
-  const protocolHashes = protocol.map((r) => r.tx_hash);
-  let zap: HubBox | null = null;
-  if (zapPlace || protocol.length > 0) {
-    const baseRows = zapPlace?.rows ?? 0;
-    const edges = zapPlace?.edges ?? [];
-    zap = {
-      id: PM.zap,
-      title: node(PM.zap)!.title,
-      blurb: node(PM.zap)!.blurb,
-      flows: [
-        {
-          words: "from this address",
-          amounts: mergeFlow(zapPlace?.fromHolder ?? [], legs.from, "from this address", ledgerBlock, baseRows),
-        },
-        {
-          words: "to this address",
-          amounts: mergeFlow(zapPlace?.toHolder ?? [], legs.to, "to this address", ledgerBlock, baseRows),
-        },
-      ],
-      lines: [],
-      tx: link("Zap router", baseRows + protocol.length, edges, protocolHashes, ctx, newest),
-      toHub: true,
-      fromHub: true,
-    };
+  const others = places.find((p) => p.id === PM.outside);
+  if (others) {
+    const nd = placeNode(others, "top", {});
+    nd.figure = { text: txText(nd.link) };
+    nd.tip = "Wallets and contracts outside Polaris that sent this address pETH, fpETH or vpETH, or took them.";
+    nodes.push(nd);
+    legs.push(
+      placeLeg(
+        others,
+        "top",
+        others.id,
+        rowPlaces.filter(({ ps }) => ps.some((p) => p.kind === "transfer")).map(({ r }) => r.tx_hash.toLowerCase()),
+      ),
+    );
+  }
+  const pools = places.find((p) => p.id === PM.pools);
+  const otherProtocolLegs: string[] = [];
+  if (pools) {
+    // Split by pool where every row is read and each pool line names its
+    // pool; the moves group pools by kind alone.
+    const venueRows = rowPlaces.filter(({ ps }) => ps.some((p) => p.kind === "venue"));
+    const venues = [
+      ...new Set(venueRows.flatMap(({ ps }) => ps.filter((p) => p.kind === "venue").map((p) => p.place?.market ?? ""))),
+    ];
+    const splittable =
+      !partial && venues.length > 1 && venues.every((v) => v !== "") && venueRows.every(({ r }) => r.places != null);
+    if (splittable) {
+      for (const v of venues) {
+        const id = `polaris:pool:${v}`;
+        const to = new Sums();
+        const from = new Sums();
+        const hashes: string[] = [];
+        for (const { r, ps } of venueRows)
+          for (const p of ps) {
+            if (p.kind !== "venue" || p.place?.market !== v) continue;
+            hashes.push(r.tx_hash.toLowerCase());
+            for (const l of p.lines) {
+              if (
+                l.token.startsWith("lp_") ||
+                l.effect === "change" ||
+                l.effect === "eth_leg" ||
+                l.effect === "swap_leg"
+              )
+                continue;
+              (l.direction === "in" ? to : from).add(tokenOf(l.token, m), big(l.amount_raw), r.tx_hash);
+            }
+          }
+        const label = m.venueLabel[v] ?? v;
+        const lp = d.rollup?.lp?.find((x) => x.venue === v);
+        const share =
+          lp?.peth_share_raw != null
+            ? amount(m.peth, big(lp.peth_share_raw), m.receipts.lp(v, lp.block ?? headBlock))
+            : undefined;
+        const uniq = [...new Set(hashes)];
+        const lk = link(label, uniq.length, [], uniq, ctx, false);
+        nodes.push({
+          id,
+          title: label,
+          tip: POOL_TIP[v] ?? "A liquidity pool this address added to.",
+          slot: "left",
+          column: 0,
+          figure: share ? { amount: share, words: "pETH share" } : { text: txText(lk) },
+          detail: share ? [{ label: "now", amounts: [share] }] : [],
+          nowLabel: "its share of the pool’s pETH",
+          link: lk,
+        });
+        const xfer = { via: "Transfer · value", formula: "Σ Transfer.value over these transactions" };
+        legs.push({
+          id,
+          kind: "left",
+          inner: MAP_HOLDER,
+          outer: id,
+          in: sideOf(
+            "to this address",
+            [{ x: to, what: (s) => `the ${s} the pool sent this address`, ...xfer }],
+            label,
+            ledgerBlock,
+          ),
+          out: sideOf(
+            "from this address",
+            [{ x: from, what: (s) => `the ${s} this address paid into the pool`, ...xfer }],
+            label,
+            ledgerBlock,
+          ),
+          // A Uniswap V2 pair takes both its tokens; the lane stores the
+          // pETH-family side alone.
+          ...(v.startsWith("venue_univ2_")
+            ? {
+                note: `The other token paid into the pair is not in the stored rows: they hold pETH, fpETH, vpETH and pool shares.`,
+              }
+            : {}),
+          txs: uniq,
+          link: lk,
+        });
+        otherProtocolLegs.push(id);
+      }
+    } else {
+      const share = nowFigure(fill.nodes[PM.pools]?.lines ?? []);
+      const nd = placeNode(pools, "left", share ? { amount: share, words: "pETH share" } : {});
+      nd.column = 0;
+      if (!share) nd.figure = { text: txText(nd.link) };
+      nodes.push(nd);
+      legs.push(placeLeg(pools, "left", pools.id, hashesAt("venue")));
+      otherProtocolLegs.push(pools.id);
+    }
   }
 
-  // The bonding curve: the zap router's trades each way, the fee, spot and floor.
+  // ── Polaris: the zap router, the curve, the fee router, the routes ──────
+  const zapPlace = places.find((p) => p.id === PM.zap);
+  const zapLegs = protocolZapLegs(protocol, m);
+  const protocolHashes = protocol.map((r) => r.tx_hash.toLowerCase());
+  const polarisLegs: string[] = [];
+  if (zapPlace || protocol.length > 0) {
+    const baseRows = zapPlace?.rows ?? 0;
+    const lk = link("Zap router", baseRows + protocol.length, zapPlace?.edges ?? [], protocolHashes, ctx, newest);
+    nodes.push({
+      id: PM.zap,
+      title: "Zap router",
+      tip: "Turns ETH or WETH into Polaris tokens, and back, in one transaction.",
+      slot: "router",
+      figure: { text: txText(lk) },
+      detail: [],
+      link: lk,
+    });
+    legs.push({
+      id: PM.zap,
+      kind: "mid",
+      inner: MAP_HOLDER,
+      outer: PM.zap,
+      out: {
+        words: "from this address",
+        amounts: mergeFlow(zapPlace?.fromHolder ?? [], zapLegs.from, "from this address", ledgerBlock, baseRows),
+      },
+      in: {
+        words: "to this address",
+        amounts: mergeFlow(zapPlace?.toHolder ?? [], zapLegs.to, "to this address", ledgerBlock, baseRows),
+      },
+      txs: [...hashesAt("zap"), ...protocolHashes],
+      link: lk,
+    });
+    polarisLegs.push(PM.zap);
+  }
+
+  // The bonding curve: the zap router's trades each way, matched by log order.
   const cs = curveSums(d, protocol);
-  const curveReceipt = (k: CurveFigure, words: string): MapAmount => {
+  const curveAmount = (k: CurveFigure, words: string): MapAmount => {
     const f = CURVE_FIGURES[k];
     const { raw, rows: n } = cs.get(k);
     return amount(f.peth ? m.peth : m.weth, raw, {
@@ -324,51 +522,135 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
       ...(ledgerBlock ? { source: { block: ledgerBlock } } : {}),
     });
   };
+  const has = (k: CurveFigure) => cs.get(k).raw > ZERO;
   const curvePlace = places.find((p) => p.id === PM.curve);
   const curveHashes = protocol
     .filter((r) => big(r.zap_curve_reserve_in_raw) + big(r.zap_curve_bc_token_in_raw) > ZERO)
-    .map((r) => r.tx_hash);
-  const flow = (words: string, ks: CurveFigure[]): HubFlow => ({
-    words,
-    amounts: ks.filter((k) => cs.get(k).raw > ZERO).map((k) => curveReceipt(k, words)),
-  });
-  let curve: HubModel["curve"] = null;
-  if ((cs.served && (cs.get("reserveIn").raw > ZERO || cs.get("bcTokenIn").raw > ZERO)) || curvePlace) {
-    const spotRaw = d.prices?.spot_raw ?? null;
-    const floorRaw = d.prices?.floor_raw ?? null;
+    .map((r) => r.tx_hash.toLowerCase());
+  const curveRowHashes = rows
+    .filter((r) => big(r.zap_curve_reserve_in_raw) + big(r.zap_curve_bc_token_in_raw) > ZERO)
+    .map((r) => r.tx_hash.toLowerCase());
+  const curveLink = link(
+    "Bonding curve",
+    (curvePlace?.rows ?? 0) + curveHashes.length,
+    curvePlace?.edges ?? [],
+    curveHashes,
+    ctx,
+    newest,
+  );
+  const curveUsed = (cs.served && (has("reserveIn") || has("bcTokenIn"))) || curvePlace != null;
+  if (curveUsed) {
     const eth: PethMapToken = { symbol: "ETH" };
-    curve = {
+    const spot = d.prices?.spot_raw != null ? amount(eth, big(d.prices.spot_raw), ctx.spot(headBlock)) : undefined;
+    const floor = d.prices?.floor_raw != null ? amount(eth, big(d.prices.floor_raw), ctx.floor(headBlock)) : undefined;
+    const direct: MapLine[] = [
+      ...(curvePlace && curvePlace.toHolder.length > 0
+        ? [
+            {
+              label: "note" as const,
+              flow: true as const,
+              text: "to this address, traded direct",
+              amounts: curvePlace.toHolder,
+            },
+          ]
+        : []),
+      ...(curvePlace && curvePlace.fromHolder.length > 0
+        ? [
+            {
+              label: "note" as const,
+              flow: true as const,
+              text: "from this address, traded direct",
+              amounts: curvePlace.fromHolder,
+            },
+          ]
+        : []),
+    ];
+    nodes.push({
       id: PM.curve,
-      title: node(PM.curve)!.title,
-      blurb: node(PM.curve)!.blurb,
-      flows: [
-        flow("from the zap router, into its reserve", ["reserveIn"]),
-        flow("to the zap router, minted", ["bcTokenOut"]),
-        flow("from the zap router, sold back", ["bcTokenIn"]),
-        flow("to the zap router, out of its reserve", ["reserveOut"]),
-        flow("fees to the fee router", ["fee"]),
-        { words: "to this address, traded direct", amounts: curvePlace?.toHolder ?? [] },
-        { words: "from this address, traded direct", amounts: curvePlace?.fromHolder ?? [] },
+      title: "Bonding curve",
+      tip: "Mints and burns pETH against its WETH reserve.",
+      slot: "hub",
+      figure: spot ? { amount: spot, words: "price now" } : { text: txText(curveLink) },
+      detail: [
+        ...(spot ? [{ label: "note" as const, flow: true as const, text: "price now", amounts: [spot] }] : []),
+        ...(floor ? [{ label: "note" as const, flow: true as const, text: "floor", amounts: [floor] }] : []),
+        ...direct,
       ],
-      lines: [],
-      tx: link(
-        "Bonding curve",
-        (curvePlace?.rows ?? 0) + curveHashes.length,
-        curvePlace?.edges ?? [],
-        curveHashes,
-        ctx,
-        newest,
-      ),
-      toHub: true,
-      fromHub: true,
-      spot: spotRaw != null ? amount(eth, big(spotRaw), ctx.spot(headBlock)) : null,
-      floor: floorRaw != null ? amount(eth, big(floorRaw), ctx.floor(headBlock)) : null,
-    };
+      link: curveLink,
+      sketch: { axis: "pETH supply" },
+    });
+    if (zapPlace || protocol.length > 0) {
+      legs.push({
+        id: PM.curve,
+        kind: "spoke",
+        inner: PM.zap,
+        outer: PM.curve,
+        out: {
+          words: joinWords(
+            [
+              [has("reserveIn"), "WETH into its reserve"],
+              [has("bcTokenIn"), "pETH sold back"],
+            ],
+            "into the curve",
+          ),
+          amounts: [
+            ...(has("reserveIn") ? [curveAmount("reserveIn", "from the zap router, into its reserve")] : []),
+            ...(has("bcTokenIn") ? [curveAmount("bcTokenIn", "from the zap router, sold back")] : []),
+          ],
+        },
+        in: {
+          words: joinWords(
+            [
+              [has("bcTokenOut"), "pETH minted"],
+              [has("reserveOut"), "WETH out of its reserve"],
+            ],
+            "out of the curve",
+          ),
+          amounts: [
+            ...(has("bcTokenOut") ? [curveAmount("bcTokenOut", "to the zap router, minted")] : []),
+            ...(has("reserveOut") ? [curveAmount("reserveOut", "to the zap router, out of its reserve")] : []),
+          ],
+        },
+        txs: [...curveRowHashes, ...curveHashes],
+        link: curveLink,
+      });
+      polarisLegs.push(PM.curve);
+    }
   }
 
-  // The curve's routes, from the rows read and the protocol rows.
+  // The fee router, beside the curve: the fees on those trades.
+  const feeEdge = fill.edges[pmEdge(PM.curve, PM.fee)];
+  if (curveUsed && (has("fee") || feeEdge)) {
+    const feeLink = curveLink
+      ? { ...curveLink, label: curveLink.label.replace("with the Bonding curve", "with the Fee router") }
+      : null;
+    nodes.push({
+      id: PM.fee,
+      title: "Fee router",
+      tip: "Takes the curve’s fees in pETH and splits them by weight between the CDP managers and the svpETH vault.",
+      slot: "beside",
+      figure: { text: txText(feeLink) },
+      detail: fill.nodes[PM.fee]?.lines ?? [],
+      link: feeLink,
+    });
+    legs.push({
+      id: PM.fee,
+      kind: "side",
+      inner: PM.curve,
+      outer: PM.fee,
+      out: {
+        words: "fees",
+        amounts: has("fee") ? [curveAmount("fee", "fees to the fee router")] : (feeEdge?.amounts ?? []),
+      },
+      in: { words: "", amounts: [] },
+      txs: [...curveRowHashes, ...curveHashes],
+      link: feeLink,
+    });
+    polarisLegs.push(PM.fee);
+  }
+
+  // The PSMs: each the zap router's Minted and Redeemed legs (rows' zap_psm).
   const all = [...rows, ...protocol];
-  const routes: HubBox[] = [];
   const newestNote: MapLine[] = partial
     ? [{ label: "note", amounts: [], text: `Over the newest ${plural(rows.length, "ledger transaction")} read.` }]
     : [];
@@ -397,159 +679,166 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           s.redeemedColl.add(m.peth, big(p.coll_raw), r.tx_hash);
         }
       }
-    const hashes = [...new Set([s.mintedColl, s.redeemedColl].flatMap((x) => x.list().flatMap((e) => [...e.rows])))];
+    const hashes = [
+      ...new Set(
+        [s.mintedColl, s.redeemedColl].flatMap((x) => x.list().flatMap((e) => [...e.rows].map((h) => h.toLowerCase()))),
+      ),
+    ];
     if (hashes.length === 0) continue;
     const sym = stable.symbol;
-    const psmFlow = (words: string, x: Sums, field: string, what: string): HubFlow => ({
-      words,
-      amounts: x.list().map((e) =>
-        amount(e.t, e.raw, {
-          summary: `${sym} PSM, ${words} — ${what}, on the zap router’s PSM legs in this address’s zaps (matched by log order), summed over ${plural(e.rows.size, "transaction")}.`,
-          kind: "chain-derived",
-          pclass: "indexed",
-          via: `${VIA} · zap_psm · ${field}`,
-          formula: `Σ ${field.replace(" · ", ".")} over these transactions`,
-          rows: e.rows.size,
-          ...(ledgerBlock ? { source: { block: ledgerBlock } } : {}),
-        }),
-      ),
-    });
-    routes.push({
+    const box = `${sym} PSM`;
+    const lk = link(box, hashes.length, [], hashes, ctx, false);
+    const legsWhat = "on the zap router’s PSM legs in this address’s zaps (matched by log order)";
+    nodes.push({
       id,
-      title: `${sym} PSM`,
-      blurb: `mints ${sym} against pETH paid in, and redeems ${sym} for pETH`,
-      flows: [
-        psmFlow("pETH in", s.mintedColl, "Minted · coll", "the pETH paid into the PSM"),
-        psmFlow(`${sym} minted`, s.mintedStable, "Minted · stables", `the ${sym} minted`),
-        psmFlow(`${sym} redeemed`, s.redeemedStable, "Redeemed · stables", `the ${sym} paid in`),
-        psmFlow("pETH out", s.redeemedColl, "Redeemed · coll", "the pETH paid out"),
-      ],
-      lines: newestNote,
-      tx: link(`${sym} PSM`, hashes.length, [], hashes, ctx, false),
-      toHub: false,
-      fromHub: true,
+      title: box,
+      tip: `Mints ${sym} against pETH paid in, and redeems ${sym} for pETH. This address reached it through the zap router.`,
+      slot: "route",
+      figure: { text: txText(lk) },
+      detail: newestNote,
+      link: lk,
     });
+    const minted = s.mintedColl.size > 0;
+    const redeemed = s.redeemedColl.size > 0;
+    legs.push({
+      id,
+      kind: "spoke",
+      inner: PM.zap,
+      outer: id,
+      out: sideOf(
+        joinWords(
+          [
+            [minted, "pETH in"],
+            [redeemed, `${sym} redeemed`],
+          ],
+          "into the PSM",
+        ),
+        [
+          {
+            x: s.mintedColl,
+            what: () => `the pETH paid into the PSM, ${legsWhat}`,
+            via: "zap_psm · Minted · coll",
+            formula: "Σ Minted.coll over these transactions",
+          },
+          {
+            x: s.redeemedStable,
+            what: () => `the ${sym} paid in to redeem, ${legsWhat}`,
+            via: "zap_psm · Redeemed · stables",
+            formula: "Σ Redeemed.stables over these transactions",
+          },
+        ],
+        box,
+        ledgerBlock,
+      ),
+      in: sideOf(
+        joinWords(
+          [
+            [minted, `${sym} minted`],
+            [redeemed, "pETH out"],
+          ],
+          "out of the PSM",
+        ),
+        [
+          {
+            x: s.mintedStable,
+            what: () => `the ${sym} minted, ${legsWhat}`,
+            via: "zap_psm · Minted · stables",
+            formula: "Σ Minted.stables over these transactions",
+          },
+          {
+            x: s.redeemedColl,
+            what: () => `the pETH paid out, ${legsWhat}`,
+            via: "zap_psm · Redeemed · coll",
+            formula: "Σ Redeemed.coll over these transactions",
+          },
+        ],
+        box,
+        ledgerBlock,
+      ),
+      txs: hashes,
+      link: lk,
+    });
+    polarisLegs.push(id);
   }
 
-  // POLAR: zaps into or out of it, and the zap router's conversions.
-  const polarAddr = Object.keys(m.others).find((a) => m.others[a].symbol === "POLAR");
+  // POLAR: the zap router's conversions of pETH into POLAR.
   const burnt = new Sums();
-  const polarTo = new Sums();
-  const polarFrom = new Sums();
-  for (const r of all) {
-    for (const c of r.zap_conversions ?? []) burnt.add(m.peth, big(c.burnt_raw), r.tx_hash);
-    if (!polarAddr) continue;
-    for (const l of r.lines) {
-      if (l.token.toLowerCase() !== polarAddr || l.counterparty_role !== "zap_router" || l.effect === "change")
-        continue;
-      (l.direction === "in" ? polarTo : polarFrom).add(m.others[polarAddr], big(l.amount_raw), r.tx_hash);
-    }
-  }
-  const polarHashes = [...new Set([burnt, polarTo, polarFrom].flatMap((x) => x.list().flatMap((e) => [...e.rows])))];
+  for (const r of all) for (const c of r.zap_conversions ?? []) burnt.add(m.peth, big(c.burnt_raw), r.tx_hash);
+  const polarHashes = [...new Set(burnt.list().flatMap((e) => [...e.rows].map((h) => h.toLowerCase())))];
   if (polarHashes.length > 0) {
-    const polarFlow = (words: string, x: Sums, via: string, what: string, formula: string): HubFlow => ({
-      words,
-      amounts: x.list().map((e) =>
-        amount(e.t, e.raw, {
-          summary: `POLAR, ${words} — ${what}, summed over ${plural(e.rows.size, "transaction")}.`,
-          kind: "chain-derived",
-          pclass: "indexed",
-          via: `${VIA} · ${via}`,
-          formula,
-          rows: e.rows.size,
-          ...(ledgerBlock ? { source: { block: ledgerBlock } } : {}),
-        }),
-      ),
-    });
-    routes.push({
+    const lk = link("POLAR", polarHashes.length, [], polarHashes, ctx, false);
+    nodes.push({
       id: HUB.polar,
       title: "POLAR",
-      blurb: "the share system’s token; the zap router converts pETH into it through the fee router",
-      flows: [
-        polarFlow(
-          "pETH converted",
-          burnt,
-          "zap_conversions · FeeBurnAndRebuy · burntBcTokenAmount",
-          "the pETH burnt on the zap router’s conversions into POLAR in this address’s zaps, the fee router’s fee pETH burnt beside it included",
-          "Σ FeeBurnAndRebuy.burntBcTokenAmount over these transactions",
-        ),
-        polarFlow(
-          "to this address",
-          polarTo,
-          "MultiSwap · amountOut",
-          "the POLAR the zap router delivered to this address",
-          "Σ MultiSwap.amountOut over these transactions",
-        ),
-        polarFlow(
-          "from this address",
-          polarFrom,
-          "MultiSwap · amountIn",
-          "the POLAR this address paid into its zaps",
-          "Σ MultiSwap.amountIn over these transactions",
-        ),
-      ],
-      lines: newestNote,
-      tx: link("POLAR", polarHashes.length, [], polarHashes, ctx, false),
-      toHub: false,
-      fromHub: true,
+      tip: "Polaris’s share token. A conversion sends pETH to the fee router, which burns it and buys pETH back for its rewards; POLAR is minted to the caller.",
+      slot: "route",
+      figure: { text: txText(lk) },
+      detail: newestNote,
+      link: lk,
     });
+    legs.push({
+      id: HUB.polar,
+      kind: "spoke",
+      inner: PM.zap,
+      outer: HUB.polar,
+      out: sideOf(
+        "pETH converted",
+        [
+          {
+            x: burnt,
+            what: () =>
+              "the pETH burnt on the zap router’s conversions into POLAR in this address’s zaps, the fee router’s fee pETH burnt beside it included",
+            via: "zap_conversions · FeeBurnAndRebuy · burntBcTokenAmount",
+            formula: "Σ FeeBurnAndRebuy.burntBcTokenAmount over these transactions",
+          },
+        ],
+        "POLAR",
+        ledgerBlock,
+      ),
+      in: { words: "POLAR minted", amounts: [] },
+      note: "The POLAR minted to the zap router is not in the stored rows; the POLAR this address received is on its leg with the zap router.",
+      txs: polarHashes,
+      link: lk,
+    });
+    polarisLegs.push(HUB.polar);
   }
 
-  // The fee router: the curve's fees on those trades.
-  const fee = cs.get("fee");
-  const feeEdge = pmEdge(PM.curve, PM.fee);
-  const feeEdgeFill = fill.edges[feeEdge];
-  const feeHashes = protocol.filter((r) => big(r.zap_curve_fee_raw) > ZERO).map((r) => r.tx_hash);
-  if (fee.raw > ZERO || feeEdgeFill) {
-    const feeNode = node(PM.fee)!;
-    routes.push({
-      id: PM.fee,
-      title: feeNode.title,
-      blurb: feeNode.blurb,
-      flows: [
-        {
-          words: "fees from the curve",
-          amounts: fee.raw > ZERO ? [curveReceipt("fee", "fees to the fee router")] : (feeEdgeFill?.amounts ?? []),
-        },
-      ],
-      lines: fill.nodes[PM.fee]?.lines ?? [],
-      // The fees are on the curve's trades: its transactions.
-      tx: curve?.tx
-        ? { ...curve.tx, label: curve.tx.label.replace("with the Bonding curve", "with the Fee router") }
-        : link(
-            feeNode.title,
-            (feeEdgeFill?.rowCount ?? 0) + feeHashes.length,
-            feeEdgeFill ? [feeEdge] : [],
-            feeHashes,
-            ctx,
-            newest,
-          ),
-      toHub: false,
-      fromHub: true,
-    });
+  // Polaris's places the address used directly: the svpETH vault, a CDP,
+  // an Earn Pool deposit, a Floor Loan, the splitter, Morpho Blue.
+  const ownKind: Record<string, string> = {
+    [PM.svpeth]: "svpeth",
+    [PM.cdp]: "cdp",
+    [PM.sp]: "sp_deposit",
+    [PM.loan]: "loan",
+    [PM.splitter]: "splitter",
+    [PM.morpho]: "morpho",
+  };
+  for (const p of places) {
+    if (!(p.id in ownKind)) continue;
+    const lines = fill.nodes[p.id]?.lines ?? [];
+    const now = nowFigure(lines);
+    const nd = placeNode(p, "direct", now ? { amount: now } : {});
+    if (!now) nd.figure = { text: txText(nd.link) };
+    nodes.push(nd);
+    legs.push(placeLeg(p, "under", p.id, hashesAt(ownKind[p.id])));
+    polarisLegs.push(p.id);
   }
 
-  // The address: what it holds now, and its USDp, GOLDp and POLAR.
-  const tokens: MapAmount[] = [];
-  for (const k of ["usdp", "goldp", "polar"] as const) {
-    const w = d.rollup?.wallet_tokens?.[k];
-    if (!w?.raw || !w.token || big(w.raw) <= ZERO) continue;
-    const t = tokenOf(w.token, m);
-    tokens.push(amount(t, big(w.raw), ctx.held(t.symbol, w.token, w.block ?? headBlock)));
-  }
-  const holderNode = node(MAP_HOLDER)!;
   return {
-    holder: {
-      now: fill.nodes[MAP_HOLDER]?.lines ?? [],
-      nowLabel: holderNode.nowLabel ?? "now",
-      tokens,
-      total: fill.counted.total + protocol.length,
-      allHref: ctx.allHref,
-    },
-    places: own.map(placeBox),
-    zap,
-    curve,
-    routes,
+    nodes,
+    legs,
+    groups: [
+      { title: "Other addresses", legs: legs.filter((l) => l.kind === "top").map((l) => l.id) },
+      { title: "Other protocols", legs: otherProtocolLegs },
+      { title: "Polaris", legs: polarisLegs },
+    ].filter((g) => g.legs.length > 0),
     partial,
   };
 }
+
+/** What each pool does, for its tooltip. */
+const POOL_TIP: Record<string, string> = {
+  venue_curve_tripool: "A Curve pool of pETH, fpETH and vpETH. This address added liquidity to it.",
+  venue_univ2_polar_peth: "A Uniswap V2 pair of pETH and POLAR. This address added liquidity to it.",
+  venue_univ2_peth_weth: "A Uniswap V2 pair of pETH and WETH. This address added liquidity to it.",
+};

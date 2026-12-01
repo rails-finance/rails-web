@@ -1,368 +1,471 @@
 "use client";
 
-// A protocol map with two hubs (ui-jobs 931): the address and a second hub of
-// the protocol's, drawn by lib/shared/protocol-map/two-hub.ts. The address's
-// places stand in the left column, the address beside them, the router
-// between the address and the hub, the hub on the right with its routes
-// under it. Each box carries its amounts each way with their receipts and a
-// "tx" link to the timeline filtered to its transactions; a line carries
-// no amount. Blue lines are the address's transfers, amber lines the hub's
-// routes. Below sm the boxes are a list in `hubPhoneOrder`, with a "Show map"
-// button for the drawing. The protocol names nothing here: the model does.
+// A protocol map drawn as a route diagram (ui-jobs 931; geometry and model in
+// lib/shared/protocol-map/two-hub.ts). Small boxes, each its name and one
+// figure; its description in a tooltip on hover or focus; a press opens it to
+// the rest (what sits there now, notes, the hub's sketch, its "N tx" link),
+// and the lines are drawn again. What moved is written on the lines: one
+// label per direction, a glyph for the way the value moves on screen, the
+// main amount and "+N" for the rest, blue where the value comes toward the
+// address. A label opens a card with every amount on its leg, each with its
+// receipt, and the leg's "N tx" link; hovering or focusing a label lights its
+// line and every leg that shares a transaction with it. From 1100px the
+// drawing; below, the legs as a list in the model's groups. The protocol
+// names nothing here: the model and the page's words do.
 
-import { useCallback, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { MAP_HOLDER, type MapAmount } from "@/lib/shared/protocol-map/types";
+import { formatCompact } from "@/lib/shared/format-compact";
+import { mapUnits, type MapAmount } from "@/lib/shared/protocol-map/types";
 import { mapArrowHead, type Rect } from "@/lib/shared/protocol-map/star";
-import { hubLines, hubPhoneOrder, type HubBox, type HubModel } from "@/lib/shared/protocol-map/two-hub";
-import { Amount, FlowLine, PlaceLines } from "@/components/shared/protocol-map/protocol-map";
+import {
+  hubDraw,
+  hubLabelParts,
+  hubLegsSharing,
+  MAP_HOLDER,
+  type HubLeg,
+  type HubLegSide,
+  type HubModel,
+  type HubNode,
+} from "@/lib/shared/protocol-map/two-hub";
+import { Amount, PlaceLines } from "@/components/shared/protocol-map/protocol-map";
 
-/** The drawing's least width, which the frame scrolls below. */
-const HUB_MIN_WIDTH = 900;
-
-/** Four columns: the places, the address, the router, the hub and its
- *  routes; the gutters the lines run in, and room on the right for the
- *  routes' trunk. */
-const GRID: React.CSSProperties = {
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 1.1fr)",
-  columnGap: 56,
-  rowGap: 8,
-  alignItems: "start",
-  paddingRight: 32,
-};
-const COLUMN: React.CSSProperties = { display: "flex", flexDirection: "column", gap: 16 };
-
-const TONE = {
-  holder: "text-blue-500/80 dark:text-blue-400/80",
-  hub: "text-amber-600/80 dark:text-amber-400/80",
-} as const;
+const EMPTY: ReadonlySet<string> = new Set();
+const BOX = "w-[118px]";
+const BOX_OPEN = "w-[208px]";
+const short = (a: MapAmount) => `${formatCompact(mapUnits(a))} ${a.asset}`;
 
 /** The hub's small picture: price rising against supply. An illustration:
  *  it states no axis values. */
-function CurveSketch() {
+function CurveSketch({ axis }: { axis: string }) {
   return (
     <span className="flex items-end gap-1.5 text-[10px] leading-none text-rb-500" data-hub-curve-sketch="">
-      <span className="[writing-mode:vertical-rl] rotate-180">price</span>
+      <span className="rotate-180 [writing-mode:vertical-rl]">price</span>
       <span className="flex flex-col gap-0.5">
         <svg
           width="132"
-          height="56"
-          viewBox="0 0 132 56"
+          height="48"
+          viewBox="0 0 132 48"
           aria-hidden="true"
           className="text-amber-600 dark:text-amber-400"
         >
-          <path d="M2 2 V54 H130" fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
-          <path d="M4 50 C 40 48, 80 38, 128 6" fill="none" stroke="currentColor" strokeWidth={1.75} />
+          <path d="M2 2 V46 H130" fill="none" stroke="currentColor" strokeOpacity={0.35} strokeWidth={1} />
+          <path d="M4 42 C 40 40, 80 30, 128 5" fill="none" stroke="currentColor" strokeWidth={1.75} />
         </svg>
-        <span className="self-end">pETH supply →</span>
+        <span className="self-end">{axis} →</span>
       </span>
     </span>
   );
 }
 
-function Flows({ box, phone = false }: { box: HubBox; phone?: boolean }) {
-  return (
-    <>
-      {box.flows.map((f) => (
-        <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap={phone} echo={phone} />
-      ))}
-      <PlaceLines lines={box.lines} nowLabel={box.nowLabel} hotItems={EMPTY} cap={phone} echo={phone} />
-    </>
-  );
-}
-const EMPTY: ReadonlySet<string> = new Set();
-
 export interface TwoHubMapProps {
   model: HubModel;
-  /** The address's face at about 44px, and its small form for the list. */
+  /** The address's face at about 34px. */
   face: ReactNode;
-  faceSmall: ReactNode;
   /** The address's box's accessible name. */
   name: string;
-  /** The column headings: the address's places, the protocol's centre. */
-  headings: { places: string; hub: string };
-  /** The legend: the address's lines, the hub's, and what a box's link opens. */
-  legend: { holder: string; hub: string; links: string };
-  /** The words over the hub's price now and its floor. */
-  priceWords: string;
+  /** The legend: the lines, the blue labels, and what a label opens. */
+  legend: { lines: string; toward: string; labels: string };
 }
 
-export function TwoHubMap({ model, face, faceSmall, name, headings, legend, priceWords }: TwoHubMapProps) {
+/** Where each slot stands in the grid: the left columns first, far to
+ *  near, then the gutter, the address, the gutter, the router, the gutter
+ *  with the spokes' labels, the protocol's column. */
+function gridOf(columns: number) {
+  const left = Array.from({ length: columns }, () => "minmax(130px, 0.6fr)").join(" 64px ");
+  const template = [left, "150px auto 150px 112px 190px minmax(330px, 1fr)"].filter(Boolean).join(" ");
+  const meCol = columns > 0 ? columns * 2 + 1 : 2;
+  return {
+    style: {
+      display: "grid",
+      gridTemplateColumns: columns > 0 ? template : "150px auto 150px 112px 190px minmax(330px, 1fr)",
+      gridTemplateRows: "auto auto auto",
+      rowGap: 76,
+      alignItems: "center",
+      position: "relative",
+      zIndex: 1,
+    } as React.CSSProperties,
+    /** Column k (0 the nearest). */
+    left: (k: number) => (columns > 0 ? (columns - 1 - k) * 2 + 1 : 1),
+    me: meCol,
+    router: meCol + 2,
+    pol: meCol + 4,
+  };
+}
+
+export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
   const frame = useRef<HTMLDivElement>(null);
   const boxRefs = useRef<Record<string, HTMLElement | null>>({});
-  const [geo, setGeo] = useState<{ w: number; h: number; boxes: Record<string, Rect> } | null>(null);
-  const [phoneMap, setPhoneMap] = useState(false);
+  const [boxes, setBoxes] = useState<{ w: number; h: number; at: Record<string, Rect> } | null>(null);
+  const [open, setOpen] = useState<ReadonlySet<string>>(EMPTY);
+  const [card, setCard] = useState<{ leg: string; x: number; y: number } | null>(null);
+  const [hotLeg, setHotLeg] = useState<string | null>(null);
   const domId = `hub-${useId().replace(/:/g, "")}`;
+  const nodeOf = useMemo(() => new Map(model.nodes.map((n) => [n.id, n])), [model]);
+  const legOf = useMemo(() => new Map(model.legs.map((l) => [l.id, l])), [model]);
+
   const measure = useCallback(() => {
     const f = frame.current;
     if (!f) return;
     const base = f.getBoundingClientRect();
-    const boxes: Record<string, Rect> = {};
+    const at: Record<string, Rect> = {};
     for (const [id, el] of Object.entries(boxRefs.current)) {
       if (!el) continue;
       const r = el.getBoundingClientRect();
-      boxes[id] = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
+      if (r.width === 0) continue;
+      at[id] = { x: r.left - base.left, y: r.top - base.top, w: r.width, h: r.height };
     }
-    setGeo({ w: base.width, h: base.height, boxes });
+    setBoxes({ w: base.width, h: base.height, at });
   }, []);
   useLayoutEffect(() => {
     measure();
     const f = frame.current;
     if (!f || typeof ResizeObserver === "undefined") return;
+    // The frame, and each box: a box can change size inside a frame that
+    // keeps its size (an icon loading, a row of the column reflowing).
     const ro = new ResizeObserver(() => measure());
     ro.observe(f);
+    for (const el of Object.values(boxRefs.current)) if (el) ro.observe(el);
     return () => ro.disconnect();
-  }, [measure, model, phoneMap]);
+  }, [measure, model, open]);
 
-  const h = geo?.boxes[MAP_HOLDER];
-  const lines =
-    geo && h && h.w > 0
-      ? hubLines({
-          holder: h,
-          places: model.places
-            .filter((p) => geo.boxes[p.id] && (p.toHub || p.fromHub))
-            .map((p) => ({ id: p.id, r: geo.boxes[p.id], atHolder: p.toHub, atBox: p.fromHub })),
-          router: model.zap && geo.boxes[model.zap.id] ? { id: model.zap.id, r: geo.boxes[model.zap.id] } : null,
-          hub: model.curve && geo.boxes[model.curve.id] ? { id: model.curve.id, r: geo.boxes[model.curve.id] } : null,
-          routes: model.curve
-            ? model.routes.filter((r) => geo.boxes[r.id]).map((r) => ({ id: r.id, r: geo.boxes[r.id] }))
-            : [],
-        })
-      : [];
+  const drawn = useMemo(() => (boxes ? hubDraw(model, boxes.at) : { paths: [], labels: [] }), [model, boxes]);
+  const hot = useMemo(() => (hotLeg ? hubLegsSharing(model, hotLeg) : EMPTY), [model, hotLeg]);
+  const toggle = (id: string) =>
+    setOpen((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
 
-  const txLink = (b: HubBox, phone = false) =>
-    b.tx ? (
-      <a
-        href={b.tx.href}
-        className={`${INLINE_LINK} shrink-0 whitespace-nowrap text-xs tabular-nums`}
-        aria-label={b.tx.label}
-        data-hub-box-link={phone ? undefined : b.id}
-        data-hub-phone-box-link={phone ? b.id : undefined}
-        data-anatomy="O2.2"
+  const columns = Math.max(0, ...model.nodes.filter((n) => n.slot === "left").map((n) => (n.column ?? 0) + 1));
+  const grid = gridOf(columns);
+
+  const figure = (n: HubNode, echo: boolean) =>
+    n.figure.amount ? (
+      <span className="flex flex-wrap items-baseline gap-x-1 text-xs text-rb-500">
+        <Amount a={n.figure.amount} echo={echo} />
+        {n.figure.words && <span>{n.figure.words}</span>}
+      </span>
+    ) : (
+      <span className="text-xs text-rb-500 tabular-nums">{n.figure.text}</span>
+    );
+
+  /** One box: its name (the control that opens it), its figure, its tip;
+   *  opened, the rest. `phone`: the list's copy, whose figures echo. */
+  const box = (n: HubNode, phone = false, copy = "") => {
+    const isOpen = open.has(n.id);
+    const me = n.id === MAP_HOLDER;
+    const hub = n.slot === "hub";
+    const tipId = `${domId}-${phone ? `p${copy}-` : ""}tip-${n.id.replace(/[^a-z0-9]/gi, "-")}`;
+    const frameCls = me
+      ? "border-blue-500/45 bg-blue-500/10 dark:border-blue-400/45 dark:bg-blue-400/10"
+      : hub
+        ? "border-amber-500/45 bg-amber-500/10 dark:border-amber-400/45 dark:bg-amber-400/10"
+        : "border-[var(--card-border)] bg-[var(--card-background)]";
+    return (
+      <div
+        key={n.id}
+        ref={
+          phone
+            ? undefined
+            : (el) => {
+                boxRefs.current[n.id] = el;
+              }
+        }
+        className={`group relative flex flex-col gap-0.5 rounded-lg border px-2.5 py-1.5 ${frameCls} ${
+          phone ? "w-full" : isOpen ? `${BOX_OPEN} z-[3] shadow-md` : BOX
+        } ${me ? "items-center text-center" : ""} cursor-pointer`}
+        data-hub-node={phone ? undefined : n.id}
+        data-hub-phone-node={phone ? n.id : undefined}
+        data-hub-slot={n.slot}
+        data-hub-open={isOpen ? "" : undefined}
+        data-anatomy={me ? "O2" : hub ? "O11.1" : "O11.2"}
+        onClick={(e) => {
+          if ((e.target as HTMLElement).closest("a, button, [data-prov-inspect], .prov-locate-box")) return;
+          toggle(n.id);
+        }}
       >
-        {b.tx.text}
-      </a>
-    ) : null;
-
-  const box = (b: HubBox, kind: "place" | "router" | "hub" | "route", children?: ReactNode) => (
-    <div
-      key={b.id}
-      ref={(el) => {
-        boxRefs.current[b.id] = el;
-      }}
-      className={`flex min-w-0 flex-col gap-1 rounded-xl bg-[var(--card-background)] px-3 py-2.5 ${
-        kind === "hub"
-          ? "border-2 border-amber-500/60 dark:border-amber-400/60"
-          : kind === "route"
-            ? "border border-amber-500/40 dark:border-amber-400/40"
-            : "border border-blue-500/40 dark:border-blue-400/40"
-      }`}
-      data-hub-node={b.id}
-      data-hub-kind={kind}
-      data-anatomy={kind === "hub" ? "O11.1" : kind === "route" ? "O11.2" : "O2"}
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="min-w-0 text-sm font-semibold text-foreground" title={b.blurb || undefined}>
-          {b.title}
-        </span>
-        {txLink(b)}
+        {me && (
+          <span role="img" aria-label={name} className="inline-flex" data-hub-face="">
+            {face}
+          </span>
+        )}
+        <button
+          type="button"
+          className={`cursor-pointer rounded text-left text-sm font-semibold leading-tight focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] ${
+            me
+              ? "text-center text-blue-700 dark:text-blue-300"
+              : hub
+                ? "text-amber-700 dark:text-amber-300"
+                : "text-foreground"
+          }`}
+          aria-expanded={isOpen}
+          aria-describedby={n.tip ? tipId : undefined}
+          onClick={() => toggle(n.id)}
+          data-hub-toggle={n.id}
+        >
+          {n.title}
+        </button>
+        {figure(n, phone)}
+        {n.tip && (
+          <span
+            id={tipId}
+            role="tooltip"
+            className={`pointer-events-none absolute left-1/2 top-[calc(100%+8px)] z-10 w-max max-w-[220px] -translate-x-1/2 rounded-md bg-foreground px-2 py-1.5 text-left text-xs font-normal leading-snug text-[var(--background)] ${
+              isOpen ? "hidden" : "hidden group-hover:block group-focus-within:block"
+            }`}
+            data-hub-tip=""
+          >
+            {n.tip}
+          </span>
+        )}
+        {isOpen && (
+          <div
+            className="mt-1.5 flex w-full flex-col gap-1 border-t border-[var(--card-border)] pt-1.5 text-left"
+            data-hub-more=""
+          >
+            {n.tip && <p className="text-xs leading-snug text-rb-500">{n.tip}</p>}
+            {n.sketch && <CurveSketch axis={n.sketch.axis} />}
+            <PlaceLines lines={n.detail} nowLabel={n.nowLabel} hotItems={EMPTY} echo={phone} />
+            {n.link && (
+              <a
+                href={n.link.href}
+                className={`${INLINE_LINK} text-xs tabular-nums`}
+                aria-label={n.link.label}
+                data-hub-box-link={phone ? undefined : n.id}
+              >
+                {n.link.text}
+              </a>
+            )}
+            {n.all && (
+              <a href={n.all.href} className={`${INLINE_LINK} text-xs`} data-hub-all="">
+                {n.all.text}
+              </a>
+            )}
+          </div>
+        )}
       </div>
-      {children}
-      <Flows box={b} />
-    </div>
-  );
-
-  const priceLine = (amounts: (MapAmount | null)[], words: string, phone = false) => {
-    const xs = amounts.filter((a): a is MapAmount => a != null);
-    return xs.length > 0 ? <FlowLine words={words} amounts={xs} cap={phone} echo={phone} /> : null;
+    );
   };
 
-  const byId = new Map<string, HubBox>(
-    [...model.places, ...(model.zap ? [model.zap] : []), ...(model.curve ? [model.curve] : []), ...model.routes].map(
-      (b) => [b.id, b],
-    ),
-  );
-  // The other tokens held join the first "now" line,
-  // each with its receipt.
-  const firstNow = model.holder.now.findIndex((l) => l.label === "now");
-  const holderLines =
-    model.holder.tokens.length === 0
-      ? model.holder.now
-      : firstNow < 0
-        ? [{ label: "now" as const, amounts: model.holder.tokens }, ...model.holder.now]
-        : model.holder.now.map((l, i) =>
-            i === firstNow ? { ...l, amounts: [...l.amounts, ...model.holder.tokens] } : l,
-          );
-  const holderNow = (
-    <span className="flex flex-wrap gap-x-2.5 text-xs">
-      {model.holder.now
-        .filter((l) => l.label === "now")
-        .flatMap((l) => l.amounts)
-        .map((a, i) => (
-          <Amount key={i} a={a} echo />
-        ))}
-      {model.holder.tokens.map((a, i) => (
-        <Amount key={`t-${i}`} a={a} echo />
-      ))}
-    </span>
-  );
-  const allLink = (
-    <a href={model.holder.allHref} className={`${INLINE_LINK} text-sm`} data-hub-all="">
-      All {model.holder.total.toLocaleString("en-US")} {model.holder.total === 1 ? "transaction" : "transactions"}
-    </a>
-  );
+  const sideCard = (side: HubLegSide, toward: boolean, phone: boolean) =>
+    side.amounts.length > 0 ? (
+      <div className="text-xs" data-hub-side={toward ? "in" : "out"}>
+        <span className="text-rb-500">{side.words}</span>
+        <span className={`flex flex-col ${toward ? "text-blue-700 dark:text-blue-300" : "text-foreground"}`}>
+          {side.amounts.map((a, i) => (
+            <Amount key={i} a={a} echo={phone} />
+          ))}
+        </span>
+      </div>
+    ) : null;
+  const legLink = (l: HubLeg, phone: boolean) =>
+    l.link ? (
+      <a
+        href={l.link.href}
+        className={`${INLINE_LINK} text-xs tabular-nums`}
+        aria-label={l.link.label}
+        data-hub-leg-link={phone ? undefined : l.id}
+        data-hub-phone-leg-link={phone ? l.id : undefined}
+        data-anatomy="O2.2"
+      >
+        {l.link.text}
+      </a>
+    ) : null;
+  const title = (id: string) => nodeOf.get(id)?.title ?? id;
+
+  const openLeg = card ? legOf.get(card.leg) : undefined;
+  const W = boxes?.w ?? 0;
+  const H = boxes?.h ?? 0;
+  const at = (id: string) => nodeOf.get(id);
+  const slot = (s: HubNode["slot"]) => model.nodes.filter((n) => n.slot === s);
+  const me = at(MAP_HOLDER);
+  const routerNode = slot("router")[0];
+  const hubNode = slot("hub")[0];
 
   return (
     <div className="space-y-3" data-hub-map="" data-anatomy="O11">
-      <div className="flex justify-end sm:hidden">
-        <button
-          type="button"
-          className="cursor-pointer rounded-full border border-[var(--card-border)] px-3 py-1 text-sm text-foreground hover:bg-[var(--surface-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)]"
-          aria-controls={phoneMap ? `${domId}-drawing` : `${domId}-list ${domId}-drawing`}
-          data-hub-phone-toggle=""
-          onClick={() => setPhoneMap((v) => !v)}
+      <div className="hidden min-[1100px]:block" data-hub-drawing="">
+        <div
+          ref={frame}
+          className="relative rounded-xl border border-[var(--card-border)] px-5 py-6"
+          onClick={(e) => {
+            if (card && !(e.target as HTMLElement).closest("[data-hub-label], [data-hub-card]")) setCard(null);
+          }}
         >
-          {phoneMap ? "Show list" : "Show map"}
-        </button>
-      </div>
-      {!phoneMap && (
-        <ol id={`${domId}-list`} className="sm:hidden" data-hub-phone-list="" data-anatomy="O10">
-          {hubPhoneOrder(model).map(({ id, nested }) => {
-            if (id === MAP_HOLDER)
-              return (
-                <li
-                  key={id}
-                  className="mb-1.5 rounded-xl bg-blue-500/10 p-3 dark:bg-blue-400/15"
-                  data-hub-phone-place={id}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
-                      <span role="img" aria-label={name} className="inline-flex">
-                        {faceSmall}
-                      </span>
-                      {model.holder.nowLabel.charAt(0).toUpperCase() + model.holder.nowLabel.slice(1)}
-                    </span>
-                    {allLink}
-                  </div>
-                  <span className="mt-1 block">{holderNow}</span>
-                </li>
-              );
-            const b = byId.get(id)!;
-            const hub = model.curve?.id === id;
-            return (
-              <li
-                key={id}
-                className={`flex flex-col gap-1 py-3 ${
-                  nested
-                    ? "ml-3 border-l-2 border-amber-500/50 pl-3 dark:border-amber-400/50"
-                    : hub
-                      ? "my-1.5 rounded-xl bg-amber-500/10 px-3 dark:bg-amber-400/10"
-                      : "border-t border-[var(--card-border)] px-0.5"
-                }`}
-                data-hub-phone-place={id}
-                data-hub-phone-nested={nested ? "" : undefined}
-              >
-                <div className="flex items-baseline justify-between gap-2">
-                  <span className="min-w-0 text-sm font-semibold text-foreground">{b.title}</span>
-                  {txLink(b, true)}
-                </div>
-                <Flows box={b} phone />
-                {hub && model.curve && priceLine([model.curve.spot, model.curve.floor], priceWords, true)}
-              </li>
-            );
-          })}
-        </ol>
-      )}
-      <div
-        id={`${domId}-drawing`}
-        className={`overflow-x-auto ${phoneMap ? "" : "hidden sm:block"}`}
-        data-hub-scroller=""
-      >
-        <div ref={frame} className="py-1" style={{ position: "relative", minWidth: HUB_MIN_WIDTH }}>
           <svg
             className="pointer-events-none"
             style={{ position: "absolute", inset: 0, overflow: "visible" }}
-            width={geo?.w ?? 0}
-            height={geo?.h ?? 0}
+            width={W}
+            height={H}
             aria-hidden="true"
           >
-            {lines.map((l) => {
-              const pts = l.points;
-              const last = pts.length - 1;
+            {drawn.paths.map((p) => {
+              const lit = hot.has(p.id);
+              const last = p.points.length - 1;
               return (
                 <g
-                  key={`${l.tone}:${l.id}`}
-                  className={TONE[l.tone]}
-                  data-hub-edge={l.id}
-                  data-hub-tone={l.tone}
+                  key={p.id}
+                  className={lit ? "text-foreground" : "text-rb-400 dark:text-rb-500"}
+                  data-hub-edge={p.id}
+                  data-hub-hot={lit ? "" : undefined}
                   data-anatomy="O3"
                 >
                   <polyline
-                    points={pts.map((q) => q.join(",")).join(" ")}
+                    points={p.points.map((q) => q.join(",")).join(" ")}
                     fill="none"
                     stroke="currentColor"
-                    strokeWidth={1.75}
+                    strokeWidth={lit ? 2.25 : 1.5}
                   />
-                  {l.atEnd && <polygon points={mapArrowHead(pts[last], pts[last - 1])} fill="currentColor" />}
-                  {l.atStart && <polygon points={mapArrowHead(pts[0], pts[1])} fill="currentColor" />}
+                  {p.atOuter && (
+                    <polygon points={mapArrowHead(p.points[last], p.points[last - 1])} fill="currentColor" />
+                  )}
+                  {p.atInner && <polygon points={mapArrowHead(p.points[0], p.points[1])} fill="currentColor" />}
                 </g>
               );
             })}
           </svg>
-          <div style={GRID}>
-            <span className="text-xs text-rb-500">{model.places.length > 0 ? headings.places : ""}</span>
-            <span aria-hidden="true" />
-            <span aria-hidden="true" />
-            <span className="text-xs text-rb-500">{model.curve ? headings.hub : ""}</span>
-            <div style={COLUMN} data-hub-column="places">
-              {model.places.map((p) => box(p, "place"))}
+          <div style={grid.style}>
+            {columns > 0 &&
+              Array.from({ length: columns }, (_, k) => (
+                <div
+                  key={`col-${k}`}
+                  style={{
+                    gridColumn: grid.left(k),
+                    gridRow: 2,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 24,
+                    alignItems: "flex-end",
+                  }}
+                  data-hub-column={`left-${k}`}
+                >
+                  {model.nodes.filter((n) => n.slot === "left" && (n.column ?? 0) === k).map((n) => box(n))}
+                </div>
+              ))}
+            <div
+              style={{ gridColumn: grid.me, gridRow: 1, display: "flex", justifyContent: "center", gap: 28 }}
+              data-hub-column="top"
+            >
+              {slot("top").map((n) => box(n))}
             </div>
-            <div style={COLUMN}>
-              <div
-                ref={(el) => {
-                  boxRefs.current[MAP_HOLDER] = el;
-                }}
-                className="flex min-w-0 flex-col gap-2 rounded-2xl border-2 border-blue-500/60 bg-[var(--card-background)] px-4 py-3.5 dark:border-blue-400/60"
-                data-hub-node={MAP_HOLDER}
-                data-anatomy="O2"
-              >
-                <span role="img" aria-label={name} className="inline-flex self-start" data-hub-face="">
-                  {face}
-                </span>
-                <PlaceLines lines={holderLines} nowLabel={model.holder.nowLabel} hotItems={EMPTY} />
-                {allLink}
-              </div>
-            </div>
-            <div style={COLUMN} data-hub-column="router">
-              {model.zap && box(model.zap, "router")}
-            </div>
-            <div style={COLUMN} data-hub-column="hub">
-              {model.curve &&
-                box(
-                  model.curve,
-                  "hub",
-                  <>
-                    <CurveSketch />
-                    {priceLine([model.curve.spot, model.curve.floor], priceWords)}
-                  </>,
-                )}
-              {model.routes.map((r) => box(r, "route"))}
+            <div style={{ gridColumn: grid.me, gridRow: 2, justifySelf: "center" }}>{me && box(me)}</div>
+            <div style={{ gridColumn: grid.router, gridRow: 2 }}>{routerNode && box(routerNode)}</div>
+            <div
+              style={{ gridColumn: grid.pol, gridRow: "1 / 4", display: "flex", flexDirection: "column", gap: 26 }}
+              data-hub-column="protocol"
+            >
+              {(hubNode || slot("beside").length > 0) && (
+                <div style={{ display: "flex", alignItems: "center", gap: 96 }}>
+                  {hubNode && box(hubNode)}
+                  {slot("beside").map((n) => box(n))}
+                </div>
+              )}
+              {slot("route").map((n) => box(n))}
+              {slot("direct").map((n) => box(n))}
             </div>
           </div>
+          <div className="pointer-events-none absolute inset-0 z-[2]">
+            {drawn.labels.map((lb) => {
+              const leg = legOf.get(lb.leg)!;
+              const side = lb.dir === "in" ? leg.in : leg.out;
+              const parts = hubLabelParts(side, short);
+              if (!parts) return null;
+              const toward = lb.dir === "in";
+              return (
+                <button
+                  key={`${lb.leg}:${lb.dir}`}
+                  type="button"
+                  className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer whitespace-nowrap rounded-full border border-[var(--card-border)] bg-[var(--background)] px-2 text-xs leading-5 tabular-nums hover:border-foreground focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)] ${
+                    toward ? "text-blue-700 dark:text-blue-300" : "text-foreground"
+                  }`}
+                  style={{ left: lb.x, top: lb.y }}
+                  aria-label={`${title(leg.outer)} and ${title(leg.inner)}, ${side.words}: ${side.amounts.map(short).join(", ")}. Open every amount on this leg`}
+                  aria-expanded={card?.leg === lb.leg}
+                  data-hub-label={lb.leg}
+                  data-hub-dir={lb.dir}
+                  data-anatomy="O11.3"
+                  onMouseEnter={() => setHotLeg(lb.leg)}
+                  onMouseLeave={() => setHotLeg(null)}
+                  onFocus={() => setHotLeg(lb.leg)}
+                  onBlur={() => setHotLeg(null)}
+                  onClick={() => setCard((c) => (c?.leg === lb.leg ? null : { leg: lb.leg, x: lb.x, y: lb.y }))}
+                >
+                  {lb.glyph} {parts.main}
+                  {parts.more > 0 && <span className="text-rb-500"> +{parts.more}</span>}
+                </button>
+              );
+            })}
+            {card && openLeg && (
+              <div
+                className="pointer-events-auto absolute w-[240px] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-[var(--card-border)] bg-[var(--background)] px-3 py-2.5 text-xs shadow-lg"
+                style={{
+                  left: Math.min(Math.max(card.x, 130), Math.max(130, W - 130)),
+                  top: Math.min(Math.max(card.y, 100), Math.max(100, H - 100)),
+                }}
+                role="dialog"
+                aria-label={`${title(openLeg.outer)} and ${title(openLeg.inner)}`}
+                data-hub-card={openLeg.id}
+                data-anatomy="O11.4"
+              >
+                <div className="mb-1 flex items-start justify-between gap-2 font-semibold text-foreground">
+                  <span>
+                    {title(openLeg.inner)} ↔ {title(openLeg.outer)}
+                  </span>
+                  <button
+                    type="button"
+                    className="cursor-pointer text-rb-500"
+                    aria-label="Close"
+                    onClick={() => setCard(null)}
+                  >
+                    ✕
+                  </button>
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  {sideCard(openLeg.out, false, false)}
+                  {sideCard(openLeg.in, true, false)}
+                  {openLeg.note && <p className="leading-snug text-rb-500">{openLeg.note}</p>}
+                </div>
+                <div className="mt-2 border-t border-[var(--card-border)] pt-1.5">{legLink(openLeg, false)}</div>
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-rb-500" data-anatomy="O6">
+          <span>{legend.lines}</span>
+          <span className="text-blue-700 dark:text-blue-300">{legend.toward}</span>
+          <span>{legend.labels}</span>
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-rb-500" data-anatomy="O6">
-        <span className={`items-center gap-1.5 ${phoneMap ? "inline-flex" : "hidden sm:inline-flex"}`}>
-          <span className="inline-block w-6 border-t-2 border-blue-500/70" aria-hidden="true" />
-          {legend.holder}
-        </span>
-        <span className={`items-center gap-1.5 ${phoneMap ? "inline-flex" : "hidden sm:inline-flex"}`}>
-          <span className="inline-block w-6 border-t-2 border-amber-500/70" aria-hidden="true" />
-          {legend.hub}
-        </span>
-        <span>{legend.links}</span>
-      </div>
+      <ol className="min-[1100px]:hidden" data-hub-list="" data-anatomy="O10">
+        {model.groups.map((g) => (
+          <li key={g.title} data-hub-group={g.title}>
+            <h3 className="mt-4 text-sm font-semibold text-foreground">{g.title}</h3>
+            <ul>
+              {g.legs.map((id) => {
+                const l = legOf.get(id)!;
+                // The value's way: from the outer box above the address, else
+                // from the inner box.
+                const [first, second] = l.kind === "top" ? [l.outer, l.inner] : [l.inner, l.outer];
+                return (
+                  <li key={id} className="grid gap-1.5 border-t border-[var(--card-border)] py-3" data-hub-hop={id}>
+                    {box(nodeOf.get(first)!, true, `${id}-a`)}
+                    <div className="ml-4 flex flex-col gap-1 border-l-2 border-[var(--card-border)] py-1 pl-3.5">
+                      {sideCard(l.out, false, true)}
+                      {sideCard(l.in, true, true)}
+                      {l.note && <p className="text-xs leading-snug text-rb-500">{l.note}</p>}
+                      {legLink(l, true)}
+                    </div>
+                    {box(nodeOf.get(second)!, true, `${id}-b`)}
+                  </li>
+                );
+              })}
+            </ul>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }
