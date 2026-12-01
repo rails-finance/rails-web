@@ -1,18 +1,17 @@
-// How one address used Polaris: /sepolia/polaris/map/<address> (ui-jobs 931).
-// The map with two hubs, the address and the bonding curve, read from the
-// same answer as the pETH account page (GET /api/polaris/peth/:address,
-// `loadPolarisPeth`), its fill and its hub model built here on the server.
-// An ENS name or a mixed-case address redirects to the lower-cased address.
+// How one address used Polaris: /sepolia/polaris/map/<address> (ui-jobs 931),
+// drawn as a rail map (ui-jobs 938) read from the same answer as the pETH
+// account page (GET /api/polaris/peth/:address, `loadPolarisPeth`), its model
+// built here on the server (lib/polaris/rail-map.ts). `?market=<key>` opens
+// one market's map. An ENS name or a mixed-case address redirects to the
+// lower-cased address.
 
 import type { Metadata } from "next";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { pethAddressForMetadata, pethAddressOf } from "@/lib/polaris/peth-address";
 import { polarisMapHref } from "@/lib/polaris/routes";
 import { isPethRefusal, loadPolarisPeth } from "@/lib/polaris/peth-page-data";
-import { buildPethMapFill } from "@/lib/polaris/peth-map-fill";
-import { pethHubContext, pethMapContext } from "@/lib/polaris/peth-map-context";
-import { buildPethHub } from "@/lib/polaris/peth-hub";
-import { pethLedgerGap } from "@/lib/polaris/peth-ledger";
+import { pethRailContext } from "@/lib/polaris/peth-map-context";
+import { buildRailModel } from "@/lib/polaris/rail-map";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { FPETH, PETH, POLARIS_CHAIN_ID, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
@@ -25,7 +24,7 @@ interface Props {
 export const dynamic = "force-dynamic";
 
 const POLARIS_MAP_DESCRIPTION =
-  "A Rails map of how this address used Polaris on Sepolia: its places, the zap router and the bonding curve with the PSMs and POLAR under it. Test tokens only.";
+  "A Rails rail map of how this address used Polaris on Sepolia: its routes through pETH, the markets, POLAR and outside Polaris, each with its transactions. Test tokens only.";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { address: raw } = await params;
@@ -49,8 +48,7 @@ const KEYS = [
 function stateOf(address: string, answer: Awaited<ReturnType<typeof loadPolarisPeth>>): MapViewState {
   if (answer == null) return { kind: "unread" };
   if (isPethRefusal(answer)) return { kind: "refused", refusal: answer };
-  const fill = buildPethMapFill(answer, pethMapContext(address));
-  return { kind: "ok", model: buildPethHub(answer, fill, pethHubContext(address)), gap: pethLedgerGap(answer) };
+  return { kind: "ok", model: buildRailModel(answer, pethRailContext(address)) };
 }
 
 export default async function PolarisMapPage({ params }: Props) {

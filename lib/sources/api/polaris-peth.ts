@@ -238,6 +238,11 @@ export interface PethLedgerRow {
    *  pETH into POLAR in this address's zaps; `burnt_raw` counts the fee
    *  router's fee pETH burnt beside the router's. */
   zap_conversions?: { log_index: number; burnt_raw: string }[];
+  /** Shape 2, from rails-server c0e458ff: the zap router's splitter Split
+   *  and Merge events in this address's zaps, matched by log order as
+   *  `zap_psm` is; `amount_raw` the pETH split or merged. `[]` where none;
+   *  absent before c0e458ff. */
+  zap_splits?: PethZapSplit[];
   /** "protocol" on a `protocol_rows` row (from f7280c4e): a zap of the
    *  address that moved no pETH-family token of its, in no ledger figure. */
   scope?: "protocol";
@@ -262,6 +267,13 @@ export interface PethLedgerRow {
   place?: PethPlace | null;
   /** Every place the row's lines touch, in line order, once each. */
   places?: PethPlace[];
+}
+
+/** One splitter op of the zap router's in this address's zaps. */
+export interface PethZapSplit {
+  log_index: number;
+  op: "split" | "merge";
+  amount_raw: string;
 }
 
 /** One PSM leg of the zap router's in this address's zaps. */

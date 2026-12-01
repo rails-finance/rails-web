@@ -43,7 +43,7 @@ import {
 } from "@/components/protocol/polaris/polaris-peth-event-card";
 import { PolarisPethMap } from "@/components/protocol/polaris/polaris-peth-map";
 import { buildPethMapFill, pethMapFillRow, pethMapLedgerBlock, pethMapNewEdge } from "@/lib/polaris/peth-map-fill";
-import { pethMapContext } from "@/lib/polaris/peth-map-context";
+import { pethMapContext, pethRailContext } from "@/lib/polaris/peth-map-context";
 import { POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
 import {
   hotSets,
@@ -445,9 +445,9 @@ export default function PethView({
     if (onEventPage || !data || boxParamRead.current) return;
     boxParamRead.current = true;
     const box = boxFromParam(new URLSearchParams(window.location.search).get(BOX_PARAM));
-    const ids = box ? pethBoxTxs(data, box) : [];
+    const ids = box ? pethBoxTxs(data, box, pethRailContext(address)) : [];
     if (ids.length > 0) setFilterTxs(ids);
-  }, [onEventPage, data]);
+  }, [onEventPage, data, address]);
   useEffect(() => {
     if (onEventPage || !baseFill || mapParamRead.current) return;
     mapParamRead.current = true;

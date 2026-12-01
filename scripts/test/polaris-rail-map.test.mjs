@@ -1,0 +1,399 @@
+// The Polaris rail map (ui-jobs 938): the fixed layout table
+// (lib/polaris/rail-map-layout.ts), the route counting, the touched-flow rule
+// table and the not-counted routes (lib/polaris/rail-map.ts), and the
+// account timeline's `?box=route:` filter (lib/polaris/peth-hub.ts).
+// Fixtures: 0xc513…acc2's shape-2 answer (polaris-map-hub.fixture.mjs) with
+// each row's `zap_splits` from rails-server c0e458ff
+// (zap-splits-c0e458ff.json), and 0x38d7's (two CDPs and a Floor Loan).
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const L = await import("../../lib/polaris/rail-map-layout.ts");
+const R = await import("../../lib/polaris/rail-map.ts");
+const { pethBoxTxs, boxFromParam } = await import("../../lib/polaris/peth-hub.ts");
+const { composeHubAnswer } = await import("./polaris-map-hub.fixture.mjs");
+
+const fx = (name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/polaris-peth/${name}.json`, import.meta.url), "utf8"));
+
+const C513 = "0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2";
+const splits = fx("zap-splits-c0e458ff");
+const splitOf = new Map([...splits.rows, ...(splits.protocol_rows ?? [])].map((r) => [r.tx_hash, r.zap_splits]));
+const base513 = composeHubAnswer(
+  fx("map-c513.shape2-synthetic"),
+  fx("moves-server-1ba3b480"),
+  fx("hub-server-f7280c4e"),
+  "map-c513",
+);
+const withSplits = (d) => ({
+  ...d,
+  rows: d.rows.map((r) => ({ ...r, zap_splits: splitOf.get(r.tx_hash) ?? [] })),
+  protocol_rows: (d.protocol_rows ?? []).map((r) => ({ ...r, zap_splits: splitOf.get(r.tx_hash) ?? [] })),
+});
+const c513 = withSplits(base513);
+const d38 = fx("map-38d7.shape2-synthetic");
+
+// The deployment's names, as lib/polaris/peth-map-context.ts reads them from
+// the asset catalog (which this test cannot import: it reads `@/`).
+const CTX = {
+  tokens: {
+    peth: { symbol: "pETH", address: "0x07ea2ff889e6228cded329a09f66e370f12c705e" },
+    fpeth: { symbol: "fpETH", address: "0x94220c1c340336527c719bcf06067ca7769ac185" },
+    vpeth: { symbol: "vpETH", address: "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e" },
+    svpeth: { symbol: "svpETH", address: "0x7b118bd63bbe9023a2a509cecd48bc283d150539" },
+    weth: { symbol: "WETH", address: "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89" },
+    polar: { symbol: "POLAR", address: "0x5543ca71ed8c88daf217488b1808994e080d925b" },
+    stables: {
+      usdp: { symbol: "USDp", address: "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6" },
+      goldp: { symbol: "GOLDp", address: "0x1068ed496d21bf5357b2f1e9d25f46934f43ca99" },
+    },
+  },
+  contracts: {
+    bootstrap: "0x7565d3b95206b7c2c447b781530d49c954100ac6",
+    curve: "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+    feeRouter: "0x133e695512bf7b11ad5f7c2739971e99ea5b0965",
+    zap: "0xd09416d328dfaa07a422a1df233d1d968b80fbf8",
+    svpeth: "0x7b118bd63bbe9023a2a509cecd48bc283d150539",
+    polar: "0x5543ca71ed8c88daf217488b1808994e080d925b",
+    psm: { usdp: "0xa03798ad2d5a51e23d3221e18ce89aacedd9fad1", goldp: "0x0" },
+    vault: { usdp: "0x63d01003f67d8807799fdfbdeefb583d3c8f7f73", goldp: "0x0" },
+    stabilityPool: {
+      usdp: "0xb61eb4712b285d9621af4ccba74a93c8d88502e5",
+      goldp: "0x6a506c0738e238784d171c2062ce7dde246e542f",
+    },
+    cdpManager: {
+      usdp: "0xbdc1fe97e787ae7f653ffbccd74ec49814fe6aa1",
+      goldp: "0x18f652c41a5d30b4b49a9962800b34a6f1abfe41",
+    },
+    venues: [
+      {
+        key: "venue_curve_tripool",
+        label: "Curve pETH/fpETH/vpETH pool",
+        address: "0x28b6f412904834dee78a4fa464f2089f5264770c",
+      },
+      {
+        key: "venue_univ2_polar_peth",
+        label: "Uniswap V2 pETH/POLAR pair",
+        address: "0xdce2d72d07760cdb29604baee6271fcb1f3a7565",
+      },
+    ],
+  },
+  timelineHref: (box) => `/sepolia/polaris/peth/${C513}?box=${encodeURIComponent(box)}#peth-timeline`,
+  placeHref: (p) =>
+    p.kind === "cdp"
+      ? { href: `/cdp/${p.market}/${p.id}`, external: false }
+      : p.address
+        ? { href: `x/${p.address}`, external: true }
+        : null,
+  explorerHref: (a) => `https://sepolia.etherscan.io/address/${a}`,
+};
+
+// ── The layout table ────────────────────────────────────────────────────────
+
+test("layout: every route has a track and every lane a rule, on both views", () => {
+  const over = L.railView(null);
+  const ids = new Set(R.railRouteIds());
+  const drawn = new Set();
+  for (const t of over.tracks) drawn.add(t.route);
+  for (const m of L.RAIL_MARKETS) for (const t of L.railView(m.key).tracks) drawn.add(t.route);
+  for (const id of ids) {
+    if (id.includes(":")) assert.ok(drawn.has(id), `${id} has a market-map track`);
+    else assert.ok(drawn.has(id), `${id} has an overview track`);
+  }
+  const laneIds = new Set([...over.lanes, ...L.railView("usdp").lanes].map((l) => l.id));
+  assert.deepEqual([...laneIds].sort(), Object.keys(R.RAIL_LANE_RULES).sort(), "the rule table names each lane once");
+});
+
+test("layout: every point, label, pill and tag sits inside its view's frame", () => {
+  for (const key of [null, ...L.RAIL_MARKETS.map((m) => m.key)]) {
+    const v = L.railView(key);
+    const { w, h } = L.RAIL_VIEW_SIZE[key ? "market" : "overview"];
+    const inside = (p, what) => {
+      assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${key ?? "overview"} ${what} ${p} inside ${w}×${h}`);
+    };
+    for (const t of v.tracks) {
+      // The market map's loop is seen from the edge: its junctions sit on an
+      // arc that may start left of the frame's edge, never past it.
+      t.points.forEach((p) => inside(p, `track ${t.route}`));
+      if (t.pill) inside(t.pill, `pill ${t.route}`);
+    }
+    for (const l of v.lanes) {
+      l.points.forEach((p) => inside(p, `lane ${l.id}`));
+      inside(l.labelAt, `lane label ${l.id}`);
+    }
+    for (const s of v.stations) inside(s.at, `station ${s.id}`);
+    for (const t of v.tags) {
+      inside(t.at, `tag ${t.id}`);
+      inside([t.at[0] + t.w, t.at[1] + 22], `tag ${t.id}'s far corner`);
+    }
+    for (const c of v.cards) inside([c.x + c.w, c.y + c.h], `card ${c.market}`);
+  }
+});
+
+test("layout: the vePOLAR edge tag sits wholly inside the market map's frame", () => {
+  const tag = L.railView("usdp").tags.find((t) => t.id === "to-vepolar");
+  assert.ok(tag);
+  assert.ok(tag.at[0] + tag.w <= L.RAIL_VIEW_SIZE.market.w - 8);
+});
+
+test("layout: the PSM ↔ CDPs lane has no head; the Splitter lane rules name a route", () => {
+  const v = L.railView("goldp");
+  assert.equal(v.lanes.find((l) => l.id === "psm-cdps").arrow, "none");
+  assert.ok(!v.lanes.some((l) => /safety rate/.test(l.label)), "the safety rate is a note, not a lane");
+  const cdps = v.stations.find((s) => s.id === "cdps");
+  assert.deepEqual(cdps.note, ["safety rate", "credited back"]);
+  assert.equal(cdps.label, "GOLDp CDPs");
+});
+
+test("layout: one card per market, so adding a market is a data change", () => {
+  const over = L.railView(null);
+  assert.equal(over.cards.length, L.RAIL_MARKETS.length);
+  assert.equal(over.tracks.filter((t) => t.route.startsWith("markets:")).length, L.RAIL_MARKETS.length);
+  const markets = over.zones.find((z) => z.id === "markets").box;
+  for (const c of over.cards) assert.ok(c.y + c.h <= markets.y + markets.h, `${c.market} card inside the zone`);
+  for (const m of L.RAIL_MARKETS)
+    for (const k of L.RAIL_MARKET_ROUTES) assert.ok(R.railRouteIds().includes(`${k}:${m.key}`));
+  assert.equal(L.railMarketFromParam("usdp"), "usdp");
+  assert.equal(L.railMarketFromParam("btcp"), null);
+  assert.equal(L.railMarketFromParam(null), null);
+});
+
+test("layout: the overview's pills do not overlap one another", () => {
+  const v = L.railView(null);
+  const boxes = v.tracks
+    .filter((t) => t.pill)
+    .map((t) => {
+      const w = L.railPillWidth("10 tx · 10 via Zap");
+      return { id: t.route, x0: t.pill[0] - w / 2, x1: t.pill[0] + w / 2, y0: t.pill[1] - 11, y1: t.pill[1] + 11 };
+    });
+  for (const a of boxes)
+    for (const b of boxes) {
+      if (a === b) continue;
+      const overlap = a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+      assert.ok(!overlap, `${a.id} and ${b.id}`);
+    }
+});
+
+test("railPathD rounds a corner and keeps straight runs straight", () => {
+  assert.equal(
+    L.railPathD([
+      [0, 0],
+      [10, 0],
+    ]),
+    "M 0 0 L 10 0",
+  );
+  const d = L.railPathD(
+    [
+      [0, 100],
+      [0, 0],
+      [100, 0],
+    ],
+    14,
+  );
+  assert.match(d, /^M 0 100 L 0 14 Q 0 0 14 0 L 100 0$/);
+});
+
+// ── Counting ─────────────────────────────────────────────────────────────────
+
+const m513 = R.buildRailModel(c513, CTX);
+const count = (m, id) => m.routes[id].txs.length;
+
+test("c513: each route's count, via Zap or direct, and the distinct total", () => {
+  const want = {
+    bootstrap: [1, 0],
+    "mint-burn": [6, 6],
+    splitter: [3, 3],
+    svpeth: [1, 0],
+    "peg-swap:usdp": [3, 3],
+    "peg-swap:goldp": [1, 1],
+    convert: [1, 1],
+    pools: [2, 0],
+    "other-addresses": [0, 0],
+    "floor-loan": [0, 0],
+    "dex-swaps": [0, 0],
+  };
+  for (const [id, [n, zap]] of Object.entries(want)) {
+    assert.equal(count(m513, id), n, `${id} count`);
+    assert.equal(m513.routes[id].zap, zap, `${id} via Zap`);
+  }
+  assert.equal(m513.total, 11);
+  assert.equal(m513.routes["mint-burn"].pill, "6 tx · via Zap");
+  assert.equal(m513.routes.splitter.pill, "3 tx · via Zap");
+  assert.equal(m513.routes.svpeth.pill, "1 tx · direct");
+  assert.equal(m513.routes.bootstrap.pill, "1 tx");
+  assert.equal(m513.routes.pools.pill, "2 tx");
+  assert.equal(m513.routes["peg-swap:usdp"].pill, "3 tx · via Zap");
+});
+
+test("c513: a transaction counts once on each route it touched", () => {
+  const tx = "0x27f53feba2d9e4a5f4e063e422f0e046f5c739d1d333937619adf0cf07652b99";
+  for (const id of ["mint-burn", "splitter", "peg-swap:usdp"]) assert.ok(m513.routes[id].txs.includes(tx), id);
+  for (const r of Object.values(m513.routes)) assert.equal(new Set(r.txs).size, r.txs.length, `${r.id} once each`);
+});
+
+test("c513: the Splitter's three: two splits and one merge, in pETH each way", () => {
+  const s = m513.routes.splitter;
+  assert.deepEqual(s.txs.map((t) => t.slice(0, 10)).sort(), ["0x27f53feb", "0x9184b990", "0xeb31cded"]);
+  const to = s.flows.find((f) => f.words === "to the splitter");
+  const from = s.flows.find((f) => f.words === "from the splitter");
+  assert.equal(to.amounts[0].raw, (5983515718348291460n + 2661160895414669774n + 1157237569165574465n).toString());
+  assert.equal(from.amounts[0].raw, "1763740298406792640");
+  assert.ok(to.amounts[0].receipt.summary.includes("2 transactions"));
+});
+
+test("pill text: via Zap, direct, mixed, and no suffix where the Zap cannot serve", () => {
+  assert.equal(R.railPillText("mint-burn", 4, 4), "4 tx · via Zap");
+  assert.equal(R.railPillText("mint-burn", 4, 0), "4 tx · direct");
+  assert.equal(R.railPillText("mint-burn", 4, 1), "4 tx · 1 via Zap");
+  assert.equal(R.railPillText("pools", 2, 0), "2 tx");
+  assert.equal(R.railPillText("bootstrap", 1, 0), "1 tx");
+});
+
+test("38d7: a CDP route with pETH collateral moves counts, with its short note", () => {
+  const m = R.buildRailModel(d38, CTX);
+  assert.equal(count(m, "borrow:usdp"), 1);
+  assert.equal(count(m, "borrow:goldp"), 1);
+  assert.equal(count(m, "floor-loan"), 1);
+  assert.equal(m.routes["borrow:usdp"].state, "used");
+  assert.ok(m.routes["borrow:usdp"].notes.some((n) => /can be short/.test(n)));
+  assert.ok(m.routes["borrow:usdp"].places.some((p) => p.href.startsWith("/cdp/usdp/")));
+});
+
+// ── Route states and the not-counted table ───────────────────────────────────
+
+test("not counted: the table names Save & earn, the lock, Borrow and the Splitter without zap_splits", () => {
+  assert.deepEqual(Object.keys(R.RAIL_NOT_COUNTED).sort(), ["borrow", "lock", "save-earn", "splitter"]);
+  assert.equal(R.RAIL_NOT_COUNTED.splitter.when, "without-zap-splits");
+  assert.equal(R.railRouteState("save-earn", 0, true), "not-counted");
+  assert.equal(R.railRouteState("lock", 0, true), "not-counted");
+  assert.equal(R.railRouteState("borrow", 0, true), "not-counted");
+  assert.equal(R.railRouteState("splitter", 0, true), "untouched");
+  assert.equal(R.railRouteState("splitter", 0, false), "not-counted");
+  assert.equal(R.railRouteState("floor-loan", 0, true), "untouched");
+  assert.equal(R.railRouteState("borrow", 2, true), "used");
+});
+
+test("c513: routes the ledger cannot see draw as not counted, never as untouched or 0", () => {
+  for (const id of ["save-earn:usdp", "save-earn:goldp", "borrow:usdp", "borrow:goldp", "lock"]) {
+    const r = m513.routes[id];
+    assert.equal(r.state, "not-counted", id);
+    assert.equal(r.pill, null, `${id} has no count`);
+    assert.ok(r.notes.includes(R.RAIL_NOT_COUNTED_LINE), id);
+  }
+  assert.equal(m513.routes["floor-loan"].state, "untouched");
+  assert.equal(m513.routes["other-addresses"].state, "untouched");
+});
+
+test("an answer with no zap_splits on any row: the Splitter is not counted, and says why", () => {
+  const m = R.buildRailModel(base513, CTX);
+  assert.equal(m.routes.splitter.state, "not-counted");
+  assert.equal(m.routes.splitter.pill, null);
+  assert.deepEqual(m.routes.splitter.notes, [R.RAIL_NOT_COUNTED_SPLITS_LINE]);
+  // The rest is counted as before.
+  assert.equal(m.routes["mint-burn"].txs.length, 6);
+  assert.equal(m.total, 11);
+});
+
+test("an answer still being read: every route not counted, no flow touched", () => {
+  const m = R.buildRailModel({ ...c513, status: "incomplete", rows: null, protocol_rows: [] }, CTX);
+  assert.equal(m.gap, "reading");
+  assert.ok(Object.values(m.routes).every((r) => r.state === "not-counted"));
+  assert.ok(Object.values(m.lanes).every((l) => l.touched === null));
+});
+
+// ── The touched rule table ───────────────────────────────────────────────────
+
+test("touched rules: the table's rows", () => {
+  assert.deepEqual(R.RAIL_LANE_RULES["rewards-svpeth"], [], "a keeper's pull: never touched");
+  const s = (...xs) => new Set(xs);
+  assert.ok(R.railLaneTouched("fees", s("mint-burn"), null));
+  assert.ok(R.railLaneTouched("fees", s("floor-loan"), null));
+  assert.ok(!R.railLaneTouched("fees", s("pools"), null));
+  assert.ok(R.railLaneTouched("burn-rebuy", s("convert"), null));
+  assert.ok(R.railLaneTouched("triggers-burn", s("convert"), null));
+  assert.ok(!R.railLaneTouched("rewards-svpeth", s("svpeth", "splitter", "mint-burn"), null));
+  assert.ok(R.railLaneTouched("rewards-cdps", s("peg-swap:goldp"), null));
+  assert.ok(R.railLaneTouched("interest-vepolar", s("borrow:usdp"), null));
+  assert.ok(R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), "usdp"));
+  assert.ok(!R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), "goldp"));
+  assert.ok(R.railLaneTouched("interest-25", s("borrow:goldp"), "goldp"));
+  assert.ok(R.railLaneTouched("liquidations", s("liquidation:usdp"), "usdp"));
+  assert.ok(!R.railLaneTouched("liquidations", s("peg-swap:usdp", "borrow:usdp"), "usdp"));
+  assert.ok(!R.railLaneTouched("psm-cdps", s("peg-swap:usdp"), null), "a market lane needs its market");
+});
+
+test("c513: the flows its activity touched", () => {
+  const t = (id) => m513.lanes[id].touched;
+  assert.equal(t("fees"), true);
+  assert.equal(t("burn-rebuy"), true);
+  assert.equal(t("triggers-burn"), true);
+  assert.equal(t("rewards-svpeth"), false);
+  assert.equal(t("rewards-cdps"), true);
+  assert.equal(t("interest-vepolar"), true);
+  for (const m of ["usdp", "goldp"]) {
+    for (const l of ["psm-cdps", "reward-peth", "base-interest", "interest-75", "interest-25"])
+      assert.equal(t(`${l}:${m}`), true, `${l}:${m}`);
+    assert.equal(t(`liquidations:${m}`), false);
+  }
+  assert.ok(/6 transactions/.test(m513.lanes.fees.part));
+  assert.ok(/no Floor Loan/.test(m513.lanes.fees.part));
+  assert.ok(/WETH from the curve’s reserve/.test(m513.lanes.fees.note));
+});
+
+// ── Pop-up notes ─────────────────────────────────────────────────────────────
+
+test("c513: the pop-up notes the design asks for", () => {
+  const peg = m513.routes["peg-swap:usdp"].notes.join(" ");
+  assert.match(peg, /0x27f53feb… redeemed USDp inside a Zap transaction that bought vpETH, so it also counts on/);
+  assert.match(peg, /Splitter/);
+  assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Zap’s splits, deposited directly."));
+  assert.ok(m513.routes.bootstrap.notes.some((n) => n.includes("0x7565d3b95206b7c2c447b781530d49c954100ac6")));
+  assert.match(m513.routes.pools.notes.join(" "), /Curve pETH\/fpETH\/vpETH pool and the Uniswap V2 pETH\/POLAR pair/);
+  assert.match(m513.lanes["psm-cdps:usdp"].note, /the peg fee stays with the CDPs/);
+  assert.match(m513.stations["cdps:usdp"].blurb, /credited back against each CDP’s debt/);
+  assert.equal(
+    m513.routes["peg-swap:usdp"].timelineHref,
+    `/sepolia/polaris/peth/${C513}?box=route%3Apeg-swap%3Ausdp#peth-timeline`,
+  );
+});
+
+test("c513: a route's amounts each way carry receipts", () => {
+  const peg = m513.routes["peg-swap:goldp"];
+  const to = peg.flows.find((f) => f.words === "to the GOLDp PSM");
+  const from = peg.flows.find((f) => f.words === "from the GOLDp PSM");
+  assert.equal(to.amounts[0].asset, "pETH");
+  assert.equal(to.amounts[0].raw, "4549544379058599649");
+  assert.equal(from.amounts[0].asset, "GOLDp");
+  for (const a of [...to.amounts, ...from.amounts]) {
+    assert.equal(a.receipt.kind, "chain-derived");
+    assert.equal(a.receipt.rows, 1);
+  }
+});
+
+// ── The account timeline's route filter ──────────────────────────────────────
+
+test("?box=route:<id>: the account page resolves the same transactions the map counts", () => {
+  assert.equal(boxFromParam("route:peg-swap:usdp"), "route:peg-swap:usdp");
+  assert.equal(boxFromParam("route:splitter"), "route:splitter");
+  assert.equal(boxFromParam("route:Bad"), null);
+  assert.equal(boxFromParam("pool:venue_curve_tripool"), "pool:venue_curve_tripool");
+  for (const id of ["splitter", "peg-swap:usdp", "mint-burn", "convert"])
+    assert.deepEqual(pethBoxTxs(c513, `route:${id}`, CTX), m513.routes[id].txs, id);
+  assert.deepEqual(pethBoxTxs(c513, "route:splitter"), [], "no context, no route");
+  assert.equal(R.railBoxKey("peg-swap:usdp"), "route:peg-swap:usdp");
+});
