@@ -11,7 +11,7 @@
 // calls; a single call refused 413 throws. Any other failure (an HTTP error, a
 // timeout on the headers or the body, a network error) rejects the calls in
 // the POST it hit and no others, at any depth of the halving.
-// Errors are viem's own classes with viem's fields (`status`, `code`), so the
+// Errors are viem's classes with viem's fields (`status`, `code`), so the
 // retry and rate-limit layers above treat them as they treat `http`'s.
 //
 // Imports nothing through `@/` and is not server-only, so a test loads it
@@ -80,7 +80,9 @@ type Outcome = { answer: RpcAnswer } | { error: unknown };
 
 /** POST `calls` as one JSON-RPC array, halving on a 413. Never rejects: one
  *  outcome per call, in call order, so a failure anywhere in the halving tree
- *  stays with the calls it reached. The timeout covers the body read too. */
+ *  stays with the calls it reached. The timeout covers the body read too, so a
+ *  healthy answer slower than `timeout` fails, where viem's `http` stops timing
+ *  at the headers (ruled on ui-jobs 933). */
 async function postChunk(url: string, calls: RpcCall[], timeout: number): Promise<Outcome[]> {
   const fail = (error: unknown): Outcome[] => calls.map(() => ({ error }));
   const signal = AbortSignal.timeout(timeout);
@@ -140,8 +142,9 @@ async function postChunk(url: string, calls: RpcCall[], timeout: number): Promis
   });
 }
 
-/** A transport for `url` that batches as viem's `http` does, under a byte
- *  budget per POST. Each call is sent once: retries belong to the layers
+/** A transport for `url` that queues calls into batches by count and wait, as
+ *  viem's `http` does, then sends each batch as POSTs under a byte budget,
+ *  settled per call. Each call is sent once: retries belong to the layers
  *  wrapped around it. */
 export function byteBatchedHttp(url: string, options: ByteBatchOptions): Transport {
   const { batchSize, wait, maxBodyBytes, timeout = 10_000 } = options;
@@ -168,7 +171,7 @@ export function byteBatchedHttp(url: string, options: ByteBatchOptions): Transpo
           );
         }
       } catch (error) {
-        // A call that cannot be serialised: the batch fails rather than hangs.
+        // A call that cannot be serialised fails the whole batch.
         for (const p of batch)
           p.reject(new HttpRequestError({ body: { calls: batch.length }, cause: error as Error, url }));
       }
