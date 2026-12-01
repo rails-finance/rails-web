@@ -195,7 +195,10 @@ test("burn & rebuy: still touched by a conversion, and its pop-up says what the 
   assert.ok(R.railLaneTouched("burn-rebuy", new Set(["convert"]), null));
   assert.ok(!R.railLaneTouched("burn-rebuy", new Set(["mint-burn"]), null));
   assert.equal(m513.lanes["burn-rebuy"].touched, true);
-  assert.match(m513.lanes["burn-rebuy"].note, /to the curve for WETH at the floor price\. The curve burns the pETH\./);
+  assert.match(
+    m513.lanes["burn-rebuy"].note,
+    /to the curve for WETH at the floor price\. The curve burns the pETH\. The router buys pETH back with that WETH and the WETH loan fees it holds\. It keeps the rebought pETH as rewards for the CDPs and the svpETH vault\.$/,
+  );
   assert.match(m513.lanes["burn-rebuy"].note, /WETH loan fees/);
   assert.match(m513.lanes["burn-rebuy"].note, /rewards for the CDPs and the svpETH vault/);
 });

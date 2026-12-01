@@ -654,8 +654,10 @@ export function railPathD(points: readonly Pt[], r = 14): string {
   return d;
 }
 
-/** About how wide a market card's chip runs at 11px, with its padding. */
-export const railChipWidth = (text: string): number => Math.round(text.length * 5.9 + 14);
+/** About how wide a market card's chip runs at 11px, with its padding: 6.2
+ *  units a character, above the widest measured on localhost (4.96 a
+ *  character, semibold: "Peg swap · 12 tx · 3 via Zap router" ran 171.4). */
+export const railChipWidth = (text: string): number => Math.round(text.length * 6.2 + 14);
 
 /** A market card's chips start this far in, with this gap between them. */
 export const RAIL_CHIP_INSET = 14;
