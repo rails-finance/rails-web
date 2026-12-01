@@ -46,6 +46,7 @@ export function menuProtocolOf(p: WalletCountsPosition, address: string): MenuPr
 /** A summary row's name in the positions menu (H13.5; ui-jobs 856):
  *  `summaryPositionCrumb` from the row's market and the family's noun. */
 export function summaryCrumb(p: WalletCountsPosition, wallet: string): string {
+  if (p.label) return p.label;
   const entry = protocolEntryOf(p);
   // A vault share is a holding, whichever explorer its page sits under; a
   // Stability Pool deposit and a Liquity V1 stake take their cards' nouns

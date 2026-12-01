@@ -47,9 +47,12 @@ import {
   type RailTrack,
 } from "@/lib/polaris/rail-map-layout";
 import {
-  RAIL_TX_LANE_NOT_COUNTED,
   RAIL_TX_ZAP_POOLS_LINE,
+  railBestState,
+  railLaneWords,
   railMapQueryHref,
+  railPillOrChip,
+  railTrackState,
   type RailLaneModel,
   type RailModel,
   type RailRoute,
@@ -166,17 +169,6 @@ function laneStroke(touched: boolean | null, faded: boolean) {
   return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
 }
 
-/** The better of several states: used, then not counted, then untouched,
- *  then faded. */
-const bestState = (xs: RailRouteState[]): RailRouteState =>
-  xs.includes("used")
-    ? "used"
-    : xs.includes("not-counted")
-      ? "not-counted"
-      : xs.includes("untouched")
-        ? "untouched"
-        : "faded";
-
 export function PolarisRailMap({ model }: { model: RailModel }) {
   // Null outside the app router (a server render in a test): the overview.
   const params = useSearchParams();
@@ -198,8 +190,6 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     },
     [pathname, txHash],
   );
-  // A route or flow nothing drew: faded on one transaction's map.
-  const idle: RailRouteState = model.tx ? "faded" : "untouched";
 
   const show = useCallback((popup: Popup, el: Element) => {
     const o = outer.current;
@@ -254,18 +244,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   }, [open, close]);
 
   const routeOf = (id: string): RailRoute | undefined => model.routes[id];
-  const stateOf = (trackRoute: string): RailRouteState => {
-    if (trackRoute.startsWith("markets:")) {
-      const m = trackRoute.slice(8);
-      return bestState(RAIL_MARKET_ROUTES.map((k) => routeOf(`${k}:${m}`)?.state ?? idle));
-    }
-    if (trackRoute === "svpeth:zap")
-      return model.gap ? "not-counted" : (routeOf("svpeth")?.zap ?? 0) > 0 ? "used" : idle;
-    const r = routeOf(trackRoute);
-    if (!r) return idle;
-    if (trackRoute === "svpeth" && r.state === "used" && r.direct === 0) return idle;
-    return r.state;
-  };
+  // Each stretch's state reads its route's decision (railRouteDecision).
+  const stateOf = (trackRoute: string): RailRouteState => railTrackState(model, trackRoute, RAIL_MARKET_ROUTES);
   const colourOf = (trackRoute: string): RailColour =>
     trackRoute.startsWith("markets:") ? "markets" : (routeOf(trackRoute.split(":zap")[0])?.colour ?? "outside");
   const laneOf = (id: string): RailLaneModel | undefined => model.lanes[market ? `${id}:${market}` : id];
@@ -306,7 +286,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     if (t.route === "svpeth:zap" ? !zapOnly : zapOnly) return undefined;
     return r;
   };
-  const pillText = (r: RailRoute) => r.pill ?? (r.state === "not-counted" ? "not counted" : null);
+  const pillText = railPillOrChip;
   /** Whether a route shows a pill or a chip in this view. */
   const routeHasPill = (id: string) =>
     view.cards.some((c) => id.endsWith(`:${c.market}`)) ||
@@ -322,17 +302,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     const faded = lm ? lm.faded : model.tx != null;
     const on = touched === true;
     const marker = on ? "url(#rail-head-lane)" : faded ? "url(#rail-head-faded)" : "url(#rail-head-idle)";
-    const said = model.tx
-      ? on
-        ? ", touched in this transaction"
-        : touched === null
-          ? `, ${RAIL_TX_LANE_NOT_COUNTED}`
-          : ", not in this transaction"
-      : on
-        ? ", touched"
-        : touched === null
-          ? ", not counted"
-          : "";
+    const said = railLaneWords(lm, model.tx != null);
     return (
       <g
         key={`lane-${l.id}`}
@@ -544,7 +514,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   const cardEl = (c: (typeof view.cards)[number]) => {
     const m = RAIL_MARKETS.find((x) => x.key === c.market)!;
     const routes = RAIL_MARKET_ROUTES.map((k) => routeOf(`${k}:${c.market}`)).filter((r): r is RailRoute => !!r);
-    const any = bestState(routes.map((r) => r.state));
+    const any = railBestState(routes.map((r) => r.state));
     const texts = routes.map((r) => (r.pill ? `${r.name} · ${r.pill}` : r.name));
     const places = railChipPlaces(texts, c.w);
     return (

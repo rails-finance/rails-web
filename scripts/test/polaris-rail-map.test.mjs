@@ -370,13 +370,15 @@ test("38d7: a CDP route with pETH collateral moves counts, with its short note",
 test("not counted: the table names Save & earn, the lock, Borrow and the Splitter without zap_splits", () => {
   assert.deepEqual(Object.keys(R.RAIL_NOT_COUNTED).sort(), ["borrow", "lock", "save-earn", "splitter"]);
   assert.equal(R.RAIL_NOT_COUNTED.splitter.when, "without-zap-splits");
-  assert.equal(R.railRouteState("save-earn", 0, true), "not-counted");
-  assert.equal(R.railRouteState("lock", 0, true), "not-counted");
-  assert.equal(R.railRouteState("borrow", 0, true), "not-counted");
-  assert.equal(R.railRouteState("splitter", 0, true), "untouched");
-  assert.equal(R.railRouteState("splitter", 0, false), "not-counted");
-  assert.equal(R.railRouteState("floor-loan", 0, true), "untouched");
-  assert.equal(R.railRouteState("borrow", 2, true), "used");
+  const all = { gap: false, one: false, splitsServed: true, zapTx: false };
+  const state = (kind, n, splitsServed) => R.railRouteDecision(kind, n, { ...all, splitsServed }).state;
+  assert.equal(state("save-earn", 0, true), "not-counted");
+  assert.equal(state("lock", 0, true), "not-counted");
+  assert.equal(state("borrow", 0, true), "not-counted");
+  assert.equal(state("splitter", 0, true), "untouched");
+  assert.equal(state("splitter", 0, false), "not-counted");
+  assert.equal(state("floor-loan", 0, true), "untouched");
+  assert.equal(state("borrow", 2, true), "used");
 });
 
 test("c513: routes the ledger cannot see draw as not counted, never as untouched or 0", () => {
@@ -1012,4 +1014,101 @@ test("railMapTxs: the account timeline links the rows the map draws, and none on
   assert.equal(R.railMapTxs({ ...c513, status: "incomplete", ledger: { ...c513.ledger, complete: false } }).size, 0);
   assert.equal(R.railMapTxs({ ...c513, status: "too_heavy" }).size, 0);
   assert.equal(R.railMapTxs(null).size, 0);
+});
+
+// ── One route-state rule for every view (ui-jobs 944) ────────────────────────
+
+/** The words that say a route was left unused: none of them may be said of a
+ *  route Rails can't see. */
+const UNUSED_WORDS = /did not use|not touched|not in this transaction|not in the newest/i;
+
+test("one rule: no route on the not-counted table is ever said to be unused, in any view", () => {
+  const ALWAYS = Object.entries(R.RAIL_NOT_COUNTED)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  const partial = { ...c513, total_rows: c513.rows.length + 40 };
+  const gapAnswer = { ...c513, status: "incomplete", rows: null, protocol_rows: [] };
+  const cases = [
+    ["overview, zap_splits served", c513, null, ALWAYS],
+    ["without zap_splits: the Splitter is blind", base513, null, [...ALWAYS, "splitter"]],
+    ["a partial read", partial, null, ALWAYS],
+    ["a gap answer: every route", gapAnswer, null, null],
+    ["?tx, a Zap router transaction: DEX swaps blind too", c513, ZAP_TX, [...ALWAYS, "dex-swaps"]],
+    ["?tx, a direct transaction", c513, BOOT_TX, ALWAYS],
+    ["?tx, a Zap router transaction without zap_splits", base513, ZAP_TX, [...ALWAYS, "splitter", "dex-swaps"]],
+    ["?tx on a partial read", partial, BOOT_TX, ALWAYS],
+  ];
+  let checked = 0;
+  for (const [label, answer, tx, kinds] of cases) {
+    const m = R.buildRailModel(answer, CTX, { tx });
+    if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
+    if (label.includes("Zap router")) assert.equal(m.tx?.zap, true, label);
+    if (label.includes("direct")) assert.equal(m.tx?.zap, false, label);
+    const blind = (r) => kinds == null || kinds.includes(r.kind);
+    // Every view the model serves: the overview, then each market's map.
+    for (const view of [null, ...L.RAIL_MARKETS.map((x) => x.key)]) {
+      const v = L.railView(view);
+      const drawn = new Set([
+        ...v.tracks.map((t) => (t.route === "svpeth:zap" ? "svpeth" : t.route)),
+        ...v.cards.flatMap((c) => L.RAIL_MARKET_ROUTES.map((k) => `${k}:${c.market}`)),
+        ...(view ? L.RAIL_MARKET_ROUTES.map((k) => `${k}:${view}`) : []),
+      ]);
+      for (const id of drawn) {
+        const r = m.routes[id];
+        if (!r || !blind(r)) continue;
+        const where = `${label}, ${view ?? "overview"}, ${id}`;
+        assert.ok(r.state === "used" || r.state === "not-counted", `${where}: ${r.state}`);
+        assert.equal(r.blind != null, r.state === "not-counted", `${where}: blind is the decision's`);
+        assert.deepEqual(
+          R.railRouteDecision(r.kind, r.txs.length, {
+            gap: m.gap != null,
+            one: m.tx != null,
+            splitsServed: answer.rows?.some((x) => x.zap_splits !== undefined) ?? false,
+            zapTx: m.tx?.zap === true,
+          }),
+          { state: r.state, blind: r.blind },
+          `${where}: the model holds the one rule's answer`,
+        );
+        assert.doesNotMatch(r.status, UNUSED_WORDS, `${where}: status`);
+        for (const n of r.notes) assert.doesNotMatch(n, UNUSED_WORDS, `${where}: pop-up line`);
+        assert.ok(R.railPillOrChip(r) != null, `${where}: its pill or chip says so`);
+        assert.doesNotMatch(R.railPillOrChip(r), UNUSED_WORDS, `${where}: pill`);
+        checked++;
+      }
+      // Each drawn stretch of such a route.
+      for (const t of v.tracks) {
+        const id = t.route === "svpeth:zap" ? "svpeth" : t.route;
+        const r = m.routes[id];
+        if (!r || !blind(r) || t.route.startsWith("markets:")) continue;
+        const s = R.railTrackState(m, t.route, L.RAIL_MARKET_ROUTES);
+        assert.ok(s === "used" || s === "not-counted", `${label}, ${view ?? "overview"}, stretch ${t.route}: ${s}`);
+      }
+    }
+  }
+  assert.ok(checked > 80, `checked ${checked}`);
+});
+
+test("one rule, rendered: the not-counted routes' stretches, pills and chips on the overview and ?tx", () => {
+  const ALWAYS = Object.entries(R.RAIL_NOT_COUNTED)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  for (const [name, kinds] of [
+    ["c513", ALWAYS],
+    ["txZap", [...ALWAYS, "dex-swaps"]],
+    ["txBoot", ALWAYS],
+  ]) {
+    const html = SSR[name];
+    let drawn = 0;
+    for (const m of html.matchAll(/data-rail-(?:route|chip)="([^"]+)" data-rail-state="([^"]+)"/g)) {
+      const kind = m[1].split(":")[0];
+      if (!kinds.includes(kind)) continue;
+      assert.ok(m[2] === "used" || m[2] === "not-counted", `${name}: ${m[1]} drawn ${m[2]}`);
+      drawn++;
+    }
+    assert.ok(drawn >= kinds.length, `${name}: ${drawn} not-counted routes drawn`);
+    for (const m of html.matchAll(/aria-label="open ([^"]+)"/g)) {
+      if (!/^(save &amp; earn|lock into vepolar|borrow)/.test(m[1])) continue;
+      assert.doesNotMatch(m[1], UNUSED_WORDS, `${name}: ${m[1]}`);
+    }
+  }
 });

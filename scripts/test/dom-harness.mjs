@@ -52,13 +52,18 @@ export async function launch() {
 }
 
 /** A page at http://dom.test/ serving `html`, and `js` at /bundle.js;
- *  `stored` is the flows collapse store's value before anything runs. */
-export async function openPage(browser, { html, js = "", stored }) {
+ *  `stored` is the flows collapse store's value before anything runs.
+ *  `json` answers other paths on the page's origin: its value for a path,
+ *  served as JSON; any path it does not name is refused. */
+export async function openPage(browser, { html, js = "", stored, json = {} }) {
   const ctx = await browser.newContext();
   await ctx.route("**/*", (r) => {
     const url = r.request().url();
     if (url === "http://dom.test/") return r.fulfill({ contentType: "text/html", body: html });
     if (url === "http://dom.test/bundle.js") return r.fulfill({ contentType: "text/javascript", body: js });
+    const path = url.startsWith("http://dom.test/") ? url.slice("http://dom.test".length) : null;
+    if (path != null && Object.hasOwn(json, path))
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify(json[path]) });
     return r.abort();
   });
   if (stored) await ctx.addInitScript((v) => localStorage.setItem("rails-flows-collapsed-v1", v), stored);

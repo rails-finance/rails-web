@@ -46,6 +46,7 @@ import { fetchPolarisLoanChain, type PolarisLoanChain } from "@/lib/api/fetch-po
 import { FPETH } from "@/lib/polaris/asset-catalog";
 import { POLARIS_LOANS_PATH } from "@/lib/polaris/routes";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
+import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { atFloor, big, loanLifetime, max0, units } from "@/lib/polaris/sp-loan-math";
 import { loanFlows } from "@/lib/polaris/sp-loan-flow-timelines";
 import { loanTimelineEvent } from "@/lib/polaris/sp-loan-timeline-events";
@@ -192,6 +193,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
             owner={{
               wallet: holder,
               pending: !chainSettled,
+              trail: polarisTrail(holder),
               href: holder ? `${POLARIS_LOANS_PATH}?q=${holder}` : undefined,
               menuItems: polarisOwnerMenuItems(
                 holder,

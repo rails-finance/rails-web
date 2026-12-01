@@ -72,6 +72,7 @@ import { POLARIS_XAU_FALLBACK } from "@/lib/polaris/price-notes";
 import { usePolarisUiState } from "@/hooks/usePolarisUiState";
 import { polarisExplorer } from "@/lib/polaris/explorer";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
+import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -428,6 +429,7 @@ export default function PolarisPositionView({
             pending: loading,
             wrap: view ? polarisOwnerWrap(view) : undefined,
             menuItems: polarisOwnerMenuItems(view?.owner),
+            trail: polarisTrail(view?.owner),
           }}
           assets={stripAssets}
           closed={view != null && view.status !== "open"}

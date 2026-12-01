@@ -1,4 +1,5 @@
 // How one address used Polaris: /sepolia/polaris/map/<address> (ui-jobs 931),
+// under the wallet heading with "Polaris map" its trail's last crumb (ui-jobs 944),
 // drawn as a rail map (ui-jobs 938) read from the same answer as the pETH
 // account page (GET /api/polaris/peth/:address, `loadPolarisPeth`), its model
 // built here on the server (lib/polaris/rail-map.ts). `?market=<key>` opens
@@ -10,7 +11,7 @@ import type { Metadata } from "next";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { pethAddressForMetadata, pethAddressOf } from "@/lib/polaris/peth-address";
 import { polarisMapHref } from "@/lib/polaris/routes";
-import { loadPolarisPeth } from "@/lib/polaris/peth-page-data";
+import { isPethRefusal, loadPolarisPeth } from "@/lib/polaris/peth-page-data";
 import { railMapState } from "@/lib/polaris/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -62,7 +63,15 @@ export default async function PolarisMapPage({ params, searchParams }: Props) {
   const answer = await loadPolarisPeth(address);
   return (
     <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This Polaris map">
-      <MapView address={address} state={railMapState(address, answer, tx)} />
+      <MapView
+        address={address}
+        state={railMapState(address, answer, tx)}
+        spot={
+          answer && !isPethRefusal(answer) && answer.prices?.spot_raw
+            ? { raw: answer.prices.spot_raw, block: answer.head?.block ?? null }
+            : null
+        }
+      />
     </AimGate>
   );
 }

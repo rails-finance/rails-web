@@ -32,6 +32,12 @@ export interface WalletCountsPosition {
   /** A vault share's protocol root (morpho, aave-v3, yearn) from its census
    *  family (`vaultRootOfCensus`; ui-jobs 863). Read through `vaultRootOf`. */
   vault?: string;
+  /** The row's name in the protocol menu where its family names it
+   *  (a family's `TrailScope`; ui-jobs 944); else `summaryCrumb`'s. */
+  label?: string;
+  /** A position with no lifecycle (Polaris's pETH account): the menus draw
+   *  no status dot for it, and `status` is "open". */
+  noLifecycle?: boolean;
 }
 
 export interface WalletCountsFamily {
@@ -62,6 +68,10 @@ export interface WalletCounts {
   /** The listing reads that did not answer, by what they read: the counts
    *  are part of the wallet and are not kept. */
   partial?: string[];
+  /** The rows kept out of the counts (Sepolia, `countedRow`) that have a
+   *  page: a family whose trail lists its own chain's positions reads them
+   *  (`TrailScope`, ui-jobs 944). Absent where there are none. */
+  uncounted?: WalletCountsPosition[];
 }
 
 /** A page path for comparison: decoded, lowercase, no trailing slash, and an

@@ -23,13 +23,13 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { EventRowLinkContext, EventRowMapContext } from "@/components/shared/event-card-menu";
 import { CHAIN_TRUTH_DISPLAY_ITEMS, TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { PETH_HEAVY, PETH_UNREAD, PolarisPethCard } from "@/components/protocol/polaris/polaris-peth-card";
@@ -58,7 +58,7 @@ import {
   type MapFill,
   type MapSelection,
 } from "@/lib/shared/protocol-map/types";
-import { PETH, POLARIS_VENUES } from "@/lib/polaris/asset-catalog";
+import { POLARIS_VENUES } from "@/lib/polaris/asset-catalog";
 import {
   PETH_DROPPED_ZAP_NOTE,
   PETH_ABOVE_WATERMARK_NOTE,
@@ -79,11 +79,10 @@ import {
   pethRowId,
   pethRowShapes,
   pethTimelineEvent,
-  units,
   type PethHeadlines,
   type PethPinnedFetch,
 } from "@/lib/polaris/peth-ledger";
-import { pethHeadProv } from "@/lib/polaris/peth-provenance";
+import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { polarisMapHref, polarisMapTxHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { RAIL_MAP_ROW_LINK, railMapTxs } from "@/lib/polaris/rail-map";
@@ -607,7 +606,12 @@ export default function PethView({
   if (refused)
     return (
       <div className="py-8 space-y-6">
-        <DetailTopRow session="polaris" wallet={address} owner={{ wallet: address, pending: false }} tools={false} />
+        <DetailTopRow
+          session="polaris"
+          wallet={address}
+          owner={{ wallet: address, pending: false, trail: polarisTrail(address) }}
+          tools={false}
+        />
         <p className="text-sm text-rb-500" data-peth-refused={refused.code ?? refused.status}>
           {pethRefusalText(refused)}
         </p>
@@ -633,21 +637,7 @@ export default function PethView({
   const newest = listed.length > 0 ? Number(listed[listed.length - 1].block_timestamp ?? 0) : null;
   const firstAt = olderCount === 0 && listed.length > 0 ? Number(listed[0].block_timestamp ?? 0) : null;
 
-  const spot = figures.spot != null ? units(figures.spot) : null;
-  const stripAssets: LatestPriceAsset[] =
-    spot != null && spot > 0
-      ? [
-          {
-            symbol: PETH.symbol,
-            address: PETH.address,
-            price: spot,
-            unit: "ETH",
-            label: `${PETH.symbol} at spot`,
-            triggerLabel: PETH.symbol,
-            info: pethHeadProv("spot", headBlock),
-          },
-        ]
-      : [];
+  const stripAssets = pethSpotStrip(figures.spot, headBlock);
 
   return (
     <div className="py-8 space-y-6">
@@ -656,7 +646,7 @@ export default function PethView({
       <DetailTopRow
         session="polaris"
         wallet={address}
-        owner={{ wallet: address, pending: false }}
+        owner={{ wallet: address, pending: false, trail: polarisTrail(address) }}
         assets={stripAssets}
         tools={false}
         card
