@@ -659,8 +659,12 @@ export default function PethView({
       {!onEventPage && (
         <>
           <p className="text-sm" data-peth-map-page-link="" data-anatomy="O12.2·polaris">
-            <a href={polarisMapHref(address)} className={INLINE_LINK} aria-label="Map: how this address used Polaris">
-              Map →
+            <a
+              href={polarisMapHref(address)}
+              className={INLINE_LINK}
+              aria-label="Polaris map: how this address used Polaris"
+            >
+              Polaris map →
             </a>
           </p>
           <PolarisPethCard

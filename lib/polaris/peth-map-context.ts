@@ -14,7 +14,13 @@ import {
   SVPETH,
   VPETH,
 } from "@/lib/polaris/asset-catalog";
-import { polarisPethAccountHref, polarisPethEventHref } from "@/lib/polaris/routes";
+import {
+  polarisDepositHref,
+  polarisLoanHref,
+  polarisPethAccountHref,
+  polarisPethEventHref,
+  polarisPositionHref,
+} from "@/lib/polaris/routes";
 import { BOX_PARAM, type PethHubContext } from "@/lib/polaris/peth-hub";
 import type { PethMapContext } from "@/lib/polaris/peth-map-fill";
 import type { PethMapExplainContext } from "@/lib/polaris/peth-map-explanation";
@@ -109,5 +115,10 @@ export function pethHubContext(address: string): PethHubContext {
     spot: (block) => pethHeadProv("spot", block),
     floor: (block) => pethHeadProv("floor", block),
     held: (symbol, token, block) => pethTokenHeldProv(symbol, token, block),
+    placeHref: {
+      cdp: (market, id) => polarisPositionHref(market, id),
+      sp: (market, id) => polarisDepositHref(market, id),
+      loan: (id) => polarisLoanHref(id),
+    },
   };
 }

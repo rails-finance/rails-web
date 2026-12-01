@@ -95,8 +95,7 @@ export default function MapView({ address, state }: { address: string; state: Ma
             <p className="mt-1 text-sm leading-relaxed text-rb-500">
               This address sits between the protocols it used: Polaris to its right, other protocols to its left, other
               addresses above. Each box shows a name and one figure; hover for what it does, press to open the rest.
-              What moved is written on the line between two places; press a label for every amount on that leg and the
-              transactions behind it.
+              What moved is written on the line between two places.
             </p>
             {state.gap != null && (
               <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-gap={state.gap}>

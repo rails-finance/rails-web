@@ -45,3 +45,32 @@ export const C513_TOKENS = {
   goldp: "3946341956775913294",
   polar: "7757532577271558962114",
 };
+
+/**
+ * 0x38d7's answer (map-38d7.shape2-synthetic.json), SYNTHETIC in one place: an
+ * Earn Pool deposit added to its rollup beside its two CDPs and its Floor
+ * Loan, so the map has one of each.
+ * @param {any} d38
+ */
+export function withDeposit(d38) {
+  return {
+    ...d38,
+    rollup: {
+      ...d38.rollup,
+      sp_peth: {
+        ...d38.rollup.sp_peth,
+        raw: "1500000000000000000",
+        items: [
+          {
+            market: "usdp",
+            token_id: "7",
+            peth_raw: "1500000000000000000",
+            deposit_raw: "100000000000000000000",
+            as_of_block: "11514790",
+            as_of_tx: "0x" + "7".repeat(64),
+          },
+        ],
+      },
+    },
+  };
+}

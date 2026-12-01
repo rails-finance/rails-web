@@ -107,6 +107,12 @@ export interface PethHubContext {
   spot: (block: string | null) => MapReceipt;
   floor: (block: string | null) => MapReceipt;
   held: (symbol: string, token: string, block: string | null) => MapReceipt;
+  /** A CDP's, an Earn Pool deposit's and a Floor Loan's page. */
+  placeHref: {
+    cdp: (market: "usdp" | "goldp", id: string) => string;
+    sp: (market: "usdp" | "goldp", id: string) => string;
+    loan: (id: string) => string;
+  };
 }
 
 const amount = (t: PethMapToken, raw: bigint, receipt?: MapReceipt): MapAmount => ({
@@ -130,12 +136,17 @@ const link = (
   const words = newest ? `${n} newest tx` : `${n} tx`;
   return {
     text: words,
-    label: `${words}: show ${count === 1 ? "the transaction" : `the ${plural(count, "transaction")}`} with the ${title} in the timeline`,
+    label: `${words}: show ${count === 1 ? "the transaction" : `the ${plural(count, "transaction")}`} with ${title === "POLAR" ? "POLAR" : `the ${midSentence(title)}`} in the timeline`,
     href: ctx.filterHref(edges, box),
     edges,
     box,
   };
 };
+
+/** A box's title mid-sentence: a common noun lower-cased ("the bonding
+ *  curve"), a name kept ("the USDp PSM", "POLAR", "the Curve pool"). */
+const COMMON = new Set(["Bonding curve", "Fee router", "Zap router", "Liquidity pools", "Other addresses", "Splitter"]);
+const midSentence = (title: string) => (COMMON.has(title) ? title.charAt(0).toLowerCase() + title.slice(1) : title);
 
 /** A token by its address or its line name, from the context. */
 function tokenOf(t: string, ctx: PethMapContext): PethMapToken {
@@ -199,10 +210,10 @@ function mergeFlow(
     if (i < 0) {
       out.push(
         amount(e.t, e.raw, {
-          summary: `Zap router, ${words} — the ${e.t.symbol} on ${leftOut}, from their MultiSwap events, summed over ${plural(rows, "transaction")}.`,
+          summary: `Zap router, ${words} — the ${e.t.symbol} on ${leftOut}, summed over ${plural(rows, "transaction")}.`,
           kind: "chain-derived",
           pclass: "indexed",
-          via: `${VIA} · protocol_rows · MultiSwap · amountIn or amountOut`,
+          via: `${VIA} · MultiSwap · ${words === "from this address" ? "amountIn" : "amountOut"}`,
           formula: "Σ MultiSwap amount over these transactions",
           rows,
           ...(block ? { source: { block } } : {}),
@@ -218,7 +229,7 @@ function mergeFlow(
       summary: `Zap router, ${words} — the ${e.t.symbol} on this address’s pETH ledger zaps and on ${leftOut}, summed over ${plural(all, "transaction")}.`,
       kind: "chain-derived",
       pclass: "indexed",
-      via: `${VIA} · rows, moves and protocol_rows · Transfer.value or MultiSwap amounts`,
+      via: `${VIA} · Transfer · value or MultiSwap · ${words === "from this address" ? "amountIn" : "amountOut"}`,
       formula: "Σ amount over these transactions",
       rows: all,
       ...(block ? { source: { block } } : {}),
@@ -486,7 +497,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           // pETH-family side alone.
           ...(v.startsWith("venue_univ2_")
             ? {
-                note: `The other token paid into the pair is not in the stored rows: they hold pETH, fpETH, vpETH and pool shares.`,
+                note: `The other token paid into the pair is not shown: the ledger holds only pETH, fpETH, vpETH, svpETH and pool-share transfers.`,
               }
             : {}),
           txs: uniq,
@@ -683,7 +694,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
   const feeEdge = fill.edges[pmEdge(PM.curve, PM.fee)];
   if (curveUsed && (has("fee") || feeEdge)) {
     const feeLink = curveLink
-      ? { ...curveLink, label: curveLink.label.replace("with the Bonding curve", "with the Fee router") }
+      ? { ...curveLink, label: curveLink.label.replace("with the bonding curve", "with the fee router") }
       : null;
     nodes.push({
       id: PM.fee,
@@ -774,13 +785,13 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           {
             x: s.mintedColl,
             what: () => `the pETH paid into the PSM, ${legsWhat}`,
-            via: "zap_psm · Minted · coll",
+            via: "Minted · coll",
             formula: "Σ Minted.coll over these transactions",
           },
           {
             x: s.redeemedStable,
             what: () => `the ${sym} paid in to redeem, ${legsWhat}`,
-            via: "zap_psm · Redeemed · stables",
+            via: "Redeemed · stables",
             formula: "Σ Redeemed.stables over these transactions",
           },
         ],
@@ -799,13 +810,13 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           {
             x: s.mintedStable,
             what: () => `the ${sym} minted, ${legsWhat}`,
-            via: "zap_psm · Minted · stables",
+            via: "Minted · stables",
             formula: "Σ Minted.stables over these transactions",
           },
           {
             x: s.redeemedColl,
             what: () => `the pETH paid out, ${legsWhat}`,
-            via: "zap_psm · Redeemed · coll",
+            via: "Redeemed · coll",
             formula: "Σ Redeemed.coll over these transactions",
           },
         ],
@@ -844,8 +855,8 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           {
             x: burnt,
             what: () =>
-              "the pETH burnt on the zap router’s conversions into POLAR in this address’s zaps, the fee router’s fee pETH burnt beside it included",
-            via: "zap_conversions · FeeBurnAndRebuy · burntBcTokenAmount",
+              "the pETH burned on the zap router’s conversions into POLAR in this address’s zaps, the fee router’s fee pETH burned beside it included",
+            via: "FeeBurnAndRebuy · burntBcTokenAmount",
             formula: "Σ FeeBurnAndRebuy.burntBcTokenAmount over these transactions",
           },
         ],
@@ -853,7 +864,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
         ledgerBlock,
       ),
       in: { words: "POLAR minted", amounts: [] },
-      note: "The POLAR minted to the zap router is not in the stored rows; the POLAR this address received is on its leg with the zap router.",
+      note: "The POLAR minted to the zap router is not shown: the ledger holds only this address's pETH-family and pool-share transfers and the protocol's events. The POLAR this address received is on its leg with the zap router.",
       txs: polarHashes,
       link: lk,
     });
@@ -876,6 +887,26 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
     const now = nowFigure(lines);
     const nd = placeNode(p, "direct", now ? { amount: now } : {});
     if (!now) nd.figure = { text: txText(nd.link) };
+    // Each CDP, deposit and loan the address holds, linked to its page.
+    const sym = (mk: string) => m.marketSymbol[mk] ?? mk;
+    const links =
+      p.id === PM.cdp
+        ? (d.rollup?.cdp_collateral?.items ?? []).map((x) => ({
+            text: `${sym(x.market)} CDP #${x.cdp_id}`,
+            href: ctx.placeHref.cdp(x.market, x.cdp_id),
+          }))
+        : p.id === PM.sp
+          ? (d.rollup?.sp_peth?.items ?? []).map((x) => ({
+              text: `${sym(x.market)} deposit #${x.token_id}`,
+              href: ctx.placeHref.sp(x.market, x.token_id),
+            }))
+          : p.id === PM.loan
+            ? (d.rollup?.loans_fpeth?.items ?? []).map((x) => ({
+                text: `Floor Loan #${x.loan_id}`,
+                href: ctx.placeHref.loan(x.loan_id),
+              }))
+            : [];
+    if (links.length > 0) nd.places = links;
     nodes.push(nd);
     legs.push(placeLeg(p, "under", p.id, hashesAt(ownKind[p.id])));
     polarisLegs.push(p.id);

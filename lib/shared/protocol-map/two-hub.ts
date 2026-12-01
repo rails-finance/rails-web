@@ -74,6 +74,9 @@ export interface HubNode {
   link: HubLink | null;
   /** The hub's small picture of its curve, and its across axis's words. */
   sketch?: { axis: string };
+  /** The places in it with a page of their own (a CDP, a deposit, a loan),
+   *  each linked from the opened box. */
+  places?: { text: string; href: string }[];
   /** The address's "All N transactions". */
   all?: { text: string; href: string };
 }

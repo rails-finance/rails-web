@@ -52,7 +52,7 @@ const R = JSON.parse(
     { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   ),
 );
-const { model, answer, partialModel } = R;
+const { model, answer, partialModel, bareModel, placesModel } = R;
 // renderToString's text markers between adjacent texts, dropped.
 const html = R.html.replace(/<!-- -->/g, "");
 const units = (a) => Number(BigInt(a.raw)) / 1e18;
@@ -143,7 +143,7 @@ test("the legs: the PSMs and POLAR hang off the zap router, where their events p
   const polar = leg(HUB.polar);
   near(amt(polar.out, "pETH"), 3.3977);
   assert.equal(polar.in.amounts.length, 0, "the POLAR minted is not stored");
-  assert.match(polar.note, /not in the stored rows/);
+  assert.match(polar.note, /^The POLAR minted to the zap router is not shown: the ledger holds only /);
 });
 
 test("the legs: each pool apart, other addresses, the vault, the zap router's with the zaps the ledger leaves out", () => {
@@ -361,12 +361,76 @@ test("rendered: the narrow list's groups and hops, each leg's amounts both ways 
 });
 
 test("the wallet page's Polaris band links the map beside the pETH account", () => {
-  const src = readFileSync(path.join(REPO, "lib/wallet/wallet-sections.ts"), "utf8");
-  assert.match(src, /mapLink: \{ href: polarisMapHref\(opts\.address\), label: "Polaris map" \}/);
-  const strip = readFileSync(path.join(REPO, "components/shared/holder-strip.tsx"), "utf8");
-  assert.match(strip, /data-holder-map-link/);
+  // walletSections on a Polaris position, its band rendered as HolderStrip.
+  const strip = R.walletStrip;
+  assert.ok(strip, "a Polaris band");
+  const map = strip.match(/<a[^>]*data-holder-map-link=""[^>]*>([^<]*)</);
+  assert.ok(map, "the map's link");
+  assert.equal(map[1], "Polaris map");
+  assert.match(map[0], new RegExp(`href="/sepolia/polaris/map/${C513}"`));
+  assert.match(strip, new RegExp(`data-holder-account-link=""[^>]*href="/sepolia/polaris/peth/${C513}"`));
   const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
-  assert.match(view, /href=\{polarisMapHref\(address\)\}[^>]*>\s*Map →/);
+  assert.match(view, /aria-label="Polaris map: how this address used Polaris"\s*>\s*Polaris map →/);
+});
+
+test("the answer before rails-server f7280c4e: no PSM, POLAR or held-token figures, nothing added at the zap router, nothing thrown", () => {
+  const ids = bareModel.nodes.map((n) => n.id);
+  for (const id of [HUB.psmUsdp, HUB.psmGoldp, HUB.polar]) assert.ok(!ids.includes(id), id);
+  assert.ok(!bareModel.legs.some((l) => [HUB.psmUsdp, HUB.psmGoldp, HUB.polar].includes(l.id)));
+  const zap = bareModel.legs.find((l) => l.id === PM.zap);
+  assert.deepEqual(
+    zap.in.amounts.map((a) => a.asset).sort(),
+    ["fpETH", "pETH", "vpETH"],
+    "no USDp, GOLDp or POLAR to this address",
+  );
+  assert.equal(zap.link.text, "4 tx", "the ledger's zap rows alone");
+  assert.equal(zap.link.box, null, "no box key without protocol rows");
+  const holder = bareModel.nodes.find((n) => n.id === "holder");
+  assert.equal(holder.figure.text, "8 tx");
+  assert.ok(!holder.detail.flatMap((l) => l.amounts).some((a) => ["USDp", "GOLDp", "POLAR"].includes(a.asset)));
+});
+
+test("an opened CDP, Earn Pool deposit or Floor Loan box links each place's page", () => {
+  // 0x38d7's answer with a synthetic deposit beside its two CDPs and its loan.
+  const links = Object.fromEntries(placesModel.nodes.filter((n) => n.places).map((n) => [n.id, n.places]));
+  assert.deepEqual(links, {
+    [PM.cdp]: [
+      { text: "GOLDp CDP #22", href: "/sepolia/polaris/goldp/22" },
+      { text: "USDp CDP #36", href: "/sepolia/polaris/usdp/36" },
+    ],
+    [PM.sp]: [{ text: "USDp deposit #7", href: "/sepolia/polaris/stability-pool/usdp/7" }],
+    [PM.loan]: [{ text: "Floor Loan #28", href: "/sepolia/polaris/reserve-loans/28" }],
+  });
+  for (const id of [PM.cdp, PM.sp, PM.loan]) {
+    assert.equal(placesModel.nodes.find((n) => n.id === id).slot, "direct", id);
+    assert.equal(placesModel.legs.find((l) => l.id === id).kind, "under", id);
+  }
+  // Closed on the server: the links render once a box opens (the browser test).
+  assert.doesNotMatch(R.placesHtml, /data-hub-place-link/);
+});
+
+test("the receipts name their events; the link labels read mid-sentence", () => {
+  const via = (a) => a.receipt.via.replace("GET /api/polaris/peth/<address> · ", "");
+  assert.equal(via(amt(leg(PM.zap).in, "USDp")), "MultiSwap · amountOut");
+  assert.equal(via(amt(leg(PM.zap).out, "WETH")), "Transfer · value or MultiSwap · amountIn");
+  assert.doesNotMatch(amt(leg(PM.zap).in, "USDp").receipt.summary, /MultiSwap events/);
+  const usdp = leg(HUB.psmUsdp);
+  assert.deepEqual([...usdp.out.amounts, ...usdp.in.amounts].map(via), [
+    "Minted · coll",
+    "Redeemed · stables",
+    "Minted · stables",
+    "Redeemed · coll",
+  ]);
+  const polar = amt(leg(HUB.polar).out, "pETH");
+  assert.equal(via(polar), "FeeBurnAndRebuy · burntBcTokenAmount");
+  assert.match(polar.receipt.summary, /pETH burned on the zap router’s conversions/);
+  assert.doesNotMatch(JSON.stringify(model), /\bburnt\b(?!_raw|BcTokenAmount)/, "burned in every word shown");
+  assert.match(leg(PAIR).note, /^The other token paid into the pair is not shown: the ledger holds only /);
+  assert.match(leg(PM.curve).link.label, /with the bonding curve in the timeline$/);
+  assert.match(leg(PM.fee).link.label, /with the fee router in the timeline$/);
+  assert.match(leg(PM.zap).link.label, /with the zap router in the timeline$/);
+  assert.match(leg(HUB.psmUsdp).link.label, /with the USDp PSM in the timeline$/);
+  assert.match(leg(HUB.polar).link.label, /with POLAR in the timeline$/);
 });
 
 // ── The geometry ────────────────────────────────────────────────────────────
@@ -760,6 +824,43 @@ test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits i
       await page.keyboard.press("Escape");
       assert.equal(await armed(), false, "an open box: Escape passes on");
       assert.ok(await page.$(`[data-hub-node="${TRI}"][data-hub-open]`), "and the box stays open");
+      // The narrow list: a press opens that copy of a box alone, not the
+      // address's other copies nor the drawing's box.
+      await away();
+      await page.focus(`[data-hub-copy="${PM.zap}-a"] [data-hub-toggle]`);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(`[data-hub-copy="${PM.zap}-a"][data-hub-open]`);
+      const opened = await page.$$eval('[data-hub-phone-node="holder"]', (bs) =>
+        bs.map((b) => [b.getAttribute("data-hub-copy"), b.hasAttribute("data-hub-open")]),
+      );
+      assert.ok(opened.length > 2, "the address stands on several legs");
+      assert.deepEqual(
+        opened.filter(([, o]) => o).map(([c]) => c),
+        [`${PM.zap}-a`],
+      );
+      assert.equal(await page.$('[data-hub-node="holder"][data-hub-open]'), null, "the drawing's address stays closed");
+      await ctx.close();
+    }
+    // The places' pages from an opened CDP, deposit and loan box (0x38d7, a
+    // synthetic deposit added).
+    {
+      const { ctx, page } = await openPage(browser, { html: page0, js });
+      await page.setViewportSize({ width: 1400, height: 1600 });
+      await page.evaluate((w) => window.probe.render(w, "places"), sectionAt(1400));
+      await page.waitForSelector("[data-hub-edge] polyline", { state: "attached" });
+      for (const [id, hrefs] of [
+        [PM.cdp, ["/sepolia/polaris/goldp/22", "/sepolia/polaris/usdp/36"]],
+        [PM.sp, ["/sepolia/polaris/stability-pool/usdp/7"]],
+        [PM.loan, ["/sepolia/polaris/reserve-loans/28"]],
+      ]) {
+        await page.focus(`[data-hub-node="${id}"] [data-hub-toggle]`);
+        await page.keyboard.press("Enter");
+        await page.waitForSelector(`[data-hub-node="${id}"] [data-hub-more]`);
+        const got = await page.$$eval(`[data-hub-node="${id}"] [data-hub-place-link]`, (as) =>
+          as.map((a) => a.getAttribute("href")),
+        );
+        assert.deepEqual(got, hrefs, id);
+      }
       await ctx.close();
     }
   } finally {

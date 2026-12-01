@@ -154,7 +154,21 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
   const hot = useMemo(() => (hotLeg ? hubLegsSharing(model, hotLeg) : EMPTY), [model, hotLeg]);
   // One box open at a time: opening one closes the others, which keeps the
   // grid inside its frame.
-  const toggle = (id: string) => setOpen((s) => (s.has(id) ? EMPTY : new Set([id])));
+  // The narrow list repeats a box once per leg it stands on: each copy opens
+  // on its own (keyed "p:<leg>-a|b"), apart from the drawing's boxes.
+  const [phoneOpen, setPhoneOpen] = useState<ReadonlySet<string>>(EMPTY);
+  const toggle = (key: string) =>
+    key.startsWith("p:")
+      ? setPhoneOpen((s) => {
+          const next = new Set(s);
+          if (next.has(key)) next.delete(key);
+          else next.add(key);
+          return next;
+        })
+      : setOpen((s) => (s.has(key) ? EMPTY : new Set([key])));
+  const isOpenKey = (key: string) => (key.startsWith("p:") ? phoneOpen.has(key) : open.has(key));
+  // Each box key's node, for Escape to find its tooltip.
+  const keyNode = useRef<Record<string, string>>({});
 
   // The card takes focus when it opens; closing by Escape or ✕ hands focus
   // back to its label.
@@ -187,7 +201,8 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
       // tooltip showing is dismissed (its box has one, is closed and has not
       // dismissed it). Any other Escape passes on to the page's controls.
       const box = focusBox ?? hoverBox;
-      const tipShowing = box != null && !!nodeOf.get(box)?.tip && !open.has(box) && tipOff !== box;
+      const node = box != null ? nodeOf.get(keyNode.current[box] ?? box) : undefined;
+      const tipShowing = box != null && !!node?.tip && !isOpenKey(box) && tipOff !== box;
       if (card) closeCard(true);
       else if (tipShowing) setTipOff(box);
       else return;
@@ -195,7 +210,7 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [card, closeCard, focusBox, hoverBox, nodeOf, open, tipOff]);
+  }, [card, closeCard, focusBox, hoverBox, nodeOf, open, phoneOpen, tipOff]);
 
   const columns = Math.max(0, ...model.nodes.filter((n) => n.slot === "left").map((n) => (n.column ?? 0) + 1));
   const grid = gridOf(columns);
@@ -213,7 +228,9 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
   /** One box: its name (the control that opens it), its figure, its tip;
    *  opened, the rest. `phone`: the list's copy, whose figures echo. */
   const box = (n: HubNode, phone = false, copy = "") => {
-    const isOpen = open.has(n.id);
+    const key = phone ? `p:${copy}` : n.id;
+    keyNode.current[key] = n.id;
+    const isOpen = isOpenKey(key);
     const me = n.id === MAP_HOLDER;
     const hub = n.slot === "hub";
     const tipId = `${domId}-${phone ? `p${copy}-` : ""}tip-${n.id.replace(/[^a-z0-9]/gi, "-")}`;
@@ -241,25 +258,26 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
           ...(phone ? { width: "100%" } : { width: isOpen ? BOX_OPEN_W : BOX_W }),
           ...(isOpen && !phone ? { zIndex: Z.open } : {}),
         }}
-        onMouseEnter={() => setHoverBox(n.id)}
+        onMouseEnter={() => setHoverBox(key)}
         onMouseLeave={() => {
           setHoverBox(null);
-          if (tipOff === n.id && focusBox !== n.id) setTipOff(null);
+          if (tipOff === key && focusBox !== key) setTipOff(null);
         }}
-        onFocus={() => setFocusBox(n.id)}
+        onFocus={() => setFocusBox(key)}
         onBlur={(e) => {
           if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
           setFocusBox(null);
-          if (tipOff === n.id && hoverBox !== n.id) setTipOff(null);
+          if (tipOff === key && hoverBox !== key) setTipOff(null);
         }}
         data-hub-node={phone ? undefined : n.id}
         data-hub-phone-node={phone ? n.id : undefined}
+        data-hub-copy={phone ? copy : undefined}
         data-hub-slot={n.slot}
         data-hub-open={isOpen ? "" : undefined}
         data-anatomy={me ? "O2" : hub ? "O11.1" : "O11.2"}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("a, button, [data-prov-inspect], .prov-locate-box")) return;
-          toggle(n.id);
+          toggle(key);
         }}
       >
         {me && (
@@ -278,7 +296,7 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
           }`}
           aria-expanded={isOpen}
           aria-describedby={n.tip ? tipId : undefined}
-          onClick={() => toggle(n.id)}
+          onClick={() => toggle(key)}
           data-hub-toggle={n.id}
         >
           {n.title}
@@ -289,7 +307,7 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
             id={tipId}
             role="tooltip"
             className={`pointer-events-none w-max max-w-[220px] rounded-md bg-foreground px-2 py-1.5 text-left text-xs font-normal leading-snug text-[var(--background)] ${
-              isOpen || tipOff === n.id ? "hidden" : "hidden group-hover:block group-focus-within:block"
+              isOpen || tipOff === key ? "hidden" : "hidden group-hover:block group-focus-within:block"
             }`}
             style={{
               position: "absolute",
@@ -299,7 +317,7 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
               zIndex: Z.tip,
             }}
             data-hub-tip=""
-            data-hub-tip-off={tipOff === n.id ? "" : undefined}
+            data-hub-tip-off={tipOff === key ? "" : undefined}
           >
             {n.tip}
           </span>
@@ -322,6 +340,11 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
                 {n.link.text}
               </a>
             )}
+            {n.places?.map((pl) => (
+              <a key={pl.href} href={pl.href} className={`${INLINE_LINK} text-xs`} data-hub-place-link={pl.href}>
+                {pl.text}
+              </a>
+            ))}
             {n.all && (
               <a href={n.all.href} className={`${INLINE_LINK} text-xs`} data-hub-all="">
                 {n.all.text}
