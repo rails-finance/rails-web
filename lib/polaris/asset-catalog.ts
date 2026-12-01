@@ -161,6 +161,9 @@ export const POLARIS_CORE = {
   /** `currentPrice()` — pETH's price in ETH, 1e18. */
   bondingCurve: "0x07ea2ff889e6228cded329a09f66e370f12c705e",
   feeRouter: "0x133e695512bf7b11ad5f7c2739971e99ea5b0965",
+  /** The bondingCurveBootstrap contract: the rail map's Bootstrap route
+   *  (ui-jobs 938). */
+  bondingCurveBootstrap: "0x7565d3b95206b7c2c447b781530d49c954100ac6",
   shareSystem: "0x5543ca71ed8c88daf217488b1808994e080d925b",
   /** Floor Loans: `loans(id)`, `getLoanDebt(id)`, `debtPerShare()`; the
    *  loan NFT numbers them. */

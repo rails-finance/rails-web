@@ -7,21 +7,21 @@ import {
   FPETH,
   PETH,
   POLAR,
+  POLARIS_CORE,
   POLARIS_MARKET_CONFIG,
   POLARIS_MARKETS,
   POLARIS_VENUES,
   POLARIS_WETH,
+  POLARIS_ZAP_ROUTER,
+  type PolarisMarket,
   SVPETH,
   VPETH,
 } from "@/lib/polaris/asset-catalog";
-import {
-  polarisDepositHref,
-  polarisLoanHref,
-  polarisPethAccountHref,
-  polarisPethEventHref,
-  polarisPositionHref,
-} from "@/lib/polaris/routes";
-import { BOX_PARAM, type PethHubContext } from "@/lib/polaris/peth-hub";
+import { polarisPethAccountHref, polarisPethEventHref } from "@/lib/polaris/routes";
+import { BOX_PARAM } from "@/lib/polaris/peth-hub";
+import type { RailContext } from "@/lib/polaris/rail-map";
+import { pethPlaceHref } from "@/lib/polaris/peth-place-links";
+import { explorerUrl, SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
 import type { PethMapContext } from "@/lib/polaris/peth-map-fill";
 import type { PethMapExplainContext } from "@/lib/polaris/peth-map-explanation";
 import {
@@ -97,28 +97,48 @@ export function pethMapExplainContext(address: string): PethMapExplainContext {
   };
 }
 
-/** The map page's context (ui-jobs 931): the account timeline filtered to a
- *  box's edges (`?map=`) and its box key (`?box=`), and the head reads'
- *  receipts. */
-export function pethHubContext(address: string): PethHubContext {
+/** The rail map page's context (ui-jobs 938): the deployment's tokens and
+ *  contracts, the account timeline filtered to a route (`?box=`), and each
+ *  place's page. The account page reads the same context to resolve a
+ *  route's `?box=` key (`pethBoxTxs`). */
+export function pethRailContext(address: string): RailContext {
   const base = polarisPethAccountHref(address);
+  const by = <T>(f: (m: PolarisMarket) => T) => Object.fromEntries(POLARIS_MARKETS.map((m) => [m, f(m)]));
   return {
-    map: pethMapContext(address),
-    filterHref: (edges, box) => {
-      const q = [
-        ...(edges.length > 0 ? [`${MAP_EDGE_PARAM}=${edges.map(encodeURIComponent).join(",")}`] : []),
-        ...(box ? [`${BOX_PARAM}=${encodeURIComponent(box)}`] : []),
-      ];
-      return `${base}${q.length > 0 ? `?${q.join("&")}` : ""}#peth-timeline`;
+    tokens: {
+      peth: PETH,
+      fpeth: FPETH,
+      vpeth: VPETH,
+      svpeth: SVPETH,
+      weth: POLARIS_WETH,
+      polar: POLAR,
+      stables: by((m) => POLARIS_MARKET_CONFIG[m].stable),
     },
-    allHref: `${base}#peth-timeline`,
-    spot: (block) => pethHeadProv("spot", block),
-    floor: (block) => pethHeadProv("floor", block),
-    held: (symbol, token, block) => pethTokenHeldProv(symbol, token, block),
-    placeHref: {
-      cdp: (market, id) => polarisPositionHref(market, id),
-      sp: (market, id) => polarisDepositHref(market, id),
-      loan: (id) => polarisLoanHref(id),
+    contracts: {
+      bootstrap: POLARIS_CORE.bondingCurveBootstrap,
+      curve: POLARIS_CORE.bondingCurve,
+      feeRouter: POLARIS_CORE.feeRouter,
+      zap: POLARIS_ZAP_ROUTER,
+      svpeth: SVPETH.address,
+      polar: POLAR.address,
+      psm: by((m) => POLARIS_MARKET_CONFIG[m].psm),
+      vault: by((m) => POLARIS_MARKET_CONFIG[m].vault.address),
+      stabilityPool: by((m) => POLARIS_MARKET_CONFIG[m].stabilityPool),
+      cdpManager: by((m) => POLARIS_MARKET_CONFIG[m].cdpManager),
+      venues: Object.values(POLARIS_VENUES).map((v) => ({
+        key: v.key,
+        label: v.label,
+        address: v.address,
+      })),
+    },
+    timelineHref: (box) => `${base}?${BOX_PARAM}=${encodeURIComponent(box)}#peth-timeline`,
+    placeHref: pethPlaceHref,
+    explorerHref: (a) => explorerUrl(SEPOLIA_CHAIN_ID, "address", a),
+    receipts: {
+      held: (token, block) => pethHeadProv(HELD[token], block),
+      token: (symbol, address, block) => pethTokenHeldProv(symbol, address, block),
+      spot: (block) => pethHeadProv("spot", block),
+      floor: (block) => pethHeadProv("floor", block),
     },
   };
 }

@@ -1,32 +1,32 @@
 "use client";
 
-// How one address used Polaris (ui-jobs 931): the page head, then the map
-// with two hubs (components/shared/protocol-map/two-hub-map.tsx) in the
+// How one address used Polaris (ui-jobs 931): the page head, then the rail
+// map (ui-jobs 938, components/protocol/polaris/polaris-rail-map.tsx) in the
 // family panel's frame, on the model the server built
-// (lib/polaris/peth-hub.ts). The head names the address by its face, the
+// (lib/polaris/rail-map.ts). The head names the address by its face, the
 // heading and the full address, and links up to the wallet and across to
-// the pETH account. Each box's "tx" link opens the account's timeline filtered
-// to the box's transactions.
+// the pETH account. Each route's pop-up links to the account's timeline
+// filtered to the route's transactions.
 
 import Link from "next/link";
+import { Suspense } from "react";
 import { Facehash } from "@/components/shared/facehash";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
-import { TwoHubMap } from "@/components/shared/protocol-map/two-hub-map";
+import { PolarisRailMap } from "@/components/protocol/polaris/polaris-rail-map";
 import { CARD_PAD_X, INLINE_LINK, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { POLARIS_BASE_PATH, polarisPethAccountHref } from "@/lib/polaris/routes";
-import { pethMapHolderName } from "@/lib/polaris/peth-map-layout";
-import type { HubModel } from "@/lib/shared/protocol-map/two-hub";
+import { railGapLine, type RailModel } from "@/lib/polaris/rail-map";
 import type { PethRefusal } from "@/lib/polaris/peth-page-data-shared";
 
 // check:prov reads this.
 const PROV_EXEMPT =
-  "a page shell: its chain figures render inside the map (TwoHubMap), whose boxes hold the receipts in this page's scope; the head states only the address";
+  "a page shell: its chain figures render inside the rail map's pop-ups (PolarisRailMap), which hold the receipts in this page's scope; the head states only the address";
 
 const POLARIS_MAP_HEADING = "How this address used Polaris";
 
 export type MapViewState =
-  | { kind: "ok"; model: HubModel; gap: "reading" | "too_heavy" | null }
+  | { kind: "ok"; model: RailModel }
   | { kind: "refused"; refusal: PethRefusal }
   | { kind: "unread" };
 
@@ -92,35 +92,15 @@ export default function MapView({ address, state }: { address: string; state: Ma
             <h2 id="polaris-map-heading" className={`${SECTION_HEADING} text-rb-500`}>
               Polaris map
             </h2>
-            <p className="mt-1 text-sm leading-relaxed text-rb-500">
-              This address sits between the protocols it used: Polaris to its right, other protocols to its left, other
-              addresses above. Each box shows a name and one figure; hover for what it does, press to open the rest.
-              What moved is written on the line between two places.
-            </p>
-            {state.gap != null && (
-              <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-gap={state.gap}>
-                {state.gap === "too_heavy"
-                  ? "This address has too many transactions for one page, so the map gives what each place holds now."
-                  : "The history of this address is still being read, so the map gives what each place holds now."}
+            {state.model.gap != null && (
+              <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-gap={state.model.gap}>
+                {railGapLine(state.model.gap)}
               </p>
             )}
-            {state.model.partial && (
-              <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-partial="">
-                The PSM and POLAR legs count the newest transactions the page reads; the other legs count every one.
-              </p>
-            )}
-            <div className="mt-4">
-              <TwoHubMap
-                model={state.model}
-                face={<Facehash address={address} size={34} />}
-                name={pethMapHolderName(address)}
-                legend={{
-                  lines: "A label’s glyph points the way the value moved: ▸ right, ◂ left, ▾ down, ▴ up.",
-                  toward:
-                    "Blue labels carry value to this address, or back to the zap router from the places it trades with.",
-                  labels: "A label opens every amount on its leg and its transactions.",
-                }}
-              />
+            <div className="mt-2">
+              <Suspense fallback={null}>
+                <PolarisRailMap model={state.model} />
+              </Suspense>
             </div>
           </section>
         </ProvReceiptsScope>

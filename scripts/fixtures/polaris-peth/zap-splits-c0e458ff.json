@@ -1,0 +1,76 @@
+{
+  "address": "0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2",
+  "shape": 2,
+  "source": "buildLedger over api/src/services/fixtures/polaris-peth-wallets.json (offline; per-row list, not a full route response); newest first as the route sends them",
+  "rows": [
+    {
+      "tx_hash": "0xeb31cded136c2d6e0eca0b7d76034cda0541913b3442ce4949941da44acae678",
+      "zap_splits": [
+        {
+          "log_index": 109,
+          "op": "merge",
+          "amount_raw": "1763740298406792640"
+        }
+      ]
+    },
+    {
+      "tx_hash": "0x497a897d458fc045a8ea6de73034d8be3fa8fce8250a8fcc2023371b4608f845",
+      "zap_splits": []
+    },
+    {
+      "tx_hash": "0x71964bc712ea805cd9b82e77bd3b7778af2736067cb3da8f5b9747bac05264eb",
+      "zap_splits": []
+    },
+    {
+      "tx_hash": "0xa4b9e976aa455a6043a3358ba39262c9e373e2c6e6d21a67c68cfcc2ec1539b7",
+      "zap_splits": []
+    },
+    {
+      "tx_hash": "0x27f53feba2d9e4a5f4e063e422f0e046f5c739d1d333937619adf0cf07652b99",
+      "zap_splits": [
+        {
+          "log_index": 180,
+          "op": "split",
+          "amount_raw": "2661160895414669774"
+        },
+        {
+          "log_index": 226,
+          "op": "split",
+          "amount_raw": "1157237569165574465"
+        }
+      ]
+    },
+    {
+      "tx_hash": "0x9184b990554611e97a077d5232a176c6bdad34c587fbe4e896a1a0432126bd5e",
+      "zap_splits": [
+        {
+          "log_index": 129,
+          "op": "split",
+          "amount_raw": "5983515718348291460"
+        }
+      ]
+    },
+    {
+      "tx_hash": "0xc96f2196fd0c2d47a3eb94e9ed550ef81de8172639029bba75a06d738181c649",
+      "zap_splits": []
+    },
+    {
+      "tx_hash": "0x37b5fcbb0e8252340cd8a078a3d49053a9dddf4f2c9b58a09986054fbe35e3fa",
+      "zap_splits": []
+    }
+  ],
+  "protocol_rows": [
+    {
+      "tx_hash": "0x102d7d5f54032db04c883563414d4ca91ee90aa649bd23d41e0c8c1592c5c683",
+      "zap_splits": []
+    },
+    {
+      "tx_hash": "0x81b8a65fe9e92d847c0d94bbb62de5544eefa953e53c2566c4a59dc4286db567",
+      "zap_splits": []
+    },
+    {
+      "tx_hash": "0x17aebbe6b3b32a94f7041884f72b9933ecea15810d8eb312e0f0a47b29db9f00",
+      "zap_splits": []
+    }
+  ]
+}

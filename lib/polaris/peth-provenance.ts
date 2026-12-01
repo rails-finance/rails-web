@@ -189,7 +189,7 @@ export function pethHeadProv(what: HeadRead, block: string | null): Provenance {
 }
 
 /** USDp, GOLDp or POLAR this address holds at the head block (the route's
- *  `rollup.wallet_tokens`, ui-jobs 931). */
+ *  `rollup.wallet_tokens`, ui-jobs 931; the rail map's "This address" pop-up, ui-jobs 938). */
 export function pethTokenHeldProv(symbol: string, token: string, block: string | null): Provenance {
   return {
     kind: "chain",
