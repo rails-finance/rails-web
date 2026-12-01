@@ -26,7 +26,7 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
-import { EventRowMapContext } from "@/components/shared/event-card-menu";
+import { EventRowLinkContext, EventRowMapContext } from "@/components/shared/event-card-menu";
 import { CHAIN_TRUTH_DISPLAY_ITEMS, TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
@@ -85,7 +85,8 @@ import {
 } from "@/lib/polaris/peth-ledger";
 import { pethHeadProv } from "@/lib/polaris/peth-provenance";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
-import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
+import { polarisMapHref, polarisMapTxHref, polarisPethAccountHref } from "@/lib/polaris/routes";
+import { RAIL_MAP_ROW_LINK } from "@/lib/polaris/rail-map";
 import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
@@ -389,6 +390,13 @@ export default function PethView({
     [rows, older, pinned, protocolRows],
   );
   const rowById = useMemo(() => new Map(listed.map((r) => [pethRowId(r), r])), [listed]);
+  // The transactions the Polaris map page reads (its rows and protocol rows,
+  // the first read's): each row of one links to that transaction's map
+  // (ui-jobs 940). An older row is not on the map, so it has no link.
+  const mapTxs = useMemo(
+    () => new Set([...(data?.rows ?? []), ...(data?.protocol_rows ?? [])].map((r) => r.tx_hash.toLowerCase())),
+    [data],
+  );
   // Each row's shape from its own answer (ui-jobs 881), in the list's order.
   const pinnedShape = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.shape : undefined;
   const shapeById = useMemo(
@@ -757,13 +765,24 @@ export default function PethView({
           renderCard={(event, meta) => {
             const r = rowById.get(event.id);
             if (!r) return null;
-            const card = (
+            const plain = (
               <PolarisPethEventCard
                 row={r}
                 isLast={meta.isLast}
                 eventNumber={meta.eventNumber}
                 shape={shapeById.get(pethRowId(r))}
               />
+            );
+            // "Show on the Polaris map" in the row's ⋮: the map page drawn
+            // for this transaction.
+            const card = mapTxs.has(r.tx_hash.toLowerCase()) ? (
+              <EventRowLinkContext.Provider
+                value={{ ...RAIL_MAP_ROW_LINK, href: polarisMapTxHref(address, r.tx_hash) }}
+              >
+                {plain}
+              </EventRowLinkContext.Provider>
+            ) : (
+              plain
             );
             if (onEventPage || !fill || fill.edgesUnknown) return card;
             // A click on a row selects it on the map (ui-jobs 873), and a

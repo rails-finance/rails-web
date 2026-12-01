@@ -98,8 +98,8 @@ export function pethMapExplainContext(address: string): PethMapExplainContext {
 }
 
 /** The rail map page's context (ui-jobs 938): the deployment's tokens and
- *  contracts, the account timeline filtered to a route (`?box=`), and each
- *  place's page. The account page reads the same context to resolve a
+ *  contracts, the account timeline filtered to a route (`?box=`), one
+ *  transaction's event page, and each place's page. The account page reads the same context to resolve a
  *  route's `?box=` key (`pethBoxTxs`). */
 export function pethRailContext(address: string): RailContext {
   const base = polarisPethAccountHref(address);
@@ -132,6 +132,7 @@ export function pethRailContext(address: string): RailContext {
       })),
     },
     timelineHref: (box) => `${base}?${BOX_PARAM}=${encodeURIComponent(box)}#peth-timeline`,
+    eventHref: (tx) => polarisPethEventHref(address, tx),
     placeHref: pethPlaceHref,
     explorerHref: (a) => explorerUrl(SEPOLIA_CHAIN_ID, "address", a),
     receipts: {

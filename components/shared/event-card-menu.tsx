@@ -6,7 +6,9 @@
 // page, Copy transaction hash, inside a group Group {n} events, and Hide the
 // row's type of event, the Type filter's untick; a closed group's
 // row holds Show {n} grouped events. A row tied to a map (the Polaris pETH
-// account's, ui-jobs 887) carries Show on the map after Open event page. On
+// account's, ui-jobs 887) carries Show on the map after Open event page, and
+// a row a page links elsewhere (the Polaris map page's one-transaction map,
+// ui-jobs 940) carries that link after it. On
 // the event page it stands at the card's top right: View in timeline
 // (`timelineHref`), Copy transaction hash, then the page's rows (`pageRows`: copy link, the explorer, the Markdown and Copy
 // for LLM; `components/shared/event-page-aside.tsx`, which reuses
@@ -83,6 +85,16 @@ export const EventTypeHideContext = createContext<{ title: ReactNode; subtitle: 
  *  reader; `toggle` selects the row, or clears the selection when it is the
  *  row. With no provider the row is left out. */
 export const EventRowMapContext = createContext<{ kind: string; checked: boolean; toggle: () => void } | null>(null);
+
+/** A timeline row's link to another page that shows its transaction (the
+ *  Polaris pETH account's "Show on the Polaris map", ui-jobs 940): a link
+ *  row after Show on the map. With no provider the row is left out. */
+export const EventRowLinkContext = createContext<{
+  item: string;
+  title: string;
+  subtitle: string;
+  href: string;
+} | null>(null);
 
 /** The ⋮'s Show on the map row: a switch row (`menuitemcheckbox`) named
  *  "Show on the map: <kind>", the kind in sr-only text. `close` is
@@ -167,6 +179,7 @@ export function EventCardMenuRows({
   const group = useContext(GroupHideContext);
   const hideType = useContext(EventTypeHideContext);
   const map = useContext(EventRowMapContext);
+  const rowLink = useContext(EventRowLinkContext);
   const pagePath = shareHref?.split("?")[0] ?? null;
   const onEventPage = pagePath != null && pathname === pagePath;
   // A row whose event lives on another position's page (the Liquity V2
@@ -228,6 +241,17 @@ export function EventCardMenuRows({
         />
       )}
       {map && <EventRowMapItem map={map} close={closeToTrigger} />}
+      {rowLink && (
+        <ToolsMenuItem
+          item={rowLink.item}
+          icon={<MapIcon size={16} />}
+          title={rowLink.title}
+          subtitle={rowLink.subtitle}
+          href={rowLink.href}
+          internal
+          onClick={close}
+        />
+      )}
       {txHash && (
         <ToolsMenuItem
           item="copy-hash"

@@ -97,3 +97,23 @@ test("the pETH view provides it on map rows only, and the old button is gone", (
   for (const hook of ["data-map-row={event.id}", 'data-map-lit={lit ? "" : undefined}', 'data-anatomy="L12·polaris"'])
     assert.ok(code.includes(hook), hook);
 });
+
+test("the Polaris map row: a link after Show on the map to that transaction's map page (ui-jobs 940)", () => {
+  const items = (html) => [...html.matchAll(/data-menu-item="([^"]+)"/g)].map((m) => m[1]);
+  assert.ok(!items(R.mapped).includes("show-on-polaris-map"), "absent with no provider");
+  const linked = items(R.linked);
+  assert.equal(linked[linked.indexOf("show-on-map") + 1], "show-on-polaris-map", "right after Show on the map");
+  assert.match(
+    R.linked,
+    /href="\/sepolia\/polaris\/map\/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2\?tx=0x5c504ed432cb51138bcf09aa5e8a410dd4a1e204ef84bfed1be16dfba1b22060"/,
+  );
+  assert.match(text(R.linked), /Show on the Polaris mapOpen the Polaris map drawn for this transaction/);
+});
+
+test("the pETH view links each row of the map page's read to its transaction's map", () => {
+  const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
+  assert.equal(view.split("<EventRowLinkContext.Provider").length, 2, "one provider");
+  assert.match(view, /mapTxs\.has\(r\.tx_hash\.toLowerCase\(\)\)/);
+  assert.match(view, /\[\.\.\.\(data\?\.rows \?\? \[\]\), \.\.\.\(data\?\.protocol_rows \?\? \[\]\)\]/);
+  assert.match(view, /polarisMapTxHref\(address, r\.tx_hash\)/);
+});

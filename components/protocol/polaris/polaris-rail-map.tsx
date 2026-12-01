@@ -12,10 +12,21 @@
 // map, which nothing on the map makes room for. Escape closes it (focus goes
 // back to what opened it) after an open receipt has closed. Below the
 // frame's width the same map scrolls sideways.
+//
+// One transaction (ui-jobs 940): on a model built for `?tx=<hash>`, a strip
+// above the map names it, its time and "◂ all transactions"; its routes are
+// coloured, the flows it touched muted green, and everything else faded, a
+// thin wash of its colour. A route pop-up's transactions each link to their
+// own map.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { LinkedValue } from "@/components/shared/linked-value";
+import { SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
+import { shortAddr } from "@/lib/shared/format-event";
+import { formatDate, formatDateShortYear } from "@/lib/date";
 import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
 import {
@@ -35,7 +46,15 @@ import {
   type RailStation,
   type RailTrack,
 } from "@/lib/polaris/rail-map-layout";
-import type { RailLaneModel, RailModel, RailRoute, RailRouteState } from "@/lib/polaris/rail-map";
+import {
+  RAIL_TX_ZAP_POOLS_LINE,
+  railMapQueryHref,
+  type RailLaneModel,
+  type RailModel,
+  type RailRoute,
+  type RailRouteState,
+  type RailTx,
+} from "@/lib/polaris/rail-map";
 
 /** Each colour, light then dark: the artboard's colours in dark mode, a
  *  deeper shade of each on the light canvas. */
@@ -105,9 +124,25 @@ function press(open: (el: Element) => void) {
   } as const;
 }
 
+const hourMinute = (sec: number) => {
+  const d = new Date(sec * 1000);
+  return [d.getUTCHours(), d.getUTCMinutes()].map((x) => String(x).padStart(2, "0")).join(":");
+};
+
+/** A block time: "7 Feb 2026, 14:02 UTC"; `short`, as the timeline's rows
+ *  write it, "7 Feb '26 14:02". */
+export function railTxTime(sec: number, short = false): string {
+  return short ? `${formatDateShortYear(sec)} ${hourMinute(sec)}` : `${formatDate(sec)}, ${hourMinute(sec)} UTC`;
+}
+
+/** The faded state's opacity: a route or flow one transaction did not use. */
+const FADED = 0.2;
+
 /** A line's stroke for a route's state. */
 function trackStroke(state: RailRouteState, colour: RailColour) {
   if (state === "used") return { stroke: colourVar(colour), strokeWidth: 7, strokeLinecap: "round" as const };
+  if (state === "faded")
+    return { stroke: colourVar(colour), strokeOpacity: FADED, strokeWidth: 5, strokeLinecap: "round" as const };
   if (state === "not-counted")
     return {
       stroke: colourVar(colour),
@@ -122,16 +157,24 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
 /** A flow's stroke: touched, not touched, or not counted (`touched` null:
  *  its rule names a route Rails can't see and nothing counted touched it,
  *  or the ledger is not served). */
-function laneStroke(touched: boolean | null) {
+function laneStroke(touched: boolean | null, faded: boolean) {
+  if (faded) return { stroke: "var(--rail-lane)", strokeOpacity: FADED, strokeWidth: 2 };
   if (touched === true) return { stroke: "var(--rail-lane)", strokeWidth: 2.5 };
   if (touched === null)
     return { stroke: "var(--rail-lane)", strokeOpacity: 0.45, strokeWidth: 2, strokeDasharray: "6 5" };
   return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
 }
 
-/** The better of several states: used, then not counted, then untouched. */
+/** The better of several states: used, then not counted, then untouched,
+ *  then faded. */
 const bestState = (xs: RailRouteState[]): RailRouteState =>
-  xs.includes("used") ? "used" : xs.includes("not-counted") ? "not-counted" : "untouched";
+  xs.includes("used")
+    ? "used"
+    : xs.includes("not-counted")
+      ? "not-counted"
+      : xs.includes("untouched")
+        ? "untouched"
+        : "faded";
 
 export function PolarisRailMap({ model }: { model: RailModel }) {
   // Null outside the app router (a server render in a test): the overview.
@@ -146,13 +189,16 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   // The pointer over the map, for Escape.
   const pointerIn = useRef(false);
 
+  const txHash = model.tx?.hash ?? null;
   const go = useCallback(
     (m: string | null) => {
       setOpen(null);
-      window.history.pushState(null, "", m ? `${pathname}?market=${m}` : pathname);
+      window.history.pushState(null, "", railMapQueryHref(pathname, m, txHash));
     },
-    [pathname],
+    [pathname, txHash],
   );
+  // A route or flow nothing drew: faded on one transaction's map.
+  const idle: RailRouteState = model.tx ? "faded" : "untouched";
 
   const show = useCallback((popup: Popup, el: Element) => {
     const o = outer.current;
@@ -210,13 +256,13 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   const stateOf = (trackRoute: string): RailRouteState => {
     if (trackRoute.startsWith("markets:")) {
       const m = trackRoute.slice(8);
-      return bestState(RAIL_MARKET_ROUTES.map((k) => routeOf(`${k}:${m}`)?.state ?? "untouched"));
+      return bestState(RAIL_MARKET_ROUTES.map((k) => routeOf(`${k}:${m}`)?.state ?? idle));
     }
     if (trackRoute === "svpeth:zap")
-      return model.gap ? "not-counted" : (routeOf("svpeth")?.zap ?? 0) > 0 ? "used" : "untouched";
+      return model.gap ? "not-counted" : (routeOf("svpeth")?.zap ?? 0) > 0 ? "used" : idle;
     const r = routeOf(trackRoute);
-    if (!r) return "untouched";
-    if (trackRoute === "svpeth" && r.state === "used" && r.direct === 0) return "untouched";
+    if (!r) return idle;
+    if (trackRoute === "svpeth" && r.state === "used" && r.direct === 0) return idle;
     return r.state;
   };
   const colourOf = (trackRoute: string): RailColour =>
@@ -226,16 +272,17 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && routeOf(r)?.state === "used");
 
   // The key under the map says what each line means; the subtitle gives
-  // the count.
-  const subtitle = market
-    ? null
-    : `${
-        model.gap != null
-          ? ""
-          : model.total === 1
-            ? "1 transaction. "
-            : `${model.total.toLocaleString("en-US")} transactions; one can travel several routes. `
-      }Open a market for its full map.`;
+  // the count, and gives way to the transaction's strip.
+  const subtitle =
+    market || model.tx
+      ? null
+      : `${
+          model.gap != null
+            ? ""
+            : model.total === 1
+              ? "1 transaction. "
+              : `${model.total.toLocaleString("en-US")} transactions; one can travel several routes. `
+        }Open a market for its full map.`;
   const marketMeta = market ? RAIL_MARKETS.find((m) => m.key === market) : undefined;
 
   /** A control that opens a pop-up: pointer and keyboard, and its state. */
@@ -271,20 +318,35 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   const laneEl = (l: RailLane) => {
     const lm = laneOf(l.id);
     const touched = lm ? lm.touched : false;
+    const faded = lm ? lm.faded : model.tx != null;
     const on = touched === true;
-    const marker = on ? "url(#rail-head-lane)" : "url(#rail-head-idle)";
+    const marker = on ? "url(#rail-head-lane)" : faded ? "url(#rail-head-faded)" : "url(#rail-head-idle)";
+    const said = model.tx
+      ? on
+        ? ", touched in this transaction"
+        : ", not in this transaction"
+      : on
+        ? ", touched"
+        : touched === null
+          ? ", not counted"
+          : "";
     return (
-      <g key={`lane-${l.id}`} data-rail-lane={l.id} data-rail-touched={on ? "" : undefined}>
+      <g
+        key={`lane-${l.id}`}
+        data-rail-lane={l.id}
+        data-rail-touched={on ? "" : undefined}
+        data-rail-faded={faded ? "" : undefined}
+      >
         <path
           d={railPathD(l.points, 10)}
           fill="none"
-          {...laneStroke(touched)}
+          {...laneStroke(touched, faded)}
           strokeLinecap="round"
           markerEnd={l.way === "one" ? marker : undefined}
         />
         <g
           {...trigger({ kind: "lane", id: l.id })}
-          aria-label={`open ${l.label}${on ? ", touched" : touched === null ? ", not counted" : ""}`}
+          aria-label={`open ${l.label}${said}`}
           aria-haspopup="dialog"
           data-rail-lane-label={l.id}
         >
@@ -355,7 +417,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
         key={`pill-${t.route}`}
         data-rail-pill-on={t.route}
         {...trigger({ kind: "route", id: r.id })}
-        aria-label={`open ${lowerFirst(r.name)}${marketMeta ? `, ${marketMeta.stable} market` : ""}: ${text}`}
+        aria-label={`open ${lowerFirst(r.name)}${marketMeta ? `, ${marketMeta.stable} market` : ""}: ${model.tx ? r.status : text}`}
         aria-haspopup="dialog"
         data-rail-pill={r.id}
         data-anatomy="O13.1"
@@ -491,7 +553,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           height={c.h}
           rx={12}
           fill={SURFACE}
-          stroke={any === "used" ? colourVar("markets") : "var(--rail-idle)"}
+          stroke={any === "used" || any === "faded" ? colourVar("markets") : "var(--rail-idle)"}
+          strokeOpacity={any === "faded" ? FADED : undefined}
           strokeWidth={2}
         />
         <text x={c.x + 16} y={c.y + 23} fontSize={14} fontWeight={700} fill={FG}>
@@ -522,6 +585,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           const top = c.y + RAIL_CHIP_TOP + row * RAIL_CHIP_STEP;
           const used = r.state === "used";
           const nc = r.state === "not-counted";
+          const faded = r.state === "faded";
           return (
             <g
               key={r.id}
@@ -538,10 +602,10 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
                 height={20}
                 rx={10}
                 fill={SURFACE}
-                stroke={used || nc ? colourVar(r.colour) : "var(--rail-idle)"}
-                strokeOpacity={nc ? 0.5 : 1}
+                stroke={used || nc || faded ? colourVar(r.colour) : "var(--rail-idle)"}
+                strokeOpacity={nc ? 0.5 : faded ? FADED : 1}
                 strokeWidth={2}
-                strokeDasharray={used ? undefined : nc ? "5 4" : "0.1 4"}
+                strokeDasharray={used || faded ? undefined : nc ? "5 4" : "0.1 4"}
                 strokeLinecap="round"
               />
               <text
@@ -551,6 +615,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
                 fontSize={11}
                 fontWeight={used ? 600 : 400}
                 fill={used ? colourVar(r.colour) : MUTED}
+                fillOpacity={faded ? 0.6 : undefined}
               >
                 {text}
               </text>
@@ -581,12 +646,18 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           <h3 className="text-lg font-semibold text-foreground">{marketMeta.stable} market</h3>
         </div>
       )}
+      {model.tx && <TxStrip tx={model.tx} clearHref={railMapQueryHref(pathname, market, null)} />}
+      {model.txNotice && (
+        <p className="text-sm leading-relaxed text-rb-500" data-rail-tx-notice="">
+          {model.txNotice}
+        </p>
+      )}
       {subtitle && (
         <p className="text-sm leading-relaxed text-rb-500" data-rail-subtitle="">
           {subtitle}
         </p>
       )}
-      {model.partial && (
+      {model.partial && !model.tx && (
         <p className="text-sm leading-relaxed text-rb-500" data-rail-partial="">
           The counts cover the newest {model.partial.read.toLocaleString("en-US")} of this address’s{" "}
           {model.partial.total.toLocaleString("en-US")} ledger transactions.
@@ -609,7 +680,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
             data-rail-svg=""
           >
             <defs>
-              {(["lane", "idle"] as const).map((k) => (
+              {(["lane", "idle", "faded"] as const).map((k) => (
                 <marker
                   key={k}
                   id={`rail-head-${k}`}
@@ -621,7 +692,11 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
                   orient="auto-start-reverse"
                   markerUnits="userSpaceOnUse"
                 >
-                  <path d="M0 0 L10 5 L0 10 Z" fill={k === "lane" ? "var(--rail-lane)" : "var(--rail-idle)"} />
+                  <path
+                    d="M0 0 L10 5 L0 10 Z"
+                    fill={k === "idle" ? "var(--rail-idle)" : "var(--rail-lane)"}
+                    fillOpacity={k === "faded" ? FADED : undefined}
+                  />
                 </marker>
               ))}
             </defs>
@@ -802,11 +877,49 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
                 ✕
               </button>
             </div>
-            <PopupBody popup={open.popup} model={model} market={market} />
+            <PopupBody popup={open.popup} model={model} market={market} pathname={pathname} />
           </div>
         )}
       </div>
-      <RailKey market={market} />
+      <RailKey market={market} tx={model.tx != null} />
+    </div>
+  );
+}
+
+/** One transaction's strip above the map: its hash on the explorer, its
+ *  time, its event page and "◂ all transactions", which clears `?tx` and
+ *  keeps the market. */
+function TxStrip({ tx, clearHref }: { tx: RailTx; clearHref: string }) {
+  return (
+    <div className="space-y-1 text-sm" data-rail-tx={tx.hash} data-anatomy="O13.5">
+      <Link href={clearHref} prefetch={false} className={INLINE_LINK} data-rail-tx-clear="">
+        ◂ all transactions
+      </Link>
+      <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-rb-500">
+        <span>
+          Transaction{" "}
+          <LinkedValue
+            explorer={{ chainId: SEPOLIA_CHAIN_ID, kind: "tx", value: tx.hash }}
+            context={`Transaction ${shortAddr(tx.hash)}`}
+            label={tx.hash}
+            className="font-mono text-foreground"
+            dataAttrs={{ "data-rail-tx-hash": tx.hash, "data-prov-exempt": "" }}
+          >
+            {shortAddr(tx.hash)}
+          </LinkedValue>
+        </span>
+        {tx.time != null && <span data-rail-tx-time="">{railTxTime(tx.time)}</span>}
+        {tx.eventHref && (
+          <Link href={tx.eventHref} prefetch={false} className={INLINE_LINK} data-rail-tx-event="">
+            event page →
+          </Link>
+        )}
+      </p>
+      {tx.zap && (
+        <p className="text-xs leading-5 text-rb-500" data-rail-tx-zap="">
+          {RAIL_TX_ZAP_POOLS_LINE}
+        </p>
+      )}
     </div>
   );
 }
@@ -824,7 +937,17 @@ function popupTitle(p: Popup, model: RailModel, market: string | null): string {
   return view.lanes.find((l) => l.id === p.id)?.label ?? p.id;
 }
 
-function PopupBody({ popup, model, market }: { popup: Popup; model: RailModel; market: string | null }): ReactNode {
+function PopupBody({
+  popup,
+  model,
+  market,
+  pathname,
+}: {
+  popup: Popup;
+  model: RailModel;
+  market: string | null;
+  pathname: string;
+}): ReactNode {
   if (popup.kind === "holder")
     return model.holder.length > 0 ? (
       <>
@@ -875,6 +998,32 @@ function PopupBody({ popup, model, market }: { popup: Popup; model: RailModel; m
             {r.txs.length.toLocaleString("en-US")} tx in the timeline →
           </a>
         )}
+        {!model.tx && r.txs.length > 0 && (
+          <ul
+            className="max-h-40 space-y-0.5 overflow-y-auto text-xs"
+            aria-label={`${lowerFirst(r.name)}’s transactions`}
+            data-rail-popup-txs=""
+          >
+            {r.txs.map((tx) => {
+              const t = model.times[tx];
+              return (
+                <li key={tx} className="flex flex-wrap items-baseline gap-x-2" data-rail-popup-tx={tx}>
+                  <span className="font-mono text-foreground">{shortAddr(tx)}</span>
+                  {t != null && <span className="text-rb-500">{railTxTime(t, true)}</span>}
+                  <Link
+                    href={railMapQueryHref(pathname, market, tx)}
+                    prefetch={false}
+                    className={INLINE_LINK}
+                    aria-label={`show ${shortAddr(tx)} on the map`}
+                    data-rail-tx-link={tx}
+                  >
+                    show on the map
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </>
     );
   }
@@ -923,7 +1072,7 @@ function Sample({ children }: { children: ReactNode }) {
   );
 }
 
-function RailKey({ market }: { market: string | null }) {
+function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
   const sw = RAIL_KEY_SWATCHES[market ? "market" : "overview"];
   const item = "flex items-center gap-2";
   return (
@@ -945,26 +1094,55 @@ function RailKey({ market }: { market: string | null }) {
         <Sample>
           <path d="M1 6 H25" stroke="var(--rail-lane)" strokeWidth={2.5} />
         </Sample>
-        Protocol flow, touched
+        {tx ? "Protocol flow, touched in this transaction" : "Protocol flow, touched"}
       </li>
-      <li className={item}>
-        <Sample>
-          <path d="M2 6 H24" stroke="var(--rail-idle)" strokeWidth={4} strokeDasharray="0.1 6" strokeLinecap="round" />
-        </Sample>
-        Not touched
-      </li>
-      <li className={item} data-rail-key-not-counted="">
-        <Sample>
-          <path d="M1 6 H25" stroke="var(--rail-outside)" strokeOpacity={0.45} strokeWidth={6} strokeDasharray="10 7" />
-        </Sample>
-        Not counted: Rails can’t see this route
-      </li>
-      <li className={item} data-rail-key-flow-not-counted="">
-        <Sample>
-          <path d="M1 6 H25" stroke="var(--rail-lane)" strokeOpacity={0.45} strokeWidth={2} strokeDasharray="6 5" />
-        </Sample>
-        Flow not counted: Rails can’t see whether this address touched it
-      </li>
+      {tx ? (
+        <li className={item} data-rail-key-faded="">
+          <Sample>
+            <path
+              d="M1 6 H25"
+              stroke="var(--rail-outside)"
+              strokeOpacity={FADED}
+              strokeWidth={5}
+              strokeLinecap="round"
+            />
+          </Sample>
+          Not in this transaction
+        </li>
+      ) : (
+        <>
+          <li className={item}>
+            <Sample>
+              <path
+                d="M2 6 H24"
+                stroke="var(--rail-idle)"
+                strokeWidth={4}
+                strokeDasharray="0.1 6"
+                strokeLinecap="round"
+              />
+            </Sample>
+            Not touched
+          </li>
+          <li className={item} data-rail-key-not-counted="">
+            <Sample>
+              <path
+                d="M1 6 H25"
+                stroke="var(--rail-outside)"
+                strokeOpacity={0.45}
+                strokeWidth={6}
+                strokeDasharray="10 7"
+              />
+            </Sample>
+            Not counted: Rails can’t see this route
+          </li>
+          <li className={item} data-rail-key-flow-not-counted="">
+            <Sample>
+              <path d="M1 6 H25" stroke="var(--rail-lane)" strokeOpacity={0.45} strokeWidth={2} strokeDasharray="6 5" />
+            </Sample>
+            Flow not counted: Rails can’t see whether this address touched it
+          </li>
+        </>
+      )}
       <li className={item}>
         <Sample>
           <path d="M1 6 H17" stroke="var(--rail-lane)" strokeWidth={2.5} />

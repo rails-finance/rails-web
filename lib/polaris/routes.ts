@@ -36,6 +36,18 @@ export function polarisMapHref(address: string): string {
   return `${POLARIS_MAP_PATH}/${/^0x[0-9a-fA-F]{40}$/.test(a) ? a.toLowerCase() : encodeURIComponent(a)}`;
 }
 
+/** The `?tx=` that draws one transaction on the map page (ui-jobs 940). */
+export const MAP_TX_PARAM = "tx";
+
+/** The map page drawn for one transaction of an address; `market` opens
+ *  that market's map. */
+export function polarisMapTxHref(address: string, txHash: string, market?: string | null): string {
+  const q = new URLSearchParams();
+  if (market) q.set("market", market);
+  q.set(MAP_TX_PARAM, txHash.toLowerCase());
+  return `${polarisMapHref(address)}?${q}`;
+}
+
 /** One transaction of an address's pETH account, on its event page. */
 export function polarisPethEventHref(address: string, txHash: string): string {
   return `${polarisPethAccountHref(address)}/event/${txHash.toLowerCase()}`;
