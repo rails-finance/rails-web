@@ -190,7 +190,7 @@ function MapFilterNotice({
   unused = [],
 }: {
   edgeIds: string[];
-  /** The filter came from a box on the Polaris map page (`?box=`). */
+  /** The filter came from a route on the Polaris map page (`?box=`). */
   fromMapPage?: boolean;
   count: number;
   onClear: () => void;
@@ -211,7 +211,7 @@ function MapFilterNotice({
       {fromMapPage && (
         <>
           The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} of the
-          Polaris map&rsquo;s box.{" "}
+          Polaris map&rsquo;s route.{" "}
         </>
       )}
       {!fromMapPage && edgeIds.length > 0 && (
@@ -436,8 +436,8 @@ export default function PethView({
   // `?map=<arrow>[,<arrow>…]` applies once, and only for arrows this address
   // used: those the first read has, and those `mapEdgesWaiting` keeps.
   const mapParamRead = useRef(false);
-  // `?box=<key>` (ui-jobs 931): a Polaris map page's link filters the
-  // timeline to a box's transactions, resolved from this page's answer
+  // `?box=<key>` (ui-jobs 931, 938): a Polaris map page's link filters the
+  // timeline to a route's transactions, resolved from this page's answer
   // (`pethBoxTxs`), beside any `?map=` arrows.
   const [filterTxs, setFilterTxs] = useState<string[]>([]);
   const boxParamRead = useRef(false);

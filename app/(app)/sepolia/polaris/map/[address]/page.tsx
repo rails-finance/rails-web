@@ -24,7 +24,7 @@ interface Props {
 export const dynamic = "force-dynamic";
 
 const POLARIS_MAP_DESCRIPTION =
-  "A Rails rail map of how this address used Polaris on Sepolia: its routes through pETH, the markets, POLAR and outside Polaris, each with its transactions. Test tokens only.";
+  "A Rails map of how this address used Polaris on Sepolia: its routes through pETH, the markets, POLAR and outside Polaris, each with its transactions. Test tokens only.";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { address: raw } = await params;

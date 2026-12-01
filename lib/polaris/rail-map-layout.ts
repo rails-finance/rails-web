@@ -2,7 +2,7 @@
 // every address, as data. Two views: the overview (the address as a loop
 // with junctions, the pETH, Markets, POLAR and Outside Polaris zones, and the
 // cross-zone protocol flows) and one market map, a template every pAsset
-// market fills with its own names. A market is a row of RAIL_MARKETS; the
+// market fills with its names. A market is a row of RAIL_MARKETS; the
 // overview stacks one card per row, so adding a market is a data change.
 //
 // Coordinates are SVG user units in each view's box (RAIL_VIEW_SIZE); the
@@ -82,7 +82,7 @@ export const RAIL_KEY_SWATCHES: Record<"overview" | "market", { colour: RailColo
   overview: [
     { colour: "bootstrap", name: "Bootstrap" },
     { colour: "mint", name: "Mint & burn" },
-    { colour: "floor", name: "Floor loan" },
+    { colour: "floor", name: "Floor Loan" },
     { colour: "split", name: "Split & vault" },
     { colour: "markets", name: "Markets" },
     { colour: "convert", name: "Convert & lock" },
@@ -140,7 +140,7 @@ export interface RailTrack {
 /** One protocol flow. `way`: "one", value moves one way only, a head at
  *  its end; "two", an exchange (the Fee Router's burn and rebuy on the
  *  curve, the PSM's pETH shared by every CDP), value moves both ways and
- *  the line carries no head, as the address's own routes do. */
+ *  the line carries no head, as the address's routes do. */
 export interface RailLane {
   id: string;
   points: Pt[];
@@ -265,7 +265,7 @@ function overviewView(): RailView {
         id: "floor-loan",
         at: [560, 130],
         shape: "dot",
-        label: "Floor loan",
+        label: "Floor Loan",
         labelAt: [576, 134],
         aside: "(from the reserve)",
       },
@@ -321,6 +321,9 @@ function overviewView(): RailView {
           [569, 175],
           [711, 175],
         ],
+        // The svpETH route's pill where every one of its transactions came
+        // through the Zap.
+        pill: [640, 175],
       },
       ...marketTracks,
       {
@@ -335,6 +338,7 @@ function overviewView(): RailView {
           [479, polarY],
           [631, polarY],
         ],
+        pill: [555, polarY],
       },
       ...(["other-addresses", "pools", "dex-swaps"] as const).map((route, i): RailTrack => {
         const y = 320 + i * 50;

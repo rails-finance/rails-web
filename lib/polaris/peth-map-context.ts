@@ -28,6 +28,7 @@ import {
   pethCdpPlaceProv,
   pethCdpTotalProv,
   pethHeadProv,
+  pethTokenHeldProv,
   pethLoanPlaceProv,
   pethLoanTotalProv,
   pethLpProv,
@@ -133,5 +134,11 @@ export function pethRailContext(address: string): RailContext {
     timelineHref: (box) => `${base}?${BOX_PARAM}=${encodeURIComponent(box)}#peth-timeline`,
     placeHref: pethPlaceHref,
     explorerHref: (a) => explorerUrl(SEPOLIA_CHAIN_ID, "address", a),
+    receipts: {
+      held: (token, block) => pethHeadProv(HELD[token], block),
+      token: (symbol, address, block) => pethTokenHeldProv(symbol, address, block),
+      spot: (block) => pethHeadProv("spot", block),
+      floor: (block) => pethHeadProv("floor", block),
+    },
   };
 }

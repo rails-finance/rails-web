@@ -101,6 +101,12 @@ const CTX = {
         ? { href: `x/${p.address}`, external: true }
         : null,
   explorerHref: (a) => `https://sepolia.etherscan.io/address/${a}`,
+  receipts: {
+    held: (token, block) => ({ kind: "chain", summary: `${token} held`, source: { block } }),
+    token: (symbol, address, block) => ({ kind: "chain", summary: `${symbol} held`, source: { block } }),
+    spot: (block) => ({ kind: "chain", summary: "spot", source: { block } }),
+    floor: (block) => ({ kind: "chain", summary: "floor", source: { block } }),
+  },
 };
 
 // ── The layout table ────────────────────────────────────────────────────────
@@ -180,9 +186,20 @@ test("burn & rebuy: still touched by a conversion, and its pop-up says what the 
   assert.ok(R.railLaneTouched("burn-rebuy", new Set(["convert"]), null));
   assert.ok(!R.railLaneTouched("burn-rebuy", new Set(["mint-burn"]), null));
   assert.equal(m513.lanes["burn-rebuy"].touched, true);
-  assert.match(m513.lanes["burn-rebuy"].note, /at the floor price, where it is burned/);
+  assert.match(m513.lanes["burn-rebuy"].note, /to the curve at the floor price, and the curve burns it/);
   assert.match(m513.lanes["burn-rebuy"].note, /WETH loan fees/);
   assert.match(m513.lanes["burn-rebuy"].note, /rewards for the CDPs and the svpETH vault/);
+});
+
+test("layout: every route a keyboard can reach: lock and svpETH via the Zap carry pill places", () => {
+  const v = L.railView(null);
+  assert.ok(v.tracks.find((t) => t.route === "lock").pill, "lock shows not counted");
+  assert.ok(v.tracks.find((t) => t.route === "svpeth:zap").pill, "svpETH through the Zap");
+  for (const id of R.railRouteIds().filter((x) => !x.includes(":")))
+    assert.ok(
+      v.tracks.some((t) => t.route === id),
+      `${id} has a track to focus`,
+    );
 });
 
 test("layout: one card per market, so adding a market is a data change", () => {
@@ -334,11 +351,102 @@ test("an answer with no zap_splits on any row: the Splitter is not counted, and 
   assert.equal(m.total, 11);
 });
 
-test("an answer still being read: every route not counted, no flow touched", () => {
-  const m = R.buildRailModel({ ...c513, status: "incomplete", rows: null, protocol_rows: [] }, CTX);
-  assert.equal(m.gap, "reading");
-  assert.ok(Object.values(m.routes).every((r) => r.state === "not-counted"));
-  assert.ok(Object.values(m.lanes).every((l) => l.touched === null));
+test("an answer still being read: every route and flow not counted, and the pop-ups say why", () => {
+  for (const [status, gap] of [
+    ["incomplete", "reading"],
+    ["too_heavy", "too_heavy"],
+  ]) {
+    const m = R.buildRailModel({ ...c513, status, rows: null, protocol_rows: [] }, CTX);
+    assert.equal(m.gap, gap);
+    const line = R.railGapLine(gap);
+    assert.ok(Object.values(m.routes).every((r) => r.state === "not-counted" && r.pill === null));
+    assert.ok(Object.values(m.routes).every((r) => r.notes[0] === line && r.flows.length === 0));
+    assert.ok(Object.values(m.lanes).every((l) => l.touched === null && l.part === line && l.amounts.length === 0));
+    assert.equal(m.total, 0);
+  }
+  assert.match(R.railGapLine("reading"), /still being read/);
+  assert.match(R.railGapLine("too_heavy"), /too many transactions/);
+});
+
+test("a transaction that touches a USDp and a GOLDp CDP counts on each market's Borrow", () => {
+  const peth = (rule, dir, amount, place_index, role) => ({
+    rule,
+    effect: "change_of_place",
+    token: "peth",
+    direction: dir,
+    amount_raw: amount,
+    counterparty: "0x0",
+    counterparty_role: role,
+    counterparty_code_size: null,
+    log_index: 1,
+    place_index,
+  });
+  const row = {
+    tx_hash: "0x" + "ab".repeat(32),
+    block_number: "100",
+    block_timestamp: null,
+    kind: "cdp_deposit",
+    effect: "change_of_place",
+    lines: [
+      peth("cdp_deposit", "out", "1000", 1, "goldp_cdp_manager"),
+      peth("cdp_withdraw", "in", "400", 0, "usdp_cdp_manager"),
+    ],
+    peth_delta_raw: "-600",
+    fpeth_delta_raw: "0",
+    vpeth_delta_raw: "0",
+    eth_in_raw: "0",
+    eth_out_raw: "0",
+    curve_fee_raw: "0",
+    event_price_raw: null,
+    event_price_source: null,
+    valuation: null,
+    zap: null,
+    places: [
+      { kind: "cdp", id: "3", market: "usdp" },
+      { kind: "cdp", id: "9", market: "goldp" },
+    ],
+  };
+  const got = R.railRowRoutes(row, CTX).routes;
+  assert.deepEqual([...got.keys()].sort(), ["borrow:goldp", "borrow:usdp"]);
+  assert.deepEqual(got.get("borrow:usdp").places, [{ kind: "cdp", id: "3", market: "usdp" }]);
+  assert.deepEqual(got.get("borrow:goldp").places, [{ kind: "cdp", id: "9", market: "goldp" }]);
+  assert.equal(got.get("borrow:usdp").legs[0].way, "from");
+  assert.equal(got.get("borrow:goldp").legs[0].raw, 1000n);
+  const m = R.buildRailModel({ ...d38, rows: [row], protocol_rows: [] }, CTX);
+  assert.deepEqual(
+    m.routes["borrow:usdp"].places.map((p) => p.label),
+    ["CDP #3"],
+  );
+  assert.deepEqual(
+    m.routes["borrow:goldp"].places.map((p) => p.label),
+    ["CDP #9"],
+  );
+});
+
+test("svpETH: the Zap-splits note only where the deposit's vpETH traces to an earlier Zap split", () => {
+  assert.ok(R.svpethFromZapSplits(c513.rows, m513.routes.svpeth.txs, CTX), "27f5 split and brought vpETH before a4b9");
+  // The same deposit with the Zap's split after it: no note.
+  const late = {
+    ...c513,
+    rows: c513.rows.map((r) => (r.tx_hash.startsWith("0x27f53feb") ? { ...r, block_number: "99999999" } : r)),
+  };
+  const m = R.buildRailModel(late, CTX);
+  assert.ok(!m.routes.svpeth.notes.some((n) => /Zap’s splits/.test(n)));
+  // No zap_splits at all: no note.
+  assert.ok(!R.buildRailModel(base513, CTX).routes.svpeth.notes.some((n) => /Zap’s splits/.test(n)));
+});
+
+test("the This address pop-up: head holdings and the curve's price, each with its receipt", () => {
+  const words = m513.holder.map((f) => f.words);
+  assert.deepEqual(words, [
+    "held now",
+    "1 pETH at the curve’s spot price now",
+    "1 pETH at the curve’s floor price now",
+  ]);
+  const held = m513.holder[0].amounts;
+  for (const a of held) assert.ok(a.receipt, `${a.asset} has a receipt`);
+  assert.equal(m513.holder[1].amounts[0].raw, c513.prices.spot_raw);
+  assert.equal(m513.holder[2].amounts[0].raw, c513.prices.floor_raw);
 });
 
 // ── The touched rule table ───────────────────────────────────────────────────
@@ -387,7 +495,9 @@ test("c513: the pop-up notes the design asks for", () => {
   assert.match(peg, /0x27f53feb… redeemed USDp inside a Zap transaction that bought vpETH, so it also counts on/);
   assert.match(peg, /Splitter/);
   assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Zap’s splits, deposited directly."));
-  assert.ok(m513.routes.bootstrap.notes.some((n) => n.includes("0x7565d3b95206b7c2c447b781530d49c954100ac6")));
+  assert.deepEqual(m513.routes.bootstrap.notes, [], "the station's blurb names the contract once");
+  assert.ok(m513.routes.bootstrap.places[0].href.endsWith("0x7565d3b95206b7c2c447b781530d49c954100ac6"));
+  assert.match(m513.stations.bootstrap.blurb, /0x7565d3b95206b7c2c447b781530d49c954100ac6/);
   assert.match(m513.routes.pools.notes.join(" "), /Curve pETH\/fpETH\/vpETH pool and the Uniswap V2 pETH\/POLAR pair/);
   assert.match(m513.lanes["psm-cdps:usdp"].note, /the peg fee stays with the CDPs/);
   assert.match(m513.stations["cdps:usdp"].blurb, /credited back against each CDP’s debt/);

@@ -59,7 +59,11 @@ const FG = "var(--foreground)";
 const MUTED = "var(--color-rb-500)";
 const SURFACE = "var(--surface-raised)";
 
-type Popup = { kind: "route"; id: string } | { kind: "station"; id: string } | { kind: "lane"; id: string };
+type Popup =
+  | { kind: "route"; id: string }
+  | { kind: "station"; id: string }
+  | { kind: "lane"; id: string }
+  | { kind: "holder"; id: "holder" };
 
 interface Open {
   popup: Popup;
@@ -68,7 +72,13 @@ interface Open {
   trigger: Element | null;
 }
 
-const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+/** A name mid-sentence: a common noun lower-cased ("mint & burn"), a
+ *  proper name or an acronym kept ("Floor Loan", "DEX swaps"). */
+const lowerFirst = (s: string) => {
+  const [first, ...rest] = s.split(" ");
+  const proper = /[A-Z]/.test(first.slice(1)) || rest.some((w) => /^[A-Z][a-z]/.test(w));
+  return proper ? s : s.charAt(0).toLowerCase() + s.slice(1);
+};
 
 /** Keyboard and pointer activation for an SVG control. */
 function press(open: (el: Element) => void) {
@@ -103,6 +113,15 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
   return { stroke: "var(--rail-idle)", strokeWidth: 4, strokeDasharray: "0.1 8", strokeLinecap: "round" as const };
 }
 
+/** A flow's stroke: touched, not touched, or not counted (a ledger not
+ *  served, `touched` null). */
+function laneStroke(touched: boolean | null) {
+  if (touched === true) return { stroke: "var(--rail-lane)", strokeWidth: 2.5 };
+  if (touched === null)
+    return { stroke: "var(--rail-lane)", strokeOpacity: 0.45, strokeWidth: 2, strokeDasharray: "6 5" };
+  return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
+}
+
 /** The better of several states: used, then not counted, then untouched. */
 const bestState = (xs: RailRouteState[]): RailRouteState =>
   xs.includes("used") ? "used" : xs.includes("not-counted") ? "not-counted" : "untouched";
@@ -116,6 +135,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   const outer = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState<Open | null>(null);
+  // The pointer over the map, for Escape.
+  const pointerIn = useRef(false);
 
   const go = useCallback(
     (m: string | null) => {
@@ -155,13 +176,26 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   useEffect(() => {
     // In the capture phase, so the map hears Escape before the provenance
     // inspector's listener; an open receipt is the inspector's to close.
+    // It acts only with focus or the pointer in the map.
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin() || !open) return;
+      if (!outer.current?.contains(document.activeElement) && !pointerIn.current) return;
       close(true);
       e.preventDefault();
     };
+    // A press outside the map closes the pop-up; a press in a receipt the
+    // pop-up opened does not.
+    const onDown = (e: PointerEvent) => {
+      const t = e.target as Element | null;
+      if (!open || !t || outer.current?.contains(t) || t.closest?.("[data-prov-chrome]")) return;
+      close(false);
+    };
     document.addEventListener("keydown", onKey, true);
-    return () => document.removeEventListener("keydown", onKey, true);
+    document.addEventListener("pointerdown", onDown);
+    return () => {
+      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener("pointerdown", onDown);
+    };
   }, [open, close]);
 
   const routeOf = (id: string): RailRoute | undefined => model.routes[id];
@@ -170,7 +204,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
       const m = trackRoute.slice(8);
       return bestState(RAIL_MARKET_ROUTES.map((k) => routeOf(`${k}:${m}`)?.state ?? "untouched"));
     }
-    if (trackRoute === "svpeth:zap") return (routeOf("svpeth")?.zap ?? 0) > 0 ? "used" : "untouched";
+    if (trackRoute === "svpeth:zap")
+      return model.gap ? "not-counted" : (routeOf("svpeth")?.zap ?? 0) > 0 ? "used" : "untouched";
     const r = routeOf(trackRoute);
     if (!r) return "untouched";
     if (trackRoute === "svpeth" && r.state === "used" && r.direct === 0) return "untouched";
@@ -182,29 +217,50 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   const stationUsed = (id: string) =>
     Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && routeOf(r)?.state === "used");
 
+  const lead = "Coloured: this address’s own routes. Muted: protocol flows its activity touched. Dotted: not touched.";
   const subtitle = market
-    ? "Coloured: this address’s own routes. Muted: protocol flows its activity touched. Dotted: not touched."
-    : `Coloured: this address’s own routes. Muted: protocol flows its activity touched. Dotted: not touched. Open a market for its full map. ${
-        model.total === 1
-          ? "1 transaction."
-          : `${model.total.toLocaleString("en-US")} transactions; one can travel several routes.`
+    ? lead
+    : `${lead} Open a market for its full map.${
+        model.gap != null
+          ? ""
+          : model.total === 1
+            ? " 1 transaction."
+            : ` ${model.total.toLocaleString("en-US")} transactions; one can travel several routes.`
       }`;
   const marketMeta = market ? RAIL_MARKETS.find((m) => m.key === market) : undefined;
+
+  /** The route whose pill a track carries, if it carries one now: the
+   *  svpETH route's sits on the Zap's stretch where every one of its
+   *  transactions came through the Zap, else on the direct track. */
+  const pillRoute = (t: RailTrack): RailRoute | undefined => {
+    if (!t.pill) return undefined;
+    const r = routeOf(t.route === "svpeth:zap" ? "svpeth" : t.route);
+    if (!r) return undefined;
+    const zapOnly = r.id === "svpeth" && r.state === "used" && r.direct === 0;
+    if (t.route === "svpeth:zap" ? !zapOnly : zapOnly) return undefined;
+    return r;
+  };
+  const pillText = (r: RailRoute) => r.pill ?? (r.state === "not-counted" ? "not counted" : null);
+  /** Whether a route shows a pill or a chip in this view. */
+  const routeHasPill = (id: string) =>
+    view.cards.some((c) => id.endsWith(`:${c.market}`)) ||
+    view.tracks.some((t) => {
+      const r = pillRoute(t);
+      return r?.id === id && pillText(r) != null;
+    });
 
   // ── The drawing's pieces ──
   const laneEl = (l: RailLane) => {
     const lm = laneOf(l.id);
-    const on = lm?.touched === true;
-    const stroke = on ? "var(--rail-lane)" : "var(--rail-idle)";
+    const touched = lm ? lm.touched : false;
+    const on = touched === true;
     const marker = on ? "url(#rail-head-lane)" : "url(#rail-head-idle)";
     return (
       <g key={`lane-${l.id}`} data-rail-lane={l.id} data-rail-touched={on ? "" : undefined}>
         <path
           d={railPathD(l.points, 10)}
           fill="none"
-          stroke={stroke}
-          strokeWidth={on ? 2.5 : 2}
-          strokeDasharray={on ? undefined : "0.1 5"}
+          {...laneStroke(touched)}
           strokeLinecap="round"
           markerEnd={l.way === "one" ? marker : undefined}
         />
@@ -231,23 +287,37 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   const trackEl = (t: RailTrack, i: number) => {
     const state = stateOf(t.route);
     const colour = colourOf(t.route);
-    const routeId = t.route.startsWith("markets:") || t.route === "svpeth:zap" ? null : t.route;
+    const routeId = t.route.startsWith("markets:") ? null : t.route === "svpeth:zap" ? "svpeth" : t.route;
+    const r = routeId ? routeOf(routeId) : undefined;
     const d = railPathD(t.points, 14);
+    // A route with no pill in this view takes the keyboard on its first
+    // stretch; elsewhere the stretch answers the pointer only.
+    const keyed = r != null && !routeHasPill(r.id) && view.tracks.find((x) => x.route === r.id) === t;
+    const open = (el: Element) => r && show({ kind: "route", id: r.id }, el);
     return (
       <g key={`track-${t.route}-${i}`} data-rail-route={t.route} data-rail-state={state}>
         <path d={d} fill="none" {...trackStroke(state, colour)} />
-        {routeId && (
+        {r && (
           <path
             d={d}
             fill="none"
             stroke="transparent"
             strokeWidth={16}
-            style={{ cursor: "pointer" }}
-            aria-hidden="true"
-            onClick={(e) => {
-              e.stopPropagation();
-              show({ kind: "route", id: routeId }, e.currentTarget);
-            }}
+            {...(keyed
+              ? {
+                  ...press(open),
+                  "aria-label": `open ${lowerFirst(r.name)}${marketMeta ? `, ${marketMeta.stable} market` : ""}: ${r.state === "not-counted" ? "not counted" : "not touched"}`,
+                  "aria-haspopup": "dialog" as const,
+                  "data-rail-track-control": r.id,
+                }
+              : {
+                  "aria-hidden": true,
+                  style: { cursor: "pointer" },
+                  onClick: (e: React.MouseEvent<SVGPathElement>) => {
+                    e.stopPropagation();
+                    open(e.currentTarget);
+                  },
+                })}
           />
         )}
       </g>
@@ -255,10 +325,9 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   };
 
   const pillEl = (t: RailTrack) => {
-    if (!t.pill) return null;
-    const r = routeOf(t.route);
-    if (!r) return null;
-    const text = r.pill ?? (r.state === "not-counted" ? "not counted" : null);
+    const r = pillRoute(t);
+    if (!r || !t.pill) return null;
+    const text = pillText(r);
     if (!text) return null;
     const w = railPillWidth(text);
     const [x, y] = t.pill;
@@ -266,6 +335,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     return (
       <g
         key={`pill-${t.route}`}
+        data-rail-pill-on={t.route}
         {...press((el) => show({ kind: "route", id: r.id }, el))}
         aria-label={`open ${lowerFirst(r.name)}${marketMeta ? `, ${marketMeta.stable} market` : ""}: ${text}`}
         aria-haspopup="dialog"
@@ -501,14 +571,19 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           {model.partial.total.toLocaleString("en-US")} ledger transactions.
         </p>
       )}
-      <div className="relative" ref={outer}>
+      <div
+        className="relative"
+        ref={outer}
+        onPointerEnter={() => (pointerIn.current = true)}
+        onPointerLeave={() => (pointerIn.current = false)}
+      >
         <div className="overflow-x-auto" onScroll={() => open && close(false)} data-rail-scroll="">
           <svg
             viewBox={`0 0 ${size.w} ${size.h}`}
             className="block w-full select-none"
             style={{ minWidth: size.w * 0.9, fontFamily: "inherit" }}
             role="group"
-            aria-label={market ? `${marketMeta?.stable} market map` : "polaris rail map"}
+            aria-label={market ? `${marketMeta?.stable} market map` : "Polaris rail map"}
             onClick={() => open && close(false)}
             data-rail-svg=""
           >
@@ -581,23 +656,30 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
                 />
               );
             })}
-            {view.loop.dot && (
-              <circle cx={view.loop.dot.at[0]} cy={view.loop.dot.at[1]} r={view.loop.dot.r} fill="var(--rail-loop)" />
-            )}
-            <text
-              x={view.loop.label.at[0]}
-              y={view.loop.label.at[1]}
-              textAnchor={view.loop.label.anchor ?? "middle"}
-              fontSize={14}
-              fontWeight={700}
-              fill="var(--rail-loop)"
+            <g
+              {...press((el) => show({ kind: "holder", id: "holder" }, el))}
+              aria-label="open this address: what it holds now and the curve’s price"
+              aria-haspopup="dialog"
+              data-rail-holder=""
             >
-              {view.loop.label.text.map((line, i) => (
-                <tspan key={i} x={view.loop.label.at[0]} dy={i === 0 ? 0 : 17}>
-                  {line}
-                </tspan>
-              ))}
-            </text>
+              {view.loop.dot && (
+                <circle cx={view.loop.dot.at[0]} cy={view.loop.dot.at[1]} r={view.loop.dot.r} fill="var(--rail-loop)" />
+              )}
+              <text
+                x={view.loop.label.at[0]}
+                y={view.loop.label.at[1]}
+                textAnchor={view.loop.label.anchor ?? "middle"}
+                fontSize={14}
+                fontWeight={700}
+                fill="var(--rail-loop)"
+              >
+                {view.loop.label.text.map((line, i) => (
+                  <tspan key={i} x={view.loop.label.at[0]} dy={i === 0 ? 0 : 17}>
+                    {line}
+                  </tspan>
+                ))}
+              </text>
+            </g>
             {view.tracks.map((t) =>
               t.name ? (
                 <text
@@ -688,6 +770,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
 
 function popupTitle(p: Popup, model: RailModel, market: string | null): string {
   const m = market ? RAIL_MARKETS.find((x) => x.key === market) : undefined;
+  if (p.kind === "holder") return "This address";
   if (p.kind === "route") {
     const r = model.routes[p.id];
     const rm = r?.market ? RAIL_MARKETS.find((x) => x.key === r.market) : undefined;
@@ -699,6 +782,16 @@ function popupTitle(p: Popup, model: RailModel, market: string | null): string {
 }
 
 function PopupBody({ popup, model, market }: { popup: Popup; model: RailModel; market: string | null }): ReactNode {
+  if (popup.kind === "holder")
+    return model.holder.length > 0 ? (
+      <>
+        {model.holder.map((f) => (
+          <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap />
+        ))}
+      </>
+    ) : (
+      <p className="text-xs leading-5 text-rb-500">The head reads did not answer for this address.</p>
+    );
   if (popup.kind === "route") {
     const r = model.routes[popup.id];
     if (!r) return null;
@@ -823,14 +916,22 @@ function RailKey({ market }: { market: string | null }) {
         <Sample>
           <path d="M1 6 H25" stroke="var(--rail-outside)" strokeOpacity={0.45} strokeWidth={6} strokeDasharray="10 7" />
         </Sample>
-        Not counted: Rails does not record this route yet
+        Not counted: Rails can’t count this route here
       </li>
       <li className={item}>
         <Sample>
           <path d="M1 6 H17" stroke="var(--rail-lane)" strokeWidth={2.5} />
           <path d="M16 2 L24 6 L16 10 Z" fill="var(--rail-lane)" />
         </Sample>
-        One way, no return
+        One way
+      </li>
+      <li className={item}>
+        <Sample>
+          <path d="M5 6 H21" stroke="var(--rail-lane)" strokeWidth={2.5} />
+          <circle cx={3.5} cy={6} r={3} fill="none" stroke={FG} strokeWidth={1.5} />
+          <circle cx={22.5} cy={6} r={3} fill="none" stroke={FG} strokeWidth={1.5} />
+        </Sample>
+        Both ways, an exchange
       </li>
       <li className={item}>
         <Sample>
@@ -857,7 +958,7 @@ function RailKey({ market }: { market: string | null }) {
           <Sample>
             <rect x={1} y={0} width={24} height={12} rx={3} fill="none" stroke={colourVar("markets")} strokeWidth={2} />
           </Sample>
-          Market: opens its own map
+          Market: opens its map
         </li>
       )}
     </ul>

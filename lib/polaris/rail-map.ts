@@ -14,9 +14,9 @@
 // the Splitter. A route a transaction reached through the Zap is "via Zap".
 //
 // THREE ROUTE STATES. Used: coloured, with its count. Not touched: dotted.
-// Not counted: a route Rails' ledger cannot see (RAIL_NOT_COUNTED), drawn in
-// its own style with no count, so the map never says the address left it
-// unused. A not-counted route that still has a counted transaction shows its
+// Not counted: a route Rails' ledger cannot see (RAIL_NOT_COUNTED), or any
+// route while the ledger is not served, drawn in faded dashes with no count,
+// so the map never says the address left it unused. A not-counted route that still has a counted transaction shows its
 // count, and its pop-up says the count can be short.
 //
 // TOUCHED FLOWS. A protocol flow is touched when one of the routes its rule
@@ -63,7 +63,7 @@ export const RAIL_NOT_COUNTED: Partial<
   splitter: {
     when: "without-zap-splits",
     short:
-      "This answer does not say which Zap transactions split or merged, so the count covers this address’s own splitter calls and can be short.",
+      "Rails does not record which Zap transactions split or merged, so the count covers only this address’s splitter calls and can be short.",
   },
 };
 
@@ -71,7 +71,15 @@ export const RAIL_NOT_COUNTED: Partial<
 export const RAIL_NOT_COUNTED_LINE =
   "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it.";
 export const RAIL_NOT_COUNTED_SPLITS_LINE =
-  "The count needs the newer server answer, which records the Zap’s splits and merges, so the map can’t say whether this address used this route.";
+  "Rails does not yet record the Zap’s splits and merges here, so the map can’t say whether this address used this route.";
+
+/** The line for a ledger that is not served: the panel's, every route's and
+ *  every flow's pop-up. */
+export function railGapLine(gap: "reading" | "too_heavy"): string {
+  return gap === "too_heavy"
+    ? "This address has too many transactions for one page, so the map counts none of its routes."
+    : "The history of this address is still being read, so the map counts none of its routes yet.";
+}
 
 /** What touches each protocol flow: route ids ("peg-swap:*" any market),
  *  or "liquidation:<m>" (a CDP of the address liquidated, or an Earn Pool
@@ -178,6 +186,9 @@ export interface RailModel {
   stations: Record<string, RailStationModel>;
   /** Route ids used, and "liquidation:<m>". */
   signals: string[];
+  /** The "This address" pop-up: what the wallet holds at the head, and the
+   *  curve's spot and floor price, each with its receipt. */
+  holder: RailFlow[];
 }
 
 export interface RailToken {
@@ -213,6 +224,13 @@ export interface RailContext {
   /** A row place's page (pethPlaceHref). */
   placeHref: (p: PethPlace) => { href: string; external: boolean } | null;
   explorerHref: (address: string) => string;
+  /** The head reads' receipts (lib/polaris/peth-provenance.ts). */
+  receipts: {
+    held: (token: "peth" | "fpeth" | "vpeth" | "svpeth", block: string | null) => MapReceipt;
+    token: (symbol: string, address: string, block: string | null) => MapReceipt;
+    spot: (block: string | null) => MapReceipt;
+    floor: (block: string | null) => MapReceipt;
+  };
 }
 
 /** The `?box=` key of a route's transactions. */
@@ -221,7 +239,7 @@ export const railBoxKey = (routeId: string) => `route:${routeId}`;
 const ROUTE_NAME: Record<RailRouteKind, string> = {
   bootstrap: "Bootstrap",
   "mint-burn": "Mint & burn",
-  "floor-loan": "Floor loan",
+  "floor-loan": "Floor Loan",
   splitter: "Splitter",
   svpeth: "svpETH vault",
   "peg-swap": "Peg swap",
@@ -276,7 +294,7 @@ interface Hit {
 
 const PRIMARY = (l: PethLedgerLine) => l.effect !== "change" && l.effect !== "eth_leg" && l.effect !== "swap_leg";
 
-/** Each route a row travelled, with its legs: the row's own lines and the
+/** Each route a row travelled, with its legs: the row's lines and the
  *  Zap's internal events. Signals: "liquidation:<m>". */
 export function railRowRoutes(
   r: PethLedgerRow,
@@ -324,7 +342,7 @@ export function railRowRoutes(
       boot.map((l) => lineLeg(l)),
     );
 
-  // Mint & burn: the address's own curve trades, and the Zap's.
+  // Mint & burn: the address's curve trades, and the Zap's.
   const curve = rules("curve_buy", "curve_sell");
   if (curve.length) {
     const legs = curve.map((l) => lineLeg(l));
@@ -352,7 +370,7 @@ export function railRowRoutes(
       ].filter((x) => x.raw > ZERO),
     );
 
-  // Floor loan.
+  // Floor Loan.
   const loan = rules("loan_collateral");
   if (loan.length || placeOf("loan").length)
     hit(
@@ -362,7 +380,7 @@ export function railRowRoutes(
       placeOf("loan"),
     );
 
-  // Splitter: the address's own calls, and the Zap's splits and merges.
+  // Splitter: the address's calls, and the Zap's splits and merges.
   const split = rules("split", "merge", "fp_buy", "fp_redeem");
   if (split.length)
     hit(
@@ -402,7 +420,7 @@ export function railRowRoutes(
         : { way: "to", token: t.svpeth, raw: big(z.amount_in), field: "MultiSwap · amountIn" },
     ]);
 
-  // Peg swaps: the address's own PSM legs, and the Zap's.
+  // Peg swaps: the address's PSM legs, and the Zap's.
   for (const l of rules("psm_mint", "psm_redeem")) {
     const m = roleMarket(l.counterparty_role) ?? r.valuation?.market ?? null;
     if (!m) continue;
@@ -431,16 +449,15 @@ export function railRowRoutes(
   }
 
   // Borrow: CDP changes that move pETH, and a liquidated CDP.
+  // Each line at its place (`place_index`), else its counterparty's
+  // market, else the row's one CDP.
+  const cdps = placeOf("cdp");
   for (const l of rules("cdp_deposit", "cdp_withdraw", "liquidated", "surplus_claim")) {
-    const p = placeOf("cdp").find((x) => x.market) ?? null;
-    const m = p?.market ?? roleMarket(l.counterparty_role);
+    const own = l.place_index != null ? places[l.place_index] : undefined;
+    const p = own?.kind === "cdp" ? own : cdps.length === 1 ? cdps[0] : undefined;
+    const m = (own?.kind === "cdp" ? own.market : undefined) ?? roleMarket(l.counterparty_role) ?? p?.market ?? null;
     if (!m || !t.stables[m]) continue;
-    hit(
-      `borrow:${m}`,
-      false,
-      [lineLeg(l)],
-      placeOf("cdp").filter((x) => x.market === m),
-    );
+    hit(`borrow:${m}`, false, [lineLeg(l)], p && p.market === m ? [p] : cdps.filter((x) => x.market === m));
     if (l.rule === "liquidated") signals.add(`liquidation:${m}`);
   }
 
@@ -453,7 +470,7 @@ export function railRowRoutes(
     signals.add(`liquidation:${m}`);
   }
 
-  // Convert: the address's own conversion, and the Zap's.
+  // Convert: the address's conversion, and the Zap's.
   const conv = rules("polar_conversion");
   if (conv.length)
     hit(
@@ -669,9 +686,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
     const rule = RAIL_NOT_COUNTED[kind];
     const notes: string[] = [];
     if (state === "not-counted")
-      notes.push(
-        gap ? RAIL_NOT_COUNTED_LINE : kind === "splitter" ? RAIL_NOT_COUNTED_SPLITS_LINE : RAIL_NOT_COUNTED_LINE,
-      );
+      notes.push(gap ? railGapLine(gap) : kind === "splitter" ? RAIL_NOT_COUNTED_SPLITS_LINE : RAIL_NOT_COUNTED_LINE);
     else if (state === "used" && rule && (rule.when === "always" || !splitsServed)) notes.push(rule.short);
     routes[id] = {
       id,
@@ -718,11 +733,10 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
     }
   }
   const svp = routes.svpeth;
-  if (svp && svp.direct > 0 && (routes.splitter?.zap ?? 0) > 0)
+  if (svp && svp.direct > 0 && svpethFromZapSplits(rows, svp.txs, ctx))
     svp.notes.push("vpETH from the Zap’s splits, deposited directly.");
   const boot = routes.bootstrap;
   if (boot) {
-    boot.notes.push(`From the bondingCurveBootstrap contract, ${ctx.contracts.bootstrap}.`);
     boot.places = [{ label: "bondingCurveBootstrap", href: ctx.explorerHref(ctx.contracts.bootstrap), external: true }];
   }
   const pools = routes.pools;
@@ -744,10 +758,82 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
         : null,
     gap,
     routes,
-    lanes: laneModels(rows, routes, signals, gap != null, ctx, block),
+    lanes: laneModels(rows, routes, signals, gap, ctx, block),
     stations: stationModels(ctx),
     signals: [...signals].sort(),
+    holder: holderFlows(d, ctx),
   };
+}
+
+/** Chain order: block, then index in the block. */
+const chainKey = (r: PethLedgerRow): [bigint, number] => [big(r.block_number), r.tx_index ?? 0];
+const before = (a: PethLedgerRow, b: PethLedgerRow) => {
+  const [ab, ai] = chainKey(a);
+  const [bb, bi] = chainKey(b);
+  return ab < bb || (ab === bb && ai < bi);
+};
+
+/** Whether a direct svpETH deposit's vpETH traces to the address's Zap
+ *  splits: an earlier row of the address that split through the Zap and
+ *  brought it vpETH. */
+export function svpethFromZapSplits(
+  rows: PethLedgerRow[],
+  svpTxs: string[],
+  ctx: Pick<RailContext, "tokens">,
+): boolean {
+  const vp = lc(ctx.tokens.vpeth.address);
+  const vpethIn = (r: PethLedgerRow) =>
+    (r.lines ?? []).some(
+      (l) => l.direction === "in" && (lc(l.token) === "vpeth" || lc(l.token) === vp) && l.effect !== "change",
+    );
+  const deposits = rows.filter(
+    (r) =>
+      svpTxs.includes(lc(r.tx_hash)) && (r.lines ?? []).some((l) => l.rule === "svpeth_stake" && l.direction === "out"),
+  );
+  const sources = rows.filter((r) => (r.zap_splits ?? []).some((s) => s.op === "split") && vpethIn(r));
+  return deposits.some((d) => sources.some((s) => before(s, d)));
+}
+
+/** What the wallet holds at the head, and the curve's price now. */
+function holderFlows(d: PolarisPethResponse, ctx: RailContext): RailFlow[] {
+  const ru = d.rollup;
+  const t = ctx.tokens;
+  const held: MapAmount[] = [];
+  const add = (tok: RailToken, raw: string | null | undefined, receipt: MapReceipt) => {
+    if (raw == null || big(raw) <= ZERO) return;
+    held.push({
+      asset: tok.symbol,
+      ...(tok.address ? { address: tok.address } : {}),
+      raw: String(raw),
+      decimals: 18,
+      receipt,
+    });
+  };
+  if (ru) {
+    add(t.peth, ru.wallet_peth?.raw, ctx.receipts.held("peth", ru.wallet_peth?.block ?? null));
+    add(t.fpeth, ru.wallet_fpeth?.raw, ctx.receipts.held("fpeth", ru.wallet_fpeth?.block ?? null));
+    add(t.vpeth, ru.wallet_vpeth?.raw, ctx.receipts.held("vpeth", ru.wallet_vpeth?.block ?? null));
+    add(t.svpeth, ru.wallet_svpeth?.raw, ctx.receipts.held("svpeth", ru.wallet_svpeth?.block ?? null));
+    const wt = ru.wallet_tokens ?? {};
+    for (const m of RAIL_MARKETS) {
+      const w = wt[m.key as "usdp" | "goldp"];
+      const tok = t.stables[m.key];
+      if (w && tok?.address) add(tok, w.raw, ctx.receipts.token(tok.symbol, tok.address, w.block ?? null));
+    }
+    const wp = wt.polar;
+    if (wp && t.polar.address)
+      add(t.polar, wp.raw, ctx.receipts.token(t.polar.symbol, t.polar.address, wp.block ?? null));
+  }
+  const out: RailFlow[] = [];
+  if (held.length) out.push({ words: "held now", amounts: held });
+  const eth = (raw: string | null | undefined, receipt: MapReceipt): MapAmount[] =>
+    raw != null && big(raw) > ZERO ? [{ asset: "ETH", raw: String(raw), decimals: 18, receipt }] : [];
+  const block = d.prices?.block ?? null;
+  const spot = eth(d.prices?.spot_raw, ctx.receipts.spot(block));
+  const floor = eth(d.prices?.floor_raw, ctx.receipts.floor(block));
+  if (spot.length) out.push({ words: "1 pETH at the curve’s spot price now", amounts: spot });
+  if (floor.length) out.push({ words: "1 pETH at the curve’s floor price now", amounts: floor });
+  return out;
 }
 
 const listWords = (xs: string[]) =>
@@ -780,9 +866,9 @@ function placeLinks(ps: PethPlace[], ctx: RailContext): RailLink[] {
               : p.kind === "svpeth"
                 ? "svpETH vault"
                 : p.kind === "splitter"
-                  ? "splitter"
+                  ? "Splitter"
                   : p.kind === "curve"
-                    ? "bonding curve"
+                    ? "Bonding curve"
                     : p.kind;
     out.push({ label, href: h.href, external: h.external });
   }
@@ -793,7 +879,7 @@ function laneModels(
   rows: PethLedgerRow[],
   routes: Record<string, RailRoute>,
   signals: Set<string>,
-  gap: boolean,
+  gap: "reading" | "too_heavy" | null,
   ctx: RailContext,
   block: string | null,
 ): Record<string, RailLaneModel> {
@@ -856,7 +942,7 @@ function laneModels(
   out["burn-rebuy"] = {
     id: "burn-rebuy",
     touched: touched("burn-rebuy", null),
-    note: "The Fee Router sells its fee pETH, with the pETH of a conversion to POLAR, back to the curve at the floor price, where it is burned. It adds the WETH loan fees it holds, buys pETH back from the curve, and keeps the rebought pETH as rewards for the CDPs and the svpETH vault.",
+    note: "The Fee Router sells its fee pETH, and the pETH from conversions to POLAR, to the curve at the floor price, and the curve burns it. The router then buys pETH back with the WETH this frees and the WETH loan fees it holds, and keeps it as rewards for the CDPs and the svpETH vault.",
     part: conv
       ? `This address’s conversions to POLAR set it off on ${tx(conv)}.`
       : "This address converted nothing to POLAR.",
@@ -925,6 +1011,8 @@ function laneModels(
         : `This address had no ${sym} CDP liquidated and no Earn Pool gain.`,
     );
   }
+  // A ledger not served says so on every flow, and states nothing it lacks.
+  if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
   return out;
 }
 
@@ -947,8 +1035,8 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
     },
     "floor-loan": {
       id: "floor-loan",
-      name: "Floor loan",
-      blurb: "Lends WETH from the curve’s reserve against pETH.",
+      name: "Floor Loan",
+      blurb: "Borrows WETH from the curve’s reserve against fpETH.",
       link: null,
     },
     splitter: {

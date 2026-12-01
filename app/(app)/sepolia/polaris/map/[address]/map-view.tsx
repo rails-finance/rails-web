@@ -16,7 +16,7 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { PolarisRailMap } from "@/components/protocol/polaris/polaris-rail-map";
 import { CARD_PAD_X, INLINE_LINK, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { POLARIS_BASE_PATH, polarisPethAccountHref } from "@/lib/polaris/routes";
-import type { RailModel } from "@/lib/polaris/rail-map";
+import { railGapLine, type RailModel } from "@/lib/polaris/rail-map";
 import type { PethRefusal } from "@/lib/polaris/peth-page-data-shared";
 
 // check:prov reads this.
@@ -94,9 +94,7 @@ export default function MapView({ address, state }: { address: string; state: Ma
             </h2>
             {state.model.gap != null && (
               <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-gap={state.model.gap}>
-                {state.model.gap === "too_heavy"
-                  ? "This address has too many transactions for one page, so the map counts none of its routes."
-                  : "The history of this address is still being read, so the map counts none of its routes yet."}
+                {railGapLine(state.model.gap)}
               </p>
             )}
             <div className="mt-2">
