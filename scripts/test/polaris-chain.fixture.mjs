@@ -1,7 +1,7 @@
 // Shared by polaris-wrong-chain.test.mjs and polaris-no-code.test.mjs (ui-jobs
 // 932): resolves `@/` as arbitrum-over-budget.test.mjs does, points Sepolia at
-// a stub host, and answers its JSON-RPC from a mocked fetch. Each case is its
-// own test file because the chain client, and its chain-id verdict, is cached
+// a stub host, and answers its JSON-RPC from a mocked fetch. Each case is a
+// separate test file because the chain client, and its chain-id verdict, is cached
 // per process.
 import { register } from "node:module";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -39,6 +39,9 @@ process.env.API_BEARER_TOKEN = "test-token";
 process.env.RAILS_API_URL = "https://api.example";
 
 const HEAD = 26_530_516;
+// Twelve words of 1: every getter the reads send decodes from it (a uint256 or
+// int256 of 1, true, address 0x…01, the CDP struct).
+const ONES = "0x" + ("0".repeat(63) + "1").repeat(12);
 const AGGREGATE3 = toFunctionSelector("aggregate3((address,bool,bytes)[])");
 const hex = (n) => "0x" + n.toString(16);
 const block = {
@@ -64,11 +67,13 @@ const block = {
   uncles: [],
 };
 
-/** Mock the stub host as an endpoint answering `eth_chainId` with `chainId`,
- *  every Multicall3 aggregate3 with each call succeeding on empty return data,
- *  and any other eth_call with empty data: what an address with no code answers. Returns the methods
+/** Mock the stub host as an endpoint answering `eth_chainId` with `chainId`.
+ *  In a Multicall3 aggregate3, a call to an address `codeless` names (every
+ *  address, by default) succeeds with empty return data, as an address with
+ *  no code answers, and any other call answers ONES. Any other eth_call
+ *  answers empty data. Returns the methods
  *  the host was asked, in order. */
-export function mockSepoliaHost(t, chainId) {
+export function mockSepoliaHost(t, chainId, { codeless = () => true } = {}) {
   const seen = [];
   t.mock.method(globalThis, "fetch", async (url, init) => {
     if (String(url) !== SEPOLIA_URL) throw new Error(`unexpected fetch ${url}`);
@@ -84,7 +89,10 @@ export function mockSepoliaHost(t, chainId) {
         result = encodeFunctionResult({
           abi: multicall3Abi,
           functionName: "aggregate3",
-          result: args[0].map(() => ({ success: true, returnData: "0x" })),
+          result: args[0].map(({ target }) => ({
+            success: true,
+            returnData: codeless(target.toLowerCase()) ? "0x" : ONES,
+          })),
         });
       } else if (m.method === "eth_call") result = "0x";
       else throw new Error(`unexpected ${m.method}`);

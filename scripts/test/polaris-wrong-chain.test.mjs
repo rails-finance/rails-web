@@ -14,6 +14,5 @@ test("a Sepolia client answered by a mainnet host reads nothing, and Polaris say
   assert.deepEqual(markets.markets, []);
   assert.equal(position.chainStale, true);
   assert.equal(position.price, null);
-  // One chain-id question, cached; no eth_call, block or head read went out.
   assert.deepEqual(seen, ["eth_chainId"]);
 });

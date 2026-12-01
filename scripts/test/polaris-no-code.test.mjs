@@ -7,6 +7,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ROOT, mockSepoliaHost, polarisReads } from "./polaris-chain.fixture.mjs";
 
+const { POLARIS_MARKET_CONFIG } = await import(ROOT + "lib/polaris/asset-catalog.ts");
+const USDP_FEED = POLARIS_MARKET_CONFIG.usdp.priceFeed.toLowerCase();
+
 test("no code at the targets: each multicall result is a failure, never a 0", async (t) => {
   mockSepoliaHost(t, 11155111);
   const { chainClient } = await import(ROOT + "lib/sources/chain/rpc.ts");
@@ -32,4 +35,19 @@ test("no code at the Polaris addresses: the markets route and a position read ar
   assert.deepEqual(markets.markets, []);
   assert.equal(position.chainStale, true);
   assert.ok(seen.includes("eth_call"));
+});
+
+test("one price feed with no code on the right chain: the board is stale, never a 0 price", async (t) => {
+  mockSepoliaHost(t, 11155111, { codeless: (a) => a === USDP_FEED });
+  const { markets } = await polarisReads();
+  assert.equal(markets.chainStale, true);
+  assert.deepEqual(markets.markets, []);
+});
+
+// Last: a board that reads is memoised for a minute.
+test("every board call answering: the board is read", async (t) => {
+  mockSepoliaHost(t, 11155111, { codeless: () => false });
+  const { markets } = await polarisReads();
+  assert.equal(markets.chainStale, false);
+  assert.equal(markets.markets.length, 2);
 });
