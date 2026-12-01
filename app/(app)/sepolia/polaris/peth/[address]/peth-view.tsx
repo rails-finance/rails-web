@@ -24,6 +24,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
@@ -386,7 +387,12 @@ export default function PethView({
         <DetailTopRow
           session="polaris"
           wallet={address}
-          owner={{ wallet: address, pending: false, trail: polarisTrail(address) }}
+          owner={{
+            wallet: address,
+            pending: false,
+            trail: polarisTrail(address),
+            menuItems: polarisOwnerMenuItems(address, undefined, false),
+          }}
           tools={false}
         />
         <p className="text-sm text-rb-500" data-peth-refused={refused.code ?? refused.status}>
@@ -423,7 +429,12 @@ export default function PethView({
       <DetailTopRow
         session="polaris"
         wallet={address}
-        owner={{ wallet: address, pending: false, trail: polarisTrail(address) }}
+        owner={{
+          wallet: address,
+          pending: false,
+          trail: polarisTrail(address),
+          menuItems: polarisOwnerMenuItems(address, undefined, false),
+        }}
         assets={stripAssets}
         tools={false}
         card

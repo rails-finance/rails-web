@@ -39,8 +39,9 @@ export const TRAIL_SUMMARY = {
     { ...pos("polaris", "goldp:93277", "/sepolia/polaris/goldp/93277", "goldp"), chain: "sepolia" },
     { ...pos("polaris", "usdp:7", "/sepolia/polaris/stability-pool/usdp/7", "usdp"), chain: "sepolia" },
     { ...pos("polaris", "usdp:12", "/sepolia/polaris/usdp/12", "usdp", "closed"), chain: "sepolia" },
-    // A sixth: the Polaris pages count 6 (5 rows and the pETH account), the
-    // mainnet pages 5, so the test shows which rule each draws.
+    // A sixth: the Polaris menu lists six (five rows and the pETH account)
+    // and shows five, while every page counts the wallet's five mainnet
+    // positions.
     { ...pos("polaris", "loan:31", "/sepolia/polaris/reserve-loans/31", undefined, "closed"), chain: "sepolia" },
   ],
 };
@@ -48,17 +49,21 @@ export const TRAIL_SUMMARY = {
 /** A wallet whose summary read fails. */
 export const FAILED_WALLET = `0xfa11${"0".repeat(32)}0002`;
 
-/** A wallet whose summary holds no Polaris row. */
+/** A wallet whose summary holds one Aave V3 account and no Polaris row. */
 export const BARE_WALLET = `0xbbbb${"0".repeat(32)}0001`;
 export const BARE_SUMMARY = {
   ...TRAIL_SUMMARY,
   address: BARE_WALLET,
-  positions: [],
-  total: 0,
-  open: 0,
+  positions: [pos("aave-v3", `${BARE_WALLET}:core`, `/ethereum/aave-v3/${BARE_WALLET}`, "Core")],
+  total: 1,
+  open: 1,
   closed: 0,
   uncounted: undefined,
 };
+
+/** A wallet whose summary holds nothing. */
+export const EMPTY_WALLET = `0xe000${"0".repeat(32)}0003`;
+export const EMPTY_SUMMARY = { ...BARE_SUMMARY, address: EMPTY_WALLET, positions: [], total: 0, open: 0 };
 
 export const WALLET_TRAIL_CASES = {
   liquity: {
@@ -98,6 +103,12 @@ export const WALLET_TRAIL_CASES = {
     session: "polaris",
     pathname: `/sepolia/polaris/map/${FAILED_WALLET}`,
     owner: { wallet: FAILED_WALLET, pending: false },
+    polaris: true,
+  },
+  "polaris-empty": {
+    session: "polaris",
+    pathname: `/sepolia/polaris/map/${EMPTY_WALLET}`,
+    owner: { wallet: EMPTY_WALLET, pending: false },
     polaris: true,
   },
   "polaris-bare": {

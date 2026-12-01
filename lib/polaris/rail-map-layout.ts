@@ -46,12 +46,13 @@ export interface RailInk {
 export const RAIL_MARKETS: readonly RailMarket[] = [
   // Piccadilly blue, lighter on the dark canvas.
   { key: "usdp", stable: "USDp", vault: "sUSDp", colour: { light: "#003688", dark: "#5C85E0" } },
-  // Circle yellow; its text in a deeper gold on the light canvas.
+  // London Overground orange, cased on the light canvas, where it reads
+  // under 3:1; its text a deeper orange there, lighter on the dark canvas.
   {
     key: "goldp",
     stable: "GOLDp",
     vault: "sGOLDp",
-    colour: { light: "#FFD300", dark: "#FFD300", ink: "#8A6D00", cased: true },
+    colour: { light: "#EE7C0E", dark: "#F28C28", ink: "#C2410C", cased: true },
   },
 ];
 

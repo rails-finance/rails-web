@@ -27,9 +27,10 @@
 //
 // A family fills two options in (`trail`; ui-jobs 944). `positions` lists
 // the family's positions where the summary keeps its chain out of the
-// counts (Polaris on Sepolia): the trail counts and lists those, from the
-// same read, with the family's foot under the positions menu; a failed read
-// draws no trail, as on any family. `map` is the
+// counts (Polaris on Sepolia), from the same read: the first crumb lists
+// them among the wallet's protocols and counts the wallet's counted
+// positions alone, as every page does, and the protocol crumb lists them
+// over the family's foot. A failed read draws no trail, as on any family. `map` is the
 // protocol's map of the wallet: the protocol menu's first row, a divider
 // after it, ticked on the map's page, where the trail's last crumb names it.
 
@@ -52,6 +53,7 @@ import { walletProtocol, walletProtocolHref } from "@/lib/wallet/wallet-filters"
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import {
   MENU_TESTNETS,
+  MENU_TESTNETS_LISTED,
   rowIsPage,
   walletProtocolMenu,
   walletProtocolRows,
@@ -121,11 +123,11 @@ export interface TrailMap {
 /** A family's inputs to the trail (ui-jobs 944). Kept the same object
  *  across renders: the trail derives its rows from it. */
 export interface TrailInput {
-  /** The positions the trail counts and lists, from the summary answer, in
-   *  the family's order; null where the read failed (no trail). Absent: the
-   *  summary's counted positions. */
+  /** The family's positions the summary does not count, which the trail
+   *  lists, from the summary answer, in the family's order; null where the
+   *  read failed. */
   positions?: (counts: WalletCounts | null) => WalletCountsPosition[] | null;
-  /** The positions menu's foot with `positions`, in place of MENU_TESTNETS. */
+  /** The protocol menu's foot under those positions. */
   footnote?: string;
   map?: TrailMap;
 }
@@ -288,9 +290,12 @@ export function WalletPositionsMenu({
 
   const read = fetched?.address === address ? fetched : null;
   const pick = trail?.positions;
+  // The counted positions, and the family's listed beside them uncounted.
+  const counted = given ?? read?.counts?.positions ?? null;
+  const listed = useMemo(() => (read?.counts && pick ? (pick(read.counts) ?? []) : []), [read, pick]);
   const source = useMemo(
-    () => given ?? (read ? (pick ? pick(read.counts) : (read.counts?.positions ?? null)) : null),
-    [given, read, pick],
+    () => (counted ? (listed.length ? [...counted, ...listed] : counted) : null),
+    [counted, listed],
   );
   // The summary read has answered (or failed): the placeholder goes.
   const settled = handed || !valid || read != null;
@@ -301,7 +306,7 @@ export function WalletPositionsMenu({
     const isPage = (p: WalletCountsPosition) => rowIsPage(p.href, pathname, search);
     const protocolOf = (p: WalletCountsPosition) => menuProtocolOf(p, address);
     const dashboard = `/wallet/${address}`;
-    const menu = walletProtocolMenu(source, isPage, protocolOf, dashboard);
+    const menu = walletProtocolMenu(source, isPage, protocolOf, dashboard, source.length - listed.length);
     const rows = menu?.rows ?? walletProtocolRows(source, isPage, protocolOf, dashboard);
     // The map's page sits under its protocol's row.
     const mapRow = mapIsPage ? rows.find((r) => r.first.family === map?.family) : undefined;
@@ -314,7 +319,7 @@ export function WalletPositionsMenu({
       // The positions whose page this is, ticked in the protocol's menu.
       pageKeys: new Set(source.filter(isPage).map(positionKey)),
     };
-  }, [source, pathname, search, page, address, mapIsPage, map?.family]);
+  }, [source, listed.length, pathname, search, page, address, mapIsPage, map?.family]);
   const menu = derived?.menu ?? null;
   const crumb = derived?.crumb ?? null;
   const found = crumb != null;
@@ -406,7 +411,7 @@ export function WalletPositionsMenu({
           );
         })}
         <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-positions-testnets="">
-          {(trail?.positions && trail.footnote) || MENU_TESTNETS}
+          {listed.length ? MENU_TESTNETS_LISTED : MENU_TESTNETS}
         </div>
       </>
     );
@@ -620,6 +625,11 @@ export function WalletPositionsMenu({
                   >
                     {more.toLocaleString("en-US")} more
                   </Link>
+                )}
+                {protocolMap && trail?.footnote && (
+                  <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-protocol-foot="">
+                    {trail.footnote}
+                  </div>
                 )}
               </>
             );

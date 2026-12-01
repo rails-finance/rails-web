@@ -118,6 +118,10 @@ const positionCount = (n: number): string => `${n.toLocaleString("en-US")} ${n =
 /** The menu's footer: the counts are mainnet only. */
 export const MENU_TESTNETS = "Testnets not included";
 
+/** The footer where a page lists its testnet positions among the rows
+ *  (Polaris's, ui-jobs 944): listed, and still out of the count. */
+export const MENU_TESTNETS_LISTED = "Testnets listed, not counted";
+
 /** A position's protocol on its chain, as the roster names it: its name, its
  *  place in the roster, and its listing searched by the wallet (null where
  *  the listing takes no wallet). */
@@ -259,11 +263,14 @@ export function walletProtocolMenu<P extends WalletCountsPosition>(
   isPage: (p: P) => boolean,
   protocolOf: (p: P) => MenuProtocol | undefined,
   dashboard: string,
+  /** The positions the trigger counts, where some listed are not counted
+   *  (a page's testnet positions); all of them by default. */
+  counted: number = positions.length,
 ): { trigger: string; rows: WalletProtocolRow<P>[]; pageCounted: boolean } | null {
   const page = positions.filter(isPage);
-  if (positions.length === page.length) return null;
+  if (positions.length === page.length || counted === 0) return null;
   return {
-    trigger: positionCount(positions.length),
+    trigger: positionCount(counted),
     rows: walletProtocolRows(positions, isPage, protocolOf, dashboard),
     pageCounted: page.length > 0,
   };

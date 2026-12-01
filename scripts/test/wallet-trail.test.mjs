@@ -111,7 +111,9 @@ async function trailText(page, name) {
 test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, the map first in the protocol menu", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
-  const { BARE_SUMMARY, BARE_WALLET, FAILED_WALLET } = await import("./wallet-trail.cases.ts");
+  const { BARE_SUMMARY, BARE_WALLET, EMPTY_SUMMARY, EMPTY_WALLET, FAILED_WALLET } = await import(
+    "./wallet-trail.cases.ts"
+  );
   try {
     const js = await bundle("wallet-trail.dom.tsx");
     const { page } = await openPage(browser, {
@@ -120,6 +122,7 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       json: {
         [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY,
         [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY,
+        [`/api/chain/wallet/${EMPTY_WALLET}/summary`]: EMPTY_SUMMARY,
         // The route's answer to a failed read: its error, no positions.
         [`/api/chain/wallet/${FAILED_WALLET}/summary`]: { address: FAILED_WALLET, error: "no answer", positions: [] },
       },
@@ -137,35 +140,60 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       "1 more -> /wallet/" + W + "?protocol=polaris",
     ];
     const cdp = await trailText(page, "polaris-cdp");
-    // The protocol crumb's chain glyph and mark are named images; the card
-    // names the position, after its status dot's word.
-    // Six: the pETH account and five Polaris rows; the Liquity page counts
-    // the wallet's five mainnet positions (the snapshot above).
-    assert.deepEqual(cdp.crumbs, ["6 positions", "Polaris", "OpenGOLDp · Position #93277"]);
+    // The first crumb is the wallet's, as on the Liquity page of the same
+    // wallet: its five mainnet positions counted, Polaris listed among the
+    // protocols, not counted. The card names the position after its status
+    // dot's word; the protocol crumb's chain glyph and mark are named images.
+    const liquity = await trailText(page, "liquity");
+    assert.equal(liquity.crumbs[0], "5 positions");
+    assert.deepEqual(cdp.crumbs, ["5 positions", "Polaris", "OpenGOLDp · Position #93277"]);
     assert.equal(cdp.back, 0, "the trail replaces Back");
-    assert.deepEqual(cdp.protocolMenu, protocolRows("cdp"));
-    assert.deepEqual(cdp.positionsMenu, [`Polaris -> /wallet/${W}?protocol=polaris`, "Sepolia testnet positions only"]);
-    assert.deepEqual(cdp.rowLabels, ["Polaris: open and closed positions"]);
+    assert.deepEqual(cdp.protocolMenu, [...protocolRows("cdp"), "Sepolia testnet positions only"]);
+    assert.deepEqual(cdp.positionsMenu, [
+      `Aave V3 -> /wallet/${W}?protocol=aave-v3`,
+      `Liquity V2 -> /wallet/${W}?protocol=liquity-v2`,
+      `Polaris -> /wallet/${W}?protocol=polaris`,
+      "Testnets listed, not counted",
+    ]);
+    assert.deepEqual(cdp.rowLabels, [
+      "Aave V3: open position",
+      "Liquity V2: open, closed and liquidated positions",
+      "Polaris: open and closed positions",
+    ]);
+    // The Liquity page's menu: unchanged, no Polaris row.
+    assert.deepEqual(liquity.positionsMenu.at(-1), "Testnets not included");
+    assert.ok(!liquity.positionsMenu.some((r) => r.startsWith("Polaris")));
 
     const peth = await trailText(page, "polaris-peth");
-    assert.deepEqual(peth.crumbs, ["6 positions", "Polaris", "pETH account"]);
-    assert.deepEqual(peth.protocolMenu, protocolRows("peth"));
+    assert.deepEqual(peth.crumbs, ["5 positions", "Polaris", "pETH account"]);
+    assert.deepEqual(peth.protocolMenu, [...protocolRows("peth"), "Sepolia testnet positions only"]);
 
     const map = await trailText(page, "polaris-map");
-    assert.deepEqual(map.crumbs, ["6 positions", "Polaris", "Polaris map"]);
+    assert.deepEqual(map.crumbs, ["5 positions", "Polaris", "Polaris map"]);
     assert.equal(map.back, 0);
-    assert.deepEqual(map.protocolMenu, protocolRows("map"), "?market= keeps the map ticked");
+    assert.deepEqual(
+      map.protocolMenu,
+      [...protocolRows("map"), "Sepolia testnet positions only"],
+      "?market= keeps the map ticked",
+    );
 
-    // No Polaris rows: the map and the pETH account.
+    // No Polaris rows: the map and the pETH account; the wallet's one
+    // Aave V3 account counted.
     const bare = await trailText(page, "polaris-bare");
     assert.deepEqual(bare.crumbs, ["1 position", "Polaris", "Polaris map"]);
     assert.deepEqual(bare.protocolMenu, [
       "Polaris map ✓",
       "---",
       `pETH account -> /sepolia/polaris/peth/${BARE_WALLET}`,
+      "Sepolia testnet positions only",
     ]);
     // A group holding only the pETH account, which has no status: its count.
-    assert.deepEqual(bare.rowLabels, ["Polaris: 1 position"]);
+    assert.deepEqual(bare.rowLabels, ["Aave V3: open position", "Polaris: 1 position"]);
+
+    // Nothing counted: no first crumb, as a page whose position is the
+    // wallet's only one.
+    const empty = await trailText(page, "polaris-empty");
+    assert.deepEqual(empty.crumbs, ["Polaris", "Polaris map"]);
 
     // A failed summary read: no trail, and Back, as on any family.
     await page.evaluate(() => window.probe.render("polaris-failed"));
