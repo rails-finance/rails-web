@@ -567,11 +567,29 @@ export function pethPlaceView(
   counts: { place: PethPlace; rows: number }[],
   key: string,
   loaded: number,
+  protocol = 0,
 ): { hide: string[]; rows: number; needsOlder: boolean } | null {
   const hit = counts.find((c) => pethPlaceKey(c.place) === key);
   if (!hit || hit.rows === 0) return null;
   const hide = [...counts.map((c) => pethPlaceKey(c.place)).filter((k) => k !== key), PETH_NO_PLACE];
-  return { hide, rows: hit.rows, needsOlder: loaded < hit.rows };
+  // `loaded` counts ledger rows, as the route's place_counts do; the protocol
+  // rows listed at the place join the count the link states.
+  return { hide, rows: hit.rows + protocol, needsOlder: loaded < hit.rows };
+}
+
+/** The listed rows at a place, by its key: the ledger's, which the route's
+ *  place_counts count, apart from the protocol rows (ui-jobs 931), which
+ *  they do not. */
+export function pethPlaceLoaded(rows: PethLedgerRow[], key: string): { ledger: number; protocol: number } {
+  let ledger = 0;
+  let protocol = 0;
+  for (const r of rows) {
+    const ps = r.places && r.places.length > 0 ? r.places : r.place ? [r.place] : [];
+    if (!ps.some((p) => pethPlaceKey(p) === key)) continue;
+    if (r.scope === "protocol") protocol++;
+    else ledger++;
+  }
+  return { ledger, protocol };
 }
 
 /** The place's name in a sentence ("USDp CDP #12", "the bonding curve"). */

@@ -72,6 +72,7 @@ import {
   pethScannedTo,
   pethPlaceKey,
   pethPlaceName,
+  pethPlaceLoaded,
   pethPlaceView,
   pethPlaces,
   pethPinnedRead,
@@ -85,7 +86,7 @@ import {
 import { pethHeadProv } from "@/lib/polaris/peth-provenance";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
-import { TXS_PARAM, txsFromParam } from "@/lib/polaris/peth-hub";
+import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
 import { isPethRefusal, PETH_FIRST_READ, PETH_OLDER_READ, type PethRefusal } from "@/lib/polaris/peth-page-data-shared";
@@ -189,7 +190,7 @@ function MapFilterNotice({
   unused = [],
 }: {
   edgeIds: string[];
-  /** The filter came from a box on the Polaris map page (`?txs=`). */
+  /** The filter came from a box on the Polaris map page (`?box=`). */
   fromMapPage?: boolean;
   count: number;
   onClear: () => void;
@@ -202,7 +203,7 @@ function MapFilterNotice({
     <p
       className="text-sm text-rb-500"
       data-map-filter={edgeIds.length > 0 ? edgeIds.join(",") : undefined}
-      data-map-filter-txs={fromMapPage ? "" : undefined}
+      data-map-filter-box={fromMapPage ? "" : undefined}
       data-map-filter-waiting={w ? w.edgeIds.join(",") : undefined}
       data-map-filter-unused={unused.length > 0 ? unused.join(",") : undefined}
       data-anatomy="L13·polaris"
@@ -435,14 +436,16 @@ export default function PethView({
   // `?map=<arrow>[,<arrow>…]` applies once, and only for arrows this address
   // used: those the first read has, and those `mapEdgesWaiting` keeps.
   const mapParamRead = useRef(false);
-  // `?txs=<hash>,…` (ui-jobs 931): the Polaris map page's box links filter
-  // the timeline to the box's transactions by hash, beside any `?map=` arrows.
+  // `?box=<key>` (ui-jobs 931): a Polaris map page's link filters the
+  // timeline to a box's transactions, resolved from this page's answer
+  // (`pethBoxTxs`), beside any `?map=` arrows.
   const [filterTxs, setFilterTxs] = useState<string[]>([]);
-  const txsParamRead = useRef(false);
+  const boxParamRead = useRef(false);
   useEffect(() => {
-    if (onEventPage || !data || txsParamRead.current) return;
-    txsParamRead.current = true;
-    const ids = txsFromParam(new URLSearchParams(window.location.search).get(TXS_PARAM));
+    if (onEventPage || !data || boxParamRead.current) return;
+    boxParamRead.current = true;
+    const box = boxFromParam(new URLSearchParams(window.location.search).get(BOX_PARAM));
+    const ids = box ? pethBoxTxs(data, box) : [];
     if (ids.length > 0) setFilterTxs(ids);
   }, [onEventPage, data]);
   useEffect(() => {
@@ -487,7 +490,7 @@ export default function PethView({
     if (filterTxs.length > 0) {
       setFilterTxs([]);
       const url = new URL(window.location.href);
-      url.searchParams.delete(TXS_PARAM);
+      url.searchParams.delete(BOX_PARAM);
       window.history.replaceState(window.history.state, "", url);
     }
     // Under server totals an arrow can stand with none of its rows read yet:
@@ -565,7 +568,6 @@ export default function PethView({
   // rows with none (pethPlaceView). A place with rows past those loaded
   // reads the older events first; the cut notice shows the read.
   const placeCounts = data?.place_counts;
-  const placeOptions = tl.placeOptions;
   const hidePlacesExactly = tl.hidePlacesExactly;
   const loadRestRef = useRef(loadRest);
   loadRestRef.current = loadRest;
@@ -574,8 +576,10 @@ export default function PethView({
       const hit = placeCounts?.find((c) => match(c.place));
       if (!hit) return null;
       const key = pethPlaceKey(hit.place);
-      const loaded = placeOptions.find((o) => o.key === key)?.count ?? 0;
-      const view = pethPlaceView(placeCounts ?? [], key, loaded);
+      // Ledger rows against the route's counts; the protocol rows listed at
+      // the place join the stated count.
+      const at = pethPlaceLoaded(listed, key);
+      const view = pethPlaceView(placeCounts ?? [], key, at.ledger, at.protocol);
       if (!view) return null;
       const q = new URLSearchParams({ hidePlaces: view.hide.join(",") }).toString();
       return {
@@ -589,7 +593,7 @@ export default function PethView({
         },
       };
     },
-    [placeCounts, placeOptions, hidePlacesExactly, address],
+    [placeCounts, listed, hidePlacesExactly, address],
   );
 
   const figures = useMemo(() => (data ? pethHeadlines(data) : null), [data]);

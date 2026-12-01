@@ -48,7 +48,9 @@ export interface HubLink {
   label: string;
   href: string;
   edges: string[];
-  txs: string[];
+  /** A key the timeline's page resolves to the transactions the edges do
+   *  not hold, or null. */
+  box: string | null;
 }
 
 /** Where a box stands. `left` takes its `column` (0 the nearest). */
@@ -151,8 +153,11 @@ const OPPOSITE: Record<HubGlyph, HubGlyph> = { "▸": "◂", "◂": "▸", "▾"
 export const HUB_TRUNK = 28;
 /** The gap between a lane and the lowest box, and between two lanes. */
 const LANE_GAP = 20;
-/** Two labels on one leg stand this far either side of its anchor. */
+/** Two labels on one leg stand this far either side of its anchor: above
+ *  and below a line that ends across, left and right of one that ends up or
+ *  down (a label is wider than it is tall). */
 const LABEL_SPLIT = 14;
+const LABEL_SPLIT_SIDEWAYS = 56;
 
 const cx = (r: Rect) => r.x + r.w / 2;
 const cy = (r: Rect) => r.y + r.h / 2;
@@ -288,8 +293,10 @@ export function hubDraw(
     const both = hasIn && hasOut;
     const at = (d: "in" | "out"): [number, number] => {
       if (!both) return anchor;
-      const s = d === "out" ? -LABEL_SPLIT : LABEL_SPLIT;
-      return vertical ? [anchor[0], anchor[1] + s] : [anchor[0], anchor[1] + s];
+      const sign = d === "out" ? -1 : 1;
+      return vertical
+        ? [anchor[0] + sign * LABEL_SPLIT_SIDEWAYS, anchor[1]]
+        : [anchor[0], anchor[1] + sign * LABEL_SPLIT];
     };
     if (hasOut) labels.push({ leg: leg.id, dir: "out", glyph: out, x: at("out")[0], y: at("out")[1] });
     if (hasIn) labels.push({ leg: leg.id, dir: "in", glyph: OPPOSITE[out], x: at("in")[0], y: at("in")[1] });

@@ -1,33 +1,35 @@
-// How one address used Polaris, as a map with two hubs (ui-jobs 931): the
-// address and the bonding curve. Built from the pETH account's answer (the
-// same GET /api/polaris/peth/<address> the account page reads) and its map
-// fill (lib/polaris/peth-map-fill.ts), on the Next server. Pure, and imports
-// nothing through `@/`, so scripts/test loads it directly.
+// How one address used Polaris, as a route diagram (ui-jobs 931; drawn by
+// lib/shared/protocol-map/two-hub.ts). Built from the pETH account's answer
+// (the same GET /api/polaris/peth/<address> the account page reads) and its
+// map fill (lib/polaris/peth-map-fill.ts), on the Next server. Pure, and
+// imports nothing through `@/`, so scripts/test loads it directly.
 //
-// THE BOXES. Every place the address dealt with (lib/shared/protocol-map/star.ts
-// `mapPlaces`: the liquidity pools, the svpETH vault, other addresses, a CDP,
-// an Earn Pool deposit or a Floor Loan) goes in the left column with the
-// fill's amounts each way and its "now" line. The zap router sits between the
-// address and the curve. The bonding curve is the right hub. Under it hang
-// the curve's routes: the USDp and GOLDp PSMs, POLAR and the fee router.
+// THE BOXES, by side. Other addresses above. Other protocols to the left: the
+// liquidity pools, one box per pool where every row is read and each pool
+// line names its pool, else one box. Polaris to the right: the zap router,
+// the bonding curve with the fee router beside it, the USDp and GOLDp PSMs
+// and POLAR, then the Polaris places the address used directly (the svpETH
+// vault, a CDP, an Earn Pool deposit, a Floor Loan, the splitter, Morpho
+// Blue). Each box is a name and one figure; opened, the fill's lines.
 //
 // THE ZAPS THE LEDGER LEAVES OUT. A zap that moved no pETH-family token of the
 // address (WETH into USDp, GOLDp or POLAR) is in the answer's `protocol_rows`,
-// in no ledger figure. The zap router's box adds what the address paid and
-// received on them; the curve's box adds their curve trades. Each figure's
-// receipt says which rows it sums.
+// in no ledger figure. The leg between the address and the zap router adds
+// what the address paid and received on them; the curve's leg adds their
+// curve trades.
 //
 // THE CURVE'S FIGURES are the zap router's curve trades matched to this
 // address's zaps by log order (rails-server `zapRouteEvents`), each way, and
 // their fee: from the answer's move groups where it sends them (every ledger
 // row), else from the rows read, plus the protocol rows'. The PSM and POLAR
-// boxes read the rows' `zap_psm` and `zap_conversions`, over the rows read and
-// the protocol rows; past the first read the box says it counts the newest.
+// legs read the rows' `zap_psm` and `zap_conversions`, over the rows read and
+// the protocol rows; past the first read their links say "newest".
 //
-// THE LINKS. Each box's "tx" link opens the pETH account's timeline filtered to
-// its transactions: a place's by its edges (`?map=`), a hub box's by its
-// edges and its transactions' hashes (`?txs=`), which the account page lists
-// with the protocol rows (lib/polaris/peth-ledger.ts `pethListedRows`).
+// THE LINKS. Each leg's and box's "tx" link opens the pETH account's
+// timeline filtered to its transactions: by its edges (`?map=`) and, for the
+// transactions the edges do not hold (the protocol rows, a PSM's, POLAR's, a
+// pool's), by a box key (`?box=`) that the account page resolves from its
+// answer with `pethBoxTxs`, so no hash rides the URL.
 
 import type { PethLedgerRow, PethLedgerLine, PolarisPethResponse } from "../sources/api/polaris-peth";
 import type { MapAmount, MapFill, MapLine, MapReceipt } from "../shared/protocol-map/types";
@@ -54,25 +56,51 @@ export const HUB = {
   polar: "polaris:polar",
 } as const;
 
-/** The query param that filters the account's timeline to transactions by
- *  hash: `?txs=<hash>,<hash>`. */
-export const TXS_PARAM = "txs";
+/** The query param that filters the account's timeline to a map box's
+ *  transactions: `?box=<key>` (`pethBoxTxs`). */
+export const BOX_PARAM = "box";
 
-/** The hashes a `?txs=` value names, lower-cased, once each. */
-export function txsFromParam(raw: string | null | undefined): string[] {
-  if (!raw) return [];
-  const out: string[] = [];
-  for (const h of raw.split(",")) {
-    const x = h.trim().toLowerCase();
-    if (/^0x[0-9a-f]{64}$/.test(x) && !out.includes(x)) out.push(x);
+/** A box key: "zap", "curve", "psm-usdp", "psm-goldp", "polar", or
+ *  "pool:<venue column>". */
+const BOX_KEY = /^(zap|curve|psm-usdp|psm-goldp|polar|pool:venue_[a-z0-9_]+)$/;
+
+/** The box key a `?box=` value names, or null. */
+export const boxFromParam = (raw: string | null | undefined): string | null =>
+  raw != null && BOX_KEY.test(raw) ? raw : null;
+
+const isTx = (h: string) => /^0x[0-9a-f]{64}$/.test(h);
+
+/** The transactions a box key names, from an answer's rows read and its
+ *  protocol rows, lower-cased, once each, in the answer's order. The map page
+ *  and the account page both read them here, so a link and its filter agree.
+ *  "zap": the protocol rows (every one a zap; the zap's ledger rows ride its
+ *  edges). "curve": the protocol rows with a zap router curve trade. "psm-<m>":
+ *  the rows with a zap router PSM leg in market m. "polar": the rows with a
+ *  zap router conversion. "pool:<venue>": the ledger rows at that pool. */
+export function pethBoxTxs(d: Pick<PolarisPethResponse, "rows" | "protocol_rows">, key: string): string[] {
+  const rows = d.rows ?? [];
+  const protocol = (d.protocol_rows ?? []).filter((r) => isTx(r.tx_hash.toLowerCase()));
+  const hit = (rs: PethLedgerRow[], f: (r: PethLedgerRow) => boolean) =>
+    rs.filter(f).map((r) => r.tx_hash.toLowerCase());
+  const curve = (r: PethLedgerRow) => big(r.zap_curve_reserve_in_raw) + big(r.zap_curve_bc_token_in_raw) > ZERO;
+  let out: string[] = [];
+  if (key === "zap") out = hit(protocol, () => true);
+  else if (key === "curve") out = hit(protocol, curve);
+  else if (key === "psm-usdp" || key === "psm-goldp") {
+    const m = key.slice(4);
+    out = hit([...rows, ...protocol], (r) => (r.zap_psm ?? []).some((p) => p.market === m));
+  } else if (key === "polar") out = hit([...rows, ...protocol], (r) => (r.zap_conversions ?? []).length > 0);
+  else if (key.startsWith("pool:")) {
+    const v = key.slice(5);
+    out = hit(rows, (r) => pethMapPlaces(r).some((p) => p.kind === "venue" && p.place?.market === v));
   }
-  return out;
+  return [...new Set(out)];
 }
 
 export interface PethHubContext {
   map: PethMapContext;
-  /** The account timeline filtered to edges and to transactions. */
-  filterHref: (edges: string[], txs: string[]) => string;
+  /** The account timeline filtered to edges and to a box key's transactions. */
+  filterHref: (edges: string[], box: string | null) => string;
   /** The account timeline, unfiltered. */
   allHref: string;
   /** The head reads' receipts: the curve's spot and floor, a token held. */
@@ -93,7 +121,7 @@ const link = (
   title: string,
   count: number,
   edges: string[],
-  txs: string[],
+  box: string | null,
   ctx: PethHubContext,
   newest: boolean,
 ): HubLink | null => {
@@ -103,9 +131,9 @@ const link = (
   return {
     text: words,
     label: `${words}: show ${count === 1 ? "the transaction" : `the ${plural(count, "transaction")}`} with the ${title} in the timeline`,
-    href: ctx.filterHref(edges, txs),
+    href: ctx.filterHref(edges, box),
     edges,
-    txs,
+    box,
   };
 };
 
@@ -153,7 +181,8 @@ function protocolZapLegs(rows: PethLedgerRow[], ctx: PethMapContext) {
 }
 
 /** A place's amounts one way with the protocol rows' added: an asset on
- *  both takes one receipt naming both, its rows the sum. */
+ *  both takes one receipt naming both, its rows the rows carrying the asset
+ *  on each side. */
 function mergeFlow(base: MapAmount[], extra: Sums, words: string, block: string | null, baseRows: number): MapAmount[] {
   const out = base.map((a) => ({ ...a }));
   for (const e of extra.list()) {
@@ -177,7 +206,8 @@ function mergeFlow(base: MapAmount[], extra: Sums, words: string, block: string 
     }
     const a = out[i];
     const total = big(a.raw) + e.raw;
-    const all = baseRows + rows;
+    // The ledger rows carrying this asset, as its receipt counts them.
+    const all = (a.receipt?.rows ?? baseRows) + rows;
     out[i] = amount(e.t, total, {
       summary: `Zap router, ${words} — the ${e.t.symbol} on this address’s pETH ledger zaps and on ${leftOut}, summed over ${plural(all, "transaction")}.`,
       kind: "chain-derived",
@@ -246,8 +276,6 @@ function curveSums(d: PolarisPethResponse, protocol: PethLedgerRow[]) {
   const served = fromMoves || [...(d.rows ?? []), ...protocol].some((r) => r.zap_curve_reserve_in_raw !== undefined);
   return { get: (k: CurveFigure) => s.get(k) ?? { raw: ZERO, rows: 0 }, served };
 }
-
-const isTx = (h: string) => /^0x[0-9a-f]{64}$/.test(h);
 
 /** A side of a leg from Sums, each amount with its receipt. */
 function sideOf(
@@ -349,7 +377,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
     in: { words: "to this address", amounts: p.toHolder },
     out: { words: "from this address", amounts: p.fromHolder },
     txs,
-    link: link(node(p.id).title, p.rows, p.edges, [], ctx, newest),
+    link: link(node(p.id).title, p.rows, p.edges, null, ctx, newest),
   });
   const placeNode = (p: MapPlace, slot: HubNode["slot"], figure: HubNode["figure"]): HubNode => {
     const n = node(p.id);
@@ -361,7 +389,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
       figure,
       detail: fill.nodes[p.id]?.lines ?? [],
       nowLabel: n.nowLabel,
-      link: link(n.title, p.rows, p.edges, [], ctx, newest),
+      link: link(n.title, p.rows, p.edges, null, ctx, newest),
     };
   };
   const others = places.find((p) => p.id === PM.outside);
@@ -417,15 +445,15 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           lp?.peth_share_raw != null
             ? amount(m.peth, big(lp.peth_share_raw), m.receipts.lp(v, lp.block ?? headBlock))
             : undefined;
-        const uniq = [...new Set(hashes)];
-        const lk = link(label, uniq.length, [], uniq, ctx, false);
+        const uniq = pethBoxTxs(d, `pool:${v}`);
+        const lk = link(label, uniq.length, [], `pool:${v}`, ctx, false);
         nodes.push({
           id,
           title: label,
           tip: POOL_TIP[v] ?? "A liquidity pool this address added to.",
           slot: "left",
           column: 0,
-          figure: share ? { amount: share, words: "pETH share" } : { text: txText(lk) },
+          figure: share ? { amount: share, words: "share" } : { text: txText(lk) },
           detail: share ? [{ label: "now", amounts: [share] }] : [],
           nowLabel: "its share of the pool’s pETH",
           link: lk,
@@ -462,7 +490,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
       }
     } else {
       const share = nowFigure(fill.nodes[PM.pools]?.lines ?? []);
-      const nd = placeNode(pools, "left", share ? { amount: share, words: "pETH share" } : {});
+      const nd = placeNode(pools, "left", share ? { amount: share, words: "share" } : {});
       nd.column = 0;
       if (!share) nd.figure = { text: txText(nd.link) };
       nodes.push(nd);
@@ -478,11 +506,18 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
   const polarisLegs: string[] = [];
   if (zapPlace || protocol.length > 0) {
     const baseRows = zapPlace?.rows ?? 0;
-    const lk = link("Zap router", baseRows + protocol.length, zapPlace?.edges ?? [], protocolHashes, ctx, newest);
+    const lk = link(
+      "Zap router",
+      baseRows + protocol.length,
+      zapPlace?.edges ?? [],
+      protocol.length > 0 ? "zap" : null,
+      ctx,
+      newest,
+    );
     nodes.push({
       id: PM.zap,
       title: "Zap router",
-      tip: "Turns ETH or WETH into Polaris tokens, and back, in one transaction.",
+      tip: "One-click trades between ETH and Polaris tokens.",
       slot: "router",
       figure: { text: txText(lk) },
       detail: [],
@@ -524,9 +559,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
   };
   const has = (k: CurveFigure) => cs.get(k).raw > ZERO;
   const curvePlace = places.find((p) => p.id === PM.curve);
-  const curveHashes = protocol
-    .filter((r) => big(r.zap_curve_reserve_in_raw) + big(r.zap_curve_bc_token_in_raw) > ZERO)
-    .map((r) => r.tx_hash.toLowerCase());
+  const curveHashes = pethBoxTxs(d, "curve");
   const curveRowHashes = rows
     .filter((r) => big(r.zap_curve_reserve_in_raw) + big(r.zap_curve_bc_token_in_raw) > ZERO)
     .map((r) => r.tx_hash.toLowerCase());
@@ -534,7 +567,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
     "Bonding curve",
     (curvePlace?.rows ?? 0) + curveHashes.length,
     curvePlace?.edges ?? [],
-    curveHashes,
+    curveHashes.length > 0 ? "curve" : null,
     ctx,
     newest,
   );
@@ -568,7 +601,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
     nodes.push({
       id: PM.curve,
       title: "Bonding curve",
-      tip: "Mints and burns pETH against its WETH reserve.",
+      tip: "Mints and burns pETH against ETH.",
       slot: "hub",
       figure: spot ? { amount: spot, words: "price now" } : { text: txText(curveLink) },
       detail: [
@@ -589,13 +622,13 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           words: joinWords(
             [
               [has("reserveIn"), "WETH into its reserve"],
-              [has("bcTokenIn"), "pETH sold back"],
+              [has("bcTokenIn"), "pETH sold to the curve"],
             ],
             "into the curve",
           ),
           amounts: [
             ...(has("reserveIn") ? [curveAmount("reserveIn", "from the zap router, into its reserve")] : []),
-            ...(has("bcTokenIn") ? [curveAmount("bcTokenIn", "from the zap router, sold back")] : []),
+            ...(has("bcTokenIn") ? [curveAmount("bcTokenIn", "from the zap router, sold")] : []),
           ],
         },
         in: {
@@ -627,7 +660,7 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
     nodes.push({
       id: PM.fee,
       title: "Fee router",
-      tip: "Takes the curve’s fees in pETH and splits them by weight between the CDP managers and the svpETH vault.",
+      tip: "Burns bonding-curve fees and rebuys reward pETH for CDP minters and svpETH holders.",
       slot: "beside",
       figure: { text: txText(feeLink) },
       detail: fill.nodes[PM.fee]?.lines ?? [],
@@ -679,15 +712,11 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
           s.redeemedColl.add(m.peth, big(p.coll_raw), r.tx_hash);
         }
       }
-    const hashes = [
-      ...new Set(
-        [s.mintedColl, s.redeemedColl].flatMap((x) => x.list().flatMap((e) => [...e.rows].map((h) => h.toLowerCase()))),
-      ),
-    ];
+    const hashes = pethBoxTxs(d, id === HUB.psmUsdp ? "psm-usdp" : "psm-goldp");
     if (hashes.length === 0) continue;
     const sym = stable.symbol;
     const box = `${sym} PSM`;
-    const lk = link(box, hashes.length, [], hashes, ctx, false);
+    const lk = link(box, hashes.length, [], id === HUB.psmUsdp ? "psm-usdp" : "psm-goldp", ctx, partial);
     const legsWhat = "on the zap router’s PSM legs in this address’s zaps (matched by log order)";
     nodes.push({
       id,
@@ -764,13 +793,13 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
   // POLAR: the zap router's conversions of pETH into POLAR.
   const burnt = new Sums();
   for (const r of all) for (const c of r.zap_conversions ?? []) burnt.add(m.peth, big(c.burnt_raw), r.tx_hash);
-  const polarHashes = [...new Set(burnt.list().flatMap((e) => [...e.rows].map((h) => h.toLowerCase())))];
+  const polarHashes = pethBoxTxs(d, "polar");
   if (polarHashes.length > 0) {
-    const lk = link("POLAR", polarHashes.length, [], polarHashes, ctx, false);
+    const lk = link("POLAR", polarHashes.length, [], "polar", ctx, partial);
     nodes.push({
       id: HUB.polar,
       title: "POLAR",
-      tip: "Polaris’s share token. A conversion sends pETH to the fee router, which burns it and buys pETH back for its rewards; POLAR is minted to the caller.",
+      tip: "Polaris’s share token. A conversion sends pETH to the fee router, which burns it; POLAR is minted to the caller.",
       slot: "route",
       figure: { text: txText(lk) },
       detail: newestNote,

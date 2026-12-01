@@ -15,7 +15,7 @@ import {
   VPETH,
 } from "@/lib/polaris/asset-catalog";
 import { polarisPethAccountHref, polarisPethEventHref } from "@/lib/polaris/routes";
-import { TXS_PARAM, type PethHubContext } from "@/lib/polaris/peth-hub";
+import { BOX_PARAM, type PethHubContext } from "@/lib/polaris/peth-hub";
 import type { PethMapContext } from "@/lib/polaris/peth-map-fill";
 import type { PethMapExplainContext } from "@/lib/polaris/peth-map-explanation";
 import {
@@ -92,16 +92,16 @@ export function pethMapExplainContext(address: string): PethMapExplainContext {
 }
 
 /** The map page's context (ui-jobs 931): the account timeline filtered to a
- *  box's edges (`?map=`) and its transactions (`?txs=`), and the head reads'
+ *  box's edges (`?map=`) and its box key (`?box=`), and the head reads'
  *  receipts. */
 export function pethHubContext(address: string): PethHubContext {
   const base = polarisPethAccountHref(address);
   return {
     map: pethMapContext(address),
-    filterHref: (edges, txs) => {
+    filterHref: (edges, box) => {
       const q = [
         ...(edges.length > 0 ? [`${MAP_EDGE_PARAM}=${edges.map(encodeURIComponent).join(",")}`] : []),
-        ...(txs.length > 0 ? [`${TXS_PARAM}=${txs.join(",")}`] : []),
+        ...(box ? [`${BOX_PARAM}=${encodeURIComponent(box)}`] : []),
       ];
       return `${base}${q.length > 0 ? `?${q.join("&")}` : ""}#peth-timeline`;
     },

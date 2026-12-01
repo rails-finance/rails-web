@@ -2,7 +2,7 @@
 // route-diagram model (lib/polaris/peth-hub.ts), its drawing
 // (lib/shared/protocol-map/two-hub.ts, components/shared/protocol-map/
 // two-hub-map.tsx), the page's head and links, and the pETH account's
-// `?txs=` filter and protocol rows. Fixture: 0xc513…acc2's shape-2 answer with
+// `?box=` filter, protocol rows and place counts. Fixture: 0xc513…acc2's shape-2 answer with
 // the fields rails-server f7280c4e builds over its wallet fixture
 // (polaris-map-hub.fixture.mjs). The drawing runs in a browser
 // (dom-harness.mjs): skipped without a launchable Chromium, a failure with
@@ -31,8 +31,10 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const { hubDraw, hubLegsSharing, hubLabelParts } = await import("../../lib/shared/protocol-map/two-hub.ts");
 const { mapLineCrosses } = await import("../../lib/shared/protocol-map/star.ts");
-const { txsFromParam, HUB } = await import("../../lib/polaris/peth-hub.ts");
-const { pethListedRows, pethRowId } = await import("../../lib/polaris/peth-ledger.ts");
+const { boxFromParam, pethBoxTxs, HUB } = await import("../../lib/polaris/peth-hub.ts");
+const { pethListedRows, pethRowId, pethPlaceKey, pethPlaceLoaded, pethPlaceView } = await import(
+  "../../lib/polaris/peth-ledger.ts"
+);
 const { PM } = await import("../../lib/polaris/peth-map-layout.ts");
 
 const C513 = "0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2";
@@ -50,7 +52,7 @@ const R = JSON.parse(
     { cwd: REPO, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 },
   ),
 );
-const { model, answer } = R;
+const { model, answer, partialModel } = R;
 // renderToString's text markers between adjacent texts, dropped.
 const html = R.html.replace(/<!-- -->/g, "");
 const units = (a) => Number(BigInt(a.raw)) / 1e18;
@@ -88,7 +90,25 @@ test("c513's boxes by side: other addresses above, the two pools left, Polaris r
     model.nodes.map((n) => fig(n.id)),
     ["11 tx", "1 tx", "4.74 pETH", "39.47 pETH", "7 tx", "3.20 ETH", "6 tx", "3 tx", "1 tx", "1 tx", "20.00 svpETH"],
   );
+  assert.deepEqual([nodeOf(TRI).figure.words, nodeOf(PAIR).figure.words], ["share", "share"], "“4.74 pETH share”");
   for (const n of model.nodes.filter((x) => x.id !== "holder")) assert.ok(n.tip.length > 10, `${n.id}: a tip`);
+  // The tips in the live map's words.
+  assert.equal(nodeOf(PM.zap).tip, "One-click trades between ETH and Polaris tokens.");
+  assert.equal(nodeOf(PM.curve).tip, "Mints and burns pETH against ETH.");
+  assert.equal(
+    nodeOf(PM.fee).tip,
+    "Burns bonding-curve fees and rebuys reward pETH for CDP minters and svpETH holders.",
+  );
+  assert.equal(
+    nodeOf(HUB.polar).tip,
+    "Polaris’s share token. A conversion sends pETH to the fee router, which burns it; POLAR is minted to the caller.",
+  );
+  // An opened vault shows the svpETH rewards line with its receipt; an opened
+  // fee router, that its rewards back to this address are not read.
+  const rewards = nodeOf(PM.svpeth).detail.find((l) => l.sentence);
+  assert.match(rewards.text, /pETH rewards not forwarded/);
+  assert.ok(rewards.receipt ?? rewards.amounts[0].receipt, "the rewards figure's receipt");
+  assert.ok(nodeOf(PM.fee).detail.some((l) => /Rewards back to this address: not read yet/.test(l.text ?? "")));
   assert.deepEqual(nodeOf("holder").all, {
     text: "All 11 transactions",
     href: `/sepolia/polaris/peth/${C513}#peth-timeline`,
@@ -156,6 +176,11 @@ test("every amount on a leg and every figure carries a receipt", () => {
   for (const l of model.legs)
     for (const s of [l.in, l.out]) for (const a of s.amounts) assert.ok(a.receipt, `${l.id}: ${s.words} ${a.asset}`);
   for (const n of model.nodes) if (n.figure.amount) assert.ok(n.figure.amount.receipt, n.id);
+  assert.equal(
+    amt(leg(PM.zap).out, "WETH").receipt.rows,
+    6,
+    "the three ledger zaps paying WETH and the three left out",
+  );
   assert.match(
     amt(leg(PM.zap).out, "WETH").receipt.summary,
     /pETH ledger zaps and on this address’s zaps into or out of USDp, GOLDp or POLAR/,
@@ -164,7 +189,7 @@ test("every amount on a leg and every figure carries a receipt", () => {
   assert.match(amt(leg(TRI).out, "fpETH").receipt.summary, /^Curve pool, from this address — /);
 });
 
-test("every leg's link resolves: its edges are the fill's, its hashes are rows the account timeline lists", () => {
+test("every leg's link resolves: its edges are the fill's, its box key names rows the account timeline lists", () => {
   const listed = new Set(pethListedRows([answer.rows], answer.protocol_rows).map(pethRowId));
   assert.equal(listed.size, 11);
   for (const l of model.legs) {
@@ -173,18 +198,59 @@ test("every leg's link resolves: its edges are the fill's, its hashes are rows t
     assert.equal(url.pathname, `/sepolia/polaris/peth/${C513}`, l.id);
     assert.equal(url.hash, "#peth-timeline", l.id);
     assert.deepEqual((url.searchParams.get("map") ?? "").split(",").filter(Boolean), l.link.edges, l.id);
-    assert.deepEqual(txsFromParam(url.searchParams.get("txs")), l.link.txs, l.id);
-    for (const h of [...l.link.txs, ...l.txs]) assert.ok(listed.has(h), `${l.id}: ${h}`);
-    assert.ok(l.link.edges.length + l.link.txs.length > 0, l.id);
+    assert.equal(url.searchParams.get("txs"), null, "no hash in the URL");
+    assert.equal(boxFromParam(url.searchParams.get("box")), l.link.box, l.id);
+    const boxed = l.link.box ? pethBoxTxs(answer, l.link.box) : [];
+    if (l.link.box) assert.ok(boxed.length > 0, `${l.id}: its box names rows`);
+    for (const h of [...boxed, ...l.txs]) assert.ok(listed.has(h), `${l.id}: ${h}`);
+    for (const h of boxed) assert.ok(l.txs.includes(h), `${l.id}: ${h} is the leg's`);
+    assert.ok(l.link.edges.length > 0 || l.link.box, l.id);
+    assert.ok(url.href.length < 400, `${l.id}: a short link`);
     assert.doesNotMatch(l.link.text, /→/, "no arrow after a count");
     assert.ok(l.link.label.startsWith(l.link.text), l.link.label);
   }
   assert.deepEqual(
-    leg(HUB.psmUsdp)
-      .link.txs.map((h) => h.slice(0, 10))
+    pethBoxTxs(answer, leg(HUB.psmUsdp).link.box)
+      .map((h) => h.slice(0, 10))
       .sort(),
     ["0x17aebbe6", "0x27f53feb", "0x81b8a65f"],
   );
+  assert.deepEqual(
+    [PM.zap, PM.curve, HUB.psmUsdp, HUB.psmGoldp, HUB.polar, TRI, PAIR].map((id) => leg(id).link.box),
+    ["zap", "curve", "psm-usdp", "psm-goldp", "polar", "pool:venue_curve_tripool", "pool:venue_univ2_polar_peth"],
+  );
+});
+
+test("past the first read the PSM and POLAR links say newest; the others keep the whole ledger's count", () => {
+  const p = (id) => partialModel.legs.find((l) => l.id === id).link.text;
+  assert.deepEqual([p(HUB.psmUsdp), p(HUB.psmGoldp), p(HUB.polar)], ["3 newest tx", "1 newest tx", "1 newest tx"]);
+  assert.equal(p(PM.zap), "7 tx", "the zap's count is the moves' (every ledger row) and the protocol rows'");
+});
+
+test("box: a ?box= value names a key, or nothing", () => {
+  for (const k of ["zap", "curve", "psm-usdp", "psm-goldp", "polar", "pool:venue_curve_tripool"])
+    assert.equal(boxFromParam(k), k);
+  for (const k of [null, "", "psm-eurp", "pool:", "0x12", "zap,curve"]) assert.equal(boxFromParam(k), null, String(k));
+  assert.deepEqual(pethBoxTxs(answer, "nope"), []);
+});
+
+test("the pETH page's place counts: ledger rows against the route's counts, protocol rows added to the stated count", () => {
+  const listed = pethListedRows([answer.rows], answer.protocol_rows);
+  const zap = answer.place_counts.find((c) => c.place.kind === "zap");
+  const key = pethPlaceKey(zap.place);
+  assert.equal(zap.rows, 4, "the route counts the ledger's zap rows");
+  assert.deepEqual(pethPlaceLoaded(listed, key), { ledger: 4, protocol: 3 });
+  const view = pethPlaceView(answer.place_counts, key, 4, 3);
+  assert.deepEqual([view.rows, view.needsOlder], [7, false]);
+  // With a ledger row not read yet, the older events are read, though the
+  // listed rows at the place (3 + 3) pass the route's 4.
+  const short = listed.filter((r) => r.tx_hash !== answer.rows.find((x) => x.kind === "zap_in").tx_hash);
+  const at = pethPlaceLoaded(short, key);
+  assert.deepEqual(at, { ledger: 3, protocol: 3 });
+  assert.equal(pethPlaceView(answer.place_counts, key, at.ledger, at.protocol).needsOlder, true);
+  // A place no protocol row reaches counts as before.
+  const pool = answer.place_counts.find((c) => c.place.kind === "venue");
+  assert.deepEqual(pethPlaceLoaded(listed, pethPlaceKey(pool.place)), { ledger: 1, protocol: 0 });
 });
 
 test("a label's leg lights every leg that shares a transaction with it", () => {
@@ -200,12 +266,6 @@ test("a label's leg lights every leg that shares a transaction with it", () => {
     hubLabelParts(leg(HUB.polar).in, (a) => a.asset),
     null,
   );
-});
-
-test("txs: a ?txs= value's hashes, lower-cased, once each, others dropped", () => {
-  const a = "0x" + "a".repeat(64);
-  assert.deepEqual(txsFromParam(`${a.toUpperCase().replace("0X", "0x")},${a},0x12,nope`), [a]);
-  assert.deepEqual(txsFromParam(null), []);
 });
 
 test("the account timeline lists the protocol rows in chain order, and without them lists as before", () => {
@@ -397,7 +457,29 @@ test("hubDraw: no line crosses a box, a second protocol column runs by the lane,
   for (const [id, r] of Object.entries(high)) assert.ok(!mapLineCrosses(direct, r), `direct crosses ${id}`);
 });
 
-test("in a browser at 1100 and 1400px: no line crosses a box, before and after a box opens; a label opens its leg's card", async (t) => {
+test("hubDraw: a two-way leg that ends up or down splits its labels sideways, one that ends across above and below", () => {
+  const boxes = {
+    holder: { x: 400, y: 200, w: 100, h: 60 },
+    top: { x: 400, y: 60, w: 118, h: 40 },
+    r: { x: 650, y: 210, w: 112, h: 40 },
+  };
+  const m = {
+    nodes: [N("holder", "holder"), N("top", "top"), N("r", "router")],
+    legs: [L("top", "top", "holder", "top"), L("r", "mid", "holder", "r")],
+  };
+  const { labels } = hubDraw(m, boxes);
+  const at = (leg, dir) => labels.find((l) => l.leg === leg && l.dir === dir);
+  assert.equal(at("top", "in").y, at("top", "out").y);
+  assert.equal(at("top", "in").x - at("top", "out").x, 112);
+  assert.equal(at("r", "in").x, at("r", "out").x);
+  assert.equal(at("r", "in").y - at("r", "out").y, 28);
+});
+
+/** The section's width inside the app's shell at a viewport: the rail
+ *  (md:pl-14), the main column (max-w-7xl, md:px-6) and the section's px-5. */
+const sectionAt = (vw) => Math.min(vw - 56, 1280) - 48 - 40;
+
+test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits its frame, no line crosses a box, layers and keys behave", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -411,7 +493,16 @@ test("in a browser at 1100 and 1400px: no line crosses a box, before and after a
           const r = el.getBoundingClientRect();
           return { x: r.left - frame.left, y: r.top - frame.top, w: r.width, h: r.height };
         };
+        const grid = drawing.querySelector("[data-hub-grid]");
         return {
+          fit: {
+            scroll: grid.scrollWidth,
+            client: grid.clientWidth,
+            frameRight: frame.right,
+            gridRight: Math.max(
+              ...[...grid.querySelectorAll("[data-hub-node]")].map((b) => b.getBoundingClientRect().right),
+            ),
+          },
           boxes: [...drawing.querySelectorAll("[data-hub-node]")].map((el) => ({
             id: el.getAttribute("data-hub-node"),
             r: rect(el),
@@ -424,28 +515,43 @@ test("in a browser at 1100 and 1400px: no line crosses a box, before and after a
               .split(" ")
               .map((p) => p.split(",").map(Number)),
           })),
-          labels: [...drawing.querySelectorAll("[data-hub-label]")].map((b) => [
-            b.getAttribute("data-hub-label"),
-            b.getAttribute("data-hub-dir"),
-            b.textContent,
-          ]),
+          labels: [...drawing.querySelectorAll("[data-hub-label]")].map((b) => ({
+            leg: b.getAttribute("data-hub-label"),
+            dir: b.getAttribute("data-hub-dir"),
+            text: b.textContent,
+            r: rect(b),
+          })),
         };
       });
-    const noCross = (got, where) => {
+    const check = (got, where) => {
       assert.equal(got.boxes.length, 11, `${where}: eleven boxes`);
       assert.equal(got.lines.length, model.legs.length, `${where}: a line per leg`);
+      assert.ok(
+        got.fit.scroll <= got.fit.client,
+        `${where}: the grid's ${got.fit.scroll}px fit its ${got.fit.client}px`,
+      );
+      assert.ok(got.fit.gridRight <= got.fit.frameRight, `${where}: every box inside the frame`);
       for (const ln of got.lines)
         for (const b of got.boxes) assert.ok(!mapLineCrosses(ln, b.r), `${where}: ${ln.id} crosses ${b.id}`);
     };
-    for (const width of [1100, 1400]) {
+    const open = async (page, id) => {
+      // By keyboard: the harness has no stylesheet, so every tooltip stands
+      // shown and may cover a box's name.
+      await page.focus(`[data-hub-node="${id}"] [data-hub-toggle]`);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(`[data-hub-node="${id}"] [data-hub-more]`);
+      await page.waitForTimeout(80);
+    };
+    for (const vw of [1200, 1400]) {
+      const width = sectionAt(vw);
       const { ctx, page } = await openPage(browser, { html: page0, js });
-      await page.setViewportSize({ width: width + 40, height: 1600 });
+      await page.setViewportSize({ width: vw, height: 1600 });
       await page.evaluate((w) => window.probe.render(w), width);
       await page.waitForSelector("[data-hub-edge] polyline", { state: "attached" });
-      await page.waitForTimeout(50);
+      await page.waitForTimeout(80);
       let got = await read(page);
-      noCross(got, `${width}px`);
-      const label = (id, dir) => got.labels.find((l) => l[0] === id && l[1] === dir)?.[2];
+      check(got, `${vw}px`);
+      const label = (leg, dir) => got.labels.find((l) => l.leg === leg && l.dir === dir)?.text;
       assert.deepEqual(
         [
           label(PM.curve, "out"),
@@ -457,27 +563,62 @@ test("in a browser at 1100 and 1400px: no line crosses a box, before and after a
         ["▸ 87.21 WETH", "◂ 52.30 pETH", "▾ 20.75 pETH", "◂ 3.79 pETH +2", "◂ 31.79 pETH +5"],
       );
       assert.equal(label(HUB.polar, "in"), undefined, "nothing stored that way");
-      // Opening a box redraws the lines.
-      await page.click(`[data-hub-node="${PM.curve}"] [data-hub-toggle]`);
-      await page.waitForSelector(`[data-hub-node="${PM.curve}"] [data-hub-more]`);
-      await page.waitForTimeout(50);
+      // The curve open, then the address too: still inside the frame, still no crossing.
+      await open(page, PM.curve);
       got = await read(page);
-      noCross(got, `${width}px, the curve open`);
-      assert.ok(
-        await page.$(`[data-hub-node="${PM.curve}"] [data-hub-curve-sketch]`),
-        "the sketch in the opened curve",
-      );
-      // A label opens its leg's card: every amount, each with a receipt, and the link.
-      await page.click(`[data-hub-label="${HUB.psmUsdp}"][data-hub-dir="out"]`);
-      const cardText = await page.$eval(`[data-hub-card="${HUB.psmUsdp}"]`, (el) => ({
+      check(got, `${vw}px, the curve open`);
+      assert.ok(await page.$(`[data-hub-node="${PM.curve}"] [data-hub-curve-sketch]`));
+      await open(page, "holder");
+      check(await read(page), `${vw}px, the curve and the address open`);
+      // An opened router sits above every label that reaches it.
+      await open(page, PM.zap);
+      got = await read(page);
+      const ro = got.boxes.find((b) => b.id === PM.zap).r;
+      for (const l of got.labels) {
+        const x0 = Math.max(l.r.x, ro.x),
+          x1 = Math.min(l.r.x + l.r.w, ro.x + ro.w);
+        const y0 = Math.max(l.r.y, ro.y),
+          y1 = Math.min(l.r.y + l.r.h, ro.y + ro.h);
+        if (x1 <= x0 || y1 <= y0) continue;
+        const inRouter = await page.evaluate(
+          ([x, y, id]) => {
+            const f = document.querySelector("[data-hub-drawing] > div").getBoundingClientRect();
+            return document.elementFromPoint(f.left + x, f.top + y)?.closest(`[data-hub-node="${id}"]`) != null;
+          },
+          [(x0 + x1) / 2, (y0 + y1) / 2, PM.zap],
+        );
+        assert.ok(inRouter, `${vw}px: ${l.leg} ${l.dir} label paints over the opened router`);
+      }
+      // A label opens its leg's card: focus moves in, every amount with a receipt, the link.
+      const sel = `[data-hub-label="${HUB.psmUsdp}"][data-hub-dir="out"]`;
+      await page.focus(sel);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(`[data-hub-card="${HUB.psmUsdp}"]`);
+      const card = await page.$eval(`[data-hub-card="${HUB.psmUsdp}"]`, (el) => ({
         text: el.textContent,
         receipts: el.querySelectorAll(".prov-locate-box").length,
         link: el.querySelector("[data-hub-leg-link]")?.textContent,
+        focused: el.contains(document.activeElement),
+        id: el.id,
       }));
-      assert.match(cardText.text, /pETH in, USDp redeemed/);
-      assert.match(cardText.text, /USDp minted, pETH out/);
-      assert.equal(cardText.receipts, 4);
-      assert.equal(cardText.link, "3 tx");
+      assert.match(card.text, /pETH in, USDp redeemed/);
+      assert.match(card.text, /USDp minted, pETH out/);
+      assert.equal(card.receipts, 4);
+      assert.equal(card.link, "3 tx");
+      assert.ok(card.focused, "focus moves into the card");
+      const expanded = await page.$$eval("[data-hub-label]", (bs) =>
+        bs
+          .filter((b) => b.getAttribute("aria-expanded") === "true")
+          .map((b) => `${b.dataset.hubLabel}:${b.dataset.hubDir}`),
+      );
+      assert.deepEqual(expanded, [`${HUB.psmUsdp}:out`], "only the opened label is expanded");
+      assert.equal(await page.$eval(sel, (b) => b.getAttribute("aria-controls")), card.id);
+      // Escape closes it and hands focus back to its label.
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(
+        (s) => !document.querySelector("[data-hub-card]") && document.activeElement?.matches(s),
+        sel,
+      );
       // Hovering a label lights its line and those sharing a transaction.
       await page.hover(`[data-hub-label="${PM.fee}"]`);
       const lit = await page.$$eval("[data-hub-edge][data-hub-hot]", (gs) =>
@@ -485,6 +626,13 @@ test("in a browser at 1100 and 1400px: no line crosses a box, before and after a
       );
       assert.ok(lit.includes(PM.fee) && lit.includes(PM.curve) && lit.includes(PM.zap), lit.join(","));
       assert.ok(!lit.includes(TRI));
+      // Escape dismisses a hovered box's tooltip until the pointer leaves.
+      const tip = `[data-hub-node="${PM.outside}"] [data-hub-tip]`;
+      await page.hover(`[data-hub-node="${PM.outside}"] [data-hub-toggle]`);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(`${tip}[data-hub-tip-off]`, { state: "attached" });
+      await page.mouse.move(2, 2);
+      await page.waitForSelector(`${tip}:not([data-hub-tip-off])`, { state: "attached" });
       await ctx.close();
     }
   } finally {

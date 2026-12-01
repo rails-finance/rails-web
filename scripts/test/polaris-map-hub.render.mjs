@@ -17,6 +17,14 @@ const answer = composeHubAnswer(
   "map-c513",
   C513_TOKENS,
 );
+// The same answer read as a first page of a longer ledger: the PSM and POLAR
+// links then count the newest rows.
+const partial = { ...answer, total_rows: answer.total_rows + 5 };
 process.stdout.write(
-  JSON.stringify({ html: renderToString(h(MapPageTree, { answer })), model: hubModelOf(answer), answer }),
+  JSON.stringify({
+    html: renderToString(h(MapPageTree, { answer })),
+    model: hubModelOf(answer),
+    partialModel: hubModelOf(partial),
+    answer,
+  }),
 );
