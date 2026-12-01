@@ -41,7 +41,7 @@ import { pethLedgerGap, pethLineToken } from "./peth-ledger";
 import {
   RAIL_MARKET_ROUTES,
   RAIL_MARKETS,
-  RAIL_ROUTE_COLOUR,
+  railRouteColour,
   type RailColour,
   type RailMarketKey,
   type RailRouteKind,
@@ -988,7 +988,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       kind,
       market,
       name: ROUTE_NAME[kind],
-      colour: RAIL_ROUTE_COLOUR[kind],
+      colour: railRouteColour(kind, market),
       state,
       txs,
       zap,

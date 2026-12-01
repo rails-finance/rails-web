@@ -3,7 +3,8 @@
 // page counts and lists the wallet's Polaris positions from the same read
 // (`uncounted`): the pETH account first (every address but a protocol
 // contract has one), then its CDPs by market and number, its Earn Pool
-// deposits and its Floor Loans. The protocol menu leads with the Polaris map
+// deposits and its Floor Loans, each named as its page's card names it
+// ("GOLDp · Position #93277", "USDp · Deposit #7", "Floor Loan #28"). The protocol menu leads with the Polaris map
 // of the whole wallet.
 
 import { Map as MapIcon } from "lucide-react";
@@ -12,6 +13,7 @@ import type { WalletCounts, WalletCountsPosition } from "@/lib/wallet/summary-co
 import { isPolarisProtocolAddress, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { POLARIS_BASE_PATH, polarisMapHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { positionName } from "@/lib/shared/position-name";
+import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { POLARIS_MAP_MENU } from "@/components/protocol/polaris/polaris-map-menu-item";
 
 /** The positions menu's foot on a Polaris page. */
@@ -29,7 +31,7 @@ export function polarisTrailRow(href: string): { rank: number; market: string; i
       rank: 2,
       market: sp[1],
       id: sp[2],
-      label: positionName({ market: stable(sp[1]), noun: "Earn Pool deposit", id: sp[2] }).text,
+      label: positionName({ market: stable(sp[1]), noun: "Deposit", id: sp[2] }).text,
     };
   const loan = /^\/reserve-loans\/(\d+)$/.exec(path);
   if (loan) return { rank: 3, market: "", id: loan[1], label: positionName({ noun: "Floor Loan", id: loan[1] }).text };
@@ -39,7 +41,7 @@ export function polarisTrailRow(href: string): { rank: number; market: string; i
       rank: 1,
       market: cdp[1],
       id: cdp[2],
-      label: positionName({ market: stable(cdp[1]), noun: "CDP", id: cdp[2] }).text,
+      label: positionName({ market: stable(cdp[1]), noun: POSITION_NOUN.polaris, id: cdp[2] }).text,
     };
   return null;
 }

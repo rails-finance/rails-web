@@ -214,23 +214,28 @@ test("layout: every route a keyboard can reach: lock and svpETH via the Zap rout
     );
 });
 
-test("layout: a market card's chips fit inside it, on its rows, at a two-digit count through the Zap router", () => {
+test("layout: a market card's used pills fit along its top border, its other chips on one row inside (ui-jobs 944)", () => {
   for (const c of L.railView(null).cards) {
-    for (const texts of [
-      ["Peg swap · 12 tx · 3 via Zap router", "Borrow · 12 tx", "Save & earn · 12 tx"],
-      ["Peg swap · 3 tx · via Zap router", "Borrow", "Save & earn"],
-    ]) {
-      const places = L.railChipPlaces(texts, c.w);
-      for (const p of places) {
-        assert.ok(p.x + p.w <= c.w - L.RAIL_CHIP_INSET, `${c.market}: a chip ends at ${p.x + p.w} of ${c.w}`);
-        assert.ok(p.row < L.RAIL_CHIP_ROWS, `${c.market}: ${texts.join(" | ")} on ${p.row + 1} rows`);
-        assert.ok(L.RAIL_CHIP_TOP + p.row * L.RAIL_CHIP_STEP + 20 <= c.h - 6, "the row sits inside the card");
-      }
+    // c513's: the used Peg swap on the border.
+    assert.deepEqual(L.railBorderPlaces(["Peg swap · 3 tx · via Zap router"], c.w), [18]);
+    // Every route used, at a two-digit count through the Zap router: those
+    // the border has room for, in order; the rest inside, on the card's rows.
+    const pills = ["Peg swap · 12 tx · 3 via Zap router", "Borrow · 12 tx", "Save & earn · 12 tx"];
+    const at = L.railBorderPlaces(pills, c.w);
+    assert.ok(at[0] != null, "the first rests on the border");
+    pills.forEach((t, i) => {
+      if (at[i] != null) assert.ok(at[i] + L.railPillWidth(t) <= c.w - 16, `${c.market}: ${t} before the corner`);
+    });
+    const rest = pills.filter((_, i) => at[i] == null);
+    for (const p of L.railChipPlaces(rest, c.w - 34))
+      assert.ok(L.RAIL_CHIP_TOP + p.row * L.RAIL_CHIP_STEP + 20 <= c.h - 6, `${c.market}: ${rest} inside the card`);
+    // None used: the names inside, clear of the map button (34 wide).
+    const places = L.railChipPlaces(["Peg swap", "Borrow", "Save & earn"], c.w - 34);
+    for (const p of places) {
+      assert.equal(p.row, 0, `${c.market}: one row`);
+      assert.ok(p.x + p.w <= c.w - 34 - L.RAIL_CHIP_INSET);
     }
-    // c513's chips fit one row.
-    assert.ok(
-      L.railChipPlaces(["Peg swap · 3 tx · via Zap router", "Borrow", "Save & earn"], c.w).every((p) => p.row === 0),
-    );
+    assert.ok(L.RAIL_CHIP_TOP + 20 <= c.h - 6, "the row sits inside the card");
   }
 });
 

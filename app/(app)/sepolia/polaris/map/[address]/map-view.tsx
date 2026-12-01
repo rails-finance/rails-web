@@ -81,7 +81,7 @@ export default function MapView({
             <div className="mt-2">
               <Suspense fallback={null}>
                 {/* A new transaction is a new map: its pop-up closes. */}
-                <PolarisRailMap key={state.model.tx?.hash ?? "all"} model={state.model} />
+                <PolarisRailMap key={state.model.tx?.hash ?? "all"} model={state.model} address={address} />
               </Suspense>
             </div>
           </section>

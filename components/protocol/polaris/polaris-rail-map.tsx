@@ -18,8 +18,15 @@
 // coloured, the flows it touched muted green, a route or flow Rails can't
 // see not counted as above, and everything else faded, a thin wash of its
 // colour. A route pop-up's transactions each link to their map.
+//
+// Colours (ui-jobs 944): each fixed line and each market a London
+// Underground line's (RAIL_LINE_COLOURS, RailMarket.colour), a market's three
+// routes in its one colour, told apart by station. A market card's used
+// routes sit as pills on its top border; the rest stay inside as chips.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Map as MapIcon } from "lucide-react";
+import { Facehash } from "@/components/shared/facehash";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -30,13 +37,15 @@ import { formatDate, formatDateShortYear } from "@/lib/date";
 import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
 import {
-  RAIL_KEY_SWATCHES,
+  RAIL_LINE_COLOURS,
   RAIL_MARKET_ROUTES,
   RAIL_MARKETS,
   RAIL_CHIP_STEP,
   RAIL_CHIP_TOP,
   RAIL_VIEW_SIZE,
+  railBorderPlaces,
   railChipPlaces,
+  railKeySwatches,
   railMarketFromParam,
   railPathD,
   railPillWidth,
@@ -60,19 +69,8 @@ import {
   type RailTx,
 } from "@/lib/polaris/rail-map";
 
-/** Each colour, light then dark: the artboard's colours in dark mode, a
- *  deeper shade of each on the light canvas. */
+/** The flows' and idle colours, light then dark. */
 const VARS = [
-  "[--rail-bootstrap:#8a6646] dark:[--rail-bootstrap:#B08968]",
-  "[--rail-mint:#b7860b] dark:[--rail-mint:#F4C152]",
-  "[--rail-floor:#4d7c0f] dark:[--rail-floor:#A3E635]",
-  "[--rail-split:#0284c7] dark:[--rail-split:#4FC3F7]",
-  "[--rail-markets:#c2410c] dark:[--rail-markets:#F08A4B]",
-  "[--rail-borrow:#7c3aed] dark:[--rail-borrow:#A78BFA]",
-  "[--rail-save:#0d9488] dark:[--rail-save:#2DD4BF]",
-  "[--rail-convert:#db2777] dark:[--rail-convert:#F472B6]",
-  "[--rail-outside:#64748b] dark:[--rail-outside:#8FA3BF]",
-  "[--rail-loop:#4f63d9] dark:[--rail-loop:#7C93F5]",
   "[--rail-lane:#4d6b57] dark:[--rail-lane:#6f8f7a]",
   "[--rail-lane-text:#3f5a48] dark:[--rail-lane-text:#8FA597]",
   "[--rail-lane-bg:#e3ece6] dark:[--rail-lane-bg:#1E2823]",
@@ -80,7 +78,24 @@ const VARS = [
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
 ].join(" ");
 
-const colourVar = (c: RailColour) => `var(--rail-${c})`;
+/** The lines' colours as custom properties on the map, light and under
+ *  `.dark`: `--rail-<line>` and `--rail-market-<key>`, each with its `-ink`,
+ *  the text shade. From the tables, so a new market brings its colour. */
+const RAIL_COLOUR_CSS = (() => {
+  const all = [
+    ...Object.entries(RAIL_LINE_COLOURS),
+    ...RAIL_MARKETS.map((m) => [`market-${m.key}`, m.colour] as const),
+  ];
+  const decl = (dark: boolean) =>
+    all
+      .map(([n, c]) => `--rail-${n}:${dark ? c.dark : c.light};--rail-${n}-ink:${dark ? c.dark : (c.ink ?? c.light)};`)
+      .join("");
+  return `[data-rail-map]{${decl(false)}}.dark [data-rail-map],[data-rail-map].dark{${decl(true)}}`;
+})();
+
+const colourVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")})`;
+/** A line's colour as text: a deeper shade where the line is pale. */
+const inkVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-ink)`;
 const FG = "var(--foreground)";
 const MUTED = "var(--color-rb-500)";
 const SURFACE = "var(--surface-raised)";
@@ -169,7 +184,7 @@ function laneStroke(touched: boolean | null, faded: boolean) {
   return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
 }
 
-export function PolarisRailMap({ model }: { model: RailModel }) {
+export function PolarisRailMap({ model, address }: { model: RailModel; address?: string }) {
   // Null outside the app router (a server render in a test): the overview.
   const params = useSearchParams();
   const pathname = usePathname() ?? "";
@@ -247,7 +262,9 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   // Each stretch's state reads its route's decision (railRouteDecision).
   const stateOf = (trackRoute: string): RailRouteState => railTrackState(model, trackRoute, RAIL_MARKET_ROUTES);
   const colourOf = (trackRoute: string): RailColour =>
-    trackRoute.startsWith("markets:") ? "markets" : (routeOf(trackRoute.split(":zap")[0])?.colour ?? "outside");
+    trackRoute.startsWith("markets:")
+      ? `market:${trackRoute.slice(8)}`
+      : (routeOf(trackRoute.split(":zap")[0])?.colour ?? "outside");
   const laneOf = (id: string): RailLaneModel | undefined => model.lanes[market ? `${id}:${market}` : id];
   const stationUsed = (id: string) =>
     Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && routeOf(r)?.state === "used");
@@ -413,7 +430,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           textAnchor="middle"
           fontSize={11.5}
           fontWeight={600}
-          fill={counted ? colourVar(r.colour) : MUTED}
+          fill={counted ? inkVar(r.colour) : MUTED}
         >
           {text}
         </text>
@@ -513,10 +530,21 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   };
   const cardEl = (c: (typeof view.cards)[number]) => {
     const m = RAIL_MARKETS.find((x) => x.key === c.market)!;
+    const line: RailColour = `market:${m.key}`;
     const routes = RAIL_MARKET_ROUTES.map((k) => routeOf(`${k}:${c.market}`)).filter((r): r is RailRoute => !!r);
     const any = railBestState(routes.map((r) => r.state));
-    const texts = routes.map((r) => (r.pill ? `${r.name} · ${r.pill}` : r.name));
-    const places = railChipPlaces(texts, c.w);
+    // A used route's pill rests on the card's top border, as a station's
+    // name on the frame (Miles, 1 Dec 2026); the rest stay inside as chips,
+    // and a used one the border has no room for joins them.
+    const pillText = (r: RailRoute) => `${r.name} · ${r.pill}`;
+    const used = routes.filter((r) => r.state === "used");
+    const borderAt = railBorderPlaces(used.map(pillText), c.w);
+    const onBorder = used.flatMap((r, i) => (borderAt[i] != null ? [{ r, x: c.x + borderAt[i]! }] : []));
+    const inside = routes.filter((r) => !onBorder.some((b) => b.r === r));
+    const texts = inside.map((r) => (r.state === "used" ? pillText(r) : r.name));
+    // Clear of the map button at the card's bottom right.
+    const places = railChipPlaces(texts, c.w - 34);
+    const routeLabel = (r: RailRoute) => `open ${lowerFirst(r.name)}, ${m.stable} market: ${r.status}`;
     return (
       <g key={`card-${c.market}`} data-rail-market-card={c.market} data-anatomy="O13.3">
         <rect
@@ -526,32 +554,50 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           height={c.h}
           rx={12}
           fill={SURFACE}
-          stroke={any === "used" || any === "faded" ? colourVar("markets") : "var(--rail-idle)"}
+          stroke={any === "used" || any === "faded" ? colourVar(line) : "var(--rail-idle)"}
           strokeOpacity={any === "faded" ? FADED : undefined}
           strokeWidth={2}
         />
-        <text x={c.x + 16} y={c.y + 23} fontSize={14} fontWeight={700} fill={FG}>
+        <text x={c.x + 16} y={c.y + 31} fontSize={14} fontWeight={700} fill={FG}>
           {m.stable} market
         </text>
-        <a
-          href={`${pathname}?market=${m.key}`}
-          onClick={(e) => {
-            e.preventDefault();
-            go(m.key);
-          }}
-          aria-label={`open the ${m.stable} market’s map`}
-          data-rail-open-market={m.key}
-        >
-          <text
-            x={c.x + 16 + m.stable.length * 9 + 62}
-            y={c.y + 23}
-            fontSize={12}
-            className="fill-blue-600 dark:fill-[var(--text-link)]"
-          >
-            open map ▸
-          </text>
-        </a>
-        {routes.map((r, i) => {
+        {onBorder.map(({ r, x }) => {
+          const text = pillText(r);
+          const w = railPillWidth(text);
+          return (
+            <g
+              key={r.id}
+              {...trigger({ kind: "route", id: r.id })}
+              aria-label={routeLabel(r)}
+              aria-haspopup="dialog"
+              data-rail-chip={r.id}
+              data-rail-state={r.state}
+              data-rail-chip-border=""
+            >
+              <rect
+                x={x}
+                y={c.y - 11}
+                width={w}
+                height={22}
+                rx={11}
+                fill={SURFACE}
+                stroke={colourVar(r.colour)}
+                strokeWidth={2}
+              />
+              <text
+                x={x + w / 2}
+                y={c.y + 4}
+                textAnchor="middle"
+                fontSize={11.5}
+                fontWeight={600}
+                fill={inkVar(r.colour)}
+              >
+                {text}
+              </text>
+            </g>
+          );
+        })}
+        {inside.map((r, i) => {
           const text = texts[i];
           const { w, row } = places[i];
           const x = c.x + places[i].x;
@@ -563,7 +609,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
             <g
               key={r.id}
               {...trigger({ kind: "route", id: r.id })}
-              aria-label={`open ${lowerFirst(r.name)}, ${m.stable} market: ${r.status}`}
+              aria-label={routeLabel(r)}
               aria-haspopup="dialog"
               data-rail-chip={r.id}
               data-rail-state={r.state}
@@ -587,7 +633,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
                 textAnchor="middle"
                 fontSize={11}
                 fontWeight={used ? 600 : 400}
-                fill={used ? colourVar(r.colour) : MUTED}
+                fill={used ? inkVar(r.colour) : MUTED}
                 fillOpacity={faded ? 0.6 : undefined}
               >
                 {text}
@@ -595,6 +641,33 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
             </g>
           );
         })}
+        <a
+          href={`${pathname}?market=${m.key}`}
+          onClick={(e) => {
+            e.preventDefault();
+            go(m.key);
+          }}
+          aria-label={`open the ${m.stable} market map`}
+          data-rail-open-market={m.key}
+        >
+          <rect
+            x={c.x + c.w - 34}
+            y={c.y + c.h - 32}
+            width={26}
+            height={26}
+            rx={7}
+            fill="transparent"
+            className="hover:fill-[var(--surface-hover)]"
+          />
+          <MapIcon
+            x={c.x + c.w - 30}
+            y={c.y + c.h - 28}
+            width={18}
+            height={18}
+            className="text-blue-600 dark:text-[var(--text-link)]"
+            aria-hidden="true"
+          />
+        </a>
       </g>
     );
   };
@@ -603,6 +676,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
 
   return (
     <div className={`${VARS} space-y-3`} data-rail-map="" data-rail-view={market ?? "overview"} data-anatomy="O13">
+      <style>{RAIL_COLOUR_CSS}</style>
       {marketMeta && (
         <div className="space-y-1">
           <a
@@ -731,9 +805,26 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
               aria-haspopup="dialog"
               data-rail-holder=""
             >
-              {view.loop.dot && (
-                <circle cx={view.loop.dot.at[0]} cy={view.loop.dot.at[1]} r={view.loop.dot.r} fill="var(--rail-loop)" />
-              )}
+              {/* The wallet's face, as the heading draws it (ui-jobs 944). */}
+              {view.loop.dot &&
+                (address ? (
+                  <foreignObject
+                    x={view.loop.dot.at[0] - view.loop.dot.r}
+                    y={view.loop.dot.at[1] - view.loop.dot.r}
+                    width={view.loop.dot.r * 2}
+                    height={view.loop.dot.r * 2}
+                    data-rail-holder-face=""
+                  >
+                    <Facehash address={address} size={view.loop.dot.r * 2} />
+                  </foreignObject>
+                ) : (
+                  <circle
+                    cx={view.loop.dot.at[0]}
+                    cy={view.loop.dot.at[1]}
+                    r={view.loop.dot.r}
+                    fill="var(--rail-loop)"
+                  />
+                ))}
               <text
                 x={view.loop.label.at[0]}
                 y={view.loop.label.at[1]}
@@ -757,7 +848,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
                   y={t.name.at[1]}
                   fontSize={13}
                   fontWeight={600}
-                  fill={stateOf(t.route) === "used" ? colourVar(colourOf(t.route)) : MUTED}
+                  fill={stateOf(t.route) === "used" ? inkVar(colourOf(t.route)) : MUTED}
                 >
                   {t.name.text}
                 </text>
@@ -1046,7 +1137,7 @@ function Sample({ children }: { children: ReactNode }) {
 }
 
 function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
-  const sw = RAIL_KEY_SWATCHES[market ? "market" : "overview"];
+  const sw = railKeySwatches(market);
   const item = "flex items-center gap-2";
   return (
     <ul
@@ -1149,9 +1240,9 @@ function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
       {!market && (
         <li className={item}>
           <Sample>
-            <rect x={1} y={0} width={24} height={12} rx={3} fill="none" stroke={colourVar("markets")} strokeWidth={2} />
+            <MapIcon x={5} y={-2} width={16} height={16} className="text-blue-600 dark:text-[var(--text-link)]" />
           </Sample>
-          Market: opens its map
+          Opens the market&rsquo;s map
         </li>
       )}
     </ul>

@@ -123,9 +123,9 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       `Polaris map${tick === "map" ? " ✓" : ` -> /sepolia/polaris/map/${W}`}`,
       "---",
       `pETH account${tick === "peth" ? " ✓" : ` -> /sepolia/polaris/peth/${W}`}`,
-      `Open: GOLDp · CDP #93277${tick === "cdp" ? " ✓" : " -> /sepolia/polaris/goldp/93277"}`,
-      "Closed: USDp · CDP #12 -> /sepolia/polaris/usdp/12",
-      "Open: USDp · Earn Pool deposit #7 -> /sepolia/polaris/stability-pool/usdp/7",
+      `Open: GOLDp · Position #93277${tick === "cdp" ? " ✓" : " -> /sepolia/polaris/goldp/93277"}`,
+      "Closed: USDp · Position #12 -> /sepolia/polaris/usdp/12",
+      "Open: USDp · Deposit #7 -> /sepolia/polaris/stability-pool/usdp/7",
       "Open: Floor Loan #28 -> /sepolia/polaris/reserve-loans/28",
     ];
     const cdp = await trailText(page, "polaris-cdp");
