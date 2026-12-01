@@ -206,8 +206,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
           strokeWidth={on ? 2.5 : 2}
           strokeDasharray={on ? undefined : "0.1 5"}
           strokeLinecap="round"
-          markerEnd={l.arrow !== "none" ? marker : undefined}
-          markerStart={l.arrow === "both" ? marker : undefined}
+          markerEnd={l.way === "one" ? marker : undefined}
         />
         <g
           {...press((el) => show({ kind: "lane", id: l.id }, el))}

@@ -137,11 +137,14 @@ export interface RailTrack {
   caption?: { text: string; at: Pt };
 }
 
-/** One protocol flow. `arrow`: a head at the end, at both ends, or none. */
+/** One protocol flow. `way`: "one", value moves one way only, a head at
+ *  its end; "two", an exchange (the Fee Router's burn and rebuy on the
+ *  curve, the PSM's pETH shared by every CDP), value moves both ways and
+ *  the line carries no head, as the address's own routes do. */
 export interface RailLane {
   id: string;
   points: Pt[];
-  arrow: "end" | "both" | "none";
+  way: "one" | "two";
   label: string;
   labelAt: Pt;
   anchor?: "start" | "middle" | "end";
@@ -347,20 +350,23 @@ function overviewView(): RailView {
           [930, 85],
           [930, 161],
         ],
-        arrow: "end",
+        way: "one",
         label: "trade & loan fees",
         labelAt: [700, 79],
       },
       {
         id: "burn-rebuy",
+        // Out of the Fee Router's top and up into the curve station's
+        // bottom, under the fees lane.
         points: [
           [888, 161],
-          [888, 98],
-          [571, 98],
+          [888, 110],
+          [560, 110],
+          [560, 94],
         ],
-        arrow: "both",
+        way: "two",
         label: "burn & rebuy",
-        labelAt: [700, 113],
+        labelAt: [700, 104],
       },
       {
         id: "rewards-svpeth",
@@ -368,7 +374,7 @@ function overviewView(): RailView {
           [862, 175],
           [731, 175],
         ],
-        arrow: "end",
+        way: "one",
         label: "rewards",
         labelAt: [796, 168],
         anchor: "middle",
@@ -379,7 +385,7 @@ function overviewView(): RailView {
           [910, 189],
           [910, 270],
         ],
-        arrow: "end",
+        way: "one",
         label: "rewards to CDPs",
         labelAt: [902, 246],
         anchor: "end",
@@ -391,7 +397,7 @@ function overviewView(): RailView {
           [950, polarY],
           [651, polarY],
         ],
-        arrow: "end",
+        way: "one",
         label: "25% of interest",
         labelAt: [820, polarY - 8],
         anchor: "middle",
@@ -405,7 +411,7 @@ function overviewView(): RailView {
           [982, 175],
           [960, 175],
         ],
-        arrow: "end",
+        way: "one",
         label: "triggers burn & rebuy",
         labelAt: [720, polarY + 24],
         anchor: "middle",
@@ -534,7 +540,7 @@ function marketView(m: RailMarket): RailView {
           [600, 110],
           [600, 226],
         ],
-        arrow: "none",
+        way: "two",
         label: "shared by all CDPs",
         labelAt: [420, 102],
       },
@@ -545,7 +551,7 @@ function marketView(m: RailMarket): RailView {
           [740, 240],
           [702, 240],
         ],
-        arrow: "end",
+        way: "one",
         label: "reward pETH",
         labelAt: [748, 150],
       },
@@ -556,7 +562,7 @@ function marketView(m: RailMarket): RailView {
           [690, 309],
           [738, 309],
         ],
-        arrow: "end",
+        way: "one",
         label: "base interest",
         labelAt: [698, 288],
       },
@@ -567,7 +573,7 @@ function marketView(m: RailMarket): RailView {
           [820, 370],
           [702, 370],
         ],
-        arrow: "end",
+        way: "one",
         label: "75%",
         labelAt: [760, 362],
         anchor: "middle",
@@ -578,7 +584,7 @@ function marketView(m: RailMarket): RailView {
           [851, 309],
           [898, 309],
         ],
-        arrow: "end",
+        way: "one",
         label: "25%",
         labelAt: [874, 300],
         anchor: "middle",
@@ -589,7 +595,7 @@ function marketView(m: RailMarket): RailView {
           [552, 254],
           [552, 354],
         ],
-        arrow: "end",
+        way: "one",
         label: "liquidations",
         labelAt: [544, 314],
         anchor: "end",

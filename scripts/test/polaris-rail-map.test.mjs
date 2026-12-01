@@ -153,11 +153,36 @@ test("layout: the vePOLAR edge tag sits wholly inside the market map's frame", (
 
 test("layout: the PSM ↔ CDPs lane has no head; the Splitter lane rules name a route", () => {
   const v = L.railView("goldp");
-  assert.equal(v.lanes.find((l) => l.id === "psm-cdps").arrow, "none");
+  assert.equal(v.lanes.find((l) => l.id === "psm-cdps").way, "two");
   assert.ok(!v.lanes.some((l) => /safety rate/.test(l.label)), "the safety rate is a note, not a lane");
   const cdps = v.stations.find((s) => s.id === "cdps");
   assert.deepEqual(cdps.note, ["safety rate", "credited back"]);
   assert.equal(cdps.label, "GOLDp CDPs");
+});
+
+test("layout: burn & rebuy is a two-way exchange that ends on the Bonding curve station", () => {
+  const v = L.railView(null);
+  const lane = v.lanes.find((l) => l.id === "burn-rebuy");
+  assert.equal(lane.way, "two", "no head at either end");
+  const curve = v.stations.find((s) => s.id === "curve");
+  const end = lane.points[lane.points.length - 1];
+  const gap = Math.hypot(end[0] - curve.at[0], end[1] - curve.at[1]);
+  assert.ok(gap <= 9 + 1.5, `ends on the station's ring (${gap.toFixed(1)} from its centre)`);
+  const feeRouter = v.stations.find((s) => s.id === "fee-router");
+  const start = lane.points[0];
+  assert.ok(Math.abs(start[0] - feeRouter.at[0]) <= feeRouter.w / 2 && Math.abs(start[1] - feeRouter.at[1]) <= 15);
+  assert.equal(v.lanes.find((l) => l.id === "fees").way, "one", "trade & loan fees keeps its head");
+  const ways = new Set(v.lanes.map((l) => l.way));
+  assert.deepEqual([...ways].sort(), ["one", "two"]);
+});
+
+test("burn & rebuy: still touched by a conversion, and its pop-up says what the router does", () => {
+  assert.ok(R.railLaneTouched("burn-rebuy", new Set(["convert"]), null));
+  assert.ok(!R.railLaneTouched("burn-rebuy", new Set(["mint-burn"]), null));
+  assert.equal(m513.lanes["burn-rebuy"].touched, true);
+  assert.match(m513.lanes["burn-rebuy"].note, /at the floor price, where it is burned/);
+  assert.match(m513.lanes["burn-rebuy"].note, /WETH loan fees/);
+  assert.match(m513.lanes["burn-rebuy"].note, /rewards for the CDPs and the svpETH vault/);
 });
 
 test("layout: one card per market, so adding a market is a data change", () => {
