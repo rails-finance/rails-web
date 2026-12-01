@@ -790,7 +790,9 @@ function PopupBody({ popup, model, market }: { popup: Popup; model: RailModel; m
         ))}
       </>
     ) : (
-      <p className="text-xs leading-5 text-rb-500">The head reads did not answer for this address.</p>
+      <p className="text-xs leading-5 text-rb-500">
+        Rails could not read what this address holds or the curve’s price.
+      </p>
     );
   if (popup.kind === "route") {
     const r = model.routes[popup.id];

@@ -942,7 +942,7 @@ function laneModels(
   out["burn-rebuy"] = {
     id: "burn-rebuy",
     touched: touched("burn-rebuy", null),
-    note: "The Fee Router sells its fee pETH, and the pETH from conversions to POLAR, to the curve at the floor price, and the curve burns it. The router then buys pETH back with the WETH this frees and the WETH loan fees it holds, and keeps it as rewards for the CDPs and the svpETH vault.",
+    note: "The Fee Router sells its fee pETH, and the pETH from conversions to POLAR, to the curve at the floor price, and the curve burns it. The router then buys pETH back with that WETH and the WETH loan fees it holds, and keeps the pETH as rewards for the CDPs and the svpETH vault.",
     part: conv
       ? `This address’s conversions to POLAR set it off on ${tx(conv)}.`
       : "This address converted nothing to POLAR.",
