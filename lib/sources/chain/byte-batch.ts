@@ -8,8 +8,9 @@
 // POSTed together, and the answers are matched to their calls by id.
 //
 // A chunk answered HTTP 413 is halved and each half sent again, down to single
-// calls; a single call refused 413 throws. Any other failure of a chunk (an
-// HTTP error, a timeout, a network error) rejects that chunk's calls only.
+// calls; a single call refused 413 throws. Any other failure (an HTTP error, a
+// timeout on the headers or the body, a network error) rejects the calls in
+// the POST it hit and no others, at any depth of the halving.
 // Errors are viem's own classes with viem's fields (`status`, `code`), so the
 // retry and rate-limit layers above treat them as they treat `http`'s.
 //
@@ -21,6 +22,7 @@ import {
   RpcRequestError,
   TimeoutError,
   createTransport,
+  stringify,
   type EIP1193RequestFn,
   type Transport,
 } from "viem";
@@ -40,14 +42,15 @@ interface RpcAnswer {
 
 const bytesOf = (s: string): number => Buffer.byteLength(s, "utf8");
 
-/** Consecutive chunks of `items` whose JSON array body is at most `maxBytes`;
- *  an item over the budget on its own is a chunk of one. */
-export function splitByBytes<T>(items: T[], maxBytes: number): T[][] {
+/** Consecutive chunks of `items` whose JSON array body (each item's
+ *  `bodyOf`) is at most `maxBytes`; an item over the budget on its own is a
+ *  chunk of one. Throws if an item cannot be serialised. */
+export function splitByBytes<T>(items: T[], maxBytes: number, bodyOf: (item: T) => unknown = (i) => i): T[][] {
   const chunks: T[][] = [];
   let chunk: T[] = [];
   let size = 2; // the brackets
   for (const item of items) {
-    const n = bytesOf(JSON.stringify(item));
+    const n = bytesOf(stringify(bodyOf(item)));
     const added = chunk.length ? n + 1 : n; // a comma between items
     if (chunk.length && size + added > maxBytes) {
       chunks.push(chunk);
@@ -72,53 +75,69 @@ export interface ByteBatchOptions {
   timeout?: number;
 }
 
-/** POST `calls` as one JSON-RPC array, halving on a 413. Answers in any order. */
-async function postChunk(url: string, calls: RpcCall[], timeout: number): Promise<RpcAnswer[]> {
-  const body = JSON.stringify(calls);
+/** What one call got back: its JSON-RPC answer, or the error that stopped it. */
+type Outcome = { answer: RpcAnswer } | { error: unknown };
+
+/** POST `calls` as one JSON-RPC array, halving on a 413. Never rejects: one
+ *  outcome per call, in call order, so a failure anywhere in the halving tree
+ *  stays with the calls it reached. The timeout covers the body read too. */
+async function postChunk(url: string, calls: RpcCall[], timeout: number): Promise<Outcome[]> {
+  const fail = (error: unknown): Outcome[] => calls.map(() => ({ error }));
+  const signal = AbortSignal.timeout(timeout);
   let response: Response;
+  let text: string;
   try {
     response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body,
-      signal: AbortSignal.timeout(timeout),
+      body: stringify(calls),
+      signal,
     });
+    if (response.status === 413 && calls.length > 1) {
+      // Release the connection before the halves go out.
+      await response.body?.cancel().catch(() => {});
+      const half = Math.ceil(calls.length / 2);
+      const [a, b] = await Promise.all([
+        postChunk(url, calls.slice(0, half), timeout),
+        postChunk(url, calls.slice(half), timeout),
+      ]);
+      return [...a, ...b];
+    }
+    text = await response.text();
   } catch (error) {
-    if ((error as { name?: string })?.name === "TimeoutError") throw new TimeoutError({ body: calls, url });
-    throw new HttpRequestError({ body: calls, cause: error as Error, url });
+    if (signal.aborted) return fail(new TimeoutError({ body: calls, url }));
+    return fail(new HttpRequestError({ body: calls, cause: error as Error, url }));
   }
-  if (response.status === 413 && calls.length > 1) {
-    const half = Math.ceil(calls.length / 2);
-    const [a, b] = await Promise.all([
-      postChunk(url, calls.slice(0, half), timeout),
-      postChunk(url, calls.slice(half), timeout),
-    ]);
-    return [...a, ...b];
-  }
-  const text = await response.text();
   let data: unknown;
   try {
     data = JSON.parse(text || "{}");
   } catch (error) {
-    if (response.ok) throw new HttpRequestError({ body: calls, cause: error as Error, url });
+    if (response.ok) return fail(new HttpRequestError({ body: calls, cause: error as Error, url }));
     data = { error: text };
   }
   if (!response.ok) {
     const details = (data as { error?: unknown })?.error;
-    throw new HttpRequestError({
-      body: calls,
-      details: details ? JSON.stringify(details) : response.statusText,
-      headers: response.headers,
-      status: response.status,
-      url,
-    });
+    return fail(
+      new HttpRequestError({
+        body: calls,
+        details: details ? stringify(details) : response.statusText,
+        headers: response.headers,
+        status: response.status,
+        url,
+      }),
+    );
   }
   if (!Array.isArray(data)) {
     // One error body for the whole batch: every call in it carries that error.
     const error = (data as RpcAnswer)?.error ?? { code: -32603, message: "batch answered without an array" };
-    return calls.map((c) => ({ id: c.id, error }));
+    return calls.map((c) => ({ answer: { id: c.id, error } }));
   }
-  return data as RpcAnswer[];
+  const byId = new Map((data as RpcAnswer[]).map((a) => [a?.id, a]));
+  return calls.map((c): Outcome => {
+    const answer = byId.get(c.id);
+    if (answer) return { answer };
+    return { error: new HttpRequestError({ body: c, details: "no answer for this call's id", url }) };
+  });
 }
 
 /** A transport for `url` that batches as viem's `http` does, under a byte
@@ -132,24 +151,26 @@ export function byteBatchedHttp(url: string, options: ByteBatchOptions): Transpo
     let timer: ReturnType<typeof setTimeout> | null = null;
 
     const send = (batch: typeof queue) => {
-      for (const chunk of splitByBytes(batch, maxBodyBytes)) {
-        postChunk(
-          url,
-          chunk.map((p) => p.call),
-          timeout,
-        ).then(
-          (answers) => {
-            const byId = new Map(answers.map((a) => [a.id, a]));
-            for (const p of chunk) {
-              const answer = byId.get(p.call.id);
-              if (answer) p.resolve(answer);
-              else p.reject(new HttpRequestError({ body: p.call, details: "no answer for this call's id", url }));
-            }
-          },
-          (error) => {
-            for (const p of chunk) p.reject(error);
-          },
-        );
+      try {
+        for (const chunk of splitByBytes(batch, maxBodyBytes, (p) => p.call)) {
+          postChunk(
+            url,
+            chunk.map((p) => p.call),
+            timeout,
+          ).then(
+            (outcomes) =>
+              chunk.forEach((p, i) => {
+                const o = outcomes[i];
+                if ("answer" in o) p.resolve(o.answer);
+                else p.reject(o.error);
+              }),
+            (error) => chunk.forEach((p) => p.reject(error)),
+          );
+        }
+      } catch (error) {
+        // A call that cannot be serialised: the batch fails rather than hangs.
+        for (const p of batch)
+          p.reject(new HttpRequestError({ body: { calls: batch.length }, cause: error as Error, url }));
       }
     };
 

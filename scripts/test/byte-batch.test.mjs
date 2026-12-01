@@ -3,6 +3,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { TimeoutError } from "viem";
 import { base } from "viem/chains";
 import { byteBatchedHttp, splitByBytes } from "../../lib/sources/chain/byte-batch.ts";
 
@@ -29,8 +30,8 @@ function mock(t, refuse = () => null) {
   return posts;
 }
 
-const transport = (maxBodyBytes, batchSize = 60) =>
-  byteBatchedHttp(URL, { batchSize, wait: 1, maxBodyBytes })({ chain: base });
+const transport = (maxBodyBytes, batchSize = 60, timeout) =>
+  byteBatchedHttp(URL, { batchSize, wait: 1, maxBodyBytes, timeout })({ chain: base });
 const call = (tr, i) => tr.request({ method: "eth_getBalance", params: [ADDR(i), "latest"] });
 const range = (n) => Array.from({ length: n }, (_, i) => i + 1);
 
@@ -110,4 +111,85 @@ test("more calls than batchSize: a new batch starts", async (t) => {
     posts.map((p) => p.n),
     [5, 5, 2],
   );
+});
+
+test("a refusal deep in the halving fails only the call it reached", async (t) => {
+  // The reviewer's case: call 1 refused at any size, anything over 2 calls refused.
+  const posts = mock(t, (calls) => (calls.length > 2 || calls.some((c) => c.params[0] === ADDR(1)) ? 413 : null));
+  const tr = transport(1024 * 1024);
+  const got = await Promise.allSettled(range(8).map((i) => call(tr, i)));
+  assert.equal(got[0].status, "rejected");
+  assert.equal(got[0].reason.status, 413);
+  assert.deepEqual(
+    got.slice(1).map((r) => r.value),
+    range(8).slice(1).map(ADDR),
+  );
+  assert.equal(posts.length, 9);
+});
+
+/** A fetch that answers headers or a body only when its signal aborts.
+ *  AbortSignal.timeout's timer does not hold the event loop open, so an
+ *  interval does until the abort. */
+function hang(t, where) {
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const keep = setInterval(() => {}, 1_000);
+    const onAbort = (fn) =>
+      init.signal.addEventListener("abort", () => {
+        clearInterval(keep);
+        fn(init.signal.reason);
+      });
+    if (where === "headers") return new Promise((_, reject) => onAbort(reject));
+    const body = new ReadableStream({ start: (c) => onAbort((reason) => c.error(reason)) });
+    return new Response(body, { status: 200 });
+  });
+}
+
+test("headers that never come: viem's TimeoutError", async (t) => {
+  hang(t, "headers");
+  await assert.rejects(call(transport(1024 * 1024, 60, 50), 1), (e) => e instanceof TimeoutError);
+});
+
+test("a body that never ends: viem's TimeoutError", async (t) => {
+  hang(t, "body");
+  await assert.rejects(call(transport(1024 * 1024, 60, 50), 1), (e) => e instanceof TimeoutError);
+});
+
+test("an answer that is not an array: each call carries its error", async (t) => {
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () =>
+      new Response(JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "invalid batch" } }), {
+        status: 200,
+      }),
+  );
+  const tr = transport(1024 * 1024);
+  const got = await Promise.allSettled([call(tr, 1), call(tr, 2)]);
+  assert.ok(got.every((r) => r.status === "rejected" && r.reason.code === -32600));
+});
+
+test("an answer missing one call's id: that call fails, the others answer", async (t) => {
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const calls = JSON.parse(init.body);
+    const answers = calls
+      .filter((c) => c.params[0] !== ADDR(2))
+      .map((c) => ({ jsonrpc: "2.0", id: c.id, result: c.params[0] }));
+    return new Response(JSON.stringify(answers), { status: 200 });
+  });
+  const tr = transport(1024 * 1024);
+  const [one, two, three] = await Promise.allSettled([call(tr, 1), call(tr, 2), call(tr, 3)]);
+  assert.equal(one.value, ADDR(1));
+  assert.equal(two.status, "rejected");
+  assert.match(two.reason.details, /no answer for this call's id/);
+  assert.equal(three.value, ADDR(3));
+});
+
+test("a call that cannot be serialised fails its batch instead of hanging it", async (t) => {
+  const posts = mock(t);
+  const tr = transport(1024 * 1024);
+  const loop = {};
+  loop.self = loop;
+  const got = await Promise.allSettled([tr.request({ method: "eth_call", params: [loop, "latest"] }), call(tr, 2)]);
+  assert.ok(got.every((r) => r.status === "rejected"));
+  assert.equal(posts.length, 0);
 });
