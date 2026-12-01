@@ -25,6 +25,7 @@ import {
 } from "@/components/shared/position-card";
 import { Prov } from "@/components/shared/provenance";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
+import { PolarisMapMenuItem } from "./polaris-map-menu-item";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { HeadingTip } from "@/components/shared/tip-label";
@@ -47,6 +48,9 @@ const NOUN = "Deposit";
 
 export interface PolarisDepositCardProps {
   row: PolarisDepositRow;
+  /** The wallet in the page's header, for the ⋮'s "Polaris map" row
+   *  (ui-jobs 942). */
+  wallet?: string | null;
   surface?: "listing" | "detail";
   lifetime?: DepositLifetime | null;
   /** The chain read laid over the index, where the two agree. */
@@ -72,7 +76,15 @@ export function VaultHeldTag({ market }: { market: PolarisMarket }) {
   );
 }
 
-function DepositMenuRows({ row }: { row: PolarisDepositRow }) {
+export function DepositMenuRows({
+  row,
+  wallet,
+  close,
+}: {
+  row: PolarisDepositRow;
+  wallet?: string | null;
+  close: () => void;
+}) {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -94,6 +106,7 @@ function DepositMenuRows({ row }: { row: PolarisDepositRow }) {
         subtitle="Open it on Etherscan"
         onClick={() => window.open(polarisDepositNftUrl(row.market, row.token_id), "_blank", "noopener")}
       />
+      <PolarisMapMenuItem wallet={wallet} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this deposit"
@@ -106,6 +119,7 @@ function DepositMenuRows({ row }: { row: PolarisDepositRow }) {
 
 export function polarisDepositSlots({
   row,
+  wallet,
   surface = "detail",
   lifetime,
   now,
@@ -174,7 +188,11 @@ export function polarisDepositSlots({
 
   // The vault-held tag stays beside the market and ID.
   const identity = vault ?? undefined;
-  const menu = { leading: () => <DepositMenuRows row={row} />, noun: "deposit", exports: null };
+  const menu = {
+    leading: (close: () => void) => <DepositMenuRows row={row} wallet={wallet} close={close} />,
+    noun: "deposit",
+    exports: null,
+  };
   const explainer = { body: explanation ?? null };
 
   if (closed) {

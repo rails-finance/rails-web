@@ -10,9 +10,12 @@ import type { PethRefusal } from "@/lib/polaris/peth-page-data-shared";
 export function RailPageTree({
   address,
   answer,
+  tx,
 }: {
   address: string;
   answer: PolarisPethResponse | PethRefusal | null;
+  /** The page's `?tx=` (ui-jobs 940). */
+  tx?: string;
 }) {
-  return <MapView address={address} state={railMapState(address, answer)} />;
+  return <MapView address={address} state={railMapState(address, answer, tx)} />;
 }

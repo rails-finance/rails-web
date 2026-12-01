@@ -18,6 +18,7 @@ import {
 } from "@/components/shared/position-card";
 import { Prov } from "@/components/shared/provenance";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
+import { PolarisMapMenuItem } from "./polaris-map-menu-item";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName } from "@/lib/shared/position-name";
 import { positionLink } from "@/lib/shared/position-link";
@@ -41,7 +42,7 @@ export const PETH_UNREAD = {
   head: "The current figures did not load. Reload to try again.",
 } as const;
 
-function PethMenuRows({ address }: { address: string }) {
+export function PethMenuRows({ address, close }: { address: string; close: () => void }) {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -57,6 +58,7 @@ function PethMenuRows({ address }: { address: string }) {
         subtitle={copied === "id" ? "Copied" : "Copy the address"}
         onClick={() => copy("id", address)}
       />
+      <PolarisMapMenuItem wallet={address} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this page"
@@ -244,7 +246,11 @@ export function polarisPethSlots({
     name: positionName({ noun: "pETH account", id: address }),
     explainer: { body: explanation },
     learnMore: null,
-    menu: { leading: () => <PethMenuRows address={address} />, noun: "account", exports: null },
+    menu: {
+      leading: (close: () => void) => <PethMenuRows address={address} close={close} />,
+      noun: "account",
+      exports: null,
+    },
     panel: [left, right],
   };
 }

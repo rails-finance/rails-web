@@ -22,6 +22,7 @@ import { PanelFigure } from "@/components/shared/position-card-panel";
 import { TokenFigure } from "@/components/shared/token-figure";
 import { Prov } from "@/components/shared/provenance";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
+import { PolarisMapMenuItem } from "./polaris-map-menu-item";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { positionName, shortPositionId } from "@/lib/shared/position-name";
@@ -52,6 +53,9 @@ export interface PolarisLoanNow {
 
 export interface PolarisLoanCardProps {
   row: PolarisLoanRow;
+  /** The wallet in the page's header, for the ⋮'s "Polaris map" row
+   *  (ui-jobs 942). */
+  wallet?: string | null;
   surface?: "listing" | "detail";
   lifetime?: LoanLifetime | null;
   now?: PolarisLoanNow | null;
@@ -69,7 +73,15 @@ export interface PolarisLoanCardProps {
   };
 }
 
-function LoanMenuRows({ row }: { row: PolarisLoanRow }) {
+export function LoanMenuRows({
+  row,
+  wallet,
+  close,
+}: {
+  row: PolarisLoanRow;
+  wallet?: string | null;
+  close: () => void;
+}) {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -91,6 +103,7 @@ function LoanMenuRows({ row }: { row: PolarisLoanRow }) {
         subtitle="Open it on Etherscan"
         onClick={() => window.open(polarisLoanNftUrl(row.loan_id), "_blank", "noopener")}
       />
+      <PolarisMapMenuItem wallet={wallet} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this loan"
@@ -106,6 +119,7 @@ const F = FPETH;
 
 export function polarisLoanSlots({
   row,
+  wallet,
   surface = "detail",
   lifetime,
   now,
@@ -188,7 +202,11 @@ export function polarisLoanSlots({
     };
   }
 
-  const menu = { leading: () => <LoanMenuRows row={row} />, noun: "loan", exports: null };
+  const menu = {
+    leading: (close: () => void) => <LoanMenuRows row={row} wallet={wallet} close={close} />,
+    noun: "loan",
+    exports: null,
+  };
   const explainer = { body: explanation ?? null };
 
   if (closed) {

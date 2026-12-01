@@ -6,7 +6,8 @@
 // (lib/polaris/rail-map.ts). The head names the address by its face, the
 // heading and the full address, and links up to the wallet and across to
 // the pETH account. Each route's pop-up links to the account's timeline
-// filtered to the route's transactions.
+// filtered to the route's transactions, and each of them to its map
+// (`?tx=`, ui-jobs 940).
 
 import Link from "next/link";
 import { Suspense } from "react";
@@ -99,7 +100,8 @@ export default function MapView({ address, state }: { address: string; state: Ma
             )}
             <div className="mt-2">
               <Suspense fallback={null}>
-                <PolarisRailMap model={state.model} />
+                {/* A new transaction is a new map: its pop-up closes. */}
+                <PolarisRailMap key={state.model.tx?.hash ?? "all"} model={state.model} />
               </Suspense>
             </div>
           </section>
