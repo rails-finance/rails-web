@@ -9,7 +9,8 @@ import "server-only";
 //
 //   chainClient       — the state URL (ChainMeta.rpcEnv), with an optional
 //                       second URL behind it (fallbackRpcEnv).
-//   chainBatchClient  — the same URL with JSON-RPC batching, rate-limit backoff.
+//   chainBatchClient  — the same URL with JSON-RPC batching under a byte
+//                       budget per POST, rate-limit backoff.
 //   chainLogsClient   — the logs lane (logsRpcEnv) for wide-range getLogs;
 //                       on Ethereum the state URL while that var is unset.
 //   chainTransfersClient — Alchemy's `alchemy_*` methods (transfersRpcEnv),
@@ -44,6 +45,7 @@ import {
   type ChainId,
   type ChainMeta,
 } from "@/lib/shared/chains";
+import { byteBatchedHttp } from "./byte-batch";
 import { chainIdChecked } from "./chain-guard";
 import { isRangeRefusal, rangeRefusalsFailAtOnce } from "./range-refusal";
 
@@ -243,7 +245,15 @@ function retryingRateLimits(inner: Transport): Transport {
 
 const batchCache = new Map<ChainId, PublicClient>();
 
-/** Same endpoint as `chainClient`, with JSON-RPC request batching switched on.
+/** Most bytes in one batch POST (`byte-batch.ts`). Dwellir refuses a body over
+ *  5 MiB with HTTP 413 (5,241,856 bytes answered, 5,243,392 refused; Ethereum
+ *  mainnet, measured 1 Dec 2026), and a 4 MiB body took about 2 s to answer
+ *  from the Mac where 16 KiB took 50 ms. 1 MiB keeps each POST well inside the
+ *  cap and sends a large batch as several POSTs in parallel. */
+const BATCH_BODY_BUDGET = 1024 * 1024;
+
+/** Same endpoint as `chainClient`, with JSON-RPC request batching switched on,
+ *  each POST under BATCH_BODY_BUDGET and a 413 halved and sent again.
  *
  *  For the one shape that needs it: resolving a block TIMESTAMP for each event
  *  a history sweep returned. That is one `eth_getBlockByNumber` per distinct
@@ -263,7 +273,9 @@ export function chainBatchClient(chainId: ChainId = MAINNET_CHAIN_ID): PublicCli
     client = createPublicClient({
       chain: VIEM_CHAINS[meta.id],
       transport: chainIdChecked(
-        retryingRateLimits(rangeRefusalsFailAtOnce(http(url, { batch: { batchSize: 60, wait: 8 }, retryCount: 0 }))),
+        retryingRateLimits(
+          rangeRefusalsFailAtOnce(byteBatchedHttp(url, { batchSize: 60, wait: 8, maxBodyBytes: BATCH_BODY_BUDGET })),
+        ),
       ),
     });
     batchCache.set(meta.id, client);
