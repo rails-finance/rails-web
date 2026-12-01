@@ -106,10 +106,12 @@ function stubFetch(api) {
     }
     const body = JSON.parse(init.body);
     const one = (m) => {
-      seen.rpc.push([
-        m.method,
-        m.method === "eth_call" ? m.params[1] : m.method === "eth_getCode" ? m.params[1] : null,
-      ]);
+      // The client's one chain-id check (chain-guard.ts) is not a read.
+      if (m.method !== "eth_chainId")
+        seen.rpc.push([
+          m.method,
+          m.method === "eth_call" ? m.params[1] : m.method === "eth_getCode" ? m.params[1] : null,
+        ]);
       const result =
         m.method === "eth_blockNumber"
           ? "0x" + CHAIN_HEAD.toString(16)

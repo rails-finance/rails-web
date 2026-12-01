@@ -66,6 +66,7 @@ function mockChain(t, hash) {
     const u = String(url);
     seen.push([u, body.method]);
     const reply = (result) => new Response(JSON.stringify({ jsonrpc: "2.0", id: body.id, result }), { status: 200 });
+    if (body.method === "eth_chainId") return reply(/arbitrum/.test(u) ? "0xa4b1" : "0x1");
     if (body.method === "eth_getTransactionReceipt")
       return reply({
         blockHash: hashOf(9),

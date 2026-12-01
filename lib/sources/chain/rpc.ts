@@ -20,7 +20,9 @@ import "server-only";
 // derived from an Alchemy ALCHEMY_URL). A chain whose env var is unset throws on first
 // use, so a misconfigured deploy fails loudly rather than silently pricing from
 // the wrong network — which, unlike a missing price, would be invisible and
-// wrong.
+// wrong. A var set to another network's URL is caught the same way: every
+// endpoint answers `eth_chainId` before its first read is used, and one that
+// serves another chain answers nothing (`chain-guard.ts`).
 //
 // SERVER-ONLY. Every one of these env vars is server-side (no NEXT_PUBLIC_
 // prefix); this module is imported only from route handlers and server-side
@@ -42,6 +44,7 @@ import {
   type ChainId,
   type ChainMeta,
 } from "@/lib/shared/chains";
+import { chainIdChecked } from "./chain-guard";
 import { isRangeRefusal, rangeRefusalsFailAtOnce } from "./range-refusal";
 
 /** Arc, which viem does not define: the values from Arc's docs ("Connect to
@@ -133,8 +136,10 @@ function noStateUrl(meta: ChainMeta): Error {
  *  is unset the chain keeps its single transport. */
 export function stateTransport(meta: ChainMeta, url: string): Transport {
   const second = meta.fallbackRpcEnv ? process.env[meta.fallbackRpcEnv] : undefined;
-  if (!second) return rangeRefusalsFailAtOnce(http(url, { retryCount: 0 }));
-  return fallback([http(url, { retryCount: 0 }), http(second, { retryCount: 0 })], { rank: false });
+  if (!second) return chainIdChecked(rangeRefusalsFailAtOnce(http(url, { retryCount: 0 })));
+  return fallback([chainIdChecked(http(url, { retryCount: 0 })), chainIdChecked(http(second, { retryCount: 0 }))], {
+    rank: false,
+  });
 }
 
 const cache = new Map<ChainId, PublicClient>();
@@ -165,7 +170,7 @@ export function chainTransfersClient(chainId: ChainId = MAINNET_CHAIN_ID): Publi
   if (!url) return chainClient(chainId);
   let client = transfersCache.get(meta.id);
   if (!client) {
-    client = createPublicClient({ chain: VIEM_CHAINS[meta.id], transport: http(url) });
+    client = createPublicClient({ chain: VIEM_CHAINS[meta.id], transport: chainIdChecked(http(url)) });
     transfersCache.set(meta.id, client);
   }
   return client;
@@ -257,8 +262,8 @@ export function chainBatchClient(chainId: ChainId = MAINNET_CHAIN_ID): PublicCli
   if (!client) {
     client = createPublicClient({
       chain: VIEM_CHAINS[meta.id],
-      transport: retryingRateLimits(
-        rangeRefusalsFailAtOnce(http(url, { batch: { batchSize: 60, wait: 8 }, retryCount: 0 })),
+      transport: chainIdChecked(
+        retryingRateLimits(rangeRefusalsFailAtOnce(http(url, { batch: { batchSize: 60, wait: 8 }, retryCount: 0 }))),
       ),
     });
     batchCache.set(meta.id, client);
@@ -317,7 +322,9 @@ function logsClientFor(chainId: ChainId): PublicClient {
   if (!client) {
     client = createPublicClient({
       chain: VIEM_CHAINS[meta.id],
-      transport: retryingRateLimits(rangeRefusalsFailAtOnce(http(url, { timeout: 45_000, retryCount: 0 }))),
+      transport: chainIdChecked(
+        retryingRateLimits(rangeRefusalsFailAtOnce(http(url, { timeout: 45_000, retryCount: 0 }))),
+      ),
     });
     logsCache.set(key, client);
   }

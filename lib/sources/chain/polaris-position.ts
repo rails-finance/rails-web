@@ -307,6 +307,8 @@ export function loadPolarisMarketsFromChain(now: number = Date.now()): Promise<P
   return slot.promise;
 }
 
+const staleBoard = (): PolarisMarketsChainResponse => ({ blockNumber: 0, markets: [], chainStale: true });
+
 async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
   try {
     const client = chainClient(POLARIS_CHAIN_ID);
@@ -315,6 +317,19 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
       client.getBlockNumber().then(Number),
       client.multicall({ allowFailure: true, contracts }) as Promise<Res[]>,
     ]);
+    // Each figure the board shows comes from one of a market's first calls: its
+    // getters, its pool's two reads and its price calls (XAU/USD on GOLDp only).
+    // Any of them failing, for no code at the address or another reason, makes
+    // the whole board stale: the simpler and safer rule than a per-figure gap.
+    // The medianiser state reads are left out; a failure there decodes to an
+    // unknown state.
+    const shown = (market: PolarisMarket) => BOARD_FNS.length + 2 + (market === "goldp" ? 5 : 4);
+    if (
+      POLARIS_MARKETS.some((market, i) =>
+        res.slice(layout.starts[i], layout.starts[i] + shown(market)).some((r) => ok(r) == null),
+      )
+    )
+      return staleBoard();
     const markets = POLARIS_MARKETS.map((market, i) => {
       const at = (j: number) => res[layout.starts[i] + j];
       const b = BOARD_FNS.length;
@@ -352,6 +367,6 @@ async function readPolarisBoard(): Promise<PolarisMarketsChainResponse> {
     });
     return { blockNumber, markets, chainStale: false };
   } catch {
-    return { blockNumber: 0, markets: [], chainStale: true };
+    return staleBoard();
   }
 }
