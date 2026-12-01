@@ -80,7 +80,14 @@ async function trailText(page, name) {
   const crumbs = await page
     .locator("[data-wallet-trail] ol > li")
     .evaluateAll((ls) => ls.map((l) => l.textContent.replace(/\s+/g, " ").trim()));
-  const out = { crumbs, back: await page.locator("[data-back-row] button").count() };
+  const out = {
+    crumbs,
+    back: await page.locator("[data-back-row] button").count(),
+    elsewhere: await page
+      .locator("[data-wallet-positions-menu]")
+      .getAttribute("data-wallet-elsewhere")
+      .catch(() => null),
+  };
   for (const [key, sel] of [
     ["positionsMenu", "[data-wallet-positions-menu] > button"],
     ["protocolMenu", "[data-wallet-protocol-menu] > button"],
@@ -146,6 +153,10 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
     // dot's word; the protocol crumb's chain glyph and mark are named images.
     const liquity = await trailText(page, "liquity");
     assert.equal(liquity.crumbs[0], "5 positions");
+    // The page is among the count on the Liquity page; the Polaris page's
+    // position is listed, not counted.
+    assert.equal(liquity.elsewhere, "others");
+    assert.equal(cdp.elsewhere, "all");
     assert.deepEqual(cdp.crumbs, ["5 positions", "Polaris", "OpenGOLDp · Position #93277"]);
     assert.equal(cdp.back, 0, "the trail replaces Back");
     assert.deepEqual(cdp.protocolMenu, [...protocolRows("cdp"), "Sepolia testnet positions only"]);
@@ -166,6 +177,7 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
 
     const peth = await trailText(page, "polaris-peth");
     assert.deepEqual(peth.crumbs, ["5 positions", "Polaris", "pETH account"]);
+    assert.equal(peth.elsewhere, "all");
     assert.deepEqual(peth.protocolMenu, [...protocolRows("peth"), "Sepolia testnet positions only"]);
 
     const map = await trailText(page, "polaris-map");

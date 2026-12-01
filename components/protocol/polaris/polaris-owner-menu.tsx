@@ -1,9 +1,9 @@
 // The Polaris rows of a position page's address menu (H13.6; ui-jobs 865):
-// the holder's pETH account and Polaris map (ui-jobs 944: the map stays
+// the holder's pETH account and Polaris map (ui-jobs 944: both stay
 // reachable where the trail draws none, a failed summary read), and on the
 // deposit and loan pages the listing searched by the holder, which the
 // address pill linked to before the menu took its place. The pETH account
-// page leaves its own row out.
+// page and the map page leave out the row that is the page.
 
 import { Coins, ListFilter, Map as MapIcon } from "lucide-react";
 import type { WalletMenuItem } from "@/components/shared/wallet-menu";
@@ -16,6 +16,8 @@ export function polarisOwnerMenuItems(
   listing?: { href: string; title: string; subtitle: string },
   /** False on the pETH account page, which is that row. */
   withAccount = true,
+  /** False on the Polaris map page, which is that row. */
+  withMap = true,
 ): WalletMenuItem[] | undefined {
   if (!wallet) return undefined;
   // A protocol contract (a savings vault holding a deposit) has no account
@@ -33,7 +35,7 @@ export function polarisOwnerMenuItems(
           },
         ]
       : []),
-    ...(account
+    ...(account && withMap
       ? [
           {
             key: POLARIS_MAP_MENU.item,

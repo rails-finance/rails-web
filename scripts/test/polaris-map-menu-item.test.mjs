@@ -67,3 +67,21 @@ test("the loan and deposit pages hand their cards the header's wallet", () => {
     assert.match(src, /<DetailTopRow[\s\S]*?wallet=\{holder\}/, `${file}: the header's wallet`);
   }
 });
+
+test("the address menu keeps the pETH account and the map reachable without a trail (ui-jobs 944)", () => {
+  const w = "0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2";
+  const account = ["peth-account", `/sepolia/polaris/peth/${w}`];
+  const map = ["polaris-map", `/sepolia/polaris/map/${w}`];
+  assert.deepEqual(R.ownerRows.position, [account, map]);
+  assert.deepEqual(R.ownerRows.peth, [map], "the account page leaves its row out");
+  assert.deepEqual(R.ownerRows.map, [account], "the map page leaves its row out");
+  const src = (f) => readFileSync(path.join(REPO, f), "utf8");
+  assert.match(
+    src("app/(app)/sepolia/polaris/map/[address]/map-view.tsx"),
+    /menuItems: polarisOwnerMenuItems\(address, undefined, true, false\)/,
+  );
+  assert.match(
+    src("app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"),
+    /menuItems: polarisOwnerMenuItems\(address, undefined, false\)/,
+  );
+});

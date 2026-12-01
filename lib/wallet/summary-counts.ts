@@ -272,7 +272,9 @@ export function walletProtocolMenu<P extends WalletCountsPosition>(
   return {
     trigger: positionCount(counted),
     rows: walletProtocolRows(positions, isPage, protocolOf, dashboard),
-    pageCounted: page.length > 0,
+    // The counted prefix alone: a listed, uncounted page (Polaris's) is not
+    // among the count.
+    pageCounted: positions.slice(0, counted).some(isPage),
   };
 }
 

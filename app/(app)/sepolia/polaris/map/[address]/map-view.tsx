@@ -14,6 +14,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { PolarisRailMap } from "@/components/protocol/polaris/polaris-rail-map";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { CARD_PAD_X, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { railGapLine, type RailModel } from "@/lib/polaris/rail-map";
 import { pethSpotStrip } from "@/lib/polaris/peth-strip";
@@ -45,7 +46,13 @@ export default function MapView({
       <DetailTopRow
         session="polaris"
         wallet={address}
-        owner={{ wallet: address, pending: false, trail: polarisTrail(address) }}
+        owner={{
+          wallet: address,
+          pending: false,
+          trail: polarisTrail(address),
+          // The pETH account, reachable when the summary read fails.
+          menuItems: polarisOwnerMenuItems(address, undefined, true, false),
+        }}
         assets={pethSpotStrip(spot ? BigInt(spot.raw.split(".")[0] || "0") : null, spot?.block ?? null)}
         tools={false}
       />

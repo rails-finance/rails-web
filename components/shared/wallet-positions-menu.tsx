@@ -30,9 +30,10 @@
 // counts (Polaris on Sepolia), from the same read: the first crumb lists
 // them among the wallet's protocols and counts the wallet's counted
 // positions alone, as every page does, and the protocol crumb lists them
-// over the family's foot. A failed read draws no trail, as on any family. `map` is the
-// protocol's map of the wallet: the protocol menu's first row, a divider
-// after it, ticked on the map's page, where the trail's last crumb names it.
+// over the family's foot. A failed read draws no trail, as on any family.
+// `map` is the protocol's map of the wallet: the protocol menu's first row,
+// a divider after it, ticked on the map's page, where the trail's last crumb
+// names it.
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
