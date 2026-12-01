@@ -22,7 +22,10 @@ import {
   RAIL_KEY_SWATCHES,
   RAIL_MARKET_ROUTES,
   RAIL_MARKETS,
+  RAIL_CHIP_STEP,
+  RAIL_CHIP_TOP,
   RAIL_VIEW_SIZE,
+  railChipPlaces,
   railMarketFromParam,
   railPathD,
   railPillWidth,
@@ -116,8 +119,9 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
   return { stroke: "var(--rail-idle)", strokeWidth: 4, strokeDasharray: "0.1 8", strokeLinecap: "round" as const };
 }
 
-/** A flow's stroke: touched, not touched, or not counted (a ledger not
- *  served, `touched` null). */
+/** A flow's stroke: touched, not touched, or not counted (`touched` null:
+ *  its rule names a route Rails can't see and nothing counted touched it,
+ *  or the ledger is not served). */
 function laneStroke(touched: boolean | null) {
   if (touched === true) return { stroke: "var(--rail-lane)", strokeWidth: 2.5 };
   if (touched === null)
@@ -244,8 +248,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
   });
 
   /** The route whose pill a track carries, if it carries one now: the
-   *  svpETH route's sits on the Zap's stretch where every one of its
-   *  transactions came through the Zap, else on the direct track. */
+   *  svpETH route's sits on the Zap router's stretch where every one of its
+   *  transactions came through the Zap router, else on the direct track. */
   const pillRoute = (t: RailTrack): RailRoute | undefined => {
     if (!t.pill) return undefined;
     const r = routeOf(t.route === "svpeth:zap" ? "svpeth" : t.route);
@@ -280,7 +284,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
         />
         <g
           {...trigger({ kind: "lane", id: l.id })}
-          aria-label={`open ${l.label}${on ? ", touched" : ""}`}
+          aria-label={`open ${l.label}${on ? ", touched" : touched === null ? ", not counted" : ""}`}
           aria-haspopup="dialog"
           data-rail-lane-label={l.id}
         >
@@ -476,7 +480,8 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     const m = RAIL_MARKETS.find((x) => x.key === c.market)!;
     const routes = RAIL_MARKET_ROUTES.map((k) => routeOf(`${k}:${c.market}`)).filter((r): r is RailRoute => !!r);
     const any = bestState(routes.map((r) => r.state));
-    let cx = c.x + 16;
+    const texts = routes.map((r) => (r.pill ? `${r.name} · ${r.pill}` : r.name));
+    const places = railChipPlaces(texts, c.w);
     return (
       <g key={`card-${c.market}`} data-rail-market-card={c.market} data-anatomy="O13.3">
         <rect
@@ -510,11 +515,11 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
             open map ▸
           </text>
         </a>
-        {routes.map((r) => {
-          const text = r.pill ? `${r.name} · ${r.pill}` : r.name;
-          const w = railPillWidth(text) - 4;
-          const x = cx;
-          cx += w + 6;
+        {routes.map((r, i) => {
+          const text = texts[i];
+          const { w, row } = places[i];
+          const x = c.x + places[i].x;
+          const top = c.y + RAIL_CHIP_TOP + row * RAIL_CHIP_STEP;
           const used = r.state === "used";
           const nc = r.state === "not-counted";
           return (
@@ -528,7 +533,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
             >
               <rect
                 x={x}
-                y={c.y + 34}
+                y={top}
                 width={w}
                 height={20}
                 rx={10}
@@ -541,7 +546,7 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
               />
               <text
                 x={x + w / 2}
-                y={c.y + 48}
+                y={top + 14}
                 textAnchor="middle"
                 fontSize={11}
                 fontWeight={used ? 600 : 400}
@@ -953,6 +958,12 @@ function RailKey({ market }: { market: string | null }) {
           <path d="M1 6 H25" stroke="var(--rail-outside)" strokeOpacity={0.45} strokeWidth={6} strokeDasharray="10 7" />
         </Sample>
         Not counted: Rails can’t see this route
+      </li>
+      <li className={item} data-rail-key-flow-not-counted="">
+        <Sample>
+          <path d="M1 6 H25" stroke="var(--rail-lane)" strokeOpacity={0.45} strokeWidth={2} strokeDasharray="6 5" />
+        </Sample>
+        Flow not counted: Rails can’t see whether this address touched it
       </li>
       <li className={item}>
         <Sample>

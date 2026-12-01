@@ -7,11 +7,11 @@
 //
 // COUNTING. A transaction counts once on each route it touched; the subtitle
 // gives the distinct total over the ledger rows read and the protocol rows.
-// The Zap's internal events are the address's (the server credits them to
+// The Zap router's internal events are the address's (the server credits them to
 // tx.from): its curve trades (`zap_curve_*`) count on Mint & burn, its PSM
 // legs (`zap_psm`) on that market's Peg swap, its conversions
 // (`zap_conversions`) on Convert, its splits and merges (`zap_splits`) on
-// the Splitter. A route a transaction reached through the Zap is "via Zap".
+// the Splitter. A route a transaction reached through the Zap router is "via Zap router".
 //
 // THREE ROUTE STATES. Used: coloured, with its count. Not touched: dotted.
 // Not counted: a route Rails' ledger cannot see (RAIL_NOT_COUNTED), or any
@@ -65,7 +65,7 @@ export const RAIL_NOT_COUNTED: Partial<
   splitter: {
     when: "without-zap-splits",
     short:
-      "Rails’ ledger does not record which Zap transactions split or merged here, so the count covers only this address’s splitter calls and can be short.",
+      "Rails’ ledger does not record which Zap router transactions split or merged here, so the count covers only this address’s splitter calls and can be short.",
   },
 };
 
@@ -73,7 +73,7 @@ export const RAIL_NOT_COUNTED: Partial<
 export const RAIL_NOT_COUNTED_LINE =
   "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it.";
 export const RAIL_NOT_COUNTED_SPLITS_LINE =
-  "Rails’ ledger does not record the Zap’s splits and merges here, so the map can’t say whether this address used this route.";
+  "Rails’ ledger does not record the Zap router’s splits and merges here, so the map can’t say whether this address used this route.";
 
 /** The line for a ledger that is not served: the panel's, every route's and
  *  every flow's pop-up. */
@@ -138,7 +138,7 @@ export function railLaneBlind(lane: string): RailRouteKind | null {
   return null;
 }
 
-/** The routes the Zap can serve, whose pill says "via Zap" or "direct". */
+/** The routes the Zap router can serve, whose pill says "via Zap router" or "direct". */
 const ZAPPABLE = new Set<RailRouteKind>(["mint-burn", "splitter", "svpeth", "peg-swap", "convert"]);
 
 // ── The model ────────────────────────────────────────────────────────────────
@@ -169,7 +169,7 @@ export interface RailRoute {
   txs: string[];
   zap: number;
   direct: number;
-  /** "3 tx · via Zap"; null with no count. */
+  /** "3 tx · via Zap router"; null with no count. */
   pill: string | null;
   /** Its state in a few words, for a station's pop-up and an aria-label:
    *  the pill, "not counted", "not touched", or on a partial read "not in
@@ -328,7 +328,7 @@ const LP_NAMES = {
 const PRIMARY = (l: PethLedgerLine) => l.effect !== "change" && l.effect !== "eth_leg" && l.effect !== "swap_leg";
 
 /** Each route a row travelled, with its legs: the row's lines and the
- *  Zap's internal events. Signals: "liquidation:<m>". */
+ *  Zap router's internal events. Signals: "liquidation:<m>". */
 export function railRowRoutes(
   r: PethLedgerRow,
   ctx: Pick<RailContext, "tokens" | "contracts">,
@@ -377,7 +377,7 @@ export function railRowRoutes(
       boot.map((l) => lineLeg(l)),
     );
 
-  // Mint & burn: the address's curve trades, and the Zap's.
+  // Mint & burn: the address's curve trades, and the Zap router's.
   const curve = rules("curve_buy", "curve_sell");
   if (curve.length) {
     const legs = curve.map((l) => lineLeg(l));
@@ -415,7 +415,7 @@ export function railRowRoutes(
       placeOf("loan"),
     );
 
-  // Splitter: the address's calls, and the Zap's splits and merges.
+  // Splitter: the address's calls, and the Zap router's splits and merges.
   const split = rules("split", "merge", "fp_buy", "fp_redeem");
   if (split.length)
     hit(
@@ -437,7 +437,7 @@ export function railRowRoutes(
       })),
     );
 
-  // svpETH: the vault directly, or a Zap into or out of svpETH.
+  // svpETH: the vault directly, or a Zap router into or out of svpETH.
   const svp = rules("svpeth_stake", "svpeth_vpeth_in", "svpeth_shares_in", "svpeth_shares_out", "svpeth_reward");
   const z = r.zap;
   const zapSvp = z != null && (lc(z.token_out) === lc(c.svpeth) || lc(z.token_in) === lc(c.svpeth));
@@ -455,7 +455,7 @@ export function railRowRoutes(
         : { way: "to", token: t.svpeth, raw: big(z.amount_in), field: "MultiSwap · amountIn" },
     ]);
 
-  // Peg swaps: the address's PSM legs, and the Zap's.
+  // Peg swaps: the address's PSM legs, and the Zap router's.
   // The row's valuation states the stablecoin minted once for the row.
   let mintedStated = false;
   for (const l of rules("psm_mint", "psm_redeem")) {
@@ -510,7 +510,7 @@ export function railRowRoutes(
     signals.add(`liquidation:${m}`);
   }
 
-  // Convert: the address's conversion, and the Zap's.
+  // Convert: the address's conversion, and the Zap router's.
   const conv = rules("polar_conversion");
   if (conv.length)
     hit(
@@ -586,13 +586,13 @@ function allRows(d: Pick<PolarisPethResponse, "rows" | "protocol_rows">): PethLe
   return out;
 }
 
-/** "3 tx · via Zap", "1 tx · direct", "4 tx · 1 via Zap", "2 tx". */
+/** "3 tx · via Zap router", "1 tx · direct", "4 tx · 1 via Zap router", "2 tx". */
 export function railPillText(kind: RailRouteKind, n: number, zap: number): string {
   const head = `${n.toLocaleString("en-US")} tx`;
   if (!ZAPPABLE.has(kind)) return head;
-  if (zap === n) return `${head} · via Zap`;
+  if (zap === n) return `${head} · via Zap router`;
   if (zap === 0) return `${head} · direct`;
-  return `${head} · ${zap.toLocaleString("en-US")} via Zap`;
+  return `${head} · ${zap.toLocaleString("en-US")} via Zap router`;
 }
 
 /** The state of a route with `n` transactions counted. */
@@ -693,7 +693,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
     !gap && d.total_rows != null && (d.rows ?? []).length < d.total_rows
       ? { read: (d.rows ?? []).length, total: d.total_rows }
       : null;
-  const unseen = partial ? `Not in the newest ${txWords(partial.read)} read.` : null;
+  const unseen = partial ? `This address did not use this route in the newest ${txWords(partial.read)} read.` : null;
   const block = d.moves?.block ?? d.ledger?.scanned_to_block ?? null;
   const splitsServed = rows.some((r) => r.zap_splits !== undefined);
 
@@ -782,13 +782,13 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext): RailMo
           : "swapped";
       const also = otherRoutes(tx, r.id);
       r.notes.push(
-        `${short(tx)} ${verb} ${stable.symbol} inside a Zap transaction that bought ${bought}${also.length ? `, so it also counts on ${listWords(also)}` : ""}.`,
+        `${short(tx)} ${verb} ${stable.symbol} inside a Zap router transaction that bought ${bought}${also.length ? `, so it also counts on ${listWords(also)}` : ""}.`,
       );
     }
   }
   const svp = routes.svpeth;
   if (svp && svp.direct > 0 && svpethFromZapSplits(rows, svp.txs, ctx))
-    svp.notes.push("vpETH from the Zap’s splits, deposited directly.");
+    svp.notes.push("vpETH from the Zap router’s splits, deposited directly.");
   const boot = routes.bootstrap;
   if (boot) {
     boot.places = [{ label: "bondingCurveBootstrap", href: ctx.explorerHref(ctx.contracts.bootstrap), external: true }];
@@ -824,8 +824,8 @@ const before = (a: PethLedgerRow, b: PethLedgerRow) => {
   return ab < bb || (ab === bb && ai < bi);
 };
 
-/** Whether a direct svpETH deposit's vpETH traces to the address's Zap
- *  splits: an earlier row of the address that split through the Zap and
+/** Whether a direct svpETH deposit's vpETH traces to the address's Zap router
+ *  splits: an earlier row of the address that split through the Zap router and
  *  brought it vpETH. */
 export function svpethFromZapSplits(
   rows: PethLedgerRow[],
@@ -945,7 +945,7 @@ function laneModels(
   // read; in full, the sentence given.
   const none = (full: string) => (partial ? full.replace(/\.$/, ` in the newest ${tx(partial.read)} read.`) : full);
 
-  // Trade fees: what this address's curve trades paid, the Zap's included.
+  // Trade fees: what this address's curve trades paid, the Zap router's included.
   let fee = ZERO;
   let feeRows = 0;
   for (const r of rows) {
@@ -967,7 +967,7 @@ function laneModels(
                 raw: fee.toString(),
                 decimals: 18,
                 receipt: {
-                  summary: `Trade fees — the pETH fees on this address’s curve trades and its Zap’s, summed over ${tx(feeRows)}.`,
+                  summary: `Trade fees — the pETH fees on this address’s curve trades and its Zap router’s, summed over ${tx(feeRows)}.`,
                   kind: "chain-derived",
                   pclass: "indexed",
                   via: `${VIA} · BcTokensBought · feeAmount or BcTokensSold · feeAmount`,
@@ -985,7 +985,7 @@ function laneModels(
   out.fees = {
     id: "fees",
     touched: touched("fees", null),
-    note: "Curve trades pay their fee in pETH; Floor Loans pay theirs in WETH from the curve’s reserve. Both go to the Fee Router.",
+    note: "Curve trades pay their fee in pETH; Floor Loans pay theirs in WETH from the curve’s reserve. Both go to the Fee router.",
     part:
       trade + loans === 0
         ? none("This address made no curve trade and took no Floor Loan.")
@@ -999,7 +999,7 @@ function laneModels(
   out["burn-rebuy"] = {
     id: "burn-rebuy",
     touched: touched("burn-rebuy", null),
-    note: "The Fee Router sells its fee pETH, and the pETH from conversions to POLAR, to the curve at the floor price. The curve burns it. The router buys pETH back with that WETH and the WETH loan fees it holds. It keeps the rebought pETH as rewards for the CDPs and the svpETH vault.",
+    note: "The Fee router sells its fee pETH, and the pETH from conversions to POLAR, to the curve for WETH at the floor price. The curve burns the pETH. The router buys pETH back with that WETH and the WETH loan fees it holds. It keeps the rebought pETH as rewards for the CDPs and the svpETH vault",
     part: conv
       ? `This address’s conversions to POLAR set it off on ${tx(conv)}.`
       : none("This address converted nothing to POLAR."),
@@ -1008,14 +1008,14 @@ function laneModels(
   out["triggers-burn"] = {
     id: "triggers-burn",
     touched: touched("triggers-burn", null),
-    note: "Converting to POLAR sets off the Fee Router’s burn and rebuy.",
+    note: "Converting to POLAR sets off the Fee router’s burn and rebuy.",
     part: out["burn-rebuy"].part,
     amounts: [],
   };
   out["rewards-svpeth"] = {
     id: "rewards-svpeth",
     touched: touched("rewards-svpeth", null),
-    note: "The Fee Router pays rewards into the svpETH vault when a keeper pulls them, so no address’s activity touches this line.",
+    note: "The Fee router pays rewards into the svpETH vault when a keeper pulls them, so no address’s activity touches this line.",
     part: "",
     amounts: [],
   };
@@ -1036,7 +1036,7 @@ function laneModels(
   out["rewards-cdps"] = {
     id: "rewards-cdps",
     touched: touched("rewards-cdps", null),
-    note: "The Fee Router pays reward pETH to every market’s CDPs.",
+    note: "The Fee router pays reward pETH to every market’s CDPs.",
     part: marketWords(null),
     amounts: [],
   };
@@ -1056,7 +1056,7 @@ function laneModels(
       "psm-cdps",
       `A PSM mint adds the swapped pETH to every ${sym} CDP and a redeem takes it back; the peg fee stays with the CDPs.`,
     );
-    add("reward-peth", `The Fee Router’s reward pETH comes in to every ${sym} CDP.`);
+    add("reward-peth", `The Fee router’s reward pETH comes in to every ${sym} CDP.`);
     add("base-interest", `Every ${sym} CDP pays its interest to the interest router.`);
     add("interest-75", "The interest router sends 75% of the interest to the Earn Pool.");
     add("interest-25", "The interest router sends 25% of the interest to vePOLAR.");
@@ -1110,19 +1110,19 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
     svpeth: {
       id: "svpeth",
       name: "svpETH vault",
-      blurb: "Holds vpETH, lends it on Morpho, and takes rewards from the Fee Router.",
+      blurb: "Holds vpETH, lends it on Morpho, and takes rewards from the Fee router.",
       link: link("svpETH vault", c.svpeth),
     },
     "fee-router": {
       id: "fee-router",
-      name: "Fee Router",
+      name: "Fee router",
       blurb: "Takes the trade and loan fees, pays rewards, and burns and rebuys pETH.",
-      link: link("Fee Router", c.feeRouter),
+      link: link("Fee router", c.feeRouter),
     },
     polar: {
       id: "polar",
       name: "POLAR",
-      blurb: "Polaris’s token. Converting to POLAR sets off the Fee Router’s burn and rebuy.",
+      blurb: "Polaris’s token. Converting to POLAR sets off the Fee router’s burn and rebuy.",
       link: link("POLAR", c.polar),
     },
     vepolar: {
@@ -1162,7 +1162,7 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
     s[`vault:${m.key}`] = {
       id: "vault",
       name: `${m.vault} vault`,
-      blurb: `Deposits ${sym} in the Earn Pool. 10% of what it earns goes to the Fee Router as a fee.`,
+      blurb: `Deposits ${sym} in the Earn Pool. 10% of what it earns goes to the Fee router as a fee.`,
       link: link(`${m.vault} vault`, c.vault[m.key] ?? null),
     };
     s[`earn-pool:${m.key}`] = {

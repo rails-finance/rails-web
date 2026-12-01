@@ -98,7 +98,7 @@ export const RAIL_KEY_SWATCHES: Record<"overview" | "market", { colour: RailColo
 export type Pt = readonly [number, number];
 
 export const RAIL_VIEW_SIZE = {
-  overview: { w: 1000, h: 600 },
+  overview: { w: 1000, h: 650 },
   market: { w: 1000, h: 470 },
 } as const;
 
@@ -138,7 +138,7 @@ export interface RailTrack {
 }
 
 /** One protocol flow. `way`: "one", value moves one way only, a head at
- *  its end; "two", an exchange (the Fee Router's burn and rebuy on the
+ *  its end; "two", an exchange (the Fee router's burn and rebuy on the
  *  curve, the PSM's pETH shared by every CDP), value moves both ways and
  *  the line carries no head, as the address's routes do. */
 export interface RailLane {
@@ -212,7 +212,7 @@ const onLoopY = (y: number, side: -1 | 1): Pt => [
   y,
 ];
 
-const CARD = { x: 580, y0: 300, w: 360, h: 62, step: 74 } as const;
+const CARD = { x: 566, y0: 300, w: 390, h: 86, step: 98 } as const;
 const marketsBottom = CARD.y0 + RAIL_MARKETS.length * CARD.step + 8;
 
 function overviewView(): RailView {
@@ -272,17 +272,17 @@ function overviewView(): RailView {
       { id: "splitter", at: [560, 175], shape: "dot", label: "Splitter", labelAt: [560, 160], anchor: "middle" },
       {
         id: "svpeth",
-        at: [720, 175],
+        at: [760, 175],
         shape: "dot",
         label: "svpETH vault",
-        labelAt: [720, 160],
+        labelAt: [760, 160],
         anchor: "middle",
         note: ["lends on Morpho ▸"],
-        noteAt: [734, 200],
+        noteAt: [774, 200],
         noteAnchor: "start",
       },
-      { id: "fee-router", at: [910, 175], shape: "pill", w: 96, label: "Fee Router", router: true },
-      { id: "polar", at: [470, polarY], shape: "dot", label: "POLAR", labelAt: [470, polarY - 16], anchor: "middle" },
+      { id: "fee-router", at: [910, 175], shape: "pill", w: 96, label: "Fee router", router: true },
+      { id: "polar", at: [510, polarY], shape: "dot", label: "POLAR", labelAt: [510, polarY - 16], anchor: "middle" },
       {
         id: "vepolar",
         at: [640, polarY],
@@ -310,35 +310,35 @@ function overviewView(): RailView {
       // Direct into the vault: under the splitter's spoke, then up into it.
       {
         route: "svpeth",
-        points: [onLoopX(380, -1), [380, 214], [720, 214], [720, 184]],
+        points: [onLoopX(380, -1), [380, 214], [760, 214], [760, 184]],
         junction: onLoopX(380, -1),
         pill: [560, 214],
       },
-      // Through the Zap: on from the splitter into the vault.
+      // Through the Zap router: on from the splitter into the vault.
       {
         route: "svpeth:zap",
         points: [
           [569, 175],
-          [711, 175],
+          [751, 175],
         ],
         // The svpETH route's pill where every one of its transactions came
-        // through the Zap.
-        pill: [640, 175],
+        // through the Zap router.
+        pill: [660, 175],
       },
       ...marketTracks,
       {
         route: "convert",
-        points: [onLoopX(330, 1), [330, polarY], [461, polarY]],
+        points: [onLoopX(330, 1), [330, polarY], [501, polarY]],
         junction: onLoopX(330, 1),
-        pill: [398, polarY],
+        pill: [418, polarY],
       },
       {
         route: "lock",
         points: [
-          [479, polarY],
+          [519, polarY],
           [631, polarY],
         ],
-        pill: [555, polarY],
+        pill: [575, polarY],
       },
       ...(["other-addresses", "pools", "dex-swaps"] as const).map((route, i): RailTrack => {
         const y = 320 + i * 50;
@@ -360,7 +360,7 @@ function overviewView(): RailView {
       },
       {
         id: "burn-rebuy",
-        // Out of the Fee Router's top and up into the curve station's
+        // Out of the Fee router's top and up into the curve station's
         // bottom, under the fees lane.
         points: [
           [888, 161],
@@ -376,11 +376,11 @@ function overviewView(): RailView {
         id: "rewards-svpeth",
         points: [
           [862, 175],
-          [731, 175],
+          [771, 175],
         ],
         way: "one",
         label: "rewards",
-        labelAt: [796, 168],
+        labelAt: [832, 168],
         anchor: "middle",
       },
       {
@@ -409,8 +409,8 @@ function overviewView(): RailView {
       {
         id: "triggers-burn",
         points: [
-          [470, polarY + 9],
-          [470, polarY + 30],
+          [510, polarY + 9],
+          [510, polarY + 30],
           [982, polarY + 30],
           [982, 175],
           [960, 175],
@@ -488,7 +488,7 @@ function marketView(m: RailMarket): RailView {
         label: `${m.vault} vault`,
         labelAt: [330, 354],
         anchor: "middle",
-        note: ["10% fee to the Fee Router"],
+        note: ["10% fee to the Fee router"],
         noteAt: [284, 394],
         noteAnchor: "start",
       },
@@ -607,7 +607,7 @@ function marketView(m: RailMarket): RailView {
     ],
     cards: [],
     tags: [
-      { id: "from-fee-router", text: "◂ from the Fee Router", at: [668, 14], w: 144 },
+      { id: "from-fee-router", text: "◂ from the Fee router", at: [668, 14], w: 144 },
       { id: "to-vepolar", text: "vePOLAR ▸", at: [900, 298], w: 80 },
     ],
     routeStations: {
@@ -652,6 +652,35 @@ export function railPathD(points: readonly Pt[], r = 14): string {
     d += ` L ${f(ax)} ${f(ay)} Q ${f(x)} ${f(y)} ${f(bx)} ${f(by)}`;
   }
   return d;
+}
+
+/** About how wide a market card's chip runs at 11px, with its padding. */
+export const railChipWidth = (text: string): number => Math.round(text.length * 5.9 + 14);
+
+/** A market card's chips start this far in, with this gap between them. */
+export const RAIL_CHIP_INSET = 14;
+export const RAIL_CHIP_GAP = 6;
+/** The rows a card keeps for its chips, and the first row's top. */
+export const RAIL_CHIP_ROWS = 2;
+export const RAIL_CHIP_TOP = 34;
+export const RAIL_CHIP_STEP = 24;
+
+/** Where each chip of a card sits: in order along a row, a chip that would
+ *  run past the card's inner width starting the next row. */
+export function railChipPlaces(texts: string[], cardW: number): { x: number; row: number; w: number }[] {
+  const inner = cardW - RAIL_CHIP_INSET * 2;
+  let x = 0;
+  let row = 0;
+  return texts.map((t) => {
+    const w = railChipWidth(t);
+    if (x > 0 && x + w > inner) {
+      row += 1;
+      x = 0;
+    }
+    const at = { x: RAIL_CHIP_INSET + x, row, w };
+    x += w + RAIL_CHIP_GAP;
+    return at;
+  });
 }
 
 /** About how wide a pill's words run at 11.5px, semibold, with its padding. */

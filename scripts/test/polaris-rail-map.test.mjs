@@ -195,20 +195,40 @@ test("burn & rebuy: still touched by a conversion, and its pop-up says what the 
   assert.ok(R.railLaneTouched("burn-rebuy", new Set(["convert"]), null));
   assert.ok(!R.railLaneTouched("burn-rebuy", new Set(["mint-burn"]), null));
   assert.equal(m513.lanes["burn-rebuy"].touched, true);
-  assert.match(m513.lanes["burn-rebuy"].note, /to the curve at the floor price\. The curve burns it\./);
+  assert.match(m513.lanes["burn-rebuy"].note, /to the curve for WETH at the floor price\. The curve burns the pETH\./);
   assert.match(m513.lanes["burn-rebuy"].note, /WETH loan fees/);
   assert.match(m513.lanes["burn-rebuy"].note, /rewards for the CDPs and the svpETH vault/);
 });
 
-test("layout: every route a keyboard can reach: lock and svpETH via the Zap carry pill places", () => {
+test("layout: every route a keyboard can reach: lock and svpETH via the Zap router carry pill places", () => {
   const v = L.railView(null);
   assert.ok(v.tracks.find((t) => t.route === "lock").pill, "lock shows not counted");
-  assert.ok(v.tracks.find((t) => t.route === "svpeth:zap").pill, "svpETH through the Zap");
+  assert.ok(v.tracks.find((t) => t.route === "svpeth:zap").pill, "svpETH through the Zap router");
   for (const id of R.railRouteIds().filter((x) => !x.includes(":")))
     assert.ok(
       v.tracks.some((t) => t.route === id),
       `${id} has a track to focus`,
     );
+});
+
+test("layout: a market card's chips fit inside it, on its rows, at a two-digit count through the Zap router", () => {
+  for (const c of L.railView(null).cards) {
+    for (const texts of [
+      ["Peg swap · 12 tx · 3 via Zap router", "Borrow · 12 tx", "Save & earn · 12 tx"],
+      ["Peg swap · 3 tx · via Zap router", "Borrow", "Save & earn"],
+    ]) {
+      const places = L.railChipPlaces(texts, c.w);
+      for (const p of places) {
+        assert.ok(p.x + p.w <= c.w - L.RAIL_CHIP_INSET, `${c.market}: a chip ends at ${p.x + p.w} of ${c.w}`);
+        assert.ok(p.row < L.RAIL_CHIP_ROWS, `${c.market}: ${texts.join(" | ")} on ${p.row + 1} rows`);
+        assert.ok(L.RAIL_CHIP_TOP + p.row * L.RAIL_CHIP_STEP + 20 <= c.h - 6, "the row sits inside the card");
+      }
+    }
+    // c513's chips fit one row.
+    assert.ok(
+      L.railChipPlaces(["Peg swap · 3 tx · via Zap router", "Borrow", "Save & earn"], c.w).every((p) => p.row === 0),
+    );
+  }
 });
 
 test("layout: one card per market, so adding a market is a data change", () => {
@@ -224,12 +244,13 @@ test("layout: one card per market, so adding a market is a data change", () => {
   assert.equal(L.railMarketFromParam(null), null);
 });
 
-test("layout: the overview's pills do not overlap one another", () => {
+test("layout: the overview's pills do not overlap one another or a station", () => {
   const v = L.railView(null);
   const boxes = v.tracks
     .filter((t) => t.pill)
     .map((t) => {
-      const w = L.railPillWidth("10 tx · 10 via Zap");
+      // The longest a pill runs: the lock is only ever "not counted".
+      const w = L.railPillWidth(t.route === "lock" ? "not counted" : "10 tx · 10 via Zap router");
       return { id: t.route, x0: t.pill[0] - w / 2, x1: t.pill[0] + w / 2, y0: t.pill[1] - 11, y1: t.pill[1] + 11 };
     });
   for (const a of boxes)
@@ -238,6 +259,22 @@ test("layout: the overview's pills do not overlap one another", () => {
       const overlap = a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
       assert.ok(!overlap, `${a.id} and ${b.id}`);
     }
+  // A pill at a two-digit count clears every station ring.
+  const zappable = new Set(["mint-burn", "splitter", "svpeth", "svpeth:zap", "convert"]);
+  for (const t of v.tracks.filter((x) => x.pill)) {
+    const text = t.route === "lock" ? "not counted" : zappable.has(t.route) ? "12 tx · via Zap router" : "12 tx";
+    const w = L.railPillWidth(text);
+    for (const st of v.stations) {
+      const r = st.shape === "dot" ? 10.5 : 14;
+      const half = st.shape === "dot" ? r : (st.w ?? 100) / 2;
+      const clear =
+        t.pill[0] + w / 2 <= st.at[0] - half ||
+        t.pill[0] - w / 2 >= st.at[0] + half ||
+        t.pill[1] + 11 <= st.at[1] - r ||
+        t.pill[1] - 11 >= st.at[1] + r;
+      assert.ok(clear, `${t.route}'s pill and the ${st.id} station`);
+    }
+  }
 });
 
 test("railPathD rounds a corner and keeps straight runs straight", () => {
@@ -264,7 +301,7 @@ test("railPathD rounds a corner and keeps straight runs straight", () => {
 const m513 = R.buildRailModel(c513, CTX);
 const count = (m, id) => m.routes[id].txs.length;
 
-test("c513: each route's count, via Zap or direct, and the distinct total", () => {
+test("c513: each route's count, via Zap router or direct, and the distinct total", () => {
   const want = {
     bootstrap: [1, 0],
     "mint-burn": [6, 6],
@@ -280,15 +317,15 @@ test("c513: each route's count, via Zap or direct, and the distinct total", () =
   };
   for (const [id, [n, zap]] of Object.entries(want)) {
     assert.equal(count(m513, id), n, `${id} count`);
-    assert.equal(m513.routes[id].zap, zap, `${id} via Zap`);
+    assert.equal(m513.routes[id].zap, zap, `${id} via Zap router`);
   }
   assert.equal(m513.total, 11);
-  assert.equal(m513.routes["mint-burn"].pill, "6 tx · via Zap");
-  assert.equal(m513.routes.splitter.pill, "3 tx · via Zap");
+  assert.equal(m513.routes["mint-burn"].pill, "6 tx · via Zap router");
+  assert.equal(m513.routes.splitter.pill, "3 tx · via Zap router");
   assert.equal(m513.routes.svpeth.pill, "1 tx · direct");
   assert.equal(m513.routes.bootstrap.pill, "1 tx");
   assert.equal(m513.routes.pools.pill, "2 tx");
-  assert.equal(m513.routes["peg-swap:usdp"].pill, "3 tx · via Zap");
+  assert.equal(m513.routes["peg-swap:usdp"].pill, "3 tx · via Zap router");
 });
 
 test("c513: a transaction counts once on each route it touched", () => {
@@ -307,10 +344,10 @@ test("c513: the Splitter's three: two splits and one merge, in pETH each way", (
   assert.ok(to.amounts[0].receipt.summary.includes("2 transactions"));
 });
 
-test("pill text: via Zap, direct, mixed, and no suffix where the Zap cannot serve", () => {
-  assert.equal(R.railPillText("mint-burn", 4, 4), "4 tx · via Zap");
+test("pill text: via Zap router, direct, mixed, and no suffix where the Zap router cannot serve", () => {
+  assert.equal(R.railPillText("mint-burn", 4, 4), "4 tx · via Zap router");
   assert.equal(R.railPillText("mint-burn", 4, 0), "4 tx · direct");
-  assert.equal(R.railPillText("mint-burn", 4, 1), "4 tx · 1 via Zap");
+  assert.equal(R.railPillText("mint-burn", 4, 1), "4 tx · 1 via Zap router");
   assert.equal(R.railPillText("pools", 2, 0), "2 tx");
   assert.equal(R.railPillText("bootstrap", 1, 0), "1 tx");
 });
@@ -432,17 +469,17 @@ test("a transaction that touches a USDp and a GOLDp CDP counts on each market's 
   );
 });
 
-test("svpETH: the Zap-splits note only where the deposit's vpETH traces to an earlier Zap split", () => {
+test("svpETH: the Zap router splits note only where the deposit's vpETH traces to an earlier Zap router split", () => {
   assert.ok(R.svpethFromZapSplits(c513.rows, m513.routes.svpeth.txs, CTX), "27f5 split and brought vpETH before a4b9");
-  // The same deposit with the Zap's split after it: no note.
+  // The same deposit with the Zap router's split after it: no note.
   const late = {
     ...c513,
     rows: c513.rows.map((r) => (r.tx_hash.startsWith("0x27f53feb") ? { ...r, block_number: "99999999" } : r)),
   };
   const m = R.buildRailModel(late, CTX);
-  assert.ok(!m.routes.svpeth.notes.some((n) => /Zap’s splits/.test(n)));
+  assert.ok(!m.routes.svpeth.notes.some((n) => /Zap router’s splits/.test(n)));
   // No zap_splits at all: no note.
-  assert.ok(!R.buildRailModel(base513, CTX).routes.svpeth.notes.some((n) => /Zap’s splits/.test(n)));
+  assert.ok(!R.buildRailModel(base513, CTX).routes.svpeth.notes.some((n) => /Zap router’s splits/.test(n)));
 });
 
 test("the This address pop-up: head holdings and the curve's price, each with its receipt", () => {
@@ -507,9 +544,12 @@ test("c513: the flows its activity touched", () => {
 
 test("c513: the pop-up notes the design asks for", () => {
   const peg = m513.routes["peg-swap:usdp"].notes.join(" ");
-  assert.match(peg, /0x27f53feb… redeemed USDp inside a Zap transaction that bought vpETH, so it also counts on/);
+  assert.match(
+    peg,
+    /0x27f53feb… redeemed USDp inside a Zap router transaction that bought vpETH, so it also counts on/,
+  );
   assert.match(peg, /Splitter/);
-  assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Zap’s splits, deposited directly."));
+  assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Zap router’s splits, deposited directly."));
   assert.deepEqual(m513.routes.bootstrap.notes, [], "the station's blurb names the contract once");
   assert.ok(m513.routes.bootstrap.places[0].href.endsWith("0x7565d3b95206b7c2c447b781530d49c954100ac6"));
   assert.match(m513.stations.bootstrap.blurb, /0x7565d3b95206b7c2c447b781530d49c954100ac6/);
@@ -584,7 +624,7 @@ test("a partial read: unused routes and flows say what the newest rows held, nev
   assert.deepEqual(m.partial, { read: 8, total: 600 });
   const r = m.routes["floor-loan"];
   assert.equal(r.state, "untouched");
-  assert.deepEqual(r.notes, ["Not in the newest 8 transactions read."]);
+  assert.deepEqual(r.notes, ["This address did not use this route in the newest 8 transactions read."]);
   assert.equal(r.status, "not in the newest 8 transactions");
   assert.equal(
     m.lanes.fees.part,
@@ -597,7 +637,7 @@ test("a partial read: unused routes and flows say what the newest rows held, nev
   const all = [...Object.values(m.routes).flatMap((x) => x.notes), ...Object.values(m.lanes).map((l) => l.part)].join(
     " ",
   );
-  assert.doesNotMatch(all, /did not use|made no curve trade\.|converted nothing to POLAR\./);
+  assert.doesNotMatch(all, /did not use this route\.|made no curve trade\.|converted nothing to POLAR\./);
   // In full, the plain words.
   assert.deepEqual(m513.routes["floor-loan"].notes, ["This address did not use this route."]);
   assert.equal(m513.routes["floor-loan"].status, "not touched");
@@ -691,6 +731,16 @@ test("rendered on the server: c513's map page through the page's context", () =>
   assert.match(html, /11 transactions; one can travel several routes\. Open a market for its full map\./);
   assert.match(html, /data-rail-holder=""/);
   assert.match(html, /Not counted: Rails can’t see this route/);
+});
+
+test("rendered on the server: a not-counted flow has its key entry and says so in its name", () => {
+  const html = SSR.c513;
+  assert.match(html, /data-rail-key-flow-not-counted=""/);
+  assert.match(html, /Flow not counted: Rails can’t see whether this address touched it/);
+  // c513's CDP flows are touched by its peg swaps; a gap answer's are not counted.
+  assert.match(html, /aria-label="open rewards to CDPs, touched"/);
+  assert.match(SSR.gap, /aria-label="open rewards to CDPs, not counted"/);
+  assert.match(SSR.gap, /aria-label="open trade &amp; loan fees, not counted"/);
 });
 
 test("rendered on the server: a gap answer draws, counts nothing and says why", () => {
