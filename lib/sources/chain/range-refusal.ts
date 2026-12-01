@@ -9,8 +9,9 @@
 // `rangeRefusalsFailAtOnce` wraps an `http` transport built with
 // `retryCount: 0` and retries as viem would (the rule and schedule below are
 // viem 2.33's `shouldRetry` and delay in utils/buildRequest.ts), except that a
-// range refusal throws on the first answer. A -32005 without that message is
-// still retried. Imports nothing through `@/` and is not server-only, so the
+// range refusal throws on the first answer, and so does an HTTP 413: the same
+// body is refused again (ui-jobs 933). A -32005 without that message is still
+// retried. Imports nothing through `@/` and is not server-only, so the
 // Basename resolver's client can use it and a test loads it directly.
 
 import type { Transport } from "viem";
@@ -33,10 +34,10 @@ export function isRangeRefusal(error: unknown): boolean {
 const RETRY_COUNT = 3;
 const RETRY_DELAY_MS = 150;
 const RETRIED_CODES = new Set([-1, -32005, -32603]);
-const RETRIED_STATUSES = new Set([403, 408, 413, 429, 500, 502, 503, 504]);
+const RETRIED_STATUSES = new Set([403, 408, 429, 500, 502, 503, 504]);
 
-/** viem's rule for a retry: an unknown, limit-exceeded or internal RPC error,
- *  one of the HTTP statuses above, or an error carrying neither. */
+/** viem's rule for a retry, less 413: an unknown, limit-exceeded or internal
+ *  RPC error, one of the HTTP statuses above, or an error carrying neither. */
 function viemWouldRetry(error: unknown): boolean {
   const o = (error ?? {}) as { code?: unknown; status?: unknown };
   if (typeof o.code === "number") return RETRIED_CODES.has(o.code);

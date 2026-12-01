@@ -54,6 +54,16 @@ test("an answer viem does not retry is not retried", async (t) => {
   assert.equal(seen.n, 1);
 });
 
+test("an HTTP 413 goes out once", async (t) => {
+  const seen = { n: 0 };
+  t.mock.method(globalThis, "fetch", async () => {
+    seen.n++;
+    return new Response("Request Entity Too Large", { status: 413 });
+  });
+  await assert.rejects(client().request({ method: "eth_call", params: [{}, "latest"] }), (e) => e.status === 413);
+  assert.equal(seen.n, 1);
+});
+
 test("isRangeRefusal reads the cause chain and nothing else", () => {
   assert.equal(isRangeRefusal({ cause: { cause: { details: "exceeds the 10,000-block limit" } } }), true);
   assert.equal(isRangeRefusal(new Error("exceeded its compute units per second capacity")), false);
