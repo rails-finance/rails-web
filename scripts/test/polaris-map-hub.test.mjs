@@ -670,6 +670,29 @@ test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits i
       await page.focus(`[data-hub-card="${HUB.psmUsdp}"]`);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !document.querySelector("[data-hub-card]"));
+      // With the inspector armed, Escape closes the card and claims the key:
+      // the inspector stays armed. With a receipt pinned, the first Escape is
+      // the inspector's (it unpins) and the second closes the card.
+      await page.evaluate(() => window.probe.inspector.setArmed(true));
+      await page.focus(sel);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(`[data-hub-card="${HUB.psmUsdp}"]`);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("[data-hub-card]"));
+      assert.equal(await page.evaluate(() => window.probe.inspector.getArmed()), true, "the inspector stays armed");
+      await page.focus(sel);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(`[data-hub-card="${HUB.psmUsdp}"]`);
+      await page.click(`[data-hub-card="${HUB.psmUsdp}"] .prov-locate-box`);
+      await page.waitForFunction(() => window.probe.inspector.getPin() != null);
+      await page.focus(`[data-hub-card="${HUB.psmUsdp}"]`);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => window.probe.inspector.getPin() == null);
+      assert.ok(await page.$(`[data-hub-card="${HUB.psmUsdp}"]`), "the first Escape unpins; the card stays");
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("[data-hub-card]"));
+      assert.equal(await page.evaluate(() => window.probe.inspector.getArmed()), true, "still armed");
+      await page.evaluate(() => window.probe.inspector.setArmed(false));
       // Hovering a label lights its line and those sharing a transaction.
       await page.hover(`[data-hub-label="${PM.fee}"]`);
       const lit = await page.$$eval("[data-hub-edge][data-hub-hot]", (gs) =>
@@ -684,6 +707,17 @@ test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits i
       await page.waitForSelector(`${tip}[data-hub-tip-off]`, { state: "attached" });
       await page.mouse.move(2, 2);
       await page.waitForSelector(`${tip}:not([data-hub-tip-off])`, { state: "attached" });
+      // In the narrow list too, by the pointer and by focus.
+      const phoneTip = `[data-hub-phone-node="${PM.outside}"] [data-hub-tip]`;
+      const phoneToggle = `[data-hub-phone-node="${PM.outside}"] [data-hub-toggle]`;
+      await page.hover(phoneToggle);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(`${phoneTip}[data-hub-tip-off]`, { state: "attached" });
+      await page.mouse.move(2, 2);
+      await page.waitForSelector(`${phoneTip}:not([data-hub-tip-off])`, { state: "attached" });
+      await page.focus(phoneToggle);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(`${phoneTip}[data-hub-tip-off]`, { state: "attached" });
       await ctx.close();
     }
   } finally {

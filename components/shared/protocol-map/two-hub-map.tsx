@@ -11,7 +11,7 @@
 // receipt, and the leg's "N tx" link; hovering or focusing a label lights its
 // line and every leg that shares a transaction with it. Escape closes a card
 // (focus goes back to its label) and dismisses a tooltip, with focus or the
-// pointer in the drawing. From 1200px the
+// pointer in the drawing or the list, after an open receipt has closed. From 1200px the
 // drawing, its grid sized to fit the page's frame there with any one box
 // opened (one at a time); below, the legs as a list in the model's groups. The
 // layout's sizes, positions and layers are inline styles, so scripts/test
@@ -34,6 +34,7 @@ import {
   type HubNode,
 } from "@/lib/shared/protocol-map/two-hub";
 import { Amount, PlaceLines } from "@/components/shared/protocol-map/protocol-map";
+import { provInspector } from "@/components/shared/provenance";
 
 const EMPTY: ReadonlySet<string> = new Set();
 /** A box's width, closed and opened. */
@@ -116,7 +117,9 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
   const [focusBox, setFocusBox] = useState<string | null>(null);
   const [tipOff, setTipOff] = useState<string | null>(null);
   const labelRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // The pointer over the drawing or the list.
   const pointerIn = useRef(false);
+  const list = useRef<HTMLOListElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const domId = `hub-${useId().replace(/:/g, "")}`;
   const nodeOf = useMemo(() => new Map(model.nodes.map((n) => [n.id, n])), [model]);
@@ -169,17 +172,24 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
     });
   }, []);
   useEffect(() => {
+    // In the capture phase, so the map hears Escape before the provenance
+    // inspector's listener on document. Each Escape steps back one level: an
+    // open receipt is the inspector's to close; else the map closes its card
+    // or a tooltip and claims the key (`preventDefault`), so the inspector
+    // stays armed.
     const onKey = (e: KeyboardEvent) => {
-      // The map's Escape only: not one another control handled (the
-      // provenance inspector), and only with focus or the pointer in the frame.
-      if (e.key !== "Escape" || e.defaultPrevented) return;
-      const f = frame.current;
-      if (!f || !(f.contains(document.activeElement) || pointerIn.current)) return;
+      // The map's Escape only: not one that another control handled, and
+      // only with focus or the pointer in the drawing or the list.
+      if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin()) return;
+      const inside = [frame.current, list.current].some((el) => el?.contains(document.activeElement));
+      if (!inside && !pointerIn.current) return;
       if (card) closeCard(true);
       else if (focusBox ?? hoverBox) setTipOff(focusBox ?? hoverBox);
+      else return;
+      e.preventDefault();
     };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
   }, [card, closeCard, focusBox, hoverBox]);
 
   const columns = Math.max(0, ...model.nodes.filter((n) => n.slot === "left").map((n) => (n.column ?? 0) + 1));
@@ -539,7 +549,18 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
           <span>{legend.labels}</span>
         </div>
       </div>
-      <ol className="min-[1200px]:hidden" data-hub-list="" data-anatomy="O10">
+      <ol
+        ref={list}
+        className="min-[1200px]:hidden"
+        data-hub-list=""
+        data-anatomy="O10"
+        onMouseEnter={() => {
+          pointerIn.current = true;
+        }}
+        onMouseLeave={() => {
+          pointerIn.current = false;
+        }}
+      >
         {model.groups.map((g) => (
           <li key={g.title} data-hub-group={g.title}>
             <h3 className="mt-4 text-sm font-semibold text-foreground">{g.title}</h3>
