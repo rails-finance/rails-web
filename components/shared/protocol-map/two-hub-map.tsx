@@ -10,9 +10,10 @@
 // address. A label opens a card with every amount on its leg, each with its
 // receipt, and the leg's "N tx" link; hovering or focusing a label lights its
 // line and every leg that shares a transaction with it. Escape closes a card
-// (focus goes back to its label) and dismisses a tooltip. From 1200px the
-// drawing, its grid sized to fit the page's frame there with the hub and the
-// address opened; below, the legs as a list in the model's groups. The
+// (focus goes back to its label) and dismisses a tooltip, with focus or the
+// pointer in the drawing. From 1200px the
+// drawing, its grid sized to fit the page's frame there with any one box
+// opened (one at a time); below, the legs as a list in the model's groups. The
 // layout's sizes, positions and layers are inline styles, so scripts/test
 // reads them without the stylesheet. The protocol names nothing here: the
 // model and the page's words do.
@@ -80,7 +81,7 @@ export interface TwoHubMapProps {
  *  near, then the gutter, the address, the gutter, the router, the gutter
  *  with the spokes' labels, the protocol's column. Every gutter has a least
  *  and a most width, so the grid fits a 1,014px frame (the page's at 1200px)
- *  with the hub and the address opened. */
+ *  with any one box opened. */
 function gridOf(columns: number) {
   const tail = "minmax(56px, 110px) auto minmax(64px, 110px) auto minmax(104px, 150px) minmax(min-content, 1fr)";
   const left = Array.from({ length: columns }, () => `minmax(${BOX_W}px, 0.6fr)`).join(" minmax(48px, 64px) ");
@@ -115,6 +116,7 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
   const [focusBox, setFocusBox] = useState<string | null>(null);
   const [tipOff, setTipOff] = useState<string | null>(null);
   const labelRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const pointerIn = useRef(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const domId = `hub-${useId().replace(/:/g, "")}`;
   const nodeOf = useMemo(() => new Map(model.nodes.map((n) => [n.id, n])), [model]);
@@ -147,13 +149,9 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
 
   const drawn = useMemo(() => (boxes ? hubDraw(model, boxes.at) : { paths: [], labels: [] }), [model, boxes]);
   const hot = useMemo(() => (hotLeg ? hubLegsSharing(model, hotLeg) : EMPTY), [model, hotLeg]);
-  const toggle = (id: string) =>
-    setOpen((s) => {
-      const next = new Set(s);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  // One box open at a time: opening one closes the others, which keeps the
+  // grid inside its frame.
+  const toggle = (id: string) => setOpen((s) => (s.has(id) ? EMPTY : new Set([id])));
 
   // The card takes focus when it opens; closing by Escape or ✕ hands focus
   // back to its label.
@@ -172,7 +170,11 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
   }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
+      // The map's Escape only: not one another control handled (the
+      // provenance inspector), and only with focus or the pointer in the frame.
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const f = frame.current;
+      if (!f || !(f.contains(document.activeElement) || pointerIn.current)) return;
       if (card) closeCard(true);
       else if (focusBox ?? hoverBox) setTipOff(focusBox ?? hoverBox);
     };
@@ -358,6 +360,12 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
           ref={frame}
           className="rounded-xl border border-[var(--card-border)]"
           style={{ position: "relative", isolation: "isolate", padding: "24px 20px" }}
+          onMouseEnter={() => {
+            pointerIn.current = true;
+          }}
+          onMouseLeave={() => {
+            pointerIn.current = false;
+          }}
           onClick={(e) => {
             if (card && !(e.target as HTMLElement).closest("[data-hub-label], [data-hub-card]")) closeCard(false);
           }}
@@ -434,7 +442,9 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
               {slot("direct").map((n) => box(n))}
             </div>
           </div>
-          <div style={{ position: "absolute", inset: 0, zIndex: Z.labels, pointerEvents: "none" }}>
+          {/* No z-index on the layer: it is no stacking context, so each
+              label (2) and the card (11) rank in the frame's with the boxes. */}
+          <div style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
             {drawn.labels.map((lb) => {
               const leg = legOf.get(lb.leg)!;
               const side = lb.dir === "in" ? leg.in : leg.out;
@@ -457,6 +467,7 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
                     top: lb.y,
                     transform: "translate(-50%, -50%)",
                     pointerEvents: "auto",
+                    zIndex: Z.labels,
                   }}
                   aria-label={`${title(leg.outer)} and ${title(leg.inner)}, ${side.words}: ${side.amounts.map(short).join(", ")}. Open every amount on this leg`}
                   aria-expanded={card?.leg === lb.leg && card.dir === lb.dir}

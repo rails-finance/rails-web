@@ -563,16 +563,22 @@ test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits i
         ["▸ 87.21 WETH", "◂ 52.30 pETH", "▾ 20.75 pETH", "◂ 3.79 pETH +2", "◂ 31.79 pETH +5"],
       );
       assert.equal(label(HUB.polar, "in"), undefined, "nothing stored that way");
-      // The curve open, then the address too: still inside the frame, still no crossing.
-      await open(page, PM.curve);
-      got = await read(page);
-      check(got, `${vw}px, the curve open`);
-      assert.ok(await page.$(`[data-hub-node="${PM.curve}"] [data-hub-curve-sketch]`));
-      await open(page, "holder");
-      check(await read(page), `${vw}px, the curve and the address open`);
-      // An opened router sits above every label that reaches it.
-      await open(page, PM.zap);
-      got = await read(page);
+      // One box open at a time, each inside the frame with no crossing: a
+      // pool on the left, the curve, the address, then the router.
+      for (const id of [TRI, PM.curve, "holder", PM.zap]) {
+        await open(page, id);
+        got = await read(page);
+        check(got, `${vw}px, ${id} open`);
+        assert.deepEqual(
+          await page.$$eval("[data-hub-drawing] [data-hub-open]", (bs) =>
+            bs.map((b) => b.getAttribute("data-hub-node")),
+          ),
+          [id],
+          `${vw}px: only ${id} open`,
+        );
+        if (id === PM.curve) assert.ok(await page.$(`[data-hub-node="${PM.curve}"] [data-hub-curve-sketch]`));
+      }
+      // The router stays open: it sits above every label that reaches it.
       const ro = got.boxes.find((b) => b.id === PM.zap).r;
       for (const l of got.labels) {
         const x0 = Math.max(l.r.x, ro.x),
@@ -589,6 +595,27 @@ test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits i
         );
         assert.ok(inRouter, `${vw}px: ${l.leg} ${l.dir} label paints over the opened router`);
       }
+      // A spoke's card paints over the opened router, and over the opened curve.
+      const cardOnTop = async (where) => {
+        await page.focus(`[data-hub-label="${HUB.psmUsdp}"][data-hub-dir="out"]`);
+        await page.keyboard.press("Enter");
+        await page.waitForSelector(`[data-hub-card="${HUB.psmUsdp}"]`);
+        const top = await page.evaluate((id) => {
+          const card = document.querySelector(`[data-hub-card="${id}"]`);
+          const at = (el) => {
+            const r = el.getBoundingClientRect();
+            return document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          };
+          const link = card.querySelector("[data-hub-leg-link]");
+          return [card.contains(at(card)), at(link) === link || link.contains(at(link))];
+        }, HUB.psmUsdp);
+        assert.deepEqual(top, [true, true], `${vw}px: the card's centre and its link on top, ${where}`);
+        await page.keyboard.press("Escape");
+        await page.waitForFunction(() => !document.querySelector("[data-hub-card]"));
+      };
+      await cardOnTop("the router open");
+      await open(page, PM.curve);
+      await cardOnTop("the curve open");
       // A label opens its leg's card: focus moves in, every amount with a receipt, the link.
       const sel = `[data-hub-label="${HUB.psmUsdp}"][data-hub-dir="out"]`;
       await page.focus(sel);
@@ -619,6 +646,30 @@ test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits i
         (s) => !document.querySelector("[data-hub-card]") && document.activeElement?.matches(s),
         sel,
       );
+      // An Escape another control handled, or one with focus and the pointer
+      // outside the drawing, leaves the card open.
+      await page.focus(sel);
+      await page.keyboard.press("Enter");
+      await page.waitForSelector(`[data-hub-card="${HUB.psmUsdp}"]`);
+      await page.evaluate(() => {
+        window.__eat = (e) => e.key === "Escape" && e.preventDefault();
+        window.addEventListener("keydown", window.__eat, true);
+      });
+      await page.keyboard.press("Escape");
+      assert.ok(await page.$(`[data-hub-card="${HUB.psmUsdp}"]`), "a handled Escape leaves the card");
+      await page.evaluate(() => window.removeEventListener("keydown", window.__eat, true));
+      await page.mouse.move(2, 2);
+      await page.evaluate(() => {
+        const b = document.createElement("button");
+        b.id = "outside";
+        document.body.prepend(b);
+        b.focus();
+      });
+      await page.keyboard.press("Escape");
+      assert.ok(await page.$(`[data-hub-card="${HUB.psmUsdp}"]`), "an Escape outside the drawing leaves the card");
+      await page.focus(`[data-hub-card="${HUB.psmUsdp}"]`);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("[data-hub-card]"));
       // Hovering a label lights its line and those sharing a transaction.
       await page.hover(`[data-hub-label="${PM.fee}"]`);
       const lit = await page.$$eval("[data-hub-edge][data-hub-hot]", (gs) =>

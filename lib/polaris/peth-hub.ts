@@ -34,7 +34,7 @@
 import type { PethLedgerRow, PethLedgerLine, PolarisPethResponse } from "../sources/api/polaris-peth";
 import type { MapAmount, MapFill, MapLine, MapReceipt } from "../shared/protocol-map/types";
 import { MAP_HOLDER } from "../shared/protocol-map/types";
-import { mapPlaces, type MapPlace } from "../shared/protocol-map/star";
+import { mapEdgeBox, mapPlaces, mapRowsOn, type MapPlace } from "../shared/protocol-map/star";
 import type { HubLeg, HubLegSide, HubLink, HubModel, HubNode } from "../shared/protocol-map/two-hub";
 import { PM, pmEdge, POLARIS_MAP_LAYOUT } from "./peth-map-layout";
 import { pethMapPlaces, type PethMapContext, type PethMapToken } from "./peth-map-fill";
@@ -183,7 +183,13 @@ function protocolZapLegs(rows: PethLedgerRow[], ctx: PethMapContext) {
 /** A place's amounts one way with the protocol rows' added: an asset on
  *  both takes one receipt naming both, its rows the rows carrying the asset
  *  on each side. */
-function mergeFlow(base: MapAmount[], extra: Sums, words: string, block: string | null, baseRows: number): MapAmount[] {
+function mergeFlow(
+  base: MapAmount[],
+  extra: Sums,
+  words: string,
+  block: string | null,
+  baseRows: (a: MapAmount) => number,
+): MapAmount[] {
   const out = base.map((a) => ({ ...a }));
   for (const e of extra.list()) {
     const key = e.t.address ?? e.t.symbol;
@@ -207,7 +213,7 @@ function mergeFlow(base: MapAmount[], extra: Sums, words: string, block: string 
     const a = out[i];
     const total = big(a.raw) + e.raw;
     // The ledger rows carrying this asset, as its receipt counts them.
-    const all = (a.receipt?.rows ?? baseRows) + rows;
+    const all = baseRows(a) + rows;
     out[i] = amount(e.t, total, {
       summary: `Zap router, ${words} — the ${e.t.symbol} on this address’s pETH ledger zaps and on ${leftOut}, summed over ${plural(all, "transaction")}.`,
       kind: "chain-derived",
@@ -506,6 +512,22 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
   const polarisLegs: string[] = [];
   if (zapPlace || protocol.length > 0) {
     const baseRows = zapPlace?.rows ?? 0;
+    // The ledger rows carrying an asset one way at the zap router: its
+    // receipt's count, else the rows on the zap's edges that way whose
+    // amounts hold it (an amount whose receipt is its edge's carries none).
+    const rowsCarrying = (toHolder: boolean) => (a: MapAmount) =>
+      a.receipt?.rows ??
+      mapRowsOn(
+        fill,
+        (zapPlace?.edges ?? []).filter((id) => {
+          const e = POLARIS_MAP_LAYOUT.edges.find((x) => x.id === id);
+          const box = e ? mapEdgeBox(e) : null;
+          return (
+            box?.toHolder === toHolder &&
+            (fill.edges[id]?.amounts ?? []).some((x) => (x.address ?? x.asset) === (a.address ?? a.asset))
+          );
+        }),
+      );
     const lk = link(
       "Zap router",
       baseRows + protocol.length,
@@ -530,11 +552,17 @@ export function buildPethHub(d: PolarisPethResponse, fill: MapFill, ctx: PethHub
       outer: PM.zap,
       out: {
         words: "from this address",
-        amounts: mergeFlow(zapPlace?.fromHolder ?? [], zapLegs.from, "from this address", ledgerBlock, baseRows),
+        amounts: mergeFlow(
+          zapPlace?.fromHolder ?? [],
+          zapLegs.from,
+          "from this address",
+          ledgerBlock,
+          rowsCarrying(false),
+        ),
       },
       in: {
         words: "to this address",
-        amounts: mergeFlow(zapPlace?.toHolder ?? [], zapLegs.to, "to this address", ledgerBlock, baseRows),
+        amounts: mergeFlow(zapPlace?.toHolder ?? [], zapLegs.to, "to this address", ledgerBlock, rowsCarrying(true)),
       },
       txs: [...hashesAt("zap"), ...protocolHashes],
       link: lk,
