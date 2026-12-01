@@ -193,3 +193,20 @@ test("a call that cannot be serialised fails its batch instead of hanging it", a
   assert.ok(got.every((r) => r.status === "rejected"));
   assert.equal(posts.length, 0);
 });
+
+test("a 413's body is cancelled before the halves go out", async (t) => {
+  const events = [];
+  t.mock.method(globalThis, "fetch", async (_url, init) => {
+    const calls = JSON.parse(init.body);
+    events.push(`post ${calls.length}`);
+    if (calls.length > 2) {
+      const body = new ReadableStream({ cancel: () => events.push(`cancel ${calls.length}`) });
+      return new Response(body, { status: 413 });
+    }
+    const answers = calls.map((c) => ({ jsonrpc: "2.0", id: c.id, result: c.params[0] }));
+    return new Response(JSON.stringify(answers), { status: 200 });
+  });
+  const tr = transport(1024 * 1024);
+  await Promise.all(range(4).map((i) => call(tr, i)));
+  assert.deepEqual(events, ["post 4", "cancel 4", "post 2", "post 2"]);
+});
