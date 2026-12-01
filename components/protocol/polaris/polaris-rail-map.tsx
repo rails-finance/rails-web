@@ -15,9 +15,9 @@
 //
 // One transaction (ui-jobs 940): on a model built for `?tx=<hash>`, a strip
 // above the map names it, its time and "◂ all transactions"; its routes are
-// coloured, the flows it touched muted green, and everything else faded, a
-// thin wash of its colour. A route pop-up's transactions each link to their
-// own map.
+// coloured, the flows it touched muted green, a route or flow Rails can't
+// see not counted as above, and everything else faded, a thin wash of its
+// colour. A route pop-up's transactions each link to their map.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
@@ -47,6 +47,7 @@ import {
   type RailTrack,
 } from "@/lib/polaris/rail-map-layout";
 import {
+  RAIL_TX_LANE_NOT_COUNTED,
   RAIL_TX_ZAP_POOLS_LINE,
   railMapQueryHref,
   type RailLaneModel,
@@ -324,7 +325,9 @@ export function PolarisRailMap({ model }: { model: RailModel }) {
     const said = model.tx
       ? on
         ? ", touched in this transaction"
-        : ", not in this transaction"
+        : touched === null
+          ? `, ${RAIL_TX_LANE_NOT_COUNTED}`
+          : ", not in this transaction"
       : on
         ? ", touched"
         : touched === null
@@ -1096,7 +1099,7 @@ function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
         </Sample>
         {tx ? "Protocol flow, touched in this transaction" : "Protocol flow, touched"}
       </li>
-      {tx ? (
+      {tx && (
         <li className={item} data-rail-key-faded="">
           <Sample>
             <path
@@ -1109,40 +1112,35 @@ function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
           </Sample>
           Not in this transaction
         </li>
-      ) : (
-        <>
-          <li className={item}>
-            <Sample>
-              <path
-                d="M2 6 H24"
-                stroke="var(--rail-idle)"
-                strokeWidth={4}
-                strokeDasharray="0.1 6"
-                strokeLinecap="round"
-              />
-            </Sample>
-            Not touched
-          </li>
-          <li className={item} data-rail-key-not-counted="">
-            <Sample>
-              <path
-                d="M1 6 H25"
-                stroke="var(--rail-outside)"
-                strokeOpacity={0.45}
-                strokeWidth={6}
-                strokeDasharray="10 7"
-              />
-            </Sample>
-            Not counted: Rails can’t see this route
-          </li>
-          <li className={item} data-rail-key-flow-not-counted="">
-            <Sample>
-              <path d="M1 6 H25" stroke="var(--rail-lane)" strokeOpacity={0.45} strokeWidth={2} strokeDasharray="6 5" />
-            </Sample>
-            Flow not counted: Rails can’t see whether this address touched it
-          </li>
-        </>
       )}
+      {!tx && (
+        <li className={item}>
+          <Sample>
+            <path
+              d="M2 6 H24"
+              stroke="var(--rail-idle)"
+              strokeWidth={4}
+              strokeDasharray="0.1 6"
+              strokeLinecap="round"
+            />
+          </Sample>
+          Not touched
+        </li>
+      )}
+      <li className={item} data-rail-key-not-counted="">
+        <Sample>
+          <path d="M1 6 H25" stroke="var(--rail-outside)" strokeOpacity={0.45} strokeWidth={6} strokeDasharray="10 7" />
+        </Sample>
+        Not counted: Rails can’t see this route
+      </li>
+      <li className={item} data-rail-key-flow-not-counted="">
+        <Sample>
+          <path d="M1 6 H25" stroke="var(--rail-lane)" strokeOpacity={0.45} strokeWidth={2} strokeDasharray="6 5" />
+        </Sample>
+        {tx
+          ? "Flow not counted: Rails can’t see whether this transaction touched it"
+          : "Flow not counted: Rails can’t see whether this address touched it"}
+      </li>
       <li className={item}>
         <Sample>
           <path d="M1 6 H17" stroke="var(--rail-lane)" strokeWidth={2.5} />

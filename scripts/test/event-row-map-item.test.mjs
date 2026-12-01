@@ -110,10 +110,12 @@ test("the Polaris map row: a link after Show on the map to that transaction's ma
   assert.match(text(R.linked), /Show on the Polaris mapOpen the Polaris map drawn for this transaction/);
 });
 
-test("the pETH view links each row of the map page's read to its transaction's map", () => {
+test("the pETH view links each row the map page draws to its transaction's map", () => {
   const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
   assert.equal(view.split("<EventRowLinkContext.Provider").length, 2, "one provider");
   assert.match(view, /mapTxs\.has\(r\.tx_hash\.toLowerCase\(\)\)/);
-  assert.match(view, /\[\.\.\.\(data\?\.rows \?\? \[\]\), \.\.\.\(data\?\.protocol_rows \?\? \[\]\)\]/);
+  // The map page's transactions, none on a gap answer (railMapTxs, tested in
+  // polaris-rail-map.test.mjs).
+  assert.match(view, /const mapTxs = useMemo\(\(\) => railMapTxs\(data\), \[data\]\)/);
   assert.match(view, /polarisMapTxHref\(address, r\.tx_hash\)/);
 });

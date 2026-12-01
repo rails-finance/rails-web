@@ -86,7 +86,7 @@ import {
 import { pethHeadProv } from "@/lib/polaris/peth-provenance";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { polarisMapHref, polarisMapTxHref, polarisPethAccountHref } from "@/lib/polaris/routes";
-import { RAIL_MAP_ROW_LINK } from "@/lib/polaris/rail-map";
+import { RAIL_MAP_ROW_LINK, railMapTxs } from "@/lib/polaris/rail-map";
 import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
@@ -390,13 +390,10 @@ export default function PethView({
     [rows, older, pinned, protocolRows],
   );
   const rowById = useMemo(() => new Map(listed.map((r) => [pethRowId(r), r])), [listed]);
-  // The transactions the Polaris map page reads (its rows and protocol rows,
-  // the first read's): each row of one links to that transaction's map
-  // (ui-jobs 940). An older row is not on the map, so it has no link.
-  const mapTxs = useMemo(
-    () => new Set([...(data?.rows ?? []), ...(data?.protocol_rows ?? [])].map((r) => r.tx_hash.toLowerCase())),
-    [data],
-  );
+  // The transactions the Polaris map page draws: each row of one links to
+  // that transaction's map (ui-jobs 940); an older row, or any row while the
+  // ledger is not served, has no link.
+  const mapTxs = useMemo(() => railMapTxs(data), [data]);
   // Each row's shape from its own answer (ui-jobs 881), in the list's order.
   const pinnedShape = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.shape : undefined;
   const shapeById = useMemo(

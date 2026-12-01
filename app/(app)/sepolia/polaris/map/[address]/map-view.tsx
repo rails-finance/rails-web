@@ -6,7 +6,7 @@
 // (lib/polaris/rail-map.ts). The head names the address by its face, the
 // heading and the full address, and links up to the wallet and across to
 // the pETH account. Each route's pop-up links to the account's timeline
-// filtered to the route's transactions, and each of them to its own map
+// filtered to the route's transactions, and each of them to its map
 // (`?tx=`, ui-jobs 940).
 
 import Link from "next/link";

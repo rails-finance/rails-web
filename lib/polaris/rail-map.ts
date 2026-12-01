@@ -26,10 +26,12 @@
 // ONE TRANSACTION (ui-jobs 940). `?tx=<hash>` builds the same model from that
 // one row (`railRowRoutes`, the same rule table): its routes are used, with
 // its amounts only; every other route is "faded", and so is every flow it
-// did not touch. The not-touched and not-counted states are claims about the
-// whole address, so a transaction's map draws neither. A hash not among the
-// rows read (or any hash while the ledger is not served) gives the whole map
-// and a notice (`txNotice`).
+// did not touch. Not touched is a claim about the whole address, so a
+// transaction's map does not draw it; a route Rails can't see, and a flow
+// whose rule names one, stay not counted, since the map can't say whether
+// the transaction used them. A value that is not a hash, or a hash not among
+// the rows read (or any hash while the ledger is not served), gives the
+// whole map and a notice (`txNotice`).
 
 import type { PethLedgerLine, PethLedgerRow, PethPlace, PolarisPethResponse } from "../sources/api/polaris-peth";
 import type { MapAmount, MapReceipt } from "../shared/protocol-map/types";
@@ -724,9 +726,19 @@ export const RAIL_TX_BLIND_LINE =
   "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it.";
 export const RAIL_TX_BLIND_SPLITS_LINE =
   "Rails’ ledger does not record the Zap router’s splits and merges here, so the map can’t say whether this transaction used this route.";
+/** The status words of a route, and the aria words of a flow, Rails can't
+ *  see, on one transaction's map. */
+export const RAIL_TX_NOT_COUNTED_STATUS = "not counted: Rails can’t see whether this transaction used it";
+export const RAIL_TX_LANE_NOT_COUNTED = "not counted: Rails can’t see whether this transaction touched it";
+
 /** The header strip's line for a transaction through the Zap router. */
 export const RAIL_TX_ZAP_POOLS_LINE =
   "Rails’ ledger does not record the Zap router’s pool swaps yet, so a step through a pool may be missing from this map.";
+
+const TX_HASH = /^0x[0-9a-f]{64}$/i;
+
+/** The notice for a `?tx=` that is not a transaction hash. */
+export const RAIL_TX_MALFORMED_LINE = "This is not a transaction hash, so the map shows all transactions.";
 
 /** The notice for a `?tx=` the rows read do not hold; while the ledger is
  *  not served, the gap line already says why the map counts nothing. */
@@ -744,8 +756,18 @@ export const railTxFromParam = (raw: string | string[] | null | undefined): stri
   return x === "" ? null : x;
 };
 
+/** The transactions the map page draws on its map (`?tx=`), lower-cased:
+ *  the answer's rows read and protocol rows, none while the ledger is not
+ *  served (the map then counts nothing). */
+export function railMapTxs(
+  d: Pick<PolarisPethResponse, "rows" | "protocol_rows" | "status" | "ledger"> | null | undefined,
+): Set<string> {
+  if (!d || pethLedgerGap(d)) return new Set();
+  return new Set(allRows(d).map((r) => lc(r.tx_hash)));
+}
+
 /** The account timeline's ⋮ row that opens the map drawn for a row's
- *  transaction; the account page's own map has "Show on the map". */
+ *  transaction; the account page's map has "Show on the map". */
 export const RAIL_MAP_ROW_LINK = {
   item: "show-on-polaris-map",
   title: "Show on the Polaris map",
@@ -772,7 +794,8 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       ? { read: (d.rows ?? []).length, total: d.total_rows }
       : null;
   const want = railTxFromParam(opts.tx);
-  const picked = want ? all.find((r) => lc(r.tx_hash) === want) : undefined;
+  const wellFormed = want != null && TX_HASH.test(want);
+  const picked = wellFormed ? all.find((r) => lc(r.tx_hash) === want) : undefined;
   const one = picked != null;
   const rows = picked ? [picked] : all;
   const unseen = partial ? `This address did not use this route in the newest ${txWords(partial.read)} read.` : null;
@@ -810,21 +833,26 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
     const txs = e?.txs ?? [];
     const n = txs.length;
     const zap = e?.zapTxs.size ?? 0;
+    const rule = RAIL_NOT_COUNTED[kind];
+    const blind = rule != null && (rule.when === "always" || !splitsServed);
+    // On one transaction's map a route Rails can't see stays not counted:
+    // the map can't say the transaction left it unused.
     const state: RailRouteState = gap
       ? "not-counted"
       : one
         ? n > 0
           ? "used"
-          : "faded"
+          : blind
+            ? "not-counted"
+            : "faded"
         : railRouteState(kind, n, splitsServed);
     if (state === "used") signals.add(id);
-    const rule = RAIL_NOT_COUNTED[kind];
-    const blind = rule != null && (rule.when === "always" || !splitsServed);
     const notes: string[] = [];
-    if (state === "not-counted")
+    if (state === "not-counted" && one)
+      notes.push(kind === "splitter" ? RAIL_TX_BLIND_SPLITS_LINE : RAIL_TX_BLIND_LINE);
+    else if (state === "not-counted")
       notes.push(gap ? railGapLine(gap) : kind === "splitter" ? RAIL_NOT_COUNTED_SPLITS_LINE : RAIL_NOT_COUNTED_LINE);
-    else if (state === "faded")
-      notes.push(blind ? (kind === "splitter" ? RAIL_TX_BLIND_SPLITS_LINE : RAIL_TX_BLIND_LINE) : RAIL_TX_UNUSED_LINE);
+    else if (state === "faded") notes.push(RAIL_TX_UNUSED_LINE);
     else if (state === "untouched") notes.push(unseen ?? "This address did not use this route.");
     else if (state === "used" && blind && !one) notes.push(rule.short);
     const pill = n > 0 ? railPillText(kind, n, zap) : null;
@@ -842,7 +870,9 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       status: one
         ? pill
           ? `${pill}, in this transaction`
-          : "not in this transaction"
+          : state === "not-counted"
+            ? RAIL_TX_NOT_COUNTED_STATUS
+            : "not in this transaction"
         : pill
           ? pill
           : state === "not-counted"
@@ -920,7 +950,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
           eventHref: ctx.eventHref?.(lc(picked.tx_hash)) ?? null,
         }
       : null,
-    txNotice: want && !picked ? railTxNotice(partial, gap != null) : null,
+    txNotice: !want || picked ? null : wellFormed ? railTxNotice(partial, gap != null) : RAIL_TX_MALFORMED_LINE,
     times: Object.fromEntries(all.map((r) => [lc(r.tx_hash), timeOf(r)])),
   };
 }
@@ -1208,7 +1238,8 @@ function laneModels(
   }
   // A flow Rails can't see says so in place of "nothing touched it"; a
   // ledger not served says so on every flow, and states nothing it lacks.
-  // On one transaction's map, every flow it did not touch is faded.
+  // On one transaction's map, every flow it did not touch is faded; a flow
+  // whose rule names a route Rails can't see stays not counted (null).
   for (const l of Object.values(out)) {
     const blind = l.touched === null ? railLaneBlind(l.id) : null;
     const line = blind ? (RAIL_NOT_COUNTED[blind]?.lane ?? RAIL_NOT_COUNTED_LINE) : null;
@@ -1216,10 +1247,7 @@ function laneModels(
   }
   if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
   return Object.fromEntries(
-    Object.entries(out).map(([k, l]) => [
-      k,
-      one ? { ...l, touched: l.touched === true, faded: l.touched !== true } : { ...l, faded: false },
-    ]),
+    Object.entries(out).map(([k, l]) => [k, one ? { ...l, faded: l.touched === false } : { ...l, faded: false }]),
   );
 }
 

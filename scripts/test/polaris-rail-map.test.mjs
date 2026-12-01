@@ -787,8 +787,15 @@ test("?tx: a Zap router transaction colours its routes only, with its amounts", 
       assert.equal(r.pill, "1 tx · via Zap router", r.id);
       assert.equal(r.status, "1 tx · via Zap router, in this transaction", r.id);
       assert.equal(r.timelineHref, null, `${r.id}: no route filter on one transaction's map`);
+    } else if (R.RAIL_NOT_COUNTED[r.kind]) {
+      // Save & earn, the lock and Borrow: Rails can't see them, so they stay
+      // not counted on one transaction's map.
+      assert.equal(r.state, "not-counted", `${r.id}: never "not in this transaction"`);
+      assert.equal(r.status, "not counted: Rails can’t see whether this transaction used it", r.id);
+      assert.deepEqual(r.notes, [R.RAIL_TX_BLIND_LINE], r.id);
+      assert.deepEqual(r.flows, []);
     } else {
-      assert.equal(r.state, "faded", `${r.id} faded, never untouched or not counted`);
+      assert.equal(r.state, "faded", `${r.id} faded, never untouched`);
       assert.equal(r.pill, null);
       assert.equal(r.status, "not in this transaction");
       assert.deepEqual(r.flows, []);
@@ -823,15 +830,20 @@ test("?tx: a Zap router transaction colours its routes only, with its amounts", 
       "rewards-cdps",
     ].sort(),
   );
-  for (const [k, l] of Object.entries(m.lanes)) assert.equal(l.faded, l.touched !== true, k);
+  for (const [k, l] of Object.entries(m.lanes)) assert.equal(l.faded, l.touched === false, k);
   assert.equal(m.lanes.fees.part, "This transaction made a curve trade, which paid a trade fee.");
   assert.equal(m.lanes["psm-cdps:usdp"].part, "This transaction’s USDp peg swap touched it.");
-  // GOLDp's CDP flows name Borrow, which Rails can't see: faded, and it says so.
+  // GOLDp's CDP flows name Borrow, which Rails can't see: not counted, never
+  // faded, and it says so.
   assert.equal(
     m.lanes["psm-cdps:goldp"].part,
     "Rails’ ledger does not record a CDP change that moves only debt, so the map can’t say whether this transaction touched this flow.",
   );
-  assert.equal(m.lanes["psm-cdps:goldp"].faded, true);
+  assert.equal(m.lanes["psm-cdps:goldp"].touched, null);
+  assert.equal(m.lanes["psm-cdps:goldp"].faded, false);
+  // A flow whose rule names no blind route is faded.
+  assert.equal(m.lanes["burn-rebuy"].touched, false);
+  assert.equal(m.lanes["burn-rebuy"].faded, true);
   assert.equal(
     m.lanes["liquidations:goldp"].part,
     "This transaction had no GOLDp CDP liquidated and no Earn Pool gain.",
@@ -852,21 +864,31 @@ test("?tx: the bootstrap transaction, direct, with no Zap router line", () => {
   assert.deepEqual(used(m), ["bootstrap"]);
   assert.equal(m.routes.bootstrap.pill, "1 tx");
   assert.deepEqual(touchedLanes(m), []);
-  assert.ok(Object.values(m.lanes).every((l) => l.faded));
+  for (const [k, l] of Object.entries(m.lanes))
+    assert.ok(R.railLaneBlind(l.id) ? l.touched === null && !l.faded : l.faded, k);
   assert.equal(m.lanes.fees.part, "This transaction made no curve trade and took no Floor Loan.");
 });
 
-test("?tx: an unknown, a malformed or an empty hash draws the whole map with a notice", () => {
+test("?tx: an unknown or a malformed hash draws the whole map with its notice; an empty one none", () => {
   const whole = R.buildRailModel(c513, CTX);
   assert.equal(whole.tx, null);
   assert.equal(whole.txNotice, null);
-  for (const tx of [`0x${"ab".repeat(32)}`, "nonsense", "0x27f53feb"]) {
+  for (const [tx, notice] of [
+    [
+      `0x${"ab".repeat(32)}`,
+      "This transaction is not in what Rails read for this address, so the map shows all its transactions.",
+    ],
+    [
+      `0X${"AB".repeat(32)}`,
+      "This transaction is not in what Rails read for this address, so the map shows all its transactions.",
+    ],
+    ["nonsense", "This is not a transaction hash, so the map shows all transactions."],
+    ["0x27f53feb", "This is not a transaction hash, so the map shows all transactions."],
+    [`${ZAP_TX}00`, "This is not a transaction hash, so the map shows all transactions."],
+  ]) {
     const m = R.buildRailModel(c513, CTX, { tx });
     assert.equal(m.tx, null, tx);
-    assert.equal(
-      m.txNotice,
-      "This transaction is not in what Rails read for this address, so the map shows all its transactions.",
-    );
+    assert.equal(m.txNotice, notice, tx);
     assert.deepEqual(used(m), used(whole), tx);
   }
   assert.equal(R.buildRailModel(c513, CTX, { tx: "  " }).txNotice, null);
@@ -895,7 +917,9 @@ test("?tx with ?market: the model holds every market's routes, and each link kee
   assert.equal(m.routes["peg-swap:usdp"].state, "used");
   assert.equal(m.routes["peg-swap:goldp"].state, "faded");
   assert.equal(m.lanes["interest-75:usdp"].touched, true);
-  assert.equal(m.lanes["interest-75:goldp"].faded, true);
+  // GOLDp's interest flows name Borrow, which Rails can't see: not counted.
+  assert.equal(m.lanes["interest-75:goldp"].touched, null);
+  assert.equal(m.lanes["interest-75:goldp"].faded, false);
   const P = `/sepolia/polaris/map/${C513}`;
   assert.equal(R.railMapQueryHref(P, "usdp", ZAP_TX), `${P}?market=usdp&tx=${ZAP_TX}`);
   assert.equal(R.railMapQueryHref(P, "usdp", null), `${P}?market=usdp`, "all transactions keeps the market");
@@ -923,11 +947,28 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, /aria-label="open trade &amp; loan fees, touched in this transaction"/);
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);
-  assert.doesNotMatch(html, /data-rail-state="(untouched|not-counted)"/);
+  assert.doesNotMatch(html, /data-rail-state="untouched"/);
   assert.match(html, /data-rail-key-faded=""/);
-  assert.doesNotMatch(html, /data-rail-key-not-counted/);
+  assert.match(html, /data-rail-key-not-counted=""/);
+  assert.match(html, /Flow not counted: Rails can’t see whether this transaction touched it/);
+  assert.doesNotMatch(html, /Not touched</);
+  // Routes and flows Rails can't see keep the not-counted look and words.
+  assert.match(html, /data-rail-chip="borrow:usdp" data-rail-state="not-counted"/);
+  assert.match(
+    html,
+    /aria-label="open borrow, USDp market: not counted: Rails can’t see whether this transaction used it"/,
+  );
+  assert.match(html, /aria-label="open rewards to CDPs, touched in this transaction"/);
   assert.doesNotMatch(SSR.txBoot, /data-rail-tx-zap/);
   assert.match(SSR.txBoot, /data-rail-pill="bootstrap"/);
+  // A flow whose rule names Borrow, which this transaction did not touch:
+  // not counted, in the transaction's words, and drawn dashed, never faded.
+  assert.match(
+    SSR.txBoot,
+    /aria-label="open rewards to CDPs, not counted: Rails can’t see whether this transaction touched it"/,
+  );
+  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path[^>]*stroke-dasharray="6 5"/);
+  assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="">/);
 });
 
 test("rendered on the server: an unknown ?tx and one on a gap answer draw the map with the notice", () => {
@@ -939,4 +980,27 @@ test("rendered on the server: an unknown ?tx and one on a gap answer draw the ma
   }
   assert.match(SSR.txUnknown, /11 transactions; one can travel several routes/);
   assert.match(SSR.txGap, /data-polaris-map-gap="reading"/);
+});
+
+test("?tx: with no zap_splits on any row the Splitter stays not counted on a transaction that did not use it", () => {
+  const bare = {
+    ...c513,
+    rows: c513.rows.map(({ zap_splits, ...r }) => r),
+    protocol_rows: (c513.protocol_rows ?? []).map(({ zap_splits, ...r }) => r),
+  };
+  const m = R.buildRailModel(bare, CTX, { tx: BOOT_TX });
+  assert.equal(m.routes.splitter.state, "not-counted");
+  assert.deepEqual(m.routes.splitter.notes, [R.RAIL_TX_BLIND_SPLITS_LINE]);
+  assert.equal(m.routes.splitter.status, R.RAIL_TX_NOT_COUNTED_STATUS);
+  // With zap_splits served the Splitter is seen, so it is faded.
+  assert.equal(R.buildRailModel(c513, CTX, { tx: BOOT_TX }).routes.splitter.state, "faded");
+});
+
+test("railMapTxs: the account timeline links the rows the map draws, and none on a gap answer", () => {
+  const txs = R.railMapTxs(c513);
+  assert.equal(txs.size, 11);
+  assert.ok(txs.has(ZAP_TX) && txs.has(BOOT_TX));
+  assert.equal(R.railMapTxs({ ...c513, status: "incomplete", ledger: { ...c513.ledger, complete: false } }).size, 0);
+  assert.equal(R.railMapTxs({ ...c513, status: "too_heavy" }).size, 0);
+  assert.equal(R.railMapTxs(null).size, 0);
 });
