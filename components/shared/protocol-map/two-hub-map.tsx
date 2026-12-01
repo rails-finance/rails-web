@@ -183,14 +183,19 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
       if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin()) return;
       const inside = [frame.current, list.current].some((el) => el?.contains(document.activeElement));
       if (!inside && !pointerIn.current) return;
+      // The key is claimed only when something changes: a card closes, or a
+      // tooltip showing is dismissed (its box has one, is closed and has not
+      // dismissed it). Any other Escape passes on to the page's controls.
+      const box = focusBox ?? hoverBox;
+      const tipShowing = box != null && !!nodeOf.get(box)?.tip && !open.has(box) && tipOff !== box;
       if (card) closeCard(true);
-      else if (focusBox ?? hoverBox) setTipOff(focusBox ?? hoverBox);
+      else if (tipShowing) setTipOff(box);
       else return;
       e.preventDefault();
     };
     document.addEventListener("keydown", onKey, true);
     return () => document.removeEventListener("keydown", onKey, true);
-  }, [card, closeCard, focusBox, hoverBox]);
+  }, [card, closeCard, focusBox, hoverBox, nodeOf, open, tipOff]);
 
   const columns = Math.max(0, ...model.nodes.filter((n) => n.slot === "left").map((n) => (n.column ?? 0) + 1));
   const grid = gridOf(columns);

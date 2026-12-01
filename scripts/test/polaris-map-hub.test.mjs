@@ -718,6 +718,48 @@ test("in a browser inside the shell's widths at 1200 and 1400px: the grid fits i
       await page.focus(phoneToggle);
       await page.keyboard.press("Escape");
       await page.waitForSelector(`${phoneTip}[data-hub-tip-off]`, { state: "attached" });
+      // The map claims Escape only when it changes something; every other
+      // Escape reaches the page's controls (here the inspector, put down).
+      const armed = () => page.evaluate(() => window.probe.inspector.getArmed());
+      const arm = () => page.evaluate(() => window.probe.inspector.setArmed(true));
+      const away = async () => {
+        await page.mouse.move(2, 2);
+        await page.evaluate(() => document.activeElement?.blur());
+      };
+      const toggle = `[data-hub-node="${PM.outside}"] [data-hub-toggle]`;
+      // By focus: the first Escape dismisses the tooltip, the second is the inspector's.
+      await away();
+      await arm();
+      await page.focus(toggle);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(`${tip}[data-hub-tip-off]`, { state: "attached" });
+      assert.equal(await armed(), true, "focus: the first Escape is the map's");
+      await page.keyboard.press("Escape");
+      assert.equal(await armed(), false, "focus: the second Escape puts the inspector down");
+      // By the pointer, the same.
+      await away();
+      await page.waitForSelector(`${tip}:not([data-hub-tip-off])`, { state: "attached" });
+      await arm();
+      await page.hover(toggle);
+      await page.keyboard.press("Escape");
+      await page.waitForSelector(`${tip}[data-hub-tip-off]`, { state: "attached" });
+      assert.equal(await armed(), true, "pointer: the first Escape is the map's");
+      await page.keyboard.press("Escape");
+      assert.equal(await armed(), false, "pointer: the second Escape puts the inspector down");
+      // A box with no tooltip: the first Escape is the inspector's.
+      await away();
+      await arm();
+      await page.focus(`[data-hub-node="holder"] [data-hub-toggle]`);
+      await page.keyboard.press("Escape");
+      assert.equal(await armed(), false, "no tooltip: Escape passes on");
+      // An open box: Escape passes on.
+      await away();
+      await open(page, TRI);
+      await arm();
+      await page.focus(`[data-hub-node="${TRI}"] [data-hub-toggle]`);
+      await page.keyboard.press("Escape");
+      assert.equal(await armed(), false, "an open box: Escape passes on");
+      assert.ok(await page.$(`[data-hub-node="${TRI}"][data-hub-open]`), "and the box stays open");
       await ctx.close();
     }
   } finally {
