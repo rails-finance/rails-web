@@ -23,12 +23,37 @@ export interface RailMarket {
   stable: string;
   /** The savings vault: "sUSDp". */
   vault: string;
+  /** The market's line colour, light then dark (ui-jobs 944): its Peg swap,
+   *  Borrow and Save & earn share it, as a tube line's stations do, and its
+   *  card and stretch on the overview take it. `ink` is the light canvas's
+   *  text in it where the line colour reads too pale as text. */
+  colour: RailInk;
+}
+
+/** A colour, light then dark. `ink` is its shade on the light canvas for
+ *  text, thin borders and the faded and not-counted strokes, where the line
+ *  colour reads too pale (at least 4.5:1 there); `cased` gives a pale line a
+ *  casing in that shade on the light canvas, so a used line reaches 3:1.
+ *  Each dark value reads at 4.5:1 on the dark canvas. */
+export interface RailInk {
+  light: string;
+  dark: string;
+  ink?: string;
+  cased?: boolean;
 }
 
 /** The markets, in the overview's order (asset-catalog POLARIS_MARKETS). */
 export const RAIL_MARKETS: readonly RailMarket[] = [
-  { key: "usdp", stable: "USDp", vault: "sUSDp" },
-  { key: "goldp", stable: "GOLDp", vault: "sGOLDp" },
+  // Piccadilly blue, lighter on the dark canvas.
+  { key: "usdp", stable: "USDp", vault: "sUSDp", colour: { light: "#003688", dark: "#5C85E0" } },
+  // London Overground orange, cased on the light canvas, where it reads
+  // under 3:1; its text a deeper orange there, lighter on the dark canvas.
+  {
+    key: "goldp",
+    stable: "GOLDp",
+    vault: "sGOLDp",
+    colour: { light: "#EE7C0E", dark: "#F28C28", ink: "#C2410C", cased: true },
+  },
 ];
 
 /** The route kinds. A market route's id is `<kind>:<market>`. */
@@ -50,50 +75,76 @@ export type RailRouteKind =
 export const RAIL_MARKET_ROUTES = ["peg-swap", "borrow", "save-earn"] as const satisfies readonly RailRouteKind[];
 
 /** The colour family a route is drawn in (the key's swatches). */
-export type RailColour =
-  | "bootstrap"
-  | "mint"
-  | "floor"
-  | "split"
-  | "markets"
-  | "borrow"
-  | "save"
-  | "convert"
-  | "outside";
+/** A route's line colour: a fixed line's name, or `market:<key>`, the
+ *  market's own (RailMarket.colour). */
+export type RailColour = "bootstrap" | "mint" | "floor" | "split" | "convert" | "outside" | `market:${RailMarketKey}`;
 
-export const RAIL_ROUTE_COLOUR: Record<RailRouteKind, RailColour> = {
-  bootstrap: "bootstrap",
-  "mint-burn": "mint",
-  "floor-loan": "floor",
-  splitter: "split",
-  svpeth: "split",
-  "peg-swap": "markets",
-  borrow: "borrow",
-  "save-earn": "save",
-  convert: "convert",
-  lock: "convert",
-  "other-addresses": "outside",
-  pools: "outside",
-  "dex-swaps": "outside",
+/** The fixed lines' colours (ui-jobs 944, London Underground lines): Mint &
+ *  burn Central red, Split & vault Victoria blue, Floor Loan District green,
+ *  Convert & lock Metropolitan magenta, Bootstrap Waterloo & City turquoise,
+ *  Outside Polaris Jubilee grey; the address's loop Elizabeth purple, apart
+ *  from Piccadilly's USDp. Each lighter on the dark canvas where it needs to
+ *  read there. scripts/test/polaris-rail-map.test.mjs checks the contrast of
+ *  each against the canvases it sits on (RAIL_CANVAS). */
+export const RAIL_LINE_COLOURS: Record<Exclude<RailColour, `market:${string}`> | "loop", RailInk> = {
+  mint: { light: "#DC241F", dark: "#F0504B" },
+  split: { light: "#0098D4", dark: "#33B5E8", ink: "#00729F" },
+  floor: { light: "#00782A", dark: "#2FAE5C" },
+  convert: { light: "#9B0056", dark: "#E36AA5" },
+  bootstrap: { light: "#95CDBA", dark: "#95CDBA", ink: "#2F7A62", cased: true },
+  // A darker Jubilee on the light canvas, apart from the idle grey.
+  outside: { light: "#7C8287", dark: "#A0A5A9", ink: "#5F6468" },
+  loop: { light: "#6950A1", dark: "#9C85D9" },
 };
 
-/** The key's swatch names, by colour, for each view. */
-export const RAIL_KEY_SWATCHES: Record<"overview" | "market", { colour: RailColour; name: string }[]> = {
-  overview: [
+/** The surfaces the map draws on, light then dark: the panel (raised) and
+ *  a zone's band (globals.css --surface-raised, --surface-band). */
+export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
+
+/** A route's colour: a market route takes its market's. */
+export function railRouteColour(kind: RailRouteKind, market: RailMarketKey | null): RailColour {
+  switch (kind) {
+    case "bootstrap":
+      return "bootstrap";
+    case "mint-burn":
+      return "mint";
+    case "floor-loan":
+      return "floor";
+    case "splitter":
+    case "svpeth":
+      return "split";
+    case "peg-swap":
+    case "borrow":
+    case "save-earn":
+      return `market:${market ?? ""}`;
+    case "convert":
+    case "lock":
+      return "convert";
+    case "other-addresses":
+    case "pools":
+    case "dex-swaps":
+      return "outside";
+  }
+}
+
+/** The key's swatches for a view: the fixed lines, and each market by name
+ *  in its colour; a market's map, that market's line alone. */
+export function railKeySwatches(market: RailMarketKey | null): { colour: RailColour; name: string }[] {
+  const markets = RAIL_MARKETS.filter((m) => market == null || m.key === market).map((m) => ({
+    colour: `market:${m.key}` as RailColour,
+    name: `${m.stable} market`,
+  }));
+  if (market) return markets;
+  return [
     { colour: "bootstrap", name: "Bootstrap" },
     { colour: "mint", name: "Mint & burn" },
     { colour: "floor", name: "Floor Loan" },
     { colour: "split", name: "Split & vault" },
-    { colour: "markets", name: "Markets" },
+    ...markets,
     { colour: "convert", name: "Convert & lock" },
     { colour: "outside", name: "Outside Polaris" },
-  ],
-  market: [
-    { colour: "markets", name: "Peg swap" },
-    { colour: "borrow", name: "Borrow" },
-    { colour: "save", name: "Save & earn" },
-  ],
-};
+  ];
+}
 
 export type Pt = readonly [number, number];
 
@@ -241,7 +292,10 @@ function overviewView(): RailView {
         id: "markets",
         label: "Markets",
         box: { x: 556, y: 270, w: 406, h: marketsBottom - 270 },
-        labelAt: [572, 290],
+        // At the zone's right: a used route's pill rests on the first
+        // card's top border, at its left (ui-jobs 944).
+        labelAt: [950, 290],
+        anchor: "end",
       },
       {
         id: "polar",
@@ -255,7 +309,7 @@ function overviewView(): RailView {
     loop: {
       c: LOOP_C,
       r: LOOP_R,
-      dot: { at: [330, 360], r: 15 },
+      dot: { at: [330, 358], r: 18 },
       label: { text: ["This address"], at: [330, 396] },
     },
     stations: [
@@ -662,9 +716,9 @@ export const railChipWidth = (text: string): number => Math.round(text.length * 
 /** A market card's chips start this far in, with this gap between them. */
 export const RAIL_CHIP_INSET = 14;
 export const RAIL_CHIP_GAP = 6;
-/** The rows a card keeps for its chips, and the first row's top. */
-export const RAIL_CHIP_ROWS = 2;
-export const RAIL_CHIP_TOP = 34;
+/** The top of a card's row of chips: the routes not used, by name; a used
+ *  route's pill rests on the card's top border (ui-jobs 944). */
+export const RAIL_CHIP_TOP = 41;
 export const RAIL_CHIP_STEP = 24;
 
 /** Where each chip of a card sits: in order along a row, a chip that would
@@ -681,6 +735,24 @@ export function railChipPlaces(texts: string[], cardW: number): { x: number; row
     }
     const at = { x: RAIL_CHIP_INSET + x, row, w };
     x += w + RAIL_CHIP_GAP;
+    return at;
+  });
+}
+
+/** Where a card's used routes' pills sit on its top border, from 18 in, 8
+ *  apart: the x of each that fits before the corner, in order; the rest
+ *  (null) go inside, after the chips (ui-jobs 944). */
+export function railBorderPlaces(texts: string[], cardW: number): (number | null)[] {
+  let x = 18;
+  let full = false;
+  return texts.map((t) => {
+    const w = railPillWidth(t);
+    if (full || x + w > cardW - 16) {
+      full = true;
+      return null;
+    }
+    const at = x;
+    x += w + 8;
     return at;
   });
 }

@@ -31,7 +31,7 @@ import { RevealTip } from "@/components/shared/reveal-tip";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { WalletMenu, type WalletMenuItem } from "@/components/shared/wallet-menu";
 import { HolderLabelTag } from "@/components/shared/holder-label";
-import { WalletPositionsMenu } from "@/components/shared/wallet-positions-menu";
+import { WalletPositionsMenu, type TrailInput } from "@/components/shared/wallet-positions-menu";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { protocolForSession } from "@/lib/shared/protocols";
@@ -329,6 +329,9 @@ export interface PositionOwner {
    *  Polaris's pETH account (ui-jobs 865). With them a page that passes
    *  `href` draws the menu, and carries that link as one of these rows. */
   menuItems?: WalletMenuItem[];
+  /** The family's inputs to the trail (H13.4): its positions where the
+   *  summary does not count its chain, and its protocol's map (ui-jobs 944). */
+  trail?: TrailInput;
 }
 
 export function PositionWalletHeading({
@@ -427,6 +430,7 @@ export function PositionWalletHeading({
             cardMenu={cardMenu}
             onCrumb={onCrumb}
             searchedName={owner.searchedName}
+            trail={owner.trail}
           />
         ) : (
           <div className="flex h-5 items-center" data-wallet-positions-held="">

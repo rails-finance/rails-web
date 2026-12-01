@@ -5,10 +5,9 @@
 // timeline where the row's event lives on another position's page, Open event
 // page, Copy transaction hash, inside a group Group {n} events, and Hide the
 // row's type of event, the Type filter's untick; a closed group's
-// row holds Show {n} grouped events. A row tied to a map (the Polaris pETH
-// account's, ui-jobs 887) carries Show on the map after Open event page, and
-// a row a page links elsewhere (the Polaris map page's one-transaction map,
-// ui-jobs 940) carries that link after it. On
+// row holds Show {n} grouped events. A row a page links elsewhere (the
+// Polaris map page's one-transaction map, ui-jobs 940) carries that link
+// after Open event page. On
 // the event page it stands at the card's top right: View in timeline
 // (`timelineHref`), Copy transaction hash, then the page's rows (`pageRows`: copy link, the explorer, the Markdown and Copy
 // for LLM; `components/shared/event-page-aside.tsx`, which reuses
@@ -29,9 +28,6 @@ const WORDS = {
   view_page: "Open event page",
   view_page_hint: "Open this event's page",
   hide_type_hint: "Tick it in the Type filter to bring them back",
-  map: "Show on the map",
-  map_hint: "Trace this event's arrows on the map",
-  map_on_hint: "Shown on the map. Choose to clear it",
 };
 
 /** The clipboard write for a text that arrives later (a fetch): a
@@ -79,53 +75,15 @@ export const EventTypeHideContext = createContext<{ title: ReactNode; subtitle: 
   null,
 );
 
-/** A timeline row tied to a map (the Polaris pETH account page's, ui-jobs
- *  887): its ⋮'s "Show on the map", checked while the row is the map's
- *  selection. `kind` is the row's kind, said after the title to a screen
- *  reader; `toggle` selects the row, or clears the selection when it is the
- *  row. With no provider the row is left out. */
-export const EventRowMapContext = createContext<{ kind: string; checked: boolean; toggle: () => void } | null>(null);
-
 /** A timeline row's link to another page that shows its transaction (the
  *  Polaris pETH account's "Show on the Polaris map", ui-jobs 940): a link
- *  row after Show on the map. With no provider the row is left out. */
+ *  row after Open event page. With no provider the row is left out. */
 export const EventRowLinkContext = createContext<{
   item: string;
   title: string;
   subtitle: string;
   href: string;
 } | null>(null);
-
-/** The ⋮'s Show on the map row: a switch row (`menuitemcheckbox`) named
- *  "Show on the map: <kind>", the kind in sr-only text. `close` is
- *  the menu's close to its trigger, so a keyboard reader can reopen the menu
- *  and clear the map. */
-export function EventRowMapItem({
-  map,
-  close,
-}: {
-  map: { kind: string; checked: boolean; toggle: () => void };
-  close: () => void;
-}) {
-  return (
-    <ToolsMenuItem
-      item="show-on-map"
-      checked={map.checked}
-      icon={map.checked ? <Check size={16} /> : <MapIcon size={16} />}
-      title={
-        <>
-          {WORDS.map}
-          <span className="sr-only">: {map.kind}</span>
-        </>
-      }
-      subtitle={map.checked ? WORDS.map_on_hint : WORDS.map_hint}
-      onClick={() => {
-        close();
-        map.toggle();
-      }}
-    />
-  );
-}
 
 /** The type row's words: the filter's own label for the type, and its mark
  *  where the filter draws one (Liquity V2's delegate-set "Interest rate"). */
@@ -178,7 +136,6 @@ export function EventCardMenuRows({
   const pathname = usePathname();
   const group = useContext(GroupHideContext);
   const hideType = useContext(EventTypeHideContext);
-  const map = useContext(EventRowMapContext);
   const rowLink = useContext(EventRowLinkContext);
   const pagePath = shareHref?.split("?")[0] ?? null;
   const onEventPage = pagePath != null && pathname === pagePath;
@@ -240,7 +197,6 @@ export function EventCardMenuRows({
           onClick={close}
         />
       )}
-      {map && <EventRowMapItem map={map} close={closeToTrigger} />}
       {rowLink && (
         <ToolsMenuItem
           item={rowLink.item}

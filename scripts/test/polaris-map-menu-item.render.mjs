@@ -7,6 +7,7 @@ import { CdpMenuRows } from "@/components/protocol/polaris/polaris-position-card
 import { LoanMenuRows } from "@/components/protocol/polaris/polaris-loan-card";
 import { DepositMenuRows } from "@/components/protocol/polaris/polaris-deposit-card";
 import { PethMenuRows } from "@/components/protocol/polaris/polaris-peth-card";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 
 const W = "0xC513fb4b979f1cefc43682ca7ab4a19cee1cacc2";
 const close = () => {};
@@ -19,5 +20,12 @@ process.stdout.write(
     loanNoWallet: r(LoanMenuRows, { row: { loan_id: "28" } }),
     deposit: r(DepositMenuRows, { row: { market: "usdp", token_id: "7" }, wallet: W }),
     peth: r(PethMenuRows, { address: W.toLowerCase() }),
+    // The address menu's Polaris rows (H13.6; ui-jobs 944): a position page,
+    // the pETH account page and the map page.
+    ownerRows: {
+      position: polarisOwnerMenuItems(W)?.map((i) => [i.key, i.href]),
+      peth: polarisOwnerMenuItems(W, undefined, false)?.map((i) => [i.key, i.href]),
+      map: polarisOwnerMenuItems(W, undefined, true, false)?.map((i) => [i.key, i.href]),
+    },
   }),
 );

@@ -32,6 +32,12 @@ export interface WalletCountsPosition {
   /** A vault share's protocol root (morpho, aave-v3, yearn) from its census
    *  family (`vaultRootOfCensus`; ui-jobs 863). Read through `vaultRootOf`. */
   vault?: string;
+  /** The row's name in the protocol menu where its family names it
+   *  (a family's `TrailScope`; ui-jobs 944); else `summaryCrumb`'s. */
+  label?: string;
+  /** A position with no lifecycle (Polaris's pETH account): the menus draw
+   *  no status dot for it, and `status` is "open". */
+  noLifecycle?: boolean;
 }
 
 export interface WalletCountsFamily {
@@ -62,6 +68,10 @@ export interface WalletCounts {
   /** The listing reads that did not answer, by what they read: the counts
    *  are part of the wallet and are not kept. */
   partial?: string[];
+  /** The rows kept out of the counts (Sepolia, `countedRow`) that have a
+   *  page: a family whose trail lists its chain's positions reads them
+   *  (`TrailInput`, ui-jobs 944). Absent where there are none. */
+  uncounted?: WalletCountsPosition[];
 }
 
 /** A page path for comparison: decoded, lowercase, no trailing slash, and an
@@ -107,6 +117,10 @@ const positionCount = (n: number): string => `${n.toLocaleString("en-US")} ${n =
 
 /** The menu's footer: the counts are mainnet only. */
 export const MENU_TESTNETS = "Testnets not included";
+
+/** The footer where a page lists its testnet positions among the rows
+ *  (Polaris's, ui-jobs 944): listed, and still out of the count. */
+export const MENU_TESTNETS_LISTED = "Testnets listed, not counted";
 
 /** A position's protocol on its chain, as the roster names it: its name, its
  *  place in the roster, and its listing searched by the wallet (null where
@@ -249,13 +263,18 @@ export function walletProtocolMenu<P extends WalletCountsPosition>(
   isPage: (p: P) => boolean,
   protocolOf: (p: P) => MenuProtocol | undefined,
   dashboard: string,
+  /** The positions the trigger counts, where some listed are not counted
+   *  (a page's testnet positions); all of them by default. */
+  counted: number = positions.length,
 ): { trigger: string; rows: WalletProtocolRow<P>[]; pageCounted: boolean } | null {
   const page = positions.filter(isPage);
-  if (positions.length === page.length) return null;
+  if (positions.length === page.length || counted === 0) return null;
   return {
-    trigger: positionCount(positions.length),
+    trigger: positionCount(counted),
     rows: walletProtocolRows(positions, isPage, protocolOf, dashboard),
-    pageCounted: page.length > 0,
+    // The counted prefix alone: a listed, uncounted page (Polaris's) is not
+    // among the count.
+    pageCounted: positions.slice(0, counted).some(isPage),
   };
 }
 

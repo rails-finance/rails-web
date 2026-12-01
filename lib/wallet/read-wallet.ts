@@ -76,6 +76,7 @@ import {
   vaultRootOfCensus,
   type WalletCounts,
   type WalletCountsChain,
+  type WalletCountsPosition,
 } from "@/lib/wallet/summary-counts";
 import { CHAINS, type ChainId } from "@/lib/shared/chains";
 import { countsOf, summaryPositions, trailWithVisited } from "@/lib/wallet/trail-counts";
@@ -877,9 +878,22 @@ async function countsFromSummary(key: string, summary: Summary, t0: number): Pro
       ...(vault ? { vault } : {}),
     };
   });
+  // The rows kept out of the counts (Sepolia), each one position with a
+  // page, for a family whose trail lists them (`TrailScope`; ui-jobs 944).
+  const uncounted: WalletCountsPosition[] = summary.rows
+    .filter((r) => !countedRow(r) && r.href)
+    .map((r) => ({
+      chain: r.chain,
+      family: r.family,
+      positionId: r.positionId,
+      status: walletRowStatus(r),
+      href: r.href,
+      ...(r.market ? { market: r.market } : {}),
+    }));
   return {
     address: key,
     ...countsOf(positions),
+    ...(uncounted.length ? { uncounted } : {}),
     readAt: Math.floor(Date.now() / 1000),
     ms: Date.now() - t0,
     ...(summary.listingFailed.length ? { partial: summary.listingFailed.map((x) => x.what) } : {}),

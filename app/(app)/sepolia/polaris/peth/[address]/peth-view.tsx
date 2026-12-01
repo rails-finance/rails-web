@@ -23,13 +23,14 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
-import { EventRowLinkContext, EventRowMapContext } from "@/components/shared/event-card-menu";
+import { EventRowLinkContext } from "@/components/shared/event-card-menu";
 import { CHAIN_TRUTH_DISPLAY_ITEMS, TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
-import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { PETH_HEAVY, PETH_UNREAD, PolarisPethCard } from "@/components/protocol/polaris/polaris-peth-card";
@@ -41,31 +42,14 @@ import {
   PETH_SPINE_KEY,
   PolarisPethEventCard,
 } from "@/components/protocol/polaris/polaris-peth-event-card";
-import { PolarisPethMap } from "@/components/protocol/polaris/polaris-peth-map";
-import { buildPethMapFill, pethMapFillRow, pethMapLedgerBlock, pethMapNewEdge } from "@/lib/polaris/peth-map-fill";
-import { pethMapContext, pethRailContext } from "@/lib/polaris/peth-map-context";
-import { POLARIS_MAP_LAYOUT } from "@/lib/polaris/peth-map-layout";
-import {
-  hotSets,
-  MAP_EDGE_PARAM,
-  mapEdgesFromParam,
-  mapEdgesIn,
-  mapEdgesWaiting,
-  mapSettleWaiting,
-  mapSplitEdges,
-  mapLandingClearsFilter,
-  mergeFillRows,
-  type MapFill,
-  type MapSelection,
-} from "@/lib/shared/protocol-map/types";
-import { PETH, POLARIS_VENUES } from "@/lib/polaris/asset-catalog";
+import { pethRailContext } from "@/lib/polaris/peth-map-context";
+import { POLARIS_VENUES } from "@/lib/polaris/asset-catalog";
 import {
   PETH_DROPPED_ZAP_NOTE,
   PETH_ABOVE_WATERMARK_NOTE,
   pethAmountText,
   pethHeadlines,
   pethHeadRead,
-  pethKindLabel,
   pethLedgerGap,
   pethListedRows,
   pethLedgerUnchecked,
@@ -79,13 +63,12 @@ import {
   pethRowId,
   pethRowShapes,
   pethTimelineEvent,
-  units,
   type PethHeadlines,
   type PethPinnedFetch,
 } from "@/lib/polaris/peth-ledger";
-import { pethHeadProv } from "@/lib/polaris/peth-provenance";
+import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
-import { polarisMapHref, polarisMapTxHref, polarisPethAccountHref } from "@/lib/polaris/routes";
+import { polarisMapTxHref, polarisPethAccountHref } from "@/lib/polaris/routes";
 import { RAIL_MAP_ROW_LINK, railMapTxs } from "@/lib/polaris/rail-map";
 import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
@@ -100,7 +83,7 @@ import {
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
-  "a page shell: its chain figures render inside the cards and panels it composes (DetailTopRow, PolarisPethCard, PolarisPethPlaces, PolarisPethMap and the timeline's cards), which hold the receipts scopes; only counts sit outside them";
+  "a page shell: its chain figures render inside the cards and panels it composes (DetailTopRow, PolarisPethCard, PolarisPethPlaces and the timeline's cards), which hold the receipts scopes; only counts sit outside them";
 
 /** The sentence a refused address reads, by what the route said. */
 export function pethRefusalText(r: PethRefusal): string {
@@ -166,102 +149,13 @@ function PethExplanation({
   );
 }
 
-const mapNodeName = (id: string | undefined) => POLARIS_MAP_LAYOUT.nodes.find((n) => n.id === id)?.title ?? id;
-
-/** One arrow by name, bold: "A → B". */
-function ArrowName({ id }: { id: string }) {
-  const e = POLARIS_MAP_LAYOUT.edges.find((x) => x.id === id);
+/** The timeline's notice while a Polaris map page's route filters it
+ *  (`?box=route:<id>`, ui-jobs 938). */
+function BoxFilterNotice({ count, onClear }: { count: number; onClear: () => void }) {
   return (
-    <span className="font-semibold text-foreground">
-      {mapNodeName(e?.from)} → {mapNodeName(e?.to)}
-    </span>
-  );
-}
-
-/** The timeline's notice while it is filtered to arrows of the map: one by
- *  name, several by their count. `waiting`: arrows of `?map=` that only rows
- *  left to read can use, which the filter takes in once the older events load;
- *  `unused`: those of them no row uses once every row is read. */
-function MapFilterNotice({
-  edgeIds,
-  fromMapPage = false,
-  count,
-  onClear,
-  waiting,
-  unused = [],
-}: {
-  edgeIds: string[];
-  /** The filter came from a route on the Polaris map page (`?box=`). */
-  fromMapPage?: boolean;
-  count: number;
-  onClear: () => void;
-  waiting?: { edgeIds: string[]; newest: number; state: "idle" | "loading" | "failed"; load: () => void };
-  unused?: string[];
-}) {
-  const w = waiting && waiting.edgeIds.length > 0 ? waiting : null;
-  const newest = w ? `${w.newest.toLocaleString("en-US")} ${w.newest === 1 ? "transaction" : "transactions"}` : "";
-  return (
-    <p
-      className="text-sm text-rb-500"
-      data-map-filter={edgeIds.length > 0 ? edgeIds.join(",") : undefined}
-      data-map-filter-box={fromMapPage ? "" : undefined}
-      data-map-filter-waiting={w ? w.edgeIds.join(",") : undefined}
-      data-map-filter-unused={unused.length > 0 ? unused.join(",") : undefined}
-      data-anatomy="L13·polaris"
-    >
-      {fromMapPage && (
-        <>
-          The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} of the
-          Polaris map&rsquo;s route.{" "}
-        </>
-      )}
-      {!fromMapPage && edgeIds.length > 0 && (
-        <>
-          The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} on{" "}
-          {edgeIds.length > 1 ? (
-            <>{edgeIds.length.toLocaleString("en-US")} of the map&rsquo;s arrows. </>
-          ) : (
-            <>
-              the map&rsquo;s <ArrowName id={edgeIds[0]} /> arrow.{" "}
-            </>
-          )}
-        </>
-      )}
-      {w && (
-        <>
-          {w.edgeIds.length > 1 ? (
-            <>
-              {w.edgeIds.length.toLocaleString("en-US")} {edgeIds.length > 0 ? "more " : ""}of the map&rsquo;s arrows
-              are not used in the newest {newest}.{" "}
-            </>
-          ) : (
-            <>
-              The map&rsquo;s <ArrowName id={w.edgeIds[0]} /> arrow is not used in the newest {newest}.{" "}
-            </>
-          )}
-          {w.state === "loading" ? (
-            <>Loading the older events… </>
-          ) : (
-            <>
-              {w.state === "failed" && <>The older events did not load. </>}
-              <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={w.load}>
-                {w.state === "failed" ? "Try again" : "Load the older events"}
-              </button>{" "}
-              to see {w.edgeIds.length > 1 ? "their" : "its"} transactions.{" "}
-            </>
-          )}
-        </>
-      )}
-      {unused.length > 1 ? (
-        <>
-          {unused.length.toLocaleString("en-US")} {edgeIds.length > 0 ? "more " : ""}of the map&rsquo;s arrows are not
-          used by this address.{" "}
-        </>
-      ) : unused.length === 1 ? (
-        <>
-          The map&rsquo;s <ArrowName id={unused[0]} /> arrow is not used by this address.{" "}
-        </>
-      ) : null}
+    <p className="text-sm text-rb-500" data-map-filter-box="" data-anatomy="L13·polaris">
+      The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} of the
+      Polaris map&rsquo;s route.{" "}
       <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={onClear}>
         Clear filter
       </button>
@@ -269,26 +163,12 @@ function MapFilterNotice({
   );
 }
 
-/** The url's `?map=`, set to the arrows given, or dropped with none. */
-function writeMapParam(ids: string[]) {
-  const url = new URL(window.location.href);
-  if (ids.length > 0) url.searchParams.set(MAP_EDGE_PARAM, ids.join(","));
-  else url.searchParams.delete(MAP_EDGE_PARAM);
-  window.history.replaceState(window.history.state, "", url);
-}
-
 export default function PethView({
   address,
   initial,
-  mapFill,
-  handAddedPlaces,
 }: {
   address: string;
   initial: PolarisPethResponse | PethRefusal | null;
-  /** The map's fill, summed on the server (ui-jobs 873). */
-  mapFill?: MapFill | null;
-  /** DEV ONLY: rows whose places were added by hand. */
-  handAddedPlaces?: string[] | null;
 }) {
   const [data, setData] = useState<PolarisPethResponse | null>(isPethRefusal(initial) ? null : initial);
   const [refused, setRefused] = useState<PethRefusal | null>(isPethRefusal(initial) ? initial : null);
@@ -408,42 +288,9 @@ export default function PethView({
   // A pinned zap that shape 2 does not list: the notice says why.
   const pinnedNote = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.note : null;
 
-  // The map (ui-jobs 873): the server's fill, or the same builder over the
-  // client's read where the server read did not answer. Rows read past the
-  // first name their edges through the same function, so the map lights them.
-  const mapCtx = useMemo(() => pethMapContext(address), [address]);
-  const baseFill = useMemo(() => mapFill ?? (data ? buildPethMapFill(data, mapCtx) : null), [mapFill, data, mapCtx]);
-  const fill = useMemo(() => {
-    // Rows read later name their edges by the same rule: none while the
-    // server sends no places.
-    // mergeFillRows recounts the rows and each arrow's count over them. Each
-    // row reads by its own answer's shape (ui-jobs 881).
-    if (!baseFill || older.length === 0 || baseFill.edgesUnknown) return baseFill;
-    return mergeFillRows(
-      baseFill,
-      older.map((r) => pethMapFillRow(r, mapCtx, shapeById.get(pethRowId(r)))),
-      pethMapNewEdge(mapCtx, pethMapLedgerBlock(data)),
-    );
-  }, [baseFill, older, mapCtx, data, shapeById]);
-  const [selection, setSelection] = useState<MapSelection>(null);
-  // Each "Show on the map" turned on, which opens a collapsed map.
-  const [mapAsks, setMapAsks] = useState(0);
-  // The arrows the timeline is filtered to: one from the map, several from
-  // the explanation's "more steps" line.
-  const [filterEdges, setFilterEdges] = useState<string[]>([]);
-  // Arrows of `?map=` that only rows left to read can use: kept in the url
-  // and the notice until the older events load (on the notice's button or
-  // the cut notice's), then filtered to.
-  const [waitingEdges, setWaitingEdges] = useState<string[]>([]);
-  // Waiting arrows no row uses once every row is read: the notice says so
-  // until Clear filter or Clear all, and `?map=` drops them.
-  const [unusedEdges, setUnusedEdges] = useState<string[]>([]);
-  // `?map=<arrow>[,<arrow>…]` applies once, and only for arrows this address
-  // used: those the first read has, and those `mapEdgesWaiting` keeps.
-  const mapParamRead = useRef(false);
   // `?box=<key>` (ui-jobs 931, 938): a Polaris map page's link filters the
   // timeline to a route's transactions, resolved from this page's answer
-  // (`pethBoxTxs`), beside any `?map=` arrows.
+  // (`pethBoxTxs`).
   const [filterTxs, setFilterTxs] = useState<string[]>([]);
   const boxParamRead = useRef(false);
   useEffect(() => {
@@ -453,96 +300,29 @@ export default function PethView({
     const ids = box ? pethBoxTxs(data, box, pethRailContext(address)) : [];
     if (ids.length > 0) setFilterTxs(ids);
   }, [onEventPage, data, address]);
-  useEffect(() => {
-    if (onEventPage || !baseFill || mapParamRead.current) return;
-    mapParamRead.current = true;
-    const raw = new URLSearchParams(window.location.search).get(MAP_EDGE_PARAM);
-    const ids = mapEdgesFromParam(raw, baseFill);
-    const waits = mapEdgesWaiting(raw, POLARIS_MAP_LAYOUT, baseFill);
-    if (ids.length > 0) setFilterEdges(ids);
-    if (waits.length > 0) setWaitingEdges(waits);
-    if (ids.length === 1 && waits.length === 0) setSelection({ type: "edge", id: ids[0] });
-  }, [onEventPage, baseFill]);
-  // Once the older rows merge, each waiting arrow the fill now has joins the
-  // filter; with every row read, the rest are stated as unused and dropped
-  // from the url (`mapSettleWaiting`).
-  useEffect(() => {
-    if (onEventPage || !fill || waitingEdges.length === 0 || olderRead === "loading") return;
-    // An arrow is stated unused only once the fill counts every row: a read
-    // that skipped rows (the offsets across 881's shapes) keeps it waiting.
-    const { join, wait, unused } = mapSettleWaiting(waitingEdges, fill);
-    if (join.length === 0 && unused.length === 0) return;
-    setWaitingEdges(wait);
-    if (unused.length > 0) setUnusedEdges((u) => [...u, ...unused.filter((id) => !u.includes(id))]);
-    const ids = [...filterEdges, ...join.filter((id) => !filterEdges.includes(id))];
-    setFilterEdges(ids);
-    if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
-    writeMapParam([...ids, ...wait]);
-  }, [onEventPage, fill, waitingEdges, filterEdges, olderRead]);
-  // The explanation's times land on their event in place, as `?at=` does on
-  // load; a map filter that hides the event is cleared first.
-  const [landAt, setLandAt] = useState<{ id: string; seq: number } | null>(null);
-  const landOn = (id: string) => {
-    if (mapLandingClearsFilter(id, hideIds)) {
-      applyFilter(null);
-      setSelection(null);
-    }
-    setLandAt((l) => ({ id, seq: (l?.seq ?? 0) + 1 }));
+  const clearBox = () => {
+    if (filterTxs.length === 0) return;
+    setFilterTxs([]);
+    const url = new URL(window.location.href);
+    url.searchParams.delete(BOX_PARAM);
+    window.history.replaceState(window.history.state, "", url);
   };
-  const applyFilter = (edgeIds: string[] | null) => {
-    const ids = edgeIds ?? [];
-    // A new filter from the map, or a clear, drops the map page's hashes.
-    if (filterTxs.length > 0) {
-      setFilterTxs([]);
-      const url = new URL(window.location.href);
-      url.searchParams.delete(BOX_PARAM);
-      window.history.replaceState(window.history.state, "", url);
-    }
-    // Under server totals an arrow can stand with none of its rows read yet:
-    // it waits for the older events, as a `?map=` arrow does (`mapSplitEdges`).
-    const { now, wait } = fill ? mapSplitEdges(ids, fill) : { now: ids, wait: [] };
-    setFilterEdges(now);
-    setWaitingEdges(wait);
-    setUnusedEdges([]);
-    if (ids.length === 1) setSelection({ type: "edge", id: ids[0] });
-    writeMapParam([...now, ...wait]);
-    if (ids.length > 0)
-      document.getElementById("peth-timeline")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-  const hot = useMemo(() => (fill ? hotSets(POLARIS_MAP_LAYOUT, fill, selection) : null), [fill, selection]);
-  const edgeRows = useMemo(() => {
-    if (onEventPage) return null;
-    const byEdge =
-      fill && filterEdges.length > 0 && !fill.edgesUnknown
-        ? fill.rows.filter((r) => r.edgeIds.some((id) => filterEdges.includes(id))).map((r) => r.id)
-        : null;
-    if (byEdge == null && filterTxs.length === 0) return null;
-    return new Set([...(byEdge ?? []), ...filterTxs]);
-  }, [fill, filterEdges, filterTxs, onEventPage]);
-  const rowLabel = (id: string) => {
-    const r = rowById.get(id);
-    return r ? pethKindLabel(r.kind) : null;
-  };
+  const boxRows = useMemo(
+    () => (onEventPage || filterTxs.length === 0 ? null : new Set(filterTxs)),
+    [filterTxs, onEventPage],
+  );
 
   const events = useMemo(
     () => listed.map((r) => pethTimelineEvent(r, PETH_NAMES, POLARIS_VENUES, PETH_PLACE_NAMES)),
     [listed],
   );
-  // Filtered to an arrow, the timeline hides the other rows after numbering,
+  // Filtered to a route, the timeline hides the other rows after numbering,
   // as the Place axis does: numbers, the count and the cut stay the list's.
-  // While only arrows of `?map=` wait for the older rows, or are stated as
-  // unused, an empty set: it hides nothing, and the toolbar's Clear all
-  // clears them.
   const hideIds = useMemo(
-    () =>
-      edgeRows
-        ? new Set(listed.map(pethRowId).filter((id) => !edgeRows.has(id)))
-        : (waitingEdges.length > 0 || unusedEdges.length > 0) && !onEventPage
-          ? new Set<string>()
-          : null,
-    [listed, edgeRows, waitingEdges.length, unusedEdges.length, onEventPage],
+    () => (boxRows ? new Set(listed.map(pethRowId).filter((id) => !boxRows.has(id))) : null),
+    [listed, boxRows],
   );
-  const shownCount = edgeRows ? listed.length - (hideIds?.size ?? 0) : listed.length;
+  const shownCount = boxRows ? listed.length - (hideIds?.size ?? 0) : listed.length;
   const total = data?.total_rows != null ? data.total_rows + (protocolRows?.length ?? 0) : listed.length;
   const olderCount = Math.max(0, total - listed.length);
 
@@ -551,10 +331,7 @@ export default function PethView({
     protocolKey: "polaris-peth",
     olderCount,
     hideIds,
-    onClearHideIds: () => {
-      applyFilter(null);
-      setSelection(null);
-    },
+    onClearHideIds: clearBox,
   });
   const boundary = useMemo(() => {
     const oldest = tl.sortedEvents[0];
@@ -607,7 +384,17 @@ export default function PethView({
   if (refused)
     return (
       <div className="py-8 space-y-6">
-        <DetailTopRow session="polaris" wallet={address} owner={{ wallet: address, pending: false }} tools={false} />
+        <DetailTopRow
+          session="polaris"
+          wallet={address}
+          owner={{
+            wallet: address,
+            pending: false,
+            trail: polarisTrail(address),
+            menuItems: polarisOwnerMenuItems(address, undefined, false),
+          }}
+          tools={false}
+        />
         <p className="text-sm text-rb-500" data-peth-refused={refused.code ?? refused.status}>
           {pethRefusalText(refused)}
         </p>
@@ -633,21 +420,7 @@ export default function PethView({
   const newest = listed.length > 0 ? Number(listed[listed.length - 1].block_timestamp ?? 0) : null;
   const firstAt = olderCount === 0 && listed.length > 0 ? Number(listed[0].block_timestamp ?? 0) : null;
 
-  const spot = figures.spot != null ? units(figures.spot) : null;
-  const stripAssets: LatestPriceAsset[] =
-    spot != null && spot > 0
-      ? [
-          {
-            symbol: PETH.symbol,
-            address: PETH.address,
-            price: spot,
-            unit: "ETH",
-            label: `${PETH.symbol} at spot`,
-            triggerLabel: PETH.symbol,
-            info: pethHeadProv("spot", headBlock),
-          },
-        ]
-      : [];
+  const stripAssets = pethSpotStrip(figures.spot, headBlock);
 
   return (
     <div className="py-8 space-y-6">
@@ -656,22 +429,18 @@ export default function PethView({
       <DetailTopRow
         session="polaris"
         wallet={address}
-        owner={{ wallet: address, pending: false }}
+        owner={{
+          wallet: address,
+          pending: false,
+          trail: polarisTrail(address),
+          menuItems: polarisOwnerMenuItems(address, undefined, false),
+        }}
         assets={stripAssets}
         tools={false}
         card
       />
       {!onEventPage && (
         <>
-          <p className="text-sm" data-peth-map-page-link="" data-anatomy="O12.2·polaris">
-            <a
-              href={polarisMapHref(address)}
-              className={INLINE_LINK}
-              aria-label="Polaris map: how this address used Polaris"
-            >
-              Polaris map →
-            </a>
-          </p>
           <PolarisPethCard
             address={address}
             figures={figures}
@@ -692,22 +461,6 @@ export default function PethView({
             storedAsOf={pethStoredAsOf(data)}
             events={placeEvents}
           />
-          {fill && (
-            <PolarisPethMap
-              address={address}
-              fill={fill}
-              ledgerGap={ledgerGap}
-              selection={selection}
-              onSelect={setSelection}
-              onFilter={(edgeId) => applyFilter([edgeId])}
-              onAt={landOn}
-              // Any edge the page's fill has, older rows' included.
-              onEdges={(ids) => applyFilter(mapEdgesIn(ids, fill))}
-              rowLabel={rowLabel}
-              handAddedPlaces={handAddedPlaces}
-              openAsks={mapAsks}
-            />
-          )}
         </>
       )}
       <div id="peth-timeline" className="scroll-mt-4">
@@ -728,25 +481,7 @@ export default function PethView({
           tl={tl}
           boundary={boundary}
           loadOlder={olderCount > 0 ? { state: olderRead, load: () => void loadRest() } : undefined}
-          landAt={landAt}
-          notice={
-            ((filterEdges.length > 0 || filterTxs.length > 0) && edgeRows) ||
-            ((waitingEdges.length > 0 || unusedEdges.length > 0) && !onEventPage) ? (
-              <MapFilterNotice
-                edgeIds={edgeRows ? filterEdges : []}
-                fromMapPage={edgeRows != null && filterTxs.length > 0}
-                count={shownCount}
-                onClear={() => applyFilter(null)}
-                waiting={{
-                  edgeIds: waitingEdges,
-                  newest: listed.length,
-                  state: olderRead,
-                  load: () => void loadRest(),
-                }}
-                unused={unusedEdges}
-              />
-            ) : undefined
-          }
+          notice={boxRows ? <BoxFilterNotice count={shownCount} onClear={clearBox} /> : undefined}
           displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
           emptyLabel={
             ledgerGap === "too_heavy"
@@ -771,50 +506,15 @@ export default function PethView({
               />
             );
             // "Show on the Polaris map" in the row's ⋮: the map page drawn
-            // for this transaction. Not on the event page, as "Show on the
-            // map" is not.
-            const card =
-              !onEventPage && mapTxs.has(r.tx_hash.toLowerCase()) ? (
-                <EventRowLinkContext.Provider
-                  value={{ ...RAIL_MAP_ROW_LINK, href: polarisMapTxHref(address, r.tx_hash) }}
-                >
-                  {plain}
-                </EventRowLinkContext.Provider>
-              ) : (
-                plain
-              );
-            if (onEventPage || !fill || fill.edgesUnknown) return card;
-            // A click on a row selects it on the map (ui-jobs 873), and a
-            // selection on the map marks its rows here. A click on a link or
-            // a button inside the card belongs to the card. "Show on the map"
-            // in the row's ⋮ is its keyboard control (ui-jobs 887).
-            const lit = hot?.any === true && hot.rows.has(event.id);
-            const chosen = selection?.type === "row" && selection.id === event.id;
-            const select = () => setSelection({ type: "row", id: event.id });
-            return (
-              <EventRowMapContext.Provider
-                value={{
-                  kind: pethKindLabel(r.kind),
-                  checked: chosen,
-                  toggle: () => {
-                    setSelection(chosen ? null : { type: "row", id: event.id });
-                    if (!chosen) setMapAsks((n) => n + 1);
-                  },
-                }}
+            // for this transaction. Not on the event page.
+            return !onEventPage && mapTxs.has(r.tx_hash.toLowerCase()) ? (
+              <EventRowLinkContext.Provider
+                value={{ ...RAIL_MAP_ROW_LINK, href: polarisMapTxHref(address, r.tx_hash) }}
               >
-                <div
-                  className={`rounded-xl ${lit ? "ring-2 ring-[var(--focus-ring)]" : ""}`}
-                  data-map-row={event.id}
-                  data-map-lit={lit ? "" : undefined}
-                  data-anatomy="L12·polaris"
-                  onClick={(e) => {
-                    if ((e.target as HTMLElement).closest("a, button")) return;
-                    select();
-                  }}
-                >
-                  {card}
-                </div>
-              </EventRowMapContext.Provider>
+                {plain}
+              </EventRowLinkContext.Provider>
+            ) : (
+              plain
             );
           }}
         />

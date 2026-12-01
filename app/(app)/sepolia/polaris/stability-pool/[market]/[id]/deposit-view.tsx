@@ -47,6 +47,7 @@ import { fetchPolarisDepositChain, type PolarisDepositChain } from "@/lib/api/fe
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { POLARIS_SP_PATH } from "@/lib/polaris/routes";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
+import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { big, depositLifetime, depositNow, depositNowFromChain, units } from "@/lib/polaris/sp-loan-math";
 import { depositFlows, depositFlowsFromDays } from "@/lib/polaris/sp-loan-flow-timelines";
 import { DEPOSIT_FIRST_READ, depositTimelineEvent, WHOLE_LIFE_READ } from "@/lib/polaris/sp-loan-timeline-events";
@@ -280,6 +281,7 @@ export default function DepositView({
               owner={{
                 wallet: holder,
                 pending: !chainSettled,
+                trail: polarisTrail(holder),
                 href: holder ? `${POLARIS_SP_PATH}?q=${holder}` : undefined,
                 menuItems: polarisOwnerMenuItems(
                   holder,

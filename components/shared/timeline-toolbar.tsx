@@ -637,8 +637,8 @@ export function TimelineToolbar({
     monthReach?.onReset?.();
   };
   const axesSet = model.dimensions.filter((d) => d.get(model.filters).length > 0).length;
-  // A page's hide-by-id filter (a Polaris map arrow, ui-jobs 873) counts as
-  // one set filter, and Clear all clears it.
+  // A page's hide-by-id filter (the Polaris pETH account's `?box=route:`
+  // filter, ui-jobs 938) counts as one set filter, and Clear all clears it.
   const setCount = axesSet + (filterActive ? 1 : 0) + (tl.clearHideIds ? 1 : 0);
   const clearAll = () => {
     clearTimelineFilters(model);

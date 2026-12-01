@@ -2,12 +2,12 @@
 
 // A section that the reader can put away by its heading: the Lifetime flows
 // panel's header (F1) and its collapse state, shared with the other sections
-// that collapse the same way (the pETH page's places panel and map). Open by
+// that collapse the same way (the pETH page's places panel). Open by
 // default; a section the reader closes stays closed on every page under the
 // same key (lib/shared/flows-collapse-store.ts), restored before paint by the
 // section's inline script, and `app/globals.css` hides its `data-flows-body`.
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { DiscChevron } from "@/components/shared/expand-chevron";
 import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import {
@@ -48,19 +48,6 @@ export function useSectionCollapse(key: string | null) {
     ...(key && settled ? { [COLLAPSED_ATTR]: collapsed ? "1" : "0" } : {}),
   };
   return { collapsed, set, sectionAttrs };
-}
-
-/** Opens a section closed under `key` when `asks` rises past the last count
- *  seen, which starts at the count the section mounts with: a section that
- *  mounts again (its data gone and back) does not open on an old ask. */
-export function useOpenOnAsk(asks: number, key: string | null, open: () => void) {
-  const seen = useRef(asks);
-  useEffect(() => {
-    if (asks <= seen.current) return;
-    seen.current = asks;
-    if (key && isFlowsCollapsed(key)) open();
-    // The ask alone opens: `open` is a new function each render.
-  }, [asks, key]);
 }
 
 /** The pre-paint script, as the FIRST child of the section it restores. */

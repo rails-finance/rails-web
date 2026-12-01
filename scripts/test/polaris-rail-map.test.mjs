@@ -214,23 +214,28 @@ test("layout: every route a keyboard can reach: lock and svpETH via the Zap rout
     );
 });
 
-test("layout: a market card's chips fit inside it, on its rows, at a two-digit count through the Zap router", () => {
+test("layout: a market card's used pills fit along its top border, its other chips on one row inside (ui-jobs 944)", () => {
   for (const c of L.railView(null).cards) {
-    for (const texts of [
-      ["Peg swap · 12 tx · 3 via Zap router", "Borrow · 12 tx", "Save & earn · 12 tx"],
-      ["Peg swap · 3 tx · via Zap router", "Borrow", "Save & earn"],
-    ]) {
-      const places = L.railChipPlaces(texts, c.w);
-      for (const p of places) {
-        assert.ok(p.x + p.w <= c.w - L.RAIL_CHIP_INSET, `${c.market}: a chip ends at ${p.x + p.w} of ${c.w}`);
-        assert.ok(p.row < L.RAIL_CHIP_ROWS, `${c.market}: ${texts.join(" | ")} on ${p.row + 1} rows`);
-        assert.ok(L.RAIL_CHIP_TOP + p.row * L.RAIL_CHIP_STEP + 20 <= c.h - 6, "the row sits inside the card");
-      }
+    // c513's: the used Peg swap on the border.
+    assert.deepEqual(L.railBorderPlaces(["Peg swap · 3 tx · via Zap router"], c.w), [18]);
+    // Every route used, at a two-digit count through the Zap router: those
+    // the border has room for, in order; the rest inside, on the card's rows.
+    const pills = ["Peg swap · 12 tx · 3 via Zap router", "Borrow · 12 tx", "Save & earn · 12 tx"];
+    const at = L.railBorderPlaces(pills, c.w);
+    assert.ok(at[0] != null, "the first rests on the border");
+    pills.forEach((t, i) => {
+      if (at[i] != null) assert.ok(at[i] + L.railPillWidth(t) <= c.w - 16, `${c.market}: ${t} before the corner`);
+    });
+    const rest = pills.filter((_, i) => at[i] == null);
+    for (const p of L.railChipPlaces(rest, c.w - 34))
+      assert.ok(L.RAIL_CHIP_TOP + p.row * L.RAIL_CHIP_STEP + 20 <= c.h - 6, `${c.market}: ${rest} inside the card`);
+    // None used: the names inside, clear of the map button (34 wide).
+    const places = L.railChipPlaces(["Peg swap", "Borrow", "Save & earn"], c.w - 34);
+    for (const p of places) {
+      assert.equal(p.row, 0, `${c.market}: one row`);
+      assert.ok(p.x + p.w <= c.w - 34 - L.RAIL_CHIP_INSET);
     }
-    // c513's chips fit one row.
-    assert.ok(
-      L.railChipPlaces(["Peg swap · 3 tx · via Zap router", "Borrow", "Save & earn"], c.w).every((p) => p.row === 0),
-    );
+    assert.ok(L.RAIL_CHIP_TOP + 20 <= c.h - 6, "the row sits inside the card");
   }
 });
 
@@ -370,13 +375,15 @@ test("38d7: a CDP route with pETH collateral moves counts, with its short note",
 test("not counted: the table names Save & earn, the lock, Borrow and the Splitter without zap_splits", () => {
   assert.deepEqual(Object.keys(R.RAIL_NOT_COUNTED).sort(), ["borrow", "lock", "save-earn", "splitter"]);
   assert.equal(R.RAIL_NOT_COUNTED.splitter.when, "without-zap-splits");
-  assert.equal(R.railRouteState("save-earn", 0, true), "not-counted");
-  assert.equal(R.railRouteState("lock", 0, true), "not-counted");
-  assert.equal(R.railRouteState("borrow", 0, true), "not-counted");
-  assert.equal(R.railRouteState("splitter", 0, true), "untouched");
-  assert.equal(R.railRouteState("splitter", 0, false), "not-counted");
-  assert.equal(R.railRouteState("floor-loan", 0, true), "untouched");
-  assert.equal(R.railRouteState("borrow", 2, true), "used");
+  const all = { gap: false, one: false, splitsServed: true, zapTx: false };
+  const state = (kind, n, splitsServed) => R.railRouteDecision(kind, n, { ...all, splitsServed }).state;
+  assert.equal(state("save-earn", 0, true), "not-counted");
+  assert.equal(state("lock", 0, true), "not-counted");
+  assert.equal(state("borrow", 0, true), "not-counted");
+  assert.equal(state("splitter", 0, true), "untouched");
+  assert.equal(state("splitter", 0, false), "not-counted");
+  assert.equal(state("floor-loan", 0, true), "untouched");
+  assert.equal(state("borrow", 2, true), "used");
 });
 
 test("c513: routes the ledger cannot see draw as not counted, never as untouched or 0", () => {
@@ -1012,4 +1019,148 @@ test("railMapTxs: the account timeline links the rows the map draws, and none on
   assert.equal(R.railMapTxs({ ...c513, status: "incomplete", ledger: { ...c513.ledger, complete: false } }).size, 0);
   assert.equal(R.railMapTxs({ ...c513, status: "too_heavy" }).size, 0);
   assert.equal(R.railMapTxs(null).size, 0);
+});
+
+// ── One route-state rule for every view (ui-jobs 944) ────────────────────────
+
+/** The words that say a route was left unused: none of them may be said of a
+ *  route Rails can't see. */
+const UNUSED_WORDS = /did not use|not touched|not in this transaction|not in the newest/i;
+
+test("one rule: no route on the not-counted table is ever said to be unused, in any view", () => {
+  const ALWAYS = Object.entries(R.RAIL_NOT_COUNTED)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  const partial = { ...c513, total_rows: c513.rows.length + 40 };
+  const gapAnswer = { ...c513, status: "incomplete", rows: null, protocol_rows: [] };
+  const cases = [
+    ["overview, zap_splits served", c513, null, ALWAYS],
+    ["without zap_splits: the Splitter is blind", base513, null, [...ALWAYS, "splitter"]],
+    ["a partial read", partial, null, ALWAYS],
+    ["a gap answer: every route", gapAnswer, null, null],
+    ["?tx, a Zap router transaction: DEX swaps blind too", c513, ZAP_TX, [...ALWAYS, "dex-swaps"]],
+    ["?tx, a direct transaction", c513, BOOT_TX, ALWAYS],
+    ["?tx, a Zap router transaction without zap_splits", base513, ZAP_TX, [...ALWAYS, "splitter", "dex-swaps"]],
+    ["?tx on a partial read", partial, BOOT_TX, ALWAYS],
+  ];
+  let checked = 0;
+  for (const [label, answer, tx, kinds] of cases) {
+    const m = R.buildRailModel(answer, CTX, { tx });
+    if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
+    if (label.includes("Zap router")) assert.equal(m.tx?.zap, true, label);
+    if (label.includes("direct")) assert.equal(m.tx?.zap, false, label);
+    const blind = (r) => kinds == null || kinds.includes(r.kind);
+    // Every view the model serves: the overview, then each market's map.
+    for (const view of [null, ...L.RAIL_MARKETS.map((x) => x.key)]) {
+      const v = L.railView(view);
+      const drawn = new Set([
+        ...v.tracks.map((t) => (t.route === "svpeth:zap" ? "svpeth" : t.route)),
+        ...v.cards.flatMap((c) => L.RAIL_MARKET_ROUTES.map((k) => `${k}:${c.market}`)),
+        ...(view ? L.RAIL_MARKET_ROUTES.map((k) => `${k}:${view}`) : []),
+      ]);
+      for (const id of drawn) {
+        const r = m.routes[id];
+        if (!r || !blind(r)) continue;
+        const where = `${label}, ${view ?? "overview"}, ${id}`;
+        assert.ok(r.state === "used" || r.state === "not-counted", `${where}: ${r.state}`);
+        assert.equal(r.blind != null, r.state === "not-counted", `${where}: blind is the decision's`);
+        assert.deepEqual(
+          R.railRouteDecision(r.kind, r.txs.length, {
+            gap: m.gap != null,
+            one: m.tx != null,
+            splitsServed: answer.rows?.some((x) => x.zap_splits !== undefined) ?? false,
+            zapTx: m.tx?.zap === true,
+          }),
+          { state: r.state, blind: r.blind },
+          `${where}: the model holds the one rule's answer`,
+        );
+        assert.doesNotMatch(r.status, UNUSED_WORDS, `${where}: status`);
+        for (const n of r.notes) assert.doesNotMatch(n, UNUSED_WORDS, `${where}: pop-up line`);
+        assert.ok(R.railPillOrChip(r) != null, `${where}: its pill or chip says so`);
+        assert.doesNotMatch(R.railPillOrChip(r), UNUSED_WORDS, `${where}: pill`);
+        checked++;
+      }
+      // Each drawn stretch of such a route.
+      for (const t of v.tracks) {
+        const id = t.route === "svpeth:zap" ? "svpeth" : t.route;
+        const r = m.routes[id];
+        if (!r || !blind(r) || t.route.startsWith("markets:")) continue;
+        const s = R.railTrackState(m, t.route, L.RAIL_MARKET_ROUTES);
+        assert.ok(s === "used" || s === "not-counted", `${label}, ${view ?? "overview"}, stretch ${t.route}: ${s}`);
+      }
+    }
+  }
+  assert.ok(checked > 80, `checked ${checked}`);
+});
+
+test("one rule, rendered: the not-counted routes' stretches, pills and chips on the overview, a market, a gap and ?tx", () => {
+  const ALWAYS = Object.entries(R.RAIL_NOT_COUNTED)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  const EVERY = [...new Set(R.railRouteIds().map((id) => id.split(":")[0]))];
+  assert.match(SSR.marketUsdp, /data-rail-view="usdp"/, "the market's map");
+  for (const [name, kinds] of [
+    ["c513", ALWAYS],
+    ["marketUsdp", ALWAYS],
+    ["gap", EVERY],
+    ["gapMarketUsdp", EVERY],
+    ["txZap", [...ALWAYS, "dex-swaps"]],
+    ["txBoot", ALWAYS],
+  ]) {
+    const html = SSR[name];
+    let drawn = 0;
+    for (const m of html.matchAll(/data-rail-(?:route|chip)="([^"]+)" data-rail-state="([^"]+)"/g)) {
+      const kind = m[1].split(":")[0];
+      if (!kinds.includes(kind)) continue;
+      assert.ok(m[2] === "used" || m[2] === "not-counted", `${name}: ${m[1]} drawn ${m[2]}`);
+      drawn++;
+    }
+    // Each table route the view draws: all of them on the overview; on a
+    // market's map, its Borrow and Save & earn (every route on a gap).
+    assert.ok(drawn >= (name.toLowerCase().includes("market") ? 2 : kinds.length), `${name}: ${drawn} drawn`);
+    for (const m of html.matchAll(/aria-label="open ([^"]+)"/g)) {
+      if (!name.startsWith("gap") && !/^(save &amp; earn|lock into vepolar|borrow)/.test(m[1])) continue;
+      assert.doesNotMatch(m[1], UNUSED_WORDS, `${name}: ${m[1]}`);
+    }
+  }
+});
+
+// ── Contrast of the line colours (ui-jobs 944) ───────────────────────────────
+
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const LINES = [...Object.entries(L.RAIL_LINE_COLOURS), ...L.RAIL_MARKETS.map((m) => [`market:${m.key}`, m.colour])];
+
+test("contrast: every line's text shade reads at 4.5:1 on the light and dark canvases", () => {
+  for (const [name, c] of LINES) {
+    for (const bg of L.RAIL_CANVAS.light) {
+      const r = contrast(c.ink ?? c.light, bg);
+      assert.ok(r >= 4.5, `${name} ink ${c.ink ?? c.light} on ${bg}: ${r.toFixed(2)}`);
+    }
+    for (const bg of L.RAIL_CANVAS.dark) {
+      const r = contrast(c.dark, bg);
+      assert.ok(r >= 4.5, `${name} ${c.dark} on ${bg}: ${r.toFixed(2)}`);
+    }
+  }
+});
+
+test("contrast: a used line reaches 3:1 in both themes, a pale one through its casing", () => {
+  for (const [name, c] of LINES) {
+    for (const bg of L.RAIL_CANVAS.light) {
+      const line = contrast(c.light, bg);
+      const casing = c.cased ? contrast(c.ink ?? c.light, bg) : 0;
+      assert.ok(Math.max(line, casing) >= 3, `${name} on ${bg}: line ${line.toFixed(2)}, casing ${casing.toFixed(2)}`);
+      if (line < 3) assert.ok(c.cased && c.ink, `${name}: a pale line carries a casing`);
+    }
+    for (const bg of L.RAIL_CANVAS.dark) assert.ok(contrast(c.dark, bg) >= 3, `${name} ${c.dark} on ${bg}`);
+  }
+  // A used Outside line reads apart from the idle grey on the light canvas.
+  assert.ok(contrast(L.RAIL_LINE_COLOURS.outside.light, "#a3abb8") >= 1.5, "Outside apart from idle");
 });

@@ -12,7 +12,6 @@ import Link from "next/link";
 import { useId, useState, type ReactNode } from "react";
 import { ListToggle } from "@/components/shared/list-disclosure";
 import { LIST_OPEN_MAX, listSummary } from "@/lib/shared/list-summary";
-import { POLARIS_LOAN_NAME, POLARIS_LOAN_ONE } from "@/lib/polaris/peth-map-layout";
 import { usePathname } from "next/navigation";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
@@ -377,7 +376,7 @@ export function PolarisPethPlaces({
                     unread("Not read")
                   )
                 }
-                summary={p.loans && listSummary(p.loans.items.length, POLARIS_LOAN_ONE, POLARIS_LOAN_NAME, [])}
+                summary={p.loans && listSummary(p.loans.items.length, "Floor Loan", "Floor Loans", [])}
                 items={p.loans?.items.map((l) => (
                   <>
                     {linkRow(

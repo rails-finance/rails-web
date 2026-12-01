@@ -24,6 +24,16 @@
 // (`summaryCrumb`), five at most, then "N more". The position crumb is the
 // detail card's name (`usePositionCardName`) with its lifecycle dot, opening
 // the card's ⋮ menu.
+//
+// A family fills two options in (`trail`; ui-jobs 944). `positions` lists
+// the family's positions where the summary keeps its chain out of the
+// counts (Polaris on Sepolia), from the same read: the first crumb lists
+// them among the wallet's protocols and counts the wallet's counted
+// positions alone, as every page does, and the protocol crumb lists them
+// over the family's foot. A failed read draws no trail, as on any family.
+// `map` is the protocol's map of the wallet: the protocol menu's first row,
+// a divider after it, ticked on the map's page, where the trail's last crumb
+// names it.
 
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -44,6 +54,7 @@ import { walletProtocol, walletProtocolHref } from "@/lib/wallet/wallet-filters"
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import {
   MENU_TESTNETS,
+  MENU_TESTNETS_LISTED,
   rowIsPage,
   walletProtocolMenu,
   walletProtocolRows,
@@ -100,6 +111,27 @@ const STATUS_WORD: Record<WalletCountsPosition["status"], string> = {
 };
 
 const positionKey = (p: WalletCountsPosition) => `${p.chain}:${p.family}:${p.positionId}`;
+
+/** A protocol's map of the wallet's use of it (ui-jobs 944). */
+export interface TrailMap {
+  /** The family whose protocol menu it leads. */
+  family: string;
+  title: string;
+  href: string;
+  icon: ReactNode;
+}
+
+/** A family's inputs to the trail (ui-jobs 944). Kept the same object
+ *  across renders: the trail derives its rows from it. */
+export interface TrailInput {
+  /** The family's positions the summary does not count, which the trail
+   *  lists, from the summary answer, in the family's order; null where the
+   *  read failed. */
+  positions?: (counts: WalletCounts | null) => WalletCountsPosition[] | null;
+  /** The protocol menu's foot under those positions. */
+  footnote?: string;
+  map?: TrailMap;
+}
 
 /** The selected row's tick; `push` takes it to the row's end. */
 function Tick({ push = false }: { push?: boolean }) {
@@ -200,6 +232,7 @@ export function WalletPositionsMenu({
   cardMenu,
   onDashboard = false,
   onCrumb,
+  trail,
 }: {
   wallet: string;
   /** What the page is: the protocol crumb is the page on a wallet page. */
@@ -229,6 +262,8 @@ export function WalletPositionsMenu({
   onDashboard?: boolean;
   /** Told once the read settles whether the trail has a protocol crumb. */
   onCrumb?: (found: boolean) => void;
+  /** The family's inputs: its positions and its map. */
+  trail?: TrailInput;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -239,7 +274,7 @@ export function WalletPositionsMenu({
   const valid = ADDRESS.test(address);
   const handed = given != null;
   // The summary read, by the address it answered for: null where it failed.
-  const [fetched, setFetched] = useState<{ address: string; positions: WalletCountsPosition[] | null } | null>(null);
+  const [fetched, setFetched] = useState<{ address: string; counts: WalletCounts | null } | null>(null);
   const crumbRef = useRef(onCrumb);
   crumbRef.current = onCrumb;
 
@@ -247,31 +282,45 @@ export function WalletPositionsMenu({
     if (handed || !valid) return;
     let live = true;
     readCounts(address).then((c) => {
-      if (live) setFetched({ address, positions: c && !c.error ? c.positions : null });
+      if (live) setFetched({ address, counts: c && !c.error ? c : null });
     });
     return () => {
       live = false;
     };
   }, [address, handed, valid]);
 
-  const source = given ?? (fetched?.address === address ? fetched.positions : null);
+  const read = fetched?.address === address ? fetched : null;
+  const pick = trail?.positions;
+  // The counted positions, and the family's listed beside them uncounted.
+  const counted = given ?? read?.counts?.positions ?? null;
+  const listed = useMemo(() => (read?.counts && pick ? (pick(read.counts) ?? []) : []), [read, pick]);
+  const source = useMemo(
+    () => (counted ? (listed.length ? [...counted, ...listed] : counted) : null),
+    [counted, listed],
+  );
   // The summary read has answered (or failed): the placeholder goes.
-  const settled = handed || !valid || fetched?.address === address;
+  const settled = handed || !valid || read != null;
+  const map = trail?.map ?? null;
+  const mapIsPage = map != null && rowIsPage(map.href, pathname, search);
   const derived = useMemo(() => {
     if (!source) return null;
     const isPage = (p: WalletCountsPosition) => rowIsPage(p.href, pathname, search);
     const protocolOf = (p: WalletCountsPosition) => menuProtocolOf(p, address);
     const dashboard = `/wallet/${address}`;
-    const menu = walletProtocolMenu(source, isPage, protocolOf, dashboard);
+    const menu = walletProtocolMenu(source, isPage, protocolOf, dashboard, source.length - listed.length);
     const rows = menu?.rows ?? walletProtocolRows(source, isPage, protocolOf, dashboard);
+    // The map's page sits under its protocol's row.
+    const mapRow = mapIsPage ? rows.find((r) => r.first.family === map?.family) : undefined;
     return {
       menu,
       rows,
-      crumb: walletTrailCrumb(rows, pathname, search, page),
+      crumb:
+        walletTrailCrumb(rows, pathname, search, page) ??
+        (mapRow ? { row: mapRow, href: mapRow.listing, current: false, keys: [] } : null),
       // The positions whose page this is, ticked in the protocol's menu.
       pageKeys: new Set(source.filter(isPage).map(positionKey)),
     };
-  }, [source, pathname, search, page, address]);
+  }, [source, listed.length, pathname, search, page, address, mapIsPage, map?.family]);
   const menu = derived?.menu ?? null;
   const crumb = derived?.crumb ?? null;
   const found = crumb != null;
@@ -281,7 +330,9 @@ export function WalletPositionsMenu({
 
   // The position crumb stands whatever the summary read answers: the card
   // leaves its name to it.
-  const named = page === "position" && !crumb?.current && position ? position : null;
+  const named =
+    page === "position" && !crumb?.current ? (position ?? (mapIsPage && crumb ? (map?.title ?? null) : null)) : null;
+  const namedMap = named != null && !position;
   // The page's own crumb on a wallet page the summary rows hold no row for.
   const pageOwn = page === "wallet" && !crumb && pageCrumb ? pageCrumb : null;
   if (!menu && !crumb && !named && !pageOwn)
@@ -301,8 +352,15 @@ export function WalletPositionsMenu({
     menu && (
       <>
         {groups.map((g) => {
-          const tones = TONE_ORDER.filter((t) => g.positions.some((p) => SUMMARY_TONE[p.status] === t));
-          const label = `${g.name}: ${andWords(tones.map((t) => TONE_WORD[t]))} ${g.positions.length === 1 ? "position" : "positions"}`;
+          const tones = TONE_ORDER.filter((t) =>
+            g.positions.some((p) => !p.noLifecycle && SUMMARY_TONE[p.status] === t),
+          );
+          const noun = g.positions.length === 1 ? "position" : "positions";
+          // A position with no lifecycle (Polaris's pETH account) has no
+          // status word: the count names it.
+          const label = tones.length
+            ? `${g.name}: ${andWords(tones.map((t) => TONE_WORD[t]))} ${noun}`
+            : `${g.name}: ${g.positions.length.toLocaleString("en-US")} ${noun}`;
           const current = g.rows.some((x) => here(x.key));
           const ticked = current || g.rows.some((x) => x.page);
           const hook = {
@@ -354,7 +412,7 @@ export function WalletPositionsMenu({
           );
         })}
         <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-positions-testnets="">
-          {MENU_TESTNETS}
+          {listed.length ? MENU_TESTNETS_LISTED : MENU_TESTNETS}
         </div>
       </>
     );
@@ -425,8 +483,50 @@ export function WalletPositionsMenu({
   // The protocol's positions across its chains: its rows of every chain.
   const group = crumb ? (groups.find((g) => g.name === crumb.row.name)?.rows ?? [crumb.row]) : [];
   const protocolPositions = group.flatMap((r) => r.positions);
+  // The protocol's map leads its menu.
+  const protocolMap = map && group.some((r) => r.first.family === map.family) ? map : null;
+  const mapRow = (close: () => void) => {
+    if (!protocolMap) return null;
+    const body = (
+      <>
+        <span className="flex size-3.5 shrink-0 items-center justify-center text-rb-500" aria-hidden="true">
+          {protocolMap.icon}
+        </span>
+        <span className="min-w-0 truncate">{protocolMap.title}</span>
+      </>
+    );
+    return (
+      <>
+        {mapIsPage ? (
+          <div
+            role="menuitem"
+            aria-disabled="true"
+            aria-current="page"
+            tabIndex={-1}
+            className={`${ROW} text-sm text-foreground`}
+            data-wallet-trail-map=""
+          >
+            {body}
+            <Tick push />
+          </div>
+        ) : (
+          <Link
+            href={protocolMap.href}
+            prefetch={false}
+            role="menuitem"
+            className={`${ROW_LINK} text-sm text-foreground`}
+            onClick={close}
+            data-wallet-trail-map=""
+          >
+            {body}
+          </Link>
+        )}
+        <div className="mx-3 my-1 border-t border-rb-300 dark:border-rb-700" role="separator" />
+      </>
+    );
+  };
   const protocolMenu =
-    crumb && protocolPositions.length >= 2 ? (
+    crumb && (protocolPositions.length >= 2 || protocolMap) ? (
       <span className="flex shrink-0">
         <ToolsMenu
           variant="crumb"
@@ -445,11 +545,18 @@ export function WalletPositionsMenu({
             const more = protocolPositions.length - shown.length;
             return (
               <>
+                {mapRow(close)}
                 {shown.map((p) => {
                   const body = (
                     <>
-                      <StatusDot tone={SUMMARY_TONE[p.status]} />
-                      <span className="sr-only">{STATUS_WORD[p.status]}: </span>
+                      {p.noLifecycle ? (
+                        <span className="size-[7px] shrink-0" aria-hidden="true" />
+                      ) : (
+                        <>
+                          <StatusDot tone={SUMMARY_TONE[p.status]} />
+                          <span className="sr-only">{STATUS_WORD[p.status]}: </span>
+                        </>
+                      )}
                       <span
                         role="img"
                         aria-label={chainMeta(chainIdOf(p.chain)).name}
@@ -486,7 +593,7 @@ export function WalletPositionsMenu({
                       aria-disabled="true"
                       aria-current={isPageRow(p) ? "page" : undefined}
                       tabIndex={-1}
-                      title={STATUS_WORD[p.status]}
+                      title={p.noLifecycle ? undefined : STATUS_WORD[p.status]}
                       className={`${ROW} text-sm text-foreground`}
                       {...hook}
                     >
@@ -499,7 +606,7 @@ export function WalletPositionsMenu({
                       href={p.href}
                       prefetch={false}
                       role="menuitem"
-                      title={STATUS_WORD[p.status]}
+                      title={p.noLifecycle ? undefined : STATUS_WORD[p.status]}
                       className={`${ROW_LINK} text-sm text-foreground`}
                       onClick={close}
                       {...hook}
@@ -519,6 +626,11 @@ export function WalletPositionsMenu({
                   >
                     {more.toLocaleString("en-US")} more
                   </Link>
+                )}
+                {protocolMap && trail?.footnote && (
+                  <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-protocol-foot="">
+                    {trail.footnote}
+                  </div>
                 )}
               </>
             );
@@ -647,7 +759,16 @@ export function WalletPositionsMenu({
                       </span>
                     </RevealTip>
                   )}
-                  <span title={named} className="min-w-0 truncate">
+                  {namedMap && (
+                    <span className="flex size-3.5 shrink-0 items-center justify-center" aria-hidden="true">
+                      {map?.icon}
+                    </span>
+                  )}
+                  <span
+                    title={named}
+                    className="min-w-0 truncate"
+                    data-wallet-trail-map-page={namedMap ? "" : undefined}
+                  >
                     {named}
                   </span>
                 </>

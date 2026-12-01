@@ -1,74 +1,61 @@
 "use client";
 
-// How one address used Polaris (ui-jobs 931): the page head, then the rail
-// map (ui-jobs 938, components/protocol/polaris/polaris-rail-map.tsx) in the
-// family panel's frame, on the model the server built
-// (lib/polaris/rail-map.ts). The head names the address by its face, the
-// heading and the full address, and links up to the wallet and across to
-// the pETH account. Each route's pop-up links to the account's timeline
-// filtered to the route's transactions, and each of them to its map
-// (`?tx=`, ui-jobs 940).
+// How one address used Polaris (ui-jobs 931): the wallet heading and its
+// trail (H13; ui-jobs 944), "Polaris map" the trail's last crumb and the
+// protocol menu's ticked row, then the rail map (ui-jobs 938,
+// components/protocol/polaris/polaris-rail-map.tsx) in the family panel's
+// frame, on the model the server built (lib/polaris/rail-map.ts). Each
+// route's pop-up links to the account's timeline filtered to the route's
+// transactions, and each of them to its map (`?tx=`, ui-jobs 940).
 
-import Link from "next/link";
 import { Suspense } from "react";
-import { Facehash } from "@/components/shared/facehash";
+import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { PolarisRailMap } from "@/components/protocol/polaris/polaris-rail-map";
-import { CARD_PAD_X, INLINE_LINK, SECTION_HEADING } from "@/lib/shared/ui-grammar";
-import { POLARIS_BASE_PATH, polarisPethAccountHref } from "@/lib/polaris/routes";
+import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
+import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
+import { CARD_PAD_X, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { railGapLine, type RailModel } from "@/lib/polaris/rail-map";
+import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import type { PethRefusal } from "@/lib/polaris/peth-page-data-shared";
 
 // check:prov reads this.
 const PROV_EXEMPT =
-  "a page shell: its chain figures render inside the rail map's pop-ups (PolarisRailMap), which hold the receipts in this page's scope; the head states only the address";
-
-const POLARIS_MAP_HEADING = "How this address used Polaris";
+  "a page shell: its chain figures render inside the rail map's pop-ups (PolarisRailMap) and the heading's price strip (DetailTopRow), which hold their receipts";
 
 export type MapViewState =
   | { kind: "ok"; model: RailModel }
   | { kind: "refused"; refusal: PethRefusal }
   | { kind: "unread" };
 
-function MapHead({ address }: { address: string }) {
-  return (
-    <header className="space-y-2" data-polaris-map-head="" data-anatomy="O12.1·polaris">
-      <nav aria-label="Breadcrumb" className="text-sm text-rb-500" data-polaris-map-crumbs="">
-        <span>Sepolia</span>
-        <span aria-hidden="true"> · </span>
-        <Link href={POLARIS_BASE_PATH} prefetch={false} className={INLINE_LINK}>
-          Polaris
-        </Link>
-        <span aria-hidden="true"> · </span>
-        <span aria-current="page">Map</span>
-      </nav>
-      <div className="flex items-center gap-3">
-        <Facehash address={address} size={40} />
-        <div className="min-w-0">
-          <h1 className="text-xl font-semibold text-foreground">{POLARIS_MAP_HEADING}</h1>
-          <p className="break-all font-mono text-sm text-rb-500" data-polaris-map-address="">
-            {address}
-          </p>
-        </div>
-      </div>
-      <p className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Link href={`/wallet/${address}`} prefetch={false} className={INLINE_LINK} data-polaris-map-wallet="">
-          All protocols for this wallet →
-        </Link>
-        <Link href={polarisPethAccountHref(address)} prefetch={false} className={INLINE_LINK} data-polaris-map-peth="">
-          pETH account and timeline →
-        </Link>
-      </p>
-    </header>
-  );
-}
-
-export default function MapView({ address, state }: { address: string; state: MapViewState }) {
+export default function MapView({
+  address,
+  state,
+  spot = null,
+}: {
+  address: string;
+  state: MapViewState;
+  /** pETH at the curve's spot, from the answer's head read: the heading's
+   *  price strip, as on the pETH account page. */
+  spot?: { raw: string; block: string | null } | null;
+}) {
   const registry = useReceiptRegistry();
   return (
     <div className="py-8 space-y-6" data-polaris-map-page="">
-      <MapHead address={address} />
+      <DetailTopRow
+        session="polaris"
+        wallet={address}
+        owner={{
+          wallet: address,
+          pending: false,
+          trail: polarisTrail(address),
+          // The pETH account, reachable when the summary read fails.
+          menuItems: polarisOwnerMenuItems(address, undefined, true, false),
+        }}
+        assets={pethSpotStrip(spot ? BigInt(spot.raw.split(".")[0] || "0") : null, spot?.block ?? null)}
+        tools={false}
+      />
       {state.kind === "refused" && (
         <p className="text-sm text-rb-500" data-polaris-map-refused={state.refusal.code ?? state.refusal.status}>
           {/contract|protocol/i.test(`${state.refusal.code ?? ""} ${state.refusal.reason ?? ""}`)
@@ -101,7 +88,7 @@ export default function MapView({ address, state }: { address: string; state: Ma
             <div className="mt-2">
               <Suspense fallback={null}>
                 {/* A new transaction is a new map: its pop-up closes. */}
-                <PolarisRailMap key={state.model.tx?.hash ?? "all"} model={state.model} />
+                <PolarisRailMap key={state.model.tx?.hash ?? "all"} model={state.model} address={address} />
               </Suspense>
             </div>
           </section>
