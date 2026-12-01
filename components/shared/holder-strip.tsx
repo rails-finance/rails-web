@@ -135,6 +135,9 @@ export interface HolderStripProps {
    *  Polaris's pETH account (ui-jobs 865). A foot link beside the wallet
    *  link, drawn whatever the wallet holds. */
   accountLink?: { href: string; label: string };
+  /** A second such page beside it: Polaris's map of how the wallet used the
+   *  protocol (ui-jobs 931). */
+  mapLink?: { href: string; label: string };
 }
 
 /** RevealTip's bubble is sized for a number (nowrap, tabular figures); a
@@ -209,13 +212,23 @@ function HouseFigure({ leg, figure }: { leg: HolderLeg; figure: NonNullable<Hold
 }
 
 /** The account page's foot link (N7.4). */
-function AccountLink({ link, gap = false }: { link: { href: string; label: string }; gap?: boolean }) {
+function AccountLink({
+  link,
+  gap = false,
+  map = false,
+}: {
+  link: { href: string; label: string };
+  gap?: boolean;
+  /** The map's link (`mapLink`), with a hook apart. */
+  map?: boolean;
+}) {
   return (
     <Link
       href={link.href}
       prefetch={false}
       className={`mt-2 text-sm ${gap ? "ml-4 " : ""}${FOOT_LINK}`}
-      data-holder-account-link=""
+      data-holder-account-link={map ? undefined : ""}
+      data-holder-map-link={map ? "" : undefined}
       data-anatomy="N7.4"
     >
       {link.label}
@@ -234,6 +247,7 @@ export function HolderStrip({
   positions,
   kinds,
   accountLink,
+  mapLink,
   scoped = false,
 }: HolderStripProps & {
   /** Drawn inside a page's receipts scope (the wallet page, ui-jobs 738):
@@ -244,6 +258,7 @@ export function HolderStrip({
     return accountLink ? (
       <div className="mb-5" data-holder-account-only="">
         <AccountLink link={accountLink} />
+        {mapLink && <AccountLink link={mapLink} gap map />}
       </div>
     ) : null;
   const Scope = scoped ? Fragment : ProvUnscoped;
@@ -338,6 +353,7 @@ export function HolderStrip({
           </Link>
         )}
         {accountLink && <AccountLink link={accountLink} gap={walletHref != null} />}
+        {mapLink && <AccountLink link={mapLink} gap={walletHref != null || accountLink != null} map />}
       </div>
     </Scope>
   );

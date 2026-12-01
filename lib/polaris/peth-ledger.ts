@@ -336,6 +336,40 @@ export function pethPlaces(d: PolarisPethResponse): PethPlaces {
 /** The row's key on the page: its transaction (one row per transaction). */
 export const pethRowId = (r: Pick<PethLedgerRow, "tx_hash">): string => r.tx_hash.toLowerCase();
 
+/** Chain order, newest first: block, then transaction index, then first
+ *  log index (a missing index sorts after a present one), then hash. */
+function newestFirst(x: PethLedgerRow, y: PethLedgerRow): number {
+  const bx = BigInt(x.block_number);
+  const by = BigInt(y.block_number);
+  if (bx !== by) return bx > by ? -1 : 1;
+  const ix = x.tx_index ?? Number.MAX_SAFE_INTEGER;
+  const iy = y.tx_index ?? Number.MAX_SAFE_INTEGER;
+  if (ix !== iy) return iy - ix;
+  const lx = x.first_log_index ?? Number.MAX_SAFE_INTEGER;
+  const ly = y.first_log_index ?? Number.MAX_SAFE_INTEGER;
+  if (lx !== ly) return ly - lx;
+  return x.tx_hash < y.tx_hash ? 1 : x.tx_hash > y.tx_hash ? -1 : 0;
+}
+
+/** The rows the account's timeline lists, oldest first, each transaction
+ *  once: the ledger's rows read, the answer's protocol rows (zaps into or out
+ *  of USDp, GOLDp or POLAR alone, which no ledger figure counts; ui-jobs 931)
+ *  and the pinned row. The protocol rows join in chain order. */
+export function pethListedRows(
+  reads: (PethLedgerRow[] | null | undefined)[],
+  protocol: PethLedgerRow[] | null | undefined,
+): PethLedgerRow[] {
+  const seen = new Set<string>();
+  const out: PethLedgerRow[] = [];
+  for (const r of [...reads.flatMap((x) => x ?? []), ...(protocol ?? [])]) {
+    const id = pethRowId(r);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(r);
+  }
+  return (protocol ?? []).length > 0 ? out.sort(newestFirst).reverse() : out.reverse();
+}
+
 /** The event page's read of a row by `tx` (peth-view.tsx), kept with the tx it
  *  was for, so a read for one pinned event never answers for the next. */
 export type PethPinnedFetch = {
@@ -533,11 +567,29 @@ export function pethPlaceView(
   counts: { place: PethPlace; rows: number }[],
   key: string,
   loaded: number,
+  protocol = 0,
 ): { hide: string[]; rows: number; needsOlder: boolean } | null {
   const hit = counts.find((c) => pethPlaceKey(c.place) === key);
   if (!hit || hit.rows === 0) return null;
   const hide = [...counts.map((c) => pethPlaceKey(c.place)).filter((k) => k !== key), PETH_NO_PLACE];
-  return { hide, rows: hit.rows, needsOlder: loaded < hit.rows };
+  // `loaded` counts ledger rows, as the route's place_counts do; the protocol
+  // rows listed at the place join the count the link states.
+  return { hide, rows: hit.rows + protocol, needsOlder: loaded < hit.rows };
+}
+
+/** The listed rows at a place, by its key: the ledger's, which the route's
+ *  place_counts count, apart from the protocol rows (ui-jobs 931), which
+ *  they do not. */
+export function pethPlaceLoaded(rows: PethLedgerRow[], key: string): { ledger: number; protocol: number } {
+  let ledger = 0;
+  let protocol = 0;
+  for (const r of rows) {
+    const ps = r.places && r.places.length > 0 ? r.places : r.place ? [r.place] : [];
+    if (!ps.some((p) => pethPlaceKey(p) === key)) continue;
+    if (r.scope === "protocol") protocol++;
+    else ledger++;
+  }
+  return { ledger, protocol };
 }
 
 /** The place's name in a sentence ("USDp CDP #12", "the bonding curve"). */

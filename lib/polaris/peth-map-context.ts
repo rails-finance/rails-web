@@ -14,13 +14,21 @@ import {
   SVPETH,
   VPETH,
 } from "@/lib/polaris/asset-catalog";
-import { polarisPethAccountHref, polarisPethEventHref } from "@/lib/polaris/routes";
+import {
+  polarisDepositHref,
+  polarisLoanHref,
+  polarisPethAccountHref,
+  polarisPethEventHref,
+  polarisPositionHref,
+} from "@/lib/polaris/routes";
+import { BOX_PARAM, type PethHubContext } from "@/lib/polaris/peth-hub";
 import type { PethMapContext } from "@/lib/polaris/peth-map-fill";
 import type { PethMapExplainContext } from "@/lib/polaris/peth-map-explanation";
 import {
   pethCdpPlaceProv,
   pethCdpTotalProv,
   pethHeadProv,
+  pethTokenHeldProv,
   pethLoanPlaceProv,
   pethLoanTotalProv,
   pethLpProv,
@@ -86,5 +94,31 @@ export function pethMapExplainContext(address: string): PethMapExplainContext {
       later ? polarisPethEventHref(address, eventId) : `${base}?at=${encodeURIComponent(eventId)}`,
     edgesHref: (edgeIds) => `${base}?${MAP_EDGE_PARAM}=${edgeIds.map(encodeURIComponent).join(",")}#peth-timeline`,
     marketOrder: POLARIS_MARKETS.map((m) => POLARIS_MARKET_CONFIG[m].stable.symbol),
+  };
+}
+
+/** The map page's context (ui-jobs 931): the account timeline filtered to a
+ *  box's edges (`?map=`) and its box key (`?box=`), and the head reads'
+ *  receipts. */
+export function pethHubContext(address: string): PethHubContext {
+  const base = polarisPethAccountHref(address);
+  return {
+    map: pethMapContext(address),
+    filterHref: (edges, box) => {
+      const q = [
+        ...(edges.length > 0 ? [`${MAP_EDGE_PARAM}=${edges.map(encodeURIComponent).join(",")}`] : []),
+        ...(box ? [`${BOX_PARAM}=${encodeURIComponent(box)}`] : []),
+      ];
+      return `${base}${q.length > 0 ? `?${q.join("&")}` : ""}#peth-timeline`;
+    },
+    allHref: `${base}#peth-timeline`,
+    spot: (block) => pethHeadProv("spot", block),
+    floor: (block) => pethHeadProv("floor", block),
+    held: (symbol, token, block) => pethTokenHeldProv(symbol, token, block),
+    placeHref: {
+      cdp: (market, id) => polarisPositionHref(market, id),
+      sp: (market, id) => polarisDepositHref(market, id),
+      loan: (id) => polarisLoanHref(id),
+    },
   };
 }
