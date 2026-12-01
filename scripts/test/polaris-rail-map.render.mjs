@@ -26,7 +26,7 @@ const c513 = {
   rows: base.rows.map((r) => ({ ...r, zap_splits: splitOf.get(r.tx_hash) ?? [] })),
   protocol_rows: base.protocol_rows.map((r) => ({ ...r, zap_splits: splitOf.get(r.tx_hash) ?? [] })),
 };
-const render = (answer, tx) => renderToString(h(RailPageTree, { address: C513, answer, tx }));
+const render = (answer, tx, market) => renderToString(h(RailPageTree, { address: C513, answer, tx, market }));
 const ZAP_TX = "0x27F53FEBA2D9E4A5F4E063E422F0E046F5C739D1D333937619ADF0CF07652B99";
 const BOOT_TX = "0xc96f2196fd0c2d47a3eb94e9ed550ef81de8172639029bba75a06d738181c649";
 const gap = { ...c513, status: "incomplete", rows: null, protocol_rows: [] };
@@ -38,6 +38,8 @@ process.stdout.write(
     txBoot: render(c513, BOOT_TX),
     txUnknown: render(c513, `0x${"ab".repeat(32)}`),
     txGap: render(gap, BOOT_TX),
+    marketUsdp: render(c513, undefined, "usdp"),
+    gapMarketUsdp: render(gap, undefined, "usdp"),
     refused: render({ refused: true, status: 400, reason: "a protocol contract", code: "PROTOCOL_CONTRACT" }),
     unread: render(null),
   }),

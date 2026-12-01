@@ -39,8 +39,14 @@ export const TRAIL_SUMMARY = {
     { ...pos("polaris", "goldp:93277", "/sepolia/polaris/goldp/93277", "goldp"), chain: "sepolia" },
     { ...pos("polaris", "usdp:7", "/sepolia/polaris/stability-pool/usdp/7", "usdp"), chain: "sepolia" },
     { ...pos("polaris", "usdp:12", "/sepolia/polaris/usdp/12", "usdp", "closed"), chain: "sepolia" },
+    // A sixth: the Polaris pages count 6 (5 rows and the pETH account), the
+    // mainnet pages 5, so the test shows which rule each draws.
+    { ...pos("polaris", "loan:31", "/sepolia/polaris/reserve-loans/31", undefined, "closed"), chain: "sepolia" },
   ],
 };
+
+/** A wallet whose summary read fails. */
+export const FAILED_WALLET = `0xfa11${"0".repeat(32)}0002`;
 
 /** A wallet whose summary holds no Polaris row. */
 export const BARE_WALLET = `0xbbbb${"0".repeat(32)}0001`;
@@ -86,6 +92,12 @@ export const WALLET_TRAIL_CASES = {
     pathname: `/sepolia/polaris/map/${TRAIL_WALLET}`,
     search: "market=usdp",
     owner: { wallet: TRAIL_WALLET, pending: false },
+    polaris: true,
+  },
+  "polaris-failed": {
+    session: "polaris",
+    pathname: `/sepolia/polaris/map/${FAILED_WALLET}`,
+    owner: { wallet: FAILED_WALLET, pending: false },
     polaris: true,
   },
   "polaris-bare": {

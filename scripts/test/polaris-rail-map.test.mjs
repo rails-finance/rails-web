@@ -1093,12 +1093,17 @@ test("one rule: no route on the not-counted table is ever said to be unused, in 
   assert.ok(checked > 80, `checked ${checked}`);
 });
 
-test("one rule, rendered: the not-counted routes' stretches, pills and chips on the overview and ?tx", () => {
+test("one rule, rendered: the not-counted routes' stretches, pills and chips on the overview, a market, a gap and ?tx", () => {
   const ALWAYS = Object.entries(R.RAIL_NOT_COUNTED)
     .filter(([, r]) => r.when === "always")
     .map(([k]) => k);
+  const EVERY = [...new Set(R.railRouteIds().map((id) => id.split(":")[0]))];
+  assert.match(SSR.marketUsdp, /data-rail-view="usdp"/, "the market's map");
   for (const [name, kinds] of [
     ["c513", ALWAYS],
+    ["marketUsdp", ALWAYS],
+    ["gap", EVERY],
+    ["gapMarketUsdp", EVERY],
     ["txZap", [...ALWAYS, "dex-swaps"]],
     ["txBoot", ALWAYS],
   ]) {
@@ -1110,10 +1115,52 @@ test("one rule, rendered: the not-counted routes' stretches, pills and chips on 
       assert.ok(m[2] === "used" || m[2] === "not-counted", `${name}: ${m[1]} drawn ${m[2]}`);
       drawn++;
     }
-    assert.ok(drawn >= kinds.length, `${name}: ${drawn} not-counted routes drawn`);
+    // Each table route the view draws: all of them on the overview; on a
+    // market's map, its Borrow and Save & earn (every route on a gap).
+    assert.ok(drawn >= (name.toLowerCase().includes("market") ? 2 : kinds.length), `${name}: ${drawn} drawn`);
     for (const m of html.matchAll(/aria-label="open ([^"]+)"/g)) {
-      if (!/^(save &amp; earn|lock into vepolar|borrow)/.test(m[1])) continue;
+      if (!name.startsWith("gap") && !/^(save &amp; earn|lock into vepolar|borrow)/.test(m[1])) continue;
       assert.doesNotMatch(m[1], UNUSED_WORDS, `${name}: ${m[1]}`);
     }
   }
+});
+
+// ── Contrast of the line colours (ui-jobs 944) ───────────────────────────────
+
+const luminance = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
+  const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+};
+const contrast = (a, b) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
+const LINES = [...Object.entries(L.RAIL_LINE_COLOURS), ...L.RAIL_MARKETS.map((m) => [`market:${m.key}`, m.colour])];
+
+test("contrast: every line's text shade reads at 4.5:1 on the light and dark canvases", () => {
+  for (const [name, c] of LINES) {
+    for (const bg of L.RAIL_CANVAS.light) {
+      const r = contrast(c.ink ?? c.light, bg);
+      assert.ok(r >= 4.5, `${name} ink ${c.ink ?? c.light} on ${bg}: ${r.toFixed(2)}`);
+    }
+    for (const bg of L.RAIL_CANVAS.dark) {
+      const r = contrast(c.dark, bg);
+      assert.ok(r >= 4.5, `${name} ${c.dark} on ${bg}: ${r.toFixed(2)}`);
+    }
+  }
+});
+
+test("contrast: a used line reaches 3:1 in both themes, a pale one through its casing", () => {
+  for (const [name, c] of LINES) {
+    for (const bg of L.RAIL_CANVAS.light) {
+      const line = contrast(c.light, bg);
+      const casing = c.cased ? contrast(c.ink ?? c.light, bg) : 0;
+      assert.ok(Math.max(line, casing) >= 3, `${name} on ${bg}: line ${line.toFixed(2)}, casing ${casing.toFixed(2)}`);
+      if (line < 3) assert.ok(c.cased && c.ink, `${name}: a pale line carries a casing`);
+    }
+    for (const bg of L.RAIL_CANVAS.dark) assert.ok(contrast(c.dark, bg) >= 3, `${name} ${c.dark} on ${bg}`);
+  }
+  // A used Outside line reads apart from the idle grey on the light canvas.
+  assert.ok(contrast(L.RAIL_LINE_COLOURS.outside.light, "#a3abb8") >= 1.5, "Outside apart from idle");
 });

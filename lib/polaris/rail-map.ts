@@ -911,7 +911,7 @@ export function railMapTxs(
 }
 
 /** The account timeline's ⋮ row that opens the map drawn for a row's
- *  transaction; the account page's map has "Show on the map". */
+ *  transaction. */
 export const RAIL_MAP_ROW_LINK = {
   item: "show-on-polaris-map",
   title: "Show on the Polaris map",

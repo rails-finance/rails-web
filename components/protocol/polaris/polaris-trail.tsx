@@ -4,8 +4,9 @@
 // (`uncounted`): the pETH account first (every address but a protocol
 // contract has one), then its CDPs by market and number, its Earn Pool
 // deposits and its Floor Loans, each named as its page's card names it
-// ("GOLDp · Position #93277", "USDp · Deposit #7", "Floor Loan #28"). The protocol menu leads with the Polaris map
-// of the whole wallet.
+// ("GOLDp · Position #93277", "USDp · Deposit #7", "Floor Loan #28"). The
+// protocol menu leads with the Polaris map of the whole wallet. A failed
+// read draws no trail.
 
 import { Map as MapIcon } from "lucide-react";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
@@ -17,7 +18,7 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { POLARIS_MAP_MENU } from "@/components/protocol/polaris/polaris-map-menu-item";
 
 /** The positions menu's foot on a Polaris page. */
-export const POLARIS_TRAIL_FOOT = "Polaris on the Sepolia testnet only";
+export const POLARIS_TRAIL_FOOT = "Sepolia testnet positions only";
 
 const stable = (m: string): string | undefined =>
   Object.hasOwn(POLARIS_MARKET_CONFIG, m) ? POLARIS_MARKET_CONFIG[m as PolarisMarket].stable.symbol : undefined;
@@ -47,7 +48,8 @@ export function polarisTrailRow(href: string): { rank: number; market: string; i
 }
 
 /** The wallet's Polaris positions as the trail lists them. */
-export function polarisTrailPositions(wallet: string, counts: WalletCounts | null): WalletCountsPosition[] {
+export function polarisTrailPositions(wallet: string, counts: WalletCounts | null): WalletCountsPosition[] | null {
+  if (!counts) return null;
   const w = wallet.toLowerCase();
   const account: WalletCountsPosition[] = isPolarisProtocolAddress(w)
     ? []

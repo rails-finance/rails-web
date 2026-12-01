@@ -88,14 +88,20 @@ const RAIL_COLOUR_CSS = (() => {
   ];
   const decl = (dark: boolean) =>
     all
-      .map(([n, c]) => `--rail-${n}:${dark ? c.dark : c.light};--rail-${n}-ink:${dark ? c.dark : (c.ink ?? c.light)};`)
+      .map(
+        ([n, c]) =>
+          `--rail-${n}:${dark ? c.dark : c.light};--rail-${n}-ink:${dark ? c.dark : (c.ink ?? c.light)};--rail-${n}-case:${!dark && c.cased ? (c.ink ?? c.light) : "transparent"};`,
+      )
       .join("");
   return `[data-rail-map]{${decl(false)}}.dark [data-rail-map],[data-rail-map].dark{${decl(true)}}`;
 })();
 
 const colourVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")})`;
-/** A line's colour as text: a deeper shade where the line is pale. */
+/** A line's colour as text and thin strokes: a deeper shade where the line
+ *  is pale. */
 const inkVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-ink)`;
+/** A pale line's casing on the light canvas; transparent elsewhere. */
+const caseVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-case)`;
 const FG = "var(--foreground)";
 const MUTED = "var(--color-rb-500)";
 const SURFACE = "var(--surface-raised)";
@@ -161,10 +167,10 @@ const FADED = 0.2;
 function trackStroke(state: RailRouteState, colour: RailColour) {
   if (state === "used") return { stroke: colourVar(colour), strokeWidth: 7, strokeLinecap: "round" as const };
   if (state === "faded")
-    return { stroke: colourVar(colour), strokeOpacity: FADED, strokeWidth: 5, strokeLinecap: "round" as const };
+    return { stroke: inkVar(colour), strokeOpacity: FADED, strokeWidth: 5, strokeLinecap: "round" as const };
   if (state === "not-counted")
     return {
-      stroke: colourVar(colour),
+      stroke: inkVar(colour),
       strokeOpacity: 0.45,
       strokeWidth: 6,
       strokeDasharray: "10 7",
@@ -366,6 +372,8 @@ export function PolarisRailMap({ model, address }: { model: RailModel; address?:
     const open = (el: Element) => r && show({ kind: "route", id: r.id }, el);
     return (
       <g key={`track-${t.route}-${i}`} data-rail-route={t.route} data-rail-state={state}>
+        {/* A pale line's casing on the light canvas. */}
+        {state === "used" && <path d={d} fill="none" stroke={caseVar(colour)} strokeWidth={10} strokeLinecap="round" />}
         <path d={d} fill="none" {...trackStroke(state, colour)} />
         {r && (
           <path
@@ -419,7 +427,7 @@ export function PolarisRailMap({ model, address }: { model: RailModel; address?:
           height={22}
           rx={11}
           fill={SURFACE}
-          stroke={colourVar(r.colour)}
+          stroke={inkVar(r.colour)}
           strokeWidth={2}
           strokeOpacity={counted ? 1 : 0.5}
           strokeDasharray={counted ? undefined : "5 4"}
@@ -554,7 +562,7 @@ export function PolarisRailMap({ model, address }: { model: RailModel; address?:
           height={c.h}
           rx={12}
           fill={SURFACE}
-          stroke={any === "used" || any === "faded" ? colourVar(line) : "var(--rail-idle)"}
+          stroke={any === "used" || any === "faded" ? inkVar(line) : "var(--rail-idle)"}
           strokeOpacity={any === "faded" ? FADED : undefined}
           strokeWidth={2}
         />
@@ -581,7 +589,7 @@ export function PolarisRailMap({ model, address }: { model: RailModel; address?:
                 height={22}
                 rx={11}
                 fill={SURFACE}
-                stroke={colourVar(r.colour)}
+                stroke={inkVar(r.colour)}
                 strokeWidth={2}
               />
               <text
@@ -621,7 +629,7 @@ export function PolarisRailMap({ model, address }: { model: RailModel; address?:
                 height={20}
                 rx={10}
                 fill={SURFACE}
-                stroke={used || nc || faded ? colourVar(r.colour) : "var(--rail-idle)"}
+                stroke={used || nc || faded ? inkVar(r.colour) : "var(--rail-idle)"}
                 strokeOpacity={nc ? 0.5 : faded ? FADED : 1}
                 strokeWidth={2}
                 strokeDasharray={used || faded ? undefined : nc ? "5 4" : "0.1 4"}
@@ -808,15 +816,13 @@ export function PolarisRailMap({ model, address }: { model: RailModel; address?:
               {/* The wallet's face, as the heading draws it (ui-jobs 944). */}
               {view.loop.dot &&
                 (address ? (
-                  <foreignObject
-                    x={view.loop.dot.at[0] - view.loop.dot.r}
-                    y={view.loop.dot.at[1] - view.loop.dot.r}
-                    width={view.loop.dot.r * 2}
-                    height={view.loop.dot.r * 2}
+                  <g
+                    transform={`translate(${view.loop.dot.at[0] - view.loop.dot.r} ${view.loop.dot.at[1] - view.loop.dot.r})`}
+                    aria-hidden="true"
                     data-rail-holder-face=""
                   >
                     <Facehash address={address} size={view.loop.dot.r * 2} />
-                  </foreignObject>
+                  </g>
                 ) : (
                   <circle
                     cx={view.loop.dot.at[0]}
@@ -1149,6 +1155,7 @@ function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
       {sw.map((s) => (
         <li key={s.name} className={item}>
           <Sample>
+            <path d="M1 6 H25" stroke={caseVar(s.colour)} strokeWidth={9} strokeLinecap="round" />
             <path d="M1 6 H25" stroke={colourVar(s.colour)} strokeWidth={6} strokeLinecap="round" />
           </Sample>
           {s.name}
@@ -1165,7 +1172,7 @@ function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
           <Sample>
             <path
               d="M1 6 H25"
-              stroke="var(--rail-outside)"
+              stroke="var(--rail-outside-ink)"
               strokeOpacity={FADED}
               strokeWidth={5}
               strokeLinecap="round"
@@ -1190,7 +1197,13 @@ function RailKey({ market, tx }: { market: string | null; tx: boolean }) {
       )}
       <li className={item} data-rail-key-not-counted="">
         <Sample>
-          <path d="M1 6 H25" stroke="var(--rail-outside)" strokeOpacity={0.45} strokeWidth={6} strokeDasharray="10 7" />
+          <path
+            d="M1 6 H25"
+            stroke="var(--rail-outside-ink)"
+            strokeOpacity={0.45}
+            strokeWidth={6}
+            strokeDasharray="10 7"
+          />
         </Sample>
         Not counted: Rails can’t see this route
       </li>

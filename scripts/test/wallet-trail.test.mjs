@@ -97,6 +97,10 @@ async function trailText(page, name) {
             : `${c.textContent.replace(/\s+/g, " ").trim()}${c.getAttribute("aria-current") === "page" ? " ✓" : ""}${c.tagName === "A" ? ` -> ${c.getAttribute("href")}` : ""}`,
         ),
       );
+    if (key === "positionsMenu")
+      out.rowLabels = await page
+        .locator("[role=menu] [data-wallet-protocol-row]")
+        .evaluateAll((rs) => rs.map((r) => r.getAttribute("aria-label")));
     await page.keyboard.press("Escape");
     await page.waitForSelector("[role=menu]", { state: "detached" });
   }
@@ -107,7 +111,7 @@ async function trailText(page, name) {
 test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, the map first in the protocol menu", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
-  const { BARE_SUMMARY, BARE_WALLET } = await import("./wallet-trail.cases.ts");
+  const { BARE_SUMMARY, BARE_WALLET, FAILED_WALLET } = await import("./wallet-trail.cases.ts");
   try {
     const js = await bundle("wallet-trail.dom.tsx");
     const { page } = await openPage(browser, {
@@ -116,6 +120,8 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       json: {
         [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY,
         [`/api/chain/wallet/${BARE_WALLET}/summary`]: BARE_SUMMARY,
+        // The route's answer to a failed read: its error, no positions.
+        [`/api/chain/wallet/${FAILED_WALLET}/summary`]: { address: FAILED_WALLET, error: "no answer", positions: [] },
       },
     });
     const W = TRAIL_WALLET;
@@ -127,24 +133,26 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       "Closed: USDp · Position #12 -> /sepolia/polaris/usdp/12",
       "Open: USDp · Deposit #7 -> /sepolia/polaris/stability-pool/usdp/7",
       "Open: Floor Loan #28 -> /sepolia/polaris/reserve-loans/28",
+      // Six positions: five shown, the page's among them, then the rest.
+      "1 more -> /wallet/" + W + "?protocol=polaris",
     ];
     const cdp = await trailText(page, "polaris-cdp");
     // The protocol crumb's chain glyph and mark are named images; the card
     // names the position, after its status dot's word.
-    assert.deepEqual(cdp.crumbs, ["5 positions", "Polaris", "OpenGOLDp · Position #93277"]);
+    // Six: the pETH account and five Polaris rows; the Liquity page counts
+    // the wallet's five mainnet positions (the snapshot above).
+    assert.deepEqual(cdp.crumbs, ["6 positions", "Polaris", "OpenGOLDp · Position #93277"]);
     assert.equal(cdp.back, 0, "the trail replaces Back");
     assert.deepEqual(cdp.protocolMenu, protocolRows("cdp"));
-    assert.deepEqual(cdp.positionsMenu, [
-      `Polaris -> /wallet/${W}?protocol=polaris`,
-      "Polaris on the Sepolia testnet only",
-    ]);
+    assert.deepEqual(cdp.positionsMenu, [`Polaris -> /wallet/${W}?protocol=polaris`, "Sepolia testnet positions only"]);
+    assert.deepEqual(cdp.rowLabels, ["Polaris: open and closed positions"]);
 
     const peth = await trailText(page, "polaris-peth");
-    assert.deepEqual(peth.crumbs, ["5 positions", "Polaris", "pETH account"]);
+    assert.deepEqual(peth.crumbs, ["6 positions", "Polaris", "pETH account"]);
     assert.deepEqual(peth.protocolMenu, protocolRows("peth"));
 
     const map = await trailText(page, "polaris-map");
-    assert.deepEqual(map.crumbs, ["5 positions", "Polaris", "Polaris map"]);
+    assert.deepEqual(map.crumbs, ["6 positions", "Polaris", "Polaris map"]);
     assert.equal(map.back, 0);
     assert.deepEqual(map.protocolMenu, protocolRows("map"), "?market= keeps the map ticked");
 
@@ -156,6 +164,17 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       "---",
       `pETH account -> /sepolia/polaris/peth/${BARE_WALLET}`,
     ]);
+    // A group holding only the pETH account, which has no status: its count.
+    assert.deepEqual(bare.rowLabels, ["Polaris: 1 position"]);
+
+    // A failed summary read: no trail, and Back, as on any family.
+    await page.evaluate(() => window.probe.render("polaris-failed"));
+    await page.waitForSelector("[data-back-row] button");
+    await page.waitForTimeout(100);
+    assert.equal(await page.locator("[data-wallet-trail]").count(), 0, "no trail");
+    assert.equal(await page.locator("[data-wallet-positions-pending]").count(), 0, "settled");
+    assert.equal(await page.locator("[data-back-row] button").count(), 1, "Back");
+    await page.evaluate(() => window.probe.render(null));
   } finally {
     await browser.close();
   }

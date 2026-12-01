@@ -69,8 +69,8 @@ export interface WalletCounts {
    *  are part of the wallet and are not kept. */
   partial?: string[];
   /** The rows kept out of the counts (Sepolia, `countedRow`) that have a
-   *  page: a family whose trail lists its own chain's positions reads them
-   *  (`TrailScope`, ui-jobs 944). Absent where there are none. */
+   *  page: a family whose trail lists its chain's positions reads them
+   *  (`TrailInput`, ui-jobs 944). Absent where there are none. */
   uncounted?: WalletCountsPosition[];
 }
 

@@ -480,7 +480,7 @@ export function useTimelineEvents(
     /** Clears `hideIds`, from the toolbar's Clear all and Reset. */
     onClearHideIds?: () => void;
     /** Events the page hides by id after numbering (a Polaris pETH account's
-     *  map filter, ui-jobs 873): numbers, counts and the cut stay the whole
+     *  `?box=route:` filter, ui-jobs 938): numbers, counts and the cut stay the whole
      *  list's, as on the Place axis. Omitted, nothing is hidden by id. */
     hideIds?: ReadonlySet<string> | null;
     /** The Size ranges this history offers (ui-jobs 752): Liquity V2's Trove

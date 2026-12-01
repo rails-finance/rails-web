@@ -30,11 +30,16 @@ export interface RailMarket {
   colour: RailInk;
 }
 
-/** A colour, light then dark, with its text shade on the light canvas. */
+/** A colour, light then dark. `ink` is its shade on the light canvas for
+ *  text, thin borders and the faded and not-counted strokes, where the line
+ *  colour reads too pale (at least 4.5:1 there); `cased` gives a pale line a
+ *  casing in that shade on the light canvas, so a used line reaches 3:1.
+ *  Each dark value reads at 4.5:1 on the dark canvas. */
 export interface RailInk {
   light: string;
   dark: string;
   ink?: string;
+  cased?: boolean;
 }
 
 /** The markets, in the overview's order (asset-catalog POLARIS_MARKETS). */
@@ -42,7 +47,12 @@ export const RAIL_MARKETS: readonly RailMarket[] = [
   // Piccadilly blue, lighter on the dark canvas.
   { key: "usdp", stable: "USDp", vault: "sUSDp", colour: { light: "#003688", dark: "#5C85E0" } },
   // Circle yellow; its text in a deeper gold on the light canvas.
-  { key: "goldp", stable: "GOLDp", vault: "sGOLDp", colour: { light: "#FFD300", dark: "#FFD300", ink: "#8A6D00" } },
+  {
+    key: "goldp",
+    stable: "GOLDp",
+    vault: "sGOLDp",
+    colour: { light: "#FFD300", dark: "#FFD300", ink: "#8A6D00", cased: true },
+  },
 ];
 
 /** The route kinds. A market route's id is `<kind>:<market>`. */
@@ -73,16 +83,22 @@ export type RailColour = "bootstrap" | "mint" | "floor" | "split" | "convert" | 
  *  Convert & lock Metropolitan magenta, Bootstrap Waterloo & City turquoise,
  *  Outside Polaris Jubilee grey; the address's loop Elizabeth purple, apart
  *  from Piccadilly's USDp. Each lighter on the dark canvas where it needs to
- *  read there. */
+ *  read there. scripts/test/polaris-rail-map.test.mjs checks the contrast of
+ *  each against the canvases it sits on (RAIL_CANVAS). */
 export const RAIL_LINE_COLOURS: Record<Exclude<RailColour, `market:${string}`> | "loop", RailInk> = {
   mint: { light: "#DC241F", dark: "#F0504B" },
-  split: { light: "#0098D4", dark: "#33B5E8" },
+  split: { light: "#0098D4", dark: "#33B5E8", ink: "#00729F" },
   floor: { light: "#00782A", dark: "#2FAE5C" },
-  convert: { light: "#9B0056", dark: "#D9478F" },
-  bootstrap: { light: "#95CDBA", dark: "#95CDBA", ink: "#2F7A62" },
-  outside: { light: "#A0A5A9", dark: "#A0A5A9", ink: "#6B7075" },
+  convert: { light: "#9B0056", dark: "#E36AA5" },
+  bootstrap: { light: "#95CDBA", dark: "#95CDBA", ink: "#2F7A62", cased: true },
+  // A darker Jubilee on the light canvas, apart from the idle grey.
+  outside: { light: "#7C8287", dark: "#A0A5A9", ink: "#5F6468" },
   loop: { light: "#6950A1", dark: "#9C85D9" },
 };
+
+/** The surfaces the map draws on, light then dark: the panel (raised) and
+ *  a zone's band (globals.css --surface-raised, --surface-band). */
+export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
 
 /** A route's colour: a market route takes its market's. */
 export function railRouteColour(kind: RailRouteKind, market: RailMarketKey | null): RailColour {

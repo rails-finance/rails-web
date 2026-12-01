@@ -26,9 +26,10 @@
 // the card's ⋮ menu.
 //
 // A family fills two options in (`trail`; ui-jobs 944). `positions` lists
-// the family's own positions where the summary keeps its chain out of the
+// the family's positions where the summary keeps its chain out of the
 // counts (Polaris on Sepolia): the trail counts and lists those, from the
-// same read, with the family's foot under the positions menu. `map` is the
+// same read, with the family's foot under the positions menu; a failed read
+// draws no trail, as on any family. `map` is the
 // protocol's map of the wallet: the protocol menu's first row, a divider
 // after it, ticked on the map's page, where the trail's last crumb names it.
 
@@ -120,10 +121,10 @@ export interface TrailMap {
 /** A family's inputs to the trail (ui-jobs 944). Kept the same object
  *  across renders: the trail derives its rows from it. */
 export interface TrailInput {
-  /** The positions the trail counts and lists, from the summary answer
-   *  (null where the read failed), in the family's order. Absent: the
+  /** The positions the trail counts and lists, from the summary answer, in
+   *  the family's order; null where the read failed (no trail). Absent: the
    *  summary's counted positions. */
-  positions?: (counts: WalletCounts | null) => WalletCountsPosition[];
+  positions?: (counts: WalletCounts | null) => WalletCountsPosition[] | null;
   /** The positions menu's foot with `positions`, in place of MENU_TESTNETS. */
   footnote?: string;
   map?: TrailMap;
@@ -258,7 +259,7 @@ export function WalletPositionsMenu({
   onDashboard?: boolean;
   /** Told once the read settles whether the trail has a protocol crumb. */
   onCrumb?: (found: boolean) => void;
-  /** The family's inputs: its own positions and its map. */
+  /** The family's inputs: its positions and its map. */
   trail?: TrailInput;
 }) {
   const pathname = usePathname();
@@ -348,7 +349,12 @@ export function WalletPositionsMenu({
           const tones = TONE_ORDER.filter((t) =>
             g.positions.some((p) => !p.noLifecycle && SUMMARY_TONE[p.status] === t),
           );
-          const label = `${g.name}: ${andWords(tones.map((t) => TONE_WORD[t]))} ${g.positions.length === 1 ? "position" : "positions"}`;
+          const noun = g.positions.length === 1 ? "position" : "positions";
+          // A position with no lifecycle (Polaris's pETH account) has no
+          // status word: the count names it.
+          const label = tones.length
+            ? `${g.name}: ${andWords(tones.map((t) => TONE_WORD[t]))} ${noun}`
+            : `${g.name}: ${g.positions.length.toLocaleString("en-US")} ${noun}`;
           const current = g.rows.some((x) => here(x.key));
           const ticked = current || g.rows.some((x) => x.page);
           const hook = {

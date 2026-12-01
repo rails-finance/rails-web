@@ -329,7 +329,7 @@ export interface PositionOwner {
    *  Polaris's pETH account (ui-jobs 865). With them a page that passes
    *  `href` draws the menu, and carries that link as one of these rows. */
   menuItems?: WalletMenuItem[];
-  /** The family's inputs to the trail (H13.4): its own positions where the
+  /** The family's inputs to the trail (H13.4): its positions where the
    *  summary does not count its chain, and its protocol's map (ui-jobs 944). */
   trail?: TrailInput;
 }
