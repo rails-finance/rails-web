@@ -308,6 +308,7 @@ export default function DepositView({
               <>
                 <PolarisDepositCard
                   row={row}
+                  wallet={holder}
                   lifetime={lifetime}
                   now={cardNow}
                   pending={open && !chainSettled}

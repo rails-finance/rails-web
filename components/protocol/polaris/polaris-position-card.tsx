@@ -54,6 +54,7 @@ import {
 } from "@/components/shared/position-card";
 import { StatValue } from "@/components/shared/stat-value";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
+import { PolarisMapMenuItem } from "./polaris-map-menu-item";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { formatExact, formatUnitsExact, formatUsdValue, withRealMinus } from "@/lib/utils/format";
@@ -353,8 +354,8 @@ function CdpIdentity({ v }: { v: PolarisPositionView }) {
 }
 
 /** The CDP's rows at the head of the card's ⋮: its number with a copy, its
- *  NFT, and a link to this page. */
-function CdpMenuRows({ v }: { v: PolarisPositionView }) {
+ *  NFT, its holder's Polaris map (ui-jobs 942), and a link to this page. */
+export function CdpMenuRows({ v, close }: { v: PolarisPositionView; close: () => void }) {
   const [copied, setCopied] = useState<string | null>(null);
   const copy = (key: string, value: string) => {
     void navigator.clipboard.writeText(value).then(() => {
@@ -376,6 +377,7 @@ function CdpMenuRows({ v }: { v: PolarisPositionView }) {
         subtitle="Open it on Etherscan"
         onClick={() => window.open(polarisCdpNftUrl(v.market, v.cdpId), "_blank", "noopener")}
       />
+      <PolarisMapMenuItem wallet={v.owner} close={close} />
       <ToolsMenuItem
         icon={copied === "link" ? <Check size={16} /> : <Link2 size={16} className="-rotate-45" />}
         title="Link to this position"
@@ -747,7 +749,7 @@ export function polarisCardSlots({
   const common = { status, heads, identity, tag: <CdpIdentity v={v} />, notice, counters, name };
   if (!detail) return { ...common, notice: undefined, surface: "listing", menu: null, outcome };
 
-  const menu: PositionCardMenu = { leading: () => <CdpMenuRows v={v} />, exports: exports ?? null };
+  const menu: PositionCardMenu = { leading: (close) => <CdpMenuRows v={v} close={close} />, exports: exports ?? null };
   const detailCommon = {
     ...common,
     surface: "detail" as const,

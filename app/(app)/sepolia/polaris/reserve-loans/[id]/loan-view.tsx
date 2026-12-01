@@ -220,6 +220,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
             <>
               <PolarisLoanCard
                 row={row}
+                wallet={holder}
                 lifetime={lifetime}
                 now={now}
                 pending={open && !chainSettled}
