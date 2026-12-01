@@ -155,7 +155,7 @@ export function TwoHubMap({ model, face, name, legend }: TwoHubMapProps) {
   // One box open at a time: opening one closes the others, which keeps the
   // grid inside its frame.
   // The narrow list repeats a box once per leg it stands on: each copy opens
-  // on its own (keyed "p:<leg>-a|b"), apart from the drawing's boxes.
+  // alone (keyed "p:<leg>-a|b"), apart from the drawing's boxes.
   const [phoneOpen, setPhoneOpen] = useState<ReadonlySet<string>>(EMPTY);
   const toggle = (key: string) =>
     key.startsWith("p:")
