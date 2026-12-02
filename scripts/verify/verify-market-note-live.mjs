@@ -256,7 +256,7 @@ const copyMarkdown = async () => {
     .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await exportPage.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await exportPage.getByRole("menuitem", { name: /Copy position/i }).click();
   await exportPage.waitForTimeout(500);
   return exportPage.evaluate(() => navigator.clipboard.readText());
 };

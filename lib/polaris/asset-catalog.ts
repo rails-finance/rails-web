@@ -82,14 +82,14 @@ export const VPETH: PolarisTokenMeta = {
   decimals: 18,
 };
 
-/** svpETH — staked vpETH, the fee router's third recipient. */
+/** svpETH — staked vpETH, the Fee router's third recipient. */
 export const SVPETH: PolarisTokenMeta = {
   symbol: "svpETH",
   address: "0x7b118bd63bbe9023a2a509cecd48bc283d150539",
   decimals: 18,
 };
 
-/** The zap router (`MultiSwap`): a zap trade names its user only in that log. */
+/** The Zap router (`MultiSwap`): a zap trade names its user only in that log. */
 export const POLARIS_ZAP_ROUTER = "0xd09416d328dfaa07a422a1df233d1d968b80fbf8";
 
 /** The three venues whose LP shares the pETH account page reads at the head,

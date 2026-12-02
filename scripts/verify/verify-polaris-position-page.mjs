@@ -314,7 +314,7 @@ for (const [market, id] of [
     .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(500);
   const md = await page.evaluate(() => navigator.clipboard.readText());
   const mdLine = /- \*\*Interest cost at this rate:\*\* ~([\d,.]+) (\w+) per year, on the debt as recorded/.exec(md);
@@ -617,7 +617,7 @@ for (const [market, preferred] of [
     .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(500);
   const md = await page.evaluate(() => navigator.clipboard.readText());
   const mdPending = /- \*\*Pending to settle:\*\* ([+−][\d,.]+) (\w+) at the feed/.exec(md);

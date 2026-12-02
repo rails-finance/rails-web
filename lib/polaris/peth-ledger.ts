@@ -267,7 +267,7 @@ export interface PethPlaces {
   lp: { venue: string; address: string; share: bigint | null; lp: bigint | null }[];
   vpeth: bigint | null;
   /** svpETH shares, the vpETH they convert to, the vault's supply and the
-   *  fee router's claimable for the vault (`svpethRewardsOwed` reads the last
+   *  Fee router's claimable for the vault (`svpethRewardsOwed` reads the last
    *  two, lib/polaris/svpeth-rewards.ts); null where not read. */
   svpeth: { raw: bigint; vpeth: bigint | null; supply: bigint | null; claimable: bigint | null } | null;
 }
@@ -506,7 +506,7 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   }
   if (change.length > 0)
     out.push(
-      `The zap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
+      `The Zap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
     );
   // ETH in and ETH out count only zaps into or out of pETH or fpETH (Miles,
   // 27 Nov 2026): a zap into or out of vpETH or a stablecoin is a separate
@@ -613,7 +613,7 @@ export function pethPlaceName(p: PethPlace, names: PethPlaceNames): string {
     case "morpho":
       return "Morpho Blue";
     case "zap":
-      return "the zap router";
+      return "the Zap router";
   }
 }
 

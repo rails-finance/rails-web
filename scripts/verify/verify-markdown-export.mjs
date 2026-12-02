@@ -192,7 +192,7 @@ async function runFixture(browser, fx) {
     .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await page.getByRole("menuitem", { name: /Copy position/i }).click();
   const md = await page.evaluate(() => navigator.clipboard.readText());
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT, fullPage: false });
 

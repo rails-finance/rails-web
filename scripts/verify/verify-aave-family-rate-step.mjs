@@ -957,7 +957,7 @@ for (const p of PAGES) {
     .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(700);
   const md = await page.evaluate(() => navigator.clipboard.readText());
   const tableRows = (md.match(/^\| \d+ \| /gm) ?? []).length;

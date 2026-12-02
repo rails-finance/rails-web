@@ -407,7 +407,7 @@ await pageGas.close();
     .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await pageMd.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await pageMd.getByRole("menuitem", { name: /Copy position/i }).click();
   await pageMd.waitForTimeout(500);
   const md = await pageMd.evaluate(() => navigator.clipboard.readText());
   check(

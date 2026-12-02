@@ -1084,7 +1084,7 @@ try {
     .getByRole("button", { name: /Export this (position|vault|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(600);
   md = await page.evaluate(() => navigator.clipboard.readText());
 } catch (e) {

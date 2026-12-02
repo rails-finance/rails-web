@@ -1,5 +1,5 @@
 // The export shapes for an Ebisu, Asymmetry or Basedollar Trove on the
-// position card's ⋮ (Copy Position, View as Markdown, Download CSV): the
+// position card's ⋮ (Copy position, View as Markdown, Download CSV): the
 // shared card draws them with `ExportMenu`; the Markdown is the
 // Liquity-fork serializer, shared by the three forks.
 

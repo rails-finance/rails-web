@@ -1,5 +1,5 @@
 // The export shapes for an Aave V4 spoke position on the position card's ⋮
-// (Copy Position, View as Markdown, Download CSV): the shared card draws them
+// (Copy position, View as Markdown, Download CSV): the shared card draws them
 // with `ExportMenu`. The Markdown is the spoke serializer.
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";

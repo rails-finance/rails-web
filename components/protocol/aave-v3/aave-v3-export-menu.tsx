@@ -1,5 +1,5 @@
 // The export shapes for an Aave V3 position (Ethereum, Base, Seamless) on the
-// position card's ⋮ (Copy Position, View as Markdown, Download CSV): the
+// position card's ⋮ (Copy position, View as Markdown, Download CSV): the
 // shared card draws them with `ExportMenu`, and the event route, which draws
 // no card, passes the same shapes to the wallet row's Tools. The Markdown is
 // the V3 serializer.
