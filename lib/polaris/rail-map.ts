@@ -68,7 +68,6 @@ import {
   railFlowsOf,
   railRouteOf,
   railTimeOf,
-  railTrackStateOf,
   type RailLeg,
   type RailRouteHits,
 } from "../shared/rail-map/build";
@@ -97,7 +96,6 @@ export {
   RAIL_TX_NOT_COUNTED_STATUS,
   RAIL_TX_UNUSED_LINE,
   railGapLine,
-  railPillOrChip,
 } from "../shared/rail-map/decision";
 export { railMapQueryHref, railTxFromParam } from "../shared/rail-map/tx";
 
@@ -603,19 +601,6 @@ export function polarisTrackState(
   const r = model.routes[trackRoute];
   if (r && trackRoute === "svpeth" && r.state === "used" && r.direct === 0) return idle;
   return undefined;
-}
-
-/** The state a drawn stretch takes from its route's decision: a market's
- *  stretch on the overview the best of its routes; the svpETH route's as
- *  `polarisTrackState` says. */
-export function railTrackState(
-  model: Pick<RailModel, "routes" | "tx" | "gap">,
-  trackRoute: string,
-  marketRoutes: readonly string[],
-): RailRouteState {
-  return railTrackStateOf(model, trackRoute, "markets:", marketRoutes, (idle) =>
-    polarisTrackState(model, trackRoute, idle),
-  );
 }
 
 const short = (tx: string) => `${tx.slice(0, 10)}…`;

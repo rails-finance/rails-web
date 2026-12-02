@@ -20,16 +20,7 @@ import type { Pt, RailCard, RailInk, RailTrack, RailView } from "../shared/rail-
 import { railOnCircleX, railOnCircleY } from "../shared/rail-map/layout";
 
 export type { RailInk } from "../shared/rail-map/types";
-export {
-  RAIL_CANVAS,
-  RAIL_CHIP_INSET,
-  RAIL_CHIP_STEP,
-  RAIL_CHIP_TOP,
-  railBorderPlaces,
-  railChipPlaces,
-  railPathD,
-  railPillWidth,
-} from "../shared/rail-map/layout";
+export { railPillWidth } from "../shared/rail-map/layout";
 
 export type RailMarketKey = string;
 
