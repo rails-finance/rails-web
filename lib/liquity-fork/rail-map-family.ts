@@ -75,22 +75,23 @@ export function liquityNotCounted(
 
 /** What touches each flow: route ids ("borrow:*" any branch), or a signal
  *  ("redeemed:<b>", a Trove of the address redeemed against; "liquidated:<b>";
- *  "sp-gain:<b>", a liquidation's collateral to its deposit). `{m}` is the
- *  branch map's branch. */
+ *  "sp-gain:<b>", a liquidation's collateral to its deposit; "interest:<b>",
+ *  a Trove of the address held on the branch). `{m}` is the branch map's
+ *  branch. */
 export function liquityLaneRules(branchKeys: readonly string[]): Record<string, readonly string[]> {
   return {
     // The overview.
     "lowest-rate": ["redeem", "redeemed:*"],
     ...Object.fromEntries(branchKeys.map((k) => [`lowest-rate:${k}`, ["redeem", `redeemed:${k}`]])),
-    "gov-interest": ["borrow:*"],
+    "gov-interest": ["borrow:*", "interest:*"],
     votes: ["stake-vote"],
     // The branch map.
     "gas-deposit": ["borrow:{m}"],
     "gas-comp": ["liquidated:{m}"],
     "from-redemptions": ["redeemed:{m}"],
-    interest: ["borrow:{m}"],
-    "interest-gov": ["borrow:{m}"],
-    "interest-pool": ["borrow:{m}", "earn:{m}"],
+    interest: ["borrow:{m}", "interest:{m}"],
+    "interest-gov": ["borrow:{m}", "interest:{m}"],
+    "interest-pool": ["borrow:{m}", "earn:{m}", "interest:{m}"],
     liquidations: ["liquidated:{m}", "sp-gain:{m}"],
     surplus: ["liquidated:{m}", "surplus:{m}"],
   };

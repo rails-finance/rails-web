@@ -192,9 +192,9 @@ export interface RailStationModel {
   link: RailLink | null;
 }
 
-/** The answer is not served (still read, too heavy, or its route not
- *  served yet): nothing counted. */
-export type RailGap = "reading" | "too_heavy" | "unserved";
+/** The answer is not served (still read, too heavy, a Trove's arrival
+ *  unrecorded, or its route not served yet): nothing counted. */
+export type RailGap = "reading" | "too_heavy" | "ownership" | "unserved";
 
 export interface RailModel {
   /** Distinct transactions over the rows read. */

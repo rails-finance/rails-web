@@ -141,7 +141,7 @@ const FAMILIES = [];
         ["a partial read", { ...json, total_rows: json.rows.length + 40 }, null, ALWAYS],
         ["Multiply served", multiply, null, ALWAYS],
         ["the route not served: every route", null, null, null],
-        ["an answer still being read: every route", { ...json, status: "incomplete", rows: null }, null, null],
+        ["an ownership gap: every route", { ...json, status: "incomplete", flows: null, rows: null }, null, null],
         ["?tx, a Borrow transaction", json, borrowTx, ALWAYS],
         ["?tx, an Earn transaction", json, earnTx, ALWAYS],
         ["?tx on a partial read", { ...json, total_rows: json.rows.length + 40 }, borrowTx, ALWAYS],

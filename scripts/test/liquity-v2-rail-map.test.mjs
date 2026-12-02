@@ -5,8 +5,9 @@
 // shared rules (no not-counted route says "did not use", contrast, card
 // places) run over this family in rail-map.test.mjs.
 // Fixture: scripts/fixtures/liquity-v2-rail-map/sample.json, SYNTHETIC rows
-// in rails-server a0de57c3's shape (WETH Borrow 6 tx, wstETH Earn 3 tx, one
-// Trove NFT received, a WETH Trove redeemed against, WETH interest).
+// in rails-server 2afdf042's shape (WETH Borrow 6 tx, wstETH Earn 3 tx, one
+// rETH Trove NFT received, a WETH Trove redeemed against, WETH and rETH
+// Troves held, so their interest flows touched).
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -33,6 +34,18 @@ const Q = await import("../../lib/liquity-v2/rail-map.ts");
 const F = Q.LIQUITY_V2_RAIL;
 
 const json = JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/sample.json", import.meta.url), "utf8"));
+// An `incomplete` answer as the route serves it: an ownership gap, no rows.
+const INCOMPLETE = (json) => ({
+  ...json,
+  status: "incomplete",
+  reason: "a Trove NFT left the address with no stored arrival before it, so its holding span is unknown",
+  ownership_gaps: ["WETH:1"],
+  route_totals: null,
+  signal_totals: null,
+  flows: null,
+  total_rows: null,
+  rows: null,
+});
 const ADDRESS = "0xaf87a69642e9c66cae994e2a85f26498a76aa30e";
 const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}/${ADDRESS}` };
 const sample = Q.liquityRailAnswer(json);
@@ -132,7 +145,8 @@ test("adapter: server route ids to the map's, legs each way, rows newest first k
       ["BOLD", "debt", "out"],
     ],
   );
-  assert.deepEqual(sample.interest, { weth: "240000000000000000000" });
+  assert.deepEqual(sample.interest, ["weth", "reth"], "flows.<branch>.interest is a boolean");
+  assert.deepEqual(Q.liquityRailAnswer(INCOMPLETE(json)).interest, []);
   assert.equal(Q.liquityRailAnswer({ ...json, status: "too_heavy", rows: null }).rows, null);
   assert.equal(Q.liquityRailAnswer({ ...json, status: "too_heavy", rows: null }).status, "too_heavy");
 });
@@ -185,7 +199,14 @@ test("flows: a redemption against its WETH Trove touches lowest rate first; inte
   assert.equal(m.lanes["votes"].touched, null, "staking and votes are not counted");
   assert.equal(m.lanes["surplus:weth"].touched, null);
   assert.match(m.lanes["surplus:weth"].part, /does not record a surplus claim/);
-  assert.equal(m.lanes["interest:weth"].amounts[0].amounts[0].raw, "240000000000000000000");
+  assert.deepEqual(m.lanes["interest:weth"].amounts, [], "the answer serves no interest amount");
+  assert.equal(m.lanes["interest:reth"].touched, true, "a Trove held with no change still pays interest");
+  assert.equal(m.lanes["interest:reth"].part, "This address held a rETH Trove, which pays interest here.");
+  assert.equal(m.lanes["interest-gov:reth"].touched, true);
+  assert.equal(m.lanes["interest:wsteth"].touched, false);
+  for (const l of Object.values(m.lanes)) assert.doesNotMatch(l.part, /BOLD interest/);
+  const t = Q.buildLiquityRailModel(sample, CTX, { tx: borrowTx });
+  assert.equal(t.lanes["interest:reth"].touched, false, "one transaction's map does not read the held Troves");
   assert.ok(m.signals.includes("sp-gain:wsteth"), "a collateral gain on the deposit");
   assert.equal(m.lanes["liquidations:wsteth"].touched, true);
 });
@@ -205,10 +226,11 @@ test("a route's amounts each way carry receipts, at each token's decimals", () =
   assert.ok(m.routes["earn:wsteth"].places.some((p) => p.href === `/sp/wstETH/${ADDRESS}`));
 });
 
-test("the route not served, or still being read: every route and flow not counted, with the gap line", () => {
+test("the route not served, an ownership gap, too heavy or an unknown status: every route and flow not counted, with the gap line", () => {
   for (const [a, gap] of [
     [Q.LIQUITY_RAIL_UNSERVED, "unserved"],
-    [Q.liquityRailAnswer({ ...json, status: "incomplete", rows: null }), "reading"],
+    [Q.liquityRailAnswer(INCOMPLETE(json)), "ownership"],
+    [Q.liquityRailAnswer({ ...json, status: "pending", rows: null }), "reading"],
     [Q.liquityRailAnswer({ ...json, status: "too_heavy", rows: null }), "too_heavy"],
   ]) {
     const g = Q.buildLiquityRailModel(a, CTX);
@@ -293,7 +315,9 @@ test("rendered: the route not served draws the gap, counts nothing and never say
     assert.doesNotMatch(html, /did not use|not touched|data-rail-state="untouched"/);
     assert.doesNotMatch(html, /data-rail-touched=""/);
   }
-  assert.match(SSR.reading, /data-liquity-map-gap="reading"/);
+  assert.match(SSR.ownership, /data-liquity-map-gap="ownership"/);
+  assert.match(SSR.ownership, /A Trove left this address with no record of how it arrived/);
+  assert.doesNotMatch(SSR.ownership, /still being read/);
   assert.match(SSR.unread, /The index did not answer for this address/);
 });
 

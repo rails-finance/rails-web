@@ -15,7 +15,6 @@
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
-import type { MapAmount } from "../shared/protocol-map/types";
 import type {
   RailFlow,
   RailGap,
@@ -119,16 +118,19 @@ export interface LiquityRailRow {
   signals: { signal: string; branch: string | null; troveId: string | null }[];
 }
 
-/** The rail answer as the map reads it. `unserved`: the route answered 404
- *  (not deployed). */
+/** The rail answer as the map reads it. `incomplete`: a Trove NFT left the
+ *  address with no stored arrival, so no rows are served (`ownership_gaps`
+ *  names the Troves); `reading`: a status the map does not know; `unserved`:
+ *  the route answered 404 (not deployed). */
 export interface LiquityRailAnswer {
-  status: "ok" | "incomplete" | "too_heavy" | "unserved";
+  status: "ok" | "incomplete" | "too_heavy" | "reading" | "unserved";
   /** The server's route ids it cannot see ("surplus:WETH", "via-multiply"). */
   notCounted: string[];
   totalRows: number | null;
   rows: LiquityRailRow[] | null;
-  /** Each branch's interest the address's Troves paid (raw BOLD), by key. */
-  interest: Record<string, string>;
+  /** The branches (keys) where the address held a Trove at some point, so
+   *  its interest flow touched the branch (`flows.<branch>.interest`). */
+  interest: string[];
   /** The newest block the answer's sources are served through. */
   block: string | null;
 }
@@ -143,12 +145,12 @@ const branchKey = (raw: unknown): string | null => {
   return LIQUITY_V2_RAIL_CONFIG.branches.some((b) => b.key === k) ? k : null;
 };
 
-/** THE adapter: the rail answer's JSON (rails-server a0de57c3's shape) as
+/** THE adapter: the rail answer's JSON (rails-server 2afdf042's shape) as
  *  the map reads it. A route the map does not draw is left out. */
 export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
   const d = obj(json);
-  const status =
-    d.status === "too_heavy" || d.status === "incomplete" ? d.status : d.status === "ok" ? "ok" : "incomplete";
+  const status: LiquityRailAnswer["status"] =
+    d.status === "too_heavy" || d.status === "incomplete" || d.status === "ok" ? d.status : "reading";
   const notCounted = arr(d.not_counted)
     .map((x) => str(x) ?? "")
     .filter(Boolean);
@@ -207,12 +209,10 @@ export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
             },
           ];
         });
-  const interest: Record<string, string> = {};
-  for (const [k, v] of Object.entries(obj(d.flows))) {
+  const interest = Object.entries(obj(d.flows)).flatMap(([k, v]) => {
     const key = branchKey(k);
-    const raw = str(obj(v).interest);
-    if (key && raw && /^\d+$/.test(raw) && BigInt(raw) > ZERO) interest[key] = raw;
-  }
+    return key && obj(v).interest === true ? [key] : [];
+  });
   const blocks = Object.values(obj(d.served_thru_block))
     .map((b) => str(b))
     .filter((b): b is string => b != null && /^\d+$/.test(b));
@@ -232,7 +232,7 @@ export const LIQUITY_RAIL_UNSERVED: LiquityRailAnswer = {
   notCounted: [],
   totalRows: null,
   rows: null,
-  interest: {},
+  interest: [],
   block: null,
 };
 
@@ -279,10 +279,10 @@ const where = (kind: LiquityRouteKind, branch: string | null): string => {
 };
 
 const gapOf = (a: LiquityRailAnswer): RailGap | null =>
-  a.status === "too_heavy"
-    ? "too_heavy"
-    : a.status === "unserved"
-      ? "unserved"
+  a.status === "too_heavy" || a.status === "unserved"
+    ? a.status
+    : a.status === "incomplete"
+      ? "ownership"
       : a.status !== "ok" || !a.rows
         ? "reading"
         : null;
@@ -347,6 +347,10 @@ export function buildLiquityRailModel(
       else if (s.signal === "in_batch") signals.add(`batched:${s.branch}`);
     }
   }
+
+  // A held Trove pays interest over the whole history; one transaction's map
+  // does not read it.
+  if (!gap && !one) for (const b of a.interest) signals.add(`interest:${b}`);
 
   const facts: LiquityViewFacts = { gap: gap != null, one, multiplyServed };
   const routes: Record<string, RailRoute> = {};
@@ -464,31 +468,20 @@ function laneModels(
       ? `${one ? "This transaction’s" : "This address’s"} ${railListWords(parts)} touched it.`
       : none(`${who} made no Trove change here.`);
   };
+  // The interest flows: a Trove change, or else a Trove held (`interest:<b>`),
+  // which pays interest with no change.
+  const interestWords = (bs: string[]) => {
+    if (bs.some((b) => n(`borrow:${b}`) > 0)) return borrowWords(bs);
+    const held = bs.filter((b) => signals.has(`interest:${b}`)).map(symbolOf);
+    return held.length ? `${who} held a ${railListWords(held)} Trove, which pays interest here.` : borrowWords(bs);
+  };
   add(
     "gov-interest",
     "gov-interest",
     `Every branch sends ${cfg.interest.gov}% of its Troves’ interest to the ${cfg.initiatives}.`,
-    borrowWords(keys),
+    interestWords(keys),
   );
   add("votes", "votes", `${cfg.staking} votes direct where the ${cfg.initiatives}’ share of interest goes.`, "");
-  const interestAmounts = (b: string): RailFlow[] => {
-    const raw = a.interest[b];
-    if (one || !raw || big(raw) <= ZERO) return [];
-    const amount: MapAmount = {
-      asset: cfg.stable,
-      raw,
-      decimals: 18,
-      receipt: {
-        summary: `Interest — the ${cfg.stable} interest this address’s ${symbolOf(b)} Troves paid.`,
-        kind: "chain-derived",
-        pclass: "indexed",
-        via: `${VIA} · flows.${symbolOf(b)}.interest`,
-        formula: `flows.${symbolOf(b)}.interest`,
-        ...(a.block ? { source: { block: a.block } } : {}),
-      },
-    };
-    return [{ words: "interest this address’s Troves paid", amounts: [amount] }];
-  };
   for (const b of cfg.branches) {
     const k = b.key;
     const sym = b.symbol;
@@ -511,11 +504,11 @@ function laneModels(
       `Redemptions take ${sym} from the Troves with the lowest interest rate first.`,
       redeemWords([k]),
     );
-    g("interest", `Every ${sym} Trove pays its interest to the interest router.`, borrowWords([k]), interestAmounts(k));
+    g("interest", `Every ${sym} Trove pays its interest to the interest router.`, interestWords([k]));
     g(
       "interest-gov",
       `The interest router sends ${cfg.interest.gov}% of the interest to the ${cfg.initiatives}.`,
-      borrowWords([k]),
+      interestWords([k]),
     );
     g(
       "interest-pool",
@@ -524,7 +517,7 @@ function laneModels(
         ? one
           ? `${who} touched a ${sym} Stability Pool deposit.`
           : `${who} touched a ${sym} Stability Pool deposit on ${tx(n(`earn:${k}`))}.`
-        : borrowWords([k]),
+        : interestWords([k]),
     );
     g(
       "liquidations",

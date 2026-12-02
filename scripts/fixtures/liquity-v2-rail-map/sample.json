@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a hand-made rail answer for localhost review of the Liquity V2 map (ui-jobs 875), in rails-server a0de57c3's shape; never read from the route. Hashes are made up; the address and its rETH Trove id are 0xaf87\u2026a30e's from scripts/test/liquity-urgent-redemption.test.mjs.",
+  "_note": "SYNTHETIC: a hand-made rail answer for localhost review of the Liquity V2 map (ui-jobs 875), in rails-server 2afdf042's shape; never read from the route. Hashes are made up; the address and its rETH Trove id are 0xaf87…a30e's from scripts/test/liquity-urgent-redemption.test.mjs.",
   "status": "ok",
   "reason": null,
   "address": "0xaf87a69642e9c66cae994e2a85f26498a76aa30e",
@@ -25,8 +25,8 @@
   },
   "not_counted": ["surplus:WETH", "surplus:wstETH", "surplus:rETH", "via-multiply"],
   "not_counted_reason": {
-    "surplus": "collateral surplus claims are not indexed yet",
-    "via-multiply": "Multiply's zapper calls are not attributed yet"
+    "surplus": "Rails stores no per-address CollSurplusPool claim, so a collateral surplus claim is not counted.",
+    "via-multiply": "Rails stores no transaction recipient (tx.to), so a Multiply zapper call is not told apart from a direct one."
   },
   "served_thru_block": {
     "trove_operations": "24420000",
@@ -47,26 +47,32 @@
   "signal_totals": {
     "redeemed_against:WETH": 1,
     "redeemed_against:wstETH": 0,
-    "redeemed_against:rETH": 0
+    "redeemed_against:rETH": 0,
+    "liquidated:WETH": 0,
+    "liquidated:wstETH": 0,
+    "liquidated:rETH": 0,
+    "in_batch:WETH": 1,
+    "in_batch:wstETH": 0,
+    "in_batch:rETH": 0
   },
   "flows": {
     "WETH": {
-      "redeemed_against": 1,
-      "liquidated": 0,
-      "in_batch": 1,
-      "interest": "240000000000000000000"
+      "redeemed_against": true,
+      "liquidated": false,
+      "in_batch": true,
+      "interest": true
     },
     "wstETH": {
-      "redeemed_against": 0,
-      "liquidated": 0,
-      "in_batch": 0,
-      "interest": "0"
+      "redeemed_against": false,
+      "liquidated": false,
+      "in_batch": false,
+      "interest": false
     },
     "rETH": {
-      "redeemed_against": 0,
-      "liquidated": 0,
-      "in_batch": 0,
-      "interest": "0"
+      "redeemed_against": false,
+      "liquidated": false,
+      "in_batch": false,
+      "interest": true
     }
   },
   "total_rows": 11,
@@ -76,8 +82,8 @@
   "rows": [
     {
       "tx_hash": "0x02b2a38eed524a02e9809c3b8882dd82384d0cc1521fe2294ade74cd8c8dc573",
-      "block_number": 24411000,
-      "block_timestamp": 1772950400,
+      "block_number": "24411000",
+      "block_timestamp": "1772950400",
       "transaction_index": 12,
       "routes": [],
       "signals": [
@@ -92,8 +98,8 @@
     },
     {
       "tx_hash": "0x3c4438185aadfad061076860072d2adc15eca35b250c52075b1d19739a4b4eda",
-      "block_number": 24410000,
-      "block_timestamp": 1772864000,
+      "block_number": "24410000",
+      "block_timestamp": "1772864000",
       "transaction_index": 7,
       "routes": [
         {
@@ -111,15 +117,13 @@
     },
     {
       "tx_hash": "0xd41924b79cb920924a3693efd4baf24a962daf87dbabafc045e44d78efbb7984",
-      "block_number": 24409000,
-      "block_timestamp": 1772777600,
+      "block_number": "24409000",
+      "block_timestamp": "1772777600",
       "transaction_index": 1,
       "routes": [
         {
           "route": "earn:wstETH",
           "branch": "wstETH",
-          "trove_id": null,
-          "operations": ["withdrawFromSP"],
           "legs": [
             {
               "symbol": "BOLD",
@@ -135,15 +139,13 @@
     },
     {
       "tx_hash": "0x97cc32ffb1bdad161b0e6014b210d10987b0f09cfa1c0bbfe779a91718a450f1",
-      "block_number": 24408000,
-      "block_timestamp": 1772691200,
+      "block_number": "24408000",
+      "block_timestamp": "1772691200",
       "transaction_index": 1,
       "routes": [
         {
           "route": "earn:wstETH",
           "branch": "wstETH",
-          "trove_id": null,
-          "operations": ["claimAllCollGains"],
           "legs": [
             {
               "symbol": "BOLD",
@@ -166,15 +168,13 @@
     },
     {
       "tx_hash": "0xfa986cf10c02a006d77561c7791a5f5a49dd6d0e98fe393825ecc9d053b6502c",
-      "block_number": 24407000,
-      "block_timestamp": 1772604800,
+      "block_number": "24407000",
+      "block_timestamp": "1772604800",
       "transaction_index": 1,
       "routes": [
         {
           "route": "earn:wstETH",
           "branch": "wstETH",
-          "trove_id": null,
-          "operations": ["provideToSP"],
           "legs": [
             {
               "symbol": "BOLD",
@@ -190,8 +190,8 @@
     },
     {
       "tx_hash": "0x0c3446f7516c928f72e1adbc46ffdb3d3a9704d4f6e4fb2bd5878c544841dd06",
-      "block_number": 24406000,
-      "block_timestamp": 1772518400,
+      "block_number": "24406000",
+      "block_timestamp": "1772518400",
       "transaction_index": 3,
       "routes": [
         {
@@ -215,8 +215,8 @@
     },
     {
       "tx_hash": "0x399fe7c6a72a8e5eb6237a8c49594dadda6ae1ca968adabacfe302a2498f7413",
-      "block_number": 24405000,
-      "block_timestamp": 1772432000,
+      "block_number": "24405000",
+      "block_timestamp": "1772432000",
       "transaction_index": 3,
       "routes": [
         {
@@ -240,8 +240,8 @@
     },
     {
       "tx_hash": "0x21f6ed573d6347d81d51c9d7210e33eded105041832e3dc97cb4e464bc4fcef8",
-      "block_number": 24404000,
-      "block_timestamp": 1772345600,
+      "block_number": "24404000",
+      "block_timestamp": "1772345600",
       "transaction_index": 3,
       "routes": [
         {
@@ -265,8 +265,8 @@
     },
     {
       "tx_hash": "0x1715e74138d6745d897d6d54f4d6255f96eaf1d2ec667a8b78723671c51e8e37",
-      "block_number": 24403000,
-      "block_timestamp": 1772259200,
+      "block_number": "24403000",
+      "block_timestamp": "1772259200",
       "transaction_index": 3,
       "routes": [
         {
@@ -282,8 +282,8 @@
     },
     {
       "tx_hash": "0x45299c35204ab65ca04eab331a33198ba46a340227253f8eb7c72655401533e6",
-      "block_number": 24402000,
-      "block_timestamp": 1772172800,
+      "block_number": "24402000",
+      "block_timestamp": "1772172800",
       "transaction_index": 3,
       "routes": [
         {
@@ -307,16 +307,14 @@
         {
           "signal": "in_batch",
           "branch": "WETH",
-          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
-          "debt_change_raw": "0",
-          "coll_change_raw": "0"
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285"
         }
       ]
     },
     {
       "tx_hash": "0x1da586f1bb29c6ec9a43c8e88e19d3118bcacef004835867fd4117cb4c1edbe4",
-      "block_number": 24401000,
-      "block_timestamp": 1772086400,
+      "block_number": "24401000",
+      "block_timestamp": "1772086400",
       "transaction_index": 3,
       "routes": [
         {
