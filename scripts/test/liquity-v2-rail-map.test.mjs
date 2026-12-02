@@ -1,0 +1,332 @@
+// The Liquity V2 rail map (ui-jobs 875): the fixed layout
+// (lib/liquity-v2/rail-map-layout.ts), the family's tables
+// (lib/liquity-fork/rail-map-family.ts), the adapter and the model
+// (lib/liquity-v2/rail-map.ts), and the page rendered on the server. The
+// shared rules (no not-counted route says "did not use", contrast, card
+// places) run over this family in rail-map.test.mjs.
+// Fixture: scripts/fixtures/liquity-v2-rail-map/sample.json, SYNTHETIC rows
+// in rails-server 2afdf042's shape (WETH Borrow 6 tx, wstETH Earn 3 tx, one
+// rETH Trove NFT received, a WETH Trove redeemed against, WETH and rETH
+// Troves held, so their interest flows touched).
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const Q = await import("../../lib/liquity-v2/rail-map.ts");
+const F = Q.LIQUITY_V2_RAIL;
+
+const json = JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/sample.json", import.meta.url), "utf8"));
+// An `incomplete` answer as the route serves it: an ownership gap, no rows.
+const INCOMPLETE = (json) => ({
+  ...json,
+  status: "incomplete",
+  reason: "a Trove NFT left the address with no stored arrival before it, so its holding span is unknown",
+  ownership_gaps: ["WETH:1"],
+  route_totals: null,
+  signal_totals: null,
+  flows: null,
+  total_rows: null,
+  rows: null,
+});
+const ADDRESS = "0xaf87a69642e9c66cae994e2a85f26498a76aa30e";
+const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}/${ADDRESS}` };
+const sample = Q.liquityRailAnswer(json);
+const m = Q.buildLiquityRailModel(sample, CTX);
+const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
+
+// ── The layout ──────────────────────────────────────────────────────────────
+
+test("layout: every route has a track, every lane a rule, on the overview and each branch map", () => {
+  const over = F.view(null);
+  const drawn = new Set(over.tracks.map((t) => t.route));
+  for (const b of F.groups) for (const t of F.view(b.key).tracks) drawn.add(t.route);
+  for (const id of Q.liquityRailRouteIds()) assert.ok(drawn.has(id), `${id} has a track`);
+  const lanes = new Set([...over.lanes, ...F.view("weth").lanes].map((l) => l.id.replace(/:(weth|wsteth|reth)$/, "")));
+  for (const id of lanes)
+    assert.ok(
+      Object.keys(F.laneRules).some((k) => k === id || k.startsWith(`${id}:`)),
+      `${id} has a rule`,
+    );
+  // One card and one "lowest rate first" stub per branch.
+  assert.equal(over.cards.length, 3);
+  for (const b of F.groups)
+    assert.ok(
+      over.lanes.some((l) => l.id === `lowest-rate:${b.key}`),
+      b.key,
+    );
+});
+
+test("layout: every point, label, pill and tag sits inside its view's frame", () => {
+  for (const key of [null, ...F.groups.map((g) => g.key)]) {
+    const v = F.view(key);
+    const { w, h } = F.sizes[key ? "group" : "overview"];
+    const inside = (p, what) =>
+      assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${key ?? "overview"} ${what} ${p} inside ${w}×${h}`);
+    for (const t of v.tracks) {
+      t.points.forEach((p) => inside(p, `track ${t.route}`));
+      if (t.pill) inside(t.pill, `pill ${t.route}`);
+    }
+    for (const l of v.lanes) {
+      l.points.forEach((p) => inside(p, `lane ${l.id}`));
+      inside(l.labelAt, `lane label ${l.id}`);
+    }
+    for (const s of v.stations) inside(s.at, `station ${s.id}`);
+    for (const t of v.tags) inside([t.at[0] + t.w, t.at[1] + 22], `tag ${t.id}'s far corner`);
+    for (const c of v.cards) inside([c.x + c.w, c.y + c.h], `card ${c.market}`);
+  }
+});
+
+test("layout: the branch map's flows, tags and the surplus claim's head", () => {
+  const v = F.view("wsteth");
+  const lane = (id) => v.lanes.find((l) => l.id === id);
+  assert.equal(lane("gas-deposit").way, "two");
+  assert.equal(lane("gas-deposit").label, "gas deposit, back on close");
+  assert.equal(lane("gas-comp").way, "one");
+  assert.equal(lane("from-redemptions").way, "two");
+  assert.equal(lane("from-redemptions").label, "lowest rate first");
+  assert.deepEqual(
+    ["interest", "interest-pool", "interest-gov", "liquidations", "surplus"].map((id) => [
+      lane(id).way,
+      lane(id).label,
+    ]),
+    [
+      ["one", "interest"],
+      ["one", "75%"],
+      ["one", "25%"],
+      ["one", "liquidations"],
+      ["one", "surplus"],
+    ],
+  );
+  const tag = (id) => v.tags.find((t) => t.id === id);
+  assert.equal(tag("liquidator").text, "liquidator ▸");
+  assert.equal(tag("liquidator").href, false, "no overview target");
+  assert.equal(tag("from-redemptions").text, "◂ from Redemptions");
+  assert.equal(tag("to-initiatives").text, "PIL ▸");
+  const surplus = v.tracks.find((t) => t.route === "surplus:wsteth");
+  assert.equal(surplus.head, true, "the surplus claim's track points to the address");
+  assert.ok(!v.tracks.some((t) => t.route !== "surplus:wsteth" && t.head), "no other route has a head");
+  assert.equal(v.stations.find((s) => s.id === "troves").label, "wstETH Troves");
+  assert.deepEqual(v.stations.find((s) => s.id === "stability-pool").note, [
+    "if the pool is empty,",
+    "other Troves take the debt",
+  ]);
+});
+
+// ── The adapter ──────────────────────────────────────────────────────────────
+
+test("adapter: server route ids to the map's, legs each way, rows newest first kept, totals left to the model", () => {
+  assert.equal(sample.status, "ok");
+  assert.equal(sample.rows.length, json.rows.length);
+  const ids = new Set(sample.rows.flatMap((r) => r.routes.map((h) => h.id)));
+  assert.deepEqual([...ids].sort(), ["borrow:weth", "earn:wsteth", "other-addresses"]);
+  const open = sample.rows.flatMap((r) => r.routes).find((h) => h.operations.includes("openTrove"));
+  assert.deepEqual(
+    open.legs.map((l) => [l.symbol, l.kind, l.dir]),
+    [
+      ["WETH", "collateral", "in"],
+      ["BOLD", "debt", "out"],
+    ],
+  );
+  assert.deepEqual(sample.interest, ["weth", "reth"], "flows.<branch>.interest is a boolean");
+  assert.deepEqual(Q.liquityRailAnswer(INCOMPLETE(json)).interest, []);
+  assert.equal(Q.liquityRailAnswer({ ...json, status: "too_heavy", rows: null }).rows, null);
+  assert.equal(Q.liquityRailAnswer({ ...json, status: "too_heavy", rows: null }).status, "too_heavy");
+});
+
+// ── Counting ─────────────────────────────────────────────────────────────────
+
+test("sample: each route's count, the pills with no Multiply suffix while it is not served, and the total", () => {
+  const n = (id) => m.routes[id].txs.length;
+  assert.equal(n("borrow:weth"), 6);
+  assert.equal(n("earn:wsteth"), 3);
+  assert.equal(n("other-addresses"), 1);
+  assert.equal(n("redeem"), 0);
+  assert.equal(m.routes["borrow:weth"].pill, "6 tx");
+  assert.equal(m.routes["earn:wsteth"].pill, "3 tx");
+  assert.equal(m.total, 10, "the redemption against its Trove is not one of the address's transactions");
+  assert.equal(m.routes["redeem"].state, "untouched");
+  assert.equal(m.routes["borrow:reth"].state, "untouched");
+  for (const id of ["surplus:weth", "surplus:wsteth", "surplus:reth", "stake-vote", "pools", "dex-swaps"])
+    assert.equal(m.routes[id].state, "not-counted", id);
+  for (const r of Object.values(m.routes)) assert.doesNotMatch(r.pill ?? "", /direct/, `${r.id}: never "direct"`);
+});
+
+test("Multiply served: Borrow says how many came through it; Earn and Surplus claim never carry a suffix", () => {
+  const served = {
+    ...json,
+    not_counted: json.not_counted.filter((x) => x !== "via-multiply"),
+    rows: json.rows.map((r) => ({
+      ...r,
+      routes: r.routes.map((x) => ({
+        ...x,
+        via_multiply: x.operations?.[0] === "adjustTrove" || x.route.startsWith("earn"),
+      })),
+    })),
+  };
+  const mm = Q.buildLiquityRailModel(Q.liquityRailAnswer(served), CTX);
+  assert.equal(mm.routes["borrow:weth"].pill, "6 tx · 4 via Multiply");
+  assert.equal(mm.routes["earn:wsteth"].pill, "3 tx");
+});
+
+test("flows: a redemption against its WETH Trove touches lowest rate first; interest and gas on WETH; surplus not counted", () => {
+  assert.ok(m.signals.includes("redeemed:weth"));
+  assert.equal(m.lanes["lowest-rate"].touched, true);
+  assert.equal(m.lanes["lowest-rate:weth"].touched, true);
+  assert.equal(m.lanes["lowest-rate:wsteth"].touched, false);
+  assert.equal(m.lanes["from-redemptions:weth"].touched, true);
+  assert.equal(m.lanes["interest:weth"].touched, true);
+  assert.equal(m.lanes["gas-deposit:weth"].touched, true);
+  assert.equal(m.lanes["interest-pool:wsteth"].touched, true, "a deposit earns the pool's share");
+  assert.equal(m.lanes["gov-interest"].touched, true);
+  assert.equal(m.lanes["votes"].touched, null, "staking and votes are not counted");
+  assert.equal(m.lanes["surplus:weth"].touched, null);
+  assert.match(m.lanes["surplus:weth"].part, /does not record a surplus claim/);
+  assert.deepEqual(m.lanes["interest:weth"].amounts, [], "the answer serves no interest amount");
+  assert.equal(m.lanes["interest:reth"].touched, true, "a Trove held with no change still pays interest");
+  assert.equal(m.lanes["interest:reth"].part, "This address held a rETH Trove, which pays interest here.");
+  assert.equal(m.lanes["interest-gov:reth"].touched, true);
+  assert.equal(m.lanes["interest:wsteth"].touched, false);
+  for (const l of Object.values(m.lanes)) assert.doesNotMatch(l.part, /BOLD interest/);
+  const t = Q.buildLiquityRailModel(sample, CTX, { tx: borrowTx });
+  assert.equal(t.lanes["interest:reth"].touched, false, "one transaction's map does not read the held Troves");
+  assert.ok(m.signals.includes("sp-gain:wsteth"), "a collateral gain on the deposit");
+  assert.equal(m.lanes["liquidations:wsteth"].touched, true);
+});
+
+test("a route's amounts each way carry receipts, at each token's decimals", () => {
+  const f = m.routes["borrow:weth"].flows;
+  assert.deepEqual(
+    f.map((x) => x.words),
+    ["to the WETH Troves", "from the WETH Troves"],
+  );
+  const to = f[0].amounts.find((a) => a.asset === "WETH");
+  assert.equal(to.raw, String(6n * 10n ** 18n));
+  assert.equal(to.decimals, 18);
+  assert.match(to.receipt.summary, /summed over 2 transactions/);
+  assert.match(to.receipt.via, /^GET \/api\/liquity-v2\/rail\/<address> · legs · collateral$/);
+  assert.ok(m.routes["borrow:weth"].places.some((p) => p.href.startsWith("/t/WETH/")));
+  assert.ok(m.routes["earn:wsteth"].places.some((p) => p.href === `/sp/wstETH/${ADDRESS}`));
+});
+
+test("the route not served, an ownership gap, too heavy or an unknown status: every route and flow not counted, with the gap line", () => {
+  for (const [a, gap] of [
+    [Q.LIQUITY_RAIL_UNSERVED, "unserved"],
+    [Q.liquityRailAnswer(INCOMPLETE(json)), "ownership"],
+    [Q.liquityRailAnswer({ ...json, status: "pending", rows: null }), "reading"],
+    [Q.liquityRailAnswer({ ...json, status: "too_heavy", rows: null }), "too_heavy"],
+  ]) {
+    const g = Q.buildLiquityRailModel(a, CTX);
+    assert.equal(g.gap, gap);
+    assert.equal(g.total, 0);
+    for (const r of Object.values(g.routes)) {
+      assert.equal(r.state, "not-counted", `${gap}: ${r.id}`);
+      assert.doesNotMatch(r.status, /did not use|not touched/);
+    }
+    for (const l of Object.values(g.lanes)) assert.equal(l.touched, null, `${gap}: ${l.id}`);
+  }
+});
+
+test("?tx: a Borrow transaction colours its route alone; the rest fade; an unknown hash gives the notice", () => {
+  const t = Q.buildLiquityRailModel(sample, CTX, { tx: borrowTx });
+  assert.equal(t.tx.hash, borrowTx);
+  const used = Object.values(t.routes).filter((r) => r.state === "used");
+  assert.deepEqual(
+    used.map((r) => r.id),
+    ["borrow:weth"],
+  );
+  assert.equal(used[0].status, "1 tx, in this transaction");
+  assert.equal(t.routes["earn:wsteth"].state, "faded");
+  assert.equal(t.routes["surplus:weth"].state, "not-counted");
+  const u = Q.buildLiquityRailModel(sample, CTX, { tx: `0x${"ab".repeat(32)}` });
+  assert.equal(u.tx, null);
+  assert.match(u.txNotice, /not in what Rails read for this address/);
+});
+
+// ── The page rendered on the server ─────────────────────────────────────────
+
+const SSR = JSON.parse(
+  execFileSync(
+    process.execPath,
+    [
+      path.join(REPO, "node_modules/tsx/dist/cli.mjs"),
+      "--tsconfig",
+      "tsconfig.json",
+      "scripts/test/liquity-v2-rail-map.render.mjs",
+    ],
+    { cwd: REPO, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
+  ),
+);
+
+test("rendered: the overview's zones, cards, subtitle and key", () => {
+  const html = SSR.sample;
+  assert.match(html, /data-rail-map="" data-rail-view="overview"/);
+  assert.match(html, /aria-label="Liquity V2 rail map"/);
+  assert.match(html, /10 transactions; one can travel several routes\. Open a branch for its full map\./);
+  for (const z of ["BOLD", "BRANCHES", "GOVERNANCE", "OUTSIDE LIQUITY"]) assert.match(html, new RegExp(`>${z}<`), z);
+  for (const b of ["weth", "wsteth", "reth"]) {
+    assert.match(html, new RegExp(`data-rail-market-card="${b}"`), b);
+    assert.match(html, new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=${b}"`), b);
+  }
+  assert.match(html, /data-rail-chip="borrow:weth" data-rail-state="used" data-rail-chip-border=""/);
+  assert.match(html, />Borrow · 6 tx</);
+  assert.match(html, /Opens the branch’s map/);
+  assert.match(html, /WETH<!-- --> branch/);
+  assert.match(html, /Not counted: Rails can’t see this route/);
+});
+
+test("rendered: the WETH branch map, its back link, heading and tags", () => {
+  const html = SSR.branchWeth;
+  assert.match(html, /data-rail-view="weth"/);
+  assert.match(html, /◂ back to overview/);
+  assert.match(html, /<h3[^>]*>WETH<!-- --> branch<\/h3>/);
+  assert.match(html, /aria-label="WETH branch map"/);
+  assert.match(html, /<g role="note" aria-label="liquidator, outside this map" data-rail-tag="liquidator">/);
+  assert.match(
+    html,
+    /<a href="\/ethereum\/liquity-v2\/map\/[^"]+" aria-label="from Redemptions, on the overview" data-rail-tag="from-redemptions">/,
+  );
+  assert.match(html, /data-rail-track-head=""/);
+  assert.match(html, /data-rail-route="surplus:weth" data-rail-state="not-counted"/);
+});
+
+test("rendered: the route not served draws the gap, counts nothing and never says did not use", () => {
+  for (const k of ["unserved", "gapBranchWeth"]) {
+    const html = SSR[k];
+    assert.match(html, /data-liquity-map-gap="unserved"/);
+    assert.match(html, /Rails does not serve this map’s history yet/);
+    assert.doesNotMatch(html, /did not use|not touched|data-rail-state="untouched"/);
+    assert.doesNotMatch(html, /data-rail-touched=""/);
+  }
+  assert.match(SSR.ownership, /data-liquity-map-gap="ownership"/);
+  assert.match(SSR.ownership, /A Trove left this address with no record of how it arrived/);
+  assert.doesNotMatch(SSR.ownership, /still being read/);
+  assert.match(SSR.unread, /The index did not answer for this address/);
+});
+
+test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?branch on its clear link", () => {
+  assert.match(SSR.txBorrow, new RegExp(`data-rail-tx="${borrowTx}"`));
+  assert.match(SSR.txBorrow, /etherscan\.io\/tx\//);
+  assert.doesNotMatch(SSR.txBorrow, /data-rail-tx-zap/);
+  assert.match(
+    SSR.txBranchWeth,
+    new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth">◂ all transactions`),
+  );
+});
