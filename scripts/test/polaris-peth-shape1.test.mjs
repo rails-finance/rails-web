@@ -38,6 +38,8 @@ const beforeNames = (s) =>
   s
     .replaceAll("Floor Loan collateral", "Reserve-loan collateral")
     .replaceAll("Earn Pool gain", "Stability Pool gain")
+    // 941: the routers wear capitals.
+    .replace(/\b([Tt]he) (Zap|Fee) router/g, (_, t, r) => `${t} ${r.toLowerCase()} router`)
     .replaceAll('"label":"Floor Loan #', '"label":"Reserve loan #')
     .replaceAll("Floor Loan #", "reserve loan #")
     // The 30 Nov 2026 icon round: fpETH and vpETH from 20px wear a letter
