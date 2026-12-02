@@ -1,0 +1,259 @@
+// The rail map's shapes (ui-jobs 938, 944, 875), shared by every family
+// that draws one: the fixed layout of a view (stations, tracks, lanes, cards,
+// edge tags) and the model one address's answer builds (routes, flows,
+// stations, the transaction drawn). A family is a Polaris-like protocol: its
+// "groups" are Polaris's markets or a Liquity fork's branches; a group's
+// route id is `<kind>:<group>`. Pure, and imports only types: scripts/test
+// loads it directly.
+
+import type { MapAmount } from "../protocol-map/types";
+
+export type Pt = readonly [number, number];
+
+/** A colour, light then dark. `ink` is its shade on the light canvas for
+ *  text, thin borders and the faded and not-counted strokes, where the line
+ *  colour reads too pale (at least 4.5:1 there); `cased` gives a pale line a
+ *  casing in that shade on the light canvas, so a used line reaches 3:1.
+ *  Each dark value reads at 4.5:1 on the dark canvas. */
+export interface RailInk {
+  light: string;
+  dark: string;
+  ink?: string;
+  cased?: boolean;
+}
+
+/** A route's line colour: a fixed line's name, or `market:<group key>`, a
+ *  group's own (the CSS property `--rail-market-<key>`). */
+export type RailColour = string;
+
+// ── The layout ──────────────────────────────────────────────────────────────
+
+/** A station: a place a route reaches. `shape` "dot" is a small ring,
+ *  "pill" a rounded box with its name inside (a shared pool, a router). */
+export interface RailStation {
+  id: string;
+  at: Pt;
+  shape: "dot" | "pill";
+  /** The pill's width (its height is 28). */
+  w?: number;
+  /** The name, and where it sits: its anchor point and alignment. */
+  label: string;
+  labelAt?: Pt;
+  anchor?: "start" | "middle" | "end";
+  /** Words beside the name, muted ("(from the reserve)"). */
+  aside?: string;
+  /** A muted note under the station, one entry per line. */
+  note?: string[];
+  noteAt?: Pt;
+  noteAnchor?: "start" | "middle" | "end";
+  /** A protocol flow's router: drawn in the lanes' colour. */
+  router?: true;
+}
+
+/** One stretch of a route's line. `pill`: where its count sits. */
+export interface RailTrack {
+  route: string;
+  points: Pt[];
+  pill?: Pt;
+  /** Where its junction on the loop is (the overview's first point). */
+  junction?: Pt;
+  /** A route's name over its track (a group map's). */
+  name?: { text: string; at: Pt };
+  /** Muted words under a stretch ("direct to the Earn Pool"). */
+  caption?: { text: string; at: Pt };
+  /** A head at the stretch's last point, toward the address: value on
+   *  this route moves one way, to the address (a surplus claim). */
+  head?: true;
+}
+
+/** One protocol flow. `way`: "one", value moves one way only, a head at
+ *  its end; "two", an exchange, value moves both ways and the line carries
+ *  no head, as the address's routes do. */
+export interface RailLane {
+  id: string;
+  points: Pt[];
+  way: "one" | "two";
+  label: string;
+  labelAt: Pt;
+  anchor?: "start" | "middle" | "end";
+}
+
+/** A tag at the frame's edge where a flow leaves the view (a group map).
+ *  It links to the overview unless `href` is false (a flow with no place
+ *  on the overview); `aria` is its aria-label's tail after its words. */
+export interface RailEdgeTag {
+  id: string;
+  text: string;
+  at: Pt;
+  w: number;
+  href?: false;
+  aria?: string;
+}
+
+export interface RailZone {
+  id: string;
+  label: string;
+  /** The zone's box, or none (an outside zone has only its label). */
+  box?: { x: number; y: number; w: number; h: number };
+  labelAt: Pt;
+  anchor?: "start" | "end";
+}
+
+/** A group's card on the overview: its box and its routes' chips. */
+export interface RailCard {
+  market: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface RailView {
+  zones: RailZone[];
+  /** The loop: its centre and radius; `dot` the address's mark at its
+   *  centre and the words under it (absent on a group map, whose loop is
+   *  seen from the edge). */
+  loop: {
+    c: Pt;
+    r: number;
+    dot?: { at: Pt; r: number };
+    label: { text: string[]; at: Pt; anchor?: "start" | "middle" };
+  };
+  stations: RailStation[];
+  tracks: RailTrack[];
+  lanes: RailLane[];
+  cards: RailCard[];
+  tags: RailEdgeTag[];
+  /** Which station each route reaches (its pop-up's place). */
+  routeStations: Record<string, string[]>;
+}
+
+// ── The model ───────────────────────────────────────────────────────────────
+
+export type RailRouteState = "used" | "untouched" | "not-counted" | "faded";
+
+export interface RailLink {
+  label: string;
+  href: string;
+  external: boolean;
+}
+
+/** One way along a route: its words and amounts. */
+export interface RailFlow {
+  words: string;
+  amounts: MapAmount[];
+}
+
+export interface RailRoute {
+  id: string;
+  kind: string;
+  /** The route's group (a Polaris market, a Liquity branch), or null. */
+  market: string | null;
+  /** "Peg swap", "Borrow"… */
+  name: string;
+  colour: RailColour;
+  state: RailRouteState;
+  /** Why it is not counted (the route-state rule); null in any other state. */
+  blind: RailBlind | null;
+  /** The transactions on it, lower-cased, in the answer's order. */
+  txs: string[];
+  /** Its transactions through the family's second way in (Polaris's Zap
+   *  router, Liquity's Multiply), and the rest. */
+  zap: number;
+  direct: number;
+  /** "3 tx · via Zap router"; null with no count. */
+  pill: string | null;
+  /** Its state in a few words, for a station's pop-up and an aria-label:
+   *  the pill, "not counted", "not touched", or on a partial read "not in
+   *  the newest N transactions"; on one transaction's map "<pill>, in this
+   *  transaction" or "not in this transaction". */
+  status: string;
+  flows: RailFlow[];
+  notes: string[];
+  places: RailLink[];
+  timelineHref: string | null;
+}
+
+export interface RailLaneModel {
+  id: string;
+  touched: boolean | null;
+  /** On one transaction's map, a flow it did not touch. */
+  faded: boolean;
+  note: string;
+  /** Which part of it this address touched, or why it did not. */
+  part: string;
+  amounts: RailFlow[];
+}
+
+export interface RailStationModel {
+  id: string;
+  name: string;
+  blurb: string;
+  link: RailLink | null;
+}
+
+/** The answer is not served (still read, or too heavy): nothing counted. */
+export type RailGap = "reading" | "too_heavy";
+
+export interface RailModel {
+  /** Distinct transactions over the rows read. */
+  total: number;
+  /** The rows read are the newest of more. */
+  partial: { read: number; total: number } | null;
+  gap: RailGap | null;
+  routes: Record<string, RailRoute>;
+  /** Overview lanes by id; a group's lanes by `<lane>:<group>`. */
+  lanes: Record<string, RailLaneModel>;
+  /** Overview stations by id; a group's stations by `<station>:<group>`. */
+  stations: Record<string, RailStationModel>;
+  /** Route ids used, and the family's other signals. */
+  signals: string[];
+  /** The "This address" pop-up's lines. */
+  holder: RailFlow[];
+  /** The transaction `?tx=` selects, when it is among the rows read. */
+  tx: RailTx | null;
+  /** Where `?tx=` named a transaction the rows read do not hold. */
+  txNotice: string | null;
+  /** Each row's block time (unix seconds), by lower-cased hash. */
+  times: Record<string, number | null>;
+}
+
+/** The transaction a map is drawn for. */
+export interface RailTx {
+  hash: string;
+  /** Unix seconds. */
+  time: number | null;
+  /** It went through the family's second way in (Polaris's Zap router). */
+  zap: boolean;
+  /** Its event page. */
+  eventHref: string | null;
+}
+
+/** What a map is drawn over: the whole address or one transaction, and
+ *  what the answer serves. A family adds its own facts. */
+export interface RailViewFacts {
+  /** The answer is not served: nothing is counted. */
+  gap: boolean;
+  /** One transaction's map (`?tx=`). */
+  one: boolean;
+}
+
+/** Why a route is not counted: "gap", the answer is not served;
+ *  "not-recorded", Rails cannot see the route; a family may add its own. */
+export type RailBlind = string;
+
+export interface RailRouteDecision {
+  state: RailRouteState;
+  /** Set exactly when `state` is "not-counted". */
+  blind: RailBlind | null;
+}
+
+/** A route Rails cannot see whole. `when`: "always", or a family's
+ *  condition (Polaris's "without-zap-splits"). `short`: the pop-up's line
+ *  where the route still has a counted transaction; `lane`: a flow's line
+ *  whose rule names it. */
+export interface RailNotCountedRule {
+  when: string;
+  short: string;
+  lane?: string;
+}

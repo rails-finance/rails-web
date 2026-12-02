@@ -1,0 +1,199 @@
+// THE route-state rule of every rail map (ui-jobs 944, 875), and the words
+// a view draws from it. Three route states: used, coloured with its count;
+// not touched, dotted; not counted, a route Rails cannot see (the family's
+// not-counted table) or any route while the answer is not served, drawn in
+// faded dashes with no count, so the map never says the address left it
+// unused. One transaction's map (`?tx=`) draws "faded" where the whole
+// map draws "not touched". The order of checks is fixed: gap, used, the
+// table, the family's extra blind rule, then faded or untouched. Pure, and
+// imports nothing through `@/`.
+
+import type {
+  RailBlind,
+  RailGap,
+  RailLaneModel,
+  RailModel,
+  RailNotCountedRule,
+  RailRoute,
+  RailRouteDecision,
+  RailRouteState,
+  RailViewFacts,
+} from "./types";
+
+/** A family's route-state rules: its not-counted table, the condition its
+ *  table's `when` names, an extra blind rule, the pop-up line of its own
+ *  blind kinds, and what touches each of its flows. */
+export interface RailRules<V extends RailViewFacts = RailViewFacts> {
+  notCounted: Partial<Record<string, RailNotCountedRule>>;
+  /** Whether a table entry holds in this view; "always" holds always. */
+  notCountedApplies?: (rule: RailNotCountedRule, view: V) => boolean;
+  /** The blind kind a table entry gives (default "not-recorded"). */
+  tableBlind?: (kind: string) => RailBlind;
+  /** A route the table does not name that this view still cannot see. */
+  extraBlind?: (kind: string, view: V) => RailBlind | null;
+  /** The pop-up line of a family's own blind kind. */
+  blindNote?: (blind: RailBlind, view: V) => string | null;
+  /** What touches each protocol flow: route ids ("<kind>:*" any group),
+   *  or a family's signal; `{m}` stands for a group map's group. */
+  laneRules: Record<string, readonly string[]>;
+}
+
+/** The pop-up's line for a route in the not-counted state. */
+export const RAIL_NOT_COUNTED_LINE =
+  "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it.";
+
+/** The line for an answer that is not served: the panel's, every route's
+ *  and every flow's pop-up. */
+export function railGapLine(gap: RailGap): string {
+  return gap === "too_heavy"
+    ? "This address has too many transactions for one page, so the map counts none of its routes."
+    : "The history of this address is still being read, so the map counts none of its routes yet.";
+}
+
+/** The lines a route the selected transaction did not use says. */
+export const RAIL_TX_UNUSED_LINE = "This transaction did not use this route.";
+export const RAIL_TX_BLIND_LINE =
+  "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it.";
+/** The status words of a route, and the aria words of a flow, Rails can't
+ *  see, on one transaction's map. */
+export const RAIL_TX_NOT_COUNTED_STATUS = "not counted: Rails can’t see whether this transaction used it";
+export const RAIL_TX_LANE_NOT_COUNTED = "not counted: Rails can’t see whether this transaction touched it";
+
+const applies = <V extends RailViewFacts>(rules: RailRules<V>, rule: RailNotCountedRule, view: V) =>
+  rule.when === "always" || (rules.notCountedApplies?.(rule, view) ?? false);
+
+/** THE route-state rule, for every view: the overview, each group's map and
+ *  one transaction's. Every word a view draws for a route (pop-up lines,
+ *  status and aria words, pills, chips, the stretch's stroke) reads the
+ *  decision this returns, so a route on the not-counted table is never said
+ *  to be unused. */
+export function railDecide<V extends RailViewFacts>(
+  rules: RailRules<V>,
+  kind: string,
+  n: number,
+  view: V,
+): RailRouteDecision {
+  if (view.gap) return { state: "not-counted", blind: "gap" };
+  if (n > 0) return { state: "used", blind: null };
+  const rule = rules.notCounted[kind];
+  if (rule && applies(rules, rule, view))
+    return { state: "not-counted", blind: rules.tableBlind?.(kind) ?? "not-recorded" };
+  const extra = rules.extraBlind?.(kind, view) ?? null;
+  if (extra) return { state: "not-counted", blind: extra };
+  return { state: view.one ? "faded" : "untouched", blind: null };
+}
+
+export const railTxWords = (k: number) => `${k.toLocaleString("en-US")} ${k === 1 ? "transaction" : "transactions"}`;
+
+export const railListWords = (xs: string[]) =>
+  xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
+
+/** A route's words, from its decision: the pop-up's line and the status a
+ *  station's pop-up and the aria-labels read. `pill` is its count's pill;
+ *  `partial` the rows read where they are the newest of more. */
+export function railWords<V extends RailViewFacts>(
+  rules: RailRules<V>,
+  kind: string,
+  d: RailRouteDecision,
+  view: V,
+  pill: string | null,
+  partial: { read: number } | null,
+  gap: RailGap | null,
+): { note: string | null; status: string } {
+  const rule = rules.notCounted[kind];
+  let note: string | null = null;
+  switch (d.blind) {
+    case "gap":
+      note = gap ? railGapLine(gap) : RAIL_NOT_COUNTED_LINE;
+      break;
+    case "not-recorded":
+      note = view.one ? RAIL_TX_BLIND_LINE : RAIL_NOT_COUNTED_LINE;
+      break;
+    case null:
+      if (d.state === "faded") note = RAIL_TX_UNUSED_LINE;
+      else if (d.state === "untouched")
+        note = partial
+          ? `This address did not use this route in the newest ${railTxWords(partial.read)} read.`
+          : "This address did not use this route.";
+      else if (rule && !view.one && applies(rules, rule, view)) note = rule.short;
+      break;
+    default:
+      note = rules.blindNote?.(d.blind, view) ?? (view.one ? RAIL_TX_BLIND_LINE : RAIL_NOT_COUNTED_LINE);
+  }
+  const status = view.one
+    ? pill
+      ? `${pill}, in this transaction`
+      : d.state === "not-counted"
+        ? RAIL_TX_NOT_COUNTED_STATUS
+        : "not in this transaction"
+    : pill
+      ? pill
+      : d.state === "not-counted"
+        ? "not counted"
+        : partial
+          ? `not in the newest ${railTxWords(partial.read)}`
+          : "not touched";
+  return { note, status };
+}
+
+/** The text a route's pill or chip carries: its count, or "not counted". */
+export const railPillOrChip = (r: Pick<RailRoute, "pill" | "state">): string | null =>
+  r.pill ?? (r.state === "not-counted" ? "not counted" : null);
+
+/** A stretch's state where no route of the model is drawn on it. */
+export const railIdleState = (model: Pick<RailModel, "tx">): RailRouteState => (model.tx ? "faded" : "untouched");
+
+/** The better of several states: used, then not counted, then untouched,
+ *  then faded. */
+export const railBestState = (xs: RailRouteState[]): RailRouteState =>
+  xs.includes("used")
+    ? "used"
+    : xs.includes("not-counted")
+      ? "not-counted"
+      : xs.includes("untouched")
+        ? "untouched"
+        : "faded";
+
+/** A flow's aria words after its label, from its touched state. */
+export function railLaneWords(l: Pick<RailLaneModel, "touched"> | undefined, one: boolean): string {
+  const touched = l ? l.touched : false;
+  if (one)
+    return touched === true
+      ? ", touched in this transaction"
+      : touched === null
+        ? `, ${RAIL_TX_LANE_NOT_COUNTED}`
+        : ", not in this transaction";
+  return touched === true ? ", touched" : touched === null ? ", not counted" : "";
+}
+
+/** The route kind Rails can't see that a flow's rule names, if any. */
+export function railLaneBlindBy(rules: Pick<RailRules, "laneRules" | "notCounted">, lane: string): string | null {
+  for (const s of rules.laneRules[lane] ?? []) {
+    const kind = s.split(":")[0];
+    if (rules.notCounted[kind]?.when === "always") return kind;
+  }
+  return null;
+}
+
+/** Whether a flow is touched, given the signals the address's rows raised:
+ *  true, false, or null where nothing counted touched it and its rule names
+ *  a route Rails can't see. */
+export function railLaneTouchedBy(
+  rules: Pick<RailRules, "laneRules" | "notCounted">,
+  lane: string,
+  signals: ReadonlySet<string>,
+  group: string | null,
+): boolean | null {
+  const rule = (rules.laneRules[lane] ?? [])
+    .map((s) => (group ? s.replace("{m}", group) : s))
+    .filter((s) => !s.includes("{m}"));
+  const hit = rule.some((want) => {
+    if (want.endsWith(":*")) {
+      const kind = want.slice(0, -2);
+      return [...signals].some((x) => x.startsWith(`${kind}:`));
+    }
+    return signals.has(want);
+  });
+  if (hit) return true;
+  return railLaneBlindBy(rules, lane) ? null : false;
+}

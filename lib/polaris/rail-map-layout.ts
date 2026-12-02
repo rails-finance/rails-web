@@ -6,13 +6,30 @@
 // overview stacks one card per row, so adding a market is a data change.
 //
 // Coordinates are SVG user units in each view's box (RAIL_VIEW_SIZE); the
-// drawing (components/protocol/polaris/polaris-rail-map.tsx) scales the box
+// drawing (components/shared/rail-map/rail-map.tsx) scales the box
 // to its frame and scrolls it sideways below that width. A track is a route
 // of the address's (lib/polaris/rail-map.ts names them), from a junction on
 // the loop to its station; a lane is a protocol flow between two stations.
 // Paths are polylines whose corners the drawing rounds (`railPathD`).
 //
-// Pure, and imports nothing: scripts/test loads it directly.
+// The shapes and the geometry every family shares live in lib/shared/rail-map
+// (ui-jobs 875); this module re-exports the names its tests and callers read.
+// Pure, and imports nothing through `@/`: scripts/test loads it directly.
+
+import type { Pt, RailCard, RailInk, RailTrack, RailView } from "../shared/rail-map/types";
+import { railOnCircleX, railOnCircleY } from "../shared/rail-map/layout";
+
+export type { RailInk } from "../shared/rail-map/types";
+export {
+  RAIL_CANVAS,
+  RAIL_CHIP_INSET,
+  RAIL_CHIP_STEP,
+  RAIL_CHIP_TOP,
+  railBorderPlaces,
+  railChipPlaces,
+  railPathD,
+  railPillWidth,
+} from "../shared/rail-map/layout";
 
 export type RailMarketKey = string;
 
@@ -28,18 +45,6 @@ export interface RailMarket {
    *  card and stretch on the overview take it. `ink` is the light canvas's
    *  text in it where the line colour reads too pale as text. */
   colour: RailInk;
-}
-
-/** A colour, light then dark. `ink` is its shade on the light canvas for
- *  text, thin borders and the faded and not-counted strokes, where the line
- *  colour reads too pale (at least 4.5:1 there); `cased` gives a pale line a
- *  casing in that shade on the light canvas, so a used line reaches 3:1.
- *  Each dark value reads at 4.5:1 on the dark canvas. */
-export interface RailInk {
-  light: string;
-  dark: string;
-  ink?: string;
-  cased?: boolean;
 }
 
 /** The markets, in the overview's order (asset-catalog POLARIS_MARKETS). */
@@ -97,10 +102,6 @@ export const RAIL_LINE_COLOURS: Record<Exclude<RailColour, `market:${string}`> |
   loop: { light: "#6950A1", dark: "#9C85D9" },
 };
 
-/** The surfaces the map draws on, light then dark: the panel (raised) and
- *  a zone's band (globals.css --surface-raised, --surface-band). */
-export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
-
 /** A route's colour: a market route takes its market's. */
 export function railRouteColour(kind: RailRouteKind, market: RailMarketKey | null): RailColour {
   switch (kind) {
@@ -146,106 +147,10 @@ export function railKeySwatches(market: RailMarketKey | null): { colour: RailCol
   ];
 }
 
-export type Pt = readonly [number, number];
-
 export const RAIL_VIEW_SIZE = {
   overview: { w: 1000, h: 650 },
   market: { w: 1000, h: 470 },
 } as const;
-
-/** A station: a place a route reaches. `shape` "dot" is a small ring,
- *  "pill" a rounded box with its name inside (a shared pool, a router). */
-export interface RailStation {
-  id: string;
-  at: Pt;
-  shape: "dot" | "pill";
-  /** The pill's width (its height is 28). */
-  w?: number;
-  /** The name, and where it sits: its anchor point and alignment. */
-  label: string;
-  labelAt?: Pt;
-  anchor?: "start" | "middle" | "end";
-  /** Words beside the name, muted ("(from the reserve)"). */
-  aside?: string;
-  /** A muted note under the station, one entry per line. */
-  note?: string[];
-  noteAt?: Pt;
-  noteAnchor?: "start" | "middle" | "end";
-  /** A protocol flow's router: drawn in the lanes' colour. */
-  router?: true;
-}
-
-/** One stretch of a route's line. `pill`: where its count sits. */
-export interface RailTrack {
-  route: string;
-  points: Pt[];
-  pill?: Pt;
-  /** Where its junction on the loop is (the overview's first point). */
-  junction?: Pt;
-  /** A route's name over its track (the market map's). */
-  name?: { text: string; at: Pt };
-  /** Muted words under a stretch ("direct to the Earn Pool"). */
-  caption?: { text: string; at: Pt };
-}
-
-/** One protocol flow. `way`: "one", value moves one way only, a head at
- *  its end; "two", an exchange (the Fee router's burn and rebuy on the
- *  curve, the PSM's pETH shared by every CDP), value moves both ways and
- *  the line carries no head, as the address's routes do. */
-export interface RailLane {
-  id: string;
-  points: Pt[];
-  way: "one" | "two";
-  label: string;
-  labelAt: Pt;
-  anchor?: "start" | "middle" | "end";
-}
-
-/** A tag at the frame's edge where a flow leaves the view (market map). */
-export interface RailEdgeTag {
-  id: string;
-  text: string;
-  at: Pt;
-  w: number;
-}
-
-export interface RailZone {
-  id: string;
-  label: string;
-  /** The zone's box, or none (Outside Polaris has only its label). */
-  box?: { x: number; y: number; w: number; h: number };
-  labelAt: Pt;
-  anchor?: "start" | "end";
-}
-
-/** A market card on the overview: its box and its routes' chips. */
-export interface RailCard {
-  market: RailMarketKey;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-}
-
-export interface RailView {
-  zones: RailZone[];
-  /** The loop: its centre and radius; `dot` the address's mark at its
-   *  centre and the words under it (absent on the market map, whose loop is
-   *  seen from the edge). */
-  loop: {
-    c: Pt;
-    r: number;
-    dot?: { at: Pt; r: number };
-    label: { text: string[]; at: Pt; anchor?: "start" | "middle" };
-  };
-  stations: RailStation[];
-  tracks: RailTrack[];
-  lanes: RailLane[];
-  cards: RailCard[];
-  tags: RailEdgeTag[];
-  /** Which station each route reaches (its pop-up's place). */
-  routeStations: Record<string, string[]>;
-}
 
 // ── The overview ────────────────────────────────────────────────────────────
 
@@ -253,15 +158,9 @@ const LOOP_C: Pt = [330, 370];
 const LOOP_R = 92;
 
 /** A point on the loop's circle at x, above (-1) or below (+1) its centre. */
-const onLoopX = (x: number, side: -1 | 1): Pt => [
-  x,
-  Math.round((LOOP_C[1] + side * Math.sqrt(LOOP_R ** 2 - (x - LOOP_C[0]) ** 2)) * 10) / 10,
-];
+const onLoopX = (x: number, side: -1 | 1): Pt => railOnCircleX(LOOP_C, LOOP_R, x, side);
 /** A point on the loop's circle at y, left (-1) or right (+1) of its centre. */
-const onLoopY = (y: number, side: -1 | 1): Pt => [
-  Math.round((LOOP_C[0] + side * Math.sqrt(LOOP_R ** 2 - (y - LOOP_C[1]) ** 2)) * 10) / 10,
-  y,
-];
+const onLoopY = (y: number, side: -1 | 1): Pt => railOnCircleY(LOOP_C, LOOP_R, y, side);
 
 const CARD = { x: 566, y0: 300, w: 390, h: 86, step: 98 } as const;
 const marketsBottom = CARD.y0 + RAIL_MARKETS.length * CARD.step + 8;
@@ -681,81 +580,3 @@ export function railView(market: RailMarketKey | null): RailView {
 /** The market a `?market=` value names, or null. */
 export const railMarketFromParam = (raw: string | null | undefined): RailMarketKey | null =>
   raw != null && RAIL_MARKETS.some((m) => m.key === raw) ? raw : null;
-
-/** A polyline as an SVG path, its corners rounded by `r` (shortened where a
- *  stretch is too short to take the whole radius). */
-export function railPathD(points: readonly Pt[], r = 14): string {
-  if (points.length === 0) return "";
-  const f = (n: number) => Math.round(n * 10) / 10;
-  let d = `M ${f(points[0][0])} ${f(points[0][1])}`;
-  for (let i = 1; i < points.length; i++) {
-    const [x, y] = points[i];
-    if (i === points.length - 1) {
-      d += ` L ${f(x)} ${f(y)}`;
-      break;
-    }
-    const [px, py] = points[i - 1];
-    const [nx, ny] = points[i + 1];
-    const lin = Math.hypot(x - px, y - py);
-    const lout = Math.hypot(nx - x, ny - y);
-    const k = Math.min(r, lin / 2, lout / 2);
-    const ax = x - ((x - px) / lin) * k;
-    const ay = y - ((y - py) / lin) * k;
-    const bx = x + ((nx - x) / lout) * k;
-    const by = y + ((ny - y) / lout) * k;
-    d += ` L ${f(ax)} ${f(ay)} Q ${f(x)} ${f(y)} ${f(bx)} ${f(by)}`;
-  }
-  return d;
-}
-
-/** About how wide a market card's chip runs at 11px, with its padding: 6.2
- *  units a character, above the widest measured on localhost (4.96 a
- *  character, semibold: "Peg swap · 12 tx · 3 via Zap router" ran 171.4). */
-export const railChipWidth = (text: string): number => Math.round(text.length * 6.2 + 14);
-
-/** A market card's chips start this far in, with this gap between them. */
-export const RAIL_CHIP_INSET = 14;
-export const RAIL_CHIP_GAP = 6;
-/** The top of a card's row of chips: the routes not used, by name; a used
- *  route's pill rests on the card's top border (ui-jobs 944). */
-export const RAIL_CHIP_TOP = 41;
-export const RAIL_CHIP_STEP = 24;
-
-/** Where each chip of a card sits: in order along a row, a chip that would
- *  run past the card's inner width starting the next row. */
-export function railChipPlaces(texts: string[], cardW: number): { x: number; row: number; w: number }[] {
-  const inner = cardW - RAIL_CHIP_INSET * 2;
-  let x = 0;
-  let row = 0;
-  return texts.map((t) => {
-    const w = railChipWidth(t);
-    if (x > 0 && x + w > inner) {
-      row += 1;
-      x = 0;
-    }
-    const at = { x: RAIL_CHIP_INSET + x, row, w };
-    x += w + RAIL_CHIP_GAP;
-    return at;
-  });
-}
-
-/** Where a card's used routes' pills sit on its top border, from 18 in, 8
- *  apart: the x of each that fits before the corner, in order; the rest
- *  (null) go inside, after the chips (ui-jobs 944). */
-export function railBorderPlaces(texts: string[], cardW: number): (number | null)[] {
-  let x = 18;
-  let full = false;
-  return texts.map((t) => {
-    const w = railPillWidth(t);
-    if (full || x + w > cardW - 16) {
-      full = true;
-      return null;
-    }
-    const at = x;
-    x += w + 8;
-    return at;
-  });
-}
-
-/** About how wide a pill's words run at 11.5px, semibold, with its padding. */
-export const railPillWidth = (text: string): number => Math.round(text.length * 6.5 + 18);

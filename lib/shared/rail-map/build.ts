@@ -1,0 +1,176 @@
+// Building a rail map's model, shared by every family (ui-jobs 938, 875):
+// one route's record from the transactions a family counted on it (its
+// state and words from the one route-state rule, decision.ts), the sums of
+// its amounts each way with their receipts, and the state a drawn stretch
+// takes. A family reads its answer's rows into hits; this turns hits into
+// the model's routes. Pure, and imports nothing through `@/`.
+
+import type { MapAmount, MapReceipt } from "../protocol-map/types";
+import { railDecide, railIdleState, railBestState, railWords, type RailRules } from "./decision";
+import type { RailColour, RailGap, RailLink, RailModel, RailRoute, RailRouteState, RailViewFacts } from "./types";
+
+const ZERO = BigInt(0);
+
+/** A token as a leg names it. */
+export interface RailToken {
+  symbol: string;
+  address?: string;
+  /** Its decimals; 18 where absent. */
+  decimals?: number;
+}
+
+/** One leg a row put on a route: its way, token and amount. `field` names
+ *  the answer's field it came from, for its receipt. */
+export interface RailLeg {
+  way: "to" | "from";
+  token: RailToken;
+  raw: bigint;
+  field: string;
+}
+
+/** The sums each way of a route's legs, with their receipts. `place` is
+ *  the route's far end in words ("the bonding curve"); `via` the answer's
+ *  route, as receipts name it. */
+export function railFlowsOf(
+  name: string,
+  place: string,
+  legs: { leg: RailLeg; tx: string }[],
+  via: string,
+  block: string | null,
+  one: boolean,
+): { words: string; amounts: MapAmount[] }[] {
+  const out: { words: string; amounts: MapAmount[] }[] = [];
+  for (const way of ["to", "from"] as const) {
+    const sums = new Map<string, { token: RailToken; raw: bigint; txs: Set<string>; fields: Set<string> }>();
+    for (const { leg, tx } of legs) {
+      if (leg.way !== way || leg.raw <= ZERO) continue;
+      const k = leg.token.address ?? leg.token.symbol;
+      const s = sums.get(k) ?? { token: leg.token, raw: ZERO, txs: new Set<string>(), fields: new Set<string>() };
+      s.raw += leg.raw;
+      s.txs.add(tx);
+      s.fields.add(leg.field);
+      sums.set(k, s);
+    }
+    if (sums.size === 0) continue;
+    const words = way === "to" ? `to ${place}` : `from ${place}`;
+    out.push({
+      words,
+      amounts: [...sums.values()].map((s) => {
+        const n = s.txs.size;
+        const receipt: MapReceipt = {
+          summary: one
+            ? `${name}, ${words} — the ${s.token.symbol} this transaction moved on this route.`
+            : `${name}, ${words} — the ${s.token.symbol} this address’s transactions moved on this route, summed over ${n} ${n === 1 ? "transaction" : "transactions"}.`,
+          kind: "chain-derived",
+          pclass: "indexed",
+          via: `${via} · ${[...s.fields].join(" or ")}`,
+          formula: `Σ ${[...s.fields][0].replace(" · ", ".")} over these transactions`,
+          rows: n,
+          ...(block ? { source: { block } } : {}),
+        };
+        return {
+          asset: s.token.symbol,
+          ...(s.token.address ? { address: s.token.address } : {}),
+          raw: s.raw.toString(),
+          decimals: s.token.decimals ?? 18,
+          receipt,
+        };
+      }),
+    });
+  }
+  return out;
+}
+
+/** What a family counted on one route over the rows drawn. */
+export interface RailRouteHits {
+  txs: string[];
+  /** Transactions through the family's second way in. */
+  zapTxs: Set<string>;
+  legs: { leg: RailLeg; tx: string }[];
+}
+
+/** One route's record: its state and words from the one rule, its pill,
+ *  flows and the account timeline's filter. Places and notes the family
+ *  fills after. */
+export function railRouteOf<V extends RailViewFacts>(args: {
+  rules: RailRules<V>;
+  id: string;
+  kind: string;
+  market: string | null;
+  name: string;
+  colour: RailColour;
+  hits: RailRouteHits | undefined;
+  facts: V;
+  partial: { read: number } | null;
+  gap: RailGap | null;
+  pillText: (kind: string, n: number, zap: number) => string;
+  flows: (hits: RailRouteHits) => RailRoute["flows"];
+  places: RailLink[];
+  timelineHref: ((id: string) => string) | null;
+}): RailRoute {
+  const { rules, id, kind, market, hits: e, facts } = args;
+  const txs = e?.txs ?? [];
+  const n = txs.length;
+  const zap = e?.zapTxs.size ?? 0;
+  const decision = railDecide(rules, kind, n, facts);
+  const pill = n > 0 ? args.pillText(kind, n, zap) : null;
+  const words = railWords(rules, kind, decision, facts, pill, args.partial, args.gap);
+  return {
+    id,
+    kind,
+    market,
+    name: args.name,
+    colour: args.colour,
+    state: decision.state,
+    txs,
+    zap,
+    direct: n - zap,
+    pill,
+    blind: decision.blind,
+    status: words.status,
+    flows: e ? args.flows(e) : [],
+    notes: words.note ? [words.note] : [],
+    places: args.places,
+    timelineHref: n > 0 && !facts.one && args.timelineHref ? args.timelineHref(id) : null,
+  };
+}
+
+/** A count's pill: "3 tx", with the family's suffix for transactions
+ *  through its second way in ("· via Zap router", "· 1 via Zap router")
+ *  where `via` is given, and `direct` where none came that way and the
+ *  family says so. */
+export function railCountPill(n: number, zap: number, via: { label: string; direct?: string } | null): string {
+  const head = `${n.toLocaleString("en-US")} tx`;
+  if (!via) return head;
+  if (zap === n) return `${head} · ${via.label}`;
+  if (zap === 0) return via.direct ? `${head} · ${via.direct}` : head;
+  return `${head} · ${zap.toLocaleString("en-US")} ${via.label}`;
+}
+
+/** The state a drawn stretch takes from its route's decision: a group's
+ *  stretch on the overview (`<prefix><group>`) the best of its routes; any
+ *  other stretch its route's, after the family's own hook (`own`). */
+export function railTrackStateOf(
+  model: Pick<RailModel, "routes" | "tx" | "gap">,
+  trackRoute: string,
+  groupPrefix: string,
+  groupRoutes: readonly string[],
+  own?: (idle: RailRouteState) => RailRouteState | undefined,
+): RailRouteState {
+  const idle = railIdleState(model);
+  if (trackRoute.startsWith(groupPrefix)) {
+    const m = trackRoute.slice(groupPrefix.length);
+    return railBestState(groupRoutes.map((k) => model.routes[`${k}:${m}`]?.state ?? idle));
+  }
+  const mine = own?.(idle);
+  if (mine) return mine;
+  const r = model.routes[trackRoute];
+  if (!r) return idle;
+  return r.state;
+}
+
+/** A row's block time (unix seconds) from a timestamp field. */
+export const railTimeOf = (raw: string | number | null | undefined): number | null => {
+  const t = Number(raw);
+  return raw != null && Number.isFinite(t) && t > 0 ? t : null;
+};
