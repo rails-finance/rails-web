@@ -22,7 +22,8 @@ for (const f of files) {
   readFileSync(f, "utf8")
     .split("\n")
     .forEach((line, i) => {
-      for (const m of line.matchAll(BAD)) hits.push(`${f}:${i + 1}: "${m[0]}" should read "${m[1][0].toUpperCase()}${m[1].slice(1)} router"`);
+      for (const m of line.matchAll(BAD))
+        hits.push(`${f}:${i + 1}: "${m[0]}" should read "${m[1][0].toUpperCase()}${m[1].slice(1)} router"`);
     });
 }
 
