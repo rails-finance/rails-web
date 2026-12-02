@@ -123,7 +123,7 @@ function Place({
 const unread = (why: string) => <span className="text-xs text-rb-500">{why}</span>;
 
 /** The svpETH row's line of the pETH rewards owed to the address that the
- *  fee router has not forwarded (lib/polaris/svpeth-rewards.ts), with the
+ *  Fee router has not forwarded (lib/polaris/svpeth-rewards.ts), with the
  *  estimate's receipt; the map's svpETH box says the same. */
 function SvpethRewardsLine({
   svpeth,

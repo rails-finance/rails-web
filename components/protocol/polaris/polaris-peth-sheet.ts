@@ -55,7 +55,7 @@ const WORDS = {
   liquidatedName: "CDP liquidated",
   lpNote: "Pool shares are not drawn on this sheet.",
   /** A zap's change, as the Explanation's bullet names it (ui-jobs 881). */
-  change: "Returned by the zap router",
+  change: "Returned by the Zap router",
 };
 
 const TIPS = {

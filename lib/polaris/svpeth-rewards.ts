@@ -1,4 +1,4 @@
-// svpETH holders' pETH rewards that the fee router holds and has not
+// svpETH holders' pETH rewards that the Fee router holds and has not
 // forwarded to the vault (ui-jobs 928). The vault pays pETH rewards in a
 // per-holder stream: the keeper's `pokeRewards` pulls the router's claimable
 // for the vault and moves the vault's per-share accumulator. With no poke,
@@ -29,7 +29,7 @@ export const SVPETH_REWARDS_MIN_CLAIMABLE = BigInt("1000000000000000000");
 
 type Raw = bigint | string | null | undefined;
 
-/** The pETH owed to an svpETH holder that the fee router holds for the vault
+/** The pETH owed to an svpETH holder that the Fee router holds for the vault
  *  and has not forwarded: claimable × shares ÷ supply. Null where no line is
  *  shown: a read failed or is absent, the claimable is under
  *  SVPETH_REWARDS_MIN_CLAIMABLE, the holder has no shares, or the supply is
