@@ -79,7 +79,7 @@ test("each place is named by the catalog", () => {
   assert.equal(pethPlaceName(DEPOSIT, NAMES), "USDp deposit #3");
   assert.equal(pethPlaceName(POOL, NAMES), "the Curve pETH/fpETH/vpETH pool");
   assert.equal(pethPlaceName({ kind: "svpeth", address: "0x1" }, NAMES), "the svpETH vault");
-  assert.equal(pethPlaceName({ kind: "zap", address: "0x1" }, NAMES), "the zap router");
+  assert.equal(pethPlaceName({ kind: "zap", address: "0x1" }, NAMES), "the Zap router");
   assert.equal(pethPlaceOption(LOAN, NAMES), "Floor Loan #28");
   assert.equal(pethPlaceOption({ kind: "svpeth", address: "0x1" }, NAMES), "svpETH vault");
   assert.equal(pethPlaceOption({ kind: "zap", address: "0x1" }, NAMES), "Zap router");

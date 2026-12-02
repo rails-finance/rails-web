@@ -69,7 +69,7 @@ export interface PethRollup {
   wallet_vpeth: PethHeadStamp & { raw: string | null; valued: false };
   /** svpETH shares and the vpETH they convert to; absent on a server before
    *  47579eb0, null with the head unread. `total_supply_raw` and
-   *  `router_claimable_raw` (the fee router's getClaimableRewards(svpETH)),
+   *  `router_claimable_raw` (the Fee router's getClaimableRewards(svpETH)),
    *  same head block: absent on a server before ui-jobs 928, null where the
    *  call failed. */
   wallet_svpeth?:
@@ -89,7 +89,7 @@ export interface PethRollup {
 }
 
 /** `not_decoded`: a move Rails does not read yet (vpETH with Morpho Blue),
- *  which no figure counts. `change`: a token the zap router hands back that
+ *  which no figure counts. `change`: a token the Zap router hands back that
  *  no MultiSwap of the address delivers; it counts in the balances, has no
  *  place and is never the row's primary line. `eth_leg`: a zap's ETH or
  *  reserve-token side, read from its MultiSwap; it draws what the address
@@ -147,7 +147,7 @@ export interface PethMoveEnd {
  *  rows. `kind`: the place kind the leg sits at ("transfer" on a transfer
  *  row's line). `dir`: from the address, "out" when it paid. `measure`: a
  *  line at its place, a zap's ETH leg (`counts_eth`), the row's ETH in or out
- *  beyond its counted legs, the curve fee, or the zap router's curve trades
+ *  beyond its counted legs, the curve fee, or the Zap router's curve trades
  *  (`zap_curve`: "out" into the curve, reserveIn in the reserve token or
  *  bcTokenIn in pETH; "in" out of it, bcTokenOut in pETH or reserveOut in the
  *  reserve token; absent before rails-server fc22553e), or their fee
@@ -218,7 +218,7 @@ export interface PethLedgerRow {
   eth_in_raw: string;
   eth_out_raw: string;
   curve_fee_raw: string;
-  /** Shape 2, from rails-server 1ba3b480: the zap router's curve trades in
+  /** Shape 2, from rails-server 1ba3b480: the Zap router's curve trades in
    *  this address's zaps into or out of pETH, fpETH, vpETH or svpETH (wider
    *  than `curve_fee_raw`, which counts only zaps with a pETH or fpETH side;
    *  a zap into or out of POLAR, USDp or GOLDp alone has no row),
@@ -229,16 +229,16 @@ export interface PethLedgerRow {
   zap_curve_bc_token_in_raw?: string;
   zap_curve_reserve_out_raw?: string;
   zap_curve_fee_raw?: string;
-  /** Shape 2, from rails-server f7280c4e: the zap router's PSM legs in this
+  /** Shape 2, from rails-server f7280c4e: the Zap router's PSM legs in this
    *  address's zaps, matched to its MultiSwaps by log order, as each Minted
    *  (pETH in, the stablecoin minted) or Redeemed (the stablecoin in, pETH
    *  out) states them. Absent before f7280c4e. */
   zap_psm?: PethZapPsmLeg[];
-  /** Shape 2, from f7280c4e: the zap router's FeeBurnAndRebuy conversions of
+  /** Shape 2, from f7280c4e: the Zap router's FeeBurnAndRebuy conversions of
    *  pETH into POLAR in this address's zaps; `burnt_raw` counts the fee
    *  router's fee pETH burnt beside the router's. */
   zap_conversions?: { log_index: number; burnt_raw: string }[];
-  /** Shape 2, from rails-server c0e458ff: the zap router's splitter Split
+  /** Shape 2, from rails-server c0e458ff: the Zap router's splitter Split
    *  and Merge events in this address's zaps, matched by log order as
    *  `zap_psm` is; `amount_raw` the pETH split or merged. `[]` where none;
    *  absent before c0e458ff. */
@@ -269,14 +269,14 @@ export interface PethLedgerRow {
   places?: PethPlace[];
 }
 
-/** One splitter op of the zap router's in this address's zaps. */
+/** One splitter op of the Zap router's in this address's zaps. */
 export interface PethZapSplit {
   log_index: number;
   op: "split" | "merge";
   amount_raw: string;
 }
 
-/** One PSM leg of the zap router's in this address's zaps. */
+/** One PSM leg of the Zap router's in this address's zaps. */
 export interface PethZapPsmLeg {
   log_index: number;
   market: string;

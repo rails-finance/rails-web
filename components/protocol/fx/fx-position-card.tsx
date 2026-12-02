@@ -666,7 +666,7 @@ export interface FxPositionCardProps {
   /** No collateral dollar line: the wallet page states no f(x) dollars, which
    *  its section says once. */
   noUsd?: boolean;
-  /** The card ⋮'s export shapes (Copy Position, Markdown, CSV). */
+  /** The card ⋮'s export shapes (Copy position, Markdown, CSV). */
   exports?: PositionCardExports | null;
 }
 

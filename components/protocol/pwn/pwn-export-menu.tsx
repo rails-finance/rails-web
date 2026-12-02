@@ -1,4 +1,4 @@
-// The export shapes for a PWN loan on the position card's ⋮ (Copy Position,
+// The export shapes for a PWN loan on the position card's ⋮ (Copy position,
 // View as Markdown, Download CSV): the shared card draws them with
 // `ExportMenu`; the Markdown is the PWN serializer, mirroring
 // components/protocol/fluid/fluid-export-menu.tsx.

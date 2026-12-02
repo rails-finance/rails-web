@@ -161,7 +161,7 @@ test("a not-decoded vpETH move titles with its vpETH and keeps its one bullet", 
 
 test("a protocol contract is not an account: no pETH account link for it", async () => {
   const { isPolarisProtocolAddress } = await import("../../lib/polaris/asset-catalog.ts");
-  // The sUSDp vault (holds deposit #2), the zap router and the bonding curve.
+  // The sUSDp vault (holds deposit #2), the Zap router and the bonding curve.
   assert.equal(isPolarisProtocolAddress("0x63d01003f67d8807799fdfbdeefb583d3c8f7f73"), true);
   assert.equal(isPolarisProtocolAddress("0xD09416D328DFAA07A422A1DF233D1D968B80FBF8"), true);
   assert.equal(isPolarisProtocolAddress("0x07ea2ff889e6228cded329a09f66e370f12c705e"), true);

@@ -1,4 +1,4 @@
-// SparkLend's export shapes for the position card's ⋮ (Copy Position, View as
+// SparkLend's export shapes for the position card's ⋮ (Copy position, View as
 // Markdown, Download CSV): the shared <ExportMenu>'s props with the Spark
 // Markdown serializer.
 

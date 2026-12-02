@@ -6,7 +6,7 @@
 // button; the shapes are the same, modelled on the affordance Aave use on
 // their docs:
 //
-//   • Copy Position    → Markdown to clipboard, ready to paste into an LLM
+//   • Copy position    → Markdown to clipboard, ready to paste into an LLM
 //   • View as Markdown → opens the snapshot as plain text in a new tab
 //   • Download CSV     → the activity timeline as a spreadsheet
 //
@@ -83,8 +83,8 @@ export type ExportMenuProps = {
   label?: string;
   /** The card menu's rows above the shapes (`ToolsMenu` leading). */
   leading?: (close: () => void) => ReactNode;
-  /** The family's unit in the rows and the menu's name ("Copy Position",
-   *  Compound V3's "Copy Account"); lower case. */
+  /** The family's unit in the rows and the menu's name ("Copy position",
+   *  Compound V3's "Copy account"); lower case. */
   noun?: string;
 };
 
@@ -192,7 +192,7 @@ export function ExportMenu({
           <>
             <ToolsMenuItem
               icon={<Copy size={16} />}
-              title={`Copy ${noun[0].toUpperCase()}${noun.slice(1)}`}
+              title={`Copy ${noun}`}
               subtitle="Copy as Markdown for LLMs"
               onClick={() => void copyMarkdown(close)}
             />
