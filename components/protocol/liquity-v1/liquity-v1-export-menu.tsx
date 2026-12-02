@@ -1,4 +1,4 @@
-// The Liquity V1 Trove's export shapes (Copy Position, View as Markdown,
+// The Liquity V1 Trove's export shapes (Copy position, View as Markdown,
 // Download CSV) for the position card's ⋮ menu and, on the event route that
 // draws no card, the wallet row's Tools: the shared `ExportMenu`'s props with
 // the V1 Markdown serializer and the Trove's collateral-surplus claim row.

@@ -910,7 +910,7 @@ async function runArm(arm, ctx) {
     );
     // `buildMarkdown` is called at click time off the same window the note was
     // drawn from, so the snapshot is stamped once the note has settled.
-    await page.click('[role="menu"] button:has-text("Copy Position")');
+    await page.click('[role="menu"] button:has-text("Copy position")');
     await page.waitForTimeout(500);
     const markdown = await page.evaluate(() => navigator.clipboard.readText());
     await page.close();
@@ -1024,7 +1024,7 @@ async function runArm(arm, ctx) {
 console.log(`\n── a folder carries what the page reduces over · ${BASE} · ${arms.map((a) => a.key).join(", ")} ──`);
 
 const browser = WIRE_ONLY ? null : await chromium.launch();
-// H3 reads what "Copy Position" actually wrote, so the context grants the
+// H3 reads what "Copy position" actually wrote, so the context grants the
 // clipboard. One context serves every arm.
 const ctx = browser ? await browser.newContext({ permissions: ["clipboard-read", "clipboard-write"] }) : null;
 

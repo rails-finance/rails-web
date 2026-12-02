@@ -16,7 +16,7 @@
 //   (e) The dash: with the document rewritten so no row carries
 //       `priceAtBlock`, the sheet's ratio states no percentage; the rest of
 //       the card renders.
-//   (f) "Copy Position" markdown: the timeline table's header carries
+//   (f) "Copy position" markdown: the timeline table's header carries
 //       "Collateral ratio at block" and the last row carries the 2-dp
 //       figure; the price-less document gives "—".
 //   (g) A stored preference from before the switch left: localStorage

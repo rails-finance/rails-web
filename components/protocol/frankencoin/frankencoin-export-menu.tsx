@@ -1,5 +1,5 @@
 // The export shapes for a Frankencoin position on the position card's ⋮
-// (Copy Position, View as Markdown, Download CSV): the shared card draws them
+// (Copy position, View as Markdown, Download CSV): the shared card draws them
 // with `ExportMenu`; the Markdown is the Frankencoin serializer.
 
 import type { WholeHistoryFetch } from "@/components/shared/export-menu";

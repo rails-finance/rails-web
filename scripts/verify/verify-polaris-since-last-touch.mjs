@@ -434,7 +434,7 @@ async function exportMarkdown(page) {
     .getByRole("button", { name: /Export this (position|loan|trove)|Copy for LLM/i })
     .first()
     .click();
-  await page.getByRole("menuitem", { name: /Copy Position/i }).click();
+  await page.getByRole("menuitem", { name: /Copy position/i }).click();
   await page.waitForTimeout(500);
   return page.evaluate(() => navigator.clipboard.readText());
 }

@@ -232,7 +232,7 @@ export function assetsHead(
  *  shared `SectionExplainer`. */
 export type PositionCardExplainer = SectionExplainerSlot;
 
-/** The export shapes on the card's ⋮: Copy Position, View as Markdown,
+/** The export shapes on the card's ⋮: Copy position, View as Markdown,
  *  Download CSV (`ExportMenu`'s props). */
 export type PositionCardExports = Omit<ExportMenuProps, "variant" | "leading">;
 

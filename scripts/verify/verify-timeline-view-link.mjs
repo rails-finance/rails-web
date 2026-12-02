@@ -96,7 +96,7 @@ async function open(width, url) {
 }
 
 /** Open the Explanation pane. The position card's pane carries no copy-link
- *  control since ui-jobs 807 (the ⋮ carries Copy Position); a surface with no
+ *  control since ui-jobs 807 (the ⋮ carries Copy position); a surface with no
  *  explanation has no trigger. */
 async function openExplanation(page) {
   const trigger = page.locator('button[aria-label^="Show"][aria-label$="explanation"]').first();
