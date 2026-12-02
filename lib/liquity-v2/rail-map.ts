@@ -1,0 +1,622 @@
+// How one address used Liquity V2, as a rail map (ui-jobs 875): which of the
+// fixed network's routes (lib/liquity-v2/rail-map-layout.ts) its
+// transactions travelled, which protocol flows its activity touched, and what
+// each route's pop-up says. Built on the Next server from the rail answer
+// (GET /api/liquity-v2/rail/<address>), read through ONE adapter,
+// `liquityRailAnswer`, so the answer's field names live in one place. The
+// one route-state rule, its words and the route records are the shared rail
+// map's (lib/shared/rail-map); the family is LIQUITY_V2_RAIL
+// (lib/liquity-fork/rail-map-family.ts).
+//
+// COUNTING. A transaction counts once on each route the answer lists for
+// it. While the answer is not served (still read, too heavy, or the route
+// not deployed), every route and flow is not counted and the map says why.
+// `?tx=<hash>` draws one row of the rows read, as the Polaris map does.
+//
+// Pure, and imports nothing through `@/`, so scripts/test loads it directly.
+
+import type { MapAmount } from "../shared/protocol-map/types";
+import type {
+  RailFlow,
+  RailGap,
+  RailLaneModel,
+  RailLink,
+  RailModel,
+  RailRoute,
+  RailStationModel,
+} from "../shared/rail-map/types";
+import {
+  railGapLine,
+  railLaneBlindBy,
+  railLaneTouchedBy,
+  railListWords,
+  railTxWords,
+  RAIL_NOT_COUNTED_LINE,
+} from "../shared/rail-map/decision";
+import {
+  railCountPill,
+  railFlowsOf,
+  railRouteOf,
+  railTimeOf,
+  type RailLeg,
+  type RailRouteHits,
+} from "../shared/rail-map/build";
+import { railPickTx } from "../shared/rail-map/tx";
+import {
+  LIQUITY_ROUTE_NAME,
+  liquityRailFamily,
+  liquityRouteColour,
+  type LiquityRouteKind,
+  type LiquityViewFacts,
+} from "../liquity-fork/rail-map-family";
+import { LIQUITY_BRANCH_ROUTES, type LiquityRailConfig } from "./rail-map-layout";
+
+const ETHEREUM_CHAIN_ID = 1;
+const VIA = "GET /api/liquity-v2/rail/<address>";
+const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
+const ZERO = BigInt(0);
+const big = (raw: unknown): bigint => {
+  const s = typeof raw === "number" ? String(Math.trunc(raw)) : typeof raw === "string" ? raw.split(".")[0] : "";
+  return /^-?\d+$/.test(s) ? BigInt(s) : ZERO;
+};
+
+/** Liquity V2 as the map names it: its branches in the overview's order
+ *  (WETH Piccadilly blue, wstETH a DLR teal, rETH London Overground orange,
+ *  cased on the light canvas, where it reads under 3:1). */
+export const LIQUITY_V2_RAIL_CONFIG: LiquityRailConfig = {
+  protocol: "Liquity V2",
+  short: "Liquity",
+  stable: "BOLD",
+  branches: [
+    { key: "weth", symbol: "WETH", colour: { light: "#003688", dark: "#5C85E0" } },
+    { key: "wsteth", symbol: "wstETH", colour: { light: "#00A4A7", dark: "#2BC4C6", ink: "#00787A", cased: true } },
+    { key: "reth", symbol: "rETH", colour: { light: "#EE7C0E", dark: "#F28C28", ink: "#C2410C", cased: true } },
+  ],
+  interest: { pool: 75, gov: 25 },
+  staking: "LQTY staking",
+  initiatives: "PIL initiatives",
+  initiativesTag: "PIL",
+};
+
+export const LIQUITY_V2_RAIL = liquityRailFamily({
+  ...LIQUITY_V2_RAIL_CONFIG,
+  id: "liquity-v2",
+  chainId: ETHEREUM_CHAIN_ID,
+});
+
+// ── The adapter: every read of the rail answer ──────────────────────────────
+
+/** One leg of a route: a token moved into Liquity V2 (`in`, from the
+ *  address) or out of it (`out`, to the address). */
+export interface LiquityRailLeg {
+  symbol: string;
+  decimals: number;
+  kind: string;
+  dir: "in" | "out";
+  raw: string;
+}
+
+/** One route a row travelled, with the map's route id ("borrow:weth"). */
+export interface LiquityRailHit {
+  id: string;
+  kind: LiquityRouteKind;
+  /** The branch key (lower-cased), or null. */
+  branch: string | null;
+  troveId: string | null;
+  operations: string[];
+  /** It came through Multiply (read only where the answer serves it). */
+  viaMultiply: boolean;
+  legs: LiquityRailLeg[];
+  nft: { dir: "sent" | "received"; counterparty: string | null } | null;
+}
+
+export interface LiquityRailRow {
+  hash: string;
+  block: string | null;
+  time: number | null;
+  index: number;
+  routes: LiquityRailHit[];
+  signals: { signal: string; branch: string | null; troveId: string | null }[];
+}
+
+/** The rail answer as the map reads it. `unserved`: the route answered 404
+ *  (not deployed). */
+export interface LiquityRailAnswer {
+  status: "ok" | "incomplete" | "too_heavy" | "unserved";
+  /** The server's route ids it cannot see ("surplus:WETH", "via-multiply"). */
+  notCounted: string[];
+  totalRows: number | null;
+  rows: LiquityRailRow[] | null;
+  /** Each branch's interest the address's Troves paid (raw BOLD), by key. */
+  interest: Record<string, string>;
+  /** The newest block the answer's sources are served through. */
+  block: string | null;
+}
+
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
+const str = (x: unknown): string | null => (typeof x === "string" ? x : typeof x === "number" ? String(x) : null);
+const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+
+/** A server branch id ("WETH") as the map's key ("weth"), where it names one. */
+const branchKey = (raw: unknown): string | null => {
+  const k = lc(str(raw));
+  return LIQUITY_V2_RAIL_CONFIG.branches.some((b) => b.key === k) ? k : null;
+};
+
+/** THE adapter: the rail answer's JSON (rails-server a0de57c3's shape) as
+ *  the map reads it. A route the map does not draw is left out. */
+export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
+  const d = obj(json);
+  const status =
+    d.status === "too_heavy" || d.status === "incomplete" ? d.status : d.status === "ok" ? "ok" : "incomplete";
+  const notCounted = arr(d.not_counted)
+    .map((x) => str(x) ?? "")
+    .filter(Boolean);
+  const multiply = !notCounted.includes("via-multiply");
+  const rows =
+    d.rows == null || status !== "ok"
+      ? null
+      : arr(d.rows).flatMap((raw): LiquityRailRow[] => {
+          const r = obj(raw);
+          const hash = lc(str(r.tx_hash));
+          if (!/^0x[0-9a-f]{64}$/.test(hash)) return [];
+          const routes = arr(r.routes).flatMap((x): LiquityRailHit[] => {
+            const h = obj(x);
+            const [kindRaw, branchRaw] = (str(h.route) ?? "").split(":");
+            const kind = kindRaw as LiquityRouteKind;
+            if (!(kind in LIQUITY_ROUTE_NAME)) return [];
+            const branch = branchKey(branchRaw ?? h.branch);
+            const isBranchRoute = (LIQUITY_BRANCH_ROUTES as readonly string[]).includes(kind);
+            if (isBranchRoute && !branch) return [];
+            const nft = h.nft ? obj(h.nft) : null;
+            return [
+              {
+                id: isBranchRoute ? `${kind}:${branch}` : kind,
+                kind,
+                branch,
+                troveId: str(h.trove_id),
+                operations: arr(h.operations).map((o) => str(o) ?? ""),
+                viaMultiply: multiply && h.via_multiply === true,
+                legs: arr(h.legs).map((l) => {
+                  const g = obj(l);
+                  return {
+                    symbol: str(g.symbol) ?? "?",
+                    decimals: typeof g.decimals === "number" ? g.decimals : 18,
+                    kind: str(g.kind) ?? "",
+                    dir: g.dir === "out" ? "out" : "in",
+                    raw: str(g.raw) ?? "0",
+                  };
+                }),
+                nft: nft
+                  ? { dir: nft.dir === "sent" ? "sent" : "received", counterparty: lc(str(nft.counterparty)) || null }
+                  : null,
+              },
+            ];
+          });
+          return [
+            {
+              hash,
+              block: str(r.block_number),
+              time: railTimeOf(str(r.block_timestamp)),
+              index: typeof r.transaction_index === "number" ? r.transaction_index : 0,
+              routes,
+              signals: arr(r.signals).map((x) => {
+                const s = obj(x);
+                return { signal: str(s.signal) ?? "", branch: branchKey(s.branch), troveId: str(s.trove_id) };
+              }),
+            },
+          ];
+        });
+  const interest: Record<string, string> = {};
+  for (const [k, v] of Object.entries(obj(d.flows))) {
+    const key = branchKey(k);
+    const raw = str(obj(v).interest);
+    if (key && raw && /^\d+$/.test(raw) && BigInt(raw) > ZERO) interest[key] = raw;
+  }
+  const blocks = Object.values(obj(d.served_thru_block))
+    .map((b) => str(b))
+    .filter((b): b is string => b != null && /^\d+$/.test(b));
+  return {
+    status,
+    notCounted,
+    totalRows: typeof d.total_rows === "number" ? d.total_rows : null,
+    rows,
+    interest,
+    block: blocks.length ? blocks.reduce((a, b) => (BigInt(a) > BigInt(b) ? a : b)) : null,
+  };
+}
+
+/** The answer while the route is not deployed: nothing served. */
+export const LIQUITY_RAIL_UNSERVED: LiquityRailAnswer = {
+  status: "unserved",
+  notCounted: [],
+  totalRows: null,
+  rows: null,
+  interest: {},
+  block: null,
+};
+
+// ── The model ────────────────────────────────────────────────────────────────
+
+/** The links a route's pop-up makes, and its transactions' map links. */
+export interface LiquityRailContext {
+  /** A Trove's page, by branch symbol and id. */
+  troveHref: (symbol: string, id: string) => string;
+  /** The address's Stability Pool deposit page on a branch. */
+  depositHref: (symbol: string) => string;
+}
+
+const KINDS: LiquityRouteKind[] = ["redeem", "stake-vote", "other-addresses", "pools", "dex-swaps"];
+
+/** Every route id the map draws. */
+export function liquityRailRouteIds(): string[] {
+  return [
+    ...KINDS,
+    ...LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b) => LIQUITY_BRANCH_ROUTES.map((k) => `${k}:${b.key}`)),
+  ];
+}
+
+const symbolOf = (key: string | null) => LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === key)?.symbol ?? "";
+
+const where = (kind: LiquityRouteKind, branch: string | null): string => {
+  const sym = symbolOf(branch);
+  switch (kind) {
+    case "borrow":
+      return `the ${sym} Troves`;
+    case "earn":
+      return `the ${sym} Stability Pool`;
+    case "surplus":
+      return `the ${sym} collateral surplus`;
+    case "redeem":
+      return "Redemptions";
+    case "stake-vote":
+      return LIQUITY_V2_RAIL_CONFIG.staking;
+    case "other-addresses":
+      return "other addresses";
+    default:
+      return "the pools";
+  }
+};
+
+const gapOf = (a: LiquityRailAnswer): RailGap | null =>
+  a.status === "too_heavy"
+    ? "too_heavy"
+    : a.status === "unserved"
+      ? "unserved"
+      : a.status !== "ok" || !a.rows
+        ? "reading"
+        : null;
+
+/** The transactions the map draws, lower-cased: the rows read, none while
+ *  the answer is not served. */
+function allRows(a: LiquityRailAnswer): LiquityRailRow[] {
+  const seen = new Set<string>();
+  return (a.rows ?? []).filter((r) => (seen.has(r.hash) ? false : (seen.add(r.hash), true)));
+}
+
+/** The address's rail map, from its answer; with `tx`, that one
+ *  transaction's. */
+export function buildLiquityRailModel(
+  a: LiquityRailAnswer,
+  ctx: LiquityRailContext,
+  opts: { tx?: string | null } = {},
+): RailModel {
+  const gap = gapOf(a);
+  const all = gap ? [] : allRows(a);
+  const partial =
+    !gap && a.totalRows != null && all.length < a.totalRows ? { read: all.length, total: a.totalRows } : null;
+  const { picked, notice } = railPickTx(all, (r) => r.hash, opts.tx, partial, gap != null);
+  const one = picked != null;
+  const rows = picked ? [picked] : all;
+  const multiplyServed = !a.notCounted.includes("via-multiply") && gap == null;
+
+  const perRoute = new Map<string, RailRouteHits & { places: RailLink[] }>();
+  const signals = new Set<string>();
+  for (const r of rows) {
+    for (const h of r.routes) {
+      const e = perRoute.get(h.id) ?? { txs: [], zapTxs: new Set<string>(), legs: [], places: [] };
+      if (!e.txs.includes(r.hash)) e.txs.push(r.hash);
+      if (h.viaMultiply && multiplyServed) e.zapTxs.add(r.hash);
+      for (const l of h.legs) {
+        const leg: RailLeg = {
+          way: l.dir === "in" ? "to" : "from",
+          token: { symbol: l.symbol, decimals: l.decimals },
+          raw: big(l.raw),
+          field: `legs · ${l.kind}`,
+        };
+        e.legs.push({ leg, tx: r.hash });
+        if (h.kind === "earn" && l.kind === "coll_gain" && h.branch) signals.add(`sp-gain:${h.branch}`);
+      }
+      const sym = symbolOf(h.branch);
+      if (h.troveId && sym) {
+        const href = ctx.troveHref(sym, h.troveId);
+        if (!e.places.some((p) => p.href === href))
+          e.places.push({ label: `${sym} Trove ${h.troveId.slice(0, 6)}…`, href, external: false });
+      }
+      if (h.kind === "earn" && sym) {
+        const href = ctx.depositHref(sym);
+        if (!e.places.some((p) => p.href === href))
+          e.places.push({ label: `${sym} Stability Pool deposit`, href, external: false });
+      }
+      perRoute.set(h.id, e);
+    }
+    for (const s of r.signals) {
+      if (!s.branch) continue;
+      if (s.signal === "redeemed_against") signals.add(`redeemed:${s.branch}`);
+      else if (s.signal === "liquidated") signals.add(`liquidated:${s.branch}`);
+      else if (s.signal === "in_batch") signals.add(`batched:${s.branch}`);
+    }
+  }
+
+  const facts: LiquityViewFacts = { gap: gap != null, one, multiplyServed };
+  const routes: Record<string, RailRoute> = {};
+  for (const id of liquityRailRouteIds()) {
+    const [kindRaw, branchRaw] = id.split(":");
+    const kind = kindRaw as LiquityRouteKind;
+    const branch = branchRaw ?? null;
+    const e = perRoute.get(id);
+    routes[id] = railRouteOf({
+      rules: LIQUITY_V2_RAIL,
+      id,
+      kind,
+      market: branch,
+      name: LIQUITY_ROUTE_NAME[kind],
+      colour: liquityRouteColour(kind, branch),
+      hits: e,
+      facts,
+      partial,
+      gap,
+      // "via Multiply" on Borrow alone, and only where the answer serves it.
+      pillText: (k, n, zap) =>
+        railCountPill(n, zap, k === "borrow" && multiplyServed ? { label: "via Multiply" } : null),
+      flows: (h) => railFlowsOf(LIQUITY_ROUTE_NAME[kind], where(kind, branch), h.legs, VIA, a.block, one),
+      places: e?.places ?? [],
+      timelineHref: null,
+    });
+    if (routes[id].state === "used") signals.add(id);
+  }
+  const other = routes["other-addresses"];
+  if (other && other.state === "used")
+    other.notes.push("Each is a Trove’s NFT sent to or received from another address.");
+
+  return {
+    // A row with no route (a Trove of the address redeemed against by
+    // another address's transaction) is not one of its transactions.
+    total: all.filter((r) => r.routes.length > 0).length,
+    partial,
+    gap,
+    routes,
+    lanes: laneModels(a, routes, signals, gap, partial, one),
+    stations: stationModels(),
+    signals: [...signals].sort(),
+    holder: [],
+    tx: picked
+      ? {
+          hash: picked.hash,
+          time: picked.time,
+          zap: picked.routes.some((h) => h.viaMultiply && multiplyServed),
+          eventHref: null,
+        }
+      : null,
+    txNotice: notice,
+    times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
+  };
+}
+
+function laneModels(
+  a: LiquityRailAnswer,
+  routes: Record<string, RailRoute>,
+  signals: Set<string>,
+  gap: RailGap | null,
+  partial: { read: number } | null,
+  one: boolean,
+): Record<string, RailLaneModel> {
+  const cfg = LIQUITY_V2_RAIL_CONFIG;
+  const out: Record<string, Omit<RailLaneModel, "faded">> = {};
+  const touched = (lane: string, b: string | null) =>
+    gap ? null : railLaneTouchedBy(LIQUITY_V2_RAIL, lane, signals, b);
+  const n = (id: string) => routes[id]?.txs.length ?? 0;
+  const who = one ? "This transaction" : "This address";
+  const none = (full: string) =>
+    partial && !one ? full.replace(/\.$/, ` in the newest ${railTxWords(partial.read)} read.`) : full;
+  const tx = railTxWords;
+  const redeemed = (b: string) => signals.has(`redeemed:${b}`);
+  const redeemWords = (bs: string[]) => {
+    const own = bs.filter(redeemed).map(symbolOf);
+    const r = n("redeem");
+    const parts = [
+      r ? (one ? `${who} redeemed ${cfg.stable}.` : `${who} redeemed ${cfg.stable} on ${tx(r)}.`) : null,
+      own.length
+        ? `${one ? "In it, a" : "A"} Trove of this address was redeemed against on the ${railListWords(own)} branch${own.length > 1 ? "es" : ""}.`
+        : null,
+    ].filter((x): x is string => x != null);
+    return parts.length ? parts.join(" ") : none(`${who} made no redemption and had no Trove redeemed against.`);
+  };
+  const add = (
+    key: string,
+    id: string,
+    note: string,
+    part: string,
+    amounts: RailFlow[] = [],
+    group: string | null = null,
+  ) => {
+    out[key] = { id, touched: touched(id, group), note, part, amounts };
+  };
+  const keys = cfg.branches.map((b) => b.key);
+  add(
+    "lowest-rate",
+    "lowest-rate",
+    `Redemptions exchange ${cfg.stable} for collateral at $1, taking it from each branch’s Troves with the lowest interest rate first.`,
+    redeemWords(keys),
+  );
+  for (const k of keys)
+    add(
+      `lowest-rate:${k}`,
+      `lowest-rate:${k}`,
+      `Redemptions take ${symbolOf(k)} from the ${symbolOf(k)} Troves with the lowest interest rate first.`,
+      redeemWords([k]),
+    );
+  const borrowWords = (bs: string[]) => {
+    const parts = bs
+      .filter((b) => n(`borrow:${b}`) > 0)
+      .map((b) => (one ? `${symbolOf(b)} Trove` : `${symbolOf(b)} Troves on ${tx(n(`borrow:${b}`))}`));
+    return parts.length
+      ? `${one ? "This transaction’s" : "This address’s"} ${railListWords(parts)} touched it.`
+      : none(`${who} made no Trove change here.`);
+  };
+  add(
+    "gov-interest",
+    "gov-interest",
+    `Every branch sends ${cfg.interest.gov}% of its Troves’ interest to the ${cfg.initiatives}.`,
+    borrowWords(keys),
+  );
+  add("votes", "votes", `${cfg.staking} votes direct where the ${cfg.initiatives}’ share of interest goes.`, "");
+  const interestAmounts = (b: string): RailFlow[] => {
+    const raw = a.interest[b];
+    if (one || !raw || big(raw) <= ZERO) return [];
+    const amount: MapAmount = {
+      asset: cfg.stable,
+      raw,
+      decimals: 18,
+      receipt: {
+        summary: `Interest — the ${cfg.stable} interest this address’s ${symbolOf(b)} Troves paid.`,
+        kind: "chain-derived",
+        pclass: "indexed",
+        via: `${VIA} · flows.${symbolOf(b)}.interest`,
+        formula: `flows.${symbolOf(b)}.interest`,
+        ...(a.block ? { source: { block: a.block } } : {}),
+      },
+    };
+    return [{ words: "interest this address’s Troves paid", amounts: [amount] }];
+  };
+  for (const b of cfg.branches) {
+    const k = b.key;
+    const sym = b.symbol;
+    const g = (id: string, note: string, part: string, amounts: RailFlow[] = []) =>
+      add(`${id}:${k}`, id, note, part, amounts, k);
+    const liq = signals.has(`liquidated:${k}`);
+    const gain = signals.has(`sp-gain:${k}`);
+    g(
+      "gas-deposit",
+      "Opening a Trove leaves a gas deposit in the Gas pool; closing it pays the deposit back.",
+      borrowWords([k]),
+    );
+    g(
+      "gas-comp",
+      "When a Trove is liquidated, its gas deposit and a share of its collateral go to the liquidator.",
+      liq ? `${who} had a ${sym} Trove liquidated.` : none(`${who} had no ${sym} Trove liquidated.`),
+    );
+    g(
+      "from-redemptions",
+      `Redemptions take ${sym} from the Troves with the lowest interest rate first.`,
+      redeemWords([k]),
+    );
+    g("interest", `Every ${sym} Trove pays its interest to the interest router.`, borrowWords([k]), interestAmounts(k));
+    g(
+      "interest-gov",
+      `The interest router sends ${cfg.interest.gov}% of the interest to the ${cfg.initiatives}.`,
+      borrowWords([k]),
+    );
+    g(
+      "interest-pool",
+      `The interest router sends ${cfg.interest.pool}% of the interest to the Stability Pool’s depositors.`,
+      n(`earn:${k}`) > 0
+        ? one
+          ? `${who} touched a ${sym} Stability Pool deposit.`
+          : `${who} touched a ${sym} Stability Pool deposit on ${tx(n(`earn:${k}`))}.`
+        : borrowWords([k]),
+    );
+    g(
+      "liquidations",
+      `A liquidated ${sym} Trove’s debt is paid from the Stability Pool, which takes its collateral.`,
+      liq || gain
+        ? `${who} had a ${sym} Trove liquidated or a Stability Pool gain.`
+        : none(`${who} had no ${sym} Trove liquidated and no Stability Pool gain.`),
+    );
+    g(
+      "surplus",
+      "A liquidation leaves the collateral over the debt and its penalty in the collateral surplus, for the Trove’s owner to claim.",
+      liq ? `${who} had a ${sym} Trove liquidated.` : "",
+    );
+  }
+  // A flow Rails can't see says so in place of "nothing touched it"; an
+  // answer not served says so on every flow. On one transaction's map, every
+  // flow it did not touch is faded.
+  for (const l of Object.values(out)) {
+    const blind = l.touched === null ? railLaneBlindBy(LIQUITY_V2_RAIL, l.id) : null;
+    const line = blind ? (LIQUITY_V2_RAIL.notCounted[blind]?.lane ?? RAIL_NOT_COUNTED_LINE) : null;
+    if (line) l.part = one ? line.replace("this address", "this transaction") : line;
+  }
+  if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
+  return Object.fromEntries(
+    Object.entries(out).map(([k, l]) => [k, { ...l, faded: one ? l.touched === false : false }]),
+  );
+}
+
+function stationModels(): Record<string, RailStationModel> {
+  const cfg = LIQUITY_V2_RAIL_CONFIG;
+  const s: Record<string, RailStationModel> = {};
+  const add = (key: string, id: string, name: string, blurb: string) => {
+    s[key] = { id, name, blurb, link: null };
+  };
+  add(
+    "redemptions",
+    "redemptions",
+    "Redemptions",
+    `Anyone can exchange ${cfg.stable} for collateral at $1, taken from the Troves with the lowest interest rate first.`,
+  );
+  add(
+    "staking",
+    "staking",
+    cfg.staking,
+    `LQTY staked here votes on where the ${cfg.initiatives}’ ${cfg.interest.gov}% of interest goes.`,
+  );
+  add(
+    "initiatives",
+    "initiatives",
+    cfg.initiatives,
+    `The initiatives LQTY stakers vote for. They take ${cfg.interest.gov}% of every branch’s interest.`,
+  );
+  add(
+    "other-addresses",
+    "other-addresses",
+    "Other addresses",
+    "Trove NFTs sent to and received from addresses outside Liquity V2.",
+  );
+  add("pools", "pools", "Liquidity pools", `Pools that hold ${cfg.stable}.`);
+  add("dex-swaps", "dex-swaps", "DEX swaps", "Swaps on those pools.");
+  for (const b of cfg.branches) {
+    const k = b.key;
+    add(
+      `gas-pool:${k}`,
+      "gas-pool",
+      "Gas pool",
+      "Holds each open Trove’s gas deposit, paid back on close or to a liquidator.",
+    );
+    add(
+      `troves:${k}`,
+      "troves",
+      `${b.symbol} Troves`,
+      `Every ${b.symbol} Trove: ${b.symbol} collateral against ${cfg.stable} debt, at a rate its owner or delegate sets.`,
+    );
+    add(
+      `interest-router:${k}`,
+      "interest-router",
+      "Interest router",
+      `Splits the Troves’ interest: ${cfg.interest.pool}% to the Stability Pool, ${cfg.interest.gov}% to the ${cfg.initiatives}.`,
+    );
+    add(
+      `stability-pool:${k}`,
+      "stability-pool",
+      "Stability Pool",
+      `Takes ${cfg.stable} deposits. It earns ${cfg.interest.pool}% of the interest and the collateral of liquidated Troves.`,
+    );
+    add(
+      `coll-surplus:${k}`,
+      "coll-surplus",
+      "Collateral surplus",
+      "Holds what a liquidation leaves over, for the Trove’s owner to claim.",
+    );
+  }
+  return s;
+}

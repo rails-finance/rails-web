@@ -113,6 +113,71 @@ const FAMILIES = [];
   });
 }
 
+{
+  const Q = await import("../../lib/liquity-v2/rail-map.ts");
+  const { readFileSync } = await import("node:fs");
+  const json = JSON.parse(
+    readFileSync(new URL("../fixtures/liquity-v2-rail-map/sample.json", import.meta.url), "utf8"),
+  );
+  const ADDRESS = "0xaf87a69642e9c66cae994e2a85f26498a76aa30e";
+  const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}/${ADDRESS}` };
+  const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
+  const earnTx = json.rows.find((r) => r.routes.some((x) => x.route === "earn:wstETH")).tx_hash;
+  const multiply = {
+    ...json,
+    not_counted: json.not_counted.filter((x) => x !== "via-multiply"),
+    rows: json.rows.map((r, i) => ({ ...r, routes: r.routes.map((x) => ({ ...x, via_multiply: i % 3 === 0 })) })),
+  };
+  const ALWAYS = Object.entries(Q.LIQUITY_V2_RAIL.notCounted)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  FAMILIES.push({
+    name: "Liquity V2",
+    family: Q.LIQUITY_V2_RAIL,
+    minChecked: 60,
+    cases: () =>
+      [
+        ["overview, the sample", json, null, ALWAYS],
+        ["a partial read", { ...json, total_rows: json.rows.length + 40 }, null, ALWAYS],
+        ["Multiply served", multiply, null, ALWAYS],
+        ["the route not served: every route", null, null, null],
+        ["an answer still being read: every route", { ...json, status: "incomplete", rows: null }, null, null],
+        ["?tx, a Borrow transaction", json, borrowTx, ALWAYS],
+        ["?tx, an Earn transaction", json, earnTx, ALWAYS],
+        ["?tx on a partial read", { ...json, total_rows: json.rows.length + 40 }, borrowTx, ALWAYS],
+      ].map(([label, raw, tx, kinds]) => {
+        const answer = raw ? Q.liquityRailAnswer(raw) : Q.LIQUITY_RAIL_UNSERVED;
+        const m = Q.buildLiquityRailModel(answer, CTX, { tx });
+        if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
+        const facts = {
+          gap: m.gap != null,
+          one: m.tx != null,
+          multiplyServed: !answer.notCounted.includes("via-multiply") && m.gap == null,
+        };
+        return { label, model: m, kinds, facts };
+      }),
+    ssr: ssrOf("scripts/test/liquity-v2-rail-map.render.mjs"),
+    ssrCases: () => [
+      ["sample", ALWAYS],
+      ["branchWeth", ALWAYS],
+      ["unserved", "every"],
+      ["gapBranchWeth", "every"],
+      ["txBorrow", ALWAYS],
+      ["txBranchWeth", ALWAYS],
+    ],
+    groupCase: "branchWeth",
+    groupView: "weth",
+    tableAria: /^(surplus claim|stake &amp; vote|liquidity pools|DEX swaps)/,
+    // On a branch's map, its Surplus claim (every route on a gap).
+    groupDrawnMin: 1,
+    cards: {
+      one: ["Borrow · 3 tx"],
+      every: ["Borrow · 12 tx · 3 via Multiply", "Earn · 12 tx", "Surplus claim · 12 tx"],
+      names: ["Borrow", "Earn", "Surplus claim"],
+    },
+  });
+}
+
 // ── One route-state rule for every view (ui-jobs 944) ────────────────────────
 
 /** The words that say a route was left unused: none of them may be said of a

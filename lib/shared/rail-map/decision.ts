@@ -45,6 +45,7 @@ export const RAIL_NOT_COUNTED_LINE =
 /** The line for an answer that is not served: the panel's, every route's
  *  and every flow's pop-up. */
 export function railGapLine(gap: RailGap): string {
+  if (gap === "unserved") return "Rails does not serve this map’s history yet, so the map counts none of its routes.";
   return gap === "too_heavy"
     ? "This address has too many transactions for one page, so the map counts none of its routes."
     : "The history of this address is still being read, so the map counts none of its routes yet.";

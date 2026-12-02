@@ -363,22 +363,25 @@ export function RailMap<F extends RailFamily<never>>({
           strokeLinecap="round"
           markerEnd={l.way === "one" ? marker : undefined}
         />
-        <g
-          {...trigger({ kind: "lane", id: l.id })}
-          aria-label={`open ${l.label}${said}`}
-          aria-haspopup="dialog"
-          data-rail-lane-label={l.id}
-        >
-          <text
-            x={l.labelAt[0]}
-            y={l.labelAt[1]}
-            textAnchor={l.anchor ?? "start"}
-            fontSize={12}
-            fill={on ? "var(--rail-lane-text)" : MUTED}
+        {/* A lane with no words (a stub of a flow whose words sit on its trunk) answers no control. */}
+        {l.label !== "" && (
+          <g
+            {...trigger({ kind: "lane", id: l.id })}
+            aria-label={`open ${l.label}${said}`}
+            aria-haspopup="dialog"
+            data-rail-lane-label={l.id}
           >
-            {l.label}
-          </text>
-        </g>
+            <text
+              x={l.labelAt[0]}
+              y={l.labelAt[1]}
+              textAnchor={l.anchor ?? "start"}
+              fontSize={12}
+              fill={on ? "var(--rail-lane-text)" : MUTED}
+            >
+              {l.label}
+            </text>
+          </g>
+        )}
       </g>
     );
   };
