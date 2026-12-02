@@ -54,3 +54,5 @@ public/workbox-*.js
 lib/shared/types/event-shape.ts
 # Verifier fixtures are written by scripts/verify/build-*-fixture.ts; a reformat is undone on the next build.
 scripts/verify/fixtures/*.json
+# Golden files of the rail map renders and models (scripts/test/*rail-map.golden.test.mjs): written byte for byte.
+scripts/fixtures/polaris-rail-map
