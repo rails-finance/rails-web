@@ -644,13 +644,13 @@ function stationModels(): Record<string, RailStationModel> {
     add(
       `stability-pool:${k}`,
       "stability-pool",
-      "Stability Pool",
+      `${b.symbol} Stability Pool`,
       `Takes ${cfg.stable} deposits. It earns ${cfg.interest.pool}% of the interest and the collateral of liquidated Troves.`,
     );
     add(
       `coll-surplus:${k}`,
       "coll-surplus",
-      "Collateral surplus",
+      `${b.symbol} Collateral surplus`,
       "Holds what a liquidation leaves over, for the Trove’s owner to claim.",
     );
   }

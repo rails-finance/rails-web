@@ -1,18 +1,20 @@
-// The Liquity V2 rail map's fixed layout (ui-jobs 875): the Polaris map's
-// grammar (lib/polaris/rail-map-layout.ts) on a Liquity deployment, as data.
-// Two views. The overview: the address as a loop, the stable's zone (its
-// Redeem route to Redemptions, which exchange the stable for collateral with
-// every branch, lowest rate first), one card per branch (its Borrow, Earn and
-// Surplus claim), Governance (Stake & vote to the staking station, the
-// interest share to the initiatives) and Outside (Trove NFT transfers, pools
-// and DEX swaps). The branch map: a template every branch fills with its
-// names, its Borrow, Earn and Surplus claim routes and the branch's flows
-// (gas deposit and compensation, redemptions, interest and its split,
-// liquidations, surplus). A branch is a row of the config, so a fork's map
-// is a config. Pure, and imports nothing through `@/`.
+// The Liquity V2 rail map's layout (ui-jobs 875, 948): the shared grammar
+// (lib/shared/rail-map/layout.ts) on a Liquity deployment, as data. Two
+// views. The overview: the address as a loop; Redemptions above, which
+// exchange the stable for collateral with every branch, lowest rate first,
+// down a trunk into each branch's Troves; one bundle per branch (Borrow,
+// Earn, Surplus claim to its Troves, Stability Pool and Collateral surplus),
+// the branches with no counted use gathered into one stub; each branch's
+// interest, 75% down into its Stability Pool and 25% out to a trunk down to
+// the initiatives; governance below (Stake & vote, the votes that direct
+// the initiatives' share); and the routes out of Liquity on the left. The
+// branch map: a template every branch fills with its names, its routes and
+// the branch's flows (gas deposit and compensation, redemptions, interest
+// and its split, liquidations, surplus). A branch is a row of the config, so
+// a fork's map is a config. Pure, and imports nothing through `@/`.
 
-import type { RailCard, RailInk, RailTrack, RailView, Pt } from "../shared/rail-map/types";
-import { railOnCircleX, railOnCircleY } from "../shared/rail-map/layout";
+import type { RailInk, RailLane, RailView, RailViewState, Pt } from "../shared/rail-map/types";
+import { RAIL_VIEW_STATE_NONE, railNameLeftOf, railOverview } from "../shared/rail-map/layout";
 
 /** One branch as the map names it: its key (`?branch=`, lower-cased), the
  *  collateral's symbol and its line colour. */
@@ -43,155 +45,220 @@ export interface LiquityRailConfig {
 /** The route kinds every branch has, in its card's order. */
 export const LIQUITY_BRANCH_ROUTES = ["borrow", "earn", "surplus"] as const;
 
-/** The view boxes. */
-export const LIQUITY_RAIL_SIZES = { overview: { w: 1000, h: 600 }, group: { w: 1000, h: 480 } } as const;
+/** The branch map's box (an overview's grows with its bundles). */
+export const LIQUITY_GROUP_SIZE = { w: 1000, h: 480 } as const;
+
+/** Each branch route's station on the overview and its branch map. */
+export const LIQUITY_STATION: Record<(typeof LIQUITY_BRANCH_ROUTES)[number], { id: string; name: string }> = {
+  borrow: { id: "troves", name: "Troves" },
+  earn: { id: "stability-pool", name: "Stability Pool" },
+  surplus: { id: "coll-surplus", name: "Collateral surplus" },
+};
 
 /** A branch's stretch on the overview is `branches:<key>`. */
 export const LIQUITY_BRANCH_TRACK = "branches:";
 
-const LOOP_C: Pt = [350, 320];
-const LOOP_R = 110;
-const CARD = { x: 566, y0: 170, w: 330, h: 86, step: 98 } as const;
-/** Redemptions' trunk down the right of the cards. */
-const TRUNK_X = 940;
+/** The Redemptions row, and the room between a column and its trunks. */
+const TOP_Y = 60;
 
-function overviewView(cfg: LiquityRailConfig): RailView {
-  const cards: RailCard[] = cfg.branches.map((b, i) => ({
-    market: b.key,
-    x: CARD.x,
-    y: CARD.y0 + i * CARD.step,
-    w: CARD.w,
-    h: CARD.h,
-  }));
-  const branchesBottom = CARD.y0 + cfg.branches.length * CARD.step;
-  const govY = branchesBottom + 74;
-  const onX = (x: number, side: -1 | 1) => railOnCircleX(LOOP_C, LOOP_R, x, side);
-  const onY = (y: number, side: -1 | 1) => railOnCircleY(LOOP_C, LOOP_R, y, side);
-  const branchTracks: RailTrack[] = cards.map((c) => {
-    const y = c.y + c.h / 2;
-    const j = onY(y, 1);
-    return { route: `${LIQUITY_BRANCH_TRACK}${c.market}`, points: [j, [c.x, y]], junction: j };
-  });
-  const top = onX(350, -1);
-  const bottom = onX(350, 1);
-  const lastMid = cards.length ? cards[cards.length - 1].y + CARD.h / 2 : 300;
-  return {
-    zones: [
-      { id: "stable", label: cfg.stable, box: { x: 400, y: 16, w: 562, h: 100 }, labelAt: [950, 36], anchor: "end" },
-      {
-        id: "branches",
-        label: "Branches",
-        box: { x: 556, y: 140, w: 406, h: branchesBottom - 140 },
-        labelAt: [950, 160],
-        anchor: "end",
-      },
-      {
-        id: "governance",
-        label: "Governance",
-        box: { x: 400, y: govY - 48, w: 562, h: 96 },
-        labelAt: [950, govY - 28],
-        anchor: "end",
-      },
-      { id: "outside", label: `Outside ${cfg.short}`, labelAt: [0, 236] },
+function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
+  const names = { borrow: "Borrow", earn: "Earn", surplus: "Surplus claim" } as const;
+  const sym = (k: string) => cfg.branches.find((b) => b.key === k)?.symbol ?? k;
+  const base = railOverview({
+    groups: cfg.branches.map((b) => ({ key: b.key, short: b.symbol })),
+    routes: LIQUITY_BRANCH_ROUTES.map((kind) => ({ kind, name: names[kind] })),
+    station: (g, kind) => {
+      const st = LIQUITY_STATION[kind as keyof typeof LIQUITY_STATION];
+      return { id: `${st.id}:${g}`, label: `${sym(g)} ${st.name}` };
+    },
+    noun: { one: "branch", many: "branches" },
+    state,
+    loopX: 330,
+    loopR: 110,
+    top: TOP_Y + 70,
+    minStationX: 640,
+    outside: [
+      { route: "other-addresses", name: "Other addresses" },
+      { route: "pools", name: "Liquidity pools" },
+      { route: "dex-swaps", name: "DEX swaps" },
     ],
-    loop: { c: LOOP_C, r: LOOP_R, dot: { at: [350, 308], r: 18 }, label: { text: ["This address"], at: [350, 346] } },
+  });
+  const { loop, stationX: S0, stationW: SW, stationEnd: E, rows, stub } = base;
+  const [cx, cy] = loop.c;
+  const txr = E + 40;
+  const tx25 = E + 180;
+  const govY = base.bottom + 70;
+  const pilW = 130;
+  const top: Pt = [cx, cy - loop.r];
+  const bottom: Pt = [cx, cy + loop.r];
+  const redeem = railNameLeftOf(S0, TOP_Y, "Redeem", state.pills.redeem ?? null);
+  const stake = railNameLeftOf(S0, govY, "Stake & vote", state.pills["stake-vote"] ?? null);
+  const troves = rows.map((r) => ({ key: r.group, t: r.ys[0], s: r.ys[1] }));
+  const shut = stub && !stub.open ? stub : null;
+  const lastEnd = Math.max(TOP_Y + 40, ...troves.map((r) => r.t), ...(shut ? [shut.at[1]] : []));
+  // The gathered branches' 25% leaves the stub's capsule from below.
+  const stubOut = shut ? { x: S0 + shut.w - 40, y: shut.at[1] + 30 } : null;
+  const ym0 = Math.min(
+    ...(troves.length ? [(troves[0].t + troves[0].s) / 2] : []),
+    ...(stubOut ? [stubOut.y] : []),
+    govY - 60,
+  );
+
+  const lanes: RailLane[] = [
+    // Redemptions take collateral from every branch, lowest rate first:
+    // the trunk, a stub into each branch's Troves and one to the stub.
+    {
+      id: "lowest-rate",
+      points: [
+        [E + 2, TOP_Y],
+        [txr, TOP_Y],
+        [txr, lastEnd],
+      ],
+      way: "two",
+      label: "lowest rate first",
+      labelAt: [txr + 10, TOP_Y + 28],
+    },
+    ...troves.map(
+      (r): RailLane => ({
+        id: `lowest-rate:${r.key}`,
+        points: [
+          [txr, r.t],
+          [E + 2, r.t],
+        ],
+        way: "two",
+        label: "",
+        labelAt: [txr, r.t],
+      }),
+    ),
+    ...(shut && S0 + shut.w + 2 < txr
+      ? [
+          {
+            id: "lowest-rate",
+            points: [
+              [txr, shut.at[1]],
+              [S0 + shut.w + 2, shut.at[1]],
+            ] as Pt[],
+            way: "two" as const,
+            label: "",
+            labelAt: [txr, shut.at[1]] as Pt,
+          },
+        ]
+      : []),
+    // Each branch's interest: 75% down into its Stability Pool, 25% out
+    // to the initiatives' trunk, under the Redemptions trunk. The stub
+    // into the trunk carries no head: the trunk's says where it goes.
+    ...troves.flatMap((r, i): RailLane[] => {
+      const xi = E - 30;
+      const ym = (r.t + r.s) / 2;
+      return [
+        {
+          id: `interest-pool:${r.key}`,
+          points: [
+            [xi, r.t + 13],
+            [xi, r.s - 14],
+          ],
+          way: "one",
+          label: i === 0 ? `${cfg.interest.pool}%` : "",
+          labelAt: [xi - 8, ym + 4],
+          anchor: "end",
+        },
+        {
+          id: `interest-gov:${r.key}`,
+          points: [
+            [xi, ym],
+            [tx25, ym],
+          ],
+          way: "two",
+          label: i === 0 ? `${cfg.interest.gov}%` : "",
+          labelAt: [tx25 - 8, ym - 6],
+          anchor: "end",
+          ...(ym < lastEnd ? { bridges: [[txr, ym] as Pt] } : {}),
+        },
+      ];
+    }),
+    ...(stubOut
+      ? [
+          {
+            id: "gov-interest",
+            points: [
+              [stubOut.x, stubOut.y - 15],
+              [stubOut.x, stubOut.y],
+              [tx25, stubOut.y],
+            ] as Pt[],
+            way: "two" as const,
+            label: "",
+            labelAt: [tx25, stubOut.y] as Pt,
+          },
+        ]
+      : []),
+    {
+      id: "gov-interest",
+      points: [
+        [tx25, ym0],
+        [tx25, govY - 15],
+      ],
+      way: "one",
+      label: `${cfg.interest.gov}% of interest`,
+      labelAt: [tx25 - 8, govY - 34],
+      anchor: "end",
+    },
+    {
+      id: "votes",
+      points: [
+        [E + 2, govY],
+        [tx25 - pilW / 2 - 4, govY],
+      ],
+      way: "one",
+      label: "votes direct it",
+      labelAt: [(E + tx25 - pilW / 2) / 2, govY - 8],
+      anchor: "middle",
+    },
+  ];
+
+  return {
+    size: { w: tx25 + pilW / 2 + 20, h: govY + 52 },
+    zones: [
+      { id: "stable", box: { x: S0 - 10, y: TOP_Y - 36, w: txr - S0 + 150, h: 88 } },
+      ...base.zones,
+      { id: "governance", box: { x: S0 - 10, y: govY - 40, w: tx25 + pilW / 2 + 14 - (S0 - 10), h: 80 } },
+    ],
+    loop: {
+      c: loop.c,
+      r: loop.r,
+      dot: { at: [cx, cy - 12], r: 18 },
+      label: { text: ["This address"], at: [cx, cy + 26] },
+    },
     stations: [
       {
         id: "redemptions",
-        at: [560, 60],
-        shape: "dot",
+        at: [S0 + SW / 2, TOP_Y],
+        shape: "pill",
+        w: SW,
         label: "Redemptions",
-        labelAt: [576, 56],
         note: [`${cfg.stable} for collateral at $1`],
-        noteAt: [576, 76],
-        noteAnchor: "start",
+        noteAt: [S0 + SW / 2, TOP_Y + 32],
+        noteAnchor: "middle",
       },
-      {
-        id: "staking",
-        at: [560, govY],
-        shape: "dot",
-        label: cfg.staking,
-        labelAt: [560, govY - 16],
-        anchor: "middle",
-      },
-      { id: "initiatives", at: [800, govY], shape: "pill", w: 130, label: cfg.initiatives, router: true },
-      {
-        id: "other-addresses",
-        at: [128, 270],
-        shape: "dot",
-        label: "Other addresses",
-        labelAt: [114, 274],
-        anchor: "end",
-      },
-      { id: "pools", at: [128, 320], shape: "dot", label: "Liquidity pools", labelAt: [114, 324], anchor: "end" },
-      { id: "dex-swaps", at: [128, 370], shape: "dot", label: "DEX swaps", labelAt: [114, 374], anchor: "end" },
+      ...base.stations,
+      { id: "staking", at: [S0 + SW / 2, govY], shape: "pill", w: SW, label: cfg.staking },
+      { id: "initiatives", at: [tx25, govY], shape: "pill", w: pilW, label: cfg.initiatives, router: true },
     ],
     tracks: [
-      { route: "redeem", points: [top, [350, 60], [551, 60]], junction: top, pill: [450, 60] },
-      ...branchTracks,
-      { route: "stake-vote", points: [bottom, [350, govY], [551, govY]], junction: bottom, pill: [450, govY] },
-      ...(["other-addresses", "pools", "dex-swaps"] as const).map((route, i): RailTrack => {
-        const y = 270 + i * 50;
-        const j = onY(y, -1);
-        return { route, points: [j, [137, y]], junction: j, pill: [188, y] };
-      }),
-    ],
-    lanes: [
-      // Redemptions take collateral from every branch, lowest rate first:
-      // the trunk, and a stub into each branch's card.
+      { route: "redeem", points: [top, [cx, TOP_Y], [S0, TOP_Y]], junction: top, pill: redeem.pill, name: redeem.name },
+      ...base.tracks,
       {
-        id: "lowest-rate",
-        points: [
-          [569, 60],
-          [TRUNK_X, 60],
-          [TRUNK_X, lastMid],
-        ],
-        way: "two",
-        label: "lowest rate first",
-        labelAt: [760, 54],
-        anchor: "middle",
-      },
-      ...cards.map((c) => ({
-        id: `lowest-rate:${c.market}`,
-        points: [
-          [TRUNK_X, c.y + c.h / 2],
-          [c.x + c.w + 2, c.y + c.h / 2],
-        ] as Pt[],
-        way: "two" as const,
-        label: "",
-        labelAt: [TRUNK_X, c.y + c.h / 2] as Pt,
-      })),
-      {
-        id: "gov-interest",
-        points: [
-          [800, branchesBottom],
-          [800, govY - 14],
-        ],
-        way: "one",
-        label: `${cfg.interest.gov}% of interest`,
-        labelAt: [808, govY - 36],
-      },
-      {
-        id: "votes",
-        points: [
-          [569, govY],
-          [735, govY],
-        ],
-        way: "one",
-        label: "votes direct it",
-        labelAt: [652, govY - 8],
-        anchor: "middle",
+        route: "stake-vote",
+        points: [bottom, [cx, govY], [S0, govY]],
+        junction: bottom,
+        pill: stake.pill,
+        name: stake.name,
       },
     ],
-    cards,
+    lanes,
+    bundles: base.bundles,
+    stub: base.stub,
     tags: [],
-    routeStations: {
-      redeem: ["redemptions"],
-      "stake-vote": ["staking"],
-      "other-addresses": ["other-addresses"],
-      pools: ["pools"],
-      "dex-swaps": ["dex-swaps"],
-    },
+    routeStations: { redeem: ["redemptions"], "stake-vote": ["staking"], ...base.routeStations },
   };
 }
 
@@ -206,31 +273,30 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
   const earn = onArc(290);
   const surplus = onArc(420);
   return {
-    zones: [
-      {
-        id: "branch",
-        label: `${b.symbol} branch`,
-        box: { x: 150, y: 52, w: 812, h: 412 },
-        labelAt: [950, 452],
-        anchor: "end",
-      },
-    ],
+    size: LIQUITY_GROUP_SIZE,
+    zones: [{ id: "branch", box: { x: 150, y: 52, w: 812, h: 412 } }],
     loop: { c: ARC_C, r: ARC_R, label: { text: ["This", "address"], at: [6, 256], anchor: "start" } },
     stations: [
       { id: "gas-pool", at: [470, 80], shape: "pill", w: 100, label: "Gas pool" },
-      { id: "troves", at: [520, 140], shape: "pill", w: 200, label: `${b.symbol} Troves` },
+      { id: "troves", at: [520, 140], shape: "pill", w: 200, label: `${b.symbol} ${LIQUITY_STATION.borrow.name}` },
       { id: "interest-router", at: [740, 140], shape: "pill", w: 120, label: "Interest router", router: true },
       {
         id: "stability-pool",
         at: [520, 290],
         shape: "pill",
-        w: 150,
-        label: "Stability Pool",
+        w: 190,
+        label: `${b.symbol} ${LIQUITY_STATION.earn.name}`,
         note: ["if the pool is empty,", "other Troves take the debt"],
         noteAt: [520, 322],
         noteAnchor: "middle",
       },
-      { id: "coll-surplus", at: [520, 420], shape: "pill", w: 200, label: "Collateral surplus" },
+      {
+        id: "coll-surplus",
+        at: [520, 420],
+        shape: "pill",
+        w: 210,
+        label: `${b.symbol} ${LIQUITY_STATION.surplus.name}`,
+      },
     ],
     tracks: [
       {
@@ -243,7 +309,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
       },
       {
         route: `earn:${b.key}`,
-        points: [earn, [445, 290]],
+        points: [earn, [425, 290]],
         junction: earn,
         pill: [205, 290],
         name: { text: "Earn", at: [160, 276] },
@@ -253,7 +319,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
       {
         route: `surplus:${b.key}`,
         points: [
-          [420, 420],
+          [415, 420],
           [surplus[0] + 16, 420],
         ],
         junction: surplus,
@@ -325,7 +391,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
         points: [
           [740, 154],
           [740, 290],
-          [595, 290],
+          [617, 290],
         ],
         way: "one",
         label: `${cfg.interest.pool}%`,
@@ -353,7 +419,8 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
         labelAt: [618, 372],
       },
     ],
-    cards: [],
+    bundles: [],
+    stub: null,
     tags: [
       { id: "liquidator", text: "liquidator ▸", at: [860, 69], w: 90, href: false, aria: ", outside this map" },
       { id: "from-redemptions", text: "◂ from Redemptions", at: [828, 99], w: 130 },
@@ -367,8 +434,12 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
   };
 }
 
-/** The view for a branch key, or the overview. */
-export function liquityRailView(cfg: LiquityRailConfig, branch: string | null): RailView {
+/** The view for a branch key, or the overview drawn for `state`. */
+export function liquityRailView(
+  cfg: LiquityRailConfig,
+  branch: string | null,
+  state: RailViewState = RAIL_VIEW_STATE_NONE,
+): RailView {
   const b = branch ? cfg.branches.find((x) => x.key === branch) : undefined;
-  return b ? branchView(cfg, b) : overviewView(cfg);
+  return b ? branchView(cfg, b) : overviewView(cfg, state);
 }
