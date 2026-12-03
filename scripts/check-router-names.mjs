@@ -1,18 +1,28 @@
 // The two Polaris routers are named "Fee router" and "Swap router" (ui-jobs 941;
 // the Swap router renamed from "Zap router" in ui-jobs 955). Fails on a
 // lowercase "fee router" or "swap router", and on the old name "Zap router" in
-// any case, in lib/polaris, components/protocol/polaris and the shared rail map
-// (lib/shared/rail-map, components/shared/rail-map). Identifiers (zap_router,
+// any case, in lib/polaris, components/protocol/polaris, the Polaris pages
+// (app/(app)/sepolia/polaris), its api reader (lib/sources/api/polaris-peth.ts)
+// and the shared rail map (lib/shared/rail-map, components/shared/rail-map).
+// Identifiers (zap_router,
 // POLARIS_SWAP_ROUTER) have no space and pass.
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOTS = ["lib/polaris", "components/protocol/polaris", "lib/shared/rail-map", "components/shared/rail-map"];
+const ROOTS = [
+  "lib/polaris",
+  "components/protocol/polaris",
+  "app/(app)/sepolia/polaris",
+  "lib/sources/api/polaris-peth.ts",
+  "lib/shared/rail-map",
+  "components/shared/rail-map",
+];
 const BAD = /\b(swap|fee) router/g;
 const OLD = /\bzap router/gi;
 
 const files = [];
 const walk = (dir) => {
+  if (statSync(dir).isFile()) return void files.push(dir);
   for (const e of readdirSync(dir, { withFileTypes: true })) {
     const p = join(dir, e.name);
     if (e.isDirectory()) walk(p);
