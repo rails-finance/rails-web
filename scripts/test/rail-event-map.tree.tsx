@@ -1,7 +1,7 @@
 // An event page's rail map (ui-jobs 947) from a saved answer, built as the
 // event pages build it: Liquity V2 from the rail answer through
 // `liquityRailContext`, Polaris from the account answer through
-// `pethEventMapState` (the page's own), each with `?tx=` the event's transaction. Rendered on
+// `pethEventMapState` (the page's), each with `?tx=` the event's transaction. Rendered on
 // the server by rail-event-map.render.mjs. A .tsx file, so the section reads
 // the module instances the pages do.
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";

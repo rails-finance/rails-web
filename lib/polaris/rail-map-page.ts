@@ -21,8 +21,8 @@ export function railMapState(
 }
 
 /** The pETH event page's map (ui-jobs 947): `tx` on the account's answer.
- *  No answer, or a model that throws, gives the map's "unread" line, never
- *  the page's error, as the Liquity V2 event map's loader does. */
+ *  No answer, or a model that throws, gives the map's "unread" line, as the
+ *  Liquity V2 event map's loader does. */
 export function pethEventMapState(address: string, answer: PolarisPethResponse | null, tx: string): RailEventMapState {
   if (answer == null) return { kind: "unread" };
   try {
