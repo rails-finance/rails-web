@@ -73,3 +73,27 @@ test("troveHolderAt: the receiver of the last mint or transfer at or before the 
   assert.equal(troveHolderAt([], { blockNumber: 15 }, "x"), "x", "no transfer read: the fallback");
   assert.equal(troveHolderAt(rows, { blockNumber: 5 }, "x"), "x", "before the mint: the fallback");
 });
+
+test("troveHolderAt: in the event's block, only a transfer at or before the event counts", async () => {
+  const { troveHolderAt } = await import("../../lib/liquity/trove-holder.ts");
+  const A = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const C = "0xcccccccccccccccccccccccccccccccccccccccc";
+  const Z = "0x0000000000000000000000000000000000000000";
+  const t = (blockNumber, sameBlockIndex, transferType, fromAddress, toAddress) => ({
+    blockNumber,
+    context: {
+      protocol: "liquity-v2-troves",
+      data: { transfer: { transferType, fromAddress, toAddress }, blockGrouping: { sameBlockIndex } },
+    },
+  });
+  const at = (blockNumber, sameBlockIndex) => ({
+    blockNumber,
+    context: { data: { blockGrouping: { sameBlockIndex } } },
+  });
+  const rows = [t(10, 1, "mint", Z, A), t(20, 3, "transfer", A, B), t(20, 1, "transfer", C, A)];
+  assert.equal(troveHolderAt(rows, at(20, 2), "x"), A, "a transfer later in the block does not count");
+  assert.equal(troveHolderAt(rows, at(20, 3), "x"), B, "the transfer itself counts");
+  assert.equal(troveHolderAt(rows, at(20, 4), "x"), B, "one earlier in the block counts");
+  assert.equal(troveHolderAt(rows, { blockNumber: 20 }, "x"), B, "no order on the event: the block's last");
+});

@@ -50,27 +50,38 @@ export function liquityForkHolder(
   return { address: trove?.lastOwner ?? null, last: trove?.changedHands === true };
 }
 
+/** An event's place in its block: the Trove's operations there in order
+ *  (`blockGrouping.sameBlockIndex`, 1-based), or null where the row has
+ *  none. */
+const inBlock = (e: { context?: { data?: unknown } }): number | null =>
+  (e.context?.data as { blockGrouping?: { sameBlockIndex?: number } } | undefined)?.blockGrouping?.sameBlockIndex ??
+  null;
+
 /** The Trove's holder at one of its events (ui-jobs 947): the receiver of
- *  the last TroveNFT mint or transfer at or before the event's block, from
- *  the rows read; the holder (`troveHolder`) where they hold none. A
- *  transfer in the event's block counts, as the rail answer gives an
- *  operation in the transaction that moves the NFT to both holders. */
+ *  the last TroveNFT mint or transfer at or before the event, from the rows
+ *  read; the holder (`troveHolder`) where they hold none. Within the
+ *  event's block, a transfer counts when it comes at or before the event in
+ *  the block's order, or when either row has no order. */
 export function troveHolderAt(
   events: readonly { blockNumber?: number; context?: { protocol?: string; data?: unknown } }[],
-  at: { blockNumber?: number },
+  at: { blockNumber?: number; context?: { data?: unknown } },
   fallback: string | null,
 ): string | null {
   let holder: string | null = null;
-  let block = -1;
+  let key: [number, number] = [-1, -1];
+  const atIdx = inBlock(at);
   for (const e of events) {
     if (e.context?.protocol !== "liquity-v2-troves") continue;
     const t = (e.context.data as { transfer?: TransferLike } | undefined)?.transfer;
     if (!t?.toAddress || (t.transferType !== "mint" && t.transferType !== "transfer")) continue;
     if (t.toAddress.toLowerCase() === BURN) continue;
     const b = e.blockNumber ?? -1;
+    const idx = inBlock(e);
     if (at.blockNumber != null && b > at.blockNumber) continue;
-    if (b >= block) {
-      block = b;
+    if (at.blockNumber != null && b === at.blockNumber && idx != null && atIdx != null && idx > atIdx) continue;
+    const k: [number, number] = [b, idx ?? 0];
+    if (k[0] > key[0] || (k[0] === key[0] && k[1] >= key[1])) {
+      key = k;
       holder = t.toAddress;
     }
   }
