@@ -1024,6 +1024,19 @@ for (const F of FAMILIES) {
         `${name}: no pill under the sheet`,
       );
       assert.deepEqual([...over.pill].sort(), [...over.route].sort(), `${name}: a pill on each route above the sheet`);
+      // Each raised pill keeps a press area under the sheet, where the
+      // pointer reaches: transparent, aria-hidden, no role, no hook.
+      const below = h.slice(0, h.indexOf("data-rail-sheet"));
+      for (const id of over.pill) {
+        const m = h.match(new RegExp(`data-rail-over-pill="${id}"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)"`));
+        assert.ok(m, `${name}: ${id}'s pill above`);
+        const hit = below.match(
+          new RegExp(`<rect x="${m[1]}" y="${m[2]}" width="${m[3]}" height="22" rx="11" fill="transparent"([^>]*)>`),
+        );
+        assert.ok(hit, `${name}: ${id}'s pill's press area under the sheet`);
+        assert.match(hit[1], /aria-hidden="true"/, `${name}: ${id}'s press area is aria-hidden`);
+        assert.doesNotMatch(hit[1], /role=|tabindex=|data-rail-/, `${name}: ${id}'s press area has no role or hook`);
+      }
       // A flow rises only where this transaction moved value along it, so
       // the flows above are some of those it touched.
       for (const id of over.lane) assert.ok(under.lane.has(id), `${name}: flow ${id} above is touched`);

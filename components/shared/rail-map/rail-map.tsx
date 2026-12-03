@@ -660,6 +660,31 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
+  /** Under the sheet, where the pointer reaches: a raised pill's press
+   *  area, transparent and out of the accessible tree (its route's stretch
+   *  takes the keyboard), so a press on the pill above opens its route. */
+  const pillHit = (t: RailTrack) => {
+    const r = pillRoute(t);
+    const text = r ? pillText(r) : null;
+    if (!r || !t.pill || !text) return null;
+    const w = railPillWidth(text);
+    const [x, y] = t.pill;
+    return (
+      <rect
+        key={`pill-hit-${t.route}`}
+        x={x - w / 2}
+        y={y - 11}
+        width={w}
+        height={22}
+        rx={11}
+        fill="transparent"
+        aria-hidden="true"
+        style={{ cursor: "pointer" }}
+        onClick={(e) => show({ kind: "route", id: r.id }, e.currentTarget)}
+      />
+    );
+  };
+
   const stationEl = (s: RailStation, over = false) => {
     // Under the sheet a station draws as the address's whole map draws it.
     const used = over
@@ -1295,7 +1320,9 @@ export function RailMap<F extends RailFamily<never>>({
             )}
             {view.stations.map((st) => stationEl(st))}
             {view.bundles.map((b) => mapButton(b.group, b.button))}
-            {whole == null && view.tracks.map((t) => pillEl(t))}
+            {whole == null
+              ? view.tracks.map((t) => pillEl(t))
+              : view.tracks.map((t) => (overTrack(t) ? pillHit(t) : null))}
             {routerEl()}
             {view.tags.map((t) => {
               const body = (
