@@ -13,6 +13,8 @@
 // shown with a "not read" mark, and every wallet, a sink included, is drawn
 // the same with one line naming its count.
 
+import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
+import { heldUnder, hiddenTestnetLine, testnetsStand } from "@/lib/wallet/wallet-testnets";
 import { IndexNotice } from "@/components/shared/index-notice";
 import Link from "next/link";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -487,14 +489,26 @@ export function WalletView({
   const byKind = kinds.length > 0;
   const focused = scoped.on && !scoped.peek;
   const filtered = focused || byKind || status != null;
-  const narrow = (k: WalletKind[], s: WalletStatus | undefined) =>
-    scoped.rows.filter(
-      (p) =>
-        (k.length === 0 || (p.kind != null && k.includes(p.kind))) &&
-        (s == null || (s === "open") === (p.status === "open")),
-    );
-  const all = narrow(kinds, status);
+  const testnets = useIncludeTestnets();
   const chosen = walletProtocol(read.protocol);
+  // With the switch off the testnet rows go, except under a protocol held on
+  // testnets alone, which was reached by its own link (ui-jobs 952).
+  const standing = testnetsStand(testnets, chosen?.slug, read.held);
+  const visibleRows = standing ? scoped.rows : scoped.rows.filter((p) => !onTestnet(p));
+  const kindStatus = (p: (typeof scoped.rows)[number], k: WalletKind[], s: WalletStatus | undefined) =>
+    (k.length === 0 || (p.kind != null && k.includes(p.kind))) &&
+    (s == null || (s === "open") === (p.status === "open"));
+  const narrow = (k: WalletKind[], s: WalletStatus | undefined) => visibleRows.filter((p) => kindStatus(p, k, s));
+  const all = narrow(kinds, status);
+  // The testnet rows the switch hid from this view, said once under the wallet.
+  const hiddenRows = standing ? [] : scoped.rows.filter((p) => onTestnet(p) && kindStatus(p, kinds, status));
+  const hiddenLine =
+    hiddenRows.length > 0
+      ? hiddenTestnetLine(
+          hiddenRows.map((p) => chainMeta(p.chain).name),
+          hiddenRows.length,
+        )
+      : null;
   // The positions the read counted and did not draw.
   // Under Focus, only those on a chain in focus, as the drawn rows.
   // The vault shares' undrawn counts are the family's, naming no vault
@@ -525,9 +539,11 @@ export function WalletView({
   ];
   const undrawnTotal = undrawn.reduce((n, u) => n + undrawnCount(u, status), 0);
   // On a `?vault=` view the Protocol pill counts that vault protocol's shares.
-  const held = vault
-    ? read.held.map((h) => (h.slug === "vaults" ? { ...h, positions: vaultShares.length } : h))
-    : read.held;
+  const held = heldUnder(
+    vault ? read.held.map((h) => (h.slug === "vaults" ? { ...h, positions: vaultShares.length } : h)) : read.held,
+    testnets,
+    chosen?.slug,
+  );
   // The lines a module states under its section, on a chain in focus.
   const notes = read.families.flatMap((r) => (r.note && (!focused || scope.chainOk(r.chain)) ? [r.note] : []));
   // The bands state a protocol's whole holding: drawn while no pill narrows it.
@@ -579,16 +595,18 @@ export function WalletView({
     </LiquidityBoundary>
   );
   // The empty wallet's sentence (W3) and, under it, the launched explorers the page does not
-  // read: drawn together, so the line never stands without the sentence.
+  // read: drawn together. Where the switch hid rows, the hidden line stands in the sentence's place.
   const noPositions = (
     <>
-      <p className="text-sm text-foreground/80" data-wallet-reads="">
-        Rails found no positions for this wallet on the{" "}
-        <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
-          protocols and chains it covers
-        </Link>
-        .
-      </p>
+      {!hiddenLine && (
+        <p className="text-sm text-foreground/80" data-wallet-reads="">
+          Rails found no positions for this wallet on the{" "}
+          <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
+            protocols and chains it covers
+          </Link>
+          .
+        </p>
+      )}
       {notRead.length > 0 && <NotReadLine explorers={notRead} />}
     </>
   );
@@ -599,9 +617,9 @@ export function WalletView({
       vault={vault}
       held={held}
       statuses={WALLET_STATUSES.map((s) => s.value).filter((s) =>
-        scoped.rows.some((p) => (s === "open") === (p.status === "open")),
+        visibleRows.some((p) => (s === "open") === (p.status === "open")),
       )}
-      offered={WALLET_KINDS.map((k) => k.value).filter((k) => scoped.rows.some((p) => p.kind === k))}
+      offered={WALLET_KINDS.map((k) => k.value).filter((k) => visibleRows.some((p) => p.kind === k))}
       kinds={kinds}
       setKinds={setKinds}
       status={status}
@@ -731,6 +749,11 @@ export function WalletView({
                         ? "No open position."
                         : "No closed position."}
                   </p>
+                  {hiddenLine && (
+                    <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
+                      {hiddenLine}
+                    </p>
+                  )}
                   {trades}
                 </>,
               )}
@@ -741,6 +764,11 @@ export function WalletView({
               {body(
                 <>
                   <section className="flex max-w-xl flex-col gap-3" data-wallet-empty="">
+                    {hiddenLine && !chosen && (
+                      <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
+                        {hiddenLine}
+                      </p>
+                    )}
                     {missing.length > 0 ? (
                       <p className="text-sm text-foreground/80" data-wallet-unanswered="">
                         {andList(missing)} could not be read.
@@ -788,6 +816,11 @@ export function WalletView({
                       </LiquidityBoundary>
                     ) : (
                       noPositions
+                    )}
+                    {hiddenLine && chosen && (
+                      <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
+                        {hiddenLine}
+                      </p>
                     )}{" "}
                     {back && (
                       <p className="text-sm">
@@ -839,6 +872,11 @@ export function WalletView({
                   <p className="text-sm text-rb-500" data-wallet-shown={all.length} data-prov-exempt="">
                     {plural(all.length, status ? `${status} position` : "position")}
                   </p>
+                  {hiddenLine && (
+                    <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
+                      {hiddenLine}
+                    </p>
+                  )}
                   {liquiditySection}
                   {trades}
                 </>,

@@ -156,6 +156,8 @@ const FAMILIES = [];
         ["?tx, a Borrow transaction", json, borrowTx, ALWAYS],
         ["?tx, an Earn transaction", json, earnTx, ALWAYS],
         ["?tx on a partial read", { ...json, total_rows: json.rows.length + 40 }, borrowTx, ALWAYS],
+        ["?tx, the route's answer with the summary", Q.liquityRailTxJson(json, earnTx), earnTx, ALWAYS],
+        ["?tx, the route's answer without it", Q.liquityRailTxJson(json, earnTx, "none"), earnTx, ALWAYS],
       ].map(([label, raw, tx, kinds]) => {
         const answer = raw ? Q.liquityRailAnswer(raw) : Q.LIQUITY_RAIL_UNSERVED;
         const m = Q.buildLiquityRailModel(answer, CTX, { tx });
@@ -171,6 +173,7 @@ const FAMILIES = [];
     ssrCases: () => [
       ["embedBorrowBranchWeth", ALWAYS],
       ["embedEarnBranchWsteth", ALWAYS],
+      ["embedEarnBranchWstethNoSummary", ALWAYS],
       ["sample", ALWAYS],
       ["branchWeth", ALWAYS],
       ["unserved", "every"],
@@ -990,6 +993,15 @@ for (const F of FAMILIES) {
       const h = html[name];
       const tx = /^(tx|embed)/.test(name);
       const sheets = h.split('data-rail-sheet=""').length - 1;
+      // Without the address's summary, one transaction's map draws as it
+      // did before the sheet.
+      if (/NoSummary$/.test(name)) {
+        assert.equal(sheets, 0, `${name}: no sheet without the summary`);
+        assert.equal(overOf(h), null, name);
+        assert.match(h, /data-rail-key-faded=""/, name);
+        assert.doesNotMatch(h, /data-rail-key-dimmed=""/, name);
+        continue;
+      }
       if (!tx) {
         assert.equal(sheets, 0, `${name}: no sheet on the whole map`);
         assert.equal(overOf(h), null, `${name}: nothing above a sheet`);

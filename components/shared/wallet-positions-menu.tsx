@@ -9,8 +9,7 @@
 // The first crumb (H13.2) opens the wallet's protocols: one row per protocol
 // across its chains, each linking to the wallet view narrowed to that
 // protocol, with a dot for each status among its positions; the page's
-// protocol row is ticked; "Testnets not included" at the foot. The wallet
-// view hands it its own read's positions (`positions`); a position
+// protocol row is ticked. The wallet view hands it its own read's positions (`positions`); a position
 // page reads /api/chain/wallet/<address>/summary after mount, so its render
 // does not wait on it, and its line is held from first paint (a placeholder
 // bar while the read is out). Where the page's position is the wallet's only
@@ -48,13 +47,12 @@ import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ToolsMenu } from "@/components/shared/tools-menu";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { CHAINS, chainMeta, type ChainId } from "@/lib/shared/chains";
+import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { ChainProvider } from "@/lib/shared/chain-context";
 import { menuProtocolOf, protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
 import { walletProtocol, walletProtocolHref } from "@/lib/wallet/wallet-filters";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import {
-  MENU_TESTNETS,
-  MENU_TESTNETS_LISTED,
   rowIsPage,
   walletProtocolMenu,
   walletProtocolRows,
@@ -128,8 +126,6 @@ export interface TrailInput {
    *  lists, from the summary answer, in the family's order; null where the
    *  read failed. */
   positions?: (counts: WalletCounts | null) => WalletCountsPosition[] | null;
-  /** The protocol menu's foot under those positions. */
-  footnote?: string;
   map?: TrailMap;
 }
 
@@ -293,7 +289,12 @@ export function WalletPositionsMenu({
   const pick = trail?.positions;
   // The counted positions, and the family's listed beside them uncounted.
   const counted = given ?? read?.counts?.positions ?? null;
-  const listed = useMemo(() => (read?.counts && pick ? (pick(read.counts) ?? []) : []), [read, pick]);
+  const testnets = useIncludeTestnets();
+  // Testnet rows (Polaris's, listed beside the count) go while "Include testnets" is off.
+  const listed = useMemo(
+    () => (testnets && read?.counts && pick ? (pick(read.counts) ?? []) : []),
+    [read, pick, testnets],
+  );
   const source = useMemo(
     () => (counted ? (listed.length ? [...counted, ...listed] : counted) : null),
     [counted, listed],
@@ -411,9 +412,6 @@ export function WalletPositionsMenu({
             </Link>
           );
         })}
-        <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-positions-testnets="">
-          {listed.length ? MENU_TESTNETS_LISTED : MENU_TESTNETS}
-        </div>
       </>
     );
 
@@ -626,11 +624,6 @@ export function WalletPositionsMenu({
                   >
                     {more.toLocaleString("en-US")} more
                   </Link>
-                )}
-                {protocolMap && trail?.footnote && (
-                  <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-protocol-foot="">
-                    {trail.footnote}
-                  </div>
                 )}
               </>
             );

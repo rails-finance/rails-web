@@ -50,7 +50,8 @@ export const loadLiquityRail = cache(
   async (address: string): Promise<LiquityRailAnswer | null> => readRail(address, `limit=${RAIL_LIMIT}`),
 );
 
-/** One transaction's row of the rail answer (`?tx=<hash>`, ui-jobs 947):
+/** One transaction's row of the rail answer (`?tx=<hash>`, ui-jobs 947),
+ *  with the address's summary where the route carries it (ui-jobs 954):
  *  the event page's map. With the fixture, the fixture answered as the
  *  route answers `?tx=`. */
 export const loadLiquityRailTx = cache(

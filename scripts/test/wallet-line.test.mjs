@@ -6,7 +6,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ARC_CHAIN_ID, CHAINS, SEPOLIA_CHAIN_ID } from "../../lib/shared/chains.ts";
 import {
-  MENU_TESTNETS,
   WALLET_COUNTS_SCOPE,
   menuKey,
   rowIsPage,
@@ -150,8 +149,7 @@ test("an Arc or Sepolia position keeps its chain and its menu row", () => {
   assert.deepEqual(m.rows.map((r) => r.key).sort(), ["arc:aave-v3", "ethereum:aave-v3"]);
 });
 
-test("the footer and the wallet view's tip", () => {
-  assert.equal(MENU_TESTNETS, "Testnets not included");
+test("the wallet view's tip", () => {
   assert.equal(WALLET_COUNTS_SCOPE, "Counts mainnet positions; the Sepolia testnet is not counted.");
 });
 

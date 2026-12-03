@@ -17,9 +17,6 @@ import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { POLARIS_MAP_MENU } from "@/components/protocol/polaris/polaris-map-menu-item";
 
-/** The positions menu's foot on a Polaris page. */
-export const POLARIS_TRAIL_FOOT = "Sepolia testnet positions only";
-
 const stable = (m: string): string | undefined =>
   Object.hasOwn(POLARIS_MARKET_CONFIG, m) ? POLARIS_MARKET_CONFIG[m as PolarisMarket].stable.symbol : undefined;
 
@@ -86,7 +83,6 @@ export function polarisTrail(wallet: string | null | undefined): TrailInput | un
   if (!input) {
     input = {
       positions: (counts) => polarisTrailPositions(w, counts),
-      footnote: POLARIS_TRAIL_FOOT,
       map: {
         family: "polaris",
         title: POLARIS_MAP_MENU.title,

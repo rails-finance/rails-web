@@ -343,8 +343,9 @@ export interface WalletRead {
    *  protocol. */
   protocol?: string;
   /** Every protocol the summary rows and the positions read at visit name, with its count, for the
-   *  Protocol pill: a narrowed read still offers the others. */
-  held: { slug: string; name: string; positions: number }[];
+   *  Protocol pill: a narrowed read still offers the others. `testnet`: every
+   *  one of its rows and positions is on a testnet ("Include testnets", ui-jobs 952). */
+  held: { slug: string; name: string; positions: number; testnet: boolean }[];
   /** Every counted position of the wallet as the heading's trail reads it
    *  (H13.4; ui-jobs 856), whatever protocol the read is narrowed to: the
    *  /summary route's positions, by the same rule (`countsFromSummary`),

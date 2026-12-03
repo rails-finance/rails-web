@@ -55,7 +55,7 @@ export async function launch() {
  *  `stored` is the flows collapse store's value before anything runs.
  *  `json` answers other paths on the page's origin: its value for a path,
  *  served as JSON; any path it does not name is refused. */
-export async function openPage(browser, { html, js = "", stored, json = {} }) {
+export async function openPage(browser, { html, js = "", stored, local = {}, json = {} }) {
   const ctx = await browser.newContext();
   await ctx.route("**/*", (r) => {
     const url = r.request().url();
@@ -67,6 +67,8 @@ export async function openPage(browser, { html, js = "", stored, json = {} }) {
     return r.abort();
   });
   if (stored) await ctx.addInitScript((v) => localStorage.setItem("rails-flows-collapsed-v1", v), stored);
+  // `local`: other localStorage entries, set before anything runs.
+  for (const [k, v] of Object.entries(local)) await ctx.addInitScript(([k, v]) => localStorage.setItem(k, v), [k, v]);
   const page = await ctx.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

@@ -13,6 +13,7 @@ import { MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { COMPOUND_DEPLOYMENT } from "@/lib/compound/asset-catalog";
 import { COMPOUND_BASE_DEPLOYMENT } from "@/lib/compound-base/asset-catalog";
 import { marketPair } from "@/lib/shared/position-name";
+import { holdsTestnetsAlone } from "@/lib/wallet/wallet-testnets";
 import { WALLET_FORMER_FAMILIES } from "@/lib/wallet/moved-row";
 import { walletRowStatus } from "@/lib/wallet/moved-row";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
@@ -638,11 +639,19 @@ async function readFamily(
 /** The protocols the rows and the positions read at visit name, in the
  *  read's order, with their counts. */
 function heldOf(rows: WalletSummaryRow[], visited: WalletPosition[] = []): WalletRead["held"] {
-  return WALLET_PROTOCOLS.map((p) => ({
-    slug: p.slug,
-    name: p.name,
-    positions: rows.filter((r) => r.family === p.slug).length + visited.filter((v) => v.family === p.slug).length,
-  })).filter((p) => p.positions > 0);
+  return WALLET_PROTOCOLS.map((p) => {
+    const mine = rows.filter((r) => r.family === p.slug);
+    const seen = visited.filter((v) => v.family === p.slug);
+    return {
+      slug: p.slug,
+      name: p.name,
+      positions: mine.length + seen.length,
+      testnet: holdsTestnetsAlone(
+        mine.map((r) => r.chain === "sepolia"),
+        seen.map((v) => CHAINS[v.chain]?.testnet === true),
+      ),
+    };
+  }).filter((p) => p.positions > 0);
 }
 
 /** The chosen protocol's part of the reads at visit: its positions, its
