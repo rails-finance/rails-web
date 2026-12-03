@@ -453,6 +453,23 @@ test("contrast: the parked Swap router's words in the panel's colour on its idle
   }
 });
 
+test("contrast: the parked Swap router's hover fill, a shade lighter, keeps its words at 4.5:1 (ui-jobs 958)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(
+    src.includes(
+      `[--rail-router-hover:${S.RAIL_ROUTER_HOVER.light}] dark:[--rail-router-hover:${S.RAIL_ROUTER_HOVER.dark}]`,
+    ),
+    "rail-map.tsx sets --rail-router-hover to RAIL_ROUTER_HOVER",
+  );
+  const ratios = { light: 4.53, dark: 6.27 };
+  for (const t of ["light", "dark"]) {
+    const r = contrast(S.RAIL_CANVAS[t][0], S.RAIL_ROUTER_HOVER[t]);
+    assert.equal(Number(r.toFixed(2)), ratios[t], t);
+    // Lighter than the resting fill.
+    assert.ok(luminance(S.RAIL_ROUTER_HOVER[t]) > luminance(S.RAIL_IDLE_TEXT[t]), `${t}: lighter`);
+  }
+});
+
 test("railStationLook: used if any route it serves was used, idle only where every route is untouched (ui-jobs 957)", () => {
   const rs = { a: ["x"], b: ["x", "y"], c: ["z"], d: ["w"] };
   const look = (states) => (id) => B.railStationLook(id, rs, (r) => states[r]);

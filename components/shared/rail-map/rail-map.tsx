@@ -56,6 +56,7 @@ import {
   railViewStateOf,
 } from "@/lib/shared/rail-map/build";
 import { railMapQueryHref } from "@/lib/shared/rail-map/tx";
+import { RAIL_TRACE_DELAY, railTraceOf } from "@/lib/shared/rail-map/trace";
 import {
   RAIL_ROUTER_H,
   RAIL_ROUTER_ICON,
@@ -80,7 +81,7 @@ import type {
 } from "@/lib/shared/rail-map/types";
 
 /** The flows', loop's and idle colours, light then dark (the values
- *  RAIL_LANE, RAIL_LOOP, RAIL_IDLE and RAIL_IDLE_TEXT in
+ *  RAIL_LANE, RAIL_LOOP, RAIL_IDLE, RAIL_IDLE_TEXT and RAIL_ROUTER_HOVER in
  *  lib/shared/rail-map/layout.ts, which the contrast tests read). The idle
  *  neutral is the house rb step: rb-400 light, rb-500 dark. */
 const VARS = [
@@ -91,6 +92,7 @@ const VARS = [
   "[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]",
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
   "[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:#7A89A3]",
+  "[--rail-router-hover:#807377] dark:[--rail-router-hover:#8E9BB1]",
 ].join(" ");
 
 /** Each family's colour properties, built once. */
@@ -372,6 +374,57 @@ export function RailMap<F extends RailFamily<never>>({
     };
   }, [open, close]);
 
+  // The trace (ui-jobs 958, lib/shared/rail-map/trace.ts): a pause on a
+  // control under the pointer, or with keyboard focus, lifts what it
+  // belongs to and dims the rest; leaving it ends the trace at once. A
+  // control names its trace in `data-rail-trace-key`. On one transaction's
+  // map nothing traces, and the raised copy of the control under the
+  // pointer answers as the control does (`hot`). An open pop-up holds the
+  // map as it is.
+  const [trace, setTrace] = useState<string | null>(null);
+  const [hot, setHot] = useState<string | null>(null);
+  const traceAt = useRef<string | null>(null);
+  const traceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const endTrace = useCallback(() => {
+    if (traceTimer.current) clearTimeout(traceTimer.current);
+    traceTimer.current = null;
+    traceAt.current = null;
+    setTrace(null);
+    setHot(null);
+  }, []);
+  const startTrace = (key: string) => {
+    if (traceAt.current === key) return;
+    endTrace();
+    if (open) return;
+    traceAt.current = key;
+    if (whole) {
+      setHot(key);
+      return;
+    }
+    traceTimer.current = setTimeout(() => setTrace(key), RAIL_TRACE_DELAY);
+  };
+  const traceKeyOf = (t: EventTarget | null) =>
+    t instanceof Element ? (t.closest("[data-rail-trace-key]")?.getAttribute("data-rail-trace-key") ?? null) : null;
+  const traceHandlers = {
+    onPointerOver: (e: React.PointerEvent<SVGSVGElement>) => {
+      if (e.pointerType === "touch" || !window.matchMedia("(hover: hover)").matches) return;
+      const key = traceKeyOf(e.target);
+      if (key) startTrace(key);
+    },
+    onPointerOut: (e: React.PointerEvent<SVGSVGElement>) => {
+      if (traceKeyOf(e.relatedTarget) == null) endTrace();
+    },
+    onFocus: (e: React.FocusEvent<SVGSVGElement>) => {
+      const key = traceKeyOf(e.target);
+      if (key && e.target.matches(":focus-visible")) startTrace(key);
+    },
+    onBlur: endTrace,
+  };
+  useEffect(() => {
+    if (open) endTrace();
+  }, [open, endTrace]);
+  useEffect(() => endTrace, [endTrace]);
+
   const routeOf = (id: string): RailRoute | undefined => model.routes[id];
   // Each stretch's state reads its route's decision (railRouteDecision).
   const prefix = family.groupTrackPrefix;
@@ -481,10 +534,27 @@ export function RailMap<F extends RailFamily<never>>({
     : null;
   const overTrack = (t: RailTrack) => above?.tracks.has(t.route) === true;
   /** A stretch's group: a bundle stretch's own, else its route's. */
-  const groupOfTrack = (t: RailTrack): string | null =>
+  const groupOfTrack = (t: Pick<RailTrack, "route">): string | null =>
     t.route.startsWith(prefix) ? t.route.slice(prefix.length) : (routeOf(routeIdOf(t.route))?.market ?? null);
   /** A bundle's interchange rises with a raised stretch of its group. */
   const overInterchange = (group: string) => view.tracks.some((t) => overTrack(t) && groupOfTrack(t) === group);
+
+  const traced = railTraceOf(trace, {
+    sheet: whole != null,
+    tracks: view.tracks,
+    lanes: view.lanes,
+    stations: view.stations,
+    tags: view.tags,
+    routeStations: view.routeStations,
+    routeOf: (t) => (t.startsWith(prefix) ? null : routeIdOf(t)),
+    groupOf: (t) => groupOfTrack({ route: t }),
+    routerRoutes: routerModel?.routes.map((r) => r.id) ?? [],
+  });
+  /** A piece the trace lights carries `data-rail-lit`; the rest dims. */
+  const lit = (on: boolean | undefined) => (traced && on ? { "data-rail-lit": "" } : {});
+  const trackLit = (t: RailTrack) => lit(traced?.tracks.has(t.route));
+  /** A raised copy of the control under the pointer, on one transaction's map. */
+  const hotOf = (key: string) => (hot === key ? { "data-rail-hot": "" } : {});
 
   // The key under the map says what each line means; the subtitle gives
   // the count, and gives way to the transaction's strip.
@@ -532,6 +602,7 @@ export function RailMap<F extends RailFamily<never>>({
         {...(over
           ? { "data-rail-over-lane": l.id, "data-rail-over-lane-ends": railLaneEnds(l, view.stations).join(" ") }
           : {
+              ...lit(traced?.lanes.has(l.id)),
               "data-rail-lane": l.id,
               "data-rail-touched": lm?.touched === true ? "" : undefined,
               "data-rail-faded": (lm ? lm.faded : model.tx != null) ? "" : undefined,
@@ -575,12 +646,13 @@ export function RailMap<F extends RailFamily<never>>({
         {l.label !== "" && (
           <g
             {...(over
-              ? {}
+              ? { "data-rail-over-lane-label": l.id, ...hotOf(`lane:${l.id}`) }
               : {
                   ...trigger({ kind: "lane", id: l.id }),
                   "aria-label": `open ${l.label}${said}`,
                   "aria-haspopup": "dialog" as const,
                   "data-rail-lane-label": l.id,
+                  "data-rail-trace-key": `lane:${l.id}`,
                 })}
           >
             <text
@@ -631,6 +703,7 @@ export function RailMap<F extends RailFamily<never>>({
     return (
       <g
         key={`track-${t.route}-${i}`}
+        {...trackLit(t)}
         data-rail-route={t.route}
         data-rail-state={stateOf(t.route)}
         data-rail-drawn={whole ? state : undefined}
@@ -652,8 +725,10 @@ export function RailMap<F extends RailFamily<never>>({
       <g
         key={`${over ? "over-" : ""}pill-${t.route}`}
         {...(over
-          ? { "data-rail-over-pill": r.id }
+          ? { "data-rail-over-pill": r.id, ...hotOf(`route:${r.id}`) }
           : {
+              ...lit(traced?.routes.has(r.id)),
+              "data-rail-trace-key": `route:${r.id}`,
               "data-rail-pill-on": t.route,
               ...trigger({ kind: "route", id: r.id }),
               "aria-label": `open ${routeWords(r)}: ${model.tx ? r.status : text}`,
@@ -685,6 +760,8 @@ export function RailMap<F extends RailFamily<never>>({
           stroke={inkVar(r.colour)}
           strokeWidth={2}
           strokeOpacity={1}
+          style={{ "--rail-tint": colourVar(r.colour) } as React.CSSProperties}
+          data-rail-pill-face=""
         />
         <text x={x} y={y + 4} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={inkVar(r.colour)}>
           {text}
@@ -714,6 +791,8 @@ export function RailMap<F extends RailFamily<never>>({
         fill="transparent"
         aria-hidden="true"
         style={{ cursor: "pointer" }}
+        // The pill above answers the pointer (`hot`); the area carries no hook.
+        onPointerEnter={(e) => e.pointerType !== "touch" && startTrace(`route:${r.id}`)}
         onClick={(e) => {
           e.stopPropagation();
           // Focus returns to the route's opener, which takes the keyboard.
@@ -737,9 +816,11 @@ export function RailMap<F extends RailFamily<never>>({
         "aria-label": `open ${routeWords(r)}: ${r.status}`,
         "data-rail-route-name": r.id,
         "data-rail-opener": r.id,
+        "data-rail-trace-key": `route:${r.id}`,
       };
     return {
       "data-rail-route-name": r.id,
+      "data-rail-trace-key": `route:${r.id}`,
       style: { cursor: "pointer" },
       onClick: (e: React.MouseEvent<SVGTextElement>) => {
         e.stopPropagation();
@@ -795,11 +876,12 @@ export function RailMap<F extends RailFamily<never>>({
     );
     const w = s.w ?? 100;
     return (
-      <g key={`${over ? "over-" : ""}station-${s.id}`}>
+      <g key={`${over ? "over-" : ""}station-${s.id}`} {...(over ? {} : lit(traced?.stations.has(s.id)))}>
         <g
           {...(over
-            ? { "data-rail-over-station": s.id }
+            ? { "data-rail-over-station": s.id, ...hotOf(`station:${s.id}`) }
             : {
+                "data-rail-trace-key": `station:${s.id}`,
                 ...trigger({ kind: "station", id: s.id }),
                 "aria-label": stationAria(s),
                 "aria-haspopup": "dialog" as const,
@@ -825,7 +907,7 @@ export function RailMap<F extends RailFamily<never>>({
               />
             ))}
           {s.shape === "dot" ? (
-            <circle cx={x} cy={y} r={9} fill={SURFACE} stroke={ring} strokeWidth={3} />
+            <circle cx={x} cy={y} r={9} fill={SURFACE} stroke={ring} strokeWidth={3} data-rail-ring="" />
           ) : (
             <>
               <rect
@@ -837,6 +919,7 @@ export function RailMap<F extends RailFamily<never>>({
                 fill={s.router ? "var(--rail-lane-bg)" : SURFACE}
                 stroke={s.router ? "var(--rail-lane)" : ring}
                 strokeWidth={s.router ? 2 : 3}
+                data-rail-ring={s.router ? "router" : ""}
               />
               <text
                 x={x}
@@ -1086,6 +1169,8 @@ export function RailMap<F extends RailFamily<never>>({
         data-rail-router={diverted ? "diverted" : "parked"}
         data-rail-router-count={count}
         data-anatomy="O13.10"
+        data-rail-trace-key="router"
+        {...lit(traced?.router)}
       >
         {routerCapsule(left, y, w, text, diverted ? "on-path" : count > 0 ? "used" : "idle", false)}
       </g>
@@ -1251,6 +1336,8 @@ export function RailMap<F extends RailFamily<never>>({
             aria-label={market ? `${group?.name} map` : family.words.mapLabel}
             onClick={() => open && close(false)}
             data-rail-svg=""
+            data-rail-trace={traced ? trace! : undefined}
+            {...traceHandlers}
           >
             <defs>
               {(["lane", "idle", "faded"] as const).map((k) => (
@@ -1327,6 +1414,7 @@ export function RailMap<F extends RailFamily<never>>({
                   stroke={state === "used" ? "var(--rail-loop)" : "var(--rail-idle)"}
                   strokeWidth={3}
                   data-rail-junction={t.route}
+                  {...trackLit(t)}
                 />
               );
             })}
@@ -1355,6 +1443,7 @@ export function RailMap<F extends RailFamily<never>>({
                 strokeWidth={3}
                 data-rail-interchange={b.group}
                 data-anatomy="O13.8"
+                {...lit(view.tracks.some((t) => traced?.tracks.has(t.route) && groupOfTrack(t) === b.group))}
               />
             ))}
             <g
@@ -1378,6 +1467,7 @@ export function RailMap<F extends RailFamily<never>>({
                   fontWeight={600}
                   fill={nameInk(t.route)}
                   {...nameControl(t)}
+                  {...trackLit(t)}
                 >
                   {t.name.text}
                 </text>
@@ -1385,7 +1475,14 @@ export function RailMap<F extends RailFamily<never>>({
             )}
             {view.tracks.map((t, i) =>
               t.caption ? (
-                <text key={`caption-${i}`} x={t.caption.at[0]} y={t.caption.at[1]} fontSize={12} fill={MUTED}>
+                <text
+                  key={`caption-${i}`}
+                  x={t.caption.at[0]}
+                  y={t.caption.at[1]}
+                  fontSize={12}
+                  fill={MUTED}
+                  {...trackLit(t)}
+                >
                   {t.caption.text}
                 </text>
               ) : null,
@@ -1421,7 +1518,7 @@ export function RailMap<F extends RailFamily<never>>({
               );
               const label = `${t.text.replace(/[◂▸]/g, "").trim()}${t.aria ?? ", on the overview"}`;
               return t.href === false ? (
-                <g key={t.id} role="note" aria-label={label} data-rail-tag={t.id}>
+                <g key={t.id} role="note" aria-label={label} data-rail-tag={t.id} {...lit(traced?.tags.has(t.id))}>
                   {body}
                 </g>
               ) : (
@@ -1435,6 +1532,7 @@ export function RailMap<F extends RailFamily<never>>({
                   }}
                   aria-label={label}
                   data-rail-tag={t.id}
+                  {...lit(traced?.tags.has(t.id))}
                 >
                   {body}
                 </a>
@@ -1518,6 +1616,7 @@ export function RailMap<F extends RailFamily<never>>({
                         fontWeight={600}
                         fill={nameInk(t.route)}
                         {...TEXT_HALO}
+                        {...hotOf(`route:${routeIdOf(t.route)}`)}
                       >
                         {t.name.text}
                       </text>

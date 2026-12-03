@@ -46,6 +46,12 @@ export const RAIL_IDLE = { light: "#CDC1C4", dark: "#687790" } as const;
  *  to 4.5:1 on the dark canvas and band. */
 export const RAIL_IDLE_TEXT = { light: "#7B6D71", dark: "#7A89A3" } as const;
 
+/** The parked router's fill under the pointer or keyboard focus, light then
+ *  dark (`--rail-router-hover`, ui-jobs 958): RAIL_IDLE_TEXT a shade
+ *  lighter, its words in the panel's colour still at 4.5:1 (4.53 light,
+ *  6.27 dark). */
+export const RAIL_ROUTER_HOVER = { light: "#807377", dark: "#8E9BB1" } as const;
+
 /** The address's loop, light then dark (`--rail-loop`, set in
  *  components/shared/rail-map/rail-map.tsx): a neutral ink, white on the dark
  *  canvas, so no line's colour is the loop's (ui-jobs 948). */
