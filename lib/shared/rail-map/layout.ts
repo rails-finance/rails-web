@@ -4,7 +4,7 @@
 // contrast tests read. Coordinates are SVG user units in a view's box. Pure,
 // and imports nothing.
 
-import type { Pt, RailStation, RailTrack } from "./types";
+import type { Pt } from "./types";
 
 /** The surfaces the map draws on, light then dark: the panel (raised) and
  *  a zone's band (globals.css --surface-raised, --surface-band). */
@@ -99,34 +99,3 @@ export function railBorderPlaces(texts: string[], cardW: number): (number | null
 
 /** About how wide a pill's words run at 11.5px, semibold, with its padding. */
 export const railPillWidth = (text: string): number => Math.round(text.length * 6.5 + 18);
-
-/** The far-left terminal of an outside route, and where its words and pill
- *  sit along its line (ui-jobs 947). */
-export const RAIL_OUTSIDE = { terminalX: 36, bendX: 200, pillX: 160, nameRise: 14 } as const;
-
-/** The routes leaving the loop on its left (Other addresses, pools, DEX
- *  swaps; ui-jobs 947): each from a junction on the loop's left at `jy`,
- *  out to a bend, along the column to its row `y`, and on to a terminal
- *  station at the far left, its name above its line as a branch map names
- *  Borrow, its pill on the same stretch. The rows spread over the column's
- *  height; the station draws no label of its own. */
-export function railOutsideColumn(
-  loop: { c: Pt; r: number },
-  routes: readonly { id: string; label: string; y: number; jy: number }[],
-): { stations: RailStation[]; tracks: RailTrack[] } {
-  const { terminalX, bendX, pillX, nameRise } = RAIL_OUTSIDE;
-  return {
-    stations: routes.map((r) => ({ id: r.id, at: [terminalX, r.y] as Pt, shape: "dot" as const, label: r.label })),
-    tracks: routes.map((r) => {
-      const j = railOnCircleY(loop.c, loop.r, r.jy, -1);
-      const end: Pt = [terminalX + 9, r.y];
-      return {
-        route: r.id,
-        points: r.y === r.jy ? [j, end] : [j, [bendX, r.jy], [bendX, r.y], end],
-        junction: j,
-        pill: [pillX, r.y] as Pt,
-        name: { text: r.label, at: [terminalX - 8, r.y - nameRise] as Pt },
-      };
-    }),
-  };
-}

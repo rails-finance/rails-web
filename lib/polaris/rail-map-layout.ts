@@ -17,7 +17,7 @@
 // Pure, and imports nothing through `@/`: scripts/test loads it directly.
 
 import type { Pt, RailCard, RailInk, RailTrack, RailView } from "../shared/rail-map/types";
-import { railOnCircleX, railOnCircleY, railOutsideColumn } from "../shared/rail-map/layout";
+import { railOnCircleX, railOnCircleY } from "../shared/rail-map/layout";
 
 export type { RailInk } from "../shared/rail-map/types";
 export { railPillWidth } from "../shared/rail-map/layout";
@@ -171,13 +171,6 @@ function overviewView(): RailView {
     return { route: `markets:${c.market}`, points: [j, [c.x, y]], junction: j };
   });
   // The pETH spokes rise from the top of the loop, nested so none crosses.
-  // Outside: the three routes spread over the left column, each named above
-  // its line (ui-jobs 947).
-  const outside = railOutsideColumn({ c: LOOP_C, r: LOOP_R }, [
-    { id: "other-addresses", label: "Other addresses", y: 210, jy: 320 },
-    { id: "pools", label: "Liquidity pools", y: 370, jy: 370 },
-    { id: "dex-swaps", label: "DEX swaps", y: 530, jy: 420 },
-  ]);
   const spoke = (route: string, x: number, y: number, to: number, pillX = 440): RailTrack => {
     const j = onLoopX(x, -1);
     return { route, points: [j, [x, y], [to, y]], junction: j, pill: [pillX, y] };
@@ -198,11 +191,10 @@ function overviewView(): RailView {
         id: "polar",
         label: "POLAR",
         box: { x: 400, y: polarY - 44, w: 562, h: 92 },
-        // Clear of the interest flow down the zone's right edge (ui-jobs 947).
-        labelAt: [936, polarY - 24],
+        labelAt: [950, polarY - 24],
         anchor: "end",
       },
-      { id: "outside", label: "Outside Polaris", labelAt: [0, 150] },
+      { id: "outside", label: "Outside Polaris", labelAt: [0, 286] },
     ],
     loop: {
       c: LOOP_C,
@@ -243,7 +235,16 @@ function overviewView(): RailView {
         labelAt: [640, polarY - 16],
         anchor: "middle",
       },
-      ...outside.stations,
+      {
+        id: "other-addresses",
+        at: [128, 320],
+        shape: "dot",
+        label: "Other addresses",
+        labelAt: [114, 324],
+        anchor: "end",
+      },
+      { id: "pools", at: [128, 370], shape: "dot", label: "Liquidity pools", labelAt: [114, 374], anchor: "end" },
+      { id: "dex-swaps", at: [128, 420], shape: "dot", label: "DEX swaps", labelAt: [114, 424], anchor: "end" },
     ],
     tracks: [
       spoke("bootstrap", 280, 40, 551),
@@ -283,7 +284,11 @@ function overviewView(): RailView {
         ],
         pill: [575, polarY],
       },
-      ...outside.tracks,
+      ...(["other-addresses", "pools", "dex-swaps"] as const).map((route, i): RailTrack => {
+        const y = 320 + i * 50;
+        const j = onLoopY(y, -1);
+        return { route, points: [j, [137, y]], junction: j, pill: [192, y] };
+      }),
     ],
     lanes: [
       {

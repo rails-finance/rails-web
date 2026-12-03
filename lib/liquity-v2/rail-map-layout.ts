@@ -12,7 +12,7 @@
 // is a config. Pure, and imports nothing through `@/`.
 
 import type { RailCard, RailInk, RailTrack, RailView, Pt } from "../shared/rail-map/types";
-import { railOnCircleX, railOnCircleY, railOutsideColumn } from "../shared/rail-map/layout";
+import { railOnCircleX, railOnCircleY } from "../shared/rail-map/layout";
 
 /** One branch as the map names it: its key (`?branch=`, lower-cased), the
  *  collateral's symbol and its line colour. */
@@ -52,11 +52,8 @@ export const LIQUITY_BRANCH_TRACK = "branches:";
 const LOOP_C: Pt = [350, 320];
 const LOOP_R = 110;
 const CARD = { x: 566, y0: 170, w: 330, h: 86, step: 98 } as const;
-/** Redemptions' trunk down the right of the cards, clear of the Branches
- *  zone's name, which ends 14 to its left (ui-jobs 947). */
-const TRUNK_X = 950;
-/** Where a zone's name ends on the right. */
-const ZONE_END = 936;
+/** Redemptions' trunk down the right of the cards. */
+const TRUNK_X = 940;
 
 function overviewView(cfg: LiquityRailConfig): RailView {
   const cards: RailCard[] = cfg.branches.map((b, i) => ({
@@ -78,37 +75,24 @@ function overviewView(cfg: LiquityRailConfig): RailView {
   const top = onX(350, -1);
   const bottom = onX(350, 1);
   const lastMid = cards.length ? cards[cards.length - 1].y + CARD.h / 2 : 300;
-  // Outside: the three routes spread over the left column, each named above
-  // its line (ui-jobs 947).
-  const outside = railOutsideColumn({ c: LOOP_C, r: LOOP_R }, [
-    { id: "other-addresses", label: "Other addresses", y: 170, jy: 270 },
-    { id: "pools", label: "Liquidity pools", y: 320, jy: 320 },
-    { id: "dex-swaps", label: "DEX swaps", y: 470, jy: 370 },
-  ]);
   return {
     zones: [
-      {
-        id: "stable",
-        label: cfg.stable,
-        box: { x: 400, y: 16, w: 562, h: 100 },
-        labelAt: [ZONE_END, 36],
-        anchor: "end",
-      },
+      { id: "stable", label: cfg.stable, box: { x: 400, y: 16, w: 562, h: 100 }, labelAt: [950, 36], anchor: "end" },
       {
         id: "branches",
         label: "Branches",
         box: { x: 556, y: 140, w: 406, h: branchesBottom - 140 },
-        labelAt: [ZONE_END, 160],
+        labelAt: [950, 160],
         anchor: "end",
       },
       {
         id: "governance",
         label: "Governance",
         box: { x: 400, y: govY - 48, w: 562, h: 96 },
-        labelAt: [ZONE_END, govY - 28],
+        labelAt: [950, govY - 28],
         anchor: "end",
       },
-      { id: "outside", label: `Outside ${cfg.short}`, labelAt: [0, 110] },
+      { id: "outside", label: `Outside ${cfg.short}`, labelAt: [0, 236] },
     ],
     loop: { c: LOOP_C, r: LOOP_R, dot: { at: [350, 308], r: 18 }, label: { text: ["This address"], at: [350, 346] } },
     stations: [
@@ -117,8 +101,7 @@ function overviewView(cfg: LiquityRailConfig): RailView {
         at: [560, 60],
         shape: "dot",
         label: "Redemptions",
-        labelAt: [544, 46],
-        anchor: "end",
+        labelAt: [576, 56],
         note: [`${cfg.stable} for collateral at $1`],
         noteAt: [576, 76],
         noteAnchor: "start",
@@ -128,17 +111,30 @@ function overviewView(cfg: LiquityRailConfig): RailView {
         at: [560, govY],
         shape: "dot",
         label: cfg.staking,
-        labelAt: [544, govY - 14],
-        anchor: "end",
+        labelAt: [560, govY - 16],
+        anchor: "middle",
       },
       { id: "initiatives", at: [800, govY], shape: "pill", w: 130, label: cfg.initiatives, router: true },
-      ...outside.stations,
+      {
+        id: "other-addresses",
+        at: [128, 270],
+        shape: "dot",
+        label: "Other addresses",
+        labelAt: [114, 274],
+        anchor: "end",
+      },
+      { id: "pools", at: [128, 320], shape: "dot", label: "Liquidity pools", labelAt: [114, 324], anchor: "end" },
+      { id: "dex-swaps", at: [128, 370], shape: "dot", label: "DEX swaps", labelAt: [114, 374], anchor: "end" },
     ],
     tracks: [
       { route: "redeem", points: [top, [350, 60], [551, 60]], junction: top, pill: [450, 60] },
       ...branchTracks,
       { route: "stake-vote", points: [bottom, [350, govY], [551, govY]], junction: bottom, pill: [450, govY] },
-      ...outside.tracks,
+      ...(["other-addresses", "pools", "dex-swaps"] as const).map((route, i): RailTrack => {
+        const y = 270 + i * 50;
+        const j = onY(y, -1);
+        return { route, points: [j, [137, y]], junction: j, pill: [188, y] };
+      }),
     ],
     lanes: [
       // Redemptions take collateral from every branch, lowest rate first:
@@ -173,8 +169,7 @@ function overviewView(cfg: LiquityRailConfig): RailView {
         ],
         way: "one",
         label: `${cfg.interest.gov}% of interest`,
-        labelAt: [792, govY - 30],
-        anchor: "end",
+        labelAt: [808, govY - 36],
       },
       {
         id: "votes",

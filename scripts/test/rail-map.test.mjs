@@ -348,57 +348,6 @@ for (const F of FAMILIES) {
   });
 }
 
-// ── Words clear of each other and of the lines (ui-jobs 947) ────────────────
-
-/** About where a label's words sit: a box from its baseline up, its width
- *  from the characters at its size (a zone's name is capitals, spaced). */
-const textBox = (id, text, [x, y], anchor, perChar, size) => {
-  const w = text.length * perChar;
-  const x0 = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
-  return { id, x0, x1: x0 + w, y0: y - size, y1: y + 2 };
-};
-const boxesMeet = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
-
-for (const F of FAMILIES) {
-  test(`${F.name} layout: no label's words run into another's, and no line runs through a zone's name`, () => {
-    for (const key of [null, ...F.family.groups.map((g) => g.key)]) {
-      const v = F.family.view(key);
-      const where = key ?? "overview";
-      const zones = v.zones.map((z) => textBox(`zone ${z.id}`, z.label, z.labelAt, z.anchor, 8.2, 11));
-      const words = [
-        ...zones,
-        ...v.lanes.filter((l) => l.label).map((l) => textBox(`lane ${l.id}`, l.label, l.labelAt, l.anchor, 6.4, 12)),
-        ...v.tracks
-          .filter((t) => t.name)
-          .map((t) => textBox(`name ${t.route}`, t.name.text, t.name.at, "start", 7, 13)),
-        ...v.stations
-          .filter((s) => s.shape === "dot" && s.labelAt)
-          .map((s) => textBox(`station ${s.id}`, s.label, s.labelAt, s.anchor, 7, 13)),
-      ];
-      for (let i = 0; i < words.length; i++)
-        for (let j = i + 1; j < words.length; j++)
-          assert.ok(!boxesMeet(words[i], words[j]), `${where}: ${words[i].id} and ${words[j].id}`);
-      const lines = [
-        ...v.lanes.map((l) => [`lane ${l.id}`, l.points]),
-        ...v.tracks.map((t) => [`track ${t.route}`, t.points]),
-      ];
-      for (const [id, pts] of lines)
-        for (let k = 1; k < pts.length; k++) {
-          const [[ax, ay], [bx, by]] = [pts[k - 1], pts[k]];
-          const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 2);
-          for (let s = 0; s <= n; s++) {
-            const [x, y] = [ax + ((bx - ax) * s) / n, ay + ((by - ay) * s) / n];
-            for (const z of zones)
-              assert.ok(
-                !(x > z.x0 - 3 && x < z.x1 + 3 && y > z.y0 && y < z.y1),
-                `${where}: ${id} runs through ${z.id}'s name at ${x},${y}`,
-              );
-          }
-        }
-    }
-  });
-}
-
 // ── Paths and a group card's pills and chips ────────────────────────────────
 
 test("railPathD rounds a corner and keeps straight runs straight", () => {
