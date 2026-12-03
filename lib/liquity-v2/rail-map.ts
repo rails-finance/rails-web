@@ -175,6 +175,27 @@ const branchKey = (raw: unknown): string | null => {
   return LIQUITY_V2_RAIL_CONFIG.branches.some((b) => b.key === k) ? k : null;
 };
 
+/** A whole-address answer's JSON as the route answers `?tx=<hash>`
+ *  (rails-server liquityV2Rail.ts): on "ok", rows holds that transaction's
+ *  row alone ([] where the address has none in it), and the totals, flows,
+ *  limit and offset are null. The development fixture's `?tx=` read. */
+export function liquityRailTxJson(json: unknown, tx: string): Record<string, unknown> {
+  const d = obj(json);
+  const hash = tx.toLowerCase();
+  if (d.status !== "ok") return { ...d, tx: hash };
+  return {
+    ...d,
+    route_totals: null,
+    signal_totals: null,
+    flows: null,
+    total_rows: null,
+    limit: null,
+    offset: null,
+    tx: hash,
+    rows: arr(d.rows).filter((r) => lc(str(obj(r).tx_hash)) === hash),
+  };
+}
+
 /** THE adapter: the rail answer's JSON (rails-server 2afdf042's shape) as
  *  the map reads it. A route the map does not draw is left out. */
 export function liquityRailAnswer(json: unknown): LiquityRailAnswer {

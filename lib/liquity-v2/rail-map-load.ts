@@ -12,6 +12,7 @@ import {
   LIQUITY_RAIL_UNSERVED,
   liquityBoxFromParam,
   liquityRailAnswer,
+  liquityRailTxJson,
   liquityRouteTxs,
   type LiquityRailAnswer,
 } from "@/lib/liquity-v2/rail-map";
@@ -21,11 +22,12 @@ const RAIL_LIMIT = 500;
 
 /** The rail answer for `query`, or the fixture; null where the read fails,
  *  the unserved answer on a 404. */
-async function readRail(address: string, query: string): Promise<LiquityRailAnswer | null> {
+async function readRail(address: string, query: string, tx: string | null = null): Promise<LiquityRailAnswer | null> {
   const fixture = process.env.NODE_ENV !== "production" ? process.env.LIQUITY_RAIL_FIXTURE : undefined;
   if (fixture) {
     const { readFile } = await import("node:fs/promises");
-    return liquityRailAnswer(JSON.parse(await readFile(fixture, "utf8")));
+    const json: unknown = JSON.parse(await readFile(fixture, "utf8"));
+    return liquityRailAnswer(tx ? liquityRailTxJson(json, tx) : json);
   }
   try {
     const hop = await boxHop();
@@ -49,9 +51,10 @@ export const loadLiquityRail = cache(
 );
 
 /** One transaction's row of the rail answer (`?tx=<hash>`, ui-jobs 947):
- *  the event page's map. With the fixture, the whole fixture. */
+ *  the event page's map. With the fixture, the fixture answered as the
+ *  route answers `?tx=`. */
 export const loadLiquityRailTx = cache(
-  async (address: string, tx: string): Promise<LiquityRailAnswer | null> => readRail(address, `tx=${tx}`),
+  async (address: string, tx: string): Promise<LiquityRailAnswer | null> => readRail(address, `tx=${tx}`, tx),
 );
 
 const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);

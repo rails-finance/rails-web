@@ -419,3 +419,25 @@ test("map figures: a Liquity V2 map amount is the event panel's figure for the s
   // Below one, a collateral gain keeps four significant digits on both.
   assert.equal(F2.fmtGain(0.00079341), "0.0007934");
 });
+
+test("the fixture's ?tx= read answers as the route does: that transaction's row alone, no totals", () => {
+  const tx = json.rows.find((r) => r.routes.some((x) => x.route === "earn:wstETH")).tx_hash;
+  const one = Q.liquityRailTxJson(json, tx.toUpperCase().replace("0X", "0x"));
+  assert.deepEqual(
+    one.rows.map((r) => r.tx_hash),
+    [tx],
+  );
+  for (const k of ["route_totals", "signal_totals", "flows", "total_rows", "limit", "offset"])
+    assert.equal(one[k], null, k);
+  assert.equal(one.tx, tx.toLowerCase());
+  assert.equal(one.status, "ok");
+  assert.deepEqual(Q.liquityRailTxJson(json, `0x${"ab".repeat(32)}`).rows, []);
+  // The adapter reads it: the transaction's row and nothing else.
+  const a = Q.liquityRailAnswer(one);
+  assert.equal(a.status, "ok");
+  assert.equal(a.rows.length, 1);
+  // An answer that is not "ok" keeps its nulls and takes the hash.
+  const heavy = Q.liquityRailTxJson({ ...json, status: "too_heavy", rows: null }, tx);
+  assert.equal(heavy.rows, null);
+  assert.equal(heavy.tx, tx.toLowerCase());
+});
