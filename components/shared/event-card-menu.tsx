@@ -5,18 +5,16 @@
 // timeline where the row's event lives on another position's page, Open event
 // page, Copy transaction hash, inside a group Group {n} events, and Hide the
 // row's type of event, the Type filter's untick; a closed group's
-// row holds Show {n} grouped events. A row a page links elsewhere (the
-// Polaris map page's one-transaction map, ui-jobs 940) carries that link
-// after Open event page. On
-// the event page it stands at the card's top right: View in timeline
-// (`timelineHref`), Copy transaction hash, then the page's rows (`pageRows`: copy link, the explorer, the Markdown and Copy
-// for LLM; `components/shared/event-page-aside.tsx`, which reuses
+// row holds Show {n} grouped events. On the event page it stands at the
+// card's top right: View in timeline (`timelineHref`), Copy transaction hash,
+// then the page's rows (`pageRows`: copy link, the explorer, the Markdown and
+// Copy for LLM; `components/shared/event-page-aside.tsx`, which reuses
 // `useMenuCopied` and `eventMarkdownHref` from here). The explorer link is the
 // row's hash under Display's Transaction hashes (ui-jobs 294).
 
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, EyeOff, Map as MapIcon } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, ChevronUp, Copy, EyeOff } from "lucide-react";
 import { ToolsMenu, ToolsMenuItem } from "@/components/shared/tools-menu";
 import { EVENT_PAGE_WORDS as W } from "@/lib/shared/event-page-words";
 import { timelineHrefOf } from "@/components/shared/event-number-pill";
@@ -75,16 +73,6 @@ export const EventTypeHideContext = createContext<{ title: ReactNode; subtitle: 
   null,
 );
 
-/** A timeline row's link to another page that shows its transaction (the
- *  Polaris pETH account's "Show on the Polaris map", ui-jobs 940): a link
- *  row after Open event page. With no provider the row is left out. */
-export const EventRowLinkContext = createContext<{
-  item: string;
-  title: string;
-  subtitle: string;
-  href: string;
-} | null>(null);
-
 /** The type row's words: the filter's own label for the type, and its mark
  *  where the filter draws one (Liquity V2's delegate-set "Interest rate"). */
 export function hideTypeWords(label: string, suffix?: ReactNode): { title: ReactNode; subtitle: string } {
@@ -136,7 +124,6 @@ export function EventCardMenuRows({
   const pathname = usePathname();
   const group = useContext(GroupHideContext);
   const hideType = useContext(EventTypeHideContext);
-  const rowLink = useContext(EventRowLinkContext);
   const pagePath = shareHref?.split("?")[0] ?? null;
   const onEventPage = pagePath != null && pathname === pagePath;
   // A row whose event lives on another position's page (the Liquity V2
@@ -193,17 +180,6 @@ export function EventCardMenuRows({
           title={WORDS.view_page}
           subtitle={WORDS.view_page_hint}
           href={shareHref}
-          internal
-          onClick={close}
-        />
-      )}
-      {rowLink && (
-        <ToolsMenuItem
-          item={rowLink.item}
-          icon={<MapIcon size={16} />}
-          title={rowLink.title}
-          subtitle={rowLink.subtitle}
-          href={rowLink.href}
           internal
           onClick={close}
         />

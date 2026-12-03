@@ -1,13 +1,13 @@
 "use client";
 
 // A map pop-up's flow line (the Polaris rail map's, ui-jobs 938): the muted
-// words of one way, then its amounts, each with its asset's icon, the compact
-// figure and its receipt (lib/shared/protocol-map/types.ts).
+// words of one way, then its amounts, each with its asset's icon, the figure
+// as the family's event panel writes it, and its receipt
+// (lib/shared/protocol-map/types.ts).
 
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { formatCompact } from "@/lib/shared/format-compact";
-import { mapExact, mapUnits, type MapAmount, type MapReceipt } from "@/lib/shared/protocol-map/types";
+import { mapExact, type MapAmount, type MapReceipt } from "@/lib/shared/protocol-map/types";
 
 /** A map receipt is a provenance receipt plus `rows`, which only the map reads. */
 function receiptProv(r: MapReceipt): Provenance {
@@ -15,13 +15,13 @@ function receiptProv(r: MapReceipt): Provenance {
   return info;
 }
 
-/** One amount: its asset's icon, the compact figure, then the asset's symbol,
+/** One amount: its asset's icon, the figure, then the asset's symbol,
  *  so tokens that share a mark (pETH and its split tokens) read apart. With a
  *  receipt the figure carries it; `echo` marks a repeat of a figure shown
  *  elsewhere. */
 function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean }) {
   const exact = mapExact(a);
-  const figure = formatCompact(mapUnits(a));
+  const figure = a.text;
   return (
     <span
       className="inline-flex items-center gap-1 whitespace-nowrap tabular-nums"

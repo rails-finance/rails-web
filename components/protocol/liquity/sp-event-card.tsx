@@ -14,6 +14,7 @@ import type { EventGas } from "@/components/shared/event-price-row";
 import { txCell } from "@/components/shared/event-tx-cell";
 import type { Provenance } from "@/components/shared/provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { fmtGain, fmtKept } from "@/lib/liquity/figure-format";
 import { LIQUITY_V2_SP, spPoolOf, type SpDeployment } from "@/lib/liquity-v2/sp-deployment";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { big, exactUnits, units } from "@/lib/liquity-v2/sp-math";
@@ -29,17 +30,10 @@ import { useTxTroves } from "@/lib/liquity-v2/tx-troves";
 import { liquityV2RedeemerHref, sentRedemption } from "@/lib/liquity-v2/redeemer-routes";
 
 const ZERO = BigInt(0);
-/** A kept amount as the row states it: the compact form from 0.01, two
- *  significant digits below it, so 0.000083 BOLD does not read as 0.0001. */
-const keptText = (raw: bigint): string => {
-  const n = units(raw);
-  return n >= 0.01 ? formatCompact(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 2 });
-};
-/** Collateral as the row states it: four significant digits below one. */
-const collText = (raw: bigint): string => {
-  const n = units(raw);
-  return n >= 1 ? formatCompact(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
-};
+/** A kept amount and a collateral gain as the row states them (the rail
+ *  map writes the same, lib/liquity/figure-format.ts). */
+const keptText = (raw: bigint): string => fmtKept(units(raw));
+const collText = (raw: bigint): string => fmtGain(units(raw));
 
 function amountCell(
   key: string,

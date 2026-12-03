@@ -27,6 +27,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "20753615371910740758",
        "decimals": 18,
+       "text": "20.7536",
        "receipt": {
         "summary": "Bootstrap, from the bondingCurveBootstrap contract — the pETH this transaction moved on this route.",
         "kind": "chain-derived",
@@ -708,6 +709,7 @@
      "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
      "raw": "42971127707204003272",
      "decimals": 18,
+     "text": "42.9711",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -732,6 +734,7 @@
      "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
      "raw": "17815558569765583",
      "decimals": 18,
+     "text": "0.01782",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -756,6 +759,7 @@
      "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
      "raw": "17824851655933580",
      "decimals": 18,
+     "text": "0.01782",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -780,6 +784,7 @@
      "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539",
      "raw": "19999713948939849029",
      "decimals": 18,
+     "text": "19.9997",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -808,6 +813,7 @@
      "asset": "ETH",
      "raw": "3200066469713812942",
      "decimals": 18,
+     "text": "3.2001",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -836,6 +842,7 @@
      "asset": "ETH",
      "raw": "2019034385725135776",
      "decimals": 18,
+     "text": "2.019",
      "receipt": {
       "kind": "chain",
       "pclass": "state",

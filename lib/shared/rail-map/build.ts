@@ -37,9 +37,13 @@ export interface RailLeg {
   field: string;
 }
 
+/** A leg sum's figure as the family's event panel writes it, from the raw
+ *  sum, its token and the answer's fields it came from. */
+export type RailAmountText = (raw: bigint, token: RailToken, fields: string[]) => string;
+
 /** The sums each way of a route's legs, with their receipts. `place` is
  *  the route's far end in words ("the bonding curve"); `via` the answer's
- *  route, as receipts name it. */
+ *  route, as receipts name it; `text` writes each sum's figure. */
 export function railFlowsOf(
   name: string,
   place: string,
@@ -47,6 +51,7 @@ export function railFlowsOf(
   via: string,
   block: string | null,
   one: boolean,
+  text: RailAmountText,
 ): { words: string; amounts: MapAmount[] }[] {
   const out: { words: string; amounts: MapAmount[] }[] = [];
   for (const way of ["to", "from"] as const) {
@@ -82,6 +87,7 @@ export function railFlowsOf(
           ...(s.token.address ? { address: s.token.address } : {}),
           raw: s.raw.toString(),
           decimals: s.token.decimals ?? 18,
+          text: text(s.raw, s.token, [...s.fields]),
           receipt,
         };
       }),

@@ -73,6 +73,7 @@
        "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
        "raw": "5000000000000000000",
        "decimals": 18,
+       "text": "5",
        "receipt": {
         "summary": "Floor Loan, to the Floor Loan — the fpETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -299,6 +300,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "5000000000000000000",
        "decimals": 18,
+       "text": "5",
        "receipt": {
         "summary": "Borrow, to the USDp CDPs — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -390,6 +392,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "6000000000000000000",
        "decimals": 18,
+       "text": "6",
        "receipt": {
         "summary": "Borrow, to the GOLDp CDPs — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -453,6 +456,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "173605765590902838",
        "decimals": 18,
+       "text": "0.1736",
        "receipt": {
         "summary": "Trade fees — the pETH fees on this address’s curve trades and its Zap router’s, summed over 2 transactions.",
         "kind": "chain-derived",
@@ -801,6 +805,7 @@
      "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
      "raw": "457336014283415572",
      "decimals": 18,
+     "text": "0.4573",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -825,6 +830,7 @@
      "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
      "raw": "3778050067873262182",
      "decimals": 18,
+     "text": "3.7781",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -853,6 +859,7 @@
      "asset": "ETH",
      "raw": "3200066469713812942",
      "decimals": 18,
+     "text": "3.2001",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -881,6 +888,7 @@
      "asset": "ETH",
      "raw": "2019034385725135776",
      "decimals": 18,
+     "text": "2.019",
      "receipt": {
       "kind": "chain",
       "pclass": "state",

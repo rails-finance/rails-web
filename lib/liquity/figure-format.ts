@@ -3,7 +3,10 @@
 // through these, and the T3 explanation (lib/liquity/event-prose.ts)
 // writes any figure that echoes the grid through the same function, so the two
 // read alike at a glance (the T3 echo-colour rule, rails-ops
-// standards/detail-page-anatomy.md, "The disclosure ladder").
+// standards/detail-page-anatomy.md, "The disclosure ladder"). The rail map
+// writes its Liquity V2 figures through the same functions (ui-jobs 954).
+
+import { formatCompact } from "../shared/format-compact";
 
 /** A debt amount: whole units from a thousand up, up to two places below. */
 export function fmtDebt(n: number): string {
@@ -16,6 +19,19 @@ export function fmtDebt(n: number): string {
 export function fmtColl(n: number): string {
   if (n === 0) return "0";
   return n.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+}
+
+/** A Stability Pool deposit's BOLD as its row states it: the compact form
+ *  from 0.01, two significant digits below it, so 0.000083 BOLD does not
+ *  read as 0.0001. */
+export function fmtKept(n: number): string {
+  return n >= 0.01 ? formatCompact(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 2 });
+}
+
+/** A Stability Pool deposit's collateral gain as its row states it: the
+ *  compact form from one, four significant digits below it. */
+export function fmtGain(n: number): string {
+  return n >= 1 ? formatCompact(n) : n.toLocaleString("en-US", { maximumSignificantDigits: 4 });
 }
 
 /** A dollar value in the value pill or the price chip: whole dollars. */

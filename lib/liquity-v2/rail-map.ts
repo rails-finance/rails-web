@@ -37,9 +37,12 @@ import {
   railFlowsOf,
   railRouteOf,
   railTimeOf,
+  type RailAmountText,
   type RailLeg,
   type RailRouteHits,
 } from "../shared/rail-map/build";
+import { formatCompact } from "../shared/format-compact";
+import { fmtColl, fmtDebt, fmtGain, fmtKept } from "../liquity/figure-format";
 import { railPickTx } from "../shared/rail-map/tx";
 import {
   LIQUITY_ROUTE_NAME,
@@ -57,6 +60,32 @@ const ZERO = BigInt(0);
 const big = (raw: unknown): bigint => {
   const s = typeof raw === "number" ? String(Math.trunc(raw)) : typeof raw === "string" ? raw.split(".")[0] : "";
   return /^-?\d+$/.test(s) ? BigInt(s) : ZERO;
+};
+
+/** A raw amount as a number of tokens. */
+function tokens(raw: bigint, decimals: number): number {
+  const base = BigInt(10) ** BigInt(decimals);
+  return Number(raw / base) + Number(raw % base) / 10 ** decimals;
+}
+
+/** A map figure as the Liquity V2 event panel writes that leg's field
+ *  (ui-jobs 954): a Trove's collateral and debt as the Trove card's grid,
+ *  a deposit's BOLD and its collateral gain as the Stability Pool row. */
+const amountText: RailAmountText = (raw, token, fields) => {
+  const n = tokens(raw, token.decimals ?? 18);
+  switch (fields[0]?.replace(/^legs · /, "")) {
+    case "collateral":
+      return fmtColl(n);
+    case "debt":
+      return fmtDebt(n);
+    case "coll_gain":
+      return fmtGain(n);
+    case "deposit":
+    case "yield":
+      return fmtKept(n);
+    default:
+      return formatCompact(n);
+  }
 };
 
 /** Liquity V2 as the map names it: its branches in the overview's order
@@ -376,7 +405,7 @@ export function buildLiquityRailModel(
       // "via Multiply" on Borrow alone, and only where the answer serves it.
       pillText: (k, n, zap) =>
         railCountPill(n, zap, k === "borrow" && multiplyServed ? { label: "via Multiply" } : null),
-      flows: (h) => railFlowsOf(LIQUITY_ROUTE_NAME[kind], where(kind, branch), h.legs, VIA, a.block, one),
+      flows: (h) => railFlowsOf(LIQUITY_ROUTE_NAME[kind], where(kind, branch), h.legs, VIA, a.block, one, amountText),
       places: e?.places ?? [],
       // One place holds every transaction of the route: its timeline,
       // filtered to them.

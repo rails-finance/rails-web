@@ -393,3 +393,29 @@ test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?br
     new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth">◂ all transactions`),
   );
 });
+
+// ── Map figures read as the event (ui-jobs 954) ──────────────────────────────
+
+test("map figures: a Liquity V2 map amount is the event panel's figure for the same raw value and field", async () => {
+  const F2 = await import("../../lib/liquity/figure-format.ts");
+  const tokens = (raw) => Number(BigInt(raw)) / 1e18;
+  const want = {
+    collateral: F2.fmtColl,
+    debt: F2.fmtDebt,
+    coll_gain: F2.fmtGain,
+    deposit: F2.fmtKept,
+    yield: F2.fmtKept,
+  };
+  let seen = 0;
+  for (const r of Object.values(m.routes))
+    for (const f of r.flows)
+      for (const a of f.amounts) {
+        const kind = a.receipt.via.split(" · ").pop().split(" or ")[0];
+        assert.ok(want[kind], kind);
+        assert.equal(a.text, want[kind](tokens(a.raw)), `${a.asset} ${kind} ${a.raw}`);
+        seen += 1;
+      }
+  assert.ok(seen > 0);
+  // Below one, a collateral gain keeps four significant digits on both.
+  assert.equal(F2.fmtGain(0.00079341), "0.0007934");
+});
