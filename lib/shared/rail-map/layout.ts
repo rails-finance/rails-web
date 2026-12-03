@@ -23,10 +23,14 @@ import type {
  *  a zone's band (globals.css --surface-raised, --surface-band). */
 export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
 
-/** The grey of a line not touched, light then dark (`--rail-idle`, set in
- *  components/shared/rail-map/rail-map.tsx): a solid line at 3:1 on both
- *  canvases of its theme, under every used colour (ui-jobs 947). */
-export const RAIL_IDLE = { light: "#88909c", dark: "#646c78" } as const;
+/** The muted neutral of a line not used, solid, or not counted, dotted,
+ *  light then dark (`--rail-idle`, set in
+ *  components/shared/rail-map/rail-map.tsx to the house steps rb-400 light
+ *  and rb-500 dark; these are their sRGB values from app/globals.css, which
+ *  a test checks). Apart from the flows' sage in lightness in both themes
+ *  (Miles, 3 Dec 2026); on the light canvas it sits under 3:1, to stay
+ *  muted. */
+export const RAIL_IDLE = { light: "#CDC1C4", dark: "#687790" } as const;
 
 /** The address's loop, light then dark (`--rail-loop`, set in
  *  components/shared/rail-map/rail-map.tsx): a neutral ink, white on the dark

@@ -331,21 +331,67 @@ for (const F of FAMILIES) {
   });
 }
 
-test("contrast: a solid line not touched reaches 3:1 on both canvases of its theme, and stays under every used line", () => {
-  for (const bg of S.RAIL_CANVAS.light) {
-    const r = contrast(S.RAIL_IDLE.light, bg);
-    assert.ok(r >= 3, `idle ${S.RAIL_IDLE.light} on ${bg}: ${r.toFixed(2)}`);
-  }
-  for (const bg of S.RAIL_CANVAS.dark) {
-    const r = contrast(S.RAIL_IDLE.dark, bg);
-    assert.ok(r >= 3, `idle ${S.RAIL_IDLE.dark} on ${bg}: ${r.toFixed(2)}`);
-  }
-  // The map draws the values the test reads.
+/** An `oklch(L C h)` colour as sRGB hex. */
+function oklchHex(L, C, h) {
+  const a = C * Math.cos((h * Math.PI) / 180);
+  const b = C * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const lin = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  const g = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
+  return `#${lin
+    .map((x) =>
+      Math.max(0, Math.min(255, Math.round(g(x) * 255)))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")
+    .toUpperCase()}`;
+}
+
+/** The least lightness step between the muted neutral and the flows' sage,
+ *  in each theme, so a reader who cannot tell their hues tells them apart
+ *  (Miles, 3 Dec 2026: light 1.84, dark 1.82 today). */
+const NEUTRAL_FROM_SAGE = 1.8;
+
+test("contrast: the unused neutral is the house rb step, muted, apart from the sage by lightness, and under every used line", () => {
+  // The values are the rb steps' in app/globals.css: rb-400 light (oklch,
+  // with the paper knobs), rb-500 dark (html.dark's literal).
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  const knob = (k) => Number(css.match(new RegExp(`--paper-${k}: ([0-9.]+)`))[1]);
+  const [, L, C] = css.match(/--rb-400: oklch\(([0-9.]+) calc\(([0-9.]+) \* var\(--paper-chroma\)\)/);
+  assert.equal(S.RAIL_IDLE.light, oklchHex(Number(L), Number(C) * knob("chroma"), knob("hue")), "light: rb-400");
+  const dark = css
+    .match(/html\.dark[\s\S]*?--rb-500: rgb\((\d+) (\d+) (\d+)\)/)
+    .slice(1)
+    .map(Number);
+  assert.equal(
+    S.RAIL_IDLE.dark,
+    `#${dark
+      .map((x) => x.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase()}`,
+    "dark: rb-500",
+  );
+  // The map points --rail-idle at those steps.
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
   assert.ok(
-    src.includes(`[--rail-idle:${S.RAIL_IDLE.light}] dark:[--rail-idle:${S.RAIL_IDLE.dark}]`),
-    "rail-map.tsx sets RAIL_IDLE",
+    src.includes("[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]"),
+    "rail-map.tsx sets --rail-idle to rb-400 / rb-500",
   );
+  // Muted: on the light canvas it stays under 3:1 by choice, and visible.
+  for (const bg of S.RAIL_CANVAS.light) assert.ok(contrast(S.RAIL_IDLE.light, bg) >= 1.5, `idle visible on ${bg}`);
+  for (const bg of S.RAIL_CANVAS.dark) assert.ok(contrast(S.RAIL_IDLE.dark, bg) >= 3, `idle on ${bg}`);
+  // Apart from the sage by lightness, in each theme.
+  for (const t of ["light", "dark"]) {
+    const r = contrast(S.RAIL_IDLE[t], S.RAIL_LANE[t]);
+    assert.ok(r >= NEUTRAL_FROM_SAGE, `neutral from sage, ${t}: ${r.toFixed(2)}`);
+  }
   // Quieter than any used line: every used line's ink or line beats it on the
   // light canvas, and every used dark line beats it on the dark one.
   for (const F of FAMILIES) {
@@ -447,7 +493,7 @@ for (const F of FAMILIES)
 // ── The line grammar (Miles, 3 Dec 2026, ui-jobs 947) ───────────────────────
 
 for (const F of FAMILIES) {
-  test(`${F.name} line grammar: not touched is solid idle grey, not counted dotted in its faded ink`, () => {
+  test(`${F.name} line grammar: not touched is the solid neutral, not counted the neutral's dots`, () => {
     const SSR = F.ssr();
     let untouched = 0;
     let blind = 0;
@@ -459,7 +505,8 @@ for (const F of FAMILIES) {
           untouched++;
         } else {
           assert.match(m[2], /stroke-dasharray="0.1 8"/, `${name}: not counted is dotted`);
-          assert.match(m[2], /stroke-opacity="0.45"/, `${name}: in the faded ink`);
+          assert.match(m[2], /stroke="var\(--rail-idle\)"/, `${name}: in the neutral`);
+          assert.doesNotMatch(m[2], /stroke-opacity/, `${name}: at full strength`);
           assert.match(m[2], /stroke-linecap="round"/, `${name}: round dots`);
           blind++;
         }
@@ -467,9 +514,11 @@ for (const F of FAMILIES) {
       for (const m of SSR[name].matchAll(
         /data-rail-lane="[^"]+"(?: data-rail-touched="")?(?: data-rail-faded="")?><path ([^>]*)>/g,
       )) {
-        if (/var\(--rail-idle\)/.test(m[1])) assert.doesNotMatch(m[1], /stroke-dasharray/, `${name}: untouched flow`);
-        if (/stroke-opacity="0.45"/.test(m[1]))
+        // A dotted flow is not counted, in the neutral; a sage one is solid.
+        if (/stroke-dasharray/.test(m[1])) {
           assert.match(m[1], /stroke-dasharray="0.1 5"/, `${name}: not-counted flow`);
+          assert.match(m[1], /stroke="var\(--rail-idle\)"/, `${name}: not-counted flow in the neutral`);
+        }
       }
     }
     assert.ok(untouched > 0 && blind > 0, `untouched ${untouched}, not counted ${blind}`);

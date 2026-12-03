@@ -63,13 +63,14 @@ import type {
 
 /** The flows', loop's and idle colours, light then dark (the values
  *  RAIL_LANE, RAIL_LOOP and RAIL_IDLE in lib/shared/rail-map/layout.ts,
- *  which the contrast tests read). */
+ *  which the contrast tests read). The idle neutral is the house rb step:
+ *  rb-400 light, rb-500 dark. */
 const VARS = [
   "[--rail-lane:#6A9A7B] dark:[--rail-lane:#7FAF91]",
   "[--rail-lane-text:#4F7D60] dark:[--rail-lane-text:#8FA597]",
   "[--rail-loop:#2B303B] dark:[--rail-loop:#E6E9EF]",
   "[--rail-lane-bg:#e3ece6] dark:[--rail-lane-bg:#1E2823]",
-  "[--rail-idle:#88909c] dark:[--rail-idle:#646c78]",
+  "[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]",
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
 ].join(" ");
 
@@ -158,8 +159,7 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
     return { stroke: inkVar(colour), strokeOpacity: FADED, strokeWidth: 5, strokeLinecap: "round" as const };
   if (state === "not-counted")
     return {
-      stroke: inkVar(colour),
-      strokeOpacity: 0.45,
+      stroke: "var(--rail-idle)",
       strokeWidth: 4,
       strokeDasharray: "0.1 8",
       strokeLinecap: "round" as const,
@@ -167,14 +167,13 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
   return { stroke: "var(--rail-idle)", strokeWidth: 4, strokeLinecap: "round" as const };
 }
 
-/** A flow's stroke: touched, not touched (solid grey), or not counted in
- *  faded dots (`touched` null: its rule names a route Rails can't see and
+/** A flow's stroke: touched, not touched (the solid neutral), or not
+ *  counted in the neutral's dots (`touched` null: its rule names a route Rails can't see and
  *  nothing counted touched it, or the ledger is not served). */
 function laneStroke(touched: boolean | null, faded: boolean) {
   if (faded) return { stroke: "var(--rail-lane)", strokeOpacity: FADED, strokeWidth: 2 };
   if (touched === true) return { stroke: "var(--rail-lane)", strokeWidth: 2.5 };
-  if (touched === null)
-    return { stroke: "var(--rail-lane)", strokeOpacity: 0.45, strokeWidth: 2, strokeDasharray: "0.1 5" };
+  if (touched === null) return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
   return { stroke: "var(--rail-idle)", strokeWidth: 2 };
 }
 
@@ -199,8 +198,8 @@ function TrackHead({
   const half = 8;
   const f = (n: number) => Math.round(n * 10) / 10;
   const d = `M ${f(x + ux * 4)} ${f(y + uy * 4)} L ${f(x - ux * back + nx * half)} ${f(y - uy * back + ny * half)} L ${f(x - ux * back - nx * half)} ${f(y - uy * back - ny * half)} Z`;
-  const fill = state === "used" ? colourVar(colour) : state === "untouched" ? "var(--rail-idle)" : inkVar(colour);
-  const opacity = state === "faded" ? FADED : state === "not-counted" ? 0.45 : undefined;
+  const fill = state === "used" ? colourVar(colour) : state === "faded" ? inkVar(colour) : "var(--rail-idle)";
+  const opacity = state === "faded" ? FADED : undefined;
   return <path d={d} fill={fill} fillOpacity={opacity} data-rail-track-head="" />;
 }
 
@@ -1327,27 +1326,13 @@ function RailKey({
       )}
       <li className={item} data-rail-key-not-counted="">
         <Sample>
-          <path
-            d="M2 6 H24"
-            stroke="var(--rail-outside-ink)"
-            strokeOpacity={0.45}
-            strokeWidth={4}
-            strokeDasharray="0.1 6"
-            strokeLinecap="round"
-          />
+          <path d="M2 6 H24" stroke="var(--rail-idle)" strokeWidth={4} strokeDasharray="0.1 6" strokeLinecap="round" />
         </Sample>
         Not counted: Rails can’t see this route
       </li>
       <li className={item} data-rail-key-flow-not-counted="">
         <Sample>
-          <path
-            d="M2 6 H24"
-            stroke="var(--rail-lane)"
-            strokeOpacity={0.45}
-            strokeWidth={2}
-            strokeDasharray="0.1 5"
-            strokeLinecap="round"
-          />
+          <path d="M2 6 H24" stroke="var(--rail-idle)" strokeWidth={2} strokeDasharray="0.1 5" strokeLinecap="round" />
         </Sample>
         {tx
           ? "Flow not counted: Rails can’t see whether this transaction touched it"
