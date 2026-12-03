@@ -794,6 +794,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       : null,
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [lc(r.tx_hash), timeOf(r)])),
+    ...(one ? { whole: buildRailModel(d, ctx) } : {}),
   };
 }
 

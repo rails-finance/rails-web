@@ -17,11 +17,12 @@
 // the same map scrolls sideways.
 //
 // One transaction (ui-jobs 940): on a model built for `?tx=<hash>`, a strip
-// above the map names it, its time and "◂ all transactions"; its routes are
-// coloured, the flows it touched muted green, a route or flow Rails can't
-// see not counted as above, and everything else faded, a thin wash of its
-// colour. A route pop-up links to the timeline filtered to its
-// transactions (ui-jobs 947), on the whole map only.
+// above the map names it, its time and "◂ all transactions". The address's
+// whole map draws under a sheet of the panel's colour (ui-jobs 954); above
+// the sheet, the transaction's routes, stations and the flows it touched,
+// the loop, and a route whose pop-up is open. A route pop-up links to the
+// timeline filtered to its transactions (ui-jobs 947), on the whole map
+// only.
 //
 // Colours (ui-jobs 944, 948): each fixed line and each group a London
 // Underground line's (the family's `lines` and groups); a group's routes in
@@ -43,9 +44,9 @@ import { shortAddr } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
-import { RAIL_NAME_SIZE, railPathD, railPillWidth } from "@/lib/shared/rail-map/layout";
+import { RAIL_NAME_SIZE, RAIL_SHEET, railPathD, railPillWidth } from "@/lib/shared/rail-map/layout";
 import { railLaneWords, railListWords, railPillOrChip } from "@/lib/shared/rail-map/decision";
-import { railTrackStateOf, railViewStateOf } from "@/lib/shared/rail-map/build";
+import { railAboveSheet, railGatheredGroups, railTrackStateOf, railViewStateOf } from "@/lib/shared/rail-map/build";
 import { railMapQueryHref } from "@/lib/shared/rail-map/tx";
 import { railColourCss, railGroupFromParam, railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type {
@@ -231,10 +232,16 @@ export function RailMap<F extends RailFamily<never>>({
     : railGroupFromParam(family, params?.get(family.groupParam));
   // The gathered groups, opened in place by the stub's control.
   const [gatheredOpen, setGatheredOpen] = useState(false);
-  const view = useMemo(
-    () => family.view(market, railViewStateOf(model, family.groups, family.groupRoutes, gatheredOpen)),
-    [family, market, model, gatheredOpen],
-  );
+  // One transaction's map with the address's whole map under a sheet
+  // (ui-jobs 954): the whole map draws as it does for the address, a sheet
+  // of the panel's colour covers it, and the transaction's routes, stations,
+  // flows and the loop draw above the sheet.
+  const whole = model.tx ? (model.whole ?? null) : null;
+  const view = useMemo(() => {
+    const st = railViewStateOf(model, family.groups, family.groupRoutes, gatheredOpen);
+    if (whole) st.gathered = railGatheredGroups(whole, family.groups, family.groupRoutes);
+    return family.view(market, st);
+  }, [family, market, model, whole, gatheredOpen]);
   const size = view.size;
   const param = family.groupParam;
   const routeIdOf = (trackRoute: string) => family.trackRouteId?.(trackRoute) ?? trackRoute;
@@ -308,17 +315,34 @@ export function RailMap<F extends RailFamily<never>>({
   const routeOf = (id: string): RailRoute | undefined => model.routes[id];
   // Each stretch's state reads its route's decision (railRouteDecision).
   const prefix = family.groupTrackPrefix;
-  const stateOf = (trackRoute: string): RailRouteState =>
-    railTrackStateOf(model, trackRoute, prefix, family.groupRoutes, (idle) =>
-      family.trackState?.(model, trackRoute, idle),
-    );
+  const stateOf = (trackRoute: string, m: RailModel = model): RailRouteState =>
+    railTrackStateOf(m, trackRoute, prefix, family.groupRoutes, (idle) => family.trackState?.(m, trackRoute, idle));
+  /** A stretch's drawn state: under the sheet, the address's whole map's. */
+  const drawnOf = (trackRoute: string): RailRouteState => stateOf(trackRoute, whole ?? model);
   const colourOf = (trackRoute: string): RailColour =>
     trackRoute.startsWith(prefix)
       ? `market:${trackRoute.slice(prefix.length)}`
       : (routeOf(routeIdOf(trackRoute))?.colour ?? "outside");
-  const laneOf = (id: string): RailLaneModel | undefined => model.lanes[market ? `${id}:${market}` : id];
-  const stationUsed = (id: string) =>
-    Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && routeOf(r)?.state === "used");
+  const laneOf = (id: string, m: RailModel = model): RailLaneModel | undefined =>
+    m.lanes[market ? `${id}:${market}` : id];
+  const stationUsed = (id: string, m: RailModel = model) =>
+    Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && m.routes[r]?.state === "used");
+  // What draws above the sheet; a route whose pop-up is open is raised
+  // with its stations.
+  const above = whole
+    ? railAboveSheet({
+        tracks: view.tracks,
+        lanes: view.lanes,
+        stations: view.stations,
+        routeStations: view.routeStations,
+        trackUsed: (t) => stateOf(t) === "used",
+        laneTouched: (id) => laneOf(id)?.touched === true,
+        stationUsed: (id) => stationUsed(id),
+        routeOf: (t) => (t.startsWith(prefix) ? null : routeIdOf(t)),
+        raised: open?.popup.kind === "route" ? open.popup.id : null,
+      })
+    : null;
+  const overTrack = (t: RailTrack) => above?.tracks.has(t.route) === true;
 
   // The key under the map says what each line means; the subtitle gives
   // the count, and gives way to the transaction's strip.
@@ -367,19 +391,25 @@ export function RailMap<F extends RailFamily<never>>({
     });
 
   // ── The drawing's pieces ──
-  const laneEl = (l: RailLane, i: number) => {
+  const laneEl = (l: RailLane, i: number, over = false) => {
     const lm = laneOf(l.id);
-    const touched = lm ? lm.touched : false;
-    const faded = lm ? lm.faded : model.tx != null;
+    // Under the sheet a flow draws as the address's whole map draws it.
+    const drawn = whole && !over ? laneOf(l.id, whole) : lm;
+    const touched = drawn ? drawn.touched : false;
+    const faded = whole ? false : lm ? lm.faded : model.tx != null;
     const on = touched === true;
     const marker = on ? "url(#rail-head-lane)" : faded ? "url(#rail-head-faded)" : "url(#rail-head-idle)";
     const said = railLaneWords(lm, model.tx != null);
     return (
       <g
         key={`lane-${l.id}-${i}`}
-        data-rail-lane={l.id}
-        data-rail-touched={on ? "" : undefined}
-        data-rail-faded={faded ? "" : undefined}
+        {...(over
+          ? { "data-rail-over-lane": l.id }
+          : {
+              "data-rail-lane": l.id,
+              "data-rail-touched": lm?.touched === true ? "" : undefined,
+              "data-rail-faded": (lm ? lm.faded : model.tx != null) ? "" : undefined,
+            })}
       >
         {/* A trunk it crosses with no interchange passes beneath it. */}
         {l.bridges?.map(([x, y], i) => (
@@ -395,10 +425,14 @@ export function RailMap<F extends RailFamily<never>>({
         {/* A lane with no words (a stub of a flow whose words sit on its trunk) answers no control. */}
         {l.label !== "" && (
           <g
-            {...trigger({ kind: "lane", id: l.id })}
-            aria-label={`open ${l.label}${said}`}
-            aria-haspopup="dialog"
-            data-rail-lane-label={l.id}
+            {...(over
+              ? {}
+              : {
+                  ...trigger({ kind: "lane", id: l.id }),
+                  "aria-label": `open ${l.label}${said}`,
+                  "aria-haspopup": "dialog" as const,
+                  "data-rail-lane-label": l.id,
+                })}
           >
             <text
               x={l.labelAt[0]}
@@ -415,8 +449,8 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
-  const trackEl = (t: RailTrack, i: number) => {
-    const state = stateOf(t.route);
+  const trackEl = (t: RailTrack, i: number, over = false) => {
+    const state = drawnOf(t.route);
     const colour = colourOf(t.route);
     const routeId = t.route.startsWith(prefix) ? null : routeIdOf(t.route);
     const r = routeId ? routeOf(routeId) : undefined;
@@ -425,12 +459,28 @@ export function RailMap<F extends RailFamily<never>>({
     // stretch; elsewhere the stretch answers the pointer only.
     const keyed = r != null && !routeHasPill(r.id) && view.tracks.find((x) => x.route === r.id) === t;
     const open = (el: Element) => r && show({ kind: "route", id: r.id }, el);
-    return (
-      <g key={`track-${t.route}-${i}`} data-rail-route={t.route} data-rail-state={state}>
+    const lines = (
+      <>
         {/* A pale line's casing on the light canvas. */}
         {state === "used" && <path d={d} fill="none" stroke={caseVar(colour)} strokeWidth={10} strokeLinecap="round" />}
         <path d={d} fill="none" {...trackStroke(state, colour)} />
         {t.head && <TrackHead points={t.points} state={state} colour={colour} />}
+      </>
+    );
+    if (over)
+      return (
+        <g key={`over-track-${t.route}-${i}`} data-rail-over-route={t.route}>
+          {lines}
+        </g>
+      );
+    return (
+      <g
+        key={`track-${t.route}-${i}`}
+        data-rail-route={t.route}
+        data-rail-state={stateOf(t.route)}
+        data-rail-drawn={whole ? state : undefined}
+      >
+        {lines}
         {r && (
           <path
             d={d}
@@ -458,7 +508,7 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
-  const pillEl = (t: RailTrack) => {
+  const pillEl = (t: RailTrack, over = false) => {
     const r = pillRoute(t);
     if (!r || !t.pill) return null;
     const text = pillText(r);
@@ -467,13 +517,17 @@ export function RailMap<F extends RailFamily<never>>({
     const [x, y] = t.pill;
     return (
       <g
-        key={`pill-${t.route}`}
-        data-rail-pill-on={t.route}
-        {...trigger({ kind: "route", id: r.id })}
-        aria-label={`open ${routeWords(r)}: ${model.tx ? r.status : text}`}
-        aria-haspopup="dialog"
-        data-rail-pill={r.id}
-        data-anatomy="O13.1"
+        key={`${over ? "over-" : ""}pill-${t.route}`}
+        {...(over
+          ? { "data-rail-over-pill": r.id }
+          : {
+              "data-rail-pill-on": t.route,
+              ...trigger({ kind: "route", id: r.id }),
+              "aria-label": `open ${routeWords(r)}: ${model.tx ? r.status : text}`,
+              "aria-haspopup": "dialog" as const,
+              "data-rail-pill": r.id,
+              "data-anatomy": "O13.1",
+            })}
       >
         <rect
           x={x - w / 2}
@@ -493,8 +547,9 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
-  const stationEl = (s: RailStation) => {
-    const used = stationUsed(s.id);
+  const stationEl = (s: RailStation, over = false) => {
+    // Under the sheet a station draws as the address's whole map draws it.
+    const used = over ? stationUsed(s.id) || stationUsed(s.id, whole ?? model) : stationUsed(s.id, whole ?? model);
     const [x, y] = s.at;
     const anchor = s.anchor ?? "start";
     const label = (
@@ -521,13 +576,17 @@ export function RailMap<F extends RailFamily<never>>({
     );
     const w = s.w ?? 100;
     return (
-      <g key={`station-${s.id}`}>
+      <g key={`${over ? "over-" : ""}station-${s.id}`}>
         <g
-          {...trigger({ kind: "station", id: s.id })}
-          aria-label={`open ${lowerFirst(s.label)}`}
-          aria-haspopup="dialog"
-          data-rail-station={s.id}
-          data-rail-used={used ? "" : undefined}
+          {...(over
+            ? { "data-rail-over-station": s.id }
+            : {
+                ...trigger({ kind: "station", id: s.id }),
+                "aria-label": `open ${lowerFirst(s.label)}`,
+                "aria-haspopup": "dialog" as const,
+                "data-rail-station": s.id,
+                "data-rail-used": stationUsed(s.id) ? "" : undefined,
+              })}
         >
           {s.shape === "dot" ? (
             <circle
@@ -564,7 +623,7 @@ export function RailMap<F extends RailFamily<never>>({
           )}
           {label}
         </g>
-        {s.note && s.noteAt && (
+        {!over && s.note && s.noteAt && (
           <text
             x={s.noteAt[0]}
             y={s.noteAt[1]}
@@ -708,6 +767,37 @@ export function RailMap<F extends RailFamily<never>>({
   };
 
   const junctions = view.tracks.filter((t) => t.junction);
+  const holderFace = (
+    <>
+      {/* The wallet's face, as the heading draws it (ui-jobs 944). */}
+      {view.loop.dot &&
+        (address ? (
+          <g
+            transform={`translate(${view.loop.dot.at[0] - view.loop.dot.r} ${view.loop.dot.at[1] - view.loop.dot.r})`}
+            aria-hidden="true"
+            data-rail-holder-face=""
+          >
+            <Facehash address={address} size={view.loop.dot.r * 2} />
+          </g>
+        ) : (
+          <circle cx={view.loop.dot.at[0]} cy={view.loop.dot.at[1]} r={view.loop.dot.r} fill="var(--rail-loop)" />
+        ))}
+      <text
+        x={view.loop.label.at[0]}
+        y={view.loop.label.at[1]}
+        textAnchor={view.loop.label.anchor ?? "middle"}
+        fontSize={14}
+        fontWeight={700}
+        fill="var(--rail-loop)"
+      >
+        {view.loop.label.text.map((line, i) => (
+          <tspan key={i} x={view.loop.label.at[0]} dy={i === 0 ? 0 : 17}>
+            {line}
+          </tspan>
+        ))}
+      </text>
+    </>
+  );
 
   return (
     <div className={`${VARS} space-y-3`} data-rail-map="" data-rail-view={market ?? "overview"} data-anatomy="O13">
@@ -810,8 +900,8 @@ export function RailMap<F extends RailFamily<never>>({
                 data-anatomy="O13.9"
               />
             ))}
-            {view.lanes.map(laneEl)}
-            {view.tracks.map(trackEl)}
+            {view.lanes.map((l, i) => laneEl(l, i))}
+            {view.tracks.map((t, i) => trackEl(t, i))}
             {stubEl()}
             <circle
               cx={view.loop.c[0]}
@@ -823,7 +913,7 @@ export function RailMap<F extends RailFamily<never>>({
               data-rail-loop=""
             />
             {junctions.map((t, i) => {
-              const state = stateOf(t.route);
+              const state = drawnOf(t.route);
               return (
                 <circle
                   key={`j-${i}`}
@@ -870,38 +960,7 @@ export function RailMap<F extends RailFamily<never>>({
               aria-haspopup="dialog"
               data-rail-holder=""
             >
-              {/* The wallet's face, as the heading draws it (ui-jobs 944). */}
-              {view.loop.dot &&
-                (address ? (
-                  <g
-                    transform={`translate(${view.loop.dot.at[0] - view.loop.dot.r} ${view.loop.dot.at[1] - view.loop.dot.r})`}
-                    aria-hidden="true"
-                    data-rail-holder-face=""
-                  >
-                    <Facehash address={address} size={view.loop.dot.r * 2} />
-                  </g>
-                ) : (
-                  <circle
-                    cx={view.loop.dot.at[0]}
-                    cy={view.loop.dot.at[1]}
-                    r={view.loop.dot.r}
-                    fill="var(--rail-loop)"
-                  />
-                ))}
-              <text
-                x={view.loop.label.at[0]}
-                y={view.loop.label.at[1]}
-                textAnchor={view.loop.label.anchor ?? "middle"}
-                fontSize={14}
-                fontWeight={700}
-                fill="var(--rail-loop)"
-              >
-                {view.loop.label.text.map((line, i) => (
-                  <tspan key={i} x={view.loop.label.at[0]} dy={i === 0 ? 0 : 17}>
-                    {line}
-                  </tspan>
-                ))}
-              </text>
+              {holderFace}
             </g>
             {view.tracks.map((t) =>
               t.name ? (
@@ -912,7 +971,7 @@ export function RailMap<F extends RailFamily<never>>({
                   textAnchor={t.name.anchor ?? "start"}
                   fontSize={t.name.anchor === "end" ? RAIL_NAME_SIZE : 13}
                   fontWeight={600}
-                  fill={stateOf(t.route) === "used" ? inkVar(colourOf(t.route)) : MUTED}
+                  fill={drawnOf(t.route) === "used" ? inkVar(colourOf(t.route)) : MUTED}
                 >
                   {t.name.text}
                 </text>
@@ -925,9 +984,9 @@ export function RailMap<F extends RailFamily<never>>({
                 </text>
               ) : null,
             )}
-            {view.stations.map(stationEl)}
+            {view.stations.map((st) => stationEl(st))}
             {view.bundles.map((b) => mapButton(b.group, b.button))}
-            {view.tracks.map(pillEl)}
+            {view.tracks.map((t) => pillEl(t))}
             {view.tags.map((t) => {
               const body = (
                 <>
@@ -972,6 +1031,81 @@ export function RailMap<F extends RailFamily<never>>({
                 </a>
               );
             })}
+            {whole && (
+              <>
+                {/* The sheet: the panel's colour over the address's whole map. */}
+                <rect
+                  x={0}
+                  y={0}
+                  width={size.w}
+                  height={size.h}
+                  fill={SURFACE}
+                  fillOpacity={RAIL_SHEET}
+                  pointerEvents="none"
+                  data-rail-sheet=""
+                />
+                {/* Above it, drawn only: the transaction's routes, stations and
+                    flows, the loop, and a route whose pop-up is open. The
+                    controls stay under the sheet, where the pointer reaches
+                    them through this layer. */}
+                <g aria-hidden="true" pointerEvents="none" data-rail-over="">
+                  {view.lanes.map((l, i) => (above!.lanes.has(l.id) ? laneEl(l, i, true) : null))}
+                  {view.tracks.map((t, i) => (overTrack(t) ? trackEl(t, i, true) : null))}
+                  <circle
+                    cx={view.loop.c[0]}
+                    cy={view.loop.c[1]}
+                    r={view.loop.r}
+                    fill="none"
+                    stroke="var(--rail-loop)"
+                    strokeWidth={7}
+                  />
+                  {junctions.map((t, i) =>
+                    overTrack(t) ? (
+                      <circle
+                        key={`over-j-${i}`}
+                        cx={t.junction![0]}
+                        cy={t.junction![1]}
+                        r={6}
+                        fill={SURFACE}
+                        stroke={drawnOf(t.route) === "used" ? "var(--rail-loop)" : "var(--rail-idle)"}
+                        strokeWidth={3}
+                      />
+                    ) : null,
+                  )}
+                  {view.bundles.map((b) => (
+                    <rect
+                      key={`over-ix-${b.group}`}
+                      x={b.interchange.at[0] - 9}
+                      y={b.interchange.at[1] - b.interchange.h / 2}
+                      width={18}
+                      height={b.interchange.h}
+                      rx={9}
+                      fill={SURFACE}
+                      stroke="var(--rail-loop)"
+                      strokeWidth={3}
+                    />
+                  ))}
+                  {holderFace}
+                  {view.tracks.map((t) =>
+                    t.name && overTrack(t) ? (
+                      <text
+                        key={`over-name-${t.route}`}
+                        x={t.name.at[0]}
+                        y={t.name.at[1]}
+                        textAnchor={t.name.anchor ?? "start"}
+                        fontSize={t.name.anchor === "end" ? RAIL_NAME_SIZE : 13}
+                        fontWeight={600}
+                        fill={drawnOf(t.route) === "used" ? inkVar(colourOf(t.route)) : MUTED}
+                      >
+                        {t.name.text}
+                      </text>
+                    ) : null,
+                  )}
+                  {view.stations.map((st) => (above!.stations.has(st.id) ? stationEl(st, true) : null))}
+                  {view.tracks.map((t) => (overTrack(t) ? pillEl(t, true) : null))}
+                </g>
+              </>
+            )}
           </svg>
         </div>
         {open && (
@@ -1030,7 +1164,7 @@ export function RailMap<F extends RailFamily<never>>({
           </div>
         )}
       </div>
-      <RailKey family={family} view={view} market={market} tx={model.tx != null} />
+      <RailKey family={family} view={view} market={market} tx={model.tx != null} sheet={whole != null} />
     </div>
   );
 }
@@ -1252,11 +1386,14 @@ function RailKey({
   view,
   market,
   tx,
+  sheet,
 }: {
   family: RailFamily;
   view: RailView;
   market: string | null;
   tx: boolean;
+  /** The address's whole map draws under a sheet (ui-jobs 954). */
+  sheet: boolean;
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = view.stub && !view.stub.open ? view.stub.groups : [];
@@ -1296,7 +1433,16 @@ function RailKey({
         </Sample>
         {tx ? "Protocol flow, touched in this transaction" : "Protocol flow, touched"}
       </li>
-      {tx && (
+      {sheet && (
+        <li className={item} data-rail-key-dimmed="">
+          <Sample>
+            <path d="M1 6 H25" stroke="var(--rail-outside)" strokeWidth={6} strokeLinecap="round" />
+            <rect x={-2} y={0} width={30} height={12} fill={SURFACE} fillOpacity={RAIL_SHEET} />
+          </Sample>
+          Dimmed: the rest of the map, not in this transaction
+        </li>
+      )}
+      {tx && !sheet && (
         <li className={item} data-rail-key-faded="">
           <Sample>
             <path
@@ -1310,7 +1456,7 @@ function RailKey({
           Not in this transaction
         </li>
       )}
-      {!tx && (
+      {(!tx || sheet) && (
         <li className={item}>
           <Sample>
             <path d="M2 6 H24" stroke="var(--rail-idle)" strokeWidth={4} strokeLinecap="round" />

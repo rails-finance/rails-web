@@ -438,6 +438,7 @@ export function buildLiquityRailModel(
       : null,
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
+    ...(one ? { whole: buildLiquityRailModel(a, ctx) } : {}),
   };
 }
 

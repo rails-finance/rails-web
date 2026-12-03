@@ -981,5 +981,1280 @@
   "0x102d7d5f54032db04c883563414d4ca91ee90aa649bd23d41e0c8c1592c5c683": 1787026680,
   "0x81b8a65fe9e92d847c0d94bbb62de5544eefa953e53c2566c4a59dc4286db567": 1787026572,
   "0x17aebbe6b3b32a94f7041884f72b9933ecea15810d8eb312e0f0a47b29db9f00": 1787026440
+ },
+ "whole": {
+  "total": 11,
+  "partial": null,
+  "gap": null,
+  "routes": {
+   "bootstrap": {
+    "id": "bootstrap",
+    "kind": "bootstrap",
+    "market": null,
+    "name": "Bootstrap",
+    "colour": "bootstrap",
+    "state": "used",
+    "txs": [
+     "0xc96f2196fd0c2d47a3eb94e9ed550ef81de8172639029bba75a06d738181c649"
+    ],
+    "zap": 0,
+    "direct": 1,
+    "pill": "1 tx",
+    "blind": null,
+    "status": "1 tx",
+    "flows": [
+     {
+      "words": "from the bondingCurveBootstrap contract",
+      "amounts": [
+       {
+        "asset": "pETH",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "raw": "20753615371910740758",
+        "decimals": 18,
+        "text": "20.7536",
+        "receipt": {
+         "summary": "Bootstrap, from the bondingCurveBootstrap contract — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Transfer · value",
+         "formula": "Σ Transfer.value over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "notes": [],
+    "places": [
+     {
+      "label": "bondingCurveBootstrap",
+      "href": "https://sepolia.etherscan.io/address/0x7565d3b95206b7c2c447b781530d49c954100ac6",
+      "external": true
+     }
+    ],
+    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Abootstrap#peth-timeline"
+   },
+   "mint-burn": {
+    "id": "mint-burn",
+    "kind": "mint-burn",
+    "market": null,
+    "name": "Mint & burn",
+    "colour": "mint",
+    "state": "used",
+    "txs": [
+     "0x27f53feba2d9e4a5f4e063e422f0e046f5c739d1d333937619adf0cf07652b99",
+     "0x9184b990554611e97a077d5232a176c6bdad34c587fbe4e896a1a0432126bd5e",
+     "0x37b5fcbb0e8252340cd8a078a3d49053a9dddf4f2c9b58a09986054fbe35e3fa",
+     "0x102d7d5f54032db04c883563414d4ca91ee90aa649bd23d41e0c8c1592c5c683",
+     "0x81b8a65fe9e92d847c0d94bbb62de5544eefa953e53c2566c4a59dc4286db567",
+     "0x17aebbe6b3b32a94f7041884f72b9933ecea15810d8eb312e0f0a47b29db9f00"
+    ],
+    "zap": 6,
+    "direct": 0,
+    "pill": "6 tx · via Zap router",
+    "blind": null,
+    "status": "6 tx · via Zap router",
+    "flows": [
+     {
+      "words": "to the bonding curve",
+      "amounts": [
+       {
+        "asset": "WETH",
+        "address": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+        "raw": "87207412719725794199",
+        "decimals": 18,
+        "text": "87.2074",
+        "receipt": {
+         "summary": "Mint & burn, to the bonding curve — the WETH this address’s transactions moved on this route, summed over 6 transactions.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · BcTokensBought · reserveIn",
+         "formula": "Σ BcTokensBought.reserveIn over these transactions",
+         "rows": 6,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "words": "from the bonding curve",
+      "amounts": [
+       {
+        "asset": "pETH",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "raw": "52303920074646322998",
+        "decimals": 18,
+        "text": "52.3039",
+        "receipt": {
+         "summary": "Mint & burn, from the bonding curve — the pETH this address’s transactions moved on this route, summed over 6 transactions.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · BcTokensBought · bcTokenOut",
+         "formula": "Σ BcTokensBought.bcTokenOut over these transactions",
+         "rows": 6,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "notes": [],
+    "places": [],
+    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Amint-burn#peth-timeline"
+   },
+   "floor-loan": {
+    "id": "floor-loan",
+    "kind": "floor-loan",
+    "market": null,
+    "name": "Floor Loan",
+    "colour": "floor",
+    "state": "untouched",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": null,
+    "status": "not touched",
+    "flows": [],
+    "notes": [
+     "This address did not use this route."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "splitter": {
+    "id": "splitter",
+    "kind": "splitter",
+    "market": null,
+    "name": "Splitter",
+    "colour": "split",
+    "state": "not-counted",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": "splits",
+    "status": "not counted",
+    "flows": [],
+    "notes": [
+     "Rails’ ledger does not record the Zap router’s splits and merges here, so the map can’t say whether this address used this route."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "svpeth": {
+    "id": "svpeth",
+    "kind": "svpeth",
+    "market": null,
+    "name": "svpETH vault",
+    "colour": "split",
+    "state": "used",
+    "txs": [
+     "0xa4b9e976aa455a6043a3358ba39262c9e373e2c6e6d21a67c68cfcc2ec1539b7"
+    ],
+    "zap": 0,
+    "direct": 1,
+    "pill": "1 tx · direct",
+    "blind": null,
+    "status": "1 tx · direct",
+    "flows": [
+     {
+      "words": "to the svpETH vault",
+      "amounts": [
+       {
+        "asset": "vpETH",
+        "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
+        "raw": "20000000000000000000",
+        "decimals": 18,
+        "text": "20",
+        "receipt": {
+         "summary": "svpETH vault, to the svpETH vault — the vpETH this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Transfer · value",
+         "formula": "Σ Transfer.value over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "notes": [],
+    "places": [
+     {
+      "label": "svpETH vault",
+      "href": "https://sepolia.etherscan.io/address/0x7b118bd63bbe9023a2a509cecd48bc283d150539",
+      "external": true
+     }
+    ],
+    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Asvpeth#peth-timeline"
+   },
+   "convert": {
+    "id": "convert",
+    "kind": "convert",
+    "market": null,
+    "name": "Convert to POLAR",
+    "colour": "convert",
+    "state": "used",
+    "txs": [
+     "0x17aebbe6b3b32a94f7041884f72b9933ecea15810d8eb312e0f0a47b29db9f00"
+    ],
+    "zap": 1,
+    "direct": 0,
+    "pill": "1 tx · via Zap router",
+    "blind": null,
+    "status": "1 tx · via Zap router",
+    "flows": [
+     {
+      "words": "to POLAR",
+      "amounts": [
+       {
+        "asset": "WETH",
+        "address": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+        "raw": "10000000000000000000",
+        "decimals": 18,
+        "text": "10",
+        "receipt": {
+         "summary": "Convert to POLAR, to POLAR — the WETH this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · MultiSwap · amountIn",
+         "formula": "Σ MultiSwap.amountIn over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "words": "from POLAR",
+      "amounts": [
+       {
+        "asset": "POLAR",
+        "address": "0x5543ca71ed8c88daf217488b1808994e080d925b",
+        "raw": "7757532577271558962114",
+        "decimals": 18,
+        "text": "7,757.5326",
+        "receipt": {
+         "summary": "Convert to POLAR, from POLAR — the POLAR this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · MultiSwap · amountOut",
+         "formula": "Σ MultiSwap.amountOut over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "notes": [],
+    "places": [],
+    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Aconvert#peth-timeline"
+   },
+   "lock": {
+    "id": "lock",
+    "kind": "lock",
+    "market": null,
+    "name": "Lock into vePOLAR",
+    "colour": "convert",
+    "state": "not-counted",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": "not-recorded",
+    "status": "not counted",
+    "flows": [],
+    "notes": [
+     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "other-addresses": {
+    "id": "other-addresses",
+    "kind": "other-addresses",
+    "market": null,
+    "name": "Other addresses",
+    "colour": "outside",
+    "state": "untouched",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": null,
+    "status": "not touched",
+    "flows": [],
+    "notes": [
+     "This address did not use this route."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "pools": {
+    "id": "pools",
+    "kind": "pools",
+    "market": null,
+    "name": "Liquidity pools",
+    "colour": "outside",
+    "state": "used",
+    "txs": [
+     "0x497a897d458fc045a8ea6de73034d8be3fa8fce8250a8fcc2023371b4608f845",
+     "0x71964bc712ea805cd9b82e77bd3b7778af2736067cb3da8f5b9747bac05264eb"
+    ],
+    "zap": 0,
+    "direct": 2,
+    "pill": "2 tx",
+    "blind": null,
+    "status": "2 tx",
+    "flows": [
+     {
+      "words": "to the pools",
+      "amounts": [
+       {
+        "asset": "pETH",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "raw": "9569186061655532494",
+        "decimals": 18,
+        "text": "9.5692",
+        "receipt": {
+         "summary": "Liquidity pools, to the pools — the pETH this address’s transactions moved on this route, summed over 2 transactions.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Transfer · value",
+         "formula": "Σ Transfer.value over these transactions",
+         "rows": 2,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       },
+       {
+        "asset": "fpETH",
+        "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
+        "raw": "4643862233868366798",
+        "decimals": 18,
+        "text": "4.6439",
+        "receipt": {
+         "summary": "Liquidity pools, to the pools — the fpETH this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Transfer · value",
+         "formula": "Σ Transfer.value over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       },
+       {
+        "asset": "vpETH",
+        "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
+        "raw": "25152302212963898885",
+        "decimals": 18,
+        "text": "25.1523",
+        "receipt": {
+         "summary": "Liquidity pools, to the pools — the vpETH this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Transfer · value",
+         "formula": "Σ Transfer.value over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "words": "from the pools",
+      "amounts": [
+       {
+        "asset": "pETH/fpETH/vpETH LP",
+        "address": "0x28b6f412904834dee78a4fa464f2089f5264770c",
+        "raw": "7618505159249931868",
+        "decimals": 18,
+        "text": "7.6185",
+        "receipt": {
+         "summary": "Liquidity pools, from the pools — the pETH/fpETH/vpETH LP this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Transfer · value",
+         "formula": "Σ Transfer.value over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       },
+       {
+        "asset": "pETH/POLAR LP",
+        "address": "0xdce2d72d07760cdb29604baee6271fcb1f3a7565",
+        "raw": "205947281896617036953",
+        "decimals": 18,
+        "text": "205.9473",
+        "receipt": {
+         "summary": "Liquidity pools, from the pools — the pETH/POLAR LP this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Transfer · value",
+         "formula": "Σ Transfer.value over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "notes": [
+     "The pools are the Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
+    ],
+    "places": [
+     {
+      "label": "Curve pETH/fpETH/vpETH pool",
+      "href": "https://sepolia.etherscan.io/address/0x28b6f412904834dee78a4fa464f2089f5264770c",
+      "external": true
+     },
+     {
+      "label": "Uniswap V2 pETH/POLAR pair",
+      "href": "https://sepolia.etherscan.io/address/0xdce2d72d07760cdb29604baee6271fcb1f3a7565",
+      "external": true
+     }
+    ],
+    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Apools#peth-timeline"
+   },
+   "dex-swaps": {
+    "id": "dex-swaps",
+    "kind": "dex-swaps",
+    "market": null,
+    "name": "DEX swaps",
+    "colour": "outside",
+    "state": "untouched",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": null,
+    "status": "not touched",
+    "flows": [],
+    "notes": [
+     "This address did not use this route."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "peg-swap:usdp": {
+    "id": "peg-swap:usdp",
+    "kind": "peg-swap",
+    "market": "usdp",
+    "name": "Peg swap",
+    "colour": "market:usdp",
+    "state": "used",
+    "txs": [
+     "0x27f53feba2d9e4a5f4e063e422f0e046f5c739d1d333937619adf0cf07652b99",
+     "0x81b8a65fe9e92d847c0d94bbb62de5544eefa953e53c2566c4a59dc4286db567",
+     "0x17aebbe6b3b32a94f7041884f72b9933ecea15810d8eb312e0f0a47b29db9f00"
+    ],
+    "zap": 3,
+    "direct": 0,
+    "pill": "3 tx · via Zap router",
+    "blind": null,
+    "status": "3 tx · via Zap router",
+    "flows": [
+     {
+      "words": "to the USDp PSM",
+      "amounts": [
+       {
+        "asset": "USDp",
+        "address": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
+        "raw": "10672196282955693181522",
+        "decimals": 18,
+        "text": "10,672.1963",
+        "receipt": {
+         "summary": "Peg swap, to the USDp PSM — the USDp this address’s transactions moved on this route, summed over 2 transactions.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Redeemed · stables",
+         "formula": "Σ Redeemed.stables over these transactions",
+         "rows": 2,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       },
+       {
+        "asset": "pETH",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "raw": "3207439222047274720",
+        "decimals": 18,
+        "text": "3.2074",
+        "receipt": {
+         "summary": "Peg swap, to the USDp PSM — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Minted · coll",
+         "formula": "Σ Minted.coll over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "words": "from the USDp PSM",
+      "amounts": [
+       {
+        "asset": "pETH",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "raw": "3284792659410235382",
+        "decimals": 18,
+        "text": "3.2848",
+        "receipt": {
+         "summary": "Peg swap, from the USDp PSM — the pETH this address’s transactions moved on this route, summed over 2 transactions.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Redeemed · coll",
+         "formula": "Σ Redeemed.coll over these transactions",
+         "rows": 2,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       },
+       {
+        "asset": "USDp",
+        "address": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
+        "raw": "9703000965400614949395",
+        "decimals": 18,
+        "text": "9,703.001",
+        "receipt": {
+         "summary": "Peg swap, from the USDp PSM — the USDp this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Minted · stables",
+         "formula": "Σ Minted.stables over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "notes": [
+     "0x27f53feb… redeemed USDp inside a Zap router transaction that bought vpETH, so it also counts on Mint & burn.",
+     "0x17aebbe6… redeemed USDp inside a Zap router transaction that bought POLAR, so it also counts on Mint & burn and Convert to POLAR."
+    ],
+    "places": [],
+    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Apeg-swap%3Ausdp#peth-timeline"
+   },
+   "borrow:usdp": {
+    "id": "borrow:usdp",
+    "kind": "borrow",
+    "market": "usdp",
+    "name": "Borrow",
+    "colour": "market:usdp-1",
+    "state": "not-counted",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": "not-recorded",
+    "status": "not counted",
+    "flows": [],
+    "notes": [
+     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "save-earn:usdp": {
+    "id": "save-earn:usdp",
+    "kind": "save-earn",
+    "market": "usdp",
+    "name": "Save & earn",
+    "colour": "market:usdp-2",
+    "state": "not-counted",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": "not-recorded",
+    "status": "not counted",
+    "flows": [],
+    "notes": [
+     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "peg-swap:goldp": {
+    "id": "peg-swap:goldp",
+    "kind": "peg-swap",
+    "market": "goldp",
+    "name": "Peg swap",
+    "colour": "market:goldp",
+    "state": "used",
+    "txs": [
+     "0x102d7d5f54032db04c883563414d4ca91ee90aa649bd23d41e0c8c1592c5c683"
+    ],
+    "zap": 1,
+    "direct": 0,
+    "pill": "1 tx · via Zap router",
+    "blind": null,
+    "status": "1 tx · via Zap router",
+    "flows": [
+     {
+      "words": "to the GOLDp PSM",
+      "amounts": [
+       {
+        "asset": "pETH",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "raw": "4549544379058599649",
+        "decimals": 18,
+        "text": "4.5495",
+        "receipt": {
+         "summary": "Peg swap, to the GOLDp PSM — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Minted · coll",
+         "formula": "Σ Minted.coll over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     },
+     {
+      "words": "from the GOLDp PSM",
+      "amounts": [
+       {
+        "asset": "GOLDp",
+        "address": "0x1068ed496d21bf5357b2f1e9d25f46934f43ca99",
+        "raw": "3008824271858345111",
+        "decimals": 18,
+        "text": "3.0088",
+        "receipt": {
+         "summary": "Peg swap, from the GOLDp PSM — the GOLDp this address’s transactions moved on this route, summed over 1 transaction.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · Minted · stables",
+         "formula": "Σ Minted.stables over these transactions",
+         "rows": 1,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "notes": [],
+    "places": [],
+    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Apeg-swap%3Agoldp#peth-timeline"
+   },
+   "borrow:goldp": {
+    "id": "borrow:goldp",
+    "kind": "borrow",
+    "market": "goldp",
+    "name": "Borrow",
+    "colour": "market:goldp-1",
+    "state": "not-counted",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": "not-recorded",
+    "status": "not counted",
+    "flows": [],
+    "notes": [
+     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
+    ],
+    "places": [],
+    "timelineHref": null
+   },
+   "save-earn:goldp": {
+    "id": "save-earn:goldp",
+    "kind": "save-earn",
+    "market": "goldp",
+    "name": "Save & earn",
+    "colour": "market:goldp-2",
+    "state": "not-counted",
+    "txs": [],
+    "zap": 0,
+    "direct": 0,
+    "pill": null,
+    "blind": "not-recorded",
+    "status": "not counted",
+    "flows": [],
+    "notes": [
+     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
+    ],
+    "places": [],
+    "timelineHref": null
+   }
+  },
+  "lanes": {
+   "fees": {
+    "id": "fees",
+    "touched": true,
+    "note": "Curve trades pay their fee in pETH; Floor Loans pay theirs in WETH from the curve’s reserve. Both go to the Fee router.",
+    "part": "This address paid trade fees on 6 transactions. It took no Floor Loan.",
+    "amounts": [
+     {
+      "words": "trade fees this address’s curve trades paid",
+      "amounts": [
+       {
+        "asset": "pETH",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+        "raw": "528322424996427500",
+        "decimals": 18,
+        "text": "0.5283",
+        "receipt": {
+         "summary": "Trade fees — the pETH fees on this address’s curve trades and its Zap router’s, summed over 6 transactions.",
+         "kind": "chain-derived",
+         "pclass": "indexed",
+         "via": "GET /api/polaris/peth/<address> · BcTokensBought · feeAmount or BcTokensSold · feeAmount",
+         "formula": "Σ feeAmount over these transactions",
+         "rows": 6,
+         "source": {
+          "block": "12229120"
+         }
+        }
+       }
+      ]
+     }
+    ],
+    "faded": false
+   },
+   "burn-rebuy": {
+    "id": "burn-rebuy",
+    "touched": true,
+    "note": "The Fee router sells its fee pETH, and the pETH from conversions to POLAR, to the curve for WETH at the floor price. The curve burns the pETH. The router buys pETH back with that WETH and the WETH loan fees it holds. It keeps the rebought pETH as rewards for the CDPs and the svpETH vault.",
+    "part": "This address’s conversions to POLAR set it off on 1 transaction.",
+    "amounts": [],
+    "faded": false
+   },
+   "triggers-burn": {
+    "id": "triggers-burn",
+    "touched": true,
+    "note": "Converting to POLAR sets off the Fee router’s burn and rebuy.",
+    "part": "This address’s conversions to POLAR set it off on 1 transaction.",
+    "amounts": [],
+    "faded": false
+   },
+   "rewards-svpeth": {
+    "id": "rewards-svpeth",
+    "touched": false,
+    "note": "The Fee router pays rewards into the svpETH vault when a keeper pulls them, so no address’s activity touches this line.",
+    "part": "",
+    "amounts": [],
+    "faded": false
+   },
+   "rewards-cdps": {
+    "id": "rewards-cdps",
+    "touched": true,
+    "note": "The Fee router pays reward pETH to every market’s CDPs.",
+    "part": "This address’s USDp peg swaps on 3 transactions and GOLDp peg swaps on 1 transaction touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "interest-vepolar": {
+    "id": "interest-vepolar",
+    "touched": true,
+    "note": "The markets send 25% of their CDPs’ interest to vePOLAR.",
+    "part": "This address’s USDp peg swaps on 3 transactions and GOLDp peg swaps on 1 transaction touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "psm-cdps:usdp": {
+    "id": "psm-cdps",
+    "touched": true,
+    "note": "A PSM mint adds the swapped pETH to every USDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
+    "part": "This address’s USDp peg swaps on 3 transactions touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "reward-peth:usdp": {
+    "id": "reward-peth",
+    "touched": true,
+    "note": "The Fee router’s reward pETH comes in to every USDp CDP.",
+    "part": "This address’s USDp peg swaps on 3 transactions touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "base-interest:usdp": {
+    "id": "base-interest",
+    "touched": true,
+    "note": "Every USDp CDP pays its interest to the interest router.",
+    "part": "This address’s USDp peg swaps on 3 transactions touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "interest-75:usdp": {
+    "id": "interest-75",
+    "touched": true,
+    "note": "The interest router sends 75% of the interest to the Earn Pool.",
+    "part": "This address’s USDp peg swaps on 3 transactions touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "interest-25:usdp": {
+    "id": "interest-25",
+    "touched": true,
+    "note": "The interest router sends 25% of the interest to vePOLAR.",
+    "part": "This address’s USDp peg swaps on 3 transactions touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "liquidations:usdp": {
+    "id": "liquidations",
+    "touched": false,
+    "note": "A liquidated USDp CDP’s pETH goes to the Earn Pool.",
+    "part": "This address had no USDp CDP liquidated and no Earn Pool gain.",
+    "amounts": [],
+    "faded": false
+   },
+   "psm-cdps:goldp": {
+    "id": "psm-cdps",
+    "touched": true,
+    "note": "A PSM mint adds the swapped pETH to every GOLDp CDP and a redeem takes it back; the peg fee stays with the CDPs.",
+    "part": "This address’s GOLDp peg swaps on 1 transaction touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "reward-peth:goldp": {
+    "id": "reward-peth",
+    "touched": true,
+    "note": "The Fee router’s reward pETH comes in to every GOLDp CDP.",
+    "part": "This address’s GOLDp peg swaps on 1 transaction touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "base-interest:goldp": {
+    "id": "base-interest",
+    "touched": true,
+    "note": "Every GOLDp CDP pays its interest to the interest router.",
+    "part": "This address’s GOLDp peg swaps on 1 transaction touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "interest-75:goldp": {
+    "id": "interest-75",
+    "touched": true,
+    "note": "The interest router sends 75% of the interest to the Earn Pool.",
+    "part": "This address’s GOLDp peg swaps on 1 transaction touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "interest-25:goldp": {
+    "id": "interest-25",
+    "touched": true,
+    "note": "The interest router sends 25% of the interest to vePOLAR.",
+    "part": "This address’s GOLDp peg swaps on 1 transaction touched it.",
+    "amounts": [],
+    "faded": false
+   },
+   "liquidations:goldp": {
+    "id": "liquidations",
+    "touched": false,
+    "note": "A liquidated GOLDp CDP’s pETH goes to the Earn Pool.",
+    "part": "This address had no GOLDp CDP liquidated and no Earn Pool gain.",
+    "amounts": [],
+    "faded": false
+   }
+  },
+  "stations": {
+   "bootstrap": {
+    "id": "bootstrap",
+    "name": "Bootstrap",
+    "blurb": "The bondingCurveBootstrap contract, 0x7565d3b95206b7c2c447b781530d49c954100ac6.",
+    "link": {
+     "label": "bondingCurveBootstrap",
+     "href": "https://sepolia.etherscan.io/address/0x7565d3b95206b7c2c447b781530d49c954100ac6",
+     "external": true
+    }
+   },
+   "curve": {
+    "id": "curve",
+    "name": "Bonding curve",
+    "blurb": "Mints pETH for WETH and burns it back for WETH from its reserve.",
+    "link": {
+     "label": "bonding curve",
+     "href": "https://sepolia.etherscan.io/address/0x07ea2ff889e6228cded329a09f66e370f12c705e",
+     "external": true
+    }
+   },
+   "floor-loan": {
+    "id": "floor-loan",
+    "name": "Floor Loan",
+    "blurb": "Borrows WETH from the curve’s reserve against fpETH.",
+    "link": null
+   },
+   "splitter": {
+    "id": "splitter",
+    "name": "Splitter",
+    "blurb": "Splits pETH into fpETH and vpETH, and merges them back.",
+    "link": null
+   },
+   "svpeth": {
+    "id": "svpeth",
+    "name": "svpETH vault",
+    "blurb": "Holds vpETH, lends it on Morpho, and takes rewards from the Fee router.",
+    "link": {
+     "label": "svpETH vault",
+     "href": "https://sepolia.etherscan.io/address/0x7b118bd63bbe9023a2a509cecd48bc283d150539",
+     "external": true
+    }
+   },
+   "fee-router": {
+    "id": "fee-router",
+    "name": "Fee router",
+    "blurb": "Takes the trade and loan fees, pays rewards, and burns and rebuys pETH.",
+    "link": {
+     "label": "Fee router",
+     "href": "https://sepolia.etherscan.io/address/0x133e695512bf7b11ad5f7c2739971e99ea5b0965",
+     "external": true
+    }
+   },
+   "polar": {
+    "id": "polar",
+    "name": "POLAR",
+    "blurb": "Polaris’s token. Converting to POLAR sets off the Fee router’s burn and rebuy.",
+    "link": {
+     "label": "POLAR",
+     "href": "https://sepolia.etherscan.io/address/0x5543ca71ed8c88daf217488b1808994e080d925b",
+     "external": true
+    }
+   },
+   "vepolar": {
+    "id": "vepolar",
+    "name": "vePOLAR",
+    "blurb": "Locked POLAR. It takes 25% of the markets’ interest.",
+    "link": null
+   },
+   "other-addresses": {
+    "id": "other-addresses",
+    "name": "Other addresses",
+    "blurb": "Transfers to and from addresses outside Polaris.",
+    "link": null
+   },
+   "pools": {
+    "id": "pools",
+    "name": "Liquidity pools",
+    "blurb": "The Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair.",
+    "link": null
+   },
+   "dex-swaps": {
+    "id": "dex-swaps",
+    "name": "DEX swaps",
+    "blurb": "Swaps on those pools.",
+    "link": null
+   },
+   "psm:usdp": {
+    "id": "psm",
+    "name": "USDp PSM",
+    "blurb": "Swaps pETH for USDp and back. Each swap moves the market’s base rate.",
+    "link": {
+     "label": "USDp PSM",
+     "href": "https://sepolia.etherscan.io/address/0xa03798ad2d5a51e23d3221e18ce89aacedd9fad1",
+     "external": true
+    }
+   },
+   "cdps:usdp": {
+    "id": "cdps",
+    "name": "USDp CDPs",
+    "blurb": "Every USDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it.",
+    "link": {
+     "label": "USDp CDP manager",
+     "href": "https://sepolia.etherscan.io/address/0xbdc1fe97e787ae7f653ffbccd74ec49814fe6aa1",
+     "external": true
+    }
+   },
+   "vault:usdp": {
+    "id": "vault",
+    "name": "sUSDp vault",
+    "blurb": "Deposits USDp in the Earn Pool. 10% of what it earns goes to the Fee router as a fee.",
+    "link": {
+     "label": "sUSDp vault",
+     "href": "https://sepolia.etherscan.io/address/0x63d01003f67d8807799fdfbdeefb583d3c8f7f73",
+     "external": true
+    }
+   },
+   "earn-pool:usdp": {
+    "id": "earn-pool",
+    "name": "Earn Pool",
+    "blurb": "Takes USDp deposits. It earns 75% of the interest and the pETH of liquidated CDPs.",
+    "link": {
+     "label": "USDp Earn Pool",
+     "href": "https://sepolia.etherscan.io/address/0xb61eb4712b285d9621af4ccba74a93c8d88502e5",
+     "external": true
+    }
+   },
+   "interest-router:usdp": {
+    "id": "interest-router",
+    "name": "Interest router",
+    "blurb": "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR.",
+    "link": null
+   },
+   "psm:goldp": {
+    "id": "psm",
+    "name": "GOLDp PSM",
+    "blurb": "Swaps pETH for GOLDp and back. Each swap moves the market’s base rate.",
+    "link": {
+     "label": "GOLDp PSM",
+     "href": "https://sepolia.etherscan.io/address/0x90b0fcf35dd2ff2b43c6eb08e598f9f725f93b65",
+     "external": true
+    }
+   },
+   "cdps:goldp": {
+    "id": "cdps",
+    "name": "GOLDp CDPs",
+    "blurb": "Every GOLDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it.",
+    "link": {
+     "label": "GOLDp CDP manager",
+     "href": "https://sepolia.etherscan.io/address/0x18f652c41a5d30b4b49a9962800b34a6f1abfe41",
+     "external": true
+    }
+   },
+   "vault:goldp": {
+    "id": "vault",
+    "name": "sGOLDp vault",
+    "blurb": "Deposits GOLDp in the Earn Pool. 10% of what it earns goes to the Fee router as a fee.",
+    "link": {
+     "label": "sGOLDp vault",
+     "href": "https://sepolia.etherscan.io/address/0xf5777e2a039887aa9362cb3b71bdd5287505e717",
+     "external": true
+    }
+   },
+   "earn-pool:goldp": {
+    "id": "earn-pool",
+    "name": "Earn Pool",
+    "blurb": "Takes GOLDp deposits. It earns 75% of the interest and the pETH of liquidated CDPs.",
+    "link": {
+     "label": "GOLDp Earn Pool",
+     "href": "https://sepolia.etherscan.io/address/0x6a506c0738e238784d171c2062ce7dde246e542f",
+     "external": true
+    }
+   },
+   "interest-router:goldp": {
+    "id": "interest-router",
+    "name": "Interest router",
+    "blurb": "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR.",
+    "link": null
+   }
+  },
+  "signals": [
+   "bootstrap",
+   "convert",
+   "mint-burn",
+   "peg-swap:goldp",
+   "peg-swap:usdp",
+   "pools",
+   "svpeth"
+  ],
+  "holder": [
+   {
+    "words": "held now",
+    "amounts": [
+     {
+      "asset": "pETH",
+      "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+      "raw": "42971127707204003272",
+      "decimals": 18,
+      "text": "42.9711",
+      "receipt": {
+       "kind": "chain",
+       "pclass": "state",
+       "verify": {
+        "kind": "recompute",
+        "text": "To check: ask any Sepolia archive node for balanceOf(address) at the stamped block."
+       },
+       "summary": "pETH held — the pETH this address holds at the head block.",
+       "contract": {
+        "name": "Polaris BondingCurve (pETH)",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e"
+       },
+       "formula": "balanceOf(address)",
+       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
+       "source": {
+        "block": "12229142"
+       }
+      }
+     },
+     {
+      "asset": "fpETH",
+      "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
+      "raw": "17815558569765583",
+      "decimals": 18,
+      "text": "0.01782",
+      "receipt": {
+       "kind": "chain",
+       "pclass": "state",
+       "verify": {
+        "kind": "recompute",
+        "text": "To check: ask any Sepolia archive node for balanceOf(address) at the stamped block."
+       },
+       "summary": "fpETH in the wallet — the fpETH this address holds at the head block.",
+       "contract": {
+        "name": "Polaris fpETH token (splitter)",
+        "address": "0x94220c1c340336527c719bcf06067ca7769ac185"
+       },
+       "formula": "balanceOf(address)",
+       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
+       "source": {
+        "block": "12229142"
+       }
+      }
+     },
+     {
+      "asset": "vpETH",
+      "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
+      "raw": "17824851655933580",
+      "decimals": 18,
+      "text": "0.01782",
+      "receipt": {
+       "kind": "chain",
+       "pclass": "state",
+       "verify": {
+        "kind": "recompute",
+        "text": "To check: ask any Sepolia archive node for balanceOf(address) at the stamped block."
+       },
+       "summary": "vpETH in the wallet — the vpETH this address holds at the head block. It is not valued.",
+       "contract": {
+        "name": "Polaris vpETH token",
+        "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e"
+       },
+       "formula": "balanceOf(address)",
+       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
+       "source": {
+        "block": "12229142"
+       }
+      }
+     },
+     {
+      "asset": "svpETH",
+      "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539",
+      "raw": "19999713948939849029",
+      "decimals": 18,
+      "text": "19.9997",
+      "receipt": {
+       "kind": "chain",
+       "pclass": "state",
+       "verify": {
+        "kind": "recompute",
+        "text": "To check: ask any Sepolia archive node for balanceOf(address) at the stamped block."
+       },
+       "summary": "svpETH in the wallet — the svpETH shares this address holds at the head block. They are not valued.",
+       "contract": {
+        "name": "Polaris svpETH vault",
+        "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539"
+       },
+       "formula": "balanceOf(address)",
+       "via": "GET /api/polaris/peth/<address> · balanceOf(address) @ head",
+       "source": {
+        "block": "12229142"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "words": "1 pETH at the curve’s spot price now",
+    "amounts": [
+     {
+      "asset": "ETH",
+      "raw": "3200066469713812942",
+      "decimals": 18,
+      "text": "3.2001",
+      "receipt": {
+       "kind": "chain",
+       "pclass": "state",
+       "verify": {
+        "kind": "recompute",
+        "text": "To check: ask any Sepolia archive node for currentPrice() at the stamped block."
+       },
+       "summary": "Spot — the bonding curve's price for pETH in ETH at the head block.",
+       "contract": {
+        "name": "Polaris BondingCurve (pETH)",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e"
+       },
+       "formula": "currentPrice()",
+       "via": "GET /api/polaris/peth/<address> · currentPrice() @ head",
+       "source": {
+        "block": "12229142"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "words": "1 pETH at the curve’s floor price now",
+    "amounts": [
+     {
+      "asset": "ETH",
+      "raw": "2019034385725135776",
+      "decimals": 18,
+      "text": "2.019",
+      "receipt": {
+       "kind": "chain",
+       "pclass": "state",
+       "verify": {
+        "kind": "recompute",
+        "text": "To check: ask any Sepolia archive node for floorPrice() at the stamped block."
+       },
+       "summary": "Floor — the bonding curve's floor price in ETH at the head block, which the protocol only raises.",
+       "contract": {
+        "name": "Polaris BondingCurve (pETH)",
+        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e"
+       },
+       "formula": "floorPrice()",
+       "via": "GET /api/polaris/peth/<address> · floorPrice() @ head",
+       "source": {
+        "block": "12229142"
+       }
+      }
+     }
+    ]
+   }
+  ],
+  "tx": null,
+  "txNotice": null,
+  "times": {
+   "0xeb31cded136c2d6e0eca0b7d76034cda0541913b3442ce4949941da44acae678": 1787027688,
+   "0x497a897d458fc045a8ea6de73034d8be3fa8fce8250a8fcc2023371b4608f845": 1787027616,
+   "0x71964bc712ea805cd9b82e77bd3b7778af2736067cb3da8f5b9747bac05264eb": 1787027400,
+   "0xa4b9e976aa455a6043a3358ba39262c9e373e2c6e6d21a67c68cfcc2ec1539b7": 1787026908,
+   "0x27f53feba2d9e4a5f4e063e422f0e046f5c739d1d333937619adf0cf07652b99": 1787026812,
+   "0x9184b990554611e97a077d5232a176c6bdad34c587fbe4e896a1a0432126bd5e": 1787026728,
+   "0xc96f2196fd0c2d47a3eb94e9ed550ef81de8172639029bba75a06d738181c649": 1787026248,
+   "0x37b5fcbb0e8252340cd8a078a3d49053a9dddf4f2c9b58a09986054fbe35e3fa": 1787026140,
+   "0x102d7d5f54032db04c883563414d4ca91ee90aa649bd23d41e0c8c1592c5c683": 1787026680,
+   "0x81b8a65fe9e92d847c0d94bbb62de5544eefa953e53c2566c4a59dc4286db567": 1787026572,
+   "0x17aebbe6b3b32a94f7041884f72b9933ecea15810d8eb312e0f0a47b29db9f00": 1787026440
+  }
  }
 }

@@ -860,10 +860,13 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);
   assert.doesNotMatch(html, /data-rail-state="untouched"/);
-  assert.match(html, /data-rail-key-faded=""/);
+  // The address's whole map draws under a sheet (ui-jobs 954): its key
+  // names the dimming and keeps Not touched for what the address never used.
+  assert.match(html, /data-rail-key-dimmed="">.*Dimmed: the rest of the map, not in this transaction/);
+  assert.doesNotMatch(html, /data-rail-key-faded=""/);
   assert.match(html, /data-rail-key-not-counted=""/);
   assert.match(html, /Flow not counted: Rails can’t see whether this transaction touched it/);
-  assert.doesNotMatch(html, /Not touched</);
+  assert.match(html, /Not touched</);
   // Routes and flows Rails can't see keep the not-counted look and words.
   assert.match(html, /data-rail-route="borrow:usdp" data-rail-state="not-counted"/);
   assert.match(
@@ -879,7 +882,9 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
     SSR.txBoot,
     /aria-label="open rewards to CDPs, not counted: Rails can’t see whether this transaction touched it"/,
   );
-  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path[^>]*stroke-dasharray="0.1 5"/);
+  // Under the sheet the flow draws as the address's whole map draws it
+  // (ui-jobs 954); its words above stay the transaction's.
+  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path/);
   assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="">/);
 });
 

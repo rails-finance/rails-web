@@ -251,6 +251,9 @@ export interface RailModel {
   txNotice: string | null;
   /** Each row's block time (unix seconds), by lower-cased hash. */
   times: Record<string, number | null>;
+  /** On one transaction's map, the address's whole map, which draws under
+   *  the sheet (ui-jobs 954). */
+  whole?: RailModel;
 }
 
 /** The transaction a map is drawn for. */

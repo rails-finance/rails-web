@@ -216,3 +216,34 @@ export function railViewStateOf(
     pills: Object.fromEntries(Object.values(model.routes).map((r) => [r.id, railPillOrChip(r)])),
   };
 }
+
+/** What draws above the sheet on one transaction's map (ui-jobs 954): the
+ *  stretches of the routes the transaction used, the flows it touched and
+ *  the stations its routes reach; with a route's pop-up open (`raised`),
+ *  that route's stretches and stations too. `routeOf` gives a stretch's
+ *  route, null for a group's bundle stretch. */
+export function railAboveSheet(args: {
+  tracks: readonly { route: string }[];
+  lanes: readonly { id: string }[];
+  stations: readonly { id: string }[];
+  routeStations: Record<string, string[]>;
+  trackUsed: (trackRoute: string) => boolean;
+  laneTouched: (id: string) => boolean;
+  stationUsed: (id: string) => boolean;
+  routeOf: (trackRoute: string) => string | null;
+  raised: string | null;
+}): { tracks: Set<string>; lanes: Set<string>; stations: Set<string> } {
+  const { raised } = args;
+  const raisedStations = raised ? (args.routeStations[raised] ?? []) : [];
+  return {
+    tracks: new Set(
+      args.tracks
+        .filter((t) => args.trackUsed(t.route) || (raised != null && args.routeOf(t.route) === raised))
+        .map((t) => t.route),
+    ),
+    lanes: new Set(args.lanes.filter((l) => args.laneTouched(l.id)).map((l) => l.id)),
+    stations: new Set(
+      args.stations.filter((s) => args.stationUsed(s.id) || raisedStations.includes(s.id)).map((s) => s.id),
+    ),
+  };
+}
