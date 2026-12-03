@@ -203,7 +203,7 @@ function overviewView(state: RailViewState): RailView {
   const polarX = S0 + 10;
   const vepolarX = polarX + 130;
   const feeX = X(910);
-  const trunkX = Math.max(E + 40, feeX);
+  const trunkX = Math.max(E + 56, feeX);
   const tx25 = Math.max(E + 160, trunkX + 120);
   const triggersX = Math.max(tx25, feeX + 48) + 40;
   const cdps = rows.map((r) => ({ key: r.group, y: r.ys[1], ym: (r.ys[1] + r.ys[2]) / 2 }));

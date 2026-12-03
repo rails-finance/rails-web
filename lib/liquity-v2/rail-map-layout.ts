@@ -85,7 +85,7 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
   });
   const { loop, stationX: S0, stationW: SW, stationEnd: E, rows, stub } = base;
   const [cx, cy] = loop.c;
-  const txr = E + 40;
+  const txr = E + 56;
   const tx25 = E + 180;
   const govY = base.bottom + 70;
   const pilW = 130;
@@ -199,7 +199,7 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
       ],
       way: "one",
       label: `${cfg.interest.gov}% of interest`,
-      labelAt: [tx25 - 8, govY - 34],
+      labelAt: [tx25 - 8, govY - 22],
       anchor: "end",
     },
     {

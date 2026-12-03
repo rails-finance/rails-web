@@ -344,6 +344,12 @@ export function RailMap<F extends RailFamily<never>>({
     "aria-controls": isOpen(p) ? POPUP_ID : undefined,
   });
 
+  /** A route as an aria-label names it, with its group's name. */
+  const routeWords = (r: RailRoute) => {
+    const g = railGroupOf(family, r.market);
+    return `${lowerFirst(r.name)}${g ? `, ${g.name}` : ""}`;
+  };
+
   /** The route whose pill a track carries, if it carries one now (the
    *  family's `pillOn` where a route runs on two stretches). */
   const pillRoute = (t: RailTrack): RailRoute | undefined => {
@@ -435,7 +441,7 @@ export function RailMap<F extends RailFamily<never>>({
             {...(keyed
               ? {
                   ...trigger({ kind: "route", id: r.id }),
-                  "aria-label": `open ${lowerFirst(r.name)}${group ? `, ${group.name}` : ""}: ${r.status}`,
+                  "aria-label": `open ${routeWords(r)}: ${r.status}`,
                   "aria-haspopup": "dialog" as const,
                   "data-rail-track-control": r.id,
                 }
@@ -465,7 +471,7 @@ export function RailMap<F extends RailFamily<never>>({
         key={`pill-${t.route}`}
         data-rail-pill-on={t.route}
         {...trigger({ kind: "route", id: r.id })}
-        aria-label={`open ${lowerFirst(r.name)}${group ? `, ${group.name}` : ""}: ${model.tx ? r.status : text}`}
+        aria-label={`open ${routeWords(r)}: ${model.tx ? r.status : text}`}
         aria-haspopup="dialog"
         data-rail-pill={r.id}
         data-anatomy="O13.1"

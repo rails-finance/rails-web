@@ -361,7 +361,13 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   );
   const S0 = Math.max(spec.minStationX, Math.ceil((sx + fan + 16 + labelW + NAME_GAP) / 10) * 10);
   const labels = open.flatMap((g) => routes.map((rt) => spec.station(g.key, rt.kind).label));
-  const SW = Math.max(STATION_W, ...labels.map((l) => railTextWidth(l, 12) + 24));
+  // The stub's capsule is as wide as a station, its words given room.
+  const stubWords = gathered.length ? [shut ? stubText : `Gather ${count(gathered.length)}`] : [];
+  const SW = Math.max(
+    STATION_W,
+    ...labels.map((l) => railTextWidth(l, 12) + 24),
+    ...stubWords.map((t) => railTextWidth(t, 12) + 52),
+  );
   const E = S0 + SW;
 
   const tracks: RailTrack[] = [];
@@ -401,7 +407,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   let stub: RailStub | null = null;
   if (stubY != null) {
     const i = items.findIndex((it) => it.group == null);
-    const w = Math.max(STATION_W, railTextWidth(shut ? stubText : `Gather ${count(gathered.length)}`, 12) + 52);
+    const w = SW;
     stub = {
       groups: gathered.map((g) => g.key),
       open: !shut,

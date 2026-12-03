@@ -280,7 +280,7 @@
    "kind": "borrow",
    "market": "usdp",
    "name": "Borrow",
-   "colour": "market:usdp",
+   "colour": "market:usdp-1",
    "state": "used",
    "txs": [
     "0x5f8c5387c206c681ef57014645e4416cdf978079b8562381a06ddf0c8b8a2bbe"
@@ -331,7 +331,7 @@
    "kind": "save-earn",
    "market": "usdp",
    "name": "Save & earn",
-   "colour": "market:usdp",
+   "colour": "market:usdp-2",
    "state": "not-counted",
    "txs": [],
    "zap": 0,
@@ -371,7 +371,7 @@
    "kind": "borrow",
    "market": "goldp",
    "name": "Borrow",
-   "colour": "market:goldp",
+   "colour": "market:goldp-1",
    "state": "used",
    "txs": [
     "0xf1a901059db910646188f933912947d98b4b7598f36c799b01d83cc58d2ad226"
@@ -422,7 +422,7 @@
    "kind": "save-earn",
    "market": "goldp",
    "name": "Save & earn",
-   "colour": "market:goldp",
+   "colour": "market:goldp-2",
    "state": "not-counted",
    "txs": [],
    "zap": 0,
