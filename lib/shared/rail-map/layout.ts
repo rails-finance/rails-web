@@ -27,9 +27,9 @@ export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#
  *  light then dark (`--rail-idle`, set in
  *  components/shared/rail-map/rail-map.tsx to the house steps rb-400 light
  *  and rb-500 dark; these are their sRGB values from app/globals.css, which
- *  a test checks). Apart from the flows' sage in lightness in both themes
- *  (Miles, 3 Dec 2026); on the light canvas it sits under 3:1, to stay
- *  muted. */
+ *  a test checks). The neutral differs from the flows' sage in lightness in
+ *  both themes (Miles, 3 Dec 2026); on the light canvas it sits under 3:1,
+ *  to stay muted. */
 export const RAIL_IDLE = { light: "#CDC1C4", dark: "#687790" } as const;
 
 /** The address's loop, light then dark (`--rail-loop`, set in

@@ -1144,9 +1144,8 @@ function PopupBody({
                   openGroup(k);
                 }}
                 className={`block text-xs ${INLINE_LINK}`}
-                aria-label={`open the ${g?.name ?? k} map`}
               >
-                its map →
+                {g?.name ?? k} map →
               </a>
             </div>
           );
@@ -1197,12 +1196,7 @@ function PopupBody({
           </p>
         )}
         {r.timelineHref && (
-          <a
-            href={r.timelineHref}
-            className={`block text-xs ${INLINE_LINK}`}
-            data-rail-popup-timeline=""
-            aria-label={`${r.txs.length.toLocaleString("en-US")} ${r.txs.length === 1 ? "transaction" : "transactions"} in the timeline`}
-          >
+          <a href={r.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
             {r.txs.length.toLocaleString("en-US")} tx in the timeline →
           </a>
         )}

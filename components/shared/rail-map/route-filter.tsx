@@ -48,7 +48,7 @@ export function RailRouteFilterNotice({
             onClick={onLoadOlder}
             data-map-filter-older=""
           >
-            Load older rows
+            Load the older events
           </button>{" "}
         </>
       )}

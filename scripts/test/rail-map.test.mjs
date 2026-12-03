@@ -935,15 +935,15 @@ test("route filter: the notice counts the route's transactions as the map does, 
   assert.equal(w(1, 1, "Earn"), "The timeline shows the 1 transaction on the Liquity V2 map’s Earn route.");
   assert.equal(
     w(2, 5, "Borrow"),
-    "The timeline shows 2 of the 5 transactions on the Liquity V2 map’s Borrow route; the other 3 are older than the rows loaded.",
+    "The timeline shows 2 of the 5 transactions on the Liquity V2 map’s Borrow route; the other 3 are not loaded yet.",
   );
   assert.equal(
     w(0, 5, "Borrow"),
-    "The timeline shows none of the 5 transactions on the Liquity V2 map’s Borrow route; they are older than the rows loaded.",
+    "The timeline shows none of the 5 transactions on the Liquity V2 map’s Borrow route; they are not loaded yet.",
   );
   assert.equal(
     w(4, 5, null),
-    "The timeline shows 4 of the 5 transactions on the Liquity V2 map’s route; the other 1 is older than the rows loaded.",
+    "The timeline shows 4 of the 5 transactions on the Liquity V2 map’s route; the other 1 is not loaded yet.",
   );
   // A link's "5 tx" never opens on "the 0 transactions".
   assert.doesNotMatch(w(0, 5, "Borrow"), /the 0 transactions/);
