@@ -20,7 +20,7 @@
 //
 // One transaction (ui-jobs 940): on a model built for `?tx=<hash>`, a strip
 // above the map names it, its time and "◂ all transactions". The address's
-// whole map draws under a sheet of the panel's colour (ui-jobs 954); above
+// whole map draws under a sheet of the canvas's colour (ui-jobs 954); above
 // the sheet, the transaction's routes, stations and the flows it touched,
 // the loop, and a route whose pop-up is open. A route pop-up links to the
 // timeline filtered to its transactions (ui-jobs 947), on the whole map
@@ -93,7 +93,7 @@ const VARS = [
   "[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]",
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
   "[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:#7A89A3]",
-  "[--rail-router-hover:#807377] dark:[--rail-router-hover:#8E9BB1]",
+  "[--rail-router-hover:#7E7074] dark:[--rail-router-hover:#8E9BB1]",
 ].join(" ");
 
 /** Each family's colour properties, built once. */
@@ -115,12 +115,13 @@ const inkVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-ink)`;
 const caseVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-case)`;
 const FG = "var(--foreground)";
 const MUTED = "var(--color-rb-500)";
-const SURFACE = "var(--surface-raised)";
-/** Above the sheet every mark is ringed by this much of the panel's colour
+/** The page canvas the map sits on (ui-jobs 960: no panel behind it). */
+const SURFACE = "var(--background)";
+/** Above the sheet every mark is ringed by this much of the canvas's colour
  *  (ui-jobs 954), as a bridge is: where it crosses a dimmed line it sits on
- *  the panel, never on the line. */
+ *  the canvas, never on the line. */
 const HALO = 2;
-/** A text's halo: its outline in the panel's colour, under the glyphs. */
+/** A text's halo: its outline in the canvas's colour, under the glyphs. */
 const TEXT_HALO = {
   stroke: SURFACE,
   strokeWidth: HALO * 2,
@@ -228,7 +229,7 @@ function TrackHead({
   points: RailTrack["points"];
   state: RailRouteState;
   colour: RailColour;
-  /** Its halo in the panel's colour, above the sheet. */
+  /** Its halo in the canvas's colour, above the sheet. */
   halo?: boolean;
   /** False for the drawn copy above the sheet, which carries no hook. */
   hooked?: boolean;
@@ -278,7 +279,7 @@ export function RailMap<F extends RailFamily<never>>({
   const [gatheredOpen, setGatheredOpen] = useState(false);
   // One transaction's map with the address's whole map under a sheet
   // (ui-jobs 954): the whole map draws as it does for the address, a sheet
-  // of the panel's colour covers it, and the transaction's routes, stations,
+  // of the canvas's colour covers it, and the transaction's routes, stations,
   // flows and the loop draw above the sheet.
   const whole = model.tx ? (model.whole ?? null) : null;
   const view = useMemo(() => {
@@ -1023,7 +1024,7 @@ export function RailMap<F extends RailFamily<never>>({
     return `${name}: ${railTxWords(n)}${read}, through ${through.join(", ")}`;
   };
   /** The router's capsule: parked, a solid capsule in the idle text shade
-   *  with its icon and words in the panel's colour, the same whether or not
+   *  with its icon and words in the canvas's colour, the same whether or not
    *  the address used it (its count says which; Miles, 3 Dec 2026); or
    *  diverted onto the path (solid outline, the loop's ink). */
   const routerCapsule = (
@@ -1448,7 +1449,7 @@ export function RailMap<F extends RailFamily<never>>({
             })}
             {whole && (
               <>
-                {/* The sheet: the panel's colour over the address's whole map. */}
+                {/* The sheet: the canvas's colour over the address's whole map. */}
                 <rect
                   x={0}
                   y={0}

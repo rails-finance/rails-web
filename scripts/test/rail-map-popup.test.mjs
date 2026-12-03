@@ -85,10 +85,10 @@ test("a raised pill's press switches the open pop-up to its route, and Escape re
   }
 });
 
-// The map's hover rules from globals.css, with the panel's colour.
+// The map's hover rules from globals.css, with the page canvas's colour.
 const anchorHtml = html.replace(
   "<head></head>",
-  `<head><style>:root{--surface-raised:#FFFFFF}${railHoverRules()}</style></head>`,
+  `<head><style>:root{--surface-raised:#FFFFFF;--background:#FAFAFA}${railHoverRules()}</style></head>`,
 );
 test("Bootstrap's station opens its pop-up beside it, and no stretch takes a press (ui-jobs 957)", async (t) => {
   const browser = await launch();
@@ -198,7 +198,7 @@ test("hover: Bootstrap's pill takes its tint, a station's ring thickens, nothing
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
     await page.waitForSelector('[data-rail-pill="bootstrap"]');
     const rest = await look(page);
-    assert.equal(rest.pill, "rgb(255, 255, 255)", "at rest the pill is the panel's colour");
+    assert.equal(rest.pill, "rgb(250, 250, 250)", "at rest the pill is the canvas's colour");
     assert.equal(rest.ring, "3px");
     await page.hover('[data-rail-pill="bootstrap"]');
     const pill = await look(page);
@@ -238,7 +238,7 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
     await tabTo("data-rail-station", "curve");
     const at = await look(page);
     assert.equal(at.ring, "4px", "the ring under focus");
-    assert.equal(at.pill, "rgb(255, 255, 255)", "the pill at rest once focus leaves");
+    assert.equal(at.pill, "rgb(250, 250, 250)", "the pill at rest once focus leaves");
   } finally {
     await browser.close();
   }

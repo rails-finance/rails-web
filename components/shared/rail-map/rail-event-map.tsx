@@ -16,7 +16,7 @@ import { Component, Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { RailMap } from "@/components/shared/rail-map/rail-map";
-import { CARD_PAD_X, INLINE_LINK, SECTION_HEADING } from "@/lib/shared/ui-grammar";
+import { INLINE_LINK, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { railEmbedGroup, railMapQueryHref, railTxNotice } from "@/lib/shared/rail-map/tx";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
@@ -111,7 +111,6 @@ function EventMap<F extends RailFamily<never>>({
   return (
     <ProvReceiptsScope registry={registry}>
       <section
-        className={`rounded-2xl bg-raised ${CARD_PAD_X} py-4`}
         data-rail-event-map={tx}
         data-prov-scope="rail-event-map"
         data-anatomy="O13.6"

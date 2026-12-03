@@ -19,12 +19,13 @@ import type {
   RailZone,
 } from "./types";
 
-/** The surfaces the map draws on, light then dark: the panel (raised) and
- *  a zone's band (globals.css --surface-raised, --surface-band). */
-export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
+/** The surfaces the map draws on, light then dark: the page canvas (the map
+ *  sits on it with no panel, ui-jobs 960) and a zone's band (globals.css
+ *  --background, --surface-band). */
+export const RAIL_CANVAS = { light: ["#FAFAFA", "#FCFBF9"], dark: ["#171B24", "#1A1E29"] } as const;
 
 /** The sheet over the address's whole map on one transaction's map: the
- *  panel's colour at this opacity (ui-jobs 954). What draws beneath it
+ *  canvas's colour at this opacity (ui-jobs 954). What draws beneath it
  *  shows through at the rest. */
 export const RAIL_SHEET = 0.75;
 
@@ -48,9 +49,9 @@ export const RAIL_IDLE_TEXT = { light: "#7B6D71", dark: "#7A89A3" } as const;
 
 /** The parked router's fill under the pointer or keyboard focus, light then
  *  dark (`--rail-router-hover`, ui-jobs 958): RAIL_IDLE_TEXT a shade
- *  lighter, its words in the panel's colour still at 4.5:1 (4.53 light,
- *  6.27 dark). */
-export const RAIL_ROUTER_HOVER = { light: "#807377", dark: "#8E9BB1" } as const;
+ *  lighter, its words in the canvas's colour still at 4.5:1 (4.51 light,
+ *  6.13 dark). */
+export const RAIL_ROUTER_HOVER = { light: "#7E7074", dark: "#8E9BB1" } as const;
 
 /** The address's loop, light then dark (`--rail-loop`, set in
  *  components/shared/rail-map/rail-map.tsx): a neutral ink, white on the dark
@@ -134,12 +135,12 @@ export function railContrast(a: string, b: string): number {
  *  canvas, and the sheet over a zone's band. A mark crossing a dimmed line
  *  sits on that line's colour at a quarter, which `railSheetBackdrop` gives. */
 export function railSheetBackdrops(): { light: string[]; dark: string[] } {
-  const of = ([panel, band]: readonly [string, string]) => [panel, band, railSheetBackdrop(panel, band)];
+  const of = ([canvas, band]: readonly [string, string]) => [canvas, band, railSheetBackdrop(canvas, band)];
   return { light: of(RAIL_CANVAS.light), dark: of(RAIL_CANVAS.dark) };
 }
 
 /** What a mark above the sheet sits on where it crosses a dimmed line or
- *  a zone's edge, light then dark: its halo, the panel's colour
+ *  a zone's edge, light then dark: its halo, the canvas's colour
  *  (components/shared/rail-map/rail-map.tsx, HALO), so no dimmed colour
  *  shows through beside it. */
 export const railSheetCrossing = (): { light: string; dark: string } => ({

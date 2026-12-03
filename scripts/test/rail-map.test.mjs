@@ -412,7 +412,7 @@ test("contrast: the unused neutral is the house rb step, muted, apart from the s
 // The idle text shade on the canvas and the zone band, light then dark
 // (ui-jobs 957): an idle station's name, an untouched route's label and
 // the parked Swap router's fill.
-const IDLE_TEXT_RATIOS = { light: [4.92, 4.76], dark: [4.97, 4.7] };
+const IDLE_TEXT_RATIOS = { light: [4.71, 4.76], dark: [4.87, 4.7] };
 test("contrast: an idle station's name and an untouched route's label read at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
   assert.ok(
@@ -440,12 +440,12 @@ test("contrast: an idle station's name and an untouched route's label read at 4.
   );
 });
 
-test("contrast: the parked Swap router's words in the panel's colour on its idle-text fill reach 4.5:1 (Miles, 3 Dec 2026)", () => {
+test("contrast: the parked Swap router's words in the canvas's colour on its idle-text fill reach 4.5:1 (Miles, 3 Dec 2026)", () => {
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
   assert.ok(src.includes(`fill: "var(--rail-idle-text)", "data-rail-router-fill": ""`), "the parked capsule's fill");
-  assert.ok(src.includes("const ink = parked ? SURFACE : FG;"), "its icon and words in the panel's colour");
-  // The panel (--surface-raised) is RAIL_CANVAS's first, light then dark.
-  const ratios = { light: 4.92, dark: 4.97 };
+  assert.ok(src.includes("const ink = parked ? SURFACE : FG;"), "its icon and words in the canvas's colour");
+  // The page canvas (--background) is RAIL_CANVAS's first, light then dark.
+  const ratios = { light: 4.71, dark: 4.87 };
   for (const t of ["light", "dark"]) {
     const r = contrast(S.RAIL_CANVAS[t][0], S.RAIL_IDLE_TEXT[t]);
     assert.ok(r >= 4.5, `${t}: ${r.toFixed(2)}`);
@@ -461,7 +461,7 @@ test("contrast: the parked Swap router's hover fill, a shade lighter, keeps its 
     ),
     "rail-map.tsx sets --rail-router-hover to RAIL_ROUTER_HOVER",
   );
-  const ratios = { light: 4.53, dark: 6.27 };
+  const ratios = { light: 4.51, dark: 6.13 };
   for (const t of ["light", "dark"]) {
     const r = contrast(S.RAIL_CANVAS[t][0], S.RAIL_ROUTER_HOVER[t]);
     assert.equal(Number(r.toFixed(2)), ratios[t], t);
@@ -1277,7 +1277,7 @@ for (const F of FAMILIES) {
 }
 
 // Where a mark above the sheet crosses a dimmed line it sits on its halo,
-// the panel's colour (ui-jobs 954): every route's label and line, the flows
+// the canvas's colour (ui-jobs 954): every route's label and line, the flows
 // and the loop read there, and every mark above the sheet carries one.
 for (const F of FAMILIES) {
   test(`${F.name} sheet contrast at a crossing: on the halo every label reaches 4.5:1 and every line 3:1`, () => {
@@ -1304,13 +1304,13 @@ for (const F of FAMILIES) {
       for (const g of layer.split(/(?=<g data-rail-over-route=)/).slice(1))
         assert.match(
           g,
-          /^<g data-rail-over-route="[^"]+"><path[^>]*stroke="var\(--surface-raised\)"[^>]*data-rail-halo=""/,
+          /^<g data-rail-over-route="[^"]+"><path[^>]*stroke="var\(--background\)"[^>]*data-rail-halo=""/,
           `${name}: a route's halo`,
         );
       for (const g of layer.split(/(?=<g data-rail-over-lane=)/).slice(1))
         assert.match(
           g,
-          /^<g data-rail-over-lane="[^"]+"[^>]*>(?:<path[^>]*data-rail-bridge[^>]*>(?:<\/path>)?)*<path[^>]*stroke="var\(--surface-raised\)"/,
+          /^<g data-rail-over-lane="[^"]+"[^>]*>(?:<path[^>]*data-rail-bridge[^>]*>(?:<\/path>)?)*<path[^>]*stroke="var\(--background\)"/,
           `${name}: a flow's halo`,
         );
     }
