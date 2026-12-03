@@ -1321,3 +1321,57 @@ for (const F of FAMILIES) {
     assert.ok(checked > 0);
   });
 }
+
+// ── Who opens a route (ui-jobs 957) ──────────────────────────────────────────
+// A line's stretch takes no press. Each route the view draws has one opener
+// in the keyboard's reach: its pill, else its name over the line, else its
+// station, whose pop-up then carries the route's.
+for (const F of FAMILIES) {
+  test(`${F.name} openers: no stretch is a control, and every drawn route has exactly one opener`, () => {
+    const html = F.ssr();
+    const prefix = F.family.groupTrackPrefix;
+    const idOf = (t) => F.family.trackRouteId?.(t) ?? t;
+    let checked = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes("data-rail-map")) continue;
+      const at = h.indexOf("data-rail-sheet");
+      const below = at < 0 ? h : h.slice(0, at);
+      // Each stretch's group: its lines alone, no role, tab stop or cursor.
+      for (const g of below.split(/(?=<g data-rail-route=")/).slice(1)) {
+        const body = g.slice(0, g.indexOf("</g>"));
+        assert.doesNotMatch(body, /role=|tabindex=|cursor|data-rail-track-control/, `${name}: a stretch is inert`);
+      }
+      const drawn = new Set(
+        [...below.matchAll(/<g data-rail-route="([^"]+)"/g)]
+          .map((m) => m[1])
+          .filter((t) => !t.startsWith(prefix))
+          .map(idOf),
+      );
+      const count = new Map();
+      for (const m of below.matchAll(/<(?:g|text)\b[^>]*>/g)) {
+        const tag = m[0];
+        const ids = tag.match(/data-rail-opener="([^"]+)"/)?.[1];
+        if (!ids) continue;
+        assert.match(tag, /tabindex="0"/, `${name}: the opener of ${ids} takes the keyboard`);
+        assert.match(tag, /aria-label="open [^"]+"/, `${name}: the opener of ${ids} has words`);
+        for (const id of ids.split(" ")) count.set(id, (count.get(id) ?? 0) + 1);
+      }
+      for (const id of drawn) {
+        assert.equal(count.get(id) ?? 0, 1, `${name}: ${id} has one opener`);
+        checked += 1;
+      }
+    }
+    assert.ok(checked > 40, `${F.name}: ${checked} routes checked`);
+  });
+}
+
+test("railRouteOpener: the pill, else the name, else the first station", () => {
+  assert.deepEqual(B.railRouteOpener({ pill: true, named: true, stations: ["s"] }), { kind: "pill" });
+  assert.deepEqual(B.railRouteOpener({ pill: false, named: true, stations: ["s"] }), { kind: "name" });
+  assert.deepEqual(B.railRouteOpener({ pill: false, named: false, stations: ["a", "b"] }), {
+    kind: "station",
+    id: "a",
+  });
+  assert.equal(B.railRouteOpener({ pill: false, named: false, stations: [] }), null);
+});

@@ -628,12 +628,14 @@ test("rendered on the server: c513's map page through the page's context", () =>
   assert.match(html, /data-rail-map="" data-rail-view="overview"/);
   for (const id of ["bootstrap", "mint-burn", "splitter", "svpeth", "convert", "pools"])
     assert.match(html, new RegExp(`data-rail-pill="${id}"`), id);
-  // The lock is never counted: no pill (ui-jobs 947). Its dotted stretch
-  // takes the keyboard and names it.
+  // The lock is never counted: no pill (ui-jobs 947). Its station, vePOLAR,
+  // takes the keyboard for it and names it (a stretch takes no press,
+  // ui-jobs 957).
   assert.doesNotMatch(html, /data-rail-pill="lock"/);
   assert.doesNotMatch(html, />not counted</);
-  assert.match(html, /data-rail-track-control="lock"/);
-  assert.match(html, /aria-label="open lock into vePOLAR: not counted"/);
+  assert.doesNotMatch(html, /data-rail-track-control/);
+  assert.match(html, /data-rail-station="vepolar"[^>]*data-rail-opener="lock"/);
+  assert.match(html, /aria-label="open vePOLAR, lock into vePOLAR: not counted"/);
   assert.match(html, /11 transactions; one can travel several routes\. Open a market for its full map\./);
   assert.match(html, /data-rail-holder=""/);
   assert.match(html, /Not counted: Rails can’t see this route/);
@@ -855,7 +857,7 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, new RegExp(`href="/sepolia/polaris/peth/${C513}/event/${ZAP_TX}"`));
   assert.match(html, /data-rail-tx-zap="">Rails’ ledger does not record the Swap router’s pool swaps yet/);
   assert.doesNotMatch(html, /data-rail-subtitle/, "the strip replaces the transactions clause");
-  assert.match(html, /aria-label="open mint &amp; burn: 1 tx · via Swap router, in this transaction"/);
+  assert.match(html, /aria-label="open bonding curve, mint &amp; burn: 1 tx · via Swap router, in this transaction"/);
   assert.match(html, /aria-label="open trade &amp; loan fees, touched in this transaction"/);
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);

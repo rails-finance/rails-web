@@ -50,6 +50,7 @@ import {
   railAboveSheet,
   railGatheredGroups,
   railLaneEnds,
+  railRouteOpener,
   railStationLook,
   railTrackStateOf,
   railViewStateOf,
@@ -406,6 +407,48 @@ export function RailMap<F extends RailFamily<never>>({
   /** A station no line of the address touched (ui-jobs 957): its ring in
    *  the idle neutral, its name in the idle text shade. */
   const stationIdle = (id: string) => railStationLook(id, view.routeStations, routeDrawn, laneTouchesAt(id)) === "idle";
+  /** The route whose pill a track carries, if it carries one now (the
+   *  family's `pillOn` where a route runs on two stretches). */
+  const pillRoute = (t: RailTrack): RailRoute | undefined => {
+    if (!t.pill) return undefined;
+    const r = routeOf(routeIdOf(t.route));
+    if (!r) return undefined;
+    if (family.pillOn && !family.pillOn(t.route, r)) return undefined;
+    return r;
+  };
+  const pillText = railPillOrChip;
+  /** Whether a route shows a pill under the sheet, or with no sheet. Under
+   *  the sheet no pill draws: the pills are the transaction's, and draw
+   *  above it on its routes and on a route raised for its pop-up. */
+  const routeHasPill = (id: string) =>
+    whole == null &&
+    view.tracks.some((t) => {
+      const r = pillRoute(t);
+      return r?.id === id && pillText(r) != null;
+    });
+
+  /** Each route's opener (ui-jobs 957): its pill, its name or a station. A
+   *  stretch takes no press. */
+  const routesDrawn = [
+    ...new Set(view.tracks.filter((t) => !t.route.startsWith(prefix)).map((t) => routeIdOf(t.route))),
+  ].filter((id) => routeOf(id) != null);
+  const namedRoutes = new Set(
+    view.tracks.filter((t) => t.name && !viaRouter.has(routeIdOf(t.route))).map((t) => routeIdOf(t.route)),
+  );
+  const stationIds = new Set(view.stations.map((s) => s.id));
+  const openerOf = (id: string) =>
+    railRouteOpener({
+      pill: routeHasPill(id),
+      named: namedRoutes.has(id),
+      stations: (view.routeStations[id] ?? []).filter((s) => stationIds.has(s)),
+    });
+  /** The routes whose pop-up a station carries. */
+  const stationOpens = (stationId: string) =>
+    routesDrawn.filter((id) => {
+      const o = openerOf(id);
+      return o?.kind === "station" && o.id === stationId;
+    });
+
   // What draws above the sheet; a route whose pop-up is open is raised
   // with its stations.
   const above = whole
@@ -426,7 +469,12 @@ export function RailMap<F extends RailFamily<never>>({
         laneEnds: (l) => railLaneEnds(l, view.stations),
         stationUsed: (id) => stationUsed(id),
         routeOf: (t) => (t.startsWith(prefix) ? null : routeIdOf(t)),
-        raised: open?.popup.kind === "route" ? open.popup.id : null,
+        raised:
+          open?.popup.kind === "route"
+            ? open.popup.id
+            : open?.popup.kind === "station"
+              ? (stationOpens(open.popup.id)[0] ?? null)
+              : null,
       })
     : null;
   const overTrack = (t: RailTrack) => above?.tracks.has(t.route) === true;
@@ -464,26 +512,6 @@ export function RailMap<F extends RailFamily<never>>({
     const g = railGroupOf(family, r.market);
     return `${lowerFirst(r.name)}${g ? `, ${g.name}` : ""}`;
   };
-
-  /** The route whose pill a track carries, if it carries one now (the
-   *  family's `pillOn` where a route runs on two stretches). */
-  const pillRoute = (t: RailTrack): RailRoute | undefined => {
-    if (!t.pill) return undefined;
-    const r = routeOf(routeIdOf(t.route));
-    if (!r) return undefined;
-    if (family.pillOn && !family.pillOn(t.route, r)) return undefined;
-    return r;
-  };
-  const pillText = railPillOrChip;
-  /** Whether a route shows a pill under the sheet, or with no sheet. Under
-   *  the sheet no pill draws: the pills are the transaction's, and draw
-   *  above it on its routes and on a route raised for its pop-up. */
-  const routeHasPill = (id: string) =>
-    whole == null &&
-    view.tracks.some((t) => {
-      const r = pillRoute(t);
-      return r?.id === id && pillText(r) != null;
-    });
 
   // ── The drawing's pieces ──
   const laneEl = (l: RailLane, i: number, over = false) => {
@@ -575,10 +603,6 @@ export function RailMap<F extends RailFamily<never>>({
     const routeId = t.route.startsWith(prefix) ? null : routeIdOf(t.route);
     const r = routeId ? routeOf(routeId) : undefined;
     const d = railPathD(t.points, 14);
-    // A route with no pill in this view takes the keyboard on its first
-    // stretch; elsewhere the stretch answers the pointer only.
-    const keyed = r != null && !routeHasPill(r.id) && view.tracks.find((x) => x.route === r.id) === t;
-    const open = (el: Element) => r && show({ kind: "route", id: r.id }, el);
     const lines = (
       <>
         {/* A pale line's casing on the light canvas. */}
@@ -611,29 +635,6 @@ export function RailMap<F extends RailFamily<never>>({
         data-rail-via-router={r && viaRouter.has(r.id) ? "" : undefined}
       >
         {lines}
-        {r && (
-          <path
-            d={d}
-            fill="none"
-            stroke="transparent"
-            strokeWidth={16}
-            {...(keyed
-              ? {
-                  ...trigger({ kind: "route", id: r.id }),
-                  "aria-label": `open ${routeWords(r)}: ${r.status}`,
-                  "aria-haspopup": "dialog" as const,
-                  "data-rail-track-control": r.id,
-                }
-              : {
-                  "aria-hidden": true,
-                  style: { cursor: "pointer" },
-                  onClick: (e: React.MouseEvent<SVGPathElement>) => {
-                    e.stopPropagation();
-                    open(e.currentTarget);
-                  },
-                })}
-          />
-        )}
       </g>
     );
   };
@@ -656,6 +657,7 @@ export function RailMap<F extends RailFamily<never>>({
               "aria-label": `open ${routeWords(r)}: ${model.tx ? r.status : text}`,
               "aria-haspopup": "dialog" as const,
               "data-rail-pill": r.id,
+              "data-rail-opener": r.id,
               "data-anatomy": "O13.1",
             })}
       >
@@ -690,8 +692,9 @@ export function RailMap<F extends RailFamily<never>>({
   };
 
   /** Under the sheet, where the pointer reaches: a raised pill's press
-   *  area, transparent and out of the accessible tree (its route's stretch
-   *  takes the keyboard), so a press on the pill above opens its route. */
+   *  area, transparent and out of the accessible tree (its route's opener,
+   *  its name or station, takes the keyboard), so a press on the pill above
+   *  opens its route. */
   const pillHit = (t: RailTrack) => {
     const r = pillRoute(t);
     const text = r ? pillText(r) : null;
@@ -711,12 +714,48 @@ export function RailMap<F extends RailFamily<never>>({
         style={{ cursor: "pointer" }}
         onClick={(e) => {
           e.stopPropagation();
-          // Focus returns to the route's stretch, which takes the keyboard.
-          const control = outer.current?.querySelector(`[data-rail-track-control="${CSS.escape(r.id)}"]`);
+          // Focus returns to the route's opener, which takes the keyboard.
+          const control = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
           show({ kind: "route", id: r.id }, e.currentTarget, control ?? undefined);
         }}
       />
     );
+  };
+
+  /** A route's name over its line as a control (ui-jobs 957): its route's
+   *  keyboard opener where it has no pill, else a pointer target whose
+   *  pop-up returns focus to the pill. */
+  const nameControl = (t: RailTrack) => {
+    const r = routeOf(routeIdOf(t.route));
+    if (!r) return {};
+    const first = view.tracks.find((x) => x.name && routeIdOf(x.route) === r.id) === t;
+    if (openerOf(r.id)?.kind === "name" && first)
+      return {
+        ...trigger({ kind: "route", id: r.id }),
+        "aria-label": `open ${routeWords(r)}: ${r.status}`,
+        "data-rail-route-name": r.id,
+        "data-rail-opener": r.id,
+      };
+    return {
+      "data-rail-route-name": r.id,
+      style: { cursor: "pointer" },
+      onClick: (e: React.MouseEvent<SVGTextElement>) => {
+        e.stopPropagation();
+        const control = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
+        show({ kind: "route", id: r.id }, e.currentTarget, control ?? undefined);
+      },
+    };
+  };
+
+  /** A station's words for a reader: its name, and the state of each route
+   *  whose pop-up it carries (its name left out where it is the station's). */
+  const stationAria = (s: RailStation) => {
+    const name = lowerFirst(s.label);
+    const said = stationOpens(s.id).map((id) => {
+      const r = routeOf(id)!;
+      return routeWords(r) === name ? `: ${r.status}` : `, ${routeWords(r)}: ${r.status}`;
+    });
+    return `open ${name}${said.join("")}`;
   };
 
   const stationEl = (s: RailStation, over = false) => {
@@ -760,11 +799,12 @@ export function RailMap<F extends RailFamily<never>>({
             ? { "data-rail-over-station": s.id }
             : {
                 ...trigger({ kind: "station", id: s.id }),
-                "aria-label": `open ${lowerFirst(s.label)}`,
+                "aria-label": stationAria(s),
                 "aria-haspopup": "dialog" as const,
                 "data-rail-station": s.id,
                 "data-rail-used": stationUsed(s.id) ? "" : undefined,
                 "data-rail-idle": idle ? "" : undefined,
+                "data-rail-opener": stationOpens(s.id).join(" ") || undefined,
               })}
         >
           {over &&
@@ -1342,6 +1382,7 @@ export function RailMap<F extends RailFamily<never>>({
                   fontSize={t.name.anchor === "end" ? RAIL_NAME_SIZE : 13}
                   fontWeight={600}
                   fill={nameInk(t.route)}
+                  {...nameControl(t)}
                 >
                   {t.name.text}
                 </text>
@@ -1547,6 +1588,7 @@ export function RailMap<F extends RailFamily<never>>({
               market={market}
               openGroup={embed ? null : go}
               groupHref={(k) => (embed ? embed.href(k) : `${pathname}?${param}=${k}`)}
+              opens={open.popup.kind === "station" ? stationOpens(open.popup.id) : []}
             />
           </div>
         )}
@@ -1637,6 +1679,7 @@ function PopupBody({
   market,
   openGroup,
   groupHref,
+  opens,
 }: {
   family: RailFamily;
   view: RailView;
@@ -1646,6 +1689,8 @@ function PopupBody({
   /** Opens a group's map in place; null where the map is embedded. */
   openGroup: ((key: string) => void) | null;
   groupHref: (key: string) => string;
+  /** On a station's pop-up, the routes whose pop-up it carries (ui-jobs 957). */
+  opens: readonly string[];
 }): ReactNode {
   // The stub's pop-up: every group it gathers, each route's status from
   // the one rule, and the group's map.
@@ -1694,44 +1739,7 @@ function PopupBody({
     );
   if (popup.kind === "route") {
     const r = model.routes[popup.id];
-    if (!r) return null;
-    return (
-      <>
-        {r.state === "used" && (
-          <p className="text-rb-500" data-rail-popup-count="">
-            {r.pill}
-          </p>
-        )}
-        {r.flows.map((f) => (
-          <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap />
-        ))}
-        {r.notes.map((n) => (
-          <p key={n} className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
-            {n}
-          </p>
-        ))}
-        {r.places.length > 0 && (
-          <p className="flex flex-wrap gap-x-3 text-xs">
-            {r.places.map((p) => (
-              <a
-                key={p.href}
-                href={p.href}
-                className={INLINE_LINK}
-                {...(p.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-              >
-                {p.label}
-                {p.external ? " ↗" : " →"}
-              </a>
-            ))}
-          </p>
-        )}
-        {r.timelineHref && (
-          <a href={r.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
-            {r.txs.length.toLocaleString("en-US")} tx in the timeline →
-          </a>
-        )}
-      </>
-    );
+    return r ? <RouteBody r={r} /> : null;
   }
   if (popup.kind === "station") {
     const s = model.stations[market ? `${popup.id}:${market}` : popup.id];
@@ -1742,11 +1750,20 @@ function PopupBody({
     return (
       <>
         {s && <p className="text-xs leading-5 text-rb-500">{s.blurb}</p>}
-        {routes.map((r) => (
-          <p key={r.id} className="text-xs" data-rail-popup-route={r.id}>
-            <span className="text-foreground">{r.name}</span> <span className="text-rb-500">{r.status}</span>
-          </p>
-        ))}
+        {routes.map((r) =>
+          opens.includes(r.id) ? (
+            <div key={r.id} className="space-y-2" data-rail-popup-route-body={r.id}>
+              <p className="text-xs" data-rail-popup-route={r.id}>
+                <span className="text-foreground">{r.name}</span> <span className="text-rb-500">{r.status}</span>
+              </p>
+              <RouteBody r={r} linked={s?.link?.href} />
+            </div>
+          ) : (
+            <p key={r.id} className="text-xs" data-rail-popup-route={r.id}>
+              <span className="text-foreground">{r.name}</span> <span className="text-rb-500">{r.status}</span>
+            </p>
+          ),
+        )}
         {s?.link && (
           <a href={s.link.href} target="_blank" rel="noopener noreferrer" className={`block text-xs ${INLINE_LINK}`}>
             {s.link.label} ↗
@@ -1764,6 +1781,51 @@ function PopupBody({
       {l.amounts.map((f) => (
         <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap />
       ))}
+    </>
+  );
+}
+
+/** A route's pop-up body: its count where used, its flows, notes, places
+ *  and timeline link. A station that opens the route carries it too
+ *  (ui-jobs 957). */
+function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode {
+  // On a station's pop-up, a place it already links is left out.
+  const places = r.places.filter((p) => p.href !== linked);
+  return (
+    <>
+      {r.state === "used" && (
+        <p className="text-rb-500" data-rail-popup-count="">
+          {r.pill}
+        </p>
+      )}
+      {r.flows.map((f) => (
+        <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap />
+      ))}
+      {r.notes.map((n) => (
+        <p key={n} className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
+          {n}
+        </p>
+      ))}
+      {places.length > 0 && (
+        <p className="flex flex-wrap gap-x-3 text-xs">
+          {places.map((p) => (
+            <a
+              key={p.href}
+              href={p.href}
+              className={INLINE_LINK}
+              {...(p.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+            >
+              {p.label}
+              {p.external ? " ↗" : " →"}
+            </a>
+          ))}
+        </p>
+      )}
+      {r.timelineHref && (
+        <a href={r.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
+          {r.txs.length.toLocaleString("en-US")} tx in the timeline →
+        </a>
+      )}
     </>
   );
 }

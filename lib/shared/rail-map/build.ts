@@ -264,6 +264,21 @@ export function railStationLook(
   return idle ? "idle" : "plain";
 }
 
+/** The one control that opens a route's pop-up from the keyboard (ui-jobs
+ *  957; a line's stretch takes no press): its pill where the view draws
+ *  one, else its name over the line, else its first station, whose pop-up
+ *  then carries the route's. Null where the route has none of these. */
+export type RailRouteOpener = { kind: "pill" } | { kind: "name" } | { kind: "station"; id: string };
+export function railRouteOpener(args: {
+  pill: boolean;
+  named: boolean;
+  stations: readonly string[];
+}): RailRouteOpener | null {
+  if (args.pill) return { kind: "pill" };
+  if (args.named) return { kind: "name" };
+  return args.stations.length > 0 ? { kind: "station", id: args.stations[0] } : null;
+}
+
 /** What draws above the sheet on one transaction's map (ui-jobs 954): the
  *  stretches of the routes the transaction used, the flows it moved value
  *  along and the stations its routes reach; a raised flow raises the
