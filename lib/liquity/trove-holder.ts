@@ -49,3 +49,30 @@ export function liquityForkHolder(
   if (trove?.owner && trove.owner.toLowerCase() !== BURN) return { address: trove.owner, last: false };
   return { address: trove?.lastOwner ?? null, last: trove?.changedHands === true };
 }
+
+/** The Trove's holder at one of its events (ui-jobs 947): the receiver of
+ *  the last TroveNFT mint or transfer at or before the event's block, from
+ *  the rows read; the holder (`troveHolder`) where they hold none. A
+ *  transfer in the event's block counts, as the rail answer gives an
+ *  operation in the transaction that moves the NFT to both holders. */
+export function troveHolderAt(
+  events: readonly { blockNumber?: number; context?: { protocol?: string; data?: unknown } }[],
+  at: { blockNumber?: number },
+  fallback: string | null,
+): string | null {
+  let holder: string | null = null;
+  let block = -1;
+  for (const e of events) {
+    if (e.context?.protocol !== "liquity-v2-troves") continue;
+    const t = (e.context.data as { transfer?: TransferLike } | undefined)?.transfer;
+    if (!t?.toAddress || (t.transferType !== "mint" && t.transferType !== "transfer")) continue;
+    if (t.toAddress.toLowerCase() === BURN) continue;
+    const b = e.blockNumber ?? -1;
+    if (at.blockNumber != null && b > at.blockNumber) continue;
+    if (b >= block) {
+      block = b;
+      holder = t.toAddress;
+    }
+  }
+  return holder ?? fallback;
+}

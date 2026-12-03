@@ -56,3 +56,20 @@ test("the fork holder is last only on a closed Trove whose read says it changed 
   assert.deepEqual(liquityForkHolder({ owner: null, lastOwner: B, changedHands: true }), { address: B, last: true });
   assert.deepEqual(liquityForkHolder({ owner: A, lastOwner: A, changedHands: true }), { address: A, last: false });
 });
+
+test("troveHolderAt: the receiver of the last mint or transfer at or before the event's block (ui-jobs 947)", async () => {
+  const { troveHolderAt } = await import("../../lib/liquity/trove-holder.ts");
+  const t = (blockNumber, transferType, fromAddress, toAddress) => ({
+    blockNumber,
+    context: { protocol: "liquity-v2-troves", data: { transfer: { transferType, fromAddress, toAddress } } },
+  });
+  const A = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+  const B = "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+  const Z = "0x0000000000000000000000000000000000000000";
+  const rows = [t(10, "mint", Z, A), t(20, "transfer", A, B), t(30, "burn", B, Z)];
+  assert.equal(troveHolderAt(rows, { blockNumber: 15 }, "x"), A);
+  assert.equal(troveHolderAt(rows, { blockNumber: 20 }, "x"), B, "a transfer in the event's block counts");
+  assert.equal(troveHolderAt(rows, { blockNumber: 30 }, "x"), B, "the burn is no holder");
+  assert.equal(troveHolderAt([], { blockNumber: 15 }, "x"), "x", "no transfer read: the fallback");
+  assert.equal(troveHolderAt(rows, { blockNumber: 5 }, "x"), "x", "before the mint: the fallback");
+});

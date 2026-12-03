@@ -6,10 +6,12 @@
 // (components/protocol/liquity/sp-deposit-page.tsx). A pair the index has
 // no row for is a 404.
 
+import { Suspense } from "react";
+import { LiquityEventMapLoad } from "@/components/protocol/liquity/liquity-event-map-load";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { positionMetadata } from "@/lib/shared/page-metadata";
+import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
 import {
   liquityV2DepositHref,
   LIQUITY_V2_SP_PATH,
@@ -24,6 +26,27 @@ import { TOKEN_ADDRESSES } from "@/lib/shared/token-addresses";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 import { SpDepositPage } from "@/components/protocol/liquity/sp-deposit-page";
 import { LIQUITY_V2_SP } from "@/lib/liquity-v2/sp-deployment";
+
+/** An event page's rail map (ui-jobs 947): the event's transaction, from
+ *  its row, or from its key (`sp_op:<hash>_<log>`) where the rows read stop
+ *  short of it, for the depositor; read after the page, under Suspense. */
+function eventMapOf(
+  initial: Awaited<ReturnType<typeof loadLiquityV2Deposit>>,
+  rawEventId: string | undefined,
+  branch: string,
+  depositor: string,
+) {
+  if (!rawEventId) return null;
+  const id = decodeEventId(rawEventId);
+  const row = initial && initial !== "missing" ? initial.rows.find((r) => r.event_key === id) : undefined;
+  const tx = row?.tx_hash ?? id.match(/0x[0-9a-fA-F]{64}/)?.[0];
+  if (!tx) return null;
+  return (
+    <Suspense fallback={null}>
+      <LiquityEventMapLoad address={depositor} tx={tx} branch={branch.toLowerCase()} />
+    </Suspense>
+  );
+}
 
 interface Props {
   params: Promise<{ collateralType: string; wallet: string }>;
@@ -50,7 +73,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function LiquityV2DepositPage({ params, searchParams }: Props) {
-  const { collateralType: rawBranch, wallet: rawWallet } = await params;
+  // The event route (`event/[eventId]`) passes its params through.
+  const {
+    collateralType: rawBranch,
+    wallet: rawWallet,
+    eventId,
+  } = (await params) as { collateralType: string; wallet: string; eventId?: string };
   const branch = normalizeSpBranch(rawBranch);
   const depositor = normalizeDepositor(rawWallet);
   if (!branch || !depositor) notFound();
@@ -73,6 +101,7 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
         depositor={depositor}
         initial={initial}
         routeTxs={routeTxs}
+        eventMap={eventMapOf(initial, eventId, branch, depositor)}
       />
     </AimGate>
   );

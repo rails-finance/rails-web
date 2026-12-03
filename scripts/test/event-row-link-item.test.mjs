@@ -1,6 +1,7 @@
 // A Polaris pETH row's ⋮ links to the Polaris map drawn for its transaction
 // (ui-jobs 940): the "Show on the Polaris map" row after Open event page,
-// only under the pETH view's provider. The account page's own map, and its
+// only under the pETH view's provider, on the timeline and the event page
+// (ui-jobs 947). The account page's own map, and its
 // "Show on the map" row, went in ui-jobs 944.
 // Run: npm test
 import test from "node:test";
@@ -42,8 +43,12 @@ test("the Polaris map row: a link after Open event page to that transaction's ma
 test("the pETH view links each row the map page draws to its transaction's map, and draws no map of its own", () => {
   const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
   assert.equal(view.split("<EventRowLinkContext.Provider").length, 2, "one provider");
-  // Only on the timeline: the event page's row draws no map row.
-  assert.match(view, /return !onEventPage && mapTxs\.has\(r\.tx_hash\.toLowerCase\(\)\) \?/);
+  // On the timeline and on the event page (ui-jobs 947 reverses 940's
+  // "not on the event page"): the event page draws the map under the event
+  // too, and its row's ⋮ opens the map page.
+  assert.match(view, /return mapTxs\.has\(r\.tx_hash\.toLowerCase\(\)\) \?/);
+  assert.doesNotMatch(view, /!onEventPage && mapTxs/);
+  assert.match(view, /\{onEventPage && eventMap\}/);
   // The map page's transactions, none on a gap answer (railMapTxs, tested in
   // polaris-rail-map.test.mjs).
   assert.match(view, /const mapTxs = useMemo\(\(\) => railMapTxs\(data\), \[data\]\)/);

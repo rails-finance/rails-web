@@ -8,7 +8,7 @@
 // (lib/liquity/event-prose-position.ts is the same path for the exports), so
 // its levels and Copy for LLM are the timeline's.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { boldPriceChip } from "@/lib/liquity-v2/bold-event-price";
 import { boldStripAsset, useBoldPrice } from "@/lib/liquity-v2/use-bold-price";
 import { useRouter } from "next/navigation";
@@ -58,6 +58,9 @@ export interface EventViewProps {
    *  first page was the whole history (the trove page's numbering). */
   totalEvents: number | null;
   prices: OraclePricesData | null;
+  /** The event's transaction on the Liquity V2 map (ui-jobs 947), under
+   *  its panel; it reads and fails on its own. */
+  map?: ReactNode;
 }
 
 export default function EventView({
@@ -68,6 +71,7 @@ export default function EventView({
   events,
   totalEvents,
   prices,
+  map = null,
 }: EventViewProps) {
   const router = useRouter();
   const trovePath = `/ethereum/liquity-v2/trove/${collateralType}/${troveId}`;
@@ -247,6 +251,7 @@ export default function EventView({
         ) : (
           <EventNotFoundNotice id={eventId} chainId={MAINNET_CHAIN_ID} />
         )}
+        {event && map}
       </div>
       <ProvInspectorLayer />
     </FlowFocusContext.Provider>

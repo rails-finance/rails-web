@@ -152,9 +152,13 @@ function PethExplanation({
 export default function PethView({
   address,
   initial,
+  eventMap = null,
 }: {
   address: string;
   initial: PolarisPethResponse | PethRefusal | null;
+  /** On the event page, the event's transaction on the Polaris map
+   *  (ui-jobs 947), under its panel. */
+  eventMap?: ReactNode;
 }) {
   const [data, setData] = useState<PolarisPethResponse | null>(isPethRefusal(initial) ? null : initial);
   const [refused, setRefused] = useState<PethRefusal | null>(isPethRefusal(initial) ? initial : null);
@@ -501,8 +505,8 @@ export default function PethView({
               />
             );
             // "Show on the Polaris map" in the row's ⋮: the map page drawn
-            // for this transaction. Not on the event page.
-            return !onEventPage && mapTxs.has(r.tx_hash.toLowerCase()) ? (
+            // for this transaction, on the event page too (ui-jobs 947).
+            return mapTxs.has(r.tx_hash.toLowerCase()) ? (
               <EventRowLinkContext.Provider
                 value={{ ...RAIL_MAP_ROW_LINK, href: polarisMapTxHref(address, r.tx_hash) }}
               >
@@ -514,6 +518,8 @@ export default function PethView({
           }}
         />
       </div>
+      {/* The event's transaction on the map, under its panel (ui-jobs 947). */}
+      {onEventPage && eventMap}
       <ProvInspectorLayer />
     </div>
   );

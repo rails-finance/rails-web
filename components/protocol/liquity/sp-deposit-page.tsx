@@ -74,6 +74,7 @@ import { spFeedProv } from "@/lib/liquity-v2/sp-provenance";
 import { liquityV2DepositEventPage } from "@/lib/liquity-v2/sp-explorer";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { decodeEventId } from "@/lib/shared/page-metadata";
+import { LIQUITY_V2_MAP_TITLE } from "@/components/protocol/liquity/liquity-v2-trail";
 import {
   readLiquityV2Sp,
   type LiquityV2DepositDay,
@@ -89,6 +90,7 @@ export function SpDepositPage({
   depositor,
   initial,
   routeTxs = null,
+  eventMap = null,
 }: {
   dep: SpDeployment;
   /** The branch symbol, as the routes key it. */
@@ -99,6 +101,9 @@ export function SpDepositPage({
    *  (`?box=route:earn:<branch>`, ui-jobs 947), resolved on the server; null
    *  with no filter. */
   routeTxs?: string[] | null;
+  /** On the event page, the event's transaction on the Liquity V2 map
+   *  (ui-jobs 947), under its panel; it reads and fails on its own. */
+  eventMap?: ReactNode;
 }) {
   const coll = spPoolOf(dep, branch);
   const S = dep.stable.symbol;
@@ -441,7 +446,7 @@ export function SpDepositPage({
                   route.clear ? (
                     <RailRouteFilterNotice
                       count={route.shown}
-                      mapName="Liquity V2 map"
+                      mapName={LIQUITY_V2_MAP_TITLE}
                       anatomy="L13·liquity-v2"
                       onClear={route.clear}
                     />
@@ -503,6 +508,8 @@ export function SpDepositPage({
                 }}
               />
             )}
+            {/* The event's transaction on the map, under its panel (ui-jobs 947). */}
+            {onEventPage && !pinnedMissing && eventMap}
             <ProvInspectorLayer />
           </div>
         </FlowHuesContext.Provider>

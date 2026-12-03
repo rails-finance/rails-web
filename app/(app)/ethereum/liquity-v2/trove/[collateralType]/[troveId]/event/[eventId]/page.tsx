@@ -1,8 +1,11 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { loadTroveHistory } from "@/lib/liquity/trove-page-data";
-import { eventPagePlace } from "@/lib/liquity/event-page";
+import { eventPagePlace, troveChangedHands, troveHolder } from "@/lib/liquity/event-page";
+import { troveHolderAt } from "@/lib/liquity/trove-holder";
+import { LiquityEventMapLoad } from "@/components/protocol/liquity/liquity-event-map-load";
 import { liquityV2Explorer } from "@/lib/liquity/explorer";
 import type { OraclePricesData } from "@/types/api/oracle";
 import { FocusSourceGate } from "@/components/shared/aim-gate";
@@ -59,6 +62,20 @@ export default async function LiquityV2EventPage({ params }: Props) {
   const { collateralType, troveId, eventId } = await params;
   const history = await loadTroveHistory(collateralType, troveId);
   if (history.missing) notFound();
+  // Under the event, its transaction's rail map (ui-jobs 947), for the
+  // Trove's holder at the event; read after the page, under Suspense.
+  const decoded = decodeEventId(eventId);
+  const event = history.events?.find((e) => e.id === decoded) ?? null;
+  const events = history.events ?? [];
+  const holder = event
+    ? troveHolderAt(events, event, troveHolder(history.trove, troveChangedHands(events)).address)
+    : null;
+  const map =
+    event && holder ? (
+      <Suspense fallback={null}>
+        <LiquityEventMapLoad address={holder} tx={event.txHash} branch={collateralType.toLowerCase()} />
+      </Suspense>
+    ) : null;
   // Focus (ui-jobs 557): under the Trove's gate, as the Trove page stands.
   return (
     <FocusSourceGate source={history.trove} chain={MAINNET_CHAIN_ID} what="This position">
@@ -66,11 +83,12 @@ export default async function LiquityV2EventPage({ params }: Props) {
         key={`${collateralType}:${troveId}:${eventId}`}
         collateralType={collateralType}
         troveId={troveId}
-        eventId={decodeEventId(eventId)}
+        eventId={decoded}
         trove={history.trove}
         events={history.events}
         totalEvents={history.hasMore ? history.totalEvents : null}
         prices={history.prices}
+        map={map}
       />
     </FocusSourceGate>
   );

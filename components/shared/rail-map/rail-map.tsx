@@ -202,20 +202,32 @@ function TrackHead({
   return <path d={d} fill={fill} fillOpacity={opacity} data-rail-track-head="" />;
 }
 
+/** A map drawn inside another page (an event page, ui-jobs 947): its view
+ *  fixed, not read from the URL, and its links to another view open the
+ *  map page there (`href`). */
+export interface RailEmbed {
+  group: string | null;
+  href: (group: string | null) => string;
+}
+
 export function RailMap<F extends RailFamily<never>>({
   family: f,
   model,
   address,
+  embed,
 }: {
   family: F;
   model: RailModel;
   address?: string;
+  embed?: RailEmbed;
 }) {
   const family = f as unknown as RailFamily;
   // Null outside the app router (a server render in a test): the overview.
   const params = useSearchParams();
   const pathname = usePathname() ?? "";
-  const market = railGroupFromParam(family, params?.get(family.groupParam));
+  const market = embed
+    ? railGroupFromParam(family, embed.group)
+    : railGroupFromParam(family, params?.get(family.groupParam));
   const view = useMemo(() => family.view(market), [family, market]);
   const size = family.sizes[market ? "group" : "overview"];
   const param = family.groupParam;
@@ -671,8 +683,9 @@ export function RailMap<F extends RailFamily<never>>({
           );
         })}
         <a
-          href={`${pathname}?${param}=${m.key}`}
+          href={embed ? embed.href(m.key) : `${pathname}?${param}=${m.key}`}
           onClick={(e) => {
+            if (embed) return;
             e.preventDefault();
             go(m.key);
           }}
@@ -708,24 +721,28 @@ export function RailMap<F extends RailFamily<never>>({
       <style>{colourCssOf(family)}</style>
       {group && (
         <div className="space-y-1">
-          <a
-            href={pathname}
-            onClick={(e) => {
-              e.preventDefault();
-              go(null);
-            }}
-            className={`text-sm ${INLINE_LINK}`}
-            data-rail-back=""
-          >
-            ◂ back to overview
-          </a>
+          {/* Embedded, the link above the map opens the map page. */}
+          {!embed && (
+            <a
+              href={pathname}
+              onClick={(e) => {
+                e.preventDefault();
+                go(null);
+              }}
+              className={`text-sm ${INLINE_LINK}`}
+              data-rail-back=""
+            >
+              ◂ back to overview
+            </a>
+          )}
           <h3 className="text-lg font-semibold text-foreground">
             {group.short}
             {` ${group.noun}`}
           </h3>
         </div>
       )}
-      {model.tx && (
+      {/* Embedded, the event page names the transaction. */}
+      {model.tx && !embed && (
         <TxStrip
           tx={model.tx}
           clearHref={railMapQueryHref(pathname, market, null, param)}
@@ -932,8 +949,9 @@ export function RailMap<F extends RailFamily<never>>({
               ) : (
                 <a
                   key={t.id}
-                  href={pathname}
+                  href={embed ? embed.href(null) : pathname}
                   onClick={(e) => {
+                    if (embed) return;
                     e.preventDefault();
                     go(null);
                   }}

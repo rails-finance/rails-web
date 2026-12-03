@@ -28,6 +28,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const S = await import("../../lib/shared/rail-map/layout.ts");
 const D = await import("../../lib/shared/rail-map/decision.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
+const T = await import("../../lib/shared/rail-map/tx.ts");
 
 /** A family's render script's output, run once through tsx. */
 const ssrOf = (script) => {
@@ -41,6 +42,11 @@ const ssrOf = (script) => {
       ),
     ));
 };
+
+const polarisSsr = ssrOf("scripts/test/polaris-rail-map.render.mjs");
+const liquitySsr = ssrOf("scripts/test/liquity-v2-rail-map.render.mjs");
+/** The event pages' map (ui-jobs 947), both families in one run. */
+const embedSsr = ssrOf("scripts/test/rail-event-map.render.mjs");
 
 // ── The families ─────────────────────────────────────────────────────────────
 
@@ -90,8 +96,11 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: ssrOf("scripts/test/polaris-rail-map.render.mjs"),
+    ssr: () => ({ ...polarisSsr(), ...embedSsr().polaris }),
     ssrCases: () => [
+      // The event page's map (ui-jobs 947) beside the map page's views.
+      ["embedBoot", ALWAYS],
+      ["embedZap", [...ALWAYS, "dex-swaps"]],
       ["c513", ALWAYS],
       ["marketUsdp", ALWAYS],
       ["gap", "every"],
@@ -156,8 +165,10 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: ssrOf("scripts/test/liquity-v2-rail-map.render.mjs"),
+    ssr: () => ({ ...liquitySsr(), ...embedSsr().liquity }),
     ssrCases: () => [
+      ["embedBorrowBranchWeth", ALWAYS],
+      ["embedEarnBranchWsteth", ALWAYS],
       ["sample", ALWAYS],
       ["branchWeth", ALWAYS],
       ["unserved", "every"],
@@ -434,3 +445,66 @@ for (const F of FAMILIES)
       assert.ok(S.RAIL_CHIP_TOP + 20 <= c.h - 6, "the row sits inside the card");
     }
   });
+
+// ── The event page's map (ui-jobs 947) ──────────────────────────────────────
+
+test("event map: its transaction's view, its route lit with its count, the rest faded, and a link to the map page", () => {
+  const E = embedSsr();
+  const cases = [
+    [
+      E.liquity.embedBorrowBranchWeth,
+      "weth",
+      "borrow:weth",
+      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?branch=weth&amp;tx=",
+    ],
+    [
+      E.liquity.embedEarnBranchWsteth,
+      "wsteth",
+      "earn:wsteth",
+      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?branch=wsteth&amp;tx=",
+    ],
+    [
+      E.polaris.embedBoot,
+      "overview",
+      "bootstrap",
+      "/sepolia/polaris/map/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?tx=",
+    ],
+  ];
+  for (const [html, view, route, href] of cases) {
+    assert.match(html, /data-anatomy="O13\.6"/);
+    assert.match(html, new RegExp(`data-rail-view="${view}"`), view);
+    assert.match(html, new RegExp(`data-rail-pill="${route}"[^>]*>(?:<[^>]+>)*1 tx<`), `${route}: 1 tx`);
+    assert.match(html, /data-rail-state="faded"/, "the rest faded");
+    assert.doesNotMatch(html, /data-rail-state="untouched"/, "nothing drawn as not touched");
+    assert.ok(html.includes(`href="${href}`), `the link opens the map page's ?tx view: ${href}`);
+    assert.match(html, />full map →</);
+    // The event page names the transaction: no strip, no back link.
+    assert.doesNotMatch(html, /data-rail-tx=|data-rail-back|data-rail-tx-notice/);
+  }
+});
+
+test("event map: a failed read, a gap answer and a hash the answer does not hold say so in a line, with no map", () => {
+  const E = embedSsr();
+  const lines = [
+    [E.liquity.embedUnserved, "unserved", D.railGapLine("unserved")],
+    [E.liquity.embedUnread, "unread", "The index did not answer for this map. Reload to try again."],
+    [E.liquity.embedUnknown, "not-read", "This transaction is not in what Rails read for this address."],
+    [E.polaris.embedGap, "reading", D.railGapLine("reading")],
+    [E.polaris.embedUnread, "unread", "The index did not answer for this map. Reload to try again."],
+  ];
+  for (const [html, kind, words] of lines) {
+    assert.ok(html.includes(`data-rail-event-map-line="${kind}">${words.replace(/’/g, "’")}`), `${kind}: ${words}`);
+    assert.doesNotMatch(html, /data-rail-svg/, `${kind}: no map`);
+    assert.match(html, /data-rail-event-map-open/, `${kind}: the map page's link stays`);
+  }
+  // A hash the answer does not hold keeps the page's branch on its link.
+  assert.match(E.liquity.embedUnknown, /map\/0xaf87a69642e9c66cae994e2a85f26498a76aa30e\?branch=weth&amp;tx=0xabab/);
+});
+
+test("event map: the view is the one group its used routes sit in, else the overview", () => {
+  const r = (state, market) => ({ state, market });
+  assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("faded", "weth") }, null), "reth");
+  assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("used", null) }, "reth"), null, "a route off every group");
+  assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("used", "weth") }, "reth"), null, "two groups");
+  assert.equal(T.railEmbedGroup({ a: r("faded", "reth") }, "weth"), "weth", "none used: the page's");
+});

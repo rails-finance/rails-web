@@ -58,7 +58,7 @@ import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state
 import { troveExports } from "@/components/trove/TroveExportMenu";
 import { priceFor } from "@/lib/liquity/trove-card-view";
 import { closingPricesAt, DetailBackButton, DetailTopRow } from "@/components/shared/detail-back-row";
-import { liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
+import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { Provenance } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -597,7 +597,7 @@ export default function TroveView({
           route.clear ? (
             <RailRouteFilterNotice
               count={route.shown}
-              mapName="Liquity V2 map"
+              mapName={LIQUITY_V2_MAP_TITLE}
               anatomy="L13·liquity-v2"
               onClear={route.clear}
             />
