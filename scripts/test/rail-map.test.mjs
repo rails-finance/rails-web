@@ -34,6 +34,7 @@ const S = await import("../../lib/shared/rail-map/layout.ts");
 const D = await import("../../lib/shared/rail-map/decision.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
 const T = await import("../../lib/shared/rail-map/tx.ts");
+const W = await import("../../lib/shared/rail-map/route-filter-words.ts");
 
 /** A family's render script's output, run once through tsx. */
 const ssrOf = (script) => {
@@ -399,6 +400,7 @@ test("contrast: the loop's neutral ink, and the flows' sage, quieter than every 
       }
 });
 
+const SHADE_APART = 1.2;
 test("contrast: each group's tints run lighter than its colour, apart from one another", () => {
   for (const F of FAMILIES)
     for (const g of F.family.groups) {
@@ -407,7 +409,13 @@ test("contrast: each group's tints run lighter than its colour, apart from one a
       const dbg = S.RAIL_CANVAS.dark[0];
       for (let i = 1; i < sh.length; i++) {
         assert.ok(contrast(sh[i].dark, dbg) > contrast(sh[i - 1].dark, dbg), `${g.key} ${i}: lighter, dark`);
-        assert.notEqual(sh[i].light, sh[i - 1].light, `${g.key} ${i}: apart, light`);
+        // Adjacent shades stay told apart: at least 1.2:1 between them on
+        // both canvases (the palette's least today is about 1.21).
+        for (const t of ["light", "dark"])
+          assert.ok(
+            contrast(sh[i][t], sh[i - 1][t]) >= SHADE_APART,
+            `${g.key} ${i}: apart, ${t} (${contrast(sh[i][t], sh[i - 1][t]).toFixed(2)})`,
+          );
       }
     }
 });
@@ -768,10 +776,11 @@ test("layout: the stub is there exactly when a group has no counted use, and nam
   }
   const seven = SEVEN.map((x) => x.toLowerCase());
   const v = forkView(SEVEN, seven.slice(3));
-  assert.equal(v.stub.text, "ysyBOLD, sfrxUSD + 2 others");
+  assert.equal(v.stub.text, "ysyBOLD, sfrxUSD and 2 others");
   assert.equal(v.stub.count.text, "4 branches");
-  assert.equal(forkView(SEVEN, seven.slice(5)).stub.text, "WBTC, cbETH");
-  assert.equal(forkView(SEVEN, seven.slice(4)).stub.text, "sfrxUSD, WBTC + 1 other");
+  assert.equal(forkView(SEVEN, seven.slice(5)).stub.text, "WBTC and cbETH");
+  assert.equal(forkView(SEVEN, seven.slice(6)).stub.text, "cbETH");
+  assert.equal(forkView(SEVEN, seven.slice(4)).stub.text, "sfrxUSD, WBTC and 1 other");
   assert.equal(forkView(["WETH"], ["weth"]).stub.count.text, "1 branch");
   assert.equal(forkView(SEVEN, []).stub, null);
 });
@@ -852,6 +861,7 @@ test("event map: a failed read, a gap answer and a hash the answer does not hold
     [E.liquity.embedUnknown, "not-read", "This transaction is not in what Rails read for this address."],
     [E.polaris.embedGap, "reading", D.railGapLine("reading")],
     [E.polaris.embedUnread, "unread", "The index did not answer for this map. Reload to try again."],
+    [E.polaris.embedThrows, "unread", "The index did not answer for this map. Reload to try again."],
   ];
   for (const [html, kind, words] of lines) {
     assert.ok(html.includes(`data-rail-event-map-line="${kind}">${words.replace(/’/g, "’")}`), `${kind}: ${words}`);
@@ -868,4 +878,24 @@ test("event map: the view is the one group its used routes sit in, else the over
   assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("used", null) }, "reth"), null, "a route off every group");
   assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("used", "weth") }, "reth"), null, "two groups");
   assert.equal(T.railEmbedGroup({ a: r("faded", "reth") }, "weth"), "weth", "none used: the page's");
+});
+
+test("route filter: the notice counts the route's transactions as the map does, and says which are not loaded", () => {
+  const w = (shown, total, route) => W.railRouteFilterWords(shown, total, route, "Liquity V2 map");
+  assert.equal(w(5, 5, "Borrow"), "The timeline shows the 5 transactions on the Liquity V2 map’s Borrow route.");
+  assert.equal(w(1, 1, "Earn"), "The timeline shows the 1 transaction on the Liquity V2 map’s Earn route.");
+  assert.equal(
+    w(2, 5, "Borrow"),
+    "The timeline shows 2 of the 5 transactions on the Liquity V2 map’s Borrow route; the other 3 are older than the rows loaded.",
+  );
+  assert.equal(
+    w(0, 5, "Borrow"),
+    "The timeline shows none of the 5 transactions on the Liquity V2 map’s Borrow route; they are older than the rows loaded.",
+  );
+  assert.equal(
+    w(4, 5, null),
+    "The timeline shows 4 of the 5 transactions on the Liquity V2 map’s route; the other 1 is older than the rows loaded.",
+  );
+  // A link's "5 tx" never opens on "the 0 transactions".
+  assert.doesNotMatch(w(0, 5, "Borrow"), /the 0 transactions/);
 });
