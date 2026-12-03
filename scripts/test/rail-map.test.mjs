@@ -409,7 +409,10 @@ test("contrast: the unused neutral is the house rb step, muted, apart from the s
   }
 });
 
-test("contrast: an idle station's name reads at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
+// The idle text shade on the canvas and the zone band, light then dark
+// (ui-jobs 957): an idle station's name and an untouched route's label.
+const IDLE_TEXT_RATIOS = { light: [4.92, 4.76], dark: [4.97, 4.7] };
+test("contrast: an idle station's name and an untouched route's label read at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
   assert.ok(
     src.includes(`[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:${S.RAIL_IDLE_TEXT.dark}]`),
@@ -423,8 +426,17 @@ test("contrast: an idle station's name reads at 4.5:1 on the canvas and the zone
   for (const t of ["light", "dark"])
     for (const bg of S.RAIL_CANVAS[t]) {
       const r = contrast(S.RAIL_IDLE_TEXT[t], bg);
-      assert.ok(r >= 4.5, `idle station name ${S.RAIL_IDLE_TEXT[t]} on ${bg}: ${r.toFixed(2)}`);
+      assert.ok(r >= 4.5, `idle text ${S.RAIL_IDLE_TEXT[t]} on ${bg}: ${r.toFixed(2)}`);
     }
+  for (const t of ["light", "dark"])
+    S.RAIL_CANVAS[t].forEach((bg, i) =>
+      assert.equal(Number(contrast(S.RAIL_IDLE_TEXT[t], bg).toFixed(2)), IDLE_TEXT_RATIOS[t][i], `${t} on ${bg}`),
+    );
+  // An untouched route's label takes the same shade as its idle station's name.
+  assert.ok(
+    src.includes(`d === "untouched" ? "var(--rail-idle-text)" : MUTED`),
+    "untouched route labels in --rail-idle-text",
+  );
 });
 
 test("railStationLook: used if any line it serves was used, idle only where every line is untouched (ui-jobs 957)", () => {

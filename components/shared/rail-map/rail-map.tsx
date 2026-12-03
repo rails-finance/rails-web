@@ -371,6 +371,12 @@ export function RailMap<F extends RailFamily<never>>({
     const own = stateOf(trackRoute);
     return whole && own !== "not-counted" ? stateOf(trackRoute, whole) : own;
   };
+  /** A route's name over its line: its colour's ink where used, the idle
+   *  text shade where untouched (ui-jobs 957), else muted. */
+  const nameInk = (trackRoute: string) => {
+    const d = drawnOf(trackRoute);
+    return d === "used" ? inkVar(colourOf(trackRoute)) : d === "untouched" ? "var(--rail-idle-text)" : MUTED;
+  };
   const colourOf = (trackRoute: string): RailColour =>
     trackRoute.startsWith(prefix)
       ? `market:${trackRoute.slice(prefix.length)}`
@@ -1333,7 +1339,7 @@ export function RailMap<F extends RailFamily<never>>({
                   textAnchor={t.name.anchor ?? "start"}
                   fontSize={t.name.anchor === "end" ? RAIL_NAME_SIZE : 13}
                   fontWeight={600}
-                  fill={drawnOf(t.route) === "used" ? inkVar(colourOf(t.route)) : MUTED}
+                  fill={nameInk(t.route)}
                 >
                   {t.name.text}
                 </text>
@@ -1472,7 +1478,7 @@ export function RailMap<F extends RailFamily<never>>({
                         textAnchor={t.name.anchor ?? "start"}
                         fontSize={t.name.anchor === "end" ? RAIL_NAME_SIZE : 13}
                         fontWeight={600}
-                        fill={drawnOf(t.route) === "used" ? inkVar(colourOf(t.route)) : MUTED}
+                        fill={nameInk(t.route)}
                         {...TEXT_HALO}
                       >
                         {t.name.text}
