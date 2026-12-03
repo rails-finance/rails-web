@@ -115,13 +115,6 @@ export const WALLET_COUNTS_SCOPE = "Counts mainnet positions; the Sepolia testne
 /** "1 position", "5 positions": the positions menu's trigger. */
 const positionCount = (n: number): string => `${n.toLocaleString("en-US")} ${n === 1 ? "position" : "positions"}`;
 
-/** The menu's footer: the counts are mainnet only. */
-export const MENU_TESTNETS = "Testnets not included";
-
-/** The footer where a page lists its testnet positions among the rows
- *  (Polaris's, ui-jobs 944): listed, and still out of the count. */
-export const MENU_TESTNETS_LISTED = "Testnets listed, not counted";
-
 /** A position's protocol on its chain, as the roster names it: its name, its
  *  place in the roster, and its listing searched by the wallet (null where
  *  the listing takes no wallet). */

@@ -159,12 +159,11 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
     assert.equal(cdp.elsewhere, "all");
     assert.deepEqual(cdp.crumbs, ["5 positions", "Polaris", "OpenGOLDp · Position #93277"]);
     assert.equal(cdp.back, 0, "the trail replaces Back");
-    assert.deepEqual(cdp.protocolMenu, [...protocolRows("cdp"), "Sepolia testnet positions only"]);
+    assert.deepEqual(cdp.protocolMenu, protocolRows("cdp"));
     assert.deepEqual(cdp.positionsMenu, [
       `Aave V3 -> /wallet/${W}?protocol=aave-v3`,
       `Liquity V2 -> /wallet/${W}?protocol=liquity-v2`,
       `Polaris -> /wallet/${W}?protocol=polaris`,
-      "Testnets listed, not counted",
     ]);
     assert.deepEqual(cdp.rowLabels, [
       "Aave V3: open position",
@@ -172,22 +171,17 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       "Polaris: open and closed positions",
     ]);
     // The Liquity page's menu: unchanged, no Polaris row.
-    assert.deepEqual(liquity.positionsMenu.at(-1), "Testnets not included");
     assert.ok(!liquity.positionsMenu.some((r) => r.startsWith("Polaris")));
 
     const peth = await trailText(page, "polaris-peth");
     assert.deepEqual(peth.crumbs, ["5 positions", "Polaris", "pETH account"]);
     assert.equal(peth.elsewhere, "all");
-    assert.deepEqual(peth.protocolMenu, [...protocolRows("peth"), "Sepolia testnet positions only"]);
+    assert.deepEqual(peth.protocolMenu, protocolRows("peth"));
 
     const map = await trailText(page, "polaris-map");
     assert.deepEqual(map.crumbs, ["5 positions", "Polaris", "Polaris map"]);
     assert.equal(map.back, 0);
-    assert.deepEqual(
-      map.protocolMenu,
-      [...protocolRows("map"), "Sepolia testnet positions only"],
-      "?market= keeps the map ticked",
-    );
+    assert.deepEqual(map.protocolMenu, protocolRows("map"), "?market= keeps the map ticked");
 
     // No Polaris rows: the map and the pETH account; the wallet's one
     // Aave V3 account counted.
@@ -197,7 +191,6 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
       "Polaris map ✓",
       "---",
       `pETH account -> /sepolia/polaris/peth/${BARE_WALLET}`,
-      "Sepolia testnet positions only",
     ]);
     // A group holding only the pETH account, which has no status: its count.
     assert.deepEqual(bare.rowLabels, ["Aave V3: open position", "Polaris: 1 position"]);

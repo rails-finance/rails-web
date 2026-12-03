@@ -9,7 +9,7 @@
 // The first crumb (H13.2) opens the wallet's protocols: one row per protocol
 // across its chains, each linking to the wallet view narrowed to that
 // protocol, with a dot for each status among its positions; the page's
-// protocol row is ticked; "Testnets not included" at the foot. The wallet
+// protocol row is ticked. The wallet
 // view hands it its own read's positions (`positions`); a position
 // page reads /api/chain/wallet/<address>/summary after mount, so its render
 // does not wait on it, and its line is held from first paint (a placeholder
@@ -54,8 +54,6 @@ import { menuProtocolOf, protocolEntryOf, summaryCrumb } from "@/lib/wallet/posi
 import { walletProtocol, walletProtocolHref } from "@/lib/wallet/wallet-filters";
 import { withSearchedName } from "@/lib/wallet/searched-name";
 import {
-  MENU_TESTNETS,
-  MENU_TESTNETS_LISTED,
   rowIsPage,
   walletProtocolMenu,
   walletProtocolRows,
@@ -129,8 +127,6 @@ export interface TrailInput {
    *  lists, from the summary answer, in the family's order; null where the
    *  read failed. */
   positions?: (counts: WalletCounts | null) => WalletCountsPosition[] | null;
-  /** The protocol menu's foot under those positions. */
-  footnote?: string;
   map?: TrailMap;
 }
 
@@ -417,11 +413,6 @@ export function WalletPositionsMenu({
             </Link>
           );
         })}
-        {testnets && (
-          <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-positions-testnets="">
-            {listed.length ? MENU_TESTNETS_LISTED : MENU_TESTNETS}
-          </div>
-        )}
       </>
     );
 
@@ -634,11 +625,6 @@ export function WalletPositionsMenu({
                   >
                     {more.toLocaleString("en-US")} more
                   </Link>
-                )}
-                {protocolMap && trail?.footnote && (
-                  <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-protocol-foot="">
-                    {trail.footnote}
-                  </div>
                 )}
               </>
             );
