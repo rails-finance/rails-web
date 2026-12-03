@@ -119,7 +119,7 @@ test("burn & rebuy: still touched by a conversion, and its pop-up says what the 
 
 test("layout: every route a keyboard can reach: lock and svpETH via the Zap router carry pill places", () => {
   const v = L.railView(null);
-  assert.ok(v.tracks.find((t) => t.route === "lock").pill, "lock shows not counted");
+  assert.ok(v.tracks.find((t) => t.route === "lock").pill, "lock has a pill place");
   assert.ok(v.tracks.find((t) => t.route === "svpeth:zap").pill, "svpETH through the Zap router");
   for (const id of R.railRouteIds().filter((x) => !x.includes(":")))
     assert.ok(
@@ -606,8 +606,14 @@ const SSR = JSON.parse(
 test("rendered on the server: c513's map page through the page's context", () => {
   const html = SSR.c513;
   assert.match(html, /data-rail-map="" data-rail-view="overview"/);
-  for (const id of ["bootstrap", "mint-burn", "splitter", "svpeth", "convert", "pools", "lock"])
+  for (const id of ["bootstrap", "mint-burn", "splitter", "svpeth", "convert", "pools"])
     assert.match(html, new RegExp(`data-rail-pill="${id}"`), id);
+  // The lock is never counted: no pill (ui-jobs 947). Its dotted stretch
+  // takes the keyboard and names it.
+  assert.doesNotMatch(html, /data-rail-pill="lock"/);
+  assert.doesNotMatch(html, />not counted</);
+  assert.match(html, /data-rail-track-control="lock"/);
+  assert.match(html, /aria-label="open lock into vePOLAR: not counted"/);
   assert.match(html, /11 transactions; one can travel several routes\. Open a market for its full map\./);
   assert.match(html, /data-rail-holder=""/);
   assert.match(html, /Not counted: Rails can’t see this route/);

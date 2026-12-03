@@ -213,8 +213,10 @@ for (const F of FAMILIES) {
           );
           assert.doesNotMatch(r.status, UNUSED_WORDS, `${where}: status`);
           for (const n of r.notes) assert.doesNotMatch(n, UNUSED_WORDS, `${where}: pop-up line`);
-          assert.ok(D.railPillOrChip(r) != null, `${where}: its pill or chip says so`);
-          assert.doesNotMatch(D.railPillOrChip(r), UNUSED_WORDS, `${where}: pill`);
+          // A not-counted route has no pill (ui-jobs 947); a counted one's
+          // pill is its count.
+          if (r.state === "not-counted") assert.equal(D.railPillOrChip(r), null, `${where}: no pill`);
+          else assert.doesNotMatch(D.railPillOrChip(r), UNUSED_WORDS, `${where}: pill`);
           checked++;
         }
         // Each drawn stretch of such a route.

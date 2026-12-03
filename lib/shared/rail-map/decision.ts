@@ -139,9 +139,11 @@ export function railWords<V extends RailViewFacts>(
   return { note, status };
 }
 
-/** The text a route's pill or chip carries: its count, or "not counted". */
+/** The text a route's pill carries: its count. A not-counted route has
+ *  none: its dotted line says so on the map, and its pop-up and accessible
+ *  name in words (ui-jobs 947). */
 export const railPillOrChip = (r: Pick<RailRoute, "pill" | "state">): string | null =>
-  r.pill ?? (r.state === "not-counted" ? "not counted" : null);
+  r.state === "not-counted" ? null : r.pill;
 
 /** A stretch's state where no route of the model is drawn on it. */
 export const railIdleState = (model: Pick<RailModel, "tx">): RailRouteState => (model.tx ? "faded" : "untouched");

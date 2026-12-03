@@ -6,9 +6,11 @@
 // opens that group's map (a Polaris market, a Liquity branch), set in the
 // URL so it can be shared. This address's routes are thick and coloured,
 // with no heads (they run both ways) unless a stretch says `head`, and one
-// pill per route; protocol flows its activity touched are thin, muted green
-// with a head (one way); anything not touched is a solid muted grey; a route
-// Rails cannot see is "not counted", in faded dots. Values sit only in pop-ups:
+// pill per counted route; protocol flows its activity touched are thin, muted
+// green with a head (one way); anything not touched is a solid muted grey; a
+// route Rails cannot see is "not counted", in faded dots with no pill, which
+// its pop-up and accessible name say in words (ui-jobs 947; a card's chips
+// take the same patterns). Values sit only in pop-ups:
 // a pill, a chip, a station or a flow's label opens one over the map, which
 // nothing on the map makes room for. Escape closes it (focus goes back to
 // what opened it) after an open receipt has closed. Below the frame's width
@@ -436,7 +438,6 @@ export function RailMap<F extends RailFamily<never>>({
     if (!text) return null;
     const w = railPillWidth(text);
     const [x, y] = t.pill;
-    const counted = r.pill != null;
     return (
       <g
         key={`pill-${t.route}`}
@@ -456,17 +457,9 @@ export function RailMap<F extends RailFamily<never>>({
           fill={SURFACE}
           stroke={inkVar(r.colour)}
           strokeWidth={2}
-          strokeOpacity={counted ? 1 : 0.5}
-          strokeDasharray={counted ? undefined : "5 4"}
+          strokeOpacity={1}
         />
-        <text
-          x={x}
-          y={y + 4}
-          textAnchor="middle"
-          fontSize={11.5}
-          fontWeight={600}
-          fill={counted ? inkVar(r.colour) : MUTED}
-        >
+        <text x={x} y={y + 4} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={inkVar(r.colour)}>
           {text}
         </text>
       </g>
@@ -660,7 +653,7 @@ export function RailMap<F extends RailFamily<never>>({
                 stroke={used || nc || faded ? inkVar(r.colour) : "var(--rail-idle)"}
                 strokeOpacity={nc ? 0.5 : faded ? FADED : 1}
                 strokeWidth={2}
-                strokeDasharray={used || faded ? undefined : nc ? "5 4" : "0.1 4"}
+                strokeDasharray={nc ? "0.1 4" : undefined}
                 strokeLinecap="round"
               />
               <text
