@@ -1192,3 +1192,29 @@ for (const F of FAMILIES) {
     assert.ok(seen > 0, F.name);
   });
 }
+
+for (const F of FAMILIES) {
+  test(`${F.name} sheet: an interchange rises only with a raised route of its group`, () => {
+    const html = F.ssr();
+    const prefix = F.family.groupTrackPrefix;
+    let checked = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes('data-rail-sheet=""')) continue;
+      const layer = h.slice(h.indexOf('data-rail-over=""')).split("</svg>")[0];
+      const routes = [...layer.matchAll(/data-rail-over-route="([^"]+)"/g)].map((m) => m[1]);
+      const groupOf = (r) =>
+        r.startsWith(prefix) ? r.slice(prefix.length) : r.includes(":") ? r.split(":").pop() : null;
+      const raisedGroups = new Set(routes.map(groupOf).filter(Boolean));
+      const interchanges = [...layer.matchAll(/data-rail-over-interchange="([^"]+)"/g)].map((m) => m[1]);
+      for (const g of interchanges)
+        assert.ok(raisedGroups.has(g), `${name}: interchange ${g} raised with no route of its group`);
+      // Every bundle a raised route runs through has its interchange raised.
+      const bundles = new Set([...h.matchAll(/data-rail-interchange="([^"]+)"/g)].map((m) => m[1]));
+      for (const g of raisedGroups)
+        if (bundles.has(g)) assert.ok(interchanges.includes(g), `${name}: interchange ${g}`);
+      checked += 1;
+    }
+    assert.ok(checked > 0);
+  });
+}

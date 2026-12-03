@@ -203,12 +203,15 @@ function TrackHead({
   state,
   colour,
   halo = false,
+  hooked = true,
 }: {
   points: RailTrack["points"];
   state: RailRouteState;
   colour: RailColour;
   /** Its halo in the panel's colour, above the sheet. */
   halo?: boolean;
+  /** False for the drawn copy above the sheet, which carries no hook. */
+  hooked?: boolean;
 }) {
   const [x, y] = points[points.length - 1];
   const [px, py] = points[points.length - 2] ?? [x - 1, y];
@@ -222,7 +225,7 @@ function TrackHead({
   const fill = state === "used" ? colourVar(colour) : state === "faded" ? inkVar(colour) : "var(--rail-idle)";
   const opacity = state === "faded" ? FADED : undefined;
   if (halo) return <path d={d} fill={SURFACE} stroke={SURFACE} strokeWidth={HALO * 2} strokeLinejoin="round" />;
-  return <path d={d} fill={fill} fillOpacity={opacity} data-rail-track-head="" />;
+  return <path d={d} fill={fill} fillOpacity={opacity} {...(hooked ? { "data-rail-track-head": "" } : {})} />;
 }
 
 /** A map drawn inside another page (an event page, ui-jobs 947): its view
@@ -375,6 +378,11 @@ export function RailMap<F extends RailFamily<never>>({
       })
     : null;
   const overTrack = (t: RailTrack) => above?.tracks.has(t.route) === true;
+  /** A stretch's group: a bundle stretch's own, else its route's. */
+  const groupOfTrack = (t: RailTrack): string | null =>
+    t.route.startsWith(prefix) ? t.route.slice(prefix.length) : (routeOf(routeIdOf(t.route))?.market ?? null);
+  /** A bundle's interchange rises with a raised stretch of its group. */
+  const overInterchange = (group: string) => view.tracks.some((t) => overTrack(t) && groupOfTrack(t) === group);
 
   // The key under the map says what each line means; the subtitle gives
   // the count, and gives way to the transaction's strip.
@@ -453,7 +461,13 @@ export function RailMap<F extends RailFamily<never>>({
       >
         {/* A trunk it crosses with no interchange passes beneath it. */}
         {l.bridges?.map(([x, y], i) => (
-          <path key={i} d={`M ${x} ${y - 7} L ${x} ${y + 7}`} stroke={SURFACE} strokeWidth={10} data-rail-bridge="" />
+          <path
+            key={i}
+            d={`M ${x} ${y - 7} L ${x} ${y + 7}`}
+            stroke={SURFACE}
+            strokeWidth={10}
+            {...(over ? {} : { "data-rail-bridge": "" })}
+          />
         ))}
         {over && (
           <path
@@ -515,7 +529,7 @@ export function RailMap<F extends RailFamily<never>>({
         {/* A pale line's casing on the light canvas. */}
         {state === "used" && <path d={d} fill="none" stroke={caseVar(colour)} strokeWidth={10} strokeLinecap="round" />}
         <path d={d} fill="none" {...trackStroke(state, colour)} />
-        {t.head && <TrackHead points={t.points} state={state} colour={colour} />}
+        {t.head && <TrackHead points={t.points} state={state} colour={colour} hooked={!over} />}
       </>
     );
     if (over)
@@ -1189,19 +1203,22 @@ export function RailMap<F extends RailFamily<never>>({
                       : null,
                   )}
                   {view.bundles.map((b) =>
-                    [SURFACE, "var(--rail-loop)"].map((stroke, k) => (
-                      <rect
-                        key={`over-ix-${b.group}-${k}`}
-                        x={b.interchange.at[0] - 9}
-                        y={b.interchange.at[1] - b.interchange.h / 2}
-                        width={18}
-                        height={b.interchange.h}
-                        rx={9}
-                        fill={SURFACE}
-                        stroke={stroke}
-                        strokeWidth={k === 0 ? 3 + HALO * 2 : 3}
-                      />
-                    )),
+                    overInterchange(b.group)
+                      ? [SURFACE, "var(--rail-loop)"].map((stroke, k) => (
+                          <rect
+                            key={`over-ix-${b.group}-${k}`}
+                            data-rail-over-interchange={k === 1 ? b.group : undefined}
+                            x={b.interchange.at[0] - 9}
+                            y={b.interchange.at[1] - b.interchange.h / 2}
+                            width={18}
+                            height={b.interchange.h}
+                            rx={9}
+                            fill={SURFACE}
+                            stroke={stroke}
+                            strokeWidth={k === 0 ? 3 + HALO * 2 : 3}
+                          />
+                        ))
+                      : null,
                   )}
                   {holderFace(true)}
                   {view.tracks.map((t) =>
