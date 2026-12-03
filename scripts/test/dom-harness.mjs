@@ -18,7 +18,7 @@ export function collapseRule() {
   return m[0];
 }
 
-/** globals.css's rail map hover and trace rules (ui-jobs 958): from their
+/** globals.css's rail map hover rules (ui-jobs 958): from their
  *  comment to the next blank line before a comment, or the file's end. */
 export function railHoverRules() {
   const css = readFileSync(path.join(REPO, "app/globals.css"), "utf8");

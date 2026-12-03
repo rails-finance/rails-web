@@ -85,7 +85,7 @@ test("a raised pill's press switches the open pop-up to its route, and Escape re
   }
 });
 
-// The map's hover and trace rules from globals.css, with the panel's colour.
+// The map's hover rules from globals.css, with the panel's colour.
 const anchorHtml = html.replace(
   "<head></head>",
   `<head><style>:root{--surface-raised:#FFFFFF}${railHoverRules()}</style></head>`,
@@ -176,176 +176,69 @@ test("a station that opens an untouched route says its status once (ui-jobs 957)
   }
 });
 
-// The trace (ui-jobs 958): after a pause on a control, what it belongs to
-// stays lit and the rest of the drawing dims to half; leaving ends it.
-const TRACE_WAIT = 400;
-/** The svg's direct children that dim: everything but the loop, the
- *  wallet's face, the zones and the defs. */
-const traceState = (page) =>
+// A control's answer to hover and keyboard focus (ui-jobs 958): the pill
+// takes its line's tint, a station's ring thickens a step, and nothing else
+// on the map changes.
+const look = (page) =>
   page.evaluate(() => {
-    const svg = document.querySelector("[data-rail-svg]");
-    const kids = [...svg.children].filter(
-      (el) =>
-        !["defs", "style"].includes(el.tagName.toLowerCase()) &&
-        !el.matches("[data-rail-zone], [data-rail-loop], [data-rail-holder]"),
-    );
-    const op = (el) => Number(getComputedStyle(el).opacity);
-    const describe = (el) =>
-      [
-        "data-rail-route",
-        "data-rail-station",
-        "data-rail-lane",
-        "data-rail-pill",
-        "data-rail-router",
-        "data-rail-route-name",
-        "data-rail-junction",
-      ]
-        .filter((a) => el.hasAttribute(a) || el.querySelector(`[${a}]`))
-        .map((a) => `${a}=${el.getAttribute(a) ?? el.querySelector(`[${a}]`).getAttribute(a)}`)[0] ?? el.tagName;
+    const css = (sel, k) => getComputedStyle(document.querySelector(sel))[k];
     return {
-      trace: svg.getAttribute("data-rail-trace"),
-      lit: kids.filter((el) => el.hasAttribute("data-rail-lit")).map(describe),
-      litOpacity: kids.filter((el) => el.hasAttribute("data-rail-lit")).map(op),
-      dimOpacity: kids.filter((el) => !el.hasAttribute("data-rail-lit")).map(op),
+      pill: css('[data-rail-pill="bootstrap"] [data-rail-pill-face]', "fill"),
+      ring: css('[data-rail-station="curve"] [data-rail-ring]', "strokeWidth"),
+      // Every piece of the drawing whose opacity is not 1.
+      dimmed: [...document.querySelectorAll("[data-rail-svg] *")].filter((el) => getComputedStyle(el).opacity !== "1")
+        .length,
     };
   });
 
-test("hover traces: Bootstrap's pill, the Bonding curve's station and the Swap router; it ends on leave (ui-jobs 958)", async (t) => {
+test("hover: Bootstrap's pill takes its tint, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
-    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.waitForSelector('[data-rail-pill="bootstrap"]');
-    const cases = [
-      [
-        '[data-rail-pill="bootstrap"]',
-        "route:bootstrap",
-        ["data-rail-route=bootstrap", "data-rail-station=bootstrap", "data-rail-pill=bootstrap"],
-      ],
-      [
-        '[data-rail-station="curve"] circle',
-        "station:curve",
-        [
-          "data-rail-route=mint-burn",
-          "data-rail-station=curve",
-          "data-rail-station=fee-router",
-          "data-rail-lane=fees",
-          "data-rail-lane=burn-rebuy",
-        ],
-      ],
-      [
-        '[data-rail-router="parked"]',
-        "router",
-        [
-          "data-rail-router=parked",
-          "data-rail-route=mint-burn",
-          "data-rail-route=peg-swap:usdp",
-          "data-rail-route=convert",
-          "data-rail-station=curve",
-          "data-rail-station=polar",
-        ],
-      ],
-    ];
-    for (const [sel, key, want] of cases) {
-      await page.hover(sel);
-      // Not before the pause.
-      assert.equal((await traceState(page)).trace, null, `${key}: no trace at once`);
-      await page.waitForFunction(
-        (k) => document.querySelector("[data-rail-svg]").getAttribute("data-rail-trace") === k,
-        key,
-        { timeout: TRACE_WAIT * 5 },
-      );
-      const st = await traceState(page);
-      for (const w of want) assert.ok(st.lit.includes(w), `${key}: ${w} lit (${st.lit.join(", ")})`);
-      assert.ok(!st.lit.includes("data-rail-route=lock"), `${key}: vePOLAR's Lock dims`);
-      assert.ok(
-        st.litOpacity.every((o) => o === 1),
-        `${key}: what is lit keeps its opacity`,
-      );
-      assert.ok(
-        st.dimOpacity.length > 10 && st.dimOpacity.every((o) => o === 0.5),
-        `${key}: the rest at half (${st.dimOpacity.join(",")})`,
-      );
-      // Leaving ends it at once.
-      await page.mouse.move(2, 2);
-      const off = await traceState(page);
-      assert.equal(off.trace, null, `${key}: ends on leave`);
-      assert.ok(
-        off.dimOpacity.every((o) => o === 1),
-        `${key}: nothing dims after`,
-      );
-    }
-    // The pill answers the pointer: its face takes its line's tint.
+    const rest = await look(page);
+    assert.equal(rest.pill, "rgb(255, 255, 255)", "at rest the pill is the panel's colour");
+    assert.equal(rest.ring, "3px");
     await page.hover('[data-rail-pill="bootstrap"]');
-    const fill = await page.evaluate(
-      () => getComputedStyle(document.querySelector('[data-rail-pill="bootstrap"] [data-rail-pill-face]')).fill,
-    );
-    assert.notEqual(fill, "rgb(255, 255, 255)", `the pill's tint: ${fill}`);
+    const pill = await look(page);
+    assert.notEqual(pill.pill, rest.pill, `the pill's tint: ${pill.pill}`);
+    assert.equal(pill.ring, "3px", "the station is untouched");
+    assert.equal(pill.dimmed, rest.dimmed, "no opacity changes");
+    await page.hover('[data-rail-station="curve"] circle');
+    const station = await look(page);
+    assert.equal(station.ring, "4px", "the ring a step thicker");
+    assert.equal(station.pill, rest.pill, "the pill back at rest");
+    assert.equal(station.dimmed, rest.dimmed, "no opacity changes");
+    await page.mouse.move(2, 2);
+    assert.deepEqual(await look(page), rest, "it clears on leave");
   } finally {
     await browser.close();
   }
 });
 
-test("keyboard focus traces as hover does, and blur ends it; an open pop-up holds the map (ui-jobs 958)", async (t) => {
+test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
-    await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.waitForSelector('[data-rail-station="curve"]');
-    // Tab onto the controls until the Bonding curve's station has focus.
-    let at = null;
-    for (let i = 0; i < 60 && at !== "curve"; i++) {
-      await page.keyboard.press("Tab");
-      at = await page.evaluate(() => document.activeElement?.getAttribute("data-rail-station"));
-    }
-    assert.equal(at, "curve", "the station takes focus by Tab");
-    await page.waitForFunction(
-      () => document.querySelector("[data-rail-svg]").getAttribute("data-rail-trace") === "station:curve",
-    );
-    const st = await traceState(page);
-    assert.ok(st.lit.includes("data-rail-lane=fees"), "a flow ending there lit");
-    // The station's ring thickens a step under focus.
-    const ring = await page.evaluate(
-      () => getComputedStyle(document.querySelector('[data-rail-station="curve"] [data-rail-ring]')).strokeWidth,
-    );
-    assert.equal(ring, "4px");
-    // Enter opens its pop-up: the trace ends and hover traces nothing while open.
-    await page.keyboard.press("Enter");
-    await page.waitForSelector('[data-rail-popup="station:curve"]');
-    assert.equal((await traceState(page)).trace, null, "the pop-up ends the trace");
-    await page.hover('[data-rail-pill="bootstrap"]', { force: true });
-    await page.waitForTimeout(TRACE_WAIT);
-    assert.equal((await traceState(page)).trace, null, "no trace while a pop-up is open");
-    // Escape hands focus back to the station; Tab away blurs it and ends its trace.
+    await page.waitForSelector('[data-rail-pill="bootstrap"]');
+    await page.hover('[data-rail-pill="bootstrap"]');
+    const hovered = (await look(page)).pill;
     await page.mouse.move(2, 2);
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("[data-rail-popup]"));
-    await page.keyboard.press("Tab");
-    await page.waitForFunction(() => document.activeElement?.getAttribute("data-rail-station") !== "curve");
-    const next = await page.evaluate(() => document.activeElement?.getAttribute("data-rail-trace-key"));
-    const after = await traceState(page);
-    assert.notEqual(after.trace, "station:curve", "blur ends the station's trace");
-    if (!next) assert.equal(after.trace, null);
-  } finally {
-    await browser.close();
-  }
-});
-
-test("one transaction's map traces nothing under the pointer (ui-jobs 958)", async (t) => {
-  const browser = await launch();
-  if (!browser) return t.skip("no Chromium to launch");
-  try {
-    const { page } = await openPage(browser, { html, js: await bundle("rail-map-popup.dom.tsx") });
-    await page.waitForSelector("[data-rail-sheet]");
-    const name = page.locator('[data-rail-opener~="earn:wsteth"]').first();
-    await name.hover({ force: true });
-    await page.waitForTimeout(TRACE_WAIT);
-    assert.equal(
-      await page.evaluate(() => document.querySelector("[data-rail-svg]").getAttribute("data-rail-trace")),
-      null,
-    );
+    const tabTo = async (attr, id) => {
+      for (let i = 0; i < 80; i++) {
+        await page.keyboard.press("Tab");
+        if (await page.evaluate(([a, v]) => document.activeElement?.getAttribute(a) === v, [attr, id])) return;
+      }
+      assert.fail(`${attr}=${id} takes focus by Tab`);
+    };
+    await tabTo("data-rail-pill", "bootstrap");
+    assert.equal((await look(page)).pill, hovered, "the pill's tint under focus");
+    await tabTo("data-rail-station", "curve");
+    const at = await look(page);
+    assert.equal(at.ring, "4px", "the ring under focus");
+    assert.equal(at.pill, "rgb(255, 255, 255)", "the pill at rest once focus leaves");
   } finally {
     await browser.close();
   }

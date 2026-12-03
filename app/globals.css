@@ -2600,29 +2600,21 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 
 /* The rail map's hover (ui-jobs 958, components/shared/rail-map/rail-map.tsx).
    A control answers the pointer and keyboard focus alike: a route's pill
-   takes a 15% tint of its line's colour, a station's ring thickens a step,
-   a route's name or a flow's label underlines, the parked router's fill
-   lightens a shade. On one transaction's map the raised copy of the control
-   under the pointer answers too (`data-rail-hot`). The trace: with
-   `data-rail-trace` on the svg, every piece of the drawing the trace does
-   not light drops to half its opacity, its colours as they were. The loop,
-   the wallet's face and the zones stay. Touch screens take no hover. */
-[data-rail-svg] [data-rail-pill]:focus-visible [data-rail-pill-face],
-[data-rail-svg] [data-rail-hot] [data-rail-pill-face] {
+   takes a 15% tint of its line's colour, a station's ring thickens a step
+   about its centre line, a route's name or a flow's label underlines, the
+   parked router's fill lightens a shade. Nothing moves and nothing else on
+   the map changes. Touch screens take no hover. */
+[data-rail-svg] [data-rail-pill]:focus-visible [data-rail-pill-face] {
   fill: color-mix(in srgb, var(--rail-tint) 15%, var(--surface-raised));
 }
-[data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring],
-[data-rail-svg] [data-rail-hot] [data-rail-ring] {
+[data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring] {
   stroke-width: 4;
 }
-[data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring="router"],
-[data-rail-svg] [data-rail-hot] [data-rail-ring="router"] {
+[data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring="router"] {
   stroke-width: 3;
 }
 [data-rail-svg] [data-rail-route-name]:focus-visible,
-[data-rail-svg] [data-rail-lane-label]:focus-visible text,
-[data-rail-svg] text[data-rail-hot],
-[data-rail-svg] [data-rail-over-lane-label][data-rail-hot] text {
+[data-rail-svg] [data-rail-lane-label]:focus-visible text {
   text-decoration: underline;
 }
 [data-rail-svg] [data-rail-router="parked"]:focus-visible [data-rail-router-fill] {
@@ -2644,17 +2636,5 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
   [data-rail-svg] [data-rail-router="parked"]:hover [data-rail-router-fill] {
     fill: var(--rail-router-hover);
-  }
-}
-[data-rail-svg] > :not(defs, style, [data-rail-zone], [data-rail-loop], [data-rail-holder]) {
-  transition: opacity 120ms ease-out;
-}
-[data-rail-svg][data-rail-trace]
-  > :not(defs, style, [data-rail-zone], [data-rail-loop], [data-rail-holder], [data-rail-lit]) {
-  opacity: 0.5;
-}
-@media (prefers-reduced-motion: reduce) {
-  [data-rail-svg] > :not(defs, style, [data-rail-zone], [data-rail-loop], [data-rail-holder]) {
-    transition: none;
   }
 }
