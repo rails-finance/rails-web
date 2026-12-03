@@ -848,12 +848,12 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.doesNotMatch(SSR.txBoot, /data-rail-tx-zap/);
   assert.match(SSR.txBoot, /data-rail-pill="bootstrap"/);
   // A flow whose rule names Borrow, which this transaction did not touch:
-  // not counted, in the transaction's words, and drawn dashed, never faded.
+  // not counted, in the transaction’s words, and drawn dotted, never faded.
   assert.match(
     SSR.txBoot,
     /aria-label="open rewards to CDPs, not counted: Rails can’t see whether this transaction touched it"/,
   );
-  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path[^>]*stroke-dasharray="6 5"/);
+  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path[^>]*stroke-dasharray="0.1 5"/);
   assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="">/);
 });
 

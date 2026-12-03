@@ -7,8 +7,8 @@
 // URL so it can be shared. This address's routes are thick and coloured,
 // with no heads (they run both ways) unless a stretch says `head`, and one
 // pill per route; protocol flows its activity touched are thin, muted green
-// with a head (one way); anything not touched is dotted; a route Rails
-// cannot see is "not counted", in faded dashes. Values sit only in pop-ups:
+// with a head (one way); anything not touched is a solid muted grey; a route
+// Rails cannot see is "not counted", in faded dots. Values sit only in pop-ups:
 // a pill, a chip, a station or a flow's label opens one over the map, which
 // nothing on the map makes room for. Escape closes it (focus goes back to
 // what opened it) after an open receipt has closed. Below the frame's width
@@ -156,27 +156,27 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
     return {
       stroke: inkVar(colour),
       strokeOpacity: 0.45,
-      strokeWidth: 6,
-      strokeDasharray: "10 7",
-      strokeLinecap: "butt" as const,
+      strokeWidth: 4,
+      strokeDasharray: "0.1 8",
+      strokeLinecap: "round" as const,
     };
-  return { stroke: "var(--rail-idle)", strokeWidth: 4, strokeDasharray: "0.1 8", strokeLinecap: "round" as const };
+  return { stroke: "var(--rail-idle)", strokeWidth: 4, strokeLinecap: "round" as const };
 }
 
-/** A flow's stroke: touched, not touched, or not counted (`touched` null:
- *  its rule names a route Rails can't see and nothing counted touched it,
- *  or the ledger is not served). */
+/** A flow's stroke: touched, not touched (solid grey), or not counted in
+ *  faded dots (`touched` null: its rule names a route Rails can't see and
+ *  nothing counted touched it, or the ledger is not served). */
 function laneStroke(touched: boolean | null, faded: boolean) {
   if (faded) return { stroke: "var(--rail-lane)", strokeOpacity: FADED, strokeWidth: 2 };
   if (touched === true) return { stroke: "var(--rail-lane)", strokeWidth: 2.5 };
   if (touched === null)
-    return { stroke: "var(--rail-lane)", strokeOpacity: 0.45, strokeWidth: 2, strokeDasharray: "6 5" };
-  return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
+    return { stroke: "var(--rail-lane)", strokeOpacity: 0.45, strokeWidth: 2, strokeDasharray: "0.1 5" };
+  return { stroke: "var(--rail-idle)", strokeWidth: 2 };
 }
 
 /** A stretch's head at its last point, where value on its route moves one
  *  way (`RailTrack.head`): in the route's colour when used, its ink faded
- *  or dashed-pale otherwise, idle grey where not touched. */
+ *  or pale otherwise, idle grey where not touched. */
 function TrackHead({
   points,
   state,
@@ -1245,13 +1245,7 @@ function RailKey({ family, market, tx }: { family: RailFamily; market: string | 
       {!tx && (
         <li className={item}>
           <Sample>
-            <path
-              d="M2 6 H24"
-              stroke="var(--rail-idle)"
-              strokeWidth={4}
-              strokeDasharray="0.1 6"
-              strokeLinecap="round"
-            />
+            <path d="M2 6 H24" stroke="var(--rail-idle)" strokeWidth={4} strokeLinecap="round" />
           </Sample>
           Not touched
         </li>
@@ -1259,18 +1253,26 @@ function RailKey({ family, market, tx }: { family: RailFamily; market: string | 
       <li className={item} data-rail-key-not-counted="">
         <Sample>
           <path
-            d="M1 6 H25"
+            d="M2 6 H24"
             stroke="var(--rail-outside-ink)"
             strokeOpacity={0.45}
-            strokeWidth={6}
-            strokeDasharray="10 7"
+            strokeWidth={4}
+            strokeDasharray="0.1 6"
+            strokeLinecap="round"
           />
         </Sample>
         Not counted: Rails can’t see this route
       </li>
       <li className={item} data-rail-key-flow-not-counted="">
         <Sample>
-          <path d="M1 6 H25" stroke="var(--rail-lane)" strokeOpacity={0.45} strokeWidth={2} strokeDasharray="6 5" />
+          <path
+            d="M2 6 H24"
+            stroke="var(--rail-lane)"
+            strokeOpacity={0.45}
+            strokeWidth={2}
+            strokeDasharray="0.1 5"
+            strokeLinecap="round"
+          />
         </Sample>
         {tx
           ? "Flow not counted: Rails can’t see whether this transaction touched it"

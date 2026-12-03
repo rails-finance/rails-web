@@ -1,8 +1,8 @@
 // THE route-state rule of every rail map (ui-jobs 944, 875), and the words
 // a view draws from it. Three route states: used, coloured with its count;
-// not touched, dotted; not counted, a route Rails cannot see (the family's
-// not-counted table) or any route while the answer is not served, drawn in
-// faded dashes with no count, so the map never says the address left it
+// not touched, a solid muted grey; not counted, a route Rails cannot see (the
+// family's not-counted table) or any route while the answer is not served,
+// drawn in faded dots with no count, so the map never says the address left it
 // unused. One transaction's map (`?tx=`) draws "faded" where the whole
 // map draws "not touched". The order of checks is fixed: gap, used, the
 // table, the family's extra blind rule, then faded or untouched. Pure, and

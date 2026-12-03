@@ -303,6 +303,38 @@ for (const F of FAMILIES) {
   });
 }
 
+// ── The line grammar (Miles, 3 Dec 2026, ui-jobs 947) ───────────────────────
+
+for (const F of FAMILIES) {
+  test(`${F.name} line grammar: not touched is solid idle grey, not counted dotted in its faded ink`, () => {
+    const SSR = F.ssr();
+    let untouched = 0;
+    let blind = 0;
+    for (const [name] of F.ssrCases()) {
+      for (const m of SSR[name].matchAll(/data-rail-state="(untouched|not-counted)"><path ([^>]*)>/g)) {
+        if (m[1] === "untouched") {
+          assert.match(m[2], /stroke="var\(--rail-idle\)"/, `${name}: untouched stroke`);
+          assert.doesNotMatch(m[2], /stroke-dasharray/, `${name}: untouched is solid`);
+          untouched++;
+        } else {
+          assert.match(m[2], /stroke-dasharray="0.1 8"/, `${name}: not counted is dotted`);
+          assert.match(m[2], /stroke-opacity="0.45"/, `${name}: in the faded ink`);
+          assert.match(m[2], /stroke-linecap="round"/, `${name}: round dots`);
+          blind++;
+        }
+      }
+      for (const m of SSR[name].matchAll(
+        /data-rail-lane="[^"]+"(?: data-rail-touched="")?(?: data-rail-faded="")?><path ([^>]*)>/g,
+      )) {
+        if (/var\(--rail-idle\)/.test(m[1])) assert.doesNotMatch(m[1], /stroke-dasharray/, `${name}: untouched flow`);
+        if (/stroke-opacity="0.45"/.test(m[1]))
+          assert.match(m[1], /stroke-dasharray="0.1 5"/, `${name}: not-counted flow`);
+      }
+    }
+    assert.ok(untouched > 0 && blind > 0, `untouched ${untouched}, not counted ${blind}`);
+  });
+}
+
 // ── Paths and a group card's pills and chips ────────────────────────────────
 
 test("railPathD rounds a corner and keeps straight runs straight", () => {

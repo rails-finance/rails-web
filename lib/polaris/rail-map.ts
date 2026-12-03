@@ -14,9 +14,9 @@
 // the Splitter. A route a transaction reached through the Zap router is "via Zap router".
 //
 // THREE ROUTE STATES (`railRouteDecision`, the one rule every view and its
-// words read; ui-jobs 944). Used: coloured, with its count. Not touched: dotted.
+// words read; ui-jobs 944). Used: coloured, with its count. Not touched: solid grey.
 // Not counted: a route Rails' ledger cannot see (RAIL_NOT_COUNTED), or any
-// route while the ledger is not served, drawn in faded dashes with no count,
+// route while the ledger is not served, drawn in faded dots with no count,
 // so the map never says the address left it unused. A not-counted route that still has a counted transaction shows its
 // count, and its pop-up says the count can be short.
 //
