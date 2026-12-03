@@ -2599,14 +2599,18 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 }
 
 /* The rail map's hover (ui-jobs 958, components/shared/rail-map/rail-map.tsx).
-   A control answers the pointer and keyboard focus alike: a route's pill
-   takes a 15% tint of its line's colour, a station's ring thickens a step
+   A control answers the pointer and keyboard focus alike: a route's count's
+   dotted underline turns solid (ui-jobs 960), a station's ring thickens a step
    about its centre line, a route's name or a flow's label underlines, the
    parked router's fill lightens a shade, a map button's icon thickens.
    Nothing moves and nothing else on the map changes. Touch screens take no
    hover. */
-[data-rail-svg] [data-rail-pill]:focus-visible [data-rail-pill-face] {
-  fill: color-mix(in srgb, var(--rail-tint) 15%, var(--background));
+[data-rail-svg] [data-rail-count] {
+  outline: none;
+}
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-count-line] {
+  stroke-dasharray: none;
+  stroke-opacity: 1;
 }
 [data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring] {
   stroke-width: 4;
@@ -2636,8 +2640,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   [data-rail-svg] [data-rail-open-market]:hover [data-rail-open-icon] {
     stroke-width: 2.75;
   }
-  [data-rail-svg] [data-rail-pill]:hover [data-rail-pill-face] {
-    fill: color-mix(in srgb, var(--rail-tint) 15%, var(--background));
+  [data-rail-svg] [data-rail-count]:hover [data-rail-count-line] {
+    stroke-dasharray: none;
+    stroke-opacity: 1;
   }
   [data-rail-svg] [data-rail-station]:hover [data-rail-ring] {
     stroke-width: 4;

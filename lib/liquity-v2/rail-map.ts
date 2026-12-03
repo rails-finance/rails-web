@@ -34,6 +34,7 @@ import type {
   RailModel,
   RailRoute,
   RailStationModel,
+  RailWay,
   RailWholeModel,
 } from "../shared/rail-map/types";
 import {
@@ -46,7 +47,6 @@ import {
   RAIL_NOT_COUNTED_LINE,
 } from "../shared/rail-map/decision";
 import {
-  railCountPill,
   railFlowsOf,
   railRouteOf,
   railTimeOf,
@@ -446,8 +446,21 @@ export function buildLiquityRailModel(
   const signals = new Set<string>();
   for (const r of rows) {
     for (const h of r.routes) {
-      const e = perRoute.get(h.id) ?? { txs: [], zapTxs: new Set<string>(), legs: [], places: [] };
+      const e = perRoute.get(h.id) ?? {
+        txs: [],
+        zapTxs: new Set<string>(),
+        legs: [],
+        places: [],
+        ways: new Map<string, Set<RailWay>>(),
+      };
       if (!e.txs.includes(r.hash)) e.txs.push(r.hash);
+      // Its way (ui-jobs 960): a leg into Liquity V2 is value to the
+      // station, a leg out value back; a Trove sent to another address is
+      // value to it, one received value back.
+      const ways = e.ways!.get(r.hash) ?? new Set<RailWay>();
+      for (const l of h.legs) if (big(l.raw) > ZERO) ways.add(l.dir === "in" ? "to" : "from");
+      if (h.nft) ways.add(h.nft.dir === "sent" ? "to" : "from");
+      e.ways!.set(r.hash, ways);
       if (h.viaMultiply && multiplyServed) e.zapTxs.add(r.hash);
       for (const l of h.legs) {
         const leg: RailLeg = {
@@ -505,8 +518,8 @@ export function buildLiquityRailModel(
       partial,
       gap,
       // "via Multiply" on Borrow alone, and only where the answer serves it.
-      pillText: (k, n, zap) =>
-        railCountPill(n, zap, k === "borrow" && multiplyServed ? { label: "via Multiply" } : null),
+      via: kind === "borrow" && multiplyServed ? "Multiply" : null,
+      place: where(kind, branch),
       flows: (h) => railFlowsOf(LIQUITY_ROUTE_NAME[kind], where(kind, branch), h.legs, VIA, a.block, one, amountText),
       places: e?.places ?? [],
       // One place holds every transaction of the route: its timeline,

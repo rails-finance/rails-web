@@ -1,5 +1,5 @@
 // The rail map's drawing geometry, shared by every family (ui-jobs 938,
-// 944, 875, 948): a polyline's rounded path, the width of a pill, the
+// 944, 875, 948): a polyline's rounded path, a route's markers' room, the
 // canvases and colours the contrast tests read, a group's shades, and the
 // overview's grammar (railOverview): the loop, each open group's bundle to
 // its stations, the gathered stub and the routes out to the left. A family
@@ -12,6 +12,7 @@ import type {
   RailBundle,
   RailColour,
   RailInk,
+  RailMark,
   RailStation,
   RailStub,
   RailTrack,
@@ -99,16 +100,55 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
   x,
   Math.round((c[1] + side * Math.sqrt(r ** 2 - (x - c[0]) ** 2)) * 10) / 10,
 ];
-/** The words a pill draws as the swap mark (ui-jobs 960), and the mark's
- *  room in characters. */
-export const RAIL_VIA_ROUTER = "via Swap router";
-const MARK_CHARS = 2;
-/** About how wide a pill's words run at 11.5px, semibold, with its padding:
- *  "via Swap router" counts as its mark. */
-export const railPillWidth = (text: string): number =>
-  Math.round(
-    (text.endsWith(RAIL_VIA_ROUTER) ? text.length - RAIL_VIA_ROUTER.length + MARK_CHARS : text.length) * 6.5 + 18,
+// ── Markers (ui-jobs 960) ───────────────────────────────────────────────────
+
+/** A marker's circle radius, a both-ways marker's two circles' offset from
+ *  its middle, a plain dot's radius, the count's size and how far its
+ *  baseline sits above the line, and the gap between two markers. */
+export const RAIL_MARK = { r: 8, both: 6, dot: 6, count: 11.5, above: 14, gap: 6 } as const;
+
+/** A count as a marker writes it: "1,234". */
+export const railMarkCount = (n: number): string => n.toLocaleString("en-US");
+
+/** One marker's room along its line: its circle or its count, the wider. */
+export const railMarkWidth = (m: Pick<RailMark, "kind" | "n">): number =>
+  Math.max(
+    2 * RAIL_MARK.r + (m.kind === "both" ? 2 * RAIL_MARK.both : 0),
+    railTextWidth(railMarkCount(m.n), RAIL_MARK.count),
   );
+
+/** A route's markers' room along its line, side by side. */
+export const railMarksWidth = (marks: readonly Pick<RailMark, "kind" | "n">[]): number =>
+  marks.reduce((w, m, i) => w + railMarkWidth(m) + (i > 0 ? RAIL_MARK.gap : 0), 0);
+
+/** Each marker's box, its count above it, the row centred on `at` along a
+ *  level line: what a marker keeps clear of. */
+export function railMarkBoxes(
+  marks: readonly Pick<RailMark, "kind" | "n">[],
+  [x, y]: Pt,
+): { x0: number; x1: number; y0: number; y1: number }[] {
+  const cs = railMarkCentres(marks, x);
+  return marks.map((m, i) => {
+    const w = railMarkWidth(m);
+    return {
+      x0: cs[i] - w / 2,
+      x1: cs[i] + w / 2,
+      y0: y - RAIL_MARK.above - RAIL_MARK.count * 0.8,
+      y1: y + RAIL_MARK.r,
+    };
+  });
+}
+
+/** Each marker's middle along its line, the row centred on `at`. */
+export function railMarkCentres(marks: readonly Pick<RailMark, "kind" | "n">[], at: number): number[] {
+  let x = at - railMarksWidth(marks) / 2;
+  return marks.map((m) => {
+    const w = railMarkWidth(m);
+    const c = x + w / 2;
+    x += w + RAIL_MARK.gap;
+    return Math.round(c * 10) / 10;
+  });
+}
 
 // ── Colour ──────────────────────────────────────────────────────────────────
 
@@ -284,10 +324,10 @@ export const RAIL_BUNDLE_GAP = 8;
 export const RAIL_ROW_STEP = 46;
 /** A station pill's least width. */
 const STATION_W = 170;
-/** A route's name ends this far left of its station; its pill sits this
+/** A route's name ends this far left of its station; its markers end this
  *  far left of its name. */
 const NAME_GAP = 14;
-const PILL_GAP = 8;
+const MARK_GAP = 8;
 /** The overview's name size (the drawing's). */
 export const RAIL_NAME_SIZE = 12;
 /** The left column's stations, their names over them. */
@@ -338,15 +378,25 @@ export interface RailOverviewBase {
 }
 
 /** A route's name over its line, ending left of the station at `x`, and
- *  its pill's place left of the name. */
-export function railNameLeftOf(x: number, y: number, name: string, pill: string | null) {
+ *  its markers' place left of the name, `mw` their room. */
+export function railNameLeftOf(x: number, y: number, name: string, mw: number) {
   const end = x - NAME_GAP;
-  const pw = pill ? railPillWidth(pill) : 0;
   return {
     name: { text: name, at: [end, y - 10] as Pt, anchor: "end" as const },
-    pill: [Math.round((end - railTextWidth(name, RAIL_NAME_SIZE) - PILL_GAP - pw / 2) * 10) / 10, y] as Pt,
-    w: railTextWidth(name, RAIL_NAME_SIZE) + (pill ? PILL_GAP + pw : 0),
+    pill: [Math.round((end - railTextWidth(name, RAIL_NAME_SIZE) - MARK_GAP - mw / 2) * 10) / 10, y] as Pt,
+    w: railTextWidth(name, RAIL_NAME_SIZE) + (mw > 0 ? MARK_GAP + mw : 0),
   };
+}
+
+/** A group's map's markers (ui-jobs 960): each route's row starts a step
+ *  right of the widest of its names, which start at `x`, on its line at
+ *  `y`. */
+export function railMarksAfterNames(names: readonly string[], x: number) {
+  const start = x + Math.max(...names.map((n) => railTextWidth(n, 13))) + MARK_GAP + 4;
+  return (marks: readonly Pick<RailMark, "kind" | "n">[] | undefined, y: number): Pt => [
+    Math.round((start + railMarksWidth(marks ?? []) / 2) * 10) / 10,
+    y,
+  ];
 }
 
 export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
@@ -373,13 +423,30 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   // apart, and far enough right that the left column's names fit.
   const m = items.length;
   const r = Math.max(spec.loopR, m > 1 ? ((m - 1) * 44) / 1.6 : 0);
-  const outNameW = Math.max(0, ...spec.outside.map((o) => railTextWidth(o.name, 13)));
-  const leftNeed = OUT_NAME_X + outNameW + 8 + 2 * STEP_RUN + 24;
-  const cx = Math.max(spec.loopX, Math.round(leftNeed + r));
   const cy = Math.max(
     m > 0 ? Math.round((items[0].yb + items[m - 1].yb) / 2) : spec.top + 120,
     (spec.loopTop ?? 0) + r,
   );
+  // The routes out to the left: each junction and row, and each line's
+  // vertical out from the loop's left. A route's markers sit right of its
+  // name on the run it holds level, which the loop moves right to make.
+  const no = spec.outside.length;
+  const lsp = Math.max(120, Math.min(160, (bottom - spec.top) / Math.max(1, no)));
+  const ojys = spec.outside.map((_, k) => Math.round(cy + (k - (no - 1) / 2) * 0.6 * r));
+  const lys = spec.outside.map((_, k) => Math.round(cy + (k - (no - 1) / 2) * lsp));
+  const lOff = bandVerticals(
+    spec.outside.map((_, k) => ({ jy: ojys[k], ty: lys[k] })),
+    0,
+    -1,
+  );
+  const outMarksW = spec.outside.map((o) => railMarksWidth(state.marks[o.route] ?? []));
+  const outMarkAt = spec.outside.map((o) => Math.max(OUT_X + 14, OUT_NAME_X + railTextWidth(o.name, 13) + 10));
+  const outNameW = Math.max(0, ...spec.outside.map((o) => railTextWidth(o.name, 13)));
+  const leftNeed = Math.max(
+    OUT_NAME_X + outNameW + 8 + 2 * STEP_RUN,
+    ...spec.outside.map((_, k) => (outMarksW[k] > 0 ? outMarkAt[k] + outMarksW[k] + MARK_GAP + STEP_RUN - lOff[k] : 0)),
+  );
+  const cx = Math.max(spec.loopX, Math.round(leftNeed + 24 + r));
   const c: Pt = [cx, cy];
   const jsp = m > 1 ? Math.min(64, (1.6 * r) / (m - 1)) : 0;
   const onRight = (jy: number): Pt => [Math.round((cx + Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy];
@@ -409,18 +476,18 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   const runFrom = Math.max(x1 + 30, ...bands.map((b) => b[b.length - 1][0]));
 
   // The stations' column: right of the fans, with room for every name
-  // and pill over its line.
+  // and markers over its line.
   const count = (k: number) => `${k} ${k === 1 ? spec.noun.one : spec.noun.many}`;
   const stubText = railStubText(gathered.map((g) => g.short));
-  // A group's pills share one centre x (ui-jobs 960), so its column holds
-  // its widest name and, left of every name, its widest pill.
+  // A group's markers share one centre x (ui-jobs 960), so its column
+  // holds its widest name and, left of every name, its widest markers.
   const nameW = Math.max(...routes.map((rt) => railTextWidth(rt.name, RAIL_NAME_SIZE)));
-  const pillW = Math.max(
+  const marksW = Math.max(
     0,
-    ...open.flatMap((g) => routes.map((rt) => railPillWidth(state.pills[`${rt.kind}:${g.key}`] ?? "") - 18)),
+    ...open.flatMap((g) => routes.map((rt) => railMarksWidth(state.marks[`${rt.kind}:${g.key}`] ?? []))),
   );
   const labelW = Math.max(
-    nameW + (pillW > 0 ? PILL_GAP + pillW + 18 : 0),
+    nameW + (marksW > 0 ? MARK_GAP + marksW + 16 : 0),
     ...(shut ? [railTextWidth(count(gathered.length), RAIL_NAME_SIZE)] : []),
   );
   const S0 = Math.max(spec.minStationX, Math.ceil((runFrom + 16 + labelW + NAME_GAP) / 10) * 10);
@@ -450,17 +517,17 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
       const ty = ys[k];
       const band = bands[lines.findIndex((l) => l.item === i && l.k === k)];
       const pts: Pt[] = [...band, [S0, ty]];
-      const at = railNameLeftOf(S0, ty, rt.name, state.pills[id] ?? null);
+      const at = railNameLeftOf(S0, ty, rt.name, railMarksWidth(state.marks[id] ?? []));
       tracks.push({ route: id, points: pts, pill: at.pill, name: at.name });
       const st = spec.station(g, rt.kind);
       stations.push({ id: st.id, at: [S0 + SW / 2, ty], shape: "pill", w: SW, label: st.label });
       routeStations[id] = [st.id];
     });
-    // Its pills share one centre: the middle of the run every line holds
+    // Its markers share one centre: the middle of the run every line holds
     // level, from the last line to turn level to left of the widest name.
     const own = tracks.slice(-n);
     const runFrom = Math.max(...own.map((t) => t.points[t.points.length - 2][0]));
-    const runTo = S0 - NAME_GAP - nameW - PILL_GAP;
+    const runTo = S0 - NAME_GAP - nameW - MARK_GAP;
     const mid = Math.round(((runFrom + runTo) / 2) * 10) / 10;
     for (const t of own) t.pill = [mid, t.points[t.points.length - 1][1]];
     const box = { x: S0 - 10, y: it.top, w: SW + 58, h: it.bottom - it.top };
@@ -490,28 +557,17 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
 
   // The routes out to the left, spread over the column, each name over
   // its station.
-  const no = spec.outside.length;
-  const lsp = Math.max(120, Math.min(160, (bottom - spec.top) / Math.max(1, no)));
-  const ojs = spec.outside.map((_, k): Pt => {
-    const jy = Math.round(cy + (k - (no - 1) / 2) * 0.6 * r);
-    return [Math.round((cx - Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy];
-  });
-  const lys = spec.outside.map((_, k) => Math.round(cy + (k - (no - 1) / 2) * lsp));
+  const ojs = ojys.map((jy): Pt => [Math.round((cx - Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy]);
   const x1l = cx - r - 24;
-  const lxv = bandVerticals(
-    spec.outside.map((_, k) => ({ jy: ojs[k][1], ty: lys[k] })),
-    x1l,
-    -1,
-  );
+  const lxv = lOff.map((o) => x1l + o);
   spec.outside.forEach((o, k) => {
     const ly = lys[k];
     const pts = [...bandPoints(ojs[k], ly, lxv[k], -1), [OUT_X + 9, ly] as Pt];
-    const pill = state.pills[o.route] ?? null;
     tracks.push({
       route: o.route,
       points: pts,
       junction: ojs[k],
-      pill: [OUT_X + 14 + (pill ? railPillWidth(pill) : 40) / 2, ly],
+      pill: [Math.round((outMarkAt[k] + outMarksW[k] / 2) * 10) / 10, ly],
     });
     stations.push({ id: o.route, at: [OUT_X, ly], shape: "dot", label: o.name, labelAt: [OUT_NAME_X, ly - 16] });
     routeStations[o.route] = [o.route];
@@ -535,6 +591,6 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   };
 }
 
-/** The overview drawn with every group open and no pills: a view with no
- *  model (a test's, or a page before its answer). */
-export const RAIL_VIEW_STATE_NONE: RailViewState = { gathered: [], open: false, pills: {} };
+/** The overview drawn with every group open and no markers: a view with
+ *  no model (a test's, or a page before its answer). */
+export const RAIL_VIEW_STATE_NONE: RailViewState = { gathered: [], open: false, marks: {} };

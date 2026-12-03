@@ -1,6 +1,6 @@
 // A route's pop-up open on one transaction's map (ui-jobs 954): the route
 // rises above the sheet as a drawn copy, and every hook a verifier reads
-// stays once, on the drawing under the sheet. A route opens from its pill,
+// stays once, on the drawing under the sheet. A route opens from its count,
 // name or station, never its stretch, and a pop-up opens beside what was
 // pressed (ui-jobs 957). In Chromium through dom-harness.mjs; skipped where
 // Chromium cannot start.
@@ -16,7 +16,8 @@ const HOOKS = [
   "data-rail-route",
   "data-rail-lane",
   "data-rail-station",
-  "data-rail-pill",
+  "data-rail-count",
+  "data-rail-mark",
   "data-rail-holder-face",
 ];
 
@@ -54,7 +55,7 @@ test("a headed route's pop-up open under the sheet: the route rises, each hook s
   }
 });
 
-test("a raised pill's press switches the open pop-up to its route, and Escape returns focus to its name", async (t) => {
+test("a raised count's press switches the open pop-up to its route, and Escape returns focus to its name", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -63,10 +64,10 @@ test("a raised pill's press switches the open pop-up to its route, and Escape re
     // Route A's pop-up open.
     await page.locator('[data-rail-opener~="surplus:wsteth"]').first().dispatchEvent("click");
     await page.waitForSelector('[data-rail-popup="route:surplus:wsteth"]');
-    // A press on B's pill above the sheet lands on its press area under it.
+    // A press on B's count above the sheet lands on its press area under it.
     const b = "earn:wsteth";
-    const box = await page.locator(`[data-rail-over-pill="${b}"] rect`).last().boundingBox();
-    assert.ok(box, "B's pill above the sheet");
+    const box = await page.locator(`[data-rail-over-count="${b}"] rect`).first().boundingBox();
+    assert.ok(box, "B's count above the sheet");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForSelector(`[data-rail-popup="route:${b}"]`);
     assert.equal(await page.locator('[data-rail-popup="route:surplus:wsteth"]').count(), 0, "A's pop-up gave way");
@@ -176,14 +177,14 @@ test("a station that opens an untouched route says its status once (ui-jobs 957)
   }
 });
 
-// A control's answer to hover and keyboard focus (ui-jobs 958): the pill
-// takes its line's tint, a station's ring thickens a step, and nothing else
-// on the map changes.
+// A control's answer to hover and keyboard focus (ui-jobs 958, 960): a
+// count's dotted underline turns solid, a station's ring thickens a step,
+// and nothing else on the map changes.
 const look = (page) =>
   page.evaluate(() => {
     const css = (sel, k) => getComputedStyle(document.querySelector(sel))[k];
     return {
-      pill: css('[data-rail-pill="bootstrap"] [data-rail-pill-face]', "fill"),
+      count: css('[data-rail-count="bootstrap"] [data-rail-count-line]', "strokeDasharray"),
       ring: css('[data-rail-station="curve"] [data-rail-ring]', "strokeWidth"),
       // Every piece of the drawing whose opacity is not 1.
       dimmed: [...document.querySelectorAll("[data-rail-svg] *")].filter((el) => getComputedStyle(el).opacity !== "1")
@@ -191,24 +192,27 @@ const look = (page) =>
     };
   });
 
-test("hover: Bootstrap's pill takes its tint, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958)", async (t) => {
+test("hover: Bootstrap's count's underline turns solid, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958, 960)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
-    await page.waitForSelector('[data-rail-pill="bootstrap"]');
+    await page.waitForSelector('[data-rail-count="bootstrap"]');
     const rest = await look(page);
-    assert.equal(rest.pill, "rgb(250, 250, 250)", "at rest the pill is the canvas's colour");
+    assert.equal(rest.count, "1px, 2px", "at rest the count's underline is dotted");
     assert.equal(rest.ring, "3px");
-    await page.hover('[data-rail-pill="bootstrap"]');
-    const pill = await look(page);
-    assert.notEqual(pill.pill, rest.pill, `the pill's tint: ${pill.pill}`);
-    assert.equal(pill.ring, "3px", "the station is untouched");
-    assert.equal(pill.dimmed, rest.dimmed, "no opacity changes");
+    await page.hover('[data-rail-count="bootstrap"]');
+    const count = await look(page);
+    assert.equal(count.count, "none", "under the pointer it is solid");
+    assert.equal(count.ring, "3px", "the station is untouched");
+    assert.equal(count.dimmed, rest.dimmed, "no opacity changes");
+    // The circle under it takes no hover of its own.
+    await page.hover("[data-rail-mark]");
+    assert.deepEqual(await look(page), rest, "the marker's circle: nothing changes");
     await page.hover('[data-rail-station="curve"] circle');
     const station = await look(page);
     assert.equal(station.ring, "4px", "the ring a step thicker");
-    assert.equal(station.pill, rest.pill, "the pill back at rest");
+    assert.equal(station.count, rest.count, "the count back at rest");
     assert.equal(station.dimmed, rest.dimmed, "no opacity changes");
     await page.mouse.move(2, 2);
     assert.deepEqual(await look(page), rest, "it clears on leave");
@@ -222,9 +226,9 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
-    await page.waitForSelector('[data-rail-pill="bootstrap"]');
-    await page.hover('[data-rail-pill="bootstrap"]');
-    const hovered = (await look(page)).pill;
+    await page.waitForSelector('[data-rail-count="bootstrap"]');
+    await page.hover('[data-rail-count="bootstrap"]');
+    const hovered = (await look(page)).count;
     await page.mouse.move(2, 2);
     const tabTo = async (attr, id) => {
       for (let i = 0; i < 80; i++) {
@@ -233,12 +237,12 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
       }
       assert.fail(`${attr}=${id} takes focus by Tab`);
     };
-    await tabTo("data-rail-pill", "bootstrap");
-    assert.equal((await look(page)).pill, hovered, "the pill's tint under focus");
+    await tabTo("data-rail-opener", "bootstrap");
+    assert.equal((await look(page)).count, hovered, "the solid underline under focus");
     await tabTo("data-rail-station", "curve");
     const at = await look(page);
     assert.equal(at.ring, "4px", "the ring under focus");
-    assert.equal(at.pill, "rgb(250, 250, 250)", "the pill at rest once focus leaves");
+    assert.equal(at.count, "1px, 2px", "the count at rest once focus leaves");
   } finally {
     await browser.close();
   }

@@ -14,7 +14,13 @@
 // a fork's map is a config. Pure, and imports nothing through `@/`.
 
 import type { RailInk, RailLane, RailView, RailViewState, Pt } from "../shared/rail-map/types";
-import { RAIL_VIEW_STATE_NONE, railNameLeftOf, railOverview } from "../shared/rail-map/layout";
+import {
+  RAIL_VIEW_STATE_NONE,
+  railMarksAfterNames,
+  railMarksWidth,
+  railNameLeftOf,
+  railOverview,
+} from "../shared/rail-map/layout";
 
 /** One branch as the map names it: its key (`?branch=`, lower-cased), the
  *  collateral's symbol and its line colour. */
@@ -93,8 +99,8 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
   const pilW = 130;
   const top: Pt = [cx, cy - loop.r];
   const bottom: Pt = [cx, cy + loop.r];
-  const redeem = railNameLeftOf(S0, TOP_Y, "Redeem", state.pills.redeem ?? null);
-  const stake = railNameLeftOf(S0, govY, "Stake & vote", state.pills["stake-vote"] ?? null);
+  const redeem = railNameLeftOf(S0, TOP_Y, "Redeem", railMarksWidth(state.marks.redeem ?? []));
+  const stake = railNameLeftOf(S0, govY, "Stake & vote", railMarksWidth(state.marks["stake-vote"] ?? []));
   const troves = rows.map((r) => ({ key: r.group, t: r.ys[0], s: r.ys[1] }));
   const shut = stub && !stub.open ? stub : null;
   const lastEnd = Math.max(TOP_Y + 40, ...troves.map((r) => r.t), ...(shut ? [shut.at[1]] : []));
@@ -270,10 +276,12 @@ const ARC_C: Pt = [-230, 270];
 const ARC_R = 300;
 const onArc = (y: number): Pt => [Math.round((ARC_C[0] + Math.sqrt(ARC_R ** 2 - (y - ARC_C[1]) ** 2)) * 10) / 10, y];
 
-function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
+function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailViewState): RailView {
   const borrow = onArc(140);
   const earn = onArc(290);
   const surplus = onArc(420);
+  // Each route's markers start a step right of the widest name (ui-jobs 960).
+  const marksAt = railMarksAfterNames(["Borrow", "Earn", "Surplus claim"], 160);
   return {
     size: LIQUITY_GROUP_SIZE,
     zones: [{ id: "branch", box: { x: 150, y: 52, w: 812, h: 412 } }],
@@ -305,7 +313,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
         route: `borrow:${b.key}`,
         points: [borrow, [420, 140]],
         junction: borrow,
-        pill: [205, 140],
+        pill: marksAt(state.marks[`borrow:${b.key}`], 140),
         name: { text: "Borrow", at: [160, 126] },
         caption: { text: "open, adjust, change rate, close; a delegate can set the rate", at: [160, 170] },
       },
@@ -313,7 +321,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
         route: `earn:${b.key}`,
         points: [earn, [425, 290]],
         junction: earn,
-        pill: [205, 290],
+        pill: marksAt(state.marks[`earn:${b.key}`], 290),
         name: { text: "Earn", at: [160, 276] },
         caption: { text: "deposit, withdraw, claim yield and gains", at: [160, 320] },
       },
@@ -325,7 +333,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
           [surplus[0] + 16, 420],
         ],
         junction: surplus,
-        pill: [205, 420],
+        pill: marksAt(state.marks[`surplus:${b.key}`], 420),
         name: { text: "Surplus claim", at: [160, 406] },
         caption: { text: "the collateral a liquidation left over", at: [160, 450] },
         head: true,
@@ -340,7 +348,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch): RailView {
         ],
         way: "two",
         label: "gas deposit, back on close",
-        labelAt: [462, 114],
+        labelAt: [462, 110],
         anchor: "end",
       },
       {
@@ -443,5 +451,5 @@ export function liquityRailView(
   state: RailViewState = RAIL_VIEW_STATE_NONE,
 ): RailView {
   const b = branch ? cfg.branches.find((x) => x.key === branch) : undefined;
-  return b ? branchView(cfg, b) : overviewView(cfg, state);
+  return b ? branchView(cfg, b, state) : overviewView(cfg, state);
 }

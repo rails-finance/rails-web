@@ -9,9 +9,10 @@
 // NOT COUNTED. Rails' rail answer does not record a surplus claim, staking
 // and voting, or pool and DEX activity, so those routes are not counted in
 // every view; a flow whose rule names one of them is not counted unless
-// something counted touched it. Borrow's "via Multiply" suffix shows only
-// once the answer serves it (`multiplyServed`); until then a Borrow pill
-// carries its count alone. Earn and Surplus claim never carry a suffix.
+// something counted touched it. Borrow's Multiply share (a second marker,
+// ui-jobs 960) shows only once the answer serves it (`multiplyServed`);
+// until then Borrow carries its count alone. Earn and Surplus claim never
+// carry one.
 //
 // Pure, and imports nothing through `@/`.
 

@@ -6,15 +6,15 @@
 // opens that group's map (a Polaris market, a Liquity branch), set in the
 // URL so it can be shared. This address's routes are thick and coloured,
 // with no heads (they run both ways) unless a stretch says `head`, and one
-// pill per counted route; protocol flows its activity touched are thin, muted
+// set of markers per counted route (ui-jobs 960); protocol flows its activity touched are thin, muted
 // green with a head (one way); anything not touched is a solid muted grey; a
-// route Rails cannot see is "not counted", in faded dots with no pill, which
+// route Rails cannot see is "not counted", in faded dots with no marker, which
 // its pop-up and accessible name say in words (ui-jobs 947; a card's chips
 // take the same patterns). Values sit only in pop-ups:
-// a pill, a chip, a station or a flow's label opens one over the map, which
+// a count, a chip, a station or a flow's label opens one over the map, which
 // nothing on the map makes room for. Escape closes it (focus goes back to
 // what opened it) after an open receipt has closed. Below the frame's width
-// the same map scrolls sideways. A pill, station, route name, flow label and
+// the same map scrolls sideways. A count, station, route name, flow label and
 // the parked router answer hover and keyboard focus alike (ui-jobs 958; the
 // rules in app/globals.css).
 //
@@ -31,7 +31,7 @@
 // shades of its colour, the same shade in every view; the loop a neutral ink.
 // A coloured line is a route and nothing else. On the overview each open
 // group is a bundle: its routes leave the loop together at an interchange
-// and fan out to their stations, each name over its line with its pill left
+// and fan out to their stations, each name over its line with its markers left
 // of it. The groups with no counted use are gathered into one stub, which
 // names them and opens them in place (client state, as a pop-up is).
 
@@ -46,9 +46,18 @@ import { shortAddr } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
-import { RAIL_NAME_SIZE, RAIL_SHEET, RAIL_VIA_ROUTER, railPathD, railPillWidth } from "@/lib/shared/rail-map/layout";
+import {
+  RAIL_MARK,
+  RAIL_NAME_SIZE,
+  RAIL_SHEET,
+  railMarkCentres,
+  railMarkCount,
+  railMarkWidth,
+  railPathD,
+  railTextWidth,
+} from "@/lib/shared/rail-map/layout";
 import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
-import { railLaneWords, railListWords, railPillOrChip, railTxWords } from "@/lib/shared/rail-map/decision";
+import { railLaneWords, railListWords, railMarkWords, railMarksOf, railTxWords } from "@/lib/shared/rail-map/decision";
 import {
   railAboveSheet,
   railGatheredGroups,
@@ -71,7 +80,10 @@ import type {
   RailColour,
   RailLane,
   RailLaneModel,
+  RailMark,
+  RailMarkKind,
   RailModel,
+  Pt,
   RailStateSource,
   RailWholeModel,
   RailRoute,
@@ -279,6 +291,105 @@ function SwapMark({ x, y, size, color, label }: { x: number; y: number; size: nu
   );
 }
 
+/** A colour's marker fill (ui-jobs 960): the line's colour, or its ink
+ *  where the arrow would read under 3:1 on it. */
+const markVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-mark)`;
+
+/** The way toward a stretch's station at a point on it: along the segment
+ *  the point lies on, against the points where the stretch's head marks its
+ *  start (`head`: it runs from the station to the address). */
+function railMarkDir(points: readonly (readonly [number, number])[], at: readonly [number, number], head: boolean): Pt {
+  let best: Pt = [1, 0];
+  let bestD = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len2 = dx * dx + dy * dy || 1;
+    const k = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / len2));
+    const d = Math.hypot(a[0] + k * dx - at[0], a[1] + k * dy - at[1]);
+    if (d < bestD) {
+      bestD = d;
+      const len = Math.sqrt(len2);
+      best = [dx / len, dy / len];
+    }
+  }
+  return head ? [-best[0], -best[1]] : best;
+}
+
+/** A count's press area's width: its marker's room or its words', the wider. */
+const countHitWidth = (m: Pick<RailMark, "kind" | "n">) =>
+  Math.max(railMarkWidth(m), railTextWidth(railMarkCount(m.n), RAIL_MARK.count) + 8);
+
+/** An arrow in the canvas's colour, pointing along +x, centred on 0. */
+const MARK_ARROW = "M -3.5 0 H 3.5 M 0.5 -3 L 3.5 0 L 0.5 3";
+const MARK_ARROW_SMALL = "M -3 0 H 3 M 0.5 -2.5 L 3 0 L 0.5 2.5";
+
+/** A route's marker (ui-jobs 960): a filled circle in its colour on its
+ *  line at `at`, `dir` the way toward its station. `to` holds an arrow
+ *  toward the station, `from` one back to the address, `both` two
+ *  overlapping circles with one each way, `dot` a smaller plain circle, and
+ *  `router` the swap mark. `halo`: ringed in the canvas's colour above the
+ *  sheet. */
+function RouteMark({
+  at: [x, y],
+  dir,
+  kind,
+  fill,
+  halo,
+  hooked,
+}: {
+  at: Pt;
+  dir: Pt;
+  kind: RailMarkKind;
+  fill: string;
+  halo?: boolean;
+  hooked?: boolean;
+}) {
+  const angle = Math.round((Math.atan2(dir[1], dir[0]) * 180) / Math.PI);
+  const ring = halo ? { stroke: SURFACE, strokeWidth: HALO * 2 } : {};
+  const arrow = (d: string, dx: number, back: boolean) => (
+    <path
+      d={d}
+      transform={`translate(${dx} 0)${back ? " rotate(180)" : ""}`}
+      fill="none"
+      stroke={SURFACE}
+      strokeWidth={1.75}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+  );
+  const { r, both, dot } = RAIL_MARK;
+  return (
+    <g
+      transform={`translate(${x} ${y}) rotate(${angle})`}
+      aria-hidden="true"
+      {...(hooked ? { "data-rail-mark": kind } : {})}
+    >
+      {kind === "dot" ? (
+        <circle r={dot} fill={fill} {...ring} />
+      ) : kind === "both" ? (
+        <>
+          <circle cx={-both} r={r} fill={fill} {...ring} />
+          <circle cx={both} r={r} fill={fill} stroke={SURFACE} strokeWidth={1.5} />
+          {arrow(MARK_ARROW_SMALL, -both - 2, true)}
+          {arrow(MARK_ARROW_SMALL, both, false)}
+        </>
+      ) : (
+        <>
+          <circle r={r} fill={fill} {...ring} />
+          {kind === "router" ? (
+            <g transform={`rotate(${-angle})`}>
+              <SwapMark x={-5.5} y={-5.5} size={11} color={SURFACE} />
+            </g>
+          ) : (
+            arrow(MARK_ARROW, 0, kind === "from")
+          )}
+        </>
+      )}
+    </g>
+  );
+}
+
 /** A map drawn inside another page (an event page, ui-jobs 947): its view
  *  fixed, not read from the URL, and its links to another view open the
  *  map page there (`href`). */
@@ -443,28 +554,27 @@ export function RailMap<F extends RailFamily<never>>({
   /** A station no route of the address touched (ui-jobs 957): its ring in
    *  the idle neutral, its name in the idle text shade. */
   const stationIdle = (id: string) => railStationLook(id, view.routeStations, routeDrawn) === "idle";
-  /** The route whose pill a track carries, if it carries one now (the
+  /** The route whose markers a track carries, if it carries them now (the
    *  family's `pillOn` where a route runs on two stretches). */
-  const pillRoute = (t: RailTrack): RailRoute | undefined => {
+  const markRoute = (t: RailTrack): RailRoute | undefined => {
     if (!t.pill) return undefined;
     const r = routeOf(routeIdOf(t.route));
     if (!r) return undefined;
     if (family.pillOn && !family.pillOn(t.route, r)) return undefined;
     return r;
   };
-  const pillText = railPillOrChip;
-  /** Whether a route shows a pill under the sheet, or with no sheet. Under
-   *  the sheet no pill draws: the pills are the transaction's, and draw
+  /** Whether a route draws its markers under the sheet, or with no sheet.
+   *  Under the sheet none draw: the markers are the transaction's, and draw
    *  above it on its routes and on a route raised for its pop-up. */
-  const routeHasPill = (id: string) =>
+  const routeHasCount = (id: string) =>
     whole == null &&
     view.tracks.some((t) => {
-      const r = pillRoute(t);
-      return r?.id === id && pillText(r) != null;
+      const r = markRoute(t);
+      return r?.id === id && railMarksOf(r).length > 0;
     });
 
-  /** Each route's opener (ui-jobs 957): its pill, its name or a station. A
-   *  stretch takes no press. */
+  /** Each route's opener (ui-jobs 957): its first count, its name or a
+   *  station. A stretch takes no press. */
   const routesDrawn = [
     ...new Set(view.tracks.filter((t) => !t.route.startsWith(prefix)).map((t) => routeIdOf(t.route))),
   ].filter((id) => routeOf(id) != null);
@@ -474,7 +584,7 @@ export function RailMap<F extends RailFamily<never>>({
   const stationIds = new Set(view.stations.map((s) => s.id));
   const openerOf = (id: string) =>
     railRouteOpener({
-      pill: routeHasPill(id),
+      count: routeHasCount(id),
       named: namedRoutes.has(id),
       stations: (view.routeStations[id] ?? []).filter((s) => stationIds.has(s)),
     });
@@ -675,117 +785,139 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
-  const pillEl = (t: RailTrack, over = false) => {
-    const r = pillRoute(t);
+  /** A route's markers on a stretch (ui-jobs 960), each its circle on the
+   *  line and its count above: where it opens the route's pop-up, the first
+   *  count is the route's keyboard opener, named with every count, and the
+   *  others answer the pointer and return focus to it. `over`: the drawn
+   *  copy above the sheet, haloed and hooked apart. */
+  const marksEl = (t: RailTrack, over = false) => {
+    const r = markRoute(t);
     if (!r || !t.pill) return null;
-    const text = pillText(r);
-    if (!text) return null;
-    const w = railPillWidth(text);
+    const marks = railMarksOf(r);
+    if (marks.length === 0) return null;
     const [x, y] = t.pill;
+    const dir = railMarkDir(t.points, t.pill, t.head === true);
+    const cs = railMarkCentres(marks, x);
+    const said = `${r.name}${group || !r.market ? "" : `, ${railGroupOf(family, r.market)?.name ?? ""}`}: ${marks
+      .map((m) => railMarkWords(m, r.place))
+      .join(", ")}${model.tx ? ", in this transaction" : ""}`;
     return (
       <g
-        key={`${over ? "over-" : ""}pill-${t.route}`}
-        {...(over
-          ? { "data-rail-over-pill": r.id }
-          : {
-              "data-rail-pill-on": t.route,
-              ...trigger({ kind: "route", id: r.id }),
-              "aria-label": `open ${routeWords(r)}: ${model.tx ? r.status : text}`,
-              "aria-haspopup": "dialog" as const,
-              "data-rail-pill": r.id,
-              "data-rail-opener": r.id,
-              "data-anatomy": "O13.1",
-            })}
+        key={`${over ? "over-" : ""}marks-${t.route}`}
+        {...(over ? { "data-rail-over-marks": r.id } : { "data-rail-marks": r.id })}
       >
-        {over && (
-          <rect
-            x={x - w / 2}
-            y={y - 11}
-            width={w}
-            height={22}
-            rx={11}
-            fill={SURFACE}
-            stroke={SURFACE}
-            strokeWidth={2 + HALO * 2}
+        {marks.map((m, k) => (
+          <RouteMark
+            key={`mark-${m.kind}`}
+            at={[cs[k], y]}
+            dir={dir}
+            kind={m.kind}
+            fill={markVar(r.colour)}
+            halo={over}
+            hooked={!over}
           />
-        )}
-        <rect
-          x={x - w / 2}
-          y={y - 11}
-          width={w}
-          height={22}
-          rx={11}
-          fill={SURFACE}
-          stroke={inkVar(r.colour)}
-          strokeWidth={2}
-          strokeOpacity={1}
-          style={{ "--rail-tint": colourVar(r.colour) } as React.CSSProperties}
-          data-rail-pill-face=""
-        />
-        {text.endsWith(RAIL_VIA_ROUTER) ? (
-          // "via Swap router" draws as the swap mark after the count.
-          <>
-            <text
-              x={x + (railPillWidth(text) - 18) / 2 - 15}
-              y={y + 4}
-              textAnchor="end"
-              fontSize={11.5}
-              fontWeight={600}
-              fill={inkVar(r.colour)}
+        ))}
+        {marks.map((m, k) => {
+          const text = railMarkCount(m.n);
+          const w = countHitWidth(m);
+          const ty = y - RAIL_MARK.above;
+          const opener = !over && k === 0;
+          const control = over
+            ? { "aria-hidden": true as const }
+            : opener
+              ? {
+                  ...trigger({ kind: "route", id: r.id }),
+                  "aria-label": said,
+                  "data-rail-opener": r.id,
+                  "data-anatomy": "O13.1",
+                }
+              : {
+                  "aria-hidden": true as const,
+                  style: { cursor: "pointer" },
+                  onClick: (e: React.MouseEvent<SVGGElement>) => {
+                    e.stopPropagation();
+                    const c = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
+                    show({ kind: "route", id: r.id }, e.currentTarget, c ?? undefined);
+                  },
+                };
+          return (
+            <g
+              key={`count-${m.kind}`}
+              {...control}
+              {...(over
+                ? { "data-rail-over-count": r.id }
+                : { "data-rail-count": r.id, "data-rail-count-kind": m.kind })}
             >
-              {text.slice(0, -RAIL_VIA_ROUTER.length).trimEnd()}
-            </text>
-            <SwapMark
-              x={x + (railPillWidth(text) - 18) / 2 - 12}
-              y={y - 6}
-              size={12}
-              color={inkVar(r.colour)}
-              label={RAIL_VIA_ROUTER}
-            />
-          </>
-        ) : (
-          <text x={x} y={y + 4} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={inkVar(r.colour)}>
-            {text}
-          </text>
-        )}
+              <rect x={cs[k] - w / 2} y={ty - 12} width={w} height={16} fill="transparent" />
+              <text
+                x={cs[k]}
+                y={ty}
+                textAnchor="middle"
+                fontSize={RAIL_MARK.count}
+                fontWeight={600}
+                fill={inkVar(r.colour)}
+                {...TEXT_HALO}
+              >
+                {text}
+              </text>
+              {/* The tooltip term's dotted underline, drawn: Chromium draws
+                  SVG text's underline solid whatever its style. */}
+              <line
+                x1={cs[k] - railTextWidth(text, RAIL_MARK.count) / 2}
+                x2={cs[k] + railTextWidth(text, RAIL_MARK.count) / 2}
+                y1={ty + 3}
+                y2={ty + 3}
+                stroke={inkVar(r.colour)}
+                strokeWidth={1}
+                strokeDasharray="1 2"
+                strokeOpacity={0.6}
+                data-rail-count-line=""
+              />
+            </g>
+          );
+        })}
       </g>
     );
   };
 
-  /** Under the sheet, where the pointer reaches: a raised pill's press
-   *  area, transparent and out of the accessible tree (its route's opener,
-   *  its name or station, takes the keyboard), so a press on the pill above
-   *  opens its route. */
-  const pillHit = (t: RailTrack) => {
-    const r = pillRoute(t);
-    const text = r ? pillText(r) : null;
-    if (!r || !t.pill || !text) return null;
-    const w = railPillWidth(text);
+  /** Under the sheet, where the pointer reaches: a raised route's counts'
+   *  press areas, transparent and out of the accessible tree (its route's
+   *  opener, its name or station, takes the keyboard), so a press on a
+   *  count above opens its route. */
+  const countHits = (t: RailTrack) => {
+    const r = markRoute(t);
+    if (!r || !t.pill) return null;
+    const marks = railMarksOf(r);
+    if (marks.length === 0) return null;
     const [x, y] = t.pill;
-    return (
-      <rect
-        key={`pill-hit-${t.route}`}
-        x={x - w / 2}
-        y={y - 11}
-        width={w}
-        height={22}
-        rx={11}
-        fill="transparent"
-        aria-hidden="true"
-        style={{ cursor: "pointer" }}
-        onClick={(e) => {
-          e.stopPropagation();
-          // Focus returns to the route's opener, which takes the keyboard.
-          const control = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
-          show({ kind: "route", id: r.id }, e.currentTarget, control ?? undefined);
-        }}
-      />
-    );
+    const cs = railMarkCentres(marks, x);
+    return marks.map((m, k) => {
+      const w = countHitWidth(m);
+      return (
+        <rect
+          key={`count-hit-${t.route}-${m.kind}`}
+          x={cs[k] - w / 2}
+          y={y - RAIL_MARK.above - 12}
+          width={w}
+          height={16}
+          fill="transparent"
+          aria-hidden="true"
+          data-rail-count-hit={r.id}
+          style={{ cursor: "pointer" }}
+          onClick={(e) => {
+            e.stopPropagation();
+            // Focus returns to the route's opener, which takes the keyboard.
+            const control = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
+            show({ kind: "route", id: r.id }, e.currentTarget, control ?? undefined);
+          }}
+        />
+      );
+    });
   };
 
   /** A route's name over its line as a control (ui-jobs 957): its route's
-   *  keyboard opener where it has no pill, else a pointer target whose
-   *  pop-up returns focus to the pill. */
+   *  keyboard opener where it has no count, else a pointer target whose
+   *  pop-up returns focus to its first count. */
   const nameControl = (t: RailTrack) => {
     const r = routeOf(routeIdOf(t.route));
     if (!r) return {};
@@ -1147,13 +1279,12 @@ export function RailMap<F extends RailFamily<never>>({
       </g>
     );
   };
-  /** Above the sheet, drawn only: the trunk from the loop with its "1 tx"
-   *  pill, a leg to each route the router reached, in its colour and with
-   *  what went in or out there, and the capsule. */
+  /** Above the sheet, drawn only: the trunk from the loop with its router
+   *  marker and count (ui-jobs 960), a leg to each route the router reached,
+   *  in its colour, with a marker whose arrow says the way value went there
+   *  and what went in or out over it, and the capsule. */
   const routerOver = () => {
     if (!diverted || !routerWords) return null;
-    const pill = "1 tx";
-    const pw = railPillWidth(pill);
     const [px, py] = diverted.trunk.pill;
     const [jx, jy] = diverted.trunk.junction;
     return (
@@ -1162,11 +1293,13 @@ export function RailMap<F extends RailFamily<never>>({
           const r = routeOf(l.route);
           const colour = r?.colour ?? "outside";
           const d = railPathD(l.points, 14);
+          const way = r?.marks.find((m) => m.kind !== "router")?.kind ?? "dot";
           return (
             <g key={`router-leg-${l.route}`} data-rail-over-router-leg={l.route}>
               <path d={d} fill="none" stroke={SURFACE} strokeWidth={10 + HALO * 2} strokeLinecap="round" />
               <path d={d} fill="none" stroke={caseVar(colour)} strokeWidth={10} strokeLinecap="round" />
               <path d={d} fill="none" stroke={colourVar(colour)} strokeWidth={7} strokeLinecap="round" />
+              <RouteMark at={l.mark.at} dir={l.mark.dir} kind={way} fill={markVar(colour)} halo hooked />
               {l.label && (
                 <text
                   x={l.label.at[0]}
@@ -1187,18 +1320,18 @@ export function RailMap<F extends RailFamily<never>>({
           <path d={railPathD(diverted.trunk.points)} fill="none" stroke={SURFACE} strokeWidth={5 + HALO * 2} />
           <path d={railPathD(diverted.trunk.points)} fill="none" stroke="var(--rail-loop)" strokeWidth={5} />
           <circle cx={jx} cy={jy} r={6} fill={SURFACE} stroke="var(--rail-loop)" strokeWidth={3} />
-          <rect
-            x={px - pw / 2}
-            y={py - 11}
-            width={pw}
-            height={22}
-            rx={11}
-            fill={SURFACE}
-            stroke="var(--rail-loop)"
-            strokeWidth={2}
-          />
-          <text x={px} y={py + 4} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={FG}>
-            {pill}
+          <RouteMark at={[px, py]} dir={[1, 0]} kind="router" fill="var(--rail-loop)" halo hooked />
+          <text
+            x={px}
+            y={py - RAIL_MARK.above}
+            textAnchor="middle"
+            fontSize={RAIL_MARK.count}
+            fontWeight={600}
+            fill={FG}
+            data-rail-trunk-count=""
+            {...TEXT_HALO}
+          >
+            {railMarkCount(1)}
           </text>
         </g>
         {routerCapsule(diverted.at[0] - diverted.w / 2, diverted.at[1], diverted.w, routerWords.name, "on-path", true)}
@@ -1449,8 +1582,8 @@ export function RailMap<F extends RailFamily<never>>({
             {view.stations.map((st) => stationEl(st))}
             {view.bundles.map((b) => mapButton(b.group, b.button))}
             {whole == null
-              ? view.tracks.map((t) => pillEl(t))
-              : view.tracks.map((t) => (overTrack(t) ? pillHit(t) : null))}
+              ? view.tracks.map((t) => marksEl(t))
+              : view.tracks.map((t) => (overTrack(t) ? countHits(t) : null))}
             {routerEl()}
             {view.tags.map((t) => {
               const body = (
@@ -1580,7 +1713,7 @@ export function RailMap<F extends RailFamily<never>>({
                     ) : null,
                   )}
                   {view.stations.map((st) => (above!.stations.has(st.id) ? stationEl(st, true) : null))}
-                  {view.tracks.map((t) => (overTrack(t) ? pillEl(t, true) : null))}
+                  {view.tracks.map((t) => (overTrack(t) ? marksEl(t, true) : null))}
                   {routerOver()}
                 </g>
               </>
@@ -1856,7 +1989,7 @@ function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode 
     <>
       {r.state === "used" && (
         <p className="text-rb-500" data-rail-popup-count="">
-          {r.pill}
+          {r.count}
         </p>
       )}
       {r.flows.map((f) => (
@@ -1884,7 +2017,7 @@ function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode 
       )}
       {r.timelineHref && (
         <a href={r.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
-          {r.txs.length.toLocaleString("en-US")} tx in the timeline →
+          {railTxWords(r.txs.length)} in the timeline →
         </a>
       )}
     </>
@@ -1949,7 +2082,7 @@ function RouterBody({ family, model }: { family: RailFamily; model: RailModel })
       )}
       {rm.timelineHref && (
         <a href={rm.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
-          {rm.count.toLocaleString("en-US")} tx in the timeline →
+          {railTxWords(rm.count)} in the timeline →
         </a>
       )}
     </>

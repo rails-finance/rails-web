@@ -18,9 +18,16 @@
    ],
    "zap": 0,
    "direct": 1,
-   "pill": "1 tx",
+   "count": "1 transaction",
+   "marks": [
+    {
+     "kind": "from",
+     "n": 1
+    }
+   ],
+   "place": "the bondingCurveBootstrap contract",
    "blind": null,
-   "status": "1 tx",
+   "status": "1 transaction",
    "flows": [
     {
      "words": "from the bondingCurveBootstrap contract",
@@ -73,9 +80,21 @@
    ],
    "zap": 6,
    "direct": 0,
-   "pill": "6 tx · via Swap router",
+   "count": "6 transactions, all via Swap router",
+   "marks": [
+    {
+     "kind": "to",
+     "n": 6
+    },
+    {
+     "kind": "router",
+     "n": 6,
+     "via": "Swap router"
+    }
+   ],
+   "place": "the bonding curve",
    "blind": null,
-   "status": "6 tx · via Swap router",
+   "status": "6 transactions, all via Swap router",
    "flows": [
     {
      "words": "to the bonding curve",
@@ -138,7 +157,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Floor Loan",
    "blind": null,
    "status": "not in the newest 8 transactions",
    "flows": [],
@@ -162,9 +183,25 @@
    ],
    "zap": 3,
    "direct": 0,
-   "pill": "3 tx · via Swap router",
+   "count": "3 transactions, all via Swap router",
+   "marks": [
+    {
+     "kind": "from",
+     "n": 1
+    },
+    {
+     "kind": "to",
+     "n": 2
+    },
+    {
+     "kind": "router",
+     "n": 3,
+     "via": "Swap router"
+    }
+   ],
+   "place": "the splitter",
    "blind": null,
-   "status": "3 tx · via Swap router",
+   "status": "3 transactions, all via Swap router",
    "flows": [
     {
      "words": "to the splitter",
@@ -229,9 +266,16 @@
    ],
    "zap": 0,
    "direct": 1,
-   "pill": "1 tx · direct",
+   "count": "1 transaction",
+   "marks": [
+    {
+     "kind": "to",
+     "n": 1
+    }
+   ],
+   "place": "the svpETH vault",
    "blind": null,
-   "status": "1 tx · direct",
+   "status": "1 transaction",
    "flows": [
     {
      "words": "to the svpETH vault",
@@ -281,9 +325,21 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Swap router",
+   "count": "1 transaction, via Swap router",
+   "marks": [
+    {
+     "kind": "to",
+     "n": 1
+    },
+    {
+     "kind": "router",
+     "n": 1,
+     "via": "Swap router"
+    }
+   ],
+   "place": "POLAR",
    "blind": null,
-   "status": "1 tx · via Swap router",
+   "status": "1 transaction, via Swap router",
    "flows": [
     {
      "words": "to POLAR",
@@ -346,7 +402,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "vePOLAR",
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
@@ -366,7 +424,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "other addresses",
    "blind": null,
    "status": "not in the newest 8 transactions",
    "flows": [],
@@ -389,9 +449,16 @@
    ],
    "zap": 0,
    "direct": 2,
-   "pill": "2 tx",
+   "count": "2 transactions",
+   "marks": [
+    {
+     "kind": "to",
+     "n": 2
+    }
+   ],
+   "place": "the pools",
    "blind": null,
-   "status": "2 tx",
+   "status": "2 transactions",
    "flows": [
     {
      "words": "to the pools",
@@ -521,7 +588,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the pools",
    "blind": null,
    "status": "not in the newest 8 transactions",
    "flows": [],
@@ -545,9 +614,25 @@
    ],
    "zap": 3,
    "direct": 0,
-   "pill": "3 tx · via Swap router",
+   "count": "3 transactions, all via Swap router",
+   "marks": [
+    {
+     "kind": "from",
+     "n": 2
+    },
+    {
+     "kind": "to",
+     "n": 1
+    },
+    {
+     "kind": "router",
+     "n": 3,
+     "via": "Swap router"
+    }
+   ],
+   "place": "the USDp PSM",
    "blind": null,
-   "status": "3 tx · via Swap router",
+   "status": "3 transactions, all via Swap router",
    "flows": [
     {
      "words": "to the USDp PSM",
@@ -649,7 +734,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the USDp CDPs",
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
@@ -669,7 +756,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Earn Pool",
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
@@ -691,9 +780,21 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Swap router",
+   "count": "1 transaction, via Swap router",
+   "marks": [
+    {
+     "kind": "to",
+     "n": 1
+    },
+    {
+     "kind": "router",
+     "n": 1,
+     "via": "Swap router"
+    }
+   ],
+   "place": "the GOLDp PSM",
    "blind": null,
-   "status": "1 tx · via Swap router",
+   "status": "1 transaction, via Swap router",
    "flows": [
     {
      "words": "to the GOLDp PSM",
@@ -756,7 +857,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the GOLDp CDPs",
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
@@ -776,7 +879,9 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Earn Pool",
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],

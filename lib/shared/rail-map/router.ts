@@ -26,7 +26,7 @@ const TEXT_SIZE = 12;
 /** The two-arrow icon's size and the room around the words. */
 export const RAIL_ROUTER_ICON = 14;
 const PAD = 12;
-/** The trunk from the loop to the capsule, with its "1 tx" pill. */
+/** The trunk from the loop to the capsule, with its marker (ui-jobs 960). */
 const TRUNK = 72;
 /** A leg's verticals sit this far apart; the first this far from the capsule. */
 const LEG_STEP = 14;
@@ -40,17 +40,24 @@ const STEP = 6;
 export const railRouterWidth = (text: string): number =>
   PAD + RAIL_ROUTER_ICON + 8 + railTextWidth(text, TEXT_SIZE) + PAD;
 
-/** The parked capsule's words: "Swap router · 9 tx", or the name alone
- *  where the address never used it. */
+/** The parked capsule's words: "Swap router · 9", or the name alone where
+ *  the address never used it. */
 export const railRouterText = (name: string, count: number | null): string =>
-  count ? `${name} · ${count.toLocaleString("en-US")} tx` : name;
+  count ? `${name} · ${count.toLocaleString("en-US")}` : name;
 
 export interface RailRouterPlaced {
   /** The capsule's middle and width. */
   at: Pt;
   w: number;
   trunk: { points: Pt[]; junction: Pt; pill: Pt };
-  legs: { route: string; points: Pt[]; label: { text: string; at: Pt; anchor: "start" | "end" } | null }[];
+  legs: {
+    route: string;
+    points: Pt[];
+    label: { text: string; at: Pt; anchor: "start" | "end" } | null;
+    /** Its marker (ui-jobs 960): the middle of its last stretch, and that
+     *  stretch's way toward the station. */
+    mark: { at: Pt; dir: Pt };
+  }[];
 }
 
 type Box = { x0: number; x1: number; y0: number; y1: number };
@@ -150,7 +157,7 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
     legs: [],
   };
 
-  // The words a leg's label keeps clear of: the capsule and its pill, each
+  // The words a leg's label keeps clear of: the capsule and its marker, each
   // station and its name, the names left under the sheet (every route's but
   // the legs'), captions, flows' labels and the labels placed before it.
   const via = new Set(ends.map((e) => e.leg.route));
@@ -161,7 +168,8 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
   };
   const taken: Box[] = [
     { x0: capL, x1: capR, y0: ry - h / 2, y1: ry + h / 2 },
-    { x0: jx + TRUNK / 2 - 20, x1: jx + TRUNK / 2 + 20, y0: ry - 11, y1: ry + 11 },
+    // The trunk's marker and its count above it.
+    { x0: jx + TRUNK / 2 - 12, x1: jx + TRUNK / 2 + 12, y0: ry - 26, y1: ry + 10 },
     ...boxes,
     ...view.stations.flatMap((s) => (s.labelAt ? [textBox(s.label, s.labelAt, s.anchor ?? "start", 13)] : [])),
     ...view.tracks.flatMap((t) => [
@@ -196,8 +204,8 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
     if (!text) return null;
     const tw = railTextWidth(text, TEXT_SIZE);
     return to - from >= tw + 24
-      ? { text, at: [from + 12, y - 8] as Pt, anchor: "start" as const }
-      : { text, at: [to - 10, y - 8] as Pt, anchor: "end" as const };
+      ? { text, at: [from + 12, y - 14] as Pt, anchor: "start" as const }
+      : { text, at: [to - 10, y - 14] as Pt, anchor: "end" as const };
   };
   // Right of the capsule: one vertical each, the farthest end first.
   const ups = side.filter((e) => e.from === "left" && e.at[1] < ry - 1).sort((a, b) => a.at[1] - b.at[1]);
@@ -212,7 +220,8 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
     const base = Math.min(capR - 14, ...group.map((e) => e.at[0] - 24));
     group.forEach((e, i) => xvOf.set(e, Math.max(capL + 14, base - (group.length - 1 - i) * LEG_STEP)));
   }
-  for (const e of ends) {
+  // Each leg's points first, so every marker is taken before a label settles.
+  const placed = ends.map((e) => {
     const [tx, ty] = e.at;
     const text = e.leg.label ?? e.leg.words;
     let points: Pt[];
@@ -234,7 +243,22 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
       points = e.from === "below" ? [[xv, edge], [xv, ty + 30], [tx, ty + 30], e.at] : [[xv, edge], [xv, ty], e.at];
       lab = label(text, xv, tx, ty);
     }
-    out.legs.push({ route: e.leg.route, points, label: lab && settle(lab, ty) });
-  }
+    const [a, b] = [points[points.length - 2], points[points.length - 1]];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    // Its middle past the bend the stretch starts on.
+    const dir: Pt = [(b[0] - a[0]) / len, (b[1] - a[1]) / len];
+    const bend = points.length > 2 ? Math.min(14, len / 2) : 0;
+    const mark = {
+      at: [
+        Math.round(((a[0] + dir[0] * bend + b[0]) / 2) * 10) / 10,
+        Math.round(((a[1] + dir[1] * bend + b[1]) / 2) * 10) / 10,
+      ] as Pt,
+      dir,
+    };
+    taken.push({ x0: mark.at[0] - 10, x1: mark.at[0] + 10, y0: mark.at[1] - 9, y1: mark.at[1] + 10 });
+    return { e, points, lab, mark, ty };
+  });
+  for (const { e, points, lab, mark, ty } of placed)
+    out.legs.push({ route: e.leg.route, points, label: lab && settle(lab, ty), mark });
   return out;
 }
