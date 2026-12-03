@@ -74,12 +74,6 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
   x,
   Math.round((c[1] + side * Math.sqrt(r ** 2 - (x - c[0]) ** 2)) * 10) / 10,
 ];
-/** A point on a circle at y, left (-1) or right (+1) of its centre. */
-export const railOnCircleY = (c: Pt, r: number, y: number, side: -1 | 1): Pt => [
-  Math.round((c[0] + side * Math.sqrt(r ** 2 - (y - c[1]) ** 2)) * 10) / 10,
-  y,
-];
-
 /** About how wide a pill's words run at 11.5px, semibold, with its padding. */
 export const railPillWidth = (text: string): number => Math.round(text.length * 6.5 + 18);
 
@@ -239,9 +233,8 @@ function bandVerticals(items: { jy: number; ty: number }[], x0: number, dir: 1 |
 /** A bundle's lines sit this far apart; its stations this far apart. */
 export const RAIL_BUNDLE_GAP = 8;
 export const RAIL_ROW_STEP = 46;
-/** A station pill's least width and its height. */
+/** A station pill's least width. */
 const STATION_W = 170;
-export const RAIL_STATION_H = 26;
 /** A route's name ends this far left of its station; its pill sits this
  *  far left of its name. */
 const NAME_GAP = 14;

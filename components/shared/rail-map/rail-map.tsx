@@ -598,6 +598,7 @@ export function RailMap<F extends RailFamily<never>>({
         }}
         aria-label={`open the ${m.name} map`}
         data-rail-open-market={m.key}
+        data-anatomy="O13.3"
       >
         <rect
           x={x}
@@ -648,7 +649,7 @@ export function RailMap<F extends RailFamily<never>>({
           aria-label={`gather ${all} into one line again`}
           data-rail-stub=""
           data-rail-stub-open=""
-          data-anatomy="O13.8"
+          data-anatomy="O13.7"
         >
           {capsule}
           <text x={x + 16} y={y + 4} fontSize={12} fontWeight={600} fill={MUTED}>
@@ -660,7 +661,7 @@ export function RailMap<F extends RailFamily<never>>({
         </g>
       );
     return (
-      <g data-rail-stub="" data-rail-gathered={stub.groups.join(" ")} data-anatomy="O13.8">
+      <g data-rail-stub="" data-rail-gathered={stub.groups.join(" ")} data-anatomy="O13.7">
         <path
           d={railPathD(stub.points, 14)}
           fill="none"
@@ -807,6 +808,7 @@ export function RailMap<F extends RailFamily<never>>({
                 fill="var(--surface-band)"
                 stroke="var(--edge-raised)"
                 data-rail-zone={z.id}
+                data-anatomy="O13.9"
               />
             ))}
             {view.lanes.map(laneEl)}
@@ -860,7 +862,7 @@ export function RailMap<F extends RailFamily<never>>({
                 stroke="var(--rail-loop)"
                 strokeWidth={3}
                 data-rail-interchange={b.group}
-                data-anatomy="O13.3"
+                data-anatomy="O13.8"
               />
             ))}
             <g
