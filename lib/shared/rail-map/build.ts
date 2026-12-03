@@ -242,6 +242,28 @@ export function railLaneEnds(
   return out;
 }
 
+/** How a station draws (ui-jobs 957): `used` where a route it serves was
+ *  used; `idle` where every route it serves is untouched and no flow ending
+ *  at it was touched or goes uncounted; `plain` otherwise (a station on a
+ *  not-counted line, a faded one on one transaction's map, one a touched
+ *  flow reaches, or one no route serves), drawn as before ui-jobs 957.
+ *  `routeState` gives a route's drawn state, undefined where the model has
+ *  no record of it; `laneTouches` the `touched` of each flow ending at it. */
+export type RailStationLook = "used" | "idle" | "plain";
+export function railStationLook(
+  id: string,
+  routeStations: Record<string, readonly string[]>,
+  routeState: (route: string) => RailRouteState | undefined,
+  laneTouches: readonly (boolean | null)[],
+): RailStationLook {
+  const states = Object.entries(routeStations)
+    .filter(([, ss]) => ss.includes(id))
+    .map(([r]) => routeState(r));
+  if (states.includes("used")) return "used";
+  const idle = states.length > 0 && states.every((s) => s === "untouched") && laneTouches.every((t) => t === false);
+  return idle ? "idle" : "plain";
+}
+
 /** What draws above the sheet on one transaction's map (ui-jobs 954): the
  *  stretches of the routes the transaction used, the flows it moved value
  *  along and the stations its routes reach; a raised flow raises the

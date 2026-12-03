@@ -41,6 +41,11 @@ export const railSheetBackdrop = (bg: string, under: string): string => railMix(
  *  to stay muted. */
 export const RAIL_IDLE = { light: "#CDC1C4", dark: "#687790" } as const;
 
+/** An idle station's name, light then dark (`--rail-idle-text`, ui-jobs
+ *  957): rb-500 light, as the idle line's label; dark, rb-500's hue raised
+ *  to 4.5:1 on the dark canvas and band. */
+export const RAIL_IDLE_TEXT = { light: "#7B6D71", dark: "#7A89A3" } as const;
+
 /** The address's loop, light then dark (`--rail-loop`, set in
  *  components/shared/rail-map/rail-map.tsx): a neutral ink, white on the dark
  *  canvas, so no line's colour is the loop's (ui-jobs 948). */

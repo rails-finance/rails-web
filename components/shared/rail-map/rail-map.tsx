@@ -50,6 +50,7 @@ import {
   railAboveSheet,
   railGatheredGroups,
   railLaneEnds,
+  railStationLook,
   railTrackStateOf,
   railViewStateOf,
 } from "@/lib/shared/rail-map/build";
@@ -78,9 +79,9 @@ import type {
 } from "@/lib/shared/rail-map/types";
 
 /** The flows', loop's and idle colours, light then dark (the values
- *  RAIL_LANE, RAIL_LOOP and RAIL_IDLE in lib/shared/rail-map/layout.ts,
- *  which the contrast tests read). The idle neutral is the house rb step:
- *  rb-400 light, rb-500 dark. */
+ *  RAIL_LANE, RAIL_LOOP, RAIL_IDLE and RAIL_IDLE_TEXT in
+ *  lib/shared/rail-map/layout.ts, which the contrast tests read). The idle
+ *  neutral is the house rb step: rb-400 light, rb-500 dark. */
 const VARS = [
   "[--rail-lane:#6A9A7B] dark:[--rail-lane:#7FAF91]",
   "[--rail-lane-text:#4F7D60] dark:[--rail-lane-text:#8FA597]",
@@ -88,6 +89,7 @@ const VARS = [
   "[--rail-lane-bg:#e3ece6] dark:[--rail-lane-bg:#1E2823]",
   "[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]",
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
+  "[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:#7A89A3]",
 ].join(" ");
 
 /** Each family's colour properties, built once. */
@@ -379,6 +381,25 @@ export function RailMap<F extends RailFamily<never>>({
   const wholeLaneOf = (id: string, w: RailWholeModel) => w.lanes[laneKey(id)];
   const stationUsed = (id: string, m: RailStateSource = model) =>
     Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && m.routes[r]?.state === "used");
+  /** A route's drawn state: under the sheet the whole map's, except what
+   *  this transaction's map cannot count (drawnOf's rule, by route). */
+  const routeDrawn = (id: string): RailRouteState | undefined => {
+    const own = model.routes[id]?.state;
+    return whole && own !== "not-counted" ? whole.routes[id]?.state : own;
+  };
+  /** Each flow's drawn touch at the stations it ends at (laneEl's rule). */
+  const laneTouchesAt = (() => {
+    const at = new Map<string, (boolean | null)[]>();
+    for (const l of view.lanes) {
+      const lm = laneOf(l.id);
+      const drawn = whole && lm?.touched !== null ? wholeLaneOf(l.id, whole) : lm;
+      for (const s of railLaneEnds(l, view.stations)) at.set(s, [...(at.get(s) ?? []), drawn ? drawn.touched : false]);
+    }
+    return (id: string) => at.get(id) ?? [];
+  })();
+  /** A station no line of the address touched (ui-jobs 957): its ring in
+   *  the idle neutral, its name in the idle text shade. */
+  const stationIdle = (id: string) => railStationLook(id, view.routeStations, routeDrawn, laneTouchesAt(id)) === "idle";
   // What draws above the sheet; a route whose pop-up is open is raised
   // with its stations.
   const above = whole
@@ -697,6 +718,9 @@ export function RailMap<F extends RailFamily<never>>({
     const used = over
       ? stationUsed(s.id) || stationUsed(s.id, whole ?? model) || above?.flowStations.has(s.id) === true
       : stationUsed(s.id, whole ?? model);
+    const idle = !used && !s.router && stationIdle(s.id);
+    const ring = used ? FG : idle ? "var(--rail-idle)" : "var(--rail-idle-station)";
+    const ink = used ? FG : idle ? "var(--rail-idle-text)" : MUTED;
     const [x, y] = s.at;
     const anchor = s.anchor ?? "start";
     const label = (
@@ -708,12 +732,12 @@ export function RailMap<F extends RailFamily<never>>({
             textAnchor={anchor}
             fontSize={13}
             fontWeight={used ? 500 : 400}
-            fill={used ? FG : MUTED}
+            fill={ink}
             {...(over ? TEXT_HALO : {})}
           >
             {s.label}
             {s.aside && (
-              <tspan fontSize={12} fill={MUTED}>
+              <tspan fontSize={12} fill={idle ? ink : MUTED}>
                 {" "}
                 {s.aside}
               </tspan>
@@ -734,6 +758,7 @@ export function RailMap<F extends RailFamily<never>>({
                 "aria-haspopup": "dialog" as const,
                 "data-rail-station": s.id,
                 "data-rail-used": stationUsed(s.id) ? "" : undefined,
+                "data-rail-idle": idle ? "" : undefined,
               })}
         >
           {over &&
@@ -752,14 +777,7 @@ export function RailMap<F extends RailFamily<never>>({
               />
             ))}
           {s.shape === "dot" ? (
-            <circle
-              cx={x}
-              cy={y}
-              r={9}
-              fill={SURFACE}
-              stroke={used ? FG : "var(--rail-idle-station)"}
-              strokeWidth={3}
-            />
+            <circle cx={x} cy={y} r={9} fill={SURFACE} stroke={ring} strokeWidth={3} />
           ) : (
             <>
               <rect
@@ -769,7 +787,7 @@ export function RailMap<F extends RailFamily<never>>({
                 height={28}
                 rx={14}
                 fill={s.router ? "var(--rail-lane-bg)" : SURFACE}
-                stroke={s.router ? "var(--rail-lane)" : used ? FG : "var(--rail-idle-station)"}
+                stroke={s.router ? "var(--rail-lane)" : ring}
                 strokeWidth={s.router ? 2 : 3}
               />
               <text
@@ -778,7 +796,7 @@ export function RailMap<F extends RailFamily<never>>({
                 textAnchor="middle"
                 fontSize={12}
                 fontWeight={700}
-                fill={s.router ? "var(--rail-lane-text)" : used ? FG : MUTED}
+                fill={s.router ? "var(--rail-lane-text)" : ink}
               >
                 {s.label}
               </text>

@@ -409,6 +409,47 @@ test("contrast: the unused neutral is the house rb step, muted, apart from the s
   }
 });
 
+test("contrast: an idle station's name reads at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(
+    src.includes(`[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:${S.RAIL_IDLE_TEXT.dark}]`),
+    "rail-map.tsx sets --rail-idle-text to rb-500 light and RAIL_IDLE_TEXT.dark",
+  );
+  // Light is rb-500, its sRGB from app/globals.css with the paper knobs.
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  const knob = (k) => Number(css.match(new RegExp(`--paper-${k}: ([0-9.]+)`))[1]);
+  const [, L, C] = css.match(/--rb-500: oklch\(\s*([0-9.]+) calc\(([0-9.]+) \* var\(--paper-chroma\)\)/);
+  assert.equal(S.RAIL_IDLE_TEXT.light, oklchHex(Number(L), Number(C) * knob("chroma"), knob("hue")), "light: rb-500");
+  for (const t of ["light", "dark"])
+    for (const bg of S.RAIL_CANVAS[t]) {
+      const r = contrast(S.RAIL_IDLE_TEXT[t], bg);
+      assert.ok(r >= 4.5, `idle station name ${S.RAIL_IDLE_TEXT[t]} on ${bg}: ${r.toFixed(2)}`);
+    }
+});
+
+test("railStationLook: used if any line it serves was used, idle only where every line is untouched (ui-jobs 957)", () => {
+  const rs = { a: ["x"], b: ["x", "y"], c: ["z"], d: ["w"] };
+  const look =
+    (states, lanes = []) =>
+    (id) =>
+      B.railStationLook(id, rs, (r) => states[r], lanes);
+  // A station shared by a used and an untouched line is used.
+  assert.equal(look({ a: "used", b: "untouched" })("x"), "used");
+  assert.equal(look({ a: "untouched", b: "untouched" })("x"), "idle");
+  // Anything not counted keeps the plain look: a not-counted line, a flow
+  // not counted, a faded line on one transaction's map, a route with no record.
+  assert.equal(look({ a: "untouched", b: "not-counted" })("x"), "plain");
+  assert.equal(look({ c: "not-counted" })("z"), "plain");
+  assert.equal(look({ c: "untouched" }, [null])("z"), "plain");
+  assert.equal(look({ c: "faded" })("z"), "plain");
+  assert.equal(look({})("z"), "plain");
+  // A touched flow reaching it keeps it out of idle; an untouched one does not.
+  assert.equal(look({ c: "untouched" }, [true])("z"), "plain");
+  assert.equal(look({ c: "untouched" }, [false])("z"), "idle");
+  // A station no route serves.
+  assert.equal(look({ d: "untouched" })("v"), "plain");
+});
+
 test("contrast: the loop's neutral ink, and the flows' sage, quieter than every route (ui-jobs 948)", () => {
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
   assert.ok(
