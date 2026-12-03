@@ -42,6 +42,20 @@ interface RpcAnswer {
 
 const bytesOf = (s: string): number => Buffer.byteLength(s, "utf8");
 
+/** One server log line for a POST that failed with an HTTP 5xx or a timeout.
+ *  Host only: the URL carries the provider key. Written so a day of production
+ *  logs shows whether the gateway's failures hit single calls or batches
+ *  (ui-jobs 959, to decide 943). */
+function logFailedPost(url: string, calls: number, bytes: number, startedAt: number, outcome: number | "timeout") {
+  let host = "unknown";
+  try {
+    host = new URL(url).host;
+  } catch {}
+  console.warn(
+    `[chain-post-failed] host=${host} calls=${calls} bytes=${bytes} ms=${Math.round(performance.now() - startedAt)} status=${outcome}`,
+  );
+}
+
 /** Consecutive chunks of `items` whose JSON array body (each item's
  *  `bodyOf`) is at most `maxBytes`; an item over the budget on its own is a
  *  chunk of one. Throws if an item cannot be serialised. */
@@ -86,13 +100,15 @@ type Outcome = { answer: RpcAnswer } | { error: unknown };
 async function postChunk(url: string, calls: RpcCall[], timeout: number): Promise<Outcome[]> {
   const fail = (error: unknown): Outcome[] => calls.map(() => ({ error }));
   const signal = AbortSignal.timeout(timeout);
+  const startedAt = performance.now();
+  const body = stringify(calls);
   let response: Response;
   let text: string;
   try {
     response = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: stringify(calls),
+      body,
       signal,
     });
     if (response.status === 413 && calls.length > 1) {
@@ -107,7 +123,10 @@ async function postChunk(url: string, calls: RpcCall[], timeout: number): Promis
     }
     text = await response.text();
   } catch (error) {
-    if (signal.aborted) return fail(new TimeoutError({ body: calls, url }));
+    if (signal.aborted) {
+      logFailedPost(url, calls.length, bytesOf(body), startedAt, "timeout");
+      return fail(new TimeoutError({ body: calls, url }));
+    }
     return fail(new HttpRequestError({ body: calls, cause: error as Error, url }));
   }
   let data: unknown;
@@ -117,6 +136,7 @@ async function postChunk(url: string, calls: RpcCall[], timeout: number): Promis
     if (response.ok) return fail(new HttpRequestError({ body: calls, cause: error as Error, url }));
     data = { error: text };
   }
+  if (response.status >= 500) logFailedPost(url, calls.length, bytesOf(body), startedAt, response.status);
   if (!response.ok) {
     const details = (data as { error?: unknown })?.error;
     return fail(
