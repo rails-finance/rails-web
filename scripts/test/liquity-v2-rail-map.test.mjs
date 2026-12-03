@@ -499,9 +499,49 @@ test("?tx: the whole map from the route's one-transaction answer is the whole an
     assert.deepEqual(usedOf(t.whole), ["borrow:weth", "earn:wsteth", "other-addresses"], tx);
     assert.equal(touchedOf(t.whole).length, 13, tx);
     assert.ok(t.whole.lanes["liquidations:wsteth"].touched, `${tx}: the deposit's collateral gain`);
-    // And the same whole as the address's own answer gives under ?tx.
+    // And the same whole as the address's answer gives under ?tx.
     assert.deepEqual(t.whole, Q.buildLiquityRailModel(sample, CTX, { tx }).whole, tx);
   }
+});
+
+test("?tx: the map page's whole map reads the summary, not the newest rows read, so it is the event page's", () => {
+  // The map page's answer holds the newest rows read of more; the summary
+  // counts them all.
+  const read = sample.rows.filter((r) => r.hash === earnTx);
+  assert.ok(read.length > 0 && read.length < sample.rows.length);
+  const page = { ...sample, rows: read, totalRows: sample.rows.length + 40 };
+  const t = Q.buildLiquityRailModel(page, CTX, { tx: earnTx });
+  const event = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(json, earnTx)), CTX, { tx: earnTx });
+  assert.deepEqual(t.whole, event.whole);
+  assert.deepEqual(usedOf(t.whole), ["borrow:weth", "earn:wsteth", "other-addresses"]);
+  // With no summary, the rows read.
+  const rowsOnly = Q.buildLiquityRailModel({ ...page, summary: null }, CTX, { tx: earnTx });
+  assert.deepEqual(usedOf(rowsOnly.whole), ["earn:wsteth"]);
+});
+
+test("?tx: the map page's whole map reads its rows where they are all, or where the answer predates 954's summary", () => {
+  // Production today (rails-server 2afdf042): route_totals, signal_totals
+  // and flows, with no `sp_gain` in the flows and no `summary` field.
+  const old = {
+    ...json,
+    flows: Object.fromEntries(Object.entries(json.flows).map(([k, { sp_gain: _, ...v }]) => [k, v])),
+  };
+  delete old.summary;
+  const a = Q.liquityRailAnswer(old);
+  assert.equal(a.summary.complete, false);
+  assert.equal(sample.summary.complete, true);
+  const fromRows = Q.buildLiquityRailModel(sample, CTX, { tx: earnTx }).whole;
+  // All the rows read: the rows, so the deposit's collateral gain lights
+  // its flow, as on the overview.
+  for (const ans of [a, sample]) {
+    const t = Q.buildLiquityRailModel(ans, CTX, { tx: earnTx });
+    assert.ok(t.whole.lanes["liquidations:wsteth"].touched, "the collateral gain's flow");
+    assert.deepEqual(t.whole, fromRows);
+  }
+  // The newest of more, on the old shape: still the rows.
+  const read = a.rows.filter((r) => r.hash === earnTx);
+  const t = Q.buildLiquityRailModel({ ...a, rows: read, totalRows: a.rows.length + 40 }, CTX, { tx: earnTx });
+  assert.deepEqual(usedOf(t.whole), ["earn:wsteth"]);
 });
 
 test("?tx: without the address's summary there is no whole map, so no sheet", () => {
@@ -509,7 +549,7 @@ test("?tx: without the address's summary there is no whole map, so no sheet", ()
     const t = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(json, earnTx, v)), CTX, { tx: earnTx });
     assert.equal(t.tx.hash, earnTx, v);
     assert.equal(t.whole, undefined, v);
-    // The transaction's own map stands: its route used, the rest faded.
+    // The transaction's map stands: its route used, the rest faded.
     assert.deepEqual(usedOf(t), ["earn:wsteth"], v);
     assert.equal(t.routes["borrow:weth"].state, "faded", v);
   }

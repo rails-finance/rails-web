@@ -114,7 +114,7 @@
    "status": "not counted",
    "flows": [],
    "notes": [
-    "Rails’ ledger does not record the Zap router’s splits and merges here, so the map can’t say whether this address used this route."
+    "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this address used this route."
    ],
    "places": [],
    "timelineHref": null
@@ -458,7 +458,7 @@
        "decimals": 18,
        "text": "0.1736",
        "receipt": {
-        "summary": "Trade fees — the pETH fees on this address’s curve trades and its Zap router’s, summed over 2 transactions.",
+        "summary": "Trade fees — the pETH fees on this address’s curve trades and its Swap router’s, summed over 2 transactions.",
         "kind": "chain-derived",
         "pclass": "indexed",
         "via": "GET /api/polaris/peth/<address> · BcTokensBought · feeAmount or BcTokensSold · feeAmount",
@@ -919,5 +919,12 @@
   "0x5f8c5387c206c681ef57014645e4416cdf978079b8562381a06ddf0c8b8a2bbe": 1787052528,
   "0x8e21f0c50d013c28f109d6132e858c2668f25960071b74bbd0a7ba96f9ed9033": 1787052480,
   "0xaae5b20f216619616d5300466e6bed11fea2270b878f5d6b84d9a90c27feb8a5": 1787052408
+ },
+ "router": {
+  "count": 2,
+  "routes": [],
+  "unrouted": 2,
+  "timelineHref": "/sepolia/polaris/peth/0x38d77e28865fe9a412a0fa5f5f12cbea1f25a704?box=route%3Aswap-router#peth-timeline",
+  "legs": []
  }
 }

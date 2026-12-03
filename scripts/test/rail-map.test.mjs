@@ -85,14 +85,14 @@ const FAMILIES = [];
         ["without zap_splits: the Splitter is blind", base513, null, [...ALWAYS, "splitter"]],
         ["a partial read", partial, null, ALWAYS],
         ["a gap answer: every route", gapAnswer, null, null],
-        ["?tx, a Zap router transaction: DEX swaps blind too", c513, ZAP_TX, [...ALWAYS, "dex-swaps"]],
+        ["?tx, a Swap router transaction: DEX swaps blind too", c513, ZAP_TX, [...ALWAYS, "dex-swaps"]],
         ["?tx, a direct transaction", c513, BOOT_TX, ALWAYS],
-        ["?tx, a Zap router transaction without zap_splits", base513, ZAP_TX, [...ALWAYS, "splitter", "dex-swaps"]],
+        ["?tx, a Swap router transaction without zap_splits", base513, ZAP_TX, [...ALWAYS, "splitter", "dex-swaps"]],
         ["?tx on a partial read", partial, BOOT_TX, ALWAYS],
       ].map(([label, answer, tx, kinds]) => {
         const m = R.buildRailModel(answer, CTX, { tx });
         if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
-        if (label.includes("Zap router")) assert.equal(m.tx?.zap, true, label);
+        if (label.includes("Swap router")) assert.equal(m.tx?.zap, true, label);
         if (label.includes("direct")) assert.equal(m.tx?.zap, false, label);
         const facts = {
           gap: m.gap != null,
@@ -895,7 +895,8 @@ test("event map: its transaction's view, its route lit with its count, the rest 
   for (const [html, view, route, href] of cases) {
     assert.match(html, /data-anatomy="O13\.6"/);
     assert.match(html, new RegExp(`data-rail-view="${view}"`), view);
-    assert.match(html, new RegExp(`data-rail-pill="${route}"[^>]*>(?:<[^>]+>)*1 tx<`), `${route}: 1 tx`);
+    // Its pill: above the sheet where one draws, else on the map.
+    assert.match(html, new RegExp(`data-rail-(?:over-)?pill="${route}"[^>]*>(?:<[^>]+>)*1 tx<`), `${route}: 1 tx`);
     assert.match(html, /data-rail-state="faded"/, "the rest faded");
     assert.doesNotMatch(html, /data-rail-state="untouched"/, "nothing drawn as not touched");
     assert.ok(html.includes(`href="${href}`), `the link opens the map page's ?tx view: ${href}`);
@@ -972,11 +973,16 @@ const underOf = (html) => {
   const at = html.indexOf("data-rail-sheet");
   const below = html.slice(0, at);
   const all = (re) => new Set([...below.matchAll(re)].map((m) => m[1]));
+  // A route the transaction reached through the router (ui-jobs 955) stays
+  // under the sheet: the router's leg draws above it.
+  const via = all(/data-rail-route="([^"]+)" data-rail-state="used"[^>]*data-rail-via-router=""/g);
+  const but = (set) => new Set([...set].filter((id) => !via.has(id)));
   return {
-    route: all(/data-rail-route="([^"]+)" data-rail-state="used"/g),
+    route: but(all(/data-rail-route="([^"]+)" data-rail-state="used"/g)),
     station: all(/data-rail-station="([^"]+)" data-rail-used=""/g),
     lane: all(/data-rail-lane="([^"]+)" data-rail-touched=""/g),
     pill: all(/data-rail-pill="([^"]+)"/g),
+    via,
   };
 };
 
@@ -1008,8 +1014,29 @@ for (const F of FAMILIES) {
       assert.match(h, /data-rail-sheet=""[^>]*fill-opacity="0.75"|fill-opacity="0.75"[^>]*data-rail-sheet=""/, name);
       const over = overOf(h);
       const under = underOf(h);
-      for (const k of ["route", "pill"])
-        assert.deepEqual([...over[k]].sort(), [...under[k]].sort(), `${name}: ${k}s above the sheet`);
+      assert.deepEqual([...over.route].sort(), [...under.route].sort(), `${name}: routes above the sheet`);
+      // No pill draws under the sheet (ui-jobs 955): the transaction's draw
+      // above it, one on each of its routes there.
+      assert.deepEqual([...under.pill], [], `${name}: no pill under the sheet`);
+      assert.doesNotMatch(
+        h.slice(0, h.indexOf("data-rail-sheet")),
+        /data-rail-pill-on=/,
+        `${name}: no pill under the sheet`,
+      );
+      assert.deepEqual([...over.pill].sort(), [...over.route].sort(), `${name}: a pill on each route above the sheet`);
+      // Each raised pill keeps a press area under the sheet, where the
+      // pointer reaches: transparent, aria-hidden, no role, no hook.
+      const below = h.slice(0, h.indexOf("data-rail-sheet"));
+      for (const id of over.pill) {
+        const m = h.match(new RegExp(`data-rail-over-pill="${id}"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)"`));
+        assert.ok(m, `${name}: ${id}'s pill above`);
+        const hit = below.match(
+          new RegExp(`<rect x="${m[1]}" y="${m[2]}" width="${m[3]}" height="22" rx="11" fill="transparent"([^>]*)>`),
+        );
+        assert.ok(hit, `${name}: ${id}'s pill's press area under the sheet`);
+        assert.match(hit[1], /aria-hidden="true"/, `${name}: ${id}'s press area is aria-hidden`);
+        assert.doesNotMatch(hit[1], /role=|tabindex=|data-rail-/, `${name}: ${id}'s press area has no role or hook`);
+      }
       // A flow rises only where this transaction moved value along it, so
       // the flows above are some of those it touched.
       for (const id of over.lane) assert.ok(under.lane.has(id), `${name}: flow ${id} above is touched`);
@@ -1022,7 +1049,13 @@ for (const F of FAMILIES) {
       for (const id of under.station) assert.ok(over.station.has(id), `${name}: station ${id} above`);
       for (const id of over.station)
         assert.ok(under.station.has(id) || ends.has(id), `${name}: station ${id} above for no reason`);
-      assert.ok(over.route.size > 0 && over.station.size > 0, `${name}: the transaction's route and station`);
+      assert.ok(
+        (over.route.size > 0 || under.via.size > 0) && over.station.size > 0,
+        `${name}: the transaction's route or router, and station`,
+      );
+      // Each route reached through the router has its leg above the sheet.
+      for (const id of under.via)
+        assert.match(h, new RegExp(`data-rail-over-router-leg="${id}"`), `${name}: the router's leg to ${id}`);
       // The layer above is drawn only: no control, no name for a reader.
       const layer = h.slice(h.indexOf('data-rail-over=""'));
       assert.match(h, /aria-hidden="true" pointer-events="none" data-rail-over=""/, name);

@@ -841,5 +841,12 @@
  ],
  "tx": null,
  "txNotice": null,
- "times": {}
+ "times": {},
+ "router": {
+  "count": 0,
+  "routes": [],
+  "unrouted": 0,
+  "timelineHref": null,
+  "legs": []
+ }
 }

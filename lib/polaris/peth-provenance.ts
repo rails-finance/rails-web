@@ -6,7 +6,7 @@
 // vias are judged from its eth_leg lines; on the older shape, and for the fee
 // on both, from `row.zap`. `row.zap` is the last MultiSwap in the
 // transaction matched to the address and names no sender or recipient, so
-// with two zaps the via points at the last one, even if another address paid
+// with two Swap router trades the via points at the last one, even if another address paid
 // for it.
 
 import type { Provenance, ProvVerify } from "@/components/shared/provenance";
@@ -17,7 +17,7 @@ import {
   POLARIS_MARKET_CONFIG,
   POLARIS_VENUES,
   POLARIS_WETH,
-  POLARIS_ZAP_ROUTER,
+  POLARIS_SWAP_ROUTER,
   SVPETH,
   VPETH,
   type PolarisVenueKey,
@@ -75,7 +75,7 @@ export const pethSumVia = (what: "ethIn" | "ethOut" | "fees"): string => `${VIA}
 /** A counterparty the deployment names, in words. */
 const NAMED: Record<string, string> = {
   [SVPETH.address]: `the ${SVPETH.symbol} vault`,
-  [POLARIS_ZAP_ROUTER]: "the Zap router",
+  [POLARIS_SWAP_ROUTER]: "the Swap router",
   ...Object.fromEntries(Object.values(POLARIS_VENUES).map((v) => [v.address, `the ${v.label}`])),
 };
 const curve = { name: "Polaris BondingCurve (pETH)", address: POLARIS_CORE.bondingCurve };
@@ -98,19 +98,19 @@ type LedgerSum = "ethIn" | "ethOut" | "curveFees";
 const LEDGER_SUM: Record<LedgerSum, { summary: string; formula: string }> = {
   ethIn: {
     summary:
-      "ETH in — the ETH and WETH this address paid for pETH and fpETH on its curve buys, its zap trades from ETH or WETH into pETH or fpETH and its fpETH buys. A zap trade counts the dust the router refunds, so it can read slightly high.",
+      "ETH in — the ETH and WETH this address paid for pETH and fpETH on its curve buys, its Swap router trades from ETH or WETH into pETH or fpETH and its fpETH buys. A Swap router trade counts the dust the router refunds, so it can read slightly high.",
     formula:
       "Σ BcTokensBought.reserveIn + Σ MultiSwap.amountIn (ETH or WETH in, pETH or fpETH out) + Σ BuyFpToken.reserveAmount",
   },
   ethOut: {
     summary:
-      "ETH out — the ETH and WETH this address received from its curve sales, its zap trades from pETH or fpETH to ETH or WETH and its fpETH redemptions. PSM mints and POLAR conversions are valued on their rows and not counted here.",
+      "ETH out — the ETH and WETH this address received from its curve sales, its Swap router trades from pETH or fpETH to ETH or WETH and its fpETH redemptions. PSM mints and POLAR conversions are valued on their rows and not counted here.",
     formula:
       "Σ BcTokensSold.reserveOut + Σ MultiSwap.amountOut (pETH or fpETH in, ETH or WETH out) + Σ Redeem.reserveAmount",
   },
   curveFees: {
     summary:
-      "Curve fees paid — the fees the bonding curve took, in pETH, on this address's trades and on the Zap router's trades made for it.",
+      "Curve fees paid — the fees the bonding curve took, in pETH, on this address's trades and on the Swap router's trades made for it.",
     formula: "Σ BcTokensBought.feeAmount + Σ BcTokensSold.feeAmount",
   },
 };
@@ -357,25 +357,30 @@ export function pethLpProv(venue: PolarisVenueKey, block: string | null): Proven
 
 // ── A row ─────────────────────────────────────────────────────────────────
 
-/** A line read from the Zap router's MultiSwap: what the address paid in
+/** How to check a line read from the Swap router's MultiSwap. The contract's
+ *  source is not verified on Sepolia Etherscan, so the receipt names its
+ *  address. */
+const ZAP_VERIFY = `To check: open the transaction and read the MultiSwap log of the Swap router at ${POLARIS_SWAP_ROUTER}; Sepolia Etherscan does not verify its source, so read the log's fields from its data.`;
+
+/** A line read from the Swap router's MultiSwap: what the address paid in
  *  (amountIn) or was paid out (amountOut). */
 const zapLineVia = (line: PethLedgerLine): string =>
   `${VIA} · MultiSwap · ${line.direction === "out" ? "amountIn" : "amountOut"}`;
 
-/** A line of a row: the Transfer log it was read from, or for a zap's leg in
+/** A line of a row: the Transfer log it was read from, or for a Swap router trade's leg in
  *  a token the lane stores no transfer of, the MultiSwap. A line with no log
- *  index from anything but the Zap router reads as a Transfer with no index. */
+ *  index from anything but the Swap router reads as a Transfer with no index. */
 export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: string): Provenance {
   if (line.rule === "liquidated") return pethLiquidationProv(row, line);
   if (pethIsZapLeg(line))
     return {
       kind: "chain",
       pclass: "emitted",
-      verify: { kind: "recompute", text: "To check: open the transaction and read the Zap router's MultiSwap." },
+      verify: { kind: "recompute", text: ZAP_VERIFY },
       summary: `${pethLineLabel(line, symbol)} — ${
         line.direction === "out"
-          ? `the ${symbol} this address paid the Zap router.`
-          : `the ${symbol} the Zap router paid this address.`
+          ? `the ${symbol} this address paid the Swap router.`
+          : `the ${symbol} the Swap router paid this address.`
       }`,
       via: zapLineVia(line),
       source: { block: row.block_number, txHash: row.tx_hash },
@@ -384,8 +389,8 @@ export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: s
     return {
       kind: "chain",
       pclass: "emitted",
-      verify: { kind: "recompute", text: "To check: open the transaction and read the Zap router's MultiSwap." },
-      summary: `${pethKindLabel(line.rule)} — the ${symbol} the Zap router swapped for this address.`,
+      verify: { kind: "recompute", text: ZAP_VERIFY },
+      summary: `${pethKindLabel(line.rule)} — the ${symbol} the Swap router swapped for this address.`,
       via: zapLineVia(line),
       source: { block: row.block_number, txHash: row.tx_hash },
     };
@@ -424,9 +429,9 @@ const pethSide = (t: string) => PETH_SIDE.has(t.toLowerCase());
 /** The logs a row's ETH in, ETH out or curve fee adds, as the server sums
  *  them (rails-server services/polaris-peth-ledger.ts, classifyTx): the
  *  address's curve trade (its curve_buy or curve_sell line), its fpETH buy or
- *  redemption (fp_buy, fp_redeem) and its zap when the zap trades ETH or WETH
- *  for pETH or fpETH. The row does not say which side the Zap router's curve
- *  trades took, so a zap row's fee names both logs. */
+ *  redemption (fp_buy, fp_redeem) and its Swap router trade when that trade moves ETH or WETH
+ *  for pETH or fpETH. The row does not say which side the Swap router's curve
+ *  trades took, so a Swap router row's fee names both logs. */
 function rowEthVia(row: PethLedgerRow, what: "ethIn" | "ethOut" | "fee"): string {
   const rules = new Set(row.lines.map((l) => l.rule));
   const z = row.zap;
@@ -465,7 +470,7 @@ function rowEthVia(row: PethLedgerRow, what: "ethIn" | "ethOut" | "fee"): string
 export function pethRowEthProv(row: PethLedgerRow, what: "ethIn" | "ethOut" | "fee"): Provenance {
   const zap =
     row.zap != null && what !== "fee"
-      ? " A zap trade's amount in counts the dust the router refunds, so this can read slightly high."
+      ? " A Swap router trade's amount in counts the dust the router refunds, so this can read slightly high."
       : "";
   const summary =
     what === "ethIn"

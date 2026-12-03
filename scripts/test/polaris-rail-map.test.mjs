@@ -119,10 +119,10 @@ test("burn & rebuy: still touched by a conversion, and its pop-up says what the 
   assert.match(m513.lanes["burn-rebuy"].note, /rewards for the CDPs and the svpETH vault/);
 });
 
-test("layout: every route a keyboard can reach: lock and svpETH via the Zap router carry pill places", () => {
+test("layout: every route a keyboard can reach: lock and svpETH via the Swap router carry pill places", () => {
   const v = L.railView(null);
   assert.ok(v.tracks.find((t) => t.route === "lock").pill, "lock has a pill place");
-  assert.ok(v.tracks.find((t) => t.route === "svpeth:zap").pill, "svpETH through the Zap router");
+  assert.ok(v.tracks.find((t) => t.route === "svpeth:zap").pill, "svpETH through the Swap router");
   for (const id of R.railRouteIds().filter((x) => !x.includes(":")))
     assert.ok(
       v.tracks.some((t) => t.route === id),
@@ -158,7 +158,7 @@ test("layout: one bundle per market, so adding a market is a data change (ui-job
 test("layout: the overview's pills do not overlap one another or a station", () => {
   // Every route carrying the longest pill it can: the lock is only ever
   // "not counted".
-  const long = (id) => (id === "lock" ? "not counted" : "10 tx · 10 via Zap router");
+  const long = (id) => (id === "lock" ? "not counted" : "10 tx · 10 via Swap router");
   const v = L.railView(null, {
     gathered: [],
     open: false,
@@ -179,7 +179,7 @@ test("layout: the overview's pills do not overlap one another or a station", () 
   // A pill at a two-digit count clears every station ring.
   const zappable = new Set(["mint-burn", "splitter", "svpeth", "svpeth:zap", "convert"]);
   for (const t of v.tracks.filter((x) => x.pill)) {
-    const text = t.route === "lock" ? "not counted" : zappable.has(t.route) ? "12 tx · via Zap router" : "12 tx";
+    const text = t.route === "lock" ? "not counted" : zappable.has(t.route) ? "12 tx · via Swap router" : "12 tx";
     const w = L.railPillWidth(text);
     for (const st of v.stations) {
       const r = st.shape === "dot" ? 10.5 : 14;
@@ -199,7 +199,7 @@ test("layout: the overview's pills do not overlap one another or a station", () 
 const m513 = R.buildRailModel(c513, CTX);
 const count = (m, id) => m.routes[id].txs.length;
 
-test("c513: each route's count, via Zap router or direct, and the distinct total", () => {
+test("c513: each route's count, via Swap router or direct, and the distinct total", () => {
   const want = {
     bootstrap: [1, 0],
     "mint-burn": [6, 6],
@@ -215,15 +215,15 @@ test("c513: each route's count, via Zap router or direct, and the distinct total
   };
   for (const [id, [n, zap]] of Object.entries(want)) {
     assert.equal(count(m513, id), n, `${id} count`);
-    assert.equal(m513.routes[id].zap, zap, `${id} via Zap router`);
+    assert.equal(m513.routes[id].zap, zap, `${id} via Swap router`);
   }
   assert.equal(m513.total, 11);
-  assert.equal(m513.routes["mint-burn"].pill, "6 tx · via Zap router");
-  assert.equal(m513.routes.splitter.pill, "3 tx · via Zap router");
+  assert.equal(m513.routes["mint-burn"].pill, "6 tx · via Swap router");
+  assert.equal(m513.routes.splitter.pill, "3 tx · via Swap router");
   assert.equal(m513.routes.svpeth.pill, "1 tx · direct");
   assert.equal(m513.routes.bootstrap.pill, "1 tx");
   assert.equal(m513.routes.pools.pill, "2 tx");
-  assert.equal(m513.routes["peg-swap:usdp"].pill, "3 tx · via Zap router");
+  assert.equal(m513.routes["peg-swap:usdp"].pill, "3 tx · via Swap router");
 });
 
 test("c513: a transaction counts once on each route it touched", () => {
@@ -242,10 +242,10 @@ test("c513: the Splitter's three: two splits and one merge, in pETH each way", (
   assert.ok(to.amounts[0].receipt.summary.includes("2 transactions"));
 });
 
-test("pill text: via Zap router, direct, mixed, and no suffix where the Zap router cannot serve", () => {
-  assert.equal(R.railPillText("mint-burn", 4, 4), "4 tx · via Zap router");
+test("pill text: via Swap router, direct, mixed, and no suffix where the Swap router cannot serve", () => {
+  assert.equal(R.railPillText("mint-burn", 4, 4), "4 tx · via Swap router");
   assert.equal(R.railPillText("mint-burn", 4, 0), "4 tx · direct");
-  assert.equal(R.railPillText("mint-burn", 4, 1), "4 tx · 1 via Zap router");
+  assert.equal(R.railPillText("mint-burn", 4, 1), "4 tx · 1 via Swap router");
   assert.equal(R.railPillText("pools", 2, 0), "2 tx");
   assert.equal(R.railPillText("bootstrap", 1, 0), "1 tx");
 });
@@ -369,17 +369,17 @@ test("a transaction that touches a USDp and a GOLDp CDP counts on each market's 
   );
 });
 
-test("svpETH: the Zap router splits note only where the deposit's vpETH traces to an earlier Zap router split", () => {
+test("svpETH: the Swap router splits note only where the deposit's vpETH traces to an earlier Swap router split", () => {
   assert.ok(R.svpethFromZapSplits(c513.rows, m513.routes.svpeth.txs, CTX), "27f5 split and brought vpETH before a4b9");
-  // The same deposit with the Zap router's split after it: no note.
+  // The same deposit with the Swap router's split after it: no note.
   const late = {
     ...c513,
     rows: c513.rows.map((r) => (r.tx_hash.startsWith("0x27f53feb") ? { ...r, block_number: "99999999" } : r)),
   };
   const m = R.buildRailModel(late, CTX);
-  assert.ok(!m.routes.svpeth.notes.some((n) => /Zap router’s splits/.test(n)));
+  assert.ok(!m.routes.svpeth.notes.some((n) => /Swap router’s splits/.test(n)));
   // No zap_splits at all: no note.
-  assert.ok(!R.buildRailModel(base513, CTX).routes.svpeth.notes.some((n) => /Zap router’s splits/.test(n)));
+  assert.ok(!R.buildRailModel(base513, CTX).routes.svpeth.notes.some((n) => /Swap router’s splits/.test(n)));
 });
 
 test("the This address pop-up: head holdings and the curve's price, each with its receipt", () => {
@@ -446,10 +446,10 @@ test("c513: the pop-up notes the design asks for", () => {
   const peg = m513.routes["peg-swap:usdp"].notes.join(" ");
   assert.match(
     peg,
-    /0x27f53feb… redeemed USDp inside a Zap router transaction that bought vpETH, so it also counts on/,
+    /0x27f53feb… redeemed USDp inside a Swap router transaction that bought vpETH, so it also counts on/,
   );
   assert.match(peg, /Splitter/);
-  assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Zap router’s splits, deposited directly."));
+  assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Swap router’s splits, deposited directly."));
   assert.deepEqual(m513.routes.bootstrap.notes, [], "the station's blurb names the contract once");
   assert.ok(m513.routes.bootstrap.places[0].href.endsWith("0x7565d3b95206b7c2c447b781530d49c954100ac6"));
   assert.match(m513.stations.bootstrap.blurb, /0x7565d3b95206b7c2c447b781530d49c954100ac6/);
@@ -678,7 +678,7 @@ const touchedLanes = (m) =>
     .map(([k]) => k)
     .sort();
 
-test("?tx: a Zap router transaction colours its routes only, with its amounts", () => {
+test("?tx: a Swap router transaction colours its routes only, with its amounts", () => {
   const m = R.buildRailModel(c513, CTX, { tx: ZAP_TX });
   assert.equal(m.tx.hash, ZAP_TX);
   assert.equal(m.tx.zap, true);
@@ -687,11 +687,11 @@ test("?tx: a Zap router transaction colours its routes only, with its amounts", 
   for (const r of Object.values(m.routes)) {
     if (r.state === "used") {
       assert.deepEqual(r.txs, [ZAP_TX], r.id);
-      assert.equal(r.pill, "1 tx · via Zap router", r.id);
-      assert.equal(r.status, "1 tx · via Zap router, in this transaction", r.id);
+      assert.equal(r.pill, "1 tx · via Swap router", r.id);
+      assert.equal(r.status, "1 tx · via Swap router, in this transaction", r.id);
       assert.equal(r.timelineHref, null, `${r.id}: no route filter on one transaction's map`);
     } else if (r.kind === "dex-swaps") {
-      // The Zap router's pool swaps are not recorded: not counted.
+      // The Swap router's pool swaps are not recorded: not counted.
       assert.equal(r.state, "not-counted");
       assert.equal(r.status, R.RAIL_TX_NOT_COUNTED_STATUS);
       assert.deepEqual(r.notes, [R.RAIL_TX_ZAP_POOLS_ROUTE_LINE]);
@@ -723,7 +723,7 @@ test("?tx: a Zap router transaction colours its routes only, with its amounts", 
       flow(R.buildRailModel(c513, CTX).routes["peg-swap:usdp"], "to the USDp PSM", "USDp"),
   );
   assert.match(peg.flows[0].amounts[0].receipt.summary, /this transaction moved on this route\.$/);
-  assert.deepEqual(peg.notes, ["The Zap router redeemed USDp inside this transaction, which bought vpETH."]);
+  assert.deepEqual(peg.notes, ["The Swap router redeemed USDp inside this transaction, which bought vpETH."]);
   // The rule table's flows, from this transaction's routes.
   assert.deepEqual(
     touchedLanes(m),
@@ -765,7 +765,7 @@ test("?tx: a Zap router transaction colours its routes only, with its amounts", 
   assert.equal(m.total, 11, "the address's count is unchanged");
 });
 
-test("?tx: the bootstrap transaction, direct, with no Zap router line", () => {
+test("?tx: the bootstrap transaction, direct, with no Swap router line", () => {
   const m = R.buildRailModel(c513, CTX, { tx: BOOT_TX.toUpperCase().replace("0X", "0x") });
   assert.equal(m.tx.hash, BOOT_TX, "the hash matches whatever its case");
   assert.equal(m.tx.zap, false);
@@ -775,7 +775,7 @@ test("?tx: the bootstrap transaction, direct, with no Zap router line", () => {
   for (const [k, l] of Object.entries(m.lanes))
     assert.ok(R.railLaneBlind(l.id) ? l.touched === null && !l.faded : l.faded, k);
   assert.equal(m.lanes.fees.part, "This transaction made no curve trade and took no Floor Loan.");
-  // No Zap router: DEX swaps say it did not use them.
+  // No Swap router: DEX swaps say it did not use them.
   assert.equal(m.routes["dex-swaps"].state, "faded");
   assert.deepEqual(m.routes["dex-swaps"].notes, [R.RAIL_TX_UNUSED_LINE]);
   assert.equal(m.routes["dex-swaps"].status, "not in this transaction");
@@ -853,9 +853,9 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, new RegExp(`href="https://sepolia\\.etherscan\\.io/tx/${ZAP_TX}"`));
   assert.match(html, /data-rail-tx-time="">18 Aug 2026, 04:20 UTC/);
   assert.match(html, new RegExp(`href="/sepolia/polaris/peth/${C513}/event/${ZAP_TX}"`));
-  assert.match(html, /data-rail-tx-zap="">Rails’ ledger does not record the Zap router’s pool swaps yet/);
+  assert.match(html, /data-rail-tx-zap="">Rails’ ledger does not record the Swap router’s pool swaps yet/);
   assert.doesNotMatch(html, /data-rail-subtitle/, "the strip replaces the transactions clause");
-  assert.match(html, /aria-label="open mint &amp; burn: 1 tx · via Zap router, in this transaction"/);
+  assert.match(html, /aria-label="open mint &amp; burn: 1 tx · via Swap router, in this transaction"/);
   assert.match(html, /aria-label="open trade &amp; loan fees, touched in this transaction"/);
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);
@@ -875,7 +875,9 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   );
   assert.match(html, /aria-label="open rewards to CDPs, touched in this transaction"/);
   assert.doesNotMatch(SSR.txBoot, /data-rail-tx-zap/);
-  assert.match(SSR.txBoot, /data-rail-pill="bootstrap"/);
+  // Its pill draws above the sheet, and none under it (ui-jobs 955).
+  assert.match(SSR.txBoot, /data-rail-over-pill="bootstrap"/);
+  assert.doesNotMatch(SSR.txBoot, /data-rail-pill=/);
   // A flow whose rule names Borrow, which this transaction did not touch:
   // not counted, in the transaction’s words, and drawn dotted, never faded.
   assert.match(
@@ -935,5 +937,346 @@ test("map figures: every Polaris map amount is the pETH event panel's figure for
     const amounts = allAmounts(m);
     assert.ok(amounts.length > 0);
     for (const a of amounts) assert.equal(a.text, pethAmountText(BigInt(a.raw)), `${a.asset} ${a.raw}`);
+  }
+});
+
+// ── The Swap router (ui-jobs 955) ────────────────────────────────────────────
+
+const P = await import("../../lib/shared/rail-map/router.ts");
+const BV = await import("../../lib/shared/rail-map/build.ts");
+const T = CTX.tokens;
+/** A row through the router from the 0x102d7d5f zap, its MultiSwap and PSM
+ *  legs replaced: a sale of GOLDp for USDp through both PSMs (as 0xcfc2…),
+ *  or a PSM redemption of GOLDp for pETH (as 0xba4a…). */
+const routerRow = (tokenOut, psm) => {
+  const src = [...c513.rows, ...c513.protocol_rows].find((r) => r.tx_hash.startsWith("0x102d7d5f"));
+  return {
+    ...src,
+    tx_hash: `0x${"c2".repeat(32)}`,
+    lines: [],
+    places: [],
+    zap_curve_reserve_in_raw: "0",
+    zap_curve_bc_token_out_raw: "0",
+    zap_curve_fee_raw: "0",
+    zap_splits: [],
+    zap: { token_in: T.stables.goldp.address, token_out: tokenOut, amount_in: "569000000000000", amount_out: "1" },
+    zap_psm: psm.map(([market, kind], i) => ({
+      log_index: i,
+      market,
+      kind,
+      coll_raw: "556712000000000",
+      stables_raw: "793412000000000",
+      fee_raw: "0",
+    })),
+  };
+};
+const SALE = routerRow(T.stables.usdp.address, [
+  ["goldp", "redeemed"],
+  ["usdp", "minted"],
+]);
+const REDEEM = routerRow(T.peth.address, [["goldp", "redeemed"]]);
+const withRow = (row) => ({ ...c513, rows: [...c513.rows, row] });
+
+test("router: its count is the address's transactions through it, each route's count sums to at least it", () => {
+  const rm = m513.router;
+  assert.equal(rm.count, 7);
+  for (const { id, n } of rm.routes) assert.equal(n, m513.routes[id].zap, id);
+  assert.deepEqual(
+    rm.routes.map((x) => x.id),
+    ["mint-burn", "splitter", "convert", "peg-swap:usdp", "peg-swap:goldp"],
+  );
+  assert.ok(rm.routes.reduce((s, x) => s + x.n, 0) >= rm.count, "a transaction through two routes counts on both");
+  assert.equal(rm.legs.length, 0, "no legs on the whole map");
+  assert.equal(rm.unrouted, 0, "each of c513's reached a recorded route");
+  // A MultiSwap with no recorded step reached no route: it counts on the
+  // router, on no route, and the pop-up says so.
+  const bare = { ...SALE, tx_hash: `0x${"b0".repeat(32)}`, zap_psm: [] };
+  const m = R.buildRailModel(withRow(bare), CTX).router;
+  assert.equal(m.count, 8);
+  assert.equal(m.unrouted, 1);
+  const tail = "reached no route on this map; Rails’ ledger does not record the Swap router’s pool swaps yet.";
+  assert.equal(R.railRouterUnroutedLine(1, 8), `1 of the 8 ${tail}`);
+  assert.equal(R.railRouterUnroutedLine(9, 9), `All 9 ${tail}`);
+  assert.equal(R.railRouterUnroutedLine(2, 2), `Both ${tail}`);
+  assert.equal(R.railRouterUnroutedLine(1, 1), `It ${tail}`);
+  // A transaction counts once, however many of its rows went through the
+  // router.
+  const twice = R.buildRailModel({ ...withRow(bare), rows: [...withRow(bare).rows, { ...bare }] }, CTX).router;
+  assert.equal(twice.count, 8);
+  assert.equal(twice.unrouted, 1);
+  assert.equal(rm.timelineHref, CTX.timelineHref("route:swap-router"));
+  // The timeline's filter resolves the same transactions.
+  assert.equal(boxFromParam("route:swap-router"), "route:swap-router");
+  assert.equal(pethBoxTxs(c513, "route:swap-router", CTX).length, rm.count);
+  assert.equal(R.railBoxRouteName("route:swap-router"), "Swap router");
+  assert.equal(R.railBoxOnWords("route:swap-router", "Polaris map"), "through the Polaris map’s Swap router");
+  assert.equal(R.railBoxOnWords("route:borrow:usdp", "Polaris map"), undefined);
+  // An answer not served counts none, and links nowhere.
+  const none = R.buildRailModel({ ...c513, status: "incomplete", rows: null, protocol_rows: [] }, CTX).router;
+  assert.equal(none.count, 0);
+  assert.equal(none.timelineHref, null);
+});
+
+test("router: one transaction's legs are the routes it reached through the router, with what went in or out", () => {
+  const zap = R.buildRailModel(c513, CTX, { tx: ZAP_TX });
+  assert.equal(zap.router.count, 1);
+  assert.equal(zap.router.timelineHref, null);
+  assert.deepEqual(zap.router.legs, [
+    { route: "mint-burn", words: "WETH in", label: "Mint & burn: WETH in", place: "the bonding curve" },
+    { route: "splitter", words: "pETH in", label: "Splitter: pETH in", place: "the splitter" },
+    { route: "peg-swap:usdp", words: "USDp in, pETH out", label: "Peg swap: USDp in, pETH out", place: "the USDp PSM" },
+  ]);
+  for (const l of zap.router.legs) assert.equal(zap.routes[l.route].zap, 1, l.route);
+  // The whole map under the sheet keeps the address's count.
+  assert.equal(zap.whole.router.count, 7);
+  // A direct transaction: no legs, though its routes are used.
+  const boot = R.buildRailModel(c513, CTX, { tx: BOOT_TX });
+  assert.equal(boot.router.count, 0);
+  assert.deepEqual(boot.router.legs, []);
+  // A sale through both PSMs: GOLDp in at one, USDp out at the other; the
+  // pETH between them stays inside the router.
+  const sale = R.buildRailModel(withRow(SALE), CTX, { tx: SALE.tx_hash });
+  // In the order the value went: GOLDp in first.
+  assert.deepEqual(sale.router.legs, [
+    { route: "peg-swap:goldp", words: "GOLDp in", label: "Peg swap: GOLDp in", place: "the GOLDp PSM" },
+    { route: "peg-swap:usdp", words: "USDp out", label: "Peg swap: USDp out", place: "the USDp PSM" },
+  ]);
+  const redeem = R.buildRailModel(withRow(REDEEM), CTX, { tx: REDEEM.tx_hash });
+  assert.deepEqual(redeem.router.legs, [
+    {
+      route: "peg-swap:goldp",
+      words: "GOLDp in, pETH out",
+      label: "Peg swap: GOLDp in, pETH out",
+      place: "the GOLDp PSM",
+    },
+  ]);
+});
+
+/** The overview for a model, as the map draws it. */
+const overviewOf = (m) => L.railView(null, BV.railViewStateOf(m, L.RAIL_MARKETS, L.RAIL_MARKET_ROUTES, false));
+const boxOfStation = (s) => {
+  const [hw, hh] = s.shape === "dot" ? [9, 9] : [s.w / 2, 14];
+  return { x0: s.at[0] - hw, x1: s.at[0] + hw, y0: s.at[1] - hh, y1: s.at[1] + hh };
+};
+const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+test("router on a partial read: its words say they count the newest rows read, as the flows do", () => {
+  assert.match(
+    SSR.partial,
+    /aria-label="Swap router: 7 transactions in the newest 8 transactions read, through [^"]*" data-rail-router="parked"/,
+  );
+  assert.match(SSR.c513, /aria-label="Swap router: 7 transactions, through /);
+});
+
+test("router placement: halfway between its legs' stations, right of the loop, clear of every station, every time the same", () => {
+  const v = overviewOf(m513);
+  const kinds = ["mint-burn", "splitter", "svpeth", "convert", "peg-swap:usdp", "peg-swap:goldp"];
+  let placed = 0;
+  for (let mask = 1; mask < 1 << kinds.length; mask++) {
+    const legs = kinds.filter((_, i) => mask & (1 << i)).map((route) => ({ route, words: "GOLDp in", place: "x" }));
+    const p = P.railRouterPlace(v, legs, "Swap router");
+    assert.deepEqual(P.railRouterPlace(v, legs, "Swap router"), p, "deterministic");
+    const [x, y] = p.at;
+    const cap = { x0: x - p.w / 2, x1: x + p.w / 2, y0: y - 14, y1: y + 14 };
+    for (const s of v.stations) assert.ok(!meets(cap, boxOfStation(s)), `${mask}: capsule over ${s.id}`);
+    assert.ok(cap.x1 <= v.size.w && cap.y0 >= 0 && cap.y1 <= v.size.h, `${mask}: inside the view`);
+    // The trunk leaves the loop at the capsule's height.
+    const [jx, jy] = p.trunk.junction;
+    assert.equal(jy, y);
+    assert.ok(
+      Math.abs(Math.hypot(jx - v.loop.c[0], jy - v.loop.c[1]) - v.loop.r) < 0.2,
+      `${mask}: junction on the loop`,
+    );
+    assert.ok(cap.x0 > jx + 40, `${mask}: room for the 1 tx pill`);
+    assert.ok(Math.abs(y - v.loop.c[1]) <= v.loop.r * 0.85, `${mask}: beside the loop`);
+    // One leg per route, each ending where it meets its station.
+    assert.deepEqual(
+      p.legs.map((l) => l.route),
+      legs.map((l) => l.route),
+    );
+    for (const l of p.legs) assert.deepEqual(l.points.at(-1), v.router.entries[l.route].at, `${mask}: ${l.route}`);
+    placed += 1;
+  }
+  assert.equal(placed, 63);
+  // The sale: halfway between the PSMs, moved clear of the USDp bundle's
+  // interchange.
+  const sale = P.railRouterPlace(
+    v,
+    [
+      { route: "peg-swap:usdp", words: "USDp out", place: "" },
+      { route: "peg-swap:goldp", words: "GOLDp in", place: "" },
+    ],
+    "Swap router",
+  );
+  const [ys, yg] = [v.router.entries["peg-swap:usdp"].at[1], v.router.entries["peg-swap:goldp"].at[1]];
+  assert.ok(sale.at[1] > ys && sale.at[1] < yg, "between the two PSMs");
+  assert.deepEqual(
+    sale.legs.map((l) => l.label.text),
+    ["USDp out", "GOLDp in"],
+  );
+  // One station: a row above it first.
+  const one = P.railRouterPlace(
+    v,
+    [{ route: "peg-swap:goldp", words: "GOLDp in, pETH out", place: "" }],
+    "Swap router",
+  );
+  assert.ok(one.at[1] < yg - 40, "above the GOLDp PSM's row");
+  // A market map: its Peg swap only, the capsule clear of the PSM.
+  for (const m of L.RAIL_MARKETS) {
+    const mv = L.railView(m.key);
+    const p = P.railRouterPlace(mv, [{ route: `peg-swap:${m.key}`, words: "x", place: "" }], "Swap router");
+    assert.equal(p.at[1], 110 - 46);
+    assert.equal(P.railRouterPlace(mv, [{ route: "mint-burn", words: "x", place: "" }], "Swap router"), null);
+  }
+});
+
+/** A line of text's box, as the map sets it: `size`px, baseline at `at`. */
+const textBox = (text, [x, y], anchor = "start", size = 12) => {
+  const w = Math.round(text.length * size * 0.6);
+  const x0 = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
+  return { x0, x1: x0 + w, y0: y - size * 0.8, y1: y + size * 0.25 };
+};
+/** The longest words each route's leg can carry on the map. */
+const LEG_LABEL = {
+  "mint-burn": "Mint & burn: WETH in, pETH out",
+  splitter: "Splitter: pETH in, fpETH out, vpETH out",
+  svpeth: "svpETH vault: vpETH in, svpETH out",
+  convert: "Convert to POLAR: pETH in, POLAR out",
+  "peg-swap:usdp": "Peg swap: USDp in, pETH out",
+  "peg-swap:goldp": "Peg swap: GOLDp in, pETH out",
+};
+
+test("router legs' labels: clear of each other, the capsule, every station and its name, and every other text, for every set of routes", () => {
+  const check = (v, routes, what) => {
+    const legs = routes.map((route) => ({ route, words: "", label: LEG_LABEL[route], place: "" }));
+    const p = P.railRouterPlace(v, legs, "Swap router");
+    const via = new Set(routes);
+    const [x, y] = p.at;
+    const others = [
+      ["capsule", { x0: x - p.w / 2, x1: x + p.w / 2, y0: y - 14, y1: y + 14 }],
+      ["1 tx pill", { x0: p.trunk.pill[0] - 20, x1: p.trunk.pill[0] + 20, y0: y - 11, y1: y + 11 }],
+      ...v.stations.map((s) => [`station ${s.id}`, boxOfStation(s)]),
+      ...v.stations
+        .filter((s) => s.labelAt)
+        .map((s) => [`${s.id}'s name`, textBox(s.label, s.labelAt, s.anchor ?? "start", 13)]),
+      // The names left under the sheet: every route's but the router's legs'.
+      ...v.tracks
+        .filter((t) => t.name && !via.has(t.route))
+        .map((t) => [
+          `${t.route}'s name`,
+          textBox(t.name.text, t.name.at, t.name.anchor ?? "start", t.name.anchor === "end" ? 12 : 13),
+        ]),
+      ...v.tracks.filter((t) => t.caption).map((t) => [`${t.route}'s caption`, textBox(t.caption.text, t.caption.at)]),
+      ...v.lanes.map((l) => [`flow ${l.id}'s label`, textBox(l.label, l.labelAt, l.anchor ?? "start")]),
+    ];
+    const labels = p.legs
+      .filter((l) => l.label)
+      .map((l) => [l.route, textBox(l.label.text, l.label.at, l.label.anchor)]);
+    assert.equal(labels.length, routes.length, `${what}: a label on each leg`);
+    for (const [i, [route, box]] of labels.entries()) {
+      for (const [, other] of labels.slice(i + 1))
+        assert.ok(!meets(box, other), `${what}: ${route}'s label over another`);
+      for (const [name, other] of others) assert.ok(!meets(box, other), `${what}: ${route}'s label over ${name}`);
+      assert.ok(box.x0 >= 0 && box.x1 <= v.size.w, `${what}: ${route}'s label inside the view`);
+    }
+  };
+  const v = overviewOf(m513);
+  const kinds = ["mint-burn", "splitter", "svpeth", "convert", "peg-swap:usdp", "peg-swap:goldp"];
+  for (let mask = 1; mask < 1 << kinds.length; mask++)
+    check(
+      v,
+      kinds.filter((_, i) => mask & (1 << i)),
+      `overview ${mask}`,
+    );
+  for (const m of L.RAIL_MARKETS) check(L.railView(m.key), [`peg-swap:${m.key}`], `${m.key} market`);
+});
+
+test("router parked: in every Polaris view's bottom-left corner, clear of every station, line, label and zone", () => {
+  const text = P.railRouterText("Swap router", 9999);
+  const w = P.railRouterWidth(text);
+  const views = [
+    ["overview", overviewOf(m513)],
+    ["overview, GOLDp gathered", L.railView(null, { gathered: ["goldp"], open: false, pills: {} })],
+    ["overview, both gathered", L.railView(null, { gathered: ["usdp", "goldp"], open: false, pills: {} })],
+    ...L.RAIL_MARKETS.map((m) => [m.key, L.railView(m.key)]),
+  ];
+  for (const [name, v] of views) {
+    const [x, y] = v.router.parked;
+    const cap = { x0: x - 4, x1: x + w + 4, y0: y - 18, y1: y + 18 };
+    assert.ok(cap.x0 >= 0 && cap.x1 < v.size.w / 3 && cap.y1 <= v.size.h, `${name}: in the bottom-left corner`);
+    assert.ok(y > v.size.h * 0.8, `${name}: at the bottom`);
+    for (const s of v.stations) assert.ok(!meets(cap, boxOfStation(s)), `${name}: over ${s.id}`);
+    for (const z of v.zones)
+      assert.ok(
+        !meets(cap, { x0: z.box.x, x1: z.box.x + z.box.w, y0: z.box.y, y1: z.box.y + z.box.h }),
+        `${name}: zone ${z.id}`,
+      );
+    // No line runs through it: every track and lane point sampled.
+    for (const pts of [...v.tracks.map((t) => t.points), ...v.lanes.map((l) => l.points)])
+      for (let i = 1; i < pts.length; i++)
+        for (let k = 0; k <= 20; k++) {
+          const px = pts[i - 1][0] + ((pts[i][0] - pts[i - 1][0]) * k) / 20;
+          const py = pts[i - 1][1] + ((pts[i][1] - pts[i - 1][1]) * k) / 20;
+          assert.ok(!meets(cap, { x0: px - 4, x1: px + 4, y0: py - 4, y1: py + 4 }), `${name}: a line at ${px},${py}`);
+        }
+    // Nor the loop.
+    const [cx, cy] = v.loop.c;
+    const near = Math.hypot(Math.max(cap.x0 - cx, 0, cx - cap.x1), Math.max(cap.y0 - cy, 0, cy - cap.y1));
+    assert.ok(near > v.loop.r + 6, `${name}: clear of the loop`);
+  }
+});
+
+test("router, rendered: parked on the whole map, diverted onto a router transaction's path, parked under the sheet otherwise", () => {
+  const routers = (h) => [...h.matchAll(/data-rail-router="([a-z]+)"/g)].map((m) => m[1]);
+  // The whole map: parked, with its count and its words.
+  assert.deepEqual(routers(SSR.c513), ["parked"]);
+  assert.match(SSR.c513, /data-rail-router="parked" data-rail-router-count="7" data-anatomy="O13.10"/);
+  assert.match(
+    SSR.c513,
+    /aria-label="Swap router: 7 transactions, through Mint &amp; burn, Splitter, Convert to POLAR, Peg swap on USDp, Peg swap on GOLDp"/,
+  );
+  assert.match(SSR.c513, />Swap router · 7 tx</);
+  assert.match(SSR.marketUsdp, /data-rail-router="parked" data-rail-router-count="7"/);
+  // An answer not served counts none: parked, idle, its name alone.
+  assert.match(SSR.gap, /data-rail-router="parked" data-rail-router-count="0"/);
+  assert.match(SSR.gap, /aria-label="Swap router: no transaction of this address went through it"/);
+  // A router transaction: diverted, the corner empty.
+  const zap = SSR.txZap;
+  assert.deepEqual(routers(zap), ["diverted"]);
+  assert.match(
+    zap,
+    /aria-label="This transaction went through the Swap router: WETH in at the bonding curve, pETH in at the splitter, USDp in, pETH out at the USDp PSM"/,
+  );
+  const over = zap.slice(zap.indexOf('data-rail-over=""'));
+  for (const id of ["mint-burn", "splitter", "peg-swap:usdp"])
+    assert.match(over, new RegExp(`data-rail-over-router-leg="${id}"`), id);
+  assert.match(over, /data-rail-over-router-trunk=""/);
+  assert.match(over, />1 tx</);
+  // Its routes' lines stay under the sheet, and their pills with them.
+  for (const id of ["mint-burn", "splitter", "peg-swap:usdp"]) {
+    assert.doesNotMatch(over, new RegExp(`data-rail-over-route="${id}"`), id);
+    assert.doesNotMatch(over, new RegExp(`data-rail-over-pill="${id}"`), id);
+    assert.match(zap, new RegExp(`data-rail-route="${id}" data-rail-state="used"[^>]*data-rail-via-router=""`), id);
+  }
+  // Their stations rise above it.
+  for (const id of ["curve", "splitter", "psm:usdp"])
+    assert.match(over, new RegExp(`data-rail-over-station="${id}"`), id);
+  // A direct transaction: parked, under the sheet, with nothing above.
+  const boot = SSR.txBoot;
+  assert.deepEqual(routers(boot), ["parked"]);
+  assert.ok(boot.indexOf('data-rail-router="parked"') < boot.indexOf('data-rail-sheet=""'), "under the sheet");
+  assert.doesNotMatch(boot, /data-rail-over-router/);
+  assert.match(boot, /aria-label="Swap router: this transaction did not go through it"/);
+});
+
+test("router, rendered: one router in the accessible tree, its copy above the sheet hidden and hookless", () => {
+  for (const [name, h] of Object.entries(SSR)) {
+    if (!h.includes("data-rail-map")) continue;
+    assert.equal(h.split("data-rail-router=").length - 1, 1, `${name}: one router control`);
+    assert.equal(h.split('data-anatomy="O13.10"').length - 1, 1, name);
+    const at = h.indexOf("data-rail-over-router=");
+    if (at < 0) continue;
+    const layer = h.indexOf('aria-hidden="true" pointer-events="none" data-rail-over=""');
+    assert.ok(layer > 0 && layer < at && at < h.lastIndexOf("</svg>"), `${name}: the copy is in the hidden layer`);
   }
 });

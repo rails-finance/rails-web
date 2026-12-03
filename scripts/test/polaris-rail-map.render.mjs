@@ -2,7 +2,7 @@
 // and imports through `@/`): the Polaris map page for 0xc513…acc2 from its
 // composed answer with rails-server c0e458ff's zap_splits, the same answer
 // still being read, a refused address and an unread one, and with `?tx=`
-// (ui-jobs 940) a Zap router transaction, the bootstrap, an unknown hash and
+// (ui-jobs 940) a Swap router transaction, the bootstrap, an unknown hash and
 // a hash on a gap answer, rendered on the server and printed as JSON.
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
@@ -33,6 +33,7 @@ const gap = { ...c513, status: "incomplete", rows: null, protocol_rows: [] };
 process.stdout.write(
   JSON.stringify({
     c513: render(c513),
+    partial: render({ ...c513, total_rows: c513.rows.length + 40 }),
     gap: render(gap),
     txZap: render(c513, ZAP_TX),
     txBoot: render(c513, BOOT_TX),

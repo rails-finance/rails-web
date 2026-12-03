@@ -41,9 +41,9 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Zap router",
+   "pill": "1 tx · via Swap router",
    "blind": null,
-   "status": "1 tx · via Zap router, in this transaction",
+   "status": "1 tx · via Swap router, in this transaction",
    "flows": [
     {
      "words": "to the bonding curve",
@@ -131,7 +131,7 @@
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
    "notes": [
-    "Rails’ ledger does not record the Zap router’s splits and merges here, so the map can’t say whether this transaction used this route."
+    "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this transaction used this route."
    ],
    "places": [],
    "timelineHref": null
@@ -268,7 +268,7 @@
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
    "notes": [
-    "Rails’ ledger does not record the Zap router’s pool swaps yet, so the map can’t say whether this transaction used this route."
+    "Rails’ ledger does not record the Swap router’s pool swaps yet, so the map can’t say whether this transaction used this route."
    ],
    "places": [],
    "timelineHref": null
@@ -285,9 +285,9 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Zap router",
+   "pill": "1 tx · via Swap router",
    "blind": null,
-   "status": "1 tx · via Zap router, in this transaction",
+   "status": "1 tx · via Swap router, in this transaction",
    "flows": [
     {
      "words": "to the USDp PSM",
@@ -337,7 +337,7 @@
     }
    ],
    "notes": [
-    "The Zap router redeemed USDp inside this transaction, which bought vpETH."
+    "The Swap router redeemed USDp inside this transaction, which bought vpETH."
    ],
    "places": [],
    "timelineHref": null
@@ -460,7 +460,7 @@
        "decimals": 18,
        "text": "0.0409",
        "receipt": {
-        "summary": "Trade fee — the pETH fee on this transaction’s curve trade, the Zap router’s included.",
+        "summary": "Trade fee — the pETH fee on this transaction’s curve trade, the Swap router’s included.",
         "kind": "chain-derived",
         "pclass": "indexed",
         "via": "GET /api/polaris/peth/<address> · BcTokensBought · feeAmount or BcTokensSold · feeAmount",
@@ -1122,6 +1122,56 @@
    }
   },
   "gap": null,
-  "tx": null
+  "tx": null,
+  "router": {
+   "count": 7,
+   "routes": [
+    {
+     "id": "mint-burn",
+     "n": 6
+    },
+    {
+     "id": "convert",
+     "n": 1
+    },
+    {
+     "id": "peg-swap:usdp",
+     "n": 3
+    },
+    {
+     "id": "peg-swap:goldp",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "router": {
+  "count": 1,
+  "routes": [
+   {
+    "id": "mint-burn",
+    "n": 1
+   },
+   {
+    "id": "peg-swap:usdp",
+    "n": 1
+   }
+  ],
+  "unrouted": 0,
+  "timelineHref": null,
+  "legs": [
+   {
+    "route": "mint-burn",
+    "words": "WETH in",
+    "label": "Mint & burn: WETH in",
+    "place": "the bonding curve"
+   },
+   {
+    "route": "peg-swap:usdp",
+    "words": "USDp in, pETH out",
+    "label": "Peg swap: USDp in, pETH out",
+    "place": "the USDp PSM"
+   }
+  ]
  }
 }

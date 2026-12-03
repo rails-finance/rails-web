@@ -26,7 +26,7 @@ export const CASES = {
   },
 };
 
-/** A pETH zap buy: the pETH received on the left, the WETH paid on the right. */
+/** A pETH Swap router buy: the pETH received on the left, the WETH paid on the right. */
 export const PETH_ROW = {
   isLast: false,
   flankCaptions: { left: "to the wallet", right: "from the wallet" },

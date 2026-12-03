@@ -5,7 +5,7 @@
 // transaction, a wstETH Earn one, that Earn one with no summary (a route that
 // predates it: no sheet), the route not served, the read failed and a hash
 // the answer does not hold. Polaris
-// from c513's composed answer: the bootstrap, a Zap router transaction, a
+// from c513's composed answer: the bootstrap, a Swap router transaction, a
 // gap answer and one the model throws on.
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";

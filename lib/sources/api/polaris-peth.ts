@@ -89,12 +89,12 @@ export interface PethRollup {
 }
 
 /** `not_decoded`: a move Rails does not read yet (vpETH with Morpho Blue),
- *  which no figure counts. `change`: a token the Zap router hands back that
+ *  which no figure counts. `change`: a token the Swap router hands back that
  *  no MultiSwap of the address delivers; it counts in the balances, has no
- *  place and is never the row's primary line. `eth_leg`: a zap's ETH or
+ *  place and is never the row's primary line. `eth_leg`: a Swap router trade's ETH or
  *  reserve-token side, read from its MultiSwap; it draws what the address
  *  paid or received and is never summed or the primary line (ui-jobs 881).
- *  `swap_leg`: the same, for a zap's leg in a token the lane stores no
+ *  `swap_leg`: the same, for a Swap router trade's leg in a token the lane stores no
  *  transfer of (POLAR, USDp, GOLDp). */
 export type PethEffect =
   | "acquisition"
@@ -120,17 +120,17 @@ export interface PethLedgerLine {
   counterparty_code_size: number | null;
   log_index: number | null;
   /** "multiswap": read from a MultiSwap, with no stored transfer behind it
-   *  (log_index null), as a zap's ETH leg is. */
+   *  (log_index null), as a Swap router trade's ETH leg is. */
   source?: "multiswap";
   /** On an `eth_leg` only: true when the leg's figure is in the row's ETH in
-   *  or ETH out (its zap's other side is pETH or fpETH). */
+   *  or ETH out (its Swap router trade's other side is pETH or fpETH). */
   counts_eth?: boolean;
   /** On an `eth_leg` only (rails-server 6cfa42d4): the other side of the
    *  leg's MultiSwap, "peth", "fpeth", "vpeth" or "svpeth", else the token's
    *  lowercase address (USDp, GOLDp, POLAR). Absent before 6cfa42d4. */
   zap_token?: string;
   /** Shape 2 (rails-server 3acfdacb): the line's place, as an index into the
-   *  row's `places` (linePlaceIndexes), or null (a zap's change, or a row
+   *  row's `places` (linePlaceIndexes), or null (a Swap router trade's change, or a row
    *  with no place). Absent on the older shape and before 3acfdacb. */
   place_index?: number | null;
 }
@@ -146,8 +146,8 @@ export interface PethMoveEnd {
  *  pethMoveRow in services/polaris-peth-ledger.ts), summed over the group's
  *  rows. `kind`: the place kind the leg sits at ("transfer" on a transfer
  *  row's line). `dir`: from the address, "out" when it paid. `measure`: a
- *  line at its place, a zap's ETH leg (`counts_eth`), the row's ETH in or out
- *  beyond its counted legs, the curve fee, or the Zap router's curve trades
+ *  line at its place, a Swap router trade's ETH leg (`counts_eth`), the row's ETH in or out
+ *  beyond its counted legs, the curve fee, or the Swap router's curve trades
  *  (`zap_curve`: "out" into the curve, reserveIn in the reserve token or
  *  bcTokenIn in pETH; "in" out of it, bcTokenOut in pETH or reserveOut in the
  *  reserve token; absent before rails-server fc22553e), or their fee
@@ -218,10 +218,10 @@ export interface PethLedgerRow {
   eth_in_raw: string;
   eth_out_raw: string;
   curve_fee_raw: string;
-  /** Shape 2, from rails-server 1ba3b480: the Zap router's curve trades in
-   *  this address's zaps into or out of pETH, fpETH, vpETH or svpETH (wider
-   *  than `curve_fee_raw`, which counts only zaps with a pETH or fpETH side;
-   *  a zap into or out of POLAR, USDp or GOLDp alone has no row),
+  /** Shape 2, from rails-server 1ba3b480: the Swap router's curve trades in
+   *  this address's Swap router trades into or out of pETH, fpETH, vpETH or svpETH (wider
+   *  than `curve_fee_raw`, which counts only Swap router trades with a pETH or fpETH side;
+   *  a Swap router trade into or out of POLAR, USDp or GOLDp alone has no row),
    *  summed per event field: BcTokensBought reserveIn and bcTokenOut,
    *  BcTokensSold bcTokenIn and reserveOut, and their feeAmount. */
   zap_curve_reserve_in_raw?: string;
@@ -229,21 +229,21 @@ export interface PethLedgerRow {
   zap_curve_bc_token_in_raw?: string;
   zap_curve_reserve_out_raw?: string;
   zap_curve_fee_raw?: string;
-  /** Shape 2, from rails-server f7280c4e: the Zap router's PSM legs in this
-   *  address's zaps, matched to its MultiSwaps by log order, as each Minted
+  /** Shape 2, from rails-server f7280c4e: the Swap router's PSM legs in this
+   *  address's Swap router trades, matched to its MultiSwaps by log order, as each Minted
    *  (pETH in, the stablecoin minted) or Redeemed (the stablecoin in, pETH
    *  out) states them. Absent before f7280c4e. */
   zap_psm?: PethZapPsmLeg[];
-  /** Shape 2, from f7280c4e: the Zap router's FeeBurnAndRebuy conversions of
-   *  pETH into POLAR in this address's zaps; `burnt_raw` counts the fee
+  /** Shape 2, from f7280c4e: the Swap router's FeeBurnAndRebuy conversions of
+   *  pETH into POLAR in this address's Swap router trades; `burnt_raw` counts the fee
    *  router's fee pETH burnt beside the router's. */
   zap_conversions?: { log_index: number; burnt_raw: string }[];
-  /** Shape 2, from rails-server c0e458ff: the Zap router's splitter Split
-   *  and Merge events in this address's zaps, matched by log order as
+  /** Shape 2, from rails-server c0e458ff: the Swap router's splitter Split
+   *  and Merge events in this address's Swap router trades, matched by log order as
    *  `zap_psm` is; `amount_raw` the pETH split or merged. `[]` where none;
    *  absent before c0e458ff. */
   zap_splits?: PethZapSplit[];
-  /** "protocol" on a `protocol_rows` row (from f7280c4e): a zap of the
+  /** "protocol" on a `protocol_rows` row (from f7280c4e): a Swap router trade of the
    *  address that moved no pETH-family token of its, in no ledger figure. */
   scope?: "protocol";
   /** ETH per pETH, 1e18, from the row's event (trade rows only). */
@@ -269,14 +269,14 @@ export interface PethLedgerRow {
   places?: PethPlace[];
 }
 
-/** One splitter op of the Zap router's in this address's zaps. */
+/** One splitter op in this address's Swap router trades. */
 export interface PethZapSplit {
   log_index: number;
   op: "split" | "merge";
   amount_raw: string;
 }
 
-/** One PSM leg of the Zap router's in this address's zaps. */
+/** One PSM leg in this address's Swap router trades. */
 export interface PethZapPsmLeg {
   log_index: number;
   market: string;
@@ -324,7 +324,7 @@ export interface PolarisPethResponse {
   address: string;
   deployment_id: string;
   /** 2 where the read sent PETH_SHAPE_FLAG and the server serves it (a
-   *  zap's ETH leg and its change on the rows); absent on the older shape. */
+   *  Swap router trade's ETH leg and its change on the rows); absent on the older shape. */
   shape?: 2;
   /** Absent on a server before the fix round, which always served the ledger. */
   status?: PethStatus;
@@ -361,7 +361,7 @@ export interface PolarisPethResponse {
    *  whole ledger's rows grouped by move signature (rails-server 3acfdacb).
    *  Absent in every other case. */
   moves?: PethMoves;
-  /** Sent with `moves` (rails-server f7280c4e): the address's zaps the
+  /** Sent with `moves` (rails-server f7280c4e): the address's Swap router trades the
    *  ledger leaves out, those that moved no pETH-family token of its (WETH
    *  into USDp, GOLDp or POLAR), newest first, each `scope: "protocol"`.
    *  No figure, to_date, total_rows, place count or move counts them. */
@@ -379,7 +379,7 @@ export interface PolarisPethResponse {
   };
 }
 
-/** The flag every read sends for the row shape with a zap's ETH leg and its
+/** The flag every read sends for the row shape with a Swap router trade's ETH leg and its
  *  change (ui-jobs 881): `?shape=2`. The route serves the older shape without
  *  it or with `shape=1`, and refuses any other value (400 INVALID_SHAPE). */
 export const PETH_SHAPE_FLAG = { name: "shape", value: "2" } as const;

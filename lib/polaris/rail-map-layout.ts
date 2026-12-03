@@ -144,7 +144,12 @@ export function railKeySwatches(
 }
 
 /** The market map's box (the overview's grows with its bundles). */
-export const RAIL_VIEW_SIZE = { market: { w: 1000, h: 470 } } as const;
+export const RAIL_VIEW_SIZE = { market: { w: 1000, h: 500 } } as const;
+
+/** The Swap router parks in a view's bottom-left corner (ui-jobs 955), its
+ *  capsule's left end this far in and its middle this far up. */
+const ROUTER_PARK_X = 16;
+const ROUTER_PARK_UP = 30;
 
 /** Each market route's station on the overview. */
 const MARKET_STATION: Record<(typeof RAIL_MARKET_ROUTES)[number], string> = {
@@ -335,8 +340,14 @@ function overviewView(state: RailViewState): RailView {
       anchor: "middle",
     },
   ];
+  const size = { w: Math.max(triggersX, X(982)) + 20, h: polarY + 52 };
+  const marketEntries = Object.fromEntries(
+    base.tracks
+      .filter((t) => t.route.startsWith("peg-swap:"))
+      .map((t) => [t.route, { at: t.points[t.points.length - 1], from: "left" as const }]),
+  );
   return {
-    size: { w: Math.max(triggersX, X(982)) + 20, h: polarY + 52 },
+    size,
     zones: [
       { id: "peth", box: { x: X(262), y: 12, w: 700, h: 224 } },
       ...base.zones,
@@ -402,7 +413,7 @@ function overviewView(state: RailViewState): RailView {
         junction: onLoopX(cx + 50, -1),
         pill: [X(560), 214],
       },
-      // Through the Zap router: on from the splitter into the vault.
+      // Through the Swap router: on from the splitter into the vault.
       {
         route: "svpeth:zap",
         points: [
@@ -410,7 +421,7 @@ function overviewView(state: RailViewState): RailView {
           [X(751), 175],
         ],
         // The svpETH route's pill where every one of its transactions came
-        // through the Zap router.
+        // through the Swap router.
         pill: [X(660), 175],
       },
       ...base.tracks,
@@ -442,6 +453,16 @@ function overviewView(state: RailViewState): RailView {
       convert: ["polar"],
       lock: ["vepolar"],
       ...base.routeStations,
+    },
+    router: {
+      parked: [ROUTER_PARK_X, size.h - ROUTER_PARK_UP],
+      entries: {
+        "mint-burn": { at: [X(551), 85], from: "left" },
+        splitter: { at: [X(551), 175], from: "left" },
+        svpeth: { at: [X(760), 184], from: "below" },
+        convert: { at: [polarX - 9, polarY], from: "left" },
+        ...marketEntries,
+      },
     },
   };
 }
@@ -616,6 +637,10 @@ function marketView(m: RailMarket): RailView {
       [`peg-swap:${m.key}`]: ["psm"],
       [`borrow:${m.key}`]: ["cdps"],
       [`save-earn:${m.key}`]: ["vault", "earn-pool"],
+    },
+    router: {
+      parked: [ROUTER_PARK_X, RAIL_VIEW_SIZE.market.h - ROUTER_PARK_UP],
+      entries: { [`peg-swap:${m.key}`]: { at: [321, 110], from: "left" } },
     },
   };
 }

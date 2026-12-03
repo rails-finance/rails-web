@@ -68,7 +68,7 @@ import {
 import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { polarisPethAccountHref } from "@/lib/polaris/routes";
-import { railBoxRouteName } from "@/lib/polaris/rail-map";
+import { railBoxOnWords, railBoxRouteName } from "@/lib/polaris/rail-map";
 import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
@@ -251,7 +251,7 @@ export default function PethView({
   }, [data, pinnedLoaded, pinnedTx, address]);
 
   const rows = data?.rows;
-  // The answer's protocol rows (ui-jobs 931): zaps into or out of USDp, GOLDp
+  // The answer's protocol rows (ui-jobs 931): Swap router trades into or out of USDp, GOLDp
   // or POLAR alone, listed in chain order with no ledger figure.
   const protocolRows = data?.protocol_rows;
   const listed = useMemo(
@@ -270,7 +270,7 @@ export default function PethView({
       ]),
     [rows, protocolRows, data?.shape, olderPages, pinned, pinnedShape],
   );
-  // A pinned zap that shape 2 does not list: the notice says why.
+  // A pinned Swap router trade that shape 2 does not list: the notice says why.
   const pinnedNote = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.note : null;
 
   // `?box=<key>` (ui-jobs 931, 938): a Polaris map page's link filters the
@@ -478,6 +478,7 @@ export default function PethView({
                 total={shownCount}
                 route={railBoxRouteName(boxKey)}
                 mapName="Polaris map"
+                onWords={railBoxOnWords(boxKey, "Polaris map")}
                 anatomy="L13·polaris"
                 onClear={clearBox}
               />

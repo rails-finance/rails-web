@@ -13,14 +13,16 @@
 // not deployed), every route and flow is not counted and the map says why.
 // `?tx=<hash>` draws one row of the rows read, as the Polaris map does.
 //
-// THE WHOLE MAP UNDER THE SHEET (ui-jobs 954). One function,
+// The whole map under the sheet (ui-jobs 954). One function,
 // `liquityRailStates`, turns per-route counts and the map's signals into
 // route states and flow touches, for the overview and for `whole` alike.
-// The overview's counts and signals come from its rows; `whole` on a
-// transaction's answer comes from the address's summary the route carries
-// on `?tx=` (route_totals, signal_totals, flows). Without that summary (too
-// heavy, incomplete, or a route that predates it) `whole` is left out and
-// the map draws without the sheet.
+// The overview's counts and signals come from its rows. On the address's
+// answer `whole` comes from its rows too, unless they are the newest of more
+// and the answer has 954's shape, when it comes from the summary
+// (route_totals, signal_totals, flows); on one transaction's answer it
+// comes from the summary the route carries on `?tx=`. Without that summary
+// (too heavy, incomplete, or a route that predates it) `whole` is left out
+// and the map draws without the sheet.
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
@@ -183,6 +185,10 @@ export interface LiquityRailAnswer {
 export interface LiquityRailSummary {
   routes: Record<string, number>;
   signals: string[];
+  /** The answer has ui-jobs 954's shape (rails-server b791bc5a): a
+   *  `summary` field, or `sp_gain` in its flows. An older answer's flows
+   *  carry no Stability Pool gain, so its summary misses that signal. */
+  complete: boolean;
 }
 
 /** A server signal's name on the map ("redeemed_against" → "redeemed"). */
@@ -261,16 +267,18 @@ function summaryOf(d: Record<string, unknown>): LiquityRailSummary | null {
     const branch = branchKey(b);
     if (branch && SIGNAL_OF[name] && typeof n === "number" && n > 0) signals.add(`${SIGNAL_OF[name]}:${branch}`);
   }
+  let spGain = false;
   for (const [k, v] of Object.entries(obj(d.flows))) {
     const branch = branchKey(k);
     if (!branch) continue;
+    if ("sp_gain" in obj(v)) spGain = true;
     if (obj(v).interest === true) signals.add(`interest:${branch}`);
     if (obj(v).sp_gain === true) signals.add(`sp-gain:${branch}`);
   }
-  return { routes, signals: [...signals].sort() };
+  return { routes, signals: [...signals].sort(), complete: "summary" in d || spGain };
 }
 
-/** THE adapter: the rail answer's JSON (rails-server b791bc5a's shape) as
+/** The adapter: the rail answer's JSON (rails-server b791bc5a's shape) as
  *  the map reads it. A route the map does not draw is left out. */
 export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
   const d = obj(json);
@@ -535,13 +543,19 @@ export function buildLiquityRailModel(
   };
 }
 
-/** The address's whole map under one transaction's sheet: from the rows,
- *  where the answer is the address's (`total_rows` set); from its summary,
- *  where the answer is one transaction's; left out where neither. */
+/** The address's whole map under one transaction's sheet. On the address's
+ *  answer (`total_rows` set): from its rows, unless they are the newest of
+ *  more and the answer has 954's shape (`complete`), when its summary counts
+ *  every transaction, as the event page's does. On one transaction's
+ *  answer: from its summary; left out without one. */
 function wholeOf(a: LiquityRailAnswer, ctx: LiquityRailContext): { whole?: RailWholeModel } {
-  if (a.totalRows != null) return { whole: railWholeOf(buildLiquityRailModel(a, ctx)) };
+  if (a.totalRows != null) {
+    const partial = a.rows != null && a.totalRows > a.rows.length;
+    if (!(partial && a.summary?.complete)) return { whole: railWholeOf(buildLiquityRailModel(a, ctx)) };
+  }
   if (!a.summary) return {};
   const facts: LiquityViewFacts = { gap: false, one: false, multiplyServed: !a.notCounted.includes("via-multiply") };
+  // The summary carries no Multiply count, and via-multiply is not served.
   const counts = Object.fromEntries(Object.entries(a.summary.routes).map(([id, n]) => [id, { n, zap: 0 }]));
   return { whole: liquityRailStates(counts, new Set(a.summary.signals), facts, null).whole };
 }
@@ -568,7 +582,7 @@ function liquityLaneSpecs(): { key: string; id: string; group: string | null }[]
   ];
 }
 
-/** THE one rule from counts to states (ui-jobs 954): each route's state
+/** The one rule from counts to states (ui-jobs 954): each route's state
  *  from its transactions, and each flow's touch from the signals plus the
  *  routes used. The overview and the whole map under a sheet both come
  *  through here. */

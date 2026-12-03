@@ -561,7 +561,7 @@ export interface ChainTruthTimelineProps {
    *  reload; unset, a pinned event the list lacks is not found. */
   pinnedRead?: "loading" | "failed";
   /** Why the pinned event is not found, where the family knows (a pETH
-   *  account's zap that its ledger does not list): the notice's sentence in
+   *  account's Swap router trade that its ledger does not list): the notice's sentence in
    *  place of "This event isn't among the events…". Unset, that sentence. */
   pinnedNotFound?: string;
   /** A row's event page where it lives on another position's page (the

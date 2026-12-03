@@ -19,6 +19,7 @@ export function RailRouteFilterNotice({
   total,
   route,
   mapName,
+  onWords,
   anatomy,
   onLoadOlder,
   onClear,
@@ -31,6 +32,9 @@ export function RailRouteFilterNotice({
   route: string | null;
   /** "Polaris map", "Liquity V2 map". */
   mapName: string;
+  /** The words in place of "on the <map>’s <route> route", where the filter
+   *  is not a route's (the Swap router's, ui-jobs 955). */
+  onWords?: string;
   anatomy: string;
   /** Loads the older rows, where the timeline has a load and some of the
    *  route's transactions are not loaded. */
@@ -39,7 +43,7 @@ export function RailRouteFilterNotice({
 }) {
   return (
     <p className="text-sm text-rb-500" data-map-filter-box="" data-anatomy={anatomy}>
-      {railRouteFilterWords(shown, total, route, mapName)}{" "}
+      {railRouteFilterWords(shown, total, route, mapName, onWords)}{" "}
       {onLoadOlder && shown < total && (
         <>
           <button

@@ -160,6 +160,18 @@ export interface RailView {
   tags: RailEdgeTag[];
   /** Which station each route reaches (its pop-up's place). */
   routeStations: Record<string, string[]>;
+  /** The family's router, where it has one (Polaris's Swap router, ui-jobs
+   *  955). */
+  router?: RailRouterSpot;
+}
+
+/** Where a family's router draws in a view (ui-jobs 955): parked, the
+ *  capsule's left end at its middle; diverted onto a transaction's path,
+ *  each route it can reach by where a leg meets that route, the route's
+ *  stretch end at its station, entered from the left or from below. */
+export interface RailRouterSpot {
+  parked: Pt;
+  entries: Record<string, { at: Pt; from: "left" | "below" }>;
 }
 
 // ── The model ───────────────────────────────────────────────────────────────
@@ -191,11 +203,11 @@ export interface RailRoute {
   blind: RailBlind | null;
   /** The transactions on it, lower-cased, in the answer's order. */
   txs: string[];
-  /** Its transactions through the family's second way in (Polaris's Zap
+  /** Its transactions through the family's second way in (Polaris's Swap
    *  router, Liquity's Multiply), and the rest. */
   zap: number;
   direct: number;
-  /** "3 tx · via Zap router"; null with no count. */
+  /** "3 tx · via Swap router"; null with no count. */
   pill: string | null;
   /** Its state in a few words, for a station's pop-up and an aria-label:
    *  the pill, "not counted", "not touched", or on a partial read "not in
@@ -254,6 +266,40 @@ export interface RailModel {
   /** On one transaction's map, the address's whole map, which draws under
    *  the sheet (ui-jobs 954). */
   whole?: RailWholeModel;
+  /** The family's router (ui-jobs 955), where it has one. */
+  router?: RailRouterModel;
+}
+
+/** A family's router over the rows drawn (Polaris's Swap router, ui-jobs
+ *  955): a place one transaction passes through on its way to several
+ *  routes. */
+export interface RailRouterModel {
+  /** The transactions that went through it. */
+  count: number;
+  /** Each route it carried transactions to and how many, in the map's
+   *  order. A transaction through two routes counts on both. */
+  routes: { id: string; n: number }[];
+  /** Its transactions that reached no route the answer records (Polaris:
+   *  the router's pool swaps are not recorded yet). */
+  unrouted: number;
+  /** The account timeline filtered to its transactions; null on one
+   *  transaction's map. */
+  timelineHref: string | null;
+  /** On the map of a transaction through it, one leg per route it reached:
+   *  what went in or out there ("GOLDp in, pETH out") and the place ("the
+   *  GOLDp PSM"). */
+  legs: RailRouterLeg[];
+}
+
+export interface RailRouterLeg {
+  route: string;
+  /** What went in or out ("GOLDp in, pETH out"). */
+  words: string;
+  /** The leg's label on the map: the route's name and its words ("Peg
+   *  swap: GOLDp in, pETH out"), which stands for the route's name left
+   *  out under the sheet. */
+  label: string;
+  place: string;
 }
 
 /** The address's whole map as the drawing under the sheet reads it
@@ -264,6 +310,8 @@ export interface RailWholeModel {
   lanes: Record<string, Pick<RailLaneModel, "touched">>;
   gap: RailGap | null;
   tx: null;
+  /** The router's count and routes over the address's rows (ui-jobs 955). */
+  router?: Pick<RailRouterModel, "count" | "routes">;
 }
 
 /** What a stretch's state is read from: a model, or the whole map under
@@ -277,7 +325,7 @@ export interface RailTx {
   hash: string;
   /** Unix seconds. */
   time: number | null;
-  /** It went through the family's second way in (Polaris's Zap router). */
+  /** It went through the family's second way in (Polaris's Swap router). */
   zap: boolean;
   /** Its event page. */
   eventHref: string | null;
