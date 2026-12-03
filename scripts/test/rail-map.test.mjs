@@ -1450,3 +1450,26 @@ test("Polaris: the Swap router draws as the swap mark on the map, its words kept
   // A pill that went through the router names it in its mark.
   assert.match(svg(html.c513), /role="img" aria-label="via Swap router"[^>]*data-swap-mark="rail"/);
 });
+
+for (const F of FAMILIES)
+  test(`${F.name}: a zone's map button is its icon alone, a 28 hit area, a focus ring and a hover answer (ui-jobs 960)`, () => {
+    const html = F.ssr();
+    let seen = 0;
+    for (const [name] of F.ssrCases()) {
+      for (const m of html[name].matchAll(/<a [^>]*data-rail-open-market="[^"]+"[^>]*>([\s\S]*?)<\/a>/g)) {
+        seen++;
+        const hit = m[1].match(/<rect [^>]*data-rail-open-hit=""/)?.[0] ?? "";
+        assert.match(hit, /width="28" height="28"/, `${name}: the hit area`);
+        assert.match(hit, /fill="transparent"/, `${name}: no box`);
+        assert.doesNotMatch(m[1], /stroke="var\(--rail-idle-station\)"/, `${name}: no border`);
+        assert.match(m[1], /data-rail-open-ring=""/, `${name}: the focus ring`);
+      }
+    }
+    assert.ok(seen > 0, "map buttons checked");
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    assert.match(
+      css,
+      /\[data-rail-open-market\]:focus-visible \[data-rail-open-ring\] \{\s*stroke: var\(--focus-ring\)/,
+    );
+    assert.match(css, /\[data-rail-open-market\]:hover \[data-rail-open-icon\]/);
+  });

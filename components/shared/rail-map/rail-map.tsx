@@ -947,16 +947,19 @@ export function RailMap<F extends RailFamily<never>>({
         data-rail-open-market={m.key}
         data-anatomy="O13.3"
       >
+        {/* The icon alone (ui-jobs 960): a 28 hit area with no fill, and a
+            ring drawn only under keyboard focus. */}
+        <rect x={x} y={y} width={28} height={28} rx={7} fill="transparent" data-rail-open-hit="" />
         <rect
-          x={x}
-          y={y}
-          width={28}
-          height={28}
+          x={x + 0.75}
+          y={y + 0.75}
+          width={26.5}
+          height={26.5}
           rx={7}
-          fill={SURFACE}
-          stroke="var(--rail-idle-station)"
+          fill="none"
+          stroke="transparent"
           strokeWidth={1.5}
-          className="hover:fill-[var(--surface-hover)]"
+          data-rail-open-ring=""
         />
         <MapIcon
           x={x + 5}
@@ -965,6 +968,7 @@ export function RailMap<F extends RailFamily<never>>({
           height={18}
           className="text-blue-600 dark:text-[var(--text-link)]"
           aria-hidden="true"
+          data-rail-open-icon=""
         />
       </a>
     );

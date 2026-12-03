@@ -2602,8 +2602,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    A control answers the pointer and keyboard focus alike: a route's pill
    takes a 15% tint of its line's colour, a station's ring thickens a step
    about its centre line, a route's name or a flow's label underlines, the
-   parked router's fill lightens a shade. Nothing moves and nothing else on
-   the map changes. Touch screens take no hover. */
+   parked router's fill lightens a shade, a map button's icon thickens.
+   Nothing moves and nothing else on the map changes. Touch screens take no
+   hover. */
 [data-rail-svg] [data-rail-pill]:focus-visible [data-rail-pill-face] {
   fill: color-mix(in srgb, var(--rail-tint) 15%, var(--background));
 }
@@ -2620,7 +2621,21 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 [data-rail-svg] [data-rail-router="parked"]:focus-visible [data-rail-router-fill] {
   fill: var(--rail-router-hover);
 }
+/* A zone's bare map button (ui-jobs 960): its icon's stroke thickens a step,
+   and keyboard focus draws its ring. */
+[data-rail-svg] [data-rail-open-market] {
+  outline: none;
+}
+[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-open-ring] {
+  stroke: var(--focus-ring);
+}
+[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-open-icon] {
+  stroke-width: 2.75;
+}
 @media (hover: hover) {
+  [data-rail-svg] [data-rail-open-market]:hover [data-rail-open-icon] {
+    stroke-width: 2.75;
+  }
   [data-rail-svg] [data-rail-pill]:hover [data-rail-pill-face] {
     fill: color-mix(in srgb, var(--rail-tint) 15%, var(--background));
   }
