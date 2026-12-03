@@ -34,7 +34,7 @@
 // names them and opens them in place (client state, as a pop-up is).
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Map as MapIcon } from "lucide-react";
+import { ArrowRightLeft, Map as MapIcon } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -54,6 +54,13 @@ import {
   railViewStateOf,
 } from "@/lib/shared/rail-map/build";
 import { railMapQueryHref } from "@/lib/shared/rail-map/tx";
+import {
+  RAIL_ROUTER_H,
+  RAIL_ROUTER_ICON,
+  railRouterPlace,
+  railRouterText,
+  railRouterWidth,
+} from "@/lib/shared/rail-map/router";
 import { railColourCss, railGroupFromParam, railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type {
   RailColour,
@@ -120,7 +127,8 @@ type Popup =
   | { kind: "route"; id: string }
   | { kind: "station"; id: string }
   | { kind: "lane"; id: string }
-  | { kind: "holder"; id: "holder" };
+  | { kind: "holder"; id: "holder" }
+  | { kind: "router"; id: "router" };
 
 interface Open {
   popup: Popup;
@@ -270,6 +278,15 @@ export function RailMap<F extends RailFamily<never>>({
   }, [family, market, model, whole, gatheredOpen]);
   const size = view.size;
   const param = family.groupParam;
+  // The family's router (ui-jobs 955): parked in its corner, or, on the map
+  // of a transaction through it, on that transaction's path above the sheet,
+  // its routes' lines left under the sheet.
+  const routerWords = family.words.router ?? null;
+  const routerModel = routerWords && view.router ? (model.router ?? null) : null;
+  const routerLegs = routerModel && model.tx?.zap ? routerModel.legs : [];
+  const viaRouter = new Set(routerLegs.map((l) => l.route));
+  const diverted =
+    routerModel && whole && routerLegs.length > 0 ? railRouterPlace(view, routerLegs, routerWords!.name) : null;
   const routeIdOf = (trackRoute: string) => family.trackRouteId?.(trackRoute) ?? trackRoute;
   const outer = useRef<HTMLDivElement>(null);
   const card = useRef<HTMLDivElement>(null);
@@ -368,7 +385,9 @@ export function RailMap<F extends RailFamily<never>>({
         lanes: view.lanes,
         stations: view.stations,
         routeStations: view.routeStations,
-        trackUsed: (t) => stateOf(t) === "used",
+        // A route this transaction reached through the router stays under
+        // the sheet: the value went by the router's leg.
+        trackUsed: (t) => stateOf(t) === "used" && !viaRouter.has(routeIdOf(t)),
         // A flow rises only where this transaction moved value along it (its
         // amounts); a flow lit by its rule alone stays under the sheet.
         laneMoved: (id) => {
@@ -557,6 +576,7 @@ export function RailMap<F extends RailFamily<never>>({
         data-rail-route={t.route}
         data-rail-state={stateOf(t.route)}
         data-rail-drawn={whole ? state : undefined}
+        data-rail-via-router={r && viaRouter.has(r.id) ? "" : undefined}
       >
         {lines}
         {r && (
@@ -874,6 +894,163 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
+  /** The router's words for a reader: on a transaction's map, where it
+   *  carried that transaction; else the address's count and routes. */
+  const routerAria = (): string => {
+    if (!routerWords || !routerModel) return "";
+    const name = routerWords.name;
+    if (model.tx) {
+      if (!model.tx.zap) return `${name}: this transaction did not go through it`;
+      const said = routerLegs.map((l) => (l.words ? `${l.words} at ${l.place}` : `through ${l.place}`));
+      return `This transaction went through the ${name}${said.length ? `: ${said.join(", ")}` : ""}`;
+    }
+    const n = routerModel.count;
+    if (n === 0) return `${name}: no transactions of this address went through it`;
+    const through = routerModel.routes.map((x) => {
+      const r = routeOf(x.id);
+      const g = railGroupOf(family, r?.market);
+      return `${r?.name ?? x.id}${g ? ` on ${g.short}` : ""}`;
+    });
+    return `${name}: ${n.toLocaleString("en-US")} ${n === 1 ? "transaction" : "transactions"}, through ${through.join(", ")}`;
+  };
+  /** The router's capsule: parked (dashed; idle where the address never
+   *  used it) or diverted onto the path (solid, the loop's ink). */
+  const routerCapsule = (
+    left: number,
+    y: number,
+    w: number,
+    text: string,
+    look: "used" | "idle" | "on-path",
+    over: boolean,
+  ) => {
+    const h = RAIL_ROUTER_H;
+    const ink = look === "idle" ? MUTED : FG;
+    return (
+      <>
+        {over && (
+          <rect
+            x={left}
+            y={y - h / 2}
+            width={w}
+            height={h}
+            rx={h / 2}
+            fill={SURFACE}
+            stroke={SURFACE}
+            strokeWidth={3 + HALO * 2}
+          />
+        )}
+        <rect
+          x={left}
+          y={y - h / 2}
+          width={w}
+          height={h}
+          rx={h / 2}
+          fill={SURFACE}
+          stroke={look === "on-path" ? "var(--rail-loop)" : look === "used" ? FG : "var(--rail-idle)"}
+          strokeWidth={look === "on-path" ? 3 : 2}
+          strokeDasharray={look === "on-path" ? undefined : "5 4"}
+        />
+        <ArrowRightLeft
+          x={left + 12}
+          y={y - RAIL_ROUTER_ICON / 2}
+          width={RAIL_ROUTER_ICON}
+          height={RAIL_ROUTER_ICON}
+          color={ink}
+          strokeWidth={2.25}
+          aria-hidden="true"
+        />
+        <text
+          x={left + 12 + RAIL_ROUTER_ICON + 8}
+          y={y + 4}
+          fontSize={12}
+          fontWeight={look === "idle" ? 600 : 700}
+          fill={ink}
+        >
+          {text}
+        </text>
+      </>
+    );
+  };
+  /** The router's control, under the sheet: parked in its corner, or at its
+   *  place on the transaction's path. */
+  const routerEl = () => {
+    if (!routerWords || !routerModel || !view.router) return null;
+    const count = whole ? (whole.router?.count ?? 0) : routerModel.count;
+    const text = diverted ? routerWords.name : railRouterText(routerWords.name, count);
+    const w = diverted ? diverted.w : railRouterWidth(text);
+    const [left, y] = diverted ? [diverted.at[0] - diverted.w / 2, diverted.at[1]] : view.router.parked;
+    return (
+      <g
+        {...trigger({ kind: "router", id: "router" })}
+        aria-label={routerAria()}
+        aria-haspopup="dialog"
+        data-rail-router={diverted ? "diverted" : "parked"}
+        data-rail-router-count={count}
+        data-anatomy="O13.10"
+      >
+        {routerCapsule(left, y, w, text, diverted ? "on-path" : count > 0 ? "used" : "idle", false)}
+      </g>
+    );
+  };
+  /** Above the sheet, drawn only: the trunk from the loop with its "1 tx"
+   *  pill, a leg to each route the router reached, in its colour and with
+   *  what went in or out there, and the capsule. */
+  const routerOver = () => {
+    if (!diverted || !routerWords) return null;
+    const pill = "1 tx";
+    const pw = railPillWidth(pill);
+    const [px, py] = diverted.trunk.pill;
+    const [jx, jy] = diverted.trunk.junction;
+    return (
+      <g data-rail-over-router="">
+        {diverted.legs.map((l) => {
+          const r = routeOf(l.route);
+          const colour = r?.colour ?? "outside";
+          const d = railPathD(l.points, 14);
+          return (
+            <g key={`router-leg-${l.route}`} data-rail-over-router-leg={l.route}>
+              <path d={d} fill="none" stroke={SURFACE} strokeWidth={10 + HALO * 2} strokeLinecap="round" />
+              <path d={d} fill="none" stroke={caseVar(colour)} strokeWidth={10} strokeLinecap="round" />
+              <path d={d} fill="none" stroke={colourVar(colour)} strokeWidth={7} strokeLinecap="round" />
+              {l.label && (
+                <text
+                  x={l.label.at[0]}
+                  y={l.label.at[1]}
+                  textAnchor={l.label.anchor}
+                  fontSize={12}
+                  fontWeight={600}
+                  fill={inkVar(colour)}
+                  {...TEXT_HALO}
+                >
+                  {l.label.text}
+                </text>
+              )}
+            </g>
+          );
+        })}
+        <g data-rail-over-router-trunk="">
+          <path d={railPathD(diverted.trunk.points)} fill="none" stroke={SURFACE} strokeWidth={5 + HALO * 2} />
+          <path d={railPathD(diverted.trunk.points)} fill="none" stroke="var(--rail-loop)" strokeWidth={5} />
+          <circle cx={jx} cy={jy} r={6} fill={SURFACE} stroke="var(--rail-loop)" strokeWidth={3} />
+          <rect
+            x={px - pw / 2}
+            y={py - 11}
+            width={pw}
+            height={22}
+            rx={11}
+            fill={SURFACE}
+            stroke="var(--rail-loop)"
+            strokeWidth={2}
+          />
+          <text x={px} y={py + 4} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={FG}>
+            {pill}
+          </text>
+        </g>
+        {routerCapsule(diverted.at[0] - diverted.w / 2, diverted.at[1], diverted.w, routerWords.name, "on-path", true)}
+      </g>
+    );
+  };
+
   const junctions = view.tracks.filter((t) => t.junction);
   /** The wallet's face and the loop's words; above the sheet a drawn copy,
    *  hooked apart so a selector finds one face. */
@@ -1114,6 +1291,7 @@ export function RailMap<F extends RailFamily<never>>({
             {view.stations.map((st) => stationEl(st))}
             {view.bundles.map((b) => mapButton(b.group, b.button))}
             {view.tracks.map((t) => pillEl(t))}
+            {routerEl()}
             {view.tags.map((t) => {
               const body = (
                 <>
@@ -1243,6 +1421,7 @@ export function RailMap<F extends RailFamily<never>>({
                   )}
                   {view.stations.map((st) => (above!.stations.has(st.id) ? stationEl(st, true) : null))}
                   {view.tracks.map((t) => (overTrack(t) ? pillEl(t, true) : null))}
+                  {routerOver()}
                 </g>
               </>
             )}
@@ -1368,6 +1547,7 @@ function TxStrip({
 function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailModel, market: string | null): string {
   const m = railGroupOf(family, market);
   if (p.kind === "holder") return "This address";
+  if (p.kind === "router") return family.words.router?.name ?? "";
   if (p.kind === "stub") {
     const names = (view.stub?.groups ?? []).map((k) => railGroupOf(family, k)?.short ?? k);
     return `${railListWords(names)} ${names.length === 1 ? (family.groups[0]?.noun ?? "") : family.words.groups}`;
@@ -1433,6 +1613,7 @@ function PopupBody({
         })}
       </>
     );
+  if (popup.kind === "router") return <RouterBody family={family} model={model} />;
   if (popup.kind === "holder")
     return model.holder.length > 0 ? (
       <>
@@ -1515,6 +1696,56 @@ function PopupBody({
       {l.amounts.map((f) => (
         <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap />
       ))}
+    </>
+  );
+}
+
+/** The router's pop-up (ui-jobs 955): its line; on the whole map one row
+ *  per route it carried, "Peg swap · GOLDp market, 5 of the 9", and the
+ *  timeline filtered to its transactions; on a transaction's map what went
+ *  in or out at each route it reached. */
+function RouterBody({ family, model }: { family: RailFamily; model: RailModel }): ReactNode {
+  const rm = model.router;
+  const words = family.words.router;
+  if (!rm || !words) return null;
+  const label = (id: string) => {
+    const r = model.routes[id];
+    const g = railGroupOf(family, r?.market);
+    return `${r?.name ?? id}${g ? ` · ${g.name}` : ""}`;
+  };
+  const row = (id: string, text: string) => (
+    <p key={id} className="text-xs" data-rail-popup-route={id}>
+      <span className="text-foreground">{label(id)}</span>
+      {text && <span className="text-rb-500">, {text}</span>}
+    </p>
+  );
+  return (
+    <>
+      <p className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
+        {words.line}
+      </p>
+      {model.tx
+        ? model.tx.zap
+          ? rm.legs.map((l) => row(l.route, l.words))
+          : [
+              <p key="none" className="text-xs leading-5 text-foreground">
+                This transaction did not go through it.
+              </p>,
+            ]
+        : rm.count === 0
+          ? [
+              <p key="none" className="text-xs leading-5 text-foreground">
+                No transaction of this address went through it.
+              </p>,
+            ]
+          : rm.routes.map((x) =>
+              row(x.id, `${x.n.toLocaleString("en-US")} of the ${rm.count.toLocaleString("en-US")}`),
+            )}
+      {rm.timelineHref && (
+        <a href={rm.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
+          {rm.count.toLocaleString("en-US")} tx in the timeline →
+        </a>
+      )}
     </>
   );
 }

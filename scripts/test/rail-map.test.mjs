@@ -969,11 +969,16 @@ const underOf = (html) => {
   const at = html.indexOf("data-rail-sheet");
   const below = html.slice(0, at);
   const all = (re) => new Set([...below.matchAll(re)].map((m) => m[1]));
+  // A route the transaction reached through the router (ui-jobs 955) stays
+  // under the sheet: the router's leg draws above it.
+  const via = all(/data-rail-route="([^"]+)" data-rail-state="used"[^>]*data-rail-via-router=""/g);
+  const but = (set) => new Set([...set].filter((id) => !via.has(id)));
   return {
-    route: all(/data-rail-route="([^"]+)" data-rail-state="used"/g),
+    route: but(all(/data-rail-route="([^"]+)" data-rail-state="used"/g)),
     station: all(/data-rail-station="([^"]+)" data-rail-used=""/g),
     lane: all(/data-rail-lane="([^"]+)" data-rail-touched=""/g),
-    pill: all(/data-rail-pill="([^"]+)"/g),
+    pill: but(all(/data-rail-pill="([^"]+)"/g)),
+    via,
   };
 };
 
@@ -1010,7 +1015,13 @@ for (const F of FAMILIES) {
       for (const id of under.station) assert.ok(over.station.has(id), `${name}: station ${id} above`);
       for (const id of over.station)
         assert.ok(under.station.has(id) || ends.has(id), `${name}: station ${id} above for no reason`);
-      assert.ok(over.route.size > 0 && over.station.size > 0, `${name}: the transaction's route and station`);
+      assert.ok(
+        (over.route.size > 0 || under.via.size > 0) && over.station.size > 0,
+        `${name}: the transaction's route or router, and station`,
+      );
+      // Each route reached through the router has its leg above the sheet.
+      for (const id of under.via)
+        assert.match(h, new RegExp(`data-rail-over-router-leg="${id}"`), `${name}: the router's leg to ${id}`);
       // The layer above is drawn only: no control, no name for a reader.
       const layer = h.slice(h.indexOf('data-rail-over=""'));
       assert.match(h, /aria-hidden="true" pointer-events="none" data-rail-over=""/, name);

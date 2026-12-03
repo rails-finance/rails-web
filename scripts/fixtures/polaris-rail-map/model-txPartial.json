@@ -1028,6 +1028,37 @@
    }
   },
   "gap": null,
-  "tx": null
+  "tx": null,
+  "router": {
+   "count": 7,
+   "routes": [
+    {
+     "id": "mint-burn",
+     "n": 6
+    },
+    {
+     "id": "splitter",
+     "n": 3
+    },
+    {
+     "id": "convert",
+     "n": 1
+    },
+    {
+     "id": "peg-swap:usdp",
+     "n": 3
+    },
+    {
+     "id": "peg-swap:goldp",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "router": {
+  "count": 0,
+  "routes": [],
+  "timelineHref": null,
+  "legs": []
  }
 }

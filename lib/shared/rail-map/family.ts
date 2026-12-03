@@ -81,6 +81,9 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     partialNoun: string;
     /** The strip's line for a transaction through the second way in. */
     txZapLine?: string;
+    /** The family's router, drawn where its views place one (ui-jobs 955):
+     *  its name and its pop-up's line. */
+    router?: { name: string; line: string };
   };
 }
 

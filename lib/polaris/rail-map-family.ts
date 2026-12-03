@@ -8,7 +8,14 @@
 import type { RailFamily } from "../shared/rail-map/family";
 import { SEPOLIA_CHAIN_ID } from "../shared/chains";
 import { RAIL_LINE_COLOURS, RAIL_MARKET_ROUTES, RAIL_MARKETS, railKeySwatches, railView } from "./rail-map-layout";
-import { POLARIS_RULES, RAIL_TX_ZAP_POOLS_LINE, polarisTrackState, type RailViewFacts } from "./rail-map";
+import {
+  POLARIS_RULES,
+  RAIL_ROUTER_LINE,
+  RAIL_ROUTER_NAME,
+  RAIL_TX_ZAP_POOLS_LINE,
+  polarisTrackState,
+  type RailViewFacts,
+} from "./rail-map";
 
 export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
   ...POLARIS_RULES,
@@ -42,5 +49,6 @@ export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
     holderEmpty: "Rails could not read what this address holds or the curve’s price.",
     partialNoun: "ledger transactions",
     txZapLine: RAIL_TX_ZAP_POOLS_LINE,
+    router: { name: RAIL_ROUTER_NAME, line: RAIL_ROUTER_LINE },
   },
 };

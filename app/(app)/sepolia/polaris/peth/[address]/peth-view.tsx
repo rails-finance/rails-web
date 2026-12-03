@@ -68,7 +68,7 @@ import {
 import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { polarisPethAccountHref } from "@/lib/polaris/routes";
-import { railBoxRouteName } from "@/lib/polaris/rail-map";
+import { railBoxOnWords, railBoxRouteName } from "@/lib/polaris/rail-map";
 import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
@@ -478,6 +478,7 @@ export default function PethView({
                 total={shownCount}
                 route={railBoxRouteName(boxKey)}
                 mapName="Polaris map"
+                onWords={railBoxOnWords(boxKey, "Polaris map")}
                 anatomy="L13·polaris"
                 onClear={clearBox}
               />

@@ -1271,5 +1271,28 @@
   "0x102d7d5f54032db04c883563414d4ca91ee90aa649bd23d41e0c8c1592c5c683": 1787026680,
   "0x81b8a65fe9e92d847c0d94bbb62de5544eefa953e53c2566c4a59dc4286db567": 1787026572,
   "0x17aebbe6b3b32a94f7041884f72b9933ecea15810d8eb312e0f0a47b29db9f00": 1787026440
+ },
+ "router": {
+  "count": 7,
+  "routes": [
+   {
+    "id": "mint-burn",
+    "n": 6
+   },
+   {
+    "id": "convert",
+    "n": 1
+   },
+   {
+    "id": "peg-swap:usdp",
+    "n": 3
+   },
+   {
+    "id": "peg-swap:goldp",
+    "n": 1
+   }
+  ],
+  "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Aswap-router#peth-timeline",
+  "legs": []
  }
 }

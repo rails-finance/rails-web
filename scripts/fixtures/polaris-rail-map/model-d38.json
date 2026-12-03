@@ -919,5 +919,11 @@
   "0x5f8c5387c206c681ef57014645e4416cdf978079b8562381a06ddf0c8b8a2bbe": 1787052528,
   "0x8e21f0c50d013c28f109d6132e858c2668f25960071b74bbd0a7ba96f9ed9033": 1787052480,
   "0xaae5b20f216619616d5300466e6bed11fea2270b878f5d6b84d9a90c27feb8a5": 1787052408
+ },
+ "router": {
+  "count": 2,
+  "routes": [],
+  "timelineHref": "/sepolia/polaris/peth/0x38d77e28865fe9a412a0fa5f5f12cbea1f25a704?box=route%3Aswap-router#peth-timeline",
+  "legs": []
  }
 }

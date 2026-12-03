@@ -1147,6 +1147,66 @@
    }
   },
   "gap": null,
-  "tx": null
+  "tx": null,
+  "router": {
+   "count": 7,
+   "routes": [
+    {
+     "id": "mint-burn",
+     "n": 6
+    },
+    {
+     "id": "splitter",
+     "n": 3
+    },
+    {
+     "id": "convert",
+     "n": 1
+    },
+    {
+     "id": "peg-swap:usdp",
+     "n": 3
+    },
+    {
+     "id": "peg-swap:goldp",
+     "n": 1
+    }
+   ]
+  }
+ },
+ "router": {
+  "count": 1,
+  "routes": [
+   {
+    "id": "mint-burn",
+    "n": 1
+   },
+   {
+    "id": "splitter",
+    "n": 1
+   },
+   {
+    "id": "peg-swap:usdp",
+    "n": 1
+   }
+  ],
+  "timelineHref": null,
+  "legs": [
+   {
+    "route": "mint-burn",
+    "words": "WETH in",
+    "place": "the bonding curve"
+   },
+   {
+    "route": "splitter",
+    "words": "pETH in",
+    "place": "the splitter"
+   },
+   {
+    "route": "peg-swap:usdp",
+    "words": "USDp in, pETH out",
+    "place": "the USDp PSM"
+   }
+  ]
  }
 }
