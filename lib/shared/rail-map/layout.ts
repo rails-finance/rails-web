@@ -387,11 +387,15 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   // and pill over its line.
   const count = (k: number) => `${k} ${k === 1 ? spec.noun.one : spec.noun.many}`;
   const stubText = railStubText(gathered.map((g) => g.short));
-  const labelW = Math.max(
+  // A group's pills share one centre x (ui-jobs 960), so its column holds
+  // its widest name and, left of every name, its widest pill.
+  const nameW = Math.max(...routes.map((rt) => railTextWidth(rt.name, RAIL_NAME_SIZE)));
+  const pillW = Math.max(
     0,
-    ...open.flatMap((g) =>
-      routes.map((rt) => railNameLeftOf(0, 0, rt.name, state.pills[`${rt.kind}:${g.key}`] ?? null).w),
-    ),
+    ...open.flatMap((g) => routes.map((rt) => railPillWidth(state.pills[`${rt.kind}:${g.key}`] ?? "") - 18)),
+  );
+  const labelW = Math.max(
+    nameW + (pillW > 0 ? PILL_GAP + pillW + 18 : 0),
     ...(shut ? [railTextWidth(count(gathered.length), RAIL_NAME_SIZE)] : []),
   );
   const S0 = Math.max(spec.minStationX, Math.ceil((sx + fan + 16 + labelW + NAME_GAP) / 10) * 10);
@@ -430,6 +434,13 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
       stations.push({ id: st.id, at: [S0 + SW / 2, ty], shape: "pill", w: SW, label: st.label });
       routeStations[id] = [st.id];
     });
+    // Its pills share one centre: the middle of the run every line holds
+    // level, from the last line to turn level to left of the widest name.
+    const own = tracks.slice(-n);
+    const runFrom = Math.max(...own.map((t) => t.points[t.points.length - 2][0]));
+    const runTo = S0 - NAME_GAP - nameW - PILL_GAP;
+    const mid = Math.round(((runFrom + runTo) / 2) * 10) / 10;
+    for (const t of own) t.pill = [mid, t.points[t.points.length - 1][1]];
     const box = { x: S0 - 10, y: it.top, w: SW + 58, h: it.bottom - it.top };
     zones.push({ id: `group:${g}`, box });
     bundles.push({

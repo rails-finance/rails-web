@@ -1411,3 +1411,27 @@ test("railRouteOpener: the pill, else the name, else the first station", () => {
   });
   assert.equal(B.railRouteOpener({ pill: false, named: false, stations: [] }), null);
 });
+
+test("layout: a group's pills share one centre x, on the run its lines hold level, left of every name (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v, state] of overviews()) {
+    for (const b of v.bundles) {
+      const own = v.tracks.filter((t) => t.name && t.route.endsWith(`:${b.group}`) && t.pill);
+      assert.ok(own.length > 1, `${name}: ${b.group}'s routes`);
+      const xs = new Set(own.map((t) => t.pill[0]));
+      assert.equal(xs.size, 1, `${name}: ${b.group}'s pills at ${[...xs].join(", ")}`);
+      const x = own[0].pill[0];
+      for (const t of own) {
+        const [ex, ey] = t.points[t.points.length - 1];
+        const [sx, sy] = t.points[t.points.length - 2];
+        assert.equal(sy, ey, `${name}: ${t.route} ends level`);
+        assert.equal(t.pill[1], ey, `${name}: ${t.route}'s pill on its line`);
+        const w = state.pills[t.route] ? S.railPillWidth(state.pills[t.route]) : 0;
+        const nameX0 = t.name.at[0] - S.railTextWidth(t.name.text, S.RAIL_NAME_SIZE);
+        assert.ok(x - w / 2 >= sx && x + w / 2 <= Math.min(ex, nameX0), `${name}: ${t.route}'s pill on its run`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 20, `${checked} pills checked`);
+});
