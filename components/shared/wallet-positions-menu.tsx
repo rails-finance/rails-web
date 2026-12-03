@@ -229,7 +229,6 @@ export function WalletPositionsMenu({
   onDashboard = false,
   onCrumb,
   trail,
-  keepTestnets = false,
 }: {
   wallet: string;
   /** What the page is: the protocol crumb is the page on a wallet page. */
@@ -261,9 +260,6 @@ export function WalletPositionsMenu({
   onCrumb?: (found: boolean) => void;
   /** The family's inputs: its positions and its map. */
   trail?: TrailInput;
-  /** The page was reached by a testnet protocol's own link (`?protocol=polaris`):
-   *  its rows stand while "Include testnets" is off (ui-jobs 952). */
-  keepTestnets?: boolean;
 }) {
   const pathname = usePathname();
   const params = useSearchParams();
@@ -293,7 +289,7 @@ export function WalletPositionsMenu({
   const pick = trail?.positions;
   // The counted positions, and the family's listed beside them uncounted.
   const counted = given ?? read?.counts?.positions ?? null;
-  const testnets = useIncludeTestnets() || keepTestnets;
+  const testnets = useIncludeTestnets();
   // Testnet rows (Polaris's, listed beside the count) go while "Include testnets" is off.
   const listed = useMemo(
     () => (testnets && read?.counts && pick ? (pick(read.counts) ?? []) : []),
