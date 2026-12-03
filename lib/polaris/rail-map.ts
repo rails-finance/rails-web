@@ -236,6 +236,13 @@ const ROUTE_NAME: Record<RailRouteKind, string> = {
   "dex-swaps": "DEX swaps",
 };
 
+/** The display name of the route a `?box=` key names ("route:borrow:usdp"
+ *  → "Borrow"), or null. */
+export function railBoxRouteName(box: string | null | undefined): string | null {
+  const kind = box?.startsWith("route:") ? box.slice(6).split(":")[0] : null;
+  return kind && kind in ROUTE_NAME ? ROUTE_NAME[kind as RailRouteKind] : null;
+}
+
 /** Every route id the map draws. */
 export function railRouteIds(): string[] {
   const base: RailRouteKind[] = [

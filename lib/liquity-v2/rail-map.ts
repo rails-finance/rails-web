@@ -426,6 +426,12 @@ export function liquityBoxFromParam(raw: string | null | undefined): string | nu
   return liquityRailRouteIds().includes(id) ? id : null;
 }
 
+/** A route id's display name ("borrow:weth" → "Borrow"), or null. */
+export function liquityRouteName(routeId: string | null | undefined): string | null {
+  const kind = routeId?.split(":")[0];
+  return kind && kind in LIQUITY_ROUTE_NAME ? LIQUITY_ROUTE_NAME[kind as keyof typeof LIQUITY_ROUTE_NAME] : null;
+}
+
 /** A place's timeline filtered to a route's transactions. */
 export const liquityRouteTimelineHref = (placeHref: string, routeId: string, address: string): string =>
   `${placeHref}?${RAIL_BOX_PARAM}=${encodeURIComponent(`route:${routeId}`)}&${RAIL_BY_PARAM}=${address.toLowerCase()}`;

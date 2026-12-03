@@ -9,6 +9,7 @@
 import { Suspense } from "react";
 import { LiquityEventMapLoad } from "@/components/protocol/liquity/liquity-event-map-load";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
+import { liquityBoxFromParam, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { decodeEventId, positionMetadata } from "@/lib/shared/page-metadata";
@@ -82,9 +83,10 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
   const branch = normalizeSpBranch(rawBranch);
   const depositor = normalizeDepositor(rawWallet);
   if (!branch || !depositor) notFound();
+  const query = await searchParams;
   const [initial, routeTxs] = await Promise.all([
     loadLiquityV2Deposit(branch, depositor),
-    loadLiquityRouteTxs(await searchParams, depositor, null),
+    loadLiquityRouteTxs(query, depositor, null),
   ]);
   if (initial === "missing") notFound();
   // Under Focus the deposit is BOLD and its branch's collateral.
@@ -101,8 +103,13 @@ export default async function LiquityV2DepositPage({ params, searchParams }: Pro
         depositor={depositor}
         initial={initial}
         routeTxs={routeTxs}
+        routeName={routeNameOf(query?.box)}
         eventMap={eventMapOf(initial, eventId, branch, depositor)}
       />
     </AimGate>
   );
 }
+
+/** The filtering route's display name, from `?box=`. */
+const routeNameOf = (box: string | string[] | undefined): string | null =>
+  liquityRouteName(liquityBoxFromParam(Array.isArray(box) ? box[0] : box));

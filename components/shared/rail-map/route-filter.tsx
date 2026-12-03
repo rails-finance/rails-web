@@ -11,24 +11,47 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { railRouteFilterWords } from "@/lib/shared/rail-map/route-filter-words";
 
 /** The timeline's notice while a map route filters it. */
 export function RailRouteFilterNotice({
-  count,
+  shown,
+  total,
+  route,
   mapName,
   anatomy,
+  onLoadOlder,
   onClear,
 }: {
-  count: number;
+  /** The route's transactions among the rows loaded. */
+  shown: number;
+  /** The route's transactions, as the map counts them. */
+  total: number;
+  /** The route's display name ("Borrow"); null where it is not known. */
+  route: string | null;
   /** "Polaris map", "Liquity V2 map". */
   mapName: string;
   anatomy: string;
+  /** Loads the older rows, where the timeline has a load and some of the
+   *  route's transactions are not loaded. */
+  onLoadOlder?: () => void;
   onClear: () => void;
 }) {
   return (
     <p className="text-sm text-rb-500" data-map-filter-box="" data-anatomy={anatomy}>
-      The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} of the{" "}
-      {mapName}&rsquo;s route.{" "}
+      {railRouteFilterWords(shown, total, route, mapName)}{" "}
+      {onLoadOlder && shown < total && (
+        <>
+          <button
+            type="button"
+            className={`${INLINE_LINK} cursor-pointer`}
+            onClick={onLoadOlder}
+            data-map-filter-older=""
+          >
+            Load older rows
+          </button>{" "}
+        </>
+      )}
       <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={onClear}>
         Clear filter
       </button>
@@ -43,7 +66,14 @@ export function useRailRouteFilter(
   events: readonly { id: string; txHash?: string | null }[],
   initial: readonly string[] | null | undefined,
   params: readonly string[],
-): { hideIds: ReadonlySet<string> | null; shown: number; clear: (() => void) | undefined } {
+): {
+  hideIds: ReadonlySet<string> | null;
+  /** The route's transactions among `events`. */
+  shown: number;
+  /** The route's transactions, as the map counts them. */
+  total: number;
+  clear: (() => void) | undefined;
+} {
   const [txs, setTxs] = useState<readonly string[] | null>(initial && initial.length > 0 ? initial : null);
   const on = useMemo(() => (txs ? new Set(txs.map((t) => t.toLowerCase())) : null), [txs]);
   const hideIds = useMemo(
@@ -62,5 +92,5 @@ export function useRailRouteFilter(
     for (const p of key.split(",")) url.searchParams.delete(p);
     window.history.replaceState(window.history.state, "", url);
   }, [key]);
-  return { hideIds, shown, clear: on ? clear : undefined };
+  return { hideIds, shown, total: on?.size ?? 0, clear: on ? clear : undefined };
 }

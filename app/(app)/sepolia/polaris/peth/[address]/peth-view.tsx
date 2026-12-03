@@ -69,7 +69,7 @@ import {
 import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { polarisMapTxHref, polarisPethAccountHref } from "@/lib/polaris/routes";
-import { RAIL_MAP_ROW_LINK, railMapTxs } from "@/lib/polaris/rail-map";
+import { RAIL_MAP_ROW_LINK, railBoxRouteName, railMapTxs } from "@/lib/polaris/rail-map";
 import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
@@ -282,17 +282,22 @@ export default function PethView({
   // timeline to a route's transactions, resolved from this page's answer
   // (`pethBoxTxs`).
   const [filterTxs, setFilterTxs] = useState<string[]>([]);
+  const [boxKey, setBoxKey] = useState<string | null>(null);
   const boxParamRead = useRef(false);
   useEffect(() => {
     if (onEventPage || !data || boxParamRead.current) return;
     boxParamRead.current = true;
     const box = boxFromParam(new URLSearchParams(window.location.search).get(BOX_PARAM));
     const ids = box ? pethBoxTxs(data, box, pethRailContext(address)) : [];
-    if (ids.length > 0) setFilterTxs(ids);
+    if (ids.length > 0) {
+      setFilterTxs(ids);
+      setBoxKey(box);
+    }
   }, [onEventPage, data, address]);
   const clearBox = () => {
     if (filterTxs.length === 0) return;
     setFilterTxs([]);
+    setBoxKey(null);
     const url = new URL(window.location.href);
     url.searchParams.delete(BOX_PARAM);
     window.history.replaceState(window.history.state, "", url);
@@ -474,7 +479,9 @@ export default function PethView({
           notice={
             boxRows ? (
               <RailRouteFilterNotice
-                count={shownCount}
+                shown={shownCount}
+                total={shownCount}
+                route={railBoxRouteName(boxKey)}
                 mapName="Polaris map"
                 anatomy="L13·polaris"
                 onClear={clearBox}

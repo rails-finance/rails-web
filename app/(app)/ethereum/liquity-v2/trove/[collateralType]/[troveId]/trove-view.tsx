@@ -88,6 +88,8 @@ export interface TroveViewProps {
    *  (`?box=route:<id>&by=<address>`, ui-jobs 947), resolved on the server;
    *  null with no filter. */
   routeTxs?: string[] | null;
+  /** The filtering route's display name ("Borrow"). */
+  routeName?: string | null;
 }
 
 /** The whole-history read's page cap: 11 pages of 1,000 rows, above the
@@ -103,6 +105,7 @@ export default function TroveView({
   initialPrices,
   renderedAt,
   routeTxs = null,
+  routeName = null,
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
   // The page keys this component on the trove, so a client-side navigation to a
@@ -596,9 +599,12 @@ export default function TroveView({
         timelineNotice={
           route.clear ? (
             <RailRouteFilterNotice
-              count={route.shown}
+              shown={route.shown}
+              total={route.total}
+              route={routeName}
               mapName={LIQUITY_V2_MAP_TITLE}
               anatomy="L13·liquity-v2"
+              onLoadOlder={loadOlder?.state === "idle" ? loadOlder.load : undefined}
               onClear={route.clear}
             />
           ) : undefined

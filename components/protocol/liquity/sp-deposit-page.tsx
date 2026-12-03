@@ -90,6 +90,7 @@ export function SpDepositPage({
   depositor,
   initial,
   routeTxs = null,
+  routeName = null,
   eventMap = null,
 }: {
   dep: SpDeployment;
@@ -101,6 +102,8 @@ export function SpDepositPage({
    *  (`?box=route:earn:<branch>`, ui-jobs 947), resolved on the server; null
    *  with no filter. */
   routeTxs?: string[] | null;
+  /** The filtering route's display name ("Earn"). */
+  routeName?: string | null;
   /** On the event page, the event's transaction on the Liquity V2 map
    *  (ui-jobs 947), under its panel; it reads and fails on its own. */
   eventMap?: ReactNode;
@@ -445,7 +448,9 @@ export function SpDepositPage({
                 notice={
                   route.clear ? (
                     <RailRouteFilterNotice
-                      count={route.shown}
+                      shown={route.shown}
+                      total={route.total}
+                      route={routeName}
                       mapName={LIQUITY_V2_MAP_TITLE}
                       anatomy="L13·liquity-v2"
                       onClear={route.clear}
