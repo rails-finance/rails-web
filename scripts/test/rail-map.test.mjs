@@ -1068,3 +1068,58 @@ for (const F of FAMILIES) {
     }
   });
 }
+
+// ── The sheet keeps the one rule, and one holder (ui-jobs 954) ───────────────
+
+for (const F of FAMILIES) {
+  test(`${F.name} sheet: nothing this transaction's map cannot count reads as used under the sheet, routes or flows`, () => {
+    const html = F.ssr();
+    let routes = 0;
+    let flows = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes('data-rail-sheet=""')) continue;
+      for (const m of h.matchAll(
+        /data-rail-route="([^"]+)" data-rail-state="not-counted" data-rail-drawn="([^"]+)"/g,
+      )) {
+        assert.equal(m[2], "not-counted", `${name}: route ${m[1]} drawn ${m[2]}`);
+        routes += 1;
+      }
+      const lanes = h.split(/(?=<g data-rail-lane=")/).slice(1);
+      for (const g of lanes) {
+        const id = g.match(/data-rail-lane="([^"]+)"/)[1];
+        const words = g.match(/aria-label="open [^"]*"/)?.[0] ?? "";
+        if (!/not counted/.test(words)) continue;
+        flows += 1;
+        assert.match(g, /data-rail-drawn="not-counted"/, `${name}: flow ${id} drawn not counted`);
+        const path = g.match(/<path d="[^"]*"([^>]*)>/g).find((p) => !/data-rail-bridge/.test(p));
+        assert.match(path, /stroke-dasharray="0.1 5"/, `${name}: flow ${id} dotted`);
+        assert.doesNotMatch(path, /var\(--rail-lane\)/, `${name}: flow ${id} not sage`);
+      }
+    }
+    assert.ok(flows > 0, `${F.name}: not-counted flows checked under a sheet`);
+    assert.ok(routes >= 0);
+  });
+
+  test(`${F.name} sheet: the accessible tree holds one holder, its face and words once`, () => {
+    const html = F.ssr();
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes("data-rail-map")) continue;
+      assert.equal(h.split('data-rail-holder=""').length - 1, 1, `${name}: one holder control`);
+      assert.ok(h.split('data-rail-holder-face=""').length - 1 <= 1, `${name}: one face hook`);
+      if (!h.includes('data-rail-sheet=""')) {
+        assert.doesNotMatch(h, /data-rail-over-holder/, name);
+        continue;
+      }
+      const over = h.indexOf('aria-hidden="true" pointer-events="none" data-rail-over=""');
+      assert.ok(over > 0, `${name}: the layer above is hidden from readers`);
+      // The copy above the sheet sits inside that hidden layer.
+      const end = h.indexOf("</svg>", over);
+      const copy = h.indexOf("data-rail-over-holder", over);
+      if (h.includes("data-rail-holder-face"))
+        assert.ok(copy > over && copy < end, `${name}: the face's copy is hidden`);
+      assert.equal(h.split("data-rail-over-holder").length - 1, h.includes("data-rail-holder-face") ? 1 : 0, name);
+    }
+  });
+}

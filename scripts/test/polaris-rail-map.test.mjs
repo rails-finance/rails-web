@@ -882,10 +882,13 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
     SSR.txBoot,
     /aria-label="open rewards to CDPs, not counted: Rails can’t see whether this transaction touched it"/,
   );
-  // Under the sheet the flow draws as the address's whole map draws it
-  // (ui-jobs 954); its words above stay the transaction's.
-  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path/);
-  assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="">/);
+  // Under the sheet too (ui-jobs 954): a flow this transaction's map cannot
+  // count stays dotted, whatever the whole map draws.
+  assert.match(
+    SSR.txBoot,
+    /data-rail-lane="rewards-cdps" data-rail-drawn="not-counted"><path[^>]*stroke-dasharray="0.1 5"/,
+  );
+  assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="" data-rail-drawn="[a-z-]+">/);
 });
 
 test("rendered on the server: an unknown ?tx and one on a gap answer draw the map with the notice", () => {

@@ -317,8 +317,13 @@ export function RailMap<F extends RailFamily<never>>({
   const prefix = family.groupTrackPrefix;
   const stateOf = (trackRoute: string, m: RailModel = model): RailRouteState =>
     railTrackStateOf(m, trackRoute, prefix, family.groupRoutes, (idle) => family.trackState?.(m, trackRoute, idle));
-  /** A stretch's drawn state: under the sheet, the address's whole map's. */
-  const drawnOf = (trackRoute: string): RailRouteState => stateOf(trackRoute, whole ?? model);
+  /** A stretch's drawn state: under the sheet, the address's whole map's,
+   *  except that what this transaction's map cannot count stays not
+   *  counted (ui-jobs 944's rule). */
+  const drawnOf = (trackRoute: string): RailRouteState => {
+    const own = stateOf(trackRoute);
+    return whole && own !== "not-counted" ? stateOf(trackRoute, whole) : own;
+  };
   const colourOf = (trackRoute: string): RailColour =>
     trackRoute.startsWith(prefix)
       ? `market:${trackRoute.slice(prefix.length)}`
@@ -393,8 +398,9 @@ export function RailMap<F extends RailFamily<never>>({
   // ── The drawing's pieces ──
   const laneEl = (l: RailLane, i: number, over = false) => {
     const lm = laneOf(l.id);
-    // Under the sheet a flow draws as the address's whole map draws it.
-    const drawn = whole && !over ? laneOf(l.id, whole) : lm;
+    // Under the sheet a flow draws as the address's whole map draws it,
+    // except one this transaction's map cannot count, which stays dotted.
+    const drawn = whole && !over && lm?.touched !== null ? laneOf(l.id, whole) : lm;
     const touched = drawn ? drawn.touched : false;
     const faded = whole ? false : lm ? lm.faded : model.tx != null;
     const on = touched === true;
@@ -409,6 +415,13 @@ export function RailMap<F extends RailFamily<never>>({
               "data-rail-lane": l.id,
               "data-rail-touched": lm?.touched === true ? "" : undefined,
               "data-rail-faded": (lm ? lm.faded : model.tx != null) ? "" : undefined,
+              "data-rail-drawn": whole
+                ? touched === true
+                  ? "touched"
+                  : touched === null
+                    ? "not-counted"
+                    : "untouched"
+                : undefined,
             })}
       >
         {/* A trunk it crosses with no interchange passes beneath it. */}
@@ -767,7 +780,9 @@ export function RailMap<F extends RailFamily<never>>({
   };
 
   const junctions = view.tracks.filter((t) => t.junction);
-  const holderFace = (
+  /** The wallet's face and the loop's words; above the sheet a drawn copy,
+   *  hooked apart so a selector finds one face. */
+  const holderFace = (over: boolean) => (
     <>
       {/* The wallet's face, as the heading draws it (ui-jobs 944). */}
       {view.loop.dot &&
@@ -775,7 +790,7 @@ export function RailMap<F extends RailFamily<never>>({
           <g
             transform={`translate(${view.loop.dot.at[0] - view.loop.dot.r} ${view.loop.dot.at[1] - view.loop.dot.r})`}
             aria-hidden="true"
-            data-rail-holder-face=""
+            {...(over ? { "data-rail-over-holder": "" } : { "data-rail-holder-face": "" })}
           >
             <Facehash address={address} size={view.loop.dot.r * 2} />
           </g>
@@ -960,7 +975,7 @@ export function RailMap<F extends RailFamily<never>>({
               aria-haspopup="dialog"
               data-rail-holder=""
             >
-              {holderFace}
+              {holderFace(false)}
             </g>
             {view.tracks.map((t) =>
               t.name ? (
@@ -1085,7 +1100,7 @@ export function RailMap<F extends RailFamily<never>>({
                       strokeWidth={3}
                     />
                   ))}
-                  {holderFace}
+                  {holderFace(true)}
                   {view.tracks.map((t) =>
                     t.name && overTrack(t) ? (
                       <text
