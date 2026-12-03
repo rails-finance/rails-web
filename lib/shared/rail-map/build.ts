@@ -138,7 +138,7 @@ export function railMarks(
   const out: RailMark[] = (["from", "both", "to", "dot"] as const)
     .filter((k) => n[k] > 0)
     .map((kind) => ({ kind, n: n[kind] }));
-  if (via && zap > 0) out.push({ kind: "router", n: zap, via });
+  if (via && zap > 0) out.push({ kind: "router", n: zap, via, ...(zap === txs.length ? { all: true } : {}) });
   return out;
 }
 

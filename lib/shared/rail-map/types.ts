@@ -151,6 +151,9 @@ export interface RailMark {
   kind: RailMarkKind;
   n: number;
   via?: string;
+  /** A router marker whose count is the route's: every transaction went
+   *  that way, and it draws no number. */
+  all?: boolean;
 }
 
 /** The way one transaction moved value on a route. */

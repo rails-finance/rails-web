@@ -52,7 +52,8 @@
     {
      "kind": "router",
      "n": 1,
-     "via": "Swap router"
+     "via": "Swap router",
+     "all": true
     }
    ],
    "place": "the bonding curve",
@@ -324,7 +325,8 @@
     {
      "kind": "router",
      "n": 1,
-     "via": "Swap router"
+     "via": "Swap router",
+     "all": true
     }
    ],
    "place": "the USDp PSM",

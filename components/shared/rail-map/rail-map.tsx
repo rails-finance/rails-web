@@ -52,6 +52,7 @@ import {
   RAIL_SHEET,
   railMarkCentres,
   railMarkCount,
+  railMarkCounted,
   railMarkDir,
   railMarkWidth,
   railPathD,
@@ -812,10 +813,13 @@ export function RailMap<F extends RailFamily<never>>({
           />
         ))}
         {marks.map((m, k) => {
+          // A router marker whose count is the route's draws none (Miles,
+          // 3 Dec): the circle alone, which opens nothing.
+          if (!railMarkCounted(m)) return null;
           const text = railMarkCount(m.n);
           const w = countHitWidth(m);
           const ty = y - RAIL_MARK.above;
-          const opener = !over && k === 0;
+          const opener = !over && k === marks.findIndex(railMarkCounted);
           const control = over
             ? { "aria-hidden": true as const }
             : opener
@@ -886,6 +890,7 @@ export function RailMap<F extends RailFamily<never>>({
     const [x, y] = t.pill;
     const cs = railMarkCentres(marks, x);
     return marks.map((m, k) => {
+      if (!railMarkCounted(m)) return null;
       const w = countHitWidth(m);
       return (
         <rect

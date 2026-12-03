@@ -30,6 +30,7 @@ const L = await import("../../lib/polaris/rail-map-layout.ts");
 const R = await import("../../lib/polaris/rail-map.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
 const S = await import("../../lib/shared/rail-map/layout.ts");
+const D = await import("../../lib/shared/rail-map/decision.ts");
 const { pethBoxTxs, boxFromParam } = await import("../../lib/polaris/peth-hub.ts");
 
 const { CTX, C513, base513, c513, d38 } = await import("./polaris-rail-map.ctx.mjs");
@@ -227,7 +228,9 @@ test("c513: each route's count, via Swap router or direct, and the distinct tota
   assert.equal(m513.routes["peg-swap:usdp"].count, "3 transactions, all via Swap router");
   // Each transaction by the way its rows moved value (ui-jobs 960), then
   // the router's share.
-  const via = { kind: "router", via: "Swap router" };
+  // Every one of their transactions went via the router: its marker carries
+  // no count (Miles, 3 Dec).
+  const via = { kind: "router", via: "Swap router", all: true };
   assert.deepEqual(m513.routes.bootstrap.marks, [{ kind: "from", n: 1 }]);
   assert.deepEqual(m513.routes["mint-burn"].marks, [
     { kind: "to", n: 6 },
@@ -282,7 +285,18 @@ test("count words: all via Swap router, mixed, none, and one; markers by way, th
     { kind: "dot", n: 1 },
     { kind: "router", n: 2, via: "Swap router" },
   ]);
+  assert.deepEqual(B.railMarks(["a", "b"], ways, 2, "Swap router").at(-1), {
+    kind: "router",
+    n: 2,
+    via: "Swap router",
+    all: true,
+  });
   assert.deepEqual(B.railMarks(["a"], ways, 1, null), [{ kind: "to", n: 1 }]);
+  // A reader hears the share: "2 via Swap router", "all via", or with one
+  // transaction "via".
+  assert.equal(D.railMarkWords({ kind: "router", n: 2, via: "Swap router" }, "x"), "2 via Swap router");
+  assert.equal(D.railMarkWords({ kind: "router", n: 2, via: "Swap router", all: true }, "x"), "all via Swap router");
+  assert.equal(D.railMarkWords({ kind: "router", n: 1, via: "Swap router", all: true }, "x"), "via Swap router");
 });
 
 test("38d7: a CDP route with pETH collateral moves counts, with its short note", () => {

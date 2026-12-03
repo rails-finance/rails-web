@@ -1466,7 +1466,15 @@ test("Polaris: the Swap router draws as the swap mark on the map, its words kept
   // A route's share through the router is a marker holding the mark, and
   // its count's words name it.
   assert.match(svg(html.c513), /data-rail-mark="router"[^>]*>(?:<[^>]+>)*<svg[^>]*data-swap-mark="rail"/);
-  assert.match(svg(html.c513), /aria-label="[^"]*\d via Swap router[^"]*"[^>]*data-rail-opener=/);
+  // Every c513 route's transactions all went via the router: its marker is
+  // the circle alone, no count and no opener, and a reader hears "all via"
+  // (Miles, 3 Dec).
+  assert.match(
+    svg(html.c513),
+    /aria-label="Mint &amp; burn: 6 to the bonding curve, all via Swap router"[^>]*data-rail-opener=/,
+  );
+  assert.doesNotMatch(svg(html.c513), /data-rail-count-kind="router"/);
+  assert.doesNotMatch(svg(html.c513), /data-rail-opener="[^"]*"[^>]*data-rail-count-kind="router"/);
 });
 
 for (const F of FAMILIES)
@@ -1757,7 +1765,7 @@ for (const F of FAMILIES)
     const html = F.ssr();
     const name = F.name === "Polaris" ? "c513" : "sample";
     const key = html[name].slice(html[name].indexOf('data-rail-key=""'));
-    const drawn = new Set([...html[name].matchAll(/data-rail-count-kind="([a-z]+)"/g)].map((m) => m[1]));
+    const drawn = new Set([...html[name].matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]));
     const listed = new Set([...key.matchAll(/data-rail-key-mark="([a-z]+)"/g)].map((m) => m[1]));
     assert.deepEqual([...listed].sort(), [...drawn].sort());
     if (drawn.has("to")) assert.match(key, />Transactions to the station</);

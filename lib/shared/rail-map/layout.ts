@@ -110,15 +110,21 @@ export const RAIL_MARK = { r: 8, both: 6, dot: 6, count: 11.5, above: 14, gap: 6
 /** A count as a marker writes it: "1,234". */
 export const railMarkCount = (n: number): string => n.toLocaleString("en-US");
 
+/** Whether a marker draws its count: all but a router marker whose count
+ *  is the route's. */
+export const railMarkCounted = (m: Pick<RailMark, "all">): boolean => !m.all;
+
+type MarkSize = Pick<RailMark, "kind" | "n" | "all">;
+
 /** One marker's room along its line: its circle or its count, the wider. */
-export const railMarkWidth = (m: Pick<RailMark, "kind" | "n">): number =>
+export const railMarkWidth = (m: MarkSize): number =>
   Math.max(
     2 * RAIL_MARK.r + (m.kind === "both" ? 2 * RAIL_MARK.both : 0),
-    railTextWidth(railMarkCount(m.n), RAIL_MARK.count),
+    railMarkCounted(m) ? railTextWidth(railMarkCount(m.n), RAIL_MARK.count) : 0,
   );
 
 /** A route's markers' room along its line, side by side. */
-export const railMarksWidth = (marks: readonly Pick<RailMark, "kind" | "n">[]): number =>
+export const railMarksWidth = (marks: readonly MarkSize[]): number =>
   marks.reduce((w, m, i) => w + railMarkWidth(m) + (i > 0 ? RAIL_MARK.gap : 0), 0);
 
 /** The way toward a stretch's station at a point on it: along the segment
@@ -149,7 +155,7 @@ export function railMarkDir(
 /** Each marker's box, its count above it, the row centred on `at` along a
  *  level line: what a marker keeps clear of. */
 export function railMarkBoxes(
-  marks: readonly Pick<RailMark, "kind" | "n">[],
+  marks: readonly MarkSize[],
   [x, y]: Pt,
 ): { x0: number; x1: number; y0: number; y1: number }[] {
   const cs = railMarkCentres(marks, x);
@@ -158,14 +164,14 @@ export function railMarkBoxes(
     return {
       x0: cs[i] - w / 2,
       x1: cs[i] + w / 2,
-      y0: y - RAIL_MARK.above - RAIL_MARK.count * 0.8,
+      y0: railMarkCounted(m) ? y - RAIL_MARK.above - RAIL_MARK.count * 0.8 : y - RAIL_MARK.r,
       y1: y + RAIL_MARK.r,
     };
   });
 }
 
 /** Each marker's middle along its line, the row centred on `at`. */
-export function railMarkCentres(marks: readonly Pick<RailMark, "kind" | "n">[], at: number): number[] {
+export function railMarkCentres(marks: readonly MarkSize[], at: number): number[] {
   let x = at - railMarksWidth(marks) / 2;
   return marks.map((m) => {
     const w = railMarkWidth(m);

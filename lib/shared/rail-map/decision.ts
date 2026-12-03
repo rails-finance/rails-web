@@ -156,7 +156,9 @@ export function railMarkWords(m: RailMark, place: string): string {
     case "dot":
       return railTxWords(m.n);
     case "router":
-      return `${n} via ${m.via ?? "the router"}`;
+      // Every transaction went that way: "all via Swap router", or with one
+      // transaction "via Swap router".
+      return `${m.all ? (m.n === 1 ? "" : "all ") : `${n} `}via ${m.via ?? "the router"}`;
   }
 }
 

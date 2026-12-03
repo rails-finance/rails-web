@@ -86,7 +86,8 @@
     {
      "kind": "router",
      "n": 6,
-     "via": "Swap router"
+     "via": "Swap router",
+     "all": true
     }
    ],
    "place": "the bonding curve",
@@ -266,7 +267,8 @@
     {
      "kind": "router",
      "n": 1,
-     "via": "Swap router"
+     "via": "Swap router",
+     "all": true
     }
    ],
    "place": "POLAR",
@@ -559,7 +561,8 @@
     {
      "kind": "router",
      "n": 3,
-     "via": "Swap router"
+     "via": "Swap router",
+     "all": true
     }
    ],
    "place": "the USDp PSM",
@@ -721,7 +724,8 @@
     {
      "kind": "router",
      "n": 1,
-     "via": "Swap router"
+     "via": "Swap router",
+     "all": true
     }
    ],
    "place": "the GOLDp PSM",
