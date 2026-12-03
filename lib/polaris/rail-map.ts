@@ -244,7 +244,7 @@ const ROUTE_NAME: Record<RailRouteKind, string> = {
 
 /** The Swap router's name and its pop-up's line (ui-jobs 955). */
 export const RAIL_ROUTER_NAME = "Swap router";
-export const RAIL_ROUTER_LINE = "Trades that pass through several routes in one transaction.";
+export const RAIL_ROUTER_LINE = "Trades that reach one or more routes in one transaction.";
 /** The pop-up's line for its transactions that reached no route Rails
  *  records. */
 export const railRouterUnroutedLine = (n: number, count: number): string =>
