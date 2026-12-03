@@ -187,6 +187,8 @@ function overviewView(state: RailViewState): RailView {
     loopX: PETH_LOOP_X,
     loopR: 100,
     top: 270,
+    // The svpETH spoke turns level at 214, above the loop.
+    loopTop: 228,
     minStationX: 600,
     outside: [
       { route: "other-addresses", name: "Other addresses" },

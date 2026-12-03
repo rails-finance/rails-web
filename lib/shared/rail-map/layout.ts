@@ -223,28 +223,6 @@ export function railStubText(names: readonly string[]): string {
 
 // ── Lines ───────────────────────────────────────────────────────────────────
 
-/** A polyline moved `d` to its left as it runs (below, on a line running
- *  right), its corners mitred. */
-export function railOffset(points: readonly Pt[], d: number): Pt[] {
-  const nrm = (p: Pt, q: Pt): Pt => {
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
-  };
-  const r = (n: number) => Math.round(n * 10) / 10;
-  return points.map((p, i): Pt => {
-    if (i === 0 || i === points.length - 1) {
-      const [a, b] = i === 0 ? [points[0], points[1]] : [points[i - 1], points[i]];
-      const [nx, ny] = nrm(a, b);
-      return [r(p[0] + nx * d), r(p[1] + ny * d)];
-    }
-    const a = nrm(points[i - 1], p);
-    const b = nrm(p, points[i + 1]);
-    const dot = a[0] * b[0] + a[1] * b[1];
-    const k = 1 + dot > 1e-6 ? d / (1 + dot) : d;
-    return [r(p[0] + (a[0] + b[0]) * k), r(p[1] + (a[1] + b[1]) * k)];
-  });
-}
-
 const dedupe = (pts: Pt[]): Pt[] =>
   pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.05);
 
@@ -275,6 +253,27 @@ function bandVerticals(items: { jy: number; ty: number }[], x0: number, dir: 1 |
   const xv = items.map(() => x0 + dir * STEP_RUN);
   up.forEach((i, rank) => (xv[i] = x0 + dir * (STEP_RUN + rank * BAND_STEP)));
   down.forEach((i, rank) => (xv[i] = x0 + dir * (STEP_RUN + rank * BAND_STEP)));
+  return xv;
+}
+
+/** Each line's vertical, for lines leaving one side of the loop in groups
+ *  (a bundle's lines, ui-jobs 960): those rising, top first, and those
+ *  falling, bottom first, each further out, a bundle's lines a line's
+ *  width apart and the next group's a band's step further, so no two cross. */
+function lineVerticals(items: { jy: number; ty: number; group: number }[], x0: number): number[] {
+  const xv = items.map(() => x0 + STEP_RUN);
+  const up = items.map((x, i) => (x.ty < x.jy - 1 ? i : -1)).filter((i) => i >= 0);
+  const down = items
+    .map((x, i) => (x.ty > x.jy + 1 ? i : -1))
+    .filter((i) => i >= 0)
+    .reverse();
+  for (const run of [up, down]) {
+    let x = x0 + STEP_RUN;
+    run.forEach((i, rank) => {
+      if (rank > 0) x += items[i].group === items[run[rank - 1]].group ? RAIL_BUNDLE_GAP : BAND_STEP;
+      xv[i] = x;
+    });
+  }
   return xv;
 }
 
@@ -310,6 +309,9 @@ export interface RailOverviewSpec {
   loopR: number;
   /** The top of the bundles' column. */
   top: number;
+  /** The least height of the loop's top, where lines rise from it to rows
+   *  above (ui-jobs 960: none runs down into it). */
+  loopTop?: number;
   /** The least x of the stations' column. */
   minStationX: number;
   /** The routes out to the left (Outside), top first. */
@@ -374,22 +376,37 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   const outNameW = Math.max(0, ...spec.outside.map((o) => railTextWidth(o.name, 13)));
   const leftNeed = OUT_NAME_X + outNameW + 8 + 2 * STEP_RUN + 24;
   const cx = Math.max(spec.loopX, Math.round(leftNeed + r));
-  const cy = m > 0 ? Math.round((items[0].yb + items[m - 1].yb) / 2) : spec.top + 120;
+  const cy = Math.max(
+    m > 0 ? Math.round((items[0].yb + items[m - 1].yb) / 2) : spec.top + 120,
+    (spec.loopTop ?? 0) + r,
+  );
   const c: Pt = [cx, cy];
   const jsp = m > 1 ? Math.min(64, (1.6 * r) / (m - 1)) : 0;
   const onRight = (jy: number): Pt => [Math.round((cx + Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy];
   const js = items.map((_, i) => onRight(Math.round(cy + (i - (m - 1) / 2) * jsp)));
 
-  // The bands: level off the loop, then to each item's height.
+  // Each line on its own band (ui-jobs 960): from the interchange's outer
+  // edge, or the loop where the loop runs further out at the line's height
+  // (the stub's from its junction on the loop), level, one step to its
+  // row and level again, so no line draws inside the loop and none turns
+  // twice the same way.
   const x1 = cx + r + 24;
-  const xv = bandVerticals(
-    items.map((it, i) => ({ jy: js[i][1], ty: it.yb })),
-    x1,
-    1,
+  const lines = items.flatMap((it, i) =>
+    it.group == null
+      ? [{ item: i, k: 0, from: js[i], ty: it.yb }]
+      : Array.from({ length: n }, (_, k) => ({
+          item: i,
+          k,
+          from: ((y): Pt => [Math.max(js[i][0] + 9, onRight(y)[0]), y])(js[i][1] + (k - (n - 1) / 2) * RAIL_BUNDLE_GAP),
+          ty: it.yb + (k - (n - 1) / 2) * RAIL_ROW_STEP,
+        })),
   );
-  const bands = items.map((it, i) => bandPoints([js[i][0] - 10, js[i][1]], it.yb, xv[i], 1));
-  const sx = Math.max(x1 + 30, ...bands.map((b) => b[b.length - 1][0])) + 14;
-  const fan = (half * (RAIL_ROW_STEP - RAIL_BUNDLE_GAP)) / RAIL_ROW_STEP;
+  const lineXv = lineVerticals(
+    lines.map((l) => ({ jy: l.from[1], ty: l.ty, group: l.item })),
+    x1,
+  );
+  const bands = lines.map((l, j) => bandPoints(l.from, l.ty, lineXv[j], 1));
+  const runFrom = Math.max(x1 + 30, ...bands.map((b) => b[b.length - 1][0]));
 
   // The stations' column: right of the fans, with room for every name
   // and pill over its line.
@@ -406,7 +423,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     nameW + (pillW > 0 ? PILL_GAP + pillW + 18 : 0),
     ...(shut ? [railTextWidth(count(gathered.length), RAIL_NAME_SIZE)] : []),
   );
-  const S0 = Math.max(spec.minStationX, Math.ceil((sx + fan + 16 + labelW + NAME_GAP) / 10) * 10);
+  const S0 = Math.max(spec.minStationX, Math.ceil((runFrom + 16 + labelW + NAME_GAP) / 10) * 10);
   const labels = open.flatMap((g) => routes.map((rt) => spec.station(g.key, rt.kind).label));
   // The stub's capsule is as wide as a station, its words given room.
   const stubWords = gathered.length ? [shut ? stubText : `Gather ${count(gathered.length)}`] : [];
@@ -430,12 +447,9 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     rows.push({ group: g, ys });
     routes.forEach((rt, k) => {
       const id = `${rt.kind}:${g}`;
-      const line = railOffset([...bands[i], [sx, it.yb]], (k - (n - 1) / 2) * RAIL_BUNDLE_GAP);
-      const [lx, ly] = line[line.length - 1];
       const ty = ys[k];
-      const pts: Pt[] = [...line.slice(0, -1), [lx, ly]];
-      if (Math.abs(ty - ly) > 0.5) pts.push([Math.round((lx + Math.abs(ty - ly)) * 10) / 10, ty]);
-      pts.push([S0, ty]);
+      const band = bands[lines.findIndex((l) => l.item === i && l.k === k)];
+      const pts: Pt[] = [...band, [S0, ty]];
       const at = railNameLeftOf(S0, ty, rt.name, state.pills[id] ?? null);
       tracks.push({ route: id, points: pts, pill: at.pill, name: at.name });
       const st = spec.station(g, rt.kind);
@@ -465,7 +479,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     stub = {
       groups: gathered.map((g) => g.key),
       open: !shut,
-      points: shut ? [...bands[i], [S0, stubY]] : [],
+      points: shut ? [...bands[lines.findIndex((l) => l.item === i)], [S0, stubY]] : [],
       junction: shut ? js[i] : null,
       at: [S0, stubY],
       w,
@@ -510,7 +524,8 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     stationEnd: E,
     rows,
     stubY,
-    bottom: Math.max(bottom, ...lys.map((v) => v + 12)),
+    // Below the loop too, so a line down from its bottom runs down.
+    bottom: Math.max(bottom, cy + r - 30, ...lys.map((v) => v + 12)),
     tracks,
     stations,
     zones,

@@ -1473,3 +1473,73 @@ for (const F of FAMILIES)
     );
     assert.match(css, /\[data-rail-open-market\]:hover \[data-rail-open-icon\]/);
   });
+
+// ── Nothing draws inside the loop (ui-jobs 960) ─────────────────────────────
+
+const RT = await import("../../lib/shared/rail-map/router.ts");
+
+/** Every view a family draws: the overviews the layout tests lay out, and
+ *  each group's map. */
+function allViews() {
+  const out = overviews().map(([name, v]) => [name, v]);
+  for (const F of FAMILIES) for (const g of F.family.groups) out.push([`${F.name} ${g.key} map`, F.family.view(g.key)]);
+  return out;
+}
+
+test("geometry: no line, flow, stub or router leg draws inside the loop, in every view of both families (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v] of allViews()) {
+    const [cx, cy] = v.loop.c;
+    const paths = [
+      ...v.tracks.map((t) => [`track ${t.route}`, t.points]),
+      ...v.lanes.map((l) => [`flow ${l.id}`, l.points]),
+      ...(v.stub?.points.length ? [["stub", v.stub.points]] : []),
+    ];
+    // The router diverted to every route it can reach.
+    if (v.router) {
+      const legs = Object.keys(v.router.entries).map((route) => ({ route, words: "", label: route, place: "" }));
+      const p = RT.railRouterPlace(v, legs, "Swap router");
+      if (p) paths.push(["router trunk", p.trunk.points], ...p.legs.map((l) => [`router leg ${l.route}`, l.points]));
+    }
+    for (const [what, pts] of paths)
+      for (let i = 0; i < pts.length; i++) {
+        const [a, b] = [pts[Math.max(0, i - 1)], pts[i]];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+        for (let s = 0; s <= steps; s++) {
+          const x = a[0] + ((b[0] - a[0]) * s) / steps;
+          const y = a[1] + ((b[1] - a[1]) * s) / steps;
+          const d = Math.hypot(x - cx, y - cy);
+          // A line's centre stays on or outside the loop's: its own half
+          // and its round cap then sit under the loop's stroke at most.
+          assert.ok(d >= v.loop.r - 0.1, `${name}: ${what} at (${x.toFixed(1)}, ${y.toFixed(1)}) inside the loop`);
+          checked++;
+        }
+      }
+  }
+  assert.ok(checked > 10000, `${checked} points`);
+});
+
+test("geometry: each bundle line leaves its interchange's outer edge and turns once each way to its row (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v] of allViews())
+    for (const b of v.bundles) {
+      const own = v.tracks.filter((t) => t.route.endsWith(`:${b.group}`) && t.name);
+      for (const t of own) {
+        const [x0, y0] = t.points[0];
+        // At the capsule's outer edge, or on the loop where it runs further out.
+        const ring = v.loop.c[0] + Math.sqrt(v.loop.r ** 2 - (y0 - v.loop.c[1]) ** 2);
+        assert.ok(
+          x0 === b.interchange.at[0] + 9 || Math.abs(x0 - ring) < 0.1,
+          `${name}: ${t.route} starts at the capsule's outer edge or the loop`,
+        );
+        assert.ok(Math.abs(y0 - b.interchange.at[1]) < b.interchange.h / 2, `${name}: ${t.route} inside its height`);
+        // Its height moves one way only: no S-jog.
+        const dys = t.points.slice(1).map((p, i) => Math.sign(Math.round(p[1] - t.points[i][1])));
+        assert.ok(!(dys.includes(1) && dys.includes(-1)), `${name}: ${t.route} rises and falls`);
+        // Its x never goes back.
+        t.points.slice(1).forEach((p, i) => assert.ok(p[0] >= t.points[i][0], `${name}: ${t.route} turns back`));
+        checked++;
+      }
+    }
+  assert.ok(checked > 20, `${checked} lines`);
+});

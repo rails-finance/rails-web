@@ -76,6 +76,8 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
     loopX: 330,
     loopR: 110,
     top: TOP_Y + 70,
+    // Redeem turns level at TOP_Y, above the loop.
+    loopTop: TOP_Y + 30,
     minStationX: 640,
     outside: [
       { route: "other-addresses", name: "Other addresses" },
