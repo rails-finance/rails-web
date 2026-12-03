@@ -13,6 +13,15 @@
 // not deployed), every route and flow is not counted and the map says why.
 // `?tx=<hash>` draws one row of the rows read, as the Polaris map does.
 //
+// THE WHOLE MAP UNDER THE SHEET (ui-jobs 954). One function,
+// `liquityRailStates`, turns per-route counts and the map's signals into
+// route states and flow touches, for the overview and for `whole` alike.
+// The overview's counts and signals come from its rows; `whole` on a
+// transaction's answer comes from the address's summary the route carries
+// on `?tx=` (route_totals, signal_totals, flows). Without that summary (too
+// heavy, incomplete, or a route that predates it) `whole` is left out and
+// the map draws without the sheet.
+//
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
 import type {
@@ -23,8 +32,10 @@ import type {
   RailModel,
   RailRoute,
   RailStationModel,
+  RailWholeModel,
 } from "../shared/rail-map/types";
 import {
+  railDecide,
   railGapLine,
   railLaneBlindBy,
   railLaneTouchedBy,
@@ -163,7 +174,23 @@ export interface LiquityRailAnswer {
   interest: string[];
   /** The newest block the answer's sources are served through. */
   block: string | null;
+  /** The address's whole history as counts: each map route id's
+   *  transactions and the map's signals (`summaryOf`). Null where the
+   *  answer carries no route_totals, signal_totals and flows. */
+  summary: LiquityRailSummary | null;
 }
+
+export interface LiquityRailSummary {
+  routes: Record<string, number>;
+  signals: string[];
+}
+
+/** A server signal's name on the map ("redeemed_against" → "redeemed"). */
+const SIGNAL_OF: Record<string, string> = {
+  redeemed_against: "redeemed",
+  liquidated: "liquidated",
+  in_batch: "batched",
+};
 
 const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
 const str = (x: unknown): string | null => (typeof x === "string" ? x : typeof x === "number" ? String(x) : null);
@@ -175,19 +202,41 @@ const branchKey = (raw: unknown): string | null => {
   return LIQUITY_V2_RAIL_CONFIG.branches.some((b) => b.key === k) ? k : null;
 };
 
+/** A route id of the answer ("borrow:WETH") as the map's ("borrow:weth"),
+ *  or null where the map does not draw it. */
+function mapRouteId(
+  raw: string,
+  branchRaw?: unknown,
+): { id: string; kind: LiquityRouteKind; branch: string | null } | null {
+  const [kindRaw, inId] = raw.split(":");
+  const kind = kindRaw as LiquityRouteKind;
+  if (!(kind in LIQUITY_ROUTE_NAME)) return null;
+  const branch = branchKey(inId ?? branchRaw);
+  const isBranchRoute = (LIQUITY_BRANCH_ROUTES as readonly string[]).includes(kind);
+  if (isBranchRoute && !branch) return null;
+  return { id: isBranchRoute ? `${kind}:${branch}` : kind, kind, branch };
+}
+
 /** A whole-address answer's JSON as the route answers `?tx=<hash>`
  *  (rails-server liquityV2Rail.ts): on "ok", rows holds that transaction's
- *  row alone ([] where the address has none in it), and the totals, flows,
- *  limit and offset are null. The development fixture's `?tx=` read. */
-export function liquityRailTxJson(json: unknown, tx: string): Record<string, unknown> {
+ *  row alone ([] where the address has none in it); total_rows, limit and
+ *  offset are null. `summary` "ok" keeps route_totals, signal_totals and
+ *  flows; "too_heavy" nulls them, as past the route's gate; "none" nulls
+ *  them with no `summary` field, as a route that predates it. The
+ *  development fixture's `?tx=` read. */
+export function liquityRailTxJson(
+  json: unknown,
+  tx: string,
+  summary: "ok" | "too_heavy" | "none" = "ok",
+): Record<string, unknown> {
   const d = obj(json);
   const hash = tx.toLowerCase();
-  if (d.status !== "ok") return { ...d, tx: hash };
+  if (d.status !== "ok") return { ...d, tx: hash, ...(d.status === "incomplete" ? { summary: "incomplete" } : {}) };
+  const nulls = { route_totals: null, signal_totals: null, flows: null };
   return {
     ...d,
-    route_totals: null,
-    signal_totals: null,
-    flows: null,
+    ...(summary === "ok" ? {} : nulls),
+    ...(summary === "none" ? {} : { summary }),
     total_rows: null,
     limit: null,
     offset: null,
@@ -196,7 +245,32 @@ export function liquityRailTxJson(json: unknown, tx: string): Record<string, unk
   };
 }
 
-/** THE adapter: the rail answer's JSON (rails-server 2afdf042's shape) as
+/** The answer's summary as the map counts it: route_totals by map route
+ *  id, and the map's signals from signal_totals and flows (`interest:<b>`,
+ *  `sp-gain:<b>`). Null where any of the three is missing. */
+function summaryOf(d: Record<string, unknown>): LiquityRailSummary | null {
+  if (!d.route_totals || !d.signal_totals || !d.flows || typeof d.route_totals !== "object") return null;
+  const routes: Record<string, number> = {};
+  for (const [raw, n] of Object.entries(obj(d.route_totals))) {
+    const r = mapRouteId(raw);
+    if (r && typeof n === "number" && n > 0) routes[r.id] = (routes[r.id] ?? 0) + n;
+  }
+  const signals = new Set<string>();
+  for (const [raw, n] of Object.entries(obj(d.signal_totals))) {
+    const [name, b] = raw.split(":");
+    const branch = branchKey(b);
+    if (branch && SIGNAL_OF[name] && typeof n === "number" && n > 0) signals.add(`${SIGNAL_OF[name]}:${branch}`);
+  }
+  for (const [k, v] of Object.entries(obj(d.flows))) {
+    const branch = branchKey(k);
+    if (!branch) continue;
+    if (obj(v).interest === true) signals.add(`interest:${branch}`);
+    if (obj(v).sp_gain === true) signals.add(`sp-gain:${branch}`);
+  }
+  return { routes, signals: [...signals].sort() };
+}
+
+/** THE adapter: the rail answer's JSON (rails-server b791bc5a's shape) as
  *  the map reads it. A route the map does not draw is left out. */
 export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
   const d = obj(json);
@@ -215,18 +289,12 @@ export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
           if (!/^0x[0-9a-f]{64}$/.test(hash)) return [];
           const routes = arr(r.routes).flatMap((x): LiquityRailHit[] => {
             const h = obj(x);
-            const [kindRaw, branchRaw] = (str(h.route) ?? "").split(":");
-            const kind = kindRaw as LiquityRouteKind;
-            if (!(kind in LIQUITY_ROUTE_NAME)) return [];
-            const branch = branchKey(branchRaw ?? h.branch);
-            const isBranchRoute = (LIQUITY_BRANCH_ROUTES as readonly string[]).includes(kind);
-            if (isBranchRoute && !branch) return [];
+            const route = mapRouteId(str(h.route) ?? "", h.branch);
+            if (!route) return [];
             const nft = h.nft ? obj(h.nft) : null;
             return [
               {
-                id: isBranchRoute ? `${kind}:${branch}` : kind,
-                kind,
-                branch,
+                ...route,
                 troveId: str(h.trove_id),
                 operations: arr(h.operations).map((o) => str(o) ?? ""),
                 viaMultiply: multiply && h.via_multiply === true,
@@ -274,6 +342,7 @@ export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
     rows,
     interest,
     block: blocks.length ? blocks.reduce((a, b) => (BigInt(a) > BigInt(b) ? a : b)) : null,
+    summary: status === "ok" ? summaryOf(d) : null,
   };
 }
 
@@ -285,6 +354,7 @@ export const LIQUITY_RAIL_UNSERVED: LiquityRailAnswer = {
   rows: null,
   interest: [],
   block: null,
+  summary: null,
 };
 
 // ── The model ────────────────────────────────────────────────────────────────
@@ -394,12 +464,7 @@ export function buildLiquityRailModel(
       }
       perRoute.set(h.id, e);
     }
-    for (const s of r.signals) {
-      if (!s.branch) continue;
-      if (s.signal === "redeemed_against") signals.add(`redeemed:${s.branch}`);
-      else if (s.signal === "liquidated") signals.add(`liquidated:${s.branch}`);
-      else if (s.signal === "in_batch") signals.add(`batched:${s.branch}`);
-    }
+    for (const s of r.signals) if (s.branch && SIGNAL_OF[s.signal]) signals.add(`${SIGNAL_OF[s.signal]}:${s.branch}`);
   }
 
   // A held Trove pays interest over the whole history; one transaction's map
@@ -407,6 +472,13 @@ export function buildLiquityRailModel(
   if (!gap && !one) for (const b of a.interest) signals.add(`interest:${b}`);
 
   const facts: LiquityViewFacts = { gap: gap != null, one, multiplyServed };
+  const states = liquityRailStates(
+    Object.fromEntries([...perRoute].map(([id, e]) => [id, { n: e.txs.length, zap: e.zapTxs.size }])),
+    signals,
+    facts,
+    gap,
+  );
+  for (const s of states.signals) signals.add(s);
   const routes: Record<string, RailRoute> = {};
   for (const id of liquityRailRouteIds()) {
     const [kindRaw, branchRaw] = id.split(":");
@@ -433,7 +505,6 @@ export function buildLiquityRailModel(
       // filtered to them.
       timelineHref: e?.places.length === 1 && ctx.timelineHref ? (rid) => ctx.timelineHref!(rid, e.places[0]) : null,
     });
-    if (routes[id].state === "used") signals.add(id);
   }
   const other = routes["other-addresses"];
   if (other && other.state === "used")
@@ -446,7 +517,7 @@ export function buildLiquityRailModel(
     partial,
     gap,
     routes,
-    lanes: laneModels(a, routes, signals, gap, partial, one),
+    lanes: laneModels(routes, signals, states.whole, gap, partial, one),
     stations: stationModels(),
     signals: [...signals].sort(),
     holder: [],
@@ -460,8 +531,65 @@ export function buildLiquityRailModel(
       : null,
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
-    ...(one ? { whole: railWholeOf(buildLiquityRailModel(a, ctx)) } : {}),
+    ...(one ? wholeOf(a, ctx) : {}),
   };
+}
+
+/** The address's whole map under one transaction's sheet: from the rows,
+ *  where the answer is the address's (`total_rows` set); from its summary,
+ *  where the answer is one transaction's; left out where neither. */
+function wholeOf(a: LiquityRailAnswer, ctx: LiquityRailContext): { whole?: RailWholeModel } {
+  if (a.totalRows != null) return { whole: railWholeOf(buildLiquityRailModel(a, ctx)) };
+  if (!a.summary) return {};
+  const facts: LiquityViewFacts = { gap: false, one: false, multiplyServed: !a.notCounted.includes("via-multiply") };
+  const counts = Object.fromEntries(Object.entries(a.summary.routes).map(([id, n]) => [id, { n, zap: 0 }]));
+  return { whole: liquityRailStates(counts, new Set(a.summary.signals), facts, null).whole };
+}
+
+/** Every flow the map draws: its key, its rule's id and its branch. */
+function liquityLaneSpecs(): { key: string; id: string; group: string | null }[] {
+  const keys = LIQUITY_V2_RAIL_CONFIG.branches.map((b) => b.key);
+  const perBranch = [
+    "gas-deposit",
+    "gas-comp",
+    "from-redemptions",
+    "interest",
+    "interest-gov",
+    "interest-pool",
+    "liquidations",
+    "surplus",
+  ];
+  return [
+    { key: "lowest-rate", id: "lowest-rate", group: null },
+    ...keys.map((k) => ({ key: `lowest-rate:${k}`, id: `lowest-rate:${k}`, group: null })),
+    { key: "gov-interest", id: "gov-interest", group: null },
+    { key: "votes", id: "votes", group: null },
+    ...keys.flatMap((k) => perBranch.map((id) => ({ key: `${id}:${k}`, id, group: k }))),
+  ];
+}
+
+/** THE one rule from counts to states (ui-jobs 954): each route's state
+ *  from its transactions, and each flow's touch from the signals plus the
+ *  routes used. The overview and the whole map under a sheet both come
+ *  through here. */
+export function liquityRailStates(
+  counts: Record<string, { n: number; zap: number }>,
+  signals: ReadonlySet<string>,
+  facts: LiquityViewFacts,
+  gap: RailGap | null,
+): { whole: RailWholeModel; signals: Set<string> } {
+  const all = new Set(signals);
+  const routes: RailWholeModel["routes"] = {};
+  for (const id of liquityRailRouteIds()) {
+    const c = counts[id] ?? { n: 0, zap: 0 };
+    const state = railDecide(LIQUITY_V2_RAIL, id.split(":")[0], c.n, facts).state;
+    routes[id] = { state, zap: c.zap, direct: c.n - c.zap };
+    if (state === "used") all.add(id);
+  }
+  const lanes: RailWholeModel["lanes"] = {};
+  for (const l of liquityLaneSpecs())
+    lanes[l.key] = { touched: gap ? null : railLaneTouchedBy(LIQUITY_V2_RAIL, l.id, all, l.group) };
+  return { whole: { routes, lanes, gap, tx: null }, signals: all };
 }
 
 /** The query parameters of a timeline filtered to a map route's
@@ -509,17 +637,15 @@ export function liquityRouteTxs(a: LiquityRailAnswer | null, routeId: string, tr
 }
 
 function laneModels(
-  a: LiquityRailAnswer,
   routes: Record<string, RailRoute>,
   signals: Set<string>,
+  states: RailWholeModel,
   gap: RailGap | null,
   partial: { read: number } | null,
   one: boolean,
 ): Record<string, RailLaneModel> {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const out: Record<string, Omit<RailLaneModel, "faded">> = {};
-  const touched = (lane: string, b: string | null) =>
-    gap ? null : railLaneTouchedBy(LIQUITY_V2_RAIL, lane, signals, b);
   const n = (id: string) => routes[id]?.txs.length ?? 0;
   const who = one ? "This transaction" : "This address";
   const none = (full: string) =>
@@ -537,15 +663,8 @@ function laneModels(
     ].filter((x): x is string => x != null);
     return parts.length ? parts.join(" ") : none(`${who} made no redemption and had no Trove redeemed against.`);
   };
-  const add = (
-    key: string,
-    id: string,
-    note: string,
-    part: string,
-    amounts: RailFlow[] = [],
-    group: string | null = null,
-  ) => {
-    out[key] = { id, touched: touched(id, group), note, part, amounts };
+  const add = (key: string, id: string, note: string, part: string, amounts: RailFlow[] = []) => {
+    out[key] = { id, touched: states.lanes[key]?.touched ?? null, note, part, amounts };
   };
   const keys = cfg.branches.map((b) => b.key);
   add(
@@ -587,7 +706,7 @@ function laneModels(
     const k = b.key;
     const sym = b.symbol;
     const g = (id: string, note: string, part: string, amounts: RailFlow[] = []) =>
-      add(`${id}:${k}`, id, note, part, amounts, k);
+      add(`${id}:${k}`, id, note, part, amounts);
     const liq = signals.has(`liquidated:${k}`);
     const gain = signals.has(`sp-gain:${k}`);
     g(

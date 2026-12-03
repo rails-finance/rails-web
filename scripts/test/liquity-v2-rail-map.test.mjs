@@ -5,7 +5,7 @@
 // shared rules (no not-counted route says "did not use", contrast, the
 // overview's bundles and stub) run over this family in rail-map.test.mjs.
 // Fixture: scripts/fixtures/liquity-v2-rail-map/sample.json, SYNTHETIC rows
-// in rails-server 2afdf042's shape (WETH Borrow 6 tx, wstETH Earn 3 tx, one
+// in rails-server b791bc5a's shape (WETH Borrow 6 tx, wstETH Earn 3 tx, one
 // rETH Trove NFT received, a WETH Trove redeemed against, WETH and rETH
 // Troves held, so their interest flows touched).
 // Run: npm test
@@ -420,24 +420,115 @@ test("map figures: a Liquity V2 map amount is the event panel's figure for the s
   assert.equal(F2.fmtGain(0.00079341), "0.0007934");
 });
 
-test("the fixture's ?tx= read answers as the route does: that transaction's row alone, no totals", () => {
+test("the fixture's ?tx= read answers as the route does: that transaction's row alone, the address's summary", () => {
   const tx = json.rows.find((r) => r.routes.some((x) => x.route === "earn:wstETH")).tx_hash;
   const one = Q.liquityRailTxJson(json, tx.toUpperCase().replace("0X", "0x"));
   assert.deepEqual(
     one.rows.map((r) => r.tx_hash),
     [tx],
   );
-  for (const k of ["route_totals", "signal_totals", "flows", "total_rows", "limit", "offset"])
-    assert.equal(one[k], null, k);
+  for (const k of ["total_rows", "limit", "offset"]) assert.equal(one[k], null, k);
+  for (const k of ["route_totals", "signal_totals", "flows"]) assert.deepEqual(one[k], json[k], k);
+  assert.equal(one.summary, "ok");
   assert.equal(one.tx, tx.toLowerCase());
   assert.equal(one.status, "ok");
   assert.deepEqual(Q.liquityRailTxJson(json, `0x${"ab".repeat(32)}`).rows, []);
-  // The adapter reads it: the transaction's row and nothing else.
+  // The adapter reads it: the transaction's row and the summary.
   const a = Q.liquityRailAnswer(one);
   assert.equal(a.status, "ok");
   assert.equal(a.rows.length, 1);
+  assert.deepEqual(a.summary.routes, { "borrow:weth": 6, "earn:wsteth": 3, "other-addresses": 1 });
+  assert.deepEqual(a.summary.signals, [
+    "batched:weth",
+    "interest:reth",
+    "interest:weth",
+    "redeemed:weth",
+    "sp-gain:wsteth",
+  ]);
+  // Past the route's gate, and from a route that predates the summary: the
+  // row, and no summary.
+  for (const v of ["too_heavy", "none"]) {
+    const n = Q.liquityRailTxJson(json, tx, v);
+    for (const k of ["route_totals", "signal_totals", "flows"]) assert.equal(n[k], null, `${v}: ${k}`);
+    assert.equal(n.summary, v === "none" ? undefined : v);
+    assert.equal(Q.liquityRailAnswer(n).rows.length, 1, v);
+    assert.equal(Q.liquityRailAnswer(n).summary, null, v);
+  }
   // An answer that is not "ok" keeps its nulls and takes the hash.
   const heavy = Q.liquityRailTxJson({ ...json, status: "too_heavy", rows: null }, tx);
   assert.equal(heavy.rows, null);
   assert.equal(heavy.tx, tx.toLowerCase());
+  const gap = Q.liquityRailTxJson(INCOMPLETE(json), tx);
+  assert.equal(gap.summary, "incomplete");
+  assert.equal(Q.liquityRailAnswer(gap).summary, null);
+});
+
+// ── The whole map under the sheet (ui-jobs 954) ──────────────────────────────
+
+const earnTx = json.rows.find((r) => r.routes.some((x) => x.route === "earn:wstETH")).tx_hash;
+const usedOf = (w) =>
+  Object.entries(w.routes)
+    .filter(([, r]) => r.state === "used")
+    .map(([id]) => id)
+    .sort();
+const touchedOf = (w) =>
+  Object.entries(w.lanes)
+    .filter(([, l]) => l.touched === true)
+    .map(([id]) => id);
+
+test("?tx: the whole map from the route's one-transaction answer is the whole answer's map", () => {
+  const overview = Q.buildLiquityRailModel(sample, CTX);
+  for (const tx of [borrowTx, earnTx]) {
+    const t = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(json, tx)), CTX, { tx });
+    assert.equal(t.tx.hash, tx);
+    assert.deepEqual(
+      t.whole.routes,
+      Object.fromEntries(
+        Object.entries(overview.routes).map(([k, r]) => [k, { state: r.state, zap: r.zap, direct: r.direct }]),
+      ),
+      tx,
+    );
+    assert.deepEqual(
+      t.whole.lanes,
+      Object.fromEntries(Object.entries(overview.lanes).map(([k, l]) => [k, { touched: l.touched }])),
+      tx,
+    );
+    assert.equal(t.whole.gap, null);
+    assert.equal(t.whole.tx, null);
+    // The probe: the address's routes and flows, read from the summary.
+    assert.deepEqual(usedOf(t.whole), ["borrow:weth", "earn:wsteth", "other-addresses"], tx);
+    assert.equal(touchedOf(t.whole).length, 13, tx);
+    assert.ok(t.whole.lanes["liquidations:wsteth"].touched, `${tx}: the deposit's collateral gain`);
+    // And the same whole as the address's own answer gives under ?tx.
+    assert.deepEqual(t.whole, Q.buildLiquityRailModel(sample, CTX, { tx }).whole, tx);
+  }
+});
+
+test("?tx: without the address's summary there is no whole map, so no sheet", () => {
+  for (const v of ["too_heavy", "none"]) {
+    const t = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(json, earnTx, v)), CTX, { tx: earnTx });
+    assert.equal(t.tx.hash, earnTx, v);
+    assert.equal(t.whole, undefined, v);
+    // The transaction's own map stands: its route used, the rest faded.
+    assert.deepEqual(usedOf(t), ["earn:wsteth"], v);
+    assert.equal(t.routes["borrow:weth"].state, "faded", v);
+  }
+  const gap = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(INCOMPLETE(json), earnTx)), CTX, {
+    tx: earnTx,
+  });
+  assert.equal(gap.whole, undefined);
+  assert.equal(gap.tx, null);
+});
+
+test("one function for the states: the overview's routes and flows are liquityRailStates' answer", () => {
+  const counts = Object.fromEntries(
+    Object.values(m.routes)
+      .filter((r) => r.txs.length > 0)
+      .map((r) => [r.id, { n: r.txs.length, zap: r.zap }]),
+  );
+  const facts = { gap: false, one: false, multiplyServed: false };
+  const { whole } = Q.liquityRailStates(counts, new Set(m.signals), facts, null);
+  for (const [k, r] of Object.entries(m.routes)) assert.equal(whole.routes[k].state, r.state, k);
+  for (const [k, l] of Object.entries(m.lanes)) assert.equal(whole.lanes[k].touched, l.touched, k);
+  assert.deepEqual(Object.keys(whole.lanes), Object.keys(m.lanes));
 });

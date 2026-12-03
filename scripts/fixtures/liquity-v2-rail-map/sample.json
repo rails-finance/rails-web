@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a hand-made rail answer for localhost review of the Liquity V2 map (ui-jobs 875), in rails-server 2afdf042's shape; never read from the route. Hashes are made up; the address and its rETH Trove id are 0xaf87…a30e's from scripts/test/liquity-urgent-redemption.test.mjs.",
+  "_note": "SYNTHETIC: a hand-made rail answer for localhost review of the Liquity V2 map (ui-jobs 875), in rails-server b791bc5a's shape; never read from the route. Hashes are made up; the address and its rETH Trove id are 0xaf87…a30e's from scripts/test/liquity-urgent-redemption.test.mjs.",
   "status": "ok",
   "reason": null,
   "address": "0xaf87a69642e9c66cae994e2a85f26498a76aa30e",
@@ -60,19 +60,22 @@
       "redeemed_against": true,
       "liquidated": false,
       "in_batch": true,
-      "interest": true
+      "interest": true,
+      "sp_gain": false
     },
     "wstETH": {
       "redeemed_against": false,
       "liquidated": false,
       "in_batch": false,
-      "interest": false
+      "interest": false,
+      "sp_gain": true
     },
     "rETH": {
       "redeemed_against": false,
       "liquidated": false,
       "in_batch": false,
-      "interest": true
+      "interest": true,
+      "sp_gain": false
     }
   },
   "total_rows": 11,
