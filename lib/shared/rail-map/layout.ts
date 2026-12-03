@@ -99,8 +99,16 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
   x,
   Math.round((c[1] + side * Math.sqrt(r ** 2 - (x - c[0]) ** 2)) * 10) / 10,
 ];
-/** About how wide a pill's words run at 11.5px, semibold, with its padding. */
-export const railPillWidth = (text: string): number => Math.round(text.length * 6.5 + 18);
+/** The words a pill draws as the swap mark (ui-jobs 960), and the mark's
+ *  room in characters. */
+export const RAIL_VIA_ROUTER = "via Swap router";
+const MARK_CHARS = 2;
+/** About how wide a pill's words run at 11.5px, semibold, with its padding:
+ *  "via Swap router" counts as its mark. */
+export const railPillWidth = (text: string): number =>
+  Math.round(
+    (text.endsWith(RAIL_VIA_ROUTER) ? text.length - RAIL_VIA_ROUTER.length + MARK_CHARS : text.length) * 6.5 + 18,
+  );
 
 // ── Colour ──────────────────────────────────────────────────────────────────
 

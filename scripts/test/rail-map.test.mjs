@@ -1435,3 +1435,18 @@ test("layout: a group's pills share one centre x, on the run its lines hold leve
   }
   assert.ok(checked > 20, `${checked} pills checked`);
 });
+
+test("Polaris: the Swap router draws as the swap mark on the map, its words kept for a reader (ui-jobs 960)", () => {
+  const html = polarisSsr();
+  const svg = (h) => h.slice(h.indexOf("<svg"), h.lastIndexOf("</svg>"));
+  for (const name of ["c513", "txZap", "marketUsdp"]) {
+    const map = svg(html[name]);
+    assert.doesNotMatch(map, /lucide-arrow-right-left/, `${name}: no ⇄ icon`);
+    assert.doesNotMatch(map, />[^<]*via Swap router[^<]*</, `${name}: no "via Swap router" drawn as words`);
+    // The parked or diverted capsule carries the mark.
+    const router = map.slice(map.indexOf("data-rail-router="));
+    assert.match(router, /data-swap-mark="rail"/, `${name}: the router's mark`);
+  }
+  // A pill that went through the router names it in its mark.
+  assert.match(svg(html.c513), /role="img" aria-label="via Swap router"[^>]*data-swap-mark="rail"/);
+});

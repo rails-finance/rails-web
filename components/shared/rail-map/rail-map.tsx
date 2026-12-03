@@ -36,7 +36,7 @@
 // names them and opens them in place (client state, as a pop-up is).
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRightLeft, Map as MapIcon } from "lucide-react";
+import { Map as MapIcon } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -46,7 +46,8 @@ import { shortAddr } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
-import { RAIL_NAME_SIZE, RAIL_SHEET, railPathD, railPillWidth } from "@/lib/shared/rail-map/layout";
+import { RAIL_NAME_SIZE, RAIL_SHEET, RAIL_VIA_ROUTER, railPathD, railPillWidth } from "@/lib/shared/rail-map/layout";
+import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import { railLaneWords, railListWords, railPillOrChip, railTxWords } from "@/lib/shared/rail-map/decision";
 import {
   railAboveSheet,
@@ -247,6 +248,35 @@ function TrackHead({
   const opacity = state === "faded" ? FADED : undefined;
   if (halo) return <path d={d} fill={SURFACE} stroke={SURFACE} strokeWidth={HALO * 2} strokeLinejoin="round" />;
   return <path d={d} fill={fill} fillOpacity={opacity} {...(hooked ? { "data-rail-track-head": "" } : {})} />;
+}
+
+/** The swap mark (lib/shared/swap-mark.ts), turned 45°, in one colour: the
+ *  Swap router wherever the map names it (ui-jobs 960). `label` names it
+ *  for a reader where no words beside it do. */
+function SwapMark({ x, y, size, color, label }: { x: number; y: number; size: number; color: string; label?: string }) {
+  return (
+    <svg
+      x={x}
+      y={y}
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke={color}
+      strokeWidth={2.25}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      overflow="visible"
+      {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
+      data-swap-mark="rail"
+    >
+      <g transform="rotate(45 12 12)">
+        {[...SWAP_MARK_PATHS.down, ...SWAP_MARK_PATHS.up].map((d) => (
+          <path key={d} d={d} />
+        ))}
+      </g>
+    </svg>
+  );
 }
 
 /** A map drawn inside another page (an event page, ui-jobs 947): its view
@@ -692,9 +722,32 @@ export function RailMap<F extends RailFamily<never>>({
           style={{ "--rail-tint": colourVar(r.colour) } as React.CSSProperties}
           data-rail-pill-face=""
         />
-        <text x={x} y={y + 4} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={inkVar(r.colour)}>
-          {text}
-        </text>
+        {text.endsWith(RAIL_VIA_ROUTER) ? (
+          // "via Swap router" draws as the swap mark after the count.
+          <>
+            <text
+              x={x + (railPillWidth(text) - 18) / 2 - 15}
+              y={y + 4}
+              textAnchor="end"
+              fontSize={11.5}
+              fontWeight={600}
+              fill={inkVar(r.colour)}
+            >
+              {text.slice(0, -RAIL_VIA_ROUTER.length).trimEnd()}
+            </text>
+            <SwapMark
+              x={x + (railPillWidth(text) - 18) / 2 - 12}
+              y={y - 6}
+              size={12}
+              color={inkVar(r.colour)}
+              label={RAIL_VIA_ROUTER}
+            />
+          </>
+        ) : (
+          <text x={x} y={y + 4} textAnchor="middle" fontSize={11.5} fontWeight={600} fill={inkVar(r.colour)}>
+            {text}
+          </text>
+        )}
       </g>
     );
   };
@@ -1062,15 +1115,7 @@ export function RailMap<F extends RailFamily<never>>({
             ? { fill: "var(--rail-idle-text)", "data-rail-router-fill": "" }
             : { fill: SURFACE, stroke: "var(--rail-loop)", strokeWidth: 3 })}
         />
-        <ArrowRightLeft
-          x={left + 12}
-          y={y - RAIL_ROUTER_ICON / 2}
-          width={RAIL_ROUTER_ICON}
-          height={RAIL_ROUTER_ICON}
-          color={ink}
-          strokeWidth={2.25}
-          aria-hidden="true"
-        />
+        <SwapMark x={left + 12} y={y - RAIL_ROUTER_ICON / 2} size={RAIL_ROUTER_ICON} color={ink} />
         <text x={left + 12 + RAIL_ROUTER_ICON + 8} y={y + 4} fontSize={12} fontWeight={parked ? 600 : 700} fill={ink}>
           {text}
         </text>
