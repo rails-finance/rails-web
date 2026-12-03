@@ -1283,7 +1283,14 @@ export function RailMap<F extends RailFamily<never>>({
           </div>
         )}
       </div>
-      <RailKey family={family} view={view} market={market} tx={model.tx != null} sheet={whole != null} />
+      <RailKey
+        family={family}
+        view={view}
+        market={market}
+        tx={model.tx != null}
+        sheet={whole != null}
+        flowAbove={(above?.lanes.size ?? 0) > 0}
+      />
     </div>
   );
 }
@@ -1506,6 +1513,7 @@ function RailKey({
   market,
   tx,
   sheet,
+  flowAbove = false,
 }: {
   family: RailFamily;
   view: RailView;
@@ -1513,6 +1521,9 @@ function RailKey({
   tx: boolean;
   /** The address's whole map draws under a sheet (ui-jobs 954). */
   sheet: boolean;
+  /** A flow draws above the sheet; without one the touched flow's entry
+   *  is left out, the dimmed entry covering the flows under it. */
+  flowAbove?: boolean;
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = view.stub && !view.stub.open ? view.stub.groups : [];
@@ -1546,12 +1557,14 @@ function RailKey({
           {s.name}
         </li>
       ))}
-      <li className={item}>
-        <Sample>
-          <path d="M1 6 H25" stroke="var(--rail-lane)" strokeWidth={2.5} />
-        </Sample>
-        {tx ? "Protocol flow, touched in this transaction" : "Protocol flow, touched"}
-      </li>
+      {(!sheet || flowAbove) && (
+        <li className={item} data-rail-key-flow="">
+          <Sample>
+            <path d="M1 6 H25" stroke="var(--rail-lane)" strokeWidth={2.5} />
+          </Sample>
+          {tx ? "Protocol flow, touched in this transaction" : "Protocol flow, touched"}
+        </li>
+      )}
       {sheet && (
         <li className={item} data-rail-key-dimmed="">
           <Sample>

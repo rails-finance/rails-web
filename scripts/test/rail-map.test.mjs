@@ -1177,3 +1177,18 @@ for (const F of FAMILIES) {
     }
   });
 }
+
+for (const F of FAMILIES) {
+  test(`${F.name} sheet key: "Protocol flow, touched in this transaction" only where a flow is above the sheet`, () => {
+    const html = F.ssr();
+    let seen = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      const entry = /Protocol flow, touched in this transaction</.test(h);
+      if (!h.includes('data-rail-sheet=""')) continue;
+      seen += 1;
+      assert.equal(entry, h.includes("data-rail-over-lane="), `${name}: the entry iff a flow is raised`);
+    }
+    assert.ok(seen > 0, F.name);
+  });
+}
