@@ -16,10 +16,11 @@
 // THE WHOLE MAP UNDER THE SHEET (ui-jobs 954). One function,
 // `liquityRailStates`, turns per-route counts and the map's signals into
 // route states and flow touches, for the overview and for `whole` alike.
-// The overview's counts and signals come from its rows; `whole` on a
-// transaction's answer comes from the address's summary the route carries
-// on `?tx=` (route_totals, signal_totals, flows). Without that summary (too
-// heavy, incomplete, or a route that predates it) `whole` is left out and
+// The overview's counts and signals come from its rows; `whole` comes from
+// the address's summary where the answer carries one (route_totals,
+// signal_totals, flows; on `?tx=` the route carries it), else from the rows
+// of an answer for the whole address. Without either (too heavy,
+// incomplete, or a route that predates the summary) `whole` is left out and
 // the map draws without the sheet.
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
@@ -535,12 +536,13 @@ export function buildLiquityRailModel(
   };
 }
 
-/** The address's whole map under one transaction's sheet: from the rows,
- *  where the answer is the address's (`total_rows` set); from its summary,
- *  where the answer is one transaction's; left out where neither. */
+/** The address's whole map under one transaction's sheet: from its
+ *  summary where the answer carries one, which counts every transaction, so
+ *  the map page and the event page draw the same whole map; else from the
+ *  rows, where the answer is the address's (`total_rows` set); left out
+ *  where neither. */
 function wholeOf(a: LiquityRailAnswer, ctx: LiquityRailContext): { whole?: RailWholeModel } {
-  if (a.totalRows != null) return { whole: railWholeOf(buildLiquityRailModel(a, ctx)) };
-  if (!a.summary) return {};
+  if (!a.summary) return a.totalRows != null ? { whole: railWholeOf(buildLiquityRailModel(a, ctx)) } : {};
   const facts: LiquityViewFacts = { gap: false, one: false, multiplyServed: !a.notCounted.includes("via-multiply") };
   const counts = Object.fromEntries(Object.entries(a.summary.routes).map(([id, n]) => [id, { n, zap: 0 }]));
   return { whole: liquityRailStates(counts, new Set(a.summary.signals), facts, null).whole };
