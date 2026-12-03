@@ -13,6 +13,7 @@
 // shown with a "not read" mark, and every wallet, a sink included, is drawn
 // the same with one line naming its count.
 
+import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { IndexNotice } from "@/components/shared/index-notice";
 import Link from "next/link";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -487,9 +488,11 @@ export function WalletView({
   const byKind = kinds.length > 0;
   const focused = scoped.on && !scoped.peek;
   const filtered = focused || byKind || status != null;
+  const testnets = useIncludeTestnets();
   const narrow = (k: WalletKind[], s: WalletStatus | undefined) =>
     scoped.rows.filter(
       (p) =>
+        (testnets || !onTestnet(p)) &&
         (k.length === 0 || (p.kind != null && k.includes(p.kind))) &&
         (s == null || (s === "open") === (p.status === "open")),
     );

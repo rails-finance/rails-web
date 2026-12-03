@@ -19,7 +19,8 @@
 //    badge, each a link to its tab on /saved-views (Miles 13 Nov 2026).
 //    Under each, its starred entries.
 // 2. A hairline across the whole panel, then "Advanced", a toggle holding the
-//    switch "Inspector" (decision 0062; ui-jobs 571, 651).
+//    switch "Inspector" (decision 0062; ui-jobs 571, 651) and the switch "Include
+//    testnets" (ui-jobs 952).
 //
 // Advanced alone opens and closes: it starts closed and the reader's choice
 // is kept in this browser (`OPEN_KEY`). Its chevron follows the dropdown rule
@@ -62,7 +63,7 @@ import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type 
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bookmark, Check, ChevronDown, CircleHelp, Crosshair, Signpost } from "lucide-react";
+import { Bookmark, Check, ChevronDown, CircleHelp, Crosshair, FlaskConical, Signpost } from "lucide-react";
 
 import { Facehash } from "@/components/shared/facehash";
 import { FocusAvatar } from "@/components/shared/focus-avatar";
@@ -87,6 +88,7 @@ import {
 import type { ChainId } from "@/lib/shared/chains";
 import type { SavedLink, WalletSession } from "@/lib/shared/sessions";
 import { setProvPreference, useProvPreference } from "@/lib/shared/prov-preference";
+import { setIncludeTestnets, useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { ProvInspectorIndicator, putDownInspector } from "@/components/shared/prov-inspector";
 import { menuEntries } from "@/lib/shared/sessions";
 import { SAVED_NAME, SAVED_PATH } from "@/components/shared/bookmarks-name";
@@ -366,6 +368,54 @@ function ProvInspectorSwitch({ onDone }: { onDone: () => void }) {
       >
         <CircleHelp className="size-3.5" aria-hidden="true" />
       </Link>
+      <span
+        className={`pointer-events-none relative ml-auto inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
+          on ? "bg-teal-500" : "bg-rb-300 dark:bg-rb-700"
+        }`}
+        aria-hidden="true"
+      >
+        <span
+          className={`absolute top-0.5 size-4 rounded-full bg-white shadow transition-transform ${
+            on ? "translate-x-[18px]" : "translate-x-0.5"
+          }`}
+        />
+      </span>
+    </div>
+  );
+}
+
+/** The "Include testnets" switch (ui-jobs 952), under the inspector's in
+ *  Advanced, in the same row and keyboard shape. On by default; off, testnets
+ *  leave the nav, the home chain tabs, the wallet positions menu and the
+ *  wallet page (lib/shared/testnet-preference.ts). The choice is kept in this
+ *  browser. */
+function TestnetsSwitch() {
+  const on = useIncludeTestnets();
+  const descId = useId();
+  return (
+    <div
+      className="group/net relative flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-lg px-3 text-[15px] text-foreground has-[[role=menuitemcheckbox]:focus-visible]:ring-[1.5px] has-[[role=menuitemcheckbox]:focus-visible]:ring-blue-500"
+      data-anatomy="H20.2"
+    >
+      <FlaskConical
+        className="size-5 shrink-0 transition-colors group-has-[[role=menuitemcheckbox]:hover]/net:text-teal-600 dark:group-has-[[role=menuitemcheckbox]:hover]/net:text-teal-400"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
+      <button
+        type="button"
+        role="menuitemcheckbox"
+        aria-checked={on}
+        aria-describedby={descId}
+        onClick={() => setIncludeTestnets(!on)}
+        className="min-w-0 truncate text-left outline-none transition-colors after:absolute after:inset-0 after:rounded-lg after:content-[''] hover:text-teal-600 dark:hover:text-teal-400"
+        data-profile-menu-testnets={on ? "on" : "off"}
+      >
+        Include testnets
+      </button>
+      <span id={descId} className="sr-only">
+        Shows chains such as Sepolia in the nav, the home page and wallets.
+      </span>
       <span
         className={`pointer-events-none relative ml-auto inline-flex h-5 w-9 shrink-0 rounded-full transition-colors ${
           on ? "bg-teal-500" : "bg-rb-300 dark:bg-rb-700"
@@ -722,6 +772,7 @@ export function ProfileMenu() {
                 onToggle={toggleGroup}
               >
                 <ProvInspectorSwitch onDone={done} />
+                <TestnetsSwitch />
               </MenuSection>
             </div>
           </>,

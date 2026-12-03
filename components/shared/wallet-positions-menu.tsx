@@ -48,6 +48,7 @@ import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ToolsMenu } from "@/components/shared/tools-menu";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { CHAINS, chainMeta, type ChainId } from "@/lib/shared/chains";
+import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { ChainProvider } from "@/lib/shared/chain-context";
 import { menuProtocolOf, protocolEntryOf, summaryCrumb } from "@/lib/wallet/position-protocol";
 import { walletProtocol, walletProtocolHref } from "@/lib/wallet/wallet-filters";
@@ -293,7 +294,12 @@ export function WalletPositionsMenu({
   const pick = trail?.positions;
   // The counted positions, and the family's listed beside them uncounted.
   const counted = given ?? read?.counts?.positions ?? null;
-  const listed = useMemo(() => (read?.counts && pick ? (pick(read.counts) ?? []) : []), [read, pick]);
+  const testnets = useIncludeTestnets();
+  // Testnet rows (Polaris's, listed beside the count) go while "Include testnets" is off.
+  const listed = useMemo(
+    () => (testnets && read?.counts && pick ? (pick(read.counts) ?? []) : []),
+    [read, pick, testnets],
+  );
   const source = useMemo(
     () => (counted ? (listed.length ? [...counted, ...listed] : counted) : null),
     [counted, listed],
@@ -411,9 +417,11 @@ export function WalletPositionsMenu({
             </Link>
           );
         })}
-        <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-positions-testnets="">
-          {listed.length ? MENU_TESTNETS_LISTED : MENU_TESTNETS}
-        </div>
+        {testnets && (
+          <div className="px-4 pb-1.5 pt-1 text-xs text-rb-500" data-wallet-positions-testnets="">
+            {listed.length ? MENU_TESTNETS_LISTED : MENU_TESTNETS}
+          </div>
+        )}
       </>
     );
 
