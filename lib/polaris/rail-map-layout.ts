@@ -89,7 +89,7 @@ export const RAIL_LINE_COLOURS: Record<Exclude<RailColour, `market:${string}`> |
   convert: { light: "#9B0056", dark: "#E36AA5" },
   bootstrap: { light: "#95CDBA", dark: "#95CDBA", ink: "#2F7A62", cased: true },
   // A darker Jubilee on the light canvas, apart from the idle grey.
-  outside: { light: "#7C8287", dark: "#A0A5A9", ink: "#5F6468" },
+  outside: { light: "#5F6468", dark: "#A0A5A9", ink: "#5F6468" },
   loop: { light: "#6950A1", dark: "#9C85D9" },
 };
 

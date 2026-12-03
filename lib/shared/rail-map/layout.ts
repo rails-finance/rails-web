@@ -10,6 +10,11 @@ import type { Pt } from "./types";
  *  a zone's band (globals.css --surface-raised, --surface-band). */
 export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
 
+/** The grey of a line not touched, light then dark (`--rail-idle`, set in
+ *  components/shared/rail-map/rail-map.tsx): a solid line at 3:1 on both
+ *  canvases of its theme, under every used colour (ui-jobs 947). */
+export const RAIL_IDLE = { light: "#88909c", dark: "#646c78" } as const;
+
 /** A polyline as an SVG path, its corners rounded by `r` (shortened where a
  *  stretch is too short to take the whole radius). */
 export function railPathD(points: readonly Pt[], r = 14): string {

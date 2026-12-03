@@ -8,6 +8,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -311,10 +312,43 @@ for (const F of FAMILIES) {
       }
       for (const bg of S.RAIL_CANVAS.dark) assert.ok(contrast(c.dark, bg) >= 3, `${name} ${c.dark} on ${bg}`);
     }
-    // A used Outside line reads apart from the idle grey on the light canvas.
-    assert.ok(contrast(F.family.lines.outside.light, "#a3abb8") >= 1.5, "Outside apart from idle");
+    // A used Outside line reads apart from the idle grey in both themes.
+    const o = F.family.lines.outside;
+    if (o) {
+      assert.ok(contrast(o.light, S.RAIL_IDLE.light) >= 1.5, "Outside apart from idle, light");
+      assert.ok(contrast(o.dark, S.RAIL_IDLE.dark) >= 1.5, "Outside apart from idle, dark");
+    }
   });
 }
+
+test("contrast: a solid line not touched reaches 3:1 on both canvases of its theme, and stays under every used line", () => {
+  for (const bg of S.RAIL_CANVAS.light) {
+    const r = contrast(S.RAIL_IDLE.light, bg);
+    assert.ok(r >= 3, `idle ${S.RAIL_IDLE.light} on ${bg}: ${r.toFixed(2)}`);
+  }
+  for (const bg of S.RAIL_CANVAS.dark) {
+    const r = contrast(S.RAIL_IDLE.dark, bg);
+    assert.ok(r >= 3, `idle ${S.RAIL_IDLE.dark} on ${bg}: ${r.toFixed(2)}`);
+  }
+  // The map draws the values the test reads.
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(
+    src.includes(`[--rail-idle:${S.RAIL_IDLE.light}] dark:[--rail-idle:${S.RAIL_IDLE.dark}]`),
+    "rail-map.tsx sets RAIL_IDLE",
+  );
+  // Quieter than any used line: every used line's ink or line beats it on the
+  // light canvas, and every used dark line beats it on the dark one.
+  for (const F of FAMILIES) {
+    const LINES = [...Object.entries(F.family.lines), ...F.family.groups.map((m) => [`market:${m.key}`, m.colour])];
+    for (const [name, c] of LINES) {
+      const bg = S.RAIL_CANVAS.light[0];
+      const used = Math.max(contrast(c.light, bg), c.cased ? contrast(c.ink, bg) : 0);
+      assert.ok(used > contrast(S.RAIL_IDLE.light, bg), `${F.name} ${name} louder than idle, light`);
+      const dbg = S.RAIL_CANVAS.dark[0];
+      assert.ok(contrast(c.dark, dbg) > contrast(S.RAIL_IDLE.dark, dbg), `${F.name} ${name} louder than idle, dark`);
+    }
+  }
+});
 
 // ── The line grammar (Miles, 3 Dec 2026, ui-jobs 947) ───────────────────────
 

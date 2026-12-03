@@ -68,7 +68,7 @@ const VARS = [
   "[--rail-lane:#4d6b57] dark:[--rail-lane:#6f8f7a]",
   "[--rail-lane-text:#3f5a48] dark:[--rail-lane-text:#8FA597]",
   "[--rail-lane-bg:#e3ece6] dark:[--rail-lane-bg:#1E2823]",
-  "[--rail-idle:#a3abb8] dark:[--rail-idle:#4A525E]",
+  "[--rail-idle:#88909c] dark:[--rail-idle:#646c78]",
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
 ].join(" ");
 

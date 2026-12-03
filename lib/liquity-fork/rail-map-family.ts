@@ -103,7 +103,7 @@ export function liquityLaneRules(branchKeys: readonly string[]): Record<string, 
 export const LIQUITY_RAIL_LINES: Record<"redeem" | "stake" | "outside" | "loop", RailInk> = {
   redeem: { light: "#DC241F", dark: "#F0504B" },
   stake: { light: "#9B0056", dark: "#E36AA5" },
-  outside: { light: "#7C8287", dark: "#A0A5A9", ink: "#5F6468" },
+  outside: { light: "#5F6468", dark: "#A0A5A9", ink: "#5F6468" },
   loop: { light: "#6950A1", dark: "#9C85D9" },
 };
 
