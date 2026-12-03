@@ -346,6 +346,7 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
   assert.match(html, /Opens the branch’s map/);
   assert.match(html, /WETH: Borrow, Earn, Surplus claim/);
+  assert.doesNotMatch(html, /rETH: Borrow, Earn, Surplus claim/, "a gathered branch has no swatch");
   assert.match(html, /Interchange: a branch’s routes leave together/);
   assert.match(html, /Gathered branches; \+ opens them/);
   assert.match(html, /Not counted: Rails can’t see this route/);

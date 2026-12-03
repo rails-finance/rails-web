@@ -1259,7 +1259,9 @@ function RailKey({
   market: string | null;
   tx: boolean;
 }) {
-  const sw = family.keySwatches(market);
+  // A gathered group has no line drawn: its swatch waits for it to open.
+  const shut = view.stub && !view.stub.open ? view.stub.groups : [];
+  const sw = family.keySwatches(market).filter((s) => !shut.some((k) => s.colour === `market:${k}`));
   const item = "flex items-center gap-2";
   return (
     <ul
