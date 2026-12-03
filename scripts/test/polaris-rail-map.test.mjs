@@ -875,7 +875,9 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   );
   assert.match(html, /aria-label="open rewards to CDPs, touched in this transaction"/);
   assert.doesNotMatch(SSR.txBoot, /data-rail-tx-zap/);
-  assert.match(SSR.txBoot, /data-rail-pill="bootstrap"/);
+  // Its pill draws above the sheet, and none under it (ui-jobs 955).
+  assert.match(SSR.txBoot, /data-rail-over-pill="bootstrap"/);
+  assert.doesNotMatch(SSR.txBoot, /data-rail-pill=/);
   // A flow whose rule names Borrow, which this transaction did not touch:
   // not counted, in the transaction’s words, and drawn dotted, never faded.
   assert.match(

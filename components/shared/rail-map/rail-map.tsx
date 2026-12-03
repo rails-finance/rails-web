@@ -446,8 +446,11 @@ export function RailMap<F extends RailFamily<never>>({
     return r;
   };
   const pillText = railPillOrChip;
-  /** Whether a route shows a pill in this view. */
+  /** Whether a route shows a pill under the sheet, or with no sheet. Under
+   *  the sheet no pill draws: the pills are the transaction's, and draw
+   *  above it on its routes and on a route raised for its pop-up. */
   const routeHasPill = (id: string) =>
+    whole == null &&
     view.tracks.some((t) => {
       const r = pillRoute(t);
       return r?.id === id && pillText(r) != null;
@@ -1290,7 +1293,7 @@ export function RailMap<F extends RailFamily<never>>({
             )}
             {view.stations.map((st) => stationEl(st))}
             {view.bundles.map((b) => mapButton(b.group, b.button))}
-            {view.tracks.map((t) => pillEl(t))}
+            {whole == null && view.tracks.map((t) => pillEl(t))}
             {routerEl()}
             {view.tags.map((t) => {
               const body = (

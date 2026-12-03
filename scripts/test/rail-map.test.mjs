@@ -895,7 +895,8 @@ test("event map: its transaction's view, its route lit with its count, the rest 
   for (const [html, view, route, href] of cases) {
     assert.match(html, /data-anatomy="O13\.6"/);
     assert.match(html, new RegExp(`data-rail-view="${view}"`), view);
-    assert.match(html, new RegExp(`data-rail-pill="${route}"[^>]*>(?:<[^>]+>)*1 tx<`), `${route}: 1 tx`);
+    // Its pill: above the sheet where one draws, else on the map.
+    assert.match(html, new RegExp(`data-rail-(?:over-)?pill="${route}"[^>]*>(?:<[^>]+>)*1 tx<`), `${route}: 1 tx`);
     assert.match(html, /data-rail-state="faded"/, "the rest faded");
     assert.doesNotMatch(html, /data-rail-state="untouched"/, "nothing drawn as not touched");
     assert.ok(html.includes(`href="${href}`), `the link opens the map page's ?tx view: ${href}`);
@@ -980,7 +981,7 @@ const underOf = (html) => {
     route: but(all(/data-rail-route="([^"]+)" data-rail-state="used"/g)),
     station: all(/data-rail-station="([^"]+)" data-rail-used=""/g),
     lane: all(/data-rail-lane="([^"]+)" data-rail-touched=""/g),
-    pill: but(all(/data-rail-pill="([^"]+)"/g)),
+    pill: all(/data-rail-pill="([^"]+)"/g),
     via,
   };
 };
@@ -1013,8 +1014,16 @@ for (const F of FAMILIES) {
       assert.match(h, /data-rail-sheet=""[^>]*fill-opacity="0.75"|fill-opacity="0.75"[^>]*data-rail-sheet=""/, name);
       const over = overOf(h);
       const under = underOf(h);
-      for (const k of ["route", "pill"])
-        assert.deepEqual([...over[k]].sort(), [...under[k]].sort(), `${name}: ${k}s above the sheet`);
+      assert.deepEqual([...over.route].sort(), [...under.route].sort(), `${name}: routes above the sheet`);
+      // No pill draws under the sheet (ui-jobs 955): the transaction's draw
+      // above it, one on each of its routes there.
+      assert.deepEqual([...under.pill], [], `${name}: no pill under the sheet`);
+      assert.doesNotMatch(
+        h.slice(0, h.indexOf("data-rail-sheet")),
+        /data-rail-pill-on=/,
+        `${name}: no pill under the sheet`,
+      );
+      assert.deepEqual([...over.pill].sort(), [...over.route].sort(), `${name}: a pill on each route above the sheet`);
       // A flow rises only where this transaction moved value along it, so
       // the flows above are some of those it touched.
       for (const id of over.lane) assert.ok(under.lane.has(id), `${name}: flow ${id} above is touched`);
