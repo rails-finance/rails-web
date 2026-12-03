@@ -251,3 +251,9 @@ export function explorerPageOf(href: string): { chainId: ChainId; kind: Explorer
   const kind = (logs ? "tx-logs" : m[2]) as ExplorerLinkKind;
   return explorerUrl(chain.id, kind, m[3]) === href ? { chainId: chain.id, kind, value: m[3] } : null;
 }
+
+/** Whether a chain shows under "Include testnets" (ui-jobs 952): a mainnet
+ *  always, a testnet while the switch is on. */
+export function chainShownUnder(includeTestnets: boolean, chainId: ChainId): boolean {
+  return includeTestnets || CHAINS[chainId]?.testnet !== true;
+}

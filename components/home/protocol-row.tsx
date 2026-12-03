@@ -9,6 +9,7 @@ import { protocolIconSrc } from "@/lib/shared/protocols";
 import { chainExplorers } from "@/lib/shared/explorer-rank";
 import {
   CHAINS,
+  chainShownUnder,
   MAINNET_CHAIN_ID,
   BASE_CHAIN_ID,
   ROBINHOOD_CHAIN_ID,
@@ -20,6 +21,7 @@ import { ChainGlyph, ChainToggleButtons } from "@/components/shared/chain-toggle
 import { ROBINHOOD_LABEL, RobinhoodSoon } from "@/components/shared/robinhood-soon";
 import { ScopeNote } from "@/components/shared/asset-scope-note";
 import { launchedChains } from "@/lib/shared/protocols";
+import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 import { useScopedRoster } from "@/lib/shared/explorer-scope";
 import { HistoryTag } from "@/components/shared/history-tag";
 
@@ -122,11 +124,14 @@ export function ProtocolRow() {
   // the chain; the note under them says what was hidden. A stored chain the
   // preference hides gives way to the first it keeps.
   const roster = useScopedRoster();
+  const testnets = useIncludeTestnets();
   const { filtering } = roster;
   const chains = launchedChains()
     .map((c) => c.id)
-    .filter((id) => roster.chainShows(id));
-  const shownChain = filtering && !chains.includes(chainId) ? (chains[0] ?? chainId) : chainId;
+    .filter((id) => roster.chainListed(id));
+  // A stored chain the preference or "Include testnets" hides gives way to the first kept.
+  const hidden = !chains.includes(chainId) && (filtering || !chainShownUnder(testnets, chainId));
+  const shownChain = hidden ? (chains[0] ?? chainId) : chainId;
   const onRobinhood = robinhood && !filtering;
   const none = filtering && chains.length === 0;
   const { featured, all } = chainExplorers(shownChain, HOME_FEATURED);
