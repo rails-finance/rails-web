@@ -303,7 +303,9 @@ export function RailMap<F extends RailFamily<never>>({
     [pathname, txHash, param],
   );
 
-  const show = useCallback((popup: Popup, el: Element) => {
+  /** Opens `popup` by `el`; focus returns to `focusEl` when it closes, where
+   *  `el` takes no focus. */
+  const show = useCallback((popup: Popup, el: Element, focusEl?: Element) => {
     const o = outer.current;
     if (!o) return;
     const base = o.getBoundingClientRect();
@@ -313,7 +315,7 @@ export function RailMap<F extends RailFamily<never>>({
     setOpen((cur) =>
       cur && cur.popup.kind === popup.kind && cur.popup.id === popup.id
         ? null
-        : { popup, x, y: r.bottom - base.top + 6, trigger: el },
+        : { popup, x, y: r.bottom - base.top + 6, trigger: focusEl ?? el },
     );
   }, []);
   const close = useCallback((refocus: boolean) => {
@@ -680,7 +682,12 @@ export function RailMap<F extends RailFamily<never>>({
         fill="transparent"
         aria-hidden="true"
         style={{ cursor: "pointer" }}
-        onClick={(e) => show({ kind: "route", id: r.id }, e.currentTarget)}
+        onClick={(e) => {
+          e.stopPropagation();
+          // Focus returns to the route's stretch, which takes the keyboard.
+          const control = outer.current?.querySelector(`[data-rail-track-control="${CSS.escape(r.id)}"]`);
+          show({ kind: "route", id: r.id }, e.currentTarget, control ?? undefined);
+        }}
       />
     );
   };
@@ -933,7 +940,7 @@ export function RailMap<F extends RailFamily<never>>({
       return `This transaction went through the ${name}${said.length ? `: ${said.join(", ")}` : ""}`;
     }
     const n = routerModel.count;
-    // On a partial read, of the rows read, as the flows say it.
+    // On a partial read the words say how many rows were read, as the flows do.
     const read = model.partial ? ` in the newest ${railTxWords(model.partial.read)} read` : "";
     if (n === 0) return `${name}: no transaction of this address${read} went through it`;
     const through = routerModel.routes.map((x) => {

@@ -54,3 +54,29 @@ test("a headed route's pop-up open under the sheet: the route rises, each hook s
     await browser.close();
   }
 });
+
+test("a raised pill's press switches the open pop-up to its route, and Escape returns focus to its stretch", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html, js: await bundle("rail-map-popup.dom.tsx") });
+    await page.waitForSelector("[data-rail-sheet]");
+    // Route A's pop-up open.
+    await page.locator('[data-rail-track-control="surplus:wsteth"]').first().dispatchEvent("click");
+    await page.waitForSelector('[data-rail-popup="route:surplus:wsteth"]');
+    // A press on B's pill above the sheet lands on its press area under it.
+    const b = "earn:wsteth";
+    const box = await page.locator(`[data-rail-over-pill="${b}"] rect`).last().boundingBox();
+    assert.ok(box, "B's pill above the sheet");
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForSelector(`[data-rail-popup="route:${b}"]`);
+    assert.equal(await page.locator('[data-rail-popup="route:surplus:wsteth"]').count(), 0, "A's pop-up gave way");
+    // Escape: focus returns to B's stretch, which takes the keyboard.
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-popup]"));
+    await page.waitForFunction((id) => document.activeElement?.getAttribute("data-rail-track-control") === id, b);
+  } finally {
+    await browser.close();
+  }
+});

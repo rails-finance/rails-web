@@ -427,7 +427,7 @@ export const pethWalletLines = (r: PethLedgerRow, token: string): PethLedgerLine
   );
 
 /** The row's lines that draw, with an amount: every leg into or out of the
- *  address, a Swap router trade's ETH leg included. A Swap router trade's change draws none
+ *  address, a Swap router trade's ETH leg included. Its change draws none
  *  (reference/shared-event-card-spec.md §1, "a node is an order"): it is the
  *  Explanation's bullet and stays in the balance sheet. */
 export const pethRowLines = (r: PethLedgerRow): PethLedgerLine[] =>

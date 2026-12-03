@@ -269,14 +269,14 @@ export interface PethLedgerRow {
   places?: PethPlace[];
 }
 
-/** One splitter op of the Swap router's in this address's Swap router trades. */
+/** One splitter op in this address's Swap router trades. */
 export interface PethZapSplit {
   log_index: number;
   op: "split" | "merge";
   amount_raw: string;
 }
 
-/** One PSM leg of the Swap router's in this address's Swap router trades. */
+/** One PSM leg in this address's Swap router trades. */
 export interface PethZapPsmLeg {
   log_index: number;
   market: string;
