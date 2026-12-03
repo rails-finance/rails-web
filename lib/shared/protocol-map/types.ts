@@ -14,7 +14,7 @@ export interface MapAmount {
   raw: string;
   decimals: number;
   /** The figure as the family's event panel and timeline write it (the
-   *  family's own formatter, ui-jobs 954), so the map and the event read
+   *  family's formatter, ui-jobs 954), so the map and the event read
    *  the same digits. */
   text: string;
 }

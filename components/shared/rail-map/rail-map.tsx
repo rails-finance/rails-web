@@ -1592,7 +1592,7 @@ function RailKey({
             <path d="M1 6 H25" stroke="var(--rail-outside)" strokeWidth={6} strokeLinecap="round" />
             <rect x={-2} y={0} width={30} height={12} fill={SURFACE} fillOpacity={RAIL_SHEET} />
           </Sample>
-          Dimmed: the rest of the map, not in this transaction
+          Dimmed: the rest of the map
         </li>
       )}
       {tx && !sheet && (

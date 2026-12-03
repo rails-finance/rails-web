@@ -862,7 +862,7 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.doesNotMatch(html, /data-rail-state="untouched"/);
   // The address's whole map draws under a sheet (ui-jobs 954): its key
   // names the dimming and keeps Not touched for what the address never used.
-  assert.match(html, /data-rail-key-dimmed="">.*Dimmed: the rest of the map, not in this transaction/);
+  assert.match(html, /data-rail-key-dimmed="">.*Dimmed: the rest of the map<\/li>/);
   assert.doesNotMatch(html, /data-rail-key-faded=""/);
   assert.match(html, /data-rail-key-not-counted=""/);
   assert.match(html, /Flow not counted: Rails can’t see whether this transaction touched it/);

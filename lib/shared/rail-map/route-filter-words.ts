@@ -13,7 +13,7 @@ export function railRouteFilterWords(shown: number, total: number, route: string
   const rest = total - shown;
   if (shown === 0)
     return total === 1
-      ? `The timeline does not show the 1 transaction ${on}; it is not loaded yet.`
+      ? `The timeline does not show the transaction ${on}; it is not loaded yet.`
       : `The timeline shows none of the ${n(total)} ${txs(total)} ${on}; they are not loaded yet.`;
   return `The timeline shows ${n(shown)} of the ${n(total)} ${txs(total)} ${on}; ${rest === 1 ? "one more is" : `the other ${n(rest)} are`} not loaded yet.`;
 }

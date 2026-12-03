@@ -3,9 +3,11 @@
 // An event page's rail map (ui-jobs 947): under the event's panel, the map
 // drawn for its transaction, the `?tx=` view of the map page embedded
 // (components/shared/rail-map/rail-map.tsx in its embed mode) on the view of
-// the group its routes sit in (`railEmbedGroup`). Its route is lit with its
-// count, everything else faded, as the map page's `?tx=` view draws it. A
-// link above it opens that view on the map page. The section stands alone:
+// the group its routes sit in (`railEmbedGroup`). As on the map page's
+// `?tx=` view, the address's whole map draws under a sheet in the panel's
+// colour (ui-jobs 954), and the transaction's routes, their stations, the
+// flows it moved value along and the loop draw above it. A link above it
+// opens that view on the map page. The section stands alone:
 // a read that failed, an answer under the gap rules or a transaction the
 // answer does not hold says so in a line, and a drawing that throws says
 // the same, so the event page around it always renders.
