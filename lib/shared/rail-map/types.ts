@@ -279,6 +279,9 @@ export interface RailRouterModel {
   /** Each route it carried transactions to and how many, in the map's
    *  order. A transaction through two routes counts on both. */
   routes: { id: string; n: number }[];
+  /** Its transactions that reached no route the answer records (Polaris:
+   *  the router's pool swaps are not recorded yet). */
+  unrouted: number;
   /** The account timeline filtered to its transactions; null on one
    *  transaction's map. */
   timelineHref: string | null;

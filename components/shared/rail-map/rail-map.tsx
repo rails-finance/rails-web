@@ -1741,6 +1741,11 @@ function RouterBody({ family, model }: { family: RailFamily; model: RailModel })
           : rm.routes.map((x) =>
               row(x.id, `${x.n.toLocaleString("en-US")} of the ${rm.count.toLocaleString("en-US")}`),
             )}
+      {!model.tx && rm.unrouted > 0 && (
+        <p className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
+          {words.unrouted(rm.unrouted, rm.count)}
+        </p>
+      )}
       {rm.timelineHref && (
         <a href={rm.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
           {rm.count.toLocaleString("en-US")} tx in the timeline →

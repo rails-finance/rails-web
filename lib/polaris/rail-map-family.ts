@@ -14,6 +14,7 @@ import {
   RAIL_ROUTER_NAME,
   RAIL_TX_ZAP_POOLS_LINE,
   polarisTrackState,
+  railRouterUnroutedLine,
   type RailViewFacts,
 } from "./rail-map";
 
@@ -49,6 +50,6 @@ export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
     holderEmpty: "Rails could not read what this address holds or the curve’s price.",
     partialNoun: "ledger transactions",
     txZapLine: RAIL_TX_ZAP_POOLS_LINE,
-    router: { name: RAIL_ROUTER_NAME, line: RAIL_ROUTER_LINE },
+    router: { name: RAIL_ROUTER_NAME, line: RAIL_ROUTER_LINE, unrouted: railRouterUnroutedLine },
   },
 };

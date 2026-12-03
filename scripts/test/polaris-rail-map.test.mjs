@@ -985,6 +985,17 @@ test("router: its count is the address's transactions through it, each route's c
   );
   assert.ok(rm.routes.reduce((s, x) => s + x.n, 0) >= rm.count, "a transaction through two routes counts on both");
   assert.equal(rm.legs.length, 0, "no legs on the whole map");
+  assert.equal(rm.unrouted, 0, "each of c513's reached a recorded route");
+  // A MultiSwap with no recorded step reached no route: it counts on the
+  // router, on no route, and the pop-up says so.
+  const bare = { ...SALE, tx_hash: `0x${"b0".repeat(32)}`, zap_psm: [] };
+  const m = R.buildRailModel(withRow(bare), CTX).router;
+  assert.equal(m.count, 8);
+  assert.equal(m.unrouted, 1);
+  assert.equal(
+    R.railRouterUnroutedLine(1, 8),
+    "1 of the 8 reached no route Rails’ ledger records, since it does not record the Swap router’s pool swaps yet.",
+  );
   assert.equal(rm.timelineHref, CTX.timelineHref("route:swap-router"));
   // The timeline's filter resolves the same transactions.
   assert.equal(boxFromParam("route:swap-router"), "route:swap-router");
@@ -1017,9 +1028,10 @@ test("router: one transaction's legs are the routes it reached through the route
   // A sale through both PSMs: GOLDp in at one, USDp out at the other; the
   // pETH between them stays inside the router.
   const sale = R.buildRailModel(withRow(SALE), CTX, { tx: SALE.tx_hash });
+  // In the order the value went: GOLDp in first.
   assert.deepEqual(sale.router.legs, [
-    { route: "peg-swap:usdp", words: "USDp out", place: "the USDp PSM" },
     { route: "peg-swap:goldp", words: "GOLDp in", place: "the GOLDp PSM" },
+    { route: "peg-swap:usdp", words: "USDp out", place: "the USDp PSM" },
   ]);
   const redeem = R.buildRailModel(withRow(REDEEM), CTX, { tx: REDEEM.tx_hash });
   assert.deepEqual(redeem.router.legs, [

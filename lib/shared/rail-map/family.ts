@@ -83,7 +83,7 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     txZapLine?: string;
     /** The family's router, drawn where its views place one (ui-jobs 955):
      *  its name and its pop-up's line. */
-    router?: { name: string; line: string };
+    router?: { name: string; line: string; unrouted: (n: number, count: number) => string };
   };
 }
 

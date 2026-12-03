@@ -245,6 +245,10 @@ const ROUTE_NAME: Record<RailRouteKind, string> = {
 /** The Swap router's name and its pop-up's line (ui-jobs 955). */
 export const RAIL_ROUTER_NAME = "Swap router";
 export const RAIL_ROUTER_LINE = "Trades that pass through several routes in one transaction.";
+/** The pop-up's line for its transactions that reached no route Rails
+ *  records. */
+export const railRouterUnroutedLine = (n: number, count: number): string =>
+  `${n.toLocaleString("en-US")} of the ${count.toLocaleString("en-US")} reached no route Rails’ ledger records, since it does not record the ${RAIL_ROUTER_NAME}’s pool swaps yet.`;
 
 /** The timeline notice's words for the Swap router's filter: "through the
  *  Polaris map’s Swap router", where a route's say "on the … route". */
@@ -716,12 +720,16 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
   const signals = new Set<string>();
   const rowRoutes = new Map<string, string[]>();
   const routerTxs = new Set<string>();
+  let unrouted = 0;
   let routerLegs: RailRouterLeg[] = [];
   let pickedZap = picked?.zap != null;
   for (const r of rows) {
     const tx = lc(r.tx_hash);
     const got = railRowRoutes(r, ctx);
-    if (throughRouter(r, got.routes)) routerTxs.add(tx);
+    if (throughRouter(r, got.routes)) {
+      routerTxs.add(tx);
+      if (![...got.routes.values()].some((h) => h.zap)) unrouted += 1;
+    }
     if (one) routerLegs = routerLegsOf(r, got.routes, ctx);
     for (const s of got.signals) signals.add(s);
     rowRoutes.set(tx, [...got.routes.keys()]);
@@ -832,6 +840,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       routes: Object.values(routes)
         .filter((r) => r.zap > 0)
         .map((r) => ({ id: r.id, n: r.zap })),
+      unrouted,
       timelineHref: !one && routerTxs.size > 0 ? ctx.timelineHref(railBoxKey(RAIL_ROUTER_ID)) : null,
       legs: routerLegs,
     },
@@ -844,7 +853,8 @@ const wholeOf = (m: RailModel) => ({
   ...(m.router ? { router: { count: m.router.count, routes: m.router.routes } } : {}),
 });
 
-/** One leg per route a transaction reached through the Swap router: what
+/** One leg per route a transaction reached through the Swap router, in the
+ *  order the value went: what
  *  went in or out at its station, from the transaction's amounts. Where a
  *  route's legs carry the MultiSwap's token in or token out, only those
  *  ("GOLDp in", "USDp out"), the tokens that crossed between the address
@@ -857,7 +867,7 @@ function routerLegsOf(
   const ends = new Set([lc(r.zap?.token_in), lc(r.zap?.token_out)].filter((x) => x !== ""));
   const tokenIn = lc(r.zap?.token_in);
   const tokenOut = lc(r.zap?.token_out);
-  const out: RailRouterLeg[] = [];
+  const out: (RailRouterLeg & { rank: number })[] = [];
   for (const id of railRouteIds()) {
     const h = routes.get(id);
     if (!h?.zap) continue;
@@ -871,13 +881,21 @@ function routerLegsOf(
     const crossed = h.zapLegs.some((l) => ends.has(lc(l.token.address)));
     const ins = said("to", crossed ? tokenIn : null);
     const outs = said("from", crossed ? tokenOut : null);
+    const rank = h.zapLegs.some((l) => l.way === "to" && lc(l.token.address) === tokenIn)
+      ? 0
+      : h.zapLegs.some((l) => l.way === "from" && lc(l.token.address) === tokenOut)
+        ? 2
+        : 1;
     out.push({
+      rank,
       route: id,
       words: [...ins.map((s) => `${s} in`), ...outs.map((s) => `${s} out`)].join(", "),
       place: where(kindOf(id), marketOfId(id), ctx as RailContext),
     });
   }
-  return out;
+  // In the order the value went: where the token in went in, then the
+  // steps between, then where the token out came out.
+  return out.sort((a, b) => a.rank - b.rank).map(({ rank: _, ...leg }) => leg);
 }
 
 const timeOf = (r: PethLedgerRow): number | null => railTimeOf(r.block_timestamp);
