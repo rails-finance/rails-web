@@ -9,8 +9,7 @@
 // The first crumb (H13.2) opens the wallet's protocols: one row per protocol
 // across its chains, each linking to the wallet view narrowed to that
 // protocol, with a dot for each status among its positions; the page's
-// protocol row is ticked. The wallet
-// view hands it its own read's positions (`positions`); a position
+// protocol row is ticked. The wallet view hands it its own read's positions (`positions`); a position
 // page reads /api/chain/wallet/<address>/summary after mount, so its render
 // does not wait on it, and its line is held from first paint (a placeholder
 // bar while the read is out). Where the page's position is the wallet's only

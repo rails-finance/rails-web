@@ -384,8 +384,8 @@ function ProvInspectorSwitch({ onDone }: { onDone: () => void }) {
   );
 }
 
-/** The "Include testnets" switch (ui-jobs 952), under the inspector's in
- *  Advanced, in the same row and keyboard shape. On by default; off, testnets
+/** The "Include testnets" switch (ui-jobs 952): the Advanced row under the
+ *  inspector's switch, in the same shape and keyboard handling. On by default; off, testnets
  *  leave the nav, the home chain tabs, the wallet positions menu and the
  *  wallet page (lib/shared/testnet-preference.ts). The choice is kept in this
  *  browser. */

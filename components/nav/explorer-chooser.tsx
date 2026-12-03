@@ -82,7 +82,7 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
   const activeEntry = protocolForPathname(pathname);
   const roster = useScopedRoster();
   const { filtering } = roster;
-  const chains = launchedChains().filter((c) => roster.chainShows(c.id));
+  const chains = launchedChains().filter((c) => roster.chainListed(c.id));
 
   const [selectedId, setSelectedId] = useState<ChainId>(MAINNET_CHAIN_ID);
   // Robinhood: a chain with no explorers yet; selecting it shows the

@@ -212,3 +212,27 @@ test("Polaris pages on the shared trail: N positions ⟩ Polaris ⟩ position, t
     await browser.close();
   }
 });
+
+test("with Include testnets off, the Polaris trail's rows are gone (ui-jobs 952)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const js = await bundle("wallet-trail.dom.tsx");
+    const { page } = await openPage(browser, {
+      html,
+      js,
+      local: { "rails-include-testnets": "0" },
+      json: { [`/api/chain/wallet/${TRAIL_WALLET}/summary`]: TRAIL_SUMMARY },
+    });
+    await page.evaluate(() => window.probe.render("polaris-cdp"));
+    await page.waitForSelector("[data-wallet-positions-menu]");
+    await page.waitForTimeout(300);
+    assert.equal(await page.locator("[data-wallet-protocol-menu]").count(), 0, "no Polaris protocol crumb");
+    await page.locator("[data-wallet-positions-menu] > button").click();
+    await page.waitForSelector("[role=menu]");
+    const rows = await page.locator("[role=menu] [role=menuitem]").allInnerTexts();
+    assert.ok(rows.length > 0 && !rows.some((r) => /Polaris/.test(r)), `no Polaris row: ${rows.join(" | ")}`);
+  } finally {
+    await browser.close();
+  }
+});

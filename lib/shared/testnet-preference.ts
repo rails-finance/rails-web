@@ -6,11 +6,10 @@
 // with `testnet: true` in lib/shared/chains.ts) are hidden from the site nav's
 // chooser, the home page's chain tabs, the wallet positions menu and the wallet
 // page's sections. A direct link to a testnet page still opens it. Every
-// surface reads the choice through `useIncludeTestnets` and `chainShownUnder`,
+// surface reads the choice through `useIncludeTestnets` and `chainShownUnder` (lib/shared/chains.ts),
 // so none can disagree.
 
 import { useSyncExternalStore } from "react";
-import { CHAINS, type ChainId } from "@/lib/shared/chains";
 
 export const TESTNETS_PREFERENCE_KEY = "rails-include-testnets";
 const CHANGE = "rails:testnets-preference";
@@ -46,9 +45,4 @@ export function setIncludeTestnets(on: boolean) {
 /** Whether testnets show; true on the server and until hydration. */
 export function useIncludeTestnets(): boolean {
   return useSyncExternalStore(subscribe, read, () => true);
-}
-
-/** Whether a chain shows under the choice: a mainnet always, a testnet while included. */
-export function chainShownUnder(includeTestnets: boolean, chainId: ChainId): boolean {
-  return includeTestnets || CHAINS[chainId]?.testnet !== true;
 }

@@ -17,7 +17,8 @@ import { SCOPE_KEYS } from "@/lib/shared/asset-scope-tokens";
 import type { ScopedRows } from "@/components/shared/asset-scope-note";
 import { LAUNCHED_PROTOCOLS, type ProtocolEntry } from "@/lib/shared/protocols";
 import type { ChainId } from "@/lib/shared/chains";
-import { chainShownUnder, useIncludeTestnets } from "@/lib/shared/testnet-preference";
+import { chainShownUnder } from "@/lib/shared/chains";
+import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
 
 export type ExplorerStatus = "lists" | "none" | "unknown";
 
@@ -100,6 +101,9 @@ export interface ScopedRoster extends ScopedRows<ProtocolEntry> {
   shows: (id: string) => boolean;
   /** A chain shows: some explorer on it lists one of the reader's assets. */
   chainShows: (chainId: ChainId) => boolean;
+  /** A chain shows in the nav chooser and the home tabs: `chainShows`, and not a
+   *  testnet while "Include testnets" is off. */
+  chainListed: (chainId: ChainId) => boolean;
   /** The launched explorers Rails cannot judge (hidden while filtering). */
   unknown: ProtocolEntry[];
 }
@@ -114,8 +118,8 @@ export function useScopedRoster(): ScopedRoster {
   const scope = useAssetScope();
   const ex = useExplorerScope();
   const [peek, setPeek] = useState(false);
-  // Testnets hidden by the profile menu's "Include testnets" (ui-jobs 952) leave
-  // the chains, whatever Focus does.
+  // "Include testnets" (ui-jobs 952) reaches the nav chooser and the home tabs
+  // through `chainListed`; `/protocols` and `/start` keep `chainShows`.
   const testnets = useIncludeTestnets();
   const assets = scope.keys != null;
   // Judged: chains alone are known at once; assets wait for the index.
@@ -131,7 +135,8 @@ export function useScopedRoster(): ScopedRoster {
     return {
       filtering,
       shows: (id) => !filtering || listing.has(id),
-      chainShows: (c) => chainShownUnder(testnets, c) && (!filtering || chains.has(c)),
+      chainShows: (c) => !filtering || chains.has(c),
+      chainListed: (c) => chainShownUnder(testnets, c) && (!filtering || chains.has(c)),
       unknown:
         assets && ex.on
           ? LAUNCHED_PROTOCOLS.filter((p) => scope.chainOk(p.chainId) && ex.statusOf(p.id) === "unknown")
