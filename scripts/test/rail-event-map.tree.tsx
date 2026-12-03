@@ -1,7 +1,7 @@
 // An event page's rail map (ui-jobs 947) from a saved answer, built as the
 // event pages build it: Liquity V2 from the rail answer through
 // `liquityRailContext`, Polaris from the account answer through
-// `pethRailContext`, each with `?tx=` the event's transaction. Rendered on
+// `pethEventMapState` (the page's own), each with `?tx=` the event's transaction. Rendered on
 // the server by rail-event-map.render.mjs. A .tsx file, so the section reads
 // the module instances the pages do.
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
@@ -10,8 +10,7 @@ import { LiquityEventMap } from "@/components/protocol/liquity/liquity-event-map
 import { PolarisEventMap } from "@/components/protocol/polaris/polaris-event-map";
 import { buildLiquityRailModel, type LiquityRailAnswer } from "@/lib/liquity-v2/rail-map";
 import { liquityRailContext } from "@/lib/liquity-v2/rail-map-page";
-import { buildRailModel } from "@/lib/polaris/rail-map";
-import { pethRailContext } from "@/lib/polaris/peth-map-context";
+import { pethEventMapState } from "@/lib/polaris/rail-map-page";
 import type { PolarisPethResponse } from "@/lib/sources/api/polaris-peth";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
@@ -57,9 +56,7 @@ export function PolarisEventMapTree({
   answer: PolarisPethResponse | null;
   tx: string;
 }) {
-  const state = answer
-    ? ({ kind: "ok", model: buildRailModel(answer, pethRailContext(address), { tx }) } as const)
-    : ({ kind: "unread" } as const);
+  const state = pethEventMapState(address, answer, tx);
   return (
     <Shell path={`/sepolia/polaris/peth/${address}/event/${tx}`}>
       <PolarisEventMap state={state} tx={tx} address={address} />

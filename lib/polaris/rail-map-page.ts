@@ -8,6 +8,7 @@ import { pethRailContext } from "@/lib/polaris/peth-map-context";
 import { isPethRefusal, type PethRefusal } from "@/lib/polaris/peth-page-data-shared";
 import type { PolarisPethResponse } from "@/lib/sources/api/polaris-peth";
 import type { MapViewState } from "@/app/(app)/sepolia/polaris/map/[address]/map-view";
+import type { RailEventMapState } from "@/components/shared/rail-map/rail-event-map";
 
 export function railMapState(
   address: string,
@@ -17,4 +18,17 @@ export function railMapState(
   if (answer == null) return { kind: "unread" };
   if (isPethRefusal(answer)) return { kind: "refused", refusal: answer };
   return { kind: "ok", model: buildRailModel(answer, pethRailContext(address), { tx: railTxFromParam(tx) }) };
+}
+
+/** The pETH event page's map (ui-jobs 947): `tx` on the account's answer.
+ *  No answer, or a model that throws, gives the map's "unread" line, never
+ *  the page's error, as the Liquity V2 event map's loader does. */
+export function pethEventMapState(address: string, answer: PolarisPethResponse | null, tx: string): RailEventMapState {
+  if (answer == null) return { kind: "unread" };
+  try {
+    return { kind: "ok", model: buildRailModel(answer, pethRailContext(address), { tx }) };
+  } catch (err) {
+    console.error("polaris event map failed:", err);
+    return { kind: "unread" };
+  }
 }
