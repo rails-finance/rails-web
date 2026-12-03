@@ -272,6 +272,7 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
         router: p.querySelector("[data-rail-popup-router]")?.textContent,
         link: p.querySelector("[data-rail-popup-timeline]")?.textContent,
         text: p.textContent,
+        surface: [p.style.background, p.style.borderColor],
       };
     });
     // A swap's two legs stay in its section: a mint sent pETH and received
@@ -300,6 +301,8 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
     ]);
     assert.equal(pop.router, "All via Swap router");
     assert.equal(pop.link, "Open in the timeline →");
+    // The app's tooltip surface, which lifts off the map's canvas.
+    assert.deepEqual(pop.surface, ["var(--rb-tooltip-bg)", "var(--rb-tooltip-border)"]);
     // Said once: no count line over the sections, and no "tx".
     assert.doesNotMatch(pop.text, /transactions|\btx\b/);
   } finally {

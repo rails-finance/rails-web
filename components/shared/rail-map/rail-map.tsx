@@ -1747,8 +1747,17 @@ export function RailMap<F extends RailFamily<never>>({
               }
             }}
             aria-label={popupTitle(family, view, open.popup, model, market)}
-            className="absolute z-20 w-[min(320px,calc(100%-16px))] space-y-2 rounded-xl border border-edge-raised bg-raised p-3 text-sm shadow-lg outline-none"
-            style={{ left: open.x, top: open.y }}
+            className="absolute z-20 w-[min(320px,calc(100%-16px))] space-y-2 rounded-xl border p-3 text-sm shadow-lg outline-none dark:[--rb-500:var(--rail-idle-text)]"
+            // The app's tooltip surface (RevealTip), which lifts off the
+            // canvas the map sits on (ui-jobs 960); on its near-black in the
+            // dark theme the muted words take the map's idle text shade,
+            // 5.75:1, where rb-500 reads 4.49:1.
+            style={{
+              left: open.x,
+              top: open.y,
+              background: "var(--rb-tooltip-bg)",
+              borderColor: "var(--rb-tooltip-border)",
+            }}
             data-rail-popup={`${open.popup.kind}:${open.popup.id}`}
             data-anatomy="O13.2"
           >
