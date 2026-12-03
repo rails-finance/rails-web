@@ -46,7 +46,13 @@ import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
 import { RAIL_NAME_SIZE, RAIL_SHEET, railPathD, railPillWidth } from "@/lib/shared/rail-map/layout";
 import { railLaneWords, railListWords, railPillOrChip } from "@/lib/shared/rail-map/decision";
-import { railAboveSheet, railGatheredGroups, railTrackStateOf, railViewStateOf } from "@/lib/shared/rail-map/build";
+import {
+  railAboveSheet,
+  railGatheredGroups,
+  railLaneEnds,
+  railTrackStateOf,
+  railViewStateOf,
+} from "@/lib/shared/rail-map/build";
 import { railMapQueryHref } from "@/lib/shared/rail-map/tx";
 import { railColourCss, railGroupFromParam, railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type {
@@ -95,6 +101,17 @@ const caseVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-case)`;
 const FG = "var(--foreground)";
 const MUTED = "var(--color-rb-500)";
 const SURFACE = "var(--surface-raised)";
+/** Above the sheet every mark is ringed by this much of the panel's colour
+ *  (ui-jobs 954), as a bridge is: where it crosses a dimmed line it sits on
+ *  the panel, never on the line. */
+const HALO = 2;
+/** A text's halo: its outline in the panel's colour, under the glyphs. */
+const TEXT_HALO = {
+  stroke: SURFACE,
+  strokeWidth: HALO * 2,
+  strokeLinejoin: "round" as const,
+  paintOrder: "stroke" as const,
+};
 
 type Popup =
   | { kind: "stub"; id: "stub" }
@@ -185,10 +202,13 @@ function TrackHead({
   points,
   state,
   colour,
+  halo = false,
 }: {
   points: RailTrack["points"];
   state: RailRouteState;
   colour: RailColour;
+  /** Its halo in the panel's colour, above the sheet. */
+  halo?: boolean;
 }) {
   const [x, y] = points[points.length - 1];
   const [px, py] = points[points.length - 2] ?? [x - 1, y];
@@ -201,6 +221,7 @@ function TrackHead({
   const d = `M ${f(x + ux * 4)} ${f(y + uy * 4)} L ${f(x - ux * back + nx * half)} ${f(y - uy * back + ny * half)} L ${f(x - ux * back - nx * half)} ${f(y - uy * back - ny * half)} Z`;
   const fill = state === "used" ? colourVar(colour) : state === "faded" ? inkVar(colour) : "var(--rail-idle)";
   const opacity = state === "faded" ? FADED : undefined;
+  if (halo) return <path d={d} fill={SURFACE} stroke={SURFACE} strokeWidth={HALO * 2} strokeLinejoin="round" />;
   return <path d={d} fill={fill} fillOpacity={opacity} data-rail-track-head="" />;
 }
 
@@ -341,7 +362,13 @@ export function RailMap<F extends RailFamily<never>>({
         stations: view.stations,
         routeStations: view.routeStations,
         trackUsed: (t) => stateOf(t) === "used",
-        laneTouched: (id) => laneOf(id)?.touched === true,
+        // A flow rises only where this transaction moved value along it (its
+        // amounts); a flow lit by its rule alone stays under the sheet.
+        laneMoved: (id) => {
+          const lm = laneOf(id);
+          return lm?.touched === true && lm.amounts.length > 0;
+        },
+        laneEnds: (l) => railLaneEnds(l, view.stations),
         stationUsed: (id) => stationUsed(id),
         routeOf: (t) => (t.startsWith(prefix) ? null : routeIdOf(t)),
         raised: open?.popup.kind === "route" ? open.popup.id : null,
@@ -410,7 +437,7 @@ export function RailMap<F extends RailFamily<never>>({
       <g
         key={`lane-${l.id}-${i}`}
         {...(over
-          ? { "data-rail-over-lane": l.id }
+          ? { "data-rail-over-lane": l.id, "data-rail-over-lane-ends": railLaneEnds(l, view.stations).join(" ") }
           : {
               "data-rail-lane": l.id,
               "data-rail-touched": lm?.touched === true ? "" : undefined,
@@ -428,6 +455,16 @@ export function RailMap<F extends RailFamily<never>>({
         {l.bridges?.map(([x, y], i) => (
           <path key={i} d={`M ${x} ${y - 7} L ${x} ${y + 7}`} stroke={SURFACE} strokeWidth={10} data-rail-bridge="" />
         ))}
+        {over && (
+          <path
+            d={railPathD(l.points, 10)}
+            fill="none"
+            stroke={SURFACE}
+            strokeWidth={2.5 + HALO * 2}
+            strokeLinecap="round"
+            markerEnd={l.way === "one" ? "url(#rail-head-halo)" : undefined}
+          />
+        )}
         <path
           d={railPathD(l.points, 10)}
           fill="none"
@@ -453,6 +490,7 @@ export function RailMap<F extends RailFamily<never>>({
               textAnchor={l.anchor ?? "start"}
               fontSize={12}
               fill={on ? "var(--rail-lane-text)" : MUTED}
+              {...(over ? TEXT_HALO : {})}
             >
               {l.label}
             </text>
@@ -483,6 +521,15 @@ export function RailMap<F extends RailFamily<never>>({
     if (over)
       return (
         <g key={`over-track-${t.route}-${i}`} data-rail-over-route={t.route}>
+          <path
+            d={d}
+            fill="none"
+            stroke={SURFACE}
+            strokeWidth={(state === "used" ? 10 : (trackStroke(state, colour).strokeWidth ?? 4)) + HALO * 2}
+            strokeLinecap="round"
+            data-rail-halo=""
+          />
+          {t.head && <TrackHead points={t.points} state={state} colour={colour} halo />}
           {lines}
         </g>
       );
@@ -542,6 +589,18 @@ export function RailMap<F extends RailFamily<never>>({
               "data-anatomy": "O13.1",
             })}
       >
+        {over && (
+          <rect
+            x={x - w / 2}
+            y={y - 11}
+            width={w}
+            height={22}
+            rx={11}
+            fill={SURFACE}
+            stroke={SURFACE}
+            strokeWidth={2 + HALO * 2}
+          />
+        )}
         <rect
           x={x - w / 2}
           y={y - 11}
@@ -562,7 +621,9 @@ export function RailMap<F extends RailFamily<never>>({
 
   const stationEl = (s: RailStation, over = false) => {
     // Under the sheet a station draws as the address's whole map draws it.
-    const used = over ? stationUsed(s.id) || stationUsed(s.id, whole ?? model) : stationUsed(s.id, whole ?? model);
+    const used = over
+      ? stationUsed(s.id) || stationUsed(s.id, whole ?? model) || above?.flowStations.has(s.id) === true
+      : stationUsed(s.id, whole ?? model);
     const [x, y] = s.at;
     const anchor = s.anchor ?? "start";
     const label = (
@@ -575,6 +636,7 @@ export function RailMap<F extends RailFamily<never>>({
             fontSize={13}
             fontWeight={used ? 500 : 400}
             fill={used ? FG : MUTED}
+            {...(over ? TEXT_HALO : {})}
           >
             {s.label}
             {s.aside && (
@@ -601,6 +663,21 @@ export function RailMap<F extends RailFamily<never>>({
                 "data-rail-used": stationUsed(s.id) ? "" : undefined,
               })}
         >
+          {over &&
+            (s.shape === "dot" ? (
+              <circle cx={x} cy={y} r={9} fill={SURFACE} stroke={SURFACE} strokeWidth={3 + HALO * 2} />
+            ) : (
+              <rect
+                x={x - w / 2}
+                y={y - 14}
+                width={w}
+                height={28}
+                rx={14}
+                fill={SURFACE}
+                stroke={SURFACE}
+                strokeWidth={(s.router ? 2 : 3) + HALO * 2}
+              />
+            ))}
           {s.shape === "dot" ? (
             <circle
               cx={x}
@@ -804,6 +881,7 @@ export function RailMap<F extends RailFamily<never>>({
         fontSize={14}
         fontWeight={700}
         fill="var(--rail-loop)"
+        {...(over ? TEXT_HALO : {})}
       >
         {view.loop.label.text.map((line, i) => (
           <tspan key={i} x={view.loop.label.at[0]} dy={i === 0 ? 0 : 17}>
@@ -900,6 +978,22 @@ export function RailMap<F extends RailFamily<never>>({
                   />
                 </marker>
               ))}
+              {/* A flow's head's halo above the sheet. */}
+              {whole && (
+                <marker
+                  id="rail-head-halo"
+                  viewBox="0 0 10 10"
+                  refX={8}
+                  refY={5}
+                  markerWidth={7}
+                  markerHeight={7}
+                  orient="auto-start-reverse"
+                  markerUnits="userSpaceOnUse"
+                  overflow="visible"
+                >
+                  <path d="M0 0 L10 5 L0 10 Z" fill={SURFACE} stroke={SURFACE} strokeWidth={6} strokeLinejoin="round" />
+                </marker>
+              )}
             </defs>
             {view.zones.map((z) => (
               <rect
@@ -1066,40 +1160,49 @@ export function RailMap<F extends RailFamily<never>>({
                 <g aria-hidden="true" pointerEvents="none" data-rail-over="">
                   {view.lanes.map((l, i) => (above!.lanes.has(l.id) ? laneEl(l, i, true) : null))}
                   {view.tracks.map((t, i) => (overTrack(t) ? trackEl(t, i, true) : null))}
-                  <circle
-                    cx={view.loop.c[0]}
-                    cy={view.loop.c[1]}
-                    r={view.loop.r}
-                    fill="none"
-                    stroke="var(--rail-loop)"
-                    strokeWidth={7}
-                  />
-                  {junctions.map((t, i) =>
-                    overTrack(t) ? (
-                      <circle
-                        key={`over-j-${i}`}
-                        cx={t.junction![0]}
-                        cy={t.junction![1]}
-                        r={6}
-                        fill={SURFACE}
-                        stroke={drawnOf(t.route) === "used" ? "var(--rail-loop)" : "var(--rail-idle)"}
-                        strokeWidth={3}
-                      />
-                    ) : null,
-                  )}
-                  {view.bundles.map((b) => (
-                    <rect
-                      key={`over-ix-${b.group}`}
-                      x={b.interchange.at[0] - 9}
-                      y={b.interchange.at[1] - b.interchange.h / 2}
-                      width={18}
-                      height={b.interchange.h}
-                      rx={9}
-                      fill={SURFACE}
-                      stroke="var(--rail-loop)"
-                      strokeWidth={3}
+                  {[SURFACE, "var(--rail-loop)"].map((stroke, k) => (
+                    <circle
+                      key={`over-loop-${k}`}
+                      cx={view.loop.c[0]}
+                      cy={view.loop.c[1]}
+                      r={view.loop.r}
+                      fill="none"
+                      stroke={stroke}
+                      strokeWidth={k === 0 ? 7 + HALO * 2 : 7}
                     />
                   ))}
+                  {junctions.map((t, i) =>
+                    overTrack(t)
+                      ? [SURFACE, drawnOf(t.route) === "used" ? "var(--rail-loop)" : "var(--rail-idle)"].map(
+                          (stroke, k) => (
+                            <circle
+                              key={`over-j-${i}-${k}`}
+                              cx={t.junction![0]}
+                              cy={t.junction![1]}
+                              r={6}
+                              fill={SURFACE}
+                              stroke={stroke}
+                              strokeWidth={k === 0 ? 3 + HALO * 2 : 3}
+                            />
+                          ),
+                        )
+                      : null,
+                  )}
+                  {view.bundles.map((b) =>
+                    [SURFACE, "var(--rail-loop)"].map((stroke, k) => (
+                      <rect
+                        key={`over-ix-${b.group}-${k}`}
+                        x={b.interchange.at[0] - 9}
+                        y={b.interchange.at[1] - b.interchange.h / 2}
+                        width={18}
+                        height={b.interchange.h}
+                        rx={9}
+                        fill={SURFACE}
+                        stroke={stroke}
+                        strokeWidth={k === 0 ? 3 + HALO * 2 : 3}
+                      />
+                    )),
+                  )}
                   {holderFace(true)}
                   {view.tracks.map((t) =>
                     t.name && overTrack(t) ? (
@@ -1111,6 +1214,7 @@ export function RailMap<F extends RailFamily<never>>({
                         fontSize={t.name.anchor === "end" ? RAIL_NAME_SIZE : 13}
                         fontWeight={600}
                         fill={drawnOf(t.route) === "used" ? inkVar(colourOf(t.route)) : MUTED}
+                        {...TEXT_HALO}
                       >
                         {t.name.text}
                       </text>

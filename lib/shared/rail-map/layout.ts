@@ -127,6 +127,15 @@ export function railSheetBackdrops(): { light: string[]; dark: string[] } {
   return { light: of(RAIL_CANVAS.light), dark: of(RAIL_CANVAS.dark) };
 }
 
+/** What a mark above the sheet sits on where it crosses a dimmed line or
+ *  a zone's edge, light then dark: its halo, the panel's colour
+ *  (components/shared/rail-map/rail-map.tsx, HALO), so no dimmed colour
+ *  shows through beside it. */
+export const railSheetCrossing = (): { light: string; dark: string } => ({
+  light: RAIL_CANVAS.light[0],
+  dark: RAIL_CANVAS.dark[0],
+});
+
 /** How far toward white each route of a group runs, first to last: the
  *  first in the group's colour, then lighter tints. */
 export const RAIL_SHADE_TINTS = [0, 0.38, 0.62] as const;

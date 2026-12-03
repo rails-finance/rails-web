@@ -996,8 +996,20 @@ for (const F of FAMILIES) {
       assert.match(h, /data-rail-sheet=""[^>]*fill-opacity="0.75"|fill-opacity="0.75"[^>]*data-rail-sheet=""/, name);
       const over = overOf(h);
       const under = underOf(h);
-      for (const k of ["route", "station", "lane", "pill"])
+      for (const k of ["route", "pill"])
         assert.deepEqual([...over[k]].sort(), [...under[k]].sort(), `${name}: ${k}s above the sheet`);
+      // A flow rises only where this transaction moved value along it, so
+      // the flows above are some of those it touched.
+      for (const id of over.lane) assert.ok(under.lane.has(id), `${name}: flow ${id} above is touched`);
+      // Every flow above ends at stations above; the stations above are the
+      // transaction's and those ends.
+      const ends = new Set(
+        [...h.matchAll(/data-rail-over-lane-ends="([^"]*)"/g)].flatMap((m) => m[1].split(" ").filter(Boolean)),
+      );
+      for (const id of ends) assert.ok(over.station.has(id), `${name}: a raised flow ends at ${id}, under the sheet`);
+      for (const id of under.station) assert.ok(over.station.has(id), `${name}: station ${id} above`);
+      for (const id of over.station)
+        assert.ok(under.station.has(id) || ends.has(id), `${name}: station ${id} above for no reason`);
       assert.ok(over.route.size > 0 && over.station.size > 0, `${name}: the transaction's route and station`);
       // The layer above is drawn only: no control, no name for a reader.
       const layer = h.slice(h.indexOf('data-rail-over=""'));
@@ -1019,17 +1031,18 @@ test("sheet: a route whose pop-up is open is raised above it with its stations",
     stations: [{ id: "sa" }, { id: "sb" }, { id: "sc" }],
     routeStations: { a: ["sa"], b: ["sb"] },
     trackUsed: (t) => t === "a",
-    laneTouched: (id) => id === "f1",
+    laneMoved: (id) => id === "f1",
+    laneEnds: (l) => (l.id === "f1" ? ["sc"] : ["sa"]),
     stationUsed: (id) => id === "sa",
     routeOf: (t) => (t.startsWith("market:") ? null : t),
   };
   const shut = B.railAboveSheet({ ...args, raised: null });
   assert.deepEqual([...shut.tracks], ["a"]);
-  assert.deepEqual([...shut.stations], ["sa"]);
+  assert.deepEqual([...shut.stations], ["sa", "sc"], "a raised flow raises its end stations");
   assert.deepEqual([...shut.lanes], ["f1"]);
   const open = B.railAboveSheet({ ...args, raised: "b" });
   assert.deepEqual([...open.tracks], ["a", "b"]);
-  assert.deepEqual([...open.stations], ["sa", "sb"]);
+  assert.deepEqual([...open.stations], ["sa", "sb", "sc"]);
   assert.deepEqual([...open.lanes], ["f1"], "a raised route brings no flow");
 });
 
@@ -1120,6 +1133,47 @@ for (const F of FAMILIES) {
       if (h.includes("data-rail-holder-face"))
         assert.ok(copy > over && copy < end, `${name}: the face's copy is hidden`);
       assert.equal(h.split("data-rail-over-holder").length - 1, h.includes("data-rail-holder-face") ? 1 : 0, name);
+    }
+  });
+}
+
+// Where a mark above the sheet crosses a dimmed line it sits on its halo,
+// the panel's colour (ui-jobs 954): every route's label and line, the flows
+// and the loop read there, and every mark above the sheet carries one.
+for (const F of FAMILIES) {
+  test(`${F.name} sheet contrast at a crossing: on the halo every label reaches 4.5:1 and every line 3:1`, () => {
+    const X = S.railSheetCrossing();
+    for (const [name, c] of railInks(F.family)) {
+      const ink = c.ink ?? c.light;
+      assert.ok(
+        contrast(ink, X.light) >= 4.5,
+        `${name} label ${ink} at a crossing: ${contrast(ink, X.light).toFixed(2)}`,
+      );
+      const line = Math.max(contrast(c.light, X.light), c.cased ? contrast(ink, X.light) : 0);
+      assert.ok(line >= 3, `${name} line at a crossing: ${line.toFixed(2)}`);
+      assert.ok(contrast(c.dark, X.dark) >= 4.5, `${name} ${c.dark} at a crossing, dark`);
+    }
+    for (const t of ["light", "dark"]) {
+      assert.ok(contrast(S.RAIL_LANE[t], X[t]) >= 3, `flow at a crossing, ${t}`);
+      assert.ok(contrast(S.RAIL_LOOP[t], X[t]) >= 3, `loop at a crossing, ${t}`);
+    }
+    const html = F.ssr();
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes('data-rail-sheet=""')) continue;
+      const layer = h.slice(h.indexOf('data-rail-over=""')).split("</svg>")[0];
+      for (const g of layer.split(/(?=<g data-rail-over-route=)/).slice(1))
+        assert.match(
+          g,
+          /^<g data-rail-over-route="[^"]+"><path[^>]*stroke="var\(--surface-raised\)"[^>]*data-rail-halo=""/,
+          `${name}: a route's halo`,
+        );
+      for (const g of layer.split(/(?=<g data-rail-over-lane=)/).slice(1))
+        assert.match(
+          g,
+          /^<g data-rail-over-lane="[^"]+"[^>]*>(?:<path[^>]*data-rail-bridge[^>]*>(?:<\/path>)?)*<path[^>]*stroke="var\(--surface-raised\)"/,
+          `${name}: a flow's halo`,
+        );
     }
   });
 }

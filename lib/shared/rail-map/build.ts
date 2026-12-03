@@ -217,33 +217,63 @@ export function railViewStateOf(
   };
 }
 
+/** The stations a flow starts and ends at: each end point's nearest
+ *  station within a few units of its box (a dot's ring, a pill's outline).
+ *  A flow leaving the view (to an edge tag) has no station at that end. */
+export function railLaneEnds(
+  lane: { points: readonly (readonly [number, number])[] },
+  stations: readonly { id: string; at: readonly [number, number]; shape: "dot" | "pill"; w?: number }[],
+): string[] {
+  const ends = [lane.points[0], lane.points[lane.points.length - 1]].filter(Boolean);
+  const out: string[] = [];
+  for (const [x, y] of ends) {
+    let best: { id: string; d: number } | null = null;
+    for (const s of stations) {
+      const [hw, hh] = s.shape === "dot" ? [9, 9] : [(s.w ?? 100) / 2, 14];
+      const dx = Math.max(0, Math.abs(x - s.at[0]) - hw);
+      const dy = Math.max(0, Math.abs(y - s.at[1]) - hh);
+      const d = Math.hypot(dx, dy);
+      if (d <= 12 && (!best || d < best.d)) best = { id: s.id, d };
+    }
+    if (best && !out.includes(best.id)) out.push(best.id);
+  }
+  return out;
+}
+
 /** What draws above the sheet on one transaction's map (ui-jobs 954): the
- *  stretches of the routes the transaction used, the flows it touched and
- *  the stations its routes reach; with a route's pop-up open (`raised`),
- *  that route's stretches and stations too. `routeOf` gives a stretch's
- *  route, null for a group's bundle stretch. */
-export function railAboveSheet(args: {
+ *  stretches of the routes the transaction used, the flows it moved value
+ *  along and the stations its routes reach; a raised flow raises the
+ *  stations at both its ends; with a route's pop-up open (`raised`), that
+ *  route's stretches and stations too. `routeOf` gives a stretch's route,
+ *  null for a group's bundle stretch. */
+export function railAboveSheet<L extends { id: string }>(args: {
   tracks: readonly { route: string }[];
-  lanes: readonly { id: string }[];
+  lanes: readonly L[];
   stations: readonly { id: string }[];
   routeStations: Record<string, string[]>;
   trackUsed: (trackRoute: string) => boolean;
-  laneTouched: (id: string) => boolean;
+  laneMoved: (id: string) => boolean;
+  laneEnds: (lane: L) => string[];
   stationUsed: (id: string) => boolean;
   routeOf: (trackRoute: string) => string | null;
   raised: string | null;
-}): { tracks: Set<string>; lanes: Set<string>; stations: Set<string> } {
+}): { tracks: Set<string>; lanes: Set<string>; stations: Set<string>; flowStations: Set<string> } {
   const { raised } = args;
   const raisedStations = raised ? (args.routeStations[raised] ?? []) : [];
+  const lanes = args.lanes.filter((l) => args.laneMoved(l.id));
+  const flowStations = new Set(lanes.flatMap((l) => args.laneEnds(l)));
   return {
     tracks: new Set(
       args.tracks
         .filter((t) => args.trackUsed(t.route) || (raised != null && args.routeOf(t.route) === raised))
         .map((t) => t.route),
     ),
-    lanes: new Set(args.lanes.filter((l) => args.laneTouched(l.id)).map((l) => l.id)),
+    lanes: new Set(lanes.map((l) => l.id)),
     stations: new Set(
-      args.stations.filter((s) => args.stationUsed(s.id) || raisedStations.includes(s.id)).map((s) => s.id),
+      args.stations
+        .filter((s) => args.stationUsed(s.id) || raisedStations.includes(s.id) || flowStations.has(s.id))
+        .map((s) => s.id),
     ),
+    flowStations,
   };
 }
