@@ -13,7 +13,7 @@
 // not deployed), every route and flow is not counted and the map says why.
 // `?tx=<hash>` draws one row of the rows read, as the Polaris map does.
 //
-// THE WHOLE MAP UNDER THE SHEET (ui-jobs 954). One function,
+// The whole map under the sheet (ui-jobs 954). One function,
 // `liquityRailStates`, turns per-route counts and the map's signals into
 // route states and flow touches, for the overview and for `whole` alike.
 // The overview's counts and signals come from its rows; `whole` comes from
@@ -271,7 +271,7 @@ function summaryOf(d: Record<string, unknown>): LiquityRailSummary | null {
   return { routes, signals: [...signals].sort() };
 }
 
-/** THE adapter: the rail answer's JSON (rails-server b791bc5a's shape) as
+/** The adapter: the rail answer's JSON (rails-server b791bc5a's shape) as
  *  the map reads it. A route the map does not draw is left out. */
 export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
   const d = obj(json);
@@ -571,7 +571,7 @@ function liquityLaneSpecs(): { key: string; id: string; group: string | null }[]
   ];
 }
 
-/** THE one rule from counts to states (ui-jobs 954): each route's state
+/** The one rule from counts to states (ui-jobs 954): each route's state
  *  from its transactions, and each flow's touch from the signals plus the
  *  routes used. The overview and the whole map under a sheet both come
  *  through here. */
