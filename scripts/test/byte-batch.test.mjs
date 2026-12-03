@@ -210,3 +210,58 @@ test("a 413's body is cancelled before the halves go out", async (t) => {
   await Promise.all(range(4).map((i) => call(tr, i)));
   assert.deepEqual(events, ["post 4", "cancel 4", "post 2", "post 2"]);
 });
+
+/** Collects console.warn lines for the test. */
+function warnings(t) {
+  const lines = [];
+  t.mock.method(console, "warn", (...args) => lines.push(args.join(" ")));
+  return lines;
+}
+
+const KEYED = "https://rpc.example:8443/base/SECRET-KEY?apikey=SECRET-QUERY";
+const keyed = (maxBodyBytes = 1024 * 1024, timeout) =>
+  byteBatchedHttp(KEYED, { batchSize: 60, wait: 1, maxBodyBytes, timeout })({ chain: base });
+
+test("a 500 logs one line: host, call count, bytes, status; never the path or query", async (t) => {
+  const posts = mock(t, () => 500);
+  const lines = warnings(t);
+  const tr = keyed();
+  await Promise.allSettled(range(3).map((i) => call(tr, i)));
+  assert.equal(lines.length, 1);
+  assert.match(lines[0], /^\[chain-post-failed\] host=rpc\.example:8443 calls=3 bytes=\d+ ms=\d+ status=500$/);
+  assert.ok(lines[0].includes(`bytes=${posts[0].bytes} `));
+  assert.ok(!/SECRET|\/base|apikey|https?:/.test(lines[0]));
+  console.log("sample:", lines[0]);
+});
+
+test("a timeout on the headers and on the body each log one line with status=timeout", async (t) => {
+  for (const where of ["headers", "body"]) {
+    t.mock.restoreAll();
+    hang(t, where);
+    const lines = warnings(t);
+    await assert.rejects(call(keyed(1024 * 1024, 50), 1), (e) => e instanceof TimeoutError);
+    assert.equal(lines.length, 1, where);
+    assert.match(lines[0], /^\[chain-post-failed\] host=rpc\.example:8443 calls=1 bytes=\d+ ms=\d+ status=timeout$/);
+    assert.ok(!/SECRET|\/base|apikey/.test(lines[0]));
+  }
+});
+
+test("no log on success, a 413 halving that then succeeds, a 429, or a JSON-RPC error", async (t) => {
+  const lines = warnings(t);
+  mock(t, (calls) => (calls.length > 2 ? 413 : null));
+  const tr = keyed();
+  await Promise.all(range(8).map((i) => call(tr, i)));
+  await Promise.allSettled([call(tr, 99)]);
+  t.mock.method(globalThis, "fetch", async () => new Response("{}", { status: 429 }));
+  await Promise.allSettled([call(tr, 1)]);
+  assert.deepEqual(lines, []);
+});
+
+test("a 500 inside a 413 halving logs one line per failed POST", async (t) => {
+  mock(t, (calls) => (calls.length > 2 ? 413 : 500));
+  const lines = warnings(t);
+  const tr = keyed();
+  await Promise.allSettled(range(8).map((i) => call(tr, i)));
+  assert.equal(lines.length, 4);
+  assert.ok(lines.every((l) => l.includes("calls=2 ") && l.endsWith("status=500")));
+});
