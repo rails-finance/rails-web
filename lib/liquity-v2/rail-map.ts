@@ -544,6 +544,7 @@ export function buildLiquityRailModel(
 function wholeOf(a: LiquityRailAnswer, ctx: LiquityRailContext): { whole?: RailWholeModel } {
   if (!a.summary) return a.totalRows != null ? { whole: railWholeOf(buildLiquityRailModel(a, ctx)) } : {};
   const facts: LiquityViewFacts = { gap: false, one: false, multiplyServed: !a.notCounted.includes("via-multiply") };
+  // The summary carries no Multiply count, and via-multiply is not served.
   const counts = Object.fromEntries(Object.entries(a.summary.routes).map(([id, n]) => [id, { n, zap: 0 }]));
   return { whole: liquityRailStates(counts, new Set(a.summary.signals), facts, null).whole };
 }
