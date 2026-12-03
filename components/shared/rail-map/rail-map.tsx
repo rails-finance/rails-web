@@ -968,8 +968,9 @@ export function RailMap<F extends RailFamily<never>>({
     });
     return `${name}: ${railTxWords(n)}${read}, through ${through.join(", ")}`;
   };
-  /** The router's capsule: parked (dashed; idle where the address never
-   *  used it) or diverted onto the path (solid, the loop's ink). */
+  /** The router's capsule: parked (dashed, outline, icon and words in the
+   *  idle neutral whether or not the address used it; ui-jobs 957) or
+   *  diverted onto the path (solid, the loop's ink). */
   const routerCapsule = (
     left: number,
     y: number,
@@ -979,7 +980,7 @@ export function RailMap<F extends RailFamily<never>>({
     over: boolean,
   ) => {
     const h = RAIL_ROUTER_H;
-    const ink = look === "idle" ? MUTED : FG;
+    const ink = look === "on-path" ? FG : "var(--rail-idle)";
     return (
       <>
         {over && (
@@ -1001,7 +1002,7 @@ export function RailMap<F extends RailFamily<never>>({
           height={h}
           rx={h / 2}
           fill={SURFACE}
-          stroke={look === "on-path" ? "var(--rail-loop)" : look === "used" ? FG : "var(--rail-idle)"}
+          stroke={look === "on-path" ? "var(--rail-loop)" : "var(--rail-idle)"}
           strokeWidth={look === "on-path" ? 3 : 2}
           strokeDasharray={look === "on-path" ? undefined : "5 4"}
         />
