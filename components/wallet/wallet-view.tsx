@@ -595,7 +595,7 @@ export function WalletView({
     </LiquidityBoundary>
   );
   // The empty wallet's sentence (W3) and, under it, the launched explorers the page does not
-  // read: drawn together, so the line never stands without the sentence.
+  // read: drawn together. Where the switch hid rows, the hidden line stands in the sentence's place.
   const noPositions = (
     <>
       {!hiddenLine && (
@@ -691,7 +691,6 @@ export function WalletView({
                       search={`?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}`}
                       searchedName={searchedName}
                       positions={trail}
-                      keepTestnets={standing}
                       // The vault shares alone are no summary row's protocol:
                       // their crumb is the page (ui-jobs 856).
                       pageCrumb={chosen.slug === "vaults" && !vault ? VAULTS_CRUMB : undefined}
@@ -765,7 +764,7 @@ export function WalletView({
               {body(
                 <>
                   <section className="flex max-w-xl flex-col gap-3" data-wallet-empty="">
-                    {hiddenLine && (
+                    {hiddenLine && !chosen && (
                       <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
                         {hiddenLine}
                       </p>
@@ -817,6 +816,11 @@ export function WalletView({
                       </LiquidityBoundary>
                     ) : (
                       noPositions
+                    )}
+                    {hiddenLine && chosen && (
+                      <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
+                        {hiddenLine}
+                      </p>
                     )}{" "}
                     {back && (
                       <p className="text-sm">

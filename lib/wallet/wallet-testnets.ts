@@ -2,9 +2,9 @@
 // Protocol pills and rows stand while the switch is off, and the line that
 // says what it hid. `testnet` on a held protocol is set where the read builds
 // it (lib/wallet/read-wallet.ts `heldOf`): every row and position it counts is
-// on a testnet, so a narrowed view still knows. A protocol of that kind that
+// on a testnet, so a narrowed view keeps the flag. A protocol of that kind that
 // the reader chose (`?protocol=polaris`, the target of a Polaris row) is a
-// direct link, so it keeps its rows, its pill and its trail crumb.
+// direct link, so it keeps its rows and its pill.
 
 interface Held {
   slug: string;
