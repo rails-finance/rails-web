@@ -1748,9 +1748,15 @@ function PopupBody({
         {routes.map((r) =>
           opens.includes(r.id) ? (
             <div key={r.id} className="space-y-2" data-rail-popup-route-body={r.id}>
-              <p className="text-xs" data-rail-popup-route={r.id}>
-                <span className="text-foreground">{r.name}</span> <span className="text-rb-500">{r.status}</span>
-              </p>
+              {/* Said once: the body's count or note says the status, and
+                  the title the name where they are the station's. */}
+              {(r.name !== s?.name || !bodySaysStatus(r)) && (
+                <p className="text-xs" data-rail-popup-route={r.id}>
+                  {r.name !== s?.name && <span className="text-foreground">{r.name}</span>}
+                  {r.name !== s?.name && !bodySaysStatus(r) && " "}
+                  {!bodySaysStatus(r) && <span className="text-rb-500">{r.status}</span>}
+                </p>
+              )}
               <RouteBody r={r} linked={s?.link?.href} />
             </div>
           ) : (
@@ -1779,6 +1785,10 @@ function PopupBody({
     </>
   );
 }
+
+/** Whether a route's body says its status: its count where used, a note
+ *  where not ("This address did not use this route."). */
+const bodySaysStatus = (r: RailRoute) => r.state === "used" || r.notes.length > 0;
 
 /** A route's pop-up body: its count where used, its flows, notes, places
  *  and timeline link. A station that opens the route carries it too

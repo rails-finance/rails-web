@@ -154,3 +154,20 @@ test("the parked Swap router opens its pop-up above it, inside the map (ui-jobs 
     await browser.close();
   }
 });
+
+test("a station that opens an untouched route says its status once (ui-jobs 957)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    await page.waitForSelector('[data-rail-station="floor-loan"][data-rail-opener="floor-loan"]');
+    await page.locator('[data-rail-station="floor-loan"]').click();
+    await page.waitForSelector('[data-rail-popup="station:floor-loan"]');
+    const text = await page.locator("[data-rail-popup]").innerText();
+    assert.match(text, /This address did not use this route\./);
+    assert.doesNotMatch(text, /not touched/, "no status line over the sentence");
+    assert.equal(text.match(/Floor Loan/g)?.length, 1, "the route's name once, in the title");
+  } finally {
+    await browser.close();
+  }
+});
