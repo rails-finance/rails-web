@@ -33,7 +33,7 @@
 // of it. The groups with no counted use are gathered into one stub, which
 // names them and opens them in place (client state, as a pop-up is).
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ArrowRightLeft, Map as MapIcon } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
 import Link from "next/link";
@@ -137,6 +137,10 @@ interface Open {
   popup: Popup;
   x: number;
   y: number;
+  /** Where it opens above its control: the line its foot sits on, and its
+   *  top is set from its height once drawn (the parked router's, ui-jobs
+   *  957). */
+  foot?: number;
   trigger: Element | null;
 }
 
@@ -306,19 +310,20 @@ export function RailMap<F extends RailFamily<never>>({
     [pathname, txHash, param],
   );
 
-  /** Opens `popup` by `el`; focus returns to `focusEl` when it closes, where
-   *  `el` takes no focus. */
-  const show = useCallback((popup: Popup, el: Element, focusEl?: Element) => {
+  /** Opens `popup` under `el`, or above it (`above`); focus returns to
+   *  `focusEl` when it closes, where `el` takes no focus. */
+  const show = useCallback((popup: Popup, el: Element, focusEl?: Element, above = false) => {
     const o = outer.current;
     if (!o) return;
     const base = o.getBoundingClientRect();
     const r = el.getBoundingClientRect();
     const w = Math.min(320, base.width - 16);
     const x = Math.max(8, Math.min(r.left - base.left, base.width - w - 8));
+    const foot = above ? r.top - base.top - 6 : undefined;
     setOpen((cur) =>
       cur && cur.popup.kind === popup.kind && cur.popup.id === popup.id
         ? null
-        : { popup, x, y: r.bottom - base.top + 6, trigger: focusEl ?? el },
+        : { popup, x, y: foot ?? r.bottom - base.top + 6, foot, trigger: focusEl ?? el },
     );
   }, []);
   const close = useCallback((refocus: boolean) => {
@@ -332,6 +337,13 @@ export function RailMap<F extends RailFamily<never>>({
   }, []);
 
   const openKey = open ? `${open.popup.kind}:${open.popup.id}` : null;
+  // A pop-up opened above its control: its top from its height, kept 8
+  // inside the map's top.
+  useLayoutEffect(() => {
+    if (open?.foot == null || !card.current) return;
+    const y = Math.max(8, open.foot - card.current.offsetHeight);
+    if (y !== open.y) setOpen({ ...open, y });
+  }, [open]);
   useEffect(() => {
     if (openKey) card.current?.focus();
   }, [openKey]);
@@ -490,8 +502,8 @@ export function RailMap<F extends RailFamily<never>>({
 
   /** A control that opens a pop-up: pointer and keyboard, and its state. */
   const isOpen = (p: Popup) => open != null && open.popup.kind === p.kind && open.popup.id === p.id;
-  const trigger = (p: Popup) => ({
-    ...press((el) => show(p, el)),
+  const trigger = (p: Popup, above = false) => ({
+    ...press((el) => show(p, el, undefined, above)),
     "aria-haspopup": "dialog" as const,
     "aria-expanded": isOpen(p),
     "aria-controls": isOpen(p) ? POPUP_ID : undefined,
@@ -1068,7 +1080,7 @@ export function RailMap<F extends RailFamily<never>>({
     const [left, y] = diverted ? [diverted.at[0] - diverted.w / 2, diverted.at[1]] : view.router.parked;
     return (
       <g
-        {...trigger({ kind: "router", id: "router" })}
+        {...trigger({ kind: "router", id: "router" }, !diverted)}
         aria-label={routerAria()}
         aria-haspopup="dialog"
         data-rail-router={diverted ? "diverted" : "parked"}

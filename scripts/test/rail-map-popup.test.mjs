@@ -123,3 +123,34 @@ test("Bootstrap's station opens its pop-up beside it, and no stretch takes a pre
     await browser.close();
   }
 });
+
+test("the parked Swap router opens its pop-up above it, inside the map (ui-jobs 957)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    await page.waitForSelector('[data-rail-router="parked"]');
+    await page.locator('[data-rail-router="parked"]').click();
+    await page.waitForSelector('[data-rail-popup="router:router"]');
+    const at = await page.evaluate(() => {
+      const pop = document.querySelector("[data-rail-popup]");
+      const o = pop.parentElement.getBoundingClientRect();
+      const r = document.querySelector('[data-rail-router="parked"]').getBoundingClientRect();
+      return {
+        top: parseFloat(pop.style.top),
+        h: pop.offsetHeight,
+        routerTop: r.top - o.top,
+        routerLeft: r.left - o.left,
+        left: parseFloat(pop.style.left),
+      };
+    });
+    assert.ok(at.top >= 8, `inside the map's top: ${at.top}`);
+    assert.ok(
+      Math.abs(at.top + at.h - (at.routerTop - 6)) < 1,
+      `its foot 6 above the router: ${at.top + at.h} by ${at.routerTop}`,
+    );
+    assert.ok(Math.abs(at.left - Math.max(8, at.routerLeft)) < 1, `left at the router's: ${at.left}`);
+  } finally {
+    await browser.close();
+  }
+});
