@@ -45,7 +45,7 @@ import { formatDate } from "@/lib/date";
 import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
 import { RAIL_NAME_SIZE, RAIL_SHEET, railPathD, railPillWidth } from "@/lib/shared/rail-map/layout";
-import { railLaneWords, railListWords, railPillOrChip } from "@/lib/shared/rail-map/decision";
+import { railLaneWords, railListWords, railPillOrChip, railTxWords } from "@/lib/shared/rail-map/decision";
 import {
   railAboveSheet,
   railGatheredGroups,
@@ -933,13 +933,15 @@ export function RailMap<F extends RailFamily<never>>({
       return `This transaction went through the ${name}${said.length ? `: ${said.join(", ")}` : ""}`;
     }
     const n = routerModel.count;
-    if (n === 0) return `${name}: no transactions of this address went through it`;
+    // On a partial read, of the rows read, as the flows say it.
+    const read = model.partial ? ` in the newest ${railTxWords(model.partial.read)} read` : "";
+    if (n === 0) return `${name}: no transaction of this address${read} went through it`;
     const through = routerModel.routes.map((x) => {
       const r = routeOf(x.id);
       const g = railGroupOf(family, r?.market);
       return `${r?.name ?? x.id}${g ? ` on ${g.short}` : ""}`;
     });
-    return `${name}: ${n.toLocaleString("en-US")} ${n === 1 ? "transaction" : "transactions"}, through ${through.join(", ")}`;
+    return `${name}: ${railTxWords(n)}${read}, through ${through.join(", ")}`;
   };
   /** The router's capsule: parked (dashed; idle where the address never
    *  used it) or diverted onto the path (solid, the loop's ink). */
@@ -1756,9 +1758,18 @@ function RouterBody({ family, model }: { family: RailFamily; model: RailModel })
       <p className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
         {words.line}
       </p>
+      {!model.tx && model.partial && rm.count > 0 && (
+        <p className="text-xs leading-5 text-foreground" data-rail-popup-read="">
+          In the newest {railTxWords(model.partial.read)} read, {rm.count.toLocaleString("en-US")} went through it.
+        </p>
+      )}
       {model.tx
         ? model.tx.zap
-          ? rm.legs.map((l) => row(l.route, l.words))
+          ? rm.legs.map((l) => (
+              <p key={l.route} className="text-xs text-foreground" data-rail-popup-route={l.route}>
+                {l.label}
+              </p>
+            ))
           : [
               <p key="none" className="text-xs leading-5 text-foreground">
                 This transaction did not go through it.
@@ -1767,7 +1778,8 @@ function RouterBody({ family, model }: { family: RailFamily; model: RailModel })
         : rm.count === 0
           ? [
               <p key="none" className="text-xs leading-5 text-foreground">
-                No transaction of this address went through it.
+                No transaction of this address
+                {model.partial ? ` in the newest ${railTxWords(model.partial.read)} read` : ""} went through it.
               </p>,
             ]
           : rm.routes.map((x) =>

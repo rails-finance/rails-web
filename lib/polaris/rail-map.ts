@@ -245,10 +245,19 @@ const ROUTE_NAME: Record<RailRouteKind, string> = {
 /** The Swap router's name and its pop-up's line (ui-jobs 955). */
 export const RAIL_ROUTER_NAME = "Swap router";
 export const RAIL_ROUTER_LINE = "Trades that reach one or more routes in one transaction.";
-/** The pop-up's line for its transactions that reached no route Rails
- *  records. */
-export const railRouterUnroutedLine = (n: number, count: number): string =>
-  `${n.toLocaleString("en-US")} of the ${count.toLocaleString("en-US")} reached no route Rails’ ledger records, since it does not record the ${RAIL_ROUTER_NAME}’s pool swaps yet.`;
+/** The pop-up's line for its transactions that reached no route on the
+ *  map: "3 of the 9 …", "All 9 …", "Both …", "It …". */
+export const railRouterUnroutedLine = (n: number, count: number): string => {
+  const who =
+    n < count
+      ? `${n.toLocaleString("en-US")} of the ${count.toLocaleString("en-US")}`
+      : n === 1
+        ? "It"
+        : n === 2
+          ? "Both"
+          : `All ${n.toLocaleString("en-US")}`;
+  return `${who} reached no route on this map; Rails’ ledger does not record the ${RAIL_ROUTER_NAME}’s pool swaps yet.`;
+};
 
 /** The timeline notice's words for the Swap router's filter: "through the
  *  Polaris map’s Swap router", where a route's say "on the … route". */
@@ -421,7 +430,7 @@ export function railRowRoutes(
       })),
     );
 
-  // svpETH: the vault directly, or a Swap router into or out of svpETH.
+  // svpETH: the vault directly, or a Swap router trade into or out of svpETH.
   const svp = rules("svpeth_stake", "svpeth_vpeth_in", "svpeth_shares_in", "svpeth_shares_out", "svpeth_reward");
   const z = r.zap;
   const zapSvp = z != null && (lc(z.token_out) === lc(c.svpeth) || lc(z.token_in) === lc(c.svpeth));
@@ -720,7 +729,9 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
   const signals = new Set<string>();
   const rowRoutes = new Map<string, string[]>();
   const routerTxs = new Set<string>();
-  let unrouted = 0;
+  // The router's transactions that reached a route through it; a
+  // transaction can hold several rows.
+  const routedTxs = new Set<string>();
   let routerLegs: RailRouterLeg[] = [];
   let pickedZap = picked?.zap != null;
   for (const r of rows) {
@@ -728,7 +739,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
     const got = railRowRoutes(r, ctx);
     if (throughRouter(r, got.routes)) {
       routerTxs.add(tx);
-      if (![...got.routes.values()].some((h) => h.zap)) unrouted += 1;
+      if ([...got.routes.values()].some((h) => h.zap)) routedTxs.add(tx);
     }
     if (one) routerLegs = routerLegsOf(r, got.routes, ctx);
     for (const s of got.signals) signals.add(s);
@@ -840,7 +851,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       routes: Object.values(routes)
         .filter((r) => r.zap > 0)
         .map((r) => ({ id: r.id, n: r.zap })),
-      unrouted,
+      unrouted: [...routerTxs].filter((tx) => !routedTxs.has(tx)).length,
       timelineHref: !one && routerTxs.size > 0 ? ctx.timelineHref(railBoxKey(RAIL_ROUTER_ID)) : null,
       legs: routerLegs,
     },

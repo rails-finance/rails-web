@@ -994,10 +994,16 @@ test("router: its count is the address's transactions through it, each route's c
   const m = R.buildRailModel(withRow(bare), CTX).router;
   assert.equal(m.count, 8);
   assert.equal(m.unrouted, 1);
-  assert.equal(
-    R.railRouterUnroutedLine(1, 8),
-    "1 of the 8 reached no route Rails’ ledger records, since it does not record the Swap router’s pool swaps yet.",
-  );
+  const tail = "reached no route on this map; Rails’ ledger does not record the Swap router’s pool swaps yet.";
+  assert.equal(R.railRouterUnroutedLine(1, 8), `1 of the 8 ${tail}`);
+  assert.equal(R.railRouterUnroutedLine(9, 9), `All 9 ${tail}`);
+  assert.equal(R.railRouterUnroutedLine(2, 2), `Both ${tail}`);
+  assert.equal(R.railRouterUnroutedLine(1, 1), `It ${tail}`);
+  // A transaction counts once, however many of its rows went through the
+  // router.
+  const twice = R.buildRailModel({ ...withRow(bare), rows: [...withRow(bare).rows, { ...bare }] }, CTX).router;
+  assert.equal(twice.count, 8);
+  assert.equal(twice.unrouted, 1);
   assert.equal(rm.timelineHref, CTX.timelineHref("route:swap-router"));
   // The timeline's filter resolves the same transactions.
   assert.equal(boxFromParam("route:swap-router"), "route:swap-router");
@@ -1053,6 +1059,14 @@ const boxOfStation = (s) => {
   return { x0: s.at[0] - hw, x1: s.at[0] + hw, y0: s.at[1] - hh, y1: s.at[1] + hh };
 };
 const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+
+test("router on a partial read: its words say they count the newest rows read, as the flows do", () => {
+  assert.match(
+    SSR.partial,
+    /aria-label="Swap router: 7 transactions in the newest 8 transactions read, through [^"]*" data-rail-router="parked"/,
+  );
+  assert.match(SSR.c513, /aria-label="Swap router: 7 transactions, through /);
+});
 
 test("router placement: halfway between its legs' stations, right of the loop, clear of every station, every time the same", () => {
   const v = overviewOf(m513);
@@ -1225,7 +1239,7 @@ test("router, rendered: parked on the whole map, diverted onto a router transact
   assert.match(SSR.marketUsdp, /data-rail-router="parked" data-rail-router-count="7"/);
   // An answer not served counts none: parked, idle, its name alone.
   assert.match(SSR.gap, /data-rail-router="parked" data-rail-router-count="0"/);
-  assert.match(SSR.gap, /aria-label="Swap router: no transactions of this address went through it"/);
+  assert.match(SSR.gap, /aria-label="Swap router: no transaction of this address went through it"/);
   // A router transaction: diverted, the corner empty.
   const zap = SSR.txZap;
   assert.deepEqual(routers(zap), ["diverted"]);

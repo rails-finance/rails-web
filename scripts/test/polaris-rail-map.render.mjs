@@ -33,6 +33,7 @@ const gap = { ...c513, status: "incomplete", rows: null, protocol_rows: [] };
 process.stdout.write(
   JSON.stringify({
     c513: render(c513),
+    partial: render({ ...c513, total_rows: c513.rows.length + 40 }),
     gap: render(gap),
     txZap: render(c513, ZAP_TX),
     txBoot: render(c513, BOOT_TX),
