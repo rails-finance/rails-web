@@ -135,7 +135,7 @@ test("every row files under its place on the Place axis, a row with none under O
   assert.deepEqual(withPlace.places, [{ key: "cdp:usdp:26", label: "USDp CDP #26" }]);
   const none = pethTimelineEvent(row("wallet_send", [line("wallet_send", "peth", "out")]), TOKENS, venues, NAMES);
   assert.deepEqual(none.places, [{ key: PETH_NO_PLACE, label: "Other" }]);
-  // A zap and a liquidity add in one transaction file under both, in line order.
+  // A Swap router trade and a liquidity add in one transaction file under both, in line order.
   const ZAP = { kind: "zap", address: "0xd09416d328dfaa07a422a1df233d1d968b80fbf8" };
   const both = { ...row("zap_in", [line("zap_in", "peth", "in")], ZAP), places: [ZAP, POOL] };
   assert.deepEqual(

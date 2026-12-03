@@ -1,6 +1,6 @@
 // Where a pETH account row's place opens (ui-jobs 872): a CDP, a Floor Loan
 // and an Earn Pool deposit open their pages in the explorer; a venue,
-// the svpETH vault, the splitter, the bonding curve, Morpho Blue and the zap
+// the svpETH vault, the splitter, the bonding curve, Morpho Blue and the Swap
 // router have no page here and open on Sepolia's block explorer. The place's names are the
 // deployment catalog's (lib/polaris/peth-ledger.ts states the words).
 

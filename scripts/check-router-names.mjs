@@ -4,8 +4,7 @@
 // any case, in lib/polaris, components/protocol/polaris, the Polaris pages
 // (app/(app)/sepolia/polaris), its api reader (lib/sources/api/polaris-peth.ts)
 // and the shared rail map (lib/shared/rail-map, components/shared/rail-map).
-// Identifiers (zap_router,
-// POLARIS_SWAP_ROUTER) have no space and pass.
+// Identifiers (zap_router, POLARIS_SWAP_ROUTER) have no space and pass.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 

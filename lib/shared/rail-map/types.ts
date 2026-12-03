@@ -203,7 +203,7 @@ export interface RailRoute {
   blind: RailBlind | null;
   /** The transactions on it, lower-cased, in the answer's order. */
   txs: string[];
-  /** Its transactions through the family's second way in (Polaris's Zap
+  /** Its transactions through the family's second way in (Polaris's Swap
    *  router, Liquity's Multiply), and the rest. */
   zap: number;
   direct: number;

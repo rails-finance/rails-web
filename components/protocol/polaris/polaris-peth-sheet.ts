@@ -54,7 +54,7 @@ const WORDS = {
   liquidated: "taken from this address's CDP in a liquidation",
   liquidatedName: "CDP liquidated",
   lpNote: "Pool shares are not drawn on this sheet.",
-  /** A zap's change, as the Explanation's bullet names it (ui-jobs 881). */
+  /** A Swap router trade's change, as the Explanation's bullet names it (ui-jobs 881). */
   change: "Returned by the Swap router",
 };
 
@@ -126,7 +126,7 @@ export function polarisPethSheet(row: PethLedgerRow): EventSheet | undefined {
       const raw = l.direction === "in" ? amt : -amt;
       // The ETH the transaction paid or received, beside its first move in.
       let note: string | undefined;
-      // A not-decoded Morpho Blue move is in no ETH figure, and a zap's
+      // A not-decoded Morpho Blue move is in no ETH figure, and a Swap router trade's
       // change is no move of the trade: neither carries the note.
       const decoded = l.effect !== "not_decoded" && l.effect !== "change";
       if (decoded && l.direction === "in" && ethIn > ZERO && !inNoted) {

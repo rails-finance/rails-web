@@ -1,6 +1,6 @@
 // A pETH account row draws every leg that crossed the wallet's line, and no
 // leftovers (ui-jobs 881), on the server's shape 2 rows
-// (scripts/fixtures/polaris-peth/legs-881.json): a zap's ETH leg draws on its
+// (scripts/fixtures/polaris-peth/legs-881.json): a Swap router trade's ETH leg draws on its
 // flank and in T2 as "WETH paid" or "WETH received", with no place link, its change
 // draws no spine node and no T2 line and is the Explanation's bullet, the
 // place line's direction is unchanged, an svpETH line draws with its ring,
@@ -55,24 +55,24 @@ const PLACE_NAMES = { stable: { usdp: "USDp", goldp: "GOLDp" }, venues: {} };
 const flank = (r, side) => R[r].tokens.filter((t) => t.direction === side).map((t) => `${t.display} ${t.symbol}`);
 const spoken = (html) => /<span id="row-legs" hidden="">(.*?)<\/span>/.exec(html)?.[1];
 
-// ── A zap buy ──────────────────────────────────────────────────────────────
+// ── A Swap router buy ──────────────────────────────────────────────────────
 
-test("a zap buy draws the WETH paid on the right and the pETH received on the left", () => {
+test("a Swap router buy draws the WETH paid on the right and the pETH received on the left", () => {
   assert.deepEqual(flank("zapBuy", "left"), ["30.023 pETH"]);
   assert.deepEqual(flank("zapBuy", "right"), ["50 WETH"]);
   assert.equal(R.zapBuy.tokens.find((t) => t.symbol === "WETH").address, WETH);
   assert.equal(spoken(R.zapBuy.spine), ": 30.02 pETH to the wallet, 50 WETH from the wallet");
-  // The WETH zap into vpETH draws its WETH too, though no ETH figure counts it.
+  // The WETH Swap router trade into vpETH draws its WETH too, though no ETH figure counts it.
   assert.deepEqual(flank("zapVpeth", "right"), ["10 WETH"]);
 });
 
 test("the ETH leg's T2 line reads WETH paid; the pETH line keeps its rule's label", () => {
   assert.deepEqual(R.zapBuy.cells, [
-    { label: "Bought through the zap (in)", text: "30.023 pETH", icon: "pETH" },
+    { label: "Bought through the Swap router (in)", text: "30.023 pETH", icon: "pETH" },
     { label: "WETH paid", text: "50 WETH", icon: "WETH" },
   ]);
   const leg = rows.zapBuy.lines.find((l) => l.effect === "eth_leg");
-  assert.equal(pethLineLabel({ ...leg, direction: "in" }, "WETH"), "WETH received", "a zap sale's leg");
+  assert.equal(pethLineLabel({ ...leg, direction: "in" }, "WETH"), "WETH received", "a Swap router sale's leg");
   assert.equal(pethLineLabel({ ...leg, token: "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee" }, "ETH"), "ETH paid");
 });
 
@@ -87,7 +87,7 @@ test("the ETH leg files under WETH in the Asset filter", () => {
   );
 });
 
-test("direction words are unchanged on a zap buy: the place line still reads Came from the Swap router", () => {
+test("direction words are unchanged on a Swap router buy: the place line still reads Came from the Swap router", () => {
   assert.equal(pethPlaceDirection(rows.zapBuy), "from");
   assert.equal(pethPlaceWords(rows.zapBuy, rows.zapBuy.place, PLACE_NAMES), "Came from the Swap router");
   assert.equal(pethPlaceDirection(rows.change), "from", "the fpETH→pETH zap, its change left out");
@@ -106,7 +106,7 @@ test("the ETH leg is never a primary line and takes no place link", () => {
   assert.equal((R.zapBuyRailsPlace.spine.match(/<a\b/g) ?? []).length, 1, "one link on the spine");
 });
 
-test("a zap-buy row's balance sheet still adds up, the ETH leg out of it", () => {
+test("a Swap router buy row's balance sheet still adds up, the ETH leg out of it", () => {
   assert.deepEqual(pethWalletLines(rows.zapBuy, WETH), [], "the leg has no log, so no side draws it");
   for (const r of ["zapBuy", "zapVpeth", "change"]) {
     for (const s of R[r].sheet) {
@@ -126,7 +126,7 @@ test("the card speaks the flanks' words only on an answer with shape 2", () => {
   assert.equal(legs(R.cardNoShape), ": 30.02 pETH to the wallet, 50 WETH into the position");
 });
 
-// ── The zap's change ───────────────────────────────────────────────────────
+// ── The Swap router trade's change ─────────────────────────────────────────
 
 test("change draws no spine node and no T2 line", () => {
   assert.deepEqual(flank("change", "left"), ["1.7637 pETH"]);
@@ -134,7 +134,7 @@ test("change draws no spine node and no T2 line", () => {
   assert.ok(!R.change.tokens.some((t) => t.symbol === "vpETH"));
   assert.deepEqual(
     R.change.cells.map((c) => c.label),
-    ["Sold through the zap (out)", "Bought through the zap (in)"],
+    ["Sold through the Swap router (out)", "Bought through the Swap router (in)"],
   );
   assert.equal(
     pethRowLines(rows.change).some((l) => l.effect === "change"),
@@ -151,7 +151,7 @@ test("change stays in the balance sheet", () => {
   );
   assert.deepEqual(
     fp.rows.map((r) => r.label),
-    ["Sold through the zap", "Returned by the Swap router"],
+    ["Sold through the Swap router", "Returned by the Swap router"],
     "the change reads as the Explanation's bullet names it",
   );
   assert.deepEqual(
@@ -172,7 +172,7 @@ test("the Explanation names the change once, in one sentence", () => {
   ]);
 });
 
-test("a zap buy's bullets are unchanged by its ETH leg", () => {
+test("a Swap router buy's bullets are unchanged by its ETH leg", () => {
   assert.deepEqual(pethRowBullets(rows.zapBuy, NAMES), [
     "30.023 pETH reached this address.",
     "This address paid 50 ETH, counted in ETH in.",
@@ -243,14 +243,14 @@ test("a swap leg draws on its flank with the catalog's symbol, and in T2 as USDp
   assert.deepEqual(flank("swapLeg", "left"), ["25 USDp"]);
   assert.deepEqual(flank("swapLeg", "right"), ["10 vpETH"]);
   assert.deepEqual(R.swapLeg.cells, [
-    { label: "Sold through the zap (out)", text: "10 vpETH", icon: "vpETH" },
+    { label: "Sold through the Swap router (out)", text: "10 vpETH", icon: "vpETH" },
     { label: "USDp received", text: "25 USDp", icon: "USDp" },
   ]);
   assert.deepEqual(flank("swapLegUnknown", "left"), ["25 0x1234…5678"], "a token the catalog lacks: a short address");
   assert.equal(R.swapLegUnknown.cells[1].label, "0x1234…5678 received");
 });
 
-test("an ETH→svpETH zap draws its svpETH swap leg with the catalog's symbol and its ring", () => {
+test("an ETH→svpETH Swap router trade draws its svpETH swap leg with the catalog's symbol and its ring", () => {
   assert.deepEqual(flank("swapSvpeth", "left"), ["9 svpETH"]);
   assert.deepEqual(flank("swapSvpeth", "right"), ["10 WETH"]);
   assert.equal(R.swapSvpeth.cells[0].label, "svpETH received");
@@ -280,13 +280,13 @@ test("a swap leg files under its token in the Asset filter and is on no side of 
   );
 });
 
-// ── The receipts of a zap's legs ───────────────────────────────────────────
+// ── The receipts of a Swap router trade's legs ─────────────────────────────
 
-test("a zap leg's receipt reads by direction", () => {
+test("a Swap router leg's receipt reads by direction", () => {
   assert.equal(R.receipts.ethPaid, "WETH paid — the WETH this address paid the Swap router.");
   assert.equal(R.receipts.ethReceived, "WETH received — the WETH the Swap router paid this address.");
   assert.equal(R.receipts.swapReceived, "USDp received — the USDp the Swap router paid this address.");
-  assert.equal(R.receipts.stored, "Bought through the zap — pETH to this address from the Swap router.");
+  assert.equal(R.receipts.stored, "Bought through the Swap router — pETH to this address from the Swap router.");
 });
 
 // ── Each row's shape, from its own answer ──────────────────────────────────
@@ -321,11 +321,14 @@ test("the event page words a transaction above the ledger's scan point", () => {
   assert.match(view, /pinnedNote === PETH_ABOVE_WATERMARK_NOTE\s*\?\s*PETH_ABOVE_WATERMARK_WORDS\s*:\s*undefined/);
 });
 
-// ── A zap the ledger does not list, read by ?tx= ───────────────────────────
+// ── A Swap router trade the ledger does not list, read by ?tx= ─────────────
 
-test("the event page words a zap the ledger does not list", () => {
+test("the event page words a Swap router trade the ledger does not list", () => {
   assert.equal(PETH_DROPPED_ZAP_NOTE, "dropped_non_peth_zap");
-  assert.equal(R.droppedWords, "This zap moved no pETH-family token, so the pETH account doesn't list it.");
+  assert.equal(
+    R.droppedWords,
+    "This Swap router trade moved no pETH-family token, so the pETH account doesn't list it.",
+  );
   const view = readFileSync(path.join(REPO, "app/(app)/sepolia/polaris/peth/[address]/peth-view.tsx"), "utf8");
   assert.match(view, /pinnedNote === PETH_DROPPED_ZAP_NOTE\s*\?\s*PETH_DROPPED_ZAP_WORDS/);
   // The shared notice takes the words in place of its sentence, and keeps the

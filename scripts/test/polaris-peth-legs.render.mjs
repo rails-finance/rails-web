@@ -21,11 +21,11 @@ import { polarisPethSheet } from "@/components/protocol/polaris/polaris-peth-she
 import { SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
 
 const { rows } = JSON.parse(readFileSync(new URL("../fixtures/polaris-peth/legs-881.json", import.meta.url), "utf8"));
-// The zap buy again with a place that has a Rails page, so the spine's link
+// The Swap router buy again with a place that has a Rails page, so the spine's link
 // shows which amounts take it.
 rows.zapBuyRailsPlace = { ...rows.zapBuy, place: { kind: "cdp", market: "usdp", id: "12" } };
 rows.swapLegRailsPlace = { ...rows.swapLeg, place: { kind: "cdp", market: "usdp", id: "12" } };
-// A synthetic ETH→svpETH zap (rails-server 5f9cd571): the svpETH arrives as
+// A synthetic ETH→svpETH Swap router trade (rails-server 5f9cd571): the svpETH arrives as
 // a swap leg by the svp_token address, the WETH paid as the ETH leg.
 const SVP = "0x7b118bd63bbe9023a2a509cecd48bc283d150539";
 rows.swapSvpeth = {
@@ -83,7 +83,7 @@ const card = (shape) =>
   );
 out.cardShape2 = card(2);
 out.cardNoShape = card(undefined);
-// The receipts of the zap's legs, each way.
+// The receipts of the Swap router trade's legs, each way.
 const leg = (row, effect) => row.lines.find((l) => l.effect === effect);
 out.receipts = {
   ethPaid: pethLineProv(rows.zapBuy, leg(rows.zapBuy, "eth_leg"), "WETH").summary,

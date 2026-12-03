@@ -251,7 +251,7 @@ export default function PethView({
   }, [data, pinnedLoaded, pinnedTx, address]);
 
   const rows = data?.rows;
-  // The answer's protocol rows (ui-jobs 931): zaps into or out of USDp, GOLDp
+  // The answer's protocol rows (ui-jobs 931): Swap router trades into or out of USDp, GOLDp
   // or POLAR alone, listed in chain order with no ledger figure.
   const protocolRows = data?.protocol_rows;
   const listed = useMemo(
@@ -270,7 +270,7 @@ export default function PethView({
       ]),
     [rows, protocolRows, data?.shape, olderPages, pinned, pinnedShape],
   );
-  // A pinned zap that shape 2 does not list: the notice says why.
+  // A pinned Swap router trade that shape 2 does not list: the notice says why.
   const pinnedNote = pinnedFetch && pinnedFetch.tx === pinnedTx ? pinnedFetch.note : null;
 
   // `?box=<key>` (ui-jobs 931, 938): a Polaris map page's link filters the

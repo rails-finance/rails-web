@@ -98,8 +98,8 @@ export const PETH_KINDS: Record<string, { effect: PethEffect; label: string }> =
   lp_sent: { effect: "exit", label: "Pool share sent" },
   venue_swap_in: { effect: "acquisition", label: "Bought on a pool" },
   venue_swap_out: { effect: "sale", label: "Sold on a pool" },
-  zap_in: { effect: "acquisition", label: "Bought through the zap" },
-  zap_out: { effect: "sale", label: "Sold through the zap" },
+  zap_in: { effect: "acquisition", label: "Bought through the Swap router" },
+  zap_out: { effect: "sale", label: "Sold through the Swap router" },
   wallet_receive: { effect: "acquisition", label: "Received from a wallet" },
   wallet_send: { effect: "exit", label: "Sent to a wallet" },
   contract_receive: { effect: "acquisition", label: "Received from a contract" },
@@ -154,11 +154,11 @@ export interface PethTokenNames {
   fpeth: { symbol: string; address: string };
   vpeth: { symbol: string; address: string };
   weth: { symbol: string; address: string };
-  /** svpETH: a line names it "svpeth", or by address in shape 1's zap
+  /** svpETH: a line names it "svpeth", or by address in shape 1's Swap router
    *  fallback. */
   svpeth?: { symbol: string; address: string };
   /** Every other token the deployment names (USDp, GOLDp, POLAR…),
-   *  by lower-cased address, so a zap line never shows a raw address for one. */
+   *  by lower-cased address, so a Swap router line never shows a raw address for one. */
   others?: Record<string, { symbol: string; address: string }>;
 }
 
@@ -352,7 +352,7 @@ function newestFirst(x: PethLedgerRow, y: PethLedgerRow): number {
 }
 
 /** The rows the account's timeline lists, oldest first, each transaction
- *  once: the ledger's rows read, the answer's protocol rows (zaps into or out
+ *  once: the ledger's rows read, the answer's protocol rows (Swap router trades into or out
  *  of USDp, GOLDp or POLAR alone, which no ledger figure counts; ui-jobs 931)
  *  and the pinned row. The protocol rows join in chain order. */
 export function pethListedRows(
@@ -382,7 +382,7 @@ export type PethPinnedFetch = {
   shape?: 2;
 };
 
-/** The route's `tx_row_note` for a transaction that is a zap moving no
+/** The route's `tx_row_note` for a transaction that is a Swap router trade moving no
  *  pETH-family token, which shape 2 does not list. */
 export const PETH_DROPPED_ZAP_NOTE = "dropped_non_peth_zap";
 
@@ -419,7 +419,7 @@ export function pethPinnedRead(
 
 /** A token's lines that moved the address's wallet: a transfer backs each.
  *  The server's `liquidated` line (a CDP's collateral, which never sat in the
- *  wallet) and a MultiSwap-only zap line (no log of its own) are left out, so
+ *  wallet) and a MultiSwap-only Swap router line (no log of its own) are left out, so
  *  before + these = after on a balance sheet side. */
 export const pethWalletLines = (r: PethLedgerRow, token: string): PethLedgerLine[] =>
   r.lines.filter(
@@ -427,25 +427,25 @@ export const pethWalletLines = (r: PethLedgerRow, token: string): PethLedgerLine
   );
 
 /** The row's lines that draw, with an amount: every leg into or out of the
- *  address, a zap's ETH leg included. A zap's change draws none
+ *  address, a Swap router trade's ETH leg included. A Swap router trade's change draws none
  *  (reference/shared-event-card-spec.md §1, "a node is an order"): it is the
  *  Explanation's bullet and stays in the balance sheet. */
 export const pethRowLines = (r: PethLedgerRow): PethLedgerLine[] =>
   r.lines.filter((l) => l.effect !== "change" && big(l.amount_raw) > ZERO);
 
-/** A zap's leg read from its MultiSwap in a token the lane stores no transfer
+/** A Swap router trade's leg read from its MultiSwap in a token the lane stores no transfer
  *  of: its ETH or reserve token ("eth_leg") or another token, such as POLAR,
  *  USDp or GOLDp ("swap_leg"). It draws and is never a primary line. */
 export const pethIsZapLeg = (l: Pick<PethLedgerLine, "effect">): boolean =>
   l.effect === "eth_leg" || l.effect === "swap_leg";
 
-/** A line of the row's kind that is neither a zap's leg nor its change: the
+/** A line of the row's kind that is neither a Swap router trade's leg nor its change: the
  *  lines whose amounts take the place's link and whose direction the place
  *  line reads (the server's placesOf primary line). */
 export const pethIsPrimaryLine = (r: Pick<PethLedgerRow, "kind">, l: PethLedgerLine): boolean =>
   l.rule === r.kind && !pethIsZapLeg(l) && l.effect !== "change";
 
-/** A line's label in T2: a zap's leg reads "WETH paid" or "USDp received";
+/** A line's label in T2: a Swap router trade's leg reads "WETH paid" or "USDp received";
  *  any other line its rule's label and its direction. */
 export const pethLineLabel = (l: PethLedgerLine, symbol: string): string =>
   pethIsZapLeg(l)
@@ -489,7 +489,7 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   const ethIn = big(r.eth_in_raw);
   const ethOut = big(r.eth_out_raw);
   const fee = big(r.curve_fee_raw);
-  // A token the zap's change moved reads its other lines, gross, and the
+  // A token the Swap router trade's change moved reads its other lines, gross, and the
   // change its own bullet below; a token only the change moved reads none.
   const change = r.lines.filter((l) => l.effect === "change" && big(l.amount_raw) > ZERO);
   const gross = (token: string, delta: bigint): bigint => {
@@ -511,10 +511,10 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
     out.push(
       `The Swap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
     );
-  // ETH in and ETH out count only zaps into or out of pETH or fpETH (Miles,
-  // 27 Nov 2026): a zap into or out of vpETH or a stablecoin is a separate
+  // ETH in and ETH out count only Swap router trades into or out of pETH or fpETH (Miles,
+  // 27 Nov 2026): a Swap router trade into or out of vpETH or a stablecoin is a separate
   // row and counts in no ETH figure.
-  // The bullets key on the zap's tokens, so a row that also holds a curve
+  // The bullets key on the Swap router trade's tokens, so a row that also holds a curve
   // trade keeps its counted ETH.
   const lc = (t: string) => t.toLowerCase();
   const ethLike = (t: string) => NATIVE.includes(lc(t)) || lc(t) === names.weth.address;
@@ -522,10 +522,10 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   const symbolOf = (t: string) => pethLineToken(lc(t), names, {}).symbol;
   if (ethIn > ZERO) out.push(`This address paid ${pethAmountText(ethIn)} ETH, counted in ETH in.`);
   if (r.zap && ethLike(r.zap.token_in) && notPeth(r.zap.token_out) && !ethLike(r.zap.token_out))
-    out.push(`This zap to ${symbolOf(r.zap.token_out)} is in no ETH figure or valuation.`);
+    out.push(`This Swap router trade to ${symbolOf(r.zap.token_out)} is in no ETH figure or valuation.`);
   if (ethOut > ZERO) out.push(`This address received ${pethAmountText(ethOut)} ETH, counted in ETH out.`);
   if (r.zap && ethLike(r.zap.token_out) && notPeth(r.zap.token_in) && !ethLike(r.zap.token_in))
-    out.push(`This zap from ${symbolOf(r.zap.token_in)} is in no ETH figure or valuation.`);
+    out.push(`This Swap router trade from ${symbolOf(r.zap.token_in)} is in no ETH figure or valuation.`);
   if (fee > ZERO) out.push(`The curve took ${pethAmountText(fee)} ${P} as its fee.`);
   const v = r.valuation;
   if (v) {
@@ -628,7 +628,7 @@ export const pethPlaceOption = (p: PethPlace, names: PethPlaceNames): string =>
   upperFirst(pethPlaceName(p, names).replace(/^the /, ""));
 
 /** Which way the row's tokens moved with its place, from the row's primary
- *  lines (its kind's, a zap's ETH leg and change left out): "to" when any of
+ *  lines (its kind's, a Swap router trade's ETH leg and change left out): "to" when any of
  *  them left the address, else "from"; a liquidated CDP's collateral was
  *  "seized" from it. A pool share's line (the LP token, which moves the other
  *  way) is read only where no other line of the kind stands. */

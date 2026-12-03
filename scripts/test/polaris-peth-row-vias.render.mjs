@@ -53,7 +53,7 @@ const row = (over) => ({
 const zapWethPeth = { token_in: WETH, token_out: PETH, amount_in: "1", amount_out: "1" };
 
 // Hand-made rows: a curve sale, an fpETH buy and redemption, a curve buy and
-// a zap in one transaction, all three ETH-in logs in one, a held CDP's
+// a Swap router trade in one transaction, all three ETH-in logs in one, a held CDP's
 // liquidation, a GOLDp PSM mint.
 const curveSell = row({
   kind: "curve_sell",
@@ -71,8 +71,8 @@ const allThree = row({
   lines: [line({ rule: "curve_buy" }), line({ rule: "fp_buy", token: "fpeth", log_index: 9 })],
   zap: zapWethPeth,
 });
-// Shape 2: a curve buy of the address's beside a zap another address paid
-// for (its ETH leg not counted), and a zap whose ETH leg counts.
+// Shape 2: a curve buy of the address's beside a Swap router trade another address paid
+// for (its ETH leg not counted), and a Swap router trade whose ETH leg counts.
 const ethLeg = (counts) =>
   line({
     rule: "zap_in",
@@ -176,7 +176,7 @@ for (const [k, r] of Object.entries(sweepRows)) {
   walk(pethSpineTokens(r), `${k}.spine`, new Set());
   walk(polarisPethSheet(r), `${k}.sheet`, new Set());
 }
-// The zap buy's sheet: its balances, its figures to date and this row's change.
+// The Swap router buy's sheet: its balances, its figures to date and this row's change.
 const sheet = polarisPethSheet(legs.zapBuy);
 const sheetVias = {
   before: sheet?.sides[0]?.before.amount.info?.via,

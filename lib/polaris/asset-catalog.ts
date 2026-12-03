@@ -89,7 +89,7 @@ export const SVPETH: PolarisTokenMeta = {
   decimals: 18,
 };
 
-/** The Swap router (`MultiSwap`): a zap trade names its user only in that log. */
+/** The Swap router (`MultiSwap`): a Swap router trade names its user only in that log. */
 export const POLARIS_SWAP_ROUTER = "0xd09416d328dfaa07a422a1df233d1d968b80fbf8";
 
 /** The three venues whose LP shares the pETH account page reads at the head,
@@ -221,7 +221,7 @@ export function normalizeCdpId(raw: string | null | undefined): string | null {
 }
 
 /** Every token this deployment names, by lower-cased address: the pETH
- *  account page names a zap line's token through it. */
+ *  account page names a Swap router line's token through it. */
 export const POLARIS_TOKENS_BY_ADDRESS: Record<string, PolarisTokenMeta> = Object.fromEntries(
   [
     PETH,

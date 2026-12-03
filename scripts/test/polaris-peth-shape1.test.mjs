@@ -38,7 +38,10 @@ const beforeNames = (s) =>
   s
     .replaceAll("Floor Loan collateral", "Reserve-loan collateral")
     .replaceAll("Earn Pool gain", "Stability Pool gain")
-    // 941: the routers wear capitals; 955 renamed the zap router the Swap router.
+    // 941: the routers wear capitals; 955 renamed the zap router the Swap router
+    // and a zap a Swap router trade.
+    .replace(/\b(Bought|Sold) through the Swap router\b/g, "$1 through the zap")
+    .replace(/\bThis Swap router trade (to|from|moved)\b/g, "This zap $1")
     .replace(/\b([Tt]he) (Swap|Fee) router/g, (_, t, r) => `${t} ${r === "Swap" ? "zap" : r.toLowerCase()} router`)
     .replaceAll("Swap router", "Zap router")
     .replaceAll('"label":"Floor Loan #', '"label":"Reserve loan #')
@@ -72,7 +75,7 @@ test('the spoken legs of a shape-less row keep "into the position"', () => {
   assert.match(rendered[k], /pETH to the wallet/);
   assert.doesNotMatch(rendered[k], /from the wallet/);
   const sale = Object.keys(rendered).find((x) => x.endsWith(":row") && /WETH into the position/.test(rendered[x]));
-  assert.ok(sale, "a shape-less zap from WETH keeps its right flank's words");
+  assert.ok(sale, "a shape-less Swap router trade from WETH keeps its right flank's words");
 });
 
 // The T2 cells draw only on an opened card, so the markup above holds none:
