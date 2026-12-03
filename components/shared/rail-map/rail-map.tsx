@@ -1985,16 +1985,35 @@ const bodySaysStatus = (r: RailRoute) => r.state === "used" || r.notes.length > 
 function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode {
   // On a station's pop-up, a place it already links is left out.
   const places = r.places.filter((p) => p.href !== linked);
+  const router = railMarksOf(r).find((m) => m.kind === "router");
   return (
     <>
-      {r.state === "used" && (
-        <p className="text-rb-500" data-rail-popup-count="">
-          {r.count}
+      {/* Its markers' parts, each under its marker's glyph and count, then
+          the router's share (Miles, 3 Dec 2026, ui-jobs 960). */}
+      {r.state === "used" &&
+        r.sections.map((x) => (
+          <div key={x.kind} className="space-y-1" data-rail-popup-section={x.kind}>
+            <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+              <MarkGlyph kind={x.kind} colour={r.colour} />
+              <span>
+                {x.head} · {x.n.toLocaleString("en-US")}
+              </span>
+            </p>
+            <div className="space-y-0.5 pl-7">
+              {x.flows.map((f) => (
+                <FlowLine key={f.words} words={f.way === "to" ? "sent" : "received"} amounts={f.amounts} cap inline />
+              ))}
+            </div>
+          </div>
+        ))}
+      {r.state === "used" && router && (
+        <p className="flex items-center gap-1.5 text-xs text-foreground" data-rail-popup-router="">
+          <MarkGlyph kind="router" colour={r.colour} />
+          <span>
+            {router.all ? (router.n === 1 ? "Via" : "All via") : `${router.n.toLocaleString("en-US")} via`} {router.via}
+          </span>
         </p>
       )}
-      {r.flows.map((f) => (
-        <FlowLine key={f.words} words={f.words} amounts={f.amounts} cap />
-      ))}
       {r.notes.map((n) => (
         <p key={n} className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
           {n}
@@ -2017,10 +2036,29 @@ function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode 
       )}
       {r.timelineHref && (
         <a href={r.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
-          {railTxWords(r.txs.length)} in the timeline →
+          Open in the timeline →
         </a>
       )}
     </>
+  );
+}
+
+/** A route pop-up section's glyph (ui-jobs 960): its marker, small, in the
+ *  route's marker colour; the words beside it carry the meaning. */
+function MarkGlyph({ kind, colour }: { kind: RailMarkKind; colour: RailColour }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={22}
+      height={14}
+      viewBox="2 -1 22 14"
+      className="shrink-0 overflow-visible"
+      data-rail-glyph={kind}
+    >
+      <g transform="translate(13 6) scale(0.75) translate(-13 -6)">
+        <RouteMark at={[13, 6]} dir={[1, 0]} kind={kind} fill={markVar(colour)} />
+      </g>
+    </svg>
   );
 }
 

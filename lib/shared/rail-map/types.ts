@@ -204,10 +204,23 @@ export interface RailLink {
   external: boolean;
 }
 
-/** One way along a route: its words and amounts. */
+/** One way along a route: its words and amounts, and on a route the way
+ *  its amounts went (`to` the route's far end, `from` it to the address). */
 export interface RailFlow {
   words: string;
   amounts: MapAmount[];
+  way?: RailWay;
+}
+
+/** The part of a route's pop-up under one of its markers (ui-jobs 960):
+ *  the transactions that moved value that way, their head ("To the GOLDp
+ *  PSM", "Swaps that minted GOLDp"), and what they sent to the far end and
+ *  received from it. */
+export interface RailSection {
+  kind: Exclude<RailMarkKind, "router">;
+  n: number;
+  head: string;
+  flows: RailFlow[];
 }
 
 export interface RailRoute {
@@ -241,6 +254,9 @@ export interface RailRoute {
    *  transaction" or "not in this transaction". */
   status: string;
   flows: RailFlow[];
+  /** Its pop-up's parts, one per marker but the router's, to, from, both
+   *  ways and no way; none where it has no markers. */
+  sections: RailSection[];
   notes: string[];
   places: RailLink[];
   timelineHref: string | null;

@@ -31,6 +31,7 @@
    "flows": [
     {
      "words": "from the bondingCurveBootstrap contract",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH",
@@ -49,6 +50,39 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "from",
+     "n": 1,
+     "head": "From the bondingCurveBootstrap contract",
+     "flows": [
+      {
+       "words": "from the bondingCurveBootstrap contract",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "20753615371910740758",
+         "decimals": 18,
+         "text": "20.7536",
+         "receipt": {
+          "summary": "Bootstrap, from the bondingCurveBootstrap contract — the pETH this transaction moved on this route.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -79,6 +113,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -101,6 +136,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -123,6 +159,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -145,6 +182,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -167,6 +205,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -189,6 +228,7 @@
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -211,6 +251,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -233,6 +274,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route.",
     "The pools are the Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
@@ -272,6 +314,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -294,6 +337,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -316,6 +360,7 @@
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -338,6 +383,7 @@
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -360,6 +406,7 @@
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -382,6 +429,7 @@
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -404,6 +452,7 @@
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],

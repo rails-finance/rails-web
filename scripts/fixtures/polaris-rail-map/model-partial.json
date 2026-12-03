@@ -31,6 +31,7 @@
    "flows": [
     {
      "words": "from the bondingCurveBootstrap contract",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH",
@@ -49,6 +50,39 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "from",
+     "n": 1,
+     "head": "From the bondingCurveBootstrap contract",
+     "flows": [
+      {
+       "words": "from the bondingCurveBootstrap contract",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "20753615371910740758",
+         "decimals": 18,
+         "text": "20.7536",
+         "receipt": {
+          "summary": "Bootstrap, from the bondingCurveBootstrap contract — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -99,6 +133,7 @@
    "flows": [
     {
      "words": "to the bonding curve",
+     "way": "to",
      "amounts": [
       {
        "asset": "WETH",
@@ -122,6 +157,7 @@
     },
     {
      "words": "from the bonding curve",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH",
@@ -140,6 +176,63 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 6,
+     "head": "To the bonding curve",
+     "flows": [
+      {
+       "words": "to the bonding curve",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "WETH",
+         "address": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+         "raw": "87207412719725794199",
+         "decimals": 18,
+         "text": "87.2074",
+         "receipt": {
+          "summary": "Mint & burn, to the bonding curve — the WETH this address’s transactions moved on this route, summed over 6 transactions.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · BcTokensBought · reserveIn",
+          "formula": "Σ BcTokensBought.reserveIn over these transactions",
+          "rows": 6,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from the bonding curve",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "52303920074646322998",
+         "decimals": 18,
+         "text": "52.3039",
+         "receipt": {
+          "summary": "Mint & burn, from the bonding curve — the pETH this address’s transactions moved on this route, summed over 6 transactions.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · BcTokensBought · bcTokenOut",
+          "formula": "Σ BcTokensBought.bcTokenOut over these transactions",
+          "rows": 6,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -164,6 +257,7 @@
    "blind": null,
    "status": "not in the newest 8 transactions",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route in the newest 8 transactions read."
    ],
@@ -207,6 +301,7 @@
    "flows": [
     {
      "words": "to the splitter",
+     "way": "to",
      "amounts": [
       {
        "asset": "pETH",
@@ -230,6 +325,7 @@
     },
     {
      "words": "from the splitter",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH",
@@ -248,6 +344,70 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 2,
+     "head": "To the splitter",
+     "flows": [
+      {
+       "words": "to the splitter",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "9801914182928535699",
+         "decimals": 18,
+         "text": "9.8019",
+         "receipt": {
+          "summary": "Splitter, to the splitter — the pETH this address’s transactions moved on this route, summed over 2 transactions.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Split · amount",
+          "formula": "Σ Split.amount over these transactions",
+          "rows": 2,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "from",
+     "n": 1,
+     "head": "From the splitter",
+     "flows": [
+      {
+       "words": "from the splitter",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "1763740298406792640",
+         "decimals": 18,
+         "text": "1.7637",
+         "receipt": {
+          "summary": "Splitter, from the splitter — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Merge · amount",
+          "formula": "Σ Merge.amount over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -281,6 +441,7 @@
    "flows": [
     {
      "words": "to the svpETH vault",
+     "way": "to",
      "amounts": [
       {
        "asset": "vpETH",
@@ -299,6 +460,39 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 1,
+     "head": "To the svpETH vault",
+     "flows": [
+      {
+       "words": "to the svpETH vault",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "vpETH",
+         "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
+         "raw": "20000000000000000000",
+         "decimals": 18,
+         "text": "20",
+         "receipt": {
+          "summary": "svpETH vault, to the svpETH vault — the vpETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -346,6 +540,7 @@
    "flows": [
     {
      "words": "to POLAR",
+     "way": "to",
      "amounts": [
       {
        "asset": "WETH",
@@ -369,6 +564,7 @@
     },
     {
      "words": "from POLAR",
+     "way": "from",
      "amounts": [
       {
        "asset": "POLAR",
@@ -387,6 +583,63 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 1,
+     "head": "To POLAR",
+     "flows": [
+      {
+       "words": "to POLAR",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "WETH",
+         "address": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+         "raw": "10000000000000000000",
+         "decimals": 18,
+         "text": "10",
+         "receipt": {
+          "summary": "Convert to POLAR, to POLAR — the WETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · MultiSwap · amountIn",
+          "formula": "Σ MultiSwap.amountIn over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from POLAR",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "POLAR",
+         "address": "0x5543ca71ed8c88daf217488b1808994e080d925b",
+         "raw": "7757532577271558962114",
+         "decimals": 18,
+         "text": "7,757.5326",
+         "receipt": {
+          "summary": "Convert to POLAR, from POLAR — the POLAR this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · MultiSwap · amountOut",
+          "formula": "Σ MultiSwap.amountOut over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -411,6 +664,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],
@@ -433,6 +687,7 @@
    "blind": null,
    "status": "not in the newest 8 transactions",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route in the newest 8 transactions read."
    ],
@@ -465,6 +720,7 @@
    "flows": [
     {
      "words": "to the pools",
+     "way": "to",
      "amounts": [
       {
        "asset": "pETH",
@@ -524,6 +780,7 @@
     },
     {
      "words": "from the pools",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH/fpETH/vpETH LP",
@@ -564,6 +821,117 @@
      ]
     }
    ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 2,
+     "head": "To the pools",
+     "flows": [
+      {
+       "words": "to the pools",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "9569186061655532494",
+         "decimals": 18,
+         "text": "9.5692",
+         "receipt": {
+          "summary": "Liquidity pools, to the pools — the pETH this address’s transactions moved on this route, summed over 2 transactions.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 2,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        },
+        {
+         "asset": "fpETH",
+         "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
+         "raw": "4643862233868366798",
+         "decimals": 18,
+         "text": "4.6439",
+         "receipt": {
+          "summary": "Liquidity pools, to the pools — the fpETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        },
+        {
+         "asset": "vpETH",
+         "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
+         "raw": "25152302212963898885",
+         "decimals": 18,
+         "text": "25.1523",
+         "receipt": {
+          "summary": "Liquidity pools, to the pools — the vpETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from the pools",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH/fpETH/vpETH LP",
+         "address": "0x28b6f412904834dee78a4fa464f2089f5264770c",
+         "raw": "7618505159249931868",
+         "decimals": 18,
+         "text": "7.6185",
+         "receipt": {
+          "summary": "Liquidity pools, from the pools — the pETH/fpETH/vpETH LP this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        },
+        {
+         "asset": "pETH/POLAR LP",
+         "address": "0xdce2d72d07760cdb29604baee6271fcb1f3a7565",
+         "raw": "205947281896617036953",
+         "decimals": 18,
+         "text": "205.9473",
+         "receipt": {
+          "summary": "Liquidity pools, from the pools — the pETH/POLAR LP this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
    "notes": [
     "The pools are the Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
    ],
@@ -597,6 +965,7 @@
    "blind": null,
    "status": "not in the newest 8 transactions",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route in the newest 8 transactions read."
    ],
@@ -640,6 +1009,7 @@
    "flows": [
     {
      "words": "to the USDp PSM",
+     "way": "to",
      "amounts": [
       {
        "asset": "USDp",
@@ -681,6 +1051,7 @@
     },
     {
      "words": "from the USDp PSM",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH",
@@ -721,6 +1092,118 @@
      ]
     }
    ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 1,
+     "head": "Swaps that minted USDp",
+     "flows": [
+      {
+       "words": "to the USDp PSM",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "3207439222047274720",
+         "decimals": 18,
+         "text": "3.2074",
+         "receipt": {
+          "summary": "Peg swap, to the USDp PSM — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Minted · coll",
+          "formula": "Σ Minted.coll over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from the USDp PSM",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "USDp",
+         "address": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
+         "raw": "9703000965400614949395",
+         "decimals": 18,
+         "text": "9,703.001",
+         "receipt": {
+          "summary": "Peg swap, from the USDp PSM — the USDp this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Minted · stables",
+          "formula": "Σ Minted.stables over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "kind": "from",
+     "n": 2,
+     "head": "Swaps that redeemed USDp",
+     "flows": [
+      {
+       "words": "to the USDp PSM",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "USDp",
+         "address": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
+         "raw": "10672196282955693181522",
+         "decimals": 18,
+         "text": "10,672.1963",
+         "receipt": {
+          "summary": "Peg swap, to the USDp PSM — the USDp this address’s transactions moved on this route, summed over 2 transactions.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Redeemed · stables",
+          "formula": "Σ Redeemed.stables over these transactions",
+          "rows": 2,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from the USDp PSM",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "3284792659410235382",
+         "decimals": 18,
+         "text": "3.2848",
+         "receipt": {
+          "summary": "Peg swap, from the USDp PSM — the pETH this address’s transactions moved on this route, summed over 2 transactions.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Redeemed · coll",
+          "formula": "Σ Redeemed.coll over these transactions",
+          "rows": 2,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
    "notes": [
     "0x27f53feb… redeemed USDp inside a Swap router transaction that bought vpETH, so it also counts on Mint & burn and Splitter.",
     "0x17aebbe6… redeemed USDp inside a Swap router transaction that bought POLAR, so it also counts on Mint & burn and Convert to POLAR."
@@ -744,6 +1227,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],
@@ -766,6 +1250,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],
@@ -803,6 +1288,7 @@
    "flows": [
     {
      "words": "to the GOLDp PSM",
+     "way": "to",
      "amounts": [
       {
        "asset": "pETH",
@@ -826,6 +1312,7 @@
     },
     {
      "words": "from the GOLDp PSM",
+     "way": "from",
      "amounts": [
       {
        "asset": "GOLDp",
@@ -844,6 +1331,63 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 1,
+     "head": "Swaps that minted GOLDp",
+     "flows": [
+      {
+       "words": "to the GOLDp PSM",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "4549544379058599649",
+         "decimals": 18,
+         "text": "4.5495",
+         "receipt": {
+          "summary": "Peg swap, to the GOLDp PSM — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Minted · coll",
+          "formula": "Σ Minted.coll over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from the GOLDp PSM",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "GOLDp",
+         "address": "0x1068ed496d21bf5357b2f1e9d25f46934f43ca99",
+         "raw": "3008824271858345111",
+         "decimals": 18,
+         "text": "3.0088",
+         "receipt": {
+          "summary": "Peg swap, from the GOLDp PSM — the GOLDp this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Minted · stables",
+          "formula": "Σ Minted.stables over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -868,6 +1412,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],
@@ -890,6 +1435,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],

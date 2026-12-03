@@ -17,12 +17,14 @@ import {
 } from "./decision";
 import type {
   RailColour,
+  RailFlow,
   RailGap,
   RailLink,
   RailMark,
   RailModel,
   RailRoute,
   RailRouteState,
+  RailSection,
   RailStateSource,
   RailViewFacts,
   RailWay,
@@ -64,8 +66,8 @@ export function railFlowsOf(
   block: string | null,
   one: boolean,
   text: RailAmountText,
-): { words: string; amounts: MapAmount[] }[] {
-  const out: { words: string; amounts: MapAmount[] }[] = [];
+): RailFlow[] {
+  const out: RailFlow[] = [];
   for (const way of ["to", "from"] as const) {
     const sums = new Map<string, { token: RailToken; raw: bigint; txs: Set<string>; fields: Set<string> }>();
     for (const { leg, tx } of legs) {
@@ -81,6 +83,7 @@ export function railFlowsOf(
     const words = way === "to" ? `to ${place}` : `from ${place}`;
     out.push({
       words,
+      way,
       amounts: [...sums.values()].map((s) => {
         const n = s.txs.size;
         const receipt: MapReceipt = {
@@ -122,6 +125,56 @@ export interface RailRouteHits {
 /** A route's markers (ui-jobs 960): its transactions by way, from, both
  *  ways and to, then those whose rows carry no way, then its router's
  *  share where `via` names the family's second way in. */
+/** The marker one transaction counts under, from the ways its rows moved
+ *  value on the route. */
+export function railTxMarkKind(w: ReadonlySet<RailWay> | undefined): RailSection["kind"] {
+  if (!w || w.size === 0) return "dot";
+  if (w.size === 2) return "both";
+  return w.has("to") ? "to" : "from";
+}
+
+/** A pop-up section's head in words, where the family gives none. */
+const SECTION_HEAD: Record<RailSection["kind"], (place: string) => string> = {
+  to: (place) => `To ${place}`,
+  from: (place) => `From ${place}`,
+  both: () => "Both ways in one transaction",
+  dot: () => "Direction not recorded",
+};
+
+/** A route's pop-up sections (ui-jobs 960): one per marker but the
+ *  router's, in the order to, from, both ways, no way, each with what its
+ *  own transactions sent and received, so a swap's two legs stay together. */
+export function railSections(
+  hits: RailRouteHits,
+  place: string,
+  flows: (hits: RailRouteHits) => RailFlow[],
+  heads: Partial<Record<RailSection["kind"], string>> = {},
+): RailSection[] {
+  const by = new Map<RailSection["kind"], string[]>();
+  for (const tx of hits.txs) {
+    const k = railTxMarkKind(hits.ways?.get(tx));
+    by.set(k, [...(by.get(k) ?? []), tx]);
+  }
+  return (["to", "from", "both", "dot"] as const).flatMap((kind) => {
+    const txs = by.get(kind);
+    if (!txs) return [];
+    const own = new Set(txs);
+    return [
+      {
+        kind,
+        n: txs.length,
+        head: heads[kind] ?? SECTION_HEAD[kind](place),
+        flows: flows({
+          ...hits,
+          txs,
+          zapTxs: new Set([...hits.zapTxs].filter((t) => own.has(t))),
+          legs: hits.legs.filter((l) => own.has(l.tx)),
+        }),
+      },
+    ];
+  });
+}
+
 export function railMarks(
   txs: readonly string[],
   ways: ReadonlyMap<string, ReadonlySet<RailWay>> | undefined,
@@ -129,12 +182,7 @@ export function railMarks(
   via: string | null,
 ): RailMark[] {
   const n = { from: 0, both: 0, to: 0, dot: 0 };
-  for (const tx of txs) {
-    const w = ways?.get(tx);
-    if (!w || w.size === 0) n.dot++;
-    else if (w.size === 2) n.both++;
-    else n[w.has("to") ? "to" : "from"]++;
-  }
+  for (const tx of txs) n[railTxMarkKind(ways?.get(tx))]++;
   const out: RailMark[] = (["from", "both", "to", "dot"] as const)
     .filter((k) => n[k] > 0)
     .map((kind) => ({ kind, n: n[kind] }));
@@ -160,6 +208,9 @@ export function railRouteOf<V extends RailViewFacts>(args: {
   via: string | null;
   /** Its far end in words ("the bonding curve"). */
   place: string;
+  /** Its pop-up sections' heads where the family words them its own way
+   *  ("Swaps that minted GOLDp"). */
+  heads?: Partial<Record<RailSection["kind"], string>>;
   flows: (hits: RailRouteHits) => RailRoute["flows"];
   places: RailLink[];
   timelineHref: ((id: string) => string) | null;
@@ -187,6 +238,7 @@ export function railRouteOf<V extends RailViewFacts>(args: {
     blind: decision.blind,
     status: words.status,
     flows: e ? args.flows(e) : [],
+    sections: e && n > 0 && decision.state !== "not-counted" ? railSections(e, args.place, args.flows, args.heads) : [],
     notes: words.note ? [words.note] : [],
     places: args.places,
     timelineHref: n > 0 && !facts.one && args.timelineHref ? args.timelineHref(id) : null,

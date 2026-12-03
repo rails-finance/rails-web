@@ -247,3 +247,62 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
     await browser.close();
   }
 });
+
+test("a route's pop-up mirrors its markers: a section each with its glyph and count, the router's share, the timeline (ui-jobs 960)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    await page.waitForSelector('[data-rail-opener~="peg-swap:usdp"]');
+    await page.locator('[data-rail-opener~="peg-swap:usdp"]').first().dispatchEvent("click");
+    await page.waitForSelector('[data-rail-popup="route:peg-swap:usdp"]');
+    const pop = await page.evaluate(() => {
+      const p = document.querySelector("[data-rail-popup]");
+      return {
+        sections: [...p.querySelectorAll("[data-rail-popup-section]")].map((s) => ({
+          kind: s.getAttribute("data-rail-popup-section"),
+          head: s.querySelector("p").textContent,
+          glyph: s.querySelector("[data-rail-glyph]")?.getAttribute("aria-hidden"),
+          fill: s.querySelector("[data-rail-glyph] circle")?.getAttribute("fill"),
+          flows: [...s.querySelectorAll("[data-map-flow]")].map((f) => ({
+            words: f.getAttribute("data-map-flow"),
+            assets: [...f.querySelectorAll("[data-map-symbol]")].map((x) => x.textContent),
+          })),
+        })),
+        router: p.querySelector("[data-rail-popup-router]")?.textContent,
+        link: p.querySelector("[data-rail-popup-timeline]")?.textContent,
+        text: p.textContent,
+      };
+    });
+    // A swap's two legs stay in its section: a mint sent pETH and received
+    // USDp, a redemption the other way.
+    assert.deepEqual(pop.sections, [
+      {
+        kind: "to",
+        head: "Swaps that minted USDp · 1",
+        glyph: "true",
+        fill: "var(--rail-market-usdp-mark)",
+        flows: [
+          { words: "sent", assets: ["pETH"] },
+          { words: "received", assets: ["USDp"] },
+        ],
+      },
+      {
+        kind: "from",
+        head: "Swaps that redeemed USDp · 2",
+        glyph: "true",
+        fill: "var(--rail-market-usdp-mark)",
+        flows: [
+          { words: "sent", assets: ["USDp"] },
+          { words: "received", assets: ["pETH"] },
+        ],
+      },
+    ]);
+    assert.equal(pop.router, "All via Swap router");
+    assert.equal(pop.link, "Open in the timeline →");
+    // Said once: no count line over the sections, and no "tx".
+    assert.doesNotMatch(pop.text, /transactions|\btx\b/);
+  } finally {
+    await browser.close();
+  }
+});

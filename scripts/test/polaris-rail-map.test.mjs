@@ -1347,3 +1347,73 @@ test("router, rendered: one router in the accessible tree, its copy above the sh
     assert.ok(layer > 0 && layer < at && at < h.lastIndexOf("</svg>"), `${name}: the copy is in the hidden layer`);
   }
 });
+
+test("sections: one per marker but the router's, to, from, both, no way, each with its own transactions' legs (ui-jobs 960)", () => {
+  const leg = (way, symbol, raw) => ({ way, token: { symbol }, raw: BigInt(raw), field: "Transfer · value" });
+  const hits = {
+    txs: ["a", "b", "c", "d"],
+    zapTxs: new Set(["a", "c"]),
+    ways: new Map([
+      ["a", new Set(["to"])],
+      ["b", new Set(["from"])],
+      ["c", new Set(["to", "from"])],
+    ]),
+    legs: [
+      { tx: "a", leg: leg("to", "pETH", 5) },
+      { tx: "a", leg: leg("from", "USDp", 7) },
+      { tx: "b", leg: leg("to", "USDp", 3) },
+      { tx: "b", leg: leg("from", "pETH", 2) },
+      { tx: "c", leg: leg("to", "pETH", 1) },
+    ],
+  };
+  const seen = [];
+  const flows = (h) => {
+    seen.push([h.txs, [...h.zapTxs], h.legs.map((l) => `${l.tx}:${l.leg.way}:${l.leg.token.symbol}`)]);
+    return [];
+  };
+  const s = B.railSections(hits, "the PSM", flows, { to: "Swaps that minted USDp" });
+  assert.deepEqual(
+    s.map((x) => [x.kind, x.n, x.head]),
+    [
+      ["to", 1, "Swaps that minted USDp"],
+      ["from", 1, "From the PSM"],
+      ["both", 1, "Both ways in one transaction"],
+      ["dot", 1, "Direction not recorded"],
+    ],
+  );
+  assert.deepEqual(seen, [
+    [["a"], ["a"], ["a:to:pETH", "a:from:USDp"]],
+    [["b"], [], ["b:to:USDp", "b:from:pETH"]],
+    [["c"], ["c"], ["c:to:pETH"]],
+    [["d"], [], []],
+  ]);
+});
+
+test("c513: a Peg swap's sections hold each swap's two legs, minted and redeemed (ui-jobs 960)", () => {
+  const r = m513.routes["peg-swap:usdp"];
+  assert.deepEqual(
+    r.sections.map((x) => [x.head, x.n, x.flows.map((f) => [f.way, f.amounts.map((a) => a.asset)])]),
+    [
+      [
+        "Swaps that minted USDp",
+        1,
+        [
+          ["to", ["pETH"]],
+          ["from", ["USDp"]],
+        ],
+      ],
+      [
+        "Swaps that redeemed USDp",
+        2,
+        [
+          ["to", ["USDp"]],
+          ["from", ["pETH"]],
+        ],
+      ],
+    ],
+  );
+  assert.deepEqual(
+    m513.routes.splitter.sections.map((x) => x.head),
+    ["To the splitter", "From the splitter"],
+  );
+});

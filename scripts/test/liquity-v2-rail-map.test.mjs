@@ -211,6 +211,20 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
   const mm = Q.buildLiquityRailModel(Q.liquityRailAnswer(served), CTX);
   assert.equal(mm.routes["borrow:weth"].count, "6 transactions, 4 via Multiply");
   assert.deepEqual(mm.routes["borrow:weth"].marks.at(-1), { kind: "router", n: 4, via: "Multiply" });
+  // Its pop-up's sections, one per marker but the router's, count every
+  // transaction once (ui-jobs 960).
+  const sec = mm.routes["borrow:weth"].sections;
+  assert.equal(
+    sec.reduce((n, x) => n + x.n, 0),
+    6,
+  );
+  assert.deepEqual(
+    sec.map((x) => x.kind),
+    mm.routes["borrow:weth"].marks
+      .filter((m) => m.kind !== "router")
+      .map((m) => m.kind)
+      .sort((a, b) => ["to", "from", "both", "dot"].indexOf(a) - ["to", "from", "both", "dot"].indexOf(b)),
+  );
   assert.equal(mm.routes["earn:wsteth"].count, "3 transactions");
   assert.ok(!mm.routes["earn:wsteth"].marks.some((x) => x.kind === "router"));
 });

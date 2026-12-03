@@ -744,6 +744,14 @@ function flowsOf(
   return railFlowsOf(ROUTE_NAME[kind], where(kind, market, ctx), legs, VIA, block, one, amountText);
 }
 
+/** A Peg swap's pop-up sections by what each swap did (ui-jobs 960): a
+ *  swap's pETH and stablecoin legs go opposite ways, so each section holds
+ *  both, under the swap's name. */
+function pegSwapHeads(market: RailMarketKey | null): { to: string; from: string } | undefined {
+  const stable = RAIL_MARKETS.find((m) => m.key === market)?.stable;
+  return stable ? { to: `Swaps that minted ${stable}`, from: `Swaps that redeemed ${stable}` } : undefined;
+}
+
 /** The Splitter's line on one transaction's map while splits are not served. */
 export const RAIL_TX_BLIND_SPLITS_LINE =
   "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this transaction used this route.";
@@ -829,6 +837,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       gap,
       via: ZAPPABLE.has(kind) ? RAIL_ROUTER_NAME : null,
       place: where(kind, market, ctx),
+      heads: kind === "peg-swap" ? pegSwapHeads(market) : undefined,
       flows: (h) => flowsOf(kind, market, h.legs, ctx, block, one),
       places: placeLinks(e?.places ?? [], ctx),
       timelineHref: (x) => ctx.timelineHref(railBoxKey(x)),

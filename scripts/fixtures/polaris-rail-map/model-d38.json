@@ -19,6 +19,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -47,6 +48,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -78,6 +80,7 @@
    "flows": [
     {
      "words": "to the Floor Loan",
+     "way": "to",
      "amounts": [
       {
        "asset": "fpETH",
@@ -96,6 +99,39 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "dot",
+     "n": 1,
+     "head": "Direction not recorded",
+     "flows": [
+      {
+       "words": "to the Floor Loan",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "fpETH",
+         "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
+         "raw": "5000000000000000000",
+         "decimals": 18,
+         "text": "5",
+         "receipt": {
+          "summary": "Floor Loan, to the Floor Loan — the fpETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -126,6 +162,7 @@
    "blind": "splits",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this address used this route."
    ],
@@ -148,6 +185,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -170,6 +208,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -192,6 +231,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],
@@ -214,6 +254,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -236,6 +277,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route.",
     "The pools are the Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
@@ -275,6 +317,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -297,6 +340,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -328,6 +372,7 @@
    "flows": [
     {
      "words": "to the USDp CDPs",
+     "way": "to",
      "amounts": [
       {
        "asset": "pETH",
@@ -346,6 +391,39 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 1,
+     "head": "To the USDp CDPs",
+     "flows": [
+      {
+       "words": "to the USDp CDPs",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "5000000000000000000",
+         "decimals": 18,
+         "text": "5",
+         "receipt": {
+          "summary": "Borrow, to the USDp CDPs — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -378,6 +456,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],
@@ -400,6 +479,7 @@
    "blind": null,
    "status": "not touched",
    "flows": [],
+   "sections": [],
    "notes": [
     "This address did not use this route."
    ],
@@ -431,6 +511,7 @@
    "flows": [
     {
      "words": "to the GOLDp CDPs",
+     "way": "to",
      "amounts": [
       {
        "asset": "pETH",
@@ -449,6 +530,39 @@
          "block": "12229120"
         }
        }
+      }
+     ]
+    }
+   ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 1,
+     "head": "To the GOLDp CDPs",
+     "flows": [
+      {
+       "words": "to the GOLDp CDPs",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "6000000000000000000",
+         "decimals": 18,
+         "text": "6",
+         "receipt": {
+          "summary": "Borrow, to the GOLDp CDPs — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Transfer · value",
+          "formula": "Σ Transfer.value over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
       }
      ]
     }
@@ -481,6 +595,7 @@
    "blind": "not-recorded",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this address used it."
    ],
