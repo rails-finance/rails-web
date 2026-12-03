@@ -20,12 +20,12 @@
 // chain read the head figures are absent and the stored ledger stands. Each
 // absent figure says which.
 
+import { RailRouteFilterNotice } from "@/components/shared/rail-map/route-filter";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { EventRowLinkContext } from "@/components/shared/event-card-menu";
@@ -69,7 +69,7 @@ import {
 import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import { PETH_PLACE_NAMES } from "@/lib/polaris/peth-place-links";
 import { polarisMapTxHref, polarisPethAccountHref } from "@/lib/polaris/routes";
-import { RAIL_MAP_ROW_LINK, railMapTxs } from "@/lib/polaris/rail-map";
+import { RAIL_MAP_ROW_LINK, railBoxRouteName, railMapTxs } from "@/lib/polaris/rail-map";
 import { BOX_PARAM, boxFromParam, pethBoxTxs } from "@/lib/polaris/peth-hub";
 import { polarisPethEventPage } from "@/lib/polaris/peth-explorer";
 import { pethStoredAsOf } from "@/lib/polaris/peth-as-of";
@@ -149,26 +149,16 @@ function PethExplanation({
   );
 }
 
-/** The timeline's notice while a Polaris map page's route filters it
- *  (`?box=route:<id>`, ui-jobs 938). */
-function BoxFilterNotice({ count, onClear }: { count: number; onClear: () => void }) {
-  return (
-    <p className="text-sm text-rb-500" data-map-filter-box="" data-anatomy="L13·polaris">
-      The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} of the
-      Polaris map&rsquo;s route.{" "}
-      <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={onClear}>
-        Clear filter
-      </button>
-    </p>
-  );
-}
-
 export default function PethView({
   address,
   initial,
+  eventMap = null,
 }: {
   address: string;
   initial: PolarisPethResponse | PethRefusal | null;
+  /** On the event page, the event's transaction on the Polaris map
+   *  (ui-jobs 947), under its panel. */
+  eventMap?: ReactNode;
 }) {
   const [data, setData] = useState<PolarisPethResponse | null>(isPethRefusal(initial) ? null : initial);
   const [refused, setRefused] = useState<PethRefusal | null>(isPethRefusal(initial) ? initial : null);
@@ -292,17 +282,22 @@ export default function PethView({
   // timeline to a route's transactions, resolved from this page's answer
   // (`pethBoxTxs`).
   const [filterTxs, setFilterTxs] = useState<string[]>([]);
+  const [boxKey, setBoxKey] = useState<string | null>(null);
   const boxParamRead = useRef(false);
   useEffect(() => {
     if (onEventPage || !data || boxParamRead.current) return;
     boxParamRead.current = true;
     const box = boxFromParam(new URLSearchParams(window.location.search).get(BOX_PARAM));
     const ids = box ? pethBoxTxs(data, box, pethRailContext(address)) : [];
-    if (ids.length > 0) setFilterTxs(ids);
+    if (ids.length > 0) {
+      setFilterTxs(ids);
+      setBoxKey(box);
+    }
   }, [onEventPage, data, address]);
   const clearBox = () => {
     if (filterTxs.length === 0) return;
     setFilterTxs([]);
+    setBoxKey(null);
     const url = new URL(window.location.href);
     url.searchParams.delete(BOX_PARAM);
     window.history.replaceState(window.history.state, "", url);
@@ -481,7 +476,18 @@ export default function PethView({
           tl={tl}
           boundary={boundary}
           loadOlder={olderCount > 0 ? { state: olderRead, load: () => void loadRest() } : undefined}
-          notice={boxRows ? <BoxFilterNotice count={shownCount} onClear={clearBox} /> : undefined}
+          notice={
+            boxRows ? (
+              <RailRouteFilterNotice
+                shown={shownCount}
+                total={shownCount}
+                route={railBoxRouteName(boxKey)}
+                mapName="Polaris map"
+                anatomy="L13·polaris"
+                onClear={clearBox}
+              />
+            ) : undefined
+          }
           displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
           emptyLabel={
             ledgerGap === "too_heavy"
@@ -506,8 +512,8 @@ export default function PethView({
               />
             );
             // "Show on the Polaris map" in the row's ⋮: the map page drawn
-            // for this transaction. Not on the event page.
-            return !onEventPage && mapTxs.has(r.tx_hash.toLowerCase()) ? (
+            // for this transaction, on the event page too (ui-jobs 947).
+            return mapTxs.has(r.tx_hash.toLowerCase()) ? (
               <EventRowLinkContext.Provider
                 value={{ ...RAIL_MAP_ROW_LINK, href: polarisMapTxHref(address, r.tx_hash) }}
               >
@@ -519,6 +525,8 @@ export default function PethView({
           }}
         />
       </div>
+      {/* The event's transaction on the map, under its panel (ui-jobs 947). */}
+      {onEventPage && eventMap}
       <ProvInspectorLayer />
     </div>
   );

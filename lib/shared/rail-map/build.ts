@@ -6,8 +6,17 @@
 // the model's routes. Pure, and imports nothing through `@/`.
 
 import type { MapAmount, MapReceipt } from "../protocol-map/types";
-import { railDecide, railIdleState, railBestState, railWords, type RailRules } from "./decision";
-import type { RailColour, RailGap, RailLink, RailModel, RailRoute, RailRouteState, RailViewFacts } from "./types";
+import { railDecide, railIdleState, railBestState, railPillOrChip, railWords, type RailRules } from "./decision";
+import type {
+  RailColour,
+  RailGap,
+  RailLink,
+  RailModel,
+  RailRoute,
+  RailRouteState,
+  RailViewFacts,
+  RailViewState,
+} from "./types";
 
 const ZERO = BigInt(0);
 
@@ -174,3 +183,30 @@ export const railTimeOf = (raw: string | number | null | undefined): number | nu
   const t = Number(raw);
   return raw != null && Number.isFinite(t) && t > 0 ? t : null;
 };
+
+/** The groups with no counted use: none of their routes is used in the
+ *  rows drawn. The overview gathers them into one stub (ui-jobs 948). */
+export function railGatheredGroups(
+  model: Pick<RailModel, "routes">,
+  groups: readonly { key: string }[],
+  groupRoutes: readonly string[],
+): string[] {
+  return groups
+    .filter((g) => !groupRoutes.some((k) => model.routes[`${k}:${g.key}`]?.state === "used"))
+    .map((g) => g.key);
+}
+
+/** What the overview is drawn for: the gathered groups, whether the reader
+ *  opened them, and each route's pill text from the one rule. */
+export function railViewStateOf(
+  model: Pick<RailModel, "routes">,
+  groups: readonly { key: string }[],
+  groupRoutes: readonly string[],
+  open: boolean,
+): RailViewState {
+  return {
+    gathered: railGatheredGroups(model, groups, groupRoutes),
+    open,
+    pills: Object.fromEntries(Object.values(model.routes).map((r) => [r.id, railPillOrChip(r)])),
+  };
+}

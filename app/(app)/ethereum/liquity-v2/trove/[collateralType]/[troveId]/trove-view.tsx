@@ -26,6 +26,8 @@ import { troveChangedHands } from "@/lib/liquity/event-page";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { TroveSummary, TrovesResponse } from "@/types/api/trove";
 import { TroveBody, useTroveFlows } from "@/components/trove/TroveBody";
+import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
+import { RAIL_BOX_PARAM, RAIL_BY_PARAM } from "@/lib/liquity-v2/rail-map";
 import { IndexNotice } from "@/components/shared/index-notice";
 import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { liquityV2FlowEvents } from "@/lib/shared/liquity-flows";
@@ -56,7 +58,7 @@ import { boundaryStateFromOldestRow } from "@/lib/shared/timeline-boundary-state
 import { troveExports } from "@/components/trove/TroveExportMenu";
 import { priceFor } from "@/lib/liquity/trove-card-view";
 import { closingPricesAt, DetailBackButton, DetailTopRow } from "@/components/shared/detail-back-row";
-import { liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
+import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { Provenance } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -82,6 +84,12 @@ export interface TroveViewProps {
    *  today accrues to it until the flows clock below is set, so the server's
    *  render and the first client render state the same figure. */
   renderedAt: number;
+  /** The Liquity V2 map route's transactions the timeline is filtered to
+   *  (`?box=route:<id>&by=<address>`, ui-jobs 947), resolved on the server;
+   *  null with no filter. */
+  routeTxs?: string[] | null;
+  /** The filtering route's display name ("Borrow"). */
+  routeName?: string | null;
 }
 
 /** The whole-history read's page cap: 11 pages of 1,000 rows, above the
@@ -96,6 +104,8 @@ export default function TroveView({
   initialTotalEvents,
   initialPrices,
   renderedAt,
+  routeTxs = null,
+  routeName = null,
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
   // The page keys this component on the trove, so a client-side navigation to a
@@ -477,11 +487,16 @@ export default function TroveView({
 
   const olderCount = totalEvents != null ? Math.max(0, totalEvents - liquityEvents.length) : 0;
   const sizeDims = useMemo(() => liquityV2TroveSizeDims(collateralType), [collateralType]);
+  // A Liquity V2 map route's filter (ui-jobs 947): the other rows hide
+  // after numbering, as Polaris's `?box=` does.
+  const route = useRailRouteFilter(timelineEvents, routeTxs, [RAIL_BOX_PARAM, RAIL_BY_PARAM]);
   const tl = useTimelineEvents(timelineEvents, {
     storageKey: `liquity-v2-${troveKey}`,
     protocolKey: "liquity-v2-troves",
     olderCount,
     size: sizeDims,
+    hideIds: route.hideIds,
+    onClearHideIds: route.clear,
   });
   // The boundary card for a `limit`-cut list: the count the route reported,
   // the oldest served row's block and its own before-state.
@@ -581,6 +596,19 @@ export default function TroveView({
     <>
       <TroveBody
         historyNotice={tailFailed ? <IndexNotice className="" onRetry={() => void loadData()} /> : undefined}
+        timelineNotice={
+          route.clear ? (
+            <RailRouteFilterNotice
+              shown={route.shown}
+              total={route.total}
+              route={routeName}
+              mapName={LIQUITY_V2_MAP_TITLE}
+              anatomy="L13·liquity-v2"
+              onLoadOlder={loadOlder?.state === "idle" ? loadOlder.load : undefined}
+              onClear={route.clear}
+            />
+          ) : undefined
+        }
         topRow={
           <DetailTopRow
             session="liquity-v2"

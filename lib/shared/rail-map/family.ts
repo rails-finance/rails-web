@@ -9,7 +9,17 @@
 
 import type { ChainId } from "../chains";
 import type { RailRules } from "./decision";
-import type { RailColour, RailInk, RailModel, RailRoute, RailRouteState, RailView, RailViewFacts } from "./types";
+import { railShades } from "./layout";
+import type {
+  RailColour,
+  RailInk,
+  RailModel,
+  RailRoute,
+  RailRouteState,
+  RailView,
+  RailViewFacts,
+  RailViewState,
+} from "./types";
 
 /** One group as the map names it. */
 export interface RailGroup {
@@ -21,8 +31,8 @@ export interface RailGroup {
   short: string;
   /** "market", "branch". */
   noun: string;
-  /** Its line colour: its routes share it, as a tube line's stations do,
-   *  and its card and stretch on the overview take it. */
+  /** Its line colour: its first route's, its other routes' a lighter
+   *  shade of it (railShades), in every view. */
   colour: RailInk;
 }
 
@@ -37,15 +47,15 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
   groups: readonly RailGroup[];
   /** The route kinds every group has, in its card's order. */
   groupRoutes: readonly string[];
-  /** The fixed lines' colours, by name; `loop` the address's and
-   *  `outside` the fallback, which every family has. */
+  /** The fixed lines' colours, by name; `outside` the fallback, which
+   *  every family has. */
   lines: Record<string, RailInk>;
-  /** The view boxes. */
-  sizes: { overview: { w: number; h: number }; group: { w: number; h: number } };
-  /** The view for a group key, or the overview. */
-  view: (group: string | null) => RailView;
-  /** The key's swatches for a view. */
-  keySwatches: (group: string | null) => { colour: RailColour; name: string }[];
+  /** The view for a group key, or the overview drawn for `state` (none:
+   *  every group open, no pills). */
+  view: (group: string | null, state?: RailViewState) => RailView;
+  /** The key's swatches for a view: a group's carries its routes' shades
+   *  (`stack`), first to last. */
+  keySwatches: (group: string | null) => { colour: RailColour; name: string; stack?: RailColour[] }[];
   /** A drawn stretch's route id, where a route runs on two stretches
    *  (Polaris's "svpeth:zap"). */
   trackRouteId?: (trackRoute: string) => string;
@@ -58,6 +68,8 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
   /** Whether a stretch with a pill place carries this route's pill now. */
   pillOn?: (trackRoute: string, r: RailRoute) => boolean;
   words: {
+    /** The groups, more than one: "branches", "markets". */
+    groups: string;
     /** The overview SVG's aria-label: "Polaris rail map". */
     mapLabel: string;
     /** The subtitle's last sentence: "Open a market for its full map." */
@@ -83,12 +95,27 @@ export const railGroupOf = (f: Pick<RailFamily, "groups">, key: string | null | 
 export const railGroupFromParam = (f: Pick<RailFamily, "groups">, raw: string | null | undefined): string | null =>
   raw != null && f.groups.some((g) => g.key === raw) ? raw : null;
 
+/** Every colour a family draws in, by its custom property's name: the
+ *  fixed lines, and each group's shades (`market-<key>`, then
+ *  `market-<key>-<i>`). */
+export function railInks(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes">): [string, RailInk][] {
+  return [
+    ...Object.entries(f.lines),
+    ...f.groups.flatMap((m) =>
+      railShades(m.colour, f.groupRoutes.length).map((c, i): [string, RailInk] => [
+        i === 0 ? `market-${m.key}` : `market-${m.key}-${i}`,
+        c,
+      ]),
+    ),
+  ];
+}
+
 /** The lines' colours as custom properties on the map, light and under
- *  `.dark`: `--rail-<line>` and `--rail-market-<key>`, each with its `-ink`,
- *  the text shade, and its `-case`. From the family's tables, so a new
- *  group brings its colour. */
-export function railColourCss(f: Pick<RailFamily, "lines" | "groups">): string {
-  const all = [...Object.entries(f.lines), ...f.groups.map((m) => [`market-${m.key}`, m.colour] as const)];
+ *  `.dark`: `--rail-<line>` and `--rail-market-<key>[-<i>]`, each with its
+ *  `-ink`, the text shade, and its `-case`. From the family's tables, so a
+ *  new group brings its colours. */
+export function railColourCss(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes">): string {
+  const all = railInks(f);
   const decl = (dark: boolean) =>
     all
       .map(

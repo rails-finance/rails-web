@@ -7,14 +7,7 @@
 
 import type { RailFamily } from "../shared/rail-map/family";
 import { SEPOLIA_CHAIN_ID } from "../shared/chains";
-import {
-  RAIL_LINE_COLOURS,
-  RAIL_MARKET_ROUTES,
-  RAIL_MARKETS,
-  RAIL_VIEW_SIZE,
-  railKeySwatches,
-  railView,
-} from "./rail-map-layout";
+import { RAIL_LINE_COLOURS, RAIL_MARKET_ROUTES, RAIL_MARKETS, railKeySwatches, railView } from "./rail-map-layout";
 import { POLARIS_RULES, RAIL_TX_ZAP_POOLS_LINE, polarisTrackState, type RailViewFacts } from "./rail-map";
 
 export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
@@ -32,7 +25,6 @@ export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
   })),
   groupRoutes: RAIL_MARKET_ROUTES,
   lines: RAIL_LINE_COLOURS,
-  sizes: { overview: RAIL_VIEW_SIZE.overview, group: RAIL_VIEW_SIZE.market },
   view: railView,
   keySwatches: railKeySwatches,
   trackRouteId: (t) => (t === "svpeth:zap" ? "svpeth" : t),
@@ -42,6 +34,7 @@ export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
     return t === "svpeth:zap" ? zapOnly : !zapOnly;
   },
   words: {
+    groups: "markets",
     mapLabel: "Polaris rail map",
     openGroup: "Open a market for its full map.",
     keyOpens: "Opens the market’s map",

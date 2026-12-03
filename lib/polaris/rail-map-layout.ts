@@ -1,9 +1,13 @@
-// The Polaris rail map's fixed layout (ui-jobs 938): the same network for
-// every address, as data. Two views: the overview (the address as a loop
-// with junctions, the pETH, Markets, POLAR and Outside Polaris zones, and the
-// cross-zone protocol flows) and one market map, a template every pAsset
-// market fills with its names. A market is a row of RAIL_MARKETS; the
-// overview stacks one card per row, so adding a market is a data change.
+// The Polaris rail map's layout (ui-jobs 938, 948): the same network for
+// every address, as data. Two views: the overview (the address as a loop;
+// pETH above, its spokes from the loop's top; one bundle per market, its
+// Peg swap, Borrow and Save & earn to the market's PSM, CDPs and vault, the
+// markets with no counted use gathered into one stub; the Fee router's
+// rewards down a trunk into each market's CDPs, and each market's 25% of
+// interest out to a trunk down to vePOLAR; POLAR below; the routes out of
+// Polaris on the left) and one market map, a template every pAsset market
+// fills with its names. A market is a row of RAIL_MARKETS, so adding one is
+// a data change.
 //
 // Coordinates are SVG user units in each view's box (RAIL_VIEW_SIZE); the
 // drawing (components/shared/rail-map/rail-map.tsx) scales the box
@@ -16,8 +20,8 @@
 // (ui-jobs 875); this module re-exports the names its tests and callers read.
 // Pure, and imports nothing through `@/`: scripts/test loads it directly.
 
-import type { Pt, RailCard, RailInk, RailTrack, RailView } from "../shared/rail-map/types";
-import { railOnCircleX, railOnCircleY } from "../shared/rail-map/layout";
+import type { Pt, RailInk, RailLane, RailTrack, RailView, RailViewState } from "../shared/rail-map/types";
+import { RAIL_VIEW_STATE_NONE, railOnCircleX, railOverview, railShadeColour } from "../shared/rail-map/layout";
 
 export type { RailInk } from "../shared/rail-map/types";
 export { railPillWidth } from "../shared/rail-map/layout";
@@ -31,10 +35,10 @@ export interface RailMarket {
   stable: string;
   /** The savings vault: "sUSDp". */
   vault: string;
-  /** The market's line colour, light then dark (ui-jobs 944): its Peg swap,
-   *  Borrow and Save & earn share it, as a tube line's stations do, and its
-   *  card and stretch on the overview take it. `ink` is the light canvas's
-   *  text in it where the line colour reads too pale as text. */
+  /** The market's line colour, light then dark (ui-jobs 944, 948): its Peg
+   *  swap's, its Borrow and Save & earn lighter shades of it (railShades).
+   *  `ink` is the light canvas's text in it where the line colour reads too
+   *  pale as text. */
   colour: RailInk;
 }
 
@@ -70,7 +74,6 @@ export type RailRouteKind =
 
 export const RAIL_MARKET_ROUTES = ["peg-swap", "borrow", "save-earn"] as const satisfies readonly RailRouteKind[];
 
-/** The colour family a route is drawn in (the key's swatches). */
 /** A route's line colour: a fixed line's name, or `market:<key>`, the
  *  market's own (RailMarket.colour). */
 export type RailColour = "bootstrap" | "mint" | "floor" | "split" | "convert" | "outside" | `market:${RailMarketKey}`;
@@ -78,22 +81,21 @@ export type RailColour = "bootstrap" | "mint" | "floor" | "split" | "convert" | 
 /** The fixed lines' colours (ui-jobs 944, London Underground lines): Mint &
  *  burn Central red, Split & vault Victoria blue, Floor Loan District green,
  *  Convert & lock Metropolitan magenta, Bootstrap Waterloo & City turquoise,
- *  Outside Polaris Jubilee grey; the address's loop Elizabeth purple, apart
- *  from Piccadilly's USDp. Each lighter on the dark canvas where it needs to
- *  read there. scripts/test/polaris-rail-map.test.mjs checks the contrast of
+ *  Outside Polaris Jubilee grey; the loop is the shared neutral ink. Each
+ *  lighter on the dark canvas where it needs to read there. scripts/test/polaris-rail-map.test.mjs checks the contrast of
  *  each against the canvases it sits on (RAIL_CANVAS). */
-export const RAIL_LINE_COLOURS: Record<Exclude<RailColour, `market:${string}`> | "loop", RailInk> = {
+export const RAIL_LINE_COLOURS: Record<Exclude<RailColour, `market:${string}`>, RailInk> = {
   mint: { light: "#DC241F", dark: "#F0504B" },
   split: { light: "#0098D4", dark: "#33B5E8", ink: "#00729F" },
   floor: { light: "#00782A", dark: "#2FAE5C" },
   convert: { light: "#9B0056", dark: "#E36AA5" },
   bootstrap: { light: "#95CDBA", dark: "#95CDBA", ink: "#2F7A62", cased: true },
   // A darker Jubilee on the light canvas, apart from the idle grey.
-  outside: { light: "#7C8287", dark: "#A0A5A9", ink: "#5F6468" },
-  loop: { light: "#6950A1", dark: "#9C85D9" },
+  outside: { light: "#5F6468", dark: "#A0A5A9", ink: "#5F6468" },
 };
 
-/** A route's colour: a market route takes its market's. */
+/** A route's colour: a market route takes its market's shade for its place
+ *  in the bundle, the same in every view. */
 export function railRouteColour(kind: RailRouteKind, market: RailMarketKey | null): RailColour {
   switch (kind) {
     case "bootstrap":
@@ -108,7 +110,7 @@ export function railRouteColour(kind: RailRouteKind, market: RailMarketKey | nul
     case "peg-swap":
     case "borrow":
     case "save-earn":
-      return `market:${market ?? ""}`;
+      return railShadeColour(market ?? "", RAIL_MARKET_ROUTES.indexOf(kind)) as RailColour;
     case "convert":
     case "lock":
       return "convert";
@@ -121,10 +123,13 @@ export function railRouteColour(kind: RailRouteKind, market: RailMarketKey | nul
 
 /** The key's swatches for a view: the fixed lines, and each market by name
  *  in its colour; a market's map, that market's line alone. */
-export function railKeySwatches(market: RailMarketKey | null): { colour: RailColour; name: string }[] {
+export function railKeySwatches(
+  market: RailMarketKey | null,
+): { colour: RailColour; name: string; stack?: RailColour[] }[] {
   const markets = RAIL_MARKETS.filter((m) => market == null || m.key === market).map((m) => ({
     colour: `market:${m.key}` as RailColour,
-    name: `${m.stable} market`,
+    name: `${m.stable}: Peg swap, Borrow, Save & earn`,
+    stack: RAIL_MARKET_ROUTES.map((_, i) => railShadeColour(m.key, i) as RailColour),
   }));
   if (market) return markets;
   return [
@@ -138,234 +143,295 @@ export function railKeySwatches(market: RailMarketKey | null): { colour: RailCol
   ];
 }
 
-export const RAIL_VIEW_SIZE = {
-  overview: { w: 1000, h: 650 },
-  market: { w: 1000, h: 470 },
-} as const;
+/** The market map's box (the overview's grows with its bundles). */
+export const RAIL_VIEW_SIZE = { market: { w: 1000, h: 470 } } as const;
+
+/** Each market route's station on the overview. */
+const MARKET_STATION: Record<(typeof RAIL_MARKET_ROUTES)[number], string> = {
+  "peg-swap": "psm",
+  borrow: "cdps",
+  "save-earn": "vault",
+};
+const MARKET_ROUTE_NAME: Record<(typeof RAIL_MARKET_ROUTES)[number], string> = {
+  "peg-swap": "Peg swap",
+  borrow: "Borrow",
+  "save-earn": "Save & earn",
+};
 
 // ── The overview ────────────────────────────────────────────────────────────
 
-const LOOP_C: Pt = [330, 370];
-const LOOP_R = 92;
+/** The pETH zone's spokes and stations were drawn for a loop at x 330;
+ *  they move with it. */
+const PETH_LOOP_X = 330;
 
-/** A point on the loop's circle at x, above (-1) or below (+1) its centre. */
-const onLoopX = (x: number, side: -1 | 1): Pt => railOnCircleX(LOOP_C, LOOP_R, x, side);
-/** A point on the loop's circle at y, left (-1) or right (+1) of its centre. */
-const onLoopY = (y: number, side: -1 | 1): Pt => railOnCircleY(LOOP_C, LOOP_R, y, side);
-
-const CARD = { x: 566, y0: 300, w: 390, h: 86, step: 98 } as const;
-const marketsBottom = CARD.y0 + RAIL_MARKETS.length * CARD.step + 8;
-
-function overviewView(): RailView {
-  const cards: RailCard[] = RAIL_MARKETS.map((m, i) => ({
-    market: m.key,
-    x: CARD.x,
-    y: CARD.y0 + i * CARD.step,
-    w: CARD.w,
-    h: CARD.h,
-  }));
-  const polarY = marketsBottom + 76;
-  const marketTracks: RailTrack[] = cards.map((c) => {
-    const y = c.y + c.h / 2;
-    const j = onLoopY(y, 1);
-    return { route: `markets:${c.market}`, points: [j, [c.x, y]], junction: j };
+function overviewView(state: RailViewState): RailView {
+  const market = (k: string) => RAIL_MARKETS.find((m) => m.key === k)!;
+  const base = railOverview({
+    groups: RAIL_MARKETS.map((m) => ({ key: m.key, short: m.stable })),
+    routes: RAIL_MARKET_ROUTES.map((kind) => ({ kind, name: MARKET_ROUTE_NAME[kind] })),
+    station: (g, kind) => {
+      const m = market(g);
+      const id = MARKET_STATION[kind as keyof typeof MARKET_STATION];
+      return {
+        id: `${id}:${g}`,
+        label: id === "psm" ? `${m.stable} PSM` : id === "cdps" ? `${m.stable} CDPs` : `${m.vault} vault`,
+      };
+    },
+    noun: { one: "market", many: "markets" },
+    state,
+    loopX: PETH_LOOP_X,
+    loopR: 100,
+    top: 270,
+    minStationX: 600,
+    outside: [
+      { route: "other-addresses", name: "Other addresses" },
+      { route: "pools", name: "Liquidity pools" },
+      { route: "dex-swaps", name: "DEX swaps" },
+    ],
   });
+  const { loop, stationX: S0, stationEnd: E, rows, stub } = base;
+  const [cx, cy] = loop.c;
+  const dx = cx - PETH_LOOP_X;
+  const X = (x: number) => x + dx;
+  const onLoopX = (x: number, side: -1 | 1): Pt => railOnCircleX(loop.c, loop.r, x, side);
   // The pETH spokes rise from the top of the loop, nested so none crosses.
-  const spoke = (route: string, x: number, y: number, to: number, pillX = 440): RailTrack => {
-    const j = onLoopX(x, -1);
-    return { route, points: [j, [x, y], [to, y]], junction: j, pill: [pillX, y] };
+  const spoke = (route: string, off: number, y: number): RailTrack => {
+    const j = onLoopX(cx + off, -1);
+    return { route, points: [j, [cx + off, y], [X(551), y]], junction: j, pill: [X(440), y] };
   };
+  const polarY = base.bottom + 76;
+  const polarX = S0 + 10;
+  const vepolarX = polarX + 130;
+  const feeX = X(910);
+  const trunkX = Math.max(E + 56, feeX);
+  const tx25 = Math.max(E + 160, trunkX + 120);
+  const triggersX = Math.max(tx25, feeX + 48) + 40;
+  const cdps = rows.map((r) => ({ key: r.group, y: r.ys[1], ym: (r.ys[1] + r.ys[2]) / 2 }));
+  const shut = stub && !stub.open ? stub : null;
+  const lastEnd = Math.max(300, ...cdps.map((r) => r.y), ...(shut ? [shut.at[1]] : []));
+  const ym0 = cdps.length ? cdps[0].ym : polarY - 60;
+  const lanes: RailLane[] = [
+    {
+      id: "fees",
+      points: [
+        [X(569), 85],
+        [X(930), 85],
+        [X(930), 161],
+      ],
+      way: "one",
+      label: "trade & loan fees",
+      labelAt: [X(700), 79],
+    },
+    {
+      id: "burn-rebuy",
+      // Out of the Fee router's top and up into the curve station's
+      // bottom, under the fees lane.
+      points: [
+        [X(888), 161],
+        [X(888), 110],
+        [X(560), 110],
+        [X(560), 94],
+      ],
+      way: "two",
+      label: "burn & rebuy",
+      labelAt: [X(700), 104],
+    },
+    {
+      id: "rewards-svpeth",
+      points: [
+        [X(862), 175],
+        [X(771), 175],
+      ],
+      way: "one",
+      label: "rewards",
+      labelAt: [X(832), 168],
+      anchor: "middle",
+    },
+    // The Fee router's rewards down a trunk into each market's CDPs, and
+    // into the stub.
+    {
+      id: "rewards-cdps",
+      points: [
+        [feeX, 189],
+        ...(trunkX !== feeX
+          ? ([
+              [feeX, 252],
+              [trunkX, 252],
+            ] as Pt[])
+          : []),
+        [trunkX, lastEnd],
+      ],
+      way: "two",
+      label: "rewards to CDPs",
+      labelAt: [trunkX + 8, 296],
+    },
+    ...cdps.map(
+      (r): RailLane => ({
+        id: `reward-peth:${r.key}`,
+        points: [
+          [trunkX, r.y],
+          [E + 2, r.y],
+        ],
+        way: "one",
+        label: "",
+        labelAt: [trunkX, r.y],
+      }),
+    ),
+    ...(shut && S0 + shut.w + 2 < trunkX
+      ? [
+          {
+            id: "rewards-cdps",
+            points: [
+              [trunkX, shut.at[1]],
+              [S0 + shut.w + 2, shut.at[1]],
+            ] as Pt[],
+            way: "one" as const,
+            label: "",
+            labelAt: [trunkX, shut.at[1]] as Pt,
+          },
+        ]
+      : []),
+    // Each market's 25% of interest out of its CDPs to vePOLAR's trunk,
+    // under the rewards trunk. The stub into the trunk carries no head.
+    ...cdps.map(
+      (r, i): RailLane => ({
+        id: `interest-25:${r.key}`,
+        points: [
+          [E - 30, r.y + 13],
+          [E - 30, r.ym],
+          [tx25, r.ym],
+        ],
+        way: "two",
+        label: i === 0 ? "25%" : "",
+        labelAt: [tx25 - 8, r.ym - 6],
+        anchor: "end",
+        ...(r.ym < lastEnd ? { bridges: [[trunkX, r.ym] as Pt] } : {}),
+      }),
+    ),
+    {
+      id: "interest-vepolar",
+      points: [
+        [tx25, ym0],
+        [tx25, polarY],
+        [vepolarX + 11, polarY],
+      ],
+      way: "one",
+      label: "25% of interest",
+      labelAt: [(vepolarX + tx25) / 2, polarY - 8],
+      anchor: "middle",
+    },
+    {
+      id: "triggers-burn",
+      points: [
+        [polarX, polarY + 9],
+        [polarX, polarY + 30],
+        [triggersX, polarY + 30],
+        [triggersX, 175],
+        [feeX + 50, 175],
+      ],
+      way: "one",
+      label: "triggers burn & rebuy",
+      labelAt: [(polarX + tx25) / 2, polarY + 24],
+      anchor: "middle",
+    },
+  ];
   return {
+    size: { w: Math.max(triggersX, X(982)) + 20, h: polarY + 52 },
     zones: [
-      { id: "peth", label: "pETH", box: { x: 262, y: 12, w: 700, h: 224 }, labelAt: [950, 32], anchor: "end" },
-      {
-        id: "markets",
-        label: "Markets",
-        box: { x: 556, y: 270, w: 406, h: marketsBottom - 270 },
-        // At the zone's right: a used route's pill rests on the first
-        // card's top border, at its left (ui-jobs 944).
-        labelAt: [950, 290],
-        anchor: "end",
-      },
-      {
-        id: "polar",
-        label: "POLAR",
-        box: { x: 400, y: polarY - 44, w: 562, h: 92 },
-        labelAt: [950, polarY - 24],
-        anchor: "end",
-      },
-      { id: "outside", label: "Outside Polaris", labelAt: [0, 286] },
+      { id: "peth", box: { x: X(262), y: 12, w: 700, h: 224 } },
+      ...base.zones,
+      { id: "polar", box: { x: polarX - 60, y: polarY - 44, w: tx25 + 20 - (polarX - 60), h: 92 } },
     ],
     loop: {
-      c: LOOP_C,
-      r: LOOP_R,
-      dot: { at: [330, 358], r: 18 },
-      label: { text: ["This address"], at: [330, 396] },
+      c: loop.c,
+      r: loop.r,
+      dot: { at: [cx, cy - 12], r: 18 },
+      label: { text: ["This address"], at: [cx, cy + 26] },
     },
     stations: [
-      { id: "bootstrap", at: [560, 40], shape: "dot", label: "Bootstrap", labelAt: [576, 44] },
-      { id: "curve", at: [560, 85], shape: "dot", label: "Bonding curve", labelAt: [576, 73] },
+      { id: "bootstrap", at: [X(560), 40], shape: "dot", label: "Bootstrap", labelAt: [X(576), 44] },
+      { id: "curve", at: [X(560), 85], shape: "dot", label: "Bonding curve", labelAt: [X(576), 73] },
       {
         id: "floor-loan",
-        at: [560, 130],
+        at: [X(560), 130],
         shape: "dot",
         label: "Floor Loan",
-        labelAt: [576, 134],
+        labelAt: [X(576), 134],
         aside: "(from the reserve)",
       },
-      { id: "splitter", at: [560, 175], shape: "dot", label: "Splitter", labelAt: [560, 160], anchor: "middle" },
+      { id: "splitter", at: [X(560), 175], shape: "dot", label: "Splitter", labelAt: [X(560), 160], anchor: "middle" },
       {
         id: "svpeth",
-        at: [760, 175],
+        at: [X(760), 175],
         shape: "dot",
         label: "svpETH vault",
-        labelAt: [760, 160],
+        labelAt: [X(760), 160],
         anchor: "middle",
         note: ["lends on Morpho ▸"],
-        noteAt: [774, 200],
+        noteAt: [X(774), 200],
         noteAnchor: "start",
       },
-      { id: "fee-router", at: [910, 175], shape: "pill", w: 96, label: "Fee router", router: true },
-      { id: "polar", at: [510, polarY], shape: "dot", label: "POLAR", labelAt: [510, polarY - 16], anchor: "middle" },
+      { id: "fee-router", at: [feeX, 175], shape: "pill", w: 96, label: "Fee router", router: true },
+      ...base.stations,
       {
-        id: "vepolar",
-        at: [640, polarY],
+        id: "polar",
+        at: [polarX, polarY],
         shape: "dot",
-        label: "vePOLAR",
-        labelAt: [640, polarY - 16],
+        label: "POLAR",
+        labelAt: [polarX, polarY - 16],
         anchor: "middle",
       },
       {
-        id: "other-addresses",
-        at: [128, 320],
+        id: "vepolar",
+        at: [vepolarX, polarY],
         shape: "dot",
-        label: "Other addresses",
-        labelAt: [114, 324],
-        anchor: "end",
+        label: "vePOLAR",
+        labelAt: [vepolarX, polarY - 16],
+        anchor: "middle",
       },
-      { id: "pools", at: [128, 370], shape: "dot", label: "Liquidity pools", labelAt: [114, 374], anchor: "end" },
-      { id: "dex-swaps", at: [128, 420], shape: "dot", label: "DEX swaps", labelAt: [114, 424], anchor: "end" },
     ],
     tracks: [
-      spoke("bootstrap", 280, 40, 551),
-      spoke("mint-burn", 305, 85, 551),
-      spoke("floor-loan", 330, 130, 551),
-      spoke("splitter", 355, 175, 551),
+      spoke("bootstrap", -50, 40),
+      spoke("mint-burn", -25, 85),
+      spoke("floor-loan", 0, 130),
+      spoke("splitter", 25, 175),
       // Direct into the vault: under the splitter's spoke, then up into it.
       {
         route: "svpeth",
-        points: [onLoopX(380, -1), [380, 214], [760, 214], [760, 184]],
-        junction: onLoopX(380, -1),
-        pill: [560, 214],
+        points: [onLoopX(cx + 50, -1), [cx + 50, 214], [X(760), 214], [X(760), 184]],
+        junction: onLoopX(cx + 50, -1),
+        pill: [X(560), 214],
       },
       // Through the Zap router: on from the splitter into the vault.
       {
         route: "svpeth:zap",
         points: [
-          [569, 175],
-          [751, 175],
+          [X(569), 175],
+          [X(751), 175],
         ],
         // The svpETH route's pill where every one of its transactions came
         // through the Zap router.
-        pill: [660, 175],
+        pill: [X(660), 175],
       },
-      ...marketTracks,
+      ...base.tracks,
       {
         route: "convert",
-        points: [onLoopX(330, 1), [330, polarY], [501, polarY]],
-        junction: onLoopX(330, 1),
-        pill: [418, polarY],
+        points: [onLoopX(cx, 1), [cx, polarY], [polarX - 9, polarY]],
+        junction: onLoopX(cx, 1),
+        pill: [Math.round((cx + polarX) / 2), polarY],
       },
       {
         route: "lock",
         points: [
-          [519, polarY],
-          [631, polarY],
+          [polarX + 9, polarY],
+          [vepolarX - 9, polarY],
         ],
-        pill: [575, polarY],
-      },
-      ...(["other-addresses", "pools", "dex-swaps"] as const).map((route, i): RailTrack => {
-        const y = 320 + i * 50;
-        const j = onLoopY(y, -1);
-        return { route, points: [j, [137, y]], junction: j, pill: [192, y] };
-      }),
-    ],
-    lanes: [
-      {
-        id: "fees",
-        points: [
-          [569, 85],
-          [930, 85],
-          [930, 161],
-        ],
-        way: "one",
-        label: "trade & loan fees",
-        labelAt: [700, 79],
-      },
-      {
-        id: "burn-rebuy",
-        // Out of the Fee router's top and up into the curve station's
-        // bottom, under the fees lane.
-        points: [
-          [888, 161],
-          [888, 110],
-          [560, 110],
-          [560, 94],
-        ],
-        way: "two",
-        label: "burn & rebuy",
-        labelAt: [700, 104],
-      },
-      {
-        id: "rewards-svpeth",
-        points: [
-          [862, 175],
-          [771, 175],
-        ],
-        way: "one",
-        label: "rewards",
-        labelAt: [832, 168],
-        anchor: "middle",
-      },
-      {
-        id: "rewards-cdps",
-        points: [
-          [910, 189],
-          [910, 270],
-        ],
-        way: "one",
-        label: "rewards to CDPs",
-        labelAt: [902, 246],
-        anchor: "end",
-      },
-      {
-        id: "interest-vepolar",
-        points: [
-          [950, marketsBottom],
-          [950, polarY],
-          [651, polarY],
-        ],
-        way: "one",
-        label: "25% of interest",
-        labelAt: [820, polarY - 8],
-        anchor: "middle",
-      },
-      {
-        id: "triggers-burn",
-        points: [
-          [510, polarY + 9],
-          [510, polarY + 30],
-          [982, polarY + 30],
-          [982, 175],
-          [960, 175],
-        ],
-        way: "one",
-        label: "triggers burn & rebuy",
-        labelAt: [720, polarY + 24],
-        anchor: "middle",
+        pill: [Math.round((polarX + vepolarX) / 2), polarY],
       },
     ],
-    cards,
+    lanes,
+    bundles: base.bundles,
+    stub: base.stub,
     tags: [],
     routeStations: {
       bootstrap: ["bootstrap"],
@@ -375,9 +441,7 @@ function overviewView(): RailView {
       svpeth: ["svpeth"],
       convert: ["polar"],
       lock: ["vepolar"],
-      "other-addresses": ["other-addresses"],
-      pools: ["pools"],
-      "dex-swaps": ["dex-swaps"],
+      ...base.routeStations,
     },
   };
 }
@@ -393,15 +457,8 @@ function marketView(m: RailMarket): RailView {
   const borrow = onArc(240);
   const save = onArc(370);
   return {
-    zones: [
-      {
-        id: "market",
-        label: `${m.stable} market`,
-        box: { x: 150, y: 52, w: 812, h: 396 },
-        labelAt: [950, 72],
-        anchor: "end",
-      },
-    ],
+    size: RAIL_VIEW_SIZE.market,
+    zones: [{ id: "market", box: { x: 150, y: 52, w: 812, h: 396 } }],
     loop: { c: ARC_C, r: ARC_R, label: { text: ["This", "address"], at: [6, 236], anchor: "start" } },
     stations: [
       {
@@ -549,7 +606,8 @@ function marketView(m: RailMarket): RailView {
         anchor: "end",
       },
     ],
-    cards: [],
+    bundles: [],
+    stub: null,
     tags: [
       { id: "from-fee-router", text: "◂ from the Fee router", at: [668, 14], w: 144 },
       { id: "to-vepolar", text: "vePOLAR ▸", at: [900, 298], w: 80 },
@@ -562,10 +620,11 @@ function marketView(m: RailMarket): RailView {
   };
 }
 
-/** The view for `market` (a key of RAIL_MARKETS), or the overview. */
-export function railView(market: RailMarketKey | null): RailView {
+/** The view for `market` (a key of RAIL_MARKETS), or the overview drawn
+ *  for `state`. */
+export function railView(market: RailMarketKey | null, state: RailViewState = RAIL_VIEW_STATE_NONE): RailView {
   const m = market ? RAIL_MARKETS.find((x) => x.key === market) : undefined;
-  return m ? marketView(m) : overviewView();
+  return m ? marketView(m) : overviewView(state);
 }
 
 /** The market a `?market=` value names, or null. */

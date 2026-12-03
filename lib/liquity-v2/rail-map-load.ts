@@ -1,5 +1,6 @@
-// The Liquity V2 map's read, done on the server (ui-jobs 875): the rail
-// answer (GET /api/liquity-v2/rail/<address>) through the adapter
+// The Liquity V2 map's read, done on the server (ui-jobs 875, 947): the rail
+// answer (GET /api/liquity-v2/rail/<address>, or one transaction's with
+// `?tx=`) through the adapter
 // (`liquityRailAnswer`). A 404 is the route not served yet: the map draws
 // its gap state. Any other failure is null: the page says the index did not
 // answer. In development, LIQUITY_RAIL_FIXTURE=<path to a JSON file> reads
@@ -7,12 +8,20 @@
 
 import { cache } from "react";
 import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
-import { LIQUITY_RAIL_UNSERVED, liquityRailAnswer, type LiquityRailAnswer } from "@/lib/liquity-v2/rail-map";
+import {
+  LIQUITY_RAIL_UNSERVED,
+  liquityBoxFromParam,
+  liquityRailAnswer,
+  liquityRouteTxs,
+  type LiquityRailAnswer,
+} from "@/lib/liquity-v2/rail-map";
 
 /** The rows the map reads at most. */
 const RAIL_LIMIT = 500;
 
-export const loadLiquityRail = cache(async (address: string): Promise<LiquityRailAnswer | null> => {
+/** The rail answer for `query`, or the fixture; null where the read fails,
+ *  the unserved answer on a 404. */
+async function readRail(address: string, query: string): Promise<LiquityRailAnswer | null> {
   const fixture = process.env.NODE_ENV !== "production" ? process.env.LIQUITY_RAIL_FIXTURE : undefined;
   if (fixture) {
     const { readFile } = await import("node:fs/promises");
@@ -21,7 +30,7 @@ export const loadLiquityRail = cache(async (address: string): Promise<LiquityRai
   try {
     const hop = await boxHop();
     if (!hop) return null;
-    const res = await fetch(`${hop.baseUrl}/api/liquity-v2/rail/${address}?limit=${RAIL_LIMIT}`, {
+    const res = await fetch(`${hop.baseUrl}/api/liquity-v2/rail/${address}?${query}`, {
       cache: "no-store",
       headers: hop.headers,
       signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
@@ -33,4 +42,32 @@ export const loadLiquityRail = cache(async (address: string): Promise<LiquityRai
     console.error("liquity v2 map read failed:", err);
     return null;
   }
-});
+}
+
+export const loadLiquityRail = cache(
+  async (address: string): Promise<LiquityRailAnswer | null> => readRail(address, `limit=${RAIL_LIMIT}`),
+);
+
+/** One transaction's row of the rail answer (`?tx=<hash>`, ui-jobs 947):
+ *  the event page's map. With the fixture, the whole fixture. */
+export const loadLiquityRailTx = cache(
+  async (address: string, tx: string): Promise<LiquityRailAnswer | null> => readRail(address, `tx=${tx}`),
+);
+
+const one = (v: string | string[] | undefined): string | undefined => (Array.isArray(v) ? v[0] : v);
+
+/** A timeline's `?box=route:<id>&by=<address>` filter (ui-jobs 947) as the
+ *  route's transactions, read from the map address's rail answer; with
+ *  `troveId`, those on that Trove. Null where the query names no route or
+ *  the read fails. */
+export async function loadLiquityRouteTxs(
+  query: { box?: string | string[]; by?: string | string[] } | undefined,
+  fallbackBy: string | null,
+  troveId: string | null,
+): Promise<string[] | null> {
+  const routeId = liquityBoxFromParam(one(query?.box));
+  const raw = one(query?.by) ?? fallbackBy ?? "";
+  if (!routeId || !/^0x[0-9a-fA-F]{40}$/.test(raw)) return null;
+  const txs = liquityRouteTxs(await loadLiquityRail(raw.toLowerCase()), routeId, troveId);
+  return txs.length > 0 ? txs : null;
+}

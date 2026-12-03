@@ -26,6 +26,8 @@ import { FlowHuesContext, PAID_IN_HUES } from "@/components/shared/lifetime-flow
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { sboldDepositorVault } from "@/lib/liquity-v2/sbold";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
+import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
+import { RAIL_BOX_PARAM, RAIL_BY_PARAM } from "@/lib/liquity-v2/rail-map";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
@@ -72,6 +74,7 @@ import { spFeedProv } from "@/lib/liquity-v2/sp-provenance";
 import { liquityV2DepositEventPage } from "@/lib/liquity-v2/sp-explorer";
 import { boundaryFromLimit } from "@/lib/shared/timeline-boundary";
 import { decodeEventId } from "@/lib/shared/page-metadata";
+import { LIQUITY_V2_MAP_TITLE } from "@/components/protocol/liquity/liquity-v2-trail";
 import {
   readLiquityV2Sp,
   type LiquityV2DepositDay,
@@ -86,12 +89,24 @@ export function SpDepositPage({
   branch,
   depositor,
   initial,
+  routeTxs = null,
+  routeName = null,
+  eventMap = null,
 }: {
   dep: SpDeployment;
   /** The branch symbol, as the routes key it. */
   branch: string;
   depositor: string;
   initial: LiquityV2DepositTimelineResponse<string> | null;
+  /** The Liquity V2 map route's transactions the timeline is filtered to
+   *  (`?box=route:earn:<branch>`, ui-jobs 947), resolved on the server; null
+   *  with no filter. */
+  routeTxs?: string[] | null;
+  /** The filtering route's display name ("Earn"). */
+  routeName?: string | null;
+  /** On the event page, the event's transaction on the Liquity V2 map
+   *  (ui-jobs 947), under its panel; it reads and fails on its own. */
+  eventMap?: ReactNode;
 }) {
   const coll = spPoolOf(dep, branch);
   const S = dep.stable.symbol;
@@ -292,11 +307,16 @@ export function SpDepositPage({
 
   // "Deposited (BOLD)": each touch's top-up or withdrawal (ui-jobs 752).
   const sizeDims = useMemo(() => liquityV2SpSizeDims((e) => rowById.get(e.id)?.top_up_or_withdrawal, S), [rowById, S]);
+  // A Liquity V2 map route's filter (ui-jobs 947): the other rows hide
+  // after numbering. Not on the event page.
+  const route = useRailRouteFilter(events, onEventPage ? null : routeTxs, [RAIL_BOX_PARAM, RAIL_BY_PARAM]);
   const tl = useTimelineEvents(events, {
     storageKey: `${dep.id}-sp-${branch}-${depositor}`,
     protocolKey: `${dep.id}-sp`,
     olderCount,
     size: sizeDims,
+    hideIds: route.hideIds,
+    onClearHideIds: route.clear,
   });
   const boundary = useMemo(() => {
     const oldest = tl.sortedEvents[0];
@@ -425,6 +445,18 @@ export function SpDepositPage({
                 loadOlder={lifePending ? { state: "loading", load: () => {} } : undefined}
                 displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
                 emptyLabel="No operations recorded for this deposit"
+                notice={
+                  route.clear ? (
+                    <RailRouteFilterNotice
+                      shown={route.shown}
+                      total={route.total}
+                      route={routeName}
+                      mapName={LIQUITY_V2_MAP_TITLE}
+                      anatomy="L13·liquity-v2"
+                      onClear={route.clear}
+                    />
+                  ) : undefined
+                }
                 notes={liqNotesShown}
                 toolbarLeading={
                   <TimelineActivityHeader
@@ -481,6 +513,8 @@ export function SpDepositPage({
                 }}
               />
             )}
+            {/* The event's transaction on the map, under its panel (ui-jobs 947). */}
+            {onEventPage && !pinnedMissing && eventMap}
             <ProvInspectorLayer />
           </div>
         </FlowHuesContext.Provider>

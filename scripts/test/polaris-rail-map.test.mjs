@@ -44,14 +44,16 @@ test("layout: every route has a track and every lane a rule, on both views", () 
     if (id.includes(":")) assert.ok(drawn.has(id), `${id} has a market-map track`);
     else assert.ok(drawn.has(id), `${id} has an overview track`);
   }
-  const laneIds = new Set([...over.lanes, ...L.railView("usdp").lanes].map((l) => l.id));
+  // The overview draws a market's own flows by their market map's ids
+  // ("interest-25:usdp"), and a trunk's stubs by its id.
+  const laneIds = new Set([...over.lanes, ...L.railView("usdp").lanes].map((l) => l.id.replace(/:(usdp|goldp)$/, "")));
   assert.deepEqual([...laneIds].sort(), Object.keys(R.RAIL_LANE_RULES).sort(), "the rule table names each lane once");
 });
 
 test("layout: every point, label, pill and tag sits inside its view's frame", () => {
   for (const key of [null, ...L.RAIL_MARKETS.map((m) => m.key)]) {
     const v = L.railView(key);
-    const { w, h } = L.RAIL_VIEW_SIZE[key ? "market" : "overview"];
+    const { w, h } = v.size;
     const inside = (p, what) => {
       assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${key ?? "overview"} ${what} ${p} inside ${w}×${h}`);
     };
@@ -70,7 +72,7 @@ test("layout: every point, label, pill and tag sits inside its view's frame", ()
       inside(t.at, `tag ${t.id}`);
       inside([t.at[0] + t.w, t.at[1] + 22], `tag ${t.id}'s far corner`);
     }
-    for (const c of v.cards) inside([c.x + c.w, c.y + c.h], `card ${c.market}`);
+    for (const z of v.zones) inside([z.box.x + z.box.w, z.box.y + z.box.h], `zone ${z.id}`);
   }
 });
 
@@ -119,7 +121,7 @@ test("burn & rebuy: still touched by a conversion, and its pop-up says what the 
 
 test("layout: every route a keyboard can reach: lock and svpETH via the Zap router carry pill places", () => {
   const v = L.railView(null);
-  assert.ok(v.tracks.find((t) => t.route === "lock").pill, "lock shows not counted");
+  assert.ok(v.tracks.find((t) => t.route === "lock").pill, "lock has a pill place");
   assert.ok(v.tracks.find((t) => t.route === "svpeth:zap").pill, "svpETH through the Zap router");
   for (const id of R.railRouteIds().filter((x) => !x.includes(":")))
     assert.ok(
@@ -128,12 +130,24 @@ test("layout: every route a keyboard can reach: lock and svpETH via the Zap rout
     );
 });
 
-test("layout: one card per market, so adding a market is a data change", () => {
+test("layout: one bundle per market, so adding a market is a data change (ui-jobs 948)", () => {
   const over = L.railView(null);
-  assert.equal(over.cards.length, L.RAIL_MARKETS.length);
-  assert.equal(over.tracks.filter((t) => t.route.startsWith("markets:")).length, L.RAIL_MARKETS.length);
-  const markets = over.zones.find((z) => z.id === "markets").box;
-  for (const c of over.cards) assert.ok(c.y + c.h <= markets.y + markets.h, `${c.market} card inside the zone`);
+  assert.deepEqual(
+    over.bundles.map((b) => b.group),
+    L.RAIL_MARKETS.map((m) => m.key),
+  );
+  // Each market's routes reach its PSM, CDPs and vault, named with it.
+  for (const m of L.RAIL_MARKETS) {
+    assert.deepEqual(over.routeStations[`peg-swap:${m.key}`], [`psm:${m.key}`]);
+    assert.deepEqual(over.routeStations[`borrow:${m.key}`], [`cdps:${m.key}`]);
+    assert.deepEqual(over.routeStations[`save-earn:${m.key}`], [`vault:${m.key}`]);
+    assert.equal(over.stations.find((s) => s.id === `vault:${m.key}`).label, `${m.vault} vault`);
+    const zone = over.zones.find((z) => z.id === `group:${m.key}`).box;
+    for (const k of L.RAIL_MARKET_ROUTES) {
+      const st = over.stations.find((s) => s.id === over.routeStations[`${k}:${m.key}`][0]);
+      assert.ok(st.at[1] > zone.y && st.at[1] < zone.y + zone.h, `${k}:${m.key} inside its zone`);
+    }
+  }
   for (const m of L.RAIL_MARKETS)
     for (const k of L.RAIL_MARKET_ROUTES) assert.ok(R.railRouteIds().includes(`${k}:${m.key}`));
   assert.equal(L.railMarketFromParam("usdp"), "usdp");
@@ -142,12 +156,18 @@ test("layout: one card per market, so adding a market is a data change", () => {
 });
 
 test("layout: the overview's pills do not overlap one another or a station", () => {
-  const v = L.railView(null);
+  // Every route carrying the longest pill it can: the lock is only ever
+  // "not counted".
+  const long = (id) => (id === "lock" ? "not counted" : "10 tx · 10 via Zap router");
+  const v = L.railView(null, {
+    gathered: [],
+    open: false,
+    pills: Object.fromEntries(R.railRouteIds().map((id) => [id, long(id)])),
+  });
   const boxes = v.tracks
     .filter((t) => t.pill)
     .map((t) => {
-      // The longest a pill runs: the lock is only ever "not counted".
-      const w = L.railPillWidth(t.route === "lock" ? "not counted" : "10 tx · 10 via Zap router");
+      const w = L.railPillWidth(long(t.route));
       return { id: t.route, x0: t.pill[0] - w / 2, x1: t.pill[0] + w / 2, y0: t.pill[1] - 11, y1: t.pill[1] + 11 };
     });
   for (const a of boxes)
@@ -606,8 +626,14 @@ const SSR = JSON.parse(
 test("rendered on the server: c513's map page through the page's context", () => {
   const html = SSR.c513;
   assert.match(html, /data-rail-map="" data-rail-view="overview"/);
-  for (const id of ["bootstrap", "mint-burn", "splitter", "svpeth", "convert", "pools", "lock"])
+  for (const id of ["bootstrap", "mint-burn", "splitter", "svpeth", "convert", "pools"])
     assert.match(html, new RegExp(`data-rail-pill="${id}"`), id);
+  // The lock is never counted: no pill (ui-jobs 947). Its dotted stretch
+  // takes the keyboard and names it.
+  assert.doesNotMatch(html, /data-rail-pill="lock"/);
+  assert.doesNotMatch(html, />not counted</);
+  assert.match(html, /data-rail-track-control="lock"/);
+  assert.match(html, /aria-label="open lock into vePOLAR: not counted"/);
   assert.match(html, /11 transactions; one can travel several routes\. Open a market for its full map\./);
   assert.match(html, /data-rail-holder=""/);
   assert.match(html, /Not counted: Rails can’t see this route/);
@@ -839,7 +865,7 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, /Flow not counted: Rails can’t see whether this transaction touched it/);
   assert.doesNotMatch(html, /Not touched</);
   // Routes and flows Rails can't see keep the not-counted look and words.
-  assert.match(html, /data-rail-chip="borrow:usdp" data-rail-state="not-counted"/);
+  assert.match(html, /data-rail-route="borrow:usdp" data-rail-state="not-counted"/);
   assert.match(
     html,
     /aria-label="open borrow, USDp market: not counted: Rails can’t see whether this transaction used it"/,
@@ -848,12 +874,12 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.doesNotMatch(SSR.txBoot, /data-rail-tx-zap/);
   assert.match(SSR.txBoot, /data-rail-pill="bootstrap"/);
   // A flow whose rule names Borrow, which this transaction did not touch:
-  // not counted, in the transaction's words, and drawn dashed, never faded.
+  // not counted, in the transaction’s words, and drawn dotted, never faded.
   assert.match(
     SSR.txBoot,
     /aria-label="open rewards to CDPs, not counted: Rails can’t see whether this transaction touched it"/,
   );
-  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path[^>]*stroke-dasharray="6 5"/);
+  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path[^>]*stroke-dasharray="0.1 5"/);
   assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="">/);
 });
 

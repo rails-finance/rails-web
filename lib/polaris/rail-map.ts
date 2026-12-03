@@ -14,9 +14,9 @@
 // the Splitter. A route a transaction reached through the Zap router is "via Zap router".
 //
 // THREE ROUTE STATES (`railRouteDecision`, the one rule every view and its
-// words read; ui-jobs 944). Used: coloured, with its count. Not touched: dotted.
+// words read; ui-jobs 944). Used: coloured, with its count. Not touched: solid grey.
 // Not counted: a route Rails' ledger cannot see (RAIL_NOT_COUNTED), or any
-// route while the ledger is not served, drawn in faded dashes with no count,
+// route while the ledger is not served, drawn in faded dots with no count,
 // so the map never says the address left it unused. A not-counted route that still has a counted transaction shows its
 // count, and its pop-up says the count can be short.
 //
@@ -235,6 +235,13 @@ const ROUTE_NAME: Record<RailRouteKind, string> = {
   pools: "Liquidity pools",
   "dex-swaps": "DEX swaps",
 };
+
+/** The display name of the route a `?box=` key names ("route:borrow:usdp"
+ *  → "Borrow"), or null. */
+export function railBoxRouteName(box: string | null | undefined): string | null {
+  const kind = box?.startsWith("route:") ? box.slice(6).split(":")[0] : null;
+  return kind && kind in ROUTE_NAME ? ROUTE_NAME[kind as RailRouteKind] : null;
+}
 
 /** Every route id the map draws. */
 export function railRouteIds(): string[] {

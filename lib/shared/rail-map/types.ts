@@ -1,6 +1,6 @@
-// The rail map's shapes (ui-jobs 938, 944, 875), shared by every family
-// that draws one: the fixed layout of a view (stations, tracks, lanes, cards,
-// edge tags) and the model one address's answer builds (routes, flows,
+// The rail map's shapes (ui-jobs 938, 944, 875, 948), shared by every family
+// that draws one: the layout of a view (stations, tracks, lanes, bundles,
+// the gathered stub, edge tags) and the model one address's answer builds (routes, flows,
 // stations, the transaction drawn). A family is a Polaris-like protocol: its
 // "groups" are Polaris's markets or a Liquity fork's branches; a group's
 // route id is `<kind>:<group>`. Pure, and imports only types: scripts/test
@@ -57,8 +57,9 @@ export interface RailTrack {
   pill?: Pt;
   /** Where its junction on the loop is (the overview's first point). */
   junction?: Pt;
-  /** A route's name over its track (a group map's). */
-  name?: { text: string; at: Pt };
+  /** A route's name over its track: from its point (a group map's), or
+   *  ending there, left of its station (the overview's). */
+  name?: { text: string; at: Pt; anchor?: "start" | "end" };
   /** Muted words under a stretch ("direct to the Earn Pool"). */
   caption?: { text: string; at: Pt };
   /** A head at the stretch's last point, toward the address: value on
@@ -76,6 +77,10 @@ export interface RailLane {
   label: string;
   labelAt: Pt;
   anchor?: "start" | "middle" | "end";
+  /** Where it crosses another flow's trunk with no interchange: a short
+   *  gap in the canvas colour under it, so the trunk reads as passing
+   *  beneath. */
+  bridges?: Pt[];
 }
 
 /** A tag at the frame's edge where a flow leaves the view (a group map).
@@ -90,25 +95,53 @@ export interface RailEdgeTag {
   aria?: string;
 }
 
+/** A zone: a background shape behind a part of the network, with no
+ *  title (ui-jobs 948). */
 export interface RailZone {
   id: string;
-  label: string;
-  /** The zone's box, or none (an outside zone has only its label). */
-  box?: { x: number; y: number; w: number; h: number };
-  labelAt: Pt;
-  anchor?: "start" | "end";
+  box: { x: number; y: number; w: number; h: number };
 }
 
-/** A group's card on the overview: its box and its routes' chips. */
-export interface RailCard {
-  market: string;
-  x: number;
-  y: number;
+/** A group's bundle on the overview (ui-jobs 948): its routes leave the loop
+ *  together at one interchange, a capsule on the loop, and run as parallel
+ *  lines in shades of the group's colour to their stations. `button`: the
+ *  top-left corner of its map button, in its zone's top-right corner. */
+export interface RailBundle {
+  group: string;
+  interchange: { at: Pt; h: number };
+  button: Pt;
+}
+
+/** The groups with no counted use, gathered into one stub off the loop
+ *  (ui-jobs 948): a muted line to a capsule that names up to two of them,
+ *  then "and N others", with a "+" control that shows them in place as bundles.
+ *  `count` sits over the line ("3 branches"). Open (`open`), the stub is
+ *  only that control, which gathers them again. */
+export interface RailStub {
+  groups: string[];
+  open: boolean;
+  /** The line from its junction on the loop to the capsule. */
+  points: Pt[];
+  junction: Pt | null;
+  /** The capsule's left end, at its middle, and its width. */
+  at: Pt;
   w: number;
-  h: number;
+  text: string;
+  count: { text: string; at: Pt };
+}
+
+/** What the overview is drawn for, from the model: the groups gathered
+ *  into the stub, whether the reader opened them, and each route's pill
+ *  text (the labels' room is measured from it). */
+export interface RailViewState {
+  gathered: readonly string[];
+  open: boolean;
+  pills: Readonly<Record<string, string | null>>;
 }
 
 export interface RailView {
+  /** Its box: an overview's grows with its bundles. */
+  size: { w: number; h: number };
   zones: RailZone[];
   /** The loop: its centre and radius; `dot` the address's mark at its
    *  centre and the words under it (absent on a group map, whose loop is
@@ -122,7 +155,8 @@ export interface RailView {
   stations: RailStation[];
   tracks: RailTrack[];
   lanes: RailLane[];
-  cards: RailCard[];
+  bundles: RailBundle[];
+  stub: RailStub | null;
   tags: RailEdgeTag[];
   /** Which station each route reaches (its pop-up's place). */
   routeStations: Record<string, string[]>;

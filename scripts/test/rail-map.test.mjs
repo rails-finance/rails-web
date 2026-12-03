@@ -1,13 +1,18 @@
 // The rail map's shared rules, for every family that draws one (ui-jobs 944,
-// 875): no route Rails can't see is ever said to be unused, in any view and
-// in the rendered page; every line colour reads on the canvases; a path's
-// corners; a group card's pills and chips fit. Each test loops over
+// 875, 948): no route Rails can't see is ever said to be unused, in any view,
+// the gathered stub included, and in the rendered page; every line colour,
+// each group's shades, the loop and the flows' sage read on the canvases; a
+// route has one colour in every view; a path's corners; and the overview's
+// grammar: no label over a line, a station, another label or a zone's
+// edge, no two bundles crossing, the stub there exactly when a group has no
+// counted use, at one group, seven, and seven opened. Each test loops over
 // FAMILIES, Polaris first (its cases as polaris-rail-map.test.mjs had them),
 // then each family registered after it.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,6 +33,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const S = await import("../../lib/shared/rail-map/layout.ts");
 const D = await import("../../lib/shared/rail-map/decision.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
+const T = await import("../../lib/shared/rail-map/tx.ts");
+const W = await import("../../lib/shared/rail-map/route-filter-words.ts");
 
 /** A family's render script's output, run once through tsx. */
 const ssrOf = (script) => {
@@ -42,13 +49,18 @@ const ssrOf = (script) => {
     ));
 };
 
+const polarisSsr = ssrOf("scripts/test/polaris-rail-map.render.mjs");
+const liquitySsr = ssrOf("scripts/test/liquity-v2-rail-map.render.mjs");
+/** The event pages' map (ui-jobs 947), both families in one run. */
+const embedSsr = ssrOf("scripts/test/rail-event-map.render.mjs");
+
 // ── The families ─────────────────────────────────────────────────────────────
 
 /**
  * Each family: its fill, the models of its one-rule cases (label, model,
  * the route kinds its table makes blind there or null for every route, and
- * the view facts the rule read), its rendered cases, and the texts a group
- * card's pills and chips carry.
+ * the view facts the rule read), its rendered cases, and a group's routes
+ * seen on the overview and on the group's map.
  */
 const FAMILIES = [];
 
@@ -90,8 +102,11 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: ssrOf("scripts/test/polaris-rail-map.render.mjs"),
+    ssr: () => ({ ...polarisSsr(), ...embedSsr().polaris }),
     ssrCases: () => [
+      // The event page's map (ui-jobs 947) beside the map page's views.
+      ["embedBoot", ALWAYS],
+      ["embedZap", [...ALWAYS, "dex-swaps"]],
       ["c513", ALWAYS],
       ["marketUsdp", ALWAYS],
       ["gap", "every"],
@@ -105,11 +120,7 @@ const FAMILIES = [];
     tableAria: /^(save &amp; earn|lock into vepolar|borrow)/,
     // On a group's map, its Borrow and Save & earn (every route on a gap).
     groupDrawnMin: 2,
-    cards: {
-      one: ["Peg swap · 3 tx · via Zap router"],
-      every: ["Peg swap · 12 tx · 3 via Zap router", "Borrow · 12 tx", "Save & earn · 12 tx"],
-      names: ["Peg swap", "Borrow", "Save & earn"],
-    },
+    sameColour: ["c513", "marketUsdp", ["peg-swap:usdp", "borrow:usdp", "save-earn:usdp"]],
   });
 }
 
@@ -156,8 +167,10 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: ssrOf("scripts/test/liquity-v2-rail-map.render.mjs"),
+    ssr: () => ({ ...liquitySsr(), ...embedSsr().liquity }),
     ssrCases: () => [
+      ["embedBorrowBranchWeth", ALWAYS],
+      ["embedEarnBranchWsteth", ALWAYS],
       ["sample", ALWAYS],
       ["branchWeth", ALWAYS],
       ["unserved", "every"],
@@ -170,11 +183,7 @@ const FAMILIES = [];
     tableAria: /^(surplus claim|stake &amp; vote|liquidity pools|DEX swaps)/,
     // On a branch's map, its Surplus claim (every route on a gap).
     groupDrawnMin: 1,
-    cards: {
-      one: ["Borrow · 3 tx"],
-      every: ["Borrow · 12 tx · 3 via Multiply", "Earn · 12 tx", "Surplus claim · 12 tx"],
-      names: ["Borrow", "Earn", "Surplus claim"],
-    },
+    sameColour: ["sample", "branchWeth", ["borrow:weth", "earn:weth", "surplus:weth"]],
   });
 }
 
@@ -192,12 +201,15 @@ for (const F of FAMILIES) {
     let checked = 0;
     for (const { label, model: m, kinds, facts } of F.cases()) {
       const blind = (r) => kinds == null || kinds.includes(r.kind);
-      // Every view the model serves: the overview, then each group's map.
-      for (const view of [null, ...f.groups.map((x) => x.key)]) {
-        const v = f.view(view);
+      // Every view the model serves: the overview, its gathered groups
+      // shut and opened, then each group's map.
+      const views = [[null, false], [null, true], ...f.groups.map((x) => [x.key, false])];
+      for (const [view, opened] of views) {
+        const v = f.view(view, B.railViewStateOf(m, f.groups, f.groupRoutes, opened));
+        // The stub's pop-up lists each of its groups' routes with its status.
         const drawn = new Set([
           ...v.tracks.map((t) => routeIdOf(t.route)),
-          ...v.cards.flatMap((c) => f.groupRoutes.map((k) => `${k}:${c.market}`)),
+          ...(v.stub?.groups ?? []).flatMap((g) => f.groupRoutes.map((k) => `${k}:${g}`)),
           ...(view ? f.groupRoutes.map((k) => `${k}:${view}`) : []),
         ]);
         for (const id of drawn) {
@@ -213,8 +225,10 @@ for (const F of FAMILIES) {
           );
           assert.doesNotMatch(r.status, UNUSED_WORDS, `${where}: status`);
           for (const n of r.notes) assert.doesNotMatch(n, UNUSED_WORDS, `${where}: pop-up line`);
-          assert.ok(D.railPillOrChip(r) != null, `${where}: its pill or chip says so`);
-          assert.doesNotMatch(D.railPillOrChip(r), UNUSED_WORDS, `${where}: pill`);
+          // A not-counted route has no pill (ui-jobs 947); a counted one's
+          // pill is its count.
+          if (r.state === "not-counted") assert.equal(D.railPillOrChip(r), null, `${where}: no pill`);
+          else assert.doesNotMatch(D.railPillOrChip(r), UNUSED_WORDS, `${where}: pill`);
           checked++;
         }
         // Each drawn stretch of such a route.
@@ -245,10 +259,17 @@ for (const F of FAMILIES) {
         assert.ok(m[2] === "used" || m[2] === "not-counted", `${name}: ${m[1]} drawn ${m[2]}`);
         drawn++;
       }
-      // Each table route the view draws: all of them on the overview; on a
-      // group's map, the family's minimum (every route on a gap).
+      // Each table route the view draws: all of them on the overview, but
+      // a group's where every group is gathered into the stub; on a group's
+      // map, the family's minimum (every route on a gap).
       const isGroup = /market|branch/i.test(name);
-      assert.ok(drawn >= (isGroup ? F.groupDrawnMin : kinds.length), `${name}: ${drawn} drawn`);
+      const gathered = (html.match(/data-rail-gathered="([^"]*)"/)?.[1] ?? "").split(" ").filter(Boolean);
+      const shut = gathered.length === f.groups.length;
+      const need = kinds.filter((k) => !(shut && f.groupRoutes.includes(k))).length;
+      assert.ok(drawn >= (isGroup ? F.groupDrawnMin : need), `${name}: ${drawn} drawn`);
+      // The stub never says its groups went unused.
+      for (const m of html.matchAll(/<g data-rail-stub=""[\s\S]*?data-rail-stub-expand/g))
+        assert.doesNotMatch(m[0], /not used|unused|did not use|nothing counted/i, `${name}: the stub`);
       for (const m of html.matchAll(/aria-label="open ([^"]+)"/g)) {
         if (!name.startsWith("gap") && !F.tableAria.test(m[1])) continue;
         assert.doesNotMatch(m[1], UNUSED_WORDS, `${name}: ${m[1]}`);
@@ -269,8 +290,11 @@ const contrast = (a, b) => {
   return (x + 0.05) / (y + 0.05);
 };
 
+const { railInks } = await import("../../lib/shared/rail-map/family.ts");
+
 for (const F of FAMILIES) {
-  const LINES = [...Object.entries(F.family.lines), ...F.family.groups.map((m) => [`market:${m.key}`, m.colour])];
+  // Every colour it draws: the fixed lines and each group's shades.
+  const LINES = railInks(F.family);
 
   test(`${F.name} contrast: every line's text shade reads at 4.5:1 on the light and dark canvases`, () => {
     for (const [name, c] of LINES) {
@@ -298,12 +322,210 @@ for (const F of FAMILIES) {
       }
       for (const bg of S.RAIL_CANVAS.dark) assert.ok(contrast(c.dark, bg) >= 3, `${name} ${c.dark} on ${bg}`);
     }
-    // A used Outside line reads apart from the idle grey on the light canvas.
-    assert.ok(contrast(F.family.lines.outside.light, "#a3abb8") >= 1.5, "Outside apart from idle");
+    // A used Outside line reads apart from the idle grey in both themes.
+    const o = F.family.lines.outside;
+    if (o) {
+      assert.ok(contrast(o.light, S.RAIL_IDLE.light) >= 1.5, "Outside apart from idle, light");
+      assert.ok(contrast(o.dark, S.RAIL_IDLE.dark) >= 1.5, "Outside apart from idle, dark");
+    }
   });
 }
 
-// ── Paths and a group card's pills and chips ────────────────────────────────
+/** An `oklch(L C h)` colour as sRGB hex. */
+function oklchHex(L, C, h) {
+  const a = C * Math.cos((h * Math.PI) / 180);
+  const b = C * Math.sin((h * Math.PI) / 180);
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  const lin = [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+  const g = (x) => (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055);
+  return `#${lin
+    .map((x) =>
+      Math.max(0, Math.min(255, Math.round(g(x) * 255)))
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")
+    .toUpperCase()}`;
+}
+
+/** The least lightness step between the muted neutral and the flows' sage,
+ *  in each theme, so a reader who cannot tell their hues tells them apart
+ *  (Miles, 3 Dec 2026: light 1.84, dark 1.82 today). */
+const NEUTRAL_FROM_SAGE = 1.8;
+
+test("contrast: the unused neutral is the house rb step, muted, apart from the sage by lightness, and under every used line", () => {
+  // The values are the rb steps' in app/globals.css: rb-400 light (oklch,
+  // with the paper knobs), rb-500 dark (html.dark's literal).
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  const knob = (k) => Number(css.match(new RegExp(`--paper-${k}: ([0-9.]+)`))[1]);
+  const [, L, C] = css.match(/--rb-400: oklch\(([0-9.]+) calc\(([0-9.]+) \* var\(--paper-chroma\)\)/);
+  assert.equal(S.RAIL_IDLE.light, oklchHex(Number(L), Number(C) * knob("chroma"), knob("hue")), "light: rb-400");
+  const dark = css
+    .match(/html\.dark[\s\S]*?--rb-500: rgb\((\d+) (\d+) (\d+)\)/)
+    .slice(1)
+    .map(Number);
+  assert.equal(
+    S.RAIL_IDLE.dark,
+    `#${dark
+      .map((x) => x.toString(16).padStart(2, "0"))
+      .join("")
+      .toUpperCase()}`,
+    "dark: rb-500",
+  );
+  // The map points --rail-idle at those steps.
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(
+    src.includes("[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]"),
+    "rail-map.tsx sets --rail-idle to rb-400 / rb-500",
+  );
+  // Muted: on the light canvas it stays under 3:1 by choice, and visible.
+  for (const bg of S.RAIL_CANVAS.light) assert.ok(contrast(S.RAIL_IDLE.light, bg) >= 1.5, `idle visible on ${bg}`);
+  for (const bg of S.RAIL_CANVAS.dark) assert.ok(contrast(S.RAIL_IDLE.dark, bg) >= 3, `idle on ${bg}`);
+  // Apart from the sage by lightness, in each theme.
+  for (const t of ["light", "dark"]) {
+    const r = contrast(S.RAIL_IDLE[t], S.RAIL_LANE[t]);
+    assert.ok(r >= NEUTRAL_FROM_SAGE, `neutral from sage, ${t}: ${r.toFixed(2)}`);
+  }
+  // Quieter than any used line: every used line's ink or line beats it on the
+  // light canvas, and every used dark line beats it on the dark one.
+  for (const F of FAMILIES) {
+    const LINES = railInks(F.family);
+    for (const [name, c] of LINES) {
+      const bg = S.RAIL_CANVAS.light[0];
+      const used = Math.max(contrast(c.light, bg), c.cased ? contrast(c.ink, bg) : 0);
+      assert.ok(used > contrast(S.RAIL_IDLE.light, bg), `${F.name} ${name} louder than idle, light`);
+      const dbg = S.RAIL_CANVAS.dark[0];
+      assert.ok(contrast(c.dark, dbg) > contrast(S.RAIL_IDLE.dark, dbg), `${F.name} ${name} louder than idle, dark`);
+    }
+  }
+});
+
+test("contrast: the loop's neutral ink, and the flows' sage, quieter than every route (ui-jobs 948)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(
+    src.includes(`[--rail-loop:${S.RAIL_LOOP.light}] dark:[--rail-loop:${S.RAIL_LOOP.dark}]`),
+    "sets RAIL_LOOP",
+  );
+  assert.ok(
+    src.includes(`[--rail-lane:${S.RAIL_LANE.light}] dark:[--rail-lane:${S.RAIL_LANE.dark}]`),
+    "sets RAIL_LANE",
+  );
+  assert.ok(
+    src.includes(`[--rail-lane-text:${S.RAIL_LANE.textLight}] dark:[--rail-lane-text:${S.RAIL_LANE.textDark}]`),
+    "sets the lane text",
+  );
+  for (const [theme, bgs] of [
+    ["light", S.RAIL_CANVAS.light],
+    ["dark", S.RAIL_CANVAS.dark],
+  ])
+    for (const bg of bgs) {
+      const loop = contrast(S.RAIL_LOOP[theme], bg);
+      assert.ok(loop >= 4.5, `loop ${theme} on ${bg}: ${loop.toFixed(2)}`);
+      // A line at 3:1, its words at 4.5:1.
+      const lane = contrast(S.RAIL_LANE[theme], bg);
+      assert.ok(lane >= 3, `sage ${theme} on ${bg}: ${lane.toFixed(2)}`);
+      const text = contrast(theme === "light" ? S.RAIL_LANE.textLight : S.RAIL_LANE.textDark, bg);
+      assert.ok(text >= 4.5, `sage text ${theme} on ${bg}: ${text.toFixed(2)}`);
+    }
+  // The loop apart from the idle grey, a line not touched.
+  assert.ok(contrast(S.RAIL_LOOP.light, S.RAIL_IDLE.light) >= 3, "loop apart from idle, light");
+  assert.ok(contrast(S.RAIL_LOOP.dark, S.RAIL_IDLE.dark) >= 3, "loop apart from idle, dark");
+  // Quieter than every route's colour on the light canvas (a pale one's
+  // casing), and thinner everywhere.
+  for (const F of FAMILIES)
+    for (const [name, c] of [...Object.entries(F.family.lines), ...F.family.groups.map((g) => [g.key, g.colour])])
+      for (const bg of S.RAIL_CANVAS.light) {
+        const route = Math.max(contrast(c.light, bg), c.cased ? contrast(c.ink, bg) : 0);
+        assert.ok(contrast(S.RAIL_LANE.light, bg) < route, `${F.name} ${name}: sage quieter on ${bg}`);
+      }
+});
+
+const SHADE_APART = 1.2;
+test("contrast: each group's tints run lighter than its colour, apart from one another", () => {
+  for (const F of FAMILIES)
+    for (const g of F.family.groups) {
+      const sh = S.railShades(g.colour, F.family.groupRoutes.length);
+      assert.equal(sh[0], g.colour, `${g.key}: the first route in the group's colour`);
+      const dbg = S.RAIL_CANVAS.dark[0];
+      for (let i = 1; i < sh.length; i++) {
+        assert.ok(contrast(sh[i].dark, dbg) > contrast(sh[i - 1].dark, dbg), `${g.key} ${i}: lighter, dark`);
+        // Adjacent shades stay told apart: at least 1.2:1 between them on
+        // both canvases (the palette's least today is about 1.21).
+        for (const t of ["light", "dark"])
+          assert.ok(
+            contrast(sh[i][t], sh[i - 1][t]) >= SHADE_APART,
+            `${g.key} ${i}: apart, ${t} (${contrast(sh[i][t], sh[i - 1][t]).toFixed(2)})`,
+          );
+      }
+    }
+});
+
+for (const F of FAMILIES)
+  test(`${F.name} colour: a route has one colour, its group's shade, on the overview and on its group's map`, () => {
+    const SSR = F.ssr();
+    const f = F.family;
+    // The model: each group route's colour is its shade for its place.
+    for (const r of Object.values(F.cases()[0].model.routes)) {
+      if (!r.market) continue;
+      assert.equal(r.colour, S.railShadeColour(r.market, f.groupRoutes.indexOf(r.kind)), r.id);
+    }
+    // The drawing: the colour each view strokes the route's stretch in.
+    const strokeOf = (html, id) => {
+      const at = html.indexOf(`data-rail-route="${id}" data-rail-state=`);
+      assert.ok(at >= 0, `${id} drawn`);
+      const g = html.slice(at, html.indexOf("</g>", at));
+      return [...new Set([...g.matchAll(/stroke="var\(--rail-([^)]+?)(?:-case|-ink)?\)"/g)].map((x) => x[1]))];
+    };
+    const [over, group, ids] = F.sameColour;
+    for (const id of ids) {
+      const a = strokeOf(SSR[over], id);
+      const b = strokeOf(SSR[group], id);
+      assert.deepEqual(a, b, `${id}: overview ${a}, group map ${b}`);
+    }
+  });
+
+// ── The line grammar (Miles, 3 Dec 2026, ui-jobs 947) ───────────────────────
+
+for (const F of FAMILIES) {
+  test(`${F.name} line grammar: not touched is the solid neutral, not counted the neutral's dots`, () => {
+    const SSR = F.ssr();
+    let untouched = 0;
+    let blind = 0;
+    for (const [name] of F.ssrCases()) {
+      for (const m of SSR[name].matchAll(/data-rail-state="(untouched|not-counted)"><path ([^>]*)>/g)) {
+        if (m[1] === "untouched") {
+          assert.match(m[2], /stroke="var\(--rail-idle\)"/, `${name}: untouched stroke`);
+          assert.doesNotMatch(m[2], /stroke-dasharray/, `${name}: untouched is solid`);
+          untouched++;
+        } else {
+          assert.match(m[2], /stroke-dasharray="0.1 8"/, `${name}: not counted is dotted`);
+          assert.match(m[2], /stroke="var\(--rail-idle\)"/, `${name}: in the neutral`);
+          assert.doesNotMatch(m[2], /stroke-opacity/, `${name}: at full strength`);
+          assert.match(m[2], /stroke-linecap="round"/, `${name}: round dots`);
+          blind++;
+        }
+      }
+      for (const m of SSR[name].matchAll(
+        /data-rail-lane="[^"]+"(?: data-rail-touched="")?(?: data-rail-faded="")?><path ([^>]*)>/g,
+      )) {
+        // A dotted flow is not counted, in the neutral; a sage one is solid.
+        if (/stroke-dasharray/.test(m[1])) {
+          assert.match(m[1], /stroke-dasharray="0.1 5"/, `${name}: not-counted flow`);
+          assert.match(m[1], /stroke="var\(--rail-idle\)"/, `${name}: not-counted flow in the neutral`);
+        }
+      }
+    }
+    assert.ok(untouched > 0 && blind > 0, `untouched ${untouched}, not counted ${blind}`);
+  });
+}
+
+// ── Paths and the overview's grammar ────────────────────────────────────────
 
 test("railPathD rounds a corner and keeps straight runs straight", () => {
   assert.equal(
@@ -324,28 +546,405 @@ test("railPathD rounds a corner and keeps straight runs straight", () => {
   assert.match(d, /^M 0 100 L 0 14 Q 0 0 14 0 L 100 0$/);
 });
 
-for (const F of FAMILIES)
-  test(`${F.name} layout: a group card's used pills fit along its top border, its other chips on one row inside (ui-jobs 944)`, () => {
-    for (const c of F.family.view(null).cards) {
-      // One route used: its pill on the border.
-      assert.deepEqual(S.railBorderPlaces(F.cards.one, c.w), [18]);
-      // Every route used, at a two-digit count: those the border has room
-      // for, in order; the rest inside, on the card's rows.
-      const pills = F.cards.every;
-      const at = S.railBorderPlaces(pills, c.w);
-      assert.ok(at[0] != null, "the first rests on the border");
-      pills.forEach((t, i) => {
-        if (at[i] != null) assert.ok(at[i] + S.railPillWidth(t) <= c.w - 16, `${c.market}: ${t} before the corner`);
-      });
-      const rest = pills.filter((_, i) => at[i] == null);
-      for (const p of S.railChipPlaces(rest, c.w - 34))
-        assert.ok(S.RAIL_CHIP_TOP + p.row * S.RAIL_CHIP_STEP + 20 <= c.h - 6, `${c.market}: ${rest} inside the card`);
-      // None used: the names inside, clear of the map button (34 wide).
-      const places = S.railChipPlaces(F.cards.names, c.w - 34);
-      for (const p of places) {
-        assert.equal(p.row, 0, `${c.market}: one row`);
-        assert.ok(p.x + p.w <= c.w - 34 - S.RAIL_CHIP_INSET);
+// The overview's grammar (ui-jobs 948), on every family's model cases and on
+// Liquity forks at one branch and at seven, shut and opened.
+const LQ = await import("../../lib/liquity-v2/rail-map-layout.ts");
+const { LIQUITY_V2_RAIL_CONFIG } = await import("../../lib/liquity-v2/rail-map.ts");
+
+/** A Liquity fork with these branches, in the V2 branches' colours. */
+const forkOf = (syms) => ({
+  ...LIQUITY_V2_RAIL_CONFIG,
+  branches: syms.map((sym, i) => ({
+    key: sym.toLowerCase(),
+    symbol: sym,
+    colour: LIQUITY_V2_RAIL_CONFIG.branches[i % 3].colour,
+  })),
+});
+const SEVEN = ["scrvUSD", "sUSDS", "tBTC", "ysyBOLD", "sfrxUSD", "WBTC", "cbETH"];
+/** A pill on every route of the open branches, as long as Borrow's runs. */
+const pillsOf = (cfg, used) =>
+  Object.fromEntries(
+    cfg.branches.flatMap((b) =>
+      used.includes(b.key)
+        ? [
+            [`borrow:${b.key}`, "12 tx · 3 via Multiply"],
+            [`earn:${b.key}`, "4 tx"],
+          ]
+        : [],
+    ),
+  );
+/** A fork's state: its branches with counted use carry pills. */
+const forkState = (syms, gathered, open = false) => {
+  const cfg = forkOf(syms);
+  const used = cfg.branches.map((b) => b.key).filter((k) => !gathered.includes(k));
+  return { gathered, open, pills: { ...pillsOf(cfg, used), redeem: "423 tx" } };
+};
+const forkView = (syms, gathered, open = false) =>
+  LQ.liquityRailView(forkOf(syms), null, forkState(syms, gathered, open));
+
+/** Every overview a test lays out: each family's model cases, shut and
+ *  opened, and the forks. */
+function overviews() {
+  const out = [];
+  for (const F of FAMILIES)
+    for (const { label, model } of F.cases())
+      for (const open of [false, true]) {
+        const state = B.railViewStateOf(model, F.family.groups, F.family.groupRoutes, open);
+        out.push([`${F.name} ${label}${open ? ", opened" : ""}`, F.family.view(null, state), state]);
       }
-      assert.ok(S.RAIL_CHIP_TOP + 20 <= c.h - 6, "the row sits inside the card");
+  const seven = SEVEN.map((x) => x.toLowerCase());
+  out.push(["7 branches, 4 gathered", forkView(SEVEN, seven.slice(3)), forkState(SEVEN, seven.slice(3))]);
+  out.push([
+    "7 branches, 4 gathered and opened",
+    forkView(SEVEN, seven.slice(3), true),
+    forkState(SEVEN, seven.slice(3), true),
+  ]);
+  out.push(["7 branches, every one used", forkView(SEVEN, []), forkState(SEVEN, [])]);
+  out.push(["7 branches, every one gathered", forkView(SEVEN, seven), forkState(SEVEN, seven)]);
+  out.push(["1 branch, used", forkView(["WETH"], []), forkState(["WETH"], [])]);
+  out.push(["1 branch, gathered", forkView(["WETH"], ["weth"]), forkState(["WETH"], ["weth"])]);
+  out.push(["1 branch, gathered and opened", forkView(["WETH"], ["weth"], true), forkState(["WETH"], ["weth"], true)]);
+  return out;
+}
+
+/** A run of text's box: `at` its anchor point on the baseline. */
+const textBox = (what, text, at, size, anchor = "start") => {
+  const w = S.railTextWidth(text, size);
+  const x0 = anchor === "end" ? at[0] - w : anchor === "middle" ? at[0] - w / 2 : at[0];
+  return { what, x0, x1: x0 + w, y0: at[1] - 0.75 * size, y1: at[1] + 0.25 * size };
+};
+
+/** The words and controls a view draws, as boxes. A pill is drawn on its
+ *  route's line (`own`). */
+function wordsOf(v, pills) {
+  const out = [];
+  for (const t of v.tracks) {
+    if (t.name)
+      out.push(textBox(`name ${t.route}`, t.name.text, t.name.at, t.name.anchor === "end" ? 12 : 13, t.name.anchor));
+    const p = pills?.[t.route];
+    if (t.pill && p) {
+      const w = S.railPillWidth(p);
+      out.push({
+        what: `pill ${t.route}`,
+        own: t.route,
+        x0: t.pill[0] - w / 2,
+        x1: t.pill[0] + w / 2,
+        y0: t.pill[1] - 11,
+        y1: t.pill[1] + 11,
+      });
     }
+  }
+  for (const l of v.lanes) if (l.label) out.push(textBox(`lane ${l.id}`, l.label, l.labelAt, 12, l.anchor));
+  for (const s of v.stations) {
+    if (s.shape === "dot" && s.labelAt)
+      out.push(textBox(`station name ${s.id}`, s.label + (s.aside ? ` ${s.aside}` : ""), s.labelAt, 13, s.anchor));
+    if (s.note && s.noteAt)
+      s.note.forEach((line, i) =>
+        out.push(textBox(`note ${s.id}`, line, [s.noteAt[0], s.noteAt[1] + i * 14], 11.5, s.noteAnchor ?? "middle")),
+      );
+  }
+  if (v.stub) {
+    const [x, y] = v.stub.at;
+    out.push({ what: "stub", x0: x, x1: x + v.stub.w, y0: y - 15, y1: y + 15, station: true });
+    if (v.stub.count.text) out.push(textBox("stub count", v.stub.count.text, v.stub.count.at, 12, "end"));
+  }
+  for (const b of v.bundles)
+    out.push({
+      what: `map button ${b.group}`,
+      x0: b.button[0],
+      x1: b.button[0] + 28,
+      y0: b.button[1],
+      y1: b.button[1] + 28,
+    });
+  return out;
+}
+
+/** The stations, as boxes. */
+const stationsOf = (v) =>
+  v.stations.map((s) => {
+    const hw = s.shape === "dot" ? 10.5 : (s.w ?? 100) / 2;
+    const hh = s.shape === "dot" ? 10.5 : 14;
+    return {
+      what: `station ${s.id}`,
+      x0: s.at[0] - hw,
+      x1: s.at[0] + hw,
+      y0: s.at[1] - hh,
+      y1: s.at[1] + hh,
+      station: true,
+    };
   });
+
+/** The lines a view draws: each stretch's segments and its half-width. */
+function linesOf(v) {
+  const out = [];
+  const add = (id, pts, hw) => {
+    for (let i = 1; i < pts.length; i++) out.push({ id, a: pts[i - 1], b: pts[i], hw });
+  };
+  for (const t of v.tracks) add(t.route, t.points, 3.5);
+  for (const l of v.lanes) add(`lane ${l.id}`, l.points, 1.25);
+  if (v.stub && v.stub.points.length) add("stub", v.stub.points, 2);
+  return out;
+}
+
+const overlaps = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
+/** Whether a segment, `hw` either side, runs through a box shrunk by `inset`. */
+function crosses(seg, box, inset = 0) {
+  const len = Math.hypot(seg.b[0] - seg.a[0], seg.b[1] - seg.a[1]);
+  const n = Math.max(1, Math.ceil(len / 1.5));
+  for (let i = 0; i <= n; i++) {
+    const x = seg.a[0] + ((seg.b[0] - seg.a[0]) * i) / n;
+    const y = seg.a[1] + ((seg.b[1] - seg.a[1]) * i) / n;
+    if (
+      x > box.x0 + inset - seg.hw &&
+      x < box.x1 - inset + seg.hw &&
+      y > box.y0 + inset - seg.hw &&
+      y < box.y1 - inset + seg.hw
+    )
+      return true;
+  }
+  return false;
+}
+
+test("layout: no name, pill, flow label, note or control sits over a line, a station, another or a zone's edge (ui-jobs 948)", () => {
+  let checked = 0;
+  for (const [name, v, state] of overviews()) {
+    const words = wordsOf(v, state.pills);
+    const stations = stationsOf(v);
+    const lines = linesOf(v);
+    for (const w of words) {
+      checked++;
+      for (const o of words)
+        if (o !== w && w.what < o.what) assert.ok(!overlaps(w, o), `${name}: ${w.what} over ${o.what}`);
+      if (!w.station) for (const s of stations) assert.ok(!overlaps(w, s), `${name}: ${w.what} over ${s.what}`);
+      for (const seg of lines) {
+        if (seg.id === w.own) continue;
+        // A line ends at a station's or the stub's edge, never inside it.
+        assert.ok(!crosses(seg, w, w.station ? 5 : 0), `${name}: ${seg.id} through ${w.what}`);
+      }
+      for (const z of v.zones) {
+        const box = { x0: z.box.x, x1: z.box.x + z.box.w, y0: z.box.y, y1: z.box.y + z.box.h };
+        const inside = w.x0 >= box.x0 && w.x1 <= box.x1 && w.y0 >= box.y0 && w.y1 <= box.y1;
+        assert.ok(inside || !overlaps(w, box), `${name}: ${w.what} across zone ${z.id}'s edge`);
+      }
+    }
+    // A pill station: no line through it.
+    for (const s of stations.filter(
+      (x) =>
+        !/station (other-addresses|pools|dex-swaps|bootstrap|curve|floor-loan|splitter|svpeth|polar|vepolar)$/.test(
+          x.what,
+        ),
+    ))
+      for (const seg of lines) assert.ok(!crosses(seg, s, 5), `${name}: ${seg.id} through ${s.what}`);
+  }
+  assert.ok(checked > 500, `checked ${checked}`);
+});
+
+/** The least distance between two segments, by sampling the first. */
+function gap(s, t) {
+  const len = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1]);
+  const n = Math.max(1, Math.ceil(len / 1.5));
+  let best = Infinity;
+  const [dx, dy] = [t.b[0] - t.a[0], t.b[1] - t.a[1]];
+  const l2 = dx * dx + dy * dy || 1;
+  for (let i = 0; i <= n; i++) {
+    const x = s.a[0] + ((s.b[0] - s.a[0]) * i) / n;
+    const y = s.a[1] + ((s.b[1] - s.a[1]) * i) / n;
+    const k = Math.max(0, Math.min(1, ((x - t.a[0]) * dx + (y - t.a[1]) * dy) / l2));
+    best = Math.min(best, Math.hypot(x - (t.a[0] + k * dx), y - (t.a[1] + k * dy)));
+  }
+  return best;
+}
+
+test("layout: bundles never cross one another or the stub, and a bundle's routes stay apart (ui-jobs 948)", () => {
+  let pairs = 0;
+  for (const [name, v] of overviews()) {
+    const groupOf = (route) => v.bundles.find((b) => route.endsWith(`:${b.group}`))?.group ?? null;
+    const segs = [];
+    for (const t of v.tracks) {
+      const g = groupOf(t.route);
+      if (!g) continue;
+      for (let i = 1; i < t.points.length; i++) segs.push({ g, route: t.route, a: t.points[i - 1], b: t.points[i] });
+    }
+    if (v.stub?.points.length)
+      for (let i = 1; i < v.stub.points.length; i++)
+        segs.push({ g: "stub", route: "stub", a: v.stub.points[i - 1], b: v.stub.points[i] });
+    for (const s of segs)
+      for (const t of segs) {
+        if (s === t || s.route === t.route) continue;
+        // Within a bundle its lines run 8 apart; between bundles, clear.
+        const least = s.g === t.g ? S.RAIL_BUNDLE_GAP - 1 : 14;
+        const d = gap(s, t);
+        assert.ok(d >= least, `${name}: ${s.route} and ${t.route} ${d.toFixed(1)} apart`);
+        pairs++;
+      }
+    // Each bundle leaves the loop at one interchange, on the loop.
+    for (const b of v.bundles) {
+      const [x, y] = b.interchange.at;
+      const r = Math.hypot(x - v.loop.c[0], y - v.loop.c[1]);
+      assert.ok(Math.abs(r - v.loop.r) < 0.5, `${name}: ${b.group}'s interchange on the loop`);
+    }
+  }
+  assert.ok(pairs > 1000, `pairs ${pairs}`);
+});
+
+test("layout: the stub is there exactly when a group has no counted use, and names every group it gathers (ui-jobs 948)", () => {
+  for (const F of FAMILIES) {
+    const f = F.family;
+    for (const { label, model } of F.cases()) {
+      const gathered = B.railGatheredGroups(model, f.groups, f.groupRoutes);
+      const none = f.groups.filter((g) => !f.groupRoutes.some((k) => model.routes[`${k}:${g.key}`]?.state === "used"));
+      assert.deepEqual(
+        gathered,
+        none.map((g) => g.key),
+        `${F.name} ${label}: gathered`,
+      );
+      const v = f.view(null, B.railViewStateOf(model, f.groups, f.groupRoutes, false));
+      assert.equal(v.stub != null, gathered.length > 0, `${F.name} ${label}: the stub`);
+      assert.deepEqual(
+        v.bundles.map((b) => b.group),
+        f.groups.filter((g) => !gathered.includes(g.key)).map((g) => g.key),
+        `${F.name} ${label}: a bundle for each group with counted use`,
+      );
+      if (v.stub) {
+        assert.deepEqual(v.stub.groups, gathered);
+        assert.equal(v.stub.text, S.railStubText(none.map((g) => g.short)));
+        assert.doesNotMatch(`${v.stub.text} ${v.stub.count.text}`, /not used|unused|did not use|nothing counted/i);
+        // Each gathered group keeps a route Rails can't see (its table's),
+        // which the stub's pop-up lists with its status.
+        for (const g of gathered)
+          assert.ok(
+            f.groupRoutes.some((k) => model.routes[`${k}:${g}`]?.state === "not-counted"),
+            `${F.name} ${label}: ${g} has a not-counted route`,
+          );
+      }
+      // Opened, every group is a bundle and the stub is only its control.
+      const o = f.view(null, B.railViewStateOf(model, f.groups, f.groupRoutes, true));
+      assert.equal(o.bundles.length, f.groups.length, `${F.name} ${label}: opened`);
+      if (v.stub) assert.equal(o.stub.open, true);
+    }
+  }
+  const seven = SEVEN.map((x) => x.toLowerCase());
+  const v = forkView(SEVEN, seven.slice(3));
+  assert.equal(v.stub.text, "ysyBOLD, sfrxUSD and 2 others");
+  assert.equal(v.stub.count.text, "4 branches");
+  assert.equal(forkView(SEVEN, seven.slice(5)).stub.text, "WBTC and cbETH");
+  assert.equal(forkView(SEVEN, seven.slice(6)).stub.text, "cbETH");
+  assert.equal(forkView(SEVEN, seven.slice(4)).stub.text, "sfrxUSD, WBTC and 1 other");
+  assert.equal(forkView(["WETH"], ["weth"]).stub.count.text, "1 branch");
+  assert.equal(forkView(SEVEN, []).stub, null);
+});
+
+test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out inside their frames (ui-jobs 948)", () => {
+  for (const [name, v] of overviews()) {
+    const { w, h } = v.size;
+    const inside = (p, what) =>
+      assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${name}: ${what} ${p} inside ${w}×${h}`);
+    for (const t of v.tracks) t.points.forEach((p) => inside(p, `track ${t.route}`));
+    for (const l of v.lanes) l.points.forEach((p) => inside(p, `lane ${l.id}`));
+    for (const s of v.stations) inside([s.at[0] + (s.w ?? 0) / 2, s.at[1]], `station ${s.id}`);
+    for (const z of v.zones) inside([z.box.x + z.box.w, z.box.y + z.box.h], `zone ${z.id}`);
+    if (v.stub) inside([v.stub.at[0] + v.stub.w, v.stub.at[1]], "stub");
+    // Every open group's three routes reach their stations.
+    for (const b of v.bundles)
+      assert.equal(
+        v.tracks.filter((t) => t.route.endsWith(`:${b.group}`)).length,
+        LQ.LIQUITY_BRANCH_ROUTES.length,
+        `${name}: ${b.group}'s routes`,
+      );
+  }
+  const seven = SEVEN.map((x) => x.toLowerCase());
+  assert.equal(forkView(SEVEN, seven.slice(3)).bundles.length, 3);
+  assert.equal(forkView(SEVEN, seven.slice(3), true).bundles.length, 7);
+  assert.equal(forkView(["WETH"], []).bundles.length, 1);
+  assert.equal(forkView(["WETH"], ["weth"]).bundles.length, 0);
+  // Surplus claim stays on the overview in every open branch.
+  for (const k of seven)
+    assert.ok(
+      forkView(SEVEN, [], false).tracks.some((t) => t.route === `surplus:${k}`),
+      k,
+    );
+});
+
+// ── The event page's map (ui-jobs 947) ──────────────────────────────────────
+
+test("event map: its transaction's view, its route lit with its count, the rest faded, and a link to the map page", () => {
+  const E = embedSsr();
+  const cases = [
+    [
+      E.liquity.embedBorrowBranchWeth,
+      "weth",
+      "borrow:weth",
+      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?branch=weth&amp;tx=",
+    ],
+    [
+      E.liquity.embedEarnBranchWsteth,
+      "wsteth",
+      "earn:wsteth",
+      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?branch=wsteth&amp;tx=",
+    ],
+    [
+      E.polaris.embedBoot,
+      "overview",
+      "bootstrap",
+      "/sepolia/polaris/map/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?tx=",
+    ],
+  ];
+  for (const [html, view, route, href] of cases) {
+    assert.match(html, /data-anatomy="O13\.6"/);
+    assert.match(html, new RegExp(`data-rail-view="${view}"`), view);
+    assert.match(html, new RegExp(`data-rail-pill="${route}"[^>]*>(?:<[^>]+>)*1 tx<`), `${route}: 1 tx`);
+    assert.match(html, /data-rail-state="faded"/, "the rest faded");
+    assert.doesNotMatch(html, /data-rail-state="untouched"/, "nothing drawn as not touched");
+    assert.ok(html.includes(`href="${href}`), `the link opens the map page's ?tx view: ${href}`);
+    assert.match(html, />full map →</);
+    // The event page names the transaction: no strip, no back link.
+    assert.doesNotMatch(html, /data-rail-tx=|data-rail-back|data-rail-tx-notice/);
+  }
+});
+
+test("event map: a failed read, a gap answer and a hash the answer does not hold say so in a line, with no map", () => {
+  const E = embedSsr();
+  const lines = [
+    [E.liquity.embedUnserved, "unserved", D.railGapLine("unserved")],
+    [E.liquity.embedUnread, "unread", "The index did not answer for this map. Reload to try again."],
+    [E.liquity.embedUnknown, "not-read", "This transaction is not in what Rails read for this address."],
+    [E.polaris.embedGap, "reading", D.railGapLine("reading")],
+    [E.polaris.embedUnread, "unread", "The index did not answer for this map. Reload to try again."],
+    [E.polaris.embedThrows, "unread", "The index did not answer for this map. Reload to try again."],
+  ];
+  for (const [html, kind, words] of lines) {
+    assert.ok(html.includes(`data-rail-event-map-line="${kind}">${words.replace(/’/g, "’")}`), `${kind}: ${words}`);
+    assert.doesNotMatch(html, /data-rail-svg/, `${kind}: no map`);
+    assert.match(html, /data-rail-event-map-open/, `${kind}: the map page's link stays`);
+  }
+  // A hash the answer does not hold keeps the page's branch on its link.
+  assert.match(E.liquity.embedUnknown, /map\/0xaf87a69642e9c66cae994e2a85f26498a76aa30e\?branch=weth&amp;tx=0xabab/);
+});
+
+test("event map: the view is the one group its used routes sit in, else the overview", () => {
+  const r = (state, market) => ({ state, market });
+  assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("faded", "weth") }, null), "reth");
+  assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("used", null) }, "reth"), null, "a route off every group");
+  assert.equal(T.railEmbedGroup({ a: r("used", "reth"), b: r("used", "weth") }, "reth"), null, "two groups");
+  assert.equal(T.railEmbedGroup({ a: r("faded", "reth") }, "weth"), "weth", "none used: the page's");
+});
+
+test("route filter: the notice counts the route's transactions as the map does, and says which are not loaded", () => {
+  const w = (shown, total, route) => W.railRouteFilterWords(shown, total, route, "Liquity V2 map");
+  assert.equal(w(5, 5, "Borrow"), "The timeline shows the 5 transactions on the Liquity V2 map’s Borrow route.");
+  assert.equal(w(1, 1, "Earn"), "The timeline shows the 1 transaction on the Liquity V2 map’s Earn route.");
+  assert.equal(
+    w(2, 5, "Borrow"),
+    "The timeline shows 2 of the 5 transactions on the Liquity V2 map’s Borrow route; the other 3 are older than the rows loaded.",
+  );
+  assert.equal(
+    w(0, 5, "Borrow"),
+    "The timeline shows none of the 5 transactions on the Liquity V2 map’s Borrow route; they are older than the rows loaded.",
+  );
+  assert.equal(
+    w(4, 5, null),
+    "The timeline shows 4 of the 5 transactions on the Liquity V2 map’s route; the other 1 is older than the rows loaded.",
+  );
+  // A link's "5 tx" never opens on "the 0 transactions".
+  assert.doesNotMatch(w(0, 5, "Borrow"), /the 0 transactions/);
+});

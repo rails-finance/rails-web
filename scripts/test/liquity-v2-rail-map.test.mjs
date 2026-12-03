@@ -2,8 +2,8 @@
 // (lib/liquity-v2/rail-map-layout.ts), the family's tables
 // (lib/liquity-fork/rail-map-family.ts), the adapter and the model
 // (lib/liquity-v2/rail-map.ts), and the page rendered on the server. The
-// shared rules (no not-counted route says "did not use", contrast, card
-// places) run over this family in rail-map.test.mjs.
+// shared rules (no not-counted route says "did not use", contrast, the
+// overview's bundles and stub) run over this family in rail-map.test.mjs.
 // Fixture: scripts/fixtures/liquity-v2-rail-map/sample.json, SYNTHETIC rows
 // in rails-server 2afdf042's shape (WETH Borrow 6 tx, wstETH Earn 3 tx, one
 // rETH Trove NFT received, a WETH Trove redeemed against, WETH and rETH
@@ -65,19 +65,22 @@ test("layout: every route has a track, every lane a rule, on the overview and ea
       Object.keys(F.laneRules).some((k) => k === id || k.startsWith(`${id}:`)),
       `${id} has a rule`,
     );
-  // One card and one "lowest rate first" stub per branch.
-  assert.equal(over.cards.length, 3);
+  // One bundle, one "lowest rate first" stub and the interest split per
+  // branch, with every branch open.
+  assert.equal(over.bundles.length, 3);
+  assert.equal(over.stub, null);
   for (const b of F.groups)
-    assert.ok(
-      over.lanes.some((l) => l.id === `lowest-rate:${b.key}`),
-      b.key,
-    );
+    for (const id of [`lowest-rate:${b.key}`, `interest-pool:${b.key}`, `interest-gov:${b.key}`])
+      assert.ok(
+        over.lanes.some((l) => l.id === id),
+        id,
+      );
 });
 
 test("layout: every point, label, pill and tag sits inside its view's frame", () => {
   for (const key of [null, ...F.groups.map((g) => g.key)]) {
     const v = F.view(key);
-    const { w, h } = F.sizes[key ? "group" : "overview"];
+    const { w, h } = v.size;
     const inside = (p, what) =>
       assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${key ?? "overview"} ${what} ${p} inside ${w}×${h}`);
     for (const t of v.tracks) {
@@ -90,7 +93,7 @@ test("layout: every point, label, pill and tag sits inside its view's frame", ()
     }
     for (const s of v.stations) inside(s.at, `station ${s.id}`);
     for (const t of v.tags) inside([t.at[0] + t.w, t.at[1] + 22], `tag ${t.id}'s far corner`);
-    for (const c of v.cards) inside([c.x + c.w, c.y + c.h], `card ${c.market}`);
+    for (const z of v.zones) inside([z.box.x + z.box.w, z.box.y + z.box.h], `zone ${z.id}`);
   }
 });
 
@@ -124,6 +127,13 @@ test("layout: the branch map's flows, tags and the surplus claim's head", () => 
   assert.equal(surplus.head, true, "the surplus claim's track points to the address");
   assert.ok(!v.tracks.some((t) => t.route !== "surplus:wsteth" && t.head), "no other route has a head");
   assert.equal(v.stations.find((s) => s.id === "troves").label, "wstETH Troves");
+  assert.equal(v.stations.find((s) => s.id === "stability-pool").label, "wstETH Stability Pool");
+  assert.equal(v.stations.find((s) => s.id === "coll-surplus").label, "wstETH Collateral surplus");
+  assert.deepEqual(
+    v.zones.map((z) => Object.keys(z).sort()),
+    [["box", "id"]],
+    "the zone has no title",
+  );
   assert.deepEqual(v.stations.find((s) => s.id === "stability-pool").note, [
     "if the pool is empty,",
     "other Troves take the debt",
@@ -275,21 +285,74 @@ const SSR = JSON.parse(
   ),
 );
 
-test("rendered: the overview's zones, cards, subtitle and key", () => {
+test("the timeline filter (ui-jobs 947): a route with one place links its timeline filtered to the route", () => {
+  const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
+  const mm = Q.buildLiquityRailModel(sample, ctx);
+  for (const r of Object.values(mm.routes)) {
+    if (r.txs.length > 0 && r.places.length === 1)
+      assert.equal(
+        r.timelineHref,
+        `${r.places[0].href}?box=${encodeURIComponent(`route:${r.id}`)}&by=${ADDRESS}`,
+        `${r.id}: its one place, filtered`,
+      );
+    else assert.equal(r.timelineHref, null, `${r.id}: no place or several, no link`);
+  }
+  assert.ok(mm.routes["earn:wsteth"].timelineHref, "the wstETH deposit's timeline");
+  // No link with no context, and none on one transaction's map.
+  assert.equal(m.routes["earn:wsteth"].timelineHref, null);
+  assert.equal(Q.buildLiquityRailModel(sample, ctx, { tx: borrowTx }).routes["borrow:weth"].timelineHref, null);
+});
+
+test("the timeline filter: ?box= names a drawn route, and resolves to the route's transactions as the map counts them", () => {
+  assert.equal(Q.liquityBoxFromParam("route:earn:wsteth"), "earn:wsteth");
+  assert.equal(Q.liquityBoxFromParam("route:redeem"), "redeem");
+  for (const bad of [null, "", "earn:wsteth", "route:earn:dai", "route:", "route:borrow"])
+    assert.equal(Q.liquityBoxFromParam(bad), null, String(bad));
+  for (const r of Object.values(m.routes))
+    assert.deepEqual(Q.liquityRouteTxs(sample, r.id), r.txs, `${r.id}: the pop-up's count`);
+  const trove = json.rows.flatMap((r) => r.routes).find((x) => x.route === "borrow:WETH" && x.trove_id).trove_id;
+  const onTrove = Q.liquityRouteTxs(sample, "borrow:weth", trove);
+  assert.ok(onTrove.length > 0 && onTrove.every((t) => m.routes["borrow:weth"].txs.includes(t)), "a Trove's share");
+  assert.deepEqual(Q.liquityRouteTxs(sample, "borrow:weth", "999999999"), [], "another Trove's: none");
+  assert.deepEqual(Q.liquityRouteTxs(Q.LIQUITY_RAIL_UNSERVED, "borrow:weth"), [], "none on a gap");
+  assert.deepEqual(Q.liquityRouteTxs(null, "borrow:weth"), [], "none unread");
+});
+
+test("rendered: the overview's bundles, the gathered stub, untitled zones, subtitle and key (ui-jobs 948)", () => {
   const html = SSR.sample;
   assert.match(html, /data-rail-map="" data-rail-view="overview"/);
   assert.match(html, /aria-label="Liquity V2 rail map"/);
   assert.match(html, /10 transactions; one can travel several routes\. Open a branch for its full map\./);
-  for (const z of ["BOLD", "BRANCHES", "GOVERNANCE", "OUTSIDE LIQUITY"]) assert.match(html, new RegExp(`>${z}<`), z);
-  for (const b of ["weth", "wsteth", "reth"]) {
-    assert.match(html, new RegExp(`data-rail-market-card="${b}"`), b);
+  for (const z of ["BOLD", "BRANCHES", "GOVERNANCE", "OUTSIDE LIQUITY"])
+    assert.doesNotMatch(html, new RegExp(`>${z}<`), z);
+  assert.doesNotMatch(html, /data-rail-market-card/);
+  // WETH and wstETH carry counted use: open, as bundles with their map
+  // buttons; rETH has none and is gathered.
+  for (const b of ["weth", "wsteth"]) {
+    assert.match(html, new RegExp(`data-rail-interchange="${b}"`), b);
     assert.match(html, new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=${b}"`), b);
   }
-  assert.match(html, /data-rail-chip="borrow:weth" data-rail-state="used" data-rail-chip-border=""/);
-  assert.match(html, />Borrow · 6 tx</);
+  assert.doesNotMatch(html, /data-rail-interchange="reth"/);
+  assert.match(html, /data-rail-stub="" data-rail-gathered="reth"/);
+  assert.match(html, /data-rail-stub-count="">1 branch</);
+  assert.match(html, /aria-label="open 1 branch: rETH"/);
+  assert.match(html, /aria-label="show rETH on the map"/);
+  assert.doesNotMatch(html, /not used|unused|did not use|nothing counted/i);
+  // Stations named with the branch; a used route's name over its line.
+  for (const st of ["WETH Troves", "WETH Stability Pool", "WETH Collateral surplus", "wstETH Stability Pool"])
+    assert.match(html, new RegExp(`>${st}<`), st);
+  assert.match(html, /data-rail-pill="borrow:weth"/);
+  assert.match(html, />6 tx</);
+  assert.match(html, /text-anchor="end"[^>]*>Borrow</);
   assert.match(html, /Opens the branch’s map/);
-  assert.match(html, /WETH<!-- --> branch/);
+  assert.match(html, /WETH: Borrow, Earn, Surplus claim/);
+  assert.doesNotMatch(html, /rETH: Borrow, Earn, Surplus claim/, "a gathered branch has no swatch");
+  assert.match(html, /Interchange: a branch’s routes leave together/);
+  assert.match(html, /Gathered branches; \+ shows them/);
   assert.match(html, /Not counted: Rails can’t see this route/);
+  // Surplus claim stays on the overview of every open branch, dotted.
+  for (const b of ["weth", "wsteth"])
+    assert.match(html, new RegExp(`data-rail-route="surplus:${b}" data-rail-state="not-counted"`), b);
 });
 
 test("rendered: the WETH branch map, its back link, heading and tags", () => {

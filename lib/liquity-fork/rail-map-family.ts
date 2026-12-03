@@ -1,9 +1,10 @@
 // A Liquity deployment as a rail map family (ui-jobs 875): Liquity V2 today
 // (lib/liquity-v2/rail-map.ts, LIQUITY_V2_RAIL), each fork later from its own
 // config (branches, stable, interest split, chain). The branches are the
-// groups (`?branch=`); the lines are Redeem (Central red), Stake & vote
-// (Metropolitan magenta), Outside (Jubilee grey) and the address's loop
-// (Elizabeth purple); the views are lib/liquity-v2/rail-map-layout.ts's.
+// groups (`?branch=`), each route of a branch a shade of its colour; the
+// lines are Redeem (Central red), Stake & vote (Metropolitan magenta) and
+// Outside (Jubilee grey); the loop is the shared neutral ink; the views are
+// lib/liquity-v2/rail-map-layout.ts's.
 //
 // NOT COUNTED. Rails' rail answer does not record a surplus claim, staking
 // and voting, or pool and DEX activity, so those routes are not counted in
@@ -17,10 +18,10 @@
 import type { ChainId } from "../shared/chains";
 import type { RailFamily } from "../shared/rail-map/family";
 import type { RailInk, RailNotCountedRule, RailViewFacts } from "../shared/rail-map/types";
+import { railShadeColour } from "../shared/rail-map/layout";
 import {
   LIQUITY_BRANCH_ROUTES,
   LIQUITY_BRANCH_TRACK,
-  LIQUITY_RAIL_SIZES,
   liquityRailView,
   type LiquityRailConfig,
 } from "../liquity-v2/rail-map-layout";
@@ -98,22 +99,23 @@ export function liquityLaneRules(branchKeys: readonly string[]): Record<string, 
 }
 
 /** The fixed lines (London Underground): Redeem Central red, Stake & vote
- *  Metropolitan magenta, Outside Jubilee grey, the loop Elizabeth purple.
- *  scripts/test/rail-map.test.mjs checks each against the canvases. */
-export const LIQUITY_RAIL_LINES: Record<"redeem" | "stake" | "outside" | "loop", RailInk> = {
+ *  Metropolitan magenta, Outside Jubilee grey. scripts/test/rail-map.test.mjs
+ *  checks each against the canvases. */
+export const LIQUITY_RAIL_LINES: Record<"redeem" | "stake" | "outside", RailInk> = {
   redeem: { light: "#DC241F", dark: "#F0504B" },
   stake: { light: "#9B0056", dark: "#E36AA5" },
-  outside: { light: "#7C8287", dark: "#A0A5A9", ink: "#5F6468" },
-  loop: { light: "#6950A1", dark: "#9C85D9" },
+  outside: { light: "#5F6468", dark: "#A0A5A9", ink: "#5F6468" },
 };
 
-/** A route's colour: a branch route takes its branch's. */
+/** A route's colour: a branch route takes its branch's shade for its
+ *  place in the bundle (Borrow the colour, Earn and Surplus claim lighter),
+ *  the same in every view. */
 export function liquityRouteColour(kind: string, branch: string | null): string {
   switch (kind) {
     case "borrow":
     case "earn":
     case "surplus":
-      return `market:${branch ?? ""}`;
+      return railShadeColour(branch ?? "", LIQUITY_BRANCH_ROUTES.indexOf(kind));
     case "redeem":
       return "redeem";
     case "stake-vote":
@@ -143,12 +145,15 @@ export function liquityRailFamily(
     })),
     groupRoutes: LIQUITY_BRANCH_ROUTES,
     lines: LIQUITY_RAIL_LINES,
-    sizes: LIQUITY_RAIL_SIZES,
-    view: (group) => liquityRailView(cfg, group),
+    view: (group, state) => liquityRailView(cfg, group, state),
     keySwatches: (group) => {
       const branches = cfg.branches
         .filter((b) => group == null || b.key === group)
-        .map((b) => ({ colour: `market:${b.key}`, name: `${b.symbol} branch` }));
+        .map((b) => ({
+          colour: `market:${b.key}`,
+          name: `${b.symbol}: Borrow, Earn, Surplus claim`,
+          stack: LIQUITY_BRANCH_ROUTES.map((_, i) => railShadeColour(b.key, i)),
+        }));
       if (group) return branches;
       return [
         ...branches,
@@ -158,6 +163,7 @@ export function liquityRailFamily(
       ];
     },
     words: {
+      groups: "branches",
       mapLabel: `${cfg.protocol} rail map`,
       openGroup: "Open a branch for its full map.",
       keyOpens: "Opens the branch’s map",

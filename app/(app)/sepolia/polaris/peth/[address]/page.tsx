@@ -12,7 +12,10 @@ import { assetKey } from "@/lib/shared/asset-family";
 import { PETH_ACCOUNT_DESCRIPTION, pethAddressForMetadata, pethAddressOf } from "@/lib/polaris/peth-address";
 import { FPETH, PETH, POLARIS_CHAIN_ID, POLARIS_WETH } from "@/lib/polaris/asset-catalog";
 import { polarisPethAccountHref } from "@/lib/polaris/routes";
-import { loadPolarisPeth } from "@/lib/polaris/peth-page-data";
+import { isPethRefusal, loadPolarisPeth } from "@/lib/polaris/peth-page-data";
+import { pethEventMapState } from "@/lib/polaris/rail-map-page";
+import { decodeEventId } from "@/lib/shared/page-metadata";
+import { PolarisEventMap } from "@/components/protocol/polaris/polaris-event-map";
 import PethView from "./peth-view";
 
 interface Props {
@@ -40,12 +43,22 @@ const KEYS = [
 ];
 
 export default async function PolarisPethPage({ params }: Props) {
-  const { address: raw } = await params;
+  // The event route (`event/[eventId]`) passes its params through.
+  const { address: raw, eventId } = (await params) as { address: string; eventId?: string };
   const address = await pethAddressOf(raw);
   const initial = await loadPolarisPeth(address);
+  // On the event page, its transaction (the row's id) on the Polaris map,
+  // built from this read as the map page's `?tx=` view builds it (ui-jobs
+  // 947), its model built inside a try (`pethEventMapState`). A refused
+  // address has no map.
+  const tx = eventId ? decodeEventId(eventId).toLowerCase() : null;
+  const eventMap =
+    tx && /^0x[0-9a-f]{64}$/.test(tx) && !isPethRefusal(initial) ? (
+      <PolarisEventMap state={pethEventMapState(address, initial, tx)} tx={tx} address={address} />
+    ) : null;
   return (
     <AimGate keys={KEYS} chain={POLARIS_CHAIN_ID} what="This pETH account">
-      <PethView key={address} address={address} initial={initial} />
+      <PethView key={address} address={address} initial={initial} eventMap={eventMap} />
     </AimGate>
   );
 }

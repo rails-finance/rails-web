@@ -1,8 +1,9 @@
 // THE route-state rule of every rail map (ui-jobs 944, 875), and the words
 // a view draws from it. Three route states: used, coloured with its count;
-// not touched, dotted; not counted, a route Rails cannot see (the family's
-// not-counted table) or any route while the answer is not served, drawn in
-// faded dashes with no count, so the map never says the address left it
+// not touched, a solid muted neutral (an rb step); not counted, a route Rails
+// cannot see (the family's not-counted table) or any route while the answer
+// is not served, drawn in dots of the same neutral with no count (Miles,
+// 3 Dec 2026), so the map never says the address left it
 // unused. One transaction's map (`?tx=`) draws "faded" where the whole
 // map draws "not touched". The order of checks is fixed: gap, used, the
 // table, the family's extra blind rule, then faded or untouched. Pure, and
@@ -139,9 +140,11 @@ export function railWords<V extends RailViewFacts>(
   return { note, status };
 }
 
-/** The text a route's pill or chip carries: its count, or "not counted". */
+/** The text a route's pill carries: its count. A not-counted route has
+ *  none: its dotted line says so on the map, and its pop-up and accessible
+ *  name in words (ui-jobs 947). */
 export const railPillOrChip = (r: Pick<RailRoute, "pill" | "state">): string | null =>
-  r.pill ?? (r.state === "not-counted" ? "not counted" : null);
+  r.state === "not-counted" ? null : r.pill;
 
 /** A stretch's state where no route of the model is drawn on it. */
 export const railIdleState = (model: Pick<RailModel, "tx">): RailRouteState => (model.tx ? "faded" : "untouched");

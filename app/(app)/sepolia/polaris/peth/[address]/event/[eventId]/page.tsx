@@ -38,5 +38,5 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function PolarisPethEventPage({ params }: Props) {
   const p = await params;
   await pethAddressOf(p.address, `/event/${encodeURIComponent(decodeEventId(p.eventId))}`);
-  return PolarisPethPage({ params: Promise.resolve({ address: p.address }) });
+  return PolarisPethPage({ params: Promise.resolve(p) });
 }

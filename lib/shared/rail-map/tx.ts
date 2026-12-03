@@ -51,3 +51,19 @@ export function railPickTx<R>(
   const notice = !want || picked ? null : wellFormed ? railTxNotice(partial, gap) : RAIL_TX_MALFORMED_LINE;
   return { picked, notice };
 }
+
+/** The view an event page's map draws for its transaction (ui-jobs 947):
+ *  the one group its used routes sit in, `preferred` (the page's branch or
+ *  market) where they sit in it and in no other, and the overview where a
+ *  used route belongs to no group or to several. Where it used none,
+ *  `preferred`. */
+export function railEmbedGroup(
+  routes: Record<string, { state: string; market: string | null }>,
+  preferred: string | null,
+): string | null {
+  const used = Object.values(routes).filter((r) => r.state === "used");
+  if (used.length === 0) return preferred;
+  const groups = new Set(used.map((r) => r.market));
+  if (groups.has(null) || groups.size > 1) return null;
+  return [...groups][0];
+}

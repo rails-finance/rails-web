@@ -5,11 +5,16 @@ import { loadTroveTail } from "@/lib/liquity/trove-page-data";
 import { indexReadAt } from "@/lib/shared/position-read-server";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
+import { liquityBoxFromParam, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import TroveView from "./trove-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
+  /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
+   *  (ui-jobs 947). */
+  searchParams?: Promise<{ box?: string | string[]; by?: string | string[] }>;
 }
 
 // A trove's settled facts change only when the trove transacts, but its
@@ -40,11 +45,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function TrovePage({ params }: Props) {
+export default async function TrovePage({ params, searchParams }: Props) {
   const { collateralType, troveId } = await params;
+  const query = await searchParams;
 
-  // The index head beside the tail: the block the card states (ui-jobs 512).
-  const [tail, read] = await Promise.all([loadTroveTail(collateralType, troveId), indexReadAt(MAINNET_CHAIN_ID)]);
+  // The index head beside the tail: the block the card states (ui-jobs 512);
+  // a map route's transactions where the query names one.
+  const [tail, read, routeTxs] = await Promise.all([
+    loadTroveTail(collateralType, troveId),
+    indexReadAt(MAINNET_CHAIN_ID),
+    loadLiquityRouteTxs(query, null, troveId),
+  ]);
   // Only an answered-and-empty backend roster reaches this — a failed read
   // leaves `missing` false and hands the client an unseeded view to retry.
   //
@@ -72,6 +83,8 @@ export default async function TrovePage({ params }: Props) {
         initialTotalEvents={tail.hasMore ? tail.totalEvents : null}
         initialPrices={tail.prices}
         renderedAt={Date.now() / 1000}
+        routeTxs={routeTxs}
+        routeName={liquityRouteName(liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box))}
       />
     </PositionReadProvider>
   );

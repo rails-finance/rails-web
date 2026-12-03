@@ -186,6 +186,9 @@ export interface TroveBodyProps {
   /** The history read did not answer: the timeline's empty slot draws this
    *  (the index notice, ui-jobs 461) in place of "no events". */
   historyNotice?: ReactNode;
+  /** A statement over the timeline's first card: the Liquity V2 map route
+   *  filtering it (ui-jobs 947). */
+  timelineNotice?: ReactNode;
   boundary: TimelineBoundary | null;
   /** The read of the events past the cut, for the timeline's cut-page notice. */
   loadOlder?: TimelineLoadOlder;
@@ -231,6 +234,7 @@ export function TroveBody({
   liquityEvents,
   tl,
   historyNotice,
+  timelineNotice,
   boundary,
   loadOlder,
   economicsEvents,
@@ -366,6 +370,7 @@ export function TroveBody({
                 displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
                 spineKey={LIQUITY_SPINE_KEY}
                 emptyLabel={historyNotice ?? troveWords("history_empty")}
+                notice={timelineNotice}
                 still={still}
                 toolbarLeading={
                   <TimelineActivityHeader events={liquityEvents} closed={closed} firstAt={trove.activity?.createdAt} />
