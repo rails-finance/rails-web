@@ -13,6 +13,10 @@ export interface MapAmount {
   address?: string;
   raw: string;
   decimals: number;
+  /** The figure as the family's event panel and timeline write it (the
+   *  family's formatter, ui-jobs 954), so the map and the event read
+   *  the same digits. */
+  text: string;
 }
 
 /** A figure's provenance receipt, as the shared Prov renders it, with the
@@ -28,6 +32,3 @@ export function mapExact(a: MapAmount): string {
   const frac = (abs % base).toString().padStart(a.decimals, "0").replace(/0+$/, "");
   return `${neg ? "-" : ""}${(abs / base).toString()}${frac ? `.${frac}` : ""}`;
 }
-
-/** An amount as a number of tokens. */
-export const mapUnits = (a: MapAmount): number => Number(mapExact(a));

@@ -456,9 +456,12 @@ export const pethLineLabel = (l: PethLedgerLine, symbol: string): string =>
 const listWords = (xs: string[]): string =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-/** A raw amount in words for prose: four significant digits below one. */
-export function pethAmountText(raw: bigint): string {
-  const n = units(raw < ZERO ? -raw : raw);
+/** A raw amount (18 decimals unless `decimals` says otherwise) as the row,
+ *  its prose and the rail map write it: four significant digits below one,
+ *  up to four places from one. */
+export function pethAmountText(raw: bigint, decimals = 18): string {
+  const a = raw < ZERO ? -raw : raw;
+  const n = decimals === 18 ? units(a) : Number(a) / 10 ** decimals;
   if (n === 0) return "0";
   return n >= 1
     ? n.toLocaleString("en-US", { maximumFractionDigits: 4 })

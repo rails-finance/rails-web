@@ -27,6 +27,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "20753615371910740758",
        "decimals": 18,
+       "text": "20.7536",
        "receipt": {
         "summary": "Bootstrap, from the bondingCurveBootstrap contract — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -81,6 +82,7 @@
        "address": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
        "raw": "87207412719725794199",
        "decimals": 18,
+       "text": "87.2074",
        "receipt": {
         "summary": "Mint & burn, to the bonding curve — the WETH this address’s transactions moved on this route, summed over 6 transactions.",
         "kind": "chain-derived",
@@ -103,6 +105,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "52303920074646322998",
        "decimals": 18,
+       "text": "52.3039",
        "receipt": {
         "summary": "Mint & burn, from the bonding curve — the pETH this address’s transactions moved on this route, summed over 6 transactions.",
         "kind": "chain-derived",
@@ -186,6 +189,7 @@
        "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
        "raw": "20000000000000000000",
        "decimals": 18,
+       "text": "20",
        "receipt": {
         "summary": "svpETH vault, to the svpETH vault — the vpETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -235,6 +239,7 @@
        "address": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
        "raw": "10000000000000000000",
        "decimals": 18,
+       "text": "10",
        "receipt": {
         "summary": "Convert to POLAR, to POLAR — the WETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -257,6 +262,7 @@
        "address": "0x5543ca71ed8c88daf217488b1808994e080d925b",
        "raw": "7757532577271558962114",
        "decimals": 18,
+       "text": "7,757.5326",
        "receipt": {
         "summary": "Convert to POLAR, from POLAR — the POLAR this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -341,6 +347,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "9569186061655532494",
        "decimals": 18,
+       "text": "9.5692",
        "receipt": {
         "summary": "Liquidity pools, to the pools — the pETH this address’s transactions moved on this route, summed over 2 transactions.",
         "kind": "chain-derived",
@@ -358,6 +365,7 @@
        "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
        "raw": "4643862233868366798",
        "decimals": 18,
+       "text": "4.6439",
        "receipt": {
         "summary": "Liquidity pools, to the pools — the fpETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -375,6 +383,7 @@
        "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
        "raw": "25152302212963898885",
        "decimals": 18,
+       "text": "25.1523",
        "receipt": {
         "summary": "Liquidity pools, to the pools — the vpETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -397,6 +406,7 @@
        "address": "0x28b6f412904834dee78a4fa464f2089f5264770c",
        "raw": "7618505159249931868",
        "decimals": 18,
+       "text": "7.6185",
        "receipt": {
         "summary": "Liquidity pools, from the pools — the pETH/fpETH/vpETH LP this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -414,6 +424,7 @@
        "address": "0xdce2d72d07760cdb29604baee6271fcb1f3a7565",
        "raw": "205947281896617036953",
        "decimals": 18,
+       "text": "205.9473",
        "receipt": {
         "summary": "Liquidity pools, from the pools — the pETH/POLAR LP this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -492,6 +503,7 @@
        "address": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
        "raw": "10672196282955693181522",
        "decimals": 18,
+       "text": "10,672.1963",
        "receipt": {
         "summary": "Peg swap, to the USDp PSM — the USDp this address’s transactions moved on this route, summed over 2 transactions.",
         "kind": "chain-derived",
@@ -509,6 +521,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "3207439222047274720",
        "decimals": 18,
+       "text": "3.2074",
        "receipt": {
         "summary": "Peg swap, to the USDp PSM — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -531,6 +544,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "3284792659410235382",
        "decimals": 18,
+       "text": "3.2848",
        "receipt": {
         "summary": "Peg swap, from the USDp PSM — the pETH this address’s transactions moved on this route, summed over 2 transactions.",
         "kind": "chain-derived",
@@ -548,6 +562,7 @@
        "address": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
        "raw": "9703000965400614949395",
        "decimals": 18,
+       "text": "9,703.001",
        "receipt": {
         "summary": "Peg swap, from the USDp PSM — the USDp this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -634,6 +649,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "4549544379058599649",
        "decimals": 18,
+       "text": "4.5495",
        "receipt": {
         "summary": "Peg swap, to the GOLDp PSM — the pETH this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -656,6 +672,7 @@
        "address": "0x1068ed496d21bf5357b2f1e9d25f46934f43ca99",
        "raw": "3008824271858345111",
        "decimals": 18,
+       "text": "3.0088",
        "receipt": {
         "summary": "Peg swap, from the GOLDp PSM — the GOLDp this address’s transactions moved on this route, summed over 1 transaction.",
         "kind": "chain-derived",
@@ -731,6 +748,7 @@
        "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
        "raw": "528322424996427500",
        "decimals": 18,
+       "text": "0.5283",
        "receipt": {
         "summary": "Trade fees — the pETH fees on this address’s curve trades and its Zap router’s, summed over 6 transactions.",
         "kind": "chain-derived",
@@ -1083,6 +1101,7 @@
      "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
      "raw": "42971127707204003272",
      "decimals": 18,
+     "text": "42.9711",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -1107,6 +1126,7 @@
      "address": "0x94220c1c340336527c719bcf06067ca7769ac185",
      "raw": "17815558569765583",
      "decimals": 18,
+     "text": "0.01782",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -1131,6 +1151,7 @@
      "address": "0x43cc4978e11bc1e1d8cfcd8348cb7e7246c49b6e",
      "raw": "17824851655933580",
      "decimals": 18,
+     "text": "0.01782",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -1155,6 +1176,7 @@
      "address": "0x7b118bd63bbe9023a2a509cecd48bc283d150539",
      "raw": "19999713948939849029",
      "decimals": 18,
+     "text": "19.9997",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -1183,6 +1205,7 @@
      "asset": "ETH",
      "raw": "3200066469713812942",
      "decimals": 18,
+     "text": "3.2001",
      "receipt": {
       "kind": "chain",
       "pclass": "state",
@@ -1211,6 +1234,7 @@
      "asset": "ETH",
      "raw": "2019034385725135776",
      "decimals": 18,
+     "text": "2.019",
      "receipt": {
       "kind": "chain",
       "pclass": "state",

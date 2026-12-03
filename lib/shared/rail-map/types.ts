@@ -251,7 +251,26 @@ export interface RailModel {
   txNotice: string | null;
   /** Each row's block time (unix seconds), by lower-cased hash. */
   times: Record<string, number | null>;
+  /** On one transaction's map, the address's whole map, which draws under
+   *  the sheet (ui-jobs 954). */
+  whole?: RailWholeModel;
 }
+
+/** The address's whole map as the drawing under the sheet reads it
+ *  (ui-jobs 954): each route's state and its two counts, each flow's touch,
+ *  and the gap. Its `tx` is always null. */
+export interface RailWholeModel {
+  routes: Record<string, Pick<RailRoute, "state" | "zap" | "direct">>;
+  lanes: Record<string, Pick<RailLaneModel, "touched">>;
+  gap: RailGap | null;
+  tx: null;
+}
+
+/** What a stretch's state is read from: a model, or the whole map under
+ *  the sheet. */
+export type RailStateSource = Pick<RailModel, "tx" | "gap"> & {
+  routes: Record<string, Pick<RailRoute, "state" | "zap" | "direct">>;
+};
 
 /** The transaction a map is drawn for. */
 export interface RailTx {

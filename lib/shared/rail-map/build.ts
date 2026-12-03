@@ -14,7 +14,9 @@ import type {
   RailModel,
   RailRoute,
   RailRouteState,
+  RailStateSource,
   RailViewFacts,
+  RailWholeModel,
   RailViewState,
 } from "./types";
 
@@ -37,9 +39,13 @@ export interface RailLeg {
   field: string;
 }
 
+/** A leg sum's figure as the family's event panel writes it, from the raw
+ *  sum, its token and the answer's fields it came from. */
+export type RailAmountText = (raw: bigint, token: RailToken, fields: string[]) => string;
+
 /** The sums each way of a route's legs, with their receipts. `place` is
  *  the route's far end in words ("the bonding curve"); `via` the answer's
- *  route, as receipts name it. */
+ *  route, as receipts name it; `text` writes each sum's figure. */
 export function railFlowsOf(
   name: string,
   place: string,
@@ -47,6 +53,7 @@ export function railFlowsOf(
   via: string,
   block: string | null,
   one: boolean,
+  text: RailAmountText,
 ): { words: string; amounts: MapAmount[] }[] {
   const out: { words: string; amounts: MapAmount[] }[] = [];
   for (const way of ["to", "from"] as const) {
@@ -82,6 +89,7 @@ export function railFlowsOf(
           ...(s.token.address ? { address: s.token.address } : {}),
           raw: s.raw.toString(),
           decimals: s.token.decimals ?? 18,
+          text: text(s.raw, s.token, [...s.fields]),
           receipt,
         };
       }),
@@ -160,7 +168,7 @@ export function railCountPill(n: number, zap: number, via: { label: string; dire
  *  stretch on the overview (`<prefix><group>`) the best of its routes; any
  *  other stretch its route's, after the family's own hook (`own`). */
 export function railTrackStateOf(
-  model: Pick<RailModel, "routes" | "tx" | "gap">,
+  model: RailStateSource,
   trackRoute: string,
   groupPrefix: string,
   groupRoutes: readonly string[],
@@ -187,7 +195,7 @@ export const railTimeOf = (raw: string | number | null | undefined): number | nu
 /** The groups with no counted use: none of their routes is used in the
  *  rows drawn. The overview gathers them into one stub (ui-jobs 948). */
 export function railGatheredGroups(
-  model: Pick<RailModel, "routes">,
+  model: { routes: Record<string, Pick<RailRoute, "state">> },
   groups: readonly { key: string }[],
   groupRoutes: readonly string[],
 ): string[] {
@@ -208,5 +216,79 @@ export function railViewStateOf(
     gathered: railGatheredGroups(model, groups, groupRoutes),
     open,
     pills: Object.fromEntries(Object.values(model.routes).map((r) => [r.id, railPillOrChip(r)])),
+  };
+}
+
+/** The stations a flow starts and ends at: each end point's nearest
+ *  station within a few units of its box (a dot's ring, a pill's outline).
+ *  A flow leaving the view (to an edge tag) has no station at that end. */
+export function railLaneEnds(
+  lane: { points: readonly (readonly [number, number])[] },
+  stations: readonly { id: string; at: readonly [number, number]; shape: "dot" | "pill"; w?: number }[],
+): string[] {
+  const ends = [lane.points[0], lane.points[lane.points.length - 1]].filter(Boolean);
+  const out: string[] = [];
+  for (const [x, y] of ends) {
+    let best: { id: string; d: number } | null = null;
+    for (const s of stations) {
+      const [hw, hh] = s.shape === "dot" ? [9, 9] : [(s.w ?? 100) / 2, 14];
+      const dx = Math.max(0, Math.abs(x - s.at[0]) - hw);
+      const dy = Math.max(0, Math.abs(y - s.at[1]) - hh);
+      const d = Math.hypot(dx, dy);
+      if (d <= 12 && (!best || d < best.d)) best = { id: s.id, d };
+    }
+    if (best && !out.includes(best.id)) out.push(best.id);
+  }
+  return out;
+}
+
+/** What draws above the sheet on one transaction's map (ui-jobs 954): the
+ *  stretches of the routes the transaction used, the flows it moved value
+ *  along and the stations its routes reach; a raised flow raises the
+ *  stations at both its ends; with a route's pop-up open (`raised`), that
+ *  route's stretches and stations too. `routeOf` gives a stretch's route,
+ *  null for a group's bundle stretch. */
+export function railAboveSheet<L extends { id: string }>(args: {
+  tracks: readonly { route: string }[];
+  lanes: readonly L[];
+  stations: readonly { id: string }[];
+  routeStations: Record<string, string[]>;
+  trackUsed: (trackRoute: string) => boolean;
+  laneMoved: (id: string) => boolean;
+  laneEnds: (lane: L) => string[];
+  stationUsed: (id: string) => boolean;
+  routeOf: (trackRoute: string) => string | null;
+  raised: string | null;
+}): { tracks: Set<string>; lanes: Set<string>; stations: Set<string>; flowStations: Set<string> } {
+  const { raised } = args;
+  const raisedStations = raised ? (args.routeStations[raised] ?? []) : [];
+  const lanes = args.lanes.filter((l) => args.laneMoved(l.id));
+  const flowStations = new Set(lanes.flatMap((l) => args.laneEnds(l)));
+  return {
+    tracks: new Set(
+      args.tracks
+        .filter((t) => args.trackUsed(t.route) || (raised != null && args.routeOf(t.route) === raised))
+        .map((t) => t.route),
+    ),
+    lanes: new Set(lanes.map((l) => l.id)),
+    stations: new Set(
+      args.stations
+        .filter((s) => args.stationUsed(s.id) || raisedStations.includes(s.id) || flowStations.has(s.id))
+        .map((s) => s.id),
+    ),
+    flowStations,
+  };
+}
+
+/** The address's whole map slimmed to what the drawing under the sheet
+ *  reads (ui-jobs 954). */
+export function railWholeOf(m: Pick<RailModel, "routes" | "lanes" | "gap">): RailWholeModel {
+  return {
+    routes: Object.fromEntries(
+      Object.entries(m.routes).map(([k, r]) => [k, { state: r.state, zap: r.zap, direct: r.direct }]),
+    ),
+    lanes: Object.fromEntries(Object.entries(m.lanes).map(([k, l]) => [k, { touched: l.touched }])),
+    gap: m.gap,
+    tx: null,
   };
 }

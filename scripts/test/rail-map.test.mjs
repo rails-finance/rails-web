@@ -156,6 +156,8 @@ const FAMILIES = [];
         ["?tx, a Borrow transaction", json, borrowTx, ALWAYS],
         ["?tx, an Earn transaction", json, earnTx, ALWAYS],
         ["?tx on a partial read", { ...json, total_rows: json.rows.length + 40 }, borrowTx, ALWAYS],
+        ["?tx, the route's answer with the summary", Q.liquityRailTxJson(json, earnTx), earnTx, ALWAYS],
+        ["?tx, the route's answer without it", Q.liquityRailTxJson(json, earnTx, "none"), earnTx, ALWAYS],
       ].map(([label, raw, tx, kinds]) => {
         const answer = raw ? Q.liquityRailAnswer(raw) : Q.LIQUITY_RAIL_UNSERVED;
         const m = Q.buildLiquityRailModel(answer, CTX, { tx });
@@ -171,6 +173,7 @@ const FAMILIES = [];
     ssrCases: () => [
       ["embedBorrowBranchWeth", ALWAYS],
       ["embedEarnBranchWsteth", ALWAYS],
+      ["embedEarnBranchWstethNoSummary", ALWAYS],
       ["sample", ALWAYS],
       ["branchWeth", ALWAYS],
       ["unserved", "every"],
@@ -943,8 +946,287 @@ test("route filter: the notice counts the route's transactions as the map does, 
   );
   assert.equal(
     w(4, 5, null),
-    "The timeline shows 4 of the 5 transactions on the Liquity V2 map’s route; the other 1 is not loaded yet.",
+    "The timeline shows 4 of the 5 transactions on the Liquity V2 map’s route; one more is not loaded yet.",
   );
+  assert.equal(
+    w(0, 1, "Earn"),
+    "The timeline does not show the transaction on the Liquity V2 map’s Earn route; it is not loaded yet.",
+  );
+  assert.doesNotMatch(w(1, 2, "Earn"), /the other 1|none of the 1 /);
   // A link's "5 tx" never opens on "the 0 transactions".
   assert.doesNotMatch(w(0, 5, "Borrow"), /the 0 transactions/);
 });
+
+// ── One transaction's map: the sheet (ui-jobs 954) ───────────────────────────
+
+/** The layer above the sheet, and what it draws. */
+const overOf = (html) => {
+  const at = html.indexOf('data-rail-over=""');
+  if (at < 0) return null;
+  const rest = html.slice(at);
+  const ids = (k) => new Set([...rest.matchAll(new RegExp(`data-rail-over-${k}="([^"]+)"`, "g"))].map((m) => m[1]));
+  return { route: ids("route"), station: ids("station"), lane: ids("lane"), pill: ids("pill") };
+};
+/** What the transaction's model says draws above it, from the hooks under it. */
+const underOf = (html) => {
+  const at = html.indexOf("data-rail-sheet");
+  const below = html.slice(0, at);
+  const all = (re) => new Set([...below.matchAll(re)].map((m) => m[1]));
+  return {
+    route: all(/data-rail-route="([^"]+)" data-rail-state="used"/g),
+    station: all(/data-rail-station="([^"]+)" data-rail-used=""/g),
+    lane: all(/data-rail-lane="([^"]+)" data-rail-touched=""/g),
+    pill: all(/data-rail-pill="([^"]+)"/g),
+  };
+};
+
+for (const F of FAMILIES) {
+  test(`${F.name} sheet: only one transaction's views draw it, and above it only the transaction's routes, stations and flows`, () => {
+    const html = F.ssr();
+    let one = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      const tx = /^(tx|embed)/.test(name);
+      const sheets = h.split('data-rail-sheet=""').length - 1;
+      // Without the address's summary, one transaction's map draws as it
+      // did before the sheet.
+      if (/NoSummary$/.test(name)) {
+        assert.equal(sheets, 0, `${name}: no sheet without the summary`);
+        assert.equal(overOf(h), null, name);
+        assert.match(h, /data-rail-key-faded=""/, name);
+        assert.doesNotMatch(h, /data-rail-key-dimmed=""/, name);
+        continue;
+      }
+      if (!tx) {
+        assert.equal(sheets, 0, `${name}: no sheet on the whole map`);
+        assert.equal(overOf(h), null, `${name}: nothing above a sheet`);
+        continue;
+      }
+      if (/data-rail-tx-notice/.test(h)) continue;
+      one += 1;
+      assert.equal(sheets, 1, `${name}: one sheet`);
+      assert.match(h, /data-rail-sheet=""[^>]*fill-opacity="0.75"|fill-opacity="0.75"[^>]*data-rail-sheet=""/, name);
+      const over = overOf(h);
+      const under = underOf(h);
+      for (const k of ["route", "pill"])
+        assert.deepEqual([...over[k]].sort(), [...under[k]].sort(), `${name}: ${k}s above the sheet`);
+      // A flow rises only where this transaction moved value along it, so
+      // the flows above are some of those it touched.
+      for (const id of over.lane) assert.ok(under.lane.has(id), `${name}: flow ${id} above is touched`);
+      // Every flow above ends at stations above; the stations above are the
+      // transaction's and those ends.
+      const ends = new Set(
+        [...h.matchAll(/data-rail-over-lane-ends="([^"]*)"/g)].flatMap((m) => m[1].split(" ").filter(Boolean)),
+      );
+      for (const id of ends) assert.ok(over.station.has(id), `${name}: a raised flow ends at ${id}, under the sheet`);
+      for (const id of under.station) assert.ok(over.station.has(id), `${name}: station ${id} above`);
+      for (const id of over.station)
+        assert.ok(under.station.has(id) || ends.has(id), `${name}: station ${id} above for no reason`);
+      assert.ok(over.route.size > 0 && over.station.size > 0, `${name}: the transaction's route and station`);
+      // The layer above is drawn only: no control, no name for a reader.
+      const layer = h.slice(h.indexOf('data-rail-over=""'));
+      assert.match(h, /aria-hidden="true" pointer-events="none" data-rail-over=""/, name);
+      assert.doesNotMatch(layer.split("</svg>")[0], /aria-label=|tabindex=|role="button"/, `${name}: no control above`);
+      // The dimmed routes keep their controls and their state words.
+      assert.match(h, /data-rail-state="(faded|not-counted)"/, name);
+      assert.match(h, /data-rail-key-dimmed=""/, name);
+      assert.doesNotMatch(h, /data-rail-key-faded=""/, name);
+    }
+    assert.ok(one >= 3, `${F.name}: one-transaction views checked`);
+  });
+}
+
+test("sheet: a route whose pop-up is open is raised above it with its stations", () => {
+  const args = {
+    tracks: [{ route: "a" }, { route: "b" }, { route: "b" }, { route: "market:x" }],
+    lanes: [{ id: "f1" }, { id: "f2" }],
+    stations: [{ id: "sa" }, { id: "sb" }, { id: "sc" }],
+    routeStations: { a: ["sa"], b: ["sb"] },
+    trackUsed: (t) => t === "a",
+    laneMoved: (id) => id === "f1",
+    laneEnds: (l) => (l.id === "f1" ? ["sc"] : ["sa"]),
+    stationUsed: (id) => id === "sa",
+    routeOf: (t) => (t.startsWith("market:") ? null : t),
+  };
+  const shut = B.railAboveSheet({ ...args, raised: null });
+  assert.deepEqual([...shut.tracks], ["a"]);
+  assert.deepEqual([...shut.stations], ["sa", "sc"], "a raised flow raises its end stations");
+  assert.deepEqual([...shut.lanes], ["f1"]);
+  const open = B.railAboveSheet({ ...args, raised: "b" });
+  assert.deepEqual([...open.tracks], ["a", "b"]);
+  assert.deepEqual([...open.stations], ["sa", "sb", "sc"]);
+  assert.deepEqual([...open.lanes], ["f1"], "a raised route brings no flow");
+});
+
+// The event's marks above the sheet against what they sit on: the canvas,
+// or a zone's band under the sheet. Labels sit clear of the lines; where a
+// line crosses a dimmed one the crossing is a point, its length on these.
+const SHEET_FG = { light: "#181818", dark: "#FFFFFF" };
+test("sheet contrast: the loop, station names and the flows read on every backdrop above the sheet", () => {
+  const W = S.railSheetBackdrops();
+  for (const t of ["light", "dark"])
+    for (const bg of W[t]) {
+      assert.ok(contrast(SHEET_FG[t], bg) >= 4.5, `station name on ${bg}`);
+      assert.ok(contrast(S.RAIL_LOOP[t], bg) >= 3, `loop on ${bg}`);
+      assert.ok(
+        contrast(S.RAIL_LANE[t], bg) >= 3,
+        `flow ${S.RAIL_LANE[t]} on ${bg}: ${contrast(S.RAIL_LANE[t], bg).toFixed(2)}`,
+      );
+      const text = t === "light" ? S.RAIL_LANE.textLight : S.RAIL_LANE.textDark;
+      assert.ok(contrast(text, bg) >= 4.5, `flow label ${text} on ${bg}`);
+    }
+});
+for (const F of FAMILIES) {
+  test(`${F.name} sheet contrast: every route's label and pill text reach 4.5:1 and its line 3:1 above the sheet`, () => {
+    const W = S.railSheetBackdrops();
+    for (const [name, c] of railInks(F.family)) {
+      for (const bg of W.light) {
+        const ink = c.ink ?? c.light;
+        assert.ok(contrast(ink, bg) >= 4.5, `${name} label ${ink} on ${bg}: ${contrast(ink, bg).toFixed(2)}`);
+        const line = Math.max(contrast(c.light, bg), c.cased ? contrast(c.ink ?? c.light, bg) : 0);
+        assert.ok(line >= 3, `${name} line on ${bg}: ${line.toFixed(2)}`);
+      }
+      for (const bg of W.dark) {
+        const r = contrast(c.dark, bg);
+        assert.ok(r >= 4.5, `${name} label and line ${c.dark} on ${bg}: ${r.toFixed(2)}`);
+      }
+    }
+  });
+}
+
+// ── The sheet keeps the one rule, and one holder (ui-jobs 954) ───────────────
+
+for (const F of FAMILIES) {
+  test(`${F.name} sheet: nothing this transaction's map cannot count reads as used under the sheet, routes or flows`, () => {
+    const html = F.ssr();
+    let routes = 0;
+    let flows = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes('data-rail-sheet=""')) continue;
+      for (const m of h.matchAll(
+        /data-rail-route="([^"]+)" data-rail-state="not-counted" data-rail-drawn="([^"]+)"/g,
+      )) {
+        assert.equal(m[2], "not-counted", `${name}: route ${m[1]} drawn ${m[2]}`);
+        routes += 1;
+      }
+      const lanes = h.split(/(?=<g data-rail-lane=")/).slice(1);
+      for (const g of lanes) {
+        const id = g.match(/data-rail-lane="([^"]+)"/)[1];
+        const words = g.match(/aria-label="open [^"]*"/)?.[0] ?? "";
+        if (!/not counted/.test(words)) continue;
+        flows += 1;
+        assert.match(g, /data-rail-drawn="not-counted"/, `${name}: flow ${id} drawn not counted`);
+        const path = g.match(/<path d="[^"]*"([^>]*)>/g).find((p) => !/data-rail-bridge/.test(p));
+        assert.match(path, /stroke-dasharray="0.1 5"/, `${name}: flow ${id} dotted`);
+        assert.doesNotMatch(path, /var\(--rail-lane\)/, `${name}: flow ${id} not sage`);
+      }
+    }
+    assert.ok(flows > 0, `${F.name}: not-counted flows checked under a sheet`);
+    assert.ok(routes >= 0);
+  });
+
+  test(`${F.name} sheet: the accessible tree holds one holder, its face and words once`, () => {
+    const html = F.ssr();
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes("data-rail-map")) continue;
+      assert.equal(h.split('data-rail-holder=""').length - 1, 1, `${name}: one holder control`);
+      assert.ok(h.split('data-rail-holder-face=""').length - 1 <= 1, `${name}: one face hook`);
+      if (!h.includes('data-rail-sheet=""')) {
+        assert.doesNotMatch(h, /data-rail-over-holder/, name);
+        continue;
+      }
+      const over = h.indexOf('aria-hidden="true" pointer-events="none" data-rail-over=""');
+      assert.ok(over > 0, `${name}: the layer above is hidden from readers`);
+      // The copy above the sheet sits inside that hidden layer.
+      const end = h.indexOf("</svg>", over);
+      const copy = h.indexOf("data-rail-over-holder", over);
+      if (h.includes("data-rail-holder-face"))
+        assert.ok(copy > over && copy < end, `${name}: the face's copy is hidden`);
+      assert.equal(h.split("data-rail-over-holder").length - 1, h.includes("data-rail-holder-face") ? 1 : 0, name);
+    }
+  });
+}
+
+// Where a mark above the sheet crosses a dimmed line it sits on its halo,
+// the panel's colour (ui-jobs 954): every route's label and line, the flows
+// and the loop read there, and every mark above the sheet carries one.
+for (const F of FAMILIES) {
+  test(`${F.name} sheet contrast at a crossing: on the halo every label reaches 4.5:1 and every line 3:1`, () => {
+    const X = S.railSheetCrossing();
+    for (const [name, c] of railInks(F.family)) {
+      const ink = c.ink ?? c.light;
+      assert.ok(
+        contrast(ink, X.light) >= 4.5,
+        `${name} label ${ink} at a crossing: ${contrast(ink, X.light).toFixed(2)}`,
+      );
+      const line = Math.max(contrast(c.light, X.light), c.cased ? contrast(ink, X.light) : 0);
+      assert.ok(line >= 3, `${name} line at a crossing: ${line.toFixed(2)}`);
+      assert.ok(contrast(c.dark, X.dark) >= 4.5, `${name} ${c.dark} at a crossing, dark`);
+    }
+    for (const t of ["light", "dark"]) {
+      assert.ok(contrast(S.RAIL_LANE[t], X[t]) >= 3, `flow at a crossing, ${t}`);
+      assert.ok(contrast(S.RAIL_LOOP[t], X[t]) >= 3, `loop at a crossing, ${t}`);
+    }
+    const html = F.ssr();
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes('data-rail-sheet=""')) continue;
+      const layer = h.slice(h.indexOf('data-rail-over=""')).split("</svg>")[0];
+      for (const g of layer.split(/(?=<g data-rail-over-route=)/).slice(1))
+        assert.match(
+          g,
+          /^<g data-rail-over-route="[^"]+"><path[^>]*stroke="var\(--surface-raised\)"[^>]*data-rail-halo=""/,
+          `${name}: a route's halo`,
+        );
+      for (const g of layer.split(/(?=<g data-rail-over-lane=)/).slice(1))
+        assert.match(
+          g,
+          /^<g data-rail-over-lane="[^"]+"[^>]*>(?:<path[^>]*data-rail-bridge[^>]*>(?:<\/path>)?)*<path[^>]*stroke="var\(--surface-raised\)"/,
+          `${name}: a flow's halo`,
+        );
+    }
+  });
+}
+
+for (const F of FAMILIES) {
+  test(`${F.name} sheet key: "Protocol flow, touched in this transaction" only where a flow is above the sheet`, () => {
+    const html = F.ssr();
+    let seen = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      const entry = /Protocol flow, touched in this transaction</.test(h);
+      if (!h.includes('data-rail-sheet=""')) continue;
+      seen += 1;
+      assert.equal(entry, h.includes("data-rail-over-lane="), `${name}: the entry iff a flow is raised`);
+    }
+    assert.ok(seen > 0, F.name);
+  });
+}
+
+for (const F of FAMILIES) {
+  test(`${F.name} sheet: an interchange rises only with a raised route of its group`, () => {
+    const html = F.ssr();
+    const prefix = F.family.groupTrackPrefix;
+    let checked = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes('data-rail-sheet=""')) continue;
+      const layer = h.slice(h.indexOf('data-rail-over=""')).split("</svg>")[0];
+      const routes = [...layer.matchAll(/data-rail-over-route="([^"]+)"/g)].map((m) => m[1]);
+      const groupOf = (r) =>
+        r.startsWith(prefix) ? r.slice(prefix.length) : r.includes(":") ? r.split(":").pop() : null;
+      const raisedGroups = new Set(routes.map(groupOf).filter(Boolean));
+      const interchanges = [...layer.matchAll(/data-rail-over-interchange="([^"]+)"/g)].map((m) => m[1]);
+      for (const g of interchanges)
+        assert.ok(raisedGroups.has(g), `${name}: interchange ${g} raised with no route of its group`);
+      // Every bundle a raised route runs through has its interchange raised.
+      const bundles = new Set([...h.matchAll(/data-rail-interchange="([^"]+)"/g)].map((m) => m[1]));
+      for (const g of raisedGroups)
+        if (bundles.has(g)) assert.ok(interchanges.includes(g), `${name}: interchange ${g}`);
+      checked += 1;
+    }
+    assert.ok(checked > 0);
+  });
+}

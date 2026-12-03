@@ -860,10 +860,13 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);
   assert.doesNotMatch(html, /data-rail-state="untouched"/);
-  assert.match(html, /data-rail-key-faded=""/);
+  // The address's whole map draws under a sheet (ui-jobs 954): its key
+  // names the dimming and keeps Not touched for what the address never used.
+  assert.match(html, /data-rail-key-dimmed="">.*Dimmed: the rest of the map<\/li>/);
+  assert.doesNotMatch(html, /data-rail-key-faded=""/);
   assert.match(html, /data-rail-key-not-counted=""/);
   assert.match(html, /Flow not counted: Rails can’t see whether this transaction touched it/);
-  assert.doesNotMatch(html, /Not touched</);
+  assert.match(html, /Not touched</);
   // Routes and flows Rails can't see keep the not-counted look and words.
   assert.match(html, /data-rail-route="borrow:usdp" data-rail-state="not-counted"/);
   assert.match(
@@ -879,8 +882,13 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
     SSR.txBoot,
     /aria-label="open rewards to CDPs, not counted: Rails can’t see whether this transaction touched it"/,
   );
-  assert.match(SSR.txBoot, /data-rail-lane="rewards-cdps"><path[^>]*stroke-dasharray="0.1 5"/);
-  assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="">/);
+  // Under the sheet too (ui-jobs 954): a flow this transaction's map cannot
+  // count stays dotted, whatever the whole map draws.
+  assert.match(
+    SSR.txBoot,
+    /data-rail-lane="rewards-cdps" data-rail-drawn="not-counted"><path[^>]*stroke-dasharray="0.1 5"/,
+  );
+  assert.match(SSR.txBoot, /data-rail-lane="burn-rebuy" data-rail-faded="" data-rail-drawn="[a-z-]+">/);
 });
 
 test("rendered on the server: an unknown ?tx and one on a gap answer draw the map with the notice", () => {
@@ -908,11 +916,24 @@ test("?tx: with no zap_splits on any row the Splitter stays not counted on a tra
   assert.equal(R.buildRailModel(c513, CTX, { tx: BOOT_TX }).routes.splitter.state, "faded");
 });
 
-test("railMapTxs: the account timeline links the rows the map draws, and none on a gap answer", () => {
-  const txs = R.railMapTxs(c513);
-  assert.equal(txs.size, 11);
-  assert.ok(txs.has(ZAP_TX) && txs.has(BOOT_TX));
-  assert.equal(R.railMapTxs({ ...c513, status: "incomplete", ledger: { ...c513.ledger, complete: false } }).size, 0);
-  assert.equal(R.railMapTxs({ ...c513, status: "too_heavy" }).size, 0);
-  assert.equal(R.railMapTxs(null).size, 0);
+// ── Map figures read as the event (ui-jobs 954) ──────────────────────────────
+
+/** Every amount a model draws: route flows, lane amounts and the holder's. */
+const allAmounts = (m) => [
+  ...Object.values(m.routes).flatMap((r) => r.flows.flatMap((f) => f.amounts)),
+  ...Object.values(m.lanes).flatMap((l) => l.amounts.flatMap((f) => f.amounts)),
+  ...m.holder.flatMap((f) => f.amounts),
+];
+
+test("map figures: every Polaris map amount is the pETH event panel's figure for its raw value", async () => {
+  const { pethAmountText } = await import("../../lib/polaris/peth-ledger.ts");
+  // The event panel writes 0.0007934 GOLDp and 0.0005567 pETH; the map wrote
+  // the compact 0.000793 and 0.000557 before.
+  assert.equal(pethAmountText(BigInt("793412000000000")), "0.0007934");
+  assert.equal(pethAmountText(BigInt("556712000000000")), "0.0005567");
+  for (const m of [m513, R.buildRailModel(c513, CTX, { tx: BOOT_TX }), R.buildRailModel(c513, CTX, { tx: ZAP_TX })]) {
+    const amounts = allAmounts(m);
+    assert.ok(amounts.length > 0);
+    for (const a of amounts) assert.equal(a.text, pethAmountText(BigInt(a.raw)), `${a.asset} ${a.raw}`);
+  }
 });

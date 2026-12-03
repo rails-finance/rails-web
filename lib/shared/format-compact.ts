@@ -12,7 +12,7 @@
 // A negative takes an ASCII minus (`withRealMinus` swaps it). The exact value
 // belongs in the figure's receipt or tooltip.
 
-import { formatTinyNonZero, isHighValueUnit } from "@/lib/utils/format";
+import { formatTinyNonZero, isHighValueUnit } from "../utils/format";
 
 const UNITS: readonly (readonly [number, string])[] = [
   [1e15, "Q"],

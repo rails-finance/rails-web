@@ -21,6 +21,10 @@ export async function resolve(specifier, context, next) {
       if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
     }
   }
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
   return next(specifier, context);
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);

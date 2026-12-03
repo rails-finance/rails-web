@@ -23,6 +23,15 @@ import type {
  *  a zone's band (globals.css --surface-raised, --surface-band). */
 export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
 
+/** The sheet over the address's whole map on one transaction's map: the
+ *  panel's colour at this opacity (ui-jobs 954). What draws beneath it
+ *  shows through at the rest. */
+export const RAIL_SHEET = 0.75;
+
+/** What a mark above the sheet sits on: the canvas `bg` with `under` (a
+ *  line or fill beneath the sheet) showing through. */
+export const railSheetBackdrop = (bg: string, under: string): string => railMix(under, bg, RAIL_SHEET);
+
 /** The muted neutral of a line not used, solid, or not counted, dotted,
  *  light then dark (`--rail-idle`, set in
  *  components/shared/rail-map/rail-map.tsx to the house steps rb-400 light
@@ -109,6 +118,23 @@ export function railContrast(a: string, b: string): number {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 }
+
+/** The backdrops a mark above the sheet sits on, light then dark: each
+ *  canvas, and the sheet over a zone's band. A mark crossing a dimmed line
+ *  sits on that line's colour at a quarter, which `railSheetBackdrop` gives. */
+export function railSheetBackdrops(): { light: string[]; dark: string[] } {
+  const of = ([panel, band]: readonly [string, string]) => [panel, band, railSheetBackdrop(panel, band)];
+  return { light: of(RAIL_CANVAS.light), dark: of(RAIL_CANVAS.dark) };
+}
+
+/** What a mark above the sheet sits on where it crosses a dimmed line or
+ *  a zone's edge, light then dark: its halo, the panel's colour
+ *  (components/shared/rail-map/rail-map.tsx, HALO), so no dimmed colour
+ *  shows through beside it. */
+export const railSheetCrossing = (): { light: string; dark: string } => ({
+  light: RAIL_CANVAS.light[0],
+  dark: RAIL_CANVAS.dark[0],
+});
 
 /** How far toward white each route of a group runs, first to last: the
  *  first in the group's colour, then lighter tints. */

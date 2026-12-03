@@ -50,6 +50,7 @@ import type {
   RailRoute,
   RailRouteDecision,
   RailRouteState,
+  RailStateSource,
   RailStationModel,
   RailViewFacts as SharedViewFacts,
 } from "../shared/rail-map/types";
@@ -68,11 +69,13 @@ import {
   railFlowsOf,
   railRouteOf,
   railTimeOf,
+  railWholeOf,
+  type RailAmountText,
   type RailLeg,
   type RailRouteHits,
 } from "../shared/rail-map/build";
 import { railPickTx } from "../shared/rail-map/tx";
-import { pethLedgerGap, pethLineToken } from "./peth-ledger";
+import { pethAmountText, pethLedgerGap, pethLineToken } from "./peth-ledger";
 import {
   RAIL_MARKET_ROUTES,
   RAIL_MARKETS,
@@ -87,6 +90,8 @@ const big = (raw: string | null | undefined): bigint =>
   raw == null || raw === "" ? ZERO : BigInt(String(raw).split(".")[0] || "0");
 const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const VIA = "GET /api/polaris/peth/<address>";
+/** A map figure as the pETH timeline and event page write it (ui-jobs 954). */
+const amountText: RailAmountText = (raw, token) => pethAmountText(raw, token.decimals ?? 18);
 
 // The shared rail map's names this module's callers and tests read.
 export type { RailModel, RailRouteDecision, RailRouteState } from "../shared/rail-map/types";
@@ -596,7 +601,7 @@ export function railRouteDecision(kind: RailRouteKind, n: number, view: RailView
  *  of its transactions came through the Zap router, its direct stretch
  *  where some came directly. */
 export function polarisTrackState(
-  model: Pick<RailModel, "routes" | "tx" | "gap">,
+  model: RailStateSource,
   trackRoute: string,
   idle: RailRouteState,
 ): RailRouteState | undefined {
@@ -651,7 +656,7 @@ function flowsOf(
   block: string | null,
   one: boolean,
 ): RailFlow[] {
-  return railFlowsOf(ROUTE_NAME[kind], where(kind, market, ctx), legs, VIA, block, one);
+  return railFlowsOf(ROUTE_NAME[kind], where(kind, market, ctx), legs, VIA, block, one, amountText);
 }
 
 /** The Splitter's line on one transaction's map while splits are not served. */
@@ -665,24 +670,6 @@ export const RAIL_TX_ZAP_POOLS_ROUTE_LINE =
 /** The header strip's line for a transaction through the Zap router. */
 export const RAIL_TX_ZAP_POOLS_LINE =
   "Rails’ ledger does not record the Zap router’s pool swaps yet, so a step through a pool may be missing from this map.";
-
-/** The transactions the map page draws on its map (`?tx=`), lower-cased:
- *  the answer's rows read and protocol rows, none while the ledger is not
- *  served (the map then counts nothing). */
-export function railMapTxs(
-  d: Pick<PolarisPethResponse, "rows" | "protocol_rows" | "status" | "ledger"> | null | undefined,
-): Set<string> {
-  if (!d || pethLedgerGap(d)) return new Set();
-  return new Set(allRows(d).map((r) => lc(r.tx_hash)));
-}
-
-/** The account timeline's ⋮ row that opens the map drawn for a row's
- *  transaction. */
-export const RAIL_MAP_ROW_LINK = {
-  item: "show-on-polaris-map",
-  title: "Show on the Polaris map",
-  subtitle: "Open the Polaris map drawn for this transaction",
-};
 
 /** The address's rail map, from its answer; with `tx`, that one
  *  transaction's (ONE TRANSACTION above). */
@@ -809,6 +796,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       : null,
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [lc(r.tx_hash), timeOf(r)])),
+    ...(one ? { whole: railWholeOf(buildRailModel(d, ctx)) } : {}),
   };
 }
 
@@ -855,6 +843,7 @@ function holderFlows(d: PolarisPethResponse, ctx: RailContext): RailFlow[] {
       ...(tok.address ? { address: tok.address } : {}),
       raw: String(raw),
       decimals: 18,
+      text: amountText(big(raw), tok, []),
       receipt,
     });
   };
@@ -876,7 +865,9 @@ function holderFlows(d: PolarisPethResponse, ctx: RailContext): RailFlow[] {
   const out: RailFlow[] = [];
   if (held.length) out.push({ words: "held now", amounts: held });
   const eth = (raw: string | null | undefined, receipt: MapReceipt): MapAmount[] =>
-    raw != null && big(raw) > ZERO ? [{ asset: "ETH", raw: String(raw), decimals: 18, receipt }] : [];
+    raw != null && big(raw) > ZERO
+      ? [{ asset: "ETH", raw: String(raw), decimals: 18, text: pethAmountText(big(raw)), receipt }]
+      : [];
   const block = d.prices?.block ?? null;
   const spot = eth(d.prices?.spot_raw, ctx.receipts.spot(block));
   const floor = eth(d.prices?.floor_raw, ctx.receipts.floor(block));
@@ -964,6 +955,7 @@ function laneModels(
                 ...(ctx.tokens.peth.address ? { address: ctx.tokens.peth.address } : {}),
                 raw: fee.toString(),
                 decimals: 18,
+                text: pethAmountText(fee),
                 receipt: {
                   summary: one
                     ? "Trade fee — the pETH fee on this transaction’s curve trade, the Zap router’s included."

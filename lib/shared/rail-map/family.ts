@@ -16,6 +16,7 @@ import type {
   RailModel,
   RailRoute,
   RailRouteState,
+  RailStateSource,
   RailView,
   RailViewFacts,
   RailViewState,
@@ -60,11 +61,7 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
    *  (Polaris's "svpeth:zap"). */
   trackRouteId?: (trackRoute: string) => string;
   /** A stretch's state where the family decides it, before its route's. */
-  trackState?: (
-    model: Pick<RailModel, "routes" | "tx" | "gap">,
-    trackRoute: string,
-    idle: RailRouteState,
-  ) => RailRouteState | undefined;
+  trackState?: (model: RailStateSource, trackRoute: string, idle: RailRouteState) => RailRouteState | undefined;
   /** Whether a stretch with a pill place carries this route's pill now. */
   pillOn?: (trackRoute: string, r: RailRoute) => boolean;
   words: {
