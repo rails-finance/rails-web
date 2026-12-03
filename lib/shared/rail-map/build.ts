@@ -242,26 +242,24 @@ export function railLaneEnds(
   return out;
 }
 
-/** How a station draws (ui-jobs 957): `used` where a route it serves was
- *  used; `idle` where every route it serves is untouched and no flow ending
- *  at it was touched or goes uncounted; `plain` otherwise (a station on a
- *  not-counted line, a faded one on one transaction's map, one a touched
- *  flow reaches, or one no route serves), drawn as before ui-jobs 957.
+/** How a station draws (ui-jobs 957): `used` where a route of the
+ *  address's it serves was used; `idle` where every route it serves is
+ *  untouched, whatever the flows reaching it (Miles, 3 Dec 2026); `plain`
+ *  otherwise (a station on a not-counted line, a faded one on one
+ *  transaction's map, or one no route serves), drawn as before ui-jobs 957.
  *  `routeState` gives a route's drawn state, undefined where the model has
- *  no record of it; `laneTouches` the `touched` of each flow ending at it. */
+ *  no record of it. */
 export type RailStationLook = "used" | "idle" | "plain";
 export function railStationLook(
   id: string,
   routeStations: Record<string, readonly string[]>,
   routeState: (route: string) => RailRouteState | undefined,
-  laneTouches: readonly (boolean | null)[],
 ): RailStationLook {
   const states = Object.entries(routeStations)
     .filter(([, ss]) => ss.includes(id))
     .map(([r]) => routeState(r));
   if (states.includes("used")) return "used";
-  const idle = states.length > 0 && states.every((s) => s === "untouched") && laneTouches.every((t) => t === false);
-  return idle ? "idle" : "plain";
+  return states.length > 0 && states.every((s) => s === "untouched") ? "idle" : "plain";
 }
 
 /** The one control that opens a route's pop-up from the keyboard (ui-jobs

@@ -394,19 +394,9 @@ export function RailMap<F extends RailFamily<never>>({
     const own = model.routes[id]?.state;
     return whole && own !== "not-counted" ? whole.routes[id]?.state : own;
   };
-  /** Each flow's drawn touch at the stations it ends at (laneEl's rule). */
-  const laneTouchesAt = (() => {
-    const at = new Map<string, (boolean | null)[]>();
-    for (const l of view.lanes) {
-      const lm = laneOf(l.id);
-      const drawn = whole && lm?.touched !== null ? wholeLaneOf(l.id, whole) : lm;
-      for (const s of railLaneEnds(l, view.stations)) at.set(s, [...(at.get(s) ?? []), drawn ? drawn.touched : false]);
-    }
-    return (id: string) => at.get(id) ?? [];
-  })();
-  /** A station no line of the address touched (ui-jobs 957): its ring in
+  /** A station no route of the address touched (ui-jobs 957): its ring in
    *  the idle neutral, its name in the idle text shade. */
-  const stationIdle = (id: string) => railStationLook(id, view.routeStations, routeDrawn, laneTouchesAt(id)) === "idle";
+  const stationIdle = (id: string) => railStationLook(id, view.routeStations, routeDrawn) === "idle";
   /** The route whose pill a track carries, if it carries one now (the
    *  family's `pillOn` where a route runs on two stretches). */
   const pillRoute = (t: RailTrack): RailRoute | undefined => {

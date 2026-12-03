@@ -444,27 +444,37 @@ test("contrast: an idle station's name and an untouched route's label read at 4.
   );
 });
 
-test("railStationLook: used if any line it serves was used, idle only where every line is untouched (ui-jobs 957)", () => {
+test("railStationLook: used if any route it serves was used, idle only where every route is untouched (ui-jobs 957)", () => {
   const rs = { a: ["x"], b: ["x", "y"], c: ["z"], d: ["w"] };
-  const look =
-    (states, lanes = []) =>
-    (id) =>
-      B.railStationLook(id, rs, (r) => states[r], lanes);
+  const look = (states) => (id) => B.railStationLook(id, rs, (r) => states[r]);
   // A station shared by a used and an untouched line is used.
   assert.equal(look({ a: "used", b: "untouched" })("x"), "used");
   assert.equal(look({ a: "untouched", b: "untouched" })("x"), "idle");
-  // Anything not counted keeps the plain look: a not-counted line, a flow
-  // not counted, a faded line on one transaction's map, a route with no record.
+  // Anything not counted keeps the plain look: a not-counted line, a faded
+  // line on one transaction's map, a route with no record. Flows play no
+  // part (Miles, 3 Dec 2026).
   assert.equal(look({ a: "untouched", b: "not-counted" })("x"), "plain");
   assert.equal(look({ c: "not-counted" })("z"), "plain");
-  assert.equal(look({ c: "untouched" }, [null])("z"), "plain");
   assert.equal(look({ c: "faded" })("z"), "plain");
   assert.equal(look({})("z"), "plain");
-  // A touched flow reaching it keeps it out of idle; an untouched one does not.
-  assert.equal(look({ c: "untouched" }, [true])("z"), "plain");
-  assert.equal(look({ c: "untouched" }, [false])("z"), "idle");
   // A station no route serves.
   assert.equal(look({ d: "untouched" })("v"), "plain");
+});
+
+test("Liquity V2 sample: a station on untouched routes goes idle though a touched flow reaches it (Miles, 3 Dec 2026)", () => {
+  const h = liquitySsr().sample;
+  const look = (id) => {
+    const tag = h.match(new RegExp(`<g[^>]*data-rail-station="${id}"[^>]*>`))?.[0] ?? "";
+    return /data-rail-used=""/.test(tag) ? "used" : /data-rail-idle=""/.test(tag) ? "idle" : "plain";
+  };
+  // Redemptions takes the touched "lowest rate first" flow; the wstETH
+  // Troves send the touched interest to the pool.
+  assert.equal(look("redemptions"), "idle");
+  assert.equal(look("troves:wsteth"), "idle");
+  assert.equal(look("troves:weth"), "used");
+  // On a not-counted line a station stays plain.
+  assert.equal(look("coll-surplus:wsteth"), "plain");
+  assert.equal(look("staking"), "plain");
 });
 
 test("contrast: the loop's neutral ink, and the flows' sage, quieter than every route (ui-jobs 948)", () => {
