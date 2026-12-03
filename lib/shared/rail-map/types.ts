@@ -114,7 +114,7 @@ export interface RailBundle {
 
 /** The groups with no counted use, gathered into one stub off the loop
  *  (ui-jobs 948): a muted line to a capsule that names up to two of them,
- *  then "+ N others", with a control that opens them in place as bundles.
+ *  then "and N others", with a "+" control that shows them in place as bundles.
  *  `count` sits over the line ("3 branches"). Open (`open`), the stub is
  *  only that control, which gathers them again. */
 export interface RailStub {

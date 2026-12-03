@@ -163,12 +163,12 @@ export const railShadeColour = (group: string, i: number): RailColour =>
  *  measures, so a label given this room never runs into what follows. */
 export const railTextWidth = (text: string, size: number): number => Math.round(text.length * size * 0.6);
 
-/** The words of the gathered stub's capsule: up to two names, then
- *  "+ N others". */
+/** The words of the gathered stub's capsule: "A", "A and B", or two names
+ *  and "and N others" ("ysyBOLD, sfrxUSD and 2 others"). */
 export function railStubText(names: readonly string[]): string {
-  if (names.length <= 2) return names.join(", ");
+  if (names.length <= 2) return names.join(" and ");
   const rest = names.length - 2;
-  return `${names.slice(0, 2).join(", ")} + ${rest} ${rest === 1 ? "other" : "others"}`;
+  return `${names.slice(0, 2).join(", ")} and ${rest} ${rest === 1 ? "other" : "others"}`;
 }
 
 // ── Lines ───────────────────────────────────────────────────────────────────

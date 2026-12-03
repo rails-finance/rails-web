@@ -348,7 +348,7 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
   assert.match(html, /WETH: Borrow, Earn, Surplus claim/);
   assert.doesNotMatch(html, /rETH: Borrow, Earn, Surplus claim/, "a gathered branch has no swatch");
   assert.match(html, /Interchange: a branch’s routes leave together/);
-  assert.match(html, /Gathered branches; \+ opens them/);
+  assert.match(html, /Gathered branches; \+ shows them/);
   assert.match(html, /Not counted: Rails can’t see this route/);
   // Surplus claim stays on the overview of every open branch, dotted.
   for (const b of ["weth", "wsteth"])
