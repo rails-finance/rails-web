@@ -7,11 +7,11 @@
 //
 // COUNTING. A transaction counts once on each route it touched; the subtitle
 // gives the distinct total over the ledger rows read and the protocol rows.
-// The Zap router's internal events are the address's (the server credits them to
+// The Swap router's internal events are the address's (the server credits them to
 // tx.from): its curve trades (`zap_curve_*`) count on Mint & burn, its PSM
 // legs (`zap_psm`) on that market's Peg swap, its conversions
 // (`zap_conversions`) on Convert, its splits and merges (`zap_splits`) on
-// the Splitter. A route a transaction reached through the Zap router is "via Zap router".
+// the Splitter. A route a transaction reached through the Swap router is "via Swap router".
 //
 // THREE ROUTE STATES (`railRouteDecision`, the one rule every view and its
 // words read; ui-jobs 944). Used: coloured, with its count. Not touched: solid grey.
@@ -29,7 +29,7 @@
 // its amounts only; every other route is "faded", and so is every flow it
 // did not touch. Not touched is a claim about the whole address, so a
 // transaction's map does not draw it; a route Rails can't see, a flow whose
-// rule names one, and DEX swaps on a Zap router transaction (its pool swaps
+// rule names one, and DEX swaps on a Swap router transaction (its pool swaps
 // are not recorded) stay not counted, since the map can't say whether the
 // transaction used them. A value that is not a hash, or a hash not among
 // the rows read (or any hash while the ledger is not served), gives the
@@ -126,12 +126,12 @@ export const RAIL_NOT_COUNTED: Partial<Record<RailRouteKind, RailNotCountedRule>
   splitter: {
     when: "without-zap-splits",
     short:
-      "Rails’ ledger does not record which Zap router transactions split or merged here, so the count covers only this address’s splitter calls and can be short.",
+      "Rails’ ledger does not record which Swap router transactions split or merged here, so the count covers only this address’s splitter calls and can be short.",
   },
 };
 
 export const RAIL_NOT_COUNTED_SPLITS_LINE =
-  "Rails’ ledger does not record the Zap router’s splits and merges here, so the map can’t say whether this address used this route.";
+  "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this address used this route.";
 
 /** What touches each protocol flow: route ids ("peg-swap:*" any market),
  *  or "liquidation:<m>" (a CDP of the address liquidated, or an Earn Pool
@@ -173,7 +173,7 @@ export function railLaneBlind(lane: string): RailRouteKind | null {
   return railLaneBlindBy(POLARIS_RULES, lane) as RailRouteKind | null;
 }
 
-/** The routes the Zap router can serve, whose pill says "via Zap router" or "direct". */
+/** The routes the Swap router can serve, whose pill says "via Swap router" or "direct". */
 const ZAPPABLE = new Set<RailRouteKind>(["mint-burn", "splitter", "svpeth", "peg-swap", "convert"]);
 
 // ── The model ────────────────────────────────────────────────────────────────
@@ -294,7 +294,7 @@ const LP_NAMES = {
 const PRIMARY = (l: PethLedgerLine) => l.effect !== "change" && l.effect !== "eth_leg" && l.effect !== "swap_leg";
 
 /** Each route a row travelled, with its legs: the row's lines and the
- *  Zap router's internal events. Signals: "liquidation:<m>". */
+ *  Swap router's internal events. Signals: "liquidation:<m>". */
 export function railRowRoutes(
   r: PethLedgerRow,
   ctx: Pick<RailContext, "tokens" | "contracts">,
@@ -343,7 +343,7 @@ export function railRowRoutes(
       boot.map((l) => lineLeg(l)),
     );
 
-  // Mint & burn: the address's curve trades, and the Zap router's.
+  // Mint & burn: the address's curve trades, and the Swap router's.
   const curve = rules("curve_buy", "curve_sell");
   if (curve.length) {
     const legs = curve.map((l) => lineLeg(l));
@@ -381,7 +381,7 @@ export function railRowRoutes(
       placeOf("loan"),
     );
 
-  // Splitter: the address's calls, and the Zap router's splits and merges.
+  // Splitter: the address's calls, and the Swap router's splits and merges.
   const split = rules("split", "merge", "fp_buy", "fp_redeem");
   if (split.length)
     hit(
@@ -403,7 +403,7 @@ export function railRowRoutes(
       })),
     );
 
-  // svpETH: the vault directly, or a Zap router into or out of svpETH.
+  // svpETH: the vault directly, or a Swap router into or out of svpETH.
   const svp = rules("svpeth_stake", "svpeth_vpeth_in", "svpeth_shares_in", "svpeth_shares_out", "svpeth_reward");
   const z = r.zap;
   const zapSvp = z != null && (lc(z.token_out) === lc(c.svpeth) || lc(z.token_in) === lc(c.svpeth));
@@ -421,7 +421,7 @@ export function railRowRoutes(
         : { way: "to", token: t.svpeth, raw: big(z.amount_in), field: "MultiSwap · amountIn" },
     ]);
 
-  // Peg swaps: the address's PSM legs, and the Zap router's.
+  // Peg swaps: the address's PSM legs, and the Swap router's.
   // The row's valuation states the stablecoin minted once for the row.
   let mintedStated = false;
   for (const l of rules("psm_mint", "psm_redeem")) {
@@ -476,7 +476,7 @@ export function railRowRoutes(
     signals.add(`liquidation:${m}`);
   }
 
-  // Convert: the address's conversion, and the Zap router's.
+  // Convert: the address's conversion, and the Swap router's.
   const conv = rules("polar_conversion");
   if (conv.length)
     hit(
@@ -552,9 +552,9 @@ function allRows(d: Pick<PolarisPethResponse, "rows" | "protocol_rows">): PethLe
   return out;
 }
 
-/** "3 tx · via Zap router", "1 tx · direct", "4 tx · 1 via Zap router", "2 tx". */
+/** "3 tx · via Swap router", "1 tx · direct", "4 tx · 1 via Swap router", "2 tx". */
 export function railPillText(kind: RailRouteKind, n: number, zap: number): string {
-  return railCountPill(n, zap, ZAPPABLE.has(kind) ? { label: "via Zap router", direct: "direct" } : null);
+  return railCountPill(n, zap, ZAPPABLE.has(kind) ? { label: "via Swap router", direct: "direct" } : null);
 }
 
 /** What a map is drawn over: the whole address or one transaction, and
@@ -563,7 +563,7 @@ export function railPillText(kind: RailRouteKind, n: number, zap: number): strin
 export interface RailViewFacts extends SharedViewFacts {
   /** Some row carries `zap_splits` (RAIL_NOT_COUNTED's "without-zap-splits"). */
   splitsServed: boolean;
-  /** One transaction's map, of a transaction through the Zap router. */
+  /** One transaction's map, of a transaction through the Swap router. */
   zapTx: boolean;
 }
 
@@ -571,7 +571,7 @@ export interface RailViewFacts extends SharedViewFacts {
  *  decision.ts): its table, the Splitter's "without-zap-splits", and two
  *  blind kinds beside "gap" and "not-recorded" with their lines: "splits"
  *  (the Splitter while zap_splits are not served) and "zap-pools" (DEX swaps
- *  on a Zap router transaction, whose pool swaps are not recorded). */
+ *  on a Swap router transaction, whose pool swaps are not recorded). */
 export const POLARIS_RULES: RailRules<RailViewFacts> = {
   notCounted: RAIL_NOT_COUNTED,
   laneRules: RAIL_LANE_RULES,
@@ -597,8 +597,8 @@ export function railRouteDecision(kind: RailRouteKind, n: number, view: RailView
   return railDecide(POLARIS_RULES, kind, n, view);
 }
 
-/** The svpETH route's two stretches: its Zap router stretch used where some
- *  of its transactions came through the Zap router, its direct stretch
+/** The svpETH route's two stretches: its Swap router stretch used where some
+ *  of its transactions came through the Swap router, its direct stretch
  *  where some came directly. */
 export function polarisTrackState(
   model: RailStateSource,
@@ -661,15 +661,15 @@ function flowsOf(
 
 /** The Splitter's line on one transaction's map while splits are not served. */
 export const RAIL_TX_BLIND_SPLITS_LINE =
-  "Rails’ ledger does not record the Zap router’s splits and merges here, so the map can’t say whether this transaction used this route.";
+  "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this transaction used this route.";
 
-/** DEX swaps' pop-up line on a Zap router transaction that counted none. */
+/** DEX swaps' pop-up line on a Swap router transaction that counted none. */
 export const RAIL_TX_ZAP_POOLS_ROUTE_LINE =
-  "Rails’ ledger does not record the Zap router’s pool swaps yet, so the map can’t say whether this transaction used this route.";
+  "Rails’ ledger does not record the Swap router’s pool swaps yet, so the map can’t say whether this transaction used this route.";
 
-/** The header strip's line for a transaction through the Zap router. */
+/** The header strip's line for a transaction through the Swap router. */
 export const RAIL_TX_ZAP_POOLS_LINE =
-  "Rails’ ledger does not record the Zap router’s pool swaps yet, so a step through a pool may be missing from this map.";
+  "Rails’ ledger does not record the Swap router’s pool swaps yet, so a step through a pool may be missing from this map.";
 
 /** The address's rail map, from its answer; with `tx`, that one
  *  transaction's (ONE TRANSACTION above). */
@@ -754,14 +754,14 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       const also = otherRoutes(tx, r.id);
       r.notes.push(
         one
-          ? `The Zap router ${verb} ${stable.symbol} inside this transaction, which bought ${bought}.`
-          : `${short(tx)} ${verb} ${stable.symbol} inside a Zap router transaction that bought ${bought}${also.length ? `, so it also counts on ${listWords(also)}` : ""}.`,
+          ? `The Swap router ${verb} ${stable.symbol} inside this transaction, which bought ${bought}.`
+          : `${short(tx)} ${verb} ${stable.symbol} inside a Swap router transaction that bought ${bought}${also.length ? `, so it also counts on ${listWords(also)}` : ""}.`,
       );
     }
   }
   const svp = routes.svpeth;
   if (svp && svp.direct > 0 && svpethFromZapSplits(all, svp.txs, ctx))
-    svp.notes.push("vpETH from the Zap router’s splits, deposited directly.");
+    svp.notes.push("vpETH from the Swap router’s splits, deposited directly.");
   const boot = routes.bootstrap;
   if (boot) {
     boot.places = [{ label: "bondingCurveBootstrap", href: ctx.explorerHref(ctx.contracts.bootstrap), external: true }];
@@ -810,8 +810,8 @@ const before = (a: PethLedgerRow, b: PethLedgerRow) => {
   return ab < bb || (ab === bb && ai < bi);
 };
 
-/** Whether a direct svpETH deposit's vpETH traces to the address's Zap router
- *  splits: an earlier row of the address that split through the Zap router and
+/** Whether a direct svpETH deposit's vpETH traces to the address's Swap router
+ *  splits: an earlier row of the address that split through the Swap router and
  *  brought it vpETH. */
 export function svpethFromZapSplits(
   rows: PethLedgerRow[],
@@ -932,7 +932,7 @@ function laneModels(
   const none = (full: string) =>
     partial && !one ? full.replace(/\.$/, ` in the newest ${tx(partial.read)} read.`) : full;
 
-  // Trade fees: what this address's curve trades paid, the Zap router's included.
+  // Trade fees: what this address's curve trades paid, the Swap router's included.
   let fee = ZERO;
   let feeRows = 0;
   for (const r of rows) {
@@ -958,8 +958,8 @@ function laneModels(
                 text: pethAmountText(fee),
                 receipt: {
                   summary: one
-                    ? "Trade fee — the pETH fee on this transaction’s curve trade, the Zap router’s included."
-                    : `Trade fees — the pETH fees on this address’s curve trades and its Zap router’s, summed over ${tx(feeRows)}.`,
+                    ? "Trade fee — the pETH fee on this transaction’s curve trade, the Swap router’s included."
+                    : `Trade fees — the pETH fees on this address’s curve trades and its Swap router’s, summed over ${tx(feeRows)}.`,
                   kind: "chain-derived",
                   pclass: "indexed",
                   via: `${VIA} · BcTokensBought · feeAmount or BcTokensSold · feeAmount`,

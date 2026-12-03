@@ -17,7 +17,7 @@ import {
   POLARIS_MARKET_CONFIG,
   POLARIS_VENUES,
   POLARIS_WETH,
-  POLARIS_ZAP_ROUTER,
+  POLARIS_SWAP_ROUTER,
   SVPETH,
   VPETH,
   type PolarisVenueKey,
@@ -75,7 +75,7 @@ export const pethSumVia = (what: "ethIn" | "ethOut" | "fees"): string => `${VIA}
 /** A counterparty the deployment names, in words. */
 const NAMED: Record<string, string> = {
   [SVPETH.address]: `the ${SVPETH.symbol} vault`,
-  [POLARIS_ZAP_ROUTER]: "the Zap router",
+  [POLARIS_SWAP_ROUTER]: "the Swap router",
   ...Object.fromEntries(Object.values(POLARIS_VENUES).map((v) => [v.address, `the ${v.label}`])),
 };
 const curve = { name: "Polaris BondingCurve (pETH)", address: POLARIS_CORE.bondingCurve };
@@ -110,7 +110,7 @@ const LEDGER_SUM: Record<LedgerSum, { summary: string; formula: string }> = {
   },
   curveFees: {
     summary:
-      "Curve fees paid — the fees the bonding curve took, in pETH, on this address's trades and on the Zap router's trades made for it.",
+      "Curve fees paid — the fees the bonding curve took, in pETH, on this address's trades and on the Swap router's trades made for it.",
     formula: "Σ BcTokensBought.feeAmount + Σ BcTokensSold.feeAmount",
   },
 };
@@ -357,25 +357,25 @@ export function pethLpProv(venue: PolarisVenueKey, block: string | null): Proven
 
 // ── A row ─────────────────────────────────────────────────────────────────
 
-/** A line read from the Zap router's MultiSwap: what the address paid in
+/** A line read from the Swap router's MultiSwap: what the address paid in
  *  (amountIn) or was paid out (amountOut). */
 const zapLineVia = (line: PethLedgerLine): string =>
   `${VIA} · MultiSwap · ${line.direction === "out" ? "amountIn" : "amountOut"}`;
 
 /** A line of a row: the Transfer log it was read from, or for a zap's leg in
  *  a token the lane stores no transfer of, the MultiSwap. A line with no log
- *  index from anything but the Zap router reads as a Transfer with no index. */
+ *  index from anything but the Swap router reads as a Transfer with no index. */
 export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: string): Provenance {
   if (line.rule === "liquidated") return pethLiquidationProv(row, line);
   if (pethIsZapLeg(line))
     return {
       kind: "chain",
       pclass: "emitted",
-      verify: { kind: "recompute", text: "To check: open the transaction and read the Zap router's MultiSwap." },
+      verify: { kind: "recompute", text: "To check: open the transaction and read the Swap router's MultiSwap." },
       summary: `${pethLineLabel(line, symbol)} — ${
         line.direction === "out"
-          ? `the ${symbol} this address paid the Zap router.`
-          : `the ${symbol} the Zap router paid this address.`
+          ? `the ${symbol} this address paid the Swap router.`
+          : `the ${symbol} the Swap router paid this address.`
       }`,
       via: zapLineVia(line),
       source: { block: row.block_number, txHash: row.tx_hash },
@@ -384,8 +384,8 @@ export function pethLineProv(row: PethLedgerRow, line: PethLedgerLine, symbol: s
     return {
       kind: "chain",
       pclass: "emitted",
-      verify: { kind: "recompute", text: "To check: open the transaction and read the Zap router's MultiSwap." },
-      summary: `${pethKindLabel(line.rule)} — the ${symbol} the Zap router swapped for this address.`,
+      verify: { kind: "recompute", text: "To check: open the transaction and read the Swap router's MultiSwap." },
+      summary: `${pethKindLabel(line.rule)} — the ${symbol} the Swap router swapped for this address.`,
       via: zapLineVia(line),
       source: { block: row.block_number, txHash: row.tx_hash },
     };
@@ -425,7 +425,7 @@ const pethSide = (t: string) => PETH_SIDE.has(t.toLowerCase());
  *  them (rails-server services/polaris-peth-ledger.ts, classifyTx): the
  *  address's curve trade (its curve_buy or curve_sell line), its fpETH buy or
  *  redemption (fp_buy, fp_redeem) and its zap when the zap trades ETH or WETH
- *  for pETH or fpETH. The row does not say which side the Zap router's curve
+ *  for pETH or fpETH. The row does not say which side the Swap router's curve
  *  trades took, so a zap row's fee names both logs. */
 function rowEthVia(row: PethLedgerRow, what: "ethIn" | "ethOut" | "fee"): string {
   const rules = new Set(row.lines.map((l) => l.rule));

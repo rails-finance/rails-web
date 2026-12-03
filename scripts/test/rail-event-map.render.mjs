@@ -3,7 +3,7 @@
 // JSON. Liquity V2 from the localhost fixture (SYNTHETIC rows in rails-server
 // 2afdf042's shape): a WETH Borrow transaction, a wstETH Earn one, the route
 // not served, the read failed and a hash the answer does not hold. Polaris
-// from c513's composed answer: the bootstrap, a Zap router transaction, a
+// from c513's composed answer: the bootstrap, a Swap router transaction, a
 // gap answer and one the model throws on.
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";

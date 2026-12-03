@@ -195,7 +195,7 @@ export interface RailRoute {
    *  router, Liquity's Multiply), and the rest. */
   zap: number;
   direct: number;
-  /** "3 tx · via Zap router"; null with no count. */
+  /** "3 tx · via Swap router"; null with no count. */
   pill: string | null;
   /** Its state in a few words, for a station's pop-up and an aria-label:
    *  the pill, "not counted", "not touched", or on a partial read "not in
@@ -277,7 +277,7 @@ export interface RailTx {
   hash: string;
   /** Unix seconds. */
   time: number | null;
-  /** It went through the family's second way in (Polaris's Zap router). */
+  /** It went through the family's second way in (Polaris's Swap router). */
   zap: boolean;
   /** Its event page. */
   eventHref: string | null;

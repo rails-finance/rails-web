@@ -1,9 +1,9 @@
 // Polaris as a rail map family (ui-jobs 875): its markets as the groups
 // (`?market=`), its fixed lines and two views (rail-map-layout.ts), its
 // route-state rules (rail-map.ts, POLARIS_RULES) and the words its map says.
-// The svpETH route runs on two stretches: its Zap router stretch
+// The svpETH route runs on two stretches: its Swap router stretch
 // ("svpeth:zap") carries the pill where every one of its transactions came
-// through the Zap router, else the direct stretch does.
+// through the Swap router, else the direct stretch does.
 
 import type { RailFamily } from "../shared/rail-map/family";
 import { SEPOLIA_CHAIN_ID } from "../shared/chains";

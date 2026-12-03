@@ -73,9 +73,9 @@
    ],
    "zap": 6,
    "direct": 0,
-   "pill": "6 tx · via Zap router",
+   "pill": "6 tx · via Swap router",
    "blind": null,
-   "status": "6 tx · via Zap router",
+   "status": "6 tx · via Swap router",
    "flows": [
     {
      "words": "to the bonding curve",
@@ -162,9 +162,9 @@
    ],
    "zap": 3,
    "direct": 0,
-   "pill": "3 tx · via Zap router",
+   "pill": "3 tx · via Swap router",
    "blind": null,
-   "status": "3 tx · via Zap router",
+   "status": "3 tx · via Swap router",
    "flows": [
     {
      "words": "to the splitter",
@@ -258,7 +258,7 @@
     }
    ],
    "notes": [
-    "vpETH from the Zap router’s splits, deposited directly."
+    "vpETH from the Swap router’s splits, deposited directly."
    ],
    "places": [
     {
@@ -281,9 +281,9 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Zap router",
+   "pill": "1 tx · via Swap router",
    "blind": null,
-   "status": "1 tx · via Zap router",
+   "status": "1 tx · via Swap router",
    "flows": [
     {
      "words": "to POLAR",
@@ -545,9 +545,9 @@
    ],
    "zap": 3,
    "direct": 0,
-   "pill": "3 tx · via Zap router",
+   "pill": "3 tx · via Swap router",
    "blind": null,
-   "status": "3 tx · via Zap router",
+   "status": "3 tx · via Swap router",
    "flows": [
     {
      "words": "to the USDp PSM",
@@ -633,8 +633,8 @@
     }
    ],
    "notes": [
-    "0x27f53feb… redeemed USDp inside a Zap router transaction that bought vpETH, so it also counts on Mint & burn and Splitter.",
-    "0x17aebbe6… redeemed USDp inside a Zap router transaction that bought POLAR, so it also counts on Mint & burn and Convert to POLAR."
+    "0x27f53feb… redeemed USDp inside a Swap router transaction that bought vpETH, so it also counts on Mint & burn and Splitter.",
+    "0x17aebbe6… redeemed USDp inside a Swap router transaction that bought POLAR, so it also counts on Mint & burn and Convert to POLAR."
    ],
    "places": [],
    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Apeg-swap%3Ausdp#peth-timeline"
@@ -691,9 +691,9 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Zap router",
+   "pill": "1 tx · via Swap router",
    "blind": null,
-   "status": "1 tx · via Zap router",
+   "status": "1 tx · via Swap router",
    "flows": [
     {
      "words": "to the GOLDp PSM",
@@ -804,7 +804,7 @@
        "decimals": 18,
        "text": "0.5283",
        "receipt": {
-        "summary": "Trade fees — the pETH fees on this address’s curve trades and its Zap router’s, summed over 6 transactions.",
+        "summary": "Trade fees — the pETH fees on this address’s curve trades and its Swap router’s, summed over 6 transactions.",
         "kind": "chain-derived",
         "pclass": "indexed",
         "via": "GET /api/polaris/peth/<address> · BcTokensBought · feeAmount or BcTokensSold · feeAmount",

@@ -85,14 +85,14 @@ const FAMILIES = [];
         ["without zap_splits: the Splitter is blind", base513, null, [...ALWAYS, "splitter"]],
         ["a partial read", partial, null, ALWAYS],
         ["a gap answer: every route", gapAnswer, null, null],
-        ["?tx, a Zap router transaction: DEX swaps blind too", c513, ZAP_TX, [...ALWAYS, "dex-swaps"]],
+        ["?tx, a Swap router transaction: DEX swaps blind too", c513, ZAP_TX, [...ALWAYS, "dex-swaps"]],
         ["?tx, a direct transaction", c513, BOOT_TX, ALWAYS],
-        ["?tx, a Zap router transaction without zap_splits", base513, ZAP_TX, [...ALWAYS, "splitter", "dex-swaps"]],
+        ["?tx, a Swap router transaction without zap_splits", base513, ZAP_TX, [...ALWAYS, "splitter", "dex-swaps"]],
         ["?tx on a partial read", partial, BOOT_TX, ALWAYS],
       ].map(([label, answer, tx, kinds]) => {
         const m = R.buildRailModel(answer, CTX, { tx });
         if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
-        if (label.includes("Zap router")) assert.equal(m.tx?.zap, true, label);
+        if (label.includes("Swap router")) assert.equal(m.tx?.zap, true, label);
         if (label.includes("direct")) assert.equal(m.tx?.zap, false, label);
         const facts = {
           gap: m.gap != null,

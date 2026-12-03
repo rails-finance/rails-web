@@ -87,9 +87,9 @@ test("the ETH leg files under WETH in the Asset filter", () => {
   );
 });
 
-test("direction words are unchanged on a zap buy: the place line still reads Came from the Zap router", () => {
+test("direction words are unchanged on a zap buy: the place line still reads Came from the Swap router", () => {
   assert.equal(pethPlaceDirection(rows.zapBuy), "from");
-  assert.equal(pethPlaceWords(rows.zapBuy, rows.zapBuy.place, PLACE_NAMES), "Came from the Zap router");
+  assert.equal(pethPlaceWords(rows.zapBuy, rows.zapBuy.place, PLACE_NAMES), "Came from the Swap router");
   assert.equal(pethPlaceDirection(rows.change), "from", "the fpETH→pETH zap, its change left out");
 });
 
@@ -151,24 +151,24 @@ test("change stays in the balance sheet", () => {
   );
   assert.deepEqual(
     fp.rows.map((r) => r.label),
-    ["Sold through the zap", "Returned by the Zap router"],
+    ["Sold through the zap", "Returned by the Swap router"],
     "the change reads as the Explanation's bullet names it",
   );
   assert.deepEqual(
     R.change.sheet.find((s) => s.id === "vpeth").rows.map((r) => r.label),
-    ["Returned by the Zap router"],
+    ["Returned by the Swap router"],
   );
   assert.equal(R.change.sheet.find((s) => s.id === "vpeth").after, "0.01782485165593358");
 });
 
 test("the Explanation names the change once, in one sentence", () => {
   const b = pethRowBullets(rows.change, NAMES);
-  assert.ok(b.includes("The Zap router returned 0.01782 fpETH and 0.01782 vpETH."), b.join(" | "));
+  assert.ok(b.includes("The Swap router returned 0.01782 fpETH and 0.01782 vpETH."), b.join(" | "));
   assert.ok(!b.some((x) => /vpETH reached/.test(x)), "the vpETH only the change moved takes no second bullet");
   assert.deepEqual(b, [
     "1.7637 pETH reached this address.",
     "2.1076 fpETH left this address.",
-    "The Zap router returned 0.01782 fpETH and 0.01782 vpETH.",
+    "The Swap router returned 0.01782 fpETH and 0.01782 vpETH.",
   ]);
 });
 
@@ -232,7 +232,7 @@ test("a token with change reads its sold amount gross, so the change is subtract
   const b = pethRowBullets(rows.change, NAMES);
   assert.ok(b.includes("2.1076 fpETH left this address."), "the 2.1076 the spine shows");
   assert.ok(!b.some((x) => x.startsWith("2.0898")), "never the amount net of the change");
-  assert.equal(b.at(-1), "The Zap router returned 0.01782 fpETH and 0.01782 vpETH.");
+  assert.equal(b.at(-1), "The Swap router returned 0.01782 fpETH and 0.01782 vpETH.");
   // A row without change keeps its delta.
   assert.equal(pethRowBullets(rows.zapBuy, NAMES)[0], "30.023 pETH reached this address.");
 });
@@ -283,10 +283,10 @@ test("a swap leg files under its token in the Asset filter and is on no side of 
 // ── The receipts of a zap's legs ───────────────────────────────────────────
 
 test("a zap leg's receipt reads by direction", () => {
-  assert.equal(R.receipts.ethPaid, "WETH paid — the WETH this address paid the Zap router.");
-  assert.equal(R.receipts.ethReceived, "WETH received — the WETH the Zap router paid this address.");
-  assert.equal(R.receipts.swapReceived, "USDp received — the USDp the Zap router paid this address.");
-  assert.equal(R.receipts.stored, "Bought through the zap — pETH to this address from the Zap router.");
+  assert.equal(R.receipts.ethPaid, "WETH paid — the WETH this address paid the Swap router.");
+  assert.equal(R.receipts.ethReceived, "WETH received — the WETH the Swap router paid this address.");
+  assert.equal(R.receipts.swapReceived, "USDp received — the USDp the Swap router paid this address.");
+  assert.equal(R.receipts.stored, "Bought through the zap — pETH to this address from the Swap router.");
 });
 
 // ── Each row's shape, from its own answer ──────────────────────────────────

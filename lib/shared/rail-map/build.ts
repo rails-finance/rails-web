@@ -153,7 +153,7 @@ export function railRouteOf<V extends RailViewFacts>(args: {
 }
 
 /** A count's pill: "3 tx", with the family's suffix for transactions
- *  through its second way in ("· via Zap router", "· 1 via Zap router")
+ *  through its second way in ("· via Swap router", "· 1 via Swap router")
  *  where `via` is given, and `direct` where none came that way and the
  *  family says so. */
 export function railCountPill(n: number, zap: number, via: { label: string; direct?: string } | null): string {

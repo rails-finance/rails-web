@@ -79,10 +79,10 @@ test("each place is named by the catalog", () => {
   assert.equal(pethPlaceName(DEPOSIT, NAMES), "USDp deposit #3");
   assert.equal(pethPlaceName(POOL, NAMES), "the Curve pETH/fpETH/vpETH pool");
   assert.equal(pethPlaceName({ kind: "svpeth", address: "0x1" }, NAMES), "the svpETH vault");
-  assert.equal(pethPlaceName({ kind: "zap", address: "0x1" }, NAMES), "the Zap router");
+  assert.equal(pethPlaceName({ kind: "zap", address: "0x1" }, NAMES), "the Swap router");
   assert.equal(pethPlaceOption(LOAN, NAMES), "Floor Loan #28");
   assert.equal(pethPlaceOption({ kind: "svpeth", address: "0x1" }, NAMES), "svpETH vault");
-  assert.equal(pethPlaceOption({ kind: "zap", address: "0x1" }, NAMES), "Zap router");
+  assert.equal(pethPlaceOption({ kind: "zap", address: "0x1" }, NAMES), "Swap router");
   assert.equal(pethPlaceOption(POOL, NAMES), "Curve pETH/fpETH/vpETH pool");
 });
 
@@ -140,7 +140,7 @@ test("every row files under its place on the Place axis, a row with none under O
   const both = { ...row("zap_in", [line("zap_in", "peth", "in")], ZAP), places: [ZAP, POOL] };
   assert.deepEqual(
     pethTimelineEvent(both, TOKENS, venues, NAMES).places.map((p) => p.label),
-    ["Zap router", "Curve pETH/fpETH/vpETH pool"],
+    ["Swap router", "Curve pETH/fpETH/vpETH pool"],
   );
   // Without the names the event offers no place, so no page grows the axis by accident.
   assert.equal(pethTimelineEvent(row("cdp_deposit", [], CDP), TOKENS, venues).places, undefined);

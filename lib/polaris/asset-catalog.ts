@@ -89,8 +89,8 @@ export const SVPETH: PolarisTokenMeta = {
   decimals: 18,
 };
 
-/** The Zap router (`MultiSwap`): a zap trade names its user only in that log. */
-export const POLARIS_ZAP_ROUTER = "0xd09416d328dfaa07a422a1df233d1d968b80fbf8";
+/** The Swap router (`MultiSwap`): a zap trade names its user only in that log. */
+export const POLARIS_SWAP_ROUTER = "0xd09416d328dfaa07a422a1df233d1d968b80fbf8";
 
 /** The three venues whose LP shares the pETH account page reads at the head,
  *  keyed as the server's `polaris_deployments` columns name them. */
@@ -248,7 +248,7 @@ export const POLARIS_PROTOCOL_ADDRESSES: ReadonlySet<string> = new Set(
     }),
     ...Object.keys(POLARIS_TOKENS_BY_ADDRESS),
     ...Object.values(POLARIS_VENUES).map((v) => v.address),
-    POLARIS_ZAP_ROUTER,
+    POLARIS_SWAP_ROUTER,
   ].map((a) => a.toLowerCase()),
 );
 

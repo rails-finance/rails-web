@@ -402,7 +402,7 @@ function overviewView(state: RailViewState): RailView {
         junction: onLoopX(cx + 50, -1),
         pill: [X(560), 214],
       },
-      // Through the Zap router: on from the splitter into the vault.
+      // Through the Swap router: on from the splitter into the vault.
       {
         route: "svpeth:zap",
         points: [
@@ -410,7 +410,7 @@ function overviewView(state: RailViewState): RailView {
           [X(751), 175],
         ],
         // The svpETH route's pill where every one of its transactions came
-        // through the Zap router.
+        // through the Swap router.
         pill: [X(660), 175],
       },
       ...base.tracks,

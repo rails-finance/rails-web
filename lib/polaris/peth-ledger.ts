@@ -509,7 +509,7 @@ export function pethRowBullets(r: PethLedgerRow, names: PethTokenNames): string[
   }
   if (change.length > 0)
     out.push(
-      `The Zap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
+      `The Swap router returned ${listWords(change.map((l) => `${pethAmountText(big(l.amount_raw))} ${pethLineToken(l.token, names, {}).symbol}`))}.`,
     );
   // ETH in and ETH out count only zaps into or out of pETH or fpETH (Miles,
   // 27 Nov 2026): a zap into or out of vpETH or a stablecoin is a separate
@@ -616,7 +616,7 @@ export function pethPlaceName(p: PethPlace, names: PethPlaceNames): string {
     case "morpho":
       return "Morpho Blue";
     case "zap":
-      return "the Zap router";
+      return "the Swap router";
   }
 }
 

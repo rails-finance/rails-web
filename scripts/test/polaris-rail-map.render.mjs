@@ -2,7 +2,7 @@
 // and imports through `@/`): the Polaris map page for 0xc513…acc2 from its
 // composed answer with rails-server c0e458ff's zap_splits, the same answer
 // still being read, a refused address and an unread one, and with `?tx=`
-// (ui-jobs 940) a Zap router transaction, the bootstrap, an unknown hash and
+// (ui-jobs 940) a Swap router transaction, the bootstrap, an unknown hash and
 // a hash on a gap answer, rendered on the server and printed as JSON.
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
