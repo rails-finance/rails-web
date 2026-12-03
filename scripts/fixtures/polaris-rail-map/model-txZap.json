@@ -1196,16 +1196,19 @@
    {
     "route": "mint-burn",
     "words": "WETH in",
+    "label": "Mint & burn: WETH in",
     "place": "the bonding curve"
    },
    {
     "route": "splitter",
     "words": "pETH in",
+    "label": "Splitter: pETH in",
     "place": "the splitter"
    },
    {
     "route": "peg-swap:usdp",
     "words": "USDp in, pETH out",
+    "label": "Peg swap: USDp in, pETH out",
     "place": "the USDp PSM"
    }
   ]

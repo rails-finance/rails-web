@@ -150,6 +150,45 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
     legs: [],
   };
 
+  // The words a leg's label keeps clear of: the capsule and its pill, each
+  // station and its name, the names left under the sheet (every route's but
+  // the legs'), captions, flows' labels and the labels placed before it.
+  const via = new Set(ends.map((e) => e.leg.route));
+  const textBox = (text: string, [x, y]: Pt, anchor: "start" | "middle" | "end" = "start", size = TEXT_SIZE): Box => {
+    const tw = railTextWidth(text, size);
+    const x0 = anchor === "end" ? x - tw : anchor === "middle" ? x - tw / 2 : x;
+    return { x0: x0 - 3, x1: x0 + tw + 3, y0: y - size * 0.8 - 2, y1: y + size * 0.25 + 2 };
+  };
+  const taken: Box[] = [
+    { x0: capL, x1: capR, y0: ry - h / 2, y1: ry + h / 2 },
+    { x0: jx + TRUNK / 2 - 20, x1: jx + TRUNK / 2 + 20, y0: ry - 11, y1: ry + 11 },
+    ...boxes,
+    ...view.stations.flatMap((s) => (s.labelAt ? [textBox(s.label, s.labelAt, s.anchor ?? "start", 13)] : [])),
+    ...view.tracks.flatMap((t) => [
+      ...(t.name && !via.has(t.route)
+        ? [textBox(t.name.text, t.name.at, t.name.anchor ?? "start", t.name.anchor === "end" ? 12 : 13)]
+        : []),
+      ...(t.caption ? [textBox(t.caption.text, t.caption.at)] : []),
+    ]),
+    ...view.lanes.map((l) => textBox(l.label, l.labelAt, l.anchor ?? "start")),
+  ];
+  /** The first spot, from `want`, where the label clears what is taken:
+   *  above its line, then below it, moving away from the station in steps. */
+  const settle = (lab: NonNullable<RailRouterPlaced["legs"][number]["label"]>, ty: number) => {
+    const away = lab.anchor === "end" ? -1 : 1;
+    for (let k = 0; k < 60; k++)
+      for (const y of [lab.at[1], ty + 18]) {
+        const at: Pt = [lab.at[0] + away * k * STEP, y];
+        const b = textBox(lab.text, at, lab.anchor);
+        if (b.x0 < 0 || b.x1 > view.size.w) continue;
+        if (taken.some((o) => hit(b, o))) continue;
+        taken.push(b);
+        return { ...lab, at };
+      }
+    taken.push(textBox(lab.text, lab.at, lab.anchor));
+    return lab;
+  };
+
   // Which side each leg leaves from.
   const side = ends.filter((e) => e.at[0] >= capR + (e.from === "left" ? SIDE_MIN : 30));
   const vertical = ends.filter((e) => !side.includes(e));
@@ -175,7 +214,7 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
   }
   for (const e of ends) {
     const [tx, ty] = e.at;
-    const text = e.leg.words;
+    const text = e.leg.label ?? e.leg.words;
     let points: Pt[];
     let lab: RailRouterPlaced["legs"][number]["label"];
     if (side.includes(e) && e.from === "below") {
@@ -195,7 +234,7 @@ export function railRouterPlace(view: RailView, legs: readonly RailRouterLeg[], 
       points = e.from === "below" ? [[xv, edge], [xv, ty + 30], [tx, ty + 30], e.at] : [[xv, edge], [xv, ty], e.at];
       lab = label(text, xv, tx, ty);
     }
-    out.legs.push({ route: e.leg.route, points, label: lab });
+    out.legs.push({ route: e.leg.route, points, label: lab && settle(lab, ty) });
   }
   return out;
 }

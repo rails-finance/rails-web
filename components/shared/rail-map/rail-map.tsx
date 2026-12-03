@@ -1269,8 +1269,10 @@ export function RailMap<F extends RailFamily<never>>({
             >
               {holderFace(false)}
             </g>
+            {/* A route this transaction reached through the router leaves
+                its name to the router's leg label (ui-jobs 955). */}
             {view.tracks.map((t) =>
-              t.name ? (
+              t.name && !viaRouter.has(routeIdOf(t.route)) ? (
                 <text
                   key={`name-${t.route}`}
                   x={t.name.at[0]}
@@ -1407,7 +1409,7 @@ export function RailMap<F extends RailFamily<never>>({
                   )}
                   {holderFace(true)}
                   {view.tracks.map((t) =>
-                    t.name && overTrack(t) ? (
+                    t.name && overTrack(t) && !viaRouter.has(routeIdOf(t.route)) ? (
                       <text
                         key={`over-name-${t.route}`}
                         x={t.name.at[0]}

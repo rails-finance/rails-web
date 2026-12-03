@@ -293,7 +293,12 @@ export interface RailRouterModel {
 
 export interface RailRouterLeg {
   route: string;
+  /** What went in or out ("GOLDp in, pETH out"). */
   words: string;
+  /** The leg's label on the map: the route's name and its words ("Peg
+   *  swap: GOLDp in, pETH out"), which stands for the route's name left
+   *  out under the sheet. */
+  label: string;
   place: string;
 }
 

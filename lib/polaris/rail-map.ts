@@ -886,10 +886,12 @@ function routerLegsOf(
       : h.zapLegs.some((l) => l.way === "from" && lc(l.token.address) === tokenOut)
         ? 2
         : 1;
+    const words = [...ins.map((s) => `${s} in`), ...outs.map((s) => `${s} out`)].join(", ");
     out.push({
       rank,
       route: id,
-      words: [...ins.map((s) => `${s} in`), ...outs.map((s) => `${s} out`)].join(", "),
+      words,
+      label: words ? `${ROUTE_NAME[kindOf(id)]}: ${words}` : ROUTE_NAME[kindOf(id)],
       place: where(kindOf(id), marketOfId(id), ctx as RailContext),
     });
   }

@@ -1016,9 +1016,9 @@ test("router: one transaction's legs are the routes it reached through the route
   assert.equal(zap.router.count, 1);
   assert.equal(zap.router.timelineHref, null);
   assert.deepEqual(zap.router.legs, [
-    { route: "mint-burn", words: "WETH in", place: "the bonding curve" },
-    { route: "splitter", words: "pETH in", place: "the splitter" },
-    { route: "peg-swap:usdp", words: "USDp in, pETH out", place: "the USDp PSM" },
+    { route: "mint-burn", words: "WETH in", label: "Mint & burn: WETH in", place: "the bonding curve" },
+    { route: "splitter", words: "pETH in", label: "Splitter: pETH in", place: "the splitter" },
+    { route: "peg-swap:usdp", words: "USDp in, pETH out", label: "Peg swap: USDp in, pETH out", place: "the USDp PSM" },
   ]);
   for (const l of zap.router.legs) assert.equal(zap.routes[l.route].zap, 1, l.route);
   // The whole map under the sheet keeps the address's count.
@@ -1032,12 +1032,17 @@ test("router: one transaction's legs are the routes it reached through the route
   const sale = R.buildRailModel(withRow(SALE), CTX, { tx: SALE.tx_hash });
   // In the order the value went: GOLDp in first.
   assert.deepEqual(sale.router.legs, [
-    { route: "peg-swap:goldp", words: "GOLDp in", place: "the GOLDp PSM" },
-    { route: "peg-swap:usdp", words: "USDp out", place: "the USDp PSM" },
+    { route: "peg-swap:goldp", words: "GOLDp in", label: "Peg swap: GOLDp in", place: "the GOLDp PSM" },
+    { route: "peg-swap:usdp", words: "USDp out", label: "Peg swap: USDp out", place: "the USDp PSM" },
   ]);
   const redeem = R.buildRailModel(withRow(REDEEM), CTX, { tx: REDEEM.tx_hash });
   assert.deepEqual(redeem.router.legs, [
-    { route: "peg-swap:goldp", words: "GOLDp in, pETH out", place: "the GOLDp PSM" },
+    {
+      route: "peg-swap:goldp",
+      words: "GOLDp in, pETH out",
+      label: "Peg swap: GOLDp in, pETH out",
+      place: "the GOLDp PSM",
+    },
   ]);
 });
 
@@ -1109,6 +1114,67 @@ test("router placement: halfway between its legs' stations, right of the loop, c
     assert.equal(p.at[1], 110 - 46);
     assert.equal(P.railRouterPlace(mv, [{ route: "mint-burn", words: "x", place: "" }], "Swap router"), null);
   }
+});
+
+/** A line of text's box, as the map sets it: `size`px, baseline at `at`. */
+const textBox = (text, [x, y], anchor = "start", size = 12) => {
+  const w = Math.round(text.length * size * 0.6);
+  const x0 = anchor === "end" ? x - w : anchor === "middle" ? x - w / 2 : x;
+  return { x0, x1: x0 + w, y0: y - size * 0.8, y1: y + size * 0.25 };
+};
+/** The longest words each route's leg can carry on the map. */
+const LEG_LABEL = {
+  "mint-burn": "Mint & burn: WETH in, pETH out",
+  splitter: "Splitter: pETH in, fpETH out, vpETH out",
+  svpeth: "svpETH vault: vpETH in, svpETH out",
+  convert: "Convert to POLAR: pETH in, POLAR out",
+  "peg-swap:usdp": "Peg swap: USDp in, pETH out",
+  "peg-swap:goldp": "Peg swap: GOLDp in, pETH out",
+};
+
+test("router legs' labels: clear of each other, the capsule, every station and its name, and every other text, for every set of routes", () => {
+  const check = (v, routes, what) => {
+    const legs = routes.map((route) => ({ route, words: "", label: LEG_LABEL[route], place: "" }));
+    const p = P.railRouterPlace(v, legs, "Swap router");
+    const via = new Set(routes);
+    const [x, y] = p.at;
+    const others = [
+      ["capsule", { x0: x - p.w / 2, x1: x + p.w / 2, y0: y - 14, y1: y + 14 }],
+      ["1 tx pill", { x0: p.trunk.pill[0] - 20, x1: p.trunk.pill[0] + 20, y0: y - 11, y1: y + 11 }],
+      ...v.stations.map((s) => [`station ${s.id}`, boxOfStation(s)]),
+      ...v.stations
+        .filter((s) => s.labelAt)
+        .map((s) => [`${s.id}'s name`, textBox(s.label, s.labelAt, s.anchor ?? "start", 13)]),
+      // The names left under the sheet: every route's but the router's legs'.
+      ...v.tracks
+        .filter((t) => t.name && !via.has(t.route))
+        .map((t) => [
+          `${t.route}'s name`,
+          textBox(t.name.text, t.name.at, t.name.anchor ?? "start", t.name.anchor === "end" ? 12 : 13),
+        ]),
+      ...v.tracks.filter((t) => t.caption).map((t) => [`${t.route}'s caption`, textBox(t.caption.text, t.caption.at)]),
+      ...v.lanes.map((l) => [`flow ${l.id}'s label`, textBox(l.label, l.labelAt, l.anchor ?? "start")]),
+    ];
+    const labels = p.legs
+      .filter((l) => l.label)
+      .map((l) => [l.route, textBox(l.label.text, l.label.at, l.label.anchor)]);
+    assert.equal(labels.length, routes.length, `${what}: a label on each leg`);
+    for (const [i, [route, box]] of labels.entries()) {
+      for (const [, other] of labels.slice(i + 1))
+        assert.ok(!meets(box, other), `${what}: ${route}'s label over another`);
+      for (const [name, other] of others) assert.ok(!meets(box, other), `${what}: ${route}'s label over ${name}`);
+      assert.ok(box.x0 >= 0 && box.x1 <= v.size.w, `${what}: ${route}'s label inside the view`);
+    }
+  };
+  const v = overviewOf(m513);
+  const kinds = ["mint-burn", "splitter", "svpeth", "convert", "peg-swap:usdp", "peg-swap:goldp"];
+  for (let mask = 1; mask < 1 << kinds.length; mask++)
+    check(
+      v,
+      kinds.filter((_, i) => mask & (1 << i)),
+      `overview ${mask}`,
+    );
+  for (const m of L.RAIL_MARKETS) check(L.railView(m.key), [`peg-swap:${m.key}`], `${m.key} market`);
 });
 
 test("router parked: in every Polaris view's bottom-left corner, clear of every station, line, label and zone", () => {
