@@ -411,7 +411,7 @@ test("contrast: the unused neutral is the house rb step, muted, apart from the s
 
 // The idle text shade on the canvas and the zone band, light then dark
 // (ui-jobs 957): an idle station's name, an untouched route's label and
-// the parked Swap router's words.
+// the parked Swap router's fill.
 const IDLE_TEXT_RATIOS = { light: [4.92, 4.76], dark: [4.97, 4.7] };
 test("contrast: an idle station's name and an untouched route's label read at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
@@ -438,10 +438,19 @@ test("contrast: an idle station's name and an untouched route's label read at 4.
     src.includes(`d === "untouched" ? "var(--rail-idle-text)" : MUTED`),
     "untouched route labels in --rail-idle-text",
   );
-  assert.ok(
-    src.includes(`const words = look === "on-path" ? FG : "var(--rail-idle-text)"`),
-    "the parked router's words in --rail-idle-text",
-  );
+});
+
+test("contrast: the parked Swap router's words in the panel's colour on its idle-text fill reach 4.5:1 (Miles, 3 Dec 2026)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes(`fill: "var(--rail-idle-text)", "data-rail-router-fill": ""`), "the parked capsule's fill");
+  assert.ok(src.includes("const ink = parked ? SURFACE : FG;"), "its icon and words in the panel's colour");
+  // The panel (--surface-raised) is RAIL_CANVAS's first, light then dark.
+  const ratios = { light: 4.92, dark: 4.97 };
+  for (const t of ["light", "dark"]) {
+    const r = contrast(S.RAIL_CANVAS[t][0], S.RAIL_IDLE_TEXT[t]);
+    assert.ok(r >= 4.5, `${t}: ${r.toFixed(2)}`);
+    assert.equal(Number(r.toFixed(2)), ratios[t], t);
+  }
 });
 
 test("railStationLook: used if any route it serves was used, idle only where every route is untouched (ui-jobs 957)", () => {

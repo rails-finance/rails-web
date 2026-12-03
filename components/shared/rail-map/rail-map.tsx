@@ -1004,10 +1004,10 @@ export function RailMap<F extends RailFamily<never>>({
     });
     return `${name}: ${railTxWords(n)}${read}, through ${through.join(", ")}`;
   };
-  /** The router's capsule: parked (dashed, its outline and icon in the
-   *  idle neutral and its words in the idle text shade, whether or not the
-   *  address used it; ui-jobs 957) or diverted onto the path (solid, the
-   *  loop's ink). */
+  /** The router's capsule: parked, a solid capsule in the idle text shade
+   *  with its icon and words in the panel's colour, the same whether or not
+   *  the address used it (its count says which; Miles, 3 Dec 2026); or
+   *  diverted onto the path (solid outline, the loop's ink). */
   const routerCapsule = (
     left: number,
     y: number,
@@ -1017,8 +1017,8 @@ export function RailMap<F extends RailFamily<never>>({
     over: boolean,
   ) => {
     const h = RAIL_ROUTER_H;
-    const ink = look === "on-path" ? FG : "var(--rail-idle)";
-    const words = look === "on-path" ? FG : "var(--rail-idle-text)";
+    const parked = look !== "on-path";
+    const ink = parked ? SURFACE : FG;
     return (
       <>
         {over && (
@@ -1039,10 +1039,9 @@ export function RailMap<F extends RailFamily<never>>({
           width={w}
           height={h}
           rx={h / 2}
-          fill={SURFACE}
-          stroke={look === "on-path" ? "var(--rail-loop)" : "var(--rail-idle)"}
-          strokeWidth={look === "on-path" ? 3 : 2}
-          strokeDasharray={look === "on-path" ? undefined : "5 4"}
+          {...(parked
+            ? { fill: "var(--rail-idle-text)", "data-rail-router-fill": "" }
+            : { fill: SURFACE, stroke: "var(--rail-loop)", strokeWidth: 3 })}
         />
         <ArrowRightLeft
           x={left + 12}
@@ -1053,13 +1052,7 @@ export function RailMap<F extends RailFamily<never>>({
           strokeWidth={2.25}
           aria-hidden="true"
         />
-        <text
-          x={left + 12 + RAIL_ROUTER_ICON + 8}
-          y={y + 4}
-          fontSize={12}
-          fontWeight={look === "idle" ? 600 : 700}
-          fill={words}
-        >
+        <text x={left + 12 + RAIL_ROUTER_ICON + 8} y={y + 4} fontSize={12} fontWeight={parked ? 600 : 700} fill={ink}>
           {text}
         </text>
       </>
