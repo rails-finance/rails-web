@@ -121,6 +121,31 @@ export const railMarkWidth = (m: Pick<RailMark, "kind" | "n">): number =>
 export const railMarksWidth = (marks: readonly Pick<RailMark, "kind" | "n">[]): number =>
   marks.reduce((w, m, i) => w + railMarkWidth(m) + (i > 0 ? RAIL_MARK.gap : 0), 0);
 
+/** The way toward a stretch's station at a point on it: along the segment
+ *  the point lies on, against the points where the stretch's head marks its
+ *  start (`head`: it runs from the station to the address). */
+export function railMarkDir(
+  points: readonly (readonly [number, number])[],
+  at: readonly [number, number],
+  head: boolean,
+): Pt {
+  let best: Pt = [1, 0];
+  let bestD = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len2 = dx * dx + dy * dy || 1;
+    const k = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / len2));
+    const d = Math.hypot(a[0] + k * dx - at[0], a[1] + k * dy - at[1]);
+    if (d < bestD) {
+      bestD = d;
+      const len = Math.sqrt(len2);
+      best = [dx / len, dy / len];
+    }
+  }
+  return head ? [-best[0], -best[1]] : best;
+}
+
 /** Each marker's box, its count above it, the row centred on `at` along a
  *  level line: what a marker keeps clear of. */
 export function railMarkBoxes(

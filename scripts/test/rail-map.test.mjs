@@ -1672,3 +1672,95 @@ test("collision: no marker or its count sits over another, a name, a station, a 
   }
   assert.ok(checked > 200, `${checked} markers checked`);
 });
+
+/** A stretch's two ends, the station's and the loop's: the station's is
+ *  the end nearest one of its route's stations. */
+function endsOf(v, t, id) {
+  const sts = (v.routeStations[id] ?? []).map((s) => v.stations.find((x) => x.id === s)).filter(Boolean);
+  const [a, b] = [t.points[0], t.points[t.points.length - 1]];
+  const near = (p) => Math.min(...sts.map((s) => Math.hypot(s.at[0] - p[0], s.at[1] - p[1])));
+  return near(b) <= near(a) ? { station: b, loop: a } : { station: a, loop: b };
+}
+/** The arrow's way on screen for a marker drawn rotated by `deg`. */
+const arrowOf = (kind, deg) => {
+  const r = (deg * Math.PI) / 180;
+  const k = kind === "from" ? -1 : 1;
+  return [k * Math.cos(r), k * Math.sin(r)];
+};
+const toward = (v, from, to) => v[0] * (to[0] - from[0]) + v[1] * (to[1] - from[1]) > 0;
+
+test("arrows: each marker's arrow points along its line toward the station for to, toward the loop for from, in every view (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v, marks] of markedViews()) {
+    for (const t of v.tracks) {
+      if (!t.pill) continue;
+      const id = t.route === "svpeth:zap" ? "svpeth" : t.route;
+      if (!(v.routeStations[id] ?? []).length) continue;
+      const { station, loop } = endsOf(v, t, id);
+      const dir = S.railMarkDir(t.points, t.pill, t.head === true);
+      const deg = Math.round((Math.atan2(dir[1], dir[0]) * 180) / Math.PI);
+      for (const kind of ["to", "from"]) {
+        const a = arrowOf(kind, deg);
+        const end = kind === "to" ? station : loop;
+        assert.ok(
+          toward(a, t.pill, end),
+          `${name}: ${t.route}'s ${kind} arrow points ${kind === "to" ? "to its station" : "to the loop"}`,
+        );
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 300, `${checked} arrows checked`);
+});
+
+test("arrows, rendered: every drawn to and from marker points the way its value went (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const F of FAMILIES) {
+    const html = F.ssr();
+    const model = F.cases()[0].model;
+    const state = B.railViewStateOf(model, F.family.groups, F.family.groupRoutes, false);
+    const name0 = F.name === "Polaris" ? "c513" : "sample";
+    for (const [name, v] of [
+      [name0, F.family.view(null, state)],
+      [F.groupCase, F.family.view(F.groupView, state)],
+    ]) {
+      for (const part of html[name].split('data-rail-marks="').slice(1)) {
+        const id = part.slice(0, part.indexOf('"'));
+        const body = part.slice(0, part.indexOf("data-rail-count="));
+        for (const m of body.matchAll(
+          /<g transform="translate\(([-\d.]+) ([-\d.]+)\) rotate\((-?\d+)\)" aria-hidden="true" data-rail-mark="(to|from)"/g,
+        )) {
+          const at = [Number(m[1]), Number(m[2])];
+          const t = v.tracks.find(
+            (x) =>
+              x.pill &&
+              (x.route === id || x.route === `${id}:zap`) &&
+              x.pill[1] === at[1] &&
+              Math.abs(x.pill[0] - at[0]) < 120,
+          );
+          assert.ok(t, `${name}: ${id}'s stretch at ${at}`);
+          const { station, loop } = endsOf(v, t, id);
+          assert.ok(
+            toward(arrowOf(m[4], Number(m[3])), at, m[4] === "to" ? station : loop),
+            `${name}: ${id}'s ${m[4]} arrow at ${at}`,
+          );
+          checked++;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 15, `${checked} drawn arrows checked`);
+});
+
+for (const F of FAMILIES)
+  test(`${F.name} key: an entry for each kind of marker the map draws, and none for one it does not (ui-jobs 960)`, () => {
+    const html = F.ssr();
+    const name = F.name === "Polaris" ? "c513" : "sample";
+    const key = html[name].slice(html[name].indexOf('data-rail-key=""'));
+    const drawn = new Set([...html[name].matchAll(/data-rail-count-kind="([a-z]+)"/g)].map((m) => m[1]));
+    const listed = new Set([...key.matchAll(/data-rail-key-mark="([a-z]+)"/g)].map((m) => m[1]));
+    assert.deepEqual([...listed].sort(), [...drawn].sort());
+    if (drawn.has("to")) assert.match(key, />Transactions to the station</);
+    if (drawn.has("from")) assert.match(key, />Transactions back to this address</);
+    if (drawn.has("router")) assert.match(key, />Via Swap router</);
+  });

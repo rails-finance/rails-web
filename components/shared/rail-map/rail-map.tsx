@@ -52,6 +52,7 @@ import {
   RAIL_SHEET,
   railMarkCentres,
   railMarkCount,
+  railMarkDir,
   railMarkWidth,
   railPathD,
   railTextWidth,
@@ -294,27 +295,6 @@ function SwapMark({ x, y, size, color, label }: { x: number; y: number; size: nu
 /** A colour's marker fill (ui-jobs 960): the line's colour, or its ink
  *  where the arrow would read under 3:1 on it. */
 const markVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-mark)`;
-
-/** The way toward a stretch's station at a point on it: along the segment
- *  the point lies on, against the points where the stretch's head marks its
- *  start (`head`: it runs from the station to the address). */
-function railMarkDir(points: readonly (readonly [number, number])[], at: readonly [number, number], head: boolean): Pt {
-  let best: Pt = [1, 0];
-  let bestD = Infinity;
-  for (let i = 0; i + 1 < points.length; i++) {
-    const [a, b] = [points[i], points[i + 1]];
-    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
-    const len2 = dx * dx + dy * dy || 1;
-    const k = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / len2));
-    const d = Math.hypot(a[0] + k * dx - at[0], a[1] + k * dy - at[1]);
-    if (d < bestD) {
-      bestD = d;
-      const len = Math.sqrt(len2);
-      best = [dx / len, dy / len];
-    }
-  }
-  return head ? [-best[0], -best[1]] : best;
-}
 
 /** A count's press area's width: its marker's room or its words', the wider. */
 const countHitWidth = (m: Pick<RailMark, "kind" | "n">) =>
@@ -624,6 +604,20 @@ export function RailMap<F extends RailFamily<never>>({
       })
     : null;
   const overTrack = (t: RailTrack) => above?.tracks.has(t.route) === true;
+  /** The markers the map draws, for the key (ui-jobs 960): each kind once,
+   *  the second way in by its name. */
+  const keyMarks = [
+    ...new Map(
+      [
+        ...view.tracks.flatMap((t) => {
+          const r = markRoute(t);
+          return r && (whole == null || overTrack(t)) ? railMarksOf(r) : [];
+        }),
+        ...(diverted ? (routerModel?.legs ?? []).map((l) => routeOf(l.route)?.marks ?? []).flat() : []),
+        ...(diverted && routerWords ? [{ kind: "router" as const, n: 1, via: routerWords.name }] : []),
+      ].map((m) => [m.kind === "router" ? `router:${m.via}` : m.kind, m] as const),
+    ).values(),
+  ];
   /** A stretch's group: a bundle stretch's own, else its route's. */
   const groupOfTrack = (t: RailTrack): string | null =>
     t.route.startsWith(prefix) ? t.route.slice(prefix.length) : (routeOf(routeIdOf(t.route))?.market ?? null);
@@ -1784,6 +1778,7 @@ export function RailMap<F extends RailFamily<never>>({
         tx={model.tx != null}
         sheet={whole != null}
         flowAbove={(above?.lanes.size ?? 0) > 0}
+        marks={keyMarks}
       />
     </div>
   );
@@ -2098,6 +2093,16 @@ function Sample({ children }: { children: ReactNode }) {
   );
 }
 
+/** The key's words for each marker (ui-jobs 960); a count above a marker
+ *  says how many transactions. */
+const RAIL_KEY_MARK_WORDS: Record<RailMarkKind, (via?: string) => string> = {
+  to: () => "Transactions to the station",
+  from: () => "Transactions back to this address",
+  both: () => "Both ways in one transaction",
+  router: (via) => `Via ${via ?? "the router"}`,
+  dot: () => "Direction not recorded",
+};
+
 function RailKey({
   family,
   view,
@@ -2105,6 +2110,7 @@ function RailKey({
   tx,
   sheet,
   flowAbove = false,
+  marks = [],
 }: {
   family: RailFamily;
   view: RailView;
@@ -2115,6 +2121,8 @@ function RailKey({
   /** A flow draws above the sheet; without one the touched flow's entry
    *  is left out, the dimmed entry covering the flows under it. */
   flowAbove?: boolean;
+  /** The markers the map draws, each kind once (ui-jobs 960). */
+  marks?: readonly RailMark[];
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = view.stub && !view.stub.open ? view.stub.groups : [];
@@ -2216,6 +2224,21 @@ function RailKey({
         </Sample>
         Both ways, an exchange
       </li>
+      {/* A route's markers (ui-jobs 960), in the order they draw. */}
+      {(["to", "from", "both", "router", "dot"] as const).flatMap((kind) =>
+        marks
+          .filter((m) => m.kind === kind)
+          .map((m) => (
+            <li key={`mark-${kind}-${m.via ?? ""}`} className={item} data-rail-key-mark={kind}>
+              <Sample>
+                <g transform="translate(13 6) scale(0.75) translate(-13 -6)">
+                  <RouteMark at={[13, 6]} dir={[1, 0]} kind={kind} fill={FG} />
+                </g>
+              </Sample>
+              {RAIL_KEY_MARK_WORDS[kind](m.via)}
+            </li>
+          )),
+      )}
       <li className={item}>
         <Sample>
           <circle cx={13} cy={6} r={5} fill="none" stroke={FG} strokeWidth={2.5} />
