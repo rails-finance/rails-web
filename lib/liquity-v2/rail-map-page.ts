@@ -2,16 +2,23 @@
 // server: the page reads it, and scripts/test renders the view from it, so a
 // test builds the model the page builds. `tx` is the page's `?tx=`.
 
-import { buildLiquityRailModel, type LiquityRailAnswer, type LiquityRailContext } from "@/lib/liquity-v2/rail-map";
+import {
+  buildLiquityRailModel,
+  liquityRouteTimelineHref,
+  type LiquityRailAnswer,
+  type LiquityRailContext,
+} from "@/lib/liquity-v2/rail-map";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
 import { liquityV2DepositHref, LIQUITY_V2_BASE_PATH, normalizeSpBranch } from "@/lib/liquity-v2/sp-routes";
 import type { LiquityMapViewState } from "@/app/(app)/ethereum/liquity-v2/map/[address]/map-view";
 
-/** The pop-ups' links for an address: its Troves and its deposits. */
+/** The pop-ups' links for an address: its Troves, its deposits, and a
+ *  route's one place's timeline filtered to the route (ui-jobs 947). */
 export function liquityRailContext(address: string): LiquityRailContext {
   return {
     troveHref: (symbol, id) => `${LIQUITY_V2_BASE_PATH}/trove/${symbol}/${id}`,
     depositHref: (symbol) => liquityV2DepositHref(normalizeSpBranch(symbol) ?? "WETH", address),
+    timelineHref: (routeId, place) => liquityRouteTimelineHref(place.href, routeId, address),
   };
 }
 

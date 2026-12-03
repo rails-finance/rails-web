@@ -20,12 +20,12 @@
 // chain read the head figures are absent and the stored ledger stands. Each
 // absent figure says which.
 
+import { RailRouteFilterNotice } from "@/components/shared/rail-map/route-filter";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useParams } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
-import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { EventRowLinkContext } from "@/components/shared/event-card-menu";
@@ -146,20 +146,6 @@ function PethExplanation({
         <li key={i}>{it}</li>
       ))}
     </ul>
-  );
-}
-
-/** The timeline's notice while a Polaris map page's route filters it
- *  (`?box=route:<id>`, ui-jobs 938). */
-function BoxFilterNotice({ count, onClear }: { count: number; onClear: () => void }) {
-  return (
-    <p className="text-sm text-rb-500" data-map-filter-box="" data-anatomy="L13·polaris">
-      The timeline shows the {count.toLocaleString("en-US")} {count === 1 ? "transaction" : "transactions"} of the
-      Polaris map&rsquo;s route.{" "}
-      <button type="button" className={`${INLINE_LINK} cursor-pointer`} onClick={onClear}>
-        Clear filter
-      </button>
-    </p>
   );
 }
 
@@ -481,7 +467,16 @@ export default function PethView({
           tl={tl}
           boundary={boundary}
           loadOlder={olderCount > 0 ? { state: olderRead, load: () => void loadRest() } : undefined}
-          notice={boxRows ? <BoxFilterNotice count={shownCount} onClear={clearBox} /> : undefined}
+          notice={
+            boxRows ? (
+              <RailRouteFilterNotice
+                count={shownCount}
+                mapName="Polaris map"
+                anatomy="L13·polaris"
+                onClear={clearBox}
+              />
+            ) : undefined
+          }
           displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
           emptyLabel={
             ledgerGap === "too_heavy"

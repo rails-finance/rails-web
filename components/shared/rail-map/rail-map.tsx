@@ -18,7 +18,8 @@
 // above the map names it, its time and "◂ all transactions"; its routes are
 // coloured, the flows it touched muted green, a route or flow Rails can't
 // see not counted as above, and everything else faded, a thin wash of its
-// colour. A route pop-up's transactions each link to their map.
+// colour. A route pop-up links to the timeline filtered to its
+// transactions (ui-jobs 947), on the whole map only.
 //
 // Colours (ui-jobs 944): each fixed line and each group a London
 // Underground line's (the family's `lines` and groups), a group's routes in
@@ -33,7 +34,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { LinkedValue } from "@/components/shared/linked-value";
 import { shortAddr } from "@/lib/shared/format-event";
-import { formatDate, formatDateShortYear } from "@/lib/date";
+import { formatDate } from "@/lib/date";
 import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
 import {
@@ -138,10 +139,9 @@ const hourMinute = (sec: number) => {
   return [d.getUTCHours(), d.getUTCMinutes()].map((x) => String(x).padStart(2, "0")).join(":");
 };
 
-/** A block time: "7 Feb 2026, 14:02 UTC"; `short`, as the timeline's rows
- *  write it, "7 Feb '26 14:02". */
-export function railTxTime(sec: number, short = false): string {
-  return short ? `${formatDateShortYear(sec)} ${hourMinute(sec)}` : `${formatDate(sec)}, ${hourMinute(sec)} UTC`;
+/** A block time: "7 Feb 2026, 14:02 UTC". */
+function railTxTime(sec: number): string {
+  return `${formatDate(sec)}, ${hourMinute(sec)} UTC`;
 }
 
 /** The faded state's opacity: a route or flow one transaction did not use. */
@@ -997,7 +997,7 @@ export function RailMap<F extends RailFamily<never>>({
                 ✕
               </button>
             </div>
-            <PopupBody family={family} popup={open.popup} model={model} market={market} pathname={pathname} />
+            <PopupBody family={family} popup={open.popup} model={model} market={market} />
           </div>
         )}
       </div>
@@ -1073,13 +1073,11 @@ function PopupBody({
   popup,
   model,
   market,
-  pathname,
 }: {
   family: RailFamily;
   popup: Popup;
   model: RailModel;
   market: string | null;
-  pathname: string;
 }): ReactNode {
   if (popup.kind === "holder")
     return model.holder.length > 0 ? (
@@ -1128,32 +1126,6 @@ function PopupBody({
           <a href={r.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
             {r.txs.length.toLocaleString("en-US")} tx in the timeline →
           </a>
-        )}
-        {!model.tx && r.txs.length > 0 && (
-          <ul
-            className="max-h-40 space-y-0.5 overflow-y-auto text-xs"
-            aria-label={`${lowerFirst(r.name)}’s transactions`}
-            data-rail-popup-txs=""
-          >
-            {r.txs.map((tx) => {
-              const t = model.times[tx];
-              return (
-                <li key={tx} className="flex flex-wrap items-baseline gap-x-2" data-rail-popup-tx={tx}>
-                  <span className="font-mono text-foreground">{shortAddr(tx)}</span>
-                  {t != null && <span className="text-rb-500">{railTxTime(t, true)}</span>}
-                  <Link
-                    href={railMapQueryHref(pathname, market, tx, family.groupParam)}
-                    prefetch={false}
-                    className={INLINE_LINK}
-                    aria-label={`show ${shortAddr(tx)} on the map`}
-                    data-rail-tx-link={tx}
-                  >
-                    show on the map
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
         )}
       </>
     );

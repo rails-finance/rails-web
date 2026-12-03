@@ -275,6 +275,39 @@ const SSR = JSON.parse(
   ),
 );
 
+test("the timeline filter (ui-jobs 947): a route with one place links its timeline filtered to the route", () => {
+  const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
+  const mm = Q.buildLiquityRailModel(sample, ctx);
+  for (const r of Object.values(mm.routes)) {
+    if (r.txs.length > 0 && r.places.length === 1)
+      assert.equal(
+        r.timelineHref,
+        `${r.places[0].href}?box=${encodeURIComponent(`route:${r.id}`)}&by=${ADDRESS}`,
+        `${r.id}: its one place, filtered`,
+      );
+    else assert.equal(r.timelineHref, null, `${r.id}: no place or several, no link`);
+  }
+  assert.ok(mm.routes["earn:wsteth"].timelineHref, "the wstETH deposit's timeline");
+  // No link with no context, and none on one transaction's map.
+  assert.equal(m.routes["earn:wsteth"].timelineHref, null);
+  assert.equal(Q.buildLiquityRailModel(sample, ctx, { tx: borrowTx }).routes["borrow:weth"].timelineHref, null);
+});
+
+test("the timeline filter: ?box= names a drawn route, and resolves to the route's transactions as the map counts them", () => {
+  assert.equal(Q.liquityBoxFromParam("route:earn:wsteth"), "earn:wsteth");
+  assert.equal(Q.liquityBoxFromParam("route:redeem"), "redeem");
+  for (const bad of [null, "", "earn:wsteth", "route:earn:dai", "route:", "route:borrow"])
+    assert.equal(Q.liquityBoxFromParam(bad), null, String(bad));
+  for (const r of Object.values(m.routes))
+    assert.deepEqual(Q.liquityRouteTxs(sample, r.id), r.txs, `${r.id}: the pop-up's count`);
+  const trove = json.rows.flatMap((r) => r.routes).find((x) => x.route === "borrow:WETH" && x.trove_id).trove_id;
+  const onTrove = Q.liquityRouteTxs(sample, "borrow:weth", trove);
+  assert.ok(onTrove.length > 0 && onTrove.every((t) => m.routes["borrow:weth"].txs.includes(t)), "a Trove's share");
+  assert.deepEqual(Q.liquityRouteTxs(sample, "borrow:weth", "999999999"), [], "another Trove's: none");
+  assert.deepEqual(Q.liquityRouteTxs(Q.LIQUITY_RAIL_UNSERVED, "borrow:weth"), [], "none on a gap");
+  assert.deepEqual(Q.liquityRouteTxs(null, "borrow:weth"), [], "none unread");
+});
+
 test("rendered: the overview's zones, cards, subtitle and key", () => {
   const html = SSR.sample;
   assert.match(html, /data-rail-map="" data-rail-view="overview"/);

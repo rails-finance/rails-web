@@ -238,12 +238,15 @@ export const LIQUITY_RAIL_UNSERVED: LiquityRailAnswer = {
 
 // ── The model ────────────────────────────────────────────────────────────────
 
-/** The links a route's pop-up makes, and its transactions' map links. */
+/** The links a route's pop-up makes. */
 export interface LiquityRailContext {
   /** A Trove's page, by branch symbol and id. */
   troveHref: (symbol: string, id: string) => string;
   /** The address's Stability Pool deposit page on a branch. */
   depositHref: (symbol: string) => string;
+  /** A route's place's timeline filtered to the route's transactions
+   *  (ui-jobs 947), where the route has one place. */
+  timelineHref?: (routeId: string, place: RailLink) => string;
 }
 
 const KINDS: LiquityRouteKind[] = ["redeem", "stake-vote", "other-addresses", "pools", "dex-swaps"];
@@ -375,7 +378,9 @@ export function buildLiquityRailModel(
         railCountPill(n, zap, k === "borrow" && multiplyServed ? { label: "via Multiply" } : null),
       flows: (h) => railFlowsOf(LIQUITY_ROUTE_NAME[kind], where(kind, branch), h.legs, VIA, a.block, one),
       places: e?.places ?? [],
-      timelineHref: null,
+      // One place holds every transaction of the route: its timeline,
+      // filtered to them.
+      timelineHref: e?.places.length === 1 && ctx.timelineHref ? (rid) => ctx.timelineHref!(rid, e.places[0]) : null,
     });
     if (routes[id].state === "used") signals.add(id);
   }
@@ -405,6 +410,44 @@ export function buildLiquityRailModel(
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
   };
+}
+
+/** The query parameters of a timeline filtered to a map route's
+ *  transactions (ui-jobs 947), as Polaris's account timeline takes
+ *  `?box=route:<id>` (lib/polaris/peth-hub.ts): the route, and the address
+ *  whose map it is, which a Trove's holder may no longer be. */
+export const RAIL_BOX_PARAM = "box";
+export const RAIL_BY_PARAM = "by";
+
+/** The route id a `?box=` value names ("route:borrow:weth"), or null. */
+export function liquityBoxFromParam(raw: string | null | undefined): string | null {
+  if (!raw?.startsWith("route:")) return null;
+  const id = raw.slice(6);
+  return liquityRailRouteIds().includes(id) ? id : null;
+}
+
+/** A place's timeline filtered to a route's transactions. */
+export const liquityRouteTimelineHref = (placeHref: string, routeId: string, address: string): string =>
+  `${placeHref}?${RAIL_BOX_PARAM}=${encodeURIComponent(`route:${routeId}`)}&${RAIL_BY_PARAM}=${address.toLowerCase()}`;
+
+const sameTrove = (a: string, b: string): boolean => {
+  try {
+    return BigInt(a) === BigInt(b);
+  } catch {
+    return a.toLowerCase() === b.toLowerCase();
+  }
+};
+
+/** The transactions on one route, lower-cased, once each, in the answer's
+ *  order, as the map counts them; with `troveId`, those whose hit names
+ *  that Trove. None while the answer is not served. */
+export function liquityRouteTxs(a: LiquityRailAnswer | null, routeId: string, troveId?: string | null): string[] {
+  if (!a || gapOf(a)) return [];
+  return allRows(a)
+    .filter((r) =>
+      r.routes.some((h) => h.id === routeId && (!troveId || (h.troveId != null && sameTrove(h.troveId, troveId)))),
+    )
+    .map((r) => r.hash);
 }
 
 function laneModels(

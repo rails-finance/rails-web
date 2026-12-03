@@ -6,6 +6,7 @@
 // (components/protocol/liquity/sp-deposit-page.tsx). A pair the index has
 // no row for is a 404.
 
+import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
@@ -26,6 +27,8 @@ import { LIQUITY_V2_SP } from "@/lib/liquity-v2/sp-deployment";
 
 interface Props {
   params: Promise<{ collateralType: string; wallet: string }>;
+  /** `?box=route:<id>`: a Liquity V2 map route's filter (ui-jobs 947). */
+  searchParams?: Promise<{ box?: string | string[]; by?: string | string[] }>;
 }
 
 export const dynamic = "force-dynamic";
@@ -46,12 +49,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function LiquityV2DepositPage({ params }: Props) {
+export default async function LiquityV2DepositPage({ params, searchParams }: Props) {
   const { collateralType: rawBranch, wallet: rawWallet } = await params;
   const branch = normalizeSpBranch(rawBranch);
   const depositor = normalizeDepositor(rawWallet);
   if (!branch || !depositor) notFound();
-  const initial = await loadLiquityV2Deposit(branch, depositor);
+  const [initial, routeTxs] = await Promise.all([
+    loadLiquityV2Deposit(branch, depositor),
+    loadLiquityRouteTxs(await searchParams, depositor, null),
+  ]);
   if (initial === "missing") notFound();
   // Under Focus the deposit is BOLD and its branch's collateral.
   const keys = [
@@ -66,6 +72,7 @@ export default async function LiquityV2DepositPage({ params }: Props) {
         branch={branch}
         depositor={depositor}
         initial={initial}
+        routeTxs={routeTxs}
       />
     </AimGate>
   );
