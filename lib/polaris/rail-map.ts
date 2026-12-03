@@ -50,6 +50,7 @@ import type {
   RailRoute,
   RailRouteDecision,
   RailRouteState,
+  RailStateSource,
   RailStationModel,
   RailViewFacts as SharedViewFacts,
 } from "../shared/rail-map/types";
@@ -68,6 +69,7 @@ import {
   railFlowsOf,
   railRouteOf,
   railTimeOf,
+  railWholeOf,
   type RailAmountText,
   type RailLeg,
   type RailRouteHits,
@@ -599,7 +601,7 @@ export function railRouteDecision(kind: RailRouteKind, n: number, view: RailView
  *  of its transactions came through the Zap router, its direct stretch
  *  where some came directly. */
 export function polarisTrackState(
-  model: Pick<RailModel, "routes" | "tx" | "gap">,
+  model: RailStateSource,
   trackRoute: string,
   idle: RailRouteState,
 ): RailRouteState | undefined {
@@ -794,7 +796,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       : null,
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [lc(r.tx_hash), timeOf(r)])),
-    ...(one ? { whole: buildRailModel(d, ctx) } : {}),
+    ...(one ? { whole: railWholeOf(buildRailModel(d, ctx)) } : {}),
   };
 }
 

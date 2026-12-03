@@ -14,7 +14,9 @@ import type {
   RailModel,
   RailRoute,
   RailRouteState,
+  RailStateSource,
   RailViewFacts,
+  RailWholeModel,
   RailViewState,
 } from "./types";
 
@@ -166,7 +168,7 @@ export function railCountPill(n: number, zap: number, via: { label: string; dire
  *  stretch on the overview (`<prefix><group>`) the best of its routes; any
  *  other stretch its route's, after the family's own hook (`own`). */
 export function railTrackStateOf(
-  model: Pick<RailModel, "routes" | "tx" | "gap">,
+  model: RailStateSource,
   trackRoute: string,
   groupPrefix: string,
   groupRoutes: readonly string[],
@@ -193,7 +195,7 @@ export const railTimeOf = (raw: string | number | null | undefined): number | nu
 /** The groups with no counted use: none of their routes is used in the
  *  rows drawn. The overview gathers them into one stub (ui-jobs 948). */
 export function railGatheredGroups(
-  model: Pick<RailModel, "routes">,
+  model: { routes: Record<string, Pick<RailRoute, "state">> },
   groups: readonly { key: string }[],
   groupRoutes: readonly string[],
 ): string[] {
@@ -275,5 +277,18 @@ export function railAboveSheet<L extends { id: string }>(args: {
         .map((s) => s.id),
     ),
     flowStations,
+  };
+}
+
+/** The address's whole map slimmed to what the drawing under the sheet
+ *  reads (ui-jobs 954). */
+export function railWholeOf(m: Pick<RailModel, "routes" | "lanes" | "gap">): RailWholeModel {
+  return {
+    routes: Object.fromEntries(
+      Object.entries(m.routes).map(([k, r]) => [k, { state: r.state, zap: r.zap, direct: r.direct }]),
+    ),
+    lanes: Object.fromEntries(Object.entries(m.lanes).map(([k, l]) => [k, { touched: l.touched }])),
+    gap: m.gap,
+    tx: null,
   };
 }

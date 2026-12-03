@@ -60,6 +60,8 @@ import type {
   RailLane,
   RailLaneModel,
   RailModel,
+  RailStateSource,
+  RailWholeModel,
   RailRoute,
   RailRouteState,
   RailStation,
@@ -339,7 +341,7 @@ export function RailMap<F extends RailFamily<never>>({
   const routeOf = (id: string): RailRoute | undefined => model.routes[id];
   // Each stretch's state reads its route's decision (railRouteDecision).
   const prefix = family.groupTrackPrefix;
-  const stateOf = (trackRoute: string, m: RailModel = model): RailRouteState =>
+  const stateOf = (trackRoute: string, m: RailStateSource = model): RailRouteState =>
     railTrackStateOf(m, trackRoute, prefix, family.groupRoutes, (idle) => family.trackState?.(m, trackRoute, idle));
   /** A stretch's drawn state: under the sheet, the address's whole map's,
    *  except that what this transaction's map cannot count stays not
@@ -352,9 +354,11 @@ export function RailMap<F extends RailFamily<never>>({
     trackRoute.startsWith(prefix)
       ? `market:${trackRoute.slice(prefix.length)}`
       : (routeOf(routeIdOf(trackRoute))?.colour ?? "outside");
-  const laneOf = (id: string, m: RailModel = model): RailLaneModel | undefined =>
-    m.lanes[market ? `${id}:${market}` : id];
-  const stationUsed = (id: string, m: RailModel = model) =>
+  const laneKey = (id: string) => (market ? `${id}:${market}` : id);
+  const laneOf = (id: string): RailLaneModel | undefined => model.lanes[laneKey(id)];
+  /** A flow's touch on the whole map under the sheet. */
+  const wholeLaneOf = (id: string, w: RailWholeModel) => w.lanes[laneKey(id)];
+  const stationUsed = (id: string, m: RailStateSource = model) =>
     Object.entries(view.routeStations).some(([r, ss]) => ss.includes(id) && m.routes[r]?.state === "used");
   // What draws above the sheet; a route whose pop-up is open is raised
   // with its stations.
@@ -435,7 +439,7 @@ export function RailMap<F extends RailFamily<never>>({
     const lm = laneOf(l.id);
     // Under the sheet a flow draws as the address's whole map draws it,
     // except one this transaction's map cannot count, which stays dotted.
-    const drawn = whole && !over && lm?.touched !== null ? laneOf(l.id, whole) : lm;
+    const drawn = whole && !over && lm?.touched !== null ? wholeLaneOf(l.id, whole) : lm;
     const touched = drawn ? drawn.touched : false;
     const faded = whole ? false : lm ? lm.faded : model.tx != null;
     const on = touched === true;
