@@ -410,7 +410,8 @@ test("contrast: the unused neutral is the house rb step, muted, apart from the s
 });
 
 // The idle text shade on the canvas and the zone band, light then dark
-// (ui-jobs 957): an idle station's name and an untouched route's label.
+// (ui-jobs 957): an idle station's name, an untouched route's label and
+// the parked Swap router's words.
 const IDLE_TEXT_RATIOS = { light: [4.92, 4.76], dark: [4.97, 4.7] };
 test("contrast: an idle station's name and an untouched route's label read at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
@@ -436,6 +437,10 @@ test("contrast: an idle station's name and an untouched route's label read at 4.
   assert.ok(
     src.includes(`d === "untouched" ? "var(--rail-idle-text)" : MUTED`),
     "untouched route labels in --rail-idle-text",
+  );
+  assert.ok(
+    src.includes(`const words = look === "on-path" ? FG : "var(--rail-idle-text)"`),
+    "the parked router's words in --rail-idle-text",
   );
 });
 

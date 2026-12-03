@@ -974,9 +974,10 @@ export function RailMap<F extends RailFamily<never>>({
     });
     return `${name}: ${railTxWords(n)}${read}, through ${through.join(", ")}`;
   };
-  /** The router's capsule: parked (dashed, outline, icon and words in the
-   *  idle neutral whether or not the address used it; ui-jobs 957) or
-   *  diverted onto the path (solid, the loop's ink). */
+  /** The router's capsule: parked (dashed, its outline and icon in the
+   *  idle neutral and its words in the idle text shade, whether or not the
+   *  address used it; ui-jobs 957) or diverted onto the path (solid, the
+   *  loop's ink). */
   const routerCapsule = (
     left: number,
     y: number,
@@ -987,6 +988,7 @@ export function RailMap<F extends RailFamily<never>>({
   ) => {
     const h = RAIL_ROUTER_H;
     const ink = look === "on-path" ? FG : "var(--rail-idle)";
+    const words = look === "on-path" ? FG : "var(--rail-idle-text)";
     return (
       <>
         {over && (
@@ -1026,7 +1028,7 @@ export function RailMap<F extends RailFamily<never>>({
           y={y + 4}
           fontSize={12}
           fontWeight={look === "idle" ? 600 : 700}
-          fill={ink}
+          fill={words}
         >
           {text}
         </text>
