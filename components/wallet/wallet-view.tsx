@@ -493,7 +493,7 @@ export function WalletView({
   const chosen = walletProtocol(read.protocol);
   // With the switch off the testnet rows go, except under a protocol held on
   // testnets alone, which was reached by its own link (ui-jobs 952).
-  const standing = testnetsStand(testnets, chosen?.slug, read.positions, onTestnet);
+  const standing = testnetsStand(testnets, chosen?.slug, read.held);
   const visibleRows = standing ? scoped.rows : scoped.rows.filter((p) => !onTestnet(p));
   const kindStatus = (p: (typeof scoped.rows)[number], k: WalletKind[], s: WalletStatus | undefined) =>
     (k.length === 0 || (p.kind != null && k.includes(p.kind))) &&
@@ -541,10 +541,8 @@ export function WalletView({
   // On a `?vault=` view the Protocol pill counts that vault protocol's shares.
   const held = heldUnder(
     vault ? read.held.map((h) => (h.slug === "vaults" ? { ...h, positions: vaultShares.length } : h)) : read.held,
-    read.positions,
     testnets,
     chosen?.slug,
-    onTestnet,
   );
   // The lines a module states under its section, on a chain in focus.
   const notes = read.families.flatMap((r) => (r.note && (!focused || scope.chainOk(r.chain)) ? [r.note] : []));
@@ -598,19 +596,17 @@ export function WalletView({
   );
   // The empty wallet's sentence (W3) and, under it, the launched explorers the page does not
   // read: drawn together, so the line never stands without the sentence.
-  const noPositions = hiddenLine ? (
-    <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
-      {hiddenLine}
-    </p>
-  ) : (
+  const noPositions = (
     <>
-      <p className="text-sm text-foreground/80" data-wallet-reads="">
-        Rails found no positions for this wallet on the{" "}
-        <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
-          protocols and chains it covers
-        </Link>
-        .
-      </p>
+      {!hiddenLine && (
+        <p className="text-sm text-foreground/80" data-wallet-reads="">
+          Rails found no positions for this wallet on the{" "}
+          <Link href="/coverage" className={`underline-offset-2 ${INLINE_LINK}`} data-wallet-coverage="">
+            protocols and chains it covers
+          </Link>
+          .
+        </p>
+      )}
       {notRead.length > 0 && <NotReadLine explorers={notRead} />}
     </>
   );
@@ -695,6 +691,7 @@ export function WalletView({
                       search={`?protocol=${chosen.slug}${vault ? `&vault=${vault}` : ""}`}
                       searchedName={searchedName}
                       positions={trail}
+                      keepTestnets={standing}
                       // The vault shares alone are no summary row's protocol:
                       // their crumb is the page (ui-jobs 856).
                       pageCrumb={chosen.slug === "vaults" && !vault ? VAULTS_CRUMB : undefined}
@@ -768,6 +765,11 @@ export function WalletView({
               {body(
                 <>
                   <section className="flex max-w-xl flex-col gap-3" data-wallet-empty="">
+                    {hiddenLine && (
+                      <p className="text-sm text-rb-500" data-wallet-testnets-hidden="">
+                        {hiddenLine}
+                      </p>
+                    )}
                     {missing.length > 0 ? (
                       <p className="text-sm text-foreground/80" data-wallet-unanswered="">
                         {andList(missing)} could not be read.
