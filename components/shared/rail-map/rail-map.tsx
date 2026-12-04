@@ -2497,10 +2497,11 @@ function RouteArt({ r }: { r: RailRoute }) {
       style={{ background: SURFACE }}
       data-rail-route-art={r.id}
     >
-      <circle cx={12} cy={24} r={4} fill="var(--rail-loop)" />
       {state === "used" && <path d="M12 24 H78" stroke={caseVar(r.colour)} strokeWidth={10} strokeLinecap="round" />}
       <path d="M12 24 H78" fill="none" {...trackStroke(state, r.colour)} />
       {mark && <RouteMark at={[45, 24]} dir={[1, 0]} kind={mark.kind} fill={markVar(r.colour)} />}
+      {/* The address's dot over the line, as the map draws its end stations. */}
+      <circle cx={12} cy={24} r={4} fill="var(--rail-loop)" />
       <circle cx={80} cy={24} r={7} fill={SURFACE} stroke={FG} strokeWidth={2.5} />
     </svg>
   );
