@@ -1463,7 +1463,7 @@ test("c513: a Peg swap's sections hold each swap's two legs, minted and redeemed
   assert.equal(m513.routes.bootstrap.sections[0].head, "Claims");
 });
 
-test("sections by action (ui-jobs 961): one transaction's curve buy and sale stay whole under Mints and Burns, and a Peg swap's mint and redeem under their own heads", () => {
+test("one action per transaction (ui-jobs 961): a curve buy and sale go whole under the row's action, and a Peg swap's mint and redeem through the router under one head, so the sections add up to the count", () => {
   const line = (rule, dir, amount) => ({
     rule,
     effect: "change_of_place",
@@ -1500,8 +1500,8 @@ test("sections by action (ui-jobs 961): one transaction's curve buy and sale sta
     ],
     places: [],
   };
-  const got = R.railRowRoutes(row, CTX).routes;
-  const hitsOf = (id) => {
+  const hitsOf = (id, kind = "curve_buy") => {
+    const got = R.railRowRoutes({ ...row, kind }, CTX).routes;
     const h = got.get(id);
     return {
       txs: [tx],
@@ -1510,29 +1510,30 @@ test("sections by action (ui-jobs 961): one transaction's curve buy and sale sta
       legs: h.legs.map((leg) => ({ leg, tx })),
     };
   };
-  const by = (id, heads, split) =>
+  const by = (id, heads, kind) =>
     B.railSections(
-      hitsOf(id),
+      hitsOf(id, kind),
       "the far end",
       (h) => [h.legs.map((l) => `${l.leg.way}:${l.leg.token.symbol}:${l.leg.raw}`)],
       heads,
-      split,
+      "action",
     ).map((s) => [s.head, s.n, s.flows[0]]);
-  // The buy's WETH in and pETH out under Mints, the sale's pETH in and WETH
-  // out under Burns: each action whole, the transaction counted in each.
-  assert.deepEqual(by("mint-burn", { to: "Mints", from: "Burns" }, "action"), [
-    ["Mints", 1, ["from:pETH:500", "to:WETH:70"]],
-    ["Burns", 1, ["to:pETH:200", "from:WETH:30"]],
+  const curve = { to: "Mints", from: "Burns" };
+  // A buy row: every leg under Mints, counted once.
+  assert.deepEqual(by("mint-burn", curve, "curve_buy"), [
+    ["Mints", 1, ["from:pETH:500", "to:pETH:200", "to:WETH:70", "from:WETH:30"]],
   ]);
-  // By leg, the same transaction's pETH would cross over.
-  assert.deepEqual(by("mint-burn", { to: "Mints", from: "Burns" }, "leg"), [
-    ["Mints", 1, ["to:pETH:200", "to:WETH:70"]],
-    ["Burns", 1, ["from:pETH:500", "from:WETH:30"]],
+  // The same transaction read as a sale row: every leg under Burns.
+  assert.deepEqual(by("mint-burn", curve, "curve_sell"), [
+    ["Burns", 1, ["from:pETH:500", "to:pETH:200", "to:WETH:70", "from:WETH:30"]],
   ]);
+  // Its marker counts one way.
+  assert.deepEqual([...hitsOf("mint-burn").ways.get(tx)], ["to"]);
+  // The router's mint and redeem carry no ledger rule: the action most of
+  // their legs carry, "to" on a tie, so one section.
   const heads = { to: "Swaps that minted USDp", from: "Swaps that redeemed USDp" };
-  assert.deepEqual(by("peg-swap:usdp", heads, "action"), [
-    ["Swaps that minted USDp", 1, ["to:pETH:11", "from:USDp:1100"]],
-    ["Swaps that redeemed USDp", 1, ["from:pETH:4", "to:USDp:400"]],
+  assert.deepEqual(by("peg-swap:usdp", heads), [
+    ["Swaps that minted USDp", 1, ["to:pETH:11", "from:USDp:1100", "from:pETH:4", "to:USDp:400"]],
   ]);
 });
 

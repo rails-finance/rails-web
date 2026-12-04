@@ -344,6 +344,8 @@ export function railRowRoutes(
     if (x.startsWith("lp_")) return pethLineToken(x, LP_NAMES, Object.fromEntries(c.venues.map((v) => [v.key, v])));
     return { symbol: `${x.slice(0, 6)}…`, ...(x.startsWith("0x") ? { address: x } : {}) };
   };
+  // The ledger rule each line's leg came from, to find the row's own action.
+  const ruleOf = new Map<Leg, string>();
   const hit = (id: string, zap: boolean, legs: Leg[], places: PethPlace[] = [], ways: (RailWay | null)[] = []) => {
     const h = routes.get(id) ?? { zap: false, ways: new Set<RailWay>(), legs: [], zapLegs: [], places: [] };
     h.zap ||= zap;
@@ -354,19 +356,28 @@ export function railRowRoutes(
     const one = [...new Set(ways.filter((w): w is RailWay => w != null))];
     const own = legs.map((l, i): Leg => {
       const act = l.act ?? (ways.length === legs.length ? ways[i] : null) ?? (one.length === 1 ? one[0] : null);
-      return act ? { ...l, act } : l;
+      if (!act) return l;
+      const copy = { ...l, act };
+      const rule = ruleOf.get(l);
+      if (rule) ruleOf.set(copy, rule);
+      return copy;
     });
     h.legs.push(...own);
     if (zap) h.zapLegs.push(...own);
     h.places.push(...places);
     routes.set(id, h);
   };
-  const lineLeg = (l: PethLedgerLine, field = "Transfer · value"): Leg => ({
-    way: l.direction === "out" ? "to" : "from",
-    token: tokenOf(l.token),
-    raw: big(l.amount_raw),
-    field,
-  });
+  const lineLeg = (l: PethLedgerLine, field = "Transfer · value", act?: RailWay): Leg => {
+    const leg: Leg = {
+      way: l.direction === "out" ? "to" : "from",
+      token: tokenOf(l.token),
+      raw: big(l.amount_raw),
+      field,
+      ...(act ? { act } : {}),
+    };
+    ruleOf.set(leg, l.rule);
+    return leg;
+  };
   const lines = (r.lines ?? []).filter(PRIMARY);
   const places = r.places ?? (r.place ? [r.place] : []);
   const placeOf = (kind: PethPlace["kind"]) => places.filter((p) => p.kind === kind);
@@ -388,7 +399,7 @@ export function railRowRoutes(
   const curve = rules("curve_buy", "curve_sell");
   if (curve.length) {
     // A buy's legs are a "to" action, a sale's a "from" one.
-    const legs: Leg[] = curve.map((l) => ({ ...lineLeg(l), act: l.rule === "curve_buy" ? "to" : "from" }));
+    const legs: Leg[] = curve.map((l) => lineLeg(l, undefined, l.rule === "curve_buy" ? "to" : "from"));
     if (big(r.eth_in_raw) > ZERO && curve.some((l) => l.rule === "curve_buy"))
       legs.push({ way: "to", token: t.weth, raw: big(r.eth_in_raw), field: "BcTokensBought · reserveIn", act: "to" });
     if (big(r.eth_out_raw) > ZERO && curve.some((l) => l.rule === "curve_sell"))
@@ -634,6 +645,24 @@ export function railRowRoutes(
       [],
       other.map((l) => (l.direction === "out" ? "to" : "from")),
     );
+
+  // One action per transaction (Miles, 4 Dec 2026): a route whose legs
+  // carry two actions (a buy and a sale on the curve, a mint and a redeem)
+  // takes the row's own, the action of the legs from the row's rule
+  // (`kind`); where no leg came from it (the Swap router's), the action
+  // most of its legs carry, "to" on a tie. The transaction goes whole under
+  // it, so a route's sections add up to its count.
+  for (const h of routes.values()) {
+    const acts = h.legs.map((l) => l.act).filter((a): a is RailWay => a != null);
+    if (new Set(acts).size < 2) continue;
+    const own = h.legs.find((l) => l.act && ruleOf.get(l) === r.kind)?.act;
+    const to = acts.filter((a) => a === "to").length;
+    const act: RailWay = own ?? (to * 2 >= acts.length ? "to" : "from");
+    const whole = (l: Leg): Leg => ({ ...l, act });
+    h.legs = h.legs.map(whole);
+    h.zapLegs = h.zapLegs.map(whole);
+    h.ways = new Set([act]);
+  }
 
   return { routes, signals };
 }
