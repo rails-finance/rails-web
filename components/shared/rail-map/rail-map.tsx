@@ -50,6 +50,8 @@ import {
 import { createPortal } from "react-dom";
 import { Info, Map as MapIcon } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
+import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
+import { protocolIconSrc } from "@/lib/shared/protocols";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -73,6 +75,7 @@ import {
   railPillTop,
   railPillWidth,
   railStationMarkAt,
+  railTextWidth,
 } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_STATION_MARK_WORDS,
@@ -1654,6 +1657,16 @@ function RailMapView({
   const junctions = view.tracks.filter((t) => t.junction);
   /** The wallet's face and the loop's words; above the sheet a drawn copy,
    *  hooked apart so a selector finds one face. */
+  const centred = (view.loop.label.anchor ?? "middle") === "middle";
+  /** The protocol line's start and baseline: centred under the label, its
+   *  icon 12 wide and 4 from the name. */
+  const protocolLine =
+    centred && family.protocol
+      ? {
+          x: Math.round(view.loop.label.at[0] - (16 + railTextWidth(family.protocol.name, 11)) / 2),
+          y: view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + 16,
+        }
+      : null;
   const holderFace = (over: boolean) => (
     <>
       {/* The wallet's face, as the heading draws it (ui-jobs 944). */}
@@ -1684,13 +1697,42 @@ function RailMapView({
           </tspan>
         ))}
       </text>
-      {/* Under "This address", the address short and muted (ui-jobs 961),
-          where the label is centred in the loop; on a group's map the label
-          sits beside the loop's arc, with no room under it. */}
-      {address && (view.loop.label.anchor ?? "middle") === "middle" && (
+      {/* Under "This address", the protocol's icon and name, then the
+          address short and muted (ui-jobs 961), where the label is centred
+          in the loop; on a group's map the label sits beside the loop's arc,
+          with no room under it. */}
+      {protocolLine && (
+        <g aria-hidden="true" {...(over ? {} : { "data-rail-holder-protocol": "" })}>
+          <svg
+            x={protocolLine.x}
+            y={protocolLine.y - 10}
+            width={12}
+            height={12}
+            overflow="visible"
+            className="text-[var(--rail-loop)]"
+          >
+            {hasProtocolGlyph(family.protocol!.icon) ? (
+              <ProtocolGlyph id={family.protocol!.icon} />
+            ) : (
+              <image href={protocolIconSrc(family.protocol!.icon)} width={12} height={12} />
+            )}
+          </svg>
+          <text
+            x={protocolLine.x + 16}
+            y={protocolLine.y}
+            fontSize={11}
+            fontWeight={600}
+            fill="var(--rail-loop)"
+            {...(over ? TEXT_HALO : {})}
+          >
+            {family.protocol!.name}
+          </text>
+        </g>
+      )}
+      {address && centred && (
         <text
           x={view.loop.label.at[0]}
-          y={view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + 16}
+          y={view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + (protocolLine ? 32 : 16)}
           textAnchor={view.loop.label.anchor ?? "middle"}
           fontSize={11}
           className="font-mono"

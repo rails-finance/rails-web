@@ -41,6 +41,9 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
   id: string;
   /** The chain its transactions link to on the explorer. */
   chainId: ChainId;
+  /** The protocol the loop's centre names under "This address": its icon's
+   *  id in the app's protocol marks (ProtocolIcon) and its name. */
+  protocol?: { icon: string; name: string };
   /** The group map's query parameter ("market", "branch"). */
   groupParam: string;
   /** A group's stretch on the overview is `<prefix><key>` ("markets:"). */

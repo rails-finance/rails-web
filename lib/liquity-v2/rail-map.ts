@@ -128,6 +128,7 @@ export const LIQUITY_V2_RAIL = liquityRailFamily({
   ...LIQUITY_V2_RAIL_CONFIG,
   id: "liquity-v2",
   chainId: ETHEREUM_CHAIN_ID,
+  protocolIcon: "liquity",
 });
 
 // ── The adapter: every read of the rail answer ──────────────────────────────

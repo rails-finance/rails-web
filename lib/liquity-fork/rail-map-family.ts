@@ -132,13 +132,14 @@ export function liquityRouteColour(kind: string, branch: string | null): string 
 
 /** A Liquity deployment's rail map family. */
 export function liquityRailFamily(
-  cfg: LiquityRailConfig & { id: string; chainId: ChainId },
+  cfg: LiquityRailConfig & { id: string; chainId: ChainId; protocolIcon?: string },
 ): RailFamily<LiquityViewFacts> {
   return {
     notCounted: liquityNotCounted(cfg),
     laneRules: liquityLaneRules(cfg.branches.map((b) => b.key)),
     id: cfg.id,
     chainId: cfg.chainId,
+    protocol: cfg.protocolIcon ? { icon: cfg.protocolIcon, name: cfg.protocol } : undefined,
     groupParam: "branch",
     groupTrackPrefix: LIQUITY_BRANCH_TRACK,
     groups: cfg.branches.map((b) => ({

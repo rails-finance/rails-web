@@ -2006,3 +2006,53 @@ test("station marks: the rate mark and its widest count, and the footpath mark, 
   }
   assert.ok(checked > 40, `${checked} marks checked`);
 });
+
+// The loop's centre (ui-jobs 965): under the face, "This address", the
+// protocol's icon and name, and the address short, each inside the loop and
+// clear of its line on every overview; a group's map draws the protocol line
+// nowhere, as it draws no address.
+test("loop centre: the face, label, protocol line and short address sit inside the loop, clear of its line", () => {
+  let checked = 0;
+  for (const [name, v] of overviews()) {
+    const { c, r, dot, label } = v.loop;
+    assert.equal(label.anchor ?? "middle", "middle", `${name}: the overview's label is centred`);
+    const [cx, y0] = label.at;
+    const protocol = "Liquity V2"; // the longer of the two families' names
+    const lines = [
+      // [half width, top, bottom]
+      [S.railTextWidth(label.text[0], 14) / 2, y0 - 11, y0 + 3],
+      [(16 + S.railTextWidth(protocol, 11)) / 2, y0 + 16 - 10, y0 + 16 + 3],
+      [S.railTextWidth("0x0000…0000", 11) / 2, y0 + 32 - 9, y0 + 32 + 3],
+    ];
+    if (dot) lines.unshift([dot.r, dot.at[1] - dot.r, dot.at[1] + dot.r]);
+    for (const [hw, top, bottom] of lines) {
+      for (const [x, y] of [
+        [cx - hw, top],
+        [cx + hw, top],
+        [cx - hw, bottom],
+        [cx + hw, bottom],
+      ]) {
+        // The loop's stroke is 7 wide: 3.5 inside its radius, and a step more.
+        assert.ok(Math.hypot(x - c[0], y - c[1]) < r - 6, `${name}: (${x}, ${y}) inside the loop`);
+      }
+      checked++;
+    }
+  }
+  assert.ok(checked > 20, `${checked} lines checked`);
+});
+
+test("loop centre: the protocol line draws on the overview, under the label, and on no group's map", () => {
+  for (const F of FAMILIES) {
+    const html = F.ssr();
+    const name = F.family.protocol.name;
+    const overview = html[F.name === "Polaris" ? "c513" : "sample"];
+    assert.match(overview, /data-rail-holder-protocol=""/, F.name);
+    assert.match(overview, new RegExp(`font-weight="600" fill="var\\(--rail-loop\\)">${name}</text>`), F.name);
+    assert.ok(
+      overview.indexOf("data-rail-holder-protocol") < overview.indexOf("data-rail-holder-address"),
+      `${F.name}: the protocol line above the address`,
+    );
+    // ssr() reads the group's panel alone: its map has neither.
+    assert.doesNotMatch(html[F.groupCase], /data-rail-holder-protocol|data-rail-holder-address/, F.name);
+  }
+});

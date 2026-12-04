@@ -22,6 +22,7 @@ export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
   ...POLARIS_RULES,
   id: "polaris",
   chainId: SEPOLIA_CHAIN_ID,
+  protocol: { icon: "polaris", name: "Polaris" },
   groupParam: "market",
   groupTrackPrefix: "markets:",
   groups: RAIL_MARKETS.map((m) => ({
