@@ -228,10 +228,10 @@ for (const F of FAMILIES) {
           );
           assert.doesNotMatch(r.status, UNUSED_WORDS, `${where}: status`);
           for (const n of r.notes) assert.doesNotMatch(n, UNUSED_WORDS, `${where}: pop-up line`);
-          // A not-counted route has no pill (ui-jobs 947); a counted one's
-          // pill is its count.
-          if (r.state === "not-counted") assert.equal(D.railPillOrChip(r), null, `${where}: no pill`);
-          else assert.doesNotMatch(D.railPillOrChip(r), UNUSED_WORDS, `${where}: pill`);
+          // A not-counted route has no marker (ui-jobs 947, 960); a counted
+          // one's markers are its count.
+          if (r.state === "not-counted") assert.deepEqual(D.railMarksOf(r), [], `${where}: no marker`);
+          else if (r.count) assert.doesNotMatch(r.count, UNUSED_WORDS, `${where}: count`);
           checked++;
         }
         // Each drawn stretch of such a route.
@@ -293,7 +293,7 @@ const contrast = (a, b) => {
   return (x + 0.05) / (y + 0.05);
 };
 
-const { railInks } = await import("../../lib/shared/rail-map/family.ts");
+const { railInks, railMarkFill, railColourCss } = await import("../../lib/shared/rail-map/family.ts");
 
 for (const F of FAMILIES) {
   // Every colour it draws: the fixed lines and each group's shades.
@@ -407,6 +407,100 @@ test("contrast: the unused neutral is the house rb step, muted, apart from the s
       assert.ok(contrast(c.dark, dbg) > contrast(S.RAIL_IDLE.dark, dbg), `${F.name} ${name} louder than idle, dark`);
     }
   }
+});
+
+// The idle text shade on the canvas and the zone band, light then dark
+// (ui-jobs 957): an idle station's name, an untouched route's label and
+// the parked Swap router's fill.
+const IDLE_TEXT_RATIOS = { light: [4.71, 4.76], dark: [4.87, 4.7] };
+test("contrast: an idle station's name and an untouched route's label read at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(
+    src.includes(`[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:${S.RAIL_IDLE_TEXT.dark}]`),
+    "rail-map.tsx sets --rail-idle-text to rb-500 light and RAIL_IDLE_TEXT.dark",
+  );
+  // Light is rb-500, its sRGB from app/globals.css with the paper knobs.
+  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+  const knob = (k) => Number(css.match(new RegExp(`--paper-${k}: ([0-9.]+)`))[1]);
+  const [, L, C] = css.match(/--rb-500: oklch\(\s*([0-9.]+) calc\(([0-9.]+) \* var\(--paper-chroma\)\)/);
+  assert.equal(S.RAIL_IDLE_TEXT.light, oklchHex(Number(L), Number(C) * knob("chroma"), knob("hue")), "light: rb-500");
+  for (const t of ["light", "dark"])
+    for (const bg of S.RAIL_CANVAS[t]) {
+      const r = contrast(S.RAIL_IDLE_TEXT[t], bg);
+      assert.ok(r >= 4.5, `idle text ${S.RAIL_IDLE_TEXT[t]} on ${bg}: ${r.toFixed(2)}`);
+    }
+  for (const t of ["light", "dark"])
+    S.RAIL_CANVAS[t].forEach((bg, i) =>
+      assert.equal(Number(contrast(S.RAIL_IDLE_TEXT[t], bg).toFixed(2)), IDLE_TEXT_RATIOS[t][i], `${t} on ${bg}`),
+    );
+  // An untouched route's label takes the same shade as its idle station's name.
+  assert.ok(
+    src.includes(`d === "untouched" ? "var(--rail-idle-text)" : MUTED`),
+    "untouched route labels in --rail-idle-text",
+  );
+});
+
+test("contrast: the parked Swap router's words in the canvas's colour on its idle-text fill reach 4.5:1 (Miles, 3 Dec 2026)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(src.includes(`fill: "var(--rail-idle-text)", "data-rail-router-fill": ""`), "the parked capsule's fill");
+  assert.ok(src.includes("const ink = parked ? SURFACE : FG;"), "its icon and words in the canvas's colour");
+  // The page canvas (--background) is RAIL_CANVAS's first, light then dark.
+  const ratios = { light: 4.71, dark: 4.87 };
+  for (const t of ["light", "dark"]) {
+    const r = contrast(S.RAIL_CANVAS[t][0], S.RAIL_IDLE_TEXT[t]);
+    assert.ok(r >= 4.5, `${t}: ${r.toFixed(2)}`);
+    assert.equal(Number(r.toFixed(2)), ratios[t], t);
+  }
+});
+
+test("contrast: the parked Swap router's hover fill, a shade lighter, keeps its words at 4.5:1 (ui-jobs 958)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.ok(
+    src.includes(
+      `[--rail-router-hover:${S.RAIL_ROUTER_HOVER.light}] dark:[--rail-router-hover:${S.RAIL_ROUTER_HOVER.dark}]`,
+    ),
+    "rail-map.tsx sets --rail-router-hover to RAIL_ROUTER_HOVER",
+  );
+  const ratios = { light: 4.51, dark: 6.13 };
+  for (const t of ["light", "dark"]) {
+    const r = contrast(S.RAIL_CANVAS[t][0], S.RAIL_ROUTER_HOVER[t]);
+    assert.equal(Number(r.toFixed(2)), ratios[t], t);
+    // Lighter than the resting fill.
+    assert.ok(luminance(S.RAIL_ROUTER_HOVER[t]) > luminance(S.RAIL_IDLE_TEXT[t]), `${t}: lighter`);
+  }
+});
+
+test("railStationLook: used if any route it serves was used, idle only where every route is untouched (ui-jobs 957)", () => {
+  const rs = { a: ["x"], b: ["x", "y"], c: ["z"], d: ["w"] };
+  const look = (states) => (id) => B.railStationLook(id, rs, (r) => states[r]);
+  // A station shared by a used and an untouched line is used.
+  assert.equal(look({ a: "used", b: "untouched" })("x"), "used");
+  assert.equal(look({ a: "untouched", b: "untouched" })("x"), "idle");
+  // Anything not counted keeps the plain look: a not-counted line, a faded
+  // line on one transaction's map, a route with no record. Flows play no
+  // part (Miles, 3 Dec 2026).
+  assert.equal(look({ a: "untouched", b: "not-counted" })("x"), "plain");
+  assert.equal(look({ c: "not-counted" })("z"), "plain");
+  assert.equal(look({ c: "faded" })("z"), "plain");
+  assert.equal(look({})("z"), "plain");
+  // A station no route serves.
+  assert.equal(look({ d: "untouched" })("v"), "plain");
+});
+
+test("Liquity V2 sample: a station on untouched routes goes idle though a touched flow reaches it (Miles, 3 Dec 2026)", () => {
+  const h = liquitySsr().sample;
+  const look = (id) => {
+    const tag = h.match(new RegExp(`<g[^>]*data-rail-station="${id}"[^>]*>`))?.[0] ?? "";
+    return /data-rail-used=""/.test(tag) ? "used" : /data-rail-idle=""/.test(tag) ? "idle" : "plain";
+  };
+  // Redemptions takes the touched "lowest rate first" flow; the wstETH
+  // Troves send the touched interest to the pool.
+  assert.equal(look("redemptions"), "idle");
+  assert.equal(look("troves:wsteth"), "idle");
+  assert.equal(look("troves:weth"), "used");
+  // On a not-counted line a station stays plain.
+  assert.equal(look("coll-surplus:wsteth"), "plain");
+  assert.equal(look("staking"), "plain");
 });
 
 test("contrast: the loop's neutral ink, and the flows' sage, quieter than every route (ui-jobs 948)", () => {
@@ -564,23 +658,38 @@ const forkOf = (syms) => ({
   })),
 });
 const SEVEN = ["scrvUSD", "sUSDS", "tBTC", "ysyBOLD", "sfrxUSD", "WBTC", "cbETH"];
-/** A pill on every route of the open branches, as long as Borrow's runs. */
-const pillsOf = (cfg, used) =>
+/** Markers on every route of the open branches, Borrow's every kind. */
+const marksOf = (cfg, used) =>
   Object.fromEntries(
     cfg.branches.flatMap((b) =>
       used.includes(b.key)
         ? [
-            [`borrow:${b.key}`, "12 tx · 3 via Multiply"],
-            [`earn:${b.key}`, "4 tx"],
+            [
+              `borrow:${b.key}`,
+              [
+                { kind: "from", n: 12 },
+                { kind: "both", n: 3 },
+                { kind: "to", n: 9 },
+                { kind: "dot", n: 2 },
+                { kind: "router", n: 3, via: "Multiply" },
+              ],
+            ],
+            [
+              `earn:${b.key}`,
+              [
+                { kind: "from", n: 2 },
+                { kind: "to", n: 2 },
+              ],
+            ],
           ]
         : [],
     ),
   );
-/** A fork's state: its branches with counted use carry pills. */
+/** A fork's state: its branches with counted use carry markers. */
 const forkState = (syms, gathered, open = false) => {
   const cfg = forkOf(syms);
   const used = cfg.branches.map((b) => b.key).filter((k) => !gathered.includes(k));
-  return { gathered, open, pills: { ...pillsOf(cfg, used), redeem: "423 tx" } };
+  return { gathered, open, marks: { ...marksOf(cfg, used), redeem: [{ kind: "both", n: 423 }] } };
 };
 const forkView = (syms, gathered, open = false) =>
   LQ.liquityRailView(forkOf(syms), null, forkState(syms, gathered, open));
@@ -617,25 +726,18 @@ const textBox = (what, text, at, size, anchor = "start") => {
   return { what, x0, x1: x0 + w, y0: at[1] - 0.75 * size, y1: at[1] + 0.25 * size };
 };
 
-/** The words and controls a view draws, as boxes. A pill is drawn on its
- *  route's line (`own`). */
-function wordsOf(v, pills) {
+/** The words and controls a view draws, as boxes. A marker is drawn on
+ *  its route's line (`own`), its count above it. */
+function wordsOf(v, marks) {
   const out = [];
   for (const t of v.tracks) {
     if (t.name)
       out.push(textBox(`name ${t.route}`, t.name.text, t.name.at, t.name.anchor === "end" ? 12 : 13, t.name.anchor));
-    const p = pills?.[t.route];
-    if (t.pill && p) {
-      const w = S.railPillWidth(p);
-      out.push({
-        what: `pill ${t.route}`,
-        own: t.route,
-        x0: t.pill[0] - w / 2,
-        x1: t.pill[0] + w / 2,
-        y0: t.pill[1] - 11,
-        y1: t.pill[1] + 11,
-      });
-    }
+    const ms = marks?.[t.route];
+    if (t.pill && ms?.length)
+      S.railMarkBoxes(ms, t.pill).forEach((b, i) =>
+        out.push({ what: `marker ${t.route} ${ms[i].kind}`, own: t.route, ...b }),
+      );
   }
   for (const l of v.lanes) if (l.label) out.push(textBox(`lane ${l.id}`, l.label, l.labelAt, 12, l.anchor));
   for (const s of v.stations) {
@@ -711,7 +813,7 @@ function crosses(seg, box, inset = 0) {
 test("layout: no name, pill, flow label, note or control sits over a line, a station, another or a zone's edge (ui-jobs 948)", () => {
   let checked = 0;
   for (const [name, v, state] of overviews()) {
-    const words = wordsOf(v, state.pills);
+    const words = wordsOf(v, state.marks);
     const stations = stationsOf(v);
     const lines = linesOf(v);
     for (const w of words) {
@@ -895,8 +997,8 @@ test("event map: its transaction's view, its route lit with its count, the rest 
   for (const [html, view, route, href] of cases) {
     assert.match(html, /data-anatomy="O13\.6"/);
     assert.match(html, new RegExp(`data-rail-view="${view}"`), view);
-    // Its pill: above the sheet where one draws, else on the map.
-    assert.match(html, new RegExp(`data-rail-(?:over-)?pill="${route}"[^>]*>(?:<[^>]+>)*1 tx<`), `${route}: 1 tx`);
+    // Its count: above the sheet where one draws, else on the map.
+    assert.match(html, new RegExp(`data-rail-(?:over-)?count="${route}"[^>]*>(?:<[^>]+>)*1<`), `${route}: 1`);
     assert.match(html, /data-rail-state="faded"/, "the rest faded");
     assert.doesNotMatch(html, /data-rail-state="untouched"/, "nothing drawn as not touched");
     assert.ok(html.includes(`href="${href}`), `the link opens the map page's ?tx view: ${href}`);
@@ -966,7 +1068,7 @@ const overOf = (html) => {
   if (at < 0) return null;
   const rest = html.slice(at);
   const ids = (k) => new Set([...rest.matchAll(new RegExp(`data-rail-over-${k}="([^"]+)"`, "g"))].map((m) => m[1]));
-  return { route: ids("route"), station: ids("station"), lane: ids("lane"), pill: ids("pill") };
+  return { route: ids("route"), station: ids("station"), lane: ids("lane"), count: ids("count") };
 };
 /** What the transaction's model says draws above it, from the hooks under it. */
 const underOf = (html) => {
@@ -981,7 +1083,7 @@ const underOf = (html) => {
     route: but(all(/data-rail-route="([^"]+)" data-rail-state="used"/g)),
     station: all(/data-rail-station="([^"]+)" data-rail-used=""/g),
     lane: all(/data-rail-lane="([^"]+)" data-rail-touched=""/g),
-    pill: all(/data-rail-pill="([^"]+)"/g),
+    count: all(/data-rail-count="([^"]+)"/g),
     via,
   };
 };
@@ -1015,27 +1117,41 @@ for (const F of FAMILIES) {
       const over = overOf(h);
       const under = underOf(h);
       assert.deepEqual([...over.route].sort(), [...under.route].sort(), `${name}: routes above the sheet`);
-      // No pill draws under the sheet (ui-jobs 955): the transaction's draw
-      // above it, one on each of its routes there.
-      assert.deepEqual([...under.pill], [], `${name}: no pill under the sheet`);
+      // No marker draws under the sheet (ui-jobs 955, 960): the
+      // transaction's draw above it, on each of its routes there.
+      assert.deepEqual([...under.count], [], `${name}: no count under the sheet`);
       assert.doesNotMatch(
         h.slice(0, h.indexOf("data-rail-sheet")),
-        /data-rail-pill-on=/,
-        `${name}: no pill under the sheet`,
+        /data-rail-mark=/,
+        `${name}: no marker under the sheet`,
       );
-      assert.deepEqual([...over.pill].sort(), [...over.route].sort(), `${name}: a pill on each route above the sheet`);
-      // Each raised pill keeps a press area under the sheet, where the
-      // pointer reaches: transparent, aria-hidden, no role, no hook.
+      assert.deepEqual([...over.count].sort(), [...over.route].sort(), `${name}: counts on each route above the sheet`);
+      // Each raised count keeps a press area under the sheet, where the
+      // pointer reaches: transparent, aria-hidden, no role, its one hook, the
+      // same box as above, which takes in its circle (ui-jobs 960).
       const below = h.slice(0, h.indexOf("data-rail-sheet"));
-      for (const id of over.pill) {
-        const m = h.match(new RegExp(`data-rail-over-pill="${id}"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)"`));
-        assert.ok(m, `${name}: ${id}'s pill above`);
-        const hit = below.match(
-          new RegExp(`<rect x="${m[1]}" y="${m[2]}" width="${m[3]}" height="22" rx="11" fill="transparent"([^>]*)>`),
-        );
-        assert.ok(hit, `${name}: ${id}'s pill's press area under the sheet`);
-        assert.match(hit[1], /aria-hidden="true"/, `${name}: ${id}'s press area is aria-hidden`);
-        assert.doesNotMatch(hit[1], /role=|tabindex=|data-rail-/, `${name}: ${id}'s press area has no role or hook`);
+      for (const id of over.count) {
+        const ms = [
+          ...h.matchAll(
+            new RegExp(
+              `data-rail-over-count="${id}"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"`,
+              "g",
+            ),
+          ),
+        ];
+        assert.ok(ms.length > 0, `${name}: ${id}'s count above`);
+        for (const m of ms) {
+          const hit = below.match(
+            new RegExp(`<rect x="${m[1]}" y="${m[2]}" width="${m[3]}" height="${m[4]}" fill="transparent"([^>]*)>`),
+          );
+          assert.ok(hit, `${name}: ${id}'s count's press area under the sheet`);
+          assert.match(hit[1], /aria-hidden="true"/, `${name}: ${id}'s press area is aria-hidden`);
+          assert.doesNotMatch(
+            hit[1].replace(/ data-rail-count-hit="[^"]+"/, ""),
+            /role=|tabindex=|data-rail-/,
+            `${name}: ${id}'s press area has no role or other hook`,
+          );
+        }
       }
       // A flow rises only where this transaction moved value along it, so
       // the flows above are some of those it touched.
@@ -1183,7 +1299,7 @@ for (const F of FAMILIES) {
 }
 
 // Where a mark above the sheet crosses a dimmed line it sits on its halo,
-// the panel's colour (ui-jobs 954): every route's label and line, the flows
+// the canvas's colour (ui-jobs 954): every route's label and line, the flows
 // and the loop read there, and every mark above the sheet carries one.
 for (const F of FAMILIES) {
   test(`${F.name} sheet contrast at a crossing: on the halo every label reaches 4.5:1 and every line 3:1`, () => {
@@ -1210,13 +1326,13 @@ for (const F of FAMILIES) {
       for (const g of layer.split(/(?=<g data-rail-over-route=)/).slice(1))
         assert.match(
           g,
-          /^<g data-rail-over-route="[^"]+"><path[^>]*stroke="var\(--surface-raised\)"[^>]*data-rail-halo=""/,
+          /^<g data-rail-over-route="[^"]+"><path[^>]*stroke="var\(--background\)"[^>]*data-rail-halo=""/,
           `${name}: a route's halo`,
         );
       for (const g of layer.split(/(?=<g data-rail-over-lane=)/).slice(1))
         assert.match(
           g,
-          /^<g data-rail-over-lane="[^"]+"[^>]*>(?:<path[^>]*data-rail-bridge[^>]*>(?:<\/path>)?)*<path[^>]*stroke="var\(--surface-raised\)"/,
+          /^<g data-rail-over-lane="[^"]+"[^>]*>(?:<path[^>]*data-rail-bridge[^>]*>(?:<\/path>)?)*<path[^>]*stroke="var\(--background\)"/,
           `${name}: a flow's halo`,
         );
     }
@@ -1263,3 +1379,442 @@ for (const F of FAMILIES) {
     assert.ok(checked > 0);
   });
 }
+
+// ── Who opens a route (ui-jobs 957) ──────────────────────────────────────────
+// A line's stretch takes no press. Each route the view draws has one opener
+// in the keyboard's reach: its pill, else its name over the line, else its
+// station, whose pop-up then carries the route's.
+for (const F of FAMILIES) {
+  test(`${F.name} openers: no stretch is a control, and every drawn route has exactly one opener`, () => {
+    const html = F.ssr();
+    const prefix = F.family.groupTrackPrefix;
+    const idOf = (t) => F.family.trackRouteId?.(t) ?? t;
+    let checked = 0;
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h.includes("data-rail-map")) continue;
+      const at = h.indexOf("data-rail-sheet");
+      const below = at < 0 ? h : h.slice(0, at);
+      // Each stretch's group: its lines alone, no role, tab stop or cursor.
+      for (const g of below.split(/(?=<g data-rail-route=")/).slice(1)) {
+        const body = g.slice(0, g.indexOf("</g>"));
+        assert.doesNotMatch(body, /role=|tabindex=|cursor|data-rail-track-control/, `${name}: a stretch is inert`);
+      }
+      const drawn = new Set(
+        [...below.matchAll(/<g data-rail-route="([^"]+)"/g)]
+          .map((m) => m[1])
+          .filter((t) => !t.startsWith(prefix))
+          .map(idOf),
+      );
+      const count = new Map();
+      for (const m of below.matchAll(/<(?:g|text)\b[^>]*>/g)) {
+        const tag = m[0];
+        const ids = tag.match(/data-rail-opener="([^"]+)"/)?.[1];
+        if (!ids) continue;
+        assert.match(tag, /tabindex="0"/, `${name}: the opener of ${ids} takes the keyboard`);
+        assert.match(tag, /aria-label="[^"]+"/, `${name}: the opener of ${ids} has words`);
+        for (const id of ids.split(" ")) count.set(id, (count.get(id) ?? 0) + 1);
+      }
+      for (const id of drawn) {
+        assert.equal(count.get(id) ?? 0, 1, `${name}: ${id} has one opener`);
+        checked += 1;
+      }
+    }
+    assert.ok(checked > 40, `${F.name}: ${checked} routes checked`);
+  });
+}
+
+test("railRouteOpener: the first count, else the name, else the first station", () => {
+  assert.deepEqual(B.railRouteOpener({ count: true, named: true, stations: ["s"] }), { kind: "count" });
+  assert.deepEqual(B.railRouteOpener({ count: false, named: true, stations: ["s"] }), { kind: "name" });
+  assert.deepEqual(B.railRouteOpener({ count: false, named: false, stations: ["a", "b"] }), {
+    kind: "station",
+    id: "a",
+  });
+  assert.equal(B.railRouteOpener({ count: false, named: false, stations: [] }), null);
+});
+
+test("layout: a group's markers share one centre x, on the run its lines hold level, left of every name (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v, state] of overviews()) {
+    for (const b of v.bundles) {
+      const own = v.tracks.filter((t) => t.name && t.route.endsWith(`:${b.group}`) && t.pill);
+      assert.ok(own.length > 1, `${name}: ${b.group}'s routes`);
+      const xs = new Set(own.map((t) => t.pill[0]));
+      assert.equal(xs.size, 1, `${name}: ${b.group}'s markers at ${[...xs].join(", ")}`);
+      const x = own[0].pill[0];
+      for (const t of own) {
+        const [ex, ey] = t.points[t.points.length - 1];
+        const [sx, sy] = t.points[t.points.length - 2];
+        assert.equal(sy, ey, `${name}: ${t.route} ends level`);
+        assert.equal(t.pill[1], ey, `${name}: ${t.route}'s markers on its line`);
+        const w = S.railMarksWidth(state.marks[t.route] ?? []);
+        const nameX0 = t.name.at[0] - S.railTextWidth(t.name.text, S.RAIL_NAME_SIZE);
+        assert.ok(x - w / 2 >= sx && x + w / 2 <= Math.min(ex, nameX0), `${name}: ${t.route}'s markers on its run`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 20, `${checked} routes checked`);
+});
+
+test("Polaris: the Swap router draws as the swap mark on the map, its words kept for a reader (ui-jobs 960)", () => {
+  const html = polarisSsr();
+  const svg = (h) => h.slice(h.indexOf("<svg"), h.lastIndexOf("</svg>"));
+  for (const name of ["c513", "txZap", "marketUsdp"]) {
+    const map = svg(html[name]);
+    assert.doesNotMatch(map, /lucide-arrow-right-left/, `${name}: no ⇄ icon`);
+    assert.doesNotMatch(map, />[^<]*via Swap router[^<]*</, `${name}: no "via Swap router" drawn as words`);
+    // The parked or diverted capsule carries the mark.
+    const router = map.slice(map.indexOf("data-rail-router="));
+    assert.match(router, /data-swap-mark="rail"/, `${name}: the router's mark`);
+  }
+  // A route's share through the router is a marker holding the mark, and
+  // its count's words name it.
+  assert.match(svg(html.c513), /data-rail-mark="router"[^>]*>(?:<[^>]+>)*<svg[^>]*data-swap-mark="rail"/);
+  // Every c513 route's transactions all went via the router: its marker is
+  // the circle alone, no count and no opener, and a reader hears "all via"
+  // (Miles, 3 Dec).
+  assert.match(
+    svg(html.c513),
+    /aria-label="open mint &amp; burn: 6 to the bonding curve, all via Swap router"[^>]*data-rail-opener=/,
+  );
+  assert.doesNotMatch(svg(html.c513), /data-rail-count-kind="router"/);
+  assert.doesNotMatch(svg(html.c513), /data-rail-opener="[^"]*"[^>]*data-rail-count-kind="router"/);
+});
+
+for (const F of FAMILIES)
+  test(`${F.name}: a zone's map button is its icon alone, a 28 hit area, a focus ring and a hover answer (ui-jobs 960)`, () => {
+    const html = F.ssr();
+    let seen = 0;
+    for (const [name] of F.ssrCases()) {
+      for (const m of html[name].matchAll(/<a [^>]*data-rail-open-market="[^"]+"[^>]*>([\s\S]*?)<\/a>/g)) {
+        seen++;
+        const hit = m[1].match(/<rect [^>]*data-rail-open-hit=""/)?.[0] ?? "";
+        assert.match(hit, /width="28" height="28"/, `${name}: the hit area`);
+        assert.match(hit, /fill="transparent"/, `${name}: no box`);
+        assert.doesNotMatch(m[1], /stroke="var\(--rail-idle-station\)"/, `${name}: no border`);
+        assert.match(m[1], /data-rail-open-ring=""/, `${name}: the focus ring`);
+      }
+    }
+    assert.ok(seen > 0, "map buttons checked");
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    assert.match(
+      css,
+      /\[data-rail-open-market\]:focus-visible \[data-rail-open-ring\] \{\s*stroke: var\(--focus-ring\)/,
+    );
+    assert.match(css, /\[data-rail-open-market\]:hover \[data-rail-open-icon\]/);
+  });
+
+// ── Nothing draws inside the loop (ui-jobs 960) ─────────────────────────────
+
+const RT = await import("../../lib/shared/rail-map/router.ts");
+
+/** Every view a family draws: the overviews the layout tests lay out, and
+ *  each group's map. */
+function allViews() {
+  const out = overviews().map(([name, v]) => [name, v]);
+  for (const F of FAMILIES) for (const g of F.family.groups) out.push([`${F.name} ${g.key} map`, F.family.view(g.key)]);
+  return out;
+}
+
+test("geometry: no line, flow, stub or router leg draws inside the loop, in every view of both families (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v] of allViews()) {
+    const [cx, cy] = v.loop.c;
+    const paths = [
+      ...v.tracks.map((t) => [`track ${t.route}`, t.points]),
+      ...v.lanes.map((l) => [`flow ${l.id}`, l.points]),
+      ...(v.stub?.points.length ? [["stub", v.stub.points]] : []),
+    ];
+    // The router diverted to every route it can reach.
+    if (v.router) {
+      const legs = Object.keys(v.router.entries).map((route) => ({ route, words: "", label: route, place: "" }));
+      const p = RT.railRouterPlace(v, legs, "Swap router");
+      if (p) paths.push(["router trunk", p.trunk.points], ...p.legs.map((l) => [`router leg ${l.route}`, l.points]));
+    }
+    for (const [what, pts] of paths)
+      for (let i = 0; i < pts.length; i++) {
+        const [a, b] = [pts[Math.max(0, i - 1)], pts[i]];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+        for (let s = 0; s <= steps; s++) {
+          const x = a[0] + ((b[0] - a[0]) * s) / steps;
+          const y = a[1] + ((b[1] - a[1]) * s) / steps;
+          const d = Math.hypot(x - cx, y - cy);
+          // A line's centre stays on or outside the loop's: its own half
+          // and its round cap then sit under the loop's stroke at most.
+          assert.ok(d >= v.loop.r - 0.1, `${name}: ${what} at (${x.toFixed(1)}, ${y.toFixed(1)}) inside the loop`);
+          checked++;
+        }
+      }
+  }
+  assert.ok(checked > 10000, `${checked} points`);
+});
+
+test("geometry: each bundle line leaves its interchange's outer edge and turns once each way to its row (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v] of allViews())
+    for (const b of v.bundles) {
+      const own = v.tracks.filter((t) => t.route.endsWith(`:${b.group}`) && t.name);
+      for (const t of own) {
+        const [x0, y0] = t.points[0];
+        // At the capsule's outer edge, or on the loop where it runs further out.
+        const ring = v.loop.c[0] + Math.sqrt(v.loop.r ** 2 - (y0 - v.loop.c[1]) ** 2);
+        assert.ok(
+          x0 === b.interchange.at[0] + 9 || Math.abs(x0 - ring) < 0.1,
+          `${name}: ${t.route} starts at the capsule's outer edge or the loop`,
+        );
+        assert.ok(Math.abs(y0 - b.interchange.at[1]) < b.interchange.h / 2, `${name}: ${t.route} inside its height`);
+        // Its height moves one way only: no S-jog.
+        const dys = t.points.slice(1).map((p, i) => Math.sign(Math.round(p[1] - t.points[i][1])));
+        assert.ok(!(dys.includes(1) && dys.includes(-1)), `${name}: ${t.route} rises and falls`);
+        // Its x never goes back.
+        t.points.slice(1).forEach((p, i) => assert.ok(p[0] >= t.points[i][0], `${name}: ${t.route} turns back`));
+        checked++;
+      }
+    }
+  assert.ok(checked > 20, `${checked} lines`);
+});
+
+// ── Route markers (ui-jobs 960) ─────────────────────────────────────────────
+
+for (const F of FAMILIES)
+  test(`${F.name} markers: each arrow reaches 3:1 on its circle, and each count 4.5:1 on the canvas, in both themes (ui-jobs 960)`, () => {
+    let checked = 0;
+    for (const [name, c] of railInks(F.family))
+      for (const dark of [false, true]) {
+        const canvas = dark ? S.RAIL_CANVAS.dark : S.RAIL_CANVAS.light;
+        const fill = railMarkFill(c, dark);
+        const ink = dark ? c.dark : (c.ink ?? c.light);
+        for (const bg of canvas) {
+          const arrow = S.railContrast(bg, fill);
+          assert.ok(arrow >= 3, `${name} ${dark ? "dark" : "light"}: the arrow on ${fill} at ${arrow.toFixed(2)}:1`);
+          const count = S.railContrast(ink, bg);
+          assert.ok(count >= 4.5, `${name} ${dark ? "dark" : "light"}: the count on ${bg} at ${count.toFixed(2)}:1`);
+          checked++;
+        }
+      }
+    // The fill reaches the drawing as `--rail-<line>-mark`.
+    assert.match(railColourCss(F.family), /--rail-[a-z0-9-]+-mark:#/);
+    assert.ok(checked > 20, `${checked} checked`);
+  });
+
+/** A heavy load on every route that draws markers: every kind, three
+ *  digits. */
+const HEAVY = [
+  { kind: "from", n: 120 },
+  { kind: "both", n: 120 },
+  { kind: "to", n: 120 },
+  { kind: "dot", n: 120 },
+  { kind: "router", n: 120, via: "Swap router" },
+];
+/** Each view with markers on its routes: the overviews' own states, and
+ *  each group's map with every kind its routes can carry, and with one way
+ *  and the router's share. */
+function markedViews() {
+  const out = overviews().map(([name, v, state]) => [name, v, state.marks]);
+  for (const F of FAMILIES)
+    for (const g of F.family.groups) {
+      const bare = F.family.view(g.key);
+      // The kinds each market or branch route's rows can carry. Polaris:
+      // Save & earn counts its gains alone, Borrow has no router share.
+      // Liquity V2: Multiply is Borrow's alone, and a surplus claim moves
+      // value to the address or nothing.
+      const can = {
+        Polaris: {
+          "peg-swap": ["from", "both", "to", "router"],
+          borrow: ["from", "both", "to", "dot"],
+          "save-earn": ["from"],
+        },
+        "Liquity V2": {
+          borrow: ["from", "both", "to", "dot", "router"],
+          earn: ["from", "both", "to", "dot"],
+          surplus: ["from", "dot"],
+        },
+      }[F.name];
+      const load = (route, ms) => ms.filter((m) => can[route.split(":")[0]].includes(m.kind));
+      for (const [label, ms] of [
+        ["heavy", HEAVY],
+        ["one way and the router", [HEAVY[2], HEAVY[4]]],
+      ]) {
+        const marks = Object.fromEntries(bare.tracks.filter((t) => t.pill).map((t) => [t.route, load(t.route, ms)]));
+        out.push([
+          `${F.name} ${g.key} map, ${label}`,
+          F.family.view(g.key, { gathered: [], open: false, marks }),
+          marks,
+        ]);
+      }
+    }
+  return out;
+}
+
+test("collision: no marker or its count sits over another, a name, a station, a junction or another line (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v, marks] of markedViews()) {
+    const idOf = (t) => (t === "svpeth:zap" ? "svpeth" : t);
+    const boxes = v.tracks
+      .filter((t) => t.pill && (marks[t.route] ?? marks[idOf(t.route)])?.length)
+      .flatMap((t) =>
+        S.railMarkBoxes(marks[t.route] ?? marks[idOf(t.route)], t.pill).map((b, k) => ({
+          what: `${t.route} marker ${k}`,
+          route: t.route,
+          at: t.pill,
+          ...b,
+        })),
+      );
+    // svpETH carries its markers on one of its two stretches.
+    const drawn = boxes.filter((b) => b.route !== "svpeth:zap" || !boxes.some((o) => o.route === "svpeth"));
+    const others = wordsOf(v, {}).filter((w) => !w.what.startsWith("marker"));
+    const stations = stationsOf(v);
+    const lines = linesOf(v);
+    for (const b of drawn) {
+      checked++;
+      // On its own line: level where it sits.
+      const t = v.tracks.find((x) => x.route === b.route && x.pill === b.at);
+      const on = t.points.some((p, i) => {
+        const q = t.points[i + 1];
+        return (
+          q && p[1] === b.at[1] && q[1] === b.at[1] && Math.min(p[0], q[0]) <= b.x0 && Math.max(p[0], q[0]) >= b.x1
+        );
+      });
+      assert.ok(on, `${name}: ${b.what} on a level run of its line`);
+      for (const o of drawn) if (o !== b) assert.ok(!overlaps(b, o), `${name}: ${b.what} over ${o.what}`);
+      for (const w of others) assert.ok(!overlaps(b, w), `${name}: ${b.what} over ${w.what}`);
+      for (const s of stations) assert.ok(!overlaps(b, s), `${name}: ${b.what} over ${s.what}`);
+      for (const j of v.tracks.filter((x) => x.junction))
+        assert.ok(
+          !overlaps(b, { x0: j.junction[0] - 8, x1: j.junction[0] + 8, y0: j.junction[1] - 8, y1: j.junction[1] + 8 }),
+          `${name}: ${b.what} over ${j.route}'s junction`,
+        );
+      for (const seg of lines) {
+        if (seg.id === b.route || idOf(seg.id) === idOf(b.route)) continue;
+        assert.ok(!crosses(seg, b), `${name}: ${seg.id} through ${b.what}`);
+      }
+    }
+  }
+  assert.ok(checked > 200, `${checked} markers checked`);
+});
+
+test("press areas: each counted marker's takes in its circle and count, at least 24 by 24, and none overlaps another or a name or station (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v, marks] of markedViews()) {
+    const idOf = (t) => (t === "svpeth:zap" ? "svpeth" : t);
+    const tracks = v.tracks.filter((t) => t.pill && (marks[t.route] ?? marks[idOf(t.route)])?.length);
+    const drawnOn = tracks.filter((t) => t.route !== "svpeth:zap" || !tracks.some((o) => o.route === "svpeth"));
+    const areas = drawnOn.flatMap((t) => {
+      const ms = marks[t.route] ?? marks[idOf(t.route)];
+      const shapes = S.railMarkBoxes(ms, t.pill);
+      return S.railMarkHitBoxes(ms, t.pill).flatMap((b, k) =>
+        b ? [{ what: `${t.route} press area ${k}`, shape: shapes[k], ...b }] : [],
+      );
+    });
+    const others = wordsOf(v, {}).filter((w) => !w.what.startsWith("marker"));
+    const stations = stationsOf(v);
+    for (const a of areas) {
+      checked++;
+      assert.ok(a.x1 - a.x0 >= 24 && a.y1 - a.y0 >= 24, `${name}: ${a.what} ${a.x1 - a.x0} by ${a.y1 - a.y0}`);
+      // It holds the circle and the count it answers for.
+      assert.ok(
+        a.x0 <= a.shape.x0 && a.x1 >= a.shape.x1 && a.y0 <= a.shape.y0 && a.y1 >= a.shape.y1,
+        `${name}: ${a.what} holds its marker`,
+      );
+      // Neighbours may meet; none overlaps.
+      for (const o of areas) if (o !== a) assert.ok(!overlaps(a, o), `${name}: ${a.what} over ${o.what}`);
+      for (const w of others) assert.ok(!overlaps(a, w), `${name}: ${a.what} over ${w.what}`);
+      for (const st of stations) assert.ok(!overlaps(a, st), `${name}: ${a.what} over ${st.what}`);
+    }
+  }
+  assert.ok(checked > 200, `${checked} press areas checked`);
+});
+
+/** A stretch's two ends, the station's and the loop's: the station's is
+ *  the end nearest one of its route's stations. */
+function endsOf(v, t, id) {
+  const sts = (v.routeStations[id] ?? []).map((s) => v.stations.find((x) => x.id === s)).filter(Boolean);
+  const [a, b] = [t.points[0], t.points[t.points.length - 1]];
+  const near = (p) => Math.min(...sts.map((s) => Math.hypot(s.at[0] - p[0], s.at[1] - p[1])));
+  return near(b) <= near(a) ? { station: b, loop: a } : { station: a, loop: b };
+}
+/** The arrow's way on screen for a marker drawn rotated by `deg`. */
+const arrowOf = (kind, deg) => {
+  const r = (deg * Math.PI) / 180;
+  const k = kind === "from" ? -1 : 1;
+  return [k * Math.cos(r), k * Math.sin(r)];
+};
+const toward = (v, from, to) => v[0] * (to[0] - from[0]) + v[1] * (to[1] - from[1]) > 0;
+
+test("arrows: each marker's arrow points along its line toward the station for to, toward the loop for from, in every view (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v, marks] of markedViews()) {
+    for (const t of v.tracks) {
+      if (!t.pill) continue;
+      const id = t.route === "svpeth:zap" ? "svpeth" : t.route;
+      if (!(v.routeStations[id] ?? []).length) continue;
+      const { station, loop } = endsOf(v, t, id);
+      const dir = S.railMarkDir(t.points, t.pill, t.head === true);
+      const deg = Math.round((Math.atan2(dir[1], dir[0]) * 180) / Math.PI);
+      for (const kind of ["to", "from"]) {
+        const a = arrowOf(kind, deg);
+        const end = kind === "to" ? station : loop;
+        assert.ok(
+          toward(a, t.pill, end),
+          `${name}: ${t.route}'s ${kind} arrow points ${kind === "to" ? "to its station" : "to the loop"}`,
+        );
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked > 300, `${checked} arrows checked`);
+});
+
+test("arrows, rendered: every drawn to and from marker points the way its value went (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const F of FAMILIES) {
+    const html = F.ssr();
+    const model = F.cases()[0].model;
+    const state = B.railViewStateOf(model, F.family.groups, F.family.groupRoutes, false);
+    const name0 = F.name === "Polaris" ? "c513" : "sample";
+    for (const [name, v] of [
+      [name0, F.family.view(null, state)],
+      [F.groupCase, F.family.view(F.groupView, state)],
+    ]) {
+      for (const part of html[name].split('data-rail-marks="').slice(1)) {
+        const id = part.slice(0, part.indexOf('"'));
+        const body = part.slice(0, part.indexOf("data-rail-count="));
+        for (const m of body.matchAll(
+          /<g transform="translate\(([-\d.]+) ([-\d.]+)\) rotate\((-?\d+)\)" aria-hidden="true" data-rail-mark="(to|from)"/g,
+        )) {
+          const at = [Number(m[1]), Number(m[2])];
+          const t = v.tracks.find(
+            (x) =>
+              x.pill &&
+              (x.route === id || x.route === `${id}:zap`) &&
+              x.pill[1] === at[1] &&
+              Math.abs(x.pill[0] - at[0]) < 120,
+          );
+          assert.ok(t, `${name}: ${id}'s stretch at ${at}`);
+          const { station, loop } = endsOf(v, t, id);
+          assert.ok(
+            toward(arrowOf(m[4], Number(m[3])), at, m[4] === "to" ? station : loop),
+            `${name}: ${id}'s ${m[4]} arrow at ${at}`,
+          );
+          checked++;
+        }
+      }
+    }
+  }
+  assert.ok(checked > 15, `${checked} drawn arrows checked`);
+});
+
+for (const F of FAMILIES)
+  test(`${F.name} key: an entry for each kind of marker the map draws, and none for one it does not (ui-jobs 960)`, () => {
+    const html = F.ssr();
+    const name = F.name === "Polaris" ? "c513" : "sample";
+    const key = html[name].slice(html[name].indexOf('data-rail-key=""'));
+    const drawn = new Set([...html[name].matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]));
+    const listed = new Set([...key.matchAll(/data-rail-key-mark="([a-z]+)"/g)].map((m) => m[1]));
+    assert.deepEqual([...listed].sort(), [...drawn].sort());
+    if (drawn.has("to")) assert.match(key, />Transactions to the station</);
+    if (drawn.has("from")) assert.match(key, />Transactions back to this address</);
+    if (drawn.has("router")) assert.match(key, />Via Swap router</);
+  });

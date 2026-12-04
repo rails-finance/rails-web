@@ -21,10 +21,15 @@
 // Pure, and imports nothing through `@/`: scripts/test loads it directly.
 
 import type { Pt, RailInk, RailLane, RailTrack, RailView, RailViewState } from "../shared/rail-map/types";
-import { RAIL_VIEW_STATE_NONE, railOnCircleX, railOverview, railShadeColour } from "../shared/rail-map/layout";
+import {
+  RAIL_VIEW_STATE_NONE,
+  railMarksAfterNames,
+  railOnCircleX,
+  railOverview,
+  railShadeColour,
+} from "../shared/rail-map/layout";
 
 export type { RailInk } from "../shared/rail-map/types";
-export { railPillWidth } from "../shared/rail-map/layout";
 
 export type RailMarketKey = string;
 
@@ -187,6 +192,8 @@ function overviewView(state: RailViewState): RailView {
     loopX: PETH_LOOP_X,
     loopR: 100,
     top: 270,
+    // The svpETH spoke turns level at 214, above the loop.
+    loopTop: 228,
     minStationX: 600,
     outside: [
       { route: "other-addresses", name: "Other addresses" },
@@ -473,10 +480,13 @@ const ARC_C: Pt = [-230, 250];
 const ARC_R = 300;
 const onArc = (y: number): Pt => [Math.round((ARC_C[0] + Math.sqrt(ARC_R ** 2 - (y - ARC_C[1]) ** 2)) * 10) / 10, y];
 
-function marketView(m: RailMarket): RailView {
+function marketView(m: RailMarket, state: RailViewState): RailView {
   const peg = onArc(110);
   const borrow = onArc(240);
   const save = onArc(370);
+  // Each route's markers start a step right of the widest name (ui-jobs 960),
+  // and the PSM and the vault sit far enough right to leave them room.
+  const marksAt = railMarksAfterNames(["Peg swap", "Borrow", "Save & earn"], 160);
   return {
     size: RAIL_VIEW_SIZE.market,
     zones: [{ id: "market", box: { x: 150, y: 52, w: 812, h: 396 } }],
@@ -484,13 +494,13 @@ function marketView(m: RailMarket): RailView {
     stations: [
       {
         id: "psm",
-        at: [330, 110],
+        at: [400, 110],
         shape: "dot",
         label: `${m.stable} PSM`,
-        labelAt: [330, 136],
+        labelAt: [400, 136],
         anchor: "middle",
         note: ["each swap moves the base rate"],
-        noteAt: [330, 152],
+        noteAt: [400, 152],
         noteAnchor: "middle",
       },
       {
@@ -505,13 +515,13 @@ function marketView(m: RailMarket): RailView {
       },
       {
         id: "vault",
-        at: [330, 370],
+        at: [400, 370],
         shape: "dot",
         label: `${m.vault} vault`,
-        labelAt: [330, 354],
+        labelAt: [400, 354],
         anchor: "middle",
         note: ["10% fee to the Fee router"],
-        noteAt: [284, 394],
+        noteAt: [382, 394],
         noteAnchor: "start",
       },
       { id: "earn-pool", at: [620, 370], shape: "pill", w: 160, label: "Earn Pool" },
@@ -520,29 +530,29 @@ function marketView(m: RailMarket): RailView {
     tracks: [
       {
         route: `peg-swap:${m.key}`,
-        points: [peg, [321, 110]],
+        points: [peg, [391, 110]],
         junction: peg,
-        pill: [205, 110],
+        pill: marksAt(state.marks[`peg-swap:${m.key}`], 110),
         name: { text: "Peg swap", at: [160, 96] },
       },
       {
         route: `borrow:${m.key}`,
         points: [borrow, [540, 240]],
         junction: borrow,
-        pill: [205, 240],
+        pill: marksAt(state.marks[`borrow:${m.key}`], 240),
         name: { text: "Borrow", at: [160, 226] },
       },
       {
         route: `save-earn:${m.key}`,
-        points: [save, [321, 370]],
+        points: [save, [391, 370]],
         junction: save,
-        pill: [205, 370],
+        pill: marksAt(state.marks[`save-earn:${m.key}`], 370),
         name: { text: "Save & earn", at: [160, 356] },
       },
       {
         route: `save-earn:${m.key}`,
         points: [
-          [339, 370],
+          [409, 370],
           [540, 370],
         ],
       },
@@ -550,25 +560,25 @@ function marketView(m: RailMarket): RailView {
       {
         route: `save-earn:${m.key}`,
         points: [
-          [262, 370],
-          [262, 418],
+          [372, 370],
+          [372, 418],
           [620, 418],
           [620, 384],
         ],
-        caption: { text: "direct to the Earn Pool", at: [300, 436] },
+        caption: { text: "direct to the Earn Pool", at: [380, 436] },
       },
     ],
     lanes: [
       {
         id: "psm-cdps",
         points: [
-          [339, 110],
+          [409, 110],
           [600, 110],
           [600, 226],
         ],
         way: "two",
         label: "shared by all CDPs",
-        labelAt: [420, 102],
+        labelAt: [470, 102],
       },
       {
         id: "reward-peth",
@@ -640,7 +650,7 @@ function marketView(m: RailMarket): RailView {
     },
     router: {
       parked: [ROUTER_PARK_X, RAIL_VIEW_SIZE.market.h - ROUTER_PARK_UP],
-      entries: { [`peg-swap:${m.key}`]: { at: [321, 110], from: "left" } },
+      entries: { [`peg-swap:${m.key}`]: { at: [391, 110], from: "left" } },
     },
   };
 }
@@ -649,7 +659,7 @@ function marketView(m: RailMarket): RailView {
  *  for `state`. */
 export function railView(market: RailMarketKey | null, state: RailViewState = RAIL_VIEW_STATE_NONE): RailView {
   const m = market ? RAIL_MARKETS.find((x) => x.key === market) : undefined;
-  return m ? marketView(m) : overviewView(state);
+  return m ? marketView(m, state) : overviewView(state);
 }
 
 /** The market a `?market=` value names, or null. */

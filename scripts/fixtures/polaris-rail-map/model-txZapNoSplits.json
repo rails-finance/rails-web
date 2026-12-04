@@ -13,10 +13,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the bondingCurveBootstrap contract",
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -41,12 +44,26 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Swap router",
+   "count": "1 transaction, via Swap router",
+   "marks": [
+    {
+     "kind": "to",
+     "n": 1
+    },
+    {
+     "kind": "router",
+     "n": 1,
+     "via": "Swap router",
+     "all": true
+    }
+   ],
+   "place": "the bonding curve",
    "blind": null,
-   "status": "1 tx · via Swap router, in this transaction",
+   "status": "in this transaction, via Swap router",
    "flows": [
     {
      "words": "to the bonding curve",
+     "way": "to",
      "amounts": [
       {
        "asset": "WETH",
@@ -70,6 +87,7 @@
     },
     {
      "words": "from the bonding curve",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH",
@@ -92,6 +110,63 @@
      ]
     }
    ],
+   "sections": [
+    {
+     "kind": "to",
+     "n": 1,
+     "head": "To the bonding curve",
+     "flows": [
+      {
+       "words": "to the bonding curve",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "WETH",
+         "address": "0xf430240a61e0a5bd7a3637d616e0dab5632fbe89",
+         "raw": "6767501831054428241",
+         "decimals": 18,
+         "text": "6.7675",
+         "receipt": {
+          "summary": "Mint & burn, to the bonding curve — the WETH this transaction moved on this route.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · BcTokensBought · reserveIn",
+          "formula": "Σ BcTokensBought.reserveIn over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from the bonding curve",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "4048725315947009963",
+         "decimals": 18,
+         "text": "4.0487",
+         "receipt": {
+          "summary": "Mint & burn, from the bonding curve — the pETH this transaction moved on this route.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · BcTokensBought · bcTokenOut",
+          "formula": "Σ BcTokensBought.bcTokenOut over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
    "notes": [],
    "places": [],
    "timelineHref": null
@@ -106,10 +181,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Floor Loan",
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -126,10 +204,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the splitter",
    "blind": "splits",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this transaction used this route."
    ],
@@ -146,10 +227,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the svpETH vault",
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -166,10 +250,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "POLAR",
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -186,10 +273,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "vePOLAR",
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -206,10 +296,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "other addresses",
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -226,10 +319,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the pools",
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route.",
     "The pools are the Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
@@ -263,10 +359,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the pools",
    "blind": "zap-pools",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record the Swap router’s pool swaps yet, so the map can’t say whether this transaction used this route."
    ],
@@ -285,12 +384,26 @@
    ],
    "zap": 1,
    "direct": 0,
-   "pill": "1 tx · via Swap router",
+   "count": "1 transaction, via Swap router",
+   "marks": [
+    {
+     "kind": "from",
+     "n": 1
+    },
+    {
+     "kind": "router",
+     "n": 1,
+     "via": "Swap router",
+     "all": true
+    }
+   ],
+   "place": "the USDp PSM",
    "blind": null,
-   "status": "1 tx · via Swap router, in this transaction",
+   "status": "in this transaction, via Swap router",
    "flows": [
     {
      "words": "to the USDp PSM",
+     "way": "to",
      "amounts": [
       {
        "asset": "USDp",
@@ -314,6 +427,7 @@
     },
     {
      "words": "from the USDp PSM",
+     "way": "from",
      "amounts": [
       {
        "asset": "pETH",
@@ -336,6 +450,63 @@
      ]
     }
    ],
+   "sections": [
+    {
+     "kind": "from",
+     "n": 1,
+     "head": "Swaps that redeemed USDp",
+     "flows": [
+      {
+       "words": "to the USDp PSM",
+       "way": "to",
+       "amounts": [
+        {
+         "asset": "USDp",
+         "address": "0x899d225d779f41fa1ab422ab1b8a9408296dd5c6",
+         "raw": "5984597313370572784422",
+         "decimals": 18,
+         "text": "5,984.5973",
+         "receipt": {
+          "summary": "Peg swap, to the USDp PSM — the USDp this transaction moved on this route.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Redeemed · stables",
+          "formula": "Σ Redeemed.stables over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      },
+      {
+       "words": "from the USDp PSM",
+       "way": "from",
+       "amounts": [
+        {
+         "asset": "pETH",
+         "address": "0x07ea2ff889e6228cded329a09f66e370f12c705e",
+         "raw": "1837864198528050009",
+         "decimals": 18,
+         "text": "1.8379",
+         "receipt": {
+          "summary": "Peg swap, from the USDp PSM — the pETH this transaction moved on this route.",
+          "kind": "chain-derived",
+          "pclass": "indexed",
+          "via": "GET /api/polaris/peth/<address> · Redeemed · coll",
+          "formula": "Σ Redeemed.coll over these transactions",
+          "rows": 1,
+          "source": {
+           "block": "12229120"
+          }
+         }
+        }
+       ]
+      }
+     ]
+    }
+   ],
    "notes": [
     "The Swap router redeemed USDp inside this transaction, which bought vpETH."
    ],
@@ -352,10 +523,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the USDp CDPs",
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -372,10 +546,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Earn Pool",
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -392,10 +569,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the GOLDp PSM",
    "blind": null,
    "status": "not in this transaction",
    "flows": [],
+   "sections": [],
    "notes": [
     "This transaction did not use this route."
    ],
@@ -412,10 +592,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the GOLDp CDPs",
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],
@@ -432,10 +615,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Earn Pool",
    "blind": "not-recorded",
    "status": "not counted: Rails can’t see whether this transaction used it",
    "flows": [],
+   "sections": [],
    "notes": [
     "Rails’ ledger does not record this route yet, so the map can’t say whether this transaction used it."
    ],

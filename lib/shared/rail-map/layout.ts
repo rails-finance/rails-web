@@ -1,5 +1,5 @@
 // The rail map's drawing geometry, shared by every family (ui-jobs 938,
-// 944, 875, 948): a polyline's rounded path, the width of a pill, the
+// 944, 875, 948): a polyline's rounded path, a route's markers' room, the
 // canvases and colours the contrast tests read, a group's shades, and the
 // overview's grammar (railOverview): the loop, each open group's bundle to
 // its stations, the gathered stub and the routes out to the left. A family
@@ -12,6 +12,7 @@ import type {
   RailBundle,
   RailColour,
   RailInk,
+  RailMark,
   RailStation,
   RailStub,
   RailTrack,
@@ -19,12 +20,13 @@ import type {
   RailZone,
 } from "./types";
 
-/** The surfaces the map draws on, light then dark: the panel (raised) and
- *  a zone's band (globals.css --surface-raised, --surface-band). */
-export const RAIL_CANVAS = { light: ["#FFFFFF", "#FCFBF9"], dark: ["#151921", "#1A1E29"] } as const;
+/** The surfaces the map draws on, light then dark: the page canvas (the map
+ *  sits on it with no panel, ui-jobs 960) and a zone's band (globals.css
+ *  --background, --surface-band). */
+export const RAIL_CANVAS = { light: ["#FAFAFA", "#FCFBF9"], dark: ["#171B24", "#1A1E29"] } as const;
 
 /** The sheet over the address's whole map on one transaction's map: the
- *  panel's colour at this opacity (ui-jobs 954). What draws beneath it
+ *  canvas's colour at this opacity (ui-jobs 954). What draws beneath it
  *  shows through at the rest. */
 export const RAIL_SHEET = 0.75;
 
@@ -40,6 +42,17 @@ export const railSheetBackdrop = (bg: string, under: string): string => railMix(
  *  both themes (Miles, 3 Dec 2026); on the light canvas it sits under 3:1,
  *  to stay muted. */
 export const RAIL_IDLE = { light: "#CDC1C4", dark: "#687790" } as const;
+
+/** An idle station's name, light then dark (`--rail-idle-text`, ui-jobs
+ *  957): rb-500 light, as the idle line's label; dark, rb-500's hue raised
+ *  to 4.5:1 on the dark canvas and band. */
+export const RAIL_IDLE_TEXT = { light: "#7B6D71", dark: "#7A89A3" } as const;
+
+/** The parked router's fill under the pointer or keyboard focus, light then
+ *  dark (`--rail-router-hover`, ui-jobs 958): RAIL_IDLE_TEXT a shade
+ *  lighter, its words in the canvas's colour still at 4.5:1 (4.51 light,
+ *  6.13 dark). */
+export const RAIL_ROUTER_HOVER = { light: "#7E7074", dark: "#8E9BB1" } as const;
 
 /** The address's loop, light then dark (`--rail-loop`, set in
  *  components/shared/rail-map/rail-map.tsx): a neutral ink, white on the dark
@@ -87,8 +100,116 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
   x,
   Math.round((c[1] + side * Math.sqrt(r ** 2 - (x - c[0]) ** 2)) * 10) / 10,
 ];
-/** About how wide a pill's words run at 11.5px, semibold, with its padding. */
-export const railPillWidth = (text: string): number => Math.round(text.length * 6.5 + 18);
+// ── Markers (ui-jobs 960) ───────────────────────────────────────────────────
+
+/** A marker's circle radius, a both-ways marker's two circles' offset from
+ *  its middle, a plain dot's radius, the count's size and how far its
+ *  baseline sits above the line, and the gap between two markers: 8, so a
+ *  lone circle's press area, its room and the gap, reaches 24 (WCAG 2.5.8). */
+export const RAIL_MARK = { r: 8, both: 6, dot: 6, count: 11.5, above: 14, gap: 8 } as const;
+
+/** A count as a marker writes it: "1,234". */
+export const railMarkCount = (n: number): string => n.toLocaleString("en-US");
+
+/** Whether a marker draws its count: all but a router marker whose count
+ *  is the route's. */
+export const railMarkCounted = (m: Pick<RailMark, "all">): boolean => !m.all;
+
+type MarkSize = Pick<RailMark, "kind" | "n" | "all">;
+
+/** One marker's room along its line: its circle or its count, the wider. */
+export const railMarkWidth = (m: MarkSize): number =>
+  Math.max(
+    2 * RAIL_MARK.r + (m.kind === "both" ? 2 * RAIL_MARK.both : 0),
+    railMarkCounted(m) ? railTextWidth(railMarkCount(m.n), RAIL_MARK.count) : 0,
+  );
+
+/** A route's markers' room along its line, side by side. */
+export const railMarksWidth = (marks: readonly MarkSize[]): number =>
+  marks.reduce((w, m, i) => w + railMarkWidth(m) + (i > 0 ? RAIL_MARK.gap : 0), 0);
+
+/** The way toward a stretch's station at a point on it: along the segment
+ *  the point lies on, against the points where the stretch's head marks its
+ *  start (`head`: it runs from the station to the address). */
+export function railMarkDir(
+  points: readonly (readonly [number, number])[],
+  at: readonly [number, number],
+  head: boolean,
+): Pt {
+  let best: Pt = [1, 0];
+  let bestD = Infinity;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [a, b] = [points[i], points[i + 1]];
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const len2 = dx * dx + dy * dy || 1;
+    const k = Math.max(0, Math.min(1, ((at[0] - a[0]) * dx + (at[1] - a[1]) * dy) / len2));
+    const d = Math.hypot(a[0] + k * dx - at[0], a[1] + k * dy - at[1]);
+    if (d < bestD) {
+      bestD = d;
+      const len = Math.sqrt(len2);
+      best = [dx / len, dy / len];
+    }
+  }
+  return head ? [-best[0], -best[1]] : best;
+}
+
+/** Each marker's box, its count above it, the row centred on `at` along a
+ *  level line: what a marker keeps clear of. */
+export function railMarkBoxes(
+  marks: readonly MarkSize[],
+  [x, y]: Pt,
+): { x0: number; x1: number; y0: number; y1: number }[] {
+  const cs = railMarkCentres(marks, x);
+  return marks.map((m, i) => {
+    const w = railMarkWidth(m);
+    return {
+      x0: cs[i] - w / 2,
+      x1: cs[i] + w / 2,
+      y0: railMarkCounted(m) ? y - RAIL_MARK.above - RAIL_MARK.count * 0.8 : y - RAIL_MARK.r,
+      y1: y + RAIL_MARK.r,
+    };
+  });
+}
+
+/** Each counted marker's press area (ui-jobs 960): its circle and its count,
+ *  from the count's top to past the circle, reaching half the gap toward
+ *  each neighbour, so neighbours' areas meet and never overlap, and at the
+ *  row's ends only as far as 24 across needs (WCAG 2.5.8). A router marker
+ *  with no count has none: it opens nothing. */
+export function railMarkHitBoxes(
+  marks: readonly MarkSize[],
+  [x, y]: Pt,
+): ({ x0: number; x1: number; y0: number; y1: number } | null)[] {
+  const cs = railMarkCentres(marks, x);
+  const half = RAIL_MARK.gap / 2;
+  return marks.map((m, i) => {
+    if (!railMarkCounted(m)) return null;
+    const w = railMarkWidth(m);
+    const first = i === 0;
+    const last = i === marks.length - 1;
+    let l = first ? 0 : half;
+    let r = last ? 0 : half;
+    const short = Math.max(0, MIN_HIT - (w + l + r));
+    if (first && last) [l, r] = [short / 2, short / 2];
+    else if (first) l += short;
+    else if (last) r += short;
+    return { x0: cs[i] - w / 2 - l, x1: cs[i] + w / 2 + r, y0: y - RAIL_MARK.above - 12, y1: y + RAIL_MARK.r + 2 };
+  });
+}
+
+/** The least a press area measures across (WCAG 2.5.8). */
+const MIN_HIT = 24;
+
+/** Each marker's middle along its line, the row centred on `at`. */
+export function railMarkCentres(marks: readonly MarkSize[], at: number): number[] {
+  let x = at - railMarksWidth(marks) / 2;
+  return marks.map((m) => {
+    const w = railMarkWidth(m);
+    const c = x + w / 2;
+    x += w + RAIL_MARK.gap;
+    return Math.round(c * 10) / 10;
+  });
+}
 
 // ── Colour ──────────────────────────────────────────────────────────────────
 
@@ -123,12 +244,12 @@ export function railContrast(a: string, b: string): number {
  *  canvas, and the sheet over a zone's band. A mark crossing a dimmed line
  *  sits on that line's colour at a quarter, which `railSheetBackdrop` gives. */
 export function railSheetBackdrops(): { light: string[]; dark: string[] } {
-  const of = ([panel, band]: readonly [string, string]) => [panel, band, railSheetBackdrop(panel, band)];
+  const of = ([canvas, band]: readonly [string, string]) => [canvas, band, railSheetBackdrop(canvas, band)];
   return { light: of(RAIL_CANVAS.light), dark: of(RAIL_CANVAS.dark) };
 }
 
 /** What a mark above the sheet sits on where it crosses a dimmed line or
- *  a zone's edge, light then dark: its halo, the panel's colour
+ *  a zone's edge, light then dark: its halo, the canvas's colour
  *  (components/shared/rail-map/rail-map.tsx, HALO), so no dimmed colour
  *  shows through beside it. */
 export const railSheetCrossing = (): { light: string; dark: string } => ({
@@ -203,28 +324,6 @@ export function railStubText(names: readonly string[]): string {
 
 // ── Lines ───────────────────────────────────────────────────────────────────
 
-/** A polyline moved `d` to its left as it runs (below, on a line running
- *  right), its corners mitred. */
-export function railOffset(points: readonly Pt[], d: number): Pt[] {
-  const nrm = (p: Pt, q: Pt): Pt => {
-    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
-    return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l];
-  };
-  const r = (n: number) => Math.round(n * 10) / 10;
-  return points.map((p, i): Pt => {
-    if (i === 0 || i === points.length - 1) {
-      const [a, b] = i === 0 ? [points[0], points[1]] : [points[i - 1], points[i]];
-      const [nx, ny] = nrm(a, b);
-      return [r(p[0] + nx * d), r(p[1] + ny * d)];
-    }
-    const a = nrm(points[i - 1], p);
-    const b = nrm(p, points[i + 1]);
-    const dot = a[0] * b[0] + a[1] * b[1];
-    const k = 1 + dot > 1e-6 ? d / (1 + dot) : d;
-    return [r(p[0] + (a[0] + b[0]) * k), r(p[1] + (a[1] + b[1]) * k)];
-  });
-}
-
 const dedupe = (pts: Pt[]): Pt[] =>
   pts.filter((p, i) => i === 0 || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) > 0.05);
 
@@ -258,6 +357,27 @@ function bandVerticals(items: { jy: number; ty: number }[], x0: number, dir: 1 |
   return xv;
 }
 
+/** Each line's vertical, for lines leaving one side of the loop in groups
+ *  (a bundle's lines, ui-jobs 960): those rising, top first, and those
+ *  falling, bottom first, each further out, a bundle's lines a line's
+ *  width apart and the next group's a band's step further, so no two cross. */
+function lineVerticals(items: { jy: number; ty: number; group: number }[], x0: number): number[] {
+  const xv = items.map(() => x0 + STEP_RUN);
+  const up = items.map((x, i) => (x.ty < x.jy - 1 ? i : -1)).filter((i) => i >= 0);
+  const down = items
+    .map((x, i) => (x.ty > x.jy + 1 ? i : -1))
+    .filter((i) => i >= 0)
+    .reverse();
+  for (const run of [up, down]) {
+    let x = x0 + STEP_RUN;
+    run.forEach((i, rank) => {
+      if (rank > 0) x += items[i].group === items[run[rank - 1]].group ? RAIL_BUNDLE_GAP : BAND_STEP;
+      xv[i] = x;
+    });
+  }
+  return xv;
+}
+
 // ── The overview ────────────────────────────────────────────────────────────
 
 /** A bundle's lines sit this far apart; its stations this far apart. */
@@ -265,10 +385,10 @@ export const RAIL_BUNDLE_GAP = 8;
 export const RAIL_ROW_STEP = 46;
 /** A station pill's least width. */
 const STATION_W = 170;
-/** A route's name ends this far left of its station; its pill sits this
+/** A route's name ends this far left of its station; its markers end this
  *  far left of its name. */
 const NAME_GAP = 14;
-const PILL_GAP = 8;
+const MARK_GAP = 8;
 /** The overview's name size (the drawing's). */
 export const RAIL_NAME_SIZE = 12;
 /** The left column's stations, their names over them. */
@@ -290,6 +410,9 @@ export interface RailOverviewSpec {
   loopR: number;
   /** The top of the bundles' column. */
   top: number;
+  /** The least height of the loop's top, where lines rise from it to rows
+   *  above (ui-jobs 960: none runs down into it). */
+  loopTop?: number;
   /** The least x of the stations' column. */
   minStationX: number;
   /** The routes out to the left (Outside), top first. */
@@ -316,15 +439,25 @@ export interface RailOverviewBase {
 }
 
 /** A route's name over its line, ending left of the station at `x`, and
- *  its pill's place left of the name. */
-export function railNameLeftOf(x: number, y: number, name: string, pill: string | null) {
+ *  its markers' place left of the name, `mw` their room. */
+export function railNameLeftOf(x: number, y: number, name: string, mw: number) {
   const end = x - NAME_GAP;
-  const pw = pill ? railPillWidth(pill) : 0;
   return {
     name: { text: name, at: [end, y - 10] as Pt, anchor: "end" as const },
-    pill: [Math.round((end - railTextWidth(name, RAIL_NAME_SIZE) - PILL_GAP - pw / 2) * 10) / 10, y] as Pt,
-    w: railTextWidth(name, RAIL_NAME_SIZE) + (pill ? PILL_GAP + pw : 0),
+    pill: [Math.round((end - railTextWidth(name, RAIL_NAME_SIZE) - MARK_GAP - mw / 2) * 10) / 10, y] as Pt,
+    w: railTextWidth(name, RAIL_NAME_SIZE) + (mw > 0 ? MARK_GAP + mw : 0),
   };
+}
+
+/** A group's map's markers (ui-jobs 960): each route's row starts a step
+ *  right of the widest of its names, which start at `x`, on its line at
+ *  `y`. */
+export function railMarksAfterNames(names: readonly string[], x: number) {
+  const start = x + Math.max(...names.map((n) => railTextWidth(n, 13))) + MARK_GAP + 4;
+  return (marks: readonly Pick<RailMark, "kind" | "n">[] | undefined, y: number): Pt => [
+    Math.round((start + railMarksWidth(marks ?? []) / 2) * 10) / 10,
+    y,
+  ];
 }
 
 export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
@@ -351,38 +484,74 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   // apart, and far enough right that the left column's names fit.
   const m = items.length;
   const r = Math.max(spec.loopR, m > 1 ? ((m - 1) * 44) / 1.6 : 0);
+  const cy = Math.max(
+    m > 0 ? Math.round((items[0].yb + items[m - 1].yb) / 2) : spec.top + 120,
+    (spec.loopTop ?? 0) + r,
+  );
+  // The routes out to the left: each junction and row, and each line's
+  // vertical out from the loop's left. A route's markers sit right of its
+  // name on the run it holds level, which the loop moves right to make.
+  const no = spec.outside.length;
+  const lsp = Math.max(120, Math.min(160, (bottom - spec.top) / Math.max(1, no)));
+  const ojys = spec.outside.map((_, k) => Math.round(cy + (k - (no - 1) / 2) * 0.6 * r));
+  const lys = spec.outside.map((_, k) => Math.round(cy + (k - (no - 1) / 2) * lsp));
+  const lOff = bandVerticals(
+    spec.outside.map((_, k) => ({ jy: ojys[k], ty: lys[k] })),
+    0,
+    -1,
+  );
+  const outMarksW = spec.outside.map((o) => railMarksWidth(state.marks[o.route] ?? []));
+  const outMarkAt = spec.outside.map((o) => Math.max(OUT_X + 14, OUT_NAME_X + railTextWidth(o.name, 13) + 10));
   const outNameW = Math.max(0, ...spec.outside.map((o) => railTextWidth(o.name, 13)));
-  const leftNeed = OUT_NAME_X + outNameW + 8 + 2 * STEP_RUN + 24;
-  const cx = Math.max(spec.loopX, Math.round(leftNeed + r));
-  const cy = m > 0 ? Math.round((items[0].yb + items[m - 1].yb) / 2) : spec.top + 120;
+  const leftNeed = Math.max(
+    OUT_NAME_X + outNameW + 8 + 2 * STEP_RUN,
+    ...spec.outside.map((_, k) => (outMarksW[k] > 0 ? outMarkAt[k] + outMarksW[k] + MARK_GAP + STEP_RUN - lOff[k] : 0)),
+  );
+  const cx = Math.max(spec.loopX, Math.round(leftNeed + 24 + r));
   const c: Pt = [cx, cy];
   const jsp = m > 1 ? Math.min(64, (1.6 * r) / (m - 1)) : 0;
   const onRight = (jy: number): Pt => [Math.round((cx + Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy];
   const js = items.map((_, i) => onRight(Math.round(cy + (i - (m - 1) / 2) * jsp)));
 
-  // The bands: level off the loop, then to each item's height.
+  // Each line on its own band (ui-jobs 960): from the interchange's outer
+  // edge, or the loop where the loop runs further out at the line's height
+  // (the stub's from its junction on the loop), level, one step to its
+  // row and level again, so no line draws inside the loop and none turns
+  // twice the same way.
   const x1 = cx + r + 24;
-  const xv = bandVerticals(
-    items.map((it, i) => ({ jy: js[i][1], ty: it.yb })),
-    x1,
-    1,
+  const lines = items.flatMap((it, i) =>
+    it.group == null
+      ? [{ item: i, k: 0, from: js[i], ty: it.yb }]
+      : Array.from({ length: n }, (_, k) => ({
+          item: i,
+          k,
+          from: ((y): Pt => [Math.max(js[i][0] + 9, onRight(y)[0]), y])(js[i][1] + (k - (n - 1) / 2) * RAIL_BUNDLE_GAP),
+          ty: it.yb + (k - (n - 1) / 2) * RAIL_ROW_STEP,
+        })),
   );
-  const bands = items.map((it, i) => bandPoints([js[i][0] - 10, js[i][1]], it.yb, xv[i], 1));
-  const sx = Math.max(x1 + 30, ...bands.map((b) => b[b.length - 1][0])) + 14;
-  const fan = (half * (RAIL_ROW_STEP - RAIL_BUNDLE_GAP)) / RAIL_ROW_STEP;
+  const lineXv = lineVerticals(
+    lines.map((l) => ({ jy: l.from[1], ty: l.ty, group: l.item })),
+    x1,
+  );
+  const bands = lines.map((l, j) => bandPoints(l.from, l.ty, lineXv[j], 1));
+  const runFrom = Math.max(x1 + 30, ...bands.map((b) => b[b.length - 1][0]));
 
   // The stations' column: right of the fans, with room for every name
-  // and pill over its line.
+  // and markers over its line.
   const count = (k: number) => `${k} ${k === 1 ? spec.noun.one : spec.noun.many}`;
   const stubText = railStubText(gathered.map((g) => g.short));
-  const labelW = Math.max(
+  // A group's markers share one centre x (ui-jobs 960), so its column
+  // holds its widest name and, left of every name, its widest markers.
+  const nameW = Math.max(...routes.map((rt) => railTextWidth(rt.name, RAIL_NAME_SIZE)));
+  const marksW = Math.max(
     0,
-    ...open.flatMap((g) =>
-      routes.map((rt) => railNameLeftOf(0, 0, rt.name, state.pills[`${rt.kind}:${g.key}`] ?? null).w),
-    ),
+    ...open.flatMap((g) => routes.map((rt) => railMarksWidth(state.marks[`${rt.kind}:${g.key}`] ?? []))),
+  );
+  const labelW = Math.max(
+    nameW + (marksW > 0 ? MARK_GAP + marksW + 16 : 0),
     ...(shut ? [railTextWidth(count(gathered.length), RAIL_NAME_SIZE)] : []),
   );
-  const S0 = Math.max(spec.minStationX, Math.ceil((sx + fan + 16 + labelW + NAME_GAP) / 10) * 10);
+  const S0 = Math.max(spec.minStationX, Math.ceil((runFrom + 16 + labelW + NAME_GAP) / 10) * 10);
   const labels = open.flatMap((g) => routes.map((rt) => spec.station(g.key, rt.kind).label));
   // The stub's capsule is as wide as a station, its words given room.
   const stubWords = gathered.length ? [shut ? stubText : `Gather ${count(gathered.length)}`] : [];
@@ -406,18 +575,22 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     rows.push({ group: g, ys });
     routes.forEach((rt, k) => {
       const id = `${rt.kind}:${g}`;
-      const line = railOffset([...bands[i], [sx, it.yb]], (k - (n - 1) / 2) * RAIL_BUNDLE_GAP);
-      const [lx, ly] = line[line.length - 1];
       const ty = ys[k];
-      const pts: Pt[] = [...line.slice(0, -1), [lx, ly]];
-      if (Math.abs(ty - ly) > 0.5) pts.push([Math.round((lx + Math.abs(ty - ly)) * 10) / 10, ty]);
-      pts.push([S0, ty]);
-      const at = railNameLeftOf(S0, ty, rt.name, state.pills[id] ?? null);
+      const band = bands[lines.findIndex((l) => l.item === i && l.k === k)];
+      const pts: Pt[] = [...band, [S0, ty]];
+      const at = railNameLeftOf(S0, ty, rt.name, railMarksWidth(state.marks[id] ?? []));
       tracks.push({ route: id, points: pts, pill: at.pill, name: at.name });
       const st = spec.station(g, rt.kind);
       stations.push({ id: st.id, at: [S0 + SW / 2, ty], shape: "pill", w: SW, label: st.label });
       routeStations[id] = [st.id];
     });
+    // Its markers share one centre: the middle of the run every line holds
+    // level, from the last line to turn level to left of the widest name.
+    const own = tracks.slice(-n);
+    const runFrom = Math.max(...own.map((t) => t.points[t.points.length - 2][0]));
+    const runTo = S0 - NAME_GAP - nameW - MARK_GAP;
+    const mid = Math.round(((runFrom + runTo) / 2) * 10) / 10;
+    for (const t of own) t.pill = [mid, t.points[t.points.length - 1][1]];
     const box = { x: S0 - 10, y: it.top, w: SW + 58, h: it.bottom - it.top };
     zones.push({ id: `group:${g}`, box });
     bundles.push({
@@ -434,7 +607,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     stub = {
       groups: gathered.map((g) => g.key),
       open: !shut,
-      points: shut ? [...bands[i], [S0, stubY]] : [],
+      points: shut ? [...bands[lines.findIndex((l) => l.item === i)], [S0, stubY]] : [],
       junction: shut ? js[i] : null,
       at: [S0, stubY],
       w,
@@ -445,28 +618,17 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
 
   // The routes out to the left, spread over the column, each name over
   // its station.
-  const no = spec.outside.length;
-  const lsp = Math.max(120, Math.min(160, (bottom - spec.top) / Math.max(1, no)));
-  const ojs = spec.outside.map((_, k): Pt => {
-    const jy = Math.round(cy + (k - (no - 1) / 2) * 0.6 * r);
-    return [Math.round((cx - Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy];
-  });
-  const lys = spec.outside.map((_, k) => Math.round(cy + (k - (no - 1) / 2) * lsp));
+  const ojs = ojys.map((jy): Pt => [Math.round((cx - Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy]);
   const x1l = cx - r - 24;
-  const lxv = bandVerticals(
-    spec.outside.map((_, k) => ({ jy: ojs[k][1], ty: lys[k] })),
-    x1l,
-    -1,
-  );
+  const lxv = lOff.map((o) => x1l + o);
   spec.outside.forEach((o, k) => {
     const ly = lys[k];
     const pts = [...bandPoints(ojs[k], ly, lxv[k], -1), [OUT_X + 9, ly] as Pt];
-    const pill = state.pills[o.route] ?? null;
     tracks.push({
       route: o.route,
       points: pts,
       junction: ojs[k],
-      pill: [OUT_X + 14 + (pill ? railPillWidth(pill) : 40) / 2, ly],
+      pill: [Math.round((outMarkAt[k] + outMarksW[k] / 2) * 10) / 10, ly],
     });
     stations.push({ id: o.route, at: [OUT_X, ly], shape: "dot", label: o.name, labelAt: [OUT_NAME_X, ly - 16] });
     routeStations[o.route] = [o.route];
@@ -479,7 +641,8 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     stationEnd: E,
     rows,
     stubY,
-    bottom: Math.max(bottom, ...lys.map((v) => v + 12)),
+    // Below the loop too, so a line down from its bottom runs down.
+    bottom: Math.max(bottom, cy + r - 30, ...lys.map((v) => v + 12)),
     tracks,
     stations,
     zones,
@@ -489,6 +652,6 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   };
 }
 
-/** The overview drawn with every group open and no pills: a view with no
- *  model (a test's, or a page before its answer). */
-export const RAIL_VIEW_STATE_NONE: RailViewState = { gathered: [], open: false, pills: {} };
+/** The overview drawn with every group open and no markers: a view with
+ *  no model (a test's, or a page before its answer). */
+export const RAIL_VIEW_STATE_NONE: RailViewState = { gathered: [], open: false, marks: {} };

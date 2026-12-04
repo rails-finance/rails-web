@@ -18,6 +18,16 @@ export function collapseRule() {
   return m[0];
 }
 
+/** globals.css's rail map hover rules (ui-jobs 958): from their
+ *  comment to the next blank line before a comment, or the file's end. */
+export function railHoverRules() {
+  const css = readFileSync(path.join(REPO, "app/globals.css"), "utf8");
+  const at = css.indexOf("/* The rail map's hover");
+  if (at < 0) throw new Error("globals.css has no rail map hover rules");
+  const end = css.indexOf("\n\n/*", at);
+  return css.slice(at, end < 0 ? undefined : end);
+}
+
 /** The entry (a path under scripts/test) bundled for the browser. */
 export async function bundle(entry) {
   // tsx's own esbuild, found from tsx's real path (pnpm links it).

@@ -2597,3 +2597,69 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   opacity: 0.4;
   transition: opacity 150ms;
 }
+
+/* The rail map's hover (ui-jobs 958, components/shared/rail-map/rail-map.tsx).
+   A control answers the pointer and keyboard focus alike: a route's count's
+   dotted underline turns solid (ui-jobs 960), a station's ring thickens a step
+   about its centre line, a route's name or a flow's label underlines, the
+   parked router's fill lightens a shade, a map button's icon thickens.
+   Nothing moves and nothing else on the map changes. Touch screens take no
+   hover. */
+[data-rail-svg] [data-rail-count] {
+  outline: none;
+}
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-count-line] {
+  stroke-dasharray: none;
+  stroke-opacity: 1;
+}
+/* A count's keyboard focus draws a ring about it and its marker (ui-jobs
+   960), as a map button's does. */
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-count-ring] {
+  stroke: var(--focus-ring);
+}
+[data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring] {
+  stroke-width: 4;
+}
+[data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring="router"] {
+  stroke-width: 3;
+}
+[data-rail-svg] [data-rail-route-name]:focus-visible,
+[data-rail-svg] [data-rail-lane-label]:focus-visible text {
+  text-decoration: underline;
+}
+[data-rail-svg] [data-rail-router="parked"]:focus-visible [data-rail-router-fill] {
+  fill: var(--rail-router-hover);
+}
+/* A zone's bare map button (ui-jobs 960): its icon's stroke thickens a step,
+   and keyboard focus draws its ring. */
+[data-rail-svg] [data-rail-open-market] {
+  outline: none;
+}
+[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-open-ring] {
+  stroke: var(--focus-ring);
+}
+[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-open-icon] {
+  stroke-width: 2.75;
+}
+@media (hover: hover) {
+  [data-rail-svg] [data-rail-open-market]:hover [data-rail-open-icon] {
+    stroke-width: 2.75;
+  }
+  [data-rail-svg] [data-rail-count]:hover [data-rail-count-line] {
+    stroke-dasharray: none;
+    stroke-opacity: 1;
+  }
+  [data-rail-svg] [data-rail-station]:hover [data-rail-ring] {
+    stroke-width: 4;
+  }
+  [data-rail-svg] [data-rail-station]:hover [data-rail-ring="router"] {
+    stroke-width: 3;
+  }
+  [data-rail-svg] [data-rail-route-name]:hover,
+  [data-rail-svg] [data-rail-lane-label]:hover text {
+    text-decoration: underline;
+  }
+  [data-rail-svg] [data-rail-router="parked"]:hover [data-rail-router-fill] {
+    fill: var(--rail-router-hover);
+  }
+}

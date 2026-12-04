@@ -15,7 +15,7 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { PolarisRailMap } from "@/components/protocol/polaris/polaris-rail-map";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
-import { CARD_PAD_X, SECTION_HEADING } from "@/lib/shared/ui-grammar";
+import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { railGapLine, type RailModel } from "@/lib/polaris/rail-map";
 import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import type { PethRefusal } from "@/lib/polaris/peth-page-data-shared";
@@ -71,7 +71,6 @@ export default function MapView({
       {state.kind === "ok" && (
         <ProvReceiptsScope registry={registry}>
           <section
-            className={`rounded-2xl bg-raised ${CARD_PAD_X} py-4`}
             data-polaris-map=""
             data-prov-scope="polaris-map"
             data-anatomy="O12·polaris"

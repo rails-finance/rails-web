@@ -6,16 +6,28 @@
 // the model's routes. Pure, and imports nothing through `@/`.
 
 import type { MapAmount, MapReceipt } from "../protocol-map/types";
-import { railDecide, railIdleState, railBestState, railPillOrChip, railWords, type RailRules } from "./decision";
+import {
+  railDecide,
+  railIdleState,
+  railBestState,
+  railMarksOf,
+  railTxWords,
+  railWords,
+  type RailRules,
+} from "./decision";
 import type {
   RailColour,
+  RailFlow,
   RailGap,
   RailLink,
+  RailMark,
   RailModel,
   RailRoute,
   RailRouteState,
+  RailSection,
   RailStateSource,
   RailViewFacts,
+  RailWay,
   RailWholeModel,
   RailViewState,
 } from "./types";
@@ -54,8 +66,8 @@ export function railFlowsOf(
   block: string | null,
   one: boolean,
   text: RailAmountText,
-): { words: string; amounts: MapAmount[] }[] {
-  const out: { words: string; amounts: MapAmount[] }[] = [];
+): RailFlow[] {
+  const out: RailFlow[] = [];
   for (const way of ["to", "from"] as const) {
     const sums = new Map<string, { token: RailToken; raw: bigint; txs: Set<string>; fields: Set<string> }>();
     for (const { leg, tx } of legs) {
@@ -71,6 +83,7 @@ export function railFlowsOf(
     const words = way === "to" ? `to ${place}` : `from ${place}`;
     out.push({
       words,
+      way,
       amounts: [...sums.values()].map((s) => {
         const n = s.txs.size;
         const receipt: MapReceipt = {
@@ -104,9 +117,80 @@ export interface RailRouteHits {
   /** Transactions through the family's second way in. */
   zapTxs: Set<string>;
   legs: { leg: RailLeg; tx: string }[];
+  /** The ways each transaction moved value on the route, where its rows
+   *  say (ui-jobs 960); a transaction absent or with none draws no way. */
+  ways?: Map<string, Set<RailWay>>;
 }
 
-/** One route's record: its state and words from the one rule, its pill,
+/** The marker one transaction counts under, from the ways its rows moved
+ *  value on the route. */
+export function railTxMarkKind(w: ReadonlySet<RailWay> | undefined): RailSection["kind"] {
+  if (!w || w.size === 0) return "dot";
+  if (w.size === 2) return "both";
+  return w.has("to") ? "to" : "from";
+}
+
+/** A pop-up section's head in words, where the family gives none. */
+const SECTION_HEAD: Record<RailSection["kind"], (place: string) => string> = {
+  to: (place) => `To ${place}`,
+  from: (place) => `From ${place}`,
+  both: () => "Both ways in one transaction",
+  dot: () => "Direction not recorded",
+};
+
+/** A route's pop-up sections (ui-jobs 960): one per marker but the
+ *  router's, in the order to, from, both ways, no way, each with what its
+ *  own transactions sent and received, so a swap's two legs stay together. */
+export function railSections(
+  hits: RailRouteHits,
+  place: string,
+  flows: (hits: RailRouteHits) => RailFlow[],
+  heads: Partial<Record<RailSection["kind"], string>> = {},
+): RailSection[] {
+  const by = new Map<RailSection["kind"], string[]>();
+  for (const tx of hits.txs) {
+    const k = railTxMarkKind(hits.ways?.get(tx));
+    by.set(k, [...(by.get(k) ?? []), tx]);
+  }
+  return (["to", "from", "both", "dot"] as const).flatMap((kind) => {
+    const txs = by.get(kind);
+    if (!txs) return [];
+    const own = new Set(txs);
+    return [
+      {
+        kind,
+        n: txs.length,
+        head: heads[kind] ?? SECTION_HEAD[kind](place),
+        flows: flows({
+          ...hits,
+          txs,
+          zapTxs: new Set([...hits.zapTxs].filter((t) => own.has(t))),
+          legs: hits.legs.filter((l) => own.has(l.tx)),
+        }),
+      },
+    ];
+  });
+}
+
+/** A route's markers (ui-jobs 960): its transactions by way, from, both
+ *  ways and to, then those whose rows carry no way, then its router's
+ *  share where `via` names the family's second way in. */
+export function railMarks(
+  txs: readonly string[],
+  ways: ReadonlyMap<string, ReadonlySet<RailWay>> | undefined,
+  zap: number,
+  via: string | null,
+): RailMark[] {
+  const n = { from: 0, both: 0, to: 0, dot: 0 };
+  for (const tx of txs) n[railTxMarkKind(ways?.get(tx))]++;
+  const out: RailMark[] = (["from", "both", "to", "dot"] as const)
+    .filter((k) => n[k] > 0)
+    .map((kind) => ({ kind, n: n[kind] }));
+  if (via && zap > 0) out.push({ kind: "router", n: zap, via, ...(zap === txs.length ? { all: true } : {}) });
+  return out;
+}
+
+/** One route's record: its state and words from the one rule, its count and markers,
  *  flows and the account timeline's filter. Places and notes the family
  *  fills after. */
 export function railRouteOf<V extends RailViewFacts>(args: {
@@ -120,7 +204,13 @@ export function railRouteOf<V extends RailViewFacts>(args: {
   facts: V;
   partial: { read: number } | null;
   gap: RailGap | null;
-  pillText: (kind: string, n: number, zap: number) => string;
+  /** The family's second way in for this route ("Swap router"), or null. */
+  via: string | null;
+  /** Its far end in words ("the bonding curve"). */
+  place: string;
+  /** Its pop-up sections' heads where the family words them its own way
+   *  ("Swaps that minted GOLDp"). */
+  heads?: Partial<Record<RailSection["kind"], string>>;
   flows: (hits: RailRouteHits) => RailRoute["flows"];
   places: RailLink[];
   timelineHref: ((id: string) => string) | null;
@@ -130,8 +220,8 @@ export function railRouteOf<V extends RailViewFacts>(args: {
   const n = txs.length;
   const zap = e?.zapTxs.size ?? 0;
   const decision = railDecide(rules, kind, n, facts);
-  const pill = n > 0 ? args.pillText(kind, n, zap) : null;
-  const words = railWords(rules, kind, decision, facts, pill, args.partial, args.gap);
+  const count = n > 0 ? railCountWords(n, zap, args.via) : null;
+  const words = railWords(rules, kind, decision, facts, count, args.partial, args.gap);
   return {
     id,
     kind,
@@ -142,26 +232,29 @@ export function railRouteOf<V extends RailViewFacts>(args: {
     txs,
     zap,
     direct: n - zap,
-    pill,
+    count,
+    marks: n > 0 && decision.state !== "not-counted" ? railMarks(txs, e?.ways, zap, args.via) : [],
+    place: args.place,
     blind: decision.blind,
     status: words.status,
     flows: e ? args.flows(e) : [],
+    sections: e && n > 0 && decision.state !== "not-counted" ? railSections(e, args.place, args.flows, args.heads) : [],
     notes: words.note ? [words.note] : [],
     places: args.places,
     timelineHref: n > 0 && !facts.one && args.timelineHref ? args.timelineHref(id) : null,
   };
 }
 
-/** A count's pill: "3 tx", with the family's suffix for transactions
- *  through its second way in ("· via Swap router", "· 1 via Swap router")
- *  where `via` is given, and `direct` where none came that way and the
- *  family says so. */
-export function railCountPill(n: number, zap: number, via: { label: string; direct?: string } | null): string {
-  const head = `${n.toLocaleString("en-US")} tx`;
-  if (!via) return head;
-  if (zap === n) return `${head} · ${via.label}`;
-  if (zap === 0) return via.direct ? `${head} · ${via.direct}` : head;
-  return `${head} · ${zap.toLocaleString("en-US")} ${via.label}`;
+/** A route's count in words, for its pop-up and the words a reader hears:
+ *  "3 transactions", with the share through the family's second way in
+ *  (`via`, "Swap router") where it has one: "1 transaction, via Swap
+ *  router", "4 transactions, all via Swap router", "4 transactions, 1 via
+ *  Swap router". */
+export function railCountWords(n: number, zap: number, via: string | null): string {
+  const head = railTxWords(n);
+  if (!via || zap === 0) return head;
+  if (zap === n) return `${head}, ${n === 1 ? "" : "all "}via ${via}`;
+  return `${head}, ${zap.toLocaleString("en-US")} via ${via}`;
 }
 
 /** The state a drawn stretch takes from its route's decision: a group's
@@ -205,9 +298,9 @@ export function railGatheredGroups(
 }
 
 /** What the overview is drawn for: the gathered groups, whether the reader
- *  opened them, and each route's pill text from the one rule. */
+ *  opened them, and each route's markers from the one rule. */
 export function railViewStateOf(
-  model: Pick<RailModel, "routes">,
+  model: { routes: Record<string, Pick<RailRoute, "id" | "state" | "marks">> },
   groups: readonly { key: string }[],
   groupRoutes: readonly string[],
   open: boolean,
@@ -215,7 +308,7 @@ export function railViewStateOf(
   return {
     gathered: railGatheredGroups(model, groups, groupRoutes),
     open,
-    pills: Object.fromEntries(Object.values(model.routes).map((r) => [r.id, railPillOrChip(r)])),
+    marks: Object.fromEntries(Object.values(model.routes).map((r) => [r.id, railMarksOf(r)])),
   };
 }
 
@@ -240,6 +333,42 @@ export function railLaneEnds(
     if (best && !out.includes(best.id)) out.push(best.id);
   }
   return out;
+}
+
+/** How a station draws (ui-jobs 957): `used` where a route of the
+ *  address's it serves was used; `idle` where every route it serves is
+ *  untouched, whatever the flows reaching it (Miles, 3 Dec 2026); `plain`
+ *  otherwise (a station on a not-counted line, a faded one on one
+ *  transaction's map, or one no route serves), drawn as before ui-jobs 957.
+ *  `routeState` gives a route's drawn state, undefined where the model has
+ *  no record of it. */
+export type RailStationLook = "used" | "idle" | "plain";
+export function railStationLook(
+  id: string,
+  routeStations: Record<string, readonly string[]>,
+  routeState: (route: string) => RailRouteState | undefined,
+): RailStationLook {
+  const states = Object.entries(routeStations)
+    .filter(([, ss]) => ss.includes(id))
+    .map(([r]) => routeState(r));
+  if (states.includes("used")) return "used";
+  return states.length > 0 && states.every((s) => s === "untouched") ? "idle" : "plain";
+}
+
+/** The one control that opens a route's pop-up from the keyboard (ui-jobs
+ *  957; a line's stretch takes no press): its first marker's count where
+ *  the view draws one (ui-jobs 960), else its name over the line, else its
+ *  first station, whose pop-up then carries the route's. Null where the
+ *  route has none of these. */
+export type RailRouteOpener = { kind: "count" } | { kind: "name" } | { kind: "station"; id: string };
+export function railRouteOpener(args: {
+  count: boolean;
+  named: boolean;
+  stations: readonly string[];
+}): RailRouteOpener | null {
+  if (args.count) return { kind: "count" };
+  if (args.named) return { kind: "name" };
+  return args.stations.length > 0 ? { kind: "station", id: args.stations[0] } : null;
 }
 
 /** What draws above the sheet on one transaction's map (ui-jobs 954): the

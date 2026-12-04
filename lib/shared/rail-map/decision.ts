@@ -13,6 +13,7 @@ import type {
   RailBlind,
   RailGap,
   RailLaneModel,
+  RailMark,
   RailModel,
   RailNotCountedRule,
   RailRoute,
@@ -68,7 +69,7 @@ const applies = <V extends RailViewFacts>(rules: RailRules<V>, rule: RailNotCoun
 
 /** THE route-state rule, for every view: the overview, each group's map and
  *  one transaction's. Every word a view draws for a route (pop-up lines,
- *  status and aria words, pills, chips, the stretch's stroke) reads the
+ *  status and aria words, markers, chips, the stretch's stroke) reads the
  *  decision this returns, so a route on the not-counted table is never said
  *  to be unused. */
 export function railDecide<V extends RailViewFacts>(
@@ -93,14 +94,14 @@ export const railListWords = (xs: string[]) =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
 /** A route's words, from its decision: the pop-up's line and the status a
- *  station's pop-up and the aria-labels read. `pill` is its count's pill;
- *  `partial` the rows read where they are the newest of more. */
+ *  station's pop-up and the aria-labels read. `count` is its count in
+ *  words; `partial` the rows read where they are the newest of more. */
 export function railWords<V extends RailViewFacts>(
   rules: RailRules<V>,
   kind: string,
   d: RailRouteDecision,
   view: V,
-  pill: string | null,
+  count: string | null,
   partial: { read: number } | null,
   gap: RailGap | null,
 ): { note: string | null; status: string } {
@@ -125,13 +126,13 @@ export function railWords<V extends RailViewFacts>(
       note = rules.blindNote?.(d.blind, view) ?? (view.one ? RAIL_TX_BLIND_LINE : RAIL_NOT_COUNTED_LINE);
   }
   const status = view.one
-    ? pill
-      ? `${pill}, in this transaction`
+    ? count
+      ? `in this transaction${count.replace(/^1 transaction/, "")}`
       : d.state === "not-counted"
         ? RAIL_TX_NOT_COUNTED_STATUS
         : "not in this transaction"
-    : pill
-      ? pill
+    : count
+      ? count
       : d.state === "not-counted"
         ? "not counted"
         : partial
@@ -140,11 +141,32 @@ export function railWords<V extends RailViewFacts>(
   return { note, status };
 }
 
-/** The text a route's pill carries: its count. A not-counted route has
- *  none: its dotted line says so on the map, and its pop-up and accessible
- *  name in words (ui-jobs 947). */
-export const railPillOrChip = (r: Pick<RailRoute, "pill" | "state">): string | null =>
-  r.state === "not-counted" ? null : r.pill;
+/** A marker's count in words (ui-jobs 960), for its route's accessible
+ *  name: "32 to the bonding curve", "12 from the bonding curve", "3 to and
+ *  from the bonding curve", "2 transactions", "15 via Swap router". */
+export function railMarkWords(m: RailMark, place: string): string {
+  const n = m.n.toLocaleString("en-US");
+  switch (m.kind) {
+    case "to":
+      return `${n} to ${place}`;
+    case "from":
+      return `${n} from ${place}`;
+    case "both":
+      return `${n} to and from ${place}`;
+    case "dot":
+      return railTxWords(m.n);
+    case "router":
+      // Every transaction went that way: "all via Swap router", or with one
+      // transaction "via Swap router".
+      return `${m.all ? (m.n === 1 ? "" : "all ") : `${n} `}via ${m.via ?? "the router"}`;
+  }
+}
+
+/** The markers a route draws (ui-jobs 960). A not-counted route has none:
+ *  its dotted line says so on the map, and its pop-up and accessible name
+ *  in words (ui-jobs 947). */
+export const railMarksOf = (r: Pick<RailRoute, "marks" | "state">): readonly RailMark[] =>
+  r.state === "not-counted" ? [] : r.marks;
 
 /** A stretch's state where no route of the model is drawn on it. */
 export const railIdleState = (model: Pick<RailModel, "tx">): RailRouteState => (model.tx ? "faded" : "untouched");

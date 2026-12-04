@@ -54,6 +54,7 @@ import type {
   RailStateSource,
   RailStationModel,
   RailViewFacts as SharedViewFacts,
+  RailWay,
 } from "../shared/rail-map/types";
 import {
   RAIL_NOT_COUNTED_LINE,
@@ -66,7 +67,6 @@ import {
   type RailRules,
 } from "../shared/rail-map/decision";
 import {
-  railCountPill,
   railFlowsOf,
   railRouteOf,
   railTimeOf,
@@ -174,7 +174,7 @@ export function railLaneBlind(lane: string): RailRouteKind | null {
   return railLaneBlindBy(POLARIS_RULES, lane) as RailRouteKind | null;
 }
 
-/** The routes the Swap router can serve, whose pill says "via Swap router" or "direct". */
+/** The routes the Swap router can serve, whose markers count its share. */
 const ZAPPABLE = new Set<RailRouteKind>(["mint-burn", "splitter", "svpeth", "peg-swap", "convert"]);
 
 // ── The model ────────────────────────────────────────────────────────────────
@@ -303,6 +303,9 @@ type Leg = RailLeg;
 
 interface Hit {
   zap: boolean;
+  /** The ways the row moved value on the route (ui-jobs 960), by its
+   *  rules: none where they do not say. */
+  ways: Set<RailWay>;
   legs: Leg[];
   /** The legs it put on the route through the Swap router. */
   zapLegs: Leg[];
@@ -342,9 +345,10 @@ export function railRowRoutes(
     if (x.startsWith("lp_")) return pethLineToken(x, LP_NAMES, Object.fromEntries(c.venues.map((v) => [v.key, v])));
     return { symbol: `${x.slice(0, 6)}…`, ...(x.startsWith("0x") ? { address: x } : {}) };
   };
-  const hit = (id: string, zap: boolean, legs: Leg[], places: PethPlace[] = []) => {
-    const h = routes.get(id) ?? { zap: false, legs: [], zapLegs: [], places: [] };
+  const hit = (id: string, zap: boolean, legs: Leg[], places: PethPlace[] = [], ways: (RailWay | null)[] = []) => {
+    const h = routes.get(id) ?? { zap: false, ways: new Set<RailWay>(), legs: [], zapLegs: [], places: [] };
     h.zap ||= zap;
+    for (const w of ways) if (w) h.ways.add(w);
     h.legs.push(...legs);
     if (zap) h.zapLegs.push(...legs);
     h.places.push(...places);
@@ -363,11 +367,14 @@ export function railRowRoutes(
 
   // Bootstrap: the bondingCurveBootstrap contract on the other side.
   const boot = lines.filter((l) => lc(l.counterparty) === lc(c.bootstrap));
+  // Its way: a deposit to it, a claim from it.
   if (boot.length)
     hit(
       "bootstrap",
       false,
       boot.map((l) => lineLeg(l)),
+      [],
+      boot.map((l) => (l.direction === "out" ? "to" : "from")),
     );
 
   // Mint & burn: the address's curve trades, and the Swap router's.
@@ -378,7 +385,14 @@ export function railRowRoutes(
       legs.push({ way: "to", token: t.weth, raw: big(r.eth_in_raw), field: "BcTokensBought · reserveIn" });
     if (big(r.eth_out_raw) > ZERO && curve.some((l) => l.rule === "curve_sell"))
       legs.push({ way: "from", token: t.weth, raw: big(r.eth_out_raw), field: "BcTokensSold · reserveOut" });
-    hit("mint-burn", false, legs, placeOf("curve"));
+    // A buy is value to the curve, a sale value back.
+    hit(
+      "mint-burn",
+      false,
+      legs,
+      placeOf("curve"),
+      curve.map((l) => (l.rule === "curve_buy" ? "to" : "from")),
+    );
   }
   const zc = {
     reserveIn: big(r.zap_curve_reserve_in_raw),
@@ -396,9 +410,12 @@ export function railRowRoutes(
         { way: "to" as const, token: t.peth, raw: zc.bcIn, field: "BcTokensSold · bcTokenIn" },
         { way: "from" as const, token: t.weth, raw: zc.reserveOut, field: "BcTokensSold · reserveOut" },
       ].filter((x) => x.raw > ZERO),
+      [],
+      [zc.reserveIn > ZERO ? "to" : null, zc.bcIn > ZERO ? "from" : null],
     );
 
-  // Floor Loan.
+  // Floor Loan: its row carries the collateral's leg alone, which a
+  // borrow and a deposit both send, so it draws no way.
   const loan = rules("loan_collateral");
   if (loan.length || placeOf("loan").length)
     hit(
@@ -410,12 +427,14 @@ export function railRowRoutes(
 
   // Splitter: the address's calls, and the Swap router's splits and merges.
   const split = rules("split", "merge", "fp_buy", "fp_redeem");
+  // A split or a buy is value to it; a merge or a redemption value back.
   if (split.length)
     hit(
       "splitter",
       false,
       split.map((l) => lineLeg(l)),
       placeOf("splitter"),
+      split.map((l) => (l.rule === "split" || l.rule === "fp_buy" ? "to" : "from")),
     );
   const zs = r.zap_splits ?? [];
   if (zs.length)
@@ -428,25 +447,37 @@ export function railRowRoutes(
         raw: big(s.amount_raw),
         field: s.op === "split" ? "Split · amount" : "Merge · amount",
       })),
+      [],
+      zs.map((s) => (s.op === "split" ? "to" : "from")),
     );
 
   // svpETH: the vault directly, or a Swap router trade into or out of svpETH.
   const svp = rules("svpeth_stake", "svpeth_vpeth_in", "svpeth_shares_in", "svpeth_shares_out", "svpeth_reward");
   const z = r.zap;
   const zapSvp = z != null && (lc(z.token_out) === lc(c.svpeth) || lc(z.token_in) === lc(c.svpeth));
+  // A stake (svpETH minted) is value to the vault; an unstake, a
+  // redemption or a reward value back.
   if (svp.length && !zapSvp)
     hit(
       "svpeth",
       false,
       svp.map((l) => lineLeg(l)),
       placeOf("svpeth"),
+      svp.map((l) => (l.rule === "svpeth_stake" || l.rule === "svpeth_shares_in" ? "to" : "from")),
     );
+  // Through the router: svpETH bought is a deposit, svpETH sold a withdrawal.
   if (zapSvp && z)
-    hit("svpeth", true, [
-      lc(z.token_out) === lc(c.svpeth)
-        ? { way: "from", token: t.svpeth, raw: big(z.amount_out), field: "MultiSwap · amountOut" }
-        : { way: "to", token: t.svpeth, raw: big(z.amount_in), field: "MultiSwap · amountIn" },
-    ]);
+    hit(
+      "svpeth",
+      true,
+      [
+        lc(z.token_out) === lc(c.svpeth)
+          ? { way: "from", token: t.svpeth, raw: big(z.amount_out), field: "MultiSwap · amountOut" }
+          : { way: "to", token: t.svpeth, raw: big(z.amount_in), field: "MultiSwap · amountIn" },
+      ],
+      [],
+      [lc(z.token_out) === lc(c.svpeth) ? "to" : "from"],
+    );
 
   // Peg swaps: the address's PSM legs, and the Swap router's.
   // The row's valuation states the stablecoin minted once for the row.
@@ -460,25 +491,32 @@ export function railRowRoutes(
       legs.push({ way: "from", token: t.stables[m], raw: big(v.stables_raw), field: "Minted · stables" });
       mintedStated = true;
     }
-    hit(`peg-swap:${m}`, false, legs);
+    // A mint is value to the PSM, a redemption value back.
+    hit(`peg-swap:${m}`, false, legs, [], [l.rule === "psm_mint" ? "to" : "from"]);
   }
   for (const p of r.zap_psm ?? []) {
     if (!t.stables[p.market]) continue;
     const minted = p.kind === "minted";
-    hit(`peg-swap:${p.market}`, true, [
-      {
-        way: minted ? "to" : "from",
-        token: t.peth,
-        raw: big(p.coll_raw),
-        field: `${minted ? "Minted" : "Redeemed"} · coll`,
-      },
-      {
-        way: minted ? "from" : "to",
-        token: t.stables[p.market],
-        raw: big(p.stables_raw),
-        field: `${minted ? "Minted" : "Redeemed"} · stables`,
-      },
-    ]);
+    hit(
+      `peg-swap:${p.market}`,
+      true,
+      [
+        {
+          way: minted ? "to" : "from",
+          token: t.peth,
+          raw: big(p.coll_raw),
+          field: `${minted ? "Minted" : "Redeemed"} · coll`,
+        },
+        {
+          way: minted ? "from" : "to",
+          token: t.stables[p.market],
+          raw: big(p.stables_raw),
+          field: `${minted ? "Minted" : "Redeemed"} · stables`,
+        },
+      ],
+      [],
+      [minted ? "to" : "from"],
+    );
   }
 
   // Borrow: CDP changes that move pETH, and a liquidated CDP.
@@ -490,7 +528,11 @@ export function railRowRoutes(
     const p = own?.kind === "cdp" ? own : cdps.length === 1 ? cdps[0] : undefined;
     const m = (own?.kind === "cdp" ? own.market : undefined) ?? roleMarket(l.counterparty_role) ?? p?.market ?? null;
     if (!m || !t.stables[m]) continue;
-    hit(`borrow:${m}`, false, [lineLeg(l)], p && p.market === m ? [p] : cdps.filter((x) => x.market === m));
+    // A deposit is value to the CDPs; a withdrawal or a surplus claim value
+    // back; a liquidation neither.
+    hit(`borrow:${m}`, false, [lineLeg(l)], p && p.market === m ? [p] : cdps.filter((x) => x.market === m), [
+      l.rule === "cdp_deposit" ? "to" : l.rule === "liquidated" ? null : "from",
+    ]);
     if (l.rule === "liquidated") signals.add(`liquidation:${m}`);
   }
 
@@ -499,7 +541,7 @@ export function railRowRoutes(
     const p = placeOf("sp_deposit").find((x) => x.market) ?? null;
     const m = p?.market ?? roleMarket(l.counterparty_role);
     if (!m || !t.stables[m]) continue;
-    hit(`save-earn:${m}`, false, [lineLeg(l, "Transfer · value (Earn Pool gain)")], placeOf("sp_deposit"));
+    hit(`save-earn:${m}`, false, [lineLeg(l, "Transfer · value (Earn Pool gain)")], placeOf("sp_deposit"), ["from"]);
     signals.add(`liquidation:${m}`);
   }
 
@@ -510,6 +552,8 @@ export function railRowRoutes(
       "convert",
       false,
       conv.map((l) => lineLeg(l)),
+      [],
+      ["to"],
     );
   if ((r.zap_conversions ?? []).length && z) {
     const legs: Leg[] = [];
@@ -517,25 +561,30 @@ export function railRowRoutes(
       legs.push({ way: "to", token: tokenOf(z.token_in), raw: big(z.amount_in), field: "MultiSwap · amountIn" });
       legs.push({ way: "from", token: t.polar, raw: big(z.amount_out), field: "MultiSwap · amountOut" });
     }
-    hit("convert", true, legs);
+    hit("convert", true, legs, [], ["to"]);
   }
 
   // Outside Polaris.
   const lp = rules("lp_add", "lp_remove", "lp_received", "lp_sent");
+  // Liquidity added is value to a pool, removed value back; a pool share
+  // sent or received between addresses draws no way.
   if (lp.length)
     hit(
       "pools",
       false,
       lp.map((l) => lineLeg(l)),
       placeOf("venue"),
+      lp.map((l) => (l.rule === "lp_add" ? "to" : l.rule === "lp_remove" ? "from" : null)),
     );
   const swap = rules("venue_swap_in", "venue_swap_out");
+  // A buy on a pool is value to it, a sale value back, as on the curve.
   if (swap.length)
     hit(
       "dex-swaps",
       false,
       swap.map((l) => lineLeg(l)),
       placeOf("venue"),
+      swap.map((l) => (l.rule === "venue_swap_in" ? "to" : "from")),
     );
   const other = rules(
     "wallet_receive",
@@ -550,6 +599,8 @@ export function railRowRoutes(
       "other-addresses",
       false,
       other.map((l) => lineLeg(l)),
+      [],
+      other.map((l) => (l.direction === "out" ? "to" : "from")),
     );
 
   return { routes, signals };
@@ -589,11 +640,6 @@ function allRows(d: Pick<PolarisPethResponse, "rows" | "protocol_rows">): PethLe
     out.push(r);
   }
   return out;
-}
-
-/** "3 tx · via Swap router", "1 tx · direct", "4 tx · 1 via Swap router", "2 tx". */
-export function railPillText(kind: RailRouteKind, n: number, zap: number): string {
-  return railCountPill(n, zap, ZAPPABLE.has(kind) ? { label: "via Swap router", direct: "direct" } : null);
 }
 
 /** What a map is drawn over: the whole address or one transaction, and
@@ -698,6 +744,14 @@ function flowsOf(
   return railFlowsOf(ROUTE_NAME[kind], where(kind, market, ctx), legs, VIA, block, one, amountText);
 }
 
+/** A Peg swap's pop-up sections by what each swap did (ui-jobs 960): a
+ *  swap's pETH and stablecoin legs go opposite ways, so each section holds
+ *  both, under the swap's name. */
+function pegSwapHeads(market: RailMarketKey | null): { to: string; from: string } | undefined {
+  const stable = RAIL_MARKETS.find((m) => m.key === market)?.stable;
+  return stable ? { to: `Swaps that minted ${stable}`, from: `Swaps that redeemed ${stable}` } : undefined;
+}
+
 /** The Splitter's line on one transaction's map while splits are not served. */
 export const RAIL_TX_BLIND_SPLITS_LINE =
   "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this transaction used this route.";
@@ -745,9 +799,18 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
     for (const s of got.signals) signals.add(s);
     rowRoutes.set(tx, [...got.routes.keys()]);
     for (const [id, h] of got.routes) {
-      const e = perRoute.get(id) ?? { txs: [], zapTxs: new Set<string>(), legs: [], places: [] };
+      const e = perRoute.get(id) ?? {
+        txs: [],
+        zapTxs: new Set<string>(),
+        legs: [],
+        places: [],
+        ways: new Map<string, Set<RailWay>>(),
+      };
       e.txs.push(tx);
       if (h.zap) e.zapTxs.add(tx);
+      const ways = e.ways!.get(tx) ?? new Set<RailWay>();
+      for (const w of h.ways) ways.add(w);
+      e.ways!.set(tx, ways);
       if (h.zap && one) pickedZap = true;
       e.legs.push(...h.legs.map((leg) => ({ leg, tx })));
       e.places.push(...h.places);
@@ -772,7 +835,9 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       facts,
       partial,
       gap,
-      pillText: (k, n, zap) => railPillText(k as RailRouteKind, n, zap),
+      via: ZAPPABLE.has(kind) ? RAIL_ROUTER_NAME : null,
+      place: where(kind, market, ctx),
+      heads: kind === "peg-swap" ? pegSwapHeads(market) : undefined,
       flows: (h) => flowsOf(kind, market, h.legs, ctx, block, one),
       places: placeLinks(e?.places ?? [], ctx),
       timelineHref: (x) => ctx.timelineHref(railBoxKey(x)),

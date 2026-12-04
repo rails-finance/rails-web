@@ -1,7 +1,8 @@
 "use client";
 
 // A timeline filtered to one rail map route's transactions (ui-jobs 938,
-// 947): a map route's "N tx in the timeline →" lands on a page's timeline
+// 947): a map route's "Open in the timeline →" (the Swap router's "N
+// transactions in the timeline →") lands on a page's timeline
 // with the route in its query (`?box=route:<id>`), the page resolves it to
 // the route's transactions, and the timeline hides the other rows after
 // numbering, as the Place axis does. Polaris's pETH account resolves it from

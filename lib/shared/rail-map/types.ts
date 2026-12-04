@@ -50,7 +50,8 @@ export interface RailStation {
   router?: true;
 }
 
-/** One stretch of a route's line. `pill`: where its count sits. */
+/** One stretch of a route's line. `pill`: where its markers centre
+ *  (ui-jobs 960), on the stretch. */
 export interface RailTrack {
   route: string;
   points: Pt[];
@@ -131,13 +132,32 @@ export interface RailStub {
 }
 
 /** What the overview is drawn for, from the model: the groups gathered
- *  into the stub, whether the reader opened them, and each route's pill
- *  text (the labels' room is measured from it). */
+ *  into the stub, whether the reader opened them, and each route's markers
+ *  (the labels' room is measured from them). */
 export interface RailViewState {
   gathered: readonly string[];
   open: boolean;
-  pills: Readonly<Record<string, string | null>>;
+  marks: Readonly<Record<string, readonly RailMark[]>>;
 }
+
+/** One marker on a route's line (ui-jobs 960): a filled circle in its
+ *  colour with its count above. `kind`: the way its transactions moved
+ *  value, `to` the station (an arrow toward it), `from` it to the address,
+ *  `both` within one transaction; `dot` where the rows carry no way; or
+ *  `router`, its transactions through the family's second way in (`via`:
+ *  "Swap router", "Multiply"). */
+export type RailMarkKind = "from" | "both" | "to" | "dot" | "router";
+export interface RailMark {
+  kind: RailMarkKind;
+  n: number;
+  via?: string;
+  /** A router marker whose count is the route's: every transaction went
+   *  that way, and it draws no number. */
+  all?: boolean;
+}
+
+/** The way one transaction moved value on a route. */
+export type RailWay = "to" | "from";
 
 export interface RailView {
   /** Its box: an overview's grows with its bundles. */
@@ -184,10 +204,23 @@ export interface RailLink {
   external: boolean;
 }
 
-/** One way along a route: its words and amounts. */
+/** One way along a route: its words and amounts, and on a route the way
+ *  its amounts went (`to` the route's far end, `from` it to the address). */
 export interface RailFlow {
   words: string;
   amounts: MapAmount[];
+  way?: RailWay;
+}
+
+/** The part of a route's pop-up under one of its markers (ui-jobs 960):
+ *  the transactions that moved value that way, their head ("To the GOLDp
+ *  PSM", "Swaps that minted GOLDp"), and what they sent to the far end and
+ *  received from it. */
+export interface RailSection {
+  kind: Exclude<RailMarkKind, "router">;
+  n: number;
+  head: string;
+  flows: RailFlow[];
 }
 
 export interface RailRoute {
@@ -207,14 +240,23 @@ export interface RailRoute {
    *  router, Liquity's Multiply), and the rest. */
   zap: number;
   direct: number;
-  /** "3 tx · via Swap router"; null with no count. */
-  pill: string | null;
+  /** Its count in words: "3 transactions, 1 via Swap router"; null with
+   *  no count. */
+  count: string | null;
+  /** Its markers, in the order they draw: from, both ways, to, no way, the
+   *  router's share. None where it has no count or is not counted. */
+  marks: RailMark[];
+  /** Its far end in words ("the bonding curve"). */
+  place: string;
   /** Its state in a few words, for a station's pop-up and an aria-label:
-   *  the pill, "not counted", "not touched", or on a partial read "not in
-   *  the newest N transactions"; on one transaction's map "<pill>, in this
+   *  its count, "not counted", "not touched", or on a partial read "not in
+   *  the newest N transactions"; on one transaction's map "in this
    *  transaction" or "not in this transaction". */
   status: string;
   flows: RailFlow[];
+  /** Its pop-up's parts, one per marker but the router's, to, from, both
+   *  ways and no way; none where it has no markers. */
+  sections: RailSection[];
   notes: string[];
   places: RailLink[];
   timelineHref: string | null;

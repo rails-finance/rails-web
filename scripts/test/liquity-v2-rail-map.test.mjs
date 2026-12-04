@@ -77,7 +77,7 @@ test("layout: every route has a track, every lane a rule, on the overview and ea
       );
 });
 
-test("layout: every point, label, pill and tag sits inside its view's frame", () => {
+test("layout: every point, label, marker and tag sits inside its view's frame", () => {
   for (const key of [null, ...F.groups.map((g) => g.key)]) {
     const v = F.view(key);
     const { w, h } = v.size;
@@ -85,7 +85,7 @@ test("layout: every point, label, pill and tag sits inside its view's frame", ()
       assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${key ?? "overview"} ${what} ${p} inside ${w}×${h}`);
     for (const t of v.tracks) {
       t.points.forEach((p) => inside(p, `track ${t.route}`));
-      if (t.pill) inside(t.pill, `pill ${t.route}`);
+      if (t.pill) inside(t.pill, `markers ${t.route}`);
     }
     for (const l of v.lanes) {
       l.points.forEach((p) => inside(p, `lane ${l.id}`));
@@ -163,20 +163,37 @@ test("adapter: server route ids to the map's, legs each way, rows newest first k
 
 // ── Counting ─────────────────────────────────────────────────────────────────
 
-test("sample: each route's count, the pills with no Multiply suffix while it is not served, and the total", () => {
+test("sample: each route's count, its markers by way with no Multiply share while it is not served, and the total", () => {
   const n = (id) => m.routes[id].txs.length;
   assert.equal(n("borrow:weth"), 6);
   assert.equal(n("earn:wsteth"), 3);
   assert.equal(n("other-addresses"), 1);
   assert.equal(n("redeem"), 0);
-  assert.equal(m.routes["borrow:weth"].pill, "6 tx");
-  assert.equal(m.routes["earn:wsteth"].pill, "3 tx");
+  assert.equal(m.routes["borrow:weth"].count, "6 transactions");
+  assert.equal(m.routes["earn:wsteth"].count, "3 transactions");
+  // Each transaction by the way its legs moved value (ui-jobs 960): in to
+  // Liquity V2 is toward the station, out is back; an open both; one whose
+  // legs moved nothing, no way.
+  assert.deepEqual(m.routes["borrow:weth"].marks, [
+    { kind: "from", n: 2 },
+    { kind: "both", n: 1 },
+    { kind: "to", n: 2 },
+    { kind: "dot", n: 1 },
+  ]);
+  assert.deepEqual(m.routes["earn:wsteth"].marks, [
+    { kind: "from", n: 2 },
+    { kind: "to", n: 1 },
+  ]);
+  assert.deepEqual(m.routes["other-addresses"].marks, [{ kind: "from", n: 1 }]);
+  for (const id of ["redeem", "surplus:weth", "pools"]) assert.deepEqual(m.routes[id].marks, [], `${id}: no marker`);
   assert.equal(m.total, 10, "the redemption against its Trove is not one of the address's transactions");
   assert.equal(m.routes["redeem"].state, "untouched");
   assert.equal(m.routes["borrow:reth"].state, "untouched");
   for (const id of ["surplus:weth", "surplus:wsteth", "surplus:reth", "stake-vote", "pools", "dex-swaps"])
     assert.equal(m.routes[id].state, "not-counted", id);
-  for (const r of Object.values(m.routes)) assert.doesNotMatch(r.pill ?? "", /direct/, `${r.id}: never "direct"`);
+  for (const r of Object.values(m.routes)) assert.doesNotMatch(r.count ?? "", /direct/, `${r.id}: never "direct"`);
+  for (const r of Object.values(m.routes))
+    assert.ok(!r.marks.some((x) => x.kind === "router"), `${r.id}: no Multiply share while it is not served`);
 });
 
 test("Multiply served: Borrow says how many came through it; Earn and Surplus claim never carry a suffix", () => {
@@ -192,8 +209,24 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
     })),
   };
   const mm = Q.buildLiquityRailModel(Q.liquityRailAnswer(served), CTX);
-  assert.equal(mm.routes["borrow:weth"].pill, "6 tx · 4 via Multiply");
-  assert.equal(mm.routes["earn:wsteth"].pill, "3 tx");
+  assert.equal(mm.routes["borrow:weth"].count, "6 transactions, 4 via Multiply");
+  assert.deepEqual(mm.routes["borrow:weth"].marks.at(-1), { kind: "router", n: 4, via: "Multiply" });
+  // Its pop-up's sections, one per marker but the router's, count every
+  // transaction once (ui-jobs 960).
+  const sec = mm.routes["borrow:weth"].sections;
+  assert.equal(
+    sec.reduce((n, x) => n + x.n, 0),
+    6,
+  );
+  assert.deepEqual(
+    sec.map((x) => x.kind),
+    mm.routes["borrow:weth"].marks
+      .filter((m) => m.kind !== "router")
+      .map((m) => m.kind)
+      .sort((a, b) => ["to", "from", "both", "dot"].indexOf(a) - ["to", "from", "both", "dot"].indexOf(b)),
+  );
+  assert.equal(mm.routes["earn:wsteth"].count, "3 transactions");
+  assert.ok(!mm.routes["earn:wsteth"].marks.some((x) => x.kind === "router"));
 });
 
 test("flows: a redemption against its WETH Trove touches lowest rate first; interest and gas on WETH; surplus not counted", () => {
@@ -262,7 +295,7 @@ test("?tx: a Borrow transaction colours its route alone; the rest fade; an unkno
     used.map((r) => r.id),
     ["borrow:weth"],
   );
-  assert.equal(used[0].status, "1 tx, in this transaction");
+  assert.equal(used[0].status, "in this transaction");
   assert.equal(t.routes["earn:wsteth"].state, "faded");
   assert.equal(t.routes["surplus:weth"].state, "not-counted");
   const u = Q.buildLiquityRailModel(sample, CTX, { tx: `0x${"ab".repeat(32)}` });
@@ -341,8 +374,13 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
   // Stations named with the branch; a used route's name over its line.
   for (const st of ["WETH Troves", "WETH Stability Pool", "WETH Collateral surplus", "wstETH Stability Pool"])
     assert.match(html, new RegExp(`>${st}<`), st);
-  assert.match(html, /data-rail-pill="borrow:weth"/);
-  assert.match(html, />6 tx</);
+  assert.match(html, /data-rail-count="borrow:weth"/);
+  // Its markers' counts, with no "tx" on the map (ui-jobs 960).
+  assert.match(
+    html,
+    /aria-label="open borrow, WETH branch: 2 from the WETH Troves, 1 to and from the WETH Troves, 2 to the WETH Troves, 1 transaction"/,
+  );
+  assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
   assert.match(html, /Opens the branch’s map/);
   assert.match(html, /WETH: Borrow, Earn, Surplus claim/);

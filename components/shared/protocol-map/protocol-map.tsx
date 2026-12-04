@@ -44,21 +44,36 @@ function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo
 }
 
 /** A pop-up's amounts one way: the muted words, then the amounts, wrapping,
- *  each with its receipt, or the line's. */
+ *  each with its receipt, or the line's; `inline`, the words beside them. */
 export function FlowLine({
   words,
   amounts,
   receipt,
   cap,
   echo,
+  inline,
 }: {
   words: string;
   amounts: MapAmount[];
   receipt?: MapReceipt;
   cap?: boolean;
   echo?: boolean;
+  inline?: boolean;
 }) {
   if (amounts.length === 0) return null;
+  if (inline)
+    return (
+      <div className="flex gap-x-2 text-xs leading-5" data-map-flow={words}>
+        <span className="w-16 shrink-0 text-rb-500">
+          {cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}
+        </span>
+        <span className="flex min-w-0 flex-wrap gap-x-2.5">
+          {amounts.map((a, i) => (
+            <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={receipt} echo={echo} />
+          ))}
+        </span>
+      </div>
+    );
   return (
     <div className="text-xs leading-5" data-map-flow={words}>
       <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>

@@ -9,7 +9,7 @@
 
 import type { ChainId } from "../chains";
 import type { RailRules } from "./decision";
-import { railShades } from "./layout";
+import { RAIL_CANVAS, railContrast, railShades } from "./layout";
 import type {
   RailColour,
   RailInk,
@@ -52,7 +52,7 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
    *  every family has. */
   lines: Record<string, RailInk>;
   /** The view for a group key, or the overview drawn for `state` (none:
-   *  every group open, no pills). */
+   *  every group open, no markers). */
   view: (group: string | null, state?: RailViewState) => RailView;
   /** The key's swatches for a view: a group's carries its routes' shades
    *  (`stack`), first to last. */
@@ -62,7 +62,7 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
   trackRouteId?: (trackRoute: string) => string;
   /** A stretch's state where the family decides it, before its route's. */
   trackState?: (model: RailStateSource, trackRoute: string, idle: RailRouteState) => RailRouteState | undefined;
-  /** Whether a stretch with a pill place carries this route's pill now. */
+  /** Whether a stretch with a marker place carries this route's markers now. */
   pillOn?: (trackRoute: string, r: RailRoute) => boolean;
   words: {
     /** The groups, more than one: "branches", "markets". */
@@ -110,17 +110,25 @@ export function railInks(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes">
   ];
 }
 
+/** A marker's fill for a colour (ui-jobs 960), light or dark: the line's
+ *  colour, or on the light canvas its ink where the line reads under 3:1
+ *  there, so the arrow in the canvas's colour on it reaches 3:1. */
+export function railMarkFill(c: RailInk, dark: boolean): string {
+  if (dark) return c.dark;
+  return RAIL_CANVAS.light.every((bg) => railContrast(c.light, bg) >= 3) ? c.light : (c.ink ?? c.light);
+}
+
 /** The lines' colours as custom properties on the map, light and under
  *  `.dark`: `--rail-<line>` and `--rail-market-<key>[-<i>]`, each with its
- *  `-ink`, the text shade, and its `-case`. From the family's tables, so a
- *  new group brings its colours. */
+ *  `-ink`, the text shade, its `-case` and its `-mark`, a marker's fill.
+ *  From the family's tables, so a new group brings its colours. */
 export function railColourCss(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes">): string {
   const all = railInks(f);
   const decl = (dark: boolean) =>
     all
       .map(
         ([n, c]) =>
-          `--rail-${n}:${dark ? c.dark : c.light};--rail-${n}-ink:${dark ? c.dark : (c.ink ?? c.light)};--rail-${n}-case:${!dark && c.cased ? (c.ink ?? c.light) : "transparent"};`,
+          `--rail-${n}:${dark ? c.dark : c.light};--rail-${n}-ink:${dark ? c.dark : (c.ink ?? c.light)};--rail-${n}-case:${!dark && c.cased ? (c.ink ?? c.light) : "transparent"};--rail-${n}-mark:${railMarkFill(c, dark)};`,
       )
       .join("");
   return `[data-rail-map]{${decl(false)}}.dark [data-rail-map],[data-rail-map].dark{${decl(true)}}`;

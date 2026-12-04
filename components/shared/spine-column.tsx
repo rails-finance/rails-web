@@ -41,6 +41,7 @@ import { RevealTip } from "@/components/shared/reveal-tip";
 import { useTimelineScale, SpineVal, fmtSpine, type SpineAmountLink } from "@/components/shared/activity-timeline";
 import { spokenAmount, useSpineRow } from "@/components/shared/mobile-spine";
 import { WARNING_TRIANGLE_PATH } from "@/lib/shared/warning-triangle";
+import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import { fmtHeaderMagnitude } from "@/lib/shared/spine-format";
 import type { Tone } from "@/lib/shared/tone";
 import type { ChangeGlyph } from "@/lib/shared/change-mark";
@@ -513,12 +514,14 @@ function SwapIcon({ size, axis = "mixed" }: { size: number; axis?: SpineSwapAxis
         aria-hidden="true"
       >
         <g stroke={down}>
-          <path d="m3 16 4 4 4-4" />
-          <path d="M7 20V4" />
+          {SWAP_MARK_PATHS.down.map((d) => (
+            <path key={d} d={d} />
+          ))}
         </g>
         <g stroke={up}>
-          <path d="m21 8-4-4-4 4" />
-          <path d="M17 4v16" />
+          {SWAP_MARK_PATHS.up.map((d) => (
+            <path key={d} d={d} />
+          ))}
         </g>
       </svg>
     </div>

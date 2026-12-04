@@ -13,10 +13,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the bondingCurveBootstrap contract",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -39,10 +42,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the bonding curve",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -59,10 +65,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Floor Loan",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -79,10 +88,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the splitter",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -99,10 +111,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the svpETH vault",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -119,10 +134,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "POLAR",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -139,10 +157,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "vePOLAR",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -159,10 +180,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "other addresses",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -179,10 +203,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the pools",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet.",
     "The pools are the Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
@@ -216,10 +243,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the pools",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -236,10 +266,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the USDp PSM",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -256,10 +289,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the USDp CDPs",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -276,10 +312,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Earn Pool",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -296,10 +335,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the GOLDp PSM",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -316,10 +358,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the GOLDp CDPs",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],
@@ -336,10 +381,13 @@
    "txs": [],
    "zap": 0,
    "direct": 0,
-   "pill": null,
+   "count": null,
+   "marks": [],
+   "place": "the Earn Pool",
    "blind": "gap",
    "status": "not counted",
    "flows": [],
+   "sections": [],
    "notes": [
     "The history of this address is still being read, so the map counts none of its routes yet."
    ],

@@ -13,7 +13,7 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
-import { CARD_PAD_X, SECTION_HEADING } from "@/lib/shared/ui-grammar";
+import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import type { RailModel } from "@/lib/shared/rail-map/types";
 import { LIQUITY_V2_RAIL } from "@/lib/liquity-v2/rail-map";
@@ -40,7 +40,6 @@ export default function LiquityMapView({ address, state }: { address: string; st
       {state.kind === "ok" && (
         <ProvReceiptsScope registry={registry}>
           <section
-            className={`rounded-2xl bg-raised ${CARD_PAD_X} py-4`}
             data-liquity-map=""
             data-prov-scope="liquity-map"
             data-anatomy="O12·liquity-v2"
