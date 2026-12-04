@@ -323,6 +323,7 @@ test("a route's count opens its modal: a section per direction with its glyph an
         })),
         router: p.querySelector("[data-rail-popup-router]")?.textContent,
         link: p.querySelector("[data-rail-popup-timeline]")?.textContent,
+        links: p.querySelectorAll("a[href]").length,
         text: p.textContent,
         surface: [p.style.background, p.style.borderColor],
       };
@@ -353,8 +354,11 @@ test("a route's count opens its modal: a section per direction with its glyph an
         ],
       },
     ]);
+    // Both ways in each section: the labels stay (ui-jobs 961).
+    assert.match(pop.text, /Sent.*Received.*Sent.*Received/);
     assert.equal(pop.router, "All via Swap router");
     assert.equal(pop.link, "Open in the timeline →");
+    assert.equal(pop.links, 1, "the timeline link alone");
     // The app's modal surface (ui-jobs 961).
     assert.equal(pop.surface[0], "var(--surface-overlay)");
     // Said once: no count line over the sections, and no "tx".
@@ -615,6 +619,61 @@ test("the key's entries follow the view: one for each kind of marker the map dra
     // Without the address's summary, no sheet: the faded entry.
     assert.match(keys.earnNoSummary.key, /data-rail-key-faded=""/);
     assert.doesNotMatch(keys.earnNoSummary.key, /data-rail-key-dimmed=""/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a route's modal says each way once and links one page: no Sent or Received under a heading that says the way, and the timeline alone where the route has one (ui-jobs 961)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-key.dom.tsx") });
+    const read = async (route) => {
+      await page.locator(`[data-case="sample"] [data-rail-opener~="${route}"][data-rail-count]`).dispatchEvent("click");
+      await page.waitForSelector(`[data-rail-popup="route:${route}"]`);
+      const pop = await page.evaluate(() => {
+        const p = document.querySelector("[data-rail-popup]");
+        return {
+          sections: [...p.querySelectorAll("[data-rail-popup-section]")].map((s) => ({
+            kind: s.getAttribute("data-rail-popup-section"),
+            flows: [...s.querySelectorAll("[data-map-flow]")].map((f) => ({
+              words: f.getAttribute("data-map-flow"),
+              text: f.textContent,
+              amounts: f.querySelectorAll("[data-map-amount]").length,
+            })),
+          })),
+          links: [...p.querySelectorAll("a[href]")].map((a) => a.textContent),
+          timeline: !!p.querySelector("[data-rail-popup-timeline]"),
+        };
+      });
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+      return pop;
+    };
+    // Earn · wstETH: "To the wstETH Stability Pool" over what was sent,
+    // "From …" over what came back, with no label beside them.
+    const earn = await read("earn:wsteth");
+    assert.ok(earn.sections.length > 0, JSON.stringify(earn));
+    for (const s of earn.sections) {
+      assert.deepEqual(
+        s.flows.map((f) => f.words),
+        [s.kind === "to" ? "sent" : "received"],
+        `${s.kind}: one way`,
+      );
+      for (const f of s.flows) {
+        assert.doesNotMatch(f.text, /Sent|Received/, `${s.kind}: the heading says the way`);
+        assert.ok(f.amounts > 0, `${s.kind}: its amounts`);
+      }
+    }
+    assert.equal(earn.timeline, true);
+    assert.deepEqual(earn.links, ["Open in the timeline →"]);
+    // A route with no timeline link keeps its places.
+    const borrow = await read("borrow:weth");
+    if (!borrow.timeline) {
+      assert.ok(borrow.links.length > 0, "its places");
+      assert.ok(!borrow.links.includes("Open in the timeline →"));
+    } else assert.deepEqual(borrow.links, ["Open in the timeline →"]);
   } finally {
     await browser.close();
   }

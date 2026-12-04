@@ -2180,9 +2180,11 @@ function PopupBody({
 }
 
 /** A route's modal body (ui-jobs 961): a section per direction, each its
- *  glyph, words and count's pill over its amounts, one to a row, under
- *  a plain line naming the router's share; its notes, its pages in the app
- *  and its timeline link. Only its count opens it. */
+ *  glyph, words and count's pill over its amounts, one to a row, "Sent" and
+ *  "Received" beside them only where a section holds both ways; under a
+ *  plain line naming the router's share; its notes, then its timeline link
+ *  (the route's one place, filtered to the route), or where it has none its
+ *  pages in the app. Only its count opens it. */
 function RouteBody({ r }: { r: RailRoute }): ReactNode {
   const places = r.places;
   const router = r.marks.find((m) => m.kind === "router");
@@ -2209,6 +2211,7 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
                   amounts={f.amounts}
                   cap
                   inline
+                  label={!x.flows.every((g) => g.way === x.kind)}
                   size="sm"
                 />
               ))}
@@ -2220,7 +2223,7 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
           {n}
         </p>
       ))}
-      {places.length > 0 && (
+      {!r.timelineHref && places.length > 0 && (
         <p className="flex flex-wrap gap-x-3 text-sm">
           {places.map((p) => (
             <a key={p.href} href={p.href} className={INLINE_LINK}>

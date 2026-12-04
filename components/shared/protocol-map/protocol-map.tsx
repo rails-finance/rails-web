@@ -45,7 +45,8 @@ function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo
 
 /** A pop-up's amounts one way: the muted words, then the amounts, one to a
  *  row (ui-jobs 961), each with its receipt, or the line's; `inline`, the
- *  words beside them. */
+ *  words beside them; `label={false}`, the amounts alone, where the heading
+ *  above says the way. */
 export function FlowLine({
   words,
   amounts,
@@ -53,6 +54,7 @@ export function FlowLine({
   cap,
   echo,
   inline,
+  label = true,
   size = "xs",
 }: {
   words: string;
@@ -61,11 +63,18 @@ export function FlowLine({
   cap?: boolean;
   echo?: boolean;
   inline?: boolean;
+  label?: boolean;
   /** Its text size: a tooltip's xs, a modal's sm (ui-jobs 961). */
   size?: "xs" | "sm";
 }) {
   if (amounts.length === 0) return null;
   const text = size === "sm" ? "text-sm leading-6" : "text-xs leading-5";
+  if (!label)
+    return (
+      <div className={text} data-map-flow={words}>
+        <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
+      </div>
+    );
   if (inline)
     return (
       <div className={`flex gap-x-2 ${text}`} data-map-flow={words}>
