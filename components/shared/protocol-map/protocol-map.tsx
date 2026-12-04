@@ -53,6 +53,7 @@ export function FlowLine({
   cap,
   echo,
   inline,
+  size = "xs",
 }: {
   words: string;
   amounts: MapAmount[];
@@ -60,19 +61,22 @@ export function FlowLine({
   cap?: boolean;
   echo?: boolean;
   inline?: boolean;
+  /** Its text size: a tooltip's xs, a modal's sm (ui-jobs 961). */
+  size?: "xs" | "sm";
 }) {
   if (amounts.length === 0) return null;
+  const text = size === "sm" ? "text-sm leading-6" : "text-xs leading-5";
   if (inline)
     return (
-      <div className="flex gap-x-2 text-xs leading-5" data-map-flow={words}>
-        <span className="w-16 shrink-0 text-rb-500">
+      <div className={`flex gap-x-2 ${text}`} data-map-flow={words}>
+        <span className={`${size === "sm" ? "w-20" : "w-16"} shrink-0 text-rb-500`}>
           {cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}
         </span>
         <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
       </div>
     );
   return (
-    <div className="text-xs leading-5" data-map-flow={words}>
+    <div className={text} data-map-flow={words}>
       <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>
       <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
     </div>

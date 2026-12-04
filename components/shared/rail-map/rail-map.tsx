@@ -36,6 +36,7 @@
 // names them and opens them in place (client state, as a pop-up is).
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Map as MapIcon } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
 import Link from "next/link";
@@ -62,7 +63,14 @@ import {
   railPillWidth,
 } from "@/lib/shared/rail-map/layout";
 import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
-import { railLaneWords, railListWords, railMarkWords, railMarksOf, railTxWords } from "@/lib/shared/rail-map/decision";
+import {
+  railLaneWords,
+  railListWords,
+  railMarkWords,
+  railMarksOf,
+  railRouteMark,
+  railTxWords,
+} from "@/lib/shared/rail-map/decision";
 import {
   railAboveSheet,
   railGatheredGroups,
@@ -200,6 +208,9 @@ function railTxTime(sec: number): string {
   return `${formatDate(sec)}, ${hourMinute(sec)} UTC`;
 }
 
+/** A route with no marker, for a leg whose route the model lacks. */
+const NO_ROUTE = { marks: [], state: "untouched" } as const satisfies Pick<RailRoute, "marks" | "state">;
+
 /** The faded state's opacity: a route or flow one transaction did not use. */
 const FADED = 0.2;
 
@@ -261,10 +272,25 @@ function TrackHead({
   return <path d={d} fill={fill} fillOpacity={opacity} {...(hooked ? { "data-rail-track-head": "" } : {})} />;
 }
 
-/** The swap mark (lib/shared/swap-mark.ts), turned 45°, in one colour: the
- *  Swap router wherever the map names it (ui-jobs 960). `label` names it
- *  for a reader where no words beside it do. */
-function SwapMark({ x, y, size, color, label }: { x: number; y: number; size: number; color: string; label?: string }) {
+/** The swap mark (lib/shared/swap-mark.ts) in one colour: turned 45°, the
+ *  Swap router wherever the map names it (ui-jobs 960); turned `turn`
+ *  otherwise (a both-ways marker's, ui-jobs 961). `label` names it for a
+ *  reader where no words beside it do. */
+function SwapMark({
+  x,
+  y,
+  size,
+  color,
+  label,
+  turn = 45,
+}: {
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+  label?: string;
+  turn?: number;
+}) {
   return (
     <svg
       x={x}
@@ -279,9 +305,9 @@ function SwapMark({ x, y, size, color, label }: { x: number; y: number; size: nu
       strokeLinejoin="round"
       overflow="visible"
       {...(label ? { role: "img", "aria-label": label } : { "aria-hidden": true })}
-      data-swap-mark="rail"
+      data-swap-mark={turn === 45 ? "rail" : "both"}
     >
-      <g transform="rotate(45 12 12)">
+      <g transform={`rotate(${turn} 12 12)`}>
         {[...SWAP_MARK_PATHS.down, ...SWAP_MARK_PATHS.up].map((d) => (
           <path key={d} d={d} />
         ))}
@@ -296,14 +322,18 @@ const markVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-mark)`;
 
 /** An arrow in the canvas's colour, pointing along +x, centred on 0. */
 const MARK_ARROW = "M -3.5 0 H 3.5 M 0.5 -3 L 3.5 0 L 0.5 3";
-const MARK_ARROW_SMALL = "M -3 0 H 3 M 0.5 -2.5 L 3 0 L 0.5 2.5";
 
-/** A route's marker (ui-jobs 960): a filled circle in its colour on its
+/** How far a both-ways marker's two arrows turn from the swap mark's
+ *  upright pair, relative to its line's run: 90, so they point along the
+ *  line both ways (ui-jobs 961). */
+const RAIL_BOTH_TURN = 90;
+
+/** A route's marker (ui-jobs 960, 961): a filled circle in its colour on its
  *  line at `at`, `dir` the way toward its station. `to` holds an arrow
- *  toward the station, `from` one back to the address, `both` two
- *  overlapping circles with one each way, `dot` a smaller plain circle, and
- *  `router` the swap mark. `halo`: ringed in the canvas's colour above the
- *  sheet. */
+ *  toward the station, `from` one back to the address, `both` the swap
+ *  mark's two arrows along the line, `dot` is a smaller plain circle, and
+ *  `router` the Swap router's swap mark at 45°. `halo`: ringed in the
+ *  canvas's colour above the sheet. */
 function RouteMark({
   at: [x, y],
   dir,
@@ -321,18 +351,7 @@ function RouteMark({
 }) {
   const angle = Math.round((Math.atan2(dir[1], dir[0]) * 180) / Math.PI);
   const ring = halo ? { stroke: SURFACE, strokeWidth: HALO * 2 } : {};
-  const arrow = (d: string, dx: number, back: boolean) => (
-    <path
-      d={d}
-      transform={`translate(${dx} 0)${back ? " rotate(180)" : ""}`}
-      fill="none"
-      stroke={SURFACE}
-      strokeWidth={1.75}
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  );
-  const { r, both, dot } = RAIL_MARK;
+  const { r, dot } = RAIL_MARK;
   return (
     <g
       transform={`translate(${x} ${y}) rotate(${angle})`}
@@ -341,13 +360,6 @@ function RouteMark({
     >
       {kind === "dot" ? (
         <circle r={dot} fill={fill} {...ring} />
-      ) : kind === "both" ? (
-        <>
-          <circle cx={-both} r={r} fill={fill} {...ring} />
-          <circle cx={both} r={r} fill={fill} stroke={SURFACE} strokeWidth={1.5} />
-          {arrow(MARK_ARROW_SMALL, -both - 2, true)}
-          {arrow(MARK_ARROW_SMALL, both, false)}
-        </>
       ) : (
         <>
           <circle r={r} fill={fill} {...ring} />
@@ -355,8 +367,18 @@ function RouteMark({
             <g transform={`rotate(${-angle})`}>
               <SwapMark x={-5.5} y={-5.5} size={11} color={SURFACE} />
             </g>
+          ) : kind === "both" ? (
+            <SwapMark x={-5.5} y={-5.5} size={11} color={SURFACE} turn={RAIL_BOTH_TURN} />
           ) : (
-            arrow(MARK_ARROW, 0, kind === "from")
+            <path
+              d={MARK_ARROW}
+              transform={kind === "from" ? "rotate(180)" : undefined}
+              fill="none"
+              stroke={SURFACE}
+              strokeWidth={1.75}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           )}
         </>
       )}
@@ -511,6 +533,26 @@ export function RailMap<F extends RailFamily<never>>({
     });
   }, []);
 
+  /** Tab cycles inside the open pop-up or modal. */
+  const trapTab = (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Tab" || !card.current) return;
+    const els = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute("disabled"));
+    if (els.length === 0) {
+      e.preventDefault();
+      return;
+    }
+    const first = els[0];
+    const last = els[els.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === card.current)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
   const openKey = open ? `${open.popup.kind}:${open.popup.id}` : null;
   // A pop-up opened above its control: its top from its height, kept 8
   // inside the map's top.
@@ -525,18 +567,21 @@ export function RailMap<F extends RailFamily<never>>({
   useEffect(() => {
     // In the capture phase, so the map hears Escape before the provenance
     // inspector's listener; an open receipt is the inspector's to close.
-    // It acts only with focus or the pointer in the map.
+    // It acts only with focus or the pointer in the map, or focus in the
+    // route's modal (ui-jobs 961).
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin() || !open) return;
-      if (!outer.current?.contains(document.activeElement) && !pointerIn.current) return;
+      const at = document.activeElement;
+      if (!outer.current?.contains(at) && !card.current?.contains(at) && !pointerIn.current) return;
       close(true);
       e.preventDefault();
     };
     // A press outside the map closes the pop-up; a press in a receipt the
-    // pop-up opened does not.
+    // pop-up opened does not. The modal's backdrop closes the modal.
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
-      if (!open || !t || outer.current?.contains(t) || t.closest?.("[data-prov-chrome]")) return;
+      if (!open || open.popup.kind === "route" || !t) return;
+      if (outer.current?.contains(t) || t.closest?.("[data-prov-chrome]")) return;
       close(false);
     };
     document.addEventListener("keydown", onKey, true);
@@ -665,11 +710,15 @@ export function RailMap<F extends RailFamily<never>>({
     ...new Map(
       [
         ...view.tracks.flatMap((t) => {
-          const r = markRoute(t);
-          return r && (whole == null || overTrack(t)) ? railMarksOf(r) : [];
+          const r = countOn(t);
+          return r ? railMarksOf(r) : [];
         }),
-        ...(diverted ? (routerModel?.legs ?? []).map((l) => routeOf(l.route)?.marks ?? []).flat() : []),
-        ...(diverted && routerWords ? [{ kind: "router" as const, n: 1, via: routerWords.name }] : []),
+        ...(diverted ? (routerModel?.legs ?? []).flatMap((l) => railMarksOf(routeOf(l.route) ?? NO_ROUTE)) : []),
+        // The Swap router's glyph (ui-jobs 961): on the trunk of a
+        // transaction through it, and in a drawn route's pop-up with a share.
+        ...(routerWords && (diverted || view.tracks.some((t) => countOn(t)?.marks.some((m) => m.kind === "router")))
+          ? [{ kind: "router" as const, n: 1, via: routerWords.name }]
+          : []),
       ].map((m) => [m.kind === "router" ? `router:${m.via}` : m.kind, m] as const),
     ).values(),
   ];
@@ -856,9 +905,11 @@ export function RailMap<F extends RailFamily<never>>({
     const dir = railMarkDir(t.points, t.pill, t.head === true);
     const cs = railMarkCentres(marks, x);
     const hits = railMarkHitBoxes(marks, t.pill);
-    const said = `open ${routeWords(r)}: ${marks.map((m) => railMarkWords(m, r.place)).join(", ")}${
-      model.tx ? ", in this transaction" : ""
-    }`;
+    // Its count's words, then the router's share, which the pop-up shows.
+    const router = r.marks.find((m) => m.kind === "router");
+    const said = `open ${routeWords(r)}: ${[...marks, ...(router ? [router] : [])]
+      .map((m) => railMarkWords(m, r.place))
+      .join(", ")}${model.tx ? ", in this transaction" : ""}`;
     return (
       <g key={`marks-${t.route}`} data-rail-marks={r.id}>
         {marks.map((m, k) => (
@@ -1316,7 +1367,7 @@ export function RailMap<F extends RailFamily<never>>({
           const r = routeOf(l.route);
           const colour = r?.colour ?? "outside";
           const d = railPathD(l.points, 14);
-          const way = r?.marks.find((m) => m.kind !== "router")?.kind ?? "dot";
+          const way = (r && railRouteMark(r.marks)?.kind) ?? "dot";
           return (
             <g key={`router-leg-${l.route}`} data-rail-over-router-leg={l.route}>
               <path d={d} fill="none" stroke={SURFACE} strokeWidth={10 + HALO * 2} strokeLinecap="round" />
@@ -1756,33 +1807,24 @@ export function RailMap<F extends RailFamily<never>>({
             )}
           </svg>
         </div>
-        {open && (
+        {open?.popup.kind === "route" && (
+          <RouteModal
+            cardRef={card}
+            title={popupTitle(family, view, open.popup, model, market)}
+            routeId={open.popup.id}
+            onClose={() => close(true)}
+            trap={trapTab}
+          >
+            {model.routes[open.popup.id] ? <RouteBody r={model.routes[open.popup.id]} /> : null}
+          </RouteModal>
+        )}
+        {open && open.popup.kind !== "route" && (
           <div
             ref={card}
             id={POPUP_ID}
             tabIndex={-1}
             role="dialog"
-            onKeyDown={(e) => {
-              // Tab cycles inside the pop-up while it is open.
-              if (e.key !== "Tab" || !card.current) return;
-              const els = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-                (el) => !el.hasAttribute("disabled"),
-              );
-              if (els.length === 0) {
-                e.preventDefault();
-                return;
-              }
-              const first = els[0];
-              const last = els[els.length - 1];
-              const at = document.activeElement;
-              if (e.shiftKey && (at === first || at === card.current)) {
-                e.preventDefault();
-                last.focus();
-              } else if (!e.shiftKey && at === last) {
-                e.preventDefault();
-                first.focus();
-              }
-            }}
+            onKeyDown={trapTab}
             aria-label={popupTitle(family, view, open.popup, model, market)}
             className="absolute z-20 w-[min(320px,calc(100%-16px))] space-y-2 rounded-xl border p-3 text-sm shadow-lg outline-none dark:[--rb-500:var(--rail-idle-text)]"
             // The app's tooltip surface (RevealTip), which lifts off the
@@ -1832,6 +1874,89 @@ export function RailMap<F extends RailFamily<never>>({
         marks={keyMarks}
       />
     </div>
+  );
+}
+
+/** A route's modal (ui-jobs 961), which its count opens: the app's modal
+ *  shell (LiquityModal's, DonateModal's: a portal to the body, the backdrop,
+ *  the overlay surface, the close button, the body's scroll held), with
+ *  room for every direction's section. Tab stays inside it; Escape, the
+ *  close button and the backdrop close it and focus returns to the count
+ *  (the map's `close`). The route's colours reach it through
+ *  `data-rail-modal` (railColourCss). */
+function RouteModal({
+  cardRef,
+  title,
+  routeId,
+  onClose,
+  trap,
+  children,
+}: {
+  cardRef: React.RefObject<HTMLDivElement | null>;
+  title: string;
+  routeId: string;
+  onClose: () => void;
+  trap: (e: React.KeyboardEvent<HTMLElement>) => void;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className={`${VARS} fixed inset-0 z-[var(--z-modal)] overflow-y-auto dark:[--rb-500:var(--rail-idle-text)]`}
+      onClick={onClose}
+      data-rail-modal=""
+    >
+      <div className="pointer-events-none fixed inset-0" style={{ background: "var(--backdrop-bg)" }} />
+      <div className="relative flex min-h-full items-start justify-center p-4 sm:items-center">
+        <div
+          ref={cardRef}
+          id={POPUP_ID}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={title}
+          onKeyDown={trap}
+          onClick={(e) => e.stopPropagation()}
+          className="relative my-8 w-full max-w-lg space-y-4 rounded-2xl border border-rb-200 p-6 shadow-xl outline-none dark:border-rb-800"
+          style={{ background: "var(--surface-overlay)" }}
+          data-rail-popup={`route:${routeId}`}
+          data-anatomy="O13.11"
+        >
+          <button
+            type="button"
+            onClick={onClose}
+            className="btn-ghost absolute right-4 top-4 cursor-pointer"
+            aria-label="Close"
+          >
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18" />
+              <path d="m6 6 12 12" />
+            </svg>
+          </button>
+          <h2 className="pr-8 text-lg font-semibold text-foreground">{title}</h2>
+          {children}
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -1967,10 +2092,6 @@ function PopupBody({
     ) : (
       <p className="text-xs leading-5 text-rb-500">{family.words.holderEmpty}</p>
     );
-  if (popup.kind === "route") {
-    const r = model.routes[popup.id];
-    return r ? <RouteBody r={r} /> : null;
-  }
   // A station's pop-up describes its mechanism (ui-jobs 961): its words,
   // and one quiet line for each route it reaches that has no count here,
   // its state ("This address did not use this route."); its route's name
@@ -2003,32 +2124,39 @@ function PopupBody({
   );
 }
 
-/** A route's pop-up body: its sections where used, its notes, its pages in
- *  the app and its timeline link. Only its count opens it (ui-jobs 961). */
+/** A route's modal body (ui-jobs 961): a section per direction, each its
+ *  glyph, words and count's pill over its amounts, one to a row; the
+ *  router's share with the router's glyph; its notes, its pages in the app
+ *  and its timeline link. Only its count opens it. */
 function RouteBody({ r }: { r: RailRoute }): ReactNode {
   const places = r.places;
-  const router = railMarksOf(r).find((m) => m.kind === "router");
+  const router = r.marks.find((m) => m.kind === "router");
   return (
     <>
-      {/* Its markers' parts, each under its marker's glyph and count, then
-          the router's share (Miles, 3 Dec 2026, ui-jobs 960). */}
       {r.state === "used" &&
         r.sections.map((x) => (
-          <div key={x.kind} className="space-y-1" data-rail-popup-section={x.kind}>
-            <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <div key={x.kind} className="space-y-1.5" data-rail-popup-section={x.kind}>
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
               <MarkGlyph kind={x.kind} colour={r.colour} />
               <span>{x.head}</span>
               <Pill n={x.n} ink={inkVar(r.colour)} />
             </p>
             <div className="space-y-0.5 pl-7">
               {x.flows.map((f) => (
-                <FlowLine key={f.words} words={f.way === "to" ? "sent" : "received"} amounts={f.amounts} cap inline />
+                <FlowLine
+                  key={f.words}
+                  words={f.way === "to" ? "sent" : "received"}
+                  amounts={f.amounts}
+                  cap
+                  inline
+                  size="sm"
+                />
               ))}
             </div>
           </div>
         ))}
       {r.state === "used" && router && (
-        <p className="flex items-center gap-1.5 text-xs text-foreground" data-rail-popup-router="">
+        <p className="flex items-center gap-1.5 text-sm text-foreground" data-rail-popup-router="">
           <MarkGlyph kind="router" colour={r.colour} />
           <span>
             {router.all ? (router.n === 1 ? "Via" : "All via") : `${router.n.toLocaleString("en-US")} via`} {router.via}
@@ -2036,12 +2164,12 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
         </p>
       )}
       {r.notes.map((n) => (
-        <p key={n} className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
+        <p key={n} className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
           {n}
         </p>
       ))}
       {places.length > 0 && (
-        <p className="flex flex-wrap gap-x-3 text-xs">
+        <p className="flex flex-wrap gap-x-3 text-sm">
           {places.map((p) => (
             <a key={p.href} href={p.href} className={INLINE_LINK}>
               {p.label} →
@@ -2050,7 +2178,7 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
         </p>
       )}
       {r.timelineHref && (
-        <a href={r.timelineHref} className={`block text-xs ${INLINE_LINK}`} data-rail-popup-timeline="">
+        <a href={r.timelineHref} className={`block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
           Open in the timeline →
         </a>
       )}
@@ -2168,9 +2296,9 @@ function Sample({ children }: { children: ReactNode }) {
 /** The key's words for each marker (ui-jobs 960); a count above a marker
  *  says how many transactions. */
 const RAIL_KEY_MARK_WORDS: Record<RailMarkKind, (via?: string) => string> = {
-  to: () => "Transactions to the station",
-  from: () => "Transactions back to this address",
-  both: () => "Both ways in one transaction",
+  to: () => "One way, to the station",
+  from: () => "One way, back to this address",
+  both: () => "Both ways",
   router: (via) => `Via ${via ?? "the router"}`,
   dot: () => "Direction not recorded",
 };
@@ -2297,7 +2425,7 @@ function RailKey({
         Flow both ways, an exchange
       </li>
       {/* A route's markers (ui-jobs 960), in the order they draw. */}
-      {(["to", "from", "both", "router", "dot"] as const).flatMap((kind) =>
+      {(["to", "from", "both", "dot", "router"] as const).flatMap((kind) =>
         marks
           .filter((m) => m.kind === kind)
           .map((m) => (

@@ -1498,7 +1498,7 @@ test("layout: a group's markers share one centre x, on the run its lines hold le
   assert.ok(checked > 20, `${checked} routes checked`);
 });
 
-test("Polaris: the Swap router draws as the swap mark on the map, its words kept for a reader (ui-jobs 960)", () => {
+test("Polaris: the Swap router draws as the swap mark on the map, its words kept for a reader (ui-jobs 960, 961)", () => {
   const html = polarisSsr();
   const svg = (h) => h.slice(h.indexOf("<svg"), h.lastIndexOf("</svg>"));
   for (const name of ["c513", "txZap", "marketUsdp"]) {
@@ -1509,18 +1509,16 @@ test("Polaris: the Swap router draws as the swap mark on the map, its words kept
     const router = map.slice(map.indexOf("data-rail-router="));
     assert.match(router, /data-swap-mark="rail"/, `${name}: the router's mark`);
   }
-  // A route's share through the router is a marker holding the mark, and
-  // its count's words name it.
-  assert.match(svg(html.c513), /data-rail-mark="router"[^>]*>(?:<[^>]+>)*<svg[^>]*data-swap-mark="rail"/);
-  // Every c513 route's transactions all went via the router: its marker is
-  // the circle alone, no count and no opener, and a reader hears "all via"
-  // (Miles, 3 Dec).
+  // A route's share through the router leaves its line (ui-jobs 961): no
+  // route's marker holds the 45° mark, and its count's words name the share.
+  assert.doesNotMatch(svg(html.c513), /data-rail-marks="[^"]*"><g [^>]*data-rail-mark="router"/);
+  assert.doesNotMatch(svg(html.c513), /data-rail-count-kind="router"/);
   assert.match(
     svg(html.c513),
     /aria-label="open mint &amp; burn: 6 to the bonding curve, all via Swap router"[^>]*data-rail-opener=/,
   );
-  assert.doesNotMatch(svg(html.c513), /data-rail-count-kind="router"/);
-  assert.doesNotMatch(svg(html.c513), /data-rail-opener="[^"]*"[^>]*data-rail-count-kind="router"/);
+  // The router keeps its mark on a transaction's trunk.
+  assert.match(svg(html.txZap), /data-rail-mark="router"[^>]*>(?:<[^>]+>)*<svg[^>]*data-swap-mark="rail"/);
 });
 
 for (const F of FAMILIES)
@@ -1672,47 +1670,24 @@ for (const F of FAMILIES)
     assert.ok(checked > 40, `${checked} checked`);
   });
 
-/** A heavy load on every route that draws markers: every kind, three
- *  digits. */
+/** A heavy load on every route that draws a marker (one a route, ui-jobs
+ *  961): five digits, the widest pill, and three. */
 const HEAVY = [
-  { kind: "from", n: 120 },
-  { kind: "both", n: 120 },
+  { kind: "both", n: 12345 },
   { kind: "to", n: 120 },
-  { kind: "dot", n: 120 },
-  { kind: "router", n: 120, via: "Swap router" },
+  { kind: "dot", n: 7 },
 ];
 /** Each view with markers on its routes: the overviews' own states, and
- *  each group's map with every kind its routes can carry, and with one way
- *  and the router's share. */
+ *  each group's map with each load on every route. */
 function markedViews() {
   const out = overviews().map(([name, v, state]) => [name, v, state.marks]);
   for (const F of FAMILIES)
     for (const g of F.family.groups) {
       const bare = F.family.view(g.key);
-      // The kinds each market or branch route's rows can carry. Polaris:
-      // Save & earn counts its gains alone, Borrow has no router share.
-      // Liquity V2: Multiply is Borrow's alone, and a surplus claim moves
-      // value to the address or nothing.
-      const can = {
-        Polaris: {
-          "peg-swap": ["from", "both", "to", "router"],
-          borrow: ["from", "both", "to", "dot"],
-          "save-earn": ["from"],
-        },
-        "Liquity V2": {
-          borrow: ["from", "both", "to", "dot", "router"],
-          earn: ["from", "both", "to", "dot"],
-          surplus: ["from", "dot"],
-        },
-      }[F.name];
-      const load = (route, ms) => ms.filter((m) => can[route.split(":")[0]].includes(m.kind));
-      for (const [label, ms] of [
-        ["heavy", HEAVY],
-        ["one way and the router", [HEAVY[2], HEAVY[4]]],
-      ]) {
-        const marks = Object.fromEntries(bare.tracks.filter((t) => t.pill).map((t) => [t.route, load(t.route, ms)]));
+      for (const m of HEAVY) {
+        const marks = Object.fromEntries(bare.tracks.filter((t) => t.pill).map((t) => [t.route, [m]]));
         out.push([
-          `${F.name} ${g.key} map, ${label}`,
+          `${F.name} ${g.key} map, ${m.kind} ${m.n}`,
           F.family.view(g.key, { gathered: [], open: false, marks }),
           marks,
         ]);
@@ -1721,7 +1696,7 @@ function markedViews() {
   return out;
 }
 
-test("collision: no marker or its count sits over another, a name, a station, a junction or another line (ui-jobs 960)", () => {
+test("collision: no marker or its count's pill sits over another, a name, a station, a junction or another line (ui-jobs 960, 961)", () => {
   let checked = 0;
   for (const [name, v, marks] of markedViews()) {
     const idOf = (t) => (t === "svpeth:zap" ? "svpeth" : t);
@@ -1768,7 +1743,7 @@ test("collision: no marker or its count sits over another, a name, a station, a 
   assert.ok(checked > 200, `${checked} markers checked`);
 });
 
-test("press areas: each counted marker's takes in its circle and count, at least 24 by 24, and none overlaps another or a name or station (ui-jobs 960)", () => {
+test("press areas: each marker's takes in its circle and count's pill, at least 24 by 24, and none overlaps another or a name or station (ui-jobs 960, 961)", () => {
   let checked = 0;
   for (const [name, v, marks] of markedViews()) {
     const idOf = (t) => (t === "svpeth:zap" ? "svpeth" : t);
@@ -1876,18 +1851,74 @@ test("arrows, rendered: every drawn to and from marker points the way its value 
       }
     }
   }
-  assert.ok(checked > 15, `${checked} drawn arrows checked`);
+  assert.ok(checked > 5, `${checked} drawn arrows checked`);
 });
 
 for (const F of FAMILIES)
-  test(`${F.name} key: an entry for each kind of marker the map draws, and none for one it does not (ui-jobs 960)`, () => {
+  test(`${F.name} key: an entry for each kind of marker the map draws, and none for one it does not (ui-jobs 960, 961)`, () => {
     const html = F.ssr();
     const name = F.name === "Polaris" ? "c513" : "sample";
     const key = html[name].slice(html[name].indexOf('data-rail-key=""'));
-    const drawn = new Set([...html[name].matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]));
+    const map = html[name].slice(0, html[name].indexOf('data-rail-key=""'));
+    const drawn = new Set([...map.matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]));
+    // The router's glyph is listed where a drawn route's pop-up names its
+    // share (ui-jobs 961).
+    if (
+      /data-rail-opener="[^"]*"[^>]*aria-label="[^"]*via Swap router|aria-label="[^"]*via Swap router"[^>]*data-rail-opener/.test(
+        map,
+      )
+    )
+      drawn.add("router");
     const listed = new Set([...key.matchAll(/data-rail-key-mark="([a-z]+)"/g)].map((m) => m[1]));
     assert.deepEqual([...listed].sort(), [...drawn].sort());
-    if (drawn.has("to")) assert.match(key, />Transactions to the station</);
-    if (drawn.has("from")) assert.match(key, />Transactions back to this address</);
+    if (drawn.has("to")) assert.match(key, />One way, to the station</);
+    if (drawn.has("from")) assert.match(key, />One way, back to this address</);
+    if (drawn.has("both")) assert.match(key, />Both ways</);
     if (drawn.has("router")) assert.match(key, />Via Swap router</);
   });
+
+test("one marker per route: each drawn route carries one marker and one count, a both-ways marker's arrows turned along its line (ui-jobs 961)", () => {
+  let routes = 0;
+  let both = 0;
+  for (const F of FAMILIES) {
+    const html = F.ssr();
+    for (const [name] of F.ssrCases()) {
+      const h = html[name];
+      if (!h?.includes("data-rail-map")) continue;
+      for (const part of h.split('data-rail-marks="').slice(1)) {
+        const id = part.slice(0, part.indexOf('"'));
+        const body = part.slice(0, part.search(/<g [^>]*data-rail-marks="|data-rail-key=""|<\/svg><\/div>/) >>> 0);
+        const marks = [...body.matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]);
+        assert.equal(marks.length, 1, `${F.name} ${name}: ${id} draws one marker (${marks})`);
+        assert.notEqual(marks[0], "router", `${F.name} ${name}: ${id}'s marker is no router's`);
+        assert.equal((body.match(/data-rail-count="/g) ?? []).length, 1, `${F.name} ${name}: ${id}'s one count`);
+        if (marks[0] === "both") {
+          assert.match(body, /data-swap-mark="both"><g transform="rotate\(90 12 12\)">/, `${id}: along the run`);
+          both++;
+        }
+        routes++;
+      }
+    }
+  }
+  assert.ok(routes >= 20, `${routes} routes`);
+  assert.ok(both > 3, `${both} both-ways markers`);
+});
+
+test("railRouteMark: one way keeps its arrow, two kinds or both ways the two-arrow mark, none recorded the dot, and the router's share leaves the line (ui-jobs 961)", () => {
+  const R = { kind: "router", n: 3, via: "Swap router" };
+  assert.deepEqual(D.railRouteMark([{ kind: "to", n: 4 }, R]), { kind: "to", n: 4 });
+  assert.deepEqual(D.railRouteMark([{ kind: "from", n: 2 }]), { kind: "from", n: 2 });
+  assert.deepEqual(D.railRouteMark([{ kind: "from", n: 21 }, { kind: "to", n: 34 }, R]), { kind: "both", n: 55 });
+  assert.deepEqual(
+    D.railRouteMark([
+      { kind: "to", n: 1 },
+      { kind: "dot", n: 1 },
+    ]),
+    { kind: "both", n: 2 },
+  );
+  assert.deepEqual(D.railRouteMark([{ kind: "both", n: 5 }]), { kind: "both", n: 5 });
+  assert.deepEqual(D.railRouteMark([{ kind: "dot", n: 7 }]), { kind: "dot", n: 7 });
+  assert.equal(D.railRouteMark([R]), null);
+  assert.equal(D.railRouteMark([]), null);
+  assert.deepEqual(D.railMarksOf({ state: "not-counted", marks: [{ kind: "to", n: 1 }] }), []);
+});

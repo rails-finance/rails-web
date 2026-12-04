@@ -75,6 +75,8 @@ test("the transaction's count above the sheet is its route's control: a press sw
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForSelector(`[data-rail-popup="route:${b}"]`);
     assert.equal(await page.locator('[data-rail-popup="station:coll-surplus"]').count(), 0, "the station's gave way");
+    // Its modal shows this transaction's amounts in the sections' layout.
+    assert.ok((await page.locator("[data-rail-modal] [data-rail-popup-section] [data-map-amount]").count()) > 0);
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("[data-rail-popup]"));
@@ -297,7 +299,7 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
   }
 });
 
-test("a route's pop-up mirrors its markers: a section each with its glyph and count, the router's share, the timeline (ui-jobs 960)", async (t) => {
+test("a route's count opens its modal: a section per direction with its glyph and count's pill, the router's share, the timeline (ui-jobs 960, 961)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -353,8 +355,8 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
     ]);
     assert.equal(pop.router, "All via Swap router");
     assert.equal(pop.link, "Open in the timeline →");
-    // The app's tooltip surface, which lifts off the map's canvas.
-    assert.deepEqual(pop.surface, ["var(--rb-tooltip-bg)", "var(--rb-tooltip-border)"]);
+    // The app's modal surface (ui-jobs 961).
+    assert.equal(pop.surface[0], "var(--surface-overlay)");
     // Said once: no count line over the sections, and no "tx".
     assert.doesNotMatch(pop.text, /transactions|\btx\b/);
   } finally {
@@ -381,6 +383,69 @@ test("a map pop-up's amounts sit one to a row: the pools' three tokens sent and 
     for (const f of two)
       for (let i = 1; i < f.tops.length; i++)
         assert.ok(f.tops[i] > f.tops[i - 1], `${f.words}: amount ${i} on its own row (${f.tops})`);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the route modal: opened from the count, a modal dialog over the page, Tab held inside it, and Escape or Close returns focus to the count (ui-jobs 961)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const id = "peg-swap:usdp";
+    await page.waitForSelector(`[data-rail-opener="${id}"][data-rail-count]`, { state: "attached" });
+    // From the keyboard: Tab to the count, Enter.
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate((x) => document.activeElement?.getAttribute("data-rail-opener") === x, id)) break;
+    }
+    assert.equal(await page.evaluate(() => document.activeElement?.hasAttribute("data-rail-count")), true, "the count");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector(`[data-rail-modal] [data-rail-popup="route:${id}"]`);
+    const modal = await page.evaluate(() => {
+      const d = document.querySelector("[data-rail-popup]");
+      return {
+        modal: d.getAttribute("aria-modal"),
+        role: d.getAttribute("role"),
+        label: d.getAttribute("aria-label"),
+        inMap: !!d.closest("[data-rail-map]"),
+        focused: d.contains(document.activeElement),
+        sections: [...d.querySelectorAll("[data-rail-popup-section]")].map((x) =>
+          x.getAttribute("data-rail-popup-section"),
+        ),
+        router: d.querySelector("[data-rail-popup-router]")?.textContent,
+        anatomy: d.getAttribute("data-anatomy"),
+      };
+    });
+    assert.deepEqual(modal, {
+      modal: "true",
+      role: "dialog",
+      label: "Peg swap · USDp market",
+      inMap: false,
+      focused: true,
+      sections: ["to", "from"],
+      router: "All via Swap router",
+      anatomy: "O13.11",
+    });
+    // Tab and Shift+Tab stay inside it.
+    for (const key of ["Tab", "Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      assert.equal(
+        await page.evaluate(() => document.querySelector("[data-rail-popup]").contains(document.activeElement)),
+        true,
+        `${key}: focus stays in the modal`,
+      );
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    await page.waitForFunction((x) => document.activeElement?.getAttribute("data-rail-opener") === x, id);
+    // Close does the same, from the pointer.
+    await page.locator(`[data-rail-opener="${id}"]`).dispatchEvent("click");
+    await page.waitForSelector("[data-rail-modal]");
+    await page.locator('[data-rail-modal] button[aria-label="Close"]').click();
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    await page.waitForFunction((x) => document.activeElement?.getAttribute("data-rail-opener") === x, id);
   } finally {
     await browser.close();
   }

@@ -162,11 +162,25 @@ export function railMarkWords(m: RailMark, place: string): string {
   }
 }
 
-/** The markers a route draws (ui-jobs 960). A not-counted route has none:
- *  its dotted line says so on the map, and its pop-up and accessible name
- *  in words (ui-jobs 947). */
-export const railMarksOf = (r: Pick<RailRoute, "marks" | "state">): readonly RailMark[] =>
-  r.state === "not-counted" ? [] : r.marks;
+/** A route's one marker (ui-jobs 961) from its markers by way: its total
+ *  count, holding one arrow where every transaction went one way (`to`,
+ *  `from`), the two-arrow mark where they went both ways or more than one
+ *  kind (`both`), and the plain dot where none recorded a way. The router's
+ *  share leaves the line for the route's pop-up. Null with no transaction. */
+export function railRouteMark(marks: readonly RailMark[]): RailMark | null {
+  const ways = marks.filter((m) => m.kind !== "router");
+  if (ways.length === 0) return null;
+  const n = ways.reduce((k, m) => k + m.n, 0);
+  return { kind: ways.length === 1 ? ways[0].kind : "both", n };
+}
+
+/** The marker a route draws (ui-jobs 960, 961), as a list of none or one. A
+ *  not-counted route has none: its dotted line says so on the map, and its
+ *  station's pop-up and accessible name in words (ui-jobs 947). */
+export const railMarksOf = (r: Pick<RailRoute, "marks" | "state">): readonly RailMark[] => {
+  const m = r.state === "not-counted" ? null : railRouteMark(r.marks);
+  return m ? [m] : [];
+};
 
 /** A stretch's state where no route of the model is drawn on it. */
 export const railIdleState = (model: Pick<RailModel, "tx">): RailRouteState => (model.tx ? "faded" : "untouched");

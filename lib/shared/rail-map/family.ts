@@ -118,8 +118,8 @@ export function railMarkFill(c: RailInk, dark: boolean): string {
   return RAIL_CANVAS.light.every((bg) => railContrast(c.light, bg) >= 3) ? c.light : (c.ink ?? c.light);
 }
 
-/** The lines' colours as custom properties on the map, light and under
- *  `.dark`: `--rail-<line>` and `--rail-market-<key>[-<i>]`, each with its
+/** The lines' colours as custom properties on the map and a route's modal
+ *  (ui-jobs 961), light and under `.dark`: `--rail-<line>` and `--rail-market-<key>[-<i>]`, each with its
  *  `-ink`, the text shade, its `-case` and its `-mark`, a marker's fill.
  *  From the family's tables, so a new group brings its colours. */
 export function railColourCss(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes">): string {
@@ -131,5 +131,5 @@ export function railColourCss(f: Pick<RailFamily, "lines" | "groups" | "groupRou
           `--rail-${n}:${dark ? c.dark : c.light};--rail-${n}-ink:${dark ? c.dark : (c.ink ?? c.light)};--rail-${n}-case:${!dark && c.cased ? (c.ink ?? c.light) : "transparent"};--rail-${n}-mark:${railMarkFill(c, dark)};`,
       )
       .join("");
-  return `[data-rail-map]{${decl(false)}}.dark [data-rail-map],[data-rail-map].dark{${decl(true)}}`;
+  return `[data-rail-map],[data-rail-modal]{${decl(false)}}.dark [data-rail-map],[data-rail-map].dark,.dark [data-rail-modal]{${decl(true)}}`;
 }

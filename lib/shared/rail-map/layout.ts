@@ -102,11 +102,9 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
 ];
 // ── Markers (ui-jobs 960) ───────────────────────────────────────────────────
 
-/** A marker's circle radius, a both-ways marker's two circles' offset from
- *  its middle, a plain dot's radius, and the gap between two markers: 4,
- *  which keeps a branch's five kinds of marker with three-digit pills on its
- *  line (ui-jobs 961). */
-export const RAIL_MARK = { r: 8, both: 6, dot: 6, gap: 4 } as const;
+/** A marker's circle radius, a plain dot's radius, and the gap between two
+ *  markers on one line (a route draws one, ui-jobs 961). */
+export const RAIL_MARK = { r: 8, dot: 6, gap: 4 } as const;
 
 /** A count's pill (ui-jobs 961), every count the map draws: its height, its
  *  figures' size, the room either side of them, and the gap between its foot
@@ -137,7 +135,7 @@ type MarkSize = Pick<RailMark, "kind" | "n" | "all">;
  *  gap, needs (24, WCAG 2.5.8). */
 export const railMarkWidth = (m: MarkSize): number =>
   Math.max(
-    2 * RAIL_MARK.r + (m.kind === "both" ? 2 * RAIL_MARK.both : 0),
+    2 * RAIL_MARK.r,
     railMarkCounted(m) ? Math.max(railPillWidth(railMarkCount(m.n)), MIN_HIT - RAIL_MARK.gap) : 0,
   );
 
