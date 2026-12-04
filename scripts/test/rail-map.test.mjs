@@ -35,6 +35,7 @@ const D = await import("../../lib/shared/rail-map/decision.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
 const T = await import("../../lib/shared/rail-map/tx.ts");
 const W = await import("../../lib/shared/rail-map/route-filter-words.ts");
+const { railOneMapEach } = await import("./rail-map-panel.mjs");
 
 /** A family's render script's output, run once through tsx. */
 const ssrOf = (script) => {
@@ -102,7 +103,7 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: () => ({ ...polarisSsr(), ...embedSsr().polaris }),
+    ssr: () => railOneMapEach({ ...polarisSsr(), ...embedSsr().polaris }),
     ssrCases: () => [
       // The event page's map (ui-jobs 947) beside the map page's views.
       ["embedBoot", ALWAYS],
@@ -169,7 +170,7 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: () => ({ ...liquitySsr(), ...embedSsr().liquity }),
+    ssr: () => railOneMapEach({ ...liquitySsr(), ...embedSsr().liquity }),
     ssrCases: () => [
       ["embedBorrowBranchWeth", ALWAYS],
       ["embedEarnBranchWsteth", ALWAYS],
@@ -1469,7 +1470,7 @@ test("layout: a group's markers share one centre x, on the run its lines hold le
 });
 
 test("Polaris: the Swap router draws as the swap mark on the map, its words kept for a reader (ui-jobs 960, 961)", () => {
-  const html = polarisSsr();
+  const html = railOneMapEach(polarisSsr());
   const svg = (h) => h.slice(h.indexOf("<svg"), h.lastIndexOf("</svg>"));
   for (const name of ["c513", "txZap", "marketUsdp"]) {
     const map = svg(html[name]);

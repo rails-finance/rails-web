@@ -3,8 +3,9 @@
 // The rail map (ui-jobs 938, 944, 875, 948), for every family that draws one
 // (lib/shared/rail-map/family.ts): one SVG drawn from the family's fixed
 // layout and the address's model. The overview by default; `?<groupParam>=<key>`
-// opens that group's map (a Polaris market, a Liquity branch), set in the
-// URL so it can be shared. This address's routes are thick and coloured,
+// opens that group's map (a Polaris market, a Liquity branch) in a panel over
+// the overview (ui-jobs 965, RailGroupPanel), set in the URL so it can be
+// shared and drawn on the server. This address's routes are thick and coloured,
 // with no heads (they run both ways) unless a stretch says `head`, and one
 // marker per counted route (ui-jobs 960, 961); protocol flows its activity touched are thin, muted
 // green with a head (one way); anything not touched is a solid muted grey; a
@@ -35,7 +36,17 @@
 // of it. The groups with no counted use are gathered into one stub, which
 // names them and opens them in place (client state, as a pop-up is).
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { Info, Map as MapIcon } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
@@ -468,9 +479,108 @@ export function RailMap<F extends RailFamily<never>>({
   // Null outside the app router (a server render in a test): the overview.
   const params = useSearchParams();
   const pathname = usePathname() ?? "";
-  const market = embed
-    ? railGroupFromParam(family, embed.group)
-    : railGroupFromParam(family, params?.get(family.groupParam));
+  const param = family.groupParam;
+  const market = embed ? null : railGroupFromParam(family, params?.get(param));
+  const txHash = model.tx?.hash ?? null;
+  // Whether this page pushed the open panel's history entry (so closing it
+  // goes back), and the control that opened it (where focus returns).
+  const pushed = useRef(false);
+  const opener = useRef<Element | null>(null);
+
+  const closePanel = useCallback(() => {
+    if (pushed.current) {
+      pushed.current = false;
+      window.history.back();
+    } else window.history.replaceState(null, "", railMapQueryHref(pathname, null, txHash, param));
+  }, [pathname, txHash, param]);
+  const go = useCallback(
+    (m: string | null, from?: Element | null) => {
+      if (m == null) return closePanel();
+      const href = railMapQueryHref(pathname, m, txHash, param);
+      if (market != null) return window.history.replaceState(null, "", href);
+      opener.current = from ?? document.activeElement;
+      pushed.current = true;
+      window.history.pushState(null, "", href);
+    },
+    [closePanel, market, pathname, txHash, param],
+  );
+
+  // The panel closed (its X, Escape, the backdrop or the browser's Back):
+  // focus returns to what opened it, else to the group's map button.
+  const lastMarket = useRef(market);
+  useEffect(() => {
+    const was = lastMarket.current;
+    lastMarket.current = market;
+    if (was == null || market != null) return;
+    pushed.current = false;
+    const el =
+      (opener.current?.isConnected ? opener.current : null) ??
+      document.querySelector(`[data-rail-view="overview"] [data-rail-open-market="${CSS.escape(was)}"]`);
+    opener.current = null;
+    if (el instanceof HTMLElement || el instanceof SVGElement) el.focus();
+  }, [market]);
+
+  if (embed)
+    return (
+      <RailMapView
+        family={family}
+        model={model}
+        address={address}
+        embed={embed}
+        market={railGroupFromParam(family, embed.group)}
+        go={go}
+      />
+    );
+  const group = railGroupOf(family, market);
+  return (
+    <>
+      <RailMapView family={family} model={model} address={address} market={null} go={go} shown={market} />
+      {group && (
+        <RailGroupPanel title={`${group.short} ${group.noun}`} onClose={closePanel}>
+          {/* A new group is a new map: its pop-ups close. */}
+          <RailMapView
+            key={group.key}
+            family={family}
+            model={model}
+            address={address}
+            market={group.key}
+            go={go}
+            panel
+          />
+        </RailGroupPanel>
+      )}
+    </>
+  );
+}
+
+/** One view of the rail map: the overview (`market` null) or a group's map,
+ *  which the page shows in RailGroupPanel. `go` opens a group's panel
+ *  (null: closes it). */
+function RailMapView({
+  family,
+  model,
+  address,
+  embed,
+  market,
+  go,
+  shown = null,
+  panel = false,
+}: {
+  family: RailFamily;
+  model: RailModel;
+  address?: string;
+  embed?: RailEmbed;
+  market: string | null;
+  go: (m: string | null, from?: Element | null) => void;
+  /** The overview's: the group whose panel is open, which the transaction
+   *  strip's "all transactions" keeps. */
+  shown?: string | null;
+  /** Drawn in the group's panel: its ids take a suffix, and the panel's
+   *  head names the group. */
+  panel?: boolean;
+}) {
+  const pathname = usePathname() ?? "";
+  const sfx = panel ? "-panel" : "";
   // The gathered groups, opened in place by the stub's control.
   const [gatheredOpen, setGatheredOpen] = useState(false);
   // One transaction's map with the address's whole map under a sheet
@@ -509,13 +619,11 @@ export function RailMap<F extends RailFamily<never>>({
   const pointerIn = useRef(false);
 
   const txHash = model.tx?.hash ?? null;
-  const go = useCallback(
-    (m: string | null) => {
-      setOpen(null);
-      window.history.pushState(null, "", railMapQueryHref(pathname, m, txHash, param));
-    },
-    [pathname, txHash, param],
-  );
+  /** Opens a group's panel (null: closes it); this view's pop-up closes. */
+  const goTo = (m: string | null, from?: Element | null) => {
+    setOpen(null);
+    go(m, from);
+  };
 
   /** Opens `popup` under `el`, or above it (`above`); focus returns to
    *  `focusEl` when it closes, where `el` takes no focus. */
@@ -793,7 +901,7 @@ export function RailMap<F extends RailFamily<never>>({
     ...press((el) => show(p, el, undefined, above)),
     "aria-haspopup": "dialog" as const,
     "aria-expanded": isOpen(p),
-    "aria-controls": isOpen(p) ? POPUP_ID : undefined,
+    "aria-controls": isOpen(p) ? POPUP_ID + sfx : undefined,
   });
 
   /** Where focus returns when a route's pop-up, opened by the pointer,
@@ -819,7 +927,7 @@ export function RailMap<F extends RailFamily<never>>({
     const touched = drawn ? drawn.touched : false;
     const faded = whole ? false : lm ? lm.faded : model.tx != null;
     const on = touched === true;
-    const marker = on ? "url(#rail-head-lane)" : faded ? "url(#rail-head-faded)" : "url(#rail-head-idle)";
+    const marker = `url(#rail-head-${on ? "lane" : faded ? "faded" : "idle"}${sfx})`;
     const said = railLaneWords(lm, model.tx != null);
     return (
       <g
@@ -856,7 +964,7 @@ export function RailMap<F extends RailFamily<never>>({
             stroke={SURFACE}
             strokeWidth={2.5 + HALO * 2}
             strokeLinecap="round"
-            markerEnd={l.way === "one" ? "url(#rail-head-halo)" : undefined}
+            markerEnd={l.way === "one" ? `url(#rail-head-halo${sfx})` : undefined}
           />
         )}
         <path
@@ -1246,11 +1354,11 @@ export function RailMap<F extends RailFamily<never>>({
     return (
       <a
         key={`open-${key}`}
-        href={embed ? embed.href(m.key) : `${pathname}?${param}=${m.key}`}
+        href={embed ? embed.href(m.key) : railMapQueryHref(pathname, m.key, txHash, param)}
         onClick={(e) => {
           if (embed) return;
           e.preventDefault();
-          go(m.key);
+          goTo(m.key, e.currentTarget);
         }}
         aria-label={`open the ${m.name} map`}
         data-rail-open-market={m.key}
@@ -1599,33 +1707,19 @@ export function RailMap<F extends RailFamily<never>>({
   return (
     <div className={`${VARS} space-y-3`} data-rail-map="" data-rail-view={market ?? "overview"} data-anatomy="O13">
       <style>{colourCssOf(family)}</style>
-      {group && (
-        <div className="space-y-1">
-          {/* Embedded, the link above the map opens the map page. */}
-          {!embed && (
-            <a
-              href={pathname}
-              onClick={(e) => {
-                e.preventDefault();
-                go(null);
-              }}
-              className={`text-sm ${INLINE_LINK}`}
-              data-rail-back=""
-            >
-              ◂ back to overview
-            </a>
-          )}
-          <h3 className="text-lg font-semibold text-foreground">
-            {group.short}
-            {` ${group.noun}`}
-          </h3>
-        </div>
+      {/* Embedded, the event page names the group; in the panel, its head. */}
+      {group && embed && (
+        <h3 className="text-lg font-semibold text-foreground">
+          {group.short}
+          {` ${group.noun}`}
+        </h3>
       )}
-      {/* Embedded, the event page names the transaction. */}
-      {model.tx && !embed && (
+      {/* Embedded, the event page names the transaction; the panel's group
+          map sits over the overview's strip. */}
+      {model.tx && !embed && !panel && (
         <TxStrip
           tx={model.tx}
-          clearHref={railMapQueryHref(pathname, market, null, param)}
+          clearHref={railMapQueryHref(pathname, market ?? shown, null, param)}
           chainId={family.chainId}
           zapLine={family.words.txZapLine ?? null}
         />
@@ -1664,7 +1758,7 @@ export function RailMap<F extends RailFamily<never>>({
               {(["lane", "idle", "faded"] as const).map((k) => (
                 <marker
                   key={k}
-                  id={`rail-head-${k}`}
+                  id={`rail-head-${k}${sfx}`}
                   viewBox="0 0 10 10"
                   refX={8}
                   refY={5}
@@ -1685,7 +1779,7 @@ export function RailMap<F extends RailFamily<never>>({
               {/* A flow's head's halo above the sheet. */}
               {whole && (
                 <marker
-                  id="rail-head-halo"
+                  id={`rail-head-halo${sfx}`}
                   viewBox="0 0 10 10"
                   refX={8}
                   refY={5}
@@ -1838,11 +1932,11 @@ export function RailMap<F extends RailFamily<never>>({
               ) : (
                 <a
                   key={t.id}
-                  href={embed ? embed.href(null) : pathname}
+                  href={embed ? embed.href(null) : railMapQueryHref(pathname, null, txHash, param)}
                   onClick={(e) => {
                     if (embed) return;
                     e.preventDefault();
-                    go(null);
+                    goTo(null);
                   }}
                   aria-label={label}
                   data-rail-tag={t.id}
@@ -1949,7 +2043,7 @@ export function RailMap<F extends RailFamily<never>>({
         {open?.popup.kind === "route" && (
           <RailModal
             cardRef={card}
-            id={POPUP_ID}
+            id={POPUP_ID + sfx}
             title={popupTitle(family, view, open.popup, model, market)}
             popup={`route:${open.popup.id}`}
             anatomy="O13.11"
@@ -1963,7 +2057,7 @@ export function RailMap<F extends RailFamily<never>>({
         {open?.popup.kind === "mark" && markOf(open.popup.id) && (
           <RailModal
             cardRef={card}
-            id={POPUP_ID}
+            id={POPUP_ID + sfx}
             title={popupTitle(family, view, open.popup, model, market)}
             popup={`mark:${open.popup.id}`}
             anatomy="O13.14"
@@ -1976,7 +2070,7 @@ export function RailMap<F extends RailFamily<never>>({
         {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
           <div
             ref={card}
-            id={POPUP_ID}
+            id={POPUP_ID + sfx}
             tabIndex={-1}
             role="dialog"
             onKeyDown={trapTab}
@@ -2012,8 +2106,8 @@ export function RailMap<F extends RailFamily<never>>({
               popup={open.popup}
               model={model}
               market={market}
-              openGroup={embed ? null : go}
-              groupHref={(k) => (embed ? embed.href(k) : `${pathname}?${param}=${k}`)}
+              openGroup={embed ? null : (k) => goTo(k)}
+              groupHref={(k) => (embed ? embed.href(k) : railMapQueryHref(pathname, k, txHash, param))}
               states={open.popup.kind === "station" ? stationStates(open.popup.id) : []}
             />
           </div>
@@ -2037,7 +2131,7 @@ export function RailMap<F extends RailFamily<never>>({
           aria-label="Open the map’s key"
           aria-haspopup="dialog"
           aria-expanded={keyOpen}
-          aria-controls={keyOpen ? KEY_ID : undefined}
+          aria-controls={keyOpen ? KEY_ID + sfx : undefined}
           data-rail-key-open=""
           data-anatomy="O13.12"
         >
@@ -2045,7 +2139,14 @@ export function RailMap<F extends RailFamily<never>>({
         </button>
       </div>
       {keyOpen && (
-        <RailModal cardRef={keyCard} id={KEY_ID} title="Key" popup="key" onClose={closeKey} trap={trapIn(keyCard)}>
+        <RailModal
+          cardRef={keyCard}
+          id={KEY_ID + sfx}
+          title="Key"
+          popup="key"
+          onClose={closeKey}
+          trap={trapIn(keyCard)}
+        >
           <RailKey
             family={family}
             view={view}
@@ -2164,6 +2265,133 @@ function RailModal({
     </div>,
     document.body,
   );
+}
+
+const noSubscribe = () => () => {};
+
+/** A group's map in a large panel over the dimmed overview (ui-jobs 965):
+ *  most of the viewport from sm up, the whole screen on a phone; its head the
+ *  group's name and a Close button (the X). A page loaded with the group's
+ *  query draws it on the server, in place in the page until hydrated, then
+ *  as a portal to the body, so the map's own modals (RailModal, portalled
+ *  after it) stack above it. The X, Escape and a press on the dimmed area
+ *  close it; Escape and the press leave a modal, pop-up or receipt over the
+ *  map to close first. Tab stays inside it. */
+function RailGroupPanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const titleId = useId();
+  const card = useRef<HTMLDivElement>(null);
+  // False in the server render and while hydrating; true after, and at once
+  // where the panel opens in the page.
+  const hydrated = useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+  const receiptOpen = useRef(false);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  useEffect(() => {
+    if (hydrated) card.current?.focus({ preventScroll: true });
+  }, [hydrated]);
+  useEffect(() => {
+    // In the capture phase, so a pinned receipt is seen before the
+    // inspector's listener closes it: that Escape is the receipt's.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin()) return;
+      if (document.querySelector("[data-rail-modal]") || card.current?.querySelector("[data-rail-popup]")) return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  const trap = (e: React.KeyboardEvent<HTMLElement>) => {
+    const box = card.current;
+    if (e.key !== "Tab" || e.defaultPrevented || !box || !box.contains(document.activeElement)) return;
+    const els = [...box.querySelectorAll<HTMLElement | SVGElement>(FOCUSABLE)].filter(
+      (el) => !el.hasAttribute("disabled"),
+    );
+    if (els.length === 0) return;
+    const first = els[0];
+    const last = els[els.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === box)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  const body = (
+    <div
+      className={`${VARS} fixed inset-0 z-[var(--z-modal)]`}
+      onPointerDownCapture={() => {
+        receiptOpen.current = provInspector.getPin() != null;
+      }}
+      onClick={() => {
+        if (receiptOpen.current) receiptOpen.current = false;
+        else onClose();
+      }}
+      data-rail-panel-backdrop=""
+    >
+      <div className="pointer-events-none fixed inset-0" style={{ background: "var(--backdrop-bg)" }} />
+      <div className="relative flex h-full items-stretch justify-center sm:items-center sm:p-6 lg:p-10">
+        <div
+          ref={card}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          onKeyDown={trap}
+          onClick={(e) => e.stopPropagation()}
+          className="relative flex h-full w-full flex-col overflow-hidden shadow-xl outline-none sm:h-auto sm:max-h-full sm:max-w-6xl sm:rounded-2xl sm:border sm:border-rb-200 dark:sm:border-rb-800"
+          // The map's canvas, which its halos and sheet are drawn in.
+          style={{ background: "var(--background)" }}
+          data-rail-panel=""
+          data-anatomy="O13.16"
+        >
+          <div className="flex items-center gap-3 border-b border-[var(--rail-idle)] py-3 pl-4 pr-2 sm:py-4 sm:pl-6 sm:pr-4">
+            <h2 id={titleId} className="min-w-0 flex-1 text-xl font-semibold text-foreground" data-rail-panel-title="">
+              {title}
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-ghost shrink-0 cursor-pointer"
+              aria-label="Close"
+              data-rail-panel-close=""
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+  return hydrated ? createPortal(body, document.body) : body;
 }
 
 /** One transaction's strip above the map: its hash on the explorer, its

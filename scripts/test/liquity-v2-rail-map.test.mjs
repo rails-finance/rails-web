@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { railOneMapEach, railOverviewOf, railPanelOf } from "./rail-map-panel.mjs";
 
 const hooks = `
 import { existsSync } from "node:fs";
@@ -303,7 +304,7 @@ test("?tx: a Borrow transaction colours its route alone; the rest fade; an unkno
 
 // ── The page rendered on the server ─────────────────────────────────────────
 
-const SSR = JSON.parse(
+const RAW = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -315,6 +316,9 @@ const SSR = JSON.parse(
     { cwd: REPO, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   ),
 );
+// A group's render draws the overview with the group's map in a panel over
+// it (ui-jobs 965); SSR reads the panel's map there (rail-map-panel.mjs).
+const SSR = railOneMapEach(RAW);
 
 test("the timeline filter (ui-jobs 947): a route with one place links its timeline filtered to the route", () => {
   const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
@@ -395,11 +399,40 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
     assert.match(html, new RegExp(`data-rail-route="surplus:${b}" data-rail-state="not-counted"`), b);
 });
 
-test("rendered: the WETH branch map, its back link, heading and tags", () => {
+test("rendered: ?branch draws the overview with the WETH branch map in a panel over it (ui-jobs 965)", () => {
+  const html = RAW.branchWeth;
+  const panel = railPanelOf(html);
+  const overview = railOverviewOf(html);
+  assert.ok(panel, "a panel");
+  assert.match(overview, /data-rail-map="" data-rail-view="overview"/);
+  assert.doesNotMatch(overview, /data-rail-view="weth"/);
+  assert.match(panel, /data-rail-view="weth"/);
+  // A modal dialog named by its title, the group's name, with the X.
+  const dialog = panel.match(/<div [^>]*role="dialog"[^>]*>/)[0];
+  assert.match(dialog, /aria-modal="true"/);
+  assert.match(dialog, /data-rail-panel=""/);
+  assert.match(dialog, /data-anatomy="O13\.16"/);
+  const id = dialog.match(/aria-labelledby="([^"]+)"/)[1];
+  assert.match(panel, new RegExp(`<h2 id="${id}"[^>]*>WETH branch</h2>`));
+  assert.match(panel, /<button [^>]*aria-label="Close"[^>]*data-rail-panel-close=""/);
+  // The overview's WETH map button opens the panel's URL.
+  assert.match(
+    overview,
+    new RegExp(`<a href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth"[^>]*data-rail-open-market="weth"`),
+  );
+  // No back link and no second heading: the panel's head names the branch.
+  assert.doesNotMatch(html, /back to overview|data-rail-back/);
+  assert.doesNotMatch(panel, /<h3/);
+  // Without ?branch, no panel.
+  for (const k of ["sample", "unserved", "txBorrow", "delegated"]) {
+    assert.equal(railPanelOf(RAW[k]), null, k);
+    assert.doesNotMatch(RAW[k], /role="dialog"|data-rail-panel/, k);
+  }
+});
+
+test("rendered: the WETH branch map's tags", () => {
   const html = SSR.branchWeth;
   assert.match(html, /data-rail-view="weth"/);
-  assert.match(html, /◂ back to overview/);
-  assert.match(html, /<h3[^>]*>WETH<!-- --> branch<\/h3>/);
   assert.match(html, /aria-label="WETH branch map"/);
   assert.match(html, /<g role="note" aria-label="liquidator, outside this map" data-rail-tag="liquidator">/);
   assert.match(
@@ -411,8 +444,9 @@ test("rendered: the WETH branch map, its back link, heading and tags", () => {
 });
 
 test("rendered: the route not served draws the gap, counts nothing and never says did not use", () => {
+  // The gap line heads the page, over the overview and under a panel.
   for (const k of ["unserved", "gapBranchWeth"]) {
-    const html = SSR[k];
+    const html = RAW[k];
     assert.match(html, /data-liquity-map-gap="unserved"/);
     assert.match(html, /Rails does not serve this map’s history yet/);
     assert.doesNotMatch(html, /did not use|not touched|data-rail-state="untouched"/);
@@ -428,9 +462,16 @@ test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?br
   assert.match(SSR.txBorrow, new RegExp(`data-rail-tx="${borrowTx}"`));
   assert.match(SSR.txBorrow, /etherscan\.io\/tx\//);
   assert.doesNotMatch(SSR.txBorrow, /data-rail-tx-zap/);
+  // The strip sits on the overview, under the panel; its clear link keeps
+  // the open branch, and a map button keeps the transaction.
+  const overview = railOverviewOf(RAW.txBranchWeth);
+  assert.match(overview, new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth">◂ all transactions`));
+  assert.doesNotMatch(railPanelOf(RAW.txBranchWeth), /data-rail-tx=/);
   assert.match(
-    SSR.txBranchWeth,
-    new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth">◂ all transactions`),
+    railOverviewOf(RAW.txBorrow),
+    new RegExp(
+      `href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth&amp;tx=${borrowTx}"[^>]*data-rail-open-market="weth"`,
+    ),
   );
 });
 

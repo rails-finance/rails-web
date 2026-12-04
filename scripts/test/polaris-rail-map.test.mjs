@@ -12,6 +12,7 @@ import { execFileSync } from "node:child_process";
 import { register } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { railOneMapEach, railOverviewOf, railPanelOf } from "./rail-map-panel.mjs";
 
 const hooks = `
 import { existsSync } from "node:fs";
@@ -668,7 +669,7 @@ test("a direct PSM mint with two mint lines states the stablecoin minted once", 
 
 // ── The page rendered on the server ─────────────────────────────────────────
 
-const SSR = JSON.parse(
+const RAW = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -680,6 +681,9 @@ const SSR = JSON.parse(
     { cwd: REPO, encoding: "utf8" },
   ),
 );
+// A group's render draws the overview with the group's map in a panel over
+// it (ui-jobs 965); SSR reads the panel's map there (rail-map-panel.mjs).
+const SSR = railOneMapEach(RAW);
 
 test("rendered on the server: c513's map page through the page's context", () => {
   const html = SSR.c513;
@@ -714,6 +718,33 @@ test("rendered on the server: no heading or price over the map, the count under 
   assert.doesNotMatch(html, /data-rail-key=""/);
   assert.doesNotMatch(SSR.marketUsdp, /data-rail-subtitle/);
   assert.match(SSR.marketUsdp, /data-rail-key-open=""/);
+});
+
+test("rendered on the server: ?market draws the overview with the market's map in a panel over it (ui-jobs 965)", () => {
+  for (const [k, key, name] of [
+    ["marketUsdp", "usdp", "USDp market"],
+    ["gapMarketUsdp", "usdp", "USDp market"],
+  ]) {
+    const panel = railPanelOf(RAW[k]);
+    const overview = railOverviewOf(RAW[k]);
+    assert.ok(panel, `${k}: a panel`);
+    assert.match(overview, /data-rail-map="" data-rail-view="overview"/, k);
+    assert.match(panel, new RegExp(`data-rail-view="${key}"`), k);
+    const dialog = panel.match(/<div [^>]*role="dialog"[^>]*>/)[0];
+    assert.match(dialog, /aria-modal="true"/, k);
+    const id = dialog.match(/aria-labelledby="([^"]+)"/)[1];
+    assert.match(panel, new RegExp(`<h2 id="${id}"[^>]*>${name}</h2>`), k);
+    assert.match(panel, /aria-label="Close"/, k);
+    // The overview's map button opens the panel's URL; on a gap every
+    // market is gathered into the stub, with no button.
+    if (k === "marketUsdp")
+      assert.match(
+        overview,
+        new RegExp(`<a href="/sepolia/polaris/map/${C513}\\?market=${key}"[^>]*data-rail-open-market="${key}"`),
+      );
+    assert.doesNotMatch(RAW[k], /back to overview|data-rail-back/, k);
+  }
+  for (const k of ["c513", "gap", "txZap", "txBoot"]) assert.equal(railPanelOf(RAW[k]), null, `${k}: no panel`);
 });
 
 test("rendered on the server: a not-counted flow says so in its name", () => {
