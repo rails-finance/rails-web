@@ -727,7 +727,11 @@ function wordsOf(v, marks) {
         out.push({ what: `marker ${t.route} ${ms[i].kind}`, own: t.route, ...b }),
       );
   }
-  for (const l of v.lanes) if (l.label) out.push(textBox(`lane ${l.id}`, l.label, l.labelAt, 12, l.anchor));
+  for (const l of v.lanes)
+    if (l.label)
+      (l.labelLines ?? [l.label]).forEach((line, i) =>
+        out.push(textBox(`lane ${l.id}`, line, [l.labelAt[0], l.labelAt[1] + 14 * i], 12, l.anchor)),
+      );
   for (const s of v.stations) {
     if (s.shape === "dot" && s.labelAt)
       out.push(textBox(`station name ${s.id}`, s.label + (s.aside ? ` ${s.aside}` : ""), s.labelAt, 13, s.anchor));
@@ -1528,6 +1532,48 @@ function allViews() {
   for (const F of FAMILIES) for (const g of F.family.groups) out.push([`${F.name} ${g.key} map`, F.family.view(g.key)]);
   return out;
 }
+
+// A group's map's left side matches the overview's zone (ui-jobs 965): the
+// zone's edge 10 left of the leftmost station or line it holds; each route's
+// name right-aligned 4 short of that edge, 10 over its line, with no blurb
+// under it; the markers left of the widest name, clear of it; and no word in
+// the zone crosses its edge.
+test("group maps: the zone's left edge, the route names and the markers as the overview draws them", () => {
+  let checked = 0;
+  for (const F of FAMILIES)
+    for (const g of F.family.groups) {
+      const v = F.family.view(g.key);
+      const name = `${F.name} ${g.key} map`;
+      const [z] = v.zones;
+      const edge = z.box.x;
+      const inZone = (x, y) => x >= edge && y >= z.box.y && y <= z.box.y + z.box.h;
+      // The leftmost thing it holds: a capsule's or a dot's left, or a line
+      // turning inside it (a track's own stretch starts at its first point).
+      const lefts = [
+        ...v.stations
+          .filter((st) => inZone(st.at[0] + 20, st.at[1]))
+          .map((st) => st.at[0] - (st.shape === "pill" ? st.w / 2 : 9)),
+        ...v.tracks.filter((t) => !t.junction).flatMap((t) => t.points.map((p) => p[0])),
+      ];
+      assert.equal(Math.min(...lefts) - 10, edge, `${name}: the zone 10 left of what it holds`);
+      const named = v.tracks.filter((t) => t.name);
+      assert.ok(named.length >= 3, name);
+      for (const t of named) {
+        checked++;
+        const y = t.points.at(-1)[1];
+        assert.deepEqual(t.name.at, [edge - 4, y - 10], `${name}: ${t.route}'s name`);
+        assert.equal(t.name.anchor, "end", `${name}: ${t.route}'s name right-aligned`);
+        assert.equal(t.caption, undefined, `${name}: ${t.route} has no blurb`);
+        const nb = textBox("name", t.name.text, t.name.at, 12, "end");
+        const ms = [{ kind: "both", n: 9999 }];
+        for (const m of S.railMarkBoxes(ms, t.pill))
+          assert.ok(m.x1 < nb.x0, `${name}: ${t.route}'s markers left of its name`);
+      }
+      for (const w of wordsOf(v, {}).filter((w) => w.y1 > z.box.y && w.y0 < z.box.y + z.box.h))
+        assert.ok(w.x1 <= edge || w.x0 >= edge, `${name}: ${w.what} across the zone's edge`);
+    }
+  assert.ok(checked >= 12, `${checked}`);
+});
 
 test("geometry: no line, flow, stub or router leg draws inside the loop, in every view of both families (ui-jobs 960)", () => {
   let checked = 0;

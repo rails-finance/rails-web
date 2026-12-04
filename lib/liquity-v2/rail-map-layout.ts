@@ -16,7 +16,7 @@
 import type { RailInk, RailLane, RailView, RailViewState, Pt } from "../shared/rail-map/types";
 import {
   RAIL_VIEW_STATE_NONE,
-  railMarksAfterNames,
+  railGroupLeft,
   railMarksWidth,
   railNameLeftOf,
   railOverview,
@@ -287,14 +287,17 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
   const borrow = onArc(140);
   const earn = onArc(290);
   const surplus = onArc(420);
-  // Each route's markers start a step right of the widest name (ui-jobs 960).
-  const marksAt = railMarksAfterNames(["Borrow", "Earn", "Surplus claim"], 160);
+  // The zone, the names and the markers as the overview draws them: the
+  // zone 10 left of the Collateral surplus, the widest capsule (ui-jobs 965).
+  const left = railGroupLeft(415, ["Borrow", "Earn", "Surplus claim"], Math.max(borrow[0], earn[0], surplus[0]));
   return {
     size: LIQUITY_GROUP_SIZE,
-    zones: [{ id: "branch", box: { x: 150, y: 52, w: 812, h: 412 } }],
+    // Its top holds the Gas pool over the Troves; its foot 26 under the
+    // last station, as the overview's.
+    zones: [{ id: "branch", box: { x: left.edge, y: 52, w: 962 - left.edge, h: 446 - 52 } }],
     loop: { c: ARC_C, r: ARC_R, label: { text: ["This", "address"], at: [6, 256], anchor: "start" } },
     stations: [
-      { id: "gas-pool", at: [470, 80], shape: "pill", w: 100, label: "Gas pool" },
+      { id: "gas-pool", at: [460, 80], shape: "pill", w: 90, label: "Gas pool" },
       { id: "troves", at: [520, 140], shape: "pill", w: 200, label: `${b.symbol} ${LIQUITY_STATION.borrow.name}` },
       { id: "interest-router", at: [740, 140], shape: "pill", w: 120, label: "Interest router", router: true },
       {
@@ -344,17 +347,15 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         route: `borrow:${b.key}`,
         points: [borrow, [420, 140]],
         junction: borrow,
-        pill: marksAt(state.marks[`borrow:${b.key}`], 140),
-        name: { text: "Borrow", at: [160, 126] },
-        caption: { text: "open, adjust, change rate, close; a delegate can set the rate", at: [160, 170] },
+        pill: left.pill(140),
+        name: left.name("Borrow", 140),
       },
       {
         route: `earn:${b.key}`,
         points: [earn, [425, 290]],
         junction: earn,
-        pill: marksAt(state.marks[`earn:${b.key}`], 290),
-        name: { text: "Earn", at: [160, 276] },
-        caption: { text: "deposit, withdraw, claim yield and gains", at: [160, 320] },
+        pill: left.pill(290),
+        name: left.name("Earn", 290),
       },
       // Value moves one way on a surplus claim: to the address.
       {
@@ -364,9 +365,8 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
           [surplus[0] + 16, 420],
         ],
         junction: surplus,
-        pill: marksAt(state.marks[`surplus:${b.key}`], 420),
-        name: { text: "Surplus claim", at: [160, 406] },
-        caption: { text: "the collateral a liquidation left over", at: [160, 450] },
+        pill: left.pill(420),
+        name: left.name("Surplus claim", 420),
         head: true,
       },
     ],
@@ -374,19 +374,20 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
       {
         id: "gas-deposit",
         points: [
-          [470, 94],
-          [470, 126],
+          [440, 94],
+          [440, 126],
         ],
         way: "two",
         label: "gas deposit, back on close",
-        // Clear of the Troves station's rate mark below (ui-jobs 964).
-        labelAt: [462, 106],
-        anchor: "end",
+        // Right of its line, inside the zone, clear of the delegate's
+        // footpath (ui-jobs 965).
+        labelAt: [448, 106],
+        labelLines: ["gas deposit,", "back on close"],
       },
       {
         id: "gas-comp",
         points: [
-          [520, 80],
+          [505, 80],
           [858, 80],
         ],
         way: "one",

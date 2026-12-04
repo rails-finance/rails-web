@@ -531,15 +531,21 @@ export function railNameLeftOf(x: number, y: number, name: string, mw: number) {
   };
 }
 
-/** A group's map's markers (ui-jobs 960): each route's row starts a step
- *  right of the widest of its names, which start at `x`, on its line at
- *  `y`. */
-export function railMarksAfterNames(names: readonly string[], x: number) {
-  const start = x + Math.max(...names.map((n) => railTextWidth(n, 13))) + MARK_GAP + 4;
-  return (marks: readonly Pick<RailMark, "kind" | "n">[] | undefined, y: number): Pt => [
-    Math.round((start + railMarksWidth(marks ?? []) / 2) * 10) / 10,
-    y,
-  ];
+/** A group's map's left side as the overview draws a group's zone (ui-jobs
+ *  965): the zone's left edge 10 left of `x`, the leftmost thing the zone
+ *  holds; each route's name over its line, right-aligned 4 short of that
+ *  edge, as `railNameLeftOf` sets it; and every route's markers on one
+ *  centre, the middle of the level run from the last junction (`from`, the
+ *  rightmost of the routes' junctions) to left of the widest name. */
+export function railGroupLeft(x: number, names: readonly string[], from: number) {
+  const end = x - NAME_GAP;
+  const runTo = end - Math.max(...names.map((n) => railTextWidth(n, RAIL_NAME_SIZE))) - MARK_GAP;
+  const mid = Math.round(((from + 10 + runTo) / 2) * 10) / 10;
+  return {
+    edge: x - 10,
+    name: (text: string, y: number) => ({ text, at: [end, y - 10] as Pt, anchor: "end" as const }),
+    pill: (y: number): Pt => [mid, y],
+  };
 }
 
 export function railOverview(spec: RailOverviewSpec): RailOverviewBase {

@@ -1011,7 +1011,13 @@ function RailMapView({
               fill={on ? "var(--rail-lane-text)" : MUTED}
               {...(over ? TEXT_HALO : {})}
             >
-              {l.label}
+              {l.labelLines
+                ? l.labelLines.map((line, i) => (
+                    <tspan key={i} x={l.labelAt[0]} dy={i === 0 ? 0 : 14}>
+                      {line}
+                    </tspan>
+                  ))
+                : l.label}
             </text>
           </g>
         )}
