@@ -1468,6 +1468,21 @@ export function RailMap<F extends RailFamily<never>>({
           </tspan>
         ))}
       </text>
+      {/* Under "This address", the address short and muted (ui-jobs 961). */}
+      {address && (
+        <text
+          x={view.loop.label.at[0]}
+          y={view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + 16}
+          textAnchor={view.loop.label.anchor ?? "middle"}
+          fontSize={11}
+          className="font-mono"
+          fill="var(--rail-idle-text)"
+          aria-hidden="true"
+          {...(over ? { ...TEXT_HALO, "data-rail-over-address": "" } : { "data-rail-holder-address": "" })}
+        >
+          {`${address.slice(0, 6)}…${address.slice(-4)}`}
+        </text>
+      )}
     </>
   );
 
