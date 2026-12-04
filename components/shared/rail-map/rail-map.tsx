@@ -3,8 +3,9 @@
 // The rail map (ui-jobs 938, 944, 875, 948), for every family that draws one
 // (lib/shared/rail-map/family.ts): one SVG drawn from the family's fixed
 // layout and the address's model. The overview by default; `?<groupParam>=<key>`
-// opens that group's map (a Polaris market, a Liquity branch), set in the
-// URL so it can be shared. This address's routes are thick and coloured,
+// opens that group's map (a Polaris market, a Liquity branch) in a panel over
+// the overview (ui-jobs 965, RailGroupPanel), set in the URL so it can be
+// shared and drawn on the server. This address's routes are thick and coloured,
 // with no heads (they run both ways) unless a stretch says `head`, and one
 // marker per counted route (ui-jobs 960, 961); protocol flows its activity touched are thin, muted
 // green with a head (one way); anything not touched is a solid muted grey; a
@@ -36,10 +37,23 @@
 // zone where the family's groups sit in zones (ui-jobs 963), which names them
 // and opens them in place (client state, as a pop-up is).
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
-import { Info, Map as MapIcon } from "lucide-react";
+import { Info } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
+import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
+import { protocolIconSrc } from "@/lib/shared/protocols";
+import { UserGlyph } from "@/components/shared/rate-pill";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -67,10 +81,13 @@ import {
   railStubKey,
   railStubPopupId,
   railStubsOf,
+  railCapsuleLabel,
+  railTextWidth,
 } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_STATION_MARK_WORDS,
   railFootpathKeyWords,
+  railPartyBadgeWords,
   RailStationMark,
   RailStationMarkSample,
   type RailStationGlyph,
@@ -112,6 +129,7 @@ import type {
   RailStation,
   RailStationMarkModel,
   RailStub,
+  RailFootpathModel,
   RailTrack,
   RailTx,
   RailView,
@@ -130,6 +148,9 @@ const VARS = [
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
   "[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:#7A89A3]",
   "[--rail-router-hover:#7E7074] dark:[--rail-router-hover:#8E9BB1]",
+  // A third party's footpath and station (decision 0075): the timeline's
+  // party pink, as its party chips' text takes it.
+  "[--rail-party:var(--color-pink-700)] dark:[--rail-party:var(--color-pink-400)]",
 ].join(" ");
 
 /** Each family's colour properties, built once. */
@@ -475,9 +496,108 @@ export function RailMap<F extends RailFamily<never>>({
   // Null outside the app router (a server render in a test): the overview.
   const params = useSearchParams();
   const pathname = usePathname() ?? "";
-  const market = embed
-    ? railGroupFromParam(family, embed.group)
-    : railGroupFromParam(family, params?.get(family.groupParam));
+  const param = family.groupParam;
+  const market = embed ? null : railGroupFromParam(family, params?.get(param));
+  const txHash = model.tx?.hash ?? null;
+  // Whether this page pushed the open panel's history entry (so closing it
+  // goes back), and the control that opened it (where focus returns).
+  const pushed = useRef(false);
+  const opener = useRef<Element | null>(null);
+
+  const closePanel = useCallback(() => {
+    if (pushed.current) {
+      pushed.current = false;
+      window.history.back();
+    } else window.history.replaceState(null, "", railMapQueryHref(pathname, null, txHash, param));
+  }, [pathname, txHash, param]);
+  const go = useCallback(
+    (m: string | null, from?: Element | null) => {
+      if (m == null) return closePanel();
+      const href = railMapQueryHref(pathname, m, txHash, param);
+      if (market != null) return window.history.replaceState(null, "", href);
+      opener.current = from ?? document.activeElement;
+      pushed.current = true;
+      window.history.pushState(null, "", href);
+    },
+    [closePanel, market, pathname, txHash, param],
+  );
+
+  // The panel closed (its X, Escape, the backdrop or the browser's Back):
+  // focus returns to what opened it, else to the group's zone, its link.
+  const lastMarket = useRef(market);
+  useEffect(() => {
+    const was = lastMarket.current;
+    lastMarket.current = market;
+    if (was == null || market != null) return;
+    pushed.current = false;
+    const el =
+      (opener.current?.isConnected ? opener.current : null) ??
+      document.querySelector(`[data-rail-view="overview"] [data-rail-open-market="${CSS.escape(was)}"]`);
+    opener.current = null;
+    if (el instanceof HTMLElement || el instanceof SVGElement) el.focus();
+  }, [market]);
+
+  if (embed)
+    return (
+      <RailMapView
+        family={family}
+        model={model}
+        address={address}
+        embed={embed}
+        market={railGroupFromParam(family, embed.group)}
+        go={go}
+      />
+    );
+  const group = railGroupOf(family, market);
+  return (
+    <>
+      <RailMapView family={family} model={model} address={address} market={null} go={go} shown={market} />
+      {group && (
+        <RailGroupPanel title={group.heading ?? `${group.short} ${group.noun}`} onClose={closePanel}>
+          {/* A new group is a new map: its pop-ups close. */}
+          <RailMapView
+            key={group.key}
+            family={family}
+            model={model}
+            address={address}
+            market={group.key}
+            go={go}
+            panel
+          />
+        </RailGroupPanel>
+      )}
+    </>
+  );
+}
+
+/** One view of the rail map: the overview (`market` null) or a group's map,
+ *  which the page shows in RailGroupPanel. `go` opens a group's panel
+ *  (null: closes it). */
+function RailMapView({
+  family,
+  model,
+  address,
+  embed,
+  market,
+  go,
+  shown = null,
+  panel = false,
+}: {
+  family: RailFamily;
+  model: RailModel;
+  address?: string;
+  embed?: RailEmbed;
+  market: string | null;
+  go: (m: string | null, from?: Element | null) => void;
+  /** The overview's: the group whose panel is open, which the transaction
+   *  strip's "all transactions" keeps. */
+  shown?: string | null;
+  /** Drawn in the group's panel: its ids take a suffix, and the panel's
+   *  head names the group. */
+  panel?: boolean;
+}) {
+  const pathname = usePathname() ?? "";
+  const sfx = panel ? "-panel" : "";
   // The gathered groups, opened in place by a stub's control: the keys of
   // the stubs opened (railStubKey; ui-jobs 963).
   const [gatheredOpen, setGatheredOpen] = useState<readonly string[]>([]);
@@ -517,13 +637,11 @@ export function RailMap<F extends RailFamily<never>>({
   const pointerIn = useRef(false);
 
   const txHash = model.tx?.hash ?? null;
-  const go = useCallback(
-    (m: string | null) => {
-      setOpen(null);
-      window.history.pushState(null, "", railMapQueryHref(pathname, m, txHash, param));
-    },
-    [pathname, txHash, param],
-  );
+  /** Opens a group's panel (null: closes it); this view's pop-up closes. */
+  const goTo = (m: string | null, from?: Element | null) => {
+    setOpen(null);
+    go(m, from);
+  };
 
   /** Opens `popup` under `el`, or above it (`above`); focus returns to
    *  `focusEl` when it closes, where `el` takes no focus. */
@@ -763,18 +881,25 @@ export function RailMap<F extends RailFamily<never>>({
     ).values(),
   ];
   /** The station marks the map draws, each glyph once, for the key. */
-  const keyGlyphs = [
-    ...new Set(
-      (model.stationMarks ?? [])
-        .filter(
-          (m) =>
-            ((m.changes ?? m.txs.length) > 0 || !!m.notCounted) &&
-            (m.station in (view.markAnchors ?? {}) ||
-              view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
-        )
-        .map((m) => m.glyph),
-    ),
-  ];
+  const drawnMarks = (model.stationMarks ?? []).filter(
+    (m) =>
+      ((m.changes ?? m.txs.length) > 0 || !!m.notCounted) &&
+      (m.station in (view.markAnchors ?? {}) ||
+        view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
+  );
+  const keyGlyphs = [...new Set(drawnMarks.map((m) => m.glyph))];
+  /** The footpath whose third party holds a counted mark's setting
+   *  (decision 0075, ui-jobs 965): the mark carries its badge. */
+  const partyOf = (m: RailStationMarkModel) =>
+    m.party && !m.notCounted ? model.footpaths?.find((f) => f.id === m.party) : undefined;
+  /** The ends of a view's station that hold a drawn mark inside it. */
+  const capsuleMarks = (id: string) => {
+    const key = market ? `${id}:${market}` : id;
+    const on = drawnMarks.filter((m) => m.station === key && !(m.station in (view.markAnchors ?? {})));
+    return { start: on.some((m) => m.place === "start"), end: on.some((m) => m.place === "end") };
+  };
+  /** The footpaths a drawn mark's badge stands for on the overview. */
+  const carried = new Set(drawnMarks.flatMap((m) => partyOf(m)?.id ?? []));
   /** A stretch's group: a bundle stretch's own, else its route's. */
   const groupOfTrack = (t: RailTrack): string | null =>
     t.route.startsWith(prefix) ? t.route.slice(prefix.length) : (routeOf(routeIdOf(t.route))?.market ?? null);
@@ -801,7 +926,7 @@ export function RailMap<F extends RailFamily<never>>({
     ...press((el) => show(p, el, undefined, above)),
     "aria-haspopup": "dialog" as const,
     "aria-expanded": isOpen(p),
-    "aria-controls": isOpen(p) ? POPUP_ID : undefined,
+    "aria-controls": isOpen(p) ? POPUP_ID + sfx : undefined,
   });
 
   /** Where focus returns when a route's pop-up, opened by the pointer,
@@ -827,7 +952,7 @@ export function RailMap<F extends RailFamily<never>>({
     const touched = drawn ? drawn.touched : false;
     const faded = whole ? false : lm ? lm.faded : model.tx != null;
     const on = touched === true;
-    const marker = on ? "url(#rail-head-lane)" : faded ? "url(#rail-head-faded)" : "url(#rail-head-idle)";
+    const marker = `url(#rail-head-${on ? "lane" : faded ? "faded" : "idle"}${sfx})`;
     const said = railLaneWords(lm, model.tx != null);
     return (
       <g
@@ -864,7 +989,7 @@ export function RailMap<F extends RailFamily<never>>({
             stroke={SURFACE}
             strokeWidth={2.5 + HALO * 2}
             strokeLinecap="round"
-            markerEnd={l.way === "one" ? "url(#rail-head-halo)" : undefined}
+            markerEnd={l.way === "one" ? `url(#rail-head-halo${sfx})` : undefined}
           />
         )}
         <path
@@ -1038,7 +1163,7 @@ export function RailMap<F extends RailFamily<never>>({
   const stationMarksEl = () =>
     (model.stationMarks ?? []).map((m) => {
       const st = view.stations.find((s) => (market ? `${s.id}:${market}` : s.id) === m.station);
-      const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st) : null);
+      const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st, m.place) : null);
       const n = m.changes ?? m.txs.length;
       if (!at || (n === 0 && !m.notCounted)) return null;
       const g = railGroupOf(family, m.market);
@@ -1050,6 +1175,7 @@ export function RailMap<F extends RailFamily<never>>({
           count={market || m.overviewCount !== false ? railMarkCount(n) : null}
           state={m.state}
           counted={!m.notCounted}
+          party={partyOf(m) != null}
           control={{
             ...trigger({ kind: "mark", id: m.id }),
             "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
@@ -1057,7 +1183,7 @@ export function RailMap<F extends RailFamily<never>>({
                 ? "not counted"
                 : `${n.toLocaleString("en-US")} ${n === 1 ? "change" : "changes"}${
                     m.stateLine ? `, ${lowerFirst(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
-                  }${model.tx ? ", in this transaction" : ""}`
+                  }${model.tx ? ", in this transaction" : ""}${partyOf(m) ? `; ${partyOf(m)!.words}` : ""}`
             }`,
             "data-rail-opener": m.id,
             "data-rail-mark-id": m.id,
@@ -1067,13 +1193,16 @@ export function RailMap<F extends RailFamily<never>>({
       );
     });
 
-  /** A third party's footpath mark (decision 0075, ui-jobs 964): on the
+  /** A third party's footpath mark (decision 0075, ui-jobs 964), where no
+   *  drawn setting carries its badge (ui-jobs 965): on the
    *  overview, at its holding station's trailing end, opening a pop-up that
    *  says who has a say and links to the group's map, where its footpath is. */
   const footpathMarksEl = () =>
     market
       ? null
       : (model.footpaths ?? []).map((f) => {
+          // A mark carrying the party's badge stands for it.
+          if (carried.has(f.id)) return null;
           const st = view.stations.find((s) => s.id === f.station);
           if (!st || st.shape !== "pill") return null;
           const g = railGroupOf(family, f.market);
@@ -1091,15 +1220,15 @@ export function RailMap<F extends RailFamily<never>>({
             />
           );
         });
-  /** A group's map's footpaths: thin neutral lines to the third party's
-   *  station outside the zone (decision 0075). */
+  /** A group's map's footpaths: thin lines in the third party's pink to
+   *  its station outside the zone (decision 0075). */
   const footpathsEl = () =>
     (view.footpaths ?? []).map((f) => (
       <path
         key={`footpath-${f.id}`}
         d={railPathD(f.points)}
         fill="none"
-        stroke="var(--rail-idle-text)"
+        stroke="var(--rail-party)"
         strokeWidth={2}
         data-rail-footpath={f.id}
         data-anatomy="O13.15"
@@ -1144,11 +1273,14 @@ export function RailMap<F extends RailFamily<never>>({
     const used = over
       ? stationUsed(s.id) || stationUsed(s.id, whole ?? model) || above?.flowStations.has(s.id) === true
       : stationUsed(s.id, whole ?? model);
-    const idle = !used && !s.router && stationIdle(s.id);
-    const ring = used ? FG : idle ? "var(--rail-idle)" : "var(--rail-idle-station)";
-    const ink = used ? FG : idle ? "var(--rail-idle-text)" : MUTED;
+    const idle = !used && !s.router && !s.party && stationIdle(s.id);
+    const ring = s.party ? "var(--rail-party)" : used ? FG : idle ? "var(--rail-idle)" : "var(--rail-idle-station)";
+    const ink = s.party ? "var(--rail-party)" : used ? FG : idle ? "var(--rail-idle-text)" : MUTED;
     const [x, y] = s.at;
     const anchor = s.anchor ?? "start";
+    // A capsule's name clears the marks drawn inside it (ui-jobs 965).
+    const inside = s.shape === "pill" ? capsuleMarks(s.id) : { start: false, end: false };
+    const name = inside.start || inside.end ? railCapsuleLabel(s, s.label, inside) : { x, text: s.label };
     const label = (
       <>
         {s.shape === "dot" && s.labelAt && (
@@ -1221,14 +1353,14 @@ export function RailMap<F extends RailFamily<never>>({
                 data-rail-ring={s.router ? "router" : ""}
               />
               <text
-                x={x}
+                x={name.x}
                 y={y + 4}
                 textAnchor="middle"
                 fontSize={12}
                 fontWeight={700}
                 fill={s.router ? "var(--rail-lane-text)" : ink}
               >
-                {s.label}
+                {name.text}
               </text>
             </>
           )}
@@ -1253,44 +1385,54 @@ export function RailMap<F extends RailFamily<never>>({
       </g>
     );
   };
-  /** A group's map button: opens its map. */
-  const mapButton = (key: string, [x, y]: readonly [number, number]) => {
-    const m = railGroupOf(family, key)!;
+  /** A zone (O13.9); on the overview a group's zone is one link that opens
+   *  the group's map in its panel (O13.3, ui-jobs 965): its border turns the
+   *  in-place teal under the pointer and keyboard focus (app/globals.css).
+   *  The routes, stations and marks drawn over it keep their own presses. */
+  const zoneEl = (z: { id: string; box: { x: number; y: number; w: number; h: number } }) => {
+    const { x, y, w, h } = z.box;
+    const rect = (
+      <rect
+        key={z.id}
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={12}
+        fill="var(--surface-band)"
+        stroke="var(--edge-raised)"
+        data-rail-zone={z.id}
+        data-anatomy="O13.9"
+      />
+    );
+    const m = !market && z.id.startsWith("group:") ? railGroupOf(family, z.id.slice("group:".length)) : undefined;
+    if (!m) return rect;
     return (
       <a
-        key={`open-${key}`}
-        href={embed ? embed.href(m.key) : `${pathname}?${param}=${m.key}`}
+        key={z.id}
+        href={embed ? embed.href(m.key) : railMapQueryHref(pathname, m.key, txHash, param)}
         onClick={(e) => {
-          if (embed) return;
+          // A new tab or window keeps the browser's way.
+          if (embed || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
-          go(m.key);
+          goTo(m.key, e.currentTarget);
         }}
         aria-label={`open the ${m.name} map`}
         data-rail-open-market={m.key}
         data-anatomy="O13.3"
       >
-        {/* The icon alone (ui-jobs 960): a 28 hit area with no fill, and a
-            ring drawn only under keyboard focus. */}
-        <rect x={x} y={y} width={28} height={28} rx={7} fill="transparent" data-rail-open-hit="" />
+        {rect}
+        {/* Its keyboard focus ring, 3 outside the border. */}
         <rect
-          x={x + 0.75}
-          y={y + 0.75}
-          width={26.5}
-          height={26.5}
-          rx={7}
+          x={x - 3}
+          y={y - 3}
+          width={w + 6}
+          height={h + 6}
+          rx={15}
           fill="none"
           stroke="transparent"
-          strokeWidth={1.5}
-          data-rail-open-ring=""
-        />
-        <MapIcon
-          x={x + 5}
-          y={y + 5}
-          width={18}
-          height={18}
-          className="text-blue-600 dark:text-[var(--text-link)]"
-          aria-hidden="true"
-          data-rail-open-icon=""
+          strokeWidth={2}
+          data-rail-zone-ring=""
         />
       </a>
     );
@@ -1571,6 +1713,16 @@ export function RailMap<F extends RailFamily<never>>({
   const junctions = view.tracks.filter((t) => t.junction);
   /** The wallet's face and the loop's words; above the sheet a drawn copy,
    *  hooked apart so a selector finds one face. */
+  const centred = (view.loop.label.anchor ?? "middle") === "middle";
+  /** The protocol line's start and baseline: centred under the label, its
+   *  icon 12 wide and 4 from the name. */
+  const protocolLine =
+    centred && family.protocol
+      ? {
+          x: Math.round(view.loop.label.at[0] - (16 + railTextWidth(family.protocol.name, 11)) / 2),
+          y: view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + 16,
+        }
+      : null;
   const holderFace = (over: boolean) => (
     <>
       {/* The wallet's face, as the heading draws it (ui-jobs 944). */}
@@ -1601,13 +1753,42 @@ export function RailMap<F extends RailFamily<never>>({
           </tspan>
         ))}
       </text>
-      {/* Under "This address", the address short and muted (ui-jobs 961),
-          where the label is centred in the loop; on a group's map the label
-          sits beside the loop's arc, with no room under it. */}
-      {address && (view.loop.label.anchor ?? "middle") === "middle" && (
+      {/* Under "This address", the protocol's icon and name, then the
+          address short and muted (ui-jobs 961), where the label is centred
+          in the loop; on a group's map the label sits beside the loop's arc,
+          with no room under it. */}
+      {protocolLine && (
+        <g aria-hidden="true" {...(over ? {} : { "data-rail-holder-protocol": "" })}>
+          <svg
+            x={protocolLine.x}
+            y={protocolLine.y - 10}
+            width={12}
+            height={12}
+            overflow="visible"
+            className="text-[var(--rail-loop)]"
+          >
+            {hasProtocolGlyph(family.protocol!.icon) ? (
+              <ProtocolGlyph id={family.protocol!.icon} />
+            ) : (
+              <image href={protocolIconSrc(family.protocol!.icon)} width={12} height={12} />
+            )}
+          </svg>
+          <text
+            x={protocolLine.x + 16}
+            y={protocolLine.y}
+            fontSize={11}
+            fontWeight={600}
+            fill="var(--rail-loop)"
+            {...(over ? TEXT_HALO : {})}
+          >
+            {family.protocol!.name}
+          </text>
+        </g>
+      )}
+      {address && centred && (
         <text
           x={view.loop.label.at[0]}
-          y={view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + 16}
+          y={view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + (protocolLine ? 32 : 16)}
           textAnchor={view.loop.label.anchor ?? "middle"}
           fontSize={11}
           className="font-mono"
@@ -1624,37 +1805,23 @@ export function RailMap<F extends RailFamily<never>>({
   return (
     <div className={`${VARS} space-y-3`} data-rail-map="" data-rail-view={market ?? "overview"} data-anatomy="O13">
       <style>{colourCssOf(family)}</style>
-      {group && (
-        <div className="space-y-1">
-          {/* Embedded, the link above the map opens the map page. */}
-          {!embed && (
-            <a
-              href={pathname}
-              onClick={(e) => {
-                e.preventDefault();
-                go(null);
-              }}
-              className={`text-sm ${INLINE_LINK}`}
-              data-rail-back=""
-            >
-              ◂ back to overview
-            </a>
+      {/* Embedded, the event page names the group; in the panel, its head. */}
+      {group && embed && (
+        <h3 className="text-lg font-semibold text-foreground">
+          {group.heading ?? (
+            <>
+              {group.short}
+              {` ${group.noun}`}
+            </>
           )}
-          <h3 className="text-lg font-semibold text-foreground">
-            {group.heading ?? (
-              <>
-                {group.short}
-                {` ${group.noun}`}
-              </>
-            )}
-          </h3>
-        </div>
+        </h3>
       )}
-      {/* Embedded, the event page names the transaction. */}
-      {model.tx && !embed && (
+      {/* Embedded, the event page names the transaction; the panel's group
+          map sits over the overview's strip. */}
+      {model.tx && !embed && !panel && (
         <TxStrip
           tx={model.tx}
-          clearHref={railMapQueryHref(pathname, market, null, param)}
+          clearHref={railMapQueryHref(pathname, market ?? shown, null, param)}
           chainId={family.chainId}
           zapLine={family.words.txZapLine ?? null}
         />
@@ -1693,7 +1860,7 @@ export function RailMap<F extends RailFamily<never>>({
               {(["lane", "idle", "faded"] as const).map((k) => (
                 <marker
                   key={k}
-                  id={`rail-head-${k}`}
+                  id={`rail-head-${k}${sfx}`}
                   viewBox="0 0 10 10"
                   refX={8}
                   refY={5}
@@ -1714,7 +1881,7 @@ export function RailMap<F extends RailFamily<never>>({
               {/* A flow's head's halo above the sheet. */}
               {whole && (
                 <marker
-                  id="rail-head-halo"
+                  id={`rail-head-halo${sfx}`}
                   viewBox="0 0 10 10"
                   refX={8}
                   refY={5}
@@ -1728,20 +1895,7 @@ export function RailMap<F extends RailFamily<never>>({
                 </marker>
               )}
             </defs>
-            {view.zones.map((z) => (
-              <rect
-                key={z.id}
-                x={z.box.x}
-                y={z.box.y}
-                width={z.box.w}
-                height={z.box.h}
-                rx={12}
-                fill="var(--surface-band)"
-                stroke="var(--edge-raised)"
-                data-rail-zone={z.id}
-                data-anatomy="O13.9"
-              />
-            ))}
+            {view.zones.map((z) => zoneEl(z))}
             {/* A zone's title in its top-left (ui-jobs 963), where the zone
                 stands for a specific asset or label. */}
             {view.zones.map(
@@ -1854,7 +2008,6 @@ export function RailMap<F extends RailFamily<never>>({
               ) : null,
             )}
             {view.stations.map((st) => stationEl(st))}
-            {view.bundles.map((b) => mapButton(b.group, b.button))}
             {whole == null && view.tracks.map((t) => marksEl(t))}
             {whole == null && stationMarksEl()}
             {footpathMarksEl()}
@@ -1890,11 +2043,11 @@ export function RailMap<F extends RailFamily<never>>({
               ) : (
                 <a
                   key={t.id}
-                  href={embed ? embed.href(null) : pathname}
+                  href={embed ? embed.href(null) : railMapQueryHref(pathname, null, txHash, param)}
                   onClick={(e) => {
                     if (embed) return;
                     e.preventDefault();
-                    go(null);
+                    goTo(null);
                   }}
                   aria-label={label}
                   data-rail-tag={t.id}
@@ -2001,7 +2154,7 @@ export function RailMap<F extends RailFamily<never>>({
         {open?.popup.kind === "route" && (
           <RailModal
             cardRef={card}
-            id={POPUP_ID}
+            id={POPUP_ID + sfx}
             title={popupTitle(family, view, open.popup, model, market)}
             popup={`route:${open.popup.id}`}
             anatomy="O13.11"
@@ -2015,20 +2168,27 @@ export function RailMap<F extends RailFamily<never>>({
         {open?.popup.kind === "mark" && markOf(open.popup.id) && (
           <RailModal
             cardRef={card}
-            id={POPUP_ID}
+            id={POPUP_ID + sfx}
             title={popupTitle(family, view, open.popup, model, market)}
             popup={`mark:${open.popup.id}`}
             anatomy="O13.14"
             onClose={() => close(true)}
             trap={trapTab}
           >
-            <MarkBody m={markOf(open.popup.id)!} />
+            <MarkBody
+              m={markOf(open.popup.id)!}
+              party={partyOf(markOf(open.popup.id)!) ?? null}
+              groupName={(k) => railGroupOf(family, k)?.name ?? k}
+              openGroup={embed || market ? null : (k) => goTo(k)}
+              groupHref={(k) => (embed ? embed.href(k) : railMapQueryHref(pathname, k, txHash, param))}
+              linkGroup={!market}
+            />
           </RailModal>
         )}
         {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
           <div
             ref={card}
-            id={POPUP_ID}
+            id={POPUP_ID + sfx}
             tabIndex={-1}
             role="dialog"
             onKeyDown={trapTab}
@@ -2064,8 +2224,8 @@ export function RailMap<F extends RailFamily<never>>({
               popup={open.popup}
               model={model}
               market={market}
-              openGroup={embed ? null : go}
-              groupHref={(k) => (embed ? embed.href(k) : `${pathname}?${param}=${k}`)}
+              openGroup={embed ? null : (k) => goTo(k)}
+              groupHref={(k) => (embed ? embed.href(k) : railMapQueryHref(pathname, k, txHash, param))}
               states={open.popup.kind === "station" ? stationStates(open.popup.id) : []}
             />
           </div>
@@ -2089,7 +2249,7 @@ export function RailMap<F extends RailFamily<never>>({
           aria-label="Open the map’s key"
           aria-haspopup="dialog"
           aria-expanded={keyOpen}
-          aria-controls={keyOpen ? KEY_ID : undefined}
+          aria-controls={keyOpen ? KEY_ID + sfx : undefined}
           data-rail-key-open=""
           data-anatomy="O13.12"
         >
@@ -2097,7 +2257,14 @@ export function RailMap<F extends RailFamily<never>>({
         </button>
       </div>
       {keyOpen && (
-        <RailModal cardRef={keyCard} id={KEY_ID} title="Key" popup="key" onClose={closeKey} trap={trapIn(keyCard)}>
+        <RailModal
+          cardRef={keyCard}
+          id={KEY_ID + sfx}
+          title="Key"
+          popup="key"
+          onClose={closeKey}
+          trap={trapIn(keyCard)}
+        >
           <RailKey
             family={family}
             view={view}
@@ -2107,7 +2274,11 @@ export function RailMap<F extends RailFamily<never>>({
             flowAbove={(above?.lanes.size ?? 0) > 0}
             marks={keyMarks}
             glyphs={keyGlyphs}
-            footpath={!market && (model.footpaths ?? []).some((f) => view.stations.some((s) => s.id === f.station))}
+            footpath={
+              !market &&
+              (model.footpaths ?? []).some((f) => !carried.has(f.id) && view.stations.some((s) => s.id === f.station))
+            }
+            party={drawnMarks.find((m) => partyOf(m) != null)?.glyph ?? null}
           />
         </RailModal>
       )}
@@ -2216,6 +2387,133 @@ function RailModal({
     </div>,
     document.body,
   );
+}
+
+const noSubscribe = () => () => {};
+
+/** A group's map in a large panel over the dimmed overview (ui-jobs 965):
+ *  most of the viewport from sm up, the whole screen on a phone; its head the
+ *  group's name and a Close button (the X). A page loaded with the group's
+ *  query draws it on the server, in place in the page until hydrated, then
+ *  as a portal to the body, so the map's own modals (RailModal, portalled
+ *  after it) stack above it. The X, Escape and a press on the dimmed area
+ *  close it; Escape and the press leave a modal, pop-up or receipt over the
+ *  map to close first. Tab stays inside it. */
+function RailGroupPanel({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const titleId = useId();
+  const card = useRef<HTMLDivElement>(null);
+  // False in the server render and while hydrating; true after, and at once
+  // where the panel opens in the page.
+  const hydrated = useSyncExternalStore(
+    noSubscribe,
+    () => true,
+    () => false,
+  );
+  const receiptOpen = useRef(false);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
+  useEffect(() => {
+    if (hydrated) card.current?.focus({ preventScroll: true });
+  }, [hydrated]);
+  useEffect(() => {
+    // In the capture phase, so a pinned receipt is seen before the
+    // inspector's listener closes it: that Escape is the receipt's.
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented || provInspector.getPin()) return;
+      if (document.querySelector("[data-rail-modal]") || card.current?.querySelector("[data-rail-popup]")) return;
+      e.preventDefault();
+      onClose();
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [onClose]);
+  const trap = (e: React.KeyboardEvent<HTMLElement>) => {
+    const box = card.current;
+    if (e.key !== "Tab" || e.defaultPrevented || !box || !box.contains(document.activeElement)) return;
+    const els = [...box.querySelectorAll<HTMLElement | SVGElement>(FOCUSABLE)].filter(
+      (el) => !el.hasAttribute("disabled"),
+    );
+    if (els.length === 0) return;
+    const first = els[0];
+    const last = els[els.length - 1];
+    const at = document.activeElement;
+    if (e.shiftKey && (at === first || at === box)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && at === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  const body = (
+    <div
+      className={`${VARS} fixed inset-0 z-[var(--z-modal)]`}
+      onPointerDownCapture={() => {
+        receiptOpen.current = provInspector.getPin() != null;
+      }}
+      onClick={() => {
+        if (receiptOpen.current) receiptOpen.current = false;
+        else onClose();
+      }}
+      data-rail-panel-backdrop=""
+    >
+      <div className="pointer-events-none fixed inset-0" style={{ background: "var(--backdrop-bg)" }} />
+      <div className="relative flex h-full items-stretch justify-center sm:items-center sm:p-6 lg:p-10">
+        <div
+          ref={card}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          onKeyDown={trap}
+          onClick={(e) => e.stopPropagation()}
+          className="relative flex h-full w-full flex-col overflow-hidden shadow-xl outline-none sm:h-auto sm:max-h-full sm:max-w-6xl sm:rounded-2xl sm:border sm:border-rb-200 dark:sm:border-rb-800"
+          // The map's canvas, which its halos and sheet are drawn in.
+          style={{ background: "var(--background)" }}
+          data-rail-panel=""
+          data-anatomy="O13.16"
+        >
+          <div className="flex items-center gap-3 border-b border-[var(--rail-idle)] py-3 pl-4 pr-2 sm:py-4 sm:pl-6 sm:pr-4">
+            <h2 id={titleId} className="min-w-0 flex-1 text-xl font-semibold text-foreground" data-rail-panel-title="">
+              {title}
+            </h2>
+            <button
+              type="button"
+              onClick={onClose}
+              className="btn-ghost shrink-0 cursor-pointer"
+              aria-label="Close"
+              data-rail-panel-close=""
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="28"
+                height="28"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-6">
+            {children}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+  return hydrated ? createPortal(body, document.body) : body;
 }
 
 /** One transaction's strip above the map: its hash on the explorer, its
@@ -2509,7 +2807,23 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
  *  where the family knows it, one section per action with its pill (no
  *  amounts: a setting moves no value), dotted rules between, then its
  *  timeline link where one place holds its transactions. */
-function MarkBody({ m }: { m: RailStationMarkModel }): ReactNode {
+function MarkBody({
+  m,
+  party = null,
+  groupName,
+  openGroup,
+  groupHref,
+  linkGroup,
+}: {
+  m: RailStationMarkModel;
+  /** The footpath whose third party holds it (its badge): its words, and on
+   *  the overview the link to the group's map, where the footpath is. */
+  party?: RailFootpathModel | null;
+  groupName: (key: string) => string;
+  openGroup: ((key: string) => void) | null;
+  groupHref: (key: string) => string;
+  linkGroup: boolean;
+}): ReactNode {
   return (
     <div className="divide-y divide-dotted divide-[var(--rail-idle)] [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
       {m.notCounted && (
@@ -2521,6 +2835,34 @@ function MarkBody({ m }: { m: RailStationMarkModel }): ReactNode {
         <p className="text-sm leading-6 text-rb-500" data-rail-popup-state="">
           {m.stateLine ?? `Now ${m.state}`}
         </p>
+      )}
+      {party && (
+        <div className="space-y-1" data-rail-popup-party={party.id}>
+          <p className="flex items-start gap-1.5 text-sm leading-6 text-rb-500">
+            <span
+              className="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white"
+              style={{ background: "var(--color-pink-500)" }}
+              aria-hidden="true"
+            >
+              <UserGlyph size={10} />
+            </span>
+            {party.words}
+          </p>
+          {linkGroup && party.market && (
+            <a
+              href={groupHref(party.market)}
+              onClick={(e) => {
+                if (!openGroup) return;
+                e.preventDefault();
+                openGroup(party.market!);
+              }}
+              className={`block text-sm ${INLINE_LINK}`}
+              data-rail-popup-footpath-link=""
+            >
+              Open the {groupName(party.market)} map →
+            </a>
+          )}
+        </div>
       )}
       {/* Each section its own part, dotted rules between. */}
       {m.sections.map((x) => (
@@ -2572,10 +2914,11 @@ function RouteArt({ r }: { r: RailRoute }) {
       style={{ background: SURFACE }}
       data-rail-route-art={r.id}
     >
-      <circle cx={12} cy={24} r={4} fill="var(--rail-loop)" />
       {state === "used" && <path d="M12 24 H78" stroke={caseVar(r.colour)} strokeWidth={10} strokeLinecap="round" />}
       <path d="M12 24 H78" fill="none" {...trackStroke(state, r.colour)} />
       {mark && <RouteMark at={[45, 24]} dir={[1, 0]} kind={mark.kind} fill={markVar(r.colour)} />}
+      {/* The address's dot over the line, as the map draws its end stations. */}
+      <circle cx={12} cy={24} r={4} fill="var(--rail-loop)" />
       <circle cx={80} cy={24} r={7} fill={SURFACE} stroke={FG} strokeWidth={2.5} />
     </svg>
   );
@@ -2682,6 +3025,7 @@ function RailKey({
   marks = [],
   glyphs = [],
   footpath = false,
+  party = null,
 }: {
   family: RailFamily;
   view: RailView;
@@ -2698,6 +3042,8 @@ function RailKey({
   glyphs?: readonly RailStationGlyph[];
   /** The overview draws a footpath mark (decision 0075). */
   footpath?: boolean;
+  /** A drawn mark's glyph where it carries the party badge (ui-jobs 965). */
+  party?: RailStationGlyph | null;
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = railStubsOf(view).flatMap((st) => (st.open ? [] : st.groups));
@@ -2830,6 +3176,16 @@ function RailKey({
           {RAIL_STATION_MARK_WORDS[g]}
         </li>
       ))}
+      {party && (
+        <li className={item} data-rail-key-station-mark="party">
+          <Sample>
+            <g transform="translate(15 6)">
+              <RailStationMarkSample glyph={party} party scale={0.65} />
+            </g>
+          </Sample>
+          {railPartyBadgeWords(!market, family.groups[0]?.noun ?? "branch")}
+        </li>
+      )}
       {footpath && (
         <li className={item} data-rail-key-station-mark="footpath">
           <Sample>
@@ -2843,7 +3199,7 @@ function RailKey({
       {(view.footpaths ?? []).length > 0 && (
         <li className={item} data-rail-key-footpath="">
           <Sample>
-            <path d="M2 6 H24" stroke="var(--rail-idle-text)" strokeWidth={2} />
+            <path d="M2 6 H24" stroke="var(--rail-party)" strokeWidth={2} />
           </Sample>
           Footpath: another party with a say on the station
         </li>
@@ -2881,7 +3237,16 @@ function RailKey({
       {!market && (
         <li className={item}>
           <Sample>
-            <MapIcon x={5} y={-2} width={16} height={16} className="text-blue-600 dark:text-[var(--text-link)]" />
+            <rect
+              x={1}
+              y={-1}
+              width={24}
+              height={14}
+              rx={4}
+              fill="var(--surface-band)"
+              className="stroke-teal-700 dark:stroke-teal-400"
+              strokeWidth={2}
+            />
           </Sample>
           {family.words.keyOpens}
         </li>

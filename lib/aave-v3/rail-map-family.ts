@@ -153,6 +153,7 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
     laneRules: aaveLaneRules(reserves.map((r) => r.key)),
     id: "aave-v3",
     chainId: ETHEREUM_CHAIN_ID,
+    protocol: { icon: "aave-v3", name: "Aave V3" },
     groupParam: "reserve",
     groupTrackPrefix: AAVE_RESERVE_TRACK,
     groups: reserves.map((r) => ({

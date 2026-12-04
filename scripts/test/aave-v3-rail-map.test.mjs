@@ -13,6 +13,7 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { railOneMapEach, railOverviewOf, railPanelOf } from "./rail-map-panel.mjs";
 
 const hooks = `
 import { existsSync } from "node:fs";
@@ -55,9 +56,9 @@ const sample = A.aaveRailAnswer(json);
 const model = A.buildAaveRailModel(sample, ctxOf(sample));
 const liquidation = json.rows.find((r) => r.signals.length > 0).tx_hash;
 
-let ssr = null;
-const SSR = () =>
-  (ssr ??= JSON.parse(
+let raw = null;
+const RAW = () =>
+  (raw ??= JSON.parse(
     execFileSync(
       process.execPath,
       [
@@ -69,6 +70,10 @@ const SSR = () =>
       { cwd: REPO, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
     ),
   ));
+// A reserve's render draws the overview with the reserve's map in a panel
+// over it (ui-jobs 965); SSR reads the panel's map there (rail-map-panel.mjs).
+let ssr = null;
+const SSR = () => (ssr ??= railOneMapEach(RAW()));
 
 test("counts: the mock's sample, each route's transactions and its one marker", () => {
   assert.equal(model.gap, null);
@@ -307,10 +312,18 @@ test("rendered: the page under the wallet heading, the count line, the zone titl
   assert.match(h.sample, /aria-label="open Core, 46 reserves: WBTC, DAI, /);
   assert.match(h.sample, /aria-label="Swap adapter: not counted"/);
   assert.match(h.sample, /data-rail-router-count="0"/);
-  // The reserve map: its heading, back link, stations and flows.
+  // A reserve's box on the overview is the link to its map (ui-jobs 965).
+  assert.match(h.sample, /<a href="[^"]*\?reserve=core-weth"[^>]*data-rail-open-market="core-weth"/);
+  // The reserve map in its panel over the overview: the panel's head, its
+  // stations and flows.
+  const overview = railOverviewOf(RAW().reserveCoreWeth);
+  assert.match(overview, /data-rail-map="" data-rail-view="overview"/);
+  const panel = railPanelOf(RAW().reserveCoreWeth);
+  const dialog = panel.match(/<div [^>]*role="dialog"[^>]*>/)[0];
+  const id = dialog.match(/aria-labelledby="([^"]+)"/)[1];
+  assert.match(panel, new RegExp(`<h2 id="${id}"[^>]*>Core · WETH</h2>`));
+  assert.doesNotMatch(RAW().reserveCoreWeth, /back to overview|data-rail-back/);
   const w = h.reserveCoreWeth;
-  assert.match(w, /<h3[^>]*>Core · WETH<\/h3>/);
-  assert.match(w, /◂ back to overview/);
   for (const s of ["supply", "debt", "reserve", "liquidators"])
     assert.match(w, new RegExp(`data-rail-station="${s}"`), s);
   assert.match(w, />shared by all</);

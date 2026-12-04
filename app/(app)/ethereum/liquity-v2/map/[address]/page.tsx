@@ -3,9 +3,9 @@
 // protocol menu's first row, drawn as a rail map read from the rail answer
 // (GET /api/liquity-v2/rail/:address, `loadLiquityRail`), its model built
 // here on the server (lib/liquity-v2/rail-map.ts). `?branch=<key>` opens one
-// branch's map; `?tx=<hash>` draws one transaction's, so the model is built
-// per request with it. A mixed-case address redirects to the lower-cased
-// address, keeping both.
+// branch's map in a panel over the overview (ui-jobs 965); `?tx=<hash>`
+// draws one transaction's, so the model is built per request with it. A
+// mixed-case address redirects to the lower-cased address, keeping both.
 
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";

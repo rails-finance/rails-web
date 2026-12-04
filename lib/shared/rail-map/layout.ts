@@ -14,6 +14,7 @@ import type {
   RailInk,
   RailMark,
   RailStation,
+  RailStationMarkPlace,
   RailStub,
   RailTrack,
   RailViewState,
@@ -122,16 +123,65 @@ export const railPillTop = (y: number): number => y - RAIL_MARK.r - RAIL_PILL.ga
  *  circle's radius and its focus ring's. */
 export const RAIL_STATION_MARK = { r: 9.5, ring: 14 } as const;
 
-/** Where a station's mark sits: the centre of its leading (left) end, where
- *  its route's line meets it. */
-export const railStationMarkAt = (s: { at: Pt; shape: "dot" | "pill"; w?: number }): Pt =>
-  s.shape === "pill" ? [s.at[0] - (s.w ?? 0) / 2, s.at[1]] : [s.at[0] - 14, s.at[1]];
+/** A mark's party badge (decision 0075, ui-jobs 965): the timeline's actor
+ *  badge on a delegate's rate (spine-column.tsx `ActorBadge`, half its node
+ *  across, 12 left of it and 2 up on a 32 node), scaled to the mark's
+ *  circle: its centre from the mark's and its radius; a ring of the canvas
+ *  `edge` wide. */
+export const RAIL_PARTY_BADGE = { at: [-11.9, -5.9] as Pt, r: 4.75, edge: 1.2, glyph: 6 } as const;
 
-/** A station mark's box: its circle and the count's pill above it. */
-export function railStationMarkBox([x, y]: Pt, count: string): { x0: number; x1: number; y0: number; y1: number } {
+/** How far inside a capsule's end an in-capsule mark's centre sits, and how
+ *  far from that end the station's name keeps clear of it: the circle
+ *  (r 9.5) and 4.5 more. */
+export const RAIL_CAPSULE_MARK = { inset: 14, room: 28 } as const;
+
+/** Where a station's mark sits: the centre of its leading (left) end, where
+ *  its route's line meets it (`lead`), or inside a capsule 14 from its start
+ *  or its end (`start`, `end`; on a dot station, beside it). */
+export const railStationMarkAt = (
+  s: { at: Pt; shape: "dot" | "pill"; w?: number },
+  place: RailStationMarkPlace = "lead",
+): Pt => {
+  const half = s.shape === "pill" ? (s.w ?? 0) / 2 : 0;
+  const i = RAIL_CAPSULE_MARK.inset;
+  if (place === "end") return [s.at[0] + (half ? half - i : i), s.at[1]];
+  if (place === "start" && half) return [s.at[0] - half + i, s.at[1]];
+  return [s.at[0] - (half || i), s.at[1]];
+};
+
+/** A capsule's name with in-capsule marks at its `start`, its `end` or
+ *  both: centred on the station where it clears them, else centred in the
+ *  room between them, cut short with "…" where it still does not fit
+ *  (12 px bold, measured a tenth wide). */
+export function railCapsuleLabel(
+  s: { at: Pt; w?: number },
+  label: string,
+  ends: { start?: boolean; end?: boolean },
+): { x: number; text: string } {
+  const half = (s.w ?? 0) / 2;
+  const width = (t: string) => railTextWidth(t, 13.2);
+  const x0 = s.at[0] - half + (ends.start ? RAIL_CAPSULE_MARK.room : 14);
+  const x1 = s.at[0] + half - (ends.end ? RAIL_CAPSULE_MARK.room : 14);
+  const w = width(label);
+  if (s.at[0] - w / 2 >= x0 && s.at[0] + w / 2 <= x1) return { x: s.at[0], text: label };
+  const x = (x0 + x1) / 2;
+  if (w <= x1 - x0) return { x, text: label };
+  let n = label.length;
+  while (n > 1 && width(`${label.slice(0, n).trimEnd()}…`) > x1 - x0) n--;
+  return { x, text: `${label.slice(0, n).trimEnd()}…` };
+}
+
+/** A station mark's box: its circle, the count's pill above it and, with
+ *  `party`, the badge at its top left. */
+export function railStationMarkBox(
+  [x, y]: Pt,
+  count: string,
+  party = false,
+): { x0: number; x1: number; y0: number; y1: number } {
   const half = Math.max(RAIL_STATION_MARK.r, railPillWidth(count) / 2);
+  const b = RAIL_PARTY_BADGE;
   return {
-    x0: x - half,
+    x0: party ? Math.min(x - half, x + b.at[0] - b.r - b.edge) : x - half,
     x1: x + half,
     y0: y - RAIL_STATION_MARK.r - RAIL_PILL.gap - RAIL_PILL.h,
     y1: y + RAIL_STATION_MARK.r,
@@ -577,8 +627,9 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
       last = sy + 15 + (zoned ? 14 : 0);
     }
     if (zoned) {
-      zoneSpans.push({ key: z.key, name: z.name, titled: z.titled === true, top, bottom: last });
-      y = last + 22;
+      // Its edge clears its last group's zone by 6.
+      zoneSpans.push({ key: z.key, name: z.name, titled: z.titled === true, top, bottom: last + 6 });
+      y = last + 6 + 22;
     }
   }
   const lone = zoned ? null : (stubRows[0] ?? null);
@@ -708,22 +759,27 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     const runTo = S0 - NAME_GAP - nameW - MARK_GAP;
     const mid = Math.round(((runFrom + runTo) / 2) * 10) / 10;
     for (const t of own) t.pill = [mid, t.points[t.points.length - 1][1]];
-    const box = { x: S0 - 10, y: it.top, w: SW + 58, h: it.bottom - it.top };
-    if (!zoned) zones.push({ id: `group:${g}`, box });
+    // A group's zone is the link to its map (ui-jobs 965); inside a family's
+    // zone it sits inset, clear of the zone's edge.
+    const box = zoned
+      ? { x: S0 - 4, y: it.top, w: SW + 14, h: it.bottom - it.top }
+      : { x: S0 - 10, y: it.top, w: SW + 20, h: it.bottom - it.top };
+    zones.push({ id: `group:${g}`, box });
     bundles.push({
       group: g,
       interchange: { at: js[i], h: (n - 1) * RAIL_BUNDLE_GAP + 18 },
-      // Its map button in the zone's bottom-right corner (ui-jobs 961).
-      button: [box.x + box.w - 36, box.y + box.h - 36],
     });
   });
 
   // Each zone's box, from its top to its last row, its title in its
-  // top-left where it carries one (ui-jobs 963).
-  for (const z of zoneSpans) {
-    const box = { x: S0 - 10, y: z.top, w: SW + 58, h: z.bottom - z.top };
-    zones.push({ id: `zone:${z.key}`, box, ...(z.titled ? { title: railZoneTitle(box, z.name) } : {}) });
-  }
+  // top-left where it carries one (ui-jobs 963); first in the list, so its
+  // groups' zones draw over it.
+  zones.unshift(
+    ...zoneSpans.map((z) => {
+      const box = { x: S0 - 10, y: z.top, w: SW + 30, h: z.bottom - z.top };
+      return { id: `zone:${z.key}`, box, ...(z.titled ? { title: railZoneTitle(box, z.name) } : {}) };
+    }),
+  );
 
   const stubOf = (row: (typeof stubRows)[number]): RailStub => {
     const i = items.findIndex((it) => it.group == null && it.zone === row.zone.key);

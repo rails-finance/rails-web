@@ -44,6 +44,9 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
   id: string;
   /** The chain its transactions link to on the explorer. */
   chainId: ChainId;
+  /** The protocol the loop's centre names under "This address": its icon's
+   *  id in the app's protocol marks (ProtocolIcon) and its name. */
+  protocol?: { icon: string; name: string };
   /** The group map's query parameter ("market", "branch"). */
   groupParam: string;
   /** A group's stretch on the overview is `<prefix><key>` ("markets:"). */
@@ -74,7 +77,7 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     mapLabel: string;
     /** The subtitle's last sentence: "Open a market for its full map." */
     openGroup: string;
-    /** The key's map button entry: "Opens the market’s map". */
+    /** The key's entry for a group's zone, the link to its map: "A market’s box opens its map". */
     keyOpens: string;
     /** The "This address" control's aria-label. */
     holderAria: string;

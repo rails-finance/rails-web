@@ -3,7 +3,7 @@
 // drawn as a rail map (ui-jobs 938) read from the same answer as the pETH
 // account page (GET /api/polaris/peth/:address, `loadPolarisPeth`), its model
 // built here on the server (lib/polaris/rail-map.ts). `?market=<key>` opens
-// one market's map; `?tx=<hash>` draws one transaction's (ui-jobs 940), so
+// one market's map in a panel over the overview (ui-jobs 965); `?tx=<hash>` draws one transaction's (ui-jobs 940), so
 // the model is built per request with it. An ENS name or a mixed-case
 // address redirects to the lower-cased address, keeping both.
 

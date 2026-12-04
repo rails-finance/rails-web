@@ -132,13 +132,14 @@ export function liquityRouteColour(kind: string, branch: string | null): string 
 
 /** A Liquity deployment's rail map family. */
 export function liquityRailFamily(
-  cfg: LiquityRailConfig & { id: string; chainId: ChainId },
+  cfg: LiquityRailConfig & { id: string; chainId: ChainId; protocolIcon?: string },
 ): RailFamily<LiquityViewFacts> {
   return {
     notCounted: liquityNotCounted(cfg),
     laneRules: liquityLaneRules(cfg.branches.map((b) => b.key)),
     id: cfg.id,
     chainId: cfg.chainId,
+    protocol: cfg.protocolIcon ? { icon: cfg.protocolIcon, name: cfg.protocol } : undefined,
     groupParam: "branch",
     groupTrackPrefix: LIQUITY_BRANCH_TRACK,
     groups: cfg.branches.map((b) => ({
@@ -171,7 +172,7 @@ export function liquityRailFamily(
       groups: "branches",
       mapLabel: `${cfg.protocol} rail map`,
       openGroup: "Open a branch for its full map.",
-      keyOpens: "Opens the branch’s map",
+      keyOpens: "A branch’s box opens its map",
       holderAria: "open this address",
       holderEmpty: `This map shows how this address used ${cfg.protocol}; its positions are on its wallet page.`,
       partialNoun: "transactions",

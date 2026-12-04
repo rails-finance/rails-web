@@ -3,26 +3,37 @@
 // focus draws a ring about the circle in the focus colour (app/globals.css,
 // `data-rail-station-mark`). Two kinds:
 // - "setting": a setting that changes the holding's terms, at the station's
-//   leading end: a circle filled in the station's ink with a canvas-coloured
+//   leading end or inside it at its trailing end (`place`): a circle filled in the station's ink with a canvas-coloured
 //   edge and a glyph in the canvas's colour, its count above in a pill
 //   filled in the same ink (none where `count` is null), and its state now
 //   in short muted words under it where the family knows it.
-// - "footpath": a third party with a standing say on the holding, on the
-//   overview, at the station's trailing end: a circle in the canvas's
-//   colour ringed in the station's ink, holding a short cased path in the
-//   flows' neutral, no pill; its footpath is on the group's map.
+// - "footpath": a third party with a standing say on the holding where no
+//   drawn setting carries its badge, on the overview, at the station's
+//   trailing end: the timeline's third-party
+//   badge (the spine's actor badge), a person in white on party pink with a
+//   canvas-coloured edge, no pill; its footpath is on the group's map.
+// A setting another party holds (`party`) carries the timeline's actor
+// badge at its top left, the person in white on party pink, as the
+// timeline draws a delegate's rate (ui-jobs 965).
 // Its geometry is lib/shared/rail-map/layout.ts's (`RAIL_STATION_MARK`,
-// `railStationMarkAt`, `railStationMarkBox`).
+// `RAIL_PARTY_BADGE`, `railStationMarkAt`, `railStationMarkBox`).
 
 import type { SVGProps } from "react";
-import { RAIL_PILL, RAIL_STATION_MARK, railPillWidth, railStationMarkBox } from "@/lib/shared/rail-map/layout";
+import { UserGlyph } from "@/components/shared/rate-pill";
+import {
+  RAIL_PARTY_BADGE,
+  RAIL_PILL,
+  RAIL_STATION_MARK,
+  railPillWidth,
+  railStationMarkBox,
+} from "@/lib/shared/rail-map/layout";
 import type { Pt, RailStationGlyph } from "@/lib/shared/rail-map/types";
 
 const INK = "var(--foreground)";
 const CANVAS = "var(--background)";
 const MUTED = "var(--rail-idle-text)";
-/** The footpath's neutral: the flows' untouched line. */
-const PATH = "var(--rail-idle-text)";
+/** A third party's pink: the timeline's actor badge's (spine-column.tsx). */
+const PARTY = "var(--color-pink-500)";
 
 export type RailStationMarkKind = "setting" | "footpath";
 
@@ -58,13 +69,25 @@ function Glyph({ glyph, ink = CANVAS }: { glyph: RailStationGlyph; ink?: string 
   }
 }
 
-/** The footpath's cased stretch: 10 long, 5 wide in the neutral, a 2 wide
- *  core in the canvas's colour. */
-function PathGlyph() {
+/** The footpath mark's glyph: the timeline's third-party person
+ *  (UserGlyph), 11 across, in `ink` (white on the badge). */
+function PathGlyph({ ink = "#fff" }: { ink?: string }) {
   return (
-    <g strokeLinecap="round" data-rail-mark-glyph="footpath">
-      <path d="M-5 0 H5" stroke={PATH} strokeWidth={5} />
-      <path d="M-5 0 H5" stroke={CANVAS} strokeWidth={2} />
+    <g transform="translate(-5.5 -5.5)" style={{ color: ink }} data-rail-mark-glyph="footpath">
+      <UserGlyph size={11} />
+    </g>
+  );
+}
+
+/** The party badge about the mark's centre (0, 0). */
+function PartyBadge() {
+  const { at, r, edge, glyph } = RAIL_PARTY_BADGE;
+  return (
+    <g transform={`translate(${at[0]} ${at[1]})`} data-rail-mark-party="">
+      <circle r={r} fill={PARTY} stroke={CANVAS} strokeWidth={edge} paintOrder="stroke" />
+      <g transform={`translate(${-glyph / 2} ${-glyph / 2})`} style={{ color: "#fff" }}>
+        <UserGlyph size={glyph} />
+      </g>
     </g>
   );
 }
@@ -82,27 +105,35 @@ export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", stri
 export const railFootpathKeyWords = (noun: string): string =>
   RAIL_STATION_MARK_WORDS.footpath.replace("the branch map", `the ${noun} map`);
 
+/** The key's words for the party badge on a mark; `overview` adds where its
+ *  footpath is, on the family's group's map (`noun`). */
+export const railPartyBadgeWords = (overview: boolean, noun = "branch"): string =>
+  `Person badge: another party sets this${overview ? `; its footpath is on the ${noun} map` : ""}`;
+
 /** A mark's circle and glyph alone, about (0, 0) at `scale`: the key's sample. */
 export function RailStationMarkSample({
   kind = "setting",
   glyph = "percent",
   scale = 1,
+  party = false,
 }: {
   kind?: RailStationMarkKind;
   glyph?: RailStationGlyph;
   scale?: number;
+  party?: boolean;
 }) {
   return (
     <g transform={`scale(${scale})`}>
       {kind === "footpath" ? (
         <>
-          <circle r={RAIL_STATION_MARK.r} fill={CANVAS} stroke={INK} strokeWidth={1.4} />
+          <circle r={RAIL_STATION_MARK.r} fill={PARTY} />
           <PathGlyph />
         </>
       ) : (
         <>
           <circle r={RAIL_STATION_MARK.r} fill={INK} />
           <Glyph glyph={glyph} />
+          {party && <PartyBadge />}
         </>
       )}
     </g>
@@ -116,6 +147,7 @@ export function RailStationMark({
   count = null,
   state = null,
   counted = true,
+  party = false,
   control,
 }: {
   /** The circle's centre: a setting's `railStationMarkAt`, a footpath's
@@ -132,13 +164,17 @@ export function RailStationMark({
   /** False where the family cannot count the setting: drawn as a
    *  not-counted route is, the circle dotted in the idle ink, no pill. */
   counted?: boolean;
+  /** A setting another party holds: the person badge at its top left. */
+  party?: boolean;
   /** Its press, aria-label and hooks: the mark is its pop-up's opener. */
   control: SVGProps<SVGGElement> & { [hook: `data-${string}`]: string | undefined };
 }) {
   const [x, y] = at;
   const { r, ring } = RAIL_STATION_MARK;
   const pill = kind === "setting" && counted && count != null ? count : null;
-  const box = pill ? railStationMarkBox(at, pill) : { x0: x - r, x1: x + r, y0: y - r, y1: y + r };
+  const badge = kind === "setting" && party;
+  const box =
+    pill || badge ? railStationMarkBox(at, pill ?? "", badge) : { x0: x - r, x1: x + r, y0: y - r, y1: y + r };
   const top = y - r - RAIL_PILL.gap - RAIL_PILL.h;
   return (
     <g {...control} data-rail-station-mark={kind} {...(counted ? {} : { "data-rail-state": "not-counted" })}>
@@ -155,12 +191,12 @@ export function RailStationMark({
         <>
           <circle cx={x} cy={y} r={r} fill={CANVAS} stroke={MUTED} strokeWidth={1.5} strokeDasharray="2 2.5" />
           <g transform={`translate(${x} ${y})`}>
-            {kind === "footpath" ? <PathGlyph /> : <Glyph glyph={glyph} ink={MUTED} />}
+            {kind === "footpath" ? <PathGlyph ink={MUTED} /> : <Glyph glyph={glyph} ink={MUTED} />}
           </g>
         </>
       ) : kind === "footpath" ? (
         <>
-          <circle cx={x} cy={y} r={r} fill={CANVAS} stroke={INK} strokeWidth={1.4} />
+          <circle cx={x} cy={y} r={r} fill={PARTY} stroke={CANVAS} strokeWidth={2} />
           <g transform={`translate(${x} ${y})`}>
             <PathGlyph />
           </g>
@@ -170,6 +206,7 @@ export function RailStationMark({
           <circle cx={x} cy={y} r={r} fill={INK} stroke={CANVAS} strokeWidth={2} />
           <g transform={`translate(${x} ${y})`}>
             <Glyph glyph={glyph} />
+            {badge && <PartyBadge />}
           </g>
         </>
       )}

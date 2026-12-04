@@ -128,6 +128,7 @@ export const LIQUITY_V2_RAIL = liquityRailFamily({
   ...LIQUITY_V2_RAIL_CONFIG,
   id: "liquity-v2",
   chainId: ETHEREUM_CHAIN_ID,
+  protocolIcon: "liquity",
 });
 
 // ── The adapter: every read of the rail answer ──────────────────────────────
@@ -651,6 +652,10 @@ export function liquityRateMarks(
         station: `${LIQUITY_STATION.borrow.id}:${b.key}`,
         name: "Interest rate",
         glyph: "percent",
+        // Inside the Troves at their right end (ui-jobs 965); a delegate's
+        // footpath, where one holds the rate, gives it the party badge.
+        place: "end",
+        party: `delegate:${b.key}`,
         txs,
         state: null,
         sections: railSections({ txs, zapTxs: new Set(), legs: [], acts }, `the ${b.symbol} Troves`, () => []),

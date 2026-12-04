@@ -4,7 +4,7 @@
 // trail (H13; "Liquity V2 map" the protocol menu's first row, ticked here),
 // then the rail map (components/shared/rail-map/rail-map.tsx, the Liquity V2
 // family) in the family panel's frame, on the model the server built
-// (lib/liquity-v2/rail-map.ts). `?branch=<key>` opens a branch's map;
+// (lib/liquity-v2/rail-map.ts). `?branch=<key>` opens a branch's map in a panel over it (ui-jobs 965);
 // `?tx=<hash>` draws one transaction's.
 
 import { Suspense } from "react";

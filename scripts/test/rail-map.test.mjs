@@ -35,6 +35,7 @@ const D = await import("../../lib/shared/rail-map/decision.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
 const T = await import("../../lib/shared/rail-map/tx.ts");
 const W = await import("../../lib/shared/rail-map/route-filter-words.ts");
+const { railOneMapEach } = await import("./rail-map-panel.mjs");
 
 /** A family's render script's output, run once through tsx. */
 const ssrOf = (script) => {
@@ -103,7 +104,7 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: () => ({ ...polarisSsr(), ...embedSsr().polaris }),
+    ssr: () => railOneMapEach({ ...polarisSsr(), ...embedSsr().polaris }),
     ssrCases: () => [
       // The event page's map (ui-jobs 947) beside the map page's views.
       ["embedBoot", ALWAYS],
@@ -170,7 +171,7 @@ const FAMILIES = [];
         };
         return { label, model: m, kinds, facts };
       }),
-    ssr: () => ({ ...liquitySsr(), ...embedSsr().liquity }),
+    ssr: () => railOneMapEach({ ...liquitySsr(), ...embedSsr().liquity }),
     ssrCases: () => [
       ["embedBorrowBranchWeth", ALWAYS],
       ["embedEarnBranchWsteth", ALWAYS],
@@ -230,7 +231,7 @@ const FAMILIES = [];
         if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
         return { label, model: m, kinds, facts: { gap: m.gap != null, one: m.tx != null } };
       }),
-    ssr: () => aaveSsr(),
+    ssr: () => railOneMapEach(aaveSsr()),
     ssrCases: () => [
       ["sample", ALWAYS],
       ["reserveCoreWeth", ALWAYS],
@@ -864,14 +865,6 @@ function wordsOf(v, marks) {
     out.push({ what: id, x0: x, x1: x + st.w, y0: y - 15, y1: y + 15, station: true });
     if (st.count.text) out.push(textBox(`${id} count`, st.count.text, st.count.at, 12, "end"));
   }
-  for (const b of v.bundles)
-    out.push({
-      what: `map button ${b.group}`,
-      x0: b.button[0],
-      x1: b.button[0] + 28,
-      y0: b.button[1],
-      y1: b.button[1] + 28,
-    });
   return out;
 }
 
@@ -1065,10 +1058,17 @@ test("layout: with zones, one stub per zone gathers that zone's groups, and + op
       ["b", ["b-one", "b-two"], "B-ONE and B-TWO", "2 reserves", false],
     ],
   );
+  // Each family's zone first, then each drawn group's zone inside it: the
+  // link to its map (ui-jobs 965).
   assert.deepEqual(
     v.zones.map((z) => z.id),
-    ["zone:a", "zone:b"],
-    "one zone a family's zone, none a group's",
+    ["zone:a", "zone:b", "group:a-two"],
+    "a zone per family's zone, then the drawn groups'",
+  );
+  const [za, , ga] = v.zones.map((z) => z.box);
+  assert.ok(
+    ga.x > za.x && ga.y > za.y && ga.x + ga.w < za.x + za.w && ga.y + ga.h < za.y + za.h,
+    "a group's zone inside its family's zone",
   );
   // Each zone's stub inside its zone, under its bundles.
   for (const st of v.stubs) {
@@ -1681,7 +1681,7 @@ test("layout: a group's markers share one centre x, on the run its lines hold le
 });
 
 test("Polaris: the Swap router draws as the swap mark on the map, its words kept for a reader (ui-jobs 960, 961)", () => {
-  const html = polarisSsr();
+  const html = railOneMapEach(polarisSsr());
   const svg = (h) => h.slice(h.indexOf("<svg"), h.lastIndexOf("</svg>"));
   for (const name of ["c513", "txZap", "marketUsdp"]) {
     const map = svg(html[name]);
@@ -1704,26 +1704,36 @@ test("Polaris: the Swap router draws as the swap mark on the map, its words kept
 });
 
 for (const F of FAMILIES)
-  test(`${F.name}: a zone's map button is its icon alone, a 28 hit area, a focus ring and a hover answer (ui-jobs 960)`, () => {
+  test(`${F.name}: a group's zone is the link to its map, its border teal under the pointer and focus, its ring outside it (ui-jobs 965)`, () => {
     const html = F.ssr();
     let seen = 0;
     for (const [name] of F.ssrCases()) {
-      for (const m of html[name].matchAll(/<a [^>]*data-rail-open-market="[^"]+"[^>]*>([\s\S]*?)<\/a>/g)) {
+      for (const m of html[name].matchAll(/<a [^>]*data-rail-open-market="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
         seen++;
-        const hit = m[1].match(/<rect [^>]*data-rail-open-hit=""/)?.[0] ?? "";
-        assert.match(hit, /width="28" height="28"/, `${name}: the hit area`);
-        assert.match(hit, /fill="transparent"/, `${name}: no box`);
-        assert.doesNotMatch(m[1], /stroke="var\(--rail-idle-station\)"/, `${name}: no border`);
-        assert.match(m[1], /data-rail-open-ring=""/, `${name}: the focus ring`);
+        // The zone's band and its focus ring, nothing else: the stations,
+        // routes and marks over it are drawn after it, with presses of their own.
+        assert.match(m[2], new RegExp(`^<rect [^>]*data-rail-zone="group:${m[1]}"`), `${name}: the zone`);
+        assert.match(
+          m[2],
+          /<rect [^>]*fill="none" stroke="transparent"[^>]*data-rail-zone-ring=""/,
+          `${name}: the ring`,
+        );
+        assert.doesNotMatch(m[2], /data-rail-station=|data-rail-route=|data-rail-station-mark=/, name);
+        assert.match(m[0], new RegExp(`aria-label="open the [^"]+ map"`), name);
       }
+      assert.doesNotMatch(html[name], /data-rail-open-(hit|ring|icon)/, `${name}: no map button`);
     }
-    assert.ok(seen > 0, "map buttons checked");
+    assert.ok(seen > 0, "zones checked");
     const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
     assert.match(
       css,
-      /\[data-rail-open-market\]:focus-visible \[data-rail-open-ring\] \{\s*stroke: var\(--focus-ring\)/,
+      /\[data-rail-open-market\]:focus-visible \[data-rail-zone-ring\] \{\s*stroke: var\(--focus-ring\)/,
     );
-    assert.match(css, /\[data-rail-open-market\]:hover \[data-rail-open-icon\]/);
+    assert.match(css, /\[data-rail-open-market\]:hover \[data-rail-zone\] \{\s*stroke: var\(--color-teal-700\)/);
+    assert.match(
+      css,
+      /\.dark \[data-rail-svg\] \[data-rail-open-market\]:hover \[data-rail-zone\] \{\s*stroke: var\(--color-teal-400\)/,
+    );
   });
 
 // ── Nothing draws inside the loop (ui-jobs 960) ─────────────────────────────
@@ -2178,32 +2188,28 @@ async function liquityMarkedViews() {
   return out;
 }
 
-test("station marks: the rate mark and its widest count, and the footpath mark, clear of every name, label, marker and other station on the Liquity layouts", async () => {
+test("station marks: the rate mark inside the Troves at their right end, its widest count and the party badge, clear of the station's name and every other name, label, marker and station on the Liquity layouts", async () => {
   let checked = 0;
   for (const [name, v, marks] of await liquityMarkedViews()) {
     const words = wordsOf(v, marks);
     const stations = stationsOf(v);
     for (const st of v.stations.filter((s) => s.id === "troves" || s.id.startsWith("troves:"))) {
-      const at = S.railStationMarkAt(st);
-      assert.equal(at[0], st.at[0] - st.w / 2, `${name}: ${st.id}'s mark at its leading end`);
-      const rate = { what: `rate mark ${st.id}`, ...S.railStationMarkBox(at, "99+") };
-      const r = S.RAIL_STATION_MARK.r;
-      const foot =
-        st.id === "troves"
-          ? null
-          : {
-              what: `footpath mark ${st.id}`,
-              x0: st.at[0] + st.w / 2 - 14 - r,
-              x1: st.at[0] + st.w / 2 - 14 + r,
-              y0: st.at[1] - r,
-              y1: st.at[1] + r,
-            };
-      for (const b of foot ? [rate, foot] : [rate]) {
-        checked++;
-        for (const w of words) assert.ok(!overlaps(b, w), `${name}: ${b.what} over ${w.what}`);
-        for (const s of stations)
-          if (s.what !== `station ${st.id}`) assert.ok(!overlaps(b, s), `${name}: ${b.what} over ${s.what}`);
-      }
+      const at = S.railStationMarkAt(st, "end");
+      assert.equal(at[0], st.at[0] + st.w / 2 - 14, `${name}: ${st.id}'s mark inside its trailing end`);
+      const rate = { what: `rate mark ${st.id}`, ...S.railStationMarkBox(at, "99+", true) };
+      // The station's own name, inset where it would meet the mark.
+      const nm = S.railCapsuleLabel(st, st.label, { end: true });
+      const own = textBox(`name ${st.id}`, nm.text, [nm.x, st.at[1] + 4], 13.2, "middle");
+      assert.equal(nm.text, st.label, `${name}: ${st.id}'s name whole`);
+      checked++;
+      assert.ok(!overlaps(rate, own), `${name}: ${rate.what} over its station's name`);
+      for (const w of words) assert.ok(!overlaps(rate, w), `${name}: ${rate.what} over ${w.what}`);
+      for (const s of stations)
+        if (s.what !== `station ${st.id}`) assert.ok(!overlaps(rate, s), `${name}: ${rate.what} over ${s.what}`);
+      // Its count's pill clear of every line; the badge and circle sit
+      // inside the station, which the lines meeting it stop at.
+      const pill = { ...rate, y1: at[1] - S.RAIL_STATION_MARK.r };
+      for (const l of linesOf(v)) assert.ok(!crosses(l, pill), `${name}: ${rate.what}'s pill over ${l.id}`);
     }
     // The footpath and its station stay clear of the other words.
     for (const f of v.footpaths ?? []) {
@@ -2295,4 +2301,91 @@ test("station marks: Aave V3's shield, bolt and footpath, clear of every name, l
     assert.ok(v.size.h >= d.at[1] + 20, `${name}: the delegate inside the view`);
   }
   assert.ok(checked > 100, `${checked} marks checked`);
+});
+
+// In-capsule marks (ui-jobs 965; Aave 963 draws one at a capsule's start):
+// a mark at either end or both sits 14 inside it, and the station's name,
+// centred where it clears them, else between them, else cut short, keeps
+// clear of each mark's circle and of the capsule's ends.
+test("in-capsule marks: a start mark, an end mark or both sit 14 inside the capsule, the name inset to clear them", () => {
+  const r = S.RAIL_STATION_MARK.r;
+  const circle = (at) => ({ x0: at[0] - r, x1: at[0] + r, y0: at[1] - r, y1: at[1] + r });
+  let checked = 0;
+  for (const w of [120, 160, 200, 260])
+    for (const label of ["Debt", "USDC variable debt", "Wrapped liquid staked Ether 2.0 collateral"])
+      for (const ends of [{ start: true }, { end: true }, { start: true, end: true }]) {
+        const st = { id: "debt", at: [300, 100], shape: "pill", w, label };
+        const left = 300 - w / 2;
+        const right = 300 + w / 2;
+        if (ends.start) assert.deepEqual(S.railStationMarkAt(st, "start"), [left + 14, 100]);
+        if (ends.end) assert.deepEqual(S.railStationMarkAt(st, "end"), [right - 14, 100]);
+        const name = S.railCapsuleLabel(st, label, ends);
+        const box = textBox("name", name.text, [name.x, 104], 13.2, "middle");
+        const what = `${w} ${label} ${JSON.stringify(ends)}`;
+        for (const end of ["start", "end"])
+          if (ends[end])
+            assert.ok(!overlaps(box, circle(S.railStationMarkAt(st, end))), `${what}: name over the ${end} mark`);
+        assert.ok(box.x0 >= left + 14 && box.x1 <= right - 14, `${what}: name inside the capsule`);
+        if (name.text !== label) assert.match(name.text, /…$/, `${what}: cut short`);
+        checked++;
+      }
+  // A name that clears its marks stays centred on the station.
+  const wide = { at: [300, 100], shape: "pill", w: 260 };
+  assert.deepEqual(S.railCapsuleLabel(wide, "Debt", { start: true, end: true }), { x: 300, text: "Debt" });
+  // One that does not moves off the mark: right of a start mark.
+  const moved = S.railCapsuleLabel({ at: [300, 100], w: 160 }, "USDC debt line", { start: true });
+  assert.ok(moved.x > 300 && moved.text === "USDC debt line", JSON.stringify(moved));
+  // A dot station's start mark sits at its leading side, as `lead` does.
+  assert.deepEqual(S.railStationMarkAt({ at: [50, 50], shape: "dot" }, "start"), [36, 50]);
+  assert.equal(checked, 36);
+});
+
+// The loop's centre (ui-jobs 965): under the face, "This address", the
+// protocol's icon and name, and the address short, each inside the loop and
+// clear of its line on every overview; a group's map draws the protocol line
+// nowhere, as it draws no address.
+test("loop centre: the face, label, protocol line and short address sit inside the loop, clear of its line", () => {
+  let checked = 0;
+  for (const [name, v] of overviews()) {
+    const { c, r, dot, label } = v.loop;
+    assert.equal(label.anchor ?? "middle", "middle", `${name}: the overview's label is centred`);
+    const [cx, y0] = label.at;
+    const protocol = "Liquity V2"; // the longer of the two families' names
+    const lines = [
+      // [half width, top, bottom]
+      [S.railTextWidth(label.text[0], 14) / 2, y0 - 11, y0 + 3],
+      [(16 + S.railTextWidth(protocol, 11)) / 2, y0 + 16 - 10, y0 + 16 + 3],
+      [S.railTextWidth("0x0000…0000", 11) / 2, y0 + 32 - 9, y0 + 32 + 3],
+    ];
+    if (dot) lines.unshift([dot.r, dot.at[1] - dot.r, dot.at[1] + dot.r]);
+    for (const [hw, top, bottom] of lines) {
+      for (const [x, y] of [
+        [cx - hw, top],
+        [cx + hw, top],
+        [cx - hw, bottom],
+        [cx + hw, bottom],
+      ]) {
+        // The loop's stroke is 7 wide: 3.5 inside its radius, and a step more.
+        assert.ok(Math.hypot(x - c[0], y - c[1]) < r - 6, `${name}: (${x}, ${y}) inside the loop`);
+      }
+      checked++;
+    }
+  }
+  assert.ok(checked > 20, `${checked} lines checked`);
+});
+
+test("loop centre: the protocol line draws on the overview, under the label, and on no group's map", () => {
+  for (const F of FAMILIES) {
+    const html = F.ssr();
+    const name = F.family.protocol.name;
+    const overview = html[F.name === "Polaris" ? "c513" : "sample"];
+    assert.match(overview, /data-rail-holder-protocol=""/, F.name);
+    assert.match(overview, new RegExp(`font-weight="600" fill="var\\(--rail-loop\\)">${name}</text>`), F.name);
+    assert.ok(
+      overview.indexOf("data-rail-holder-protocol") < overview.indexOf("data-rail-holder-address"),
+      `${F.name}: the protocol line above the address`,
+    );
+    // ssr() reads the group's panel alone: its map has neither.
+    assert.doesNotMatch(html[F.groupCase], /data-rail-holder-protocol|data-rail-holder-address/, F.name);
+  }
 });

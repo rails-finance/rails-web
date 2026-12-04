@@ -2603,7 +2603,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    pill fills in its ink, its figures in the canvas's colour (ui-jobs 961),
    which keeps their contrast, a station's ring thickens a step
    about its centre line, a route's name or a flow's label underlines, the
-   parked router's fill lightens a shade, a map button's icon thickens.
+   parked router's fill lightens a shade, a group's zone's border turns teal.
    Nothing moves and nothing else on the map changes. Touch screens take no
    hover. */
 [data-rail-svg] [data-rail-count] {
@@ -2642,20 +2642,31 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 [data-rail-svg] [data-rail-router="parked"]:focus-visible [data-rail-router-fill] {
   fill: var(--rail-router-hover);
 }
-/* A zone's bare map button (ui-jobs 960): its icon's stroke thickens a step,
-   and keyboard focus draws its ring. */
+/* A group's zone, the link to its map's panel (ui-jobs 965): its border
+   takes the in-place teal (INPLACE_TEXT's pair in lib/shared/ui-grammar.ts:
+   it opens over this page, where link blue says another page), and keyboard
+   focus draws its ring outside it. */
 [data-rail-svg] [data-rail-open-market] {
   outline: none;
+  cursor: pointer;
 }
-[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-open-ring] {
+[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-zone] {
+  stroke: var(--color-teal-700);
+  stroke-width: 2;
+}
+.dark [data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-zone] {
+  stroke: var(--color-teal-400);
+}
+[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-zone-ring] {
   stroke: var(--focus-ring);
 }
-[data-rail-svg] [data-rail-open-market]:focus-visible [data-rail-open-icon] {
-  stroke-width: 2.75;
-}
 @media (hover: hover) {
-  [data-rail-svg] [data-rail-open-market]:hover [data-rail-open-icon] {
-    stroke-width: 2.75;
+  [data-rail-svg] [data-rail-open-market]:hover [data-rail-zone] {
+    stroke: var(--color-teal-700);
+    stroke-width: 2;
+  }
+  .dark [data-rail-svg] [data-rail-open-market]:hover [data-rail-zone] {
+    stroke: var(--color-teal-400);
   }
   [data-rail-svg] [data-rail-count]:hover [data-rail-pill-shape] {
     fill: var(--rail-pill-ink);

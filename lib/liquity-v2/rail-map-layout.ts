@@ -321,6 +321,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
               at: [DELEGATE_X, DELEGATE_Y] as Pt,
               shape: "dot" as const,
               label: "Interest rate delegate",
+              party: true as const,
               labelAt: [DELEGATE_X + 14, DELEGATE_Y + 4] as Pt,
               anchor: "start" as const,
             },
@@ -396,11 +397,12 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         ...(delegated ? { bridges: [[DELEGATE_X, 80] as Pt] } : {}),
       },
       {
+        // Down to the Troves left of the rate mark's count (ui-jobs 965).
         id: "from-redemptions",
         points: [
           [828, 110],
-          [590, 110],
-          [590, 126],
+          [578, 110],
+          [578, 126],
         ],
         way: "two",
         label: "lowest rate first",
