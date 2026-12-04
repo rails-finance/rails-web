@@ -25,12 +25,12 @@
 // SETTINGS AND DELEGATES (decision 0075). The answer's `marks` draw a tick
 // inside each supply whose collateral switched (filled while collateral is
 // on now, an empty ring while off) and a bolt at each market's title where
-// its eMode switched, each not counted where the answer says so; its
+// its E-Mode switched, each not counted where the answer says so; its
 // `footpaths` draw an allowance mark, a key with the delegate's badge,
 // inside the end of the debt a delegate borrowed on, and on the reserve's
 // map a footpath from that debt to the delegate. Both count the whole
 // history, so a transaction's map draws no settings mark, and a footpath
-// only on the delegate's own borrow.
+// only on the delegate's borrow.
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
@@ -140,7 +140,7 @@ export interface AaveRailFootpath {
 }
 
 /** The answer's settings marks: a reserve's collateral switches, a
- *  market's eMode switches. */
+ *  market's E-Mode switches. */
 export interface AaveRailMarks {
   collateral: { market: AaveRailMarket; reserve: string; enabledNow: boolean; on: number; off: number }[];
   emode: { market: AaveRailMarket; categoryNow: number; switches: number }[];
@@ -368,7 +368,7 @@ export interface AaveRailContext {
   reserves: readonly AaveRailReserve[];
   tokens: Readonly<Record<string, { symbol: string; decimals: number }>>;
   positionHref: (market: AaveRailMarket) => string;
-  /** Each market's eMode categories' labels by id, where the roster loaded. */
+  /** Each market's E-Mode categories' labels by id, where the roster loaded. */
   emodeLabels?: Partial<Record<AaveRailMarket, Record<string, string>>>;
 }
 
@@ -583,7 +583,7 @@ const reasonLine = (a: AaveRailAnswer, id: string, fallback: string): string => 
 /** The settings marks (decision 0075; ui-jobs 963): a tick inside the start
  *  of each supply whose collateral switched, filled while it is collateral
  *  now and an empty ring while not, its switches counted on the reserve's
- *  map alone; a bolt at each market's title where its eMode switched; each
+ *  map alone; a bolt at each market's title where its E-Mode switched; each
  *  not counted where the answer says so; and each delegate's allowance
  *  (`aaveAllowanceMarks`). */
 function aaveStationMarks(
@@ -642,15 +642,15 @@ function aaveStationMarks(
       id: `emode:${m.key}`,
       market: null,
       station: `zone:${m.key}`,
-      name: `eMode in ${m.name}`,
+      name: `E-Mode in ${m.name}`,
       glyph: "bolt",
       txs: [],
       state: null,
       ...(notCounted
-        ? { notCounted: reasonLine(a, `emode:${m.key}`, "Rails does not count this market’s eMode switches.") }
+        ? { notCounted: reasonLine(a, `emode:${m.key}`, "Rails does not count this market’s E-Mode switches.") }
         : {
             changes: e!.switches,
-            stateLine: e!.categoryNow === 0 ? "eMode off" : `eMode: ${label ?? `category ${e!.categoryNow}`}`,
+            stateLine: e!.categoryNow === 0 ? "E-Mode off" : `E-Mode: ${label ?? `category ${e!.categoryNow}`}`,
           }),
       sections: !notCounted && e!.switches > 0 ? [{ kind: "dot", n: e!.switches, head: "Switched", flows: [] }] : [],
       timelineHref: null,
@@ -873,7 +873,7 @@ function laneModels(
   const add = (key: string, id: string, note: string, part: string, amounts: RailFlow[] = []) => {
     out[key] = { id, touched: states.lanes[key]?.touched ?? null, note, part, amounts };
   };
-  /** Its own borrows and a delegate's on its debt, in words. */
+  /** The address's borrows and a delegate's on its debt, in words. */
   const debtWords = (rs: readonly AaveRailReserve[]) => {
     const own = rs
       .filter((r) => n(`borrow:${r.key}`) > 0)

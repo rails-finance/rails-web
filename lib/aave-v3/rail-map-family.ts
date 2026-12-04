@@ -184,7 +184,7 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
       openGroup: "Open a reserve for its full map.",
       keyOpens: "A reserve’s box opens its map",
       keyParty: {
-        badge: "Person badge: another party can borrow against this",
+        badge: "Person badge: another party borrowed on this address’s credit",
         where: "its footpath is on the reserve map",
       },
       holderAria: "open this address",

@@ -4,7 +4,7 @@
 // reserve with counted use (Supply to its supply, Borrow to its debt), its
 // box the link to its map, in its market's titled zone (CORE, PRIME,
 // ETHERFI), each market's other
-// reserves gathered into one stub of its own; the reserve factor from each
+// reserves gathered into one stub; the reserve factor from each
 // debt down a trunk to the Treasury, right; the routes out of Aave on the
 // left (Other addresses counted; Rewards, As liquidator and Flash loans not
 // counted); the Swap adapter parked bottom-left. The reserve map: a template
@@ -51,7 +51,7 @@ export interface AaveRailReserve {
 
 /** Each market's reserves as the Aave V3 markets page reads them (the
  *  Pool's reserves list and config, lib/aave-v3/rail-map-markets.ts), and
- *  its eMode categories' labels by id. */
+ *  its E-Mode categories' labels by id. */
 export interface AaveRailRoster {
   reserves: Partial<
     Record<AaveRailMarket, { address: string; symbol: string; bonus: number | null; reserveFactor: number | null }[]>
@@ -116,7 +116,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
       key: m.key,
       name: m.name,
       groups: reserves.filter((r) => r.market === m.key).map((r) => r.key),
-      // A market stands for its own label (Miles, 4 Dec 2026).
+      // A market stands for its label (Miles, 4 Dec 2026).
       titled: true,
     })),
   });
@@ -202,7 +202,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
     stubs: base.stubs,
     tags: [],
     routeStations: base.routeStations,
-    // A market-wide mark sits beside its zone's title (its eMode's bolt).
+    // A market-wide mark sits beside its zone's title (its E-Mode's bolt).
     markAnchors: Object.fromEntries(
       zones.flatMap((z) => (z.title && z.id.startsWith("zone:") ? [[z.id, railZoneTitleAnchor(z.title)]] : [])),
     ),

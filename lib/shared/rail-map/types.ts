@@ -376,7 +376,7 @@ export interface RailFootpathModel {
   words: string;
   /** The third party's station on the group's map, where pressing it opens
    *  this footpath's pop-up (Aave V3's delegate, ui-jobs 963); unset, the
-   *  station opens its own. */
+   *  station opens the station's pop-up. */
   third?: string;
   /** The pop-up's sections on the group's map, with their amounts. */
   sections?: RailSection[];
@@ -417,7 +417,7 @@ export interface RailStationMarkModel {
   /** The transactions that changed it, lower-cased. */
   txs: string[];
   /** Its changes where the answer counts them without their transactions
-   *  (Aave V3's collateral and eMode switches, ui-jobs 963); else
+   *  (Aave V3's collateral and E-Mode switches, ui-jobs 963); else
    *  `txs.length`. */
   changes?: number;
   /** The pop-up's state line in place of "Now <state>" ("Collateral

@@ -69,7 +69,7 @@ function Glyph({ glyph, ink = CANVAS }: { glyph: RailStationGlyph; ink?: string 
         </g>
       );
     case "bolt":
-      // A lightning bolt: efficiency mode (Aave V3's eMode, ui-jobs 963).
+      // A lightning bolt: efficiency mode (Aave V3's E-Mode, ui-jobs 963).
       return (
         <g fill={ink} stroke="none" data-rail-mark-glyph="bolt">
           <path d="M1.2 -5 L-3.4 0.8 H-0.2 L-1.2 5 L3.4 -0.8 H0.2 Z" />
@@ -122,8 +122,8 @@ function PartyBadge() {
 export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", string> = {
   percent: "A rate set on the station; the pill counts its changes",
   tick: "Collateral now",
-  bolt: "eMode",
-  key: "Allowance: a delegate may borrow against this address’s collateral",
+  bolt: "E-Mode",
+  key: "Allowance: a delegate borrowed against this address’s collateral",
   footpath: "Footpath mark: another party has a say here; its footpath is on the branch map",
 };
 

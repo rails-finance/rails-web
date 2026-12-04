@@ -3,7 +3,7 @@
 // /api/chain/aave-v3/market, `loadAaveMarketOverview`: Core through
 // rails-server's head surface, Prime and EtherFi from the chain), cut to
 // what the map draws: each reserve's symbol, liquidation bonus and reserve
-// factor, and each market's eMode categories' labels. Cached on the server
+// factor, and each market's E-Mode categories' labels. Cached on the server
 // for ten minutes, the markets route's edge cache, so a map's page view adds
 // no upstream read. A failed read is not cached (the markets route's failure
 // stub is not either): the map then draws the reserves the rail answer

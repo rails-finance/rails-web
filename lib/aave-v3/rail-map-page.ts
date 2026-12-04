@@ -9,7 +9,7 @@ import { V3_SYMBOL_BY_ADDR } from "@/lib/aave-v3/asset-catalog";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
 import type { AaveMapViewState } from "@/app/(app)/ethereum/aave-v3/map/[address]/map-view";
 
-/** A token's symbol: the catalog's, the token's own, or its address's head. */
+/** A token's symbol: the catalog's, the token's metadata's, or its address's head. */
 const symbolOf =
   (tokens: AaveRailRead["tokens"]) =>
   (address: string): string =>

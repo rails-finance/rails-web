@@ -462,9 +462,9 @@ test("collateral: a tick inside WETH's supply, filled while collateral now, an e
   );
 });
 
-test("eMode: a bolt at Core's title, off with 2 switches; Prime's not counted with the answer's reason", () => {
+test("E-Mode: a bolt at Core's title, off with 2 switches; Prime's not counted with the answer's reason", () => {
   const core = model.stationMarks.find((x) => x.id === "emode:core");
-  assert.deepEqual([core.station, core.glyph, core.changes, core.stateLine], ["zone:core", "bolt", 2, "eMode off"]);
+  assert.deepEqual([core.station, core.glyph, core.changes, core.stateLine], ["zone:core", "bolt", 2, "E-Mode off"]);
   const prime = model.stationMarks.find((x) => x.id === "emode:prime");
   assert.equal(prime.notCounted, "Not counted: the market's eMode switches pass 1,000 rows.");
   assert.equal(
@@ -481,10 +481,10 @@ test("eMode: a bolt at Core's title, off with 2 switches; Prime's not counted wi
       }),
       ctxOf(sample),
     ).stationMarks.find((x) => x.id === "emode:core").stateLine;
-  assert.equal(on(1), "eMode: ETH correlated");
-  assert.equal(on(9), "eMode: category 9");
+  assert.equal(on(1), "E-Mode: ETH correlated");
+  assert.equal(on(9), "E-Mode: category 9");
   const h = SSR();
-  assert.match(h.sample, /aria-label="open eMode in Core: 2 changes, eMode off"/);
+  assert.match(h.sample, /aria-label="open E-Mode in Core: 2 changes, E-Mode off"/);
   assert.match(
     h.sample,
     /data-rail-mark-id="emode:prime"[^>]*data-rail-station-mark="setting" data-rail-state="not-counted"/,
@@ -538,7 +538,7 @@ test("footpath: the delegate's borrows on WETH debt, an allowance mark with its 
   assert.doesNotMatch(h.sample, /aria-label="open allowance/, "a drawing inside the reserve's box");
   // The key's badge line names what the party can do, and where its footpath is.
   assert.deepEqual(F.aaveRailFamily([]).words.keyParty, {
-    badge: "Person badge: another party can borrow against this",
+    badge: "Person badge: another party borrowed on this address’s credit",
     where: "its footpath is on the reserve map",
   });
   assert.match(

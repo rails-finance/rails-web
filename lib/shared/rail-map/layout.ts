@@ -500,8 +500,8 @@ export interface RailOverviewSpec {
   /** The routes out to the left (Outside), top first. */
   outside: readonly { route: string; name: string }[];
   /** The zones the groups sit in, top first (ui-jobs 963): one zone each,
-   *  holding its groups' bundles and one stub of its own for those it
-   *  gathers. Absent, each open group has a zone of its own and every
+   *  holding its groups' bundles and one stub for those it gathers.
+   *  Absent, each open group takes a zone and every
    *  gathered group goes into one stub under them. */
   zones?: readonly RailOverviewZone[];
 }
@@ -548,7 +548,7 @@ export interface RailOverviewBase {
   stationW: number;
   stationEnd: number;
   rows: { group: string; ys: number[] }[];
-  /** The stub's row; null with zones, whose stubs carry their own. */
+  /** The stub's row; null with zones, whose stubs carry theirs. */
   stubY: number | null;
   bottom: number;
   tracks: RailTrack[];
