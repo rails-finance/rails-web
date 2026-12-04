@@ -746,6 +746,14 @@ test("liquityRailAct (ui-jobs 961): Trove sent and received, Redemptions, an unk
     ]).head,
     "Deposits",
   );
+  // A deposit and a withdrawal that net to zero, with no gains: no way.
+  assert.equal(
+    earn([
+      ["in", "5"],
+      ["out", "5"],
+    ]).head,
+    "Direction not recorded",
+  );
   // Two hits on one route: the same action whichever comes first.
   const sent = act({ kind: "other-addresses", nft: { dir: "sent", counterparty: null } });
   const got = act({ kind: "other-addresses", nft: { dir: "received", counterparty: null } });

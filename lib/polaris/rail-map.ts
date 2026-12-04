@@ -344,7 +344,7 @@ export function railRowRoutes(
     if (x.startsWith("lp_")) return pethLineToken(x, LP_NAMES, Object.fromEntries(c.venues.map((v) => [v.key, v])));
     return { symbol: `${x.slice(0, 6)}…`, ...(x.startsWith("0x") ? { address: x } : {}) };
   };
-  // The ledger rule each line's leg came from, to find the row's own action.
+  // The ledger rule each line's leg came from, to find the row's action.
   const ruleOf = new Map<Leg, string>();
   const hit = (id: string, zap: boolean, legs: Leg[], places: PethPlace[] = [], ways: (RailWay | null)[] = []) => {
     const h = routes.get(id) ?? { zap: false, ways: new Set<RailWay>(), legs: [], zapLegs: [], places: [] };
@@ -648,7 +648,7 @@ export function railRowRoutes(
 
   // One action per transaction (Miles, 4 Dec 2026): a route whose legs
   // carry two actions (a buy and a sale on the curve, a mint and a redeem)
-  // takes the row's own, the action of the legs from the row's rule
+  // takes the row's action: that of the legs from the row's rule
   // (`kind`); where no leg came from it (the Swap router's), the action
   // most of its legs carry, "to" on a tie. The transaction goes whole under
   // it, so a route's sections add up to its count.
