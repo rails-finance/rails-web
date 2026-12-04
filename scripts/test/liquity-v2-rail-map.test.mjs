@@ -387,9 +387,13 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
   assert.match(html, /data-rail-count="borrow:weth"/);
   // Its markers' counts, with no "tx" on the map (ui-jobs 960).
   assert.match(html, /aria-label="open borrow, WETH branch: 1 to the WETH Troves, 4 Trove adjustments"/);
-  // The rate-only transaction on the WETH Troves' rate mark (ui-jobs 964);
-  // no Trove is with a delegate, so no footpath mark.
-  assert.match(html, /aria-label="open interest rate, WETH branch: 1 change"[^>]*data-anatomy="O13\.13"/);
+  // The rate-only transaction on the WETH Troves' rate mark (ui-jobs 964),
+  // inside the zone, so a drawing whose press is the zone's (ui-jobs 965);
+  // it opens on the branch's map. No Trove is with a delegate, so no
+  // footpath mark.
+  assert.match(html, /<g aria-hidden="true" style="pointer-events:none" data-rail-mark-id="rate:weth"/);
+  assert.doesNotMatch(html, /aria-label="open interest rate/);
+  assert.match(SSR.branchWeth, /aria-label="open interest rate, WETH branch: 1 change"[^>]*data-anatomy="O13\.13"/);
   assert.doesNotMatch(html, /data-rail-footpath-mark=/);
   assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
@@ -941,8 +945,9 @@ test("footpath: only while a Trove is with a delegate, on the branch map; the ra
   // its words, and no footpath mark of its own (ui-jobs 965); the branch
   // map's footpath and its station, and no footpath mark there.
   assert.doesNotMatch(SSR.delegated, /data-rail-station-mark="footpath"|data-rail-footpath-mark=/);
+  assert.match(SSR.delegated, /data-rail-mark-party=""/);
   assert.match(
-    SSR.delegated,
+    SSR.delegatedBranchWeth,
     /aria-label="open interest rate, WETH branch: \d+ changes?; An interest rate delegate sets the rate of these Troves\."/,
   );
   assert.doesNotMatch(SSR.delegated, /data-rail-footpath="/);

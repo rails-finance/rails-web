@@ -978,8 +978,10 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, /data-rail-sheet=""/);
   // Routes and flows Rails can't see keep the not-counted look and words.
   assert.match(html, /data-rail-route="borrow:usdp" data-rail-state="not-counted"/);
+  // Its station, inside the USDp zone, is a drawing on the overview; it
+  // opens on the market's map (ui-jobs 965).
   assert.match(
-    html,
+    SSR.txZapMarketUsdp,
     /aria-label="open USDp CDPs, borrow, USDp market: not counted: Rails can’t see whether this transaction used it"/,
   );
   assert.match(html, /aria-label="open rewards to CDPs, touched in this transaction"/);

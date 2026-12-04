@@ -39,6 +39,7 @@ process.stdout.write(
     txBoot: render(c513, BOOT_TX),
     txUnknown: render(c513, `0x${"ab".repeat(32)}`),
     txGap: render(gap, BOOT_TX),
+    txZapMarketUsdp: render(c513, ZAP_TX, "usdp"),
     marketUsdp: render(c513, undefined, "usdp"),
     gapMarketUsdp: render(gap, undefined, "usdp"),
     refused: render({ refused: true, status: 400, reason: "a protocol contract", code: "PROTOCOL_CONTRACT" }),

@@ -1396,7 +1396,16 @@ for (const F of FAMILIES) {
           OPENERS.push({ family: F.name, view: name, route: id, kind });
         }
       }
+      // On the overview a route whose opener would be a station inside its
+      // group's zone opens from that zone, the link to its map (ui-jobs 965).
+      const overview = h.includes('data-rail-view="overview"') && !h.includes("data-rail-panel");
       for (const id of drawn) {
+        const group = id.split(":")[1];
+        if (overview && !count.has(id) && group && h.includes(`data-rail-open-market="${group}"`)) {
+          OPENERS.push({ family: F.name, view: name, route: id, kind: "zone" });
+          checked += 1;
+          continue;
+        }
         assert.equal(count.get(id) ?? 0, 1, `${name}: ${id} has one opener`);
         checked += 1;
       }
@@ -1532,6 +1541,26 @@ function allViews() {
   for (const F of FAMILIES) for (const g of F.family.groups) out.push([`${F.name} ${g.key} map`, F.family.view(g.key)]);
   return out;
 }
+
+// On the overview a group's zone is one control (ui-jobs 965): the routes'
+// markers and names, which keep their own presses, sit outside every zone.
+test("overview: no route's markers or name inside a group's zone", () => {
+  let checked = 0;
+  for (const [name, v, state] of overviews()) {
+    const zones = v.zones.filter((z) => z.id.startsWith("group:")).map((z) => z.box);
+    const inside = (b) => zones.some((z) => b.x0 < z.x + z.w && b.x1 > z.x && b.y0 < z.y + z.h && b.y1 > z.y);
+    for (const t of v.tracks) {
+      if (t.name) {
+        checked++;
+        assert.ok(!inside(textBox("n", t.name.text, t.name.at, 12, t.name.anchor)), `${name}: ${t.route}'s name`);
+      }
+      const ms = state.marks[t.route];
+      if (t.pill && ms?.length)
+        for (const m of S.railMarkBoxes(ms, t.pill)) assert.ok(!inside(m), `${name}: ${t.route}'s markers`);
+    }
+  }
+  assert.ok(checked > 20, `${checked}`);
+});
 
 // A group's map's left side matches the overview's zone (ui-jobs 965): the
 // zone's edge 10 left of the leftmost station or line it holds; each route's
