@@ -1456,6 +1456,9 @@ test("c513: a Peg swap's sections hold each swap's two legs, minted and redeemed
   );
   assert.deepEqual(
     m513.routes.splitter.sections.map((x) => x.head),
-    ["To the splitter", "From the splitter"],
+    ["Splits", "Merges"],
   );
+  // Sections take the action's name where a route exchanges (ui-jobs 961).
+  assert.equal(m513.routes["mint-burn"].sections[0].head, "Mints");
+  assert.equal(m513.routes.bootstrap.sections[0].head, "Claims");
 });

@@ -376,7 +376,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To the USDp CDPs",
+     "head": "Deposits",
      "flows": [
       {
        "words": "to the USDp CDPs",
@@ -514,7 +514,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To the GOLDp CDPs",
+     "head": "Deposits",
      "flows": [
       {
        "words": "to the GOLDp CDPs",

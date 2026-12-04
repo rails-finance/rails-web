@@ -55,7 +55,7 @@
     {
      "kind": "from",
      "n": 1,
-     "head": "From the bondingCurveBootstrap contract",
+     "head": "Claims",
      "flows": [
       {
        "words": "from the bondingCurveBootstrap contract",

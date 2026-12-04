@@ -751,6 +751,23 @@ function pegSwapHeads(market: RailMarketKey | null): { to: string; from: string 
   return stable ? { to: `Swaps that minted ${stable}`, from: `Swaps that redeemed ${stable}` } : undefined;
 }
 
+/** A route's pop-up sections named by the action (ui-jobs 961): a mint,
+ *  split or deposit sends one asset and takes another back, so a heading of
+ *  direction alone would stand over amounts that came the other way. Other
+ *  addresses keep "To" and "From", whose transfers go one way. */
+const ACTION_HEADS: Partial<Record<RailRouteKind, Partial<Record<"to" | "from", string>>>> = {
+  bootstrap: { to: "Deposits", from: "Claims" },
+  "mint-burn": { to: "Mints", from: "Burns" },
+  splitter: { to: "Splits", from: "Merges" },
+  svpeth: { to: "Deposits", from: "Withdrawals" },
+  borrow: { to: "Deposits", from: "Withdrawals" },
+  "save-earn": { from: "Earn Pool gains" },
+  convert: { to: "Conversions" },
+  lock: { to: "Locks" },
+  pools: { to: "Liquidity added", from: "Liquidity removed" },
+  "dex-swaps": { to: "Buys", from: "Sales" },
+};
+
 /** The Splitter's line on one transaction's map while splits are not served. */
 export const RAIL_TX_BLIND_SPLITS_LINE =
   "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this transaction used this route.";
@@ -836,7 +853,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       gap,
       via: ZAPPABLE.has(kind) ? RAIL_ROUTER_NAME : null,
       place: where(kind, market, ctx),
-      heads: kind === "peg-swap" ? pegSwapHeads(market) : undefined,
+      heads: kind === "peg-swap" ? pegSwapHeads(market) : ACTION_HEADS[kind],
       flows: (h) => flowsOf(kind, market, h.legs, ctx, block, one),
       places: placeLinks(e?.places ?? [], ctx),
       timelineHref: (x) => ctx.timelineHref(railBoxKey(x)),

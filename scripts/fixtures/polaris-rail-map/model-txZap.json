@@ -108,7 +108,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To the bonding curve",
+     "head": "Mints",
      "flows": [
       {
        "words": "to the bonding curve",
@@ -246,7 +246,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To the splitter",
+     "head": "Splits",
      "flows": [
       {
        "words": "to the splitter",

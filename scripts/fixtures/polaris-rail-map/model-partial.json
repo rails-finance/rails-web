@@ -58,7 +58,7 @@
     {
      "kind": "from",
      "n": 1,
-     "head": "From the bondingCurveBootstrap contract",
+     "head": "Claims",
      "flows": [
       {
        "words": "from the bondingCurveBootstrap contract",
@@ -178,7 +178,7 @@
     {
      "kind": "to",
      "n": 6,
-     "head": "To the bonding curve",
+     "head": "Mints",
      "flows": [
       {
        "words": "to the bonding curve",
@@ -346,7 +346,7 @@
     {
      "kind": "to",
      "n": 2,
-     "head": "To the splitter",
+     "head": "Splits",
      "flows": [
       {
        "words": "to the splitter",
@@ -377,7 +377,7 @@
     {
      "kind": "from",
      "n": 1,
-     "head": "From the splitter",
+     "head": "Merges",
      "flows": [
       {
        "words": "from the splitter",
@@ -462,7 +462,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To the svpETH vault",
+     "head": "Deposits",
      "flows": [
       {
        "words": "to the svpETH vault",
@@ -579,7 +579,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To POLAR",
+     "head": "Conversions",
      "flows": [
       {
        "words": "to POLAR",
@@ -813,7 +813,7 @@
     {
      "kind": "to",
      "n": 2,
-     "head": "To the pools",
+     "head": "Liquidity added",
      "flows": [
       {
        "words": "to the pools",
