@@ -36,12 +36,12 @@ export const railSheetBackdrop = (bg: string, under: string): string => railMix(
 
 /** The muted neutral of a line not used, solid, or not counted, dotted,
  *  light then dark (`--rail-idle`, set in
- *  components/shared/rail-map/rail-map.tsx to the house steps rb-400 light
- *  and rb-500 dark; these are their sRGB values from app/globals.css, which
- *  a test checks). The neutral differs from the flows' sage in lightness in
- *  both themes (Miles, 3 Dec 2026); on the light canvas it sits under 3:1,
- *  to stay muted. */
-export const RAIL_IDLE = { light: "#CDC1C4", dark: "#687790" } as const;
+ *  components/shared/rail-map/rail-map.tsx, which a test checks; ui-jobs
+ *  961). The line is decoration: an idle station's name in
+ *  `--rail-idle-text` carries the meaning, so the line sits under 3:1 on
+ *  both canvases, visible and quieter than every used line. It differs
+ *  from the flows' sage in lightness in both themes (Miles, 3 Dec 2026). */
+export const RAIL_IDLE = { light: "#D5DAE1", dark: "#353B47" } as const;
 
 /** An idle station's name, light then dark (`--rail-idle-text`, ui-jobs
  *  957): rb-500 light, as the idle line's label; dark, rb-500's hue raised

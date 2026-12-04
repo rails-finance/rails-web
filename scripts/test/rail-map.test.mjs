@@ -362,34 +362,21 @@ function oklchHex(L, C, h) {
  *  (Miles, 3 Dec 2026: light 1.84, dark 1.82 today). */
 const NEUTRAL_FROM_SAGE = 1.8;
 
-test("contrast: the unused neutral is the house rb step, muted, apart from the sage by lightness, and under every used line", () => {
-  // The values are the rb steps' in app/globals.css: rb-400 light (oklch,
-  // with the paper knobs), rb-500 dark (html.dark's literal).
-  const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
-  const knob = (k) => Number(css.match(new RegExp(`--paper-${k}: ([0-9.]+)`))[1]);
-  const [, L, C] = css.match(/--rb-400: oklch\(([0-9.]+) calc\(([0-9.]+) \* var\(--paper-chroma\)\)/);
-  assert.equal(S.RAIL_IDLE.light, oklchHex(Number(L), Number(C) * knob("chroma"), knob("hue")), "light: rb-400");
-  const dark = css
-    .match(/html\.dark[\s\S]*?--rb-500: rgb\((\d+) (\d+) (\d+)\)/)
-    .slice(1)
-    .map(Number);
-  assert.equal(
-    S.RAIL_IDLE.dark,
-    `#${dark
-      .map((x) => x.toString(16).padStart(2, "0"))
-      .join("")
-      .toUpperCase()}`,
-    "dark: rb-500",
-  );
-  // The map points --rail-idle at those steps.
+test("contrast: the unused neutral is muted decoration, apart from the sage by lightness, and under every used line", () => {
+  // The map points --rail-idle at the constant's values (ui-jobs 961).
   const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
   assert.ok(
-    src.includes("[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]"),
-    "rail-map.tsx sets --rail-idle to rb-400 / rb-500",
+    src.includes(`[--rail-idle:${S.RAIL_IDLE.light.toLowerCase()}] dark:[--rail-idle:${S.RAIL_IDLE.dark}]`),
+    "rail-map.tsx sets --rail-idle to RAIL_IDLE",
   );
-  // Muted: on the light canvas it stays under 3:1 by choice, and visible.
-  for (const bg of S.RAIL_CANVAS.light) assert.ok(contrast(S.RAIL_IDLE.light, bg) >= 1.5, `idle visible on ${bg}`);
-  for (const bg of S.RAIL_CANVAS.dark) assert.ok(contrast(S.RAIL_IDLE.dark, bg) >= 3, `idle on ${bg}`);
+  // Decoration (ui-jobs 961): the idle station's name carries the meaning
+  // (--rail-idle-text, held to 4.5:1 below), so the line is held visible
+  // and muted, under 3:1, on both canvases.
+  for (const t of ["light", "dark"])
+    for (const bg of S.RAIL_CANVAS[t]) {
+      const r = contrast(S.RAIL_IDLE[t], bg);
+      assert.ok(r >= 1.3 && r < 3, `idle ${t} on ${bg}: ${r.toFixed(2)}, visible and muted`);
+    }
   // Apart from the sage by lightness, in each theme.
   for (const t of ["light", "dark"]) {
     const r = contrast(S.RAIL_IDLE[t], S.RAIL_LANE[t]);

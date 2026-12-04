@@ -110,7 +110,7 @@ const VARS = [
   "[--rail-lane-text:#4F7D60] dark:[--rail-lane-text:#8FA597]",
   "[--rail-loop:#2B303B] dark:[--rail-loop:#E6E9EF]",
   "[--rail-lane-bg:#e3ece6] dark:[--rail-lane-bg:#1E2823]",
-  "[--rail-idle:var(--color-rb-400)] dark:[--rail-idle:var(--color-rb-500)]",
+  "[--rail-idle:#d5dae1] dark:[--rail-idle:#353B47]",
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
   "[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:#7A89A3]",
   "[--rail-router-hover:#7E7074] dark:[--rail-router-hover:#8E9BB1]",
@@ -416,17 +416,7 @@ function CountPill({
       {on === SURFACE && (
         <rect x={x} y={top} width={w} height={h} rx={h / 2} fill={SURFACE} stroke={SURFACE} strokeWidth={HALO * 2} />
       )}
-      <rect
-        x={x}
-        y={top}
-        width={w}
-        height={h}
-        rx={h / 2}
-        fill={on}
-        stroke={ink}
-        strokeWidth={1.25}
-        data-rail-pill-shape=""
-      />
+      <rect x={x} y={top} width={w} height={h} rx={h / 2} fill={on} data-rail-pill-shape="" />
       <text
         x={cx}
         y={top + h / 2 + 3.9}
