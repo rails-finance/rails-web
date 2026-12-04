@@ -355,19 +355,21 @@ export function railStationLook(
   return states.length > 0 && states.every((s) => s === "untouched") ? "idle" : "plain";
 }
 
-/** The one control that opens a route's pop-up from the keyboard (ui-jobs
- *  957; a line's stretch takes no press): its first marker's count where
- *  the view draws one (ui-jobs 960), else its name over the line, else its
- *  first station, whose pop-up then carries the route's. Null where the
- *  route has none of these. */
-export type RailRouteOpener = { kind: "count" } | { kind: "name" } | { kind: "station"; id: string };
+/** The one control that reaches a route's state from the keyboard (ui-jobs
+ *  957, 961; a line's stretch takes no press): its count where the view
+ *  draws one, which opens the route's pop-up; on a transaction's map, the
+ *  label of its leg from the router (`leg`), where its route stays under the
+ *  sheet; else its first station, whose pop-up describes the station and
+ *  says the route's state in one line. Null where the route has none of
+ *  these. */
+export type RailRouteOpener = { kind: "count" } | { kind: "leg" } | { kind: "station"; id: string };
 export function railRouteOpener(args: {
   count: boolean;
-  named: boolean;
+  leg: boolean;
   stations: readonly string[];
 }): RailRouteOpener | null {
   if (args.count) return { kind: "count" };
-  if (args.named) return { kind: "name" };
+  if (args.leg) return { kind: "leg" };
   return args.stations.length > 0 ? { kind: "station", id: args.stations[0] } : null;
 }
 

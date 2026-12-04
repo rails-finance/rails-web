@@ -913,7 +913,14 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, new RegExp(`href="/sepolia/polaris/peth/${C513}/event/${ZAP_TX}"`));
   assert.match(html, /data-rail-tx-zap="">Rails’ ledger does not record the Swap router’s pool swaps yet/);
   assert.doesNotMatch(html, /data-rail-subtitle/, "the strip replaces the transactions clause");
-  assert.match(html, /aria-label="open bonding curve, mint &amp; burn: in this transaction, via Swap router"/);
+  // The curve's pop-up says its mechanism; mint & burn, which this
+  // transaction reached through the router, opens from its leg's label
+  // (ui-jobs 961).
+  assert.match(html, /aria-label="open bonding curve"/);
+  assert.match(
+    html,
+    /aria-label="open mint &amp; burn: in this transaction, via Swap router" data-rail-opener="mint-burn" data-rail-leg-label="mint-burn"/,
+  );
   assert.match(html, /aria-label="open trade &amp; loan fees, touched in this transaction"/);
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);
@@ -929,13 +936,15 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, /data-rail-route="borrow:usdp" data-rail-state="not-counted"/);
   assert.match(
     html,
-    /aria-label="open borrow, USDp market: not counted: Rails can’t see whether this transaction used it"/,
+    /aria-label="open USDp CDPs, borrow, USDp market: not counted: Rails can’t see whether this transaction used it"/,
   );
   assert.match(html, /aria-label="open rewards to CDPs, touched in this transaction"/);
   assert.doesNotMatch(SSR.txBoot, /data-rail-tx-zap/);
-  // Its marker draws above the sheet, and none under it (ui-jobs 955, 960).
-  assert.match(SSR.txBoot, /data-rail-over-count="bootstrap"/);
-  assert.doesNotMatch(SSR.txBoot, /data-rail-count=/);
+  // Its marker draws above the sheet, its count the route's control there,
+  // and none under it (ui-jobs 955, 960, 961).
+  const sheetAt = SSR.txBoot.indexOf("data-rail-sheet");
+  assert.match(SSR.txBoot.slice(sheetAt), /data-rail-opener="bootstrap"[^>]*data-rail-count="bootstrap"/);
+  assert.doesNotMatch(SSR.txBoot.slice(0, sheetAt), /data-rail-count=/);
   // A flow whose rule names Borrow, which this transaction did not touch:
   // not counted, in the transaction’s words, and drawn dotted, never faded.
   assert.match(

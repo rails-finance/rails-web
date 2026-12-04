@@ -1,8 +1,8 @@
-// A route's pop-up open on one transaction's map (ui-jobs 954): the route
-// rises above the sheet as a drawn copy, and every hook a verifier reads
-// stays once, on the drawing under the sheet. A route opens from its count,
-// name or station, never its stretch, and a pop-up opens beside what was
-// pressed (ui-jobs 957). In Chromium through dom-harness.mjs; skipped where
+// A pop-up open on one transaction's map (ui-jobs 954): its route rises
+// above the sheet as a drawn copy, and every hook a verifier reads stays
+// once. A route opens from its count, or where it has none its station
+// says its state, never its stretch, and a pop-up opens beside what was
+// pressed (ui-jobs 957, 961). In Chromium through dom-harness.mjs; skipped where
 // Chromium cannot start.
 // Run: npm test
 import test from "node:test";
@@ -21,7 +21,7 @@ const HOOKS = [
   "data-rail-holder-face",
 ];
 
-test("a headed route's pop-up open under the sheet: the route rises, each hook stays once", async (t) => {
+test("a headed route's station pop-up open under the sheet: the route rises, each hook stays once", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -33,8 +33,10 @@ test("a headed route's pop-up open under the sheet: the route rises, each hook s
     const before = Object.fromEntries(
       await Promise.all(HOOKS.map(async (k) => [k, await page.locator(`[${k}]`).count()])),
     );
+    // Not in this transaction, it opens from its station (ui-jobs 961),
+    // whose pop-up raises it.
     await page.locator(`[data-rail-opener~="${route}"]`).first().dispatchEvent("click");
-    await page.waitForSelector(`[data-rail-popup="route:${route}"]`);
+    await page.waitForSelector(`[data-rail-popup="station:coll-surplus"]`);
     assert.equal(
       (await page.locator(`[data-rail-over] [data-rail-over-route="${route}"]`).count()) > 0,
       true,
@@ -55,32 +57,58 @@ test("a headed route's pop-up open under the sheet: the route rises, each hook s
   }
 });
 
-test("a raised count's press switches the open pop-up to its route, and Escape returns focus to its name", async (t) => {
+test("the transaction's count above the sheet is its route's control: a press switches the open pop-up to it, and Escape returns focus to it (ui-jobs 961)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html, js: await bundle("rail-map-popup.dom.tsx") });
     await page.waitForSelector("[data-rail-sheet]");
-    // Route A's pop-up open.
+    // A station's pop-up open.
     await page.locator('[data-rail-opener~="surplus:wsteth"]').first().dispatchEvent("click");
-    await page.waitForSelector('[data-rail-popup="route:surplus:wsteth"]');
-    // A press on B's count above the sheet lands on its press area under it.
+    await page.waitForSelector('[data-rail-popup="station:coll-surplus"]');
+    // A press on Earn's count, above the sheet.
     const b = "earn:wsteth";
-    const box = await page.locator(`[data-rail-over-count="${b}"] rect`).first().boundingBox();
-    assert.ok(box, "B's count above the sheet");
+    const count = page.locator(`[data-rail-count="${b}"]`).first();
+    assert.equal(await count.evaluate((el) => !!el.closest("[data-rail-over]")), false, "outside the drawn layer");
+    const box = await count.boundingBox();
+    assert.ok(box, "Earn's count above the sheet");
     await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
     await page.waitForSelector(`[data-rail-popup="route:${b}"]`);
-    assert.equal(await page.locator('[data-rail-popup="route:surplus:wsteth"]').count(), 0, "A's pop-up gave way");
-    // Escape: focus returns to B's name under the sheet, which takes the keyboard.
+    assert.equal(await page.locator('[data-rail-popup="station:coll-surplus"]').count(), 0, "the station's gave way");
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("[data-rail-popup]"));
     await page.waitForFunction((id) => document.activeElement?.getAttribute("data-rail-opener") === id, b);
     assert.equal(
-      await page.evaluate(() => document.activeElement?.hasAttribute("data-rail-route-name")),
+      await page.evaluate(() => document.activeElement?.hasAttribute("data-rail-count")),
       true,
-      "the opener is B's name",
+      "the opener is Earn's count",
     );
+  } finally {
+    await browser.close();
+  }
+});
+
+test("a used route's station pop-up describes its mechanism alone: no route line, contract link or status (ui-jobs 961)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html, js: await bundle("rail-map-anchor.dom.tsx") });
+    await page.waitForSelector('[data-rail-station="curve"]');
+    assert.equal(await page.locator('[data-rail-station="curve"][data-rail-opener]').count(), 0, "not an opener");
+    await page.locator('[data-rail-station="curve"]').dispatchEvent("click");
+    await page.waitForSelector('[data-rail-popup="station:curve"]');
+    const pop = await page.evaluate(() => {
+      const p = document.querySelector("[data-rail-popup]");
+      return {
+        text: p.innerText,
+        links: p.querySelectorAll("a").length,
+        routes: p.querySelectorAll("[data-rail-popup-route]").length,
+      };
+    });
+    assert.match(pop.text, /Mints pETH for WETH and burns it back for WETH from its reserve\./);
+    assert.doesNotMatch(pop.text, /transactions|Swap router|Mint & burn|↗/);
+    assert.deepEqual([pop.links, pop.routes], [0, 0]);
   } finally {
     await browser.close();
   }
@@ -329,37 +357,6 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
     assert.deepEqual(pop.surface, ["var(--rb-tooltip-bg)", "var(--rb-tooltip-border)"]);
     // Said once: no count line over the sections, and no "tx".
     assert.doesNotMatch(pop.text, /transactions|\btx\b/);
-  } finally {
-    await browser.close();
-  }
-});
-
-test("under the sheet, a route with no opener hands focus back to the map when its pop-up closes (ui-jobs 960)", async (t) => {
-  const browser = await launch();
-  if (!browser) return t.skip("no Chromium to launch");
-  try {
-    const { page } = await openPage(browser, { html, js: await bundle("rail-map-popup.dom.tsx") });
-    await page.waitForSelector("[data-rail-sheet]");
-    // Earn's name is its opener under the sheet; with that taken away it has
-    // none, as a route with no name or station.
-    const b = "earn:wsteth";
-    await page.evaluate((id) => {
-      for (const el of document.querySelectorAll(`[data-rail-opener~="${id}"]`)) el.removeAttribute("data-rail-opener");
-    }, b);
-    assert.equal(await page.locator(`[data-rail-opener~="${b}"]`).count(), 0, "no opener");
-    // A press on its circle above the sheet lands on its press area under it.
-    const c = await page.locator(`[data-rail-over-marks="${b}"] circle`).first().boundingBox();
-    assert.ok(c, "its marker above the sheet");
-    await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
-    await page.waitForSelector(`[data-rail-popup="route:${b}"]`);
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("[data-rail-popup]"));
-    await page.waitForFunction(() => document.activeElement !== document.querySelector("[data-rail-popup]"));
-    assert.equal(
-      await page.evaluate(() => document.activeElement?.hasAttribute("data-rail-svg")),
-      true,
-      "focus is on the map, not the document",
-    );
   } finally {
     await browser.close();
   }

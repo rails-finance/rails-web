@@ -2626,8 +2626,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 [data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring="router"] {
   stroke-width: 3;
 }
-[data-rail-svg] [data-rail-route-name]:focus-visible,
-[data-rail-svg] [data-rail-lane-label]:focus-visible text {
+[data-rail-svg] [data-rail-route-name]:not([data-rail-words]):focus-visible,
+[data-rail-svg] [data-rail-lane-label]:focus-visible text,
+[data-rail-svg] [data-rail-leg-label]:focus-visible text {
   text-decoration: underline;
 }
 [data-rail-svg] [data-rail-router="parked"]:focus-visible [data-rail-router-fill] {
@@ -2660,8 +2661,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   [data-rail-svg] [data-rail-station]:hover [data-rail-ring="router"] {
     stroke-width: 3;
   }
-  [data-rail-svg] [data-rail-route-name]:hover,
-  [data-rail-svg] [data-rail-lane-label]:hover text {
+  [data-rail-svg] [data-rail-route-name]:not([data-rail-words]):hover,
+  [data-rail-svg] [data-rail-lane-label]:hover text,
+  [data-rail-svg] [data-rail-leg-label]:hover text {
     text-decoration: underline;
   }
   [data-rail-svg] [data-rail-router="parked"]:hover [data-rail-router-fill] {

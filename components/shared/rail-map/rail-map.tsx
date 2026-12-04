@@ -593,32 +593,37 @@ export function RailMap<F extends RailFamily<never>>({
     if (family.pillOn && !family.pillOn(t.route, r)) return undefined;
     return r;
   };
-  /** Whether a route draws its markers under the sheet, or with no sheet.
-   *  Under the sheet none draw: the markers are the transaction's, and draw
-   *  above it on its routes and on a route raised for its pop-up. */
-  const routeHasCount = (id: string) =>
-    whole == null &&
-    view.tracks.some((t) => {
-      const r = markRoute(t);
-      return r?.id === id && railMarksOf(r).length > 0;
-    });
+  /** Whether a stretch draws its route's count: with no sheet, where its
+   *  route has markers; on a transaction's map, above the sheet, where the
+   *  transaction used its route other than through the router (ui-jobs 961). */
+  const countOn = (t: RailTrack): RailRoute | undefined => {
+    const r = markRoute(t);
+    if (!r || railMarksOf(r).length === 0) return undefined;
+    if (whole && (stateOf(t.route) !== "used" || viaRouter.has(r.id))) return undefined;
+    return r;
+  };
+  const routeHasCount = (id: string) => view.tracks.some((t) => countOn(t)?.id === id);
 
-  /** Each route's opener (ui-jobs 957): its first count, its name or a
-   *  station. A stretch takes no press. */
+  /** Each route's opener (ui-jobs 957, 961): its count, its leg's label from
+   *  the router, or its first station. A stretch takes no press. */
   const routesDrawn = [
     ...new Set(view.tracks.filter((t) => !t.route.startsWith(prefix)).map((t) => routeIdOf(t.route))),
   ].filter((id) => routeOf(id) != null);
-  const namedRoutes = new Set(
-    view.tracks.filter((t) => t.name && !viaRouter.has(routeIdOf(t.route))).map((t) => routeIdOf(t.route)),
-  );
   const stationIds = new Set(view.stations.map((s) => s.id));
   const openerOf = (id: string) =>
     railRouteOpener({
       count: routeHasCount(id),
-      named: namedRoutes.has(id),
+      leg: diverted?.legs.some((l) => l.route === id && l.label != null) === true,
       stations: (view.routeStations[id] ?? []).filter((s) => stationIds.has(s)),
     });
-  /** The routes whose pop-up a station carries. */
+  /** The routes a station says the state of (ui-jobs 961): each it reaches
+   *  that has no count or leg in this view. */
+  const stationStates = (stationId: string) =>
+    routesDrawn.filter((id) => {
+      const o = openerOf(id);
+      return o?.kind === "station" && (view.routeStations[id] ?? []).includes(stationId);
+    });
+  /** The routes a station is the keyboard's way to. */
   const stationOpens = (stationId: string) =>
     routesDrawn.filter((id) => {
       const o = openerOf(id);
@@ -838,15 +843,15 @@ export function RailMap<F extends RailFamily<never>>({
   };
 
   /** A route's markers on a stretch (ui-jobs 960), each its circle on the
-   *  line and its count above: where it opens the route's pop-up, the first
-   *  count is the route's keyboard opener, named with every count, and the
-   *  others answer the pointer and return focus to it. `over`: the drawn
-   *  copy above the sheet, haloed and hooked apart. */
-  const marksEl = (t: RailTrack, over = false) => {
-    const r = markRoute(t);
+   *  line and its count above: the first count is the route's keyboard
+   *  opener, named with every count, and the others answer the pointer and
+   *  return focus to it. On a transaction's map they draw above the sheet,
+   *  haloed, and stay its controls (ui-jobs 961). */
+  const marksEl = (t: RailTrack) => {
+    const r = countOn(t);
     if (!r || !t.pill) return null;
     const marks = railMarksOf(r);
-    if (marks.length === 0) return null;
+    const halo = whole != null;
     const [x, y] = t.pill;
     const dir = railMarkDir(t.points, t.pill, t.head === true);
     const cs = railMarkCentres(marks, x);
@@ -855,10 +860,7 @@ export function RailMap<F extends RailFamily<never>>({
       model.tx ? ", in this transaction" : ""
     }`;
     return (
-      <g
-        key={`${over ? "over-" : ""}marks-${t.route}`}
-        {...(over ? { "data-rail-over-marks": r.id } : { "data-rail-marks": r.id })}
-      >
+      <g key={`marks-${t.route}`} data-rail-marks={r.id}>
         {marks.map((m, k) => (
           <RouteMark
             key={`mark-${m.kind}`}
@@ -866,8 +868,8 @@ export function RailMap<F extends RailFamily<never>>({
             dir={dir}
             kind={m.kind}
             fill={markVar(r.colour)}
-            halo={over}
-            hooked={!over}
+            halo={halo}
+            hooked
           />
         ))}
         {marks.map((m, k) => {
@@ -876,32 +878,24 @@ export function RailMap<F extends RailFamily<never>>({
           const hit = hits[k];
           if (!hit) return null;
           const text = railMarkCount(m.n);
-          const opener = !over && k === marks.findIndex(railMarkCounted);
-          const control = over
-            ? { "aria-hidden": true as const }
-            : opener
-              ? {
-                  ...trigger({ kind: "route", id: r.id }),
-                  "aria-label": said,
-                  "data-rail-opener": r.id,
-                  "data-anatomy": "O13.1",
-                }
-              : {
-                  "aria-hidden": true as const,
-                  style: { cursor: "pointer" },
-                  onClick: (e: React.MouseEvent<SVGGElement>) => {
-                    e.stopPropagation();
-                    show({ kind: "route", id: r.id }, e.currentTarget, focusFor(r.id));
-                  },
-                };
+          const opener = k === marks.findIndex(railMarkCounted);
+          const control = opener
+            ? {
+                ...trigger({ kind: "route", id: r.id }),
+                "aria-label": said,
+                "data-rail-opener": r.id,
+                "data-anatomy": "O13.1",
+              }
+            : {
+                "aria-hidden": true as const,
+                style: { cursor: "pointer" },
+                onClick: (e: React.MouseEvent<SVGGElement>) => {
+                  e.stopPropagation();
+                  show({ kind: "route", id: r.id }, e.currentTarget, focusFor(r.id));
+                },
+              };
           return (
-            <g
-              key={`count-${m.kind}`}
-              {...control}
-              {...(over
-                ? { "data-rail-over-count": r.id }
-                : { "data-rail-count": r.id, "data-rail-count-kind": m.kind })}
-            >
+            <g key={`count-${m.kind}`} {...control} data-rail-count={r.id} data-rail-count-kind={m.kind}>
               {/* Its press area: the circle and the count (ui-jobs 960). */}
               <rect
                 x={hit.x0}
@@ -909,7 +903,7 @@ export function RailMap<F extends RailFamily<never>>({
                 width={hit.x1 - hit.x0}
                 height={hit.y1 - hit.y0}
                 fill="transparent"
-                {...(over ? {} : { "data-rail-count-area": "" })}
+                data-rail-count-area=""
               />
               {opener && (
                 <rect
@@ -932,53 +926,12 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
-  /** Under the sheet, where the pointer reaches: a raised route's counts'
-   *  press areas, transparent and out of the accessible tree (its route's
-   *  opener, its name or station, takes the keyboard), so a press on a
-   *  count above opens its route. */
-  const countHits = (t: RailTrack) => {
-    const r = markRoute(t);
-    if (!r || !t.pill) return null;
-    const marks = railMarksOf(r);
-    if (marks.length === 0) return null;
-    return railMarkHitBoxes(marks, t.pill).map((b, k) => {
-      if (!b) return null;
-      const m = marks[k];
-      return (
-        <rect
-          key={`count-hit-${t.route}-${m.kind}`}
-          x={b.x0}
-          y={b.y0}
-          width={b.x1 - b.x0}
-          height={b.y1 - b.y0}
-          fill="transparent"
-          aria-hidden="true"
-          data-rail-count-hit={r.id}
-          style={{ cursor: "pointer" }}
-          onClick={(e) => {
-            e.stopPropagation();
-            // Focus returns to the route's opener, which takes the keyboard.
-            show({ kind: "route", id: r.id }, e.currentTarget, focusFor(r.id));
-          }}
-        />
-      );
-    });
-  };
-
-  /** A route's name over its line as a control (ui-jobs 957): its route's
-   *  keyboard opener where it has no count, else a pointer target whose
-   *  pop-up returns focus to its first count. */
+  /** A route's name over its line (ui-jobs 957, 961): where the route has a
+   *  count, a pointer target whose pop-up returns focus to it; else words. */
   const nameControl = (t: RailTrack) => {
     const r = routeOf(routeIdOf(t.route));
     if (!r) return {};
-    const first = view.tracks.find((x) => x.name && routeIdOf(x.route) === r.id) === t;
-    if (openerOf(r.id)?.kind === "name" && first)
-      return {
-        ...trigger({ kind: "route", id: r.id }),
-        "aria-label": `open ${routeWords(r)}: ${r.status}`,
-        "data-rail-route-name": r.id,
-        "data-rail-opener": r.id,
-      };
+    if (!routeHasCount(r.id)) return { "data-rail-route-name": r.id, "data-rail-words": "" };
     return {
       "data-rail-route-name": r.id,
       style: { cursor: "pointer" },
@@ -990,10 +943,10 @@ export function RailMap<F extends RailFamily<never>>({
   };
 
   /** A station's words for a reader: its name, and the state of each route
-   *  whose pop-up it carries (its name left out where it is the station's). */
+   *  it says the state of (its name left out where it is the station's). */
   const stationAria = (s: RailStation) => {
     const name = lowerFirst(s.label);
-    const said = stationOpens(s.id).map((id) => {
+    const said = stationStates(s.id).map((id) => {
       const r = routeOf(id)!;
       return routeWords(r) === name ? `: ${r.status}` : `, ${routeWords(r)}: ${r.status}`;
     });
@@ -1370,19 +1323,6 @@ export function RailMap<F extends RailFamily<never>>({
               <path d={d} fill="none" stroke={caseVar(colour)} strokeWidth={10} strokeLinecap="round" />
               <path d={d} fill="none" stroke={colourVar(colour)} strokeWidth={7} strokeLinecap="round" />
               <RouteMark at={l.mark.at} dir={l.mark.dir} kind={way} fill={markVar(colour)} halo hooked />
-              {l.label && (
-                <text
-                  x={l.label.at[0]}
-                  y={l.label.at[1]}
-                  textAnchor={l.label.anchor}
-                  fontSize={12}
-                  fontWeight={600}
-                  fill={inkVar(colour)}
-                  {...TEXT_HALO}
-                >
-                  {l.label.text}
-                </text>
-              )}
             </g>
           );
         })}
@@ -1399,6 +1339,37 @@ export function RailMap<F extends RailFamily<never>>({
       </g>
     );
   };
+
+  /** Above the sheet, each router leg's label, "Peg swap: USDp in, pETH
+   *  out": its route's opener on a transaction's map, where the route stays
+   *  under the sheet and its leg's marker has no room for a pill over it
+   *  (ui-jobs 961). */
+  const legLabels = () =>
+    diverted?.legs.map((l) => {
+      const r = routeOf(l.route);
+      if (!l.label || !r) return null;
+      return (
+        <g
+          key={`leg-label-${l.route}`}
+          {...trigger({ kind: "route", id: r.id })}
+          aria-label={`open ${routeWords(r)}: ${r.status}`}
+          data-rail-opener={r.id}
+          data-rail-leg-label={r.id}
+        >
+          <text
+            x={l.label.at[0]}
+            y={l.label.at[1]}
+            textAnchor={l.label.anchor}
+            fontSize={12}
+            fontWeight={600}
+            fill={inkVar(r.colour)}
+            {...TEXT_HALO}
+          >
+            {l.label.text}
+          </text>
+        </g>
+      );
+    }) ?? null;
 
   const junctions = view.tracks.filter((t) => t.junction);
   /** The wallet's face and the loop's words; above the sheet a drawn copy,
@@ -1645,9 +1616,7 @@ export function RailMap<F extends RailFamily<never>>({
             )}
             {view.stations.map((st) => stationEl(st))}
             {view.bundles.map((b) => mapButton(b.group, b.button))}
-            {whole == null
-              ? view.tracks.map((t) => marksEl(t))
-              : view.tracks.map((t) => (overTrack(t) ? countHits(t) : null))}
+            {whole == null && view.tracks.map((t) => marksEl(t))}
             {routerEl()}
             {view.tags.map((t) => {
               const body = (
@@ -1777,9 +1746,12 @@ export function RailMap<F extends RailFamily<never>>({
                     ) : null,
                   )}
                   {view.stations.map((st) => (above!.stations.has(st.id) ? stationEl(st, true) : null))}
-                  {view.tracks.map((t) => (overTrack(t) ? marksEl(t, true) : null))}
                   {routerOver()}
                 </g>
+                {/* Above it, the transaction's counts and its legs' labels
+                    from the router: its routes' controls (ui-jobs 961). */}
+                {view.tracks.map((t) => marksEl(t))}
+                {legLabels()}
               </>
             )}
           </svg>
@@ -1845,7 +1817,7 @@ export function RailMap<F extends RailFamily<never>>({
               market={market}
               openGroup={embed ? null : go}
               groupHref={(k) => (embed ? embed.href(k) : `${pathname}?${param}=${k}`)}
-              opens={open.popup.kind === "station" ? stationOpens(open.popup.id) : []}
+              states={open.popup.kind === "station" ? stationStates(open.popup.id) : []}
             />
           </div>
         )}
@@ -1937,7 +1909,7 @@ function PopupBody({
   market,
   openGroup,
   groupHref,
-  opens,
+  states,
 }: {
   family: RailFamily;
   view: RailView;
@@ -1947,8 +1919,8 @@ function PopupBody({
   /** Opens a group's map in place; null where the map is embedded. */
   openGroup: ((key: string) => void) | null;
   groupHref: (key: string) => string;
-  /** On a station's pop-up, the routes whose pop-up it carries (ui-jobs 957). */
-  opens: readonly string[];
+  /** On a station's pop-up, the routes it says the state of (ui-jobs 961). */
+  states: readonly string[];
 }): ReactNode {
   // The stub's pop-up: every group it gathers, each route's status from
   // the one rule, and the group's map.
@@ -1999,35 +1971,22 @@ function PopupBody({
     const r = model.routes[popup.id];
     return r ? <RouteBody r={r} /> : null;
   }
+  // A station's pop-up describes its mechanism (ui-jobs 961): its words,
+  // and one quiet line for each route it reaches that has no count here,
+  // its state ("This address did not use this route."); its route's name
+  // before it where the station says more than one.
   if (popup.kind === "station") {
     const s = model.stations[market ? `${popup.id}:${market}` : popup.id];
-    const routes = Object.entries(view.routeStations)
-      .filter(([, ss]) => ss.includes(popup.id))
-      .map(([id]) => model.routes[id])
-      .filter((r): r is RailRoute => !!r);
+    const routes = states.map((id) => model.routes[id]).filter((r): r is RailRoute => !!r);
     return (
       <>
         {s && <p className="text-xs leading-5 text-rb-500">{s.blurb}</p>}
-        {routes.map((r) =>
-          opens.includes(r.id) ? (
-            <div key={r.id} className="space-y-2" data-rail-popup-route-body={r.id}>
-              {/* Said once: the body's count or note says the status, and
-                  the title the name where they are the station's. */}
-              {(r.name !== s?.name || !bodySaysStatus(r)) && (
-                <p className="text-xs" data-rail-popup-route={r.id}>
-                  {r.name !== s?.name && <span className="text-foreground">{r.name}</span>}
-                  {r.name !== s?.name && !bodySaysStatus(r) && " "}
-                  {!bodySaysStatus(r) && <span className="text-rb-500">{r.status}</span>}
-                </p>
-              )}
-              <RouteBody r={r} />
-            </div>
-          ) : (
-            <p key={r.id} className="text-xs" data-rail-popup-route={r.id}>
-              <span className="text-foreground">{r.name}</span> <span className="text-rb-500">{r.status}</span>
-            </p>
-          ),
-        )}
+        {routes.map((r) => (
+          <p key={r.id} className="text-xs leading-5 text-rb-500" data-rail-popup-route={r.id}>
+            {routes.length > 1 && <span className="text-foreground">{r.name}: </span>}
+            {r.notes[0] ?? r.status}
+          </p>
+        ))}
       </>
     );
   }
@@ -2044,13 +2003,8 @@ function PopupBody({
   );
 }
 
-/** Whether a route's body says its status: its count where used, a note
- *  where not ("This address did not use this route."). */
-const bodySaysStatus = (r: RailRoute) => r.state === "used" || r.notes.length > 0;
-
-/** A route's pop-up body: its count where used, its flows, notes, places
- *  and timeline link. A station that opens the route carries it too
- *  (ui-jobs 957). */
+/** A route's pop-up body: its sections where used, its notes, its pages in
+ *  the app and its timeline link. Only its count opens it (ui-jobs 961). */
 function RouteBody({ r }: { r: RailRoute }): ReactNode {
   const places = r.places;
   const router = railMarksOf(r).find((m) => m.kind === "router");

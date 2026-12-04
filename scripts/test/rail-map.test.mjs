@@ -1068,7 +1068,9 @@ const overOf = (html) => {
   if (at < 0) return null;
   const rest = html.slice(at);
   const ids = (k) => new Set([...rest.matchAll(new RegExp(`data-rail-over-${k}="([^"]+)"`, "g"))].map((m) => m[1]));
-  return { route: ids("route"), station: ids("station"), lane: ids("lane"), count: ids("count") };
+  // The transaction's counts draw above the sheet as its controls (ui-jobs 961).
+  const counts = new Set([...rest.matchAll(/data-rail-count="([^"]+)"/g)].map((m) => m[1]));
+  return { route: ids("route"), station: ids("station"), lane: ids("lane"), count: counts };
 };
 /** What the transaction's model says draws above it, from the hooks under it. */
 const underOf = (html) => {
@@ -1126,33 +1128,18 @@ for (const F of FAMILIES) {
         `${name}: no marker under the sheet`,
       );
       assert.deepEqual([...over.count].sort(), [...over.route].sort(), `${name}: counts on each route above the sheet`);
-      // Each raised count keeps a press area under the sheet, where the
-      // pointer reaches: transparent, aria-hidden, no role, its one hook, the
-      // same box as above, which takes in its circle (ui-jobs 960).
-      const below = h.slice(0, h.indexOf("data-rail-sheet"));
+      // Each count above the sheet is its route's control (ui-jobs 961):
+      // the opener takes the keyboard, and no count is in the drawn layer.
       for (const id of over.count) {
-        const ms = [
-          ...h.matchAll(
-            new RegExp(
-              `data-rail-over-count="${id}"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"`,
-              "g",
-            ),
+        assert.match(
+          h,
+          new RegExp(
+            `role="button" tabindex="0"[^>]*data-rail-opener="${id.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"[^>]*data-rail-count=`,
           ),
-        ];
-        assert.ok(ms.length > 0, `${name}: ${id}'s count above`);
-        for (const m of ms) {
-          const hit = below.match(
-            new RegExp(`<rect x="${m[1]}" y="${m[2]}" width="${m[3]}" height="${m[4]}" fill="transparent"([^>]*)>`),
-          );
-          assert.ok(hit, `${name}: ${id}'s count's press area under the sheet`);
-          assert.match(hit[1], /aria-hidden="true"/, `${name}: ${id}'s press area is aria-hidden`);
-          assert.doesNotMatch(
-            hit[1].replace(/ data-rail-count-hit="[^"]+"/, ""),
-            /role=|tabindex=|data-rail-/,
-            `${name}: ${id}'s press area has no role or other hook`,
-          );
-        }
+          `${name}: ${id}'s count takes the keyboard`,
+        );
       }
+      assert.doesNotMatch(h, /data-rail-over-count=|data-rail-count-hit=/, `${name}: no drawn copy of a count`);
       // A flow rises only where this transaction moved value along it, so
       // the flows above are some of those it touched.
       for (const id of over.lane) assert.ok(under.lane.has(id), `${name}: flow ${id} above is touched`);
@@ -1173,7 +1160,13 @@ for (const F of FAMILIES) {
       for (const id of under.via)
         assert.match(h, new RegExp(`data-rail-over-router-leg="${id}"`), `${name}: the router's leg to ${id}`);
       // The layer above is drawn only: no control, no name for a reader.
-      const layer = h.slice(h.indexOf('data-rail-over=""'));
+      // Its counts and its router legs' labels follow it, as controls.
+      const from = h.indexOf('data-rail-over=""');
+      const controls = ["data-rail-marks=", "data-rail-leg-label="]
+        .map((k) => h.indexOf(k, from))
+        .filter((i) => i > 0)
+        .map((i) => h.lastIndexOf("<g", i));
+      const layer = h.slice(from, controls.length ? Math.min(...controls) : undefined);
       assert.match(h, /aria-hidden="true" pointer-events="none" data-rail-over=""/, name);
       assert.doesNotMatch(layer.split("</svg>")[0], /aria-label=|tabindex=|role="button"/, `${name}: no control above`);
       // The dimmed routes keep their controls and their state words.
@@ -1380,10 +1373,14 @@ for (const F of FAMILIES) {
   });
 }
 
-// ── Who opens a route (ui-jobs 957) ──────────────────────────────────────────
+/** Every opener the openers tests find, for the inventory. */
+const OPENERS = [];
+
+// ── Who opens a route (ui-jobs 957, 961) ─────────────────────────────────────
 // A line's stretch takes no press. Each route the view draws has one opener
-// in the keyboard's reach: its pill, else its name over the line, else its
-// station, whose pop-up then carries the route's.
+// in the keyboard's reach: its count, which opens its pop-up; on a
+// transaction's map, its leg's label from the router; else its station,
+// whose pop-up says its state in one line. A route's name is never one.
 for (const F of FAMILIES) {
   test(`${F.name} openers: no stretch is a control, and every drawn route has exactly one opener`, () => {
     const html = F.ssr();
@@ -1407,31 +1404,74 @@ for (const F of FAMILIES) {
           .map(idOf),
       );
       const count = new Map();
-      for (const m of below.matchAll(/<(?:g|text)\b[^>]*>/g)) {
+      const svg = h.slice(0, h.indexOf('data-rail-key=""') >>> 0);
+      // Nothing in the drawn layer above the sheet is a control.
+      if (at >= 0) {
+        const from = svg.indexOf('data-rail-over=""');
+        const ends = ["data-rail-marks=", "data-rail-leg-label="]
+          .map((k) => svg.indexOf(k, from))
+          .filter((i) => i > 0)
+          .map((i) => svg.lastIndexOf("<g", i));
+        const layer = svg.slice(from, ends.length ? Math.min(...ends) : undefined);
+        assert.doesNotMatch(layer, /data-rail-opener=/, `${name}: no opener in the drawn layer`);
+      }
+      for (const m of svg.matchAll(/<(?:g|text)\b[^>]*>/g)) {
         const tag = m[0];
         const ids = tag.match(/data-rail-opener="([^"]+)"/)?.[1];
         if (!ids) continue;
         assert.match(tag, /tabindex="0"/, `${name}: the opener of ${ids} takes the keyboard`);
         assert.match(tag, /aria-label="[^"]+"/, `${name}: the opener of ${ids} has words`);
-        for (const id of ids.split(" ")) count.set(id, (count.get(id) ?? 0) + 1);
+        assert.doesNotMatch(tag, /data-rail-route-name=/, `${name}: a name is no opener`);
+        const kind = /data-rail-count=/.test(tag) ? "count" : /data-rail-leg-label=/.test(tag) ? "leg" : "station";
+        if (kind === "station") assert.match(tag, /data-rail-station=/, `${name}: ${ids} opens from a station`);
+        for (const id of ids.split(" ")) {
+          count.set(id, (count.get(id) ?? 0) + 1);
+          OPENERS.push({ family: F.name, view: name, route: id, kind });
+        }
       }
       for (const id of drawn) {
         assert.equal(count.get(id) ?? 0, 1, `${name}: ${id} has one opener`);
         checked += 1;
       }
+      // A route this view counts opens from its count or its leg, never a
+      // station, whose pop-up says only a state.
+      const used = new Set(
+        [...below.matchAll(/<g data-rail-route="([^"]+)" data-rail-state="used"/g)].map((m) => idOf(m[1])),
+      );
+      for (const o of OPENERS.filter((x) => x.family === F.name && x.view === name && x.kind === "station"))
+        assert.ok(!used.has(o.route), `${name}: ${o.route} is used and opens from a station`);
     }
     assert.ok(checked > 40, `${F.name}: ${checked} routes checked`);
   });
 }
 
-test("railRouteOpener: the first count, else the name, else the first station", () => {
-  assert.deepEqual(B.railRouteOpener({ count: true, named: true, stations: ["s"] }), { kind: "count" });
-  assert.deepEqual(B.railRouteOpener({ count: false, named: true, stations: ["s"] }), { kind: "name" });
-  assert.deepEqual(B.railRouteOpener({ count: false, named: false, stations: ["a", "b"] }), {
+test("railRouteOpener: the count, else the router leg's label, else the first station (ui-jobs 961)", () => {
+  assert.deepEqual(B.railRouteOpener({ count: true, leg: true, stations: ["s"] }), { kind: "count" });
+  assert.deepEqual(B.railRouteOpener({ count: false, leg: true, stations: ["s"] }), { kind: "leg" });
+  assert.deepEqual(B.railRouteOpener({ count: false, leg: false, stations: ["a", "b"] }), {
     kind: "station",
     id: "a",
   });
-  assert.equal(B.railRouteOpener({ count: false, named: false, stations: [] }), null);
+  assert.equal(B.railRouteOpener({ count: false, leg: false, stations: [] }), null);
+});
+
+test("openers inventory: a used route opens from its count, or its router leg on a transaction's map; only a route with no count opens from a station (ui-jobs 961)", () => {
+  assert.ok(OPENERS.length > 100, `${OPENERS.length} openers`);
+  if (process.env.RAIL_OPENERS) {
+    const by = new Map();
+    for (const o of OPENERS) {
+      const k = `${o.family} ${o.view}`;
+      const v = by.get(k) ?? { count: 0, leg: 0, station: 0 };
+      v[o.kind] += 1;
+      by.set(k, v);
+    }
+    console.log(JSON.stringify(Object.fromEntries(by)));
+  }
+  for (const k of ["count", "station"])
+    assert.ok(
+      OPENERS.some((o) => o.kind === k),
+      k,
+    );
 });
 
 test("layout: a group's markers share one centre x, on the run its lines hold level, left of every name (ui-jobs 960)", () => {
