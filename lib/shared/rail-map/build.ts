@@ -46,7 +46,9 @@ export interface RailToken {
 /** One leg a row put on a route: its way, token and amount. `field` names
  *  the answer's field it came from, for its receipt. */
 export interface RailLeg {
-  way: "to" | "from";
+  /** "none": the answer records no direction (Aave V3's liquidation legs,
+   *  ui-jobs 963); its row draws a plain dot, "Direction not recorded". */
+  way: "to" | "from" | "none";
   token: RailToken;
   raw: bigint;
   field: string;
@@ -72,7 +74,7 @@ export function railFlowsOf(
   text: RailAmountText,
 ): RailFlow[] {
   const out: RailFlow[] = [];
-  for (const way of ["to", "from"] as const) {
+  for (const way of ["to", "from", "none"] as const) {
     const sums = new Map<string, { token: RailToken; raw: bigint; txs: Set<string>; fields: Set<string> }>();
     for (const { leg, tx } of legs) {
       if (leg.way !== way || leg.raw <= ZERO) continue;
@@ -84,10 +86,10 @@ export function railFlowsOf(
       sums.set(k, s);
     }
     if (sums.size === 0) continue;
-    const words = way === "to" ? `to ${place}` : `from ${place}`;
+    const words = way === "to" ? `to ${place}` : way === "from" ? `from ${place}` : `at ${place}`;
     out.push({
       words,
-      way,
+      ...(way === "none" ? {} : { way }),
       amounts: [...sums.values()].map((s) => {
         const n = s.txs.size;
         const receipt: MapReceipt = {

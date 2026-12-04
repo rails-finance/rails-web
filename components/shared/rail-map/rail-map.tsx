@@ -70,6 +70,7 @@ import {
 } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_STATION_MARK_WORDS,
+  railFootpathKeyWords,
   RailStationMark,
   RailStationMarkSample,
   type RailStationGlyph,
@@ -767,7 +768,7 @@ export function RailMap<F extends RailFamily<never>>({
       (model.stationMarks ?? [])
         .filter(
           (m) =>
-            (m.txs.length > 0 || !!m.notCounted) &&
+            ((m.changes ?? m.txs.length) > 0 || !!m.notCounted) &&
             (m.station in (view.markAnchors ?? {}) ||
               view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
         )
@@ -1038,15 +1039,15 @@ export function RailMap<F extends RailFamily<never>>({
     (model.stationMarks ?? []).map((m) => {
       const st = view.stations.find((s) => (market ? `${s.id}:${market}` : s.id) === m.station);
       const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st) : null);
-      if (!at || (m.txs.length === 0 && !m.notCounted)) return null;
+      const n = m.changes ?? m.txs.length;
+      if (!at || (n === 0 && !m.notCounted)) return null;
       const g = railGroupOf(family, m.market);
-      const n = m.txs.length;
       return (
         <RailStationMark
           key={`station-mark-${m.id}`}
           at={at}
           glyph={m.glyph}
-          count={railMarkCount(n)}
+          count={market || m.overviewCount !== false ? railMarkCount(n) : null}
           state={m.state}
           counted={!m.notCounted}
           control={{
@@ -1054,9 +1055,9 @@ export function RailMap<F extends RailFamily<never>>({
             "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
               m.notCounted
                 ? "not counted"
-                : `${n.toLocaleString("en-US")} ${n === 1 ? "change" : "changes"}${m.state ? `, now ${m.state}` : ""}${
-                    model.tx ? ", in this transaction" : ""
-                  }`
+                : `${n.toLocaleString("en-US")} ${n === 1 ? "change" : "changes"}${
+                    m.stateLine ? `, ${lowerFirst(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
+                  }${model.tx ? ", in this transaction" : ""}`
             }`,
             "data-rail-opener": m.id,
             "data-rail-mark-id": m.id,
@@ -1131,6 +1132,9 @@ export function RailMap<F extends RailFamily<never>>({
     return `open ${name}${said.join("")}`;
   };
 
+  /** On a group's map, the footpath whose third party this station is. */
+  const footpathAt = (id: string) =>
+    market ? model.footpaths?.find((f) => f.market === market && f.third === id) : undefined;
   const stationEl = (s: RailStation, over = false) => {
     // Under the sheet a station draws as the address's whole map draws it.
     // Above it, a flow carrying this transaction's amounts lights the
@@ -1174,7 +1178,9 @@ export function RailMap<F extends RailFamily<never>>({
           {...(over
             ? { "data-rail-over-station": s.id }
             : {
-                ...trigger({ kind: "station", id: s.id }),
+                ...trigger(
+                  footpathAt(s.id) ? { kind: "footpath", id: footpathAt(s.id)!.id } : { kind: "station", id: s.id },
+                ),
                 "aria-label": stationAria(s),
                 "aria-haspopup": "dialog" as const,
                 "data-rail-station": s.id,
@@ -2348,7 +2354,27 @@ function PopupBody({
     return (
       <>
         <p className="text-sm leading-6 text-rb-500">{f.words}</p>
-        {f.market && (
+        {market && (f.sections ?? []).length > 0 && (
+          <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-1 text-sm leading-6">
+            {f.sections!.map((x) => (
+              <div key={x.head} className="contents" data-rail-popup-section={x.kind}>
+                <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
+                  <span>{x.head}</span>
+                  <Pill n={x.n} ink={FG} />
+                </p>
+                {x.flows.map((g) => (
+                  <FlowCells key={g.words} words={g.words} amounts={g.amounts} label way={g.way} />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {market && f.notCounted && (
+          <p className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
+            {f.notCounted}
+          </p>
+        )}
+        {!market && f.market && (
           <a
             href={groupHref(f.market)}
             onClick={(e) => {
@@ -2444,7 +2470,7 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
                 {x.flows.map((f) => (
                   <FlowCells
                     key={f.words}
-                    words={f.way === "to" ? "sent" : "received"}
+                    words={f.way === "to" ? "sent" : f.way === "from" ? "received" : "direction not recorded"}
                     amounts={f.amounts}
                     label={!bare}
                     way={f.way}
@@ -2490,9 +2516,9 @@ function MarkBody({ m }: { m: RailStationMarkModel }): ReactNode {
           {m.notCounted}
         </p>
       )}
-      {!m.notCounted && m.state && (
+      {!m.notCounted && (m.stateLine || m.state) && (
         <p className="text-sm leading-6 text-rb-500" data-rail-popup-state="">
-          Now {m.state}
+          {m.stateLine ?? `Now ${m.state}`}
         </p>
       )}
       {/* Each section its own part, dotted rules between. */}
@@ -2810,7 +2836,7 @@ function RailKey({
               <RailStationMarkSample kind="footpath" scale={0.65} />
             </g>
           </Sample>
-          {RAIL_STATION_MARK_WORDS.footpath}
+          {railFootpathKeyWords(family.groups[0]?.noun ?? "branch")}
         </li>
       )}
       {(view.footpaths ?? []).length > 0 && (

@@ -351,7 +351,7 @@ export interface RailModel {
 
 /** The glyphs a setting's mark carries (decision 0075): drawn in
  *  components/shared/rail-map/station-mark.tsx. */
-export type RailStationGlyph = "percent";
+export type RailStationGlyph = "percent" | "shield" | "bolt";
 
 /** A third party the owner gave a standing say on a holding (decision
  *  0075; Liquity V2's interest rate delegate on a branch's Troves). */
@@ -365,6 +365,14 @@ export interface RailFootpathModel {
   name: string;
   /** The overview mark's words: who has a say and where its footpath is. */
   words: string;
+  /** The third party's station on the group's map, where pressing it opens
+   *  this footpath's pop-up (Aave V3's delegate, ui-jobs 963); unset, the
+   *  station opens its own. */
+  third?: string;
+  /** The pop-up's sections on the group's map, with their amounts. */
+  sections?: RailSection[];
+  /** A line on what the answer does not count about it. */
+  notCounted?: string;
 }
 
 /** A setting's mark on a holding's station (decision 0075; ui-jobs 964,
@@ -389,6 +397,16 @@ export interface RailStationMarkModel {
   notCounted?: string | null;
   /** The transactions that changed it, lower-cased. */
   txs: string[];
+  /** Its changes where the answer counts them without their transactions
+   *  (Aave V3's collateral and eMode switches, ui-jobs 963); else
+   *  `txs.length`. */
+  changes?: number;
+  /** The pop-up's state line in place of "Now <state>" ("Counts as
+   *  collateral now"), and the words a reader hears. */
+  stateLine?: string;
+  /** False: no pill on the overview, its count on the group's map alone
+   *  (Aave V3's collateral). */
+  overviewCount?: false;
   /** Its state now in short words ("5.20%", "delegated"), or null where the
    *  answer does not say it. */
   state: string | null;

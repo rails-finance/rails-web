@@ -41,6 +41,20 @@ function Glyph({ glyph, ink = CANVAS }: { glyph: RailStationGlyph; ink?: string 
           <path d="M3.4 -3.6 L-3.4 3.6" />
         </g>
       );
+    case "shield":
+      // A shield: collateral (Aave V3, ui-jobs 963).
+      return (
+        <g fill="none" stroke={ink} strokeWidth={1.5} strokeLinejoin="round" data-rail-mark-glyph="shield">
+          <path d="M0 -4.6 L3.8 -3.1 V0.4 C3.8 2.8 2 4.2 0 4.9 C-2 4.2 -3.8 2.8 -3.8 0.4 V-3.1 Z" />
+        </g>
+      );
+    case "bolt":
+      // A lightning bolt: efficiency mode (Aave V3's eMode, ui-jobs 963).
+      return (
+        <g fill={ink} stroke="none" data-rail-mark-glyph="bolt">
+          <path d="M1.2 -5 L-3.4 0.8 H-0.2 L-1.2 5 L3.4 -0.8 H0.2 Z" />
+        </g>
+      );
   }
 }
 
@@ -55,11 +69,18 @@ function PathGlyph() {
   );
 }
 
-/** The key's words for each mark. */
+/** The key's words for each mark; the footpath's names the family's group
+ *  ("the branch map"; `railFootpathKeyWords`). */
 export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", string> = {
   percent: "A rate set on the station; the pill counts its changes",
+  shield: "Counts as collateral now",
+  bolt: "eMode",
   footpath: "Footpath mark on a station: another party has a say there; its footpath is on the branch map",
 };
+
+/** The footpath mark's key words, naming the family's group's map. */
+export const railFootpathKeyWords = (noun: string): string =>
+  RAIL_STATION_MARK_WORDS.footpath.replace("the branch map", `the ${noun} map`);
 
 /** A mark's circle and glyph alone, about (0, 0) at `scale`: the key's sample. */
 export function RailStationMarkSample({
