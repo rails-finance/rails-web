@@ -2125,14 +2125,19 @@ function PopupBody({
 }
 
 /** A route's modal body (ui-jobs 961): a section per direction, each its
- *  glyph, words and count's pill over its amounts, one to a row; the
- *  router's share with the router's glyph; its notes, its pages in the app
+ *  glyph, words and count's pill over its amounts, one to a row, under
+ *  a plain line naming the router's share; its notes, its pages in the app
  *  and its timeline link. Only its count opens it. */
 function RouteBody({ r }: { r: RailRoute }): ReactNode {
   const places = r.places;
   const router = r.marks.find((m) => m.kind === "router");
   return (
     <>
+      {r.state === "used" && router && (
+        <p className="text-sm leading-6 text-rb-500" data-rail-popup-router="">
+          {router.all ? (router.n === 1 ? "Via" : "All via") : `${router.n.toLocaleString("en-US")} via`} {router.via}
+        </p>
+      )}
       {r.state === "used" &&
         r.sections.map((x) => (
           <div key={x.kind} className="space-y-1.5" data-rail-popup-section={x.kind}>
@@ -2155,14 +2160,6 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
             </div>
           </div>
         ))}
-      {r.state === "used" && router && (
-        <p className="flex items-center gap-1.5 text-sm text-foreground" data-rail-popup-router="">
-          <MarkGlyph kind="router" colour={r.colour} />
-          <span>
-            {router.all ? (router.n === 1 ? "Via" : "All via") : `${router.n.toLocaleString("en-US")} via`} {router.via}
-          </span>
-        </p>
-      )}
       {r.notes.map((n) => (
         <p key={n} className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
           {n}

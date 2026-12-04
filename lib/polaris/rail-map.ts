@@ -1254,7 +1254,7 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
     bootstrap: {
       id: "bootstrap",
       name: "Bootstrap",
-      blurb: `The bondingCurveBootstrap contract, ${c.bootstrap}.`,
+      blurb: "Polaris’s launch contract. It takes deposits and pays out claims on them.",
     },
     curve: {
       id: "curve",

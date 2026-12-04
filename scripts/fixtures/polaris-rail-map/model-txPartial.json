@@ -588,7 +588,7 @@
   "bootstrap": {
    "id": "bootstrap",
    "name": "Bootstrap",
-   "blurb": "The bondingCurveBootstrap contract, 0x7565d3b95206b7c2c447b781530d49c954100ac6."
+   "blurb": "Polaris’s launch contract. It takes deposits and pays out claims on them."
   },
   "curve": {
    "id": "curve",
