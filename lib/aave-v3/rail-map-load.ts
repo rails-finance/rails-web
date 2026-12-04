@@ -12,6 +12,8 @@ import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { resolveV3Tokens } from "@/lib/sources/chain/aave-v3-tokens";
 import { AAVE_RAIL_UNSERVED, aaveRailAnswer, type AaveRailAnswer } from "@/lib/aave-v3/rail-map";
+import { loadAaveRailRoster } from "@/lib/aave-v3/rail-map-markets";
+import type { AaveRailRoster } from "@/lib/aave-v3/rail-map-layout";
 
 /** The rows the map reads at most. */
 const RAIL_LIMIT = 500;
@@ -20,6 +22,9 @@ export interface AaveRailRead {
   answer: AaveRailAnswer;
   /** Each token the answer names, by lower-cased address. */
   tokens: Record<string, { symbol: string; decimals: number }>;
+  /** Each market's reserves, with their bonus and reserve factor, as the
+   *  markets page reads them; null where that read failed. */
+  roster: AaveRailRoster | null;
 }
 
 /** The tokens the answer names: its rows' legs and reserves, its footpaths
@@ -39,7 +44,7 @@ function tokenAddresses(a: AaveRailAnswer): string[] {
   return [...out];
 }
 
-async function withTokens(answer: AaveRailAnswer): Promise<AaveRailRead> {
+async function withTokens(answer: AaveRailAnswer): Promise<Omit<AaveRailRead, "roster">> {
   const addresses = tokenAddresses(answer);
   if (addresses.length === 0) return { answer, tokens: {} };
   const metas = await resolveV3Tokens(addresses, MAINNET_CHAIN_ID);
@@ -51,7 +56,7 @@ async function withTokens(answer: AaveRailAnswer): Promise<AaveRailRead> {
 
 /** The rail answer for `query`, or the fixture; null where the read fails,
  *  the unserved answer on a 404. */
-async function readRail(address: string, query: string): Promise<AaveRailRead | null> {
+async function readRail(address: string, query: string): Promise<Omit<AaveRailRead, "roster"> | null> {
   const fixture = process.env.NODE_ENV !== "production" ? process.env.AAVE_RAIL_FIXTURE : undefined;
   if (fixture) {
     const { readFile } = await import("node:fs/promises");
@@ -76,6 +81,18 @@ async function readRail(address: string, query: string): Promise<AaveRailRead | 
   }
 }
 
-export const loadAaveRail = cache(
-  async (address: string): Promise<AaveRailRead | null> => readRail(address, `limit=${RAIL_LIMIT}`),
-);
+export const loadAaveRail = cache(async (address: string): Promise<AaveRailRead | null> => {
+  const fixture = process.env.NODE_ENV !== "production" ? process.env.AAVE_RAIL_FIXTURE : undefined;
+  const [read, roster] = await Promise.all([
+    readRail(address, `limit=${RAIL_LIMIT}`),
+    // The fixture carries its roster (`_markets`), so nothing calls a chain.
+    fixture ? fixtureRoster(fixture) : loadAaveRailRoster(),
+  ]);
+  return read ? { ...read, roster } : null;
+});
+
+async function fixtureRoster(path: string): Promise<AaveRailRoster | null> {
+  const { readFile } = await import("node:fs/promises");
+  const json = JSON.parse(await readFile(path, "utf8")) as { _markets?: AaveRailRoster };
+  return json._markets ?? null;
+}

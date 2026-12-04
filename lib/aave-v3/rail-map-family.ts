@@ -21,7 +21,6 @@
 import type { RailFamily } from "../shared/rail-map/family";
 import type { RailInk, RailNotCountedRule, RailViewFacts } from "../shared/rail-map/types";
 import { railShadeColour } from "../shared/rail-map/layout";
-import { AAVE_V3_RAIL_SEED } from "./rail-map-reserves";
 import {
   AAVE_RAIL_MARKETS,
   AAVE_RESERVE_ROUTES,
@@ -29,6 +28,7 @@ import {
   aaveRailView,
   type AaveRailMarket,
   type AaveRailReserve,
+  type AaveRailRoster,
 } from "./rail-map-layout";
 
 const ETHEREUM_CHAIN_ID = 1;
@@ -108,26 +108,31 @@ export const aaveReserveColour = (symbol: string): RailInk => COLOUR[symbol.toLo
 export const aaveRailGroupKey = (market: string, symbol: string): string =>
   `${market}-${symbol.toLowerCase().replace(/[^a-z0-9-]/g, "")}`;
 
-/** The map's reserves: the seed's, market by market, then each one `extra`
- *  names that the seed does not hold (an answer's reserve), in its market.
- *  A symbol a market already uses takes its address's head as well. */
+/** The map's reserves: the roster's (the markets page's read), market by
+ *  market, then each one `extra` names that the roster does not hold (an
+ *  answer's reserve, or every reserve where the roster did not load), in
+ *  its market. A symbol a market already uses takes its address's head as
+ *  well. `delegates`: each reserve key's delegates, short. */
 export function aaveRailReserves(
+  roster: AaveRailRoster | null,
   extra: readonly { market: AaveRailMarket; address: string; symbol: string }[] = [],
+  delegates: Readonly<Record<string, string[]>> = {},
 ): AaveRailReserve[] {
   const out: AaveRailReserve[] = [];
   for (const m of AAVE_RAIL_MARKETS) {
     const rows = [
-      ...AAVE_V3_RAIL_SEED[m.key].map(([symbol, address]) => ({ symbol, address })),
-      ...extra.filter((x) => x.market === m.key),
+      ...(roster?.reserves[m.key] ?? []),
+      ...extra.filter((x) => x.market === m.key).map((x) => ({ ...x, bonus: null, reserveFactor: null })),
     ];
-    for (const { symbol, address } of rows) {
+    for (const { symbol, address, bonus, reserveFactor } of rows) {
       const a = address.toLowerCase();
       if (out.some((r) => r.market === m.key && r.address === a)) continue;
       let key = aaveRailGroupKey(m.key, symbol);
       if (out.some((r) => r.key === key)) key = `${key}-${a.slice(2, 8)}`;
-      out.push({ key, market: m.key, address: a, symbol });
+      out.push({ key, market: m.key, address: a, symbol, bonus, reserveFactor });
     }
   }
+  for (const r of out) if (delegates[`${r.market}:${r.address}`]) r.delegates = delegates[`${r.market}:${r.address}`];
   return out;
 }
 
@@ -189,6 +194,3 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
     },
   };
 }
-
-/** The family over the seed's reserves alone. */
-export const AAVE_V3_RAIL = aaveRailFamily(aaveRailReserves());

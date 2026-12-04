@@ -40,7 +40,14 @@ const json = fixture("sample");
 const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
 const USDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
 const ctxOf = (answer) => ({
-  reserves: F.aaveRailReserves(A.aaveRailAnswerReserves(answer, (a) => `T${a.slice(2, 6)}`)),
+  reserves: F.aaveRailReserves(
+    json._markets,
+    A.aaveRailAnswerReserves(answer, (a) => `T${a.slice(2, 6)}`),
+    {
+      [`core:${WETH}`]: [A.aaveShort(json.footpaths[0].delegate)],
+    },
+  ),
+  emodeLabels: json._markets.emode,
   tokens: json._tokens,
   positionHref: (m) => `/ethereum/aave-v3/${json.address}?market=${m}`,
 });
@@ -224,7 +231,7 @@ test("overview: one stub per market under its titled zone, the Treasury, the Swa
 });
 
 test("colours: a reserve's colour is its asset's in every market, Liquity V2's where it set one", () => {
-  const groups = F.AAVE_V3_RAIL.groups;
+  const groups = F.aaveRailFamily(ctxOf(sample).reserves).groups;
   const g = (k) => groups.find((x) => x.key === k).colour;
   assert.deepEqual(g("prime-weth"), g("core-weth"));
   assert.deepEqual(g("prime-wsteth"), g("core-wsteth"));
@@ -240,12 +247,12 @@ test("colours: a reserve's colour is its asset's in every market, Liquity V2's w
 
 test("reserves: a reserve the answer names that the seed does not hold joins its market", () => {
   const odd = "0x1111111111111111111111111111111111111111";
-  const list = F.aaveRailReserves([{ market: "etherfi", address: odd, symbol: "ODD" }]);
+  const list = F.aaveRailReserves(json._markets, [{ market: "etherfi", address: odd, symbol: "ODD" }]);
   const etherfi = list.filter((r) => r.market === "etherfi").map((r) => r.key);
   assert.deepEqual(etherfi.slice(-1), ["etherfi-odd"]);
   assert.equal(
-    F.aaveRailReserves([{ market: "core", address: WETH, symbol: "WETH" }]).length,
-    F.aaveRailReserves().length,
+    F.aaveRailReserves(json._markets, [{ market: "core", address: WETH, symbol: "WETH" }]).length,
+    F.aaveRailReserves(json._markets).length,
   );
 });
 
@@ -315,4 +322,149 @@ test("rendered: the page under the wallet heading, the count line, the zone titl
   // The Borrow route untouched; its debt's borrowed flow touched by the delegate.
   assert.match(w, /data-rail-route="borrow:core-weth" data-rail-state="untouched"/);
   assert.match(w, /data-rail-lane="borrowed" data-rail-touched=""/);
+});
+
+test("no direction: a liquidation's legs draw a plain dot, Direction not recorded, and the route keeps one marker", () => {
+  const seized = model.routes["supply:core-weth"].sections.find((x) => x.head === "Seized in a liquidation");
+  assert.equal(seized.kind, "dot");
+  assert.deepEqual(
+    seized.flows.map((f) => [f.way, f.words, f.amounts.map((a) => a.asset)]),
+    [[undefined, "at the Core WETH supply", ["WETH"]]],
+  );
+  const repaid = model.routes["borrow:core-usdc"].sections.find((x) => x.head === "Repaid in a liquidation");
+  assert.equal(repaid.flows[0].way, undefined, "no arrow on the debt repaid");
+  // Both ways and no way on one route: one marker (ui-jobs 961).
+  for (const id of ["supply:core-weth", "borrow:core-usdc"]) {
+    assert.equal(D.railMarksOf(model.routes[id]).length, 1, id);
+    assert.equal(D.railMarksOf(model.routes[id])[0].kind, "both", id);
+  }
+});
+
+test("figures: the liquidation bonus and the reserve factor from the markets page's roster, words alone without it", () => {
+  const h = SSR();
+  assert.match(h.reserveCoreWeth, /data-rail-lane="seized"[^]*?>seized, with a 5% bonus</);
+  assert.match(h.reserveCoreWeth, />reserve factor 15%</);
+  assert.match(h.reserveCoreUsdc, />seized, with a 4.5% bonus</);
+  assert.match(model.lanes["seized:core-weth"].note, /with a 5% bonus on top\./);
+  assert.match(model.lanes["to-treasury:core-weth"].note, /the reserve factor \(15%\), goes/);
+  // No roster: the answer's reserves alone, words without figures.
+  const bare = {
+    ...ctxOf(sample),
+    reserves: F.aaveRailReserves(
+      null,
+      A.aaveRailAnswerReserves(sample, () => "WETH"),
+    ),
+  };
+  const f = F.aaveRailFamily(bare.reserves);
+  const k = bare.reserves.find((r) => r.address === WETH).key;
+  const v = f.view(k, { gathered: [], open: false, marks: {} });
+  assert.ok(v.lanes.some((l) => l.label === "seized, with a bonus"));
+  assert.ok(v.lanes.some((l) => l.label === "reserve factor"));
+  assert.equal(bare.reserves.length, 3, "the answer's three reserves");
+});
+
+test("collateral: a shield on WETH supply, no pill on the overview, its switches and state on the reserve map", () => {
+  const m = model.stationMarks.find((x) => x.id === "collateral:core-weth");
+  assert.deepEqual(
+    [m.station, m.glyph, m.changes, m.stateLine, m.overviewCount, m.sections.map((x) => [x.head, x.n])],
+    [
+      "supply:core-weth",
+      "shield",
+      2,
+      "Counts as collateral now",
+      false,
+      [
+        ["Switched on", 1],
+        ["Switched off", 1],
+      ],
+    ],
+  );
+  const h = SSR();
+  assert.match(h.sample, /aria-label="open collateral, Core · WETH: 2 changes, counts as collateral now"/);
+  const over = h.sample.slice(h.sample.indexOf('data-rail-mark-id="collateral:core-weth"'));
+  assert.doesNotMatch(over.slice(0, over.indexOf("</g>") + 400), /data-rail-mark-pill/, "no pill on the overview");
+  const res = h.reserveCoreWeth.slice(h.reserveCoreWeth.indexOf('data-rail-mark-id="collateral:core-weth"'));
+  assert.match(res.slice(0, 1500), /data-rail-mark-pill=""/, "its pill on the reserve map");
+  // A market whose collateral the answer cannot count: the not-counted mark on each supply used there.
+  const blind = A.aaveRailAnswer({
+    ...json,
+    not_counted: [...json.not_counted, "collateral:core"],
+    not_counted_reason: { ...json.not_counted_reason, "collateral:core": "the market's switches pass 1,000 rows" },
+  });
+  const bm = A.buildAaveRailModel(blind, ctxOf(blind)).stationMarks.filter((x) => x.glyph === "shield");
+  assert.deepEqual(
+    bm.map((x) => [x.station, x.notCounted]),
+    ["supply:core-weth", "supply:core-wsteth", "supply:core-usdc"].map((s) => [
+      s,
+      "Not counted: the market's switches pass 1,000 rows.",
+    ]),
+  );
+});
+
+test("eMode: a bolt at Core's title, off with 2 switches; Prime's not counted with the answer's reason", () => {
+  const core = model.stationMarks.find((x) => x.id === "emode:core");
+  assert.deepEqual([core.station, core.glyph, core.changes, core.stateLine], ["zone:core", "bolt", 2, "eMode off"]);
+  const prime = model.stationMarks.find((x) => x.id === "emode:prime");
+  assert.equal(prime.notCounted, "Not counted: the market's eMode switches pass 1,000 rows.");
+  assert.equal(
+    model.stationMarks.some((x) => x.id === "emode:etherfi"),
+    false,
+    "no switch, no mark",
+  );
+  // A category on: its label from the roster, else its number.
+  const on = (n) =>
+    A.buildAaveRailModel(
+      A.aaveRailAnswer({
+        ...json,
+        marks: { ...json.marks, emode: [{ market: "core", category_now: n, switches: 1 }] },
+      }),
+      ctxOf(sample),
+    ).stationMarks.find((x) => x.id === "emode:core").stateLine;
+  assert.equal(on(1), "eMode: ETH correlated");
+  assert.equal(on(9), "eMode: category 9");
+  const h = SSR();
+  assert.match(h.sample, /aria-label="open eMode in Core: 2 changes, eMode off"/);
+  assert.match(
+    h.sample,
+    /data-rail-mark-id="emode:prime"[^>]*data-rail-station-mark="setting" data-rail-state="not-counted"/,
+  );
+  // Marks count the whole history: none on one transaction's map.
+  assert.deepEqual(A.buildAaveRailModel(sample, ctxOf(sample), { tx: liquidation }).stationMarks, []);
+});
+
+test("footpath: the delegate's borrows on WETH debt, a mark on the overview, a footpath and pop-up on the reserve map", () => {
+  const [f] = model.footpaths;
+  assert.deepEqual(
+    [f.id, f.station, f.third, f.name, f.words],
+    [
+      "delegate:core-weth",
+      "debt:core-weth",
+      "delegate",
+      "Delegate 0x51d6…b4c5",
+      "This address let 0x51d6…b4c5 borrow WETH against its collateral. The debt is this address’s.",
+    ],
+  );
+  assert.deepEqual(
+    f.sections.map((x) => [x.head, x.n, x.flows.map((g) => [g.words, g.amounts[0].text, g.amounts[0].asset])]),
+    [
+      [
+        "Borrowed by the delegate",
+        2,
+        [
+          ["debt added", "1.10", "WETH"],
+          ["sent to 0x51d6…b4c5", "1.10", "WETH"],
+        ],
+      ],
+    ],
+  );
+  assert.equal(f.notCounted, A.AAVE_ALLOWANCE_NOT_COUNTED);
+  const h = SSR();
+  assert.match(h.sample, /data-rail-footpath-mark="delegate:core-weth"/);
+  assert.match(h.reserveCoreWeth, /data-rail-footpath="delegate"/);
+  assert.match(h.reserveCoreWeth, /data-rail-station="delegate"[^]*?>Delegate 0x51d6…b4c5</);
+  assert.doesNotMatch(h.reserveCoreUsdc, /data-rail-footpath=/, "USDC's debt has no delegate");
+  // One transaction's map keeps it only where the transaction is the delegate's.
+  assert.equal(A.buildAaveRailModel(sample, ctxOf(sample), { tx: liquidation }).footpaths.length, 0);
+  const dTx = json.rows.find((r) => r.footpath).tx_hash;
+  assert.equal(A.buildAaveRailModel(sample, ctxOf(sample), { tx: dTx }).footpaths[0].sections[0].n, 1);
 });

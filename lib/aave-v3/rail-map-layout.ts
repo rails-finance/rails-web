@@ -9,8 +9,10 @@
 // counted); the Swap adapter parked bottom-left. The reserve map: a template
 // every reserve fills with its symbol, its two routes and the reserve's
 // flows (lent out, borrowed, interest, a liquidation's seizure and fee, the
-// reserve factor, Umbrella's cover of bad debt). Pure, and imports nothing
-// through `@/`.
+// reserve factor, Umbrella's cover of bad debt), with the liquidation
+// bonus and the reserve factor where the market's roster carries them, and
+// a delegate's footpath from the debt down to its station below the zone.
+// Pure, and imports nothing through `@/`.
 
 import type { Pt, RailLane, RailView, RailViewState, RailZone } from "../shared/rail-map/types";
 import {
@@ -33,13 +35,31 @@ export const AAVE_RAIL_MARKETS: readonly { key: AaveRailMarket; name: string }[]
 ];
 
 /** One reserve as the map names it: its group key (`?reserve=`), market,
- *  underlying token and symbol. */
+ *  underlying token and symbol; its liquidation bonus and reserve factor
+ *  (fractions, 0.05 = 5%) where the market's roster carries them; and the
+ *  delegates that borrowed on the address's debt there, short. */
 export interface AaveRailReserve {
   key: string;
   market: AaveRailMarket;
   address: string;
   symbol: string;
+  bonus?: number | null;
+  reserveFactor?: number | null;
+  delegates?: string[];
 }
+
+/** Each market's reserves as the Aave V3 markets page reads them (the
+ *  Pool's reserves list and config, lib/aave-v3/rail-map-markets.ts), and
+ *  its eMode categories' labels by id. */
+export interface AaveRailRoster {
+  reserves: Partial<
+    Record<AaveRailMarket, { address: string; symbol: string; bonus: number | null; reserveFactor: number | null }[]>
+  >;
+  emode: Partial<Record<AaveRailMarket, Record<string, string>>>;
+}
+
+/** A fraction as a percentage in words: 0.05 "5%", 0.075 "7.5%". */
+export const aavePercent = (x: number): string => `${Math.round(x * 10000) / 100}%`;
 
 /** The route kinds every reserve has, in its card's order. */
 export const AAVE_RESERVE_ROUTES = ["supply", "borrow"] as const;
@@ -190,7 +210,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
     stubs: base.stubs,
     tags: [],
     routeStations: base.routeStations,
-    // A market-wide mark sits beside its zone's title (phase 2's E-Mode).
+    // A market-wide mark sits beside its zone's title (its eMode's bolt).
     markAnchors: Object.fromEntries(
       zones.flatMap((z) => (z.title && z.id.startsWith("zone:") ? [[z.id, railZoneTitleAnchor(z.title)]] : [])),
     ),
@@ -217,7 +237,15 @@ const RES_W = 150;
 const LIQ_X = 520;
 const LIQ_W = 130;
 
+/** A delegate's station, below the zone, and its footpath's x: down from
+ *  the debt, under the reserve factor and Umbrella's cover. */
+const DELEGATE_X = 540;
+const DELEGATE_Y = 524;
+
 function reserveView(r: AaveRailReserve, market: string, state: RailViewState): RailView {
+  const delegated = state.footpaths?.includes(r.key) === true && (r.delegates?.length ?? 0) > 0;
+  const delegate = r.delegates?.length === 1 ? `Delegate ${r.delegates[0]}` : `${r.delegates?.length ?? 0} delegates`;
+  const under = (p: Pt): { bridges?: Pt[] } => (delegated ? { bridges: [p] } : {});
   const supply = onArc(SUPPLY_Y);
   const borrow = onArc(DEBT_Y);
   const left = ST_X - ST_W / 2;
@@ -225,7 +253,7 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
   // Each route's markers start a step right of the widest name (ui-jobs 960).
   const marksAt = railMarksAfterNames(["Supply", "Borrow"], 160);
   return {
-    size: AAVE_GROUP_SIZE,
+    size: delegated ? { ...AAVE_GROUP_SIZE, h: DELEGATE_Y + 26 } : AAVE_GROUP_SIZE,
     zones: [{ id: "reserve", box: { x: 150, y: 52, w: 812, h: 436 } }],
     loop: { c: ARC_C, r: ARC_R, label: { text: ["This", "address"], at: [6, 236], anchor: "start" } },
     stations: [
@@ -242,7 +270,30 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
         noteAnchor: "start",
       },
       { id: "liquidators", at: [LIQ_X, LIQ_Y], shape: "pill", w: LIQ_W, label: "Liquidators" },
+      ...(delegated
+        ? [
+            {
+              id: "delegate",
+              at: [DELEGATE_X, DELEGATE_Y] as Pt,
+              shape: "dot" as const,
+              label: delegate,
+              labelAt: [DELEGATE_X + 14, DELEGATE_Y + 4] as Pt,
+              anchor: "start" as const,
+            },
+          ]
+        : []),
     ],
+    footpaths: delegated
+      ? [
+          {
+            id: "delegate",
+            points: [
+              [DELEGATE_X, DEBT_Y + 14],
+              [DELEGATE_X, DELEGATE_Y - 7],
+            ],
+          },
+        ]
+      : [],
     tracks: [
       {
         route: `supply:${r.key}`,
@@ -303,7 +354,7 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
           [LIQ_X, LIQ_Y - 16],
         ],
         way: "one",
-        label: "seized, with a bonus",
+        label: r.bonus != null ? `seized, with a ${aavePercent(r.bonus)} bonus` : "seized, with a bonus",
         labelAt: [LIQ_X + 8, (SUPPLY_Y + LIQ_Y) / 2 + 4],
       },
       {
@@ -326,8 +377,11 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
           [866, RF_Y],
         ],
         way: "one",
-        label: "reserve factor",
-        labelAt: [ST_X + 8, RF_Y - 8],
+        label: r.reserveFactor != null ? `reserve factor ${aavePercent(r.reserveFactor)}` : "reserve factor",
+        // Right of the fee's join, clear of a delegate's footpath.
+        labelAt: [672, RF_Y - 8],
+        // A delegate's footpath passes beneath.
+        ...under([DELEGATE_X, RF_Y]),
       },
       {
         id: "umbrella",
@@ -340,6 +394,7 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
         label: "covers bad debt",
         labelAt: [700, UMB_Y - 8],
         anchor: "middle",
+        ...under([DELEGATE_X, UMB_Y]),
       },
     ],
     bundles: [],

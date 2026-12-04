@@ -13,10 +13,10 @@ import { AAVE_RAIL_UNSERVED, aaveRailAnswer } from "../../lib/aave-v3/rail-map.t
 const fixture = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/aave-v3-rail-map/${name}.json`, import.meta.url), "utf8"));
 const json = fixture("sample");
-const read = (j) => ({ answer: aaveRailAnswer(j), tokens: j._tokens ?? {} });
+const read = (j) => ({ answer: aaveRailAnswer(j), tokens: j._tokens ?? {}, roster: j._markets ?? null });
 const sample = read(json);
 const heavy = read(fixture("too-heavy"));
-const unserved = { answer: AAVE_RAIL_UNSERVED, tokens: {} };
+const unserved = { answer: AAVE_RAIL_UNSERVED, tokens: {}, roster: json._markets };
 const liquidation = json.rows.find((r) => r.signals.length > 0).tx_hash;
 const render = (r, tx, reserve) => renderToString(h(AaveRailPageTree, { address: json.address, read: r, tx, reserve }));
 process.stdout.write(

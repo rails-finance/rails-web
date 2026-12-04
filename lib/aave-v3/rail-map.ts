@@ -17,14 +17,23 @@
 //
 // Each route's pop-up has a section per action (ui-jobs 961's rule), read
 // from the row's way: Supply's Supplied (to), Withdrawn (from), Used to
-// repay (a repay with aTokens) and Seized in a liquidation (no way); Borrow's Borrowed (from), Repaid (to), Repaid in a
-// liquidation and Bad debt written off (no way, told apart by the legs'
-// action). The answer carries `marks` and `footpaths` for phase 2's station
-// marks; the model keeps the footpaths' debt touch alone.
+// repay (a repay with aTokens) and Seized in a liquidation (no way);
+// Borrow's Borrowed (from), Repaid (to), Repaid in a liquidation and Bad
+// debt written off (no way, told apart by the legs' action). A leg with no
+// way draws a plain dot, Direction not recorded.
+//
+// SETTINGS AND DELEGATES (decision 0075). The answer's `marks` draw a shield
+// on each supply whose collateral switched and a bolt at each market's
+// title where its eMode switched, each not counted where the answer says
+// so; its `footpaths` draw a delegate's footpath from the debt it borrowed
+// on. Both count the whole history, so a transaction's map draws no
+// settings mark, and a footpath only on the delegate's transaction.
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
 import type {
+  RailFootpathModel,
+  RailStationMarkModel,
   RailFlow,
   RailGap,
   RailLaneModel,
@@ -66,7 +75,7 @@ import {
   aaveRouteColour,
   type AaveRouteKind,
 } from "./rail-map-family";
-import { AAVE_RAIL_MARKETS, type AaveRailMarket, type AaveRailReserve } from "./rail-map-layout";
+import { AAVE_RAIL_MARKETS, aavePercent, type AaveRailMarket, type AaveRailReserve } from "./rail-map-layout";
 
 const VIA = "GET /api/aave-v3/rail/<address>";
 const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
@@ -121,7 +130,16 @@ export interface AaveRailFootpath {
   reserve: string;
   delegate: string;
   borrows: number;
+  /** The debt its borrows added, in the reserve's smallest unit. */
+  raw: string;
   txs: string[];
+}
+
+/** The answer's settings marks: a reserve's collateral switches, a
+ *  market's eMode switches. */
+export interface AaveRailMarks {
+  collateral: { market: AaveRailMarket; reserve: string; enabledNow: boolean; on: number; off: number }[];
+  emode: { market: AaveRailMarket; categoryNow: number; switches: number }[];
 }
 
 /** The rail answer as the map reads it; `unserved`: the route answered 404
@@ -129,6 +147,8 @@ export interface AaveRailFootpath {
 export interface AaveRailAnswer {
   status: "ok" | "too_heavy" | "reading" | "unserved";
   notCounted: string[];
+  /** Why each of `notCounted` is, in the answer's words. */
+  notCountedReason: Record<string, string>;
   totalRows: number | null;
   rows: AaveRailRow[] | null;
   /** The newest block the answer's events are served through. */
@@ -137,8 +157,7 @@ export interface AaveRailAnswer {
   routeTotals: Record<string, number> | null;
   signalTotals: Record<string, number> | null;
   footpaths: AaveRailFootpath[];
-  /** The answer's station marks, kept whole for phase 2. */
-  marks: unknown;
+  marks: AaveRailMarks | null;
   /** Each market's reserves where the answer serves them. */
   reserves: { market: AaveRailMarket; address: string; symbol: string }[] | null;
 }
@@ -226,6 +245,9 @@ export function aaveRailAnswer(json: unknown): AaveRailAnswer {
   return {
     status,
     notCounted: arr(d.not_counted).flatMap((x) => (str(x) ? [str(x)!] : [])),
+    notCountedReason: Object.fromEntries(
+      Object.entries(obj(d.not_counted_reason)).flatMap(([k, v]) => (str(v) ? [[k, str(v)!]] : [])),
+    ),
     totalRows: typeof d.total_rows === "number" ? d.total_rows : null,
     rows,
     block: str(obj(d.served_thru_block).events),
@@ -240,12 +262,36 @@ export function aaveRailAnswer(json: unknown): AaveRailAnswer {
               reserve: lc(str(f.reserve)),
               delegate: lc(str(f.delegate)),
               borrows: num(f.borrows),
+              raw: str(f.amount_raw) ?? "0",
               txs: arr(f.tx_hashes).map((t) => lc(str(t))),
             },
           ]
         : [];
     }),
-    marks: d.marks ?? null,
+    marks: d.marks
+      ? {
+          collateral: arr(obj(d.marks).collateral).flatMap((x) => {
+            const c = obj(x);
+            return isMarket(c.market)
+              ? [
+                  {
+                    market: c.market,
+                    reserve: lc(str(c.reserve)),
+                    enabledNow: c.enabled_now === true,
+                    on: num(c.on),
+                    off: num(c.off),
+                  },
+                ]
+              : [];
+          }),
+          emode: arr(obj(d.marks).emode).flatMap((x) => {
+            const e = obj(x);
+            return isMarket(e.market)
+              ? [{ market: e.market, categoryNow: num(e.category_now), switches: num(e.switches) }]
+              : [];
+          }),
+        }
+      : null,
     reserves,
   };
 }
@@ -254,6 +300,7 @@ export function aaveRailAnswer(json: unknown): AaveRailAnswer {
 export const AAVE_RAIL_UNSERVED: AaveRailAnswer = {
   status: "unserved",
   notCounted: [],
+  notCountedReason: {},
   totalRows: null,
   rows: null,
   block: null,
@@ -317,7 +364,12 @@ export interface AaveRailContext {
   reserves: readonly AaveRailReserve[];
   tokens: Readonly<Record<string, { symbol: string; decimals: number }>>;
   positionHref: (market: AaveRailMarket) => string;
+  /** Each market's eMode categories' labels by id, where the roster loaded. */
+  emodeLabels?: Partial<Record<AaveRailMarket, Record<string, string>>>;
 }
+
+/** An address short: "0x51d6…b4c5". */
+export const aaveShort = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 const amountText: RailAmountText = (raw, token) => {
   const d = token.decimals ?? 18;
@@ -430,10 +482,10 @@ export function buildAaveRailModel(
       for (const l of h.legs) {
         const token = ctx.tokens[l.reserve];
         if (!token) continue;
-        // A leg with no way (a liquidation's, a repay with aTokens) moved
-        // value out of the address's holding toward the route's station.
+        // A leg with no way (a liquidation's, a repay with aTokens) draws
+        // a plain dot: Direction not recorded.
         const leg: RailLeg = {
-          way: l.dir === "out" ? "from" : "to",
+          way: l.dir === "out" ? "from" : l.dir === "in" ? "to" : "none",
           token: { symbol: token.symbol, address: l.reserve, decimals: token.decimals },
           raw: big(l.raw),
           field: `legs · ${l.action || "amount_raw"}`,
@@ -510,8 +562,148 @@ export function buildAaveRailModel(
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
     router: swapAdapter(),
+    // The answer counts settings over the whole history, not by transaction.
+    stationMarks: gap || one ? [] : aaveStationMarks(a, ctx, routes),
+    footpaths: gap ? [] : aaveFootpaths(a, ctx, picked?.hash ?? null),
     ...(one ? wholeOf(a, ctx) : {}),
   };
+}
+
+/** A sentence from the answer's reason for not counting something. */
+const reasonLine = (a: AaveRailAnswer, id: string, fallback: string): string => {
+  const r = a.notCountedReason[id];
+  return r ? `Not counted: ${r.replace(/\.$/, "")}.` : fallback;
+};
+
+/** The settings marks (decision 0075; ui-jobs 963): a shield on each
+ *  supply whose collateral switched, its state now, its switches counted on
+ *  the reserve's map alone; a bolt at each market's title where its eMode
+ *  switched; each not counted where the answer says so. */
+function aaveStationMarks(
+  a: AaveRailAnswer,
+  ctx: AaveRailContext,
+  routes: Record<string, RailRoute>,
+): RailStationMarkModel[] {
+  const out: RailStationMarkModel[] = [];
+  const blind = (m: string) => a.notCounted.includes(`collateral:${m}`);
+  for (const c of a.marks?.collateral ?? []) {
+    const k = keyOf(ctx.reserves, c.market, c.reserve);
+    if (!k || blind(c.market)) continue;
+    out.push({
+      id: `collateral:${k}`,
+      market: k,
+      station: `supply:${k}`,
+      name: "Collateral",
+      glyph: "shield",
+      txs: [],
+      changes: c.on + c.off,
+      state: null,
+      stateLine: c.enabledNow ? "Counts as collateral now" : "Not collateral now",
+      overviewCount: false,
+      sections: [
+        ...(c.on > 0 ? [{ kind: "to" as const, n: c.on, head: "Switched on", flows: [] }] : []),
+        ...(c.off > 0 ? [{ kind: "from" as const, n: c.off, head: "Switched off", flows: [] }] : []),
+      ],
+      timelineHref: null,
+    });
+  }
+  // A market the answer cannot count: the mark on each supply this address used there.
+  for (const m of AAVE_RAIL_MARKETS)
+    if (blind(m.key))
+      for (const r of ctx.reserves.filter((x) => x.market === m.key && routes[`supply:${x.key}`]?.state === "used"))
+        out.push({
+          id: `collateral:${r.key}`,
+          market: r.key,
+          station: `supply:${r.key}`,
+          name: "Collateral",
+          glyph: "shield",
+          txs: [],
+          state: null,
+          notCounted: reasonLine(a, `collateral:${m.key}`, "Rails does not count this market’s collateral switches."),
+          sections: [],
+          timelineHref: null,
+        });
+  for (const m of AAVE_RAIL_MARKETS) {
+    const e = a.marks?.emode.find((x) => x.market === m.key);
+    const notCounted = a.notCounted.includes(`emode:${m.key}`);
+    if (!notCounted && !e) continue;
+    const label = e && e.categoryNow > 0 ? ctx.emodeLabels?.[m.key]?.[String(e.categoryNow)] : undefined;
+    out.push({
+      id: `emode:${m.key}`,
+      market: null,
+      station: `zone:${m.key}`,
+      name: `eMode in ${m.name}`,
+      glyph: "bolt",
+      txs: [],
+      state: null,
+      ...(notCounted
+        ? { notCounted: reasonLine(a, `emode:${m.key}`, "Rails does not count this market’s eMode switches.") }
+        : {
+            changes: e!.switches,
+            stateLine: e!.categoryNow === 0 ? "eMode off" : `eMode: ${label ?? `category ${e!.categoryNow}`}`,
+          }),
+      sections: !notCounted && e!.switches > 0 ? [{ kind: "dot", n: e!.switches, head: "Switched", flows: [] }] : [],
+      timelineHref: null,
+    });
+  }
+  return out;
+}
+
+/** The delegation allowance's line in a footpath's pop-up. */
+export const AAVE_ALLOWANCE_NOT_COUNTED =
+  "Rails does not read the delegation allowance yet, so the map does not say how much more the delegate may borrow.";
+
+/** The delegates that borrowed on this address's debt (decision 0075;
+ *  ui-jobs 963), one footpath per reserve: on the overview a footpath mark
+ *  on its debt, on the reserve's map a footpath down to the delegate. On
+ *  one transaction's map, only where that transaction is one of them. */
+function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | null): RailFootpathModel[] {
+  const out: RailFootpathModel[] = [];
+  for (const r of ctx.reserves) {
+    const fs = a.footpaths.filter(
+      (f) => f.market === r.market && f.reserve === r.address && (!tx || f.txs.includes(tx)),
+    );
+    if (fs.length === 0) continue;
+    const who = fs.length === 1 ? aaveShort(fs[0].delegate) : `${fs.length} delegates`;
+    const token = ctx.tokens[r.address];
+    const raw = fs.reduce((t, f) => t + big(f.raw), ZERO);
+    const amounts =
+      token && raw > ZERO
+        ? [
+            {
+              asset: token.symbol,
+              address: r.address,
+              raw: raw.toString(),
+              decimals: token.decimals,
+              text: amountText(raw, { symbol: token.symbol, address: r.address, decimals: token.decimals }, []),
+            },
+          ]
+        : [];
+    const n = fs.reduce((t, f) => t + (tx ? 1 : f.borrows), 0);
+    out.push({
+      id: `delegate:${r.key}`,
+      market: r.key,
+      station: `debt:${r.key}`,
+      third: "delegate",
+      name: fs.length === 1 ? `Delegate ${who}` : who,
+      words: `This address let ${who} borrow ${r.symbol} against its collateral. The debt is this address’s.`,
+      sections: [
+        {
+          kind: "from",
+          n,
+          head: "Borrowed by the delegate",
+          flows: amounts.length
+            ? [
+                { words: "debt added", amounts },
+                { words: `sent to ${who}`, amounts },
+              ]
+            : [],
+        },
+      ],
+      notCounted: AAVE_ALLOWANCE_NOT_COUNTED,
+    });
+  }
+  return out;
 }
 
 /** The Swap adapter while the answer does not count it. */
@@ -660,7 +852,9 @@ function laneModels(
     g("interest", `Borrowers’ interest goes to the ${sym} suppliers, less the reserve factor.`, supplied);
     g(
       "seized",
-      "A liquidator repays part of an account’s debt and takes as much of its collateral, with a bonus on top.",
+      `A liquidator repays part of an account’s debt and takes as much of its collateral, with a ${
+        r.bonus != null ? `${aavePercent(r.bonus)} ` : ""
+      }bonus on top.`,
       liq ? `${who} had a liquidation take ${sym}.` : none(`${who} had no liquidation take ${sym}.`),
     );
     g(
@@ -670,7 +864,9 @@ function laneModels(
     );
     g(
       "to-treasury",
-      "A share of the interest borrowers pay, the reserve factor, goes to the Treasury.",
+      `A share of the interest borrowers pay, the reserve factor${
+        r.reserveFactor != null ? ` (${aavePercent(r.reserveFactor)})` : ""
+      }, goes to the Treasury.`,
       debtWords([r]),
     );
     g(
@@ -721,6 +917,13 @@ function stationModels(reserves: readonly AaveRailReserve[]): Record<string, Rai
       `${r.symbol} reserve`,
       `The ${r.symbol} the ${m} market holds, shared by all its accounts: what suppliers deposit and borrowers draw.`,
     );
+    if (r.delegates?.length)
+      add(
+        `delegate:${r.key}`,
+        "delegate",
+        r.delegates.length === 1 ? `Delegate ${r.delegates[0]}` : `${r.delegates.length} delegates`,
+        `Borrows ${r.symbol} on this address’s debt, against its collateral.`,
+      );
     add(
       `liquidators:${r.key}`,
       "liquidators",

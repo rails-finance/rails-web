@@ -2,7 +2,7 @@
 // the page reads it, and scripts/test renders the view from it, so a test
 // builds the model the page builds. `tx` is the page's `?tx=`.
 
-import { buildAaveRailModel, aaveRailAnswerReserves, type AaveRailContext } from "@/lib/aave-v3/rail-map";
+import { aaveShort, buildAaveRailModel, aaveRailAnswerReserves, type AaveRailContext } from "@/lib/aave-v3/rail-map";
 import { aaveRailReserves } from "@/lib/aave-v3/rail-map-family";
 import type { AaveRailRead } from "@/lib/aave-v3/rail-map-load";
 import { V3_SYMBOL_BY_ADDR } from "@/lib/aave-v3/asset-catalog";
@@ -15,11 +15,24 @@ const symbolOf =
   (address: string): string =>
     V3_SYMBOL_BY_ADDR[address] ?? tokens[address]?.symbol ?? `${address.slice(0, 6)}…${address.slice(-4)}`;
 
-/** The pop-ups' links for an address: its position in a market. */
+/** Each reserve's delegates, short, by "<market>:<reserve>". */
+const delegatesOf = (read: AaveRailRead): Record<string, string[]> => {
+  const out: Record<string, string[]> = {};
+  for (const f of read.answer.footpaths) (out[`${f.market}:${f.reserve}`] ??= []).push(aaveShort(f.delegate));
+  return out;
+};
+
+/** The model's context for an address: the map's reserves, from the
+ *  markets page's roster and the answer; its tokens; its position links. */
 export function aaveRailContext(address: string, read: AaveRailRead): AaveRailContext {
   return {
-    reserves: aaveRailReserves(aaveRailAnswerReserves(read.answer, symbolOf(read.tokens))),
+    reserves: aaveRailReserves(
+      read.roster,
+      aaveRailAnswerReserves(read.answer, symbolOf(read.tokens)),
+      delegatesOf(read),
+    ),
     tokens: read.tokens,
+    emodeLabels: read.roster?.emode,
     positionHref: (market) => `/ethereum/aave-v3/${address}${market === "core" ? "" : `?market=${market}`}`,
   };
 }

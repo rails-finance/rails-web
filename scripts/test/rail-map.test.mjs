@@ -197,9 +197,14 @@ const FAMILIES = [];
   const fixture = (name) =>
     JSON.parse(readFileSync(new URL(`../fixtures/aave-v3-rail-map/${name}.json`, import.meta.url), "utf8"));
   const json = fixture("sample");
+  // The page's reserves: the roster, each delegate on its debt.
+  const reserves = AF.aaveRailReserves(json._markets, [], {
+    [`core:${json.footpaths[0].reserve}`]: [json.footpaths[0].delegate.slice(0, 6)],
+  });
   const ctx = {
-    reserves: AF.AAVE_V3_RAIL.groups.map((g) => AF.aaveRailReserves().find((r) => r.key === g.key)),
+    reserves,
     tokens: json._tokens,
+    emodeLabels: json._markets.emode,
     positionHref: (m) => `/ethereum/aave-v3/${json.address}?market=${m}`,
   };
   const liquidation = json.rows.find((r) => r.signals.length > 0).tx_hash;
@@ -209,7 +214,7 @@ const FAMILIES = [];
   const partial = { ...json, total_rows: json.rows.length + 40 };
   FAMILIES.push({
     name: "Aave V3",
-    family: AF.AAVE_V3_RAIL,
+    family: AF.aaveRailFamily(reserves),
     minChecked: 40,
     cases: () =>
       [
@@ -2211,4 +2216,83 @@ test("station marks: the rate mark and its widest count, and the footpath mark, 
     }
   }
   assert.ok(checked > 40, `${checked} marks checked`);
+});
+
+test("station marks: Aave V3's shield, bolt and footpath, clear of every name, label, marker, line and station; the delegate's footpath and name clear of the reserve map's words (ui-jobs 963)", async () => {
+  const A = await import("../../lib/aave-v3/rail-map.ts");
+  const AF = await import("../../lib/aave-v3/rail-map-family.ts");
+  const json = JSON.parse(readFileSync(new URL("../fixtures/aave-v3-rail-map/sample.json", import.meta.url), "utf8"));
+  // Every reserve delegated, its delegate's short address the widest.
+  const keys = AF.aaveRailReserves(json._markets);
+  const reserves = AF.aaveRailReserves(
+    json._markets,
+    [],
+    Object.fromEntries(keys.map((r) => [`${r.market}:${r.address}`, ["0x51d6…b4c5"]])),
+  );
+  const f = AF.aaveRailFamily(reserves);
+  const answer = A.aaveRailAnswer(json);
+  const model = A.buildAaveRailModel(answer, { reserves, tokens: json._tokens, positionHref: () => "/" });
+  const r = S.RAIL_STATION_MARK.r;
+  const circle = (what, at) => ({ what, x0: at[0] - r, x1: at[0] + r, y0: at[1] - r, y1: at[1] + r });
+  let checked = 0;
+  const clear = (name, v, marks, boxes) => {
+    const words = wordsOf(v, marks);
+    const stations = stationsOf(v);
+    const lines = linesOf(v);
+    for (const b of boxes) {
+      checked++;
+      assert.ok(b.y0 >= 0 && b.x0 >= 0 && b.x1 <= v.size.w, `${name}: ${b.what} inside the view`);
+      for (const w of words) assert.ok(!overlaps(b, w), `${name}: ${b.what} over ${w.what}`);
+      for (const st of stations)
+        if (st.what !== b.on) assert.ok(!overlaps(b, st), `${name}: ${b.what} over ${st.what}`);
+      // A line ending at the mark's station meets the mark there.
+      const home = stations.find((st) => st.what === b.on);
+      const ends = (p) =>
+        home && p[0] >= home.x0 - 3 && p[0] <= home.x1 + 3 && p[1] >= home.y0 - 3 && p[1] <= home.y1 + 3;
+      for (const seg of lines)
+        if (!ends(seg.a) && !ends(seg.b)) assert.ok(!crosses(seg, b), `${name}: ${seg.id} through ${b.what}`);
+    }
+  };
+  for (const open of [[], ["core", "prime", "etherfi"]]) {
+    const state = B.railViewStateOf(model, f.groups, f.groupRoutes, open);
+    const v = f.view(null, state);
+    const boxes = [];
+    for (const st of v.stations.filter((x) => x.id.startsWith("supply:")))
+      boxes.push({ ...circle(`shield ${st.id}`, S.railStationMarkAt(st)), on: `station ${st.id}` });
+    for (const st of v.stations.filter((x) => x.id.startsWith("debt:")))
+      boxes.push({ ...circle(`footpath mark ${st.id}`, [st.at[0] + st.w / 2 - 14, st.at[1]]), on: `station ${st.id}` });
+    for (const [k, at] of Object.entries(v.markAnchors ?? {}))
+      boxes.push({ what: `bolt ${k}`, ...S.railStationMarkBox(at, "99+") });
+    clear(`Aave V3 overview${open.length ? ", opened" : ""}`, v, state.marks, boxes);
+  }
+  for (const g of reserves) {
+    const v = f.view(g.key, { gathered: [], open: false, marks: {}, footpaths: [g.key] });
+    const name = `Aave V3 ${g.key} map, delegated`;
+    const supply = v.stations.find((x) => x.id === "supply");
+    clear(name, v, {}, [
+      { what: "shield supply", on: "station supply", ...S.railStationMarkBox(S.railStationMarkAt(supply), "99+") },
+    ]);
+    const d = v.stations.find((x) => x.id === "delegate");
+    assert.ok(d, `${name}: the delegate's station`);
+    const label = textBox("delegate", d.label, d.labelAt, 13, d.anchor);
+    for (const w of wordsOf(v, {}).filter((w) => w.what !== "station name delegate"))
+      assert.ok(!overlaps(label, w), `${name}: the delegate's name over ${w.what}`);
+    const [fp] = v.footpaths;
+    assert.equal(fp.points[0][0], fp.points.at(-1)[0], `${name}: the footpath runs straight`);
+    const seg = { id: "footpath", a: fp.points[0], b: fp.points.at(-1), hw: 1 };
+    for (const w of wordsOf(v, {})) assert.ok(!crosses(seg, w), `${name}: the footpath through ${w.what}`);
+    // Each flow it crosses carries a bridge there.
+    for (const l of v.lanes)
+      for (let i = 1; i < l.points.length; i++) {
+        const [a, b] = [l.points[i - 1], l.points[i]];
+        if (a[1] !== b[1] || a[1] <= fp.points[0][1] || a[1] >= fp.points[1][1]) continue;
+        if (Math.min(a[0], b[0]) < fp.points[0][0] && fp.points[0][0] < Math.max(a[0], b[0]))
+          assert.ok(
+            (l.bridges ?? []).some((p) => p[0] === fp.points[0][0] && p[1] === a[1]),
+            `${name}: ${l.id} bridges the footpath`,
+          );
+      }
+    assert.ok(v.size.h >= d.at[1] + 20, `${name}: the delegate inside the view`);
+  }
+  assert.ok(checked > 100, `${checked} marks checked`);
 });
