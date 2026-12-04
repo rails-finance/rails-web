@@ -1849,17 +1849,55 @@ test("one marker per route: each drawn route carries one marker and one count, a
   assert.ok(both > 3, `${both} both-ways markers`);
 });
 
-test("railRouteMark: one way keeps its arrow, two kinds or both ways the two-arrow mark, none recorded the dot, and the router's share leaves the line (ui-jobs 961)", () => {
+test("railRouteMark: one way keeps its arrow, to and from or both ways the two-arrow mark, a way not recorded leaves the arrow, none recorded the dot, and the router's share leaves the line (ui-jobs 961)", () => {
   const R = { kind: "router", n: 3, via: "Swap router" };
   assert.deepEqual(D.railRouteMark([{ kind: "to", n: 4 }, R]), { kind: "to", n: 4 });
   assert.deepEqual(D.railRouteMark([{ kind: "from", n: 2 }]), { kind: "from", n: 2 });
   assert.deepEqual(D.railRouteMark([{ kind: "from", n: 21 }, { kind: "to", n: 34 }, R]), { kind: "both", n: 55 });
+  // A transaction with no way leaves the arrow as the others give it.
   assert.deepEqual(
     D.railRouteMark([
+      { kind: "to", n: 5 },
+      { kind: "dot", n: 2 },
+    ]),
+    { kind: "to", n: 7 },
+  );
+  assert.deepEqual(
+    D.railRouteMark([
+      { kind: "from", n: 1 },
+      { kind: "dot", n: 1 },
+    ]),
+    { kind: "from", n: 2 },
+  );
+  assert.deepEqual(
+    D.railRouteMark([
+      { kind: "from", n: 1 },
       { kind: "to", n: 1 },
       { kind: "dot", n: 1 },
     ]),
-    { kind: "both", n: 2 },
+    { kind: "both", n: 3 },
+  );
+  // Its accessible name says both counts.
+  assert.deepEqual(
+    D.railRouteMarkWords(
+      [
+        { kind: "to", n: 5 },
+        { kind: "dot", n: 2 },
+      ],
+      "the pools",
+    ),
+    ["5 to the pools", "2 direction not recorded"],
+  );
+  assert.deepEqual(D.railRouteMarkWords([{ kind: "dot", n: 2 }], "the pools"), ["2 transactions"]);
+  assert.deepEqual(
+    D.railRouteMarkWords(
+      [
+        { kind: "from", n: 3 },
+        { kind: "to", n: 2 },
+      ],
+      "the PSM",
+    ),
+    ["5 to and from the PSM"],
   );
   assert.deepEqual(D.railRouteMark([{ kind: "both", n: 5 }]), { kind: "both", n: 5 });
   assert.deepEqual(D.railRouteMark([{ kind: "dot", n: 7 }]), { kind: "dot", n: 7 });

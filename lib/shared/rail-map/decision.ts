@@ -163,15 +163,30 @@ export function railMarkWords(m: RailMark, place: string): string {
 }
 
 /** A route's one marker (ui-jobs 961) from its markers by way: its total
- *  count, holding one arrow where every transaction went one way (`to`,
- *  `from`), the two-arrow mark where they went both ways or more than one
- *  kind (`both`), and the plain dot where none recorded a way. The router's
- *  share leaves the line for the route's pop-up. Null with no transaction. */
+ *  count, holding one arrow where every transaction that recorded a way went
+ *  that way (`to`, `from`), the two-arrow mark where they went both ways
+ *  (`to` and `from`, or `both`), and the plain dot where none recorded a
+ *  way. Transactions with no way leave the arrow as the others give it. The
+ *  router's share leaves the line for the route's pop-up. Null with no
+ *  transaction. */
 export function railRouteMark(marks: readonly RailMark[]): RailMark | null {
   const ways = marks.filter((m) => m.kind !== "router");
   if (ways.length === 0) return null;
   const n = ways.reduce((k, m) => k + m.n, 0);
-  return { kind: ways.length === 1 ? ways[0].kind : "both", n };
+  const dir = ways.filter((m) => m.kind !== "dot");
+  return { kind: dir.length === 0 ? "dot" : dir.length === 1 ? dir[0].kind : "both", n };
+}
+
+/** A route's marker in words for its accessible name (ui-jobs 961): the
+ *  arrow's count, then those with no way ("5 to the pools, 2 direction not
+ *  recorded"); a route with none recorded, its count ("2 transactions"). */
+export function railRouteMarkWords(marks: readonly RailMark[], place: string): string[] {
+  const m = railRouteMark(marks);
+  if (!m) return [];
+  const dot = m.kind === "dot" ? 0 : (marks.find((x) => x.kind === "dot")?.n ?? 0);
+  const words = [railMarkWords({ kind: m.kind, n: m.n - dot }, place)];
+  if (dot > 0) words.push(`${dot.toLocaleString("en-US")} direction not recorded`);
+  return words;
 }
 
 /** The marker a route draws (ui-jobs 960, 961), as a list of none or one. A

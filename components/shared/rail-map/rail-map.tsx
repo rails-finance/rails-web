@@ -67,6 +67,7 @@ import {
   railLaneWords,
   railListWords,
   railMarkWords,
+  railRouteMarkWords,
   railMarksOf,
   railRouteMark,
   railTxWords,
@@ -920,9 +921,10 @@ export function RailMap<F extends RailFamily<never>>({
     const hits = railMarkHitBoxes(marks, t.pill);
     // Its count's words, then the router's share, which the pop-up shows.
     const router = r.marks.find((m) => m.kind === "router");
-    const said = `open ${routeWords(r)}: ${[...marks, ...(router ? [router] : [])]
-      .map((m) => railMarkWords(m, r.place))
-      .join(", ")}${model.tx ? ", in this transaction" : ""}`;
+    const said = `open ${routeWords(r)}: ${[
+      ...railRouteMarkWords(r.marks, r.place),
+      ...(router ? [railMarkWords(router, r.place)] : []),
+    ].join(", ")}${model.tx ? ", in this transaction" : ""}`;
     return (
       <g key={`marks-${t.route}`} data-rail-marks={r.id}>
         {marks.map((m, k) => (
