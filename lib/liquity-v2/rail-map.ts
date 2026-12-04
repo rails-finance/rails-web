@@ -456,7 +456,8 @@ export function liquityRailAct(h: Pick<LiquityRailHit, "kind" | "operations" | "
   switch (h.kind) {
     case "borrow":
       if (op && TROVE_OPEN.has(op)) return { key: "open", head: "Trove opens", way: "to", rank: 0 };
-      if (op && TROVE_ADJUST.has(op)) return { key: "adjust", head: "Trove adjustments", way: null, rank: 1 };
+      if (op && TROVE_ADJUST.has(op))
+        return { key: "adjust", head: "Trove adjustments", way: null, rank: 1, words: "Trove adjustments" };
       if (op && TROVE_CLOSE.has(op)) return { key: "close", head: "Trove closes", way: "from", rank: 2 };
       return NOT_RECORDED;
     case "earn": {
@@ -478,7 +479,7 @@ export function liquityRailAct(h: Pick<LiquityRailHit, "kind" | "operations" | "
     case "stake-vote":
       if (op === "stake") return { key: "stake", head: "Stakes", way: "to", rank: 0 };
       if (op === "unstake") return { key: "unstake", head: "Unstakes", way: "from", rank: 1 };
-      return op ? { key: `op:${op}`, head: op, way: null, rank: 2 } : NOT_RECORDED;
+      return op ? { key: `op:${op}`, head: op, way: null, rank: 2, words: op } : NOT_RECORDED;
     case "surplus":
       return { key: "claim", head: "Claims", way: "from", rank: 0 };
     default:

@@ -154,6 +154,10 @@ export interface RailMark {
   /** A router marker whose count is the route's: every transaction went
    *  that way, and it draws no number. */
   all?: boolean;
+  /** A no-way marker's transactions named by their action, for the
+   *  accessible name ("Trove adjustments", ui-jobs 961); unset, their
+   *  direction is not recorded. */
+  words?: string;
 }
 
 /** The way one transaction moved value on a route. */

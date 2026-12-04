@@ -177,7 +177,7 @@ test("sample: each route's count, its markers by way with no Multiply share whil
   // fixed way; a withdrawal and a claim are back, a deposit toward.
   assert.deepEqual(m.routes["borrow:weth"].marks, [
     { kind: "to", n: 1 },
-    { kind: "dot", n: 5 },
+    { kind: "dot", n: 5, words: "Trove adjustments" },
   ]);
   assert.deepEqual(m.routes["earn:wsteth"].marks, [
     { kind: "from", n: 2 },
@@ -379,7 +379,7 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
     assert.match(html, new RegExp(`>${st}<`), st);
   assert.match(html, /data-rail-count="borrow:weth"/);
   // Its markers' counts, with no "tx" on the map (ui-jobs 960).
-  assert.match(html, /aria-label="open borrow, WETH branch: 1 to the WETH Troves, 5 direction not recorded"/);
+  assert.match(html, /aria-label="open borrow, WETH branch: 1 to the WETH Troves, 5 Trove adjustments"/);
   assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
   // Its key's entries are tested in the modal (rail-map-popup.test.mjs).
@@ -666,10 +666,7 @@ test("sections by action (ui-jobs 961): Borrow's open, adjustment and close each
   );
   // The adjustment counts in the marker's total and leaves its arrow.
   assert.deepEqual(D.railMarksOf(r), [{ kind: "both", n: 3 }]);
-  assert.deepEqual(D.railRouteMarkWords(r.marks, r.place), [
-    "2 to and from the WETH Troves",
-    "1 direction not recorded",
-  ]);
+  assert.deepEqual(D.railRouteMarkWords(r.marks, r.place), ["2 to and from the WETH Troves", "1 Trove adjustments"]);
 });
 
 test("sections by action (ui-jobs 961): Earn's deposit and withdrawal under Deposits and Withdrawals, a claim alone under Claims", () => {

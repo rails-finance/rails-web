@@ -1889,6 +1889,22 @@ test("railRouteMark: one way keeps its arrow, to and from or both ways the two-a
     ["5 to the pools", "2 direction not recorded"],
   );
   assert.deepEqual(D.railRouteMarkWords([{ kind: "dot", n: 2 }], "the pools"), ["2 transactions"]);
+  // A no-way action the family names counts by its words; an unknown one
+  // keeps "direction not recorded" (ui-jobs 961).
+  assert.deepEqual(
+    D.railRouteMarkWords(
+      [
+        { kind: "to", n: 1 },
+        { kind: "dot", n: 8, words: "Trove adjustments" },
+        { kind: "dot", n: 1 },
+      ],
+      "the WETH Troves",
+    ),
+    ["1 to the WETH Troves", "8 Trove adjustments", "1 direction not recorded"],
+  );
+  assert.deepEqual(D.railRouteMarkWords([{ kind: "dot", n: 3, words: "Trove adjustments" }], "the WETH Troves"), [
+    "3 Trove adjustments",
+  ]);
   assert.deepEqual(
     D.railRouteMarkWords(
       [

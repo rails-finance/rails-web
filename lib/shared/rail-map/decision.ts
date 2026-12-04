@@ -178,14 +178,19 @@ export function railRouteMark(marks: readonly RailMark[]): RailMark | null {
 }
 
 /** A route's marker in words for its accessible name (ui-jobs 961): the
- *  arrow's count, then those with no way ("5 to the pools, 2 direction not
- *  recorded"); a route with none recorded, its count ("2 transactions"). */
+ *  arrow's count, then those with no way, by their action's words where the
+ *  family names one ("1 to the WETH Troves, 8 Trove adjustments"), else
+ *  "direction not recorded" ("5 to the pools, 2 direction not recorded"); a
+ *  route with no way recorded at all, its count ("2 transactions"). */
 export function railRouteMarkWords(marks: readonly RailMark[], place: string): string[] {
   const m = railRouteMark(marks);
   if (!m) return [];
-  const dot = m.kind === "dot" ? 0 : (marks.find((x) => x.kind === "dot")?.n ?? 0);
-  const words = [railMarkWords({ kind: m.kind, n: m.n - dot }, place)];
-  if (dot > 0) words.push(`${dot.toLocaleString("en-US")} direction not recorded`);
+  const dots = marks.filter((x) => x.kind === "dot");
+  const unnamed = dots.every((x) => !x.words);
+  if (m.kind === "dot" && unnamed) return [railTxWords(m.n)];
+  const dot = dots.reduce((k, x) => k + x.n, 0);
+  const words = m.kind === "dot" ? [] : [railMarkWords({ kind: m.kind, n: m.n - dot }, place)];
+  for (const x of dots) words.push(`${x.n.toLocaleString("en-US")} ${x.words ?? "direction not recorded"}`);
   return words;
 }
 

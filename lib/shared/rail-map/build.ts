@@ -146,6 +146,9 @@ export interface RailAct {
   head: string;
   way: RailWay | null;
   rank: number;
+  /** How the marker's accessible name counts it where it has no way
+   *  ("8 Trove adjustments"); unset for an action not recorded. */
+  words?: string;
 }
 
 /** The marker one transaction counts under, from the ways its rows moved
@@ -238,12 +241,22 @@ export function railMarks(
   ways: ReadonlyMap<string, ReadonlySet<RailWay>> | undefined,
   zap: number,
   via: string | null,
+  acts?: ReadonlyMap<string, RailAct>,
 ): RailMark[] {
   const n = { from: 0, both: 0, to: 0, dot: 0 };
-  for (const tx of txs) n[railTxMarkKind(ways?.get(tx))]++;
-  const out: RailMark[] = (["from", "both", "to", "dot"] as const)
+  // A no-way transaction whose action has words counts under them.
+  const named = new Map<string, number>();
+  for (const tx of txs) {
+    const kind = railTxMarkKind(ways?.get(tx));
+    const words = kind === "dot" ? acts?.get(tx)?.words : undefined;
+    if (words) named.set(words, (named.get(words) ?? 0) + 1);
+    else n[kind]++;
+  }
+  const out: RailMark[] = (["from", "both", "to"] as const)
     .filter((k) => n[k] > 0)
     .map((kind) => ({ kind, n: n[kind] }));
+  for (const [words, k] of named) out.push({ kind: "dot", n: k, words });
+  if (n.dot > 0) out.push({ kind: "dot", n: n.dot });
   if (via && zap > 0) out.push({ kind: "router", n: zap, via, ...(zap === txs.length ? { all: true } : {}) });
   return out;
 }
@@ -293,7 +306,7 @@ export function railRouteOf<V extends RailViewFacts>(args: {
     zap,
     direct: n - zap,
     count,
-    marks: n > 0 && decision.state !== "not-counted" ? railMarks(txs, e?.ways, zap, args.via) : [],
+    marks: n > 0 && decision.state !== "not-counted" ? railMarks(txs, e?.ways, zap, args.via, e?.acts) : [],
     place: args.place,
     blind: decision.blind,
     status: words.status,
