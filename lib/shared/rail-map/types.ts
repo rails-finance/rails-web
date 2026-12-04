@@ -138,6 +138,9 @@ export interface RailViewState {
   gathered: readonly string[];
   open: boolean;
   marks: Readonly<Record<string, readonly RailMark[]>>;
+  /** The groups whose holding a third party has a standing say on now
+   *  (decision 0075, ui-jobs 964): a group's map draws its footpath. */
+  footpaths?: readonly string[];
 }
 
 /** One marker on a route's line (ui-jobs 960): a filled circle in its
@@ -184,6 +187,14 @@ export interface RailView {
   tags: RailEdgeTag[];
   /** Which station each route reaches (its pop-up's place). */
   routeStations: Record<string, string[]>;
+  /** Footpaths (decision 0075, ui-jobs 964): a thin neutral line from a
+   *  holding's station to a third party's station outside the zone; a
+   *  group's map only. */
+  footpaths?: { id: string; points: Pt[] }[];
+  /** Station marks anchored by something other than a station (a zone's
+   *  title, ui-jobs 963): the mark's `station` key to its circle's centre.
+   *  A key here wins over a station of that id. */
+  markAnchors?: Record<string, Pt>;
   /** The family's router, where it has one (Polaris's Swap router, ui-jobs
    *  955). */
   router?: RailRouterSpot;
@@ -314,6 +325,61 @@ export interface RailModel {
   whole?: RailWholeModel;
   /** The family's router (ui-jobs 955), where it has one. */
   router?: RailRouterModel;
+  /** Settings marks on stations (decision 0075, ui-jobs 964): each a
+   *  setting that changes a holding's terms, counted on its station. */
+  stationMarks?: RailStationMarkModel[];
+  /** Third parties with a standing say on a holding (decision 0075, ui-jobs
+   *  964): a footpath station on the group's map, a footpath mark on the
+   *  holding's station on the overview. */
+  footpaths?: RailFootpathModel[];
+}
+
+/** The glyphs a setting's mark carries (decision 0075): drawn in
+ *  components/shared/rail-map/station-mark.tsx. */
+export type RailStationGlyph = "percent";
+
+/** A third party the owner gave a standing say on a holding (decision
+ *  0075; Liquity V2's interest rate delegate on a branch's Troves). */
+export interface RailFootpathModel {
+  /** "delegate:weth"; on the group's map its station is "delegate". */
+  id: string;
+  market: string | null;
+  /** The holding's station, as the model keys stations ("troves:weth"). */
+  station: string;
+  /** "Interest rate delegate". */
+  name: string;
+  /** The overview mark's words: who has a say and where its footpath is. */
+  words: string;
+}
+
+/** A setting's mark on a holding's station (decision 0075; ui-jobs 964,
+ *  Liquity V2's interest rate on a branch's Troves): its changes counted,
+ *  its state now where the answer says it, and its pop-up's sections by
+ *  action. It draws only where it has a change. */
+export interface RailStationMarkModel {
+  /** "rate:weth": the timeline filter's id too. */
+  id: string;
+  /** The group it belongs to (a branch), or null. */
+  market: string | null;
+  /** The station it sits on, as the model keys stations ("troves:weth");
+   *  a group's map draws it on the station of that id less ":<group>". */
+  station: string;
+  /** "Interest rate": the pop-up's title before the group's name. */
+  name: string;
+  /** Its glyph: "%" for a rate. */
+  glyph: RailStationGlyph;
+  /** Why the setting is not counted (the family's coverage has a gap), or
+   *  null: a not-counted mark draws as a not-counted route does, with no
+   *  pill, and its pop-up says why. */
+  notCounted?: string | null;
+  /** The transactions that changed it, lower-cased. */
+  txs: string[];
+  /** Its state now in short words ("5.20%", "delegated"), or null where the
+   *  answer does not say it. */
+  state: string | null;
+  sections: RailSection[];
+  /** Its timeline filtered to its transactions, where one place holds them. */
+  timelineHref: string | null;
 }
 
 /** A family's router over the rows drawn (Polaris's Swap router, ui-jobs

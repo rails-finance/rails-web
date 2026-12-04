@@ -147,7 +147,8 @@ test("adapter: server route ids to the map's, legs each way, rows newest first k
   assert.equal(sample.status, "ok");
   assert.equal(sample.rows.length, json.rows.length);
   const ids = new Set(sample.rows.flatMap((r) => r.routes.map((h) => h.id)));
-  assert.deepEqual([...ids].sort(), ["borrow:weth", "earn:wsteth", "other-addresses"]);
+  // The sample's rate-only transaction is no Borrow hit (ui-jobs 964).
+  assert.deepEqual([...ids].sort(), ["borrow:weth", "earn:wsteth", "other-addresses", "rate:weth"]);
   const open = sample.rows.flatMap((r) => r.routes).find((h) => h.operations.includes("openTrove"));
   assert.deepEqual(
     open.legs.map((l) => [l.symbol, l.kind, l.dir]),
@@ -166,18 +167,20 @@ test("adapter: server route ids to the map's, legs each way, rows newest first k
 
 test("sample: each route's count, its markers by way with no Multiply share while it is not served, and the total", () => {
   const n = (id) => m.routes[id].txs.length;
-  assert.equal(n("borrow:weth"), 6);
+  // Its rate-only transaction counts on the Troves station's rate mark
+  // instead (ui-jobs 964).
+  assert.equal(n("borrow:weth"), 5);
   assert.equal(n("earn:wsteth"), 3);
   assert.equal(n("other-addresses"), 1);
   assert.equal(n("redeem"), 0);
-  assert.equal(m.routes["borrow:weth"].count, "6 transactions");
+  assert.equal(m.routes["borrow:weth"].count, "5 transactions");
   assert.equal(m.routes["earn:wsteth"].count, "3 transactions");
   // Each transaction by its action's way (ui-jobs 961): a Trove open is
   // toward the station; an adjustment, whatever its legs moved, has no
   // fixed way; a withdrawal and a claim are back, a deposit toward.
   assert.deepEqual(m.routes["borrow:weth"].marks, [
     { kind: "to", n: 1 },
-    { kind: "dot", n: 5, words: { one: "Trove adjustment", many: "Trove adjustments" } },
+    { kind: "dot", n: 4, words: { one: "Trove adjustment", many: "Trove adjustments" } },
   ]);
   assert.deepEqual(m.routes["earn:wsteth"].marks, [
     { kind: "from", n: 2 },
@@ -208,7 +211,7 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
     })),
   };
   const mm = Q.buildLiquityRailModel(Q.liquityRailAnswer(served), CTX);
-  assert.equal(mm.routes["borrow:weth"].count, "6 transactions, 4 via Multiply");
+  assert.equal(mm.routes["borrow:weth"].count, "5 transactions, 4 via Multiply");
   assert.deepEqual(mm.routes["borrow:weth"].marks.at(-1), { kind: "router", n: 4, via: "Multiply" });
   // Its pop-up's sections (ui-jobs 961): one per action, each transaction
   // under one, so the counts add up to the route's.
@@ -217,7 +220,7 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
     sec.map((x) => [x.head, x.kind, x.n]),
     [
       ["Trove opens", "to", 1],
-      ["Trove adjustments", "dot", 5],
+      ["Trove adjustments", "dot", 4],
     ],
   );
   assert.equal(mm.routes["earn:wsteth"].count, "3 transactions");
@@ -379,7 +382,11 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
     assert.match(html, new RegExp(`>${st}<`), st);
   assert.match(html, /data-rail-count="borrow:weth"/);
   // Its markers' counts, with no "tx" on the map (ui-jobs 960).
-  assert.match(html, /aria-label="open borrow, WETH branch: 1 to the WETH Troves, 5 Trove adjustments"/);
+  assert.match(html, /aria-label="open borrow, WETH branch: 1 to the WETH Troves, 4 Trove adjustments"/);
+  // The rate-only transaction on the WETH Troves' rate mark (ui-jobs 964);
+  // no Trove is with a delegate, so no footpath mark.
+  assert.match(html, /aria-label="open interest rate, WETH branch: 1 change"[^>]*data-anatomy="O13\.13"/);
+  assert.doesNotMatch(html, /data-rail-footpath-mark=/);
   assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
   // Its key's entries are tested in the modal (rail-map-popup.test.mjs).
@@ -514,10 +521,15 @@ test("?tx: the whole map from the route's one-transaction answer is the whole an
   for (const tx of [borrowTx, earnTx]) {
     const t = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(json, tx)), CTX, { tx });
     assert.equal(t.tx.hash, tx);
+    // The summary's route_totals count the rate-only transaction on Borrow;
+    // the rows move it onto the rate mark (ui-jobs 964), one fewer.
     assert.deepEqual(
       t.whole.routes,
       Object.fromEntries(
-        Object.entries(overview.routes).map(([k, r]) => [k, { state: r.state, zap: r.zap, direct: r.direct }]),
+        Object.entries(overview.routes).map(([k, r]) => [
+          k,
+          { state: r.state, zap: r.zap, direct: r.direct + (k === "borrow:weth" ? 1 : 0) },
+        ]),
       ),
       tx,
     );
@@ -532,8 +544,16 @@ test("?tx: the whole map from the route's one-transaction answer is the whole an
     assert.deepEqual(usedOf(t.whole), ["borrow:weth", "earn:wsteth", "other-addresses"], tx);
     assert.equal(touchedOf(t.whole).length, 13, tx);
     assert.ok(t.whole.lanes["liquidations:wsteth"].touched, `${tx}: the deposit's collateral gain`);
-    // And the same whole as the address's answer gives under ?tx.
-    assert.deepEqual(t.whole, Q.buildLiquityRailModel(sample, CTX, { tx }).whole, tx);
+    // And the same whole as the address's answer gives under ?tx, but for
+    // the summary's Borrow count holding the rate-only transaction (no
+    // drawing reads `direct`).
+    const fromRows = Q.buildLiquityRailModel(sample, CTX, { tx }).whole;
+    const bw = fromRows.routes["borrow:weth"];
+    assert.deepEqual(
+      t.whole,
+      { ...fromRows, routes: { ...fromRows.routes, "borrow:weth": { ...bw, direct: bw.direct + 1 } } },
+      tx,
+    );
   }
 });
 
@@ -644,7 +664,8 @@ test("sections by action (ui-jobs 961): Borrow's open, adjustment and close each
           ["BOLD", "debt", "out", "8"],
         ]),
       ]),
-      hitRow(h("2"), [trove("adjustTroveInterestRate", [])]),
+      // A pending debt applied alone stays a Borrow adjustment (ui-jobs 964).
+      hitRow(h("2"), [trove("applyPendingDebt", [])]),
       hitRow(h("3"), [
         trove("closeTrove", [
           ["BOLD", "debt", "in", "8"],
@@ -659,7 +680,7 @@ test("sections by action (ui-jobs 961): Borrow's open, adjustment and close each
     r.sections.map((s) => [s.head, s.kind, s.n, s.flows.map((f) => f.way)]),
     [
       ["Trove opens", "to", 1, ["to", "from"]],
-      // An interest-rate change moved nothing: its section and count, no rows.
+      // The adjustment moved nothing: its section and count, no rows.
       ["Trove adjustments", "dot", 1, []],
       ["Trove closes", "from", 1, ["to", "from"]],
     ],
@@ -758,4 +779,89 @@ test("liquityRailAct (ui-jobs 961): Trove sent and received, Redemptions, an unk
   const sent = act({ kind: "other-addresses", nft: { dir: "sent", counterparty: null } });
   const got = act({ kind: "other-addresses", nft: { dir: "received", counterparty: null } });
   assert.equal(Q.liquityActFirst(sent, got).head, Q.liquityActFirst(got, sent).head);
+});
+
+// ── The rate mark and the delegate's footpath (decision 0075, ui-jobs 964) ──
+
+test("rate mark: a rate-only transaction leaves Borrow for the mark; a mixed one counts on both", () => {
+  const h = (k) => "0x" + k.repeat(64);
+  const ops = (operations) => ({ ...trove(operations[0], []), operations });
+  const a = answerOf([
+    hitRow(h("1"), [trove("openTrove", [["WETH", "collateral", "in", "5"]])]),
+    hitRow(h("2"), [ops(["adjustTroveInterestRate"])]),
+    hitRow(h("3"), [ops(["adjustTrove", "adjustTroveInterestRate"])]),
+    hitRow(h("4"), [ops(["setInterestBatchManager"])]),
+    hitRow(h("5"), [ops(["removeFromBatch"])]),
+  ]);
+  const mm = Q.buildLiquityRailModel(a, CTX);
+  assert.deepEqual(mm.routes["borrow:weth"].txs.sort(), [h("1"), h("3")]);
+  assert.equal(mm.routes["rate:weth"], undefined, "the rate is no drawn route");
+  assert.equal(mm.total, 5, "every row in the total");
+  const mark = mm.stationMarks.find((x) => x.id === "rate:weth");
+  assert.equal(mark.station, "troves:weth");
+  assert.equal(mark.glyph, "percent");
+  assert.equal(mark.state, null, "the answer carries no rate or delegate");
+  assert.deepEqual(mark.txs.sort(), [h("2"), h("3"), h("4"), h("5")]);
+  // The modal's sections, each transaction under one.
+  assert.deepEqual(
+    mark.sections.map((x) => [x.head, x.n]),
+    [
+      ["Rate changes", 2],
+      ["Delegations", 1],
+      ["Delegations ended", 1],
+    ],
+  );
+  assert.deepEqual(
+    mm.stationMarks.filter((x) => x.txs.length > 0).map((x) => x.id),
+    ["rate:weth"],
+  );
+  // The box filter resolves the mark's transactions.
+  assert.equal(Q.liquityBoxFromParam("route:rate:weth"), "rate:weth");
+  assert.deepEqual(Q.liquityRouteTxs(a, "rate:weth").sort(), mark.txs);
+  // The footpath: the last delegation was ended, so none.
+  assert.deepEqual(mm.footpaths, []);
+});
+
+test("footpath: only while a Trove is with a delegate, on the branch map; a footpath mark on the overview", () => {
+  const h = (k) => "0x" + k.repeat(64);
+  const row = (k, block, op) => ({ ...hitRow(h(k), [{ ...trove(op, []), operations: [op] }]), block_number: block });
+  const on = Q.buildLiquityRailModel(
+    answerOf([row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]),
+    CTX,
+  );
+  assert.deepEqual(
+    on.footpaths.map((f) => [f.id, f.station, f.market]),
+    [["delegate:weth", "troves:weth", "weth"]],
+  );
+  assert.equal(
+    on.footpaths[0].words,
+    "An interest rate delegate has a say on these Troves; its footpath is on the WETH branch map.",
+  );
+  const off = (op) =>
+    Q.buildLiquityRailModel(
+      answerOf([row("3", "30", op), row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]),
+      CTX,
+    ).footpaths;
+  assert.deepEqual(off("removeFromBatch"), []);
+  assert.deepEqual(off("closeTrove"), []);
+  assert.deepEqual(Q.buildLiquityRailModel(answerOf([row("1", "10", "adjustTroveInterestRate")]), CTX).footpaths, []);
+  // Rendered: the overview's mark at the Troves' trailing end, no pill; the
+  // branch map's footpath and its station, and no footpath mark there.
+  assert.match(SSR.delegated, /data-rail-station-mark="footpath"[^>]*|aria-label="An interest rate delegate has a say/);
+  assert.match(
+    SSR.delegated,
+    /aria-label="An interest rate delegate has a say on these Troves; its footpath is on the WETH branch map\."/,
+  );
+  assert.doesNotMatch(SSR.delegated, /data-rail-footpath="/);
+  assert.match(SSR.delegatedBranchWeth, /data-rail-footpath="delegate"/);
+  assert.match(SSR.delegatedBranchWeth, />Interest rate delegate</);
+  assert.doesNotMatch(SSR.delegatedBranchWeth, /data-rail-footpath-mark=/);
+  assert.doesNotMatch(SSR.branchWeth, /data-rail-footpath=/);
+});
+
+test("rate mark: clear of every label and station name on the synthetic Liquity layouts", () => {
+  for (const k of ["sample", "branchWeth", "delegated", "delegatedBranchWeth"]) {
+    const html = SSR[k];
+    assert.match(html, /data-rail-station-mark="setting"/, k);
+  }
 });

@@ -23,6 +23,33 @@ const ownership = liquityRailAnswer({
   total_rows: null,
   rows: null,
 });
+// A Trove handed to an interest rate delegate (ui-jobs 964): the sample with
+// a newer row joining a batch.
+const delegated = liquityRailAnswer({
+  ...json,
+  route_totals: undefined,
+  signal_totals: undefined,
+  rows: [
+    {
+      tx_hash: `0x${"de".repeat(32)}`,
+      block_number: "99999999",
+      block_timestamp: null,
+      transaction_index: 0,
+      signals: [],
+      routes: [
+        {
+          route: "borrow:WETH",
+          branch: "WETH",
+          trove_id: json.rows.flatMap((r) => r.routes).find((x) => x.route === "borrow:WETH").trove_id,
+          operations: ["setInterestBatchManager"],
+          upfront_fee_raw: "0",
+          legs: [],
+        },
+      ],
+    },
+    ...json.rows,
+  ],
+});
 const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
 const render = (answer, tx, branch) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx, branch }));
 process.stdout.write(
@@ -35,5 +62,7 @@ process.stdout.write(
     txBorrow: render(sample, borrowTx),
     txBranchWeth: render(sample, borrowTx, "weth"),
     unread: render(null),
+    delegated: render(delegated),
+    delegatedBranchWeth: render(delegated, undefined, "weth"),
   }),
 );

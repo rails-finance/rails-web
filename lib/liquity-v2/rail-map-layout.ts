@@ -276,7 +276,14 @@ const ARC_C: Pt = [-230, 270];
 const ARC_R = 300;
 const onArc = (y: number): Pt => [Math.round((ARC_C[0] + Math.sqrt(ARC_R ** 2 - (y - ARC_C[1]) ** 2)) * 10) / 10, y];
 
+/** The branch map's footpath (decision 0075, ui-jobs 964): from the Troves
+ *  station's top up to the interest rate delegate's station above the zone,
+ *  passing under the gas compensation flow. */
+const DELEGATE_X = 560;
+const DELEGATE_Y = 26;
+
 function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailViewState): RailView {
+  const delegated = state.footpaths?.includes(b.key) === true;
   const borrow = onArc(140);
   const earn = onArc(290);
   const surplus = onArc(420);
@@ -307,7 +314,30 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         w: 210,
         label: `${b.symbol} ${LIQUITY_STATION.surplus.name}`,
       },
+      ...(delegated
+        ? [
+            {
+              id: "delegate",
+              at: [DELEGATE_X, DELEGATE_Y] as Pt,
+              shape: "dot" as const,
+              label: "Interest rate delegate",
+              labelAt: [DELEGATE_X + 14, DELEGATE_Y + 4] as Pt,
+              anchor: "start" as const,
+            },
+          ]
+        : []),
     ],
+    footpaths: delegated
+      ? [
+          {
+            id: "delegate",
+            points: [
+              [DELEGATE_X, 126],
+              [DELEGATE_X, DELEGATE_Y + 7],
+            ],
+          },
+        ]
+      : [],
     tracks: [
       {
         route: `borrow:${b.key}`,
@@ -348,7 +378,8 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         ],
         way: "two",
         label: "gas deposit, back on close",
-        labelAt: [462, 110],
+        // Clear of the Troves station's rate mark below (ui-jobs 964).
+        labelAt: [462, 106],
         anchor: "end",
       },
       {
@@ -361,6 +392,8 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         label: "gas compensation on liquidation",
         labelAt: [690, 72],
         anchor: "middle",
+        // The delegate's footpath passes beneath.
+        ...(delegated ? { bridges: [[DELEGATE_X, 80] as Pt] } : {}),
       },
       {
         id: "from-redemptions",
