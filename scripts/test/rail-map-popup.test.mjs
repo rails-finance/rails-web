@@ -475,6 +475,26 @@ test("the route modal: opened from the count, a modal dialog over the page, Tab 
     await page.locator('[data-rail-modal] button[aria-label="Close"]').click();
     await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
     await page.waitForFunction((x) => document.activeElement?.getAttribute("data-rail-opener") === x, id);
+    // With a receipt pinned, a backdrop press closes the receipt alone; the
+    // next closes the modal (ui-jobs 961).
+    await page.locator(`[data-rail-opener="${id}"]`).dispatchEvent("click");
+    await page.waitForSelector("[data-rail-modal]");
+    await page.evaluate(() => {
+      const p = window.__prov;
+      p.__getPin = p.getPin;
+      p.getPin = () => ({});
+    });
+    await page.locator("[data-rail-modal]").dispatchEvent("pointerdown");
+    await page.locator("[data-rail-modal]").dispatchEvent("click");
+    await page.waitForTimeout(150);
+    assert.equal(await page.locator("[data-rail-modal]").count(), 1, "a pinned receipt keeps the modal open");
+    await page.evaluate(() => {
+      const p = window.__prov;
+      p.getPin = p.__getPin;
+    });
+    await page.locator("[data-rail-modal]").dispatchEvent("pointerdown");
+    await page.locator("[data-rail-modal]").dispatchEvent("click");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
   } finally {
     await browser.close();
   }
@@ -508,7 +528,7 @@ test("the key's modal: the (i) button under the map opens it, a modal dialog ove
     });
     assert.deepEqual(button, {
       tag: "BUTTON",
-      label: "Open the map's key",
+      label: "Open the map’s key",
       popup: "dialog",
       expanded: "false",
       ring: true,

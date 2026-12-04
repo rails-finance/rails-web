@@ -8,6 +8,10 @@ import { composeHubAnswer } from "./polaris-map-hub.fixture.mjs";
 import map from "../fixtures/polaris-peth/map-c513.shape2-synthetic.json";
 import moves from "../fixtures/polaris-peth/moves-server-1ba3b480.json";
 import hub from "../fixtures/polaris-peth/hub-server-f7280c4e.json";
+import { provInspector } from "@/components/shared/provenance";
+
+// The receipt store, so a test can stand in for a pinned receipt.
+(window as unknown as { __prov: typeof provInspector }).__prov = provInspector;
 
 createRoot(document.getElementById("root")!).render(
   h(RailPageTree, {

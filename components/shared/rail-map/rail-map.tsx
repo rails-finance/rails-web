@@ -6,7 +6,7 @@
 // opens that group's map (a Polaris market, a Liquity branch), set in the
 // URL so it can be shared. This address's routes are thick and coloured,
 // with no heads (they run both ways) unless a stretch says `head`, and one
-// set of markers per counted route (ui-jobs 960); protocol flows its activity touched are thin, muted
+// marker per counted route (ui-jobs 960, 961); protocol flows its activity touched are thin, muted
 // green with a head (one way); anything not touched is a solid muted grey; a
 // route Rails cannot see is "not counted", in faded dots with no marker, which
 // its pop-up and accessible name say in words (ui-jobs 947; a card's chips
@@ -268,7 +268,8 @@ function TrackHead({
   const half = 8;
   const f = (n: number) => Math.round(n * 10) / 10;
   const d = `M ${f(x + ux * 4)} ${f(y + uy * 4)} L ${f(x - ux * back + nx * half)} ${f(y - uy * back + ny * half)} L ${f(x - ux * back - nx * half)} ${f(y - uy * back - ny * half)} Z`;
-  const fill = state === "used" ? colourVar(colour) : state === "faded" ? inkVar(colour) : "var(--rail-idle)";
+  // An untouched route's head says its way: the idle text's shade (3:1).
+  const fill = state === "used" ? colourVar(colour) : state === "faded" ? inkVar(colour) : "var(--rail-idle-text)";
   const opacity = state === "faded" ? FADED : undefined;
   if (halo) return <path d={d} fill={SURFACE} stroke={SURFACE} strokeWidth={HALO * 2} strokeLinejoin="round" />;
   return <path d={d} fill={fill} fillOpacity={opacity} {...(hooked ? { "data-rail-track-head": "" } : {})} />;
@@ -905,11 +906,11 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
-  /** A route's markers on a stretch (ui-jobs 960), each its circle on the
-   *  line and its count above: the first count is the route's keyboard
-   *  opener, named with every count, and the others answer the pointer and
-   *  return focus to it. On a transaction's map they draw above the sheet,
-   *  haloed, and stay its controls (ui-jobs 961). */
+  /** A route's one marker on a stretch (ui-jobs 960, 961): its circle on
+   *  the line and its count above, the route's one opener for the pointer
+   *  and the keyboard, named with its count and the router's share. On a
+   *  transaction's map it draws above the sheet, haloed, and stays its
+   *  control. */
   const marksEl = (t: RailTrack) => {
     const r = countOn(t);
     if (!r || !t.pill) return null;
@@ -1567,7 +1568,9 @@ export function RailMap<F extends RailFamily<never>>({
                 >
                   <path
                     d="M0 0 L10 5 L0 10 Z"
-                    fill={k === "idle" ? "var(--rail-idle)" : "var(--rail-lane)"}
+                    // An idle flow's head says its way, so it takes the idle
+                    // text's shade (3:1); the line stays decoration.
+                    fill={k === "idle" ? "var(--rail-idle-text)" : "var(--rail-lane)"}
                     fillOpacity={k === "faded" ? FADED : undefined}
                   />
                 </marker>
@@ -1907,7 +1910,7 @@ export function RailMap<F extends RailFamily<never>>({
             setKeyOpen(true);
           }}
           className="ml-auto inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-rb-500 outline-none transition-colors hover:text-foreground focus-visible:ring-[1.5px] focus-visible:ring-[var(--focus-ring)]"
-          aria-label="Open the map's key"
+          aria-label="Open the map’s key"
           aria-haspopup="dialog"
           aria-expanded={keyOpen}
           aria-controls={keyOpen ? KEY_ID : undefined}
@@ -1965,6 +1968,9 @@ function RailModal({
   trap: (e: React.KeyboardEvent<HTMLElement>) => void;
   children: ReactNode;
 }) {
+  // A backdrop press with a receipt pinned closes the receipt alone (the
+  // inspector's click-away), as Escape does; the next press closes the card.
+  const receiptOpen = useRef(false);
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -1976,7 +1982,13 @@ function RailModal({
   return createPortal(
     <div
       className={`${VARS} fixed inset-0 z-[var(--z-modal)] overflow-y-auto dark:[--rb-500:var(--rail-idle-text)]`}
-      onClick={onClose}
+      onPointerDownCapture={() => {
+        receiptOpen.current = provInspector.getPin() != null;
+      }}
+      onClick={() => {
+        if (receiptOpen.current) receiptOpen.current = false;
+        else onClose();
+      }}
       data-rail-modal=""
     >
       <div className="pointer-events-none fixed inset-0" style={{ background: "var(--backdrop-bg)" }} />
@@ -2505,7 +2517,7 @@ function RailKey({
         </Sample>
         Flow both ways, an exchange
       </li>
-      {/* A route's markers (ui-jobs 960), in the order they draw. */}
+      {/* The kinds of route marker the map draws (ui-jobs 960, 961), in the key's order. */}
       {(["to", "from", "both", "dot", "router"] as const).flatMap((kind) =>
         marks
           .filter((m) => m.kind === kind)

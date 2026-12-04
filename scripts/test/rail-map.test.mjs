@@ -1905,3 +1905,18 @@ test("railRouteMark: one way keeps its arrow, to and from or both ways the two-a
   assert.equal(D.railRouteMark([]), null);
   assert.deepEqual(D.railMarksOf({ state: "not-counted", marks: [{ kind: "to", n: 1 }] }), []);
 });
+
+test("contrast: an idle flow's and an untouched route's arrowhead read at 3:1 on both canvases; the lines stay decoration (ui-jobs 961)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.match(src, /fill=\{k === "idle" \? "var\(--rail-idle-text\)"/, "the idle flow head takes --rail-idle-text");
+  assert.match(
+    src,
+    /: "var\(--rail-idle-text\)";\n  const opacity = state === "faded"/,
+    "the untouched route head too",
+  );
+  for (const t of ["light", "dark"])
+    for (const bg of S.RAIL_CANVAS[t]) {
+      const r = contrast(S.RAIL_IDLE_TEXT[t], bg);
+      assert.ok(r >= 3, `idle head ${S.RAIL_IDLE_TEXT[t]} on ${bg}: ${r.toFixed(2)}`);
+    }
+});

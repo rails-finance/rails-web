@@ -56,10 +56,11 @@ export interface RailLeg {
 }
 
 /** How a route's pop-up sections take a transaction that moved value both
- *  ways (ui-jobs 961): `leg`, each leg under the section of its own way
- *  (Liquity: a Trove open's collateral under To, its BOLD under From);
+ *  ways (ui-jobs 961): `leg`, each leg under the section of its own way;
  *  `action`, each action's legs whole under the section of its action
- *  (Polaris: a buy's two legs under Buys, a sale's under Sales). */
+ *  (Polaris: a buy's two legs under Mints, a sale's under Burns). A family
+ *  that names each transaction's action (`RailRouteHits.acts`, Liquity V2)
+ *  needs neither. */
 export type RailSectionSplit = "leg" | "action";
 
 /** A leg sum's figure as the family's event panel writes it, from the raw
@@ -162,11 +163,11 @@ const SECTION_HEAD: Record<RailSection["kind"], (place: string) => string> = {
   dot: () => "Direction not recorded",
 };
 
-/** A route's pop-up sections (ui-jobs 960, 961): to, from and no way, each
+/** A route's pop-up sections (ui-jobs 960, 961): one per named action
+ *  where the family gives them (`acts`); else to, from and no way, each
  *  with what its transactions sent and received, so a swap's two legs stay
- *  together. A transaction that moved value both ways counts in To and in
- *  From, its legs split by `split`, so the sections' counts can add up past
- *  the route's. */
+ *  together. There, a transaction that moved value both ways counts in To
+ *  and in From, its legs split by `split`. */
 export function railSections(
   hits: RailRouteHits,
   place: string,

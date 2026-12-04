@@ -708,7 +708,7 @@ test("rendered on the server: no heading or price over the map, the count under 
   assert.ok(sub > svgEnd, "the subtitle under the map");
   assert.match(
     html.slice(sub),
-    /^[^]*?<\/p><button[^>]*aria-label="Open the map&#x27;s key" aria-haspopup="dialog"[^>]*data-rail-key-open=""/,
+    /^[^]*?<\/p><button[^>]*aria-label="Open the map’s key" aria-haspopup="dialog"[^>]*data-rail-key-open=""/,
   );
   // The key opens in a modal (rail-map-popup.test.mjs): none on the page.
   assert.doesNotMatch(html, /data-rail-key=""/);
@@ -1524,7 +1524,7 @@ test("sections by action (ui-jobs 961): one transaction's curve buy and sale sta
     ["Mints", 1, ["from:pETH:500", "to:WETH:70"]],
     ["Burns", 1, ["to:pETH:200", "from:WETH:30"]],
   ]);
-  // By leg (Liquity's split), the same transaction's pETH would cross over.
+  // By leg, the same transaction's pETH would cross over.
   assert.deepEqual(by("mint-burn", { to: "Mints", from: "Burns" }, "leg"), [
     ["Mints", 1, ["to:pETH:200", "to:WETH:70"]],
     ["Burns", 1, ["from:pETH:500", "from:WETH:30"]],
