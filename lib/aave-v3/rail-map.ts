@@ -49,6 +49,7 @@ import type {
   RailWay,
   RailWholeModel,
 } from "../shared/rail-map/types";
+import type { MapReceipt } from "../shared/protocol-map/types";
 import {
   railDecide,
   railGapLine,
@@ -698,6 +699,7 @@ export const AAVE_ALLOWANCE_NOT_COUNTED =
  *  the delegate's borrows. */
 function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | null): RailFootpathModel[] {
   const out: RailFootpathModel[] = [];
+  const row = tx ? a.rows?.find((r) => r.hash === tx) : undefined;
   for (const r of ctx.reserves) {
     const fs = a.footpaths.filter(
       (f) => f.market === r.market && f.reserve === r.address && (!tx || f.txs.includes(tx)),
@@ -705,7 +707,27 @@ function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | nul
     if (fs.length === 0) continue;
     const who = fs.length === 1 ? aaveShort(fs[0].delegate) : `${fs.length} delegates`;
     const token = ctx.tokens[r.address];
-    const raw = fs.reduce((t, f) => t + big(f.raw), ZERO);
+    // The debt added: the answer's sum over the whole history; on one
+    // transaction's map, that row's borrow legs on this debt, where it
+    // carries any (a footpath row carries no route: no figure then).
+    const legs = (row?.routes ?? [])
+      .filter((h) => h.kind === "borrow" && h.market === r.market && h.reserve === r.address)
+      .flatMap((h) => h.legs.filter((l) => l.action === "borrow" && l.reserve === r.address));
+    const raw = tx ? legs.reduce((t, l) => t + big(l.raw), ZERO) : fs.reduce((t, f) => t + big(f.raw), ZERO);
+    const n = fs.reduce((t, f) => t + (tx ? 1 : f.borrows), 0);
+    const receipt: MapReceipt = {
+      summary: tx
+        ? `Borrowed by the delegate — the ${r.symbol} the delegate borrowed on this address’s debt in this transaction, from its borrow legs.`
+        : `Borrowed by the delegate — the ${r.symbol} the delegate borrowed on this address’s debt, summed over ${n} ${n === 1 ? "borrow" : "borrows"}.`,
+      kind: "chain-derived",
+      pclass: "indexed",
+      via: tx ? `${VIA} · rows.routes.legs.raw` : `${VIA} · footpaths.amount_raw`,
+      formula: tx
+        ? "Σ the transaction's borrow legs on this debt"
+        : "Σ footpaths.amount_raw over the delegate's borrows",
+      rows: tx ? 1 : n,
+      ...(a.block ? { source: { block: a.block } } : {}),
+    };
     const amounts =
       token && raw > ZERO
         ? [
@@ -715,10 +737,10 @@ function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | nul
               raw: raw.toString(),
               decimals: token.decimals,
               text: amountText(raw, { symbol: token.symbol, address: r.address, decimals: token.decimals }, []),
+              receipt,
             },
           ]
         : [];
-    const n = fs.reduce((t, f) => t + (tx ? 1 : f.borrows), 0);
     out.push({
       id: `delegate:${r.key}`,
       market: r.key,

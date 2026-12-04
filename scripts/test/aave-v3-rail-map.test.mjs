@@ -558,5 +558,40 @@ test("footpath: the delegate's borrows on WETH debt, an allowance mark with its 
   // One transaction's map keeps it only where the transaction is the delegate's.
   assert.equal(A.buildAaveRailModel(sample, ctxOf(sample), { tx: liquidation }).footpaths.length, 0);
   const dTx = json.rows.find((r) => r.footpath).tx_hash;
-  assert.equal(A.buildAaveRailModel(sample, ctxOf(sample), { tx: dTx }).footpaths[0].sections[0].n, 1);
+  // On it, one borrow: the row carries no route, so no figure, and the
+  // whole history's sum stays off the transaction's map.
+  const one = A.buildAaveRailModel(sample, ctxOf(sample), { tx: dTx }).footpaths[0].sections[0];
+  assert.deepEqual([one.n, one.flows], [1, []]);
+  // A row carrying its borrow leg: that leg's amount, not the history's.
+  const ten = JSON.parse(JSON.stringify(json));
+  ten.footpaths[0].amount_raw = "10000000000000000000";
+  ten.rows.find((r) => r.tx_hash === dTx).routes = [
+    {
+      id: `borrow:core:${WETH}`,
+      way: "from",
+      legs: [{ action: "borrow", reserve: WETH, amount_raw: "2000000000000000000", dir: "out" }],
+    },
+  ];
+  const tenA = A.aaveRailAnswer(ten);
+  const legOne = A.buildAaveRailModel(tenA, ctxOf(tenA), { tx: dTx }).footpaths[0].sections[0];
+  assert.deepEqual(
+    legOne.flows.map((g) => [g.words, g.amounts[0].raw, g.amounts[0].receipt.rows]),
+    [
+      ["debt added", "2000000000000000000", 1],
+      ["sent to 0x51d6…b4c5", "2000000000000000000", 1],
+    ],
+  );
+  assert.equal(
+    A.buildAaveRailModel(tenA, ctxOf(tenA)).footpaths[0].sections[0].flows[0].amounts[0].raw,
+    "10000000000000000000",
+    "the whole map's sum",
+  );
+  // Each figure carries its receipt: the answer's footpaths.amount_raw at
+  // the served-thru block, over the delegate's borrows.
+  const rc = f.sections[0].flows[0].amounts[0].receipt;
+  assert.deepEqual(
+    [rc.kind, rc.via, rc.rows, rc.source?.block],
+    ["chain-derived", "GET /api/aave-v3/rail/<address> · footpaths.amount_raw", 2, json.served_thru_block.events],
+  );
+  assert.match(rc.summary, /^Borrowed by the delegate — /);
 });
