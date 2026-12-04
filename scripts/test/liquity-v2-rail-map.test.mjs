@@ -717,7 +717,37 @@ test("liquityRailAct (ui-jobs 961): Trove sent and received, Redemptions, an unk
       ["Troves received", "from"],
       ["Redemptions", "to"],
       ["Direction not recorded", null],
-      ["Trove adjustments", null],
+      ["Trove closes", "from"],
     ],
   );
+  // The answer's operations come in no fixed order: open, then close, then
+  // adjustment, either way round.
+  for (const ops of [
+    ["applyPendingDebt", "closeTrove"],
+    ["closeTrove", "applyPendingDebt"],
+  ])
+    assert.equal(act({ kind: "borrow", operations: ops }).head, "Trove closes", ops.join(", "));
+  assert.equal(act({ kind: "borrow", operations: ["adjustTrove", "openTrove"] }).head, "Trove opens");
+  // A Stake & vote operation not confirmed reads as not recorded, never by its raw name.
+  assert.equal(act({ kind: "stake-vote", operations: ["vote"] }).head, "Direction not recorded");
+  // An Earn hit's deposit legs by their net, in either order.
+  const earn = (legs) => act({ kind: "earn", legs: legs.map(([dir, raw]) => ({ kind: "deposit", dir, raw })) });
+  assert.equal(
+    earn([
+      ["in", "9"],
+      ["out", "3"],
+    ]).head,
+    "Deposits",
+  );
+  assert.equal(
+    earn([
+      ["out", "3"],
+      ["in", "9"],
+    ]).head,
+    "Deposits",
+  );
+  // Two hits on one route: the same action whichever comes first.
+  const sent = act({ kind: "other-addresses", nft: { dir: "sent", counterparty: null } });
+  const got = act({ kind: "other-addresses", nft: { dir: "received", counterparty: null } });
+  assert.equal(Q.liquityActFirst(sent, got).head, Q.liquityActFirst(got, sent).head);
 });
