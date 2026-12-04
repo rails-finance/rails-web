@@ -348,8 +348,16 @@ export function railRowRoutes(
     const h = routes.get(id) ?? { zap: false, ways: new Set<RailWay>(), legs: [], zapLegs: [], places: [] };
     h.zap ||= zap;
     for (const w of ways) if (w) h.ways.add(w);
-    h.legs.push(...legs);
-    if (zap) h.zapLegs.push(...legs);
+    // Each leg carries its action's way, so the route's sections keep an
+    // action's legs together (ui-jobs 961): its own, else the way given
+    // beside it, else the call's one way.
+    const one = [...new Set(ways.filter((w): w is RailWay => w != null))];
+    const own = legs.map((l, i): Leg => {
+      const act = l.act ?? (ways.length === legs.length ? ways[i] : null) ?? (one.length === 1 ? one[0] : null);
+      return act ? { ...l, act } : l;
+    });
+    h.legs.push(...own);
+    if (zap) h.zapLegs.push(...own);
     h.places.push(...places);
     routes.set(id, h);
   };
@@ -379,11 +387,18 @@ export function railRowRoutes(
   // Mint & burn: the address's curve trades, and the Swap router's.
   const curve = rules("curve_buy", "curve_sell");
   if (curve.length) {
-    const legs = curve.map((l) => lineLeg(l));
+    // A buy's legs are a "to" action, a sale's a "from" one.
+    const legs: Leg[] = curve.map((l) => ({ ...lineLeg(l), act: l.rule === "curve_buy" ? "to" : "from" }));
     if (big(r.eth_in_raw) > ZERO && curve.some((l) => l.rule === "curve_buy"))
-      legs.push({ way: "to", token: t.weth, raw: big(r.eth_in_raw), field: "BcTokensBought · reserveIn" });
+      legs.push({ way: "to", token: t.weth, raw: big(r.eth_in_raw), field: "BcTokensBought · reserveIn", act: "to" });
     if (big(r.eth_out_raw) > ZERO && curve.some((l) => l.rule === "curve_sell"))
-      legs.push({ way: "from", token: t.weth, raw: big(r.eth_out_raw), field: "BcTokensSold · reserveOut" });
+      legs.push({
+        way: "from",
+        token: t.weth,
+        raw: big(r.eth_out_raw),
+        field: "BcTokensSold · reserveOut",
+        act: "from",
+      });
     // A buy is value to the curve, a sale value back.
     hit(
       "mint-burn",
@@ -404,10 +419,28 @@ export function railRowRoutes(
       "mint-burn",
       true,
       [
-        { way: "to" as const, token: t.weth, raw: zc.reserveIn, field: "BcTokensBought · reserveIn" },
-        { way: "from" as const, token: t.peth, raw: zc.bcOut, field: "BcTokensBought · bcTokenOut" },
-        { way: "to" as const, token: t.peth, raw: zc.bcIn, field: "BcTokensSold · bcTokenIn" },
-        { way: "from" as const, token: t.weth, raw: zc.reserveOut, field: "BcTokensSold · reserveOut" },
+        {
+          way: "to" as const,
+          token: t.weth,
+          raw: zc.reserveIn,
+          field: "BcTokensBought · reserveIn",
+          act: "to" as const,
+        },
+        {
+          way: "from" as const,
+          token: t.peth,
+          raw: zc.bcOut,
+          field: "BcTokensBought · bcTokenOut",
+          act: "to" as const,
+        },
+        { way: "to" as const, token: t.peth, raw: zc.bcIn, field: "BcTokensSold · bcTokenIn", act: "from" as const },
+        {
+          way: "from" as const,
+          token: t.weth,
+          raw: zc.reserveOut,
+          field: "BcTokensSold · reserveOut",
+          act: "from" as const,
+        },
       ].filter((x) => x.raw > ZERO),
       [],
       [zc.reserveIn > ZERO ? "to" : null, zc.bcIn > ZERO ? "from" : null],
@@ -854,6 +887,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       via: ZAPPABLE.has(kind) ? RAIL_ROUTER_NAME : null,
       place: where(kind, market, ctx),
       heads: kind === "peg-swap" ? pegSwapHeads(market) : ACTION_HEADS[kind],
+      split: "action",
       flows: (h) => flowsOf(kind, market, h.legs, ctx, block, one),
       places: placeLinks(e?.places ?? [], ctx),
       timelineHref: (x) => ctx.timelineHref(railBoxKey(x)),

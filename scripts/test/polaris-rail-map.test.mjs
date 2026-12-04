@@ -1462,3 +1462,76 @@ test("c513: a Peg swap's sections hold each swap's two legs, minted and redeemed
   assert.equal(m513.routes["mint-burn"].sections[0].head, "Mints");
   assert.equal(m513.routes.bootstrap.sections[0].head, "Claims");
 });
+
+test("sections by action (ui-jobs 961): one transaction's curve buy and sale stay whole under Mints and Burns, and a Peg swap's mint and redeem under their own heads", () => {
+  const line = (rule, dir, amount) => ({
+    rule,
+    effect: "change_of_place",
+    token: "peth",
+    direction: dir,
+    amount_raw: amount,
+    counterparty: "0x0",
+    counterparty_role: null,
+    counterparty_code_size: null,
+    log_index: 1,
+    place_index: null,
+  });
+  const tx = "0x" + "cd".repeat(32);
+  const row = {
+    tx_hash: tx,
+    block_number: "100",
+    block_timestamp: null,
+    kind: "curve_buy",
+    effect: "change_of_place",
+    lines: [line("curve_buy", "in", "500"), line("curve_sell", "out", "200")],
+    peth_delta_raw: "300",
+    fpeth_delta_raw: "0",
+    vpeth_delta_raw: "0",
+    eth_in_raw: "70",
+    eth_out_raw: "30",
+    curve_fee_raw: "0",
+    event_price_raw: null,
+    event_price_source: null,
+    valuation: null,
+    zap: null,
+    zap_psm: [
+      { kind: "minted", market: "usdp", coll_raw: "11", stables_raw: "1100" },
+      { kind: "redeemed", market: "usdp", coll_raw: "4", stables_raw: "400" },
+    ],
+    places: [],
+  };
+  const got = R.railRowRoutes(row, CTX).routes;
+  const hitsOf = (id) => {
+    const h = got.get(id);
+    return {
+      txs: [tx],
+      zapTxs: new Set(h.zap ? [tx] : []),
+      ways: new Map([[tx, h.ways]]),
+      legs: h.legs.map((leg) => ({ leg, tx })),
+    };
+  };
+  const by = (id, heads, split) =>
+    B.railSections(
+      hitsOf(id),
+      "the far end",
+      (h) => [h.legs.map((l) => `${l.leg.way}:${l.leg.token.symbol}:${l.leg.raw}`)],
+      heads,
+      split,
+    ).map((s) => [s.head, s.n, s.flows[0]]);
+  // The buy's WETH in and pETH out under Mints, the sale's pETH in and WETH
+  // out under Burns: each action whole, the transaction counted in each.
+  assert.deepEqual(by("mint-burn", { to: "Mints", from: "Burns" }, "action"), [
+    ["Mints", 1, ["from:pETH:500", "to:WETH:70"]],
+    ["Burns", 1, ["to:pETH:200", "from:WETH:30"]],
+  ]);
+  // By leg (Liquity's split), the same transaction's pETH would cross over.
+  assert.deepEqual(by("mint-burn", { to: "Mints", from: "Burns" }, "leg"), [
+    ["Mints", 1, ["to:pETH:200", "to:WETH:70"]],
+    ["Burns", 1, ["from:pETH:500", "from:WETH:30"]],
+  ]);
+  const heads = { to: "Swaps that minted USDp", from: "Swaps that redeemed USDp" };
+  assert.deepEqual(by("peg-swap:usdp", heads, "action"), [
+    ["Swaps that minted USDp", 1, ["to:pETH:11", "from:USDp:1100"]],
+    ["Swaps that redeemed USDp", 1, ["from:pETH:4", "to:USDp:400"]],
+  ]);
+});

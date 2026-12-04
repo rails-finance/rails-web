@@ -31,6 +31,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const Q = await import("../../lib/liquity-v2/rail-map.ts");
+const D = await import("../../lib/shared/rail-map/decision.ts");
 const F = Q.LIQUITY_V2_RAIL;
 
 const json = JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/sample.json", import.meta.url), "utf8"));
@@ -613,4 +614,28 @@ test("one function for the states: the overview's routes and flows are liquityRa
   for (const [k, r] of Object.entries(m.routes)) assert.equal(whole.routes[k].state, r.state, k);
   for (const [k, l] of Object.entries(m.lanes)) assert.equal(whole.lanes[k].touched, l.touched, k);
   assert.deepEqual(Object.keys(whole.lanes), Object.keys(m.lanes));
+});
+
+test("sections by leg (ui-jobs 961): a Trove open counts once in To with its collateral and once in From with its BOLD, under a route count of 1", () => {
+  const open = json.rows.find((r) =>
+    r.routes.some((x) => x.route === "borrow:WETH" && x.operations.includes("openTrove")),
+  );
+  const one = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(json, open.tx_hash)), CTX, {
+    tx: open.tx_hash,
+  });
+  const r = one.routes["borrow:weth"];
+  // The route's one marker counts the transaction once.
+  assert.equal(r.txs.length, 1);
+  assert.deepEqual(
+    D.railMarksOf(r).map((m) => [m.kind, m.n]),
+    [["both", 1]],
+  );
+  // Its sections: 1 in To with the collateral, 1 in From with the BOLD.
+  assert.deepEqual(
+    r.sections.map((s) => [s.kind, s.n, s.flows.flatMap((f) => f.amounts.map((a) => `${f.way}:${a.asset}`))]),
+    [
+      ["to", 1, ["to:WETH"]],
+      ["from", 1, ["from:BOLD"]],
+    ],
+  );
 });

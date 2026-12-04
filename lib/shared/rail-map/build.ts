@@ -50,7 +50,17 @@ export interface RailLeg {
   token: RailToken;
   raw: bigint;
   field: string;
+  /** The way of the action that moved it, where the family knows it (a
+   *  Polaris curve buy's WETH out and pETH back are both a "to" action). */
+  act?: RailWay;
 }
+
+/** How a route's pop-up sections take a transaction that moved value both
+ *  ways (ui-jobs 961): `leg`, each leg under the section of its own way
+ *  (Liquity: a Trove open's collateral under To, its BOLD under From);
+ *  `action`, each action's legs whole under the section of its action
+ *  (Polaris: a buy's two legs under Buys, a sale's under Sales). */
+export type RailSectionSplit = "leg" | "action";
 
 /** A leg sum's figure as the family's event panel writes it, from the raw
  *  sum, its token and the answer's fields it came from. */
@@ -141,14 +151,16 @@ const SECTION_HEAD: Record<RailSection["kind"], (place: string) => string> = {
 /** A route's pop-up sections (ui-jobs 960, 961): to, from and no way, each
  *  with what its transactions sent and received, so a swap's two legs stay
  *  together. A transaction that moved value both ways counts in To and in
- *  From, its legs to the far end under To and its legs back under From, so
- *  the sections' counts can add up past the route's. */
+ *  From, its legs split by `split`, so the sections' counts can add up past
+ *  the route's. */
 export function railSections(
   hits: RailRouteHits,
   place: string,
   flows: (hits: RailRouteHits) => RailFlow[],
   heads: Partial<Record<RailSection["kind"], string>> = {},
+  split: RailSectionSplit = "leg",
 ): RailSection[] {
+  const wayOf = (l: RailLeg) => (split === "action" ? (l.act ?? l.way) : l.way);
   const kindOf = new Map(hits.txs.map((tx) => [tx, railTxMarkKind(hits.ways?.get(tx))] as const));
   return (["to", "from", "dot"] as const).flatMap((kind) => {
     const txs = hits.txs.filter((tx) => kindOf.get(tx) === kind || (kind !== "dot" && kindOf.get(tx) === "both"));
@@ -163,7 +175,7 @@ export function railSections(
           ...hits,
           txs,
           zapTxs: new Set([...hits.zapTxs].filter((t) => own.has(t))),
-          legs: hits.legs.filter((l) => own.has(l.tx) && (kindOf.get(l.tx) !== "both" || l.leg.way === kind)),
+          legs: hits.legs.filter((l) => own.has(l.tx) && (kindOf.get(l.tx) !== "both" || wayOf(l.leg) === kind)),
         }),
       },
     ];
@@ -209,6 +221,8 @@ export function railRouteOf<V extends RailViewFacts>(args: {
   /** Its pop-up sections' heads where the family words them its own way
    *  ("Swaps that minted GOLDp"). */
   heads?: Partial<Record<RailSection["kind"], string>>;
+  /** How its sections take a both-ways transaction; `leg` where unset. */
+  split?: RailSectionSplit;
   flows: (hits: RailRouteHits) => RailRoute["flows"];
   places: RailLink[];
   timelineHref: ((id: string) => string) | null;
@@ -236,7 +250,10 @@ export function railRouteOf<V extends RailViewFacts>(args: {
     blind: decision.blind,
     status: words.status,
     flows: e ? args.flows(e) : [],
-    sections: e && n > 0 && decision.state !== "not-counted" ? railSections(e, args.place, args.flows, args.heads) : [],
+    sections:
+      e && n > 0 && decision.state !== "not-counted"
+        ? railSections(e, args.place, args.flows, args.heads, args.split)
+        : [],
     notes: words.note ? [words.note] : [],
     places: args.places,
     timelineHref: n > 0 && !facts.one && args.timelineHref ? args.timelineHref(id) : null,
