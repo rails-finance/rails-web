@@ -1068,6 +1068,7 @@ export function RailMap<F extends RailFamily<never>>({
       : (model.footpaths ?? []).map((f) => {
           const st = view.stations.find((s) => s.id === f.station);
           if (!st || st.shape !== "pill") return null;
+          const g = railGroupOf(family, f.market);
           return (
             <RailStationMark
               key={`footpath-mark-${f.id}`}
@@ -1075,7 +1076,7 @@ export function RailMap<F extends RailFamily<never>>({
               at={[st.at[0] + (st.w ?? 0) / 2 - 14, st.at[1]]}
               control={{
                 ...trigger({ kind: "footpath", id: f.id }),
-                "aria-label": f.words,
+                "aria-label": `open ${lowerFirst(f.name)}${g ? `, ${g.name}` : ""}: ${f.words}`,
                 "data-rail-footpath-mark": f.id,
                 "data-anatomy": "O13.15",
               }}

@@ -348,7 +348,7 @@ export interface RailFootpathModel {
   station: string;
   /** "Interest rate delegate". */
   name: string;
-  /** The overview mark's words: who has a say and where its footpath is. */
+  /** The overview mark's words: what the third party does on the holding. */
   words: string;
 }
 

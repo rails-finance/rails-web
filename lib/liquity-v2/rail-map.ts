@@ -282,15 +282,19 @@ function summaryOf(d: Record<string, unknown>): LiquityRailSummary | null {
   return { routes, signals: [...signals].sort(), complete: "summary" in d || spGain };
 }
 
-// The Trove operations that only set the interest rate or who sets it
-// (ui-jobs 964): a rate change, a delegate taken on or left, and a batch
-// manager's rate change where the answer carries one.
+// The Trove operations that set the interest rate or who sets it (ui-jobs
+// 964): a rate change, a delegate taken on or left, and a batch manager's
+// rate change where the answer carries one.
 export const LIQUITY_RATE_OPS: ReadonlySet<string> = new Set([
   "adjustTroveInterestRate",
   "setInterestBatchManager",
   "removeFromBatch",
   "setBatchManagerAnnualInterestRate",
 ]);
+
+// The Trove operations that hand the rate to a delegate: a join, and an
+// open that joins one, which counts on the rate mark and stays a Borrow open.
+const LIQUITY_JOIN_OPS: ReadonlySet<string> = new Set(["setInterestBatchManager", "openTroveAndJoinBatch"]);
 
 /** A row's routes with its rate-only Borrow hits taken off Borrow
  *  (decision 0075, ui-jobs 964): where every Borrow operation the
@@ -509,7 +513,7 @@ export function liquityRailAct(h: Pick<LiquityRailHit, "kind" | "operations" | "
         };
       return NOT_RECORDED;
     case "rate":
-      if (h.operations.includes("setInterestBatchManager"))
+      if (h.operations.some((o) => LIQUITY_JOIN_OPS.has(o)))
         return {
           key: "delegate",
           head: "Delegations",
@@ -607,7 +611,7 @@ const rateOpsOn = (r: LiquityRailRow, branch: string): string[] => [
   ...new Set(
     r.routes
       .filter((h) => h.branch === branch && (h.kind === "borrow" || h.kind === "rate"))
-      .flatMap((h) => h.operations.filter((o) => LIQUITY_RATE_OPS.has(o))),
+      .flatMap((h) => h.operations.filter((o) => LIQUITY_RATE_OPS.has(o) || LIQUITY_JOIN_OPS.has(o))),
   ),
 ];
 
@@ -659,10 +663,11 @@ export function liquityRateMarks(
 /** The branches where a Trove of the address is in an interest rate
  *  delegate's hands now (decision 0075, ui-jobs 964), from its Trove
  *  operations oldest first: joining a delegate (`setInterestBatchManager`,
- *  `openTroveAndJoinBatch`) hands the rate over; leaving one
- *  (`removeFromBatch`), closing the Trove or sending it to another address
- *  takes it back. The answer names no delegate, so the footpath's station
- *  says what a delegate does and not who it is. */
+ *  `openTroveAndJoinBatch`) hands the rate over, and wins where a
+ *  transaction also left one (`switchBatchManager` carries both); leaving
+ *  one (`removeFromBatch`), closing the Trove, its liquidation or sending it
+ *  to another address takes it back. The answer names no delegate, so the
+ *  footpath's station says what a delegate does. */
 export function liquityRateFootpaths(rows: readonly LiquityRailRow[], gap: boolean): RailFootpathModel[] {
   if (gap) return [];
   const held = new Map<string, boolean>();
@@ -670,15 +675,21 @@ export function liquityRateFootpaths(rows: readonly LiquityRailRow[], gap: boole
     const d = BigInt(a.block ?? "0") - BigInt(b.block ?? "0");
     return d !== ZERO ? (d < ZERO ? -1 : 1) : a.index - b.index;
   });
-  for (const r of order)
+  for (const r of order) {
     for (const h of r.routes) {
       if (!h.branch || !h.troveId) continue;
       const key = `${h.branch}:${h.troveId}`;
       const ops = new Set(h.operations);
       if (h.kind === "other-addresses" && h.nft?.dir === "sent") held.delete(key);
-      else if (ops.has("closeTrove") || ops.has("removeFromBatch")) held.set(key, false);
-      else if (ops.has("setInterestBatchManager") || ops.has("openTroveAndJoinBatch")) held.set(key, true);
+      else if (ops.has("closeTrove") || ops.has("liquidate")) held.set(key, false);
+      else if (h.operations.some((o) => LIQUITY_JOIN_OPS.has(o))) held.set(key, true);
+      else if (ops.has("removeFromBatch")) held.set(key, false);
     }
+    // A liquidation by another address's transaction reaches the row as a
+    // signal on the Trove.
+    for (const s of r.signals)
+      if (s.signal === "liquidated" && s.branch && s.troveId) held.set(`${s.branch}:${s.troveId}`, false);
+  }
   return LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b): RailFootpathModel[] =>
     [...held].some(([k, on]) => on && k.startsWith(`${b.key}:`))
       ? [
@@ -687,7 +698,7 @@ export function liquityRateFootpaths(rows: readonly LiquityRailRow[], gap: boole
             market: b.key,
             station: `${LIQUITY_STATION.borrow.id}:${b.key}`,
             name: "Interest rate delegate",
-            words: `An interest rate delegate has a say on these Troves; its footpath is on the ${b.symbol} branch map.`,
+            words: "An interest rate delegate sets the rate of these Troves.",
           },
         ]
       : [],
@@ -820,8 +831,10 @@ export function buildLiquityRailModel(
       : null,
     txNotice: notice,
     stationMarks: liquityRateMarks(rows, ctx, gap != null, one),
-    // A standing say is the address's whole history's, on every view.
-    footpaths: liquityRateFootpaths(all, gap != null),
+    // A standing say is read from the address's whole history, so only an
+    // answer that carries all of it draws one: none on one transaction's
+    // map or on the newest rows of more.
+    footpaths: one || partial || a.totalRows == null ? [] : liquityRateFootpaths(all, gap != null),
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
     ...(one ? wholeOf(a, ctx) : {}),
   };
@@ -1120,7 +1133,7 @@ function stationModels(): Record<string, RailStationModel> {
       `delegate:${k}`,
       "delegate",
       "Interest rate delegate",
-      `Sets the annual interest rate of the ${b.symbol} Troves that name it, until their owner takes the rate back.`,
+      `Sets the annual interest rate of the ${b.symbol} Troves that joined it, until their owner takes the rate back.`,
     );
     add(
       `troves:${k}`,

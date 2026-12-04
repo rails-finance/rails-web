@@ -29,6 +29,7 @@ const delegated = liquityRailAnswer({
   ...json,
   route_totals: undefined,
   signal_totals: undefined,
+  total_rows: json.rows.length + 1,
   rows: [
     {
       tx_hash: `0x${"de".repeat(32)}`,

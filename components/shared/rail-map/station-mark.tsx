@@ -58,7 +58,7 @@ function PathGlyph() {
 /** The key's words for each mark. */
 export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", string> = {
   percent: "A rate set on the station; the pill counts its changes",
-  footpath: "Footpath mark on a station: another party has a say there; its footpath is on the branch map",
+  footpath: "Footpath mark: another party has a say here; its footpath is on the branch map",
 };
 
 /** A mark's circle and glyph alone, about (0, 0) at `scale`: the key's sample. */
