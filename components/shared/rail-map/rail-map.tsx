@@ -1963,7 +1963,9 @@ function RailModal({
       data-rail-modal=""
     >
       <div className="pointer-events-none fixed inset-0" style={{ background: "var(--backdrop-bg)" }} />
-      <div className="relative flex min-h-full items-start justify-center p-4 sm:items-center">
+      {/* On a phone a sheet from the foot of the screen; from sm up a card
+          in the middle (ui-jobs 961). */}
+      <div className="relative flex min-h-full items-end justify-center sm:items-center sm:p-4">
         <div
           ref={cardRef}
           id={id}
@@ -1973,42 +1975,35 @@ function RailModal({
           aria-label={title}
           onKeyDown={trap}
           onClick={(e) => e.stopPropagation()}
-          className="relative my-8 w-full max-w-lg space-y-4 rounded-2xl border border-rb-200 p-6 shadow-xl outline-none dark:border-rb-800"
+          className="relative max-h-[85vh] w-full overflow-y-auto rounded-t-2xl border border-b-0 border-rb-200 shadow-xl outline-none sm:my-8 sm:max-h-none sm:max-w-lg sm:overflow-visible sm:rounded-2xl sm:border-b dark:border-rb-800"
           style={{ background: "var(--surface-overlay)" }}
           data-rail-popup={popup}
           data-anatomy={anatomy}
         >
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-ghost absolute right-4 top-4 cursor-pointer"
-            aria-label="Close"
-          >
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M18 6 6 18" />
-              <path d="m6 6 12 12" />
-            </svg>
-          </button>
-          {art ? (
-            <div className="flex items-center gap-3 pr-8">
-              {art}
-              <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-            </div>
-          ) : (
-            <h2 className="pr-8 text-lg font-semibold text-foreground">{title}</h2>
-          )}
-          {children}
+          {/* The head: its drawing, its title and Close on one line, a
+              hairline under them. */}
+          <div className="flex items-center gap-3 border-b border-[var(--rail-idle)] px-6 py-4">
+            {art}
+            <h2 className="min-w-0 flex-1 text-lg font-semibold text-foreground">{title}</h2>
+            <button type="button" onClick={onClose} className="btn-ghost shrink-0 cursor-pointer" aria-label="Close">
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
+            </button>
+          </div>
+          <div className="space-y-4 px-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</div>
         </div>
       </div>
     </div>,
@@ -2189,8 +2184,10 @@ function PopupBody({
 function RouteBody({ r }: { r: RailRoute }): ReactNode {
   const places = r.places;
   const router = r.marks.find((m) => m.kind === "router");
+  // Its parts apart by dotted lines: the router's share, each section,
+  // the notes, the links.
   return (
-    <>
+    <div className="divide-y divide-dotted divide-[var(--rail-idle)] [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
       {r.state === "used" && router && (
         <p className="text-sm leading-6 text-rb-500" data-rail-popup-router="">
           {router.all ? (router.n === 1 ? "Via" : "All via") : `${router.n.toLocaleString("en-US")} via`} {router.via}
@@ -2205,9 +2202,8 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
             const bare = x.kind !== "dot" && x.flows.every((g) => g.way === x.kind);
             return (
               <div key={x.kind} className="contents" data-rail-popup-section={x.kind}>
-                <p
-                  className={`col-span-full flex items-center gap-1.5 font-semibold text-foreground ${k > 0 ? "mt-3" : ""}`}
-                >
+                {k > 0 && <div className="col-span-full my-2 border-t border-dotted border-[var(--rail-idle)]" />}
+                <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
                   <span>{x.head}</span>
                   <Pill n={x.n} ink={inkVar(r.colour)} />
                 </p>
@@ -2244,7 +2240,7 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
           Open in the timeline →
         </a>
       )}
-    </>
+    </div>
   );
 }
 
