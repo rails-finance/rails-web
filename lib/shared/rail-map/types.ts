@@ -147,9 +147,9 @@ export interface RailStub {
 
 /** What the overview is drawn for, from the model: the groups gathered
  *  into the stub, whether the reader opened them, and each route's markers
- *  (the labels' room is measured from them). With zones (ui-jobs 963), the
- *  zones whose stub the reader opened (`openZones`); absent, `open` opens
- *  every zone's. */
+ *  (the labels' room is measured from them). The keys of the zones whose
+ *  stub the reader opened (`openZones`, ui-jobs 963; "" a zoneless view's
+ *  one stub); absent, `open` opens every zone's. */
 export interface RailViewState {
   gathered: readonly string[];
   open: boolean;

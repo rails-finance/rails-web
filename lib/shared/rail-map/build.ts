@@ -374,7 +374,8 @@ export function railViewStateOf(
 ): RailViewState {
   return {
     gathered: railGatheredGroups(model, groups, groupRoutes),
-    ...(typeof open === "boolean" ? { open } : { open: open.includes(""), openZones: open.filter(Boolean) }),
+    // The keys go whole into `openZones`: "" opens a zoneless view's stub.
+    ...(typeof open === "boolean" ? { open } : { open: open.includes(""), openZones: [...open] }),
     marks: Object.fromEntries(Object.values(model.routes).map((r) => [r.id, railMarksOf(r)])),
   };
 }

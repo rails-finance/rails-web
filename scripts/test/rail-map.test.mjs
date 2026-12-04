@@ -1052,7 +1052,7 @@ test("layout: the stub is there exactly when a group has no counted use, and nam
   assert.equal(forkView(SEVEN, []).stub, null);
 });
 
-test("layout: with zones, one stub per zone gathers that zone's groups, and + opens its zone alone (ui-jobs 963)", () => {
+test("layout: with zones, one stub per zone gathers that zone's groups, and + opens its zone alone (ui-jobs 963)", async () => {
   const v = zonedView(["a-two"]);
   assert.equal(v.stub, null, "no one stub with zones");
   assert.deepEqual(
@@ -1096,6 +1096,28 @@ test("layout: with zones, one stub per zone gathers that zone's groups, and + op
   const st = B.railViewStateOf({ routes: {} }, [], [], ["b"]);
   assert.deepEqual([st.open, st.openZones], [false, ["b"]]);
   assert.deepEqual(B.railViewStateOf({ routes: {} }, [], [], [""]).open, true, "a view's one stub opened");
+  // A zoneless family's stub opens from the map's state: its "+" keeps [""].
+  const syms = ["WETH", "wstETH", "rETH"];
+  const lq = forkState(syms, ["wsteth", "reth"]);
+  const opened = LQ.liquityRailView(forkOf(syms), null, {
+    ...B.railViewStateOf({ routes: {} }, [], [], [""]),
+    gathered: lq.gathered,
+    marks: lq.marks,
+  });
+  assert.deepEqual([opened.stub.open, opened.stub.text], [true, "Gather 2 branches"], "Liquity V2's stub opened");
+  assert.equal(
+    LQ.liquityRailView(forkOf(syms), null, { ...B.railViewStateOf({ routes: {} }, [], [], []), ...lq, open: false })
+      .stub.open,
+    false,
+    "shut until its + is pressed",
+  );
+  // Polaris's stub too.
+  const { POLARIS_RAIL } = await import("../../lib/polaris/rail-map-family.ts");
+  const P = POLARIS_RAIL.view(null, {
+    ...B.railViewStateOf({ routes: {} }, [], [], [""]),
+    gathered: ["goldp"],
+  });
+  assert.deepEqual([P.stub.open, P.stub.groups], [true, ["goldp"]], "Polaris's stub opened");
   // A zone with every group used has no stub; one with none, only its stub.
   assert.deepEqual(
     zonedView(["b-one", "b-two"]).stubs.map((x) => x.zone),

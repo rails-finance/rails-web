@@ -814,3 +814,24 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
     await browser.close();
   }
 });
+
+// A zoneless family's gathered stub opens in place: its "+" draws the
+// gathered branch's stations, and its "−" gathers them again.
+test("the gathered stub on Liquity V2's overview: + draws the gathered branch, − gathers it again", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-stub.dom.tsx") });
+    await page.waitForSelector('[data-rail-stub][data-rail-gathered="reth"]');
+    assert.equal(await page.locator('[data-rail-station$=":reth"]').count(), 0, "gathered: no rETH station");
+    await page.locator("[data-rail-stub-expand]").click();
+    await page.waitForSelector("[data-rail-stub-open]");
+    assert.ok((await page.locator('[data-rail-station$=":reth"]').count()) > 0, "opened: rETH's stations drawn");
+    assert.equal(await page.locator("[data-rail-gathered]").count(), 0);
+    await page.locator("[data-rail-stub-open]").click();
+    await page.waitForSelector('[data-rail-stub][data-rail-gathered="reth"]');
+    assert.equal(await page.locator('[data-rail-station$=":reth"]').count(), 0, "gathered again");
+  } finally {
+    await browser.close();
+  }
+});
