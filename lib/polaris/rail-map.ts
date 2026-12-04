@@ -916,7 +916,6 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       via: ZAPPABLE.has(kind) ? RAIL_ROUTER_NAME : null,
       place: where(kind, market, ctx),
       heads: kind === "peg-swap" ? pegSwapHeads(market) : ACTION_HEADS[kind],
-      split: "action",
       flows: (h) => flowsOf(kind, market, h.legs, ctx, block, one),
       places: placeLinks(e?.places ?? [], ctx),
       timelineHref: (x) => ctx.timelineHref(railBoxKey(x)),

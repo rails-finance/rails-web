@@ -1516,7 +1516,6 @@ test("one action per transaction (ui-jobs 961): a curve buy and sale go whole un
       "the far end",
       (h) => [h.legs.map((l) => `${l.leg.way}:${l.leg.token.symbol}:${l.leg.raw}`)],
       heads,
-      "action",
     ).map((s) => [s.head, s.n, s.flows[0]]);
   const curve = { to: "Mints", from: "Burns" };
   // A buy row: every leg under Mints, counted once.
