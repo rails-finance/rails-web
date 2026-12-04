@@ -1824,6 +1824,7 @@ export function RailMap<F extends RailFamily<never>>({
             anatomy="O13.11"
             onClose={() => close(true)}
             trap={trapTab}
+            art={model.routes[open.popup.id] ? <RouteArt r={model.routes[open.popup.id]} /> : null}
           >
             {model.routes[open.popup.id] ? <RouteBody r={model.routes[open.popup.id]} /> : null}
           </RailModal>
@@ -1929,6 +1930,7 @@ function RailModal({
   title,
   popup,
   anatomy,
+  art,
   onClose,
   trap,
   children,
@@ -1940,6 +1942,8 @@ function RailModal({
   popup: string;
   /** The card's anatomy id; the key's card has none, its list carrying O13.4. */
   anatomy?: string;
+  /** Drawn left of the title: a route's drawing (RouteArt). */
+  art?: ReactNode;
   onClose: () => void;
   trap: (e: React.KeyboardEvent<HTMLElement>) => void;
   children: ReactNode;
@@ -1996,7 +2000,14 @@ function RailModal({
               <path d="m6 6 12 12" />
             </svg>
           </button>
-          <h2 className="pr-8 text-lg font-semibold text-foreground">{title}</h2>
+          {art ? (
+            <div className="flex items-center gap-3 pr-8">
+              {art}
+              <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+            </div>
+          ) : (
+            <h2 className="pr-8 text-lg font-semibold text-foreground">{title}</h2>
+          )}
           {children}
         </div>
       </div>
@@ -2186,28 +2197,32 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
         </p>
       )}
       {r.state === "used" &&
-        r.sections.map((x) => (
-          <div key={x.kind} className="space-y-1.5" data-rail-popup-section={x.kind}>
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-              <MarkGlyph kind={x.kind} colour={r.colour} />
-              <span>{x.head}</span>
-              <Pill n={x.n} ink={inkVar(r.colour)} />
-            </p>
-            <div className="space-y-0.5 pl-7">
-              {x.flows.map((f) => (
-                <FlowLine
-                  key={f.words}
-                  words={f.way === "to" ? "sent" : "received"}
-                  amounts={f.amounts}
-                  cap
-                  inline
-                  label={!x.flows.every((g) => g.way === x.kind)}
-                  size="sm"
-                />
-              ))}
+        r.sections.map((x) => {
+          // "Sent" and "Received" only where the section holds both ways.
+          const bare = x.kind !== "dot" && x.flows.every((g) => g.way === x.kind);
+          return (
+            <div key={x.kind} className="space-y-1.5" data-rail-popup-section={x.kind}>
+              <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                <span>{x.head}</span>
+                <Pill n={x.n} ink={inkVar(r.colour)} />
+              </p>
+              <div className="space-y-0.5">
+                {x.flows.map((f) => (
+                  <FlowLine
+                    key={f.words}
+                    words={f.way === "to" ? "sent" : "received"}
+                    amounts={f.amounts}
+                    cap
+                    inline
+                    label={!bare}
+                    way={f.way}
+                    size="sm"
+                  />
+                ))}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       {r.notes.map((n) => (
         <p key={n} className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
           {n}
@@ -2231,13 +2246,13 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
   );
 }
 
-/** A count in a pop-up (ui-jobs 961): the map's pill, a small rounded
- *  outline in `ink` with its figures tabular in the same ink. */
+/** A count in a pop-up (ui-jobs 961): the map's pill as it looks under
+ *  hover, filled in `ink` with its figures tabular in the canvas's colour. */
 function Pill({ n, ink }: { n: number; ink: string }) {
   return (
     <span
-      className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold leading-none tabular-nums"
-      style={{ color: ink, borderColor: ink }}
+      className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full px-1.5 text-[11px] font-semibold leading-none tabular-nums"
+      style={{ color: SURFACE, background: ink }}
       data-rail-pill=""
     >
       {railMarkCount(n)}
@@ -2245,21 +2260,27 @@ function Pill({ n, ink }: { n: number; ink: string }) {
   );
 }
 
-/** A route pop-up section's glyph (ui-jobs 960): its marker, small, in the
- *  route's marker colour; the words beside it carry the meaning. */
-function MarkGlyph({ kind, colour }: { kind: RailMarkKind; colour: RailColour }) {
+/** A route's drawing beside its modal's title (ui-jobs 961), as the map
+ *  draws it: the address's dot, a stretch of its line at the map's width,
+ *  its marker on it and its station's ring, on a tile of the canvas. */
+function RouteArt({ r }: { r: RailRoute }) {
+  const mark = railMarksOf(r)[0] ?? null;
+  const state = r.state === "used" ? "used" : r.state;
   return (
     <svg
       aria-hidden="true"
-      width={22}
-      height={14}
-      viewBox="2 -1 22 14"
-      className="shrink-0 overflow-visible"
-      data-rail-glyph={kind}
+      width={96}
+      height={48}
+      viewBox="0 0 96 48"
+      className="shrink-0 rounded-xl"
+      style={{ background: SURFACE }}
+      data-rail-route-art={r.id}
     >
-      <g transform="translate(13 6) scale(0.75) translate(-13 -6)">
-        <RouteMark at={[13, 6]} dir={[1, 0]} kind={kind} fill={markVar(colour)} />
-      </g>
+      <circle cx={12} cy={24} r={4} fill="var(--rail-loop)" />
+      {state === "used" && <path d="M12 24 H78" stroke={caseVar(r.colour)} strokeWidth={10} strokeLinecap="round" />}
+      <path d="M12 24 H78" fill="none" {...trackStroke(state, r.colour)} />
+      {mark && <RouteMark at={[45, 24]} dir={[1, 0]} kind={mark.kind} fill={markVar(r.colour)} />}
+      <circle cx={80} cy={24} r={7} fill={SURFACE} stroke={FG} strokeWidth={2.5} />
     </svg>
   );
 }

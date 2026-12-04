@@ -608,7 +608,8 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     bundles.push({
       group: g,
       interchange: { at: js[i], h: (n - 1) * RAIL_BUNDLE_GAP + 18 },
-      button: [box.x + box.w - 36, box.y + 8],
+      // Its map button in the zone's bottom-right corner (ui-jobs 961).
+      button: [box.x + box.w - 36, box.y + box.h - 36],
     });
   });
 

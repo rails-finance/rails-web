@@ -21,6 +21,7 @@ import type {
   RailGap,
   RailLink,
   RailMark,
+  RailMarkKind,
   RailModel,
   RailRoute,
   RailRouteState,
@@ -124,7 +125,7 @@ export interface RailRouteHits {
 
 /** The marker one transaction counts under, from the ways its rows moved
  *  value on the route. */
-export function railTxMarkKind(w: ReadonlySet<RailWay> | undefined): RailSection["kind"] {
+export function railTxMarkKind(w: ReadonlySet<RailWay> | undefined): Exclude<RailMarkKind, "router"> {
   if (!w || w.size === 0) return "dot";
   if (w.size === 2) return "both";
   return w.has("to") ? "to" : "from";
@@ -134,27 +135,24 @@ export function railTxMarkKind(w: ReadonlySet<RailWay> | undefined): RailSection
 const SECTION_HEAD: Record<RailSection["kind"], (place: string) => string> = {
   to: (place) => `To ${place}`,
   from: (place) => `From ${place}`,
-  both: () => "Both ways in one transaction",
   dot: () => "Direction not recorded",
 };
 
-/** A route's pop-up sections (ui-jobs 960): one per marker but the
- *  router's, in the order to, from, both ways, no way, each with what its
- *  own transactions sent and received, so a swap's two legs stay together. */
+/** A route's pop-up sections (ui-jobs 960, 961): to, from and no way, each
+ *  with what its transactions sent and received, so a swap's two legs stay
+ *  together. A transaction that moved value both ways counts in To and in
+ *  From, its legs to the far end under To and its legs back under From, so
+ *  the sections' counts can add up past the route's. */
 export function railSections(
   hits: RailRouteHits,
   place: string,
   flows: (hits: RailRouteHits) => RailFlow[],
   heads: Partial<Record<RailSection["kind"], string>> = {},
 ): RailSection[] {
-  const by = new Map<RailSection["kind"], string[]>();
-  for (const tx of hits.txs) {
-    const k = railTxMarkKind(hits.ways?.get(tx));
-    by.set(k, [...(by.get(k) ?? []), tx]);
-  }
-  return (["to", "from", "both", "dot"] as const).flatMap((kind) => {
-    const txs = by.get(kind);
-    if (!txs) return [];
+  const kindOf = new Map(hits.txs.map((tx) => [tx, railTxMarkKind(hits.ways?.get(tx))] as const));
+  return (["to", "from", "dot"] as const).flatMap((kind) => {
+    const txs = hits.txs.filter((tx) => kindOf.get(tx) === kind || (kind !== "dot" && kindOf.get(tx) === "both"));
+    if (txs.length === 0) return [];
     const own = new Set(txs);
     return [
       {
@@ -165,7 +163,7 @@ export function railSections(
           ...hits,
           txs,
           zapTxs: new Set([...hits.zapTxs].filter((t) => own.has(t))),
-          legs: hits.legs.filter((l) => own.has(l.tx)),
+          legs: hits.legs.filter((l) => own.has(l.tx) && (kindOf.get(l.tx) !== "both" || l.leg.way === kind)),
         }),
       },
     ];

@@ -211,19 +211,23 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
   const mm = Q.buildLiquityRailModel(Q.liquityRailAnswer(served), CTX);
   assert.equal(mm.routes["borrow:weth"].count, "6 transactions, 4 via Multiply");
   assert.deepEqual(mm.routes["borrow:weth"].marks.at(-1), { kind: "router", n: 4, via: "Multiply" });
-  // Its pop-up's sections, one per marker but the router's, count every
-  // transaction once (ui-jobs 960).
+  // Its pop-up's sections (ui-jobs 960, 961): to, from and no way; a
+  // both-ways transaction counts in To and in From, so the counts add up to
+  // the route's plus its both-ways marker's.
+  const marks = mm.routes["borrow:weth"].marks;
+  const n = (k) => marks.find((m) => m.kind === k)?.n ?? 0;
   const sec = mm.routes["borrow:weth"].sections;
   assert.equal(
-    sec.reduce((n, x) => n + x.n, 0),
-    6,
+    sec.reduce((t, x) => t + x.n, 0),
+    6 + n("both"),
   );
   assert.deepEqual(
-    sec.map((x) => x.kind),
-    mm.routes["borrow:weth"].marks
-      .filter((m) => m.kind !== "router")
-      .map((m) => m.kind)
-      .sort((a, b) => ["to", "from", "both", "dot"].indexOf(a) - ["to", "from", "both", "dot"].indexOf(b)),
+    sec.map((x) => [x.kind, x.n]),
+    [
+      ["to", n("to") + n("both")],
+      ["from", n("from") + n("both")],
+      ["dot", n("dot")],
+    ].filter(([, c]) => c > 0),
   );
   assert.equal(mm.routes["earn:wsteth"].count, "3 transactions");
   assert.ok(!mm.routes["earn:wsteth"].marks.some((x) => x.kind === "router"));

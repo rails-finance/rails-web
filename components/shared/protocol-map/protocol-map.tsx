@@ -6,6 +6,7 @@
 // (lib/shared/protocol-map/types.ts).
 
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { ArrowFromDot } from "@/components/shared/timeline-spine";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { mapExact, type MapAmount, type MapReceipt } from "@/lib/shared/protocol-map/types";
 
@@ -15,11 +16,17 @@ function receiptProv(r: MapReceipt): Provenance {
   return info;
 }
 
+/** The way an amount moved: `to` the protocol, `from` it toward the
+ *  address. */
+export type MapWay = "to" | "from";
+
 /** One amount: its asset's icon, the figure, then the asset's symbol,
  *  so tokens that share a mark (pETH and its split tokens) read apart. With a
  *  receipt the figure carries it; `echo` marks a repeat of a figure shown
- *  elsewhere. */
-function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean }) {
+ *  elsewhere. With `way`, the icon draws the timeline's flank arrow
+ *  (ArrowFromDot, ui-jobs 961): on its left pointing left toward the
+ *  address, on its right pointing right toward the protocol. */
+function Amount({ a, receipt, echo, way }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean; way?: MapWay }) {
   const exact = mapExact(a);
   const figure = a.text;
   return (
@@ -28,7 +35,17 @@ function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo
       title={`${exact} ${a.asset}`}
       data-map-amount=""
     >
-      <TokenChipIcon symbol={a.asset} address={a.address} size={14} filterable={false} untitled />
+      {way ? (
+        <span className="inline-flex items-center" data-map-way={way}>
+          <span className="flex w-[9px] justify-end">
+            {way === "from" && <ArrowFromDot direction="left" size={20} />}
+          </span>
+          <TokenChipIcon symbol={a.asset} address={a.address} size={18} filterable={false} untitled />
+          <span className="flex w-[9px]">{way === "to" && <ArrowFromDot direction="right" size={20} />}</span>
+        </span>
+      ) : (
+        <TokenChipIcon symbol={a.asset} address={a.address} size={14} filterable={false} untitled />
+      )}
       {(a.receipt ?? receipt) ? (
         <Prov info={receiptProv((a.receipt ?? receipt)!)} value={exact} symbol={a.asset} echo={echo}>
           {figure}
@@ -55,6 +72,7 @@ export function FlowLine({
   echo,
   inline,
   label = true,
+  way,
   size = "xs",
 }: {
   words: string;
@@ -64,6 +82,8 @@ export function FlowLine({
   echo?: boolean;
   inline?: boolean;
   label?: boolean;
+  /** Each amount's icon carries the timeline's arrow for this way. */
+  way?: MapWay;
   /** Its text size: a tooltip's xs, a modal's sm (ui-jobs 961). */
   size?: "xs" | "sm";
 }) {
@@ -72,7 +92,7 @@ export function FlowLine({
   if (!label)
     return (
       <div className={text} data-map-flow={words}>
-        <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
+        <AmountRows amounts={amounts} receipt={receipt} echo={echo} way={way} />
       </div>
     );
   if (inline)
@@ -81,24 +101,35 @@ export function FlowLine({
         <span className={`${size === "sm" ? "w-20" : "w-16"} shrink-0 text-rb-500`}>
           {cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}
         </span>
-        <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
+        <AmountRows amounts={amounts} receipt={receipt} echo={echo} way={way} />
       </div>
     );
   return (
     <div className={text} data-map-flow={words}>
       <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>
-      <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
+      <AmountRows amounts={amounts} receipt={receipt} echo={echo} way={way} />
     </div>
   );
 }
 
 /** The amounts, each on its own row. */
-function AmountRows({ amounts, receipt, echo }: { amounts: MapAmount[]; receipt?: MapReceipt; echo?: boolean }) {
+function AmountRows({
+  amounts,
+  receipt,
+  echo,
+  way,
+}: {
+  amounts: MapAmount[];
+  receipt?: MapReceipt;
+  echo?: boolean;
+  way?: MapWay;
+}) {
   return (
     <div className="min-w-0">
       {amounts.map((a, i) => (
-        <div key={`${a.address ?? a.asset}-${i}`}>
-          <Amount a={a} receipt={receipt} echo={echo} />
+        // With the arrows, a flex row: an empty flank holds no baseline.
+        <div key={`${a.address ?? a.asset}-${i}`} className={way ? "flex" : undefined}>
+          <Amount a={a} receipt={receipt} echo={echo} way={way} />
         </div>
       ))}
     </div>

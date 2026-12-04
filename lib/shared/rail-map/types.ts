@@ -106,7 +106,7 @@ export interface RailZone {
 /** A group's bundle on the overview (ui-jobs 948): its routes leave the loop
  *  together at one interchange, a capsule on the loop, and run as parallel
  *  lines in shades of the group's colour to their stations. `button`: the
- *  top-left corner of its map button, in its zone's top-right corner. */
+ *  top-left corner of its map button, in its zone's bottom-right corner. */
 export interface RailBundle {
   group: string;
   interchange: { at: Pt; h: number };
@@ -218,7 +218,7 @@ export interface RailFlow {
  *  PSM", "Swaps that minted GOLDp"), and what they sent to the far end and
  *  received from it. */
 export interface RailSection {
-  kind: Exclude<RailMarkKind, "router">;
+  kind: Exclude<RailMarkKind, "router" | "both">;
   n: number;
   head: string;
   flows: RailFlow[];

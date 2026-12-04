@@ -1377,7 +1377,7 @@ test("router, rendered: one router in the accessible tree, its copy above the sh
   }
 });
 
-test("sections: one per marker but the router's, to, from, both, no way, each with its own transactions' legs (ui-jobs 960)", () => {
+test("sections: to, from and no way, each with its own transactions' legs; a both-ways transaction counts in To and From, each its own legs (ui-jobs 960, 961)", () => {
   const leg = (way, symbol, raw) => ({ way, token: { symbol }, raw: BigInt(raw), field: "Transfer · value" });
   const hits = {
     txs: ["a", "b", "c", "d"],
@@ -1393,6 +1393,7 @@ test("sections: one per marker but the router's, to, from, both, no way, each wi
       { tx: "b", leg: leg("to", "USDp", 3) },
       { tx: "b", leg: leg("from", "pETH", 2) },
       { tx: "c", leg: leg("to", "pETH", 1) },
+      { tx: "c", leg: leg("from", "WETH", 4) },
     ],
   };
   const seen = [];
@@ -1404,18 +1405,30 @@ test("sections: one per marker but the router's, to, from, both, no way, each wi
   assert.deepEqual(
     s.map((x) => [x.kind, x.n, x.head]),
     [
-      ["to", 1, "Swaps that minted USDp"],
-      ["from", 1, "From the PSM"],
-      ["both", 1, "Both ways in one transaction"],
+      ["to", 2, "Swaps that minted USDp"],
+      ["from", 2, "From the PSM"],
       ["dot", 1, "Direction not recorded"],
     ],
   );
   assert.deepEqual(seen, [
-    [["a"], ["a"], ["a:to:pETH", "a:from:USDp"]],
-    [["b"], [], ["b:to:USDp", "b:from:pETH"]],
-    [["c"], ["c"], ["c:to:pETH"]],
+    [
+      ["a", "c"],
+      ["a", "c"],
+      ["a:to:pETH", "a:from:USDp", "c:to:pETH"],
+    ],
+    [["b", "c"], ["c"], ["b:to:USDp", "b:from:pETH", "c:from:WETH"]],
     [["d"], [], []],
   ]);
+  // The marker reads the route: c stays a both-ways mark.
+  assert.deepEqual(
+    B.railMarks(hits.txs, hits.ways, 0, null).map((m) => [m.kind, m.n]),
+    [
+      ["from", 1],
+      ["both", 1],
+      ["to", 1],
+      ["dot", 1],
+    ],
+  );
 });
 
 test("c513: a Peg swap's sections hold each swap's two legs, minted and redeemed (ui-jobs 960)", () => {

@@ -299,7 +299,7 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
   }
 });
 
-test("a route's count opens its modal: a section per direction with its glyph and count's pill, the router's share, the timeline (ui-jobs 960, 961)", async (t) => {
+test("a route's count opens its modal: its drawing by the title, a section per direction with its filled count, each amount's timeline arrow, the router's share, the timeline (ui-jobs 960, 961)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -314,14 +314,36 @@ test("a route's count opens its modal: a section per direction with its glyph an
           kind: s.getAttribute("data-rail-popup-section"),
           head: s.querySelector("p").textContent,
           pill: s.querySelector("p [data-rail-pill]")?.textContent,
-          glyph: s.querySelector("[data-rail-glyph]")?.getAttribute("aria-hidden"),
-          fill: s.querySelector("[data-rail-glyph] circle")?.getAttribute("fill"),
+          // Filled in the route's ink, its figures in the canvas's colour.
+          filled: [
+            s.querySelector("p [data-rail-pill]")?.style.background,
+            s.querySelector("p [data-rail-pill]")?.style.color,
+          ],
+          glyph: s.querySelectorAll("p svg").length,
           flows: [...s.querySelectorAll("[data-map-flow]")].map((f) => ({
             words: f.getAttribute("data-map-flow"),
             assets: [...f.querySelectorAll("[data-map-symbol]")].map((x) => x.textContent),
+            // The timeline's flank arrow: left of the icon toward the
+            // address, right of it toward the protocol.
+            arrows: [...f.querySelectorAll("[data-map-way]")].map(
+              (w) =>
+                `${w.getAttribute("data-map-way")}:${w.querySelector("[data-spine-pointer]")?.getAttribute("data-spine-pointer")}`,
+            ),
           })),
         })),
         router: p.querySelector("[data-rail-popup-router]")?.textContent,
+        art: (() => {
+          const a = p.querySelector("[data-rail-route-art]");
+          const h = p.querySelector("h2");
+          return (
+            a && {
+              id: a.getAttribute("data-rail-route-art"),
+              hidden: a.getAttribute("aria-hidden"),
+              mark: !!a.querySelector("circle[fill='var(--rail-market-usdp-mark)']"),
+              beforeTitle: a.nextElementSibling === h,
+            }
+          );
+        })(),
         link: p.querySelector("[data-rail-popup-timeline]")?.textContent,
         links: p.querySelectorAll("a[href]").length,
         text: p.textContent,
@@ -335,28 +357,31 @@ test("a route's count opens its modal: a section per direction with its glyph an
         kind: "to",
         head: "Swaps that minted USDp1",
         pill: "1",
-        glyph: "true",
-        fill: "var(--rail-market-usdp-mark)",
+        filled: ["var(--rail-market-usdp-ink)", "var(--background)"],
+        glyph: 0,
         flows: [
-          { words: "sent", assets: ["pETH"] },
-          { words: "received", assets: ["USDp"] },
+          { words: "sent", assets: ["pETH"], arrows: ["to:right"] },
+          { words: "received", assets: ["USDp"], arrows: ["from:left"] },
         ],
       },
       {
         kind: "from",
         head: "Swaps that redeemed USDp2",
         pill: "2",
-        glyph: "true",
-        fill: "var(--rail-market-usdp-mark)",
+        filled: ["var(--rail-market-usdp-ink)", "var(--background)"],
+        glyph: 0,
         flows: [
-          { words: "sent", assets: ["USDp"] },
-          { words: "received", assets: ["pETH"] },
+          { words: "sent", assets: ["USDp"], arrows: ["to:right"] },
+          { words: "received", assets: ["pETH"], arrows: ["from:left"] },
         ],
       },
     ]);
     // Both ways in each section: the labels stay (ui-jobs 961).
     assert.match(pop.text, /Sent.*Received.*Sent.*Received/);
     assert.equal(pop.router, "All via Swap router");
+    // The route drawn beside the title, its marker on its line (ui-jobs 961).
+    assert.deepEqual(pop.art, { id: "peg-swap:usdp", hidden: "true", mark: true, beforeTitle: true });
+    assert.doesNotMatch(pop.text, /Both ways in one transaction/);
     assert.equal(pop.link, "Open in the timeline →");
     assert.equal(pop.links, 1, "the timeline link alone");
     // The app's modal surface (ui-jobs 961).
