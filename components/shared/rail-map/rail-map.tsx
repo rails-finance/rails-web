@@ -1411,7 +1411,8 @@ function RailMapView({
   /** A zone (O13.9); on the overview a group's zone is one link that opens
    *  the group's map in its panel (O13.3, ui-jobs 965): its border turns the
    *  in-place teal under the pointer and keyboard focus (app/globals.css).
-   *  The routes, stations and marks drawn over it keep their own presses. */
+   *  What draws inside it is a drawing; a press there reaches the zone
+   *  (`inGroupZone`). */
   const zoneEl = (z: { id: string; box: { x: number; y: number; w: number; h: number } }) => {
     const { x, y, w, h } = z.box;
     const rect = (

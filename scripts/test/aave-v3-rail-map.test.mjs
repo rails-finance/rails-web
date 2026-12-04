@@ -532,6 +532,11 @@ test("footpath: the delegate's borrows on WETH debt, an allowance mark with its 
   const mark = h.sample.slice(h.sample.indexOf('data-rail-mark-id="allowance:core-weth"'));
   assert.match(mark.slice(0, 1500), /data-rail-mark-glyph="key"[^]*data-rail-mark-party=""/);
   assert.doesNotMatch(h.sample, /aria-label="open allowance/, "a drawing inside the reserve's box");
+  // The key's badge line names what the party can do, and where its footpath is.
+  assert.deepEqual(F.aaveRailFamily([]).words.keyParty, {
+    badge: "Person badge: another party can borrow against this",
+    where: "its footpath is on the reserve map",
+  });
   assert.match(
     h.reserveCoreWeth,
     /aria-label="open allowance, Core · WETH: 2 borrows by the delegate; This address let 0x51d6…b4c5 borrow WETH against its collateral\. The debt is this address’s\."/,

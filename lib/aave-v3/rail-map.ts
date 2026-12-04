@@ -661,8 +661,9 @@ function aaveStationMarks(
 /** The allowance marks (decision 0075; ui-jobs 963): a key inside the end
  *  of each debt a delegate borrowed on, carrying the delegate's footpath
  *  (`delegate:<reserve>`) as its party, so on the overview it stands for
- *  the footpath's mark. Its pop-up names the delegate, counts its borrows
- *  (on the reserve's map alone) and says the allowance is not read. */
+ *  the footpath's mark, a drawing inside the reserve's box. On the
+ *  reserve's map, where it opens, its pop-up names the delegate, counts
+ *  its borrows and says the allowance is not read. */
 function aaveAllowanceMarks(a: AaveRailAnswer, ctx: AaveRailContext): RailStationMarkModel[] {
   return aaveFootpaths(a, ctx, null).map((f) => {
     const n = f.sections?.[0]?.n ?? 0;
