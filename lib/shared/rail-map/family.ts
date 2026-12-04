@@ -32,6 +32,9 @@ export interface RailGroup {
   short: string;
   /** "market", "branch". */
   noun: string;
+  /** The group map's heading where the family words it its own way
+   *  ("Core · WETH", ui-jobs 963); absent, `${short} ${noun}`. */
+  heading?: string;
   /** Its line colour: its first route's, its other routes' a lighter
    *  shade of it (railShades), in every view. */
   colour: RailInk;
@@ -41,6 +44,9 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
   id: string;
   /** The chain its transactions link to on the explorer. */
   chainId: ChainId;
+  /** The protocol the loop's centre names under "This address": its icon's
+   *  id in the app's protocol marks (ProtocolIcon) and its name. */
+  protocol?: { icon: string; name: string };
   /** The group map's query parameter ("market", "branch"). */
   groupParam: string;
   /** A group's stretch on the overview is `<prefix><key>` ("markets:"). */
@@ -71,8 +77,12 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     mapLabel: string;
     /** The subtitle's last sentence: "Open a market for its full map." */
     openGroup: string;
-    /** The key's map button entry: "Opens the market’s map". */
+    /** The key's entry for a group's zone, the link to its map: "A market’s box opens its map". */
     keyOpens: string;
+    /** The key's entry for the party badge on a mark, for a family whose
+     *  marks carry one: `badge` always, `where` on the overview ("Person
+     *  badge: another party sets this", "its footpath is on the branch map"). */
+    keyParty?: { badge: string; where: string };
     /** The "This address" control's aria-label. */
     holderAria: string;
     /** The "This address" pop-up with nothing to say. */

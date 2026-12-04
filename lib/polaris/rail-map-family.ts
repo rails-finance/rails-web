@@ -22,6 +22,7 @@ export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
   ...POLARIS_RULES,
   id: "polaris",
   chainId: SEPOLIA_CHAIN_ID,
+  protocol: { icon: "polaris", name: "Polaris" },
   groupParam: "market",
   groupTrackPrefix: "markets:",
   groups: RAIL_MARKETS.map((m) => ({
@@ -45,7 +46,7 @@ export const POLARIS_RAIL: RailFamily<RailViewFacts> = {
     groups: "markets",
     mapLabel: "Polaris rail map",
     openGroup: "Open a market for its full map.",
-    keyOpens: "Opens the market’s map",
+    keyOpens: "A market’s box opens its map",
     holderAria: "open this address: what it holds now and the curve’s price",
     holderEmpty: "Rails could not read what this address holds or the curve’s price.",
     partialNoun: "ledger transactions",

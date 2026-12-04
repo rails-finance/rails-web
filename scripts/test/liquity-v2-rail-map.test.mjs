@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { register } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { railOneMapEach, railOverviewOf, railPanelOf } from "./rail-map-panel.mjs";
 
 const hooks = `
 import { existsSync } from "node:fs";
@@ -303,7 +304,7 @@ test("?tx: a Borrow transaction colours its route alone; the rest fade; an unkno
 
 // ── The page rendered on the server ─────────────────────────────────────────
 
-const SSR = JSON.parse(
+const RAW = JSON.parse(
   execFileSync(
     process.execPath,
     [
@@ -315,6 +316,9 @@ const SSR = JSON.parse(
     { cwd: REPO, encoding: "utf8", maxBuffer: 256 * 1024 * 1024 },
   ),
 );
+// A group's render draws the overview with the group's map in a panel over
+// it (ui-jobs 965); SSR reads the panel's map there (rail-map-panel.mjs).
+const SSR = railOneMapEach(RAW);
 
 test("the timeline filter (ui-jobs 947): a route with one place links its timeline filtered to the route", () => {
   const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
@@ -383,9 +387,13 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
   assert.match(html, /data-rail-count="borrow:weth"/);
   // Its markers' counts, with no "tx" on the map (ui-jobs 960).
   assert.match(html, /aria-label="open borrow, WETH branch: 1 to the WETH Troves, 4 Trove adjustments"/);
-  // The rate-only transaction on the WETH Troves' rate mark (ui-jobs 964);
-  // no Trove is with a delegate, so no footpath mark.
-  assert.match(html, /aria-label="open interest rate, WETH branch: 1 change"[^>]*data-anatomy="O13\.13"/);
+  // The rate-only transaction on the WETH Troves' rate mark (ui-jobs 964),
+  // inside the zone, so a drawing whose press is the zone's (ui-jobs 965);
+  // it opens on the branch's map. No Trove is with a delegate, so no
+  // footpath mark.
+  assert.match(html, /<g aria-hidden="true" style="pointer-events:none" data-rail-mark-id="rate:weth"/);
+  assert.doesNotMatch(html, /aria-label="open interest rate/);
+  assert.match(SSR.branchWeth, /aria-label="open interest rate, WETH branch: 1 change"[^>]*data-anatomy="O13\.13"/);
   assert.doesNotMatch(html, /data-rail-footpath-mark=/);
   assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
@@ -395,11 +403,40 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
     assert.match(html, new RegExp(`data-rail-route="surplus:${b}" data-rail-state="not-counted"`), b);
 });
 
-test("rendered: the WETH branch map, its back link, heading and tags", () => {
+test("rendered: ?branch draws the overview with the WETH branch map in a panel over it (ui-jobs 965)", () => {
+  const html = RAW.branchWeth;
+  const panel = railPanelOf(html);
+  const overview = railOverviewOf(html);
+  assert.ok(panel, "a panel");
+  assert.match(overview, /data-rail-map="" data-rail-view="overview"/);
+  assert.doesNotMatch(overview, /data-rail-view="weth"/);
+  assert.match(panel, /data-rail-view="weth"/);
+  // A modal dialog named by its title, the group's name, with the X.
+  const dialog = panel.match(/<div [^>]*role="dialog"[^>]*>/)[0];
+  assert.match(dialog, /aria-modal="true"/);
+  assert.match(dialog, /data-rail-panel=""/);
+  assert.match(dialog, /data-anatomy="O13\.16"/);
+  const id = dialog.match(/aria-labelledby="([^"]+)"/)[1];
+  assert.match(panel, new RegExp(`<h2 id="${id}"[^>]*>WETH branch</h2>`));
+  assert.match(panel, /<button [^>]*aria-label="Close"[^>]*data-rail-panel-close=""/);
+  // The overview's WETH zone opens the panel's URL.
+  assert.match(
+    overview,
+    new RegExp(`<a href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth"[^>]*data-rail-open-market="weth"`),
+  );
+  // No back link and no second heading: the panel's head names the branch.
+  assert.doesNotMatch(html, /back to overview|data-rail-back/);
+  assert.doesNotMatch(panel, /<h3/);
+  // Without ?branch, no panel.
+  for (const k of ["sample", "unserved", "txBorrow", "delegated"]) {
+    assert.equal(railPanelOf(RAW[k]), null, k);
+    assert.doesNotMatch(RAW[k], /role="dialog"|data-rail-panel/, k);
+  }
+});
+
+test("rendered: the WETH branch map's tags", () => {
   const html = SSR.branchWeth;
   assert.match(html, /data-rail-view="weth"/);
-  assert.match(html, /◂ back to overview/);
-  assert.match(html, /<h3[^>]*>WETH<!-- --> branch<\/h3>/);
   assert.match(html, /aria-label="WETH branch map"/);
   assert.match(html, /<g role="note" aria-label="liquidator, outside this map" data-rail-tag="liquidator">/);
   assert.match(
@@ -411,8 +448,9 @@ test("rendered: the WETH branch map, its back link, heading and tags", () => {
 });
 
 test("rendered: the route not served draws the gap, counts nothing and never says did not use", () => {
+  // The gap line heads the page, over the overview and under a panel.
   for (const k of ["unserved", "gapBranchWeth"]) {
-    const html = SSR[k];
+    const html = RAW[k];
     assert.match(html, /data-liquity-map-gap="unserved"/);
     assert.match(html, /Rails does not serve this map’s history yet/);
     assert.doesNotMatch(html, /did not use|not touched|data-rail-state="untouched"/);
@@ -428,9 +466,16 @@ test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?br
   assert.match(SSR.txBorrow, new RegExp(`data-rail-tx="${borrowTx}"`));
   assert.match(SSR.txBorrow, /etherscan\.io\/tx\//);
   assert.doesNotMatch(SSR.txBorrow, /data-rail-tx-zap/);
+  // The strip sits on the overview, under the panel; its clear link keeps
+  // the open branch, and a zone keeps the transaction.
+  const overview = railOverviewOf(RAW.txBranchWeth);
+  assert.match(overview, new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth">◂ all transactions`));
+  assert.doesNotMatch(railPanelOf(RAW.txBranchWeth), /data-rail-tx=/);
   assert.match(
-    SSR.txBranchWeth,
-    new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth">◂ all transactions`),
+    railOverviewOf(RAW.txBorrow),
+    new RegExp(
+      `href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth&amp;tx=${borrowTx}"[^>]*data-rail-open-market="weth"`,
+    ),
   );
 });
 
@@ -822,7 +867,7 @@ test("rate mark: a rate-only transaction leaves Borrow for the mark; a mixed one
   assert.deepEqual(mm.footpaths, []);
 });
 
-test("footpath: only while a Trove is with a delegate, on the branch map; a footpath mark on the overview", () => {
+test("footpath: only while a Trove is with a delegate, on the branch map; the rate mark's badge on the overview", () => {
   const h = (k) => "0x" + k.repeat(64);
   const row = (k, block, op) => ({ ...hitRow(h(k), [{ ...trove(op, []), operations: [op] }]), block_number: block });
   const on = Q.buildLiquityRailModel(
@@ -896,12 +941,14 @@ test("footpath: only while a Trove is with a delegate, on the branch map; a foot
   assert.deepEqual(Q.buildLiquityRailModel(whole, CTX, { tx: h("2") }).footpaths, []);
   assert.deepEqual(Q.buildLiquityRailModel({ ...whole, totalRows: 5 }, CTX).footpaths, []);
   assert.deepEqual(Q.buildLiquityRailModel({ ...whole, totalRows: null }, CTX).footpaths, []);
-  // Rendered: the overview's mark at the Troves' trailing end, no pill; the
-  // branch map's footpath and its station, and no footpath mark there.
-  assert.match(SSR.delegated, /data-rail-station-mark="footpath"/);
+  // Rendered: on the overview the rate mark carries the delegate's badge and
+  // its words, and no footpath mark of its own (ui-jobs 965); the branch
+  // map's footpath and its station, and no footpath mark there.
+  assert.doesNotMatch(SSR.delegated, /data-rail-station-mark="footpath"|data-rail-footpath-mark=/);
+  assert.match(SSR.delegated, /data-rail-mark-party=""/);
   assert.match(
-    SSR.delegated,
-    /aria-label="open interest rate delegate, WETH branch: An interest rate delegate sets the rate of these Troves\."/,
+    SSR.delegatedBranchWeth,
+    /aria-label="open interest rate, WETH branch: \d+ changes?; An interest rate delegate sets the rate of these Troves\."/,
   );
   assert.doesNotMatch(SSR.delegated, /data-rail-footpath="/);
   assert.match(SSR.delegatedBranchWeth, /data-rail-footpath="delegate"/);
@@ -916,4 +963,29 @@ test("rate mark: drawn on the synthetic Liquity overview and WETH branch map, de
     const html = SSR[k];
     assert.match(html, /data-rail-station-mark="setting"/, k);
   }
+});
+
+test("footpath: its line and station in the timeline's third-party pink; the rate mark's badge its person on party pink (decision 0075, ui-jobs 965)", () => {
+  // The rate mark inside the Troves at their right end, its badge the
+  // spine's actor badge over its top left where a delegate holds the rate.
+  for (const [k, badge] of [
+    ["sample", false],
+    ["branchWeth", false],
+    ["delegated", true],
+    ["delegatedBranchWeth", true],
+  ]) {
+    const html = SSR[k];
+    assert.equal(/data-rail-mark-party=""/.test(html), badge, `${k}: the badge`);
+    if (!badge) continue;
+    const b = html.slice(html.indexOf("data-rail-mark-party"));
+    assert.match(b, /^data-rail-mark-party=""><circle r="4.75" fill="var\(--color-pink-500\)"/, k);
+    assert.match(b, /<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/, k);
+  }
+  // The branch map's footpath and its station in the party pink.
+  const branch = SSR.delegatedBranchWeth;
+  assert.match(branch, /stroke="var\(--rail-party\)"[^>]*data-rail-footpath="delegate"/);
+  const st = branch.slice(branch.indexOf('data-rail-station="delegate"'));
+  assert.match(st.slice(0, st.indexOf("</g></g>")), /stroke="var\(--rail-party\)"[^>]*data-rail-ring=""/);
+  assert.match(st, /fill="var\(--rail-party\)"[^>]*>Interest rate delegate</);
+  assert.match(branch, /\[--rail-party:var\(--color-pink-700\)\] dark:\[--rail-party:var\(--color-pink-400\)\]/);
 });

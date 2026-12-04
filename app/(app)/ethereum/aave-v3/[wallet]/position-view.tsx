@@ -98,6 +98,7 @@ import {
 } from "@/lib/aave-v3/chain-truth-tower";
 import { aaveV3EconomicsExplanation, aaveV3EconomicsContent } from "@/lib/aave-v3/economics-explanation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { aaveV3Trail } from "@/components/protocol/aave-v3/aave-v3-trail";
 import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
@@ -880,7 +881,7 @@ export default function AaveV3PositionDetail({
           <DetailTopRow
             session="aave-v3"
             wallet={wallet}
-            owner={{ wallet }}
+            owner={{ wallet, trail: aaveV3Trail(wallet) }}
             assets={stripAssets}
             closed={liveView != null && liveView.status !== "open"}
             // The card's ⋮ carries the menu; an event page draws no Tools.

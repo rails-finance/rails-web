@@ -17,7 +17,7 @@
 // the capsule leaves its top or bottom, the farthest end leftmost. Pure; it
 // imports the layout geometry and types.
 
-import { railPillWidth, railTextWidth } from "./layout";
+import { railPillWidth, railStubsOf, railTextWidth } from "./layout";
 import type { Pt, RailRouterLeg, RailView } from "./types";
 
 /** The capsule's height, and its words' size. */
@@ -75,11 +75,11 @@ function loopRight(view: Pick<RailView, "loop">, y: number): number | null {
 
 /** The heights on the loop's right side a trunk's junction keeps clear of:
  *  each junction there and each bundle's interchange, with room. */
-function loopBusy(view: Pick<RailView, "loop" | "tracks" | "bundles" | "stub">): [number, number][] {
+function loopBusy(view: Pick<RailView, "loop" | "tracks" | "bundles" | "stub" | "stubs">): [number, number][] {
   const cx = view.loop.c[0];
   const out: [number, number][] = [];
   for (const t of view.tracks) if (t.junction && t.junction[0] > cx) out.push([t.junction[1] - 16, t.junction[1] + 16]);
-  if (view.stub?.junction) out.push([view.stub.junction[1] - 16, view.stub.junction[1] + 16]);
+  for (const s of railStubsOf(view)) if (s.junction) out.push([s.junction[1] - 16, s.junction[1] + 16]);
   for (const b of view.bundles)
     out.push([b.interchange.at[1] - b.interchange.h / 2 - 12, b.interchange.at[1] + b.interchange.h / 2 + 12]);
   return out;

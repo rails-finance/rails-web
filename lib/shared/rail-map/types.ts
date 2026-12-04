@@ -48,6 +48,9 @@ export interface RailStation {
   noteAnchor?: "start" | "middle" | "end";
   /** A protocol flow's router: drawn in the lanes' colour. */
   router?: true;
+  /** A third party's footpath station (decision 0075): drawn in the
+   *  timeline's third-party pink. */
+  party?: true;
 }
 
 /** One stretch of a route's line. `pill`: where its markers centre
@@ -78,6 +81,10 @@ export interface RailLane {
   label: string;
   labelAt: Pt;
   anchor?: "start" | "middle" | "end";
+  /** The label drawn on these lines, 14 apart from `labelAt`, where one
+   *  line has no room; `label` still names it to a screen reader and its
+   *  pop-up. */
+  labelLines?: string[];
   /** Where it crosses another flow's trunk with no interchange: a short
    *  gap in the canvas colour under it, so the trunk reads as passing
    *  beneath. */
@@ -96,30 +103,37 @@ export interface RailEdgeTag {
   aria?: string;
 }
 
-/** A zone: a background shape behind a part of the network, with no
- *  title (ui-jobs 948). */
+/** A zone: a background shape behind a part of the network (ui-jobs 948).
+ *  `title`: its name in capitals in its top-left (ui-jobs 963), where the
+ *  zone stands for a specific asset or label and no station in it already
+ *  carries the name; `at` is the text's start on its baseline, and a family
+ *  anchors a zone-wide mark beside it (RailView.markAnchors,
+ *  `railZoneTitleAnchor`). */
 export interface RailZone {
   id: string;
   box: { x: number; y: number; w: number; h: number };
+  title?: { text: string; at: Pt };
 }
 
 /** A group's bundle on the overview (ui-jobs 948): its routes leave the loop
  *  together at one interchange, a capsule on the loop, and run as parallel
- *  lines in shades of the group's colour to their stations. `button`: the
- *  top-left corner of its map button, in its zone's bottom-right corner. */
+ *  lines in shades of the group's colour to their stations. */
 export interface RailBundle {
   group: string;
   interchange: { at: Pt; h: number };
-  button: Pt;
 }
 
 /** The groups with no counted use, gathered into one stub off the loop
  *  (ui-jobs 948): a muted line to a capsule that names up to two of them,
  *  then "and N others", with a "+" control that shows them in place as bundles.
  *  `count` sits over the line ("3 branches"). Open (`open`), the stub is
- *  only that control, which gathers them again. */
+ *  only that control, which gathers them again. A family whose groups sit in
+ *  zones (ui-jobs 963) has one stub per zone, `zone` its key and `name` its
+ *  name ("Core"). */
 export interface RailStub {
   groups: string[];
+  zone?: string;
+  name?: string;
   open: boolean;
   /** The line from its junction on the loop to the capsule. */
   points: Pt[];
@@ -133,10 +147,13 @@ export interface RailStub {
 
 /** What the overview is drawn for, from the model: the groups gathered
  *  into the stub, whether the reader opened them, and each route's markers
- *  (the labels' room is measured from them). */
+ *  (the labels' room is measured from them). The keys of the zones whose
+ *  stub the reader opened (`openZones`, ui-jobs 963; "" a zoneless view's
+ *  one stub); absent, `open` opens every zone's. */
 export interface RailViewState {
   gathered: readonly string[];
   open: boolean;
+  openZones?: readonly string[];
   marks: Readonly<Record<string, readonly RailMark[]>>;
   /** The groups whose holding a third party has a standing say on now
    *  (decision 0075, ui-jobs 964): a group's map draws its footpath. */
@@ -184,6 +201,9 @@ export interface RailView {
   lanes: RailLane[];
   bundles: RailBundle[];
   stub: RailStub | null;
+  /** One stub per zone, where the family's groups sit in zones (ui-jobs
+   *  963); `stub` is then null. */
+  stubs?: RailStub[];
   tags: RailEdgeTag[];
   /** Which station each route reaches (its pop-up's place). */
   routeStations: Record<string, string[]>;
@@ -329,14 +349,18 @@ export interface RailModel {
    *  setting that changes a holding's terms, counted on its station. */
   stationMarks?: RailStationMarkModel[];
   /** Third parties with a standing say on a holding (decision 0075, ui-jobs
-   *  964): a footpath station on the group's map, a footpath mark on the
-   *  holding's station on the overview. */
+   *  964): a footpath station on the group's map; on the overview the
+   *  badge of the station mark it holds, else a footpath mark on the
+   *  holding's station (ui-jobs 965). */
   footpaths?: RailFootpathModel[];
 }
 
+/** Where a station mark sits (RailStationMarkModel `place`). */
+export type RailStationMarkPlace = "lead" | "start" | "end";
+
 /** The glyphs a setting's mark carries (decision 0075): drawn in
  *  components/shared/rail-map/station-mark.tsx. */
-export type RailStationGlyph = "percent";
+export type RailStationGlyph = "percent" | "tick" | "bolt" | "key";
 
 /** A third party the owner gave a standing say on a holding (decision
  *  0075; Liquity V2's interest rate delegate on a branch's Troves). */
@@ -350,6 +374,14 @@ export interface RailFootpathModel {
   name: string;
   /** The overview mark's words: what the third party does on the holding. */
   words: string;
+  /** The third party's station on the group's map, where pressing it opens
+   *  this footpath's pop-up (Aave V3's delegate, ui-jobs 963); unset, the
+   *  station opens the station's pop-up. */
+  third?: string;
+  /** The pop-up's sections on the group's map, with their amounts. */
+  sections?: RailSection[];
+  /** A line on what the answer does not count about it. */
+  notCounted?: string;
 }
 
 /** A setting's mark on a holding's station (decision 0075; ui-jobs 964,
@@ -368,12 +400,42 @@ export interface RailStationMarkModel {
   name: string;
   /** Its glyph: "%" for a rate. */
   glyph: RailStationGlyph;
+  /** Where it sits on its station: on the leading (left) end, where the
+   *  route meets it (`lead`, the default), or inside a capsule at its start
+   *  or its end (`start`, `end`; Liquity V2's rate at the Troves' end,
+   *  ui-jobs 965), the station's name inset to clear it. */
+  place?: RailStationMarkPlace;
+  /** The footpath (RailFootpathModel `id`) whose third party holds this
+   *  setting now: the mark carries the person badge, its pop-up says the
+   *  footpath's words, and on the overview it stands for that footpath's
+   *  mark (decision 0075, ui-jobs 965). */
+  party?: string | null;
   /** Why the setting is not counted (the family's coverage has a gap), or
    *  null: a not-counted mark draws as a not-counted route does, with no
    *  pill, and its pop-up says why. */
   notCounted?: string | null;
   /** The transactions that changed it, lower-cased. */
   txs: string[];
+  /** Its changes where the answer counts them without their transactions
+   *  (Aave V3's collateral and E-Mode switches, ui-jobs 963); else
+   *  `txs.length`. */
+  changes?: number;
+  /** The pop-up's state line in place of "Now <state>" ("Collateral
+   *  now"), and the words a reader hears. */
+  stateLine?: string;
+  /** True where the setting is off now (Aave V3's collateral switched
+   *  off): the mark draws as an empty ring in the station's ink, with no
+   *  glyph. */
+  off?: boolean;
+  /** What its count counts, where not changes (Aave V3's allowance: the
+   *  delegate's borrows); the words a reader hears. */
+  unit?: { one: string; many: string };
+  /** A line its pop-up ends with (Aave V3's allowance, which Rails does
+   *  not read yet). */
+  note?: string;
+  /** False: no pill on the overview, its count on the group's map alone
+   *  (Aave V3's collateral). */
+  overviewCount?: false;
   /** Its state now in short words ("5.20%", "delegated"), or null where the
    *  answer does not say it. */
   state: string | null;
@@ -388,6 +450,9 @@ export interface RailStationMarkModel {
 export interface RailRouterModel {
   /** The transactions that went through it. */
   count: number;
+  /** Why the answer does not count it (Aave V3's Swap adapter, ui-jobs
+   *  963): its pop-up's line, in place of its count and routes. */
+  notCounted?: string;
   /** Each route it carried transactions to and how many, in the map's
    *  order. A transaction through two routes counts on both. */
   routes: { id: string; n: number }[];
