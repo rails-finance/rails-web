@@ -116,6 +116,12 @@ test("sections: each route's pop-up by action, amounts in rows, no explorer link
     ["Repaid in a liquidation", 1, "dot"],
   ]);
   assert.deepEqual(sec("transfers"), [["Sent to another address", 1, "to"]]);
+  // A transfer's leg is neither into nor out of Aave (dir "none"); it takes
+  // its action's way, so its row reads sent.
+  assert.deepEqual(
+    model.routes.transfers.sections[0].flows.map((f) => f.way),
+    ["to"],
+  );
   // A repay with aTokens: the USDC supply's value went to its debt.
   assert.deepEqual(sec("supply:core-usdc"), [["Used to repay", 1, "dot"]]);
   // Supplied's amounts: 12 WETH sent, in the panel's compact figures.

@@ -2772,11 +2772,12 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
                   <Pill n={x.n} ink={inkVar(r.colour)} />
                 </p>
                 {x.flows.map((f) => (
+                  // A leg with no way takes its section's head as its words.
                   <FlowCells
                     key={f.words}
-                    words={f.way === "to" ? "sent" : f.way === "from" ? "received" : "direction not recorded"}
+                    words={f.way === "to" ? "sent" : f.way === "from" ? "received" : ""}
                     amounts={f.amounts}
-                    label={!bare}
+                    label={!bare && (f.way === "to" || f.way === "from")}
                     way={f.way}
                   />
                 ))}

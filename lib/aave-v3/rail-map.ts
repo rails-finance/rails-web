@@ -20,7 +20,7 @@
 // repay (a repay with aTokens) and Seized in a liquidation (no way);
 // Borrow's Borrowed (from), Repaid (to), Repaid in a liquidation and Bad
 // debt written off (no way, told apart by the legs' action). A leg with no
-// way draws a plain dot, Direction not recorded.
+// way draws a plain dot under its section's head.
 //
 // SETTINGS AND DELEGATES (decision 0075). The answer's `marks` draw a tick
 // inside each supply whose collateral switched (filled while collateral is
@@ -485,10 +485,11 @@ export function buildAaveRailModel(
       for (const l of h.legs) {
         const token = ctx.tokens[l.reserve];
         if (!token) continue;
-        // A leg with no way (a liquidation's, a repay with aTokens) draws
-        // a plain dot: Direction not recorded.
+        // A leg's way is Aave's side of it; a transfer's, neither in nor out
+        // of Aave, is its action's (sent: to, received: from). A leg with
+        // neither (a liquidation's, a repay with aTokens) draws a plain dot.
         const leg: RailLeg = {
-          way: l.dir === "out" ? "from" : l.dir === "in" ? "to" : "none",
+          way: l.dir === "out" ? "from" : l.dir === "in" ? "to" : (act.way ?? "none"),
           token: { symbol: token.symbol, address: l.reserve, decimals: token.decimals },
           raw: big(l.raw),
           field: `legs · ${l.action || "amount_raw"}`,
