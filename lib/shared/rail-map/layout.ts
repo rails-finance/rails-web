@@ -103,10 +103,25 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
 // ── Markers (ui-jobs 960) ───────────────────────────────────────────────────
 
 /** A marker's circle radius, a both-ways marker's two circles' offset from
- *  its middle, a plain dot's radius, the count's size and how far its
- *  baseline sits above the line, and the gap between two markers: 8, so a
- *  lone circle's press area, its room and the gap, reaches 24 (WCAG 2.5.8). */
-export const RAIL_MARK = { r: 8, both: 6, dot: 6, count: 11.5, above: 14, gap: 8 } as const;
+ *  its middle, a plain dot's radius, and the gap between two markers: 4,
+ *  which keeps a branch's five kinds of marker with three-digit pills on its
+ *  line (ui-jobs 961). */
+export const RAIL_MARK = { r: 8, both: 6, dot: 6, gap: 4 } as const;
+
+/** A count's pill (ui-jobs 961), every count the map draws: its height, its
+ *  figures' size, the room either side of them, and the gap between its foot
+ *  and the marker under it. */
+export const RAIL_PILL = { h: 14, size: 10.5, pad: 3, gap: 3 } as const;
+
+/** A pill's width for its words: never narrower than it is tall. */
+export const railPillWidth = (text: string): number =>
+  Math.max(RAIL_PILL.h, railTextWidth(text, RAIL_PILL.size) + 2 * RAIL_PILL.pad);
+
+/** The top of a count's pill over a marker on a line at `y`. */
+export const railPillTop = (y: number): number => y - RAIL_MARK.r - RAIL_PILL.gap - RAIL_PILL.h;
+
+/** The least a press area measures across (WCAG 2.5.8). */
+const MIN_HIT = 24;
 
 /** A count as a marker writes it: "1,234". */
 export const railMarkCount = (n: number): string => n.toLocaleString("en-US");
@@ -117,11 +132,13 @@ export const railMarkCounted = (m: Pick<RailMark, "all">): boolean => !m.all;
 
 type MarkSize = Pick<RailMark, "kind" | "n" | "all">;
 
-/** One marker's room along its line: its circle or its count, the wider. */
+/** One marker's room along its line: its circle or its count's pill, the
+ *  wider, and a counted marker at least as wide as its press area, with the
+ *  gap, needs (24, WCAG 2.5.8). */
 export const railMarkWidth = (m: MarkSize): number =>
   Math.max(
     2 * RAIL_MARK.r + (m.kind === "both" ? 2 * RAIL_MARK.both : 0),
-    railMarkCounted(m) ? railTextWidth(railMarkCount(m.n), RAIL_MARK.count) : 0,
+    railMarkCounted(m) ? Math.max(railPillWidth(railMarkCount(m.n)), MIN_HIT - RAIL_MARK.gap) : 0,
   );
 
 /** A route's markers' room along its line, side by side. */
@@ -165,7 +182,7 @@ export function railMarkBoxes(
     return {
       x0: cs[i] - w / 2,
       x1: cs[i] + w / 2,
-      y0: railMarkCounted(m) ? y - RAIL_MARK.above - RAIL_MARK.count * 0.8 : y - RAIL_MARK.r,
+      y0: railMarkCounted(m) ? railPillTop(y) : y - RAIL_MARK.r,
       y1: y + RAIL_MARK.r,
     };
   });
@@ -193,12 +210,9 @@ export function railMarkHitBoxes(
     if (first && last) [l, r] = [short / 2, short / 2];
     else if (first) l += short;
     else if (last) r += short;
-    return { x0: cs[i] - w / 2 - l, x1: cs[i] + w / 2 + r, y0: y - RAIL_MARK.above - 12, y1: y + RAIL_MARK.r + 2 };
+    return { x0: cs[i] - w / 2 - l, x1: cs[i] + w / 2 + r, y0: railPillTop(y) - 1, y1: y + RAIL_MARK.r + 2 };
   });
 }
-
-/** The least a press area measures across (WCAG 2.5.8). */
-const MIN_HIT = 24;
 
 /** Each marker's middle along its line, the row centred on `at`. */
 export function railMarkCentres(marks: readonly MarkSize[], at: number): number[] {

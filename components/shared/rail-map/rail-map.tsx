@@ -49,6 +49,7 @@ import { provInspector } from "@/components/shared/provenance";
 import {
   RAIL_MARK,
   RAIL_NAME_SIZE,
+  RAIL_PILL,
   RAIL_SHEET,
   railMarkCentres,
   railMarkHitBoxes,
@@ -57,7 +58,8 @@ import {
   railMarkDir,
   railMarkWidth,
   railPathD,
-  railTextWidth,
+  railPillTop,
+  railPillWidth,
 } from "@/lib/shared/rail-map/layout";
 import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import { railLaneWords, railListWords, railMarkWords, railMarksOf, railTxWords } from "@/lib/shared/rail-map/decision";
@@ -71,13 +73,7 @@ import {
   railViewStateOf,
 } from "@/lib/shared/rail-map/build";
 import { railMapQueryHref } from "@/lib/shared/rail-map/tx";
-import {
-  RAIL_ROUTER_H,
-  RAIL_ROUTER_ICON,
-  railRouterPlace,
-  railRouterText,
-  railRouterWidth,
-} from "@/lib/shared/rail-map/router";
+import { RAIL_ROUTER_H, RAIL_ROUTER_ICON, railRouterPlace, railRouterWidth } from "@/lib/shared/rail-map/router";
 import { railColourCss, railGroupFromParam, railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type {
   RailColour,
@@ -364,6 +360,62 @@ function RouteMark({
           )}
         </>
       )}
+    </g>
+  );
+}
+
+/** A count on the map (ui-jobs 961): a pill, a small rounded outline in
+ *  `ink` on the canvas, its figures tabular in the same ink, centred on `cx`
+ *  with its top at `top`. Hovered or focused, its control fills it in its
+ *  ink and turns the figures the canvas's colour (app/globals.css), which
+ *  keeps their contrast. */
+function CountPill({
+  cx,
+  top,
+  text,
+  ink,
+  on = SURFACE,
+}: {
+  cx: number;
+  top: number;
+  text: string;
+  ink: string;
+  /** What it is filled with: the canvas, or "none" inside the router's
+   *  capsule, whose fill it shows. */
+  on?: string;
+}) {
+  const w = railPillWidth(text);
+  const { h, size } = RAIL_PILL;
+  const x = Math.round((cx - w / 2) * 10) / 10;
+  return (
+    <g style={{ "--rail-pill-ink": ink } as React.CSSProperties} data-rail-pill="">
+      {/* Its halo: the canvas's colour about it, over a line it crosses. */}
+      {on === SURFACE && (
+        <rect x={x} y={top} width={w} height={h} rx={h / 2} fill={SURFACE} stroke={SURFACE} strokeWidth={HALO * 2} />
+      )}
+      <rect
+        x={x}
+        y={top}
+        width={w}
+        height={h}
+        rx={h / 2}
+        fill={on}
+        stroke={ink}
+        strokeWidth={1.25}
+        data-rail-pill-shape=""
+      />
+      <text
+        x={cx}
+        y={top + h / 2 + 3.9}
+        textAnchor="middle"
+        fontSize={size}
+        fontWeight={600}
+        fill={ink}
+        style={{ fontVariantNumeric: "tabular-nums" }}
+        data-rail-pill-text=""
+      >
+        {text}
+      </text>
     </g>
   );
 }
@@ -824,7 +876,6 @@ export function RailMap<F extends RailFamily<never>>({
           const hit = hits[k];
           if (!hit) return null;
           const text = railMarkCount(m.n);
-          const ty = y - RAIL_MARK.above;
           const opener = !over && k === marks.findIndex(railMarkCounted);
           const control = over
             ? { "aria-hidden": true as const }
@@ -873,30 +924,7 @@ export function RailMap<F extends RailFamily<never>>({
                   data-rail-count-ring=""
                 />
               )}
-              <text
-                x={cs[k]}
-                y={ty}
-                textAnchor="middle"
-                fontSize={RAIL_MARK.count}
-                fontWeight={600}
-                fill={inkVar(r.colour)}
-                {...TEXT_HALO}
-              >
-                {text}
-              </text>
-              {/* The tooltip term's dotted underline, drawn: Chromium draws
-                  SVG text's underline solid whatever its style. */}
-              <line
-                x1={cs[k] - railTextWidth(text, RAIL_MARK.count) / 2}
-                x2={cs[k] + railTextWidth(text, RAIL_MARK.count) / 2}
-                y1={ty + 3}
-                y2={ty + 3}
-                stroke={inkVar(r.colour)}
-                strokeWidth={1}
-                strokeDasharray="1 2"
-                strokeOpacity={0.6}
-                data-rail-count-line=""
-              />
+              <CountPill cx={cs[k]} top={railPillTop(y)} text={text} ink={inkVar(r.colour)} />
             </g>
           );
         })}
@@ -1247,6 +1275,7 @@ export function RailMap<F extends RailFamily<never>>({
     text: string,
     look: "used" | "idle" | "on-path",
     over: boolean,
+    count: number | null = null,
   ) => {
     const h = RAIL_ROUTER_H;
     const parked = look !== "on-path";
@@ -1279,6 +1308,15 @@ export function RailMap<F extends RailFamily<never>>({
         <text x={left + 12 + RAIL_ROUTER_ICON + 8} y={y + 4} fontSize={12} fontWeight={parked ? 600 : 700} fill={ink}>
           {text}
         </text>
+        {count ? (
+          <CountPill
+            cx={left + w - 12 - railPillWidth(railMarkCount(count)) / 2}
+            top={y - RAIL_PILL.h / 2}
+            text={railMarkCount(count)}
+            ink={ink}
+            on="none"
+          />
+        ) : null}
       </>
     );
   };
@@ -1287,8 +1325,8 @@ export function RailMap<F extends RailFamily<never>>({
   const routerEl = () => {
     if (!routerWords || !routerModel || !view.router) return null;
     const count = whole ? (whole.router?.count ?? 0) : routerModel.count;
-    const text = diverted ? routerWords.name : railRouterText(routerWords.name, count);
-    const w = diverted ? diverted.w : railRouterWidth(text);
+    const text = routerWords.name;
+    const w = diverted ? diverted.w : railRouterWidth(text, count);
     const [left, y] = diverted ? [diverted.at[0] - diverted.w / 2, diverted.at[1]] : view.router.parked;
     return (
       <g
@@ -1299,7 +1337,15 @@ export function RailMap<F extends RailFamily<never>>({
         data-rail-router-count={count}
         data-anatomy="O13.10"
       >
-        {routerCapsule(left, y, w, text, diverted ? "on-path" : count > 0 ? "used" : "idle", false)}
+        {routerCapsule(
+          left,
+          y,
+          w,
+          text,
+          diverted ? "on-path" : count > 0 ? "used" : "idle",
+          false,
+          diverted ? null : count,
+        )}
       </g>
     );
   };
@@ -1345,18 +1391,9 @@ export function RailMap<F extends RailFamily<never>>({
           <path d={railPathD(diverted.trunk.points)} fill="none" stroke="var(--rail-loop)" strokeWidth={5} />
           <circle cx={jx} cy={jy} r={6} fill={SURFACE} stroke="var(--rail-loop)" strokeWidth={3} />
           <RouteMark at={[px, py]} dir={[1, 0]} kind="router" fill="var(--rail-loop)" halo hooked />
-          <text
-            x={px}
-            y={py - RAIL_MARK.above}
-            textAnchor="middle"
-            fontSize={RAIL_MARK.count}
-            fontWeight={600}
-            fill={FG}
-            data-rail-trunk-count=""
-            {...TEXT_HALO}
-          >
-            {railMarkCount(1)}
-          </text>
+          <g data-rail-trunk-count="">
+            <CountPill cx={px} top={railPillTop(py)} text={railMarkCount(1)} ink={FG} />
+          </g>
         </g>
         {routerCapsule(diverted.at[0] - diverted.w / 2, diverted.at[1], diverted.w, routerWords.name, "on-path", true)}
       </g>
@@ -2032,9 +2069,8 @@ function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode 
           <div key={x.kind} className="space-y-1" data-rail-popup-section={x.kind}>
             <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
               <MarkGlyph kind={x.kind} colour={r.colour} />
-              <span>
-                {x.head} · {x.n.toLocaleString("en-US")}
-              </span>
+              <span>{x.head}</span>
+              <Pill n={x.n} ink={inkVar(r.colour)} />
             </p>
             <div className="space-y-0.5 pl-7">
               {x.flows.map((f) => (
@@ -2077,6 +2113,20 @@ function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode 
         </a>
       )}
     </>
+  );
+}
+
+/** A count in a pop-up (ui-jobs 961): the map's pill, a small rounded
+ *  outline in `ink` with its figures tabular in the same ink. */
+function Pill({ n, ink }: { n: number; ink: string }) {
+  return (
+    <span
+      className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full border px-1.5 text-[11px] font-semibold leading-none tabular-nums"
+      style={{ color: ink, borderColor: ink }}
+      data-rail-pill=""
+    >
+      {railMarkCount(n)}
+    </span>
   );
 }
 

@@ -1247,8 +1247,7 @@ test("router legs' labels: clear of each other, the capsule, every station and i
 });
 
 test("router parked: in every Polaris view's bottom-left corner, clear of every station, line, label and zone", () => {
-  const text = P.railRouterText("Swap router", 9999);
-  const w = P.railRouterWidth(text);
+  const w = P.railRouterWidth("Swap router", 9999);
   const views = [
     ["overview", overviewOf(m513)],
     ["overview, GOLDp gathered", L.railView(null, { gathered: ["goldp"], open: false, marks: {} })],
@@ -1290,7 +1289,12 @@ test("router, rendered: parked on the whole map, diverted onto a router transact
     SSR.c513,
     /aria-label="Swap router: 7 transactions, through Mint &amp; burn, Splitter, Convert to POLAR, Peg swap on USDp, Peg swap on GOLDp"/,
   );
-  assert.match(SSR.c513, />Swap router · 7</);
+  // Its count in a pill after its name (ui-jobs 961).
+  assert.match(
+    SSR.c513,
+    />Swap router<\/text><g style="--rail-pill-ink:var\(--background\)" data-rail-pill="">.*?>7<\/text>/,
+  );
+  assert.doesNotMatch(SSR.c513, /Swap router · /);
   assert.match(SSR.marketUsdp, /data-rail-router="parked" data-rail-router-count="7"/);
   // An answer not served counts none: parked, idle, its name alone.
   assert.match(SSR.gap, /data-rail-router="parked" data-rail-router-count="0"/);
@@ -1307,7 +1311,7 @@ test("router, rendered: parked on the whole map, diverted onto a router transact
     assert.match(over, new RegExp(`data-rail-over-router-leg="${id}"`), id);
   assert.match(over, /data-rail-over-router-trunk=""/);
   assert.match(over, /data-rail-mark="router"/);
-  assert.match(over, /data-rail-trunk-count=""[^>]*>1</);
+  assert.match(over, /data-rail-trunk-count=""><g [^>]*data-rail-pill="">.*?data-rail-pill-text="">1</);
   // Each leg carries a marker with its way (ui-jobs 960).
   const legMarks = [
     ...over.matchAll(

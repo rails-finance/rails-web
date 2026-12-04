@@ -1599,6 +1599,39 @@ for (const F of FAMILIES)
     assert.ok(checked > 20, `${checked} checked`);
   });
 
+/** The pop-up and modal surfaces a count's pill sits on, light then dark:
+ *  the tooltip's and the modal's (app/globals.css: --rb-tooltip-bg,
+ *  --surface-overlay), white standing for both light ones. */
+const POP_SURFACES = { light: ["#FFFFFF"], dark: ["#050507", "#151921"] };
+
+for (const F of FAMILIES)
+  test(`${F.name} pills: every count's figures reach 4.5:1 and its outline 3:1 on the canvas and the pop-up surfaces, at rest and hovered, in both themes (ui-jobs 961)`, () => {
+    let checked = 0;
+    for (const [name, c] of railInks(F.family))
+      for (const dark of [false, true]) {
+        const t = dark ? "dark" : "light";
+        const ink = dark ? c.dark : (c.ink ?? c.light);
+        for (const bg of [...S.RAIL_CANVAS[t], ...POP_SURFACES[t]]) {
+          // At rest: figures and outline in the ink on the surface.
+          const rest = S.railContrast(ink, bg);
+          assert.ok(rest >= 4.5, `${name} ${t}: figures on ${bg} at ${rest.toFixed(2)}:1`);
+          assert.ok(rest >= 3, `${name} ${t}: outline on ${bg}`);
+          checked++;
+        }
+        // Hovered or focused: the pill fills in its ink, the figures in the
+        // canvas's colour; its edge against the canvas is the ink's.
+        for (const bg of S.RAIL_CANVAS[t]) {
+          const hover = S.railContrast(bg, ink);
+          assert.ok(hover >= 4.5, `${name} ${t}: hovered figures at ${hover.toFixed(2)}:1`);
+          checked++;
+        }
+      }
+    // The router's trunk pill on a transaction's map, in the loop's ink.
+    for (const t of ["light", "dark"])
+      for (const bg of S.RAIL_CANVAS[t]) assert.ok(S.railContrast(S.RAIL_LOOP[t], bg) >= 4.5, `trunk pill ${t}`);
+    assert.ok(checked > 40, `${checked} checked`);
+  });
+
 /** A heavy load on every route that draws markers: every kind, three
  *  digits. */
 const HEAVY = [

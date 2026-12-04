@@ -177,14 +177,14 @@ test("a station that opens an untouched route says its status once (ui-jobs 957)
   }
 });
 
-// A control's answer to hover and keyboard focus (ui-jobs 958, 960): a
-// count's dotted underline turns solid, a station's ring thickens a step,
-// and nothing else on the map changes.
+// A control's answer to hover and keyboard focus (ui-jobs 958, 960, 961): a
+// count's pill fills in its ink, a station's ring thickens a step, and
+// nothing else on the map changes.
 const look = (page) =>
   page.evaluate(() => {
     const css = (sel, k) => getComputedStyle(document.querySelector(sel))[k];
     return {
-      count: css('[data-rail-count="bootstrap"] [data-rail-count-line]', "strokeDasharray"),
+      count: css('[data-rail-count="bootstrap"] [data-rail-pill-shape]', "fill"),
       ring: css('[data-rail-station="curve"] [data-rail-ring]', "strokeWidth"),
       // Every piece of the drawing whose opacity is not 1.
       dimmed: [...document.querySelectorAll("[data-rail-svg] *")].filter((el) => getComputedStyle(el).opacity !== "1")
@@ -192,18 +192,29 @@ const look = (page) =>
     };
   });
 
-test("hover: Bootstrap's count's underline turns solid, from its count or its circle, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958, 960)", async (t) => {
+test("hover: Bootstrap's count's pill fills in its ink, from its count or its circle, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958, 960, 961)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
     await page.waitForSelector('[data-rail-count="bootstrap"]');
     const rest = await look(page);
-    assert.equal(rest.count, "1px, 2px", "at rest the count's underline is dotted");
+    // At rest the pill is the canvas's colour; under the pointer its ink.
+    const ink = await page.evaluate(() =>
+      getComputedStyle(document.querySelector('[data-rail-count="bootstrap"] [data-rail-pill]')).getPropertyValue(
+        "--rail-pill-ink",
+      ),
+    );
+    assert.ok(ink.trim(), "the pill carries its route's ink");
+    assert.equal(rest.count, "rgb(250, 250, 250)", "at rest the pill is the canvas's colour");
     assert.equal(rest.ring, "3px");
     await page.hover('[data-rail-count="bootstrap"]');
     const count = await look(page);
-    assert.equal(count.count, "none", "under the pointer it is solid");
+    assert.notEqual(count.count, rest.count, "under the pointer it fills in its ink");
+    const text = await page.evaluate(
+      () => getComputedStyle(document.querySelector('[data-rail-count="bootstrap"] [data-rail-pill-text]')).fill,
+    );
+    assert.equal(text, "rgb(250, 250, 250)", "its figures in the canvas's colour");
     assert.equal(count.ring, "3px", "the station is untouched");
     assert.equal(count.dimmed, rest.dimmed, "no opacity changes");
     // The circle under it is part of the count's press area (ui-jobs 960):
@@ -211,7 +222,7 @@ test("hover: Bootstrap's count's underline turns solid, from its count or its ci
     await page.mouse.move(2, 2);
     const c = await page.locator('[data-rail-marks="bootstrap"] [data-rail-mark]').first().boundingBox();
     await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
-    assert.equal((await look(page)).count, "none", "the marker's circle: the count's answer");
+    assert.equal((await look(page)).count, count.count, "the marker's circle: the count's answer");
     await page.hover('[data-rail-station="curve"] circle');
     const station = await look(page);
     assert.equal(station.ring, "4px", "the ring a step thicker");
@@ -241,7 +252,7 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
       assert.fail(`${attr}=${id} takes focus by Tab`);
     };
     await tabTo("data-rail-opener", "bootstrap");
-    assert.equal((await look(page)).count, hovered, "the solid underline under focus");
+    assert.equal((await look(page)).count, hovered, "the filled pill under focus");
     // And a ring about the count and its marker, as a map button's (ui-jobs 960).
     const ring = () =>
       page.evaluate(
@@ -252,7 +263,7 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
     assert.equal(await ring(), "rgba(0, 0, 0, 0)", "no ring once focus leaves");
     const at = await look(page);
     assert.equal(at.ring, "4px", "the ring under focus");
-    assert.equal(at.count, "1px, 2px", "the count at rest once focus leaves");
+    assert.equal(at.count, "rgb(250, 250, 250)", "the count at rest once focus leaves");
   } finally {
     await browser.close();
   }
@@ -272,6 +283,7 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
         sections: [...p.querySelectorAll("[data-rail-popup-section]")].map((s) => ({
           kind: s.getAttribute("data-rail-popup-section"),
           head: s.querySelector("p").textContent,
+          pill: s.querySelector("p [data-rail-pill]")?.textContent,
           glyph: s.querySelector("[data-rail-glyph]")?.getAttribute("aria-hidden"),
           fill: s.querySelector("[data-rail-glyph] circle")?.getAttribute("fill"),
           flows: [...s.querySelectorAll("[data-map-flow]")].map((f) => ({
@@ -290,7 +302,8 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
     assert.deepEqual(pop.sections, [
       {
         kind: "to",
-        head: "Swaps that minted USDp · 1",
+        head: "Swaps that minted USDp1",
+        pill: "1",
         glyph: "true",
         fill: "var(--rail-market-usdp-mark)",
         flows: [
@@ -300,7 +313,8 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
       },
       {
         kind: "from",
-        head: "Swaps that redeemed USDp · 2",
+        head: "Swaps that redeemed USDp2",
+        pill: "2",
         glyph: "true",
         fill: "var(--rail-market-usdp-mark)",
         flows: [
