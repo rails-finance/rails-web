@@ -177,7 +177,7 @@ test("sample: each route's count, its markers by way with no Multiply share whil
   // fixed way; a withdrawal and a claim are back, a deposit toward.
   assert.deepEqual(m.routes["borrow:weth"].marks, [
     { kind: "to", n: 1 },
-    { kind: "dot", n: 5, words: "Trove adjustments" },
+    { kind: "dot", n: 5, words: { one: "Trove adjustment", many: "Trove adjustments" } },
   ]);
   assert.deepEqual(m.routes["earn:wsteth"].marks, [
     { kind: "from", n: 2 },
@@ -666,7 +666,7 @@ test("sections by action (ui-jobs 961): Borrow's open, adjustment and close each
   );
   // The adjustment counts in the marker's total and leaves its arrow.
   assert.deepEqual(D.railMarksOf(r), [{ kind: "both", n: 3 }]);
-  assert.deepEqual(D.railRouteMarkWords(r.marks, r.place), ["2 to and from the WETH Troves", "1 Trove adjustments"]);
+  assert.deepEqual(D.railRouteMarkWords(r.marks, r.place), ["2 to and from the WETH Troves", "1 Trove adjustment"]);
 });
 
 test("sections by action (ui-jobs 961): Earn's deposit and withdrawal under Deposits and Withdrawals, a claim alone under Claims", () => {

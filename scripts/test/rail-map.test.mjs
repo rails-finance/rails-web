@@ -1895,16 +1895,27 @@ test("railRouteMark: one way keeps its arrow, to and from or both ways the two-a
     D.railRouteMarkWords(
       [
         { kind: "to", n: 1 },
-        { kind: "dot", n: 8, words: "Trove adjustments" },
+        { kind: "dot", n: 8, words: { one: "Trove adjustment", many: "Trove adjustments" } },
         { kind: "dot", n: 1 },
       ],
       "the WETH Troves",
     ),
     ["1 to the WETH Troves", "8 Trove adjustments", "1 direction not recorded"],
   );
-  assert.deepEqual(D.railRouteMarkWords([{ kind: "dot", n: 3, words: "Trove adjustments" }], "the WETH Troves"), [
-    "3 Trove adjustments",
-  ]);
+  assert.deepEqual(
+    D.railRouteMarkWords(
+      [{ kind: "dot", n: 3, words: { one: "Trove adjustment", many: "Trove adjustments" } }],
+      "the WETH Troves",
+    ),
+    ["3 Trove adjustments"],
+  );
+  assert.deepEqual(
+    D.railRouteMarkWords(
+      [{ kind: "dot", n: 1, words: { one: "Trove adjustment", many: "Trove adjustments" } }],
+      "the WETH Troves",
+    ),
+    ["1 Trove adjustment"],
+  );
   assert.deepEqual(
     D.railRouteMarkWords(
       [

@@ -190,7 +190,10 @@ export function railRouteMarkWords(marks: readonly RailMark[], place: string): s
   if (m.kind === "dot" && unnamed) return [railTxWords(m.n)];
   const dot = dots.reduce((k, x) => k + x.n, 0);
   const words = m.kind === "dot" ? [] : [railMarkWords({ kind: m.kind, n: m.n - dot }, place)];
-  for (const x of dots) words.push(`${x.n.toLocaleString("en-US")} ${x.words ?? "direction not recorded"}`);
+  for (const x of dots)
+    words.push(
+      `${x.n.toLocaleString("en-US")} ${x.words ? (x.n === 1 ? x.words.one : x.words.many) : "direction not recorded"}`,
+    );
   return words;
 }
 

@@ -156,8 +156,8 @@ export interface RailMark {
   all?: boolean;
   /** A no-way marker's transactions named by their action, for the
    *  accessible name ("Trove adjustments", ui-jobs 961); unset, their
-   *  direction is not recorded. */
-  words?: string;
+   *  direction is not recorded. One and many: "1 Trove adjustment". */
+  words?: { one: string; many: string };
 }
 
 /** The way one transaction moved value on a route. */
