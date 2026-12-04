@@ -3101,7 +3101,7 @@ function RailKey({
               <RailStationMarkSample glyph={party} party scale={0.65} />
             </g>
           </Sample>
-          {railPartyBadgeWords(!market)}
+          {railPartyBadgeWords(family.words.keyParty, !market)}
         </li>
       )}
       {footpath && (

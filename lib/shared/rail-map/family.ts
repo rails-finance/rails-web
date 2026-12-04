@@ -76,6 +76,10 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     openGroup: string;
     /** The key's entry for a group's zone, the link to its map: "A market’s box opens its map". */
     keyOpens: string;
+    /** The key's entry for the party badge on a mark, for a family whose
+     *  marks carry one: `badge` always, `where` on the overview ("Person
+     *  badge: another party sets this", "its footpath is on the branch map"). */
+    keyParty?: { badge: string; where: string };
     /** The "This address" control's aria-label. */
     holderAria: string;
     /** The "This address" pop-up with nothing to say. */
