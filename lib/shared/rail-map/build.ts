@@ -122,9 +122,6 @@ export interface RailRouteHits {
   ways?: Map<string, Set<RailWay>>;
 }
 
-/** A route's markers (ui-jobs 960): its transactions by way, from, both
- *  ways and to, then those whose rows carry no way, then its router's
- *  share where `via` names the family's second way in. */
 /** The marker one transaction counts under, from the ways its rows moved
  *  value on the route. */
 export function railTxMarkKind(w: ReadonlySet<RailWay> | undefined): RailSection["kind"] {
@@ -175,6 +172,9 @@ export function railSections(
   });
 }
 
+/** A route's markers (ui-jobs 960): its transactions by way, from, both
+ *  ways and to, then those whose rows carry no way, then its router's
+ *  share where `via` names the family's second way in. */
 export function railMarks(
   txs: readonly string[],
   ways: ReadonlyMap<string, ReadonlySet<RailWay>> | undefined,

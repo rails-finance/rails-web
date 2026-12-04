@@ -2612,6 +2612,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   stroke-dasharray: none;
   stroke-opacity: 1;
 }
+/* A count's keyboard focus draws a ring about it and its marker (ui-jobs
+   960), as a map button's does. */
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-count-ring] {
+  stroke: var(--focus-ring);
+}
 [data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring] {
   stroke-width: 4;
 }

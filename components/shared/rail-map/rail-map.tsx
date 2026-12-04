@@ -51,6 +51,7 @@ import {
   RAIL_NAME_SIZE,
   RAIL_SHEET,
   railMarkCentres,
+  railMarkHitBoxes,
   railMarkCount,
   railMarkCounted,
   railMarkDir,
@@ -296,10 +297,6 @@ function SwapMark({ x, y, size, color, label }: { x: number; y: number; size: nu
 /** A colour's marker fill (ui-jobs 960): the line's colour, or its ink
  *  where the arrow would read under 3:1 on it. */
 const markVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-mark)`;
-
-/** A count's press area's width: its marker's room or its words', the wider. */
-const countHitWidth = (m: Pick<RailMark, "kind" | "n">) =>
-  Math.max(railMarkWidth(m), railTextWidth(railMarkCount(m.n), RAIL_MARK.count) + 8);
 
 /** An arrow in the canvas's colour, pointing along +x, centred on 0. */
 const MARK_ARROW = "M -3.5 0 H 3.5 M 0.5 -3 L 3.5 0 L 0.5 3";
@@ -648,6 +645,14 @@ export function RailMap<F extends RailFamily<never>>({
     "aria-controls": isOpen(p) ? POPUP_ID : undefined,
   });
 
+  /** Where focus returns when a route's pop-up, opened by the pointer,
+   *  closes: its opener, or where it has none (under the sheet a route with
+   *  no name or station) the map itself (ui-jobs 960). */
+  const focusFor = (id: string): Element | undefined =>
+    outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(id)}"]`) ??
+    outer.current?.querySelector("[data-rail-svg]") ??
+    undefined;
+
   /** A route as an aria-label names it, with its group's name. */
   const routeWords = (r: RailRoute) => {
     const g = railGroupOf(family, r.market);
@@ -793,9 +798,10 @@ export function RailMap<F extends RailFamily<never>>({
     const [x, y] = t.pill;
     const dir = railMarkDir(t.points, t.pill, t.head === true);
     const cs = railMarkCentres(marks, x);
-    const said = `${r.name}${group || !r.market ? "" : `, ${railGroupOf(family, r.market)?.name ?? ""}`}: ${marks
-      .map((m) => railMarkWords(m, r.place))
-      .join(", ")}${model.tx ? ", in this transaction" : ""}`;
+    const hits = railMarkHitBoxes(marks, t.pill);
+    const said = `open ${routeWords(r)}: ${marks.map((m) => railMarkWords(m, r.place)).join(", ")}${
+      model.tx ? ", in this transaction" : ""
+    }`;
     return (
       <g
         key={`${over ? "over-" : ""}marks-${t.route}`}
@@ -815,9 +821,9 @@ export function RailMap<F extends RailFamily<never>>({
         {marks.map((m, k) => {
           // A router marker whose count is the route's draws none (Miles,
           // 3 Dec): the circle alone, which opens nothing.
-          if (!railMarkCounted(m)) return null;
+          const hit = hits[k];
+          if (!hit) return null;
           const text = railMarkCount(m.n);
-          const w = countHitWidth(m);
           const ty = y - RAIL_MARK.above;
           const opener = !over && k === marks.findIndex(railMarkCounted);
           const control = over
@@ -834,8 +840,7 @@ export function RailMap<F extends RailFamily<never>>({
                   style: { cursor: "pointer" },
                   onClick: (e: React.MouseEvent<SVGGElement>) => {
                     e.stopPropagation();
-                    const c = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
-                    show({ kind: "route", id: r.id }, e.currentTarget, c ?? undefined);
+                    show({ kind: "route", id: r.id }, e.currentTarget, focusFor(r.id));
                   },
                 };
           return (
@@ -846,7 +851,28 @@ export function RailMap<F extends RailFamily<never>>({
                 ? { "data-rail-over-count": r.id }
                 : { "data-rail-count": r.id, "data-rail-count-kind": m.kind })}
             >
-              <rect x={cs[k] - w / 2} y={ty - 12} width={w} height={16} fill="transparent" />
+              {/* Its press area: the circle and the count (ui-jobs 960). */}
+              <rect
+                x={hit.x0}
+                y={hit.y0}
+                width={hit.x1 - hit.x0}
+                height={hit.y1 - hit.y0}
+                fill="transparent"
+                {...(over ? {} : { "data-rail-count-area": "" })}
+              />
+              {opener && (
+                <rect
+                  x={hit.x0 + 2}
+                  y={hit.y0 + 1}
+                  width={hit.x1 - hit.x0 - 4}
+                  height={hit.y1 - hit.y0 - 2}
+                  rx={6}
+                  fill="none"
+                  stroke="transparent"
+                  strokeWidth={2}
+                  data-rail-count-ring=""
+                />
+              )}
               <text
                 x={cs[k]}
                 y={ty}
@@ -887,18 +913,16 @@ export function RailMap<F extends RailFamily<never>>({
     if (!r || !t.pill) return null;
     const marks = railMarksOf(r);
     if (marks.length === 0) return null;
-    const [x, y] = t.pill;
-    const cs = railMarkCentres(marks, x);
-    return marks.map((m, k) => {
-      if (!railMarkCounted(m)) return null;
-      const w = countHitWidth(m);
+    return railMarkHitBoxes(marks, t.pill).map((b, k) => {
+      if (!b) return null;
+      const m = marks[k];
       return (
         <rect
           key={`count-hit-${t.route}-${m.kind}`}
-          x={cs[k] - w / 2}
-          y={y - RAIL_MARK.above - 12}
-          width={w}
-          height={16}
+          x={b.x0}
+          y={b.y0}
+          width={b.x1 - b.x0}
+          height={b.y1 - b.y0}
           fill="transparent"
           aria-hidden="true"
           data-rail-count-hit={r.id}
@@ -906,8 +930,7 @@ export function RailMap<F extends RailFamily<never>>({
           onClick={(e) => {
             e.stopPropagation();
             // Focus returns to the route's opener, which takes the keyboard.
-            const control = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
-            show({ kind: "route", id: r.id }, e.currentTarget, control ?? undefined);
+            show({ kind: "route", id: r.id }, e.currentTarget, focusFor(r.id));
           }}
         />
       );
@@ -933,8 +956,7 @@ export function RailMap<F extends RailFamily<never>>({
       style: { cursor: "pointer" },
       onClick: (e: React.MouseEvent<SVGTextElement>) => {
         e.stopPropagation();
-        const control = outer.current?.querySelector(`[data-rail-opener~="${CSS.escape(r.id)}"]`);
-        show({ kind: "route", id: r.id }, e.currentTarget, control ?? undefined);
+        show({ kind: "route", id: r.id }, e.currentTarget, focusFor(r.id));
       },
     };
   };
@@ -952,6 +974,9 @@ export function RailMap<F extends RailFamily<never>>({
 
   const stationEl = (s: RailStation, over = false) => {
     // Under the sheet a station draws as the address's whole map draws it.
+    // Above it, a flow carrying this transaction's amounts lights the
+    // stations at both its ends: the sheet's rule (O13.5, ui-jobs 954), apart
+    // from the whole map's idle rule (ui-jobs 957).
     const used = over
       ? stationUsed(s.id) || stationUsed(s.id, whole ?? model) || above?.flowStations.has(s.id) === true
       : stationUsed(s.id, whole ?? model);
@@ -1433,8 +1458,11 @@ export function RailMap<F extends RailFamily<never>>({
         <div className="overflow-x-auto" onScroll={() => open && close(false)} data-rail-scroll="">
           <svg
             viewBox={`0 0 ${size.w} ${size.h}`}
-            className="block w-full select-none"
+            className="block w-full select-none outline-none"
             style={{ minWidth: size.w * 0.9, fontFamily: "inherit" }}
+            // Focus's last resort when a pop-up closes (focusFor); out of
+            // the tab order.
+            tabIndex={-1}
             role="group"
             aria-label={market ? `${group?.name} map` : family.words.mapLabel}
             onClick={() => open && close(false)}
@@ -2274,7 +2302,7 @@ function RailKey({
           <circle cx={3.5} cy={6} r={3} fill="none" stroke={FG} strokeWidth={1.5} />
           <circle cx={22.5} cy={6} r={3} fill="none" stroke={FG} strokeWidth={1.5} />
         </Sample>
-        Both ways, an exchange
+        Flow both ways, an exchange
       </li>
       {/* A route's markers (ui-jobs 960), in the order they draw. */}
       {(["to", "from", "both", "router", "dot"] as const).flatMap((kind) =>

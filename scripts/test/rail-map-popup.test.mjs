@@ -89,7 +89,7 @@ test("a raised count's press switches the open pop-up to its route, and Escape r
 // The map's hover rules from globals.css, with the page canvas's colour.
 const anchorHtml = html.replace(
   "<head></head>",
-  `<head><style>:root{--surface-raised:#FFFFFF;--background:#FAFAFA}${railHoverRules()}</style></head>`,
+  `<head><style>:root{--surface-raised:#FFFFFF;--background:#FAFAFA;--focus-ring:rgba(59, 130, 246, 0.4)}${railHoverRules()}</style></head>`,
 );
 test("Bootstrap's station opens its pop-up beside it, and no stretch takes a press (ui-jobs 957)", async (t) => {
   const browser = await launch();
@@ -192,7 +192,7 @@ const look = (page) =>
     };
   });
 
-test("hover: Bootstrap's count's underline turns solid, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958, 960)", async (t) => {
+test("hover: Bootstrap's count's underline turns solid, from its count or its circle, a station's ring thickens, nothing dims, and it clears on leave (ui-jobs 958, 960)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
@@ -206,9 +206,12 @@ test("hover: Bootstrap's count's underline turns solid, a station's ring thicken
     assert.equal(count.count, "none", "under the pointer it is solid");
     assert.equal(count.ring, "3px", "the station is untouched");
     assert.equal(count.dimmed, rest.dimmed, "no opacity changes");
-    // The circle under it takes no hover of its own.
-    await page.hover("[data-rail-mark]");
-    assert.deepEqual(await look(page), rest, "the marker's circle: nothing changes");
+    // The circle under it is part of the count's press area (ui-jobs 960):
+    // the pointer there gives the count's answer.
+    await page.mouse.move(2, 2);
+    const c = await page.locator('[data-rail-marks="bootstrap"] [data-rail-mark]').first().boundingBox();
+    await page.mouse.move(c.x + c.width / 2, c.y + c.height / 2);
+    assert.equal((await look(page)).count, "none", "the marker's circle: the count's answer");
     await page.hover('[data-rail-station="curve"] circle');
     const station = await look(page);
     assert.equal(station.ring, "4px", "the ring a step thicker");
@@ -239,7 +242,14 @@ test("keyboard focus gives the hover's look (ui-jobs 958)", async (t) => {
     };
     await tabTo("data-rail-opener", "bootstrap");
     assert.equal((await look(page)).count, hovered, "the solid underline under focus");
+    // And a ring about the count and its marker, as a map button's (ui-jobs 960).
+    const ring = () =>
+      page.evaluate(
+        () => getComputedStyle(document.querySelector('[data-rail-opener="bootstrap"] [data-rail-count-ring]')).stroke,
+      );
+    assert.equal(await ring(), "rgba(59, 130, 246, 0.4)", "the focus ring");
     await tabTo("data-rail-station", "curve");
+    assert.equal(await ring(), "rgba(0, 0, 0, 0)", "no ring once focus leaves");
     const at = await look(page);
     assert.equal(at.ring, "4px", "the ring under focus");
     assert.equal(at.count, "1px, 2px", "the count at rest once focus leaves");
@@ -305,6 +315,37 @@ test("a route's pop-up mirrors its markers: a section each with its glyph and co
     assert.deepEqual(pop.surface, ["var(--rb-tooltip-bg)", "var(--rb-tooltip-border)"]);
     // Said once: no count line over the sections, and no "tx".
     assert.doesNotMatch(pop.text, /transactions|\btx\b/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("under the sheet, a route with no opener hands focus back to the map when its pop-up closes (ui-jobs 960)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html, js: await bundle("rail-map-popup.dom.tsx") });
+    await page.waitForSelector("[data-rail-sheet]");
+    // Earn's name is its opener under the sheet; with that taken away it has
+    // none, as a route with no name or station.
+    const b = "earn:wsteth";
+    await page.evaluate((id) => {
+      for (const el of document.querySelectorAll(`[data-rail-opener~="${id}"]`)) el.removeAttribute("data-rail-opener");
+    }, b);
+    assert.equal(await page.locator(`[data-rail-opener~="${b}"]`).count(), 0, "no opener");
+    // A press on its circle above the sheet lands on its press area under it.
+    const c = await page.locator(`[data-rail-over-marks="${b}"] circle`).first().boundingBox();
+    assert.ok(c, "its marker above the sheet");
+    await page.mouse.click(c.x + c.width / 2, c.y + c.height / 2);
+    await page.waitForSelector(`[data-rail-popup="route:${b}"]`);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-popup]"));
+    await page.waitForFunction(() => document.activeElement !== document.querySelector("[data-rail-popup]"));
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.hasAttribute("data-rail-svg")),
+      true,
+      "focus is on the map, not the document",
+    );
   } finally {
     await browser.close();
   }

@@ -104,8 +104,9 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
 
 /** A marker's circle radius, a both-ways marker's two circles' offset from
  *  its middle, a plain dot's radius, the count's size and how far its
- *  baseline sits above the line, and the gap between two markers. */
-export const RAIL_MARK = { r: 8, both: 6, dot: 6, count: 11.5, above: 14, gap: 6 } as const;
+ *  baseline sits above the line, and the gap between two markers: 8, so a
+ *  lone circle's press area, its room and the gap, reaches 24 (WCAG 2.5.8). */
+export const RAIL_MARK = { r: 8, both: 6, dot: 6, count: 11.5, above: 14, gap: 8 } as const;
 
 /** A count as a marker writes it: "1,234". */
 export const railMarkCount = (n: number): string => n.toLocaleString("en-US");
@@ -169,6 +170,35 @@ export function railMarkBoxes(
     };
   });
 }
+
+/** Each counted marker's press area (ui-jobs 960): its circle and its count,
+ *  from the count's top to past the circle, reaching half the gap toward
+ *  each neighbour, so neighbours' areas meet and never overlap, and at the
+ *  row's ends only as far as 24 across needs (WCAG 2.5.8). A router marker
+ *  with no count has none: it opens nothing. */
+export function railMarkHitBoxes(
+  marks: readonly MarkSize[],
+  [x, y]: Pt,
+): ({ x0: number; x1: number; y0: number; y1: number } | null)[] {
+  const cs = railMarkCentres(marks, x);
+  const half = RAIL_MARK.gap / 2;
+  return marks.map((m, i) => {
+    if (!railMarkCounted(m)) return null;
+    const w = railMarkWidth(m);
+    const first = i === 0;
+    const last = i === marks.length - 1;
+    let l = first ? 0 : half;
+    let r = last ? 0 : half;
+    const short = Math.max(0, MIN_HIT - (w + l + r));
+    if (first && last) [l, r] = [short / 2, short / 2];
+    else if (first) l += short;
+    else if (last) r += short;
+    return { x0: cs[i] - w / 2 - l, x1: cs[i] + w / 2 + r, y0: y - RAIL_MARK.above - 12, y1: y + RAIL_MARK.r + 2 };
+  });
+}
+
+/** The least a press area measures across (WCAG 2.5.8). */
+const MIN_HIT = 24;
 
 /** Each marker's middle along its line, the row centred on `at`. */
 export function railMarkCentres(marks: readonly MarkSize[], at: number): number[] {

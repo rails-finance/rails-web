@@ -378,7 +378,7 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
   // Its markers' counts, with no "tx" on the map (ui-jobs 960).
   assert.match(
     html,
-    /aria-label="Borrow, WETH branch: 2 from the WETH Troves, 1 to and from the WETH Troves, 2 to the WETH Troves, 1 transaction"/,
+    /aria-label="open borrow, WETH branch: 2 from the WETH Troves, 1 to and from the WETH Troves, 2 to the WETH Troves, 1 transaction"/,
   );
   assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);

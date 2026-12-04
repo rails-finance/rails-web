@@ -1127,16 +1127,22 @@ for (const F of FAMILIES) {
       );
       assert.deepEqual([...over.count].sort(), [...over.route].sort(), `${name}: counts on each route above the sheet`);
       // Each raised count keeps a press area under the sheet, where the
-      // pointer reaches: transparent, aria-hidden, no role, its one hook.
+      // pointer reaches: transparent, aria-hidden, no role, its one hook, the
+      // same box as above, which takes in its circle (ui-jobs 960).
       const below = h.slice(0, h.indexOf("data-rail-sheet"));
       for (const id of over.count) {
         const ms = [
-          ...h.matchAll(new RegExp(`data-rail-over-count="${id}"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)"`, "g")),
+          ...h.matchAll(
+            new RegExp(
+              `data-rail-over-count="${id}"><rect x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"`,
+              "g",
+            ),
+          ),
         ];
         assert.ok(ms.length > 0, `${name}: ${id}'s count above`);
         for (const m of ms) {
           const hit = below.match(
-            new RegExp(`<rect x="${m[1]}" y="${m[2]}" width="${m[3]}" height="16" fill="transparent"([^>]*)>`),
+            new RegExp(`<rect x="${m[1]}" y="${m[2]}" width="${m[3]}" height="${m[4]}" fill="transparent"([^>]*)>`),
           );
           assert.ok(hit, `${name}: ${id}'s count's press area under the sheet`);
           assert.match(hit[1], /aria-hidden="true"/, `${name}: ${id}'s press area is aria-hidden`);
@@ -1471,7 +1477,7 @@ test("Polaris: the Swap router draws as the swap mark on the map, its words kept
   // (Miles, 3 Dec).
   assert.match(
     svg(html.c513),
-    /aria-label="Mint &amp; burn: 6 to the bonding curve, all via Swap router"[^>]*data-rail-opener=/,
+    /aria-label="open mint &amp; burn: 6 to the bonding curve, all via Swap router"[^>]*data-rail-opener=/,
   );
   assert.doesNotMatch(svg(html.c513), /data-rail-count-kind="router"/);
   assert.doesNotMatch(svg(html.c513), /data-rail-opener="[^"]*"[^>]*data-rail-count-kind="router"/);
@@ -1610,15 +1616,23 @@ function markedViews() {
   for (const F of FAMILIES)
     for (const g of F.family.groups) {
       const bare = F.family.view(g.key);
-      // The kinds each Polaris market route's rows can carry: Save & earn
-      // counts its gains alone, Borrow has no router share.
+      // The kinds each market or branch route's rows can carry. Polaris:
+      // Save & earn counts its gains alone, Borrow has no router share.
+      // Liquity V2: Multiply is Borrow's alone, and a surplus claim moves
+      // value to the address or nothing.
       const can = {
-        "peg-swap": ["from", "both", "to", "router"],
-        borrow: ["from", "both", "to", "dot"],
-        "save-earn": ["from"],
-      };
-      const load = (route, ms) =>
-        F.name === "Polaris" ? ms.filter((m) => can[route.split(":")[0]].includes(m.kind)) : ms;
+        Polaris: {
+          "peg-swap": ["from", "both", "to", "router"],
+          borrow: ["from", "both", "to", "dot"],
+          "save-earn": ["from"],
+        },
+        "Liquity V2": {
+          borrow: ["from", "both", "to", "dot", "router"],
+          earn: ["from", "both", "to", "dot"],
+          surplus: ["from", "dot"],
+        },
+      }[F.name];
+      const load = (route, ms) => ms.filter((m) => can[route.split(":")[0]].includes(m.kind));
       for (const [label, ms] of [
         ["heavy", HEAVY],
         ["one way and the router", [HEAVY[2], HEAVY[4]]],
@@ -1679,6 +1693,38 @@ test("collision: no marker or its count sits over another, a name, a station, a 
     }
   }
   assert.ok(checked > 200, `${checked} markers checked`);
+});
+
+test("press areas: each counted marker's takes in its circle and count, at least 24 by 24, and none overlaps another or a name or station (ui-jobs 960)", () => {
+  let checked = 0;
+  for (const [name, v, marks] of markedViews()) {
+    const idOf = (t) => (t === "svpeth:zap" ? "svpeth" : t);
+    const tracks = v.tracks.filter((t) => t.pill && (marks[t.route] ?? marks[idOf(t.route)])?.length);
+    const drawnOn = tracks.filter((t) => t.route !== "svpeth:zap" || !tracks.some((o) => o.route === "svpeth"));
+    const areas = drawnOn.flatMap((t) => {
+      const ms = marks[t.route] ?? marks[idOf(t.route)];
+      const shapes = S.railMarkBoxes(ms, t.pill);
+      return S.railMarkHitBoxes(ms, t.pill).flatMap((b, k) =>
+        b ? [{ what: `${t.route} press area ${k}`, shape: shapes[k], ...b }] : [],
+      );
+    });
+    const others = wordsOf(v, {}).filter((w) => !w.what.startsWith("marker"));
+    const stations = stationsOf(v);
+    for (const a of areas) {
+      checked++;
+      assert.ok(a.x1 - a.x0 >= 24 && a.y1 - a.y0 >= 24, `${name}: ${a.what} ${a.x1 - a.x0} by ${a.y1 - a.y0}`);
+      // It holds the circle and the count it answers for.
+      assert.ok(
+        a.x0 <= a.shape.x0 && a.x1 >= a.shape.x1 && a.y0 <= a.shape.y0 && a.y1 >= a.shape.y1,
+        `${name}: ${a.what} holds its marker`,
+      );
+      // Neighbours may meet; none overlaps.
+      for (const o of areas) if (o !== a) assert.ok(!overlaps(a, o), `${name}: ${a.what} over ${o.what}`);
+      for (const w of others) assert.ok(!overlaps(a, w), `${name}: ${a.what} over ${w.what}`);
+      for (const st of stations) assert.ok(!overlaps(a, st), `${name}: ${a.what} over ${st.what}`);
+    }
+  }
+  assert.ok(checked > 200, `${checked} press areas checked`);
 });
 
 /** A stretch's two ends, the station's and the loop's: the station's is
