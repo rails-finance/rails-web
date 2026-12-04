@@ -1505,7 +1505,7 @@ for (const F of FAMILIES)
       for (const m of html[name].matchAll(/<a [^>]*data-rail-open-market="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
         seen++;
         // The zone's band and its focus ring, nothing else: the stations,
-        // routes and marks over it are drawn after it, with presses of their own.
+        // routes and marks over it are drawn after it.
         assert.match(m[2], new RegExp(`^<rect [^>]*data-rail-zone="group:${m[1]}"`), `${name}: the zone`);
         assert.match(
           m[2],
