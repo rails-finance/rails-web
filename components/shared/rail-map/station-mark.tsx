@@ -75,7 +75,7 @@ export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", stri
   percent: "A rate set on the station; the pill counts its changes",
   shield: "Counts as collateral now",
   bolt: "eMode",
-  footpath: "Footpath mark on a station: another party has a say there; its footpath is on the branch map",
+  footpath: "Footpath mark: another party has a say here; its footpath is on the branch map",
 };
 
 /** The footpath mark's key words, naming the family's group's map. */

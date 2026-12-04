@@ -833,10 +833,7 @@ test("footpath: only while a Trove is with a delegate, on the branch map; a foot
     on.footpaths.map((f) => [f.id, f.station, f.market]),
     [["delegate:weth", "troves:weth", "weth"]],
   );
-  assert.equal(
-    on.footpaths[0].words,
-    "An interest rate delegate has a say on these Troves; its footpath is on the WETH branch map.",
-  );
+  assert.equal(on.footpaths[0].words, "An interest rate delegate sets the rate of these Troves.");
   const off = (op) =>
     Q.buildLiquityRailModel(
       answerOf([row("3", "30", op), row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]),
@@ -844,13 +841,67 @@ test("footpath: only while a Trove is with a delegate, on the branch map; a foot
     ).footpaths;
   assert.deepEqual(off("removeFromBatch"), []);
   assert.deepEqual(off("closeTrove"), []);
+  assert.deepEqual(off("liquidate"), []);
   assert.deepEqual(Q.buildLiquityRailModel(answerOf([row("1", "10", "adjustTroveInterestRate")]), CTX).footpaths, []);
+  // Switching delegates: one hit leaves the old and joins the new, so the
+  // join wins whatever the operations' order.
+  const ops = (k, block, operations) => ({
+    ...hitRow(h(k), [{ ...trove(operations[0], []), operations }]),
+    block_number: block,
+  });
+  for (const operations of [
+    ["removeFromBatch", "setInterestBatchManager"],
+    ["setInterestBatchManager", "removeFromBatch"],
+  ])
+    assert.deepEqual(
+      Q.buildLiquityRailModel(
+        answerOf([ops("3", "30", operations), row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]),
+        CTX,
+      ).footpaths.map((f) => f.id),
+      ["delegate:weth"],
+      operations.join(","),
+    );
+  // A liquidation by another address's transaction: a signal on the Trove.
+  const liquidated = {
+    ...hitRow(h("3"), []),
+    block_number: "30",
+    signals: [{ signal: "liquidated", branch: "WETH", trove_id: "7" }],
+  };
+  assert.deepEqual(
+    Q.buildLiquityRailModel(
+      answerOf([liquidated, row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]),
+      CTX,
+    ).footpaths,
+    [],
+  );
+  // Opening into a delegate: the footpath, a Borrow open and a Delegation on
+  // the rate mark.
+  const joinOpen = Q.buildLiquityRailModel(answerOf([row("1", "10", "openTroveAndJoinBatch")]), CTX);
+  assert.deepEqual(
+    joinOpen.footpaths.map((f) => f.id),
+    ["delegate:weth"],
+  );
+  assert.deepEqual(joinOpen.routes["borrow:weth"].txs, [h("1")]);
+  assert.deepEqual(
+    joinOpen.routes["borrow:weth"].sections.map((x) => [x.head, x.n]),
+    [["Trove opens", 1]],
+  );
+  assert.deepEqual(
+    joinOpen.stationMarks.find((x) => x.id === "rate:weth").sections.map((x) => [x.head, x.n]),
+    [["Delegations", 1]],
+  );
+  // No standing say on rows that are not the whole history: one
+  // transaction's map, the newest rows of more, one transaction's answer.
+  const whole = answerOf([row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]);
+  assert.deepEqual(Q.buildLiquityRailModel(whole, CTX, { tx: h("2") }).footpaths, []);
+  assert.deepEqual(Q.buildLiquityRailModel({ ...whole, totalRows: 5 }, CTX).footpaths, []);
+  assert.deepEqual(Q.buildLiquityRailModel({ ...whole, totalRows: null }, CTX).footpaths, []);
   // Rendered: the overview's mark at the Troves' trailing end, no pill; the
   // branch map's footpath and its station, and no footpath mark there.
-  assert.match(SSR.delegated, /data-rail-station-mark="footpath"[^>]*|aria-label="An interest rate delegate has a say/);
+  assert.match(SSR.delegated, /data-rail-station-mark="footpath"/);
   assert.match(
     SSR.delegated,
-    /aria-label="An interest rate delegate has a say on these Troves; its footpath is on the WETH branch map\."/,
+    /aria-label="open interest rate delegate, WETH branch: An interest rate delegate sets the rate of these Troves\."/,
   );
   assert.doesNotMatch(SSR.delegated, /data-rail-footpath="/);
   assert.match(SSR.delegatedBranchWeth, /data-rail-footpath="delegate"/);
@@ -859,7 +910,8 @@ test("footpath: only while a Trove is with a delegate, on the branch map; a foot
   assert.doesNotMatch(SSR.branchWeth, /data-rail-footpath=/);
 });
 
-test("rate mark: clear of every label and station name on the synthetic Liquity layouts", () => {
+// Its clearance of every label and station name: rail-map.test.mjs.
+test("rate mark: drawn on the synthetic Liquity overview and WETH branch map, delegated or not", () => {
   for (const k of ["sample", "branchWeth", "delegated", "delegatedBranchWeth"]) {
     const html = SSR[k];
     assert.match(html, /data-rail-station-mark="setting"/, k);
