@@ -623,13 +623,11 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     const runTo = S0 - NAME_GAP - nameW - MARK_GAP;
     const mid = Math.round(((runFrom + runTo) / 2) * 10) / 10;
     for (const t of own) t.pill = [mid, t.points[t.points.length - 1][1]];
-    const box = { x: S0 - 10, y: it.top, w: SW + 58, h: it.bottom - it.top };
+    const box = { x: S0 - 10, y: it.top, w: SW + 20, h: it.bottom - it.top };
     zones.push({ id: `group:${g}`, box });
     bundles.push({
       group: g,
       interchange: { at: js[i], h: (n - 1) * RAIL_BUNDLE_GAP + 18 },
-      // Its map button in the zone's bottom-right corner (ui-jobs 961).
-      button: [box.x + box.w - 36, box.y + box.h - 36],
     });
   });
 

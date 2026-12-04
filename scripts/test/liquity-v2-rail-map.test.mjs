@@ -415,7 +415,7 @@ test("rendered: ?branch draws the overview with the WETH branch map in a panel o
   const id = dialog.match(/aria-labelledby="([^"]+)"/)[1];
   assert.match(panel, new RegExp(`<h2 id="${id}"[^>]*>WETH branch</h2>`));
   assert.match(panel, /<button [^>]*aria-label="Close"[^>]*data-rail-panel-close=""/);
-  // The overview's WETH map button opens the panel's URL.
+  // The overview's WETH zone opens the panel's URL.
   assert.match(
     overview,
     new RegExp(`<a href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth"[^>]*data-rail-open-market="weth"`),
@@ -463,7 +463,7 @@ test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?br
   assert.match(SSR.txBorrow, /etherscan\.io\/tx\//);
   assert.doesNotMatch(SSR.txBorrow, /data-rail-tx-zap/);
   // The strip sits on the overview, under the panel; its clear link keeps
-  // the open branch, and a map button keeps the transaction.
+  // the open branch, and a zone keeps the transaction.
   const overview = railOverviewOf(RAW.txBranchWeth);
   assert.match(overview, new RegExp(`href="/ethereum/liquity-v2/map/${ADDRESS}\\?branch=weth">◂ all transactions`));
   assert.doesNotMatch(railPanelOf(RAW.txBranchWeth), /data-rail-tx=/);

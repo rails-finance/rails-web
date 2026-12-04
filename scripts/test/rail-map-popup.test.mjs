@@ -655,7 +655,7 @@ test("the key's entries follow the view: one for each kind of marker the map dra
       );
     }
     // The Liquity V2 overview's swatches and its bundles' and stub's words.
-    assert.match(keys.sample.key, /Opens the branch’s map/);
+    assert.match(keys.sample.key, /A branch’s box opens its map/);
     assert.match(keys.sample.key, /WETH: Borrow, Earn, Surplus claim/);
     assert.doesNotMatch(keys.sample.key, /rETH: Borrow, Earn, Surplus claim/, "a gathered branch has no swatch");
     assert.match(keys.sample.key, /Interchange: a branch’s routes leave together/);

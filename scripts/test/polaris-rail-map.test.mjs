@@ -735,8 +735,8 @@ test("rendered on the server: ?market draws the overview with the market's map i
     const id = dialog.match(/aria-labelledby="([^"]+)"/)[1];
     assert.match(panel, new RegExp(`<h2 id="${id}"[^>]*>${name}</h2>`), k);
     assert.match(panel, /aria-label="Close"/, k);
-    // The overview's map button opens the panel's URL; on a gap every
-    // market is gathered into the stub, with no button.
+    // The overview's zone opens the panel's URL; on a gap every
+    // market is gathered into the stub, with no zone.
     if (k === "marketUsdp")
       assert.match(
         overview,

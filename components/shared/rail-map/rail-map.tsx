@@ -48,7 +48,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Info, Map as MapIcon } from "lucide-react";
+import { Info } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { protocolIconSrc } from "@/lib/shared/protocols";
@@ -512,7 +512,7 @@ export function RailMap<F extends RailFamily<never>>({
   );
 
   // The panel closed (its X, Escape, the backdrop or the browser's Back):
-  // focus returns to what opened it, else to the group's map button.
+  // focus returns to what opened it, else to the group's zone, its link.
   const lastMarket = useRef(market);
   useEffect(() => {
     const was = lastMarket.current;
@@ -1354,15 +1354,35 @@ function RailMapView({
       </g>
     );
   };
-  /** A group's map button: opens its map. */
-  const mapButton = (key: string, [x, y]: readonly [number, number]) => {
-    const m = railGroupOf(family, key)!;
+  /** A zone (O13.9); on the overview a group's zone is one link that opens
+   *  the group's map in its panel (O13.3, ui-jobs 965): its border turns the
+   *  in-place teal under the pointer and keyboard focus (app/globals.css).
+   *  The routes, stations and marks drawn over it keep their own presses. */
+  const zoneEl = (z: { id: string; box: { x: number; y: number; w: number; h: number } }) => {
+    const { x, y, w, h } = z.box;
+    const rect = (
+      <rect
+        key={z.id}
+        x={x}
+        y={y}
+        width={w}
+        height={h}
+        rx={12}
+        fill="var(--surface-band)"
+        stroke="var(--edge-raised)"
+        data-rail-zone={z.id}
+        data-anatomy="O13.9"
+      />
+    );
+    const m = !market && z.id.startsWith("group:") ? railGroupOf(family, z.id.slice("group:".length)) : undefined;
+    if (!m) return rect;
     return (
       <a
-        key={`open-${key}`}
+        key={z.id}
         href={embed ? embed.href(m.key) : railMapQueryHref(pathname, m.key, txHash, param)}
         onClick={(e) => {
-          if (embed) return;
+          // A new tab or window keeps the browser's way.
+          if (embed || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
           e.preventDefault();
           goTo(m.key, e.currentTarget);
         }}
@@ -1370,28 +1390,18 @@ function RailMapView({
         data-rail-open-market={m.key}
         data-anatomy="O13.3"
       >
-        {/* The icon alone (ui-jobs 960): a 28 hit area with no fill, and a
-            ring drawn only under keyboard focus. */}
-        <rect x={x} y={y} width={28} height={28} rx={7} fill="transparent" data-rail-open-hit="" />
+        {rect}
+        {/* Its keyboard focus ring, 3 outside the border. */}
         <rect
-          x={x + 0.75}
-          y={y + 0.75}
-          width={26.5}
-          height={26.5}
-          rx={7}
+          x={x - 3}
+          y={y - 3}
+          width={w + 6}
+          height={h + 6}
+          rx={15}
           fill="none"
           stroke="transparent"
-          strokeWidth={1.5}
-          data-rail-open-ring=""
-        />
-        <MapIcon
-          x={x + 5}
-          y={y + 5}
-          width={18}
-          height={18}
-          className="text-blue-600 dark:text-[var(--text-link)]"
-          aria-hidden="true"
-          data-rail-open-icon=""
+          strokeWidth={2}
+          data-rail-zone-ring=""
         />
       </a>
     );
@@ -1838,20 +1848,7 @@ function RailMapView({
                 </marker>
               )}
             </defs>
-            {view.zones.map((z) => (
-              <rect
-                key={z.id}
-                x={z.box.x}
-                y={z.box.y}
-                width={z.box.w}
-                height={z.box.h}
-                rx={12}
-                fill="var(--surface-band)"
-                stroke="var(--edge-raised)"
-                data-rail-zone={z.id}
-                data-anatomy="O13.9"
-              />
-            ))}
+            {view.zones.map((z) => zoneEl(z))}
             {footpathsEl()}
             {view.lanes.map((l, i) => laneEl(l, i))}
             {view.tracks.map((t, i) => trackEl(t, i))}
@@ -1941,7 +1938,6 @@ function RailMapView({
               ) : null,
             )}
             {view.stations.map((st) => stationEl(st))}
-            {view.bundles.map((b) => mapButton(b.group, b.button))}
             {whole == null && view.tracks.map((t) => marksEl(t))}
             {whole == null && stationMarksEl()}
             {footpathMarksEl()}
@@ -3073,7 +3069,16 @@ function RailKey({
       {!market && (
         <li className={item}>
           <Sample>
-            <MapIcon x={5} y={-2} width={16} height={16} className="text-blue-600 dark:text-[var(--text-link)]" />
+            <rect
+              x={1}
+              y={-1}
+              width={24}
+              height={14}
+              rx={4}
+              fill="var(--surface-band)"
+              className="stroke-teal-700 dark:stroke-teal-400"
+              strokeWidth={2}
+            />
           </Sample>
           {family.words.keyOpens}
         </li>

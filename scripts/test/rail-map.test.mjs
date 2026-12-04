@@ -741,14 +741,6 @@ function wordsOf(v, marks) {
     out.push({ what: "stub", x0: x, x1: x + v.stub.w, y0: y - 15, y1: y + 15, station: true });
     if (v.stub.count.text) out.push(textBox("stub count", v.stub.count.text, v.stub.count.at, 12, "end"));
   }
-  for (const b of v.bundles)
-    out.push({
-      what: `map button ${b.group}`,
-      x0: b.button[0],
-      x1: b.button[0] + 28,
-      y0: b.button[1],
-      y1: b.button[1] + 28,
-    });
   return out;
 }
 
@@ -1493,26 +1485,36 @@ test("Polaris: the Swap router draws as the swap mark on the map, its words kept
 });
 
 for (const F of FAMILIES)
-  test(`${F.name}: a zone's map button is its icon alone, a 28 hit area, a focus ring and a hover answer (ui-jobs 960)`, () => {
+  test(`${F.name}: a group's zone is the link to its map, its border teal under the pointer and focus, its ring outside it (ui-jobs 965)`, () => {
     const html = F.ssr();
     let seen = 0;
     for (const [name] of F.ssrCases()) {
-      for (const m of html[name].matchAll(/<a [^>]*data-rail-open-market="[^"]+"[^>]*>([\s\S]*?)<\/a>/g)) {
+      for (const m of html[name].matchAll(/<a [^>]*data-rail-open-market="([^"]+)"[^>]*>([\s\S]*?)<\/a>/g)) {
         seen++;
-        const hit = m[1].match(/<rect [^>]*data-rail-open-hit=""/)?.[0] ?? "";
-        assert.match(hit, /width="28" height="28"/, `${name}: the hit area`);
-        assert.match(hit, /fill="transparent"/, `${name}: no box`);
-        assert.doesNotMatch(m[1], /stroke="var\(--rail-idle-station\)"/, `${name}: no border`);
-        assert.match(m[1], /data-rail-open-ring=""/, `${name}: the focus ring`);
+        // The zone's band and its focus ring, nothing else: the stations,
+        // routes and marks over it are drawn after it, with presses of their own.
+        assert.match(m[2], new RegExp(`^<rect [^>]*data-rail-zone="group:${m[1]}"`), `${name}: the zone`);
+        assert.match(
+          m[2],
+          /<rect [^>]*fill="none" stroke="transparent"[^>]*data-rail-zone-ring=""/,
+          `${name}: the ring`,
+        );
+        assert.doesNotMatch(m[2], /data-rail-station=|data-rail-route=|data-rail-station-mark=/, name);
+        assert.match(m[0], new RegExp(`aria-label="open the [^"]+ map"`), name);
       }
+      assert.doesNotMatch(html[name], /data-rail-open-(hit|ring|icon)/, `${name}: no map button`);
     }
-    assert.ok(seen > 0, "map buttons checked");
+    assert.ok(seen > 0, "zones checked");
     const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
     assert.match(
       css,
-      /\[data-rail-open-market\]:focus-visible \[data-rail-open-ring\] \{\s*stroke: var\(--focus-ring\)/,
+      /\[data-rail-open-market\]:focus-visible \[data-rail-zone-ring\] \{\s*stroke: var\(--focus-ring\)/,
     );
-    assert.match(css, /\[data-rail-open-market\]:hover \[data-rail-open-icon\]/);
+    assert.match(css, /\[data-rail-open-market\]:hover \[data-rail-zone\] \{\s*stroke: var\(--color-teal-700\)/);
+    assert.match(
+      css,
+      /\.dark \[data-rail-svg\] \[data-rail-open-market\]:hover \[data-rail-zone\] \{\s*stroke: var\(--color-teal-400\)/,
+    );
   });
 
 // ── Nothing draws inside the loop (ui-jobs 960) ─────────────────────────────

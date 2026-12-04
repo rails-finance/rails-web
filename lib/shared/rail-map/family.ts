@@ -74,7 +74,7 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     mapLabel: string;
     /** The subtitle's last sentence: "Open a market for its full map." */
     openGroup: string;
-    /** The key's map button entry: "Opens the market’s map". */
+    /** The key's entry for a group's zone, the link to its map: "A market’s box opens its map". */
     keyOpens: string;
     /** The "This address" control's aria-label. */
     holderAria: string;

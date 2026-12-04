@@ -108,12 +108,10 @@ export interface RailZone {
 
 /** A group's bundle on the overview (ui-jobs 948): its routes leave the loop
  *  together at one interchange, a capsule on the loop, and run as parallel
- *  lines in shades of the group's colour to their stations. `button`: the
- *  top-left corner of its map button, in its zone's bottom-right corner. */
+ *  lines in shades of the group's colour to their stations. */
 export interface RailBundle {
   group: string;
   interchange: { at: Pt; h: number };
-  button: Pt;
 }
 
 /** The groups with no counted use, gathered into one stub off the loop
