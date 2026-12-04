@@ -1,4 +1,4 @@
-// The price strip a pETH account page and its Polaris map page hand the
+// The price strip a pETH account page hands the
 // wallet heading (H7.2): pETH at the curve's spot price, in ETH, with the
 // head read's receipt. Empty where the head read states no spot.
 

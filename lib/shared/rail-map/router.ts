@@ -17,7 +17,7 @@
 // the capsule leaves its top or bottom, the farthest end leftmost. Pure; it
 // imports the layout geometry and types.
 
-import { railTextWidth } from "./layout";
+import { railPillWidth, railTextWidth } from "./layout";
 import type { Pt, RailRouterLeg, RailView } from "./types";
 
 /** The capsule's height, and its words' size. */
@@ -36,14 +36,17 @@ const LEG_OUT = 24;
 const SIDE_MIN = 60;
 const STEP = 6;
 
-/** The capsule's width for its words. */
-export const railRouterWidth = (text: string): number =>
-  PAD + RAIL_ROUTER_ICON + 8 + railTextWidth(text, TEXT_SIZE) + PAD;
+/** The capsule's width for its name and count. */
+export const railRouterWidth = (name: string, count: number | null = null): number =>
+  PAD + RAIL_ROUTER_ICON + 8 + railTextWidth(name, TEXT_SIZE) + railRouterPillRoom(count) + PAD;
 
-/** The parked capsule's words: "Swap router · 9", or the name alone where
- *  the address never used it. */
-export const railRouterText = (name: string, count: number | null): string =>
-  count ? `${name} · ${count.toLocaleString("en-US")}` : name;
+/** The room the parked capsule gives its count's pill after its name
+ *  (ui-jobs 961), none where the address never used it. */
+const railRouterPillRoom = (count: number | null): number =>
+  count ? RAIL_ROUTER_PILL_GAP + railPillWidth(count.toLocaleString("en-US")) : 0;
+
+/** The gap between the capsule's name and its count's pill. */
+const RAIL_ROUTER_PILL_GAP = 6;
 
 export interface RailRouterPlaced {
   /** The capsule's middle and width. */

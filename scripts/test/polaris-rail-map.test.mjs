@@ -503,9 +503,14 @@ test("c513: the pop-up notes the design asks for", () => {
   );
   assert.match(peg, /Splitter/);
   assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Swap router’s splits, deposited directly."));
-  assert.deepEqual(m513.routes.bootstrap.notes, [], "the station's blurb names the contract once");
-  assert.ok(m513.routes.bootstrap.places[0].href.endsWith("0x7565d3b95206b7c2c447b781530d49c954100ac6"));
-  assert.match(m513.stations.bootstrap.blurb, /0x7565d3b95206b7c2c447b781530d49c954100ac6/);
+  assert.deepEqual(m513.routes.bootstrap.notes, []);
+  // The map links no explorer (ui-jobs 961): no route's places, no station.
+  for (const r of Object.values(m513.routes))
+    for (const p of r.places) assert.ok(p.href.startsWith("/"), `${r.id}: ${p.href} is a page here`);
+  for (const st of Object.values(m513.stations)) assert.equal("link" in st, false, `${st.id} carries no link`);
+  // A station says what it does, in general terms (ui-jobs 961): no address.
+  for (const st of Object.values(m513.stations))
+    assert.doesNotMatch(st.blurb, /0x[0-9a-f]{6}/i, `${st.id} names no address`);
   assert.match(
     m513.routes.pools.notes.join(" "),
     /The pools are the Curve pETH\/fpETH\/vpETH pool, the Uniswap V2 pETH\/POLAR pair and the Uniswap V2 pETH\/WETH pair\./,
@@ -689,15 +694,30 @@ test("rendered on the server: c513's map page through the page's context", () =>
   assert.doesNotMatch(html, /data-rail-track-control/);
   assert.match(html, /data-rail-station="vepolar"[^>]*data-rail-opener="lock"/);
   assert.match(html, /aria-label="open vePOLAR, lock into vePOLAR: not counted"/);
-  assert.match(html, /11 transactions; one can travel several routes\. Open a market for its full map\./);
   assert.match(html, /data-rail-holder=""/);
-  assert.match(html, /Not counted: Rails can’t see this route/);
 });
 
-test("rendered on the server: a not-counted flow has its key entry and says so in its name", () => {
+test("rendered on the server: no heading or price over the map, the count under it beside the key's button, and no key on the page (ui-jobs 961)", () => {
   const html = SSR.c513;
-  assert.match(html, /data-rail-key-flow-not-counted=""/);
-  assert.match(html, /Flow not counted: Rails can’t see whether this address touched it/);
+  assert.doesNotMatch(html, /polaris-map-heading|>Polaris map<\/h2>/);
+  assert.doesNotMatch(html, /data-latest-price/);
+  const svgEnd = html.indexOf("</svg>", html.indexOf("data-rail-svg"));
+  const sub = html.search(
+    /data-rail-subtitle="">11 transactions; one can travel several routes\. Open a market for its full map\.</,
+  );
+  assert.ok(sub > svgEnd, "the subtitle under the map");
+  assert.match(
+    html.slice(sub),
+    /^[^]*?<\/p><button[^>]*aria-label="Open the map’s key" aria-haspopup="dialog"[^>]*data-rail-key-open=""/,
+  );
+  // The key opens in a modal (rail-map-popup.test.mjs): none on the page.
+  assert.doesNotMatch(html, /data-rail-key=""/);
+  assert.doesNotMatch(SSR.marketUsdp, /data-rail-subtitle/);
+  assert.match(SSR.marketUsdp, /data-rail-key-open=""/);
+});
+
+test("rendered on the server: a not-counted flow says so in its name", () => {
+  const html = SSR.c513;
   // c513's CDP flows are touched by its peg swaps; a gap answer's are not counted.
   assert.match(html, /aria-label="open rewards to CDPs, touched"/);
   assert.match(SSR.gap, /aria-label="open rewards to CDPs, not counted"/);
@@ -910,29 +930,34 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, new RegExp(`href="/sepolia/polaris/peth/${C513}/event/${ZAP_TX}"`));
   assert.match(html, /data-rail-tx-zap="">Rails’ ledger does not record the Swap router’s pool swaps yet/);
   assert.doesNotMatch(html, /data-rail-subtitle/, "the strip replaces the transactions clause");
-  assert.match(html, /aria-label="open bonding curve, mint &amp; burn: in this transaction, via Swap router"/);
+  // The curve's pop-up says its mechanism; mint & burn, which this
+  // transaction reached through the router, opens from its leg's label
+  // (ui-jobs 961).
+  assert.match(html, /aria-label="open bonding curve"/);
+  assert.match(
+    html,
+    /aria-label="open mint &amp; burn: in this transaction, via Swap router" data-rail-opener="mint-burn" data-rail-leg-label="mint-burn"/,
+  );
   assert.match(html, /aria-label="open trade &amp; loan fees, touched in this transaction"/);
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);
   assert.doesNotMatch(html, /data-rail-state="untouched"/);
-  // The address's whole map draws under a sheet (ui-jobs 954): its key
-  // names the dimming and keeps Not touched for what the address never used.
-  assert.match(html, /data-rail-key-dimmed="">.*Dimmed: the rest of the map<\/li>/);
-  assert.doesNotMatch(html, /data-rail-key-faded=""/);
-  assert.match(html, /data-rail-key-not-counted=""/);
-  assert.match(html, /Flow not counted: Rails can’t see whether this transaction touched it/);
-  assert.match(html, /Not touched</);
+  // The address's whole map draws under a sheet (ui-jobs 954); its key's
+  // entries are tested in the modal (rail-map-popup.test.mjs).
+  assert.match(html, /data-rail-sheet=""/);
   // Routes and flows Rails can't see keep the not-counted look and words.
   assert.match(html, /data-rail-route="borrow:usdp" data-rail-state="not-counted"/);
   assert.match(
     html,
-    /aria-label="open borrow, USDp market: not counted: Rails can’t see whether this transaction used it"/,
+    /aria-label="open USDp CDPs, borrow, USDp market: not counted: Rails can’t see whether this transaction used it"/,
   );
   assert.match(html, /aria-label="open rewards to CDPs, touched in this transaction"/);
   assert.doesNotMatch(SSR.txBoot, /data-rail-tx-zap/);
-  // Its marker draws above the sheet, and none under it (ui-jobs 955, 960).
-  assert.match(SSR.txBoot, /data-rail-over-count="bootstrap"/);
-  assert.doesNotMatch(SSR.txBoot, /data-rail-count=/);
+  // Its marker draws above the sheet, its count the route's control there,
+  // and none under it (ui-jobs 955, 960, 961).
+  const sheetAt = SSR.txBoot.indexOf("data-rail-sheet");
+  assert.match(SSR.txBoot.slice(sheetAt), /data-rail-opener="bootstrap"[^>]*data-rail-count="bootstrap"/);
+  assert.doesNotMatch(SSR.txBoot.slice(0, sheetAt), /data-rail-count=/);
   // A flow whose rule names Borrow, which this transaction did not touch:
   // not counted, in the transaction’s words, and drawn dotted, never faded.
   assert.match(
@@ -1247,8 +1272,7 @@ test("router legs' labels: clear of each other, the capsule, every station and i
 });
 
 test("router parked: in every Polaris view's bottom-left corner, clear of every station, line, label and zone", () => {
-  const text = P.railRouterText("Swap router", 9999);
-  const w = P.railRouterWidth(text);
+  const w = P.railRouterWidth("Swap router", 9999);
   const views = [
     ["overview", overviewOf(m513)],
     ["overview, GOLDp gathered", L.railView(null, { gathered: ["goldp"], open: false, marks: {} })],
@@ -1290,7 +1314,12 @@ test("router, rendered: parked on the whole map, diverted onto a router transact
     SSR.c513,
     /aria-label="Swap router: 7 transactions, through Mint &amp; burn, Splitter, Convert to POLAR, Peg swap on USDp, Peg swap on GOLDp"/,
   );
-  assert.match(SSR.c513, />Swap router · 7</);
+  // Its count in a pill after its name (ui-jobs 961).
+  assert.match(
+    SSR.c513,
+    />Swap router<\/text><g style="--rail-pill-ink:var\(--background\)" data-rail-pill="">.*?>7<\/text>/,
+  );
+  assert.doesNotMatch(SSR.c513, /Swap router · /);
   assert.match(SSR.marketUsdp, /data-rail-router="parked" data-rail-router-count="7"/);
   // An answer not served counts none: parked, idle, its name alone.
   assert.match(SSR.gap, /data-rail-router="parked" data-rail-router-count="0"/);
@@ -1307,7 +1336,7 @@ test("router, rendered: parked on the whole map, diverted onto a router transact
     assert.match(over, new RegExp(`data-rail-over-router-leg="${id}"`), id);
   assert.match(over, /data-rail-over-router-trunk=""/);
   assert.match(over, /data-rail-mark="router"/);
-  assert.match(over, /data-rail-trunk-count=""[^>]*>1</);
+  assert.match(over, /data-rail-trunk-count=""><g [^>]*data-rail-pill="">.*?data-rail-pill-text="">1</);
   // Each leg carries a marker with its way (ui-jobs 960).
   const legMarks = [
     ...over.matchAll(
@@ -1348,7 +1377,7 @@ test("router, rendered: one router in the accessible tree, its copy above the sh
   }
 });
 
-test("sections: one per marker but the router's, to, from, both, no way, each with its own transactions' legs (ui-jobs 960)", () => {
+test("sections: to, from and no way, each with its own transactions' legs; a both-ways transaction counts in To and From, each its own legs (ui-jobs 960, 961)", () => {
   const leg = (way, symbol, raw) => ({ way, token: { symbol }, raw: BigInt(raw), field: "Transfer · value" });
   const hits = {
     txs: ["a", "b", "c", "d"],
@@ -1364,6 +1393,7 @@ test("sections: one per marker but the router's, to, from, both, no way, each wi
       { tx: "b", leg: leg("to", "USDp", 3) },
       { tx: "b", leg: leg("from", "pETH", 2) },
       { tx: "c", leg: leg("to", "pETH", 1) },
+      { tx: "c", leg: leg("from", "WETH", 4) },
     ],
   };
   const seen = [];
@@ -1375,18 +1405,30 @@ test("sections: one per marker but the router's, to, from, both, no way, each wi
   assert.deepEqual(
     s.map((x) => [x.kind, x.n, x.head]),
     [
-      ["to", 1, "Swaps that minted USDp"],
-      ["from", 1, "From the PSM"],
-      ["both", 1, "Both ways in one transaction"],
+      ["to", 2, "Swaps that minted USDp"],
+      ["from", 2, "From the PSM"],
       ["dot", 1, "Direction not recorded"],
     ],
   );
   assert.deepEqual(seen, [
-    [["a"], ["a"], ["a:to:pETH", "a:from:USDp"]],
-    [["b"], [], ["b:to:USDp", "b:from:pETH"]],
-    [["c"], ["c"], ["c:to:pETH"]],
+    [
+      ["a", "c"],
+      ["a", "c"],
+      ["a:to:pETH", "a:from:USDp", "c:to:pETH"],
+    ],
+    [["b", "c"], ["c"], ["b:to:USDp", "b:from:pETH", "c:from:WETH"]],
     [["d"], [], []],
   ]);
+  // The marker reads the route: c stays a both-ways mark.
+  assert.deepEqual(
+    B.railMarks(hits.txs, hits.ways, 0, null).map((m) => [m.kind, m.n]),
+    [
+      ["from", 1],
+      ["both", 1],
+      ["to", 1],
+      ["dot", 1],
+    ],
+  );
 });
 
 test("c513: a Peg swap's sections hold each swap's two legs, minted and redeemed (ui-jobs 960)", () => {
@@ -1414,6 +1456,96 @@ test("c513: a Peg swap's sections hold each swap's two legs, minted and redeemed
   );
   assert.deepEqual(
     m513.routes.splitter.sections.map((x) => x.head),
-    ["To the splitter", "From the splitter"],
+    ["Splits", "Merges"],
+  );
+  // Sections take the action's name where a route exchanges (ui-jobs 961).
+  assert.equal(m513.routes["mint-burn"].sections[0].head, "Mints");
+  assert.equal(m513.routes.bootstrap.sections[0].head, "Claims");
+});
+
+test("one action per transaction (ui-jobs 961): a curve buy and sale go whole under the row's action, and a Peg swap's mint and redeem through the router under one head, so the sections add up to the count", () => {
+  const line = (rule, dir, amount) => ({
+    rule,
+    effect: "change_of_place",
+    token: "peth",
+    direction: dir,
+    amount_raw: amount,
+    counterparty: "0x0",
+    counterparty_role: null,
+    counterparty_code_size: null,
+    log_index: 1,
+    place_index: null,
+  });
+  const tx = "0x" + "cd".repeat(32);
+  const row = {
+    tx_hash: tx,
+    block_number: "100",
+    block_timestamp: null,
+    kind: "curve_buy",
+    effect: "change_of_place",
+    lines: [line("curve_buy", "in", "500"), line("curve_sell", "out", "200")],
+    peth_delta_raw: "300",
+    fpeth_delta_raw: "0",
+    vpeth_delta_raw: "0",
+    eth_in_raw: "70",
+    eth_out_raw: "30",
+    curve_fee_raw: "0",
+    event_price_raw: null,
+    event_price_source: null,
+    valuation: null,
+    zap: null,
+    zap_psm: [
+      { kind: "minted", market: "usdp", coll_raw: "11", stables_raw: "1100" },
+      { kind: "redeemed", market: "usdp", coll_raw: "4", stables_raw: "400" },
+    ],
+    places: [],
+  };
+  const hitsOf = (id, kind = "curve_buy") => {
+    const got = R.railRowRoutes({ ...row, kind }, CTX).routes;
+    const h = got.get(id);
+    return {
+      txs: [tx],
+      zapTxs: new Set(h.zap ? [tx] : []),
+      ways: new Map([[tx, h.ways]]),
+      legs: h.legs.map((leg) => ({ leg, tx })),
+    };
+  };
+  const by = (id, heads, kind) =>
+    B.railSections(
+      hitsOf(id, kind),
+      "the far end",
+      (h) => [h.legs.map((l) => `${l.leg.way}:${l.leg.token.symbol}:${l.leg.raw}`)],
+      heads,
+    ).map((s) => [s.head, s.n, s.flows[0]]);
+  const curve = { to: "Mints", from: "Burns" };
+  // A buy row: every leg under Mints, counted once.
+  assert.deepEqual(by("mint-burn", curve, "curve_buy"), [
+    ["Mints", 1, ["from:pETH:500", "to:pETH:200", "to:WETH:70", "from:WETH:30"]],
+  ]);
+  // The same transaction read as a sale row: every leg under Burns.
+  assert.deepEqual(by("mint-burn", curve, "curve_sell"), [
+    ["Burns", 1, ["from:pETH:500", "to:pETH:200", "to:WETH:70", "from:WETH:30"]],
+  ]);
+  // Its marker counts one way.
+  assert.deepEqual([...hitsOf("mint-burn").ways.get(tx)], ["to"]);
+  // The router's mint and redeem carry no ledger rule: the action most of
+  // their legs carry, "to" on a tie, so one section.
+  const heads = { to: "Swaps that minted USDp", from: "Swaps that redeemed USDp" };
+  assert.deepEqual(by("peg-swap:usdp", heads), [
+    ["Swaps that minted USDp", 1, ["to:pETH:11", "from:USDp:1100", "from:pETH:4", "to:USDp:400"]],
+  ]);
+});
+
+test("svpETH through the Swap router (ui-jobs 961): its section lists the svpETH received and nothing of what went into the router", () => {
+  // A router buy of svpETH with WETH: the answer's MultiSwap names both
+  // ends, and the route's legs carry only the svpETH end.
+  const row = {
+    ...routerRow(CTX.contracts.svpeth, []),
+    zap: { token_in: T.weth.address, token_out: CTX.contracts.svpeth, amount_in: "700", amount_out: "500" },
+  };
+  const h = R.railRowRoutes(row, CTX).routes.get("svpeth");
+  assert.deepEqual(
+    h.legs.map((l) => `${l.way}:${l.token.symbol}:${l.raw}`),
+    ["from:svpETH:500"],
   );
 });

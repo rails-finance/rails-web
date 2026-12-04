@@ -2600,7 +2600,8 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 
 /* The rail map's hover (ui-jobs 958, components/shared/rail-map/rail-map.tsx).
    A control answers the pointer and keyboard focus alike: a route's count's
-   dotted underline turns solid (ui-jobs 960), a station's ring thickens a step
+   pill fills in its ink, its figures in the canvas's colour (ui-jobs 961),
+   which keeps their contrast, a station's ring thickens a step
    about its centre line, a route's name or a flow's label underlines, the
    parked router's fill lightens a shade, a map button's icon thickens.
    Nothing moves and nothing else on the map changes. Touch screens take no
@@ -2608,9 +2609,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 [data-rail-svg] [data-rail-count] {
   outline: none;
 }
-[data-rail-svg] [data-rail-count]:focus-visible [data-rail-count-line] {
-  stroke-dasharray: none;
-  stroke-opacity: 1;
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-pill-shape] {
+  fill: var(--rail-pill-ink);
+}
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-pill-text] {
+  fill: var(--background);
 }
 /* A count's keyboard focus draws a ring about it and its marker (ui-jobs
    960), as a map button's does. */
@@ -2623,8 +2626,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 [data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring="router"] {
   stroke-width: 3;
 }
-[data-rail-svg] [data-rail-route-name]:focus-visible,
-[data-rail-svg] [data-rail-lane-label]:focus-visible text {
+[data-rail-svg] [data-rail-route-name]:not([data-rail-words]):focus-visible,
+[data-rail-svg] [data-rail-lane-label]:focus-visible text,
+[data-rail-svg] [data-rail-leg-label]:focus-visible text {
   text-decoration: underline;
 }
 [data-rail-svg] [data-rail-router="parked"]:focus-visible [data-rail-router-fill] {
@@ -2645,9 +2649,11 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   [data-rail-svg] [data-rail-open-market]:hover [data-rail-open-icon] {
     stroke-width: 2.75;
   }
-  [data-rail-svg] [data-rail-count]:hover [data-rail-count-line] {
-    stroke-dasharray: none;
-    stroke-opacity: 1;
+  [data-rail-svg] [data-rail-count]:hover [data-rail-pill-shape] {
+    fill: var(--rail-pill-ink);
+  }
+  [data-rail-svg] [data-rail-count]:hover [data-rail-pill-text] {
+    fill: var(--background);
   }
   [data-rail-svg] [data-rail-station]:hover [data-rail-ring] {
     stroke-width: 4;
@@ -2655,8 +2661,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   [data-rail-svg] [data-rail-station]:hover [data-rail-ring="router"] {
     stroke-width: 3;
   }
-  [data-rail-svg] [data-rail-route-name]:hover,
-  [data-rail-svg] [data-rail-lane-label]:hover text {
+  [data-rail-svg] [data-rail-route-name]:not([data-rail-words]):hover,
+  [data-rail-svg] [data-rail-lane-label]:hover text,
+  [data-rail-svg] [data-rail-leg-label]:hover text {
     text-decoration: underline;
   }
   [data-rail-svg] [data-rail-router="parked"]:hover [data-rail-router-fill] {

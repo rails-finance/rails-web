@@ -36,12 +36,12 @@ export const railSheetBackdrop = (bg: string, under: string): string => railMix(
 
 /** The muted neutral of a line not used, solid, or not counted, dotted,
  *  light then dark (`--rail-idle`, set in
- *  components/shared/rail-map/rail-map.tsx to the house steps rb-400 light
- *  and rb-500 dark; these are their sRGB values from app/globals.css, which
- *  a test checks). The neutral differs from the flows' sage in lightness in
- *  both themes (Miles, 3 Dec 2026); on the light canvas it sits under 3:1,
- *  to stay muted. */
-export const RAIL_IDLE = { light: "#CDC1C4", dark: "#687790" } as const;
+ *  components/shared/rail-map/rail-map.tsx, which a test checks; ui-jobs
+ *  961). The line is decoration: an idle station's name in
+ *  `--rail-idle-text` carries the meaning, so the line sits under 3:1 on
+ *  both canvases, visible and quieter than every used line. It differs
+ *  from the flows' sage in lightness in both themes (Miles, 3 Dec 2026). */
+export const RAIL_IDLE = { light: "#D5DAE1", dark: "#353B47" } as const;
 
 /** An idle station's name, light then dark (`--rail-idle-text`, ui-jobs
  *  957): rb-500 light, as the idle line's label; dark, rb-500's hue raised
@@ -102,11 +102,24 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
 ];
 // ── Markers (ui-jobs 960) ───────────────────────────────────────────────────
 
-/** A marker's circle radius, a both-ways marker's two circles' offset from
- *  its middle, a plain dot's radius, the count's size and how far its
- *  baseline sits above the line, and the gap between two markers: 8, so a
- *  lone circle's press area, its room and the gap, reaches 24 (WCAG 2.5.8). */
-export const RAIL_MARK = { r: 8, both: 6, dot: 6, count: 11.5, above: 14, gap: 8 } as const;
+/** A marker's circle radius, a plain dot's radius, and the gap between two
+ *  markers on one line (a route draws one, ui-jobs 961). */
+export const RAIL_MARK = { r: 8, dot: 6, gap: 4 } as const;
+
+/** A count's pill (ui-jobs 961), every count the map draws: its height, its
+ *  figures' size, the room either side of them, and the gap between its foot
+ *  and the marker under it. */
+export const RAIL_PILL = { h: 14, size: 10.5, pad: 3, gap: 3 } as const;
+
+/** A pill's width for its words: never narrower than it is tall. */
+export const railPillWidth = (text: string): number =>
+  Math.max(RAIL_PILL.h, railTextWidth(text, RAIL_PILL.size) + 2 * RAIL_PILL.pad);
+
+/** The top of a count's pill over a marker on a line at `y`. */
+export const railPillTop = (y: number): number => y - RAIL_MARK.r - RAIL_PILL.gap - RAIL_PILL.h;
+
+/** The least a press area measures across (WCAG 2.5.8). */
+const MIN_HIT = 24;
 
 /** A count as a marker writes it: "1,234". */
 export const railMarkCount = (n: number): string => n.toLocaleString("en-US");
@@ -117,11 +130,13 @@ export const railMarkCounted = (m: Pick<RailMark, "all">): boolean => !m.all;
 
 type MarkSize = Pick<RailMark, "kind" | "n" | "all">;
 
-/** One marker's room along its line: its circle or its count, the wider. */
+/** One marker's room along its line: its circle or its count's pill, the
+ *  wider, and a counted marker at least as wide as its press area, with the
+ *  gap, needs (24, WCAG 2.5.8). */
 export const railMarkWidth = (m: MarkSize): number =>
   Math.max(
-    2 * RAIL_MARK.r + (m.kind === "both" ? 2 * RAIL_MARK.both : 0),
-    railMarkCounted(m) ? railTextWidth(railMarkCount(m.n), RAIL_MARK.count) : 0,
+    2 * RAIL_MARK.r,
+    railMarkCounted(m) ? Math.max(railPillWidth(railMarkCount(m.n)), MIN_HIT - RAIL_MARK.gap) : 0,
   );
 
 /** A route's markers' room along its line, side by side. */
@@ -165,7 +180,7 @@ export function railMarkBoxes(
     return {
       x0: cs[i] - w / 2,
       x1: cs[i] + w / 2,
-      y0: railMarkCounted(m) ? y - RAIL_MARK.above - RAIL_MARK.count * 0.8 : y - RAIL_MARK.r,
+      y0: railMarkCounted(m) ? railPillTop(y) : y - RAIL_MARK.r,
       y1: y + RAIL_MARK.r,
     };
   });
@@ -193,12 +208,9 @@ export function railMarkHitBoxes(
     if (first && last) [l, r] = [short / 2, short / 2];
     else if (first) l += short;
     else if (last) r += short;
-    return { x0: cs[i] - w / 2 - l, x1: cs[i] + w / 2 + r, y0: y - RAIL_MARK.above - 12, y1: y + RAIL_MARK.r + 2 };
+    return { x0: cs[i] - w / 2 - l, x1: cs[i] + w / 2 + r, y0: railPillTop(y) - 1, y1: y + RAIL_MARK.r + 2 };
   });
 }
-
-/** The least a press area measures across (WCAG 2.5.8). */
-const MIN_HIT = 24;
 
 /** Each marker's middle along its line, the row centred on `at`. */
 export function railMarkCentres(marks: readonly MarkSize[], at: number): number[] {
@@ -596,7 +608,8 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     bundles.push({
       group: g,
       interchange: { at: js[i], h: (n - 1) * RAIL_BUNDLE_GAP + 18 },
-      button: [box.x + box.w - 36, box.y + 8],
+      // Its map button in the zone's bottom-right corner (ui-jobs 961).
+      button: [box.x + box.w - 36, box.y + box.h - 36],
     });
   });
 

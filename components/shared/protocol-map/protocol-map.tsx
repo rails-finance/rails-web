@@ -6,6 +6,7 @@
 // (lib/shared/protocol-map/types.ts).
 
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { ArrowFromDot } from "@/components/shared/timeline-spine";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { mapExact, type MapAmount, type MapReceipt } from "@/lib/shared/protocol-map/types";
 
@@ -14,6 +15,10 @@ function receiptProv(r: MapReceipt): Provenance {
   const { rows: _rows, ...info } = r;
   return info;
 }
+
+/** The way an amount moved: `to` the protocol, `from` it toward the
+ *  address. */
+export type MapWay = "to" | "from";
 
 /** One amount: its asset's icon, the figure, then the asset's symbol,
  *  so tokens that share a mark (pETH and its split tokens) read apart. With a
@@ -43,8 +48,64 @@ function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo
   );
 }
 
-/** A pop-up's amounts one way: the muted words, then the amounts, wrapping,
- *  each with its receipt, or the line's; `inline`, the words beside them. */
+/** A modal's amounts one way as grid cells (ui-jobs 961), for a grid of
+ *  three columns the caller lays out: the token icon with the timeline's
+ *  arrow on its flank, a gap before the arrow; the figure and symbol; and
+ *  the muted words on the first row, where `label` is set. Every row's icon
+ *  sits in the same slot, so the icons line up down the modal. */
+export function FlowCells({
+  words,
+  amounts,
+  receipt,
+  echo,
+  label,
+  way,
+}: {
+  words: string;
+  amounts: MapAmount[];
+  receipt?: MapReceipt;
+  echo?: boolean;
+  label: boolean;
+  way?: MapWay;
+}) {
+  const rows = amounts.map((a, i) => {
+    const exact = mapExact(a);
+    const r = a.receipt ?? receipt;
+    return (
+      <div key={`${a.address ?? a.asset}-${i}`} className="contents">
+        <span className="flex items-center gap-1" data-map-way={way}>
+          <span className="relative -left-[2px] flex w-[9px] justify-end">
+            {way === "from" && <ArrowFromDot direction="left" size={20} />}
+          </span>
+          <TokenChipIcon symbol={a.asset} address={a.address} size={18} filterable={false} untitled />
+          <span className="flex w-[9px]">{way === "to" && <ArrowFromDot direction="right" size={20} />}</span>
+        </span>
+        <span className="whitespace-nowrap tabular-nums" title={`${exact} ${a.asset}`} data-map-amount="">
+          {r ? (
+            <Prov info={receiptProv(r)} value={exact} symbol={a.asset} echo={echo}>
+              {a.text}
+            </Prov>
+          ) : (
+            a.text
+          )}{" "}
+          <span className="text-rb-500" data-map-symbol="">
+            {a.asset}
+          </span>
+        </span>
+        <span className="text-rb-500">{label && i === 0 ? words.charAt(0).toUpperCase() + words.slice(1) : ""}</span>
+      </div>
+    );
+  });
+  return (
+    <div className="contents" data-map-flow={words}>
+      {rows}
+    </div>
+  );
+}
+
+/** A pop-up's amounts one way: the muted words, then the amounts, one to a
+ *  row (ui-jobs 961), each with its receipt, or the line's; `inline`, the
+ *  words beside them. */
 export function FlowLine({
   words,
   amounts,
@@ -67,21 +128,26 @@ export function FlowLine({
         <span className="w-16 shrink-0 text-rb-500">
           {cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}
         </span>
-        <span className="flex min-w-0 flex-wrap gap-x-2.5">
-          {amounts.map((a, i) => (
-            <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={receipt} echo={echo} />
-          ))}
-        </span>
+        <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
       </div>
     );
   return (
     <div className="text-xs leading-5" data-map-flow={words}>
       <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>
-      <span className="flex flex-wrap gap-x-2.5">
-        {amounts.map((a, i) => (
-          <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={receipt} echo={echo} />
-        ))}
-      </span>
+      <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
+    </div>
+  );
+}
+
+/** The amounts, one to a row. */
+function AmountRows({ amounts, receipt, echo }: { amounts: MapAmount[]; receipt?: MapReceipt; echo?: boolean }) {
+  return (
+    <div className="min-w-0">
+      {amounts.map((a, i) => (
+        <div key={`${a.address ?? a.asset}-${i}`}>
+          <Amount a={a} receipt={receipt} echo={echo} />
+        </div>
+      ))}
     </div>
   );
 }

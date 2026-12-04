@@ -83,7 +83,6 @@ export const CTX = {
       : p.address
         ? { href: `x/${p.address}`, external: true }
         : null,
-  explorerHref: (a) => `https://sepolia.etherscan.io/address/${a}`,
   receipts: {
     held: (token, block) => ({ kind: "chain", summary: `${token} held`, source: { block } }),
     token: (symbol, address, block) => ({ kind: "chain", summary: `${symbol} held`, source: { block } }),

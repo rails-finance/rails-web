@@ -106,7 +106,7 @@ export interface RailZone {
 /** A group's bundle on the overview (ui-jobs 948): its routes leave the loop
  *  together at one interchange, a capsule on the loop, and run as parallel
  *  lines in shades of the group's colour to their stations. `button`: the
- *  top-left corner of its map button, in its zone's top-right corner. */
+ *  top-left corner of its map button, in its zone's bottom-right corner. */
 export interface RailBundle {
   group: string;
   interchange: { at: Pt; h: number };
@@ -154,6 +154,10 @@ export interface RailMark {
   /** A router marker whose count is the route's: every transaction went
    *  that way, and it draws no number. */
   all?: boolean;
+  /** A no-way marker's transactions named by their action, for the
+   *  accessible name ("Trove adjustments", ui-jobs 961); unset, their
+   *  direction is not recorded. One and many: "1 Trove adjustment". */
+  words?: { one: string; many: string };
 }
 
 /** The way one transaction moved value on a route. */
@@ -198,10 +202,11 @@ export interface RailRouterSpot {
 
 export type RailRouteState = "used" | "untouched" | "not-counted" | "faded";
 
+/** A page in the app a route's pop-up links (a Trove, a CDP); the map
+ *  links no explorer (ui-jobs 961). */
 export interface RailLink {
   label: string;
   href: string;
-  external: boolean;
 }
 
 /** One way along a route: its words and amounts, and on a route the way
@@ -217,7 +222,7 @@ export interface RailFlow {
  *  PSM", "Swaps that minted GOLDp"), and what they sent to the far end and
  *  received from it. */
 export interface RailSection {
-  kind: Exclude<RailMarkKind, "router">;
+  kind: Exclude<RailMarkKind, "router" | "both">;
   n: number;
   head: string;
   flows: RailFlow[];
@@ -277,7 +282,6 @@ export interface RailStationModel {
   id: string;
   name: string;
   blurb: string;
-  link: RailLink | null;
 }
 
 /** The answer is not served (still read, too heavy, a Trove's arrival

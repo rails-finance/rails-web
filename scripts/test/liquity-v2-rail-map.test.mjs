@@ -31,6 +31,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const Q = await import("../../lib/liquity-v2/rail-map.ts");
+const D = await import("../../lib/shared/rail-map/decision.ts");
 const F = Q.LIQUITY_V2_RAIL;
 
 const json = JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/sample.json", import.meta.url), "utf8"));
@@ -171,14 +172,12 @@ test("sample: each route's count, its markers by way with no Multiply share whil
   assert.equal(n("redeem"), 0);
   assert.equal(m.routes["borrow:weth"].count, "6 transactions");
   assert.equal(m.routes["earn:wsteth"].count, "3 transactions");
-  // Each transaction by the way its legs moved value (ui-jobs 960): in to
-  // Liquity V2 is toward the station, out is back; an open both; one whose
-  // legs moved nothing, no way.
+  // Each transaction by its action's way (ui-jobs 961): a Trove open is
+  // toward the station; an adjustment, whatever its legs moved, has no
+  // fixed way; a withdrawal and a claim are back, a deposit toward.
   assert.deepEqual(m.routes["borrow:weth"].marks, [
-    { kind: "from", n: 2 },
-    { kind: "both", n: 1 },
-    { kind: "to", n: 2 },
-    { kind: "dot", n: 1 },
+    { kind: "to", n: 1 },
+    { kind: "dot", n: 5, words: { one: "Trove adjustment", many: "Trove adjustments" } },
   ]);
   assert.deepEqual(m.routes["earn:wsteth"].marks, [
     { kind: "from", n: 2 },
@@ -211,19 +210,15 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
   const mm = Q.buildLiquityRailModel(Q.liquityRailAnswer(served), CTX);
   assert.equal(mm.routes["borrow:weth"].count, "6 transactions, 4 via Multiply");
   assert.deepEqual(mm.routes["borrow:weth"].marks.at(-1), { kind: "router", n: 4, via: "Multiply" });
-  // Its pop-up's sections, one per marker but the router's, count every
-  // transaction once (ui-jobs 960).
+  // Its pop-up's sections (ui-jobs 961): one per action, each transaction
+  // under one, so the counts add up to the route's.
   const sec = mm.routes["borrow:weth"].sections;
-  assert.equal(
-    sec.reduce((n, x) => n + x.n, 0),
-    6,
-  );
   assert.deepEqual(
-    sec.map((x) => x.kind),
-    mm.routes["borrow:weth"].marks
-      .filter((m) => m.kind !== "router")
-      .map((m) => m.kind)
-      .sort((a, b) => ["to", "from", "both", "dot"].indexOf(a) - ["to", "from", "both", "dot"].indexOf(b)),
+    sec.map((x) => [x.head, x.kind, x.n]),
+    [
+      ["Trove opens", "to", 1],
+      ["Trove adjustments", "dot", 5],
+    ],
   );
   assert.equal(mm.routes["earn:wsteth"].count, "3 transactions");
   assert.ok(!mm.routes["earn:wsteth"].marks.some((x) => x.kind === "router"));
@@ -351,11 +346,19 @@ test("the timeline filter: ?box= names a drawn route, and resolves to the route'
   assert.deepEqual(Q.liquityRouteTxs(null, "borrow:weth"), [], "none unread");
 });
 
-test("rendered: the overview's bundles, the gathered stub, untitled zones, subtitle and key (ui-jobs 948)", () => {
+test("rendered: the overview's bundles, the gathered stub, untitled zones, subtitle and key's button (ui-jobs 948, 961)", () => {
   const html = SSR.sample;
   assert.match(html, /data-rail-map="" data-rail-view="overview"/);
   assert.match(html, /aria-label="Liquity V2 rail map"/);
-  assert.match(html, /10 transactions; one can travel several routes\. Open a branch for its full map\./);
+  // No heading or price over the map; the count under it, beside the
+  // key's button (ui-jobs 961).
+  assert.doesNotMatch(html, /liquity-map-heading|>Liquity V2 map<\/h2>/);
+  assert.doesNotMatch(html, /data-latest-price/);
+  assert.match(
+    html,
+    /<\/svg><\/div><\/div><div[^>]*><p[^>]*data-rail-subtitle="">10 transactions; one can travel several routes\. Open a branch for its full map\.<\/p><button[^>]*data-rail-key-open=""/,
+  );
+  assert.doesNotMatch(html, /data-rail-key=""/);
   for (const z of ["BOLD", "BRANCHES", "GOVERNANCE", "OUTSIDE LIQUITY"])
     assert.doesNotMatch(html, new RegExp(`>${z}<`), z);
   assert.doesNotMatch(html, /data-rail-market-card/);
@@ -376,18 +379,10 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
     assert.match(html, new RegExp(`>${st}<`), st);
   assert.match(html, /data-rail-count="borrow:weth"/);
   // Its markers' counts, with no "tx" on the map (ui-jobs 960).
-  assert.match(
-    html,
-    /aria-label="open borrow, WETH branch: 2 from the WETH Troves, 1 to and from the WETH Troves, 2 to the WETH Troves, 1 transaction"/,
-  );
+  assert.match(html, /aria-label="open borrow, WETH branch: 1 to the WETH Troves, 5 Trove adjustments"/);
   assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
-  assert.match(html, /Opens the branch’s map/);
-  assert.match(html, /WETH: Borrow, Earn, Surplus claim/);
-  assert.doesNotMatch(html, /rETH: Borrow, Earn, Surplus claim/, "a gathered branch has no swatch");
-  assert.match(html, /Interchange: a branch’s routes leave together/);
-  assert.match(html, /Gathered branches; \+ shows them/);
-  assert.match(html, /Not counted: Rails can’t see this route/);
+  // Its key's entries are tested in the modal (rail-map-popup.test.mjs).
   // Surplus claim stays on the overview of every open branch, dotted.
   for (const b of ["weth", "wsteth"])
     assert.match(html, new RegExp(`data-rail-route="surplus:${b}" data-rail-state="not-counted"`), b);
@@ -609,4 +604,150 @@ test("one function for the states: the overview's routes and flows are liquityRa
   for (const [k, r] of Object.entries(m.routes)) assert.equal(whole.routes[k].state, r.state, k);
   for (const [k, l] of Object.entries(m.lanes)) assert.equal(whole.lanes[k].touched, l.touched, k);
   assert.deepEqual(Object.keys(whole.lanes), Object.keys(m.lanes));
+});
+
+test("sections by action (ui-jobs 961): a Trove open goes whole under Trove opens, collateral sent and BOLD received, under a count of 1 and an arrow to the Troves", () => {
+  const open = json.rows.find((r) =>
+    r.routes.some((x) => x.route === "borrow:WETH" && x.operations.includes("openTrove")),
+  );
+  const one = Q.buildLiquityRailModel(Q.liquityRailAnswer(Q.liquityRailTxJson(json, open.tx_hash)), CTX, {
+    tx: open.tx_hash,
+  });
+  const r = one.routes["borrow:weth"];
+  assert.equal(r.txs.length, 1);
+  assert.deepEqual(D.railMarksOf(r), [{ kind: "to", n: 1 }]);
+  assert.deepEqual(
+    r.sections.map((s) => [s.head, s.n, s.flows.flatMap((f) => f.amounts.map((a) => `${f.way}:${a.asset}`))]),
+    [["Trove opens", 1, ["to:WETH", "from:BOLD"]]],
+  );
+});
+
+const hitRow = (hash, routes) => ({ tx_hash: hash, block_number: "1", block_timestamp: null, routes, signals: [] });
+const trove = (op, legs) => ({
+  route: "borrow:WETH",
+  branch: "WETH",
+  trove_id: "7",
+  operations: [op],
+  upfront_fee_raw: "0",
+  legs: legs.map(([symbol, kind, dir, raw]) => ({ symbol, decimals: 18, kind, dir, raw })),
+});
+const answerOf = (rows) =>
+  Q.liquityRailAnswer({ ...json, rows, total_rows: rows.length, route_totals: undefined, signal_totals: undefined });
+
+test("sections by action (ui-jobs 961): Borrow's open, adjustment and close each under their own head, the marker both ways", () => {
+  const h = (k) => "0x" + k.repeat(64);
+  const mm = Q.buildLiquityRailModel(
+    answerOf([
+      hitRow(h("1"), [
+        trove("openTrove", [
+          ["WETH", "collateral", "in", "5"],
+          ["BOLD", "debt", "out", "8"],
+        ]),
+      ]),
+      hitRow(h("2"), [trove("adjustTroveInterestRate", [])]),
+      hitRow(h("3"), [
+        trove("closeTrove", [
+          ["BOLD", "debt", "in", "8"],
+          ["WETH", "collateral", "out", "5"],
+        ]),
+      ]),
+    ]),
+    CTX,
+  );
+  const r = mm.routes["borrow:weth"];
+  assert.deepEqual(
+    r.sections.map((s) => [s.head, s.kind, s.n, s.flows.map((f) => f.way)]),
+    [
+      ["Trove opens", "to", 1, ["to", "from"]],
+      // An interest-rate change moved nothing: its section and count, no rows.
+      ["Trove adjustments", "dot", 1, []],
+      ["Trove closes", "from", 1, ["to", "from"]],
+    ],
+  );
+  // The adjustment counts in the marker's total and leaves its arrow.
+  assert.deepEqual(D.railMarksOf(r), [{ kind: "both", n: 3 }]);
+  assert.deepEqual(D.railRouteMarkWords(r.marks, r.place), ["2 to and from the WETH Troves", "1 Trove adjustment"]);
+});
+
+test("sections by action (ui-jobs 961): Earn's deposit and withdrawal under Deposits and Withdrawals, a claim alone under Claims", () => {
+  const h = (k) => "0x" + k.repeat(64);
+  const earn = (legs) => ({
+    route: "earn:wstETH",
+    branch: "wstETH",
+    legs: legs.map(([symbol, kind, dir, raw]) => ({ symbol, decimals: 18, kind, dir, raw })),
+  });
+  const mm = Q.buildLiquityRailModel(
+    answerOf([
+      hitRow(h("4"), [earn([["BOLD", "deposit", "in", "9"]])]),
+      // A withdrawal that claims its gains stays whole under Withdrawals.
+      hitRow(h("5"), [
+        earn([
+          ["BOLD", "deposit", "out", "3"],
+          ["BOLD", "yield", "out", "1"],
+        ]),
+      ]),
+      hitRow(h("6"), [earn([["wstETH", "coll_gain", "out", "2"]])]),
+    ]),
+    CTX,
+  );
+  const r = mm.routes["earn:wsteth"];
+  assert.deepEqual(
+    r.sections.map((s) => [s.head, s.kind, s.n]),
+    [
+      ["Deposits", "to", 1],
+      ["Withdrawals", "from", 1],
+      ["Claims", "from", 1],
+    ],
+  );
+  assert.deepEqual(D.railMarksOf(r), [{ kind: "both", n: 3 }]);
+});
+
+test("liquityRailAct (ui-jobs 961): Trove sent and received, Redemptions, an unknown operation", () => {
+  const act = (h) => Q.liquityRailAct({ operations: [], legs: [], nft: null, ...h });
+  assert.deepEqual(
+    [
+      act({ kind: "other-addresses", nft: { dir: "sent", counterparty: null } }),
+      act({ kind: "other-addresses", nft: { dir: "received", counterparty: null } }),
+      act({ kind: "redeem" }),
+      act({ kind: "borrow", operations: ["liquidate"] }),
+      act({ kind: "borrow", operations: ["applyPendingDebt", "closeTrove"] }),
+    ].map((a) => [a.head, a.way]),
+    [
+      ["Troves sent", "to"],
+      ["Troves received", "from"],
+      ["Redemptions", "to"],
+      ["Direction not recorded", null],
+      ["Trove closes", "from"],
+    ],
+  );
+  // The answer's operations come in no fixed order: open, then close, then
+  // adjustment, either way round.
+  for (const ops of [
+    ["applyPendingDebt", "closeTrove"],
+    ["closeTrove", "applyPendingDebt"],
+  ])
+    assert.equal(act({ kind: "borrow", operations: ops }).head, "Trove closes", ops.join(", "));
+  assert.equal(act({ kind: "borrow", operations: ["adjustTrove", "openTrove"] }).head, "Trove opens");
+  // A Stake & vote operation not confirmed reads as not recorded, never by its raw name.
+  assert.equal(act({ kind: "stake-vote", operations: ["vote"] }).head, "Direction not recorded");
+  // An Earn hit's deposit legs by their net, in either order.
+  const earn = (legs) => act({ kind: "earn", legs: legs.map(([dir, raw]) => ({ kind: "deposit", dir, raw })) });
+  assert.equal(
+    earn([
+      ["in", "9"],
+      ["out", "3"],
+    ]).head,
+    "Deposits",
+  );
+  assert.equal(
+    earn([
+      ["out", "3"],
+      ["in", "9"],
+    ]).head,
+    "Deposits",
+  );
+  // Two hits on one route: the same action whichever comes first.
+  const sent = act({ kind: "other-addresses", nft: { dir: "sent", counterparty: null } });
+  const got = act({ kind: "other-addresses", nft: { dir: "received", counterparty: null } });
+  assert.equal(Q.liquityActFirst(sent, got).head, Q.liquityActFirst(got, sent).head);
 });

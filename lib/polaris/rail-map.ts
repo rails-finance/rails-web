@@ -213,7 +213,6 @@ export interface RailContext {
   eventHref?: (tx: string) => string;
   /** A row place's page (pethPlaceHref). */
   placeHref: (p: PethPlace) => { href: string; external: boolean } | null;
-  explorerHref: (address: string) => string;
   /** The head reads' receipts (lib/polaris/peth-provenance.ts). */
   receipts: {
     held: (token: "peth" | "fpeth" | "vpeth" | "svpeth", block: string | null) => MapReceipt;
@@ -345,21 +344,40 @@ export function railRowRoutes(
     if (x.startsWith("lp_")) return pethLineToken(x, LP_NAMES, Object.fromEntries(c.venues.map((v) => [v.key, v])));
     return { symbol: `${x.slice(0, 6)}…`, ...(x.startsWith("0x") ? { address: x } : {}) };
   };
+  // The ledger rule each line's leg came from, to find the row's own action.
+  const ruleOf = new Map<Leg, string>();
   const hit = (id: string, zap: boolean, legs: Leg[], places: PethPlace[] = [], ways: (RailWay | null)[] = []) => {
     const h = routes.get(id) ?? { zap: false, ways: new Set<RailWay>(), legs: [], zapLegs: [], places: [] };
     h.zap ||= zap;
     for (const w of ways) if (w) h.ways.add(w);
-    h.legs.push(...legs);
-    if (zap) h.zapLegs.push(...legs);
+    // Each leg carries its action's way, so the route's sections keep an
+    // action's legs together (ui-jobs 961): its own, else the way given
+    // beside it, else the call's one way.
+    const one = [...new Set(ways.filter((w): w is RailWay => w != null))];
+    const own = legs.map((l, i): Leg => {
+      const act = l.act ?? (ways.length === legs.length ? ways[i] : null) ?? (one.length === 1 ? one[0] : null);
+      if (!act) return l;
+      const copy = { ...l, act };
+      const rule = ruleOf.get(l);
+      if (rule) ruleOf.set(copy, rule);
+      return copy;
+    });
+    h.legs.push(...own);
+    if (zap) h.zapLegs.push(...own);
     h.places.push(...places);
     routes.set(id, h);
   };
-  const lineLeg = (l: PethLedgerLine, field = "Transfer · value"): Leg => ({
-    way: l.direction === "out" ? "to" : "from",
-    token: tokenOf(l.token),
-    raw: big(l.amount_raw),
-    field,
-  });
+  const lineLeg = (l: PethLedgerLine, field = "Transfer · value", act?: RailWay): Leg => {
+    const leg: Leg = {
+      way: l.direction === "out" ? "to" : "from",
+      token: tokenOf(l.token),
+      raw: big(l.amount_raw),
+      field,
+      ...(act ? { act } : {}),
+    };
+    ruleOf.set(leg, l.rule);
+    return leg;
+  };
   const lines = (r.lines ?? []).filter(PRIMARY);
   const places = r.places ?? (r.place ? [r.place] : []);
   const placeOf = (kind: PethPlace["kind"]) => places.filter((p) => p.kind === kind);
@@ -380,11 +398,18 @@ export function railRowRoutes(
   // Mint & burn: the address's curve trades, and the Swap router's.
   const curve = rules("curve_buy", "curve_sell");
   if (curve.length) {
-    const legs = curve.map((l) => lineLeg(l));
+    // A buy's legs are a "to" action, a sale's a "from" one.
+    const legs: Leg[] = curve.map((l) => lineLeg(l, undefined, l.rule === "curve_buy" ? "to" : "from"));
     if (big(r.eth_in_raw) > ZERO && curve.some((l) => l.rule === "curve_buy"))
-      legs.push({ way: "to", token: t.weth, raw: big(r.eth_in_raw), field: "BcTokensBought · reserveIn" });
+      legs.push({ way: "to", token: t.weth, raw: big(r.eth_in_raw), field: "BcTokensBought · reserveIn", act: "to" });
     if (big(r.eth_out_raw) > ZERO && curve.some((l) => l.rule === "curve_sell"))
-      legs.push({ way: "from", token: t.weth, raw: big(r.eth_out_raw), field: "BcTokensSold · reserveOut" });
+      legs.push({
+        way: "from",
+        token: t.weth,
+        raw: big(r.eth_out_raw),
+        field: "BcTokensSold · reserveOut",
+        act: "from",
+      });
     // A buy is value to the curve, a sale value back.
     hit(
       "mint-burn",
@@ -405,10 +430,28 @@ export function railRowRoutes(
       "mint-burn",
       true,
       [
-        { way: "to" as const, token: t.weth, raw: zc.reserveIn, field: "BcTokensBought · reserveIn" },
-        { way: "from" as const, token: t.peth, raw: zc.bcOut, field: "BcTokensBought · bcTokenOut" },
-        { way: "to" as const, token: t.peth, raw: zc.bcIn, field: "BcTokensSold · bcTokenIn" },
-        { way: "from" as const, token: t.weth, raw: zc.reserveOut, field: "BcTokensSold · reserveOut" },
+        {
+          way: "to" as const,
+          token: t.weth,
+          raw: zc.reserveIn,
+          field: "BcTokensBought · reserveIn",
+          act: "to" as const,
+        },
+        {
+          way: "from" as const,
+          token: t.peth,
+          raw: zc.bcOut,
+          field: "BcTokensBought · bcTokenOut",
+          act: "to" as const,
+        },
+        { way: "to" as const, token: t.peth, raw: zc.bcIn, field: "BcTokensSold · bcTokenIn", act: "from" as const },
+        {
+          way: "from" as const,
+          token: t.weth,
+          raw: zc.reserveOut,
+          field: "BcTokensSold · reserveOut",
+          act: "from" as const,
+        },
       ].filter((x) => x.raw > ZERO),
       [],
       [zc.reserveIn > ZERO ? "to" : null, zc.bcIn > ZERO ? "from" : null],
@@ -603,6 +646,24 @@ export function railRowRoutes(
       other.map((l) => (l.direction === "out" ? "to" : "from")),
     );
 
+  // One action per transaction (Miles, 4 Dec 2026): a route whose legs
+  // carry two actions (a buy and a sale on the curve, a mint and a redeem)
+  // takes the row's own, the action of the legs from the row's rule
+  // (`kind`); where no leg came from it (the Swap router's), the action
+  // most of its legs carry, "to" on a tie. The transaction goes whole under
+  // it, so a route's sections add up to its count.
+  for (const h of routes.values()) {
+    const acts = h.legs.map((l) => l.act).filter((a): a is RailWay => a != null);
+    if (new Set(acts).size < 2) continue;
+    const own = h.legs.find((l) => l.act && ruleOf.get(l) === r.kind)?.act;
+    const to = acts.filter((a) => a === "to").length;
+    const act: RailWay = own ?? (to * 2 >= acts.length ? "to" : "from");
+    const whole = (l: Leg): Leg => ({ ...l, act });
+    h.legs = h.legs.map(whole);
+    h.zapLegs = h.zapLegs.map(whole);
+    h.ways = new Set([act]);
+  }
+
   return { routes, signals };
 }
 
@@ -752,6 +813,23 @@ function pegSwapHeads(market: RailMarketKey | null): { to: string; from: string 
   return stable ? { to: `Swaps that minted ${stable}`, from: `Swaps that redeemed ${stable}` } : undefined;
 }
 
+/** A route's pop-up sections named by the action (ui-jobs 961): a mint,
+ *  split or deposit sends one asset and takes another back, so a heading of
+ *  direction alone would stand over amounts that came the other way. Other
+ *  addresses keep "To" and "From", whose transfers go one way. */
+const ACTION_HEADS: Partial<Record<RailRouteKind, Partial<Record<"to" | "from", string>>>> = {
+  bootstrap: { to: "Deposits", from: "Claims" },
+  "mint-burn": { to: "Mints", from: "Burns" },
+  splitter: { to: "Splits", from: "Merges" },
+  svpeth: { to: "Deposits", from: "Withdrawals" },
+  borrow: { to: "Deposits", from: "Withdrawals" },
+  "save-earn": { from: "Earn Pool gains" },
+  convert: { to: "Conversions" },
+  lock: { to: "Locks" },
+  pools: { to: "Liquidity added", from: "Liquidity removed" },
+  "dex-swaps": { to: "Buys", from: "Sales" },
+};
+
 /** The Splitter's line on one transaction's map while splits are not served. */
 export const RAIL_TX_BLIND_SPLITS_LINE =
   "Rails’ ledger does not record the Swap router’s splits and merges here, so the map can’t say whether this transaction used this route.";
@@ -837,7 +915,7 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
       gap,
       via: ZAPPABLE.has(kind) ? RAIL_ROUTER_NAME : null,
       place: where(kind, market, ctx),
-      heads: kind === "peg-swap" ? pegSwapHeads(market) : undefined,
+      heads: kind === "peg-swap" ? pegSwapHeads(market) : ACTION_HEADS[kind],
       flows: (h) => flowsOf(kind, market, h.legs, ctx, block, one),
       places: placeLinks(e?.places ?? [], ctx),
       timelineHref: (x) => ctx.timelineHref(railBoxKey(x)),
@@ -876,20 +954,8 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
   const svp = routes.svpeth;
   if (svp && svp.direct > 0 && svpethFromZapSplits(all, svp.txs, ctx))
     svp.notes.push("vpETH from the Swap router’s splits, deposited directly.");
-  const boot = routes.bootstrap;
-  if (boot) {
-    boot.places = [{ label: "bondingCurveBootstrap", href: ctx.explorerHref(ctx.contracts.bootstrap), external: true }];
-  }
   const pools = routes.pools;
-  if (pools) {
-    pools.notes.push(`The pools are ${listWords(ctx.contracts.venues.map((v) => `the ${v.label}`))}.`);
-    if (pools.places.length === 0)
-      pools.places = ctx.contracts.venues.map((v) => ({
-        label: v.label,
-        href: ctx.explorerHref(v.address),
-        external: true,
-      }));
-  }
+  if (pools) pools.notes.push(`The pools are ${listWords(ctx.contracts.venues.map((v) => `the ${v.label}`))}.`);
 
   return {
     total: all.length,
@@ -1065,7 +1131,8 @@ function placeLinks(ps: PethPlace[], ctx: RailContext): RailLink[] {
   const out: RailLink[] = [];
   for (const p of ps) {
     const h = ctx.placeHref(p);
-    if (!h || seen.has(h.href)) continue;
+    // A place with no page here (its explorer's) gets no link (ui-jobs 961).
+    if (!h || h.external || seen.has(h.href)) continue;
     seen.add(h.href);
     const label =
       p.kind === "cdp"
@@ -1074,16 +1141,8 @@ function placeLinks(ps: PethPlace[], ctx: RailContext): RailLink[] {
           ? `Earn Pool deposit #${p.id}`
           : p.kind === "loan"
             ? `Floor Loan #${p.id}`
-            : p.kind === "venue"
-              ? (ctx.contracts.venues.find((v) => v.key === p.market)?.label ?? "the pool")
-              : p.kind === "svpeth"
-                ? "svpETH vault"
-                : p.kind === "splitter"
-                  ? "Splitter"
-                  : p.kind === "curve"
-                    ? "Bonding curve"
-                    : p.kind;
-    out.push({ label, href: h.href, external: h.external });
+            : p.kind;
+    out.push({ label, href: h.href });
   }
   return out;
 }
@@ -1270,70 +1329,58 @@ function laneModels(
 
 function stationModels(ctx: RailContext): Record<string, RailStationModel> {
   const c = ctx.contracts;
-  const link = (label: string, addr: string | null): RailLink | null =>
-    addr ? { label, href: ctx.explorerHref(addr), external: true } : null;
   const s: Record<string, RailStationModel> = {
     bootstrap: {
       id: "bootstrap",
       name: "Bootstrap",
-      blurb: `The bondingCurveBootstrap contract, ${c.bootstrap}.`,
-      link: link("bondingCurveBootstrap", c.bootstrap),
+      blurb: "Polaris’s launch contract. It takes deposits and pays out claims on them.",
     },
     curve: {
       id: "curve",
       name: "Bonding curve",
       blurb: "Mints pETH for WETH and burns it back for WETH from its reserve.",
-      link: link("bonding curve", c.curve),
     },
     "floor-loan": {
       id: "floor-loan",
       name: "Floor Loan",
       blurb: "Borrows WETH from the curve’s reserve against fpETH.",
-      link: null,
     },
     splitter: {
       id: "splitter",
       name: "Splitter",
       blurb: "Splits pETH into fpETH and vpETH, and merges them back.",
-      link: null,
     },
     svpeth: {
       id: "svpeth",
       name: "svpETH vault",
       blurb: "Holds vpETH, lends it on Morpho, and takes rewards from the Fee router.",
-      link: link("svpETH vault", c.svpeth),
     },
     "fee-router": {
       id: "fee-router",
       name: "Fee router",
       blurb: "Takes the trade and loan fees, pays rewards, and burns and rebuys pETH.",
-      link: link("Fee router", c.feeRouter),
     },
     polar: {
       id: "polar",
       name: "POLAR",
       blurb: "Polaris’s token. Converting to POLAR sets off the Fee router’s burn and rebuy.",
-      link: link("POLAR", c.polar),
     },
     vepolar: {
       id: "vepolar",
       name: "vePOLAR",
       blurb: "Locked POLAR. It takes 25% of the markets’ interest.",
-      link: null,
     },
     "other-addresses": {
       id: "other-addresses",
       name: "Other addresses",
       blurb: "Transfers to and from addresses outside Polaris.",
-      link: null,
     },
     pools: {
       id: "pools",
       name: "Liquidity pools",
       blurb: `${listWords(c.venues.map((v) => `the ${v.label}`)).replace(/^t/, "T")}.`,
-      link: null,
     },
-    "dex-swaps": { id: "dex-swaps", name: "DEX swaps", blurb: "Swaps on those pools.", link: null },
+    "dex-swaps": { id: "dex-swaps", name: "DEX swaps", blurb: "Swaps on those pools." },
   };
   for (const m of RAIL_MARKETS) {
     const sym = m.stable;
@@ -1341,31 +1388,26 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
       id: "psm",
       name: `${sym} PSM`,
       blurb: `Swaps pETH for ${sym} and back. Each swap moves the market’s base rate.`,
-      link: link(`${sym} PSM`, c.psm[m.key] ?? null),
     };
     s[`cdps:${m.key}`] = {
       id: "cdps",
       name: `${sym} CDPs`,
       blurb: `Every ${sym} CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it.`,
-      link: link(`${sym} CDP manager`, c.cdpManager[m.key] ?? null),
     };
     s[`vault:${m.key}`] = {
       id: "vault",
       name: `${m.vault} vault`,
       blurb: `Deposits ${sym} in the Earn Pool. 10% of what it earns goes to the Fee router as a fee.`,
-      link: link(`${m.vault} vault`, c.vault[m.key] ?? null),
     };
     s[`earn-pool:${m.key}`] = {
       id: "earn-pool",
       name: "Earn Pool",
       blurb: `Takes ${sym} deposits. It earns 75% of the interest and the pETH of liquidated CDPs.`,
-      link: link(`${sym} Earn Pool`, c.stabilityPool[m.key] ?? null),
     };
     s[`interest-router:${m.key}`] = {
       id: "interest-router",
       name: "Interest router",
       blurb: "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR.",
-      link: null,
     };
   }
   return s;

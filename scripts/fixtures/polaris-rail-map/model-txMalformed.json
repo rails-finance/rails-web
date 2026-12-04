@@ -55,7 +55,7 @@
     {
      "kind": "from",
      "n": 1,
-     "head": "From the bondingCurveBootstrap contract",
+     "head": "Claims",
      "flows": [
       {
        "words": "from the bondingCurveBootstrap contract",
@@ -85,13 +85,7 @@
     }
    ],
    "notes": [],
-   "places": [
-    {
-     "label": "bondingCurveBootstrap",
-     "href": "https://sepolia.etherscan.io/address/0x7565d3b95206b7c2c447b781530d49c954100ac6",
-     "external": true
-    }
-   ],
+   "places": [],
    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Abootstrap#peth-timeline"
   },
   "mint-burn": {
@@ -181,7 +175,7 @@
     {
      "kind": "to",
      "n": 6,
-     "head": "To the bonding curve",
+     "head": "Mints",
      "flows": [
       {
        "words": "to the bonding curve",
@@ -349,7 +343,7 @@
     {
      "kind": "to",
      "n": 2,
-     "head": "To the splitter",
+     "head": "Splits",
      "flows": [
       {
        "words": "to the splitter",
@@ -380,7 +374,7 @@
     {
      "kind": "from",
      "n": 1,
-     "head": "From the splitter",
+     "head": "Merges",
      "flows": [
       {
        "words": "from the splitter",
@@ -465,7 +459,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To the svpETH vault",
+     "head": "Deposits",
      "flows": [
       {
        "words": "to the svpETH vault",
@@ -497,13 +491,7 @@
    "notes": [
     "vpETH from the Swap router’s splits, deposited directly."
    ],
-   "places": [
-    {
-     "label": "svpETH vault",
-     "href": "https://sepolia.etherscan.io/address/0x7b118bd63bbe9023a2a509cecd48bc283d150539",
-     "external": true
-    }
-   ],
+   "places": [],
    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Asvpeth#peth-timeline"
   },
   "convert": {
@@ -588,7 +576,7 @@
     {
      "kind": "to",
      "n": 1,
-     "head": "To POLAR",
+     "head": "Conversions",
      "flows": [
       {
        "words": "to POLAR",
@@ -822,7 +810,7 @@
     {
      "kind": "to",
      "n": 2,
-     "head": "To the pools",
+     "head": "Liquidity added",
      "flows": [
       {
        "words": "to the pools",
@@ -932,18 +920,7 @@
    "notes": [
     "The pools are the Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
    ],
-   "places": [
-    {
-     "label": "Curve pETH/fpETH/vpETH pool",
-     "href": "https://sepolia.etherscan.io/address/0x28b6f412904834dee78a4fa464f2089f5264770c",
-     "external": true
-    },
-    {
-     "label": "Uniswap V2 pETH/POLAR pair",
-     "href": "https://sepolia.etherscan.io/address/0xdce2d72d07760cdb29604baee6271fcb1f3a7565",
-     "external": true
-    }
-   ],
+   "places": [],
    "timelineHref": "/sepolia/polaris/peth/0xc513fb4b979f1cefc43682ca7ab4a19cee1cacc2?box=route%3Apools#peth-timeline"
   },
   "dex-swaps": {
@@ -1614,180 +1591,107 @@
   "bootstrap": {
    "id": "bootstrap",
    "name": "Bootstrap",
-   "blurb": "The bondingCurveBootstrap contract, 0x7565d3b95206b7c2c447b781530d49c954100ac6.",
-   "link": {
-    "label": "bondingCurveBootstrap",
-    "href": "https://sepolia.etherscan.io/address/0x7565d3b95206b7c2c447b781530d49c954100ac6",
-    "external": true
-   }
+   "blurb": "Polaris’s launch contract. It takes deposits and pays out claims on them."
   },
   "curve": {
    "id": "curve",
    "name": "Bonding curve",
-   "blurb": "Mints pETH for WETH and burns it back for WETH from its reserve.",
-   "link": {
-    "label": "bonding curve",
-    "href": "https://sepolia.etherscan.io/address/0x07ea2ff889e6228cded329a09f66e370f12c705e",
-    "external": true
-   }
+   "blurb": "Mints pETH for WETH and burns it back for WETH from its reserve."
   },
   "floor-loan": {
    "id": "floor-loan",
    "name": "Floor Loan",
-   "blurb": "Borrows WETH from the curve’s reserve against fpETH.",
-   "link": null
+   "blurb": "Borrows WETH from the curve’s reserve against fpETH."
   },
   "splitter": {
    "id": "splitter",
    "name": "Splitter",
-   "blurb": "Splits pETH into fpETH and vpETH, and merges them back.",
-   "link": null
+   "blurb": "Splits pETH into fpETH and vpETH, and merges them back."
   },
   "svpeth": {
    "id": "svpeth",
    "name": "svpETH vault",
-   "blurb": "Holds vpETH, lends it on Morpho, and takes rewards from the Fee router.",
-   "link": {
-    "label": "svpETH vault",
-    "href": "https://sepolia.etherscan.io/address/0x7b118bd63bbe9023a2a509cecd48bc283d150539",
-    "external": true
-   }
+   "blurb": "Holds vpETH, lends it on Morpho, and takes rewards from the Fee router."
   },
   "fee-router": {
    "id": "fee-router",
    "name": "Fee router",
-   "blurb": "Takes the trade and loan fees, pays rewards, and burns and rebuys pETH.",
-   "link": {
-    "label": "Fee router",
-    "href": "https://sepolia.etherscan.io/address/0x133e695512bf7b11ad5f7c2739971e99ea5b0965",
-    "external": true
-   }
+   "blurb": "Takes the trade and loan fees, pays rewards, and burns and rebuys pETH."
   },
   "polar": {
    "id": "polar",
    "name": "POLAR",
-   "blurb": "Polaris’s token. Converting to POLAR sets off the Fee router’s burn and rebuy.",
-   "link": {
-    "label": "POLAR",
-    "href": "https://sepolia.etherscan.io/address/0x5543ca71ed8c88daf217488b1808994e080d925b",
-    "external": true
-   }
+   "blurb": "Polaris’s token. Converting to POLAR sets off the Fee router’s burn and rebuy."
   },
   "vepolar": {
    "id": "vepolar",
    "name": "vePOLAR",
-   "blurb": "Locked POLAR. It takes 25% of the markets’ interest.",
-   "link": null
+   "blurb": "Locked POLAR. It takes 25% of the markets’ interest."
   },
   "other-addresses": {
    "id": "other-addresses",
    "name": "Other addresses",
-   "blurb": "Transfers to and from addresses outside Polaris.",
-   "link": null
+   "blurb": "Transfers to and from addresses outside Polaris."
   },
   "pools": {
    "id": "pools",
    "name": "Liquidity pools",
-   "blurb": "The Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair.",
-   "link": null
+   "blurb": "The Curve pETH/fpETH/vpETH pool, the Uniswap V2 pETH/POLAR pair and the Uniswap V2 pETH/WETH pair."
   },
   "dex-swaps": {
    "id": "dex-swaps",
    "name": "DEX swaps",
-   "blurb": "Swaps on those pools.",
-   "link": null
+   "blurb": "Swaps on those pools."
   },
   "psm:usdp": {
    "id": "psm",
    "name": "USDp PSM",
-   "blurb": "Swaps pETH for USDp and back. Each swap moves the market’s base rate.",
-   "link": {
-    "label": "USDp PSM",
-    "href": "https://sepolia.etherscan.io/address/0xa03798ad2d5a51e23d3221e18ce89aacedd9fad1",
-    "external": true
-   }
+   "blurb": "Swaps pETH for USDp and back. Each swap moves the market’s base rate."
   },
   "cdps:usdp": {
    "id": "cdps",
    "name": "USDp CDPs",
-   "blurb": "Every USDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it.",
-   "link": {
-    "label": "USDp CDP manager",
-    "href": "https://sepolia.etherscan.io/address/0xbdc1fe97e787ae7f653ffbccd74ec49814fe6aa1",
-    "external": true
-   }
+   "blurb": "Every USDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it."
   },
   "vault:usdp": {
    "id": "vault",
    "name": "sUSDp vault",
-   "blurb": "Deposits USDp in the Earn Pool. 10% of what it earns goes to the Fee router as a fee.",
-   "link": {
-    "label": "sUSDp vault",
-    "href": "https://sepolia.etherscan.io/address/0x63d01003f67d8807799fdfbdeefb583d3c8f7f73",
-    "external": true
-   }
+   "blurb": "Deposits USDp in the Earn Pool. 10% of what it earns goes to the Fee router as a fee."
   },
   "earn-pool:usdp": {
    "id": "earn-pool",
    "name": "Earn Pool",
-   "blurb": "Takes USDp deposits. It earns 75% of the interest and the pETH of liquidated CDPs.",
-   "link": {
-    "label": "USDp Earn Pool",
-    "href": "https://sepolia.etherscan.io/address/0xb61eb4712b285d9621af4ccba74a93c8d88502e5",
-    "external": true
-   }
+   "blurb": "Takes USDp deposits. It earns 75% of the interest and the pETH of liquidated CDPs."
   },
   "interest-router:usdp": {
    "id": "interest-router",
    "name": "Interest router",
-   "blurb": "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR.",
-   "link": null
+   "blurb": "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR."
   },
   "psm:goldp": {
    "id": "psm",
    "name": "GOLDp PSM",
-   "blurb": "Swaps pETH for GOLDp and back. Each swap moves the market’s base rate.",
-   "link": {
-    "label": "GOLDp PSM",
-    "href": "https://sepolia.etherscan.io/address/0x90b0fcf35dd2ff2b43c6eb08e598f9f725f93b65",
-    "external": true
-   }
+   "blurb": "Swaps pETH for GOLDp and back. Each swap moves the market’s base rate."
   },
   "cdps:goldp": {
    "id": "cdps",
    "name": "GOLDp CDPs",
-   "blurb": "Every GOLDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it.",
-   "link": {
-    "label": "GOLDp CDP manager",
-    "href": "https://sepolia.etherscan.io/address/0x18f652c41a5d30b4b49a9962800b34a6f1abfe41",
-    "external": true
-   }
+   "blurb": "Every GOLDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it."
   },
   "vault:goldp": {
    "id": "vault",
    "name": "sGOLDp vault",
-   "blurb": "Deposits GOLDp in the Earn Pool. 10% of what it earns goes to the Fee router as a fee.",
-   "link": {
-    "label": "sGOLDp vault",
-    "href": "https://sepolia.etherscan.io/address/0xf5777e2a039887aa9362cb3b71bdd5287505e717",
-    "external": true
-   }
+   "blurb": "Deposits GOLDp in the Earn Pool. 10% of what it earns goes to the Fee router as a fee."
   },
   "earn-pool:goldp": {
    "id": "earn-pool",
    "name": "Earn Pool",
-   "blurb": "Takes GOLDp deposits. It earns 75% of the interest and the pETH of liquidated CDPs.",
-   "link": {
-    "label": "GOLDp Earn Pool",
-    "href": "https://sepolia.etherscan.io/address/0x6a506c0738e238784d171c2062ce7dde246e542f",
-    "external": true
-   }
+   "blurb": "Takes GOLDp deposits. It earns 75% of the interest and the pETH of liquidated CDPs."
   },
   "interest-router:goldp": {
    "id": "interest-router",
    "name": "Interest router",
-   "blurb": "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR.",
-   "link": null
+   "blurb": "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR."
   }
  },
  "signals": [
