@@ -33,6 +33,8 @@ import type {
   RailLink,
   RailModel,
   RailRoute,
+  RailFootpathModel,
+  RailStationMarkModel,
   RailStationModel,
   RailWay,
   RailWholeModel,
@@ -49,6 +51,7 @@ import {
 import {
   railFlowsOf,
   railRouteOf,
+  railSections,
   railTimeOf,
   railWholeOf,
   type RailAct,
@@ -66,7 +69,7 @@ import {
   type LiquityRouteKind,
   type LiquityViewFacts,
 } from "../liquity-fork/rail-map-family";
-import { LIQUITY_BRANCH_ROUTES, type LiquityRailConfig } from "./rail-map-layout";
+import { LIQUITY_BRANCH_ROUTES, LIQUITY_STATION, type LiquityRailConfig } from "./rail-map-layout";
 
 const ETHEREUM_CHAIN_ID = 1;
 const VIA = "GET /api/liquity-v2/rail/<address>";
@@ -279,6 +282,41 @@ function summaryOf(d: Record<string, unknown>): LiquityRailSummary | null {
   return { routes, signals: [...signals].sort(), complete: "summary" in d || spGain };
 }
 
+// The Trove operations that set the interest rate or who sets it (ui-jobs
+// 964): a rate change, a delegate taken on or left, and a batch manager's
+// rate change where the answer carries one.
+export const LIQUITY_RATE_OPS: ReadonlySet<string> = new Set([
+  "adjustTroveInterestRate",
+  "setInterestBatchManager",
+  "removeFromBatch",
+  "setBatchManagerAnnualInterestRate",
+]);
+
+// The Trove operations that hand the rate to a delegate: a join, and an
+// open that joins one, which counts on the rate mark and stays a Borrow open.
+const LIQUITY_JOIN_OPS: ReadonlySet<string> = new Set(["setInterestBatchManager", "openTroveAndJoinBatch"]);
+
+/** A row's routes with its rate-only Borrow hits taken off Borrow
+ *  (decision 0075, ui-jobs 964): where every Borrow operation the
+ *  transaction made on a branch is rate-only, its Borrow hits there become
+ *  `rate:<branch>`, which no route draws: they count on the Troves
+ *  station's rate mark alone. One that also moved value (an open, an
+ *  adjustment, a close) stays on Borrow and counts on the mark too; a
+ *  pending-debt apply alone stays a Borrow adjustment. */
+export function liquityRateRouted(routes: LiquityRailHit[]): LiquityRailHit[] {
+  const rateOnly = new Map<string, boolean>();
+  for (const h of routes) {
+    if (h.kind !== "borrow" || !h.branch) continue;
+    const only = h.operations.length > 0 && h.operations.every((o) => LIQUITY_RATE_OPS.has(o));
+    rateOnly.set(h.branch, (rateOnly.get(h.branch) ?? true) && only);
+  }
+  return routes.map((h) =>
+    h.kind === "borrow" && h.branch && rateOnly.get(h.branch)
+      ? { ...h, id: `rate:${h.branch}`, kind: "rate" as const }
+      : h,
+  );
+}
+
 /** The adapter: the rail answer's JSON (rails-server b791bc5a's shape) as
  *  the map reads it. A route the map does not draw is left out. */
 export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
@@ -329,7 +367,7 @@ export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
               block: str(r.block_number),
               time: railTimeOf(str(r.block_timestamp)),
               index: typeof r.transaction_index === "number" ? r.transaction_index : 0,
-              routes,
+              routes: liquityRateRouted(routes),
               signals: arr(r.signals).map((x) => {
                 const s = obj(x);
                 return { signal: str(s.signal) ?? "", branch: branchKey(s.branch), troveId: str(s.trove_id) };
@@ -396,6 +434,8 @@ const where = (kind: LiquityRouteKind, branch: string | null): string => {
   switch (kind) {
     case "borrow":
       return `the ${sym} Troves`;
+    case "rate":
+      return `the ${sym} Troves’ interest rate`;
     case "earn":
       return `the ${sym} Stability Pool`;
     case "surplus":
@@ -452,8 +492,10 @@ const NOT_RECORDED: RailAct = { key: "none", head: "Direction not recorded", way
  *  claimed gains. Redeem: Redemptions (to). Other addresses: Troves sent
  *  (to), Troves received (from). Stake & vote: Stakes (to), Unstakes
  *  (from); any other operation Direction not recorded until its strings
- *  are confirmed. Surplus claim: Claims (from). Anything else: Direction
- *  not recorded. */
+ *  are confirmed. Surplus claim: Claims (from). Interest rate (ui-jobs
+ *  964), none moving value: Delegations, then Delegations ended, Batch
+ *  rate changes and Rate changes, by that precedence. Anything else:
+ *  Direction not recorded. */
 export function liquityRailAct(h: Pick<LiquityRailHit, "kind" | "operations" | "legs" | "nft">): RailAct {
   const has = (set: ReadonlySet<string>) => h.operations.some((o) => set.has(o));
   const moved = (kind: string) => h.legs.some((l) => l.kind === kind && big(l.raw) > ZERO);
@@ -468,6 +510,40 @@ export function liquityRailAct(h: Pick<LiquityRailHit, "kind" | "operations" | "
           way: null,
           rank: 1,
           words: { one: "Trove adjustment", many: "Trove adjustments" },
+        };
+      return NOT_RECORDED;
+    case "rate":
+      if (h.operations.some((o) => LIQUITY_JOIN_OPS.has(o)))
+        return {
+          key: "delegate",
+          head: "Delegations",
+          way: null,
+          rank: 1,
+          words: { one: "delegation", many: "delegations" },
+        };
+      if (h.operations.includes("removeFromBatch"))
+        return {
+          key: "undelegate",
+          head: "Delegations ended",
+          way: null,
+          rank: 2,
+          words: { one: "delegation ended", many: "delegations ended" },
+        };
+      if (h.operations.includes("setBatchManagerAnnualInterestRate"))
+        return {
+          key: "batch-rate",
+          head: "Batch rate changes",
+          way: null,
+          rank: 3,
+          words: { one: "batch rate change", many: "batch rate changes" },
+        };
+      if (h.operations.includes("adjustTroveInterestRate"))
+        return {
+          key: "rate",
+          head: "Rate changes",
+          way: null,
+          rank: 0,
+          words: { one: "rate change", many: "rate changes" },
         };
       return NOT_RECORDED;
     case "earn": {
@@ -513,6 +589,10 @@ const ACT_PRECEDENCE = [
   "redeem",
   "claim",
   "adjust",
+  "delegate",
+  "undelegate",
+  "batch-rate",
+  "rate",
   "none",
 ];
 
@@ -524,6 +604,105 @@ export function liquityActFirst(a: RailAct | undefined, b: RailAct): RailAct {
     return i < 0 ? ACT_PRECEDENCE.length : i;
   };
   return at(b) < at(a) ? b : a;
+}
+
+/** The rate operations of a row's hits on a branch, Borrow's or rate-only. */
+const rateOpsOn = (r: LiquityRailRow, branch: string): string[] => [
+  ...new Set(
+    r.routes
+      .filter((h) => h.branch === branch && (h.kind === "borrow" || h.kind === "rate"))
+      .flatMap((h) => h.operations.filter((o) => LIQUITY_RATE_OPS.has(o) || LIQUITY_JOIN_OPS.has(o))),
+  ),
+];
+
+/** Each branch's interest rate mark on its Troves station (decision 0075,
+ *  ui-jobs 964): the transactions whose Trove operations set the rate or
+ *  who sets it, each under one action (`liquityRailAct` on its rate
+ *  operations): Rate changes, Delegations, Delegations ended, Batch rate
+ *  changes. The answer carries no rate or delegate, so no state now. A
+ *  branch with no change has none; with the answer not served, none. */
+export function liquityRateMarks(
+  rows: readonly LiquityRailRow[],
+  ctx: LiquityRailContext,
+  gap: boolean,
+  one: boolean,
+): RailStationMarkModel[] {
+  if (gap) return [];
+  return LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b): RailStationMarkModel[] => {
+    const acts = new Map<string, RailAct>();
+    const places: RailLink[] = [];
+    for (const r of rows) {
+      const ops = rateOpsOn(r, b.key);
+      if (ops.length === 0 || acts.has(r.hash)) continue;
+      acts.set(r.hash, liquityRailAct({ kind: "rate", operations: ops, legs: [], nft: null }));
+      for (const h of r.routes) {
+        if (h.branch !== b.key || !h.troveId || (h.kind !== "borrow" && h.kind !== "rate")) continue;
+        const href = ctx.troveHref(b.symbol, h.troveId);
+        if (!places.some((p) => p.href === href)) places.push({ label: `${b.symbol} Trove`, href });
+      }
+    }
+    const txs = [...acts.keys()];
+    if (txs.length === 0) return [];
+    const id = `rate:${b.key}`;
+    return [
+      {
+        id,
+        market: b.key,
+        station: `${LIQUITY_STATION.borrow.id}:${b.key}`,
+        name: "Interest rate",
+        glyph: "percent",
+        txs,
+        state: null,
+        sections: railSections({ txs, zapTxs: new Set(), legs: [], acts }, `the ${b.symbol} Troves`, () => []),
+        timelineHref: !one && places.length === 1 && ctx.timelineHref ? ctx.timelineHref(id, places[0]) : null,
+      },
+    ];
+  });
+}
+
+/** The branches where a Trove of the address is in an interest rate
+ *  delegate's hands now (decision 0075, ui-jobs 964), from its Trove
+ *  operations oldest first: joining a delegate (`setInterestBatchManager`,
+ *  `openTroveAndJoinBatch`) hands the rate over, and wins where a
+ *  transaction also left one (`switchBatchManager` carries both); leaving
+ *  one (`removeFromBatch`), closing the Trove, its liquidation or sending it
+ *  to another address takes it back. The answer names no delegate, so the
+ *  footpath's station says what a delegate does. */
+export function liquityRateFootpaths(rows: readonly LiquityRailRow[], gap: boolean): RailFootpathModel[] {
+  if (gap) return [];
+  const held = new Map<string, boolean>();
+  const order = [...rows].sort((a, b) => {
+    const d = BigInt(a.block ?? "0") - BigInt(b.block ?? "0");
+    return d !== ZERO ? (d < ZERO ? -1 : 1) : a.index - b.index;
+  });
+  for (const r of order) {
+    for (const h of r.routes) {
+      if (!h.branch || !h.troveId) continue;
+      const key = `${h.branch}:${h.troveId}`;
+      const ops = new Set(h.operations);
+      if (h.kind === "other-addresses" && h.nft?.dir === "sent") held.delete(key);
+      else if (ops.has("closeTrove") || ops.has("liquidate")) held.set(key, false);
+      else if (h.operations.some((o) => LIQUITY_JOIN_OPS.has(o))) held.set(key, true);
+      else if (ops.has("removeFromBatch")) held.set(key, false);
+    }
+    // A liquidation by another address's transaction reaches the row as a
+    // signal on the Trove.
+    for (const s of r.signals)
+      if (s.signal === "liquidated" && s.branch && s.troveId) held.set(`${s.branch}:${s.troveId}`, false);
+  }
+  return LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b): RailFootpathModel[] =>
+    [...held].some(([k, on]) => on && k.startsWith(`${b.key}:`))
+      ? [
+          {
+            id: `delegate:${b.key}`,
+            market: b.key,
+            station: `${LIQUITY_STATION.borrow.id}:${b.key}`,
+            name: "Interest rate delegate",
+            words: "An interest rate delegate sets the rate of these Troves.",
+          },
+        ]
+      : [],
+  );
 }
 
 /** The address's rail map, from its answer; with `tx`, that one
@@ -651,6 +830,11 @@ export function buildLiquityRailModel(
         }
       : null,
     txNotice: notice,
+    stationMarks: liquityRateMarks(rows, ctx, gap != null, one),
+    // A standing say is read from the address's whole history, so only an
+    // answer that carries all of it draws one: none on one transaction's
+    // map or on the newest rows of more.
+    footpaths: one || partial || a.totalRows == null ? [] : liquityRateFootpaths(all, gap != null),
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
     ...(one ? wholeOf(a, ctx) : {}),
   };
@@ -730,7 +914,9 @@ export const RAIL_BY_PARAM = "by";
 export function liquityBoxFromParam(raw: string | null | undefined): string | null {
   if (!raw?.startsWith("route:")) return null;
   const id = raw.slice(6);
-  return liquityRailRouteIds().includes(id) ? id : null;
+  // A route, or a branch's rate mark (ui-jobs 964).
+  const rate = LIQUITY_V2_RAIL_CONFIG.branches.some((b) => id === `rate:${b.key}`);
+  return liquityRailRouteIds().includes(id) || rate ? id : null;
 }
 
 /** A route id's display name ("borrow:weth" → "Borrow"), or null. */
@@ -756,6 +942,16 @@ const sameTrove = (a: string, b: string): boolean => {
  *  that Trove. None while the answer is not served. */
 export function liquityRouteTxs(a: LiquityRailAnswer | null, routeId: string, troveId?: string | null): string[] {
   if (!a || gapOf(a)) return [];
+  // A branch's rate mark: the transactions that set its rate (ui-jobs 964).
+  const rate = /^rate:(.+)$/.exec(routeId)?.[1];
+  if (rate)
+    return allRows(a)
+      .filter(
+        (r) =>
+          rateOpsOn(r, rate).length > 0 &&
+          (!troveId || r.routes.some((h) => h.branch === rate && h.troveId != null && sameTrove(h.troveId, troveId))),
+      )
+      .map((r) => r.hash);
   return allRows(a)
     .filter((r) =>
       r.routes.some((h) => h.id === routeId && (!troveId || (h.troveId != null && sameTrove(h.troveId, troveId)))),
@@ -932,6 +1128,12 @@ function stationModels(): Record<string, RailStationModel> {
       "gas-pool",
       "Gas pool",
       "Holds each open Trove’s gas deposit, paid back on close or to a liquidator.",
+    );
+    add(
+      `delegate:${k}`,
+      "delegate",
+      "Interest rate delegate",
+      `Sets the annual interest rate of the ${b.symbol} Troves that joined it, until their owner takes the rate back.`,
     );
     add(
       `troves:${k}`,

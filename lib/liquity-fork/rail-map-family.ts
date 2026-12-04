@@ -33,9 +33,12 @@ export interface LiquityViewFacts extends RailViewFacts {
   multiplyServed: boolean;
 }
 
-/** The route kinds. A branch route's id is `<kind>:<branch key>`. */
+/** The route kinds. A branch route's id is `<kind>:<branch key>`. `rate`
+ *  is no route the map draws: a rate-only Borrow hit (ui-jobs 964), which
+ *  counts on the Troves station's rate mark instead. */
 export type LiquityRouteKind =
   | "borrow"
+  | "rate"
   | "earn"
   | "surplus"
   | "redeem"
@@ -46,6 +49,7 @@ export type LiquityRouteKind =
 
 export const LIQUITY_ROUTE_NAME: Record<LiquityRouteKind, string> = {
   borrow: "Borrow",
+  rate: "Interest rate",
   earn: "Earn",
   surplus: "Surplus claim",
   redeem: "Redeem",

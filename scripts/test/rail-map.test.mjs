@@ -1390,6 +1390,8 @@ for (const F of FAMILIES) {
         assert.match(tag, /tabindex="0"/, `${name}: the opener of ${ids} takes the keyboard`);
         assert.match(tag, /aria-label="[^"]+"/, `${name}: the opener of ${ids} has words`);
         assert.doesNotMatch(tag, /data-rail-route-name=/, `${name}: a name is no opener`);
+        // A station's mark opens its setting or footpath, no route (ui-jobs 964).
+        if (/data-rail-station-mark=/.test(tag)) continue;
         const kind = /data-rail-count=/.test(tag) ? "count" : /data-rail-leg-label=/.test(tag) ? "leg" : "station";
         if (kind === "station") assert.match(tag, /data-rail-station=/, `${name}: ${ids} opens from a station`);
         for (const id of ids.split(" ")) {
@@ -1946,4 +1948,60 @@ test("contrast: an idle flow's and an untouched route's arrowhead read at 3:1 on
       const r = contrast(S.RAIL_IDLE_TEXT[t], bg);
       assert.ok(r >= 3, `idle head ${S.RAIL_IDLE_TEXT[t]} on ${bg}: ${r.toFixed(2)}`);
     }
+});
+
+// ── Station marks (decision 0075, ui-jobs 964) ──────────────────────────────
+
+/** Every Liquity layout with its Troves stations open, and each branch's
+ *  map with and without the delegate's footpath. */
+async function liquityMarkedViews() {
+  const { LIQUITY_V2_RAIL } = await import("../../lib/liquity-v2/rail-map.ts");
+  const out = markedViews().filter(([name]) => name.startsWith("Liquity V2") || /^\d branch/.test(name));
+  for (const g of LIQUITY_V2_RAIL.groups)
+    out.push([
+      `Liquity V2 ${g.key} map, delegated`,
+      LIQUITY_V2_RAIL.view(g.key, { gathered: [], open: false, marks: {}, footpaths: [g.key] }),
+      {},
+    ]);
+  return out;
+}
+
+test("station marks: the rate mark and its widest count, and the footpath mark, clear of every name, label, marker and other station on the Liquity layouts", async () => {
+  let checked = 0;
+  for (const [name, v, marks] of await liquityMarkedViews()) {
+    const words = wordsOf(v, marks);
+    const stations = stationsOf(v);
+    for (const st of v.stations.filter((s) => s.id === "troves" || s.id.startsWith("troves:"))) {
+      const at = S.railStationMarkAt(st);
+      assert.equal(at[0], st.at[0] - st.w / 2, `${name}: ${st.id}'s mark at its leading end`);
+      const rate = { what: `rate mark ${st.id}`, ...S.railStationMarkBox(at, "99+") };
+      const r = S.RAIL_STATION_MARK.r;
+      const foot =
+        st.id === "troves"
+          ? null
+          : {
+              what: `footpath mark ${st.id}`,
+              x0: st.at[0] + st.w / 2 - 14 - r,
+              x1: st.at[0] + st.w / 2 - 14 + r,
+              y0: st.at[1] - r,
+              y1: st.at[1] + r,
+            };
+      for (const b of foot ? [rate, foot] : [rate]) {
+        checked++;
+        for (const w of words) assert.ok(!overlaps(b, w), `${name}: ${b.what} over ${w.what}`);
+        for (const s of stations)
+          if (s.what !== `station ${st.id}`) assert.ok(!overlaps(b, s), `${name}: ${b.what} over ${s.what}`);
+      }
+    }
+    // The footpath and its station stay clear of the other words.
+    for (const f of v.footpaths ?? []) {
+      const d = v.stations.find((s) => s.id === "delegate");
+      assert.ok(d, `${name}: the footpath's station`);
+      const label = textBox("delegate", d.label, d.labelAt, 13, d.anchor);
+      for (const w of words.filter((w) => w.what !== "station name delegate"))
+        assert.ok(!overlaps(label, w), `${name}: the delegate's name over ${w.what}`);
+      assert.equal(f.points[0][0], f.points.at(-1)[0], `${name}: the footpath runs straight`);
+    }
+  }
+  assert.ok(checked > 40, `${checked} marks checked`);
 });

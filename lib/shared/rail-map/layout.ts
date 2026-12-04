@@ -118,6 +118,26 @@ export const railPillWidth = (text: string): number =>
 /** The top of a count's pill over a marker on a line at `y`. */
 export const railPillTop = (y: number): number => y - RAIL_MARK.r - RAIL_PILL.gap - RAIL_PILL.h;
 
+/** A setting's mark on a station (decision 0075, ui-jobs 964): its
+ *  circle's radius and its focus ring's. */
+export const RAIL_STATION_MARK = { r: 9.5, ring: 14 } as const;
+
+/** Where a station's mark sits: the centre of its leading (left) end, where
+ *  its route's line meets it. */
+export const railStationMarkAt = (s: { at: Pt; shape: "dot" | "pill"; w?: number }): Pt =>
+  s.shape === "pill" ? [s.at[0] - (s.w ?? 0) / 2, s.at[1]] : [s.at[0] - 14, s.at[1]];
+
+/** A station mark's box: its circle and the count's pill above it. */
+export function railStationMarkBox([x, y]: Pt, count: string): { x0: number; x1: number; y0: number; y1: number } {
+  const half = Math.max(RAIL_STATION_MARK.r, railPillWidth(count) / 2);
+  return {
+    x0: x - half,
+    x1: x + half,
+    y0: y - RAIL_STATION_MARK.r - RAIL_PILL.gap - RAIL_PILL.h,
+    y1: y + RAIL_STATION_MARK.r,
+  };
+}
+
 /** The least a press area measures across (WCAG 2.5.8). */
 const MIN_HIT = 24;
 

@@ -723,3 +723,42 @@ test("a route's modal says each way once and links one page: no Sent or Received
     await browser.close();
   }
 });
+
+test("the rate mark's modal (ui-jobs 964): titled with its branch, its sections with filled pills, Escape returns focus; the key lists the mark", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-key.dom.tsx") });
+    await page.waitForSelector('[data-case="sample"] [data-rail-station-mark="setting"]');
+    const mark = page.locator('[data-case="sample"] [data-rail-mark-id="rate:weth"]');
+    assert.equal(await mark.getAttribute("aria-label"), "open interest rate, WETH branch: 1 change");
+    await mark.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector('[data-rail-popup="mark:rate:weth"]');
+    const pop = await page.evaluate(() => {
+      const p = document.querySelector('[data-rail-popup="mark:rate:weth"]');
+      return {
+        title: p.querySelector("h2")?.textContent,
+        sections: [...p.querySelectorAll("[data-rail-popup-section]")].map((s) => [
+          s.querySelector("span").textContent,
+          s.querySelector("[data-rail-pill]").textContent,
+        ]),
+      };
+    });
+    assert.equal(pop.title, "Interest rate · WETH branch");
+    assert.deepEqual(pop.sections, [["Rate changes", "1"]]);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute("data-rail-mark-id")),
+      "rate:weth",
+      "focus back on the mark",
+    );
+    await page.locator('[data-case="sample"] [data-rail-key-open]').click();
+    await page.waitForSelector('[data-rail-popup="key"]');
+    assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="percent"]').count(), 1);
+    assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
+  } finally {
+    await browser.close();
+  }
+});

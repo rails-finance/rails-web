@@ -61,7 +61,14 @@ import {
   railPathD,
   railPillTop,
   railPillWidth,
+  railStationMarkAt,
 } from "@/lib/shared/rail-map/layout";
+import {
+  RAIL_STATION_MARK_WORDS,
+  RailStationMark,
+  RailStationMarkSample,
+  type RailStationGlyph,
+} from "@/components/shared/rail-map/station-mark";
 import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import {
   railLaneWords,
@@ -97,6 +104,7 @@ import type {
   RailRoute,
   RailRouteState,
   RailStation,
+  RailStationMarkModel,
   RailTrack,
   RailTx,
   RailView,
@@ -153,6 +161,8 @@ const TEXT_HALO = {
 type Popup =
   | { kind: "stub"; id: "stub" }
   | { kind: "route"; id: string }
+  | { kind: "mark"; id: string }
+  | { kind: "footpath"; id: string }
   | { kind: "station"; id: string }
   | { kind: "lane"; id: string }
   | { kind: "holder"; id: "holder" }
@@ -471,6 +481,13 @@ export function RailMap<F extends RailFamily<never>>({
   const view = useMemo(() => {
     const st = railViewStateOf(model, family.groups, family.groupRoutes, gatheredOpen);
     if (whole) st.gathered = railGatheredGroups(whole, family.groups, family.groupRoutes);
+    // A group whose station carries a settings mark stays open, so the mark
+    // has its station (ui-jobs 964).
+    st.gathered = st.gathered.filter(
+      (g) =>
+        !(model.stationMarks ?? []).some((m) => m.market === g) && !(model.footpaths ?? []).some((f) => f.market === g),
+    );
+    st.footpaths = (model.footpaths ?? []).flatMap((f) => (f.market ? [f.market] : []));
     return family.view(market, st);
   }, [family, market, model, whole, gatheredOpen]);
   const size = view.size;
@@ -595,7 +612,7 @@ export function RailMap<F extends RailFamily<never>>({
     // pop-up opened does not. The modal's backdrop closes the modal.
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
-      if (!open || open.popup.kind === "route" || !t) return;
+      if (!open || open.popup.kind === "route" || open.popup.kind === "mark" || !t) return;
       if (outer.current?.contains(t) || t.closest?.("[data-prov-chrome]")) return;
       close(false);
     };
@@ -736,6 +753,19 @@ export function RailMap<F extends RailFamily<never>>({
           : []),
       ].map((m) => [m.kind === "router" ? `router:${m.via}` : m.kind, m] as const),
     ).values(),
+  ];
+  /** The station marks the map draws, each glyph once, for the key. */
+  const keyGlyphs = [
+    ...new Set(
+      (model.stationMarks ?? [])
+        .filter(
+          (m) =>
+            (m.txs.length > 0 || !!m.notCounted) &&
+            (m.station in (view.markAnchors ?? {}) ||
+              view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
+        )
+        .map((m) => m.glyph),
+    ),
   ];
   /** A stretch's group: a bundle stretch's own, else its route's. */
   const groupOfTrack = (t: RailTrack): string | null =>
@@ -992,6 +1022,81 @@ export function RailMap<F extends RailFamily<never>>({
       </g>
     );
   };
+
+  /** A station's settings marks (decision 0075, ui-jobs 964): each on its
+   *  station's leading end, the opener of its modal. On a transaction's map
+   *  they draw above the sheet, where the transaction changed the setting. */
+  const markOf = (id: string): RailStationMarkModel | undefined => model.stationMarks?.find((m) => m.id === id);
+  const stationMarksEl = () =>
+    (model.stationMarks ?? []).map((m) => {
+      const st = view.stations.find((s) => (market ? `${s.id}:${market}` : s.id) === m.station);
+      const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st) : null);
+      if (!at || (m.txs.length === 0 && !m.notCounted)) return null;
+      const g = railGroupOf(family, m.market);
+      const n = m.txs.length;
+      return (
+        <RailStationMark
+          key={`station-mark-${m.id}`}
+          at={at}
+          glyph={m.glyph}
+          count={railMarkCount(n)}
+          state={m.state}
+          counted={!m.notCounted}
+          control={{
+            ...trigger({ kind: "mark", id: m.id }),
+            "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
+              m.notCounted
+                ? "not counted"
+                : `${n.toLocaleString("en-US")} ${n === 1 ? "change" : "changes"}${m.state ? `, now ${m.state}` : ""}${
+                    model.tx ? ", in this transaction" : ""
+                  }`
+            }`,
+            "data-rail-opener": m.id,
+            "data-rail-mark-id": m.id,
+            "data-anatomy": "O13.13",
+          }}
+        />
+      );
+    });
+
+  /** A third party's footpath mark (decision 0075, ui-jobs 964): on the
+   *  overview, at its holding station's trailing end, opening a pop-up that
+   *  says who has a say and links to the group's map, where its footpath is. */
+  const footpathMarksEl = () =>
+    market
+      ? null
+      : (model.footpaths ?? []).map((f) => {
+          const st = view.stations.find((s) => s.id === f.station);
+          if (!st || st.shape !== "pill") return null;
+          const g = railGroupOf(family, f.market);
+          return (
+            <RailStationMark
+              key={`footpath-mark-${f.id}`}
+              kind="footpath"
+              at={[st.at[0] + (st.w ?? 0) / 2 - 14, st.at[1]]}
+              control={{
+                ...trigger({ kind: "footpath", id: f.id }),
+                "aria-label": `open ${lowerFirst(f.name)}${g ? `, ${g.name}` : ""}: ${f.words}`,
+                "data-rail-footpath-mark": f.id,
+                "data-anatomy": "O13.15",
+              }}
+            />
+          );
+        });
+  /** A group's map's footpaths: thin neutral lines to the third party's
+   *  station outside the zone (decision 0075). */
+  const footpathsEl = () =>
+    (view.footpaths ?? []).map((f) => (
+      <path
+        key={`footpath-${f.id}`}
+        d={railPathD(f.points)}
+        fill="none"
+        stroke="var(--rail-idle-text)"
+        strokeWidth={2}
+        data-rail-footpath={f.id}
+        data-anatomy="O13.15"
+      />
+    ));
 
   /** A route's name over its line (ui-jobs 957, 961): where the route has a
    *  count, a pointer target whose pop-up returns focus to it; else words. */
@@ -1471,8 +1576,10 @@ export function RailMap<F extends RailFamily<never>>({
           </tspan>
         ))}
       </text>
-      {/* Under "This address", the address short and muted (ui-jobs 961). */}
-      {address && (
+      {/* Under "This address", the address short and muted (ui-jobs 961),
+          where the label is centred in the loop; on a group's map the label
+          sits beside the loop's arc, with no room under it. */}
+      {address && (view.loop.label.anchor ?? "middle") === "middle" && (
         <text
           x={view.loop.label.at[0]}
           y={view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + 16}
@@ -1606,6 +1713,7 @@ export function RailMap<F extends RailFamily<never>>({
                 data-anatomy="O13.9"
               />
             ))}
+            {footpathsEl()}
             {view.lanes.map((l, i) => laneEl(l, i))}
             {view.tracks.map((t, i) => trackEl(t, i))}
             {stubEl()}
@@ -1696,6 +1804,8 @@ export function RailMap<F extends RailFamily<never>>({
             {view.stations.map((st) => stationEl(st))}
             {view.bundles.map((b) => mapButton(b.group, b.button))}
             {whole == null && view.tracks.map((t) => marksEl(t))}
+            {whole == null && stationMarksEl()}
+            {footpathMarksEl()}
             {routerEl()}
             {view.tags.map((t) => {
               const body = (
@@ -1830,6 +1940,7 @@ export function RailMap<F extends RailFamily<never>>({
                 {/* Above it, the transaction's counts and its legs' labels
                     from the router: its routes' controls (ui-jobs 961). */}
                 {view.tracks.map((t) => marksEl(t))}
+                {stationMarksEl()}
                 {legLabels()}
               </>
             )}
@@ -1849,7 +1960,20 @@ export function RailMap<F extends RailFamily<never>>({
             {model.routes[open.popup.id] ? <RouteBody r={model.routes[open.popup.id]} /> : null}
           </RailModal>
         )}
-        {open && open.popup.kind !== "route" && (
+        {open?.popup.kind === "mark" && markOf(open.popup.id) && (
+          <RailModal
+            cardRef={card}
+            id={POPUP_ID}
+            title={popupTitle(family, view, open.popup, model, market)}
+            popup={`mark:${open.popup.id}`}
+            anatomy="O13.14"
+            onClose={() => close(true)}
+            trap={trapTab}
+          >
+            <MarkBody m={markOf(open.popup.id)!} />
+          </RailModal>
+        )}
+        {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
           <div
             ref={card}
             id={POPUP_ID}
@@ -1930,6 +2054,8 @@ export function RailMap<F extends RailFamily<never>>({
             sheet={whole != null}
             flowAbove={(above?.lanes.size ?? 0) > 0}
             marks={keyMarks}
+            glyphs={keyGlyphs}
+            footpath={!market && (model.footpaths ?? []).some((f) => view.stations.some((s) => s.id === f.station))}
           />
         </RailModal>
       )}
@@ -2097,6 +2223,12 @@ function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailMod
     const names = (view.stub?.groups ?? []).map((k) => railGroupOf(family, k)?.short ?? k);
     return `${railListWords(names)} ${names.length === 1 ? (family.groups[0]?.noun ?? "") : family.words.groups}`;
   }
+  if (p.kind === "footpath") return model.footpaths?.find((f) => f.id === p.id)?.name ?? p.id;
+  if (p.kind === "mark") {
+    const k = model.stationMarks?.find((x) => x.id === p.id);
+    const km = railGroupOf(family, k?.market);
+    return k ? `${k.name}${km ? ` · ${km.name}` : ""}` : p.id;
+  }
   if (p.kind === "route") {
     const r = model.routes[p.id];
     const rm = railGroupOf(family, r?.market);
@@ -2161,6 +2293,30 @@ function PopupBody({
         })}
       </>
     );
+  if (popup.kind === "footpath") {
+    const f = model.footpaths?.find((x) => x.id === popup.id);
+    if (!f) return null;
+    const g = railGroupOf(family, f.market);
+    return (
+      <>
+        <p className="text-sm leading-6 text-rb-500">{f.words}</p>
+        {f.market && (
+          <a
+            href={groupHref(f.market)}
+            onClick={(e) => {
+              if (!openGroup) return;
+              e.preventDefault();
+              openGroup(f.market!);
+            }}
+            className={`block text-sm ${INLINE_LINK}`}
+            data-rail-popup-footpath-link=""
+          >
+            Open the {g?.name ?? f.market} map →
+          </a>
+        )}
+      </>
+    );
+  }
   if (popup.kind === "router") return <RouterBody family={family} model={model} />;
   if (popup.kind === "holder")
     return model.holder.length > 0 ? (
@@ -2267,6 +2423,43 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
       )}
       {r.timelineHref && (
         <a href={r.timelineHref} className={`block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
+          Open in the timeline →
+        </a>
+      )}
+    </div>
+  );
+}
+
+/** A station mark's modal body (decision 0075, ui-jobs 964): its state now
+ *  where the family knows it, one section per action with its pill (no
+ *  amounts: a setting moves no value), dotted rules between, then its
+ *  timeline link where one place holds its transactions. */
+function MarkBody({ m }: { m: RailStationMarkModel }): ReactNode {
+  return (
+    <div className="divide-y divide-dotted divide-[var(--rail-idle)] [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+      {m.notCounted && (
+        <p className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
+          {m.notCounted}
+        </p>
+      )}
+      {!m.notCounted && m.state && (
+        <p className="text-sm leading-6 text-rb-500" data-rail-popup-state="">
+          Now {m.state}
+        </p>
+      )}
+      {/* Each section its own part, dotted rules between. */}
+      {m.sections.map((x) => (
+        <p
+          key={x.head}
+          className="flex items-center gap-1.5 text-sm font-semibold leading-6 text-foreground"
+          data-rail-popup-section={x.kind}
+        >
+          <span>{x.head}</span>
+          <Pill n={x.n} ink={FG} />
+        </p>
+      ))}
+      {m.timelineHref && (
+        <a href={m.timelineHref} className={`block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
           Open in the timeline →
         </a>
       )}
@@ -2405,6 +2598,8 @@ function RailKey({
   sheet,
   flowAbove = false,
   marks = [],
+  glyphs = [],
+  footpath = false,
 }: {
   family: RailFamily;
   view: RailView;
@@ -2417,6 +2612,10 @@ function RailKey({
   flowAbove?: boolean;
   /** The markers the map draws, each kind once (ui-jobs 960). */
   marks?: readonly RailMark[];
+  /** The station marks the map draws, each glyph once (ui-jobs 964). */
+  glyphs?: readonly RailStationGlyph[];
+  /** The overview draws a footpath mark (decision 0075). */
+  footpath?: boolean;
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = view.stub && !view.stub.open ? view.stub.groups : [];
@@ -2539,6 +2738,34 @@ function RailKey({
         </Sample>
         Station
       </li>
+      {glyphs.map((g) => (
+        <li key={`station-mark-${g}`} className={item} data-rail-key-station-mark={g}>
+          <Sample>
+            <g transform="translate(13 6)">
+              <RailStationMarkSample glyph={g} scale={0.65} />
+            </g>
+          </Sample>
+          {RAIL_STATION_MARK_WORDS[g]}
+        </li>
+      ))}
+      {footpath && (
+        <li className={item} data-rail-key-station-mark="footpath">
+          <Sample>
+            <g transform="translate(13 6)">
+              <RailStationMarkSample kind="footpath" scale={0.65} />
+            </g>
+          </Sample>
+          {RAIL_STATION_MARK_WORDS.footpath}
+        </li>
+      )}
+      {(view.footpaths ?? []).length > 0 && (
+        <li className={item} data-rail-key-footpath="">
+          <Sample>
+            <path d="M2 6 H24" stroke="var(--rail-idle-text)" strokeWidth={2} />
+          </Sample>
+          Footpath: another party with a say on the station
+        </li>
+      )}
       {market && (
         <li className={item}>
           <Sample>
