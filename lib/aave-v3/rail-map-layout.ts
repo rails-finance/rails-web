@@ -173,23 +173,13 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
       : []),
   ];
 
-  // The left column's zone, around the routes out of Aave, their names and
-  // markers.
+  // The left column's routes out of Aave stand without a zone: a zone holds
+  // a group of stations, and these are no group. Its bottom still sets the
+  // map's height.
   const outs = base.stations.filter((s) => AAVE_OUTSIDE.some((o) => o.route === s.id));
-  const outRight = Math.max(
-    ...outs.map((s) => (s.labelAt?.[0] ?? 0) + railTextWidth(s.label, 13)),
-    ...base.tracks
-      .filter((t) => AAVE_OUTSIDE.some((o) => o.route === t.route) && t.pill)
-      .map((t) => t.pill![0] + railMarksWidth(state.marks[t.route] ?? []) / 2),
-  );
-  const oys = outs.map((s) => s.at[1]);
-  const outZone: RailZone = {
-    id: "outside",
-    box: { x: 14, y: Math.min(...oys) - 40, w: outRight + 12 - 14, h: Math.max(...oys) - Math.min(...oys) + 62 },
-  };
-  const h = Math.max(base.bottom, outZone.box.y + outZone.box.h) + 76;
+  const outBottom = Math.max(...outs.map((s) => s.at[1])) + 22;
+  const h = Math.max(base.bottom, outBottom) + 76;
   const zones = [
-    outZone,
     ...base.zones,
     { id: "treasury", box: { x: tCentre - TREASURY_W / 2 - 14, y: ty - 30, w: TREASURY_W + 28, h: 60 } },
   ];

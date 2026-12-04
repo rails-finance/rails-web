@@ -209,7 +209,11 @@ test("overview: one stub per market under its titled zone, the Treasury, the Swa
     v.zones.filter((z) => z.title).map((z) => z.title.text),
     ["CORE", "PRIME", "ETHERFI"],
   );
-  assert.equal(v.zones.find((z) => z.id === "outside").title, undefined, "Outside Aave untitled");
+  assert.equal(
+    v.zones.find((z) => z.id === "outside"),
+    undefined,
+    "the routes out of Aave stand without a zone",
+  );
   assert.equal(v.zones.find((z) => z.id === "treasury").title, undefined, "the Treasury's zone untitled");
   // Each market's title point anchors phase 2's market-wide mark.
   assert.deepEqual(Object.keys(v.markAnchors), ["zone:core", "zone:prime", "zone:etherfi"]);
