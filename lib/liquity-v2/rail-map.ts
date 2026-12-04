@@ -476,12 +476,11 @@ export function buildLiquityRailModel(
       if (h.troveId && sym) {
         const href = ctx.troveHref(sym, h.troveId);
         if (!e.places.some((p) => p.href === href))
-          e.places.push({ label: `${sym} Trove ${h.troveId.slice(0, 6)}…`, href, external: false });
+          e.places.push({ label: `${sym} Trove ${h.troveId.slice(0, 6)}…`, href });
       }
       if (h.kind === "earn" && sym) {
         const href = ctx.depositHref(sym);
-        if (!e.places.some((p) => p.href === href))
-          e.places.push({ label: `${sym} Stability Pool deposit`, href, external: false });
+        if (!e.places.some((p) => p.href === href)) e.places.push({ label: `${sym} Stability Pool deposit`, href });
       }
       perRoute.set(h.id, e);
     }
@@ -797,7 +796,7 @@ function stationModels(): Record<string, RailStationModel> {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const s: Record<string, RailStationModel> = {};
   const add = (key: string, id: string, name: string, blurb: string) => {
-    s[key] = { id, name, blurb, link: null };
+    s[key] = { id, name, blurb };
   };
   add(
     "redemptions",

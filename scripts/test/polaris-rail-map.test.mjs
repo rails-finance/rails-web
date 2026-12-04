@@ -504,7 +504,10 @@ test("c513: the pop-up notes the design asks for", () => {
   assert.match(peg, /Splitter/);
   assert.ok(m513.routes.svpeth.notes.includes("vpETH from the Swap router’s splits, deposited directly."));
   assert.deepEqual(m513.routes.bootstrap.notes, [], "the station's blurb names the contract once");
-  assert.ok(m513.routes.bootstrap.places[0].href.endsWith("0x7565d3b95206b7c2c447b781530d49c954100ac6"));
+  // The map links no explorer (ui-jobs 961): no route's places, no station.
+  for (const r of Object.values(m513.routes))
+    for (const p of r.places) assert.ok(p.href.startsWith("/"), `${r.id}: ${p.href} is a page here`);
+  for (const st of Object.values(m513.stations)) assert.equal("link" in st, false, `${st.id} carries no link`);
   assert.match(m513.stations.bootstrap.blurb, /0x7565d3b95206b7c2c447b781530d49c954100ac6/);
   assert.match(
     m513.routes.pools.notes.join(" "),

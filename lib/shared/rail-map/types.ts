@@ -198,10 +198,11 @@ export interface RailRouterSpot {
 
 export type RailRouteState = "used" | "untouched" | "not-counted" | "faded";
 
+/** A page in the app a route's pop-up links (a Trove, a CDP); the map
+ *  links no explorer (ui-jobs 961). */
 export interface RailLink {
   label: string;
   href: string;
-  external: boolean;
 }
 
 /** One way along a route: its words and amounts, and on a route the way
@@ -277,7 +278,6 @@ export interface RailStationModel {
   id: string;
   name: string;
   blurb: string;
-  link: RailLink | null;
 }
 
 /** The answer is not served (still read, too heavy, a Trove's arrival

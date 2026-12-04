@@ -213,7 +213,6 @@ export interface RailContext {
   eventHref?: (tx: string) => string;
   /** A row place's page (pethPlaceHref). */
   placeHref: (p: PethPlace) => { href: string; external: boolean } | null;
-  explorerHref: (address: string) => string;
   /** The head reads' receipts (lib/polaris/peth-provenance.ts). */
   receipts: {
     held: (token: "peth" | "fpeth" | "vpeth" | "svpeth", block: string | null) => MapReceipt;
@@ -876,20 +875,8 @@ export function buildRailModel(d: PolarisPethResponse, ctx: RailContext, opts: {
   const svp = routes.svpeth;
   if (svp && svp.direct > 0 && svpethFromZapSplits(all, svp.txs, ctx))
     svp.notes.push("vpETH from the Swap router’s splits, deposited directly.");
-  const boot = routes.bootstrap;
-  if (boot) {
-    boot.places = [{ label: "bondingCurveBootstrap", href: ctx.explorerHref(ctx.contracts.bootstrap), external: true }];
-  }
   const pools = routes.pools;
-  if (pools) {
-    pools.notes.push(`The pools are ${listWords(ctx.contracts.venues.map((v) => `the ${v.label}`))}.`);
-    if (pools.places.length === 0)
-      pools.places = ctx.contracts.venues.map((v) => ({
-        label: v.label,
-        href: ctx.explorerHref(v.address),
-        external: true,
-      }));
-  }
+  if (pools) pools.notes.push(`The pools are ${listWords(ctx.contracts.venues.map((v) => `the ${v.label}`))}.`);
 
   return {
     total: all.length,
@@ -1065,7 +1052,8 @@ function placeLinks(ps: PethPlace[], ctx: RailContext): RailLink[] {
   const out: RailLink[] = [];
   for (const p of ps) {
     const h = ctx.placeHref(p);
-    if (!h || seen.has(h.href)) continue;
+    // A place with no page here (its explorer's) gets no link (ui-jobs 961).
+    if (!h || h.external || seen.has(h.href)) continue;
     seen.add(h.href);
     const label =
       p.kind === "cdp"
@@ -1074,16 +1062,8 @@ function placeLinks(ps: PethPlace[], ctx: RailContext): RailLink[] {
           ? `Earn Pool deposit #${p.id}`
           : p.kind === "loan"
             ? `Floor Loan #${p.id}`
-            : p.kind === "venue"
-              ? (ctx.contracts.venues.find((v) => v.key === p.market)?.label ?? "the pool")
-              : p.kind === "svpeth"
-                ? "svpETH vault"
-                : p.kind === "splitter"
-                  ? "Splitter"
-                  : p.kind === "curve"
-                    ? "Bonding curve"
-                    : p.kind;
-    out.push({ label, href: h.href, external: h.external });
+            : p.kind;
+    out.push({ label, href: h.href });
   }
   return out;
 }
@@ -1270,70 +1250,58 @@ function laneModels(
 
 function stationModels(ctx: RailContext): Record<string, RailStationModel> {
   const c = ctx.contracts;
-  const link = (label: string, addr: string | null): RailLink | null =>
-    addr ? { label, href: ctx.explorerHref(addr), external: true } : null;
   const s: Record<string, RailStationModel> = {
     bootstrap: {
       id: "bootstrap",
       name: "Bootstrap",
       blurb: `The bondingCurveBootstrap contract, ${c.bootstrap}.`,
-      link: link("bondingCurveBootstrap", c.bootstrap),
     },
     curve: {
       id: "curve",
       name: "Bonding curve",
       blurb: "Mints pETH for WETH and burns it back for WETH from its reserve.",
-      link: link("bonding curve", c.curve),
     },
     "floor-loan": {
       id: "floor-loan",
       name: "Floor Loan",
       blurb: "Borrows WETH from the curve’s reserve against fpETH.",
-      link: null,
     },
     splitter: {
       id: "splitter",
       name: "Splitter",
       blurb: "Splits pETH into fpETH and vpETH, and merges them back.",
-      link: null,
     },
     svpeth: {
       id: "svpeth",
       name: "svpETH vault",
       blurb: "Holds vpETH, lends it on Morpho, and takes rewards from the Fee router.",
-      link: link("svpETH vault", c.svpeth),
     },
     "fee-router": {
       id: "fee-router",
       name: "Fee router",
       blurb: "Takes the trade and loan fees, pays rewards, and burns and rebuys pETH.",
-      link: link("Fee router", c.feeRouter),
     },
     polar: {
       id: "polar",
       name: "POLAR",
       blurb: "Polaris’s token. Converting to POLAR sets off the Fee router’s burn and rebuy.",
-      link: link("POLAR", c.polar),
     },
     vepolar: {
       id: "vepolar",
       name: "vePOLAR",
       blurb: "Locked POLAR. It takes 25% of the markets’ interest.",
-      link: null,
     },
     "other-addresses": {
       id: "other-addresses",
       name: "Other addresses",
       blurb: "Transfers to and from addresses outside Polaris.",
-      link: null,
     },
     pools: {
       id: "pools",
       name: "Liquidity pools",
       blurb: `${listWords(c.venues.map((v) => `the ${v.label}`)).replace(/^t/, "T")}.`,
-      link: null,
     },
-    "dex-swaps": { id: "dex-swaps", name: "DEX swaps", blurb: "Swaps on those pools.", link: null },
+    "dex-swaps": { id: "dex-swaps", name: "DEX swaps", blurb: "Swaps on those pools." },
   };
   for (const m of RAIL_MARKETS) {
     const sym = m.stable;
@@ -1341,31 +1309,26 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
       id: "psm",
       name: `${sym} PSM`,
       blurb: `Swaps pETH for ${sym} and back. Each swap moves the market’s base rate.`,
-      link: link(`${sym} PSM`, c.psm[m.key] ?? null),
     };
     s[`cdps:${m.key}`] = {
       id: "cdps",
       name: `${sym} CDPs`,
       blurb: `Every ${sym} CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it.`,
-      link: link(`${sym} CDP manager`, c.cdpManager[m.key] ?? null),
     };
     s[`vault:${m.key}`] = {
       id: "vault",
       name: `${m.vault} vault`,
       blurb: `Deposits ${sym} in the Earn Pool. 10% of what it earns goes to the Fee router as a fee.`,
-      link: link(`${m.vault} vault`, c.vault[m.key] ?? null),
     };
     s[`earn-pool:${m.key}`] = {
       id: "earn-pool",
       name: "Earn Pool",
       blurb: `Takes ${sym} deposits. It earns 75% of the interest and the pETH of liquidated CDPs.`,
-      link: link(`${sym} Earn Pool`, c.stabilityPool[m.key] ?? null),
     };
     s[`interest-router:${m.key}`] = {
       id: "interest-router",
       name: "Interest router",
       blurb: "Splits the CDPs’ interest: 75% to the Earn Pool, 25% to vePOLAR.",
-      link: null,
     };
   }
   return s;

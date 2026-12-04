@@ -2020,18 +2020,13 @@ function PopupBody({
                   {!bodySaysStatus(r) && <span className="text-rb-500">{r.status}</span>}
                 </p>
               )}
-              <RouteBody r={r} linked={s?.link?.href} />
+              <RouteBody r={r} />
             </div>
           ) : (
             <p key={r.id} className="text-xs" data-rail-popup-route={r.id}>
               <span className="text-foreground">{r.name}</span> <span className="text-rb-500">{r.status}</span>
             </p>
           ),
-        )}
-        {s?.link && (
-          <a href={s.link.href} target="_blank" rel="noopener noreferrer" className={`block text-xs ${INLINE_LINK}`}>
-            {s.link.label} ↗
-          </a>
         )}
       </>
     );
@@ -2056,9 +2051,8 @@ const bodySaysStatus = (r: RailRoute) => r.state === "used" || r.notes.length > 
 /** A route's pop-up body: its count where used, its flows, notes, places
  *  and timeline link. A station that opens the route carries it too
  *  (ui-jobs 957). */
-function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode {
-  // On a station's pop-up, a place it already links is left out.
-  const places = r.places.filter((p) => p.href !== linked);
+function RouteBody({ r }: { r: RailRoute }): ReactNode {
+  const places = r.places;
   const router = railMarksOf(r).find((m) => m.kind === "router");
   return (
     <>
@@ -2095,14 +2089,8 @@ function RouteBody({ r, linked }: { r: RailRoute; linked?: string }): ReactNode 
       {places.length > 0 && (
         <p className="flex flex-wrap gap-x-3 text-xs">
           {places.map((p) => (
-            <a
-              key={p.href}
-              href={p.href}
-              className={INLINE_LINK}
-              {...(p.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
-            >
-              {p.label}
-              {p.external ? " ↗" : " →"}
+            <a key={p.href} href={p.href} className={INLINE_LINK}>
+              {p.label} →
             </a>
           ))}
         </p>

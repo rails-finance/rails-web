@@ -19,7 +19,6 @@ import { polarisPethAccountHref, polarisPethEventHref } from "@/lib/polaris/rout
 import { BOX_PARAM } from "@/lib/polaris/peth-hub";
 import type { RailContext } from "@/lib/polaris/rail-map";
 import { pethPlaceHref } from "@/lib/polaris/peth-place-links";
-import { explorerUrl, SEPOLIA_CHAIN_ID } from "@/lib/shared/chains";
 import { pethHeadProv, pethTokenHeldProv } from "@/lib/polaris/peth-provenance";
 
 /** The head read behind each balance the address's box states. */
@@ -67,7 +66,6 @@ export function pethRailContext(address: string): RailContext {
     timelineHref: (box) => `${base}?${BOX_PARAM}=${encodeURIComponent(box)}#peth-timeline`,
     eventHref: (tx) => polarisPethEventHref(address, tx),
     placeHref: pethPlaceHref,
-    explorerHref: (a) => explorerUrl(SEPOLIA_CHAIN_ID, "address", a),
     receipts: {
       held: (token, block) => pethHeadProv(HELD[token], block),
       token: (symbol, address, block) => pethTokenHeldProv(symbol, address, block),
