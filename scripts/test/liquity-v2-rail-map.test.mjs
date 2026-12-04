@@ -863,7 +863,7 @@ test("rate mark: a rate-only transaction leaves Borrow for the mark; a mixed one
   assert.deepEqual(mm.footpaths, []);
 });
 
-test("footpath: only while a Trove is with a delegate, on the branch map; a footpath mark on the overview", () => {
+test("footpath: only while a Trove is with a delegate, on the branch map; the rate mark's badge on the overview", () => {
   const h = (k) => "0x" + k.repeat(64);
   const row = (k, block, op) => ({ ...hitRow(h(k), [{ ...trove(op, []), operations: [op] }]), block_number: block });
   const on = Q.buildLiquityRailModel(
@@ -937,12 +937,13 @@ test("footpath: only while a Trove is with a delegate, on the branch map; a foot
   assert.deepEqual(Q.buildLiquityRailModel(whole, CTX, { tx: h("2") }).footpaths, []);
   assert.deepEqual(Q.buildLiquityRailModel({ ...whole, totalRows: 5 }, CTX).footpaths, []);
   assert.deepEqual(Q.buildLiquityRailModel({ ...whole, totalRows: null }, CTX).footpaths, []);
-  // Rendered: the overview's mark at the Troves' trailing end, no pill; the
-  // branch map's footpath and its station, and no footpath mark there.
-  assert.match(SSR.delegated, /data-rail-station-mark="footpath"/);
+  // Rendered: on the overview the rate mark carries the delegate's badge and
+  // its words, and no footpath mark of its own (ui-jobs 965); the branch
+  // map's footpath and its station, and no footpath mark there.
+  assert.doesNotMatch(SSR.delegated, /data-rail-station-mark="footpath"|data-rail-footpath-mark=/);
   assert.match(
     SSR.delegated,
-    /aria-label="open interest rate delegate, WETH branch: An interest rate delegate sets the rate of these Troves\."/,
+    /aria-label="open interest rate, WETH branch: \d+ changes?; An interest rate delegate sets the rate of these Troves\."/,
   );
   assert.doesNotMatch(SSR.delegated, /data-rail-footpath="/);
   assert.match(SSR.delegatedBranchWeth, /data-rail-footpath="delegate"/);
@@ -959,12 +960,22 @@ test("rate mark: drawn on the synthetic Liquity overview and WETH branch map, de
   }
 });
 
-test("footpath: its line, station and the overview's mark in the timeline's third-party pink, the mark its person glyph (decision 0075)", () => {
-  // The overview's mark: the spine's actor badge, a person on party pink.
-  const mark = SSR.delegated.slice(SSR.delegated.indexOf('data-rail-station-mark="footpath"'));
-  const g = mark.slice(0, mark.indexOf("</g></g>"));
-  assert.match(g, /<circle [^>]*fill="var\(--color-pink-500\)"/);
-  assert.match(g, /data-rail-mark-glyph="footpath"[^>]*><svg[^>]*><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/);
+test("footpath: its line and station in the timeline's third-party pink; the rate mark's badge its person on party pink (decision 0075, ui-jobs 965)", () => {
+  // The rate mark inside the Troves at their right end, its badge the
+  // spine's actor badge over its top left where a delegate holds the rate.
+  for (const [k, badge] of [
+    ["sample", false],
+    ["branchWeth", false],
+    ["delegated", true],
+    ["delegatedBranchWeth", true],
+  ]) {
+    const html = SSR[k];
+    assert.equal(/data-rail-mark-party=""/.test(html), badge, `${k}: the badge`);
+    if (!badge) continue;
+    const b = html.slice(html.indexOf("data-rail-mark-party"));
+    assert.match(b, /^data-rail-mark-party=""><circle r="4.75" fill="var\(--color-pink-500\)"/, k);
+    assert.match(b, /<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/, k);
+  }
   // The branch map's footpath and its station in the party pink.
   const branch = SSR.delegatedBranchWeth;
   assert.match(branch, /stroke="var\(--rail-party\)"[^>]*data-rail-footpath="delegate"/);

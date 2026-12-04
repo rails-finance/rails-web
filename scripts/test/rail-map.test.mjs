@@ -1969,32 +1969,28 @@ async function liquityMarkedViews() {
   return out;
 }
 
-test("station marks: the rate mark and its widest count, and the footpath mark, clear of every name, label, marker and other station on the Liquity layouts", async () => {
+test("station marks: the rate mark inside the Troves at their right end, its widest count and the party badge, clear of the station's name and every other name, label, marker and station on the Liquity layouts", async () => {
   let checked = 0;
   for (const [name, v, marks] of await liquityMarkedViews()) {
     const words = wordsOf(v, marks);
     const stations = stationsOf(v);
     for (const st of v.stations.filter((s) => s.id === "troves" || s.id.startsWith("troves:"))) {
-      const at = S.railStationMarkAt(st);
-      assert.equal(at[0], st.at[0] - st.w / 2, `${name}: ${st.id}'s mark at its leading end`);
-      const rate = { what: `rate mark ${st.id}`, ...S.railStationMarkBox(at, "99+") };
-      const r = S.RAIL_STATION_MARK.r;
-      const foot =
-        st.id === "troves"
-          ? null
-          : {
-              what: `footpath mark ${st.id}`,
-              x0: st.at[0] + st.w / 2 - 14 - r,
-              x1: st.at[0] + st.w / 2 - 14 + r,
-              y0: st.at[1] - r,
-              y1: st.at[1] + r,
-            };
-      for (const b of foot ? [rate, foot] : [rate]) {
-        checked++;
-        for (const w of words) assert.ok(!overlaps(b, w), `${name}: ${b.what} over ${w.what}`);
-        for (const s of stations)
-          if (s.what !== `station ${st.id}`) assert.ok(!overlaps(b, s), `${name}: ${b.what} over ${s.what}`);
-      }
+      const at = S.railStationMarkAt(st, "end");
+      assert.equal(at[0], st.at[0] + st.w / 2 - 14, `${name}: ${st.id}'s mark inside its trailing end`);
+      const rate = { what: `rate mark ${st.id}`, ...S.railStationMarkBox(at, "99+", true) };
+      // The station's own name, inset where it would meet the mark.
+      const nm = S.railCapsuleLabel(st, st.label, { end: true });
+      const own = textBox(`name ${st.id}`, nm.text, [nm.x, st.at[1] + 4], 13.2, "middle");
+      assert.equal(nm.text, st.label, `${name}: ${st.id}'s name whole`);
+      checked++;
+      assert.ok(!overlaps(rate, own), `${name}: ${rate.what} over its station's name`);
+      for (const w of words) assert.ok(!overlaps(rate, w), `${name}: ${rate.what} over ${w.what}`);
+      for (const s of stations)
+        if (s.what !== `station ${st.id}`) assert.ok(!overlaps(rate, s), `${name}: ${rate.what} over ${s.what}`);
+      // Its count's pill clear of every line; the badge and circle sit
+      // inside the station, which the lines meeting it stop at.
+      const pill = { ...rate, y1: at[1] - S.RAIL_STATION_MARK.r };
+      for (const l of linesOf(v)) assert.ok(!crosses(l, pill), `${name}: ${rate.what}'s pill over ${l.id}`);
     }
     // The footpath and its station stay clear of the other words.
     for (const f of v.footpaths ?? []) {
@@ -2007,6 +2003,43 @@ test("station marks: the rate mark and its widest count, and the footpath mark, 
     }
   }
   assert.ok(checked > 40, `${checked} marks checked`);
+});
+
+// In-capsule marks (ui-jobs 965; Aave 963 draws one at a capsule's start):
+// a mark at either end or both sits 14 inside it, and the station's name,
+// centred where it clears them, else between them, else cut short, keeps
+// clear of each mark's circle and of the capsule's ends.
+test("in-capsule marks: a start mark, an end mark or both sit 14 inside the capsule, the name inset to clear them", () => {
+  const r = S.RAIL_STATION_MARK.r;
+  const circle = (at) => ({ x0: at[0] - r, x1: at[0] + r, y0: at[1] - r, y1: at[1] + r });
+  let checked = 0;
+  for (const w of [120, 160, 200, 260])
+    for (const label of ["Debt", "USDC variable debt", "Wrapped liquid staked Ether 2.0 collateral"])
+      for (const ends of [{ start: true }, { end: true }, { start: true, end: true }]) {
+        const st = { id: "debt", at: [300, 100], shape: "pill", w, label };
+        const left = 300 - w / 2;
+        const right = 300 + w / 2;
+        if (ends.start) assert.deepEqual(S.railStationMarkAt(st, "start"), [left + 14, 100]);
+        if (ends.end) assert.deepEqual(S.railStationMarkAt(st, "end"), [right - 14, 100]);
+        const name = S.railCapsuleLabel(st, label, ends);
+        const box = textBox("name", name.text, [name.x, 104], 13.2, "middle");
+        const what = `${w} ${label} ${JSON.stringify(ends)}`;
+        for (const end of ["start", "end"])
+          if (ends[end])
+            assert.ok(!overlaps(box, circle(S.railStationMarkAt(st, end))), `${what}: name over the ${end} mark`);
+        assert.ok(box.x0 >= left + 14 && box.x1 <= right - 14, `${what}: name inside the capsule`);
+        if (name.text !== label) assert.match(name.text, /…$/, `${what}: cut short`);
+        checked++;
+      }
+  // A name that clears its marks stays centred on the station.
+  const wide = { at: [300, 100], shape: "pill", w: 260 };
+  assert.deepEqual(S.railCapsuleLabel(wide, "Debt", { start: true, end: true }), { x: 300, text: "Debt" });
+  // One that does not moves off the mark: right of a start mark.
+  const moved = S.railCapsuleLabel({ at: [300, 100], w: 160 }, "USDC debt line", { start: true });
+  assert.ok(moved.x > 300 && moved.text === "USDC debt line", JSON.stringify(moved));
+  // A dot station's start mark sits at its leading side, as `lead` does.
+  assert.deepEqual(S.railStationMarkAt({ at: [50, 50], shape: "dot" }, "start"), [36, 50]);
+  assert.equal(checked, 36);
 });
 
 // The loop's centre (ui-jobs 965): under the face, "This address", the

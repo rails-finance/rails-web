@@ -397,11 +397,12 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         ...(delegated ? { bridges: [[DELEGATE_X, 80] as Pt] } : {}),
       },
       {
+        // Down to the Troves left of the rate mark's count (ui-jobs 965).
         id: "from-redemptions",
         points: [
           [828, 110],
-          [590, 110],
-          [590, 126],
+          [578, 110],
+          [578, 126],
         ],
         way: "two",
         label: "lowest rate first",

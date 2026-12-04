@@ -52,6 +52,7 @@ import { Info } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { protocolIconSrc } from "@/lib/shared/protocols";
+import { UserGlyph } from "@/components/shared/rate-pill";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -75,10 +76,12 @@ import {
   railPillTop,
   railPillWidth,
   railStationMarkAt,
+  railCapsuleLabel,
   railTextWidth,
 } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_STATION_MARK_WORDS,
+  railPartyBadgeWords,
   RailStationMark,
   RailStationMarkSample,
   type RailStationGlyph,
@@ -119,6 +122,7 @@ import type {
   RailRouteState,
   RailStation,
   RailStationMarkModel,
+  RailFootpathModel,
   RailTrack,
   RailTx,
   RailView,
@@ -869,18 +873,25 @@ function RailMapView({
     ).values(),
   ];
   /** The station marks the map draws, each glyph once, for the key. */
-  const keyGlyphs = [
-    ...new Set(
-      (model.stationMarks ?? [])
-        .filter(
-          (m) =>
-            (m.txs.length > 0 || !!m.notCounted) &&
-            (m.station in (view.markAnchors ?? {}) ||
-              view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
-        )
-        .map((m) => m.glyph),
-    ),
-  ];
+  const drawnMarks = (model.stationMarks ?? []).filter(
+    (m) =>
+      (m.txs.length > 0 || !!m.notCounted) &&
+      (m.station in (view.markAnchors ?? {}) ||
+        view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
+  );
+  const keyGlyphs = [...new Set(drawnMarks.map((m) => m.glyph))];
+  /** The footpath whose third party holds a counted mark's setting
+   *  (decision 0075, ui-jobs 965): the mark carries its badge. */
+  const partyOf = (m: RailStationMarkModel) =>
+    m.party && !m.notCounted ? model.footpaths?.find((f) => f.id === m.party) : undefined;
+  /** The ends of a view's station that hold a drawn mark inside it. */
+  const capsuleMarks = (id: string) => {
+    const key = market ? `${id}:${market}` : id;
+    const on = drawnMarks.filter((m) => m.station === key && !(m.station in (view.markAnchors ?? {})));
+    return { start: on.some((m) => m.place === "start"), end: on.some((m) => m.place === "end") };
+  };
+  /** The footpaths a drawn mark's badge stands for on the overview. */
+  const carried = new Set(drawnMarks.flatMap((m) => partyOf(m)?.id ?? []));
   /** A stretch's group: a bundle stretch's own, else its route's. */
   const groupOfTrack = (t: RailTrack): string | null =>
     t.route.startsWith(prefix) ? t.route.slice(prefix.length) : (routeOf(routeIdOf(t.route))?.market ?? null);
@@ -1144,7 +1155,7 @@ function RailMapView({
   const stationMarksEl = () =>
     (model.stationMarks ?? []).map((m) => {
       const st = view.stations.find((s) => (market ? `${s.id}:${market}` : s.id) === m.station);
-      const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st) : null);
+      const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st, m.place) : null);
       if (!at || (m.txs.length === 0 && !m.notCounted)) return null;
       const g = railGroupOf(family, m.market);
       const n = m.txs.length;
@@ -1156,6 +1167,7 @@ function RailMapView({
           count={railMarkCount(n)}
           state={m.state}
           counted={!m.notCounted}
+          party={partyOf(m) != null}
           control={{
             ...trigger({ kind: "mark", id: m.id }),
             "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
@@ -1163,7 +1175,7 @@ function RailMapView({
                 ? "not counted"
                 : `${n.toLocaleString("en-US")} ${n === 1 ? "change" : "changes"}${m.state ? `, now ${m.state}` : ""}${
                     model.tx ? ", in this transaction" : ""
-                  }`
+                  }${partyOf(m) ? `; ${partyOf(m)!.words}` : ""}`
             }`,
             "data-rail-opener": m.id,
             "data-rail-mark-id": m.id,
@@ -1173,13 +1185,16 @@ function RailMapView({
       );
     });
 
-  /** A third party's footpath mark (decision 0075, ui-jobs 964): on the
+  /** A third party's footpath mark (decision 0075, ui-jobs 964), where no
+   *  drawn setting carries its badge (ui-jobs 965): on the
    *  overview, at its holding station's trailing end, opening a pop-up that
    *  says who has a say and links to the group's map, where its footpath is. */
   const footpathMarksEl = () =>
     market
       ? null
       : (model.footpaths ?? []).map((f) => {
+          // A mark carrying the party's badge stands for it.
+          if (carried.has(f.id)) return null;
           const st = view.stations.find((s) => s.id === f.station);
           if (!st || st.shape !== "pill") return null;
           const g = railGroupOf(family, f.market);
@@ -1252,6 +1267,9 @@ function RailMapView({
     const ink = s.party ? "var(--rail-party)" : used ? FG : idle ? "var(--rail-idle-text)" : MUTED;
     const [x, y] = s.at;
     const anchor = s.anchor ?? "start";
+    // A capsule's name clears the marks drawn inside it (ui-jobs 965).
+    const inside = s.shape === "pill" ? capsuleMarks(s.id) : { start: false, end: false };
+    const name = inside.start || inside.end ? railCapsuleLabel(s, s.label, inside) : { x, text: s.label };
     const label = (
       <>
         {s.shape === "dot" && s.labelAt && (
@@ -1322,14 +1340,14 @@ function RailMapView({
                 data-rail-ring={s.router ? "router" : ""}
               />
               <text
-                x={x}
+                x={name.x}
                 y={y + 4}
                 textAnchor="middle"
                 fontSize={12}
                 fontWeight={700}
                 fill={s.router ? "var(--rail-lane-text)" : ink}
               >
-                {s.label}
+                {name.text}
               </text>
             </>
           )}
@@ -2105,7 +2123,14 @@ function RailMapView({
             onClose={() => close(true)}
             trap={trapTab}
           >
-            <MarkBody m={markOf(open.popup.id)!} />
+            <MarkBody
+              m={markOf(open.popup.id)!}
+              party={partyOf(markOf(open.popup.id)!) ?? null}
+              groupName={(k) => railGroupOf(family, k)?.name ?? k}
+              openGroup={embed || market ? null : (k) => goTo(k)}
+              groupHref={(k) => (embed ? embed.href(k) : railMapQueryHref(pathname, k, txHash, param))}
+              linkGroup={!market}
+            />
           </RailModal>
         )}
         {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
@@ -2197,7 +2222,11 @@ function RailMapView({
             flowAbove={(above?.lanes.size ?? 0) > 0}
             marks={keyMarks}
             glyphs={keyGlyphs}
-            footpath={!market && (model.footpaths ?? []).some((f) => view.stations.some((s) => s.id === f.station))}
+            footpath={
+              !market &&
+              (model.footpaths ?? []).some((f) => !carried.has(f.id) && view.stations.some((s) => s.id === f.station))
+            }
+            party={drawnMarks.find((m) => partyOf(m) != null)?.glyph ?? null}
           />
         </RailModal>
       )}
@@ -2703,7 +2732,23 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
  *  where the family knows it, one section per action with its pill (no
  *  amounts: a setting moves no value), dotted rules between, then its
  *  timeline link where one place holds its transactions. */
-function MarkBody({ m }: { m: RailStationMarkModel }): ReactNode {
+function MarkBody({
+  m,
+  party = null,
+  groupName,
+  openGroup,
+  groupHref,
+  linkGroup,
+}: {
+  m: RailStationMarkModel;
+  /** The footpath whose third party holds it (its badge): its words, and on
+   *  the overview the link to the group's map, where the footpath is. */
+  party?: RailFootpathModel | null;
+  groupName: (key: string) => string;
+  openGroup: ((key: string) => void) | null;
+  groupHref: (key: string) => string;
+  linkGroup: boolean;
+}): ReactNode {
   return (
     <div className="divide-y divide-dotted divide-[var(--rail-idle)] [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
       {m.notCounted && (
@@ -2715,6 +2760,34 @@ function MarkBody({ m }: { m: RailStationMarkModel }): ReactNode {
         <p className="text-sm leading-6 text-rb-500" data-rail-popup-state="">
           Now {m.state}
         </p>
+      )}
+      {party && (
+        <div className="space-y-1" data-rail-popup-party={party.id}>
+          <p className="flex items-start gap-1.5 text-sm leading-6 text-rb-500">
+            <span
+              className="mt-1 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-white"
+              style={{ background: "var(--color-pink-500)" }}
+              aria-hidden="true"
+            >
+              <UserGlyph size={10} />
+            </span>
+            {party.words}
+          </p>
+          {linkGroup && party.market && (
+            <a
+              href={groupHref(party.market)}
+              onClick={(e) => {
+                if (!openGroup) return;
+                e.preventDefault();
+                openGroup(party.market!);
+              }}
+              className={`block text-sm ${INLINE_LINK}`}
+              data-rail-popup-footpath-link=""
+            >
+              Open the {groupName(party.market)} map →
+            </a>
+          )}
+        </div>
       )}
       {/* Each section its own part, dotted rules between. */}
       {m.sections.map((x) => (
@@ -2870,6 +2943,7 @@ function RailKey({
   marks = [],
   glyphs = [],
   footpath = false,
+  party = null,
 }: {
   family: RailFamily;
   view: RailView;
@@ -2886,6 +2960,8 @@ function RailKey({
   glyphs?: readonly RailStationGlyph[];
   /** The overview draws a footpath mark (decision 0075). */
   footpath?: boolean;
+  /** A drawn mark's glyph where it carries the party badge (ui-jobs 965). */
+  party?: RailStationGlyph | null;
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = view.stub && !view.stub.open ? view.stub.groups : [];
@@ -3018,6 +3094,16 @@ function RailKey({
           {RAIL_STATION_MARK_WORDS[g]}
         </li>
       ))}
+      {party && (
+        <li className={item} data-rail-key-station-mark="party">
+          <Sample>
+            <g transform="translate(15 6)">
+              <RailStationMarkSample glyph={party} party scale={0.65} />
+            </g>
+          </Sample>
+          {railPartyBadgeWords(!market)}
+        </li>
+      )}
       {footpath && (
         <li className={item} data-rail-key-station-mark="footpath">
           <Sample>

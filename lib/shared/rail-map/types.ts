@@ -330,10 +330,14 @@ export interface RailModel {
    *  setting that changes a holding's terms, counted on its station. */
   stationMarks?: RailStationMarkModel[];
   /** Third parties with a standing say on a holding (decision 0075, ui-jobs
-   *  964): a footpath station on the group's map, a footpath mark on the
-   *  holding's station on the overview. */
+   *  964): a footpath station on the group's map; on the overview the
+   *  badge of the station mark it holds, else a footpath mark on the
+   *  holding's station (ui-jobs 965). */
   footpaths?: RailFootpathModel[];
 }
+
+/** Where a station mark sits (RailStationMarkModel `place`). */
+export type RailStationMarkPlace = "lead" | "start" | "end";
 
 /** The glyphs a setting's mark carries (decision 0075): drawn in
  *  components/shared/rail-map/station-mark.tsx. */
@@ -369,6 +373,16 @@ export interface RailStationMarkModel {
   name: string;
   /** Its glyph: "%" for a rate. */
   glyph: RailStationGlyph;
+  /** Where it sits on its station: on the leading (left) end, where the
+   *  route meets it (`lead`, the default), or inside a capsule at its start
+   *  or its end (`start`, `end`; Liquity V2's rate at the Troves' end,
+   *  ui-jobs 965), the station's name inset to clear it. */
+  place?: RailStationMarkPlace;
+  /** The footpath (RailFootpathModel `id`) whose third party holds this
+   *  setting now: the mark carries the person badge, its pop-up says the
+   *  footpath's words, and on the overview it stands for that footpath's
+   *  mark (decision 0075, ui-jobs 965). */
+  party?: string | null;
   /** Why the setting is not counted (the family's coverage has a gap), or
    *  null: a not-counted mark draws as a not-counted route does, with no
    *  pill, and its pop-up says why. */

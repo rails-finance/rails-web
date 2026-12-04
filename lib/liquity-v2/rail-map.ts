@@ -652,6 +652,10 @@ export function liquityRateMarks(
         station: `${LIQUITY_STATION.borrow.id}:${b.key}`,
         name: "Interest rate",
         glyph: "percent",
+        // Inside the Troves at their right end (ui-jobs 965); a delegate's
+        // footpath, where one holds the rate, gives it the party badge.
+        place: "end",
+        party: `delegate:${b.key}`,
         txs,
         state: null,
         sections: railSections({ txs, zapTxs: new Set(), legs: [], acts }, `the ${b.symbol} Troves`, () => []),

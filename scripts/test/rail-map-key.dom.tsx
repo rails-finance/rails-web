@@ -3,7 +3,8 @@
 // client so each key opens from its (i) button. Polaris: 0xc513…acc2's
 // overview and a Swap router transaction's map (rails-server c0e458ff's
 // zap_splits); Liquity V2: the fixture's overview, and an Earn
-// transaction's event map with the summary (a sheet) and without it.
+// transaction's event map with the summary (a sheet) and without it; and
+// the fixture with a newer row handing a WETH Trove to a rate delegate.
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { RailPageTree } from "./polaris-rail-map.tree";
@@ -32,10 +33,40 @@ const c513 = {
 const rows = (json as { rows: { tx_hash: string; routes: { route: string }[] }[] }).rows;
 const earnTx = rows.find((r) => r.routes.some((x) => x.route === "earn:wstETH"))!.tx_hash;
 
+type LqRow = { routes: { route: string; trove_id?: string }[] };
+const lqRows = (json as { rows: LqRow[] }).rows;
+const delegated = liquityRailAnswer({
+  ...json,
+  route_totals: undefined,
+  signal_totals: undefined,
+  total_rows: lqRows.length + 1,
+  rows: [
+    {
+      tx_hash: `0x${"de".repeat(32)}`,
+      block_number: "99999999",
+      block_timestamp: null,
+      transaction_index: 0,
+      signals: [],
+      routes: [
+        {
+          route: "borrow:WETH",
+          branch: "WETH",
+          trove_id: lqRows.flatMap((r) => r.routes).find((x) => x.route === "borrow:WETH")!.trove_id,
+          operations: ["setInterestBatchManager"],
+          upfront_fee_raw: "0",
+          legs: [],
+        },
+      ],
+    },
+    ...lqRows,
+  ],
+} as never);
+
 const cases: [string, React.ReactNode][] = [
   ["c513", h(RailPageTree, { address: C513, answer: c513 })],
   ["txZap", h(RailPageTree, { address: C513, answer: c513, tx: ZAP_TX })],
   ["sample", h(LiquityRailPageTree, { address: LQ, answer: liquityRailAnswer(json) })],
+  ["delegated", h(LiquityRailPageTree, { address: LQ, answer: delegated })],
   [
     "earnSheet",
     h(LiquityEventMapTree, {

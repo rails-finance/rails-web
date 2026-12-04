@@ -758,6 +758,39 @@ test("the rate mark's modal (ui-jobs 964): titled with its branch, its sections 
     await page.waitForSelector('[data-rail-popup="key"]');
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="percent"]').count(), 1);
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
+    assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="party"]').count(), 0);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+
+    // Delegated (ui-jobs 965): the mark carries the badge; its modal says the
+    // delegate's words and links to the branch's map; the key lists the badge.
+    const dmark = page.locator('[data-case="delegated"] [data-rail-mark-id="rate:weth"]');
+    assert.match(
+      await dmark.getAttribute("aria-label"),
+      /; An interest rate delegate sets the rate of these Troves\.$/,
+    );
+    await dmark.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForSelector('[data-rail-popup="mark:rate:weth"] [data-rail-popup-party="delegate:weth"]');
+    const party = await page.evaluate(() => {
+      const p = document.querySelector('[data-rail-popup="mark:rate:weth"] [data-rail-popup-party]');
+      const a = p.querySelector("[data-rail-popup-footpath-link]");
+      return { text: p.querySelector("p").textContent, link: a?.textContent, href: a?.getAttribute("href") };
+    });
+    assert.equal(party.text, "An interest rate delegate sets the rate of these Troves.");
+    assert.equal(party.link, "Open the WETH branch map →");
+    assert.match(party.href, /\?branch=weth$/);
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    await page.locator('[data-case="delegated"] [data-rail-key-open]').click();
+    await page.waitForSelector('[data-rail-popup="key"]');
+    const keyParty = page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="party"]');
+    assert.equal(await keyParty.count(), 1);
+    assert.equal(
+      (await keyParty.textContent()).trim(),
+      "Person badge: another party sets this; its footpath is on the branch map",
+    );
+    assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
   } finally {
     await browser.close();
   }
