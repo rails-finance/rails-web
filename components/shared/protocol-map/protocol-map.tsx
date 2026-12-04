@@ -23,10 +23,8 @@ export type MapWay = "to" | "from";
 /** One amount: its asset's icon, the figure, then the asset's symbol,
  *  so tokens that share a mark (pETH and its split tokens) read apart. With a
  *  receipt the figure carries it; `echo` marks a repeat of a figure shown
- *  elsewhere. With `way`, the icon draws the timeline's flank arrow
- *  (ArrowFromDot, ui-jobs 961): on its left pointing left toward the
- *  address, on its right pointing right toward the protocol. */
-function Amount({ a, receipt, echo, way }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean; way?: MapWay }) {
+ *  elsewhere. */
+function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo?: boolean }) {
   const exact = mapExact(a);
   const figure = a.text;
   return (
@@ -35,17 +33,7 @@ function Amount({ a, receipt, echo, way }: { a: MapAmount; receipt?: MapReceipt;
       title={`${exact} ${a.asset}`}
       data-map-amount=""
     >
-      {way ? (
-        <span className="inline-flex items-center" data-map-way={way}>
-          <span className="flex w-[9px] justify-end">
-            {way === "from" && <ArrowFromDot direction="left" size={20} />}
-          </span>
-          <TokenChipIcon symbol={a.asset} address={a.address} size={18} filterable={false} untitled />
-          <span className="flex w-[9px]">{way === "to" && <ArrowFromDot direction="right" size={20} />}</span>
-        </span>
-      ) : (
-        <TokenChipIcon symbol={a.asset} address={a.address} size={14} filterable={false} untitled />
-      )}
+      <TokenChipIcon symbol={a.asset} address={a.address} size={14} filterable={false} untitled />
       {(a.receipt ?? receipt) ? (
         <Prov info={receiptProv((a.receipt ?? receipt)!)} value={exact} symbol={a.asset} echo={echo}>
           {figure}
@@ -117,8 +105,7 @@ export function FlowCells({
 
 /** A pop-up's amounts one way: the muted words, then the amounts, one to a
  *  row (ui-jobs 961), each with its receipt, or the line's; `inline`, the
- *  words beside them; `label={false}`, the amounts alone, where the heading
- *  above says the way. */
+ *  words beside them. */
 export function FlowLine({
   words,
   amounts,
@@ -126,9 +113,6 @@ export function FlowLine({
   cap,
   echo,
   inline,
-  label = true,
-  way,
-  size = "xs",
 }: {
   words: string;
   amounts: MapAmount[];
@@ -136,55 +120,32 @@ export function FlowLine({
   cap?: boolean;
   echo?: boolean;
   inline?: boolean;
-  label?: boolean;
-  /** Each amount's icon carries the timeline's arrow for this way. */
-  way?: MapWay;
-  /** Its text size: a tooltip's xs, a modal's sm (ui-jobs 961). */
-  size?: "xs" | "sm";
 }) {
   if (amounts.length === 0) return null;
-  const text = size === "sm" ? "text-sm leading-6" : "text-xs leading-5";
-  if (!label)
-    return (
-      <div className={text} data-map-flow={words}>
-        <AmountRows amounts={amounts} receipt={receipt} echo={echo} way={way} />
-      </div>
-    );
   if (inline)
     return (
-      <div className={`flex gap-x-2 ${text}`} data-map-flow={words}>
-        <span className={`${size === "sm" ? "w-20" : "w-16"} shrink-0 text-rb-500`}>
+      <div className="flex gap-x-2 text-xs leading-5" data-map-flow={words}>
+        <span className="w-16 shrink-0 text-rb-500">
           {cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}
         </span>
-        <AmountRows amounts={amounts} receipt={receipt} echo={echo} way={way} />
+        <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
       </div>
     );
   return (
-    <div className={text} data-map-flow={words}>
+    <div className="text-xs leading-5" data-map-flow={words}>
       <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>
-      <AmountRows amounts={amounts} receipt={receipt} echo={echo} way={way} />
+      <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
     </div>
   );
 }
 
-/** The amounts, each on its own row. */
-function AmountRows({
-  amounts,
-  receipt,
-  echo,
-  way,
-}: {
-  amounts: MapAmount[];
-  receipt?: MapReceipt;
-  echo?: boolean;
-  way?: MapWay;
-}) {
+/** The amounts, one to a row. */
+function AmountRows({ amounts, receipt, echo }: { amounts: MapAmount[]; receipt?: MapReceipt; echo?: boolean }) {
   return (
     <div className="min-w-0">
       {amounts.map((a, i) => (
-        // With the arrows, a flex row: an empty flank holds no baseline.
-        <div key={`${a.address ?? a.asset}-${i}`} className={way ? "flex" : undefined}>
-          <Amount a={a} receipt={receipt} echo={echo} way={way} />
+        <div key={`${a.address ?? a.asset}-${i}`}>
+          <Amount a={a} receipt={receipt} echo={echo} />
         </div>
       ))}
     </div>
