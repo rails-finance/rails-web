@@ -1575,8 +1575,10 @@ export function RailMap<F extends RailFamily<never>>({
           </tspan>
         ))}
       </text>
-      {/* Under "This address", the address short and muted (ui-jobs 961). */}
-      {address && (
+      {/* Under "This address", the address short and muted (ui-jobs 961),
+          where the label is centred in the loop; on a group's map the label
+          sits beside the loop's arc, with no room under it. */}
+      {address && (view.loop.label.anchor ?? "middle") === "middle" && (
         <text
           x={view.loop.label.at[0]}
           y={view.loop.label.at[1] + 17 * (view.loop.label.text.length - 1) + 16}
