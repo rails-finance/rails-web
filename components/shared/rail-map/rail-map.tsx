@@ -2218,7 +2218,7 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
             // "Sent" and "Received" only where the section holds both ways.
             const bare = x.kind !== "dot" && x.flows.every((g) => g.way === x.kind);
             return (
-              <div key={x.kind} className="contents" data-rail-popup-section={x.kind}>
+              <div key={x.head} className="contents" data-rail-popup-section={x.kind}>
                 {k > 0 && <div className="col-span-full my-2 border-t border-dotted border-[var(--rail-idle)]" />}
                 <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
                   <span>{x.head}</span>

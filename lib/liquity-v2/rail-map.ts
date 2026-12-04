@@ -51,6 +51,7 @@ import {
   railRouteOf,
   railTimeOf,
   railWholeOf,
+  type RailAct,
   type RailAmountText,
   type RailLeg,
   type RailRouteHits,
@@ -426,6 +427,65 @@ function allRows(a: LiquityRailAnswer): LiquityRailRow[] {
   return (a.rows ?? []).filter((r) => (seen.has(r.hash) ? false : (seen.add(r.hash), true)));
 }
 
+// A Trove operation's action on Borrow (the TroveManager's TroveOperation
+// names, tx-troves-words.ts). A transaction with several takes its first.
+const TROVE_OPEN = new Set(["openTrove", "openTroveAndJoinBatch"]);
+const TROVE_CLOSE = new Set(["closeTrove"]);
+const TROVE_ADJUST = new Set([
+  "adjustTrove",
+  "adjustTroveInterestRate",
+  "applyPendingDebt",
+  "setInterestBatchManager",
+  "removeFromBatch",
+]);
+
+const NOT_RECORDED: RailAct = { key: "none", head: "Direction not recorded", way: null, rank: 9 };
+
+/** A hit's action on its route (ui-jobs 961), the pop-up section its
+ *  transaction goes under whole. Borrow: Trove opens (to), Trove
+ *  adjustments (no fixed way), Trove closes (from), from the answer's
+ *  first operation. Earn, whose answer names no operation: from its
+ *  `deposit` leg, Deposits (into the pool, to) or Withdrawals (from), else
+ *  Claims (from) where it only claimed gains. Redeem: Redemptions (to).
+ *  Other addresses: Troves sent (to), Troves received (from). Stake & vote:
+ *  Stakes (to), Unstakes (from), any other operation by its name.
+ *  Surplus claim: Claims (from). Anything else: Direction not recorded. */
+export function liquityRailAct(h: Pick<LiquityRailHit, "kind" | "operations" | "legs" | "nft">): RailAct {
+  const op = h.operations[0] ?? null;
+  const moved = (kind: string) => h.legs.find((l) => l.kind === kind && big(l.raw) > ZERO);
+  switch (h.kind) {
+    case "borrow":
+      if (op && TROVE_OPEN.has(op)) return { key: "open", head: "Trove opens", way: "to", rank: 0 };
+      if (op && TROVE_ADJUST.has(op)) return { key: "adjust", head: "Trove adjustments", way: null, rank: 1 };
+      if (op && TROVE_CLOSE.has(op)) return { key: "close", head: "Trove closes", way: "from", rank: 2 };
+      return NOT_RECORDED;
+    case "earn": {
+      const dep = moved("deposit");
+      if (dep)
+        return dep.dir === "in"
+          ? { key: "deposit", head: "Deposits", way: "to", rank: 0 }
+          : { key: "withdraw", head: "Withdrawals", way: "from", rank: 1 };
+      if (moved("yield") || moved("coll_gain")) return { key: "claim", head: "Claims", way: "from", rank: 2 };
+      return NOT_RECORDED;
+    }
+    case "redeem":
+      return { key: "redeem", head: "Redemptions", way: "to", rank: 0 };
+    case "other-addresses":
+      if (!h.nft) return NOT_RECORDED;
+      return h.nft.dir === "sent"
+        ? { key: "sent", head: "Troves sent", way: "to", rank: 0 }
+        : { key: "received", head: "Troves received", way: "from", rank: 1 };
+    case "stake-vote":
+      if (op === "stake") return { key: "stake", head: "Stakes", way: "to", rank: 0 };
+      if (op === "unstake") return { key: "unstake", head: "Unstakes", way: "from", rank: 1 };
+      return op ? { key: `op:${op}`, head: op, way: null, rank: 2 } : NOT_RECORDED;
+    case "surplus":
+      return { key: "claim", head: "Claims", way: "from", rank: 0 };
+    default:
+      return NOT_RECORDED;
+  }
+}
+
 /** The address's rail map, from its answer; with `tx`, that one
  *  transaction's. */
 export function buildLiquityRailModel(
@@ -452,15 +512,18 @@ export function buildLiquityRailModel(
         legs: [],
         places: [],
         ways: new Map<string, Set<RailWay>>(),
+        acts: new Map<string, RailAct>(),
       };
       if (!e.txs.includes(r.hash)) e.txs.push(r.hash);
-      // Its way (ui-jobs 960): a leg into Liquity V2 is value to the
-      // station, a leg out value back; a Trove sent to another address is
-      // value to it, one received value back.
-      const ways = e.ways!.get(r.hash) ?? new Set<RailWay>();
-      for (const l of h.legs) if (big(l.raw) > ZERO) ways.add(l.dir === "in" ? "to" : "from");
-      if (h.nft) ways.add(h.nft.dir === "sent" ? "to" : "from");
-      e.ways!.set(r.hash, ways);
+      // Its action (ui-jobs 961), whose way is the transaction's on the
+      // route. A transaction that reached the route more than once (two
+      // Troves, a Trove sent and received) goes under its first hit's
+      // action, in the answer's order, and counts once.
+      if (!e.acts!.has(r.hash)) {
+        const act = liquityRailAct(h);
+        e.acts!.set(r.hash, act);
+        e.ways!.set(r.hash, new Set(act.way ? [act.way] : []));
+      }
       if (h.viaMultiply && multiplyServed) e.zapTxs.add(r.hash);
       for (const l of h.legs) {
         const leg: RailLeg = {

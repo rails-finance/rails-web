@@ -1535,3 +1535,17 @@ test("sections by action (ui-jobs 961): one transaction's curve buy and sale sta
     ["Swaps that redeemed USDp", 1, ["from:pETH:4", "to:USDp:400"]],
   ]);
 });
+
+test("svpETH through the Swap router (ui-jobs 961): its section lists the svpETH received and nothing of what went into the router", () => {
+  // A router buy of svpETH with WETH: the answer's MultiSwap names both
+  // ends, and the route's legs carry only the svpETH end.
+  const row = {
+    ...routerRow(CTX.contracts.svpeth, []),
+    zap: { token_in: T.weth.address, token_out: CTX.contracts.svpeth, amount_in: "700", amount_out: "500" },
+  };
+  const h = R.railRowRoutes(row, CTX).routes.get("svpeth");
+  assert.deepEqual(
+    h.legs.map((l) => `${l.way}:${l.token.symbol}:${l.raw}`),
+    ["from:svpETH:500"],
+  );
+});

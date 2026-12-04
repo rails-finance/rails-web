@@ -131,6 +131,20 @@ export interface RailRouteHits {
   /** The ways each transaction moved value on the route, where its rows
    *  say (ui-jobs 960); a transaction absent or with none draws no way. */
   ways?: Map<string, Set<RailWay>>;
+  /** Each transaction's action on the route, where the family names one
+   *  (Liquity V2, ui-jobs 961): the transaction goes whole under its
+   *  action's section, and its way is the action's. */
+  acts?: Map<string, RailAct>;
+}
+
+/** A transaction's action on a route (ui-jobs 961): its section's key and
+ *  head ("Trove opens"), its way (null where the action has no fixed way,
+ *  a Trove adjustment) and its section's place in the pop-up. */
+export interface RailAct {
+  key: string;
+  head: string;
+  way: RailWay | null;
+  rank: number;
 }
 
 /** The marker one transaction counts under, from the ways its rows moved
@@ -160,6 +174,7 @@ export function railSections(
   heads: Partial<Record<RailSection["kind"], string>> = {},
   split: RailSectionSplit = "leg",
 ): RailSection[] {
+  if (hits.acts) return railActSections(hits, hits.acts, flows);
   const wayOf = (l: RailLeg) => (split === "action" ? (l.act ?? l.way) : l.way);
   const kindOf = new Map(hits.txs.map((tx) => [tx, railTxMarkKind(hits.ways?.get(tx))] as const));
   return (["to", "from", "dot"] as const).flatMap((kind) => {
@@ -180,6 +195,38 @@ export function railSections(
       },
     ];
   });
+}
+
+/** A route's sections by named action (ui-jobs 961): one per action, in
+ *  its rank's order, each holding its transactions whole, all their legs. */
+function railActSections(
+  hits: RailRouteHits,
+  acts: ReadonlyMap<string, RailAct>,
+  flows: (hits: RailRouteHits) => RailFlow[],
+): RailSection[] {
+  const groups = new Map<string, { act: RailAct; txs: string[] }>();
+  for (const tx of hits.txs) {
+    const act = acts.get(tx) ?? { key: "none", head: SECTION_HEAD.dot(""), way: null, rank: Infinity };
+    const g = groups.get(act.key) ?? { act, txs: [] };
+    g.txs.push(tx);
+    groups.set(act.key, g);
+  }
+  return [...groups.values()]
+    .sort((a, b) => a.act.rank - b.act.rank)
+    .map(({ act, txs }) => {
+      const own = new Set(txs);
+      return {
+        kind: act.way ?? "dot",
+        n: txs.length,
+        head: act.head,
+        flows: flows({
+          ...hits,
+          txs,
+          zapTxs: new Set([...hits.zapTxs].filter((t) => own.has(t))),
+          legs: hits.legs.filter((l) => own.has(l.tx)),
+        }),
+      };
+    });
 }
 
 /** A route's markers (ui-jobs 960): its transactions by way, from, both
