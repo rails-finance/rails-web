@@ -96,11 +96,16 @@ export interface RailEdgeTag {
   aria?: string;
 }
 
-/** A zone: a background shape behind a part of the network, with no
- *  title (ui-jobs 948). */
+/** A zone: a background shape behind a part of the network (ui-jobs 948).
+ *  `title`: its name in capitals in its top-left (ui-jobs 963), where the
+ *  zone stands for a specific asset or label and no station in it already
+ *  carries the name; `at` is the text's start on its baseline, and a family
+ *  anchors a zone-wide mark beside it (RailView.markAnchors,
+ *  `railZoneTitleAnchor`). */
 export interface RailZone {
   id: string;
   box: { x: number; y: number; w: number; h: number };
+  title?: { text: string; at: Pt };
 }
 
 /** A group's bundle on the overview (ui-jobs 948): its routes leave the loop

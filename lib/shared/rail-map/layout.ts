@@ -457,12 +457,37 @@ export interface RailOverviewSpec {
 }
 
 /** A zone of groups on the overview (ui-jobs 963): its key, its name
- *  ("Core") and its groups' keys. */
+ *  ("Core"), its groups' keys, and whether it carries its name as a title. */
 export interface RailOverviewZone {
   key: string;
   name: string;
   groups: readonly string[];
+  titled?: boolean;
 }
+
+/** A zone's title (ui-jobs 963): its size, its letters' tracking, its
+ *  baseline's inset from the zone's top-left corner, and the room it takes
+ *  above the zone's first row. Drawn in --rail-idle-text, which reads at
+ *  4.5:1 on the band in both themes. */
+export const RAIL_ZONE_TITLE = { size: 10.5, tracking: 0.9, x: 12, y: 18, room: 22 } as const;
+
+/** A zone title's width: its capitals with their tracking, measured above
+ *  what Inter draws, as railTextWidth is. */
+export const railZoneTitleWidth = (text: string): number =>
+  Math.round(text.length * (RAIL_ZONE_TITLE.size * 0.75 + RAIL_ZONE_TITLE.tracking));
+
+/** A zone's title placed in its box's top-left. */
+export const railZoneTitle = (box: RailZone["box"], name: string): NonNullable<RailZone["title"]> => ({
+  text: name.toUpperCase(),
+  at: [box.x + RAIL_ZONE_TITLE.x, box.y + RAIL_ZONE_TITLE.y],
+});
+
+/** Where a mark for the whole zone sits (ui-jobs 963, a market's E-Mode):
+ *  a circle's centre a step right of its title, on the title's middle. */
+export const railZoneTitleAnchor = (t: NonNullable<RailZone["title"]>): Pt => [
+  t.at[0] + railZoneTitleWidth(t.text) + 16,
+  t.at[1] - Math.round(RAIL_ZONE_TITLE.size * 0.35),
+];
 
 /** The overview's grammar, laid out: the loop, the stations' column (its x,
  *  width and right end), each open group's station rows, the stub's row,
@@ -526,13 +551,16 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   let y = spec.top;
   const items: { group: string | null; zone: string; yb: number; top: number; bottom: number; lines: number }[] = [];
   const stubRows: { zone: RailOverviewZone; y: number; shut: boolean; groups: RailOverviewSpec["groups"] }[] = [];
-  const zoneSpans: { key: string; top: number; bottom: number }[] = [];
+  const zoneSpans: { key: string; name: string; titled: boolean; top: number; bottom: number }[] = [];
   const open: RailOverviewSpec["groups"][number][] = [];
   for (const z of zoneList) {
     const mine = spec.groups.filter((g) => z.groups.includes(g.key));
     const gathered = mine.filter((g) => state.gathered.includes(g.key));
     const shut = gathered.length > 0 && !openZones.includes(z.key);
     const top = y;
+    // A titled zone's rows start under its title.
+    if (zoned && z.titled) y += RAIL_ZONE_TITLE.room;
+    const first = y;
     let last = y;
     for (const g of mine.filter((x) => !shut || !state.gathered.includes(x.key))) {
       open.push(g);
@@ -543,13 +571,13 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     }
     if (gathered.length > 0) {
       // A zone of its stub alone keeps its count's room above the line.
-      const sy = zoned && last === top ? top + 34 : y + 18;
+      const sy = zoned && last === first ? first + 34 : y + 18;
       stubRows.push({ zone: z, y: sy, shut, groups: gathered });
       if (shut) items.push({ group: null, zone: z.key, yb: sy, top: sy - 15, bottom: sy + 15, lines: 1 });
       last = sy + 15 + (zoned ? 14 : 0);
     }
     if (zoned) {
-      zoneSpans.push({ key: z.key, top, bottom: last });
+      zoneSpans.push({ key: z.key, name: z.name, titled: z.titled === true, top, bottom: last });
       y = last + 22;
     }
   }
@@ -685,9 +713,12 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     });
   });
 
-  // Each zone's box, from its top to its last row (ui-jobs 963).
-  for (const z of zoneSpans)
-    zones.push({ id: `zone:${z.key}`, box: { x: S0 - 10, y: z.top, w: SW + 58, h: z.bottom - z.top } });
+  // Each zone's box, from its top to its last row, its title in its
+  // top-left where it carries one (ui-jobs 963).
+  for (const z of zoneSpans) {
+    const box = { x: S0 - 10, y: z.top, w: SW + 58, h: z.bottom - z.top };
+    zones.push({ id: `zone:${z.key}`, box, ...(z.titled ? { title: railZoneTitle(box, z.name) } : {}) });
+  }
 
   const stubOf = (row: (typeof stubRows)[number]): RailStub => {
     const i = items.findIndex((it) => it.group == null && it.zone === row.zone.key);

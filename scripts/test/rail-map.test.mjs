@@ -687,7 +687,7 @@ const forkView = (syms, gathered, open = false) =>
  *  shared grammar alone: two zones, A with three groups and B with two, each
  *  route a Supply and a Borrow. `used` are the groups with counted use. */
 const ZONED = [
-  { key: "a", name: "Alpha", groups: ["a-one", "a-two", "a-three"] },
+  { key: "a", name: "Alpha", groups: ["a-one", "a-two", "a-three"], titled: true },
   { key: "b", name: "Beta", groups: ["b-one", "b-two"] },
 ];
 const zonedState = (used, open = false) => {
@@ -787,6 +787,14 @@ function wordsOf(v, marks) {
         out.push(textBox(`note ${s.id}`, line, [s.noteAt[0], s.noteAt[1] + i * 14], 11.5, s.noteAnchor ?? "middle")),
       );
   }
+  // A zone's title (ui-jobs 963), in its capitals' width.
+  for (const z of v.zones)
+    if (z.title) {
+      const w = S.railZoneTitleWidth(z.title.text);
+      const [x, y] = z.title.at;
+      const size = S.RAIL_ZONE_TITLE.size;
+      out.push({ what: `zone title ${z.id}`, x0: x, x1: x + w, y0: y - 0.75 * size, y1: y + 0.25 * size });
+    }
   for (const st of S.railStubsOf(v)) {
     const [x, y] = st.at;
     const id = S.railStubPopupId(st);
@@ -1033,6 +1041,36 @@ test("layout: with zones, one stub per zone gathers that zone's groups, and + op
   assert.deepEqual(S.railStubsOf(one), [one.stub]);
   assert.deepEqual([S.railStubKey(one.stub), S.railStubPopupId(one.stub)], ["", "stub"]);
   assert.equal("zone" in one.stub, false, "an unzoned stub carries no zone");
+});
+
+test("layout: a zone's title sits in its top-left, inside its zone, clear of every name and line, in the idle text shade (ui-jobs 963)", () => {
+  for (const [label, used, open] of [
+    ["one used", ["a-two"], false],
+    ["none used", [], false],
+    ["every one used", ZONED.flatMap((z) => z.groups), false],
+    ["opened", ["a-two"], true],
+  ]) {
+    const v = zonedView(used, open);
+    const a = v.zones.find((z) => z.id === "zone:a");
+    const b = v.zones.find((z) => z.id === "zone:b");
+    assert.deepEqual(
+      a.title,
+      { text: "ALPHA", at: [a.box.x + S.RAIL_ZONE_TITLE.x, a.box.y + S.RAIL_ZONE_TITLE.y] },
+      label,
+    );
+    assert.equal(b.title, undefined, `${label}: an untitled zone`);
+    // Clear of the zone's first row: its names and markers sit lower.
+    const words = wordsOf(v, zonedState(used, open).marks);
+    const t = words.find((w) => w.what === "zone title zone:a");
+    for (const w of words) if (w !== t) assert.ok(!overlaps(w, t), `${label}: ${w.what} over the title`);
+    // The anchor a zone-wide mark takes sits right of the title, inside the zone.
+    const [mx, my] = S.railZoneTitleAnchor(a.title);
+    assert.ok(mx - 9.5 > t.x1 && mx + 14 < a.box.x + a.box.w && my - 9.5 > a.box.y, `${label}: the mark's anchor`);
+  }
+  // Its text in --rail-idle-text, which the contrast test above holds at
+  // 4.5:1 on the zone's band in both themes.
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  assert.match(src, /fill="var\(--rail-idle-text\)"\s+data-rail-zone-title=/);
 });
 
 test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out inside their frames (ui-jobs 948)", () => {

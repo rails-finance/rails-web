@@ -53,6 +53,7 @@ import {
   RAIL_NAME_SIZE,
   RAIL_PILL,
   RAIL_SHEET,
+  RAIL_ZONE_TITLE,
   railMarkCentres,
   railMarkHitBoxes,
   railMarkCount,
@@ -1729,6 +1730,25 @@ export function RailMap<F extends RailFamily<never>>({
                 data-anatomy="O13.9"
               />
             ))}
+            {/* A zone's title in its top-left (ui-jobs 963), where the zone
+                stands for a specific asset or label. */}
+            {view.zones.map(
+              (z) =>
+                z.title && (
+                  <text
+                    key={`title-${z.id}`}
+                    x={z.title.at[0]}
+                    y={z.title.at[1]}
+                    fontSize={RAIL_ZONE_TITLE.size}
+                    fontWeight={600}
+                    letterSpacing={RAIL_ZONE_TITLE.tracking}
+                    fill="var(--rail-idle-text)"
+                    data-rail-zone-title={z.id}
+                  >
+                    {z.title.text}
+                  </text>
+                ),
+            )}
             {footpathsEl()}
             {view.lanes.map((l, i) => laneEl(l, i))}
             {view.tracks.map((t, i) => trackEl(t, i))}
