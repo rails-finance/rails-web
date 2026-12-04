@@ -450,3 +450,172 @@ test("the route modal: opened from the count, a modal dialog over the page, Tab 
     await browser.close();
   }
 });
+
+test("the key's modal: the (i) button under the map opens it, a modal dialog over the page, Tab held inside it, and Escape or Close returns focus to the button (ui-jobs 961)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    await page.waitForSelector("[data-rail-key-open]");
+    // Nothing of the key under the map until the button opens it.
+    assert.equal(await page.locator("[data-rail-key]").count(), 0, "no key on the page");
+    const button = await page.evaluate(() => {
+      const b = document.querySelector("[data-rail-key-open]");
+      const r = b.getBoundingClientRect();
+      const map = document.querySelector("[data-rail-scroll]").getBoundingClientRect();
+      return {
+        tag: b.tagName,
+        label: b.getAttribute("aria-label"),
+        popup: b.getAttribute("aria-haspopup"),
+        expanded: b.getAttribute("aria-expanded"),
+        // The harness loads no Tailwind: the classes stand for the look,
+        // a 28 hit area at the row's right with the map buttons' ring.
+        ring: /focus-visible:ring-\[1\.5px\] focus-visible:ring-\[var\(--focus-ring\)\]/.test(b.className),
+        size: /\bh-7 w-7\b/.test(b.className),
+        right: /\bml-auto\b/.test(b.className),
+        under: r.top >= map.bottom,
+        subtitleBefore: !!b.previousElementSibling?.hasAttribute("data-rail-subtitle"),
+      };
+    });
+    assert.deepEqual(button, {
+      tag: "BUTTON",
+      label: "Open the map's key",
+      popup: "dialog",
+      expanded: "false",
+      ring: true,
+      size: true,
+      under: true,
+      right: true,
+      subtitleBefore: true,
+    });
+    // From the keyboard: focus the button, Enter.
+    await page.focus("[data-rail-key-open]");
+    await page.keyboard.press("Enter");
+    await page.waitForSelector('[data-rail-modal] [data-rail-popup="key"]');
+    const modal = await page.evaluate(() => {
+      const d = document.querySelector('[data-rail-popup="key"]');
+      return {
+        modal: d.getAttribute("aria-modal"),
+        role: d.getAttribute("role"),
+        label: d.getAttribute("aria-label"),
+        heading: d.querySelector("h2")?.textContent,
+        inMap: !!d.closest("[data-rail-map]"),
+        focused: d.contains(document.activeElement),
+        key: !!d.querySelector('[data-rail-key][data-anatomy="O13.4"]'),
+        expanded: document.querySelector("[data-rail-key-open]").getAttribute("aria-expanded"),
+        controls: document.querySelector("[data-rail-key-open]").getAttribute("aria-controls") === d.id,
+      };
+    });
+    assert.deepEqual(modal, {
+      modal: "true",
+      role: "dialog",
+      label: "Key",
+      heading: "Key",
+      inMap: false,
+      focused: true,
+      key: true,
+      expanded: "true",
+      controls: true,
+    });
+    for (const key of ["Tab", "Tab", "Shift+Tab", "Shift+Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      assert.equal(
+        await page.evaluate(() => document.querySelector('[data-rail-popup="key"]').contains(document.activeElement)),
+        true,
+        `${key}: focus stays in the modal`,
+      );
+    }
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    await page.waitForFunction(() => document.activeElement?.hasAttribute("data-rail-key-open"));
+    // Close does the same, from the pointer; so does the backdrop.
+    await page.locator("[data-rail-key-open]").click();
+    await page.waitForSelector("[data-rail-modal]");
+    await page.locator('[data-rail-modal] button[aria-label="Close"]').click();
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    await page.waitForFunction(() => document.activeElement?.hasAttribute("data-rail-key-open"));
+    await page.locator("[data-rail-key-open]").click();
+    await page.waitForSelector("[data-rail-modal]");
+    // A press on the backdrop (the modal's root, outside the card).
+    await page.locator("[data-rail-modal]").dispatchEvent("click");
+    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    await page.waitForFunction(() => document.activeElement?.hasAttribute("data-rail-key-open"));
+  } finally {
+    await browser.close();
+  }
+});
+
+test("the key's entries follow the view: one for each kind of marker the map draws, the dimmed or faded entry on a transaction's map, the not-counted words (ui-jobs 954, 960, 961)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-key.dom.tsx") });
+    await page.waitForSelector('[data-case="earnNoSummary"] [data-rail-key-open]');
+    const keys = {};
+    for (const name of ["c513", "txZap", "sample", "earnSheet", "earnNoSummary"]) {
+      await page.locator(`[data-case="${name}"] [data-rail-key-open]`).click();
+      await page.waitForSelector('[data-rail-popup="key"]');
+      keys[name] = await page.evaluate((n) => {
+        const map = document.querySelector(`[data-case="${n}"] [data-rail-svg]`).outerHTML;
+        return { map, key: document.querySelector('[data-rail-popup="key"] [data-rail-key]').outerHTML };
+      }, name);
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    }
+    // One entry for each kind of marker the map draws, and none for one it
+    // does not (ui-jobs 960, 961).
+    for (const name of ["c513", "sample"]) {
+      const { map, key } = keys[name];
+      const drawn = new Set([...map.matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]));
+      // The router's glyph is listed where a drawn route's pop-up names its share.
+      if (
+        /data-rail-opener="[^"]*"[^>]*aria-label="[^"]*via Swap router|aria-label="[^"]*via Swap router"[^>]*data-rail-opener/.test(
+          map,
+        )
+      )
+        drawn.add("router");
+      const listed = new Set([...key.matchAll(/data-rail-key-mark="([a-z]+)"/g)].map((m) => m[1]));
+      assert.ok(drawn.size > 0, `${name}: markers drawn`);
+      assert.deepEqual([...listed].sort(), [...drawn].sort(), name);
+      if (drawn.has("to")) assert.match(key, />One way, to the station</);
+      if (drawn.has("from")) assert.match(key, />One way, back to this address</);
+      if (drawn.has("both")) assert.match(key, />Both ways</);
+      if (drawn.has("router")) assert.match(key, />Via Swap router</);
+    }
+    // c513's overview: a not-counted flow has its entry.
+    assert.match(keys.c513.key, /data-rail-key-flow-not-counted=""/);
+    assert.match(keys.c513.key, /Flow not counted: Rails can’t see whether this address touched it/);
+    assert.match(keys.c513.key, /Not counted: Rails can’t see this route/);
+    // The address's whole map under a sheet (ui-jobs 954): the key names the
+    // dimming and keeps Not touched for what the address never used.
+    assert.match(keys.txZap.key, /data-rail-key-dimmed="">.*Dimmed: the rest of the map<\/li>/);
+    assert.doesNotMatch(keys.txZap.key, /data-rail-key-faded=""/);
+    assert.match(keys.txZap.key, /data-rail-key-not-counted=""/);
+    assert.match(keys.txZap.key, /Flow not counted: Rails can’t see whether this transaction touched it/);
+    assert.match(keys.txZap.key, /Not touched</);
+    // Under a sheet, "Protocol flow, touched in this transaction" only where
+    // a flow is above it.
+    for (const name of ["txZap", "earnSheet"]) {
+      const { map, key } = keys[name];
+      assert.match(map, /data-rail-sheet=""/, name);
+      assert.match(key, /data-rail-key-dimmed=""/, name);
+      assert.equal(
+        /Protocol flow, touched in this transaction</.test(key),
+        map.includes("data-rail-over-lane="),
+        `${name}: the entry iff a flow is raised`,
+      );
+    }
+    // The Liquity V2 overview's swatches and its bundles' and stub's words.
+    assert.match(keys.sample.key, /Opens the branch’s map/);
+    assert.match(keys.sample.key, /WETH: Borrow, Earn, Surplus claim/);
+    assert.doesNotMatch(keys.sample.key, /rETH: Borrow, Earn, Surplus claim/, "a gathered branch has no swatch");
+    assert.match(keys.sample.key, /Interchange: a branch’s routes leave together/);
+    assert.match(keys.sample.key, /Gathered branches; \+ shows them/);
+    assert.match(keys.sample.key, /Not counted: Rails can’t see this route/);
+    // Without the address's summary, no sheet: the faded entry.
+    assert.match(keys.earnNoSummary.key, /data-rail-key-faded=""/);
+    assert.doesNotMatch(keys.earnNoSummary.key, /data-rail-key-dimmed=""/);
+  } finally {
+    await browser.close();
+  }
+});

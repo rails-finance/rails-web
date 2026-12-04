@@ -694,15 +694,30 @@ test("rendered on the server: c513's map page through the page's context", () =>
   assert.doesNotMatch(html, /data-rail-track-control/);
   assert.match(html, /data-rail-station="vepolar"[^>]*data-rail-opener="lock"/);
   assert.match(html, /aria-label="open vePOLAR, lock into vePOLAR: not counted"/);
-  assert.match(html, /11 transactions; one can travel several routes\. Open a market for its full map\./);
   assert.match(html, /data-rail-holder=""/);
-  assert.match(html, /Not counted: Rails can’t see this route/);
 });
 
-test("rendered on the server: a not-counted flow has its key entry and says so in its name", () => {
+test("rendered on the server: no heading or price over the map, the count under it beside the key's button, and no key on the page (ui-jobs 961)", () => {
   const html = SSR.c513;
-  assert.match(html, /data-rail-key-flow-not-counted=""/);
-  assert.match(html, /Flow not counted: Rails can’t see whether this address touched it/);
+  assert.doesNotMatch(html, /polaris-map-heading|>Polaris map<\/h2>/);
+  assert.doesNotMatch(html, /data-latest-price/);
+  const svgEnd = html.indexOf("</svg>", html.indexOf("data-rail-svg"));
+  const sub = html.search(
+    /data-rail-subtitle="">11 transactions; one can travel several routes\. Open a market for its full map\.</,
+  );
+  assert.ok(sub > svgEnd, "the subtitle under the map");
+  assert.match(
+    html.slice(sub),
+    /^[^]*?<\/p><button[^>]*aria-label="Open the map&#x27;s key" aria-haspopup="dialog"[^>]*data-rail-key-open=""/,
+  );
+  // The key opens in a modal (rail-map-popup.test.mjs): none on the page.
+  assert.doesNotMatch(html, /data-rail-key=""/);
+  assert.doesNotMatch(SSR.marketUsdp, /data-rail-subtitle/);
+  assert.match(SSR.marketUsdp, /data-rail-key-open=""/);
+});
+
+test("rendered on the server: a not-counted flow says so in its name", () => {
+  const html = SSR.c513;
   // c513's CDP flows are touched by its peg swaps; a gap answer's are not counted.
   assert.match(html, /aria-label="open rewards to CDPs, touched"/);
   assert.match(SSR.gap, /aria-label="open rewards to CDPs, not counted"/);
@@ -927,13 +942,9 @@ test("rendered on the server: ?tx draws the strip, the faded routes and the tx's
   assert.match(html, /aria-label="open burn &amp; rebuy, not in this transaction"/);
   assert.match(html, /data-rail-route="floor-loan" data-rail-state="faded"/);
   assert.doesNotMatch(html, /data-rail-state="untouched"/);
-  // The address's whole map draws under a sheet (ui-jobs 954): its key
-  // names the dimming and keeps Not touched for what the address never used.
-  assert.match(html, /data-rail-key-dimmed="">.*Dimmed: the rest of the map<\/li>/);
-  assert.doesNotMatch(html, /data-rail-key-faded=""/);
-  assert.match(html, /data-rail-key-not-counted=""/);
-  assert.match(html, /Flow not counted: Rails can’t see whether this transaction touched it/);
-  assert.match(html, /Not touched</);
+  // The address's whole map draws under a sheet (ui-jobs 954); its key's
+  // entries are tested in the modal (rail-map-popup.test.mjs).
+  assert.match(html, /data-rail-sheet=""/);
   // Routes and flows Rails can't see keep the not-counted look and words.
   assert.match(html, /data-rail-route="borrow:usdp" data-rail-state="not-counted"/);
   assert.match(

@@ -13,7 +13,6 @@ import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
-import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import type { RailModel } from "@/lib/shared/rail-map/types";
 import { LIQUITY_V2_RAIL } from "@/lib/liquity-v2/rail-map";
@@ -32,6 +31,8 @@ export default function LiquityMapView({ address, state }: { address: string; st
         session="liquity-v2"
         wallet={address}
         owner={{ wallet: address, pending: false, trail: liquityV2Trail(address) }}
+        // The recency alone over the map (ui-jobs 961).
+        showPrices={false}
         tools={false}
       />
       {state.kind === "unread" && (
@@ -43,27 +44,22 @@ export default function LiquityMapView({ address, state }: { address: string; st
             data-liquity-map=""
             data-prov-scope="liquity-map"
             data-anatomy="O12·liquity-v2"
-            aria-labelledby="liquity-map-heading"
+            className="space-y-2"
           >
-            <h2 id="liquity-map-heading" className={`${SECTION_HEADING} text-rb-500`}>
-              Liquity V2 map
-            </h2>
             {state.model.gap != null && (
-              <p className="mt-1 text-sm leading-relaxed text-rb-500" data-liquity-map-gap={state.model.gap}>
+              <p className="text-sm leading-relaxed text-rb-500" data-liquity-map-gap={state.model.gap}>
                 {railGapLine(state.model.gap)}
               </p>
             )}
-            <div className="mt-2">
-              <Suspense fallback={null}>
-                {/* A new transaction is a new map: its pop-up closes. */}
-                <RailMap
-                  key={state.model.tx?.hash ?? "all"}
-                  family={LIQUITY_V2_RAIL}
-                  model={state.model}
-                  address={address}
-                />
-              </Suspense>
-            </div>
+            <Suspense fallback={null}>
+              {/* A new transaction is a new map: its pop-up closes. */}
+              <RailMap
+                key={state.model.tx?.hash ?? "all"}
+                family={LIQUITY_V2_RAIL}
+                model={state.model}
+                address={address}
+              />
+            </Suspense>
           </section>
         </ProvReceiptsScope>
       )}

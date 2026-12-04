@@ -2,7 +2,8 @@
 
 // How one address used Polaris (ui-jobs 931): the wallet heading and its
 // trail (H13; ui-jobs 944), "Polaris map" the trail's last crumb and the
-// protocol menu's ticked row, then the rail map (ui-jobs 938,
+// protocol menu's ticked row, the recency alone in the row under it (ui-jobs
+// 961), then the rail map (ui-jobs 938,
 // components/protocol/polaris/polaris-rail-map.tsx) in the family panel's
 // frame, on the model the server built (lib/polaris/rail-map.ts). Each
 // route's pop-up links to the account's timeline filtered to the route's
@@ -15,31 +16,19 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { PolarisRailMap } from "@/components/protocol/polaris/polaris-rail-map";
 import { polarisTrail } from "@/components/protocol/polaris/polaris-trail";
 import { polarisOwnerMenuItems } from "@/components/protocol/polaris/polaris-owner-menu";
-import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { railGapLine, type RailModel } from "@/lib/polaris/rail-map";
-import { pethSpotStrip } from "@/lib/polaris/peth-strip";
 import type { PethRefusal } from "@/lib/polaris/peth-page-data-shared";
 
 // check:prov reads this.
 const PROV_EXEMPT =
-  "a page shell: its chain figures render inside the rail map's pop-ups (PolarisRailMap) and the heading's price strip (DetailTopRow), which hold their receipts";
+  "a page shell: its chain figures render inside the rail map's pop-ups (PolarisRailMap), which hold their receipts";
 
 export type MapViewState =
   | { kind: "ok"; model: RailModel }
   | { kind: "refused"; refusal: PethRefusal }
   | { kind: "unread" };
 
-export default function MapView({
-  address,
-  state,
-  spot = null,
-}: {
-  address: string;
-  state: MapViewState;
-  /** pETH at the curve's spot, from the answer's head read: the heading's
-   *  price strip, as on the pETH account page. */
-  spot?: { raw: string; block: string | null } | null;
-}) {
+export default function MapView({ address, state }: { address: string; state: MapViewState }) {
   const registry = useReceiptRegistry();
   return (
     <div className="py-8 space-y-6" data-polaris-map-page="">
@@ -53,7 +42,8 @@ export default function MapView({
           // The pETH account, reachable when the summary read fails.
           menuItems: polarisOwnerMenuItems(address, undefined, true, false),
         }}
-        assets={pethSpotStrip(spot ? BigInt(spot.raw.split(".")[0] || "0") : null, spot?.block ?? null)}
+        // The recency alone over the map (ui-jobs 961).
+        showPrices={false}
         tools={false}
       />
       {state.kind === "refused" && (
@@ -70,26 +60,16 @@ export default function MapView({
       )}
       {state.kind === "ok" && (
         <ProvReceiptsScope registry={registry}>
-          <section
-            data-polaris-map=""
-            data-prov-scope="polaris-map"
-            data-anatomy="O12·polaris"
-            aria-labelledby="polaris-map-heading"
-          >
-            <h2 id="polaris-map-heading" className={`${SECTION_HEADING} text-rb-500`}>
-              Polaris map
-            </h2>
+          <section data-polaris-map="" data-prov-scope="polaris-map" data-anatomy="O12·polaris" className="space-y-2">
             {state.model.gap != null && (
-              <p className="mt-1 text-sm leading-relaxed text-rb-500" data-polaris-map-gap={state.model.gap}>
+              <p className="text-sm leading-relaxed text-rb-500" data-polaris-map-gap={state.model.gap}>
                 {railGapLine(state.model.gap)}
               </p>
             )}
-            <div className="mt-2">
-              <Suspense fallback={null}>
-                {/* A new transaction is a new map: its pop-up closes. */}
-                <PolarisRailMap key={state.model.tx?.hash ?? "all"} model={state.model} address={address} />
-              </Suspense>
-            </div>
+            <Suspense fallback={null}>
+              {/* A new transaction is a new map: its pop-up closes. */}
+              <PolarisRailMap key={state.model.tx?.hash ?? "all"} model={state.model} address={address} />
+            </Suspense>
           </section>
         </ProvReceiptsScope>
       )}

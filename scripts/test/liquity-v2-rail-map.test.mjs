@@ -351,11 +351,19 @@ test("the timeline filter: ?box= names a drawn route, and resolves to the route'
   assert.deepEqual(Q.liquityRouteTxs(null, "borrow:weth"), [], "none unread");
 });
 
-test("rendered: the overview's bundles, the gathered stub, untitled zones, subtitle and key (ui-jobs 948)", () => {
+test("rendered: the overview's bundles, the gathered stub, untitled zones, subtitle and key's button (ui-jobs 948, 961)", () => {
   const html = SSR.sample;
   assert.match(html, /data-rail-map="" data-rail-view="overview"/);
   assert.match(html, /aria-label="Liquity V2 rail map"/);
-  assert.match(html, /10 transactions; one can travel several routes\. Open a branch for its full map\./);
+  // No heading or price over the map; the count under it, beside the
+  // key's button (ui-jobs 961).
+  assert.doesNotMatch(html, /liquity-map-heading|>Liquity V2 map<\/h2>/);
+  assert.doesNotMatch(html, /data-latest-price/);
+  assert.match(
+    html,
+    /<\/svg><\/div><\/div><div[^>]*><p[^>]*data-rail-subtitle="">10 transactions; one can travel several routes\. Open a branch for its full map\.<\/p><button[^>]*data-rail-key-open=""/,
+  );
+  assert.doesNotMatch(html, /data-rail-key=""/);
   for (const z of ["BOLD", "BRANCHES", "GOVERNANCE", "OUTSIDE LIQUITY"])
     assert.doesNotMatch(html, new RegExp(`>${z}<`), z);
   assert.doesNotMatch(html, /data-rail-market-card/);
@@ -379,12 +387,7 @@ test("rendered: the overview's bundles, the gathered stub, untitled zones, subti
   assert.match(html, /aria-label="open borrow, WETH branch: 6 to and from the WETH Troves"/);
   assert.doesNotMatch(html.slice(html.indexOf("<svg"), html.lastIndexOf("</svg>")), /\d tx\b/);
   assert.match(html, /text-anchor="end"[^>]*>Borrow</);
-  assert.match(html, /Opens the branch’s map/);
-  assert.match(html, /WETH: Borrow, Earn, Surplus claim/);
-  assert.doesNotMatch(html, /rETH: Borrow, Earn, Surplus claim/, "a gathered branch has no swatch");
-  assert.match(html, /Interchange: a branch’s routes leave together/);
-  assert.match(html, /Gathered branches; \+ shows them/);
-  assert.match(html, /Not counted: Rails can’t see this route/);
+  // Its key's entries are tested in the modal (rail-map-popup.test.mjs).
   // Surplus claim stays on the overview of every open branch, dotted.
   for (const b of ["weth", "wsteth"])
     assert.match(html, new RegExp(`data-rail-route="surplus:${b}" data-rail-state="not-counted"`), b);

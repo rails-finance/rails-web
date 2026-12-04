@@ -37,7 +37,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Map as MapIcon } from "lucide-react";
+import { Info, Map as MapIcon } from "lucide-react";
 import { Facehash } from "@/components/shared/facehash";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -171,6 +171,7 @@ interface Open {
 /** A name mid-sentence: a common noun lower-cased ("mint & burn"), a
  *  proper name or an acronym kept ("Floor Loan", "DEX swaps"). */
 const POPUP_ID = "rail-popup";
+const KEY_ID = "rail-key";
 const FOCUSABLE = 'a[href], button, [tabindex]:not([tabindex="-1"])';
 
 const lowerFirst = (s: string) => {
@@ -533,10 +534,31 @@ export function RailMap<F extends RailFamily<never>>({
     });
   }, []);
 
-  /** Tab cycles inside the open pop-up or modal. */
-  const trapTab = (e: React.KeyboardEvent<HTMLElement>) => {
-    if (e.key !== "Tab" || !card.current) return;
-    const els = [...card.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute("disabled"));
+  // The key's modal (ui-jobs 961), opened by the (i) button under the map;
+  // focus returns to the button when it closes.
+  const [keyOpen, setKeyOpen] = useState(false);
+  const keyButton = useRef<HTMLButtonElement>(null);
+  const keyCard = useRef<HTMLDivElement>(null);
+  const closeKey = useCallback(() => {
+    setKeyOpen(false);
+    queueMicrotask(() => keyButton.current?.focus());
+  }, []);
+  useEffect(() => {
+    if (!keyOpen) return;
+    keyCard.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      closeKey();
+      e.preventDefault();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [keyOpen, closeKey]);
+
+  /** Tab cycles inside the open pop-up or modal (`box`). */
+  const trapIn = (box: React.RefObject<HTMLDivElement | null>) => (e: React.KeyboardEvent<HTMLElement>) => {
+    if (e.key !== "Tab" || !box.current) return;
+    const els = [...box.current.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((el) => !el.hasAttribute("disabled"));
     if (els.length === 0) {
       e.preventDefault();
       return;
@@ -544,7 +566,7 @@ export function RailMap<F extends RailFamily<never>>({
     const first = els[0];
     const last = els[els.length - 1];
     const at = document.activeElement;
-    if (e.shiftKey && (at === first || at === card.current)) {
+    if (e.shiftKey && (at === first || at === box.current)) {
       e.preventDefault();
       last.focus();
     } else if (!e.shiftKey && at === last) {
@@ -552,6 +574,7 @@ export function RailMap<F extends RailFamily<never>>({
       first.focus();
     }
   };
+  const trapTab = trapIn(card);
 
   const openKey = open ? `${open.popup.kind}:${open.popup.id}` : null;
   // A pop-up opened above its control: its top from its height, kept 8
@@ -728,8 +751,8 @@ export function RailMap<F extends RailFamily<never>>({
   /** A bundle's interchange rises with a raised stretch of its group. */
   const overInterchange = (group: string) => view.tracks.some((t) => overTrack(t) && groupOfTrack(t) === group);
 
-  // The key under the map says what each line means; the subtitle gives
-  // the count, and gives way to the transaction's strip.
+  // The key's modal says what each line means; the subtitle under the map
+  // gives the count, and gives way to the transaction's strip.
   const subtitle =
     market || model.tx
       ? null
@@ -1497,11 +1520,6 @@ export function RailMap<F extends RailFamily<never>>({
           {model.txNotice}
         </p>
       )}
-      {subtitle && (
-        <p className="text-sm leading-relaxed text-rb-500" data-rail-subtitle="">
-          {subtitle}
-        </p>
-      )}
       {model.partial && !model.tx && (
         <p className="text-sm leading-relaxed text-rb-500" data-rail-partial="">
           The counts cover the newest {model.partial.read.toLocaleString("en-US")} of this address’s{" "}
@@ -1808,15 +1826,17 @@ export function RailMap<F extends RailFamily<never>>({
           </svg>
         </div>
         {open?.popup.kind === "route" && (
-          <RouteModal
+          <RailModal
             cardRef={card}
+            id={POPUP_ID}
             title={popupTitle(family, view, open.popup, model, market)}
-            routeId={open.popup.id}
+            popup={`route:${open.popup.id}`}
+            anatomy="O13.11"
             onClose={() => close(true)}
             trap={trapTab}
           >
             {model.routes[open.popup.id] ? <RouteBody r={model.routes[open.popup.id]} /> : null}
-          </RouteModal>
+          </RailModal>
         )}
         {open && open.popup.kind !== "route" && (
           <div
@@ -1864,37 +1884,72 @@ export function RailMap<F extends RailFamily<never>>({
           </div>
         )}
       </div>
-      <RailKey
-        family={family}
-        view={view}
-        market={market}
-        tx={model.tx != null}
-        sheet={whole != null}
-        flowAbove={(above?.lanes.size ?? 0) > 0}
-        marks={keyMarks}
-      />
+      {/* Under the map, the count and the key's button (ui-jobs 961). */}
+      <div className="flex items-start gap-3">
+        {subtitle && (
+          <p className="text-sm leading-relaxed text-rb-500" data-rail-subtitle="">
+            {subtitle}
+          </p>
+        )}
+        <button
+          ref={keyButton}
+          type="button"
+          onClick={() => {
+            setOpen(null);
+            setKeyOpen(true);
+          }}
+          className="ml-auto inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-[7px] text-rb-500 outline-none transition-colors hover:text-foreground focus-visible:ring-[1.5px] focus-visible:ring-[var(--focus-ring)]"
+          aria-label="Open the map's key"
+          aria-haspopup="dialog"
+          aria-expanded={keyOpen}
+          aria-controls={keyOpen ? KEY_ID : undefined}
+          data-rail-key-open=""
+          data-anatomy="O13.12"
+        >
+          <Info size={16} aria-hidden="true" />
+        </button>
+      </div>
+      {keyOpen && (
+        <RailModal cardRef={keyCard} id={KEY_ID} title="Key" popup="key" onClose={closeKey} trap={trapIn(keyCard)}>
+          <RailKey
+            family={family}
+            view={view}
+            market={market}
+            tx={model.tx != null}
+            sheet={whole != null}
+            flowAbove={(above?.lanes.size ?? 0) > 0}
+            marks={keyMarks}
+          />
+        </RailModal>
+      )}
     </div>
   );
 }
 
-/** A route's modal (ui-jobs 961), which its count opens: the app's modal
- *  shell (LiquityModal's, DonateModal's: a portal to the body, the backdrop,
- *  the overlay surface, the close button, the body's scroll held), with
- *  room for every direction's section. Tab stays inside it; Escape, the
- *  close button and the backdrop close it and focus returns to the count
- *  (the map's `close`). The route's colours reach it through
+/** The map's modal (ui-jobs 961): a route's, which its count opens, and the
+ *  key's, which the (i) button under the map opens. The app's modal shell
+ *  (LiquityModal's, DonateModal's: a portal to the body, the backdrop, the
+ *  overlay surface, the close button, the body's scroll held). Tab stays
+ *  inside it; Escape, the close button and the backdrop close it and focus
+ *  returns to what opened it. The map's colours reach it through
  *  `data-rail-modal` (railColourCss). */
-function RouteModal({
+function RailModal({
   cardRef,
+  id,
   title,
-  routeId,
+  popup,
+  anatomy,
   onClose,
   trap,
   children,
 }: {
   cardRef: React.RefObject<HTMLDivElement | null>;
+  id: string;
   title: string;
-  routeId: string;
+  /** The card's `data-rail-popup`: `route:<id>`, or `key`. */
+  popup: string;
+  /** The card's anatomy id; the key's card has none, its list carrying O13.4. */
+  anatomy?: string;
   onClose: () => void;
   trap: (e: React.KeyboardEvent<HTMLElement>) => void;
   children: ReactNode;
@@ -1917,7 +1972,7 @@ function RouteModal({
       <div className="relative flex min-h-full items-start justify-center p-4 sm:items-center">
         <div
           ref={cardRef}
-          id={POPUP_ID}
+          id={id}
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
@@ -1926,8 +1981,8 @@ function RouteModal({
           onClick={(e) => e.stopPropagation()}
           className="relative my-8 w-full max-w-lg space-y-4 rounded-2xl border border-rb-200 p-6 shadow-xl outline-none dark:border-rb-800"
           style={{ background: "var(--surface-overlay)" }}
-          data-rail-popup={`route:${routeId}`}
-          data-anatomy="O13.11"
+          data-rail-popup={popup}
+          data-anatomy={anatomy}
         >
           <button
             type="button"
@@ -2327,7 +2382,7 @@ function RailKey({
   const item = "flex items-center gap-2";
   return (
     <ul
-      className="flex flex-wrap gap-x-5 gap-y-2 border-t border-edge-raised pt-3 text-xs text-rb-500"
+      className="flex flex-col gap-2.5 text-sm text-rb-500"
       aria-label="map key"
       data-rail-key=""
       data-anatomy="O13.4"

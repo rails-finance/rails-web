@@ -146,6 +146,7 @@ export function DetailTopRow({
   session,
   wallet,
   showStamp = true,
+  showPrices = true,
   assets = [],
   priceReason,
   pricesSubject,
@@ -163,6 +164,8 @@ export function DetailTopRow({
   session?: SessionProtocol;
   wallet?: string | null;
   showStamp?: boolean;
+  /** False on a page that draws the recency alone (a map page, ui-jobs 961). */
+  showPrices?: boolean;
   assets?: LatestPriceAsset[];
   priceReason?: string;
   /** What the Prices control prices, from the family's terms; "position"
@@ -206,7 +209,7 @@ export function DetailTopRow({
   // The event cards' "today" side reads the prices this chip states.
   usePublishTodayPrices(assets);
   const prices = (bare: boolean) =>
-    eventPage ? null : !closed ? (
+    eventPage || !showPrices ? null : !closed ? (
       <LatestPrices assets={assets} reason={priceReason} bare={bare} subject={pricesSubject} />
     ) : (
       closingPriced && (

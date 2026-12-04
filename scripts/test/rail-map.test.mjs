@@ -1103,8 +1103,6 @@ for (const F of FAMILIES) {
       if (/NoSummary$/.test(name)) {
         assert.equal(sheets, 0, `${name}: no sheet without the summary`);
         assert.equal(overOf(h), null, name);
-        assert.match(h, /data-rail-key-faded=""/, name);
-        assert.doesNotMatch(h, /data-rail-key-dimmed=""/, name);
         continue;
       }
       if (!tx) {
@@ -1171,8 +1169,6 @@ for (const F of FAMILIES) {
       assert.doesNotMatch(layer.split("</svg>")[0], /aria-label=|tabindex=|role="button"/, `${name}: no control above`);
       // The dimmed routes keep their controls and their state words.
       assert.match(h, /data-rail-state="(faded|not-counted)"/, name);
-      assert.match(h, /data-rail-key-dimmed=""/, name);
-      assert.doesNotMatch(h, /data-rail-key-faded=""/, name);
     }
     assert.ok(one >= 3, `${F.name}: one-transaction views checked`);
   });
@@ -1333,21 +1329,6 @@ for (const F of FAMILIES) {
 }
 
 for (const F of FAMILIES) {
-  test(`${F.name} sheet key: "Protocol flow, touched in this transaction" only where a flow is above the sheet`, () => {
-    const html = F.ssr();
-    let seen = 0;
-    for (const [name] of F.ssrCases()) {
-      const h = html[name];
-      const entry = /Protocol flow, touched in this transaction</.test(h);
-      if (!h.includes('data-rail-sheet=""')) continue;
-      seen += 1;
-      assert.equal(entry, h.includes("data-rail-over-lane="), `${name}: the entry iff a flow is raised`);
-    }
-    assert.ok(seen > 0, F.name);
-  });
-}
-
-for (const F of FAMILIES) {
   test(`${F.name} sheet: an interchange rises only with a raised route of its group`, () => {
     const html = F.ssr();
     const prefix = F.family.groupTrackPrefix;
@@ -1404,7 +1385,7 @@ for (const F of FAMILIES) {
           .map(idOf),
       );
       const count = new Map();
-      const svg = h.slice(0, h.indexOf('data-rail-key=""') >>> 0);
+      const svg = h;
       // Nothing in the drawn layer above the sheet is a control.
       if (at >= 0) {
         const from = svg.indexOf('data-rail-over=""');
@@ -1854,29 +1835,6 @@ test("arrows, rendered: every drawn to and from marker points the way its value 
   assert.ok(checked > 5, `${checked} drawn arrows checked`);
 });
 
-for (const F of FAMILIES)
-  test(`${F.name} key: an entry for each kind of marker the map draws, and none for one it does not (ui-jobs 960, 961)`, () => {
-    const html = F.ssr();
-    const name = F.name === "Polaris" ? "c513" : "sample";
-    const key = html[name].slice(html[name].indexOf('data-rail-key=""'));
-    const map = html[name].slice(0, html[name].indexOf('data-rail-key=""'));
-    const drawn = new Set([...map.matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]));
-    // The router's glyph is listed where a drawn route's pop-up names its
-    // share (ui-jobs 961).
-    if (
-      /data-rail-opener="[^"]*"[^>]*aria-label="[^"]*via Swap router|aria-label="[^"]*via Swap router"[^>]*data-rail-opener/.test(
-        map,
-      )
-    )
-      drawn.add("router");
-    const listed = new Set([...key.matchAll(/data-rail-key-mark="([a-z]+)"/g)].map((m) => m[1]));
-    assert.deepEqual([...listed].sort(), [...drawn].sort());
-    if (drawn.has("to")) assert.match(key, />One way, to the station</);
-    if (drawn.has("from")) assert.match(key, />One way, back to this address</);
-    if (drawn.has("both")) assert.match(key, />Both ways</);
-    if (drawn.has("router")) assert.match(key, />Via Swap router</);
-  });
-
 test("one marker per route: each drawn route carries one marker and one count, a both-ways marker's arrows turned along its line (ui-jobs 961)", () => {
   let routes = 0;
   let both = 0;
@@ -1887,7 +1845,7 @@ test("one marker per route: each drawn route carries one marker and one count, a
       if (!h?.includes("data-rail-map")) continue;
       for (const part of h.split('data-rail-marks="').slice(1)) {
         const id = part.slice(0, part.indexOf('"'));
-        const body = part.slice(0, part.search(/<g [^>]*data-rail-marks="|data-rail-key=""|<\/svg><\/div>/) >>> 0);
+        const body = part.slice(0, part.search(/<g [^>]*data-rail-marks="|<\/svg><\/div>/) >>> 0);
         const marks = [...body.matchAll(/data-rail-mark="([a-z]+)"/g)].map((m) => m[1]);
         assert.equal(marks.length, 1, `${F.name} ${name}: ${id} draws one marker (${marks})`);
         assert.notEqual(marks[0], "router", `${F.name} ${name}: ${id}'s marker is no router's`);
