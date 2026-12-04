@@ -22,12 +22,15 @@
 // debt written off (no way, told apart by the legs' action). A leg with no
 // way draws a plain dot, Direction not recorded.
 //
-// SETTINGS AND DELEGATES (decision 0075). The answer's `marks` draw a shield
-// on each supply whose collateral switched and a bolt at each market's
-// title where its eMode switched, each not counted where the answer says
-// so; its `footpaths` draw a delegate's footpath from the debt it borrowed
-// on. Both count the whole history, so a transaction's map draws no
-// settings mark, and a footpath only on the delegate's transaction.
+// SETTINGS AND DELEGATES (decision 0075). The answer's `marks` draw a tick
+// inside each supply whose collateral switched (filled while collateral is
+// on now, an empty ring while off) and a bolt at each market's title where
+// its eMode switched, each not counted where the answer says so; its
+// `footpaths` draw an allowance mark, a key with the delegate's badge,
+// inside the end of the debt a delegate borrowed on, and on the reserve's
+// map a footpath from that debt to the delegate. Both count the whole
+// history, so a transaction's map draws no settings mark, and a footpath
+// only on the delegate's own borrow.
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
@@ -575,10 +578,12 @@ const reasonLine = (a: AaveRailAnswer, id: string, fallback: string): string => 
   return r ? `Not counted: ${r.replace(/\.$/, "")}.` : fallback;
 };
 
-/** The settings marks (decision 0075; ui-jobs 963): a shield on each
- *  supply whose collateral switched, its state now, its switches counted on
- *  the reserve's map alone; a bolt at each market's title where its eMode
- *  switched; each not counted where the answer says so. */
+/** The settings marks (decision 0075; ui-jobs 963): a tick inside the start
+ *  of each supply whose collateral switched, filled while it is collateral
+ *  now and an empty ring while not, its switches counted on the reserve's
+ *  map alone; a bolt at each market's title where its eMode switched; each
+ *  not counted where the answer says so; and each delegate's allowance
+ *  (`aaveAllowanceMarks`). */
 function aaveStationMarks(
   a: AaveRailAnswer,
   ctx: AaveRailContext,
@@ -594,11 +599,13 @@ function aaveStationMarks(
       market: k,
       station: `supply:${k}`,
       name: "Collateral",
-      glyph: "shield",
+      glyph: "tick",
+      place: "start",
       txs: [],
       changes: c.on + c.off,
       state: null,
-      stateLine: c.enabledNow ? "Counts as collateral now" : "Not collateral now",
+      stateLine: c.enabledNow ? "Collateral now" : "Not collateral now",
+      ...(c.enabledNow ? {} : { off: true }),
       overviewCount: false,
       sections: [
         ...(c.on > 0 ? [{ kind: "to" as const, n: c.on, head: "Switched on", flows: [] }] : []),
@@ -616,7 +623,8 @@ function aaveStationMarks(
           market: r.key,
           station: `supply:${r.key}`,
           name: "Collateral",
-          glyph: "shield",
+          glyph: "tick",
+          place: "start",
           txs: [],
           state: null,
           notCounted: reasonLine(a, `collateral:${m.key}`, "Rails does not count this market’s collateral switches."),
@@ -646,7 +654,35 @@ function aaveStationMarks(
       timelineHref: null,
     });
   }
-  return out;
+  return [...out, ...aaveAllowanceMarks(a, ctx)];
+}
+
+/** The allowance marks (decision 0075; ui-jobs 963): a key inside the end
+ *  of each debt a delegate borrowed on, carrying the delegate's footpath
+ *  (`delegate:<reserve>`) as its party, so on the overview it stands for
+ *  the footpath's mark. Its pop-up names the delegate, counts its borrows
+ *  (on the reserve's map alone) and says the allowance is not read. */
+function aaveAllowanceMarks(a: AaveRailAnswer, ctx: AaveRailContext): RailStationMarkModel[] {
+  return aaveFootpaths(a, ctx, null).map((f) => {
+    const n = f.sections?.[0]?.n ?? 0;
+    return {
+      id: `allowance:${f.market}`,
+      market: f.market,
+      station: f.station,
+      name: "Allowance",
+      glyph: "key",
+      place: "end",
+      party: f.id,
+      txs: [],
+      changes: n,
+      unit: { one: "borrow by the delegate", many: "borrows by the delegate" },
+      overviewCount: false,
+      state: null,
+      sections: [{ kind: "from", n, head: "Borrowed by the delegate", flows: [] }],
+      note: AAVE_ALLOWANCE_NOT_COUNTED,
+      timelineHref: null,
+    };
+  });
 }
 
 /** The delegation allowance's line in a footpath's pop-up. */
@@ -654,9 +690,10 @@ export const AAVE_ALLOWANCE_NOT_COUNTED =
   "Rails does not read the delegation allowance yet, so the map does not say how much more the delegate may borrow.";
 
 /** The delegates that borrowed on this address's debt (decision 0075;
- *  ui-jobs 963), one footpath per reserve: on the overview a footpath mark
- *  on its debt, on the reserve's map a footpath down to the delegate. On
- *  one transaction's map, only where that transaction is one of them. */
+ *  ui-jobs 963), one footpath per reserve: on the reserve's map a footpath
+ *  down to the delegate; on the overview its allowance mark carries its
+ *  badge. On one transaction's map, only where that transaction is one of
+ *  the delegate's borrows. */
 function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | null): RailFootpathModel[] {
   const out: RailFootpathModel[] = [];
   for (const r of ctx.reserves) {

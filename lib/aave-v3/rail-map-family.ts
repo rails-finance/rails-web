@@ -182,7 +182,7 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
       groups: "reserves",
       mapLabel: "Aave V3 rail map",
       openGroup: "Open a reserve for its full map.",
-      keyOpens: "Opens the reserve’s map",
+      keyOpens: "A reserve’s box opens its map",
       holderAria: "open this address",
       holderEmpty: "This map shows how this address used Aave V3; its positions are on its wallet page.",
       partialNoun: "transactions",

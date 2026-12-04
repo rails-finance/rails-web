@@ -85,6 +85,7 @@ import {
   railTextWidth,
 } from "@/lib/shared/rail-map/layout";
 import {
+  RAIL_STATION_MARK_OFF_WORDS,
   RAIL_STATION_MARK_WORDS,
   railFootpathKeyWords,
   railPartyBadgeWords,
@@ -887,7 +888,9 @@ function RailMapView({
       (m.station in (view.markAnchors ?? {}) ||
         view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
   );
-  const keyGlyphs = [...new Set(drawnMarks.map((m) => m.glyph))];
+  const keyGlyphs = [...new Set(drawnMarks.filter((m) => !m.off || m.notCounted).map((m) => m.glyph))];
+  /** The glyphs of the drawn marks whose setting is off now: an empty ring. */
+  const offGlyphs = [...new Set(drawnMarks.filter((m) => m.off && !m.notCounted).map((m) => m.glyph))];
   /** The footpath whose third party holds a counted mark's setting
    *  (decision 0075, ui-jobs 965): the mark carries its badge. */
   const partyOf = (m: RailStationMarkModel) =>
@@ -1176,12 +1179,13 @@ function RailMapView({
           state={m.state}
           counted={!m.notCounted}
           party={partyOf(m) != null}
+          off={m.off === true}
           control={{
             ...trigger({ kind: "mark", id: m.id }),
             "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
               m.notCounted
                 ? "not counted"
-                : `${n.toLocaleString("en-US")} ${n === 1 ? "change" : "changes"}${
+                : `${n.toLocaleString("en-US")} ${n === 1 ? (m.unit?.one ?? "change") : (m.unit?.many ?? "changes")}${
                     m.stateLine ? `, ${lowerFirst(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
                   }${model.tx ? ", in this transaction" : ""}${partyOf(m) ? `; ${partyOf(m)!.words}` : ""}`
             }`,
@@ -2274,6 +2278,7 @@ function RailMapView({
             flowAbove={(above?.lanes.size ?? 0) > 0}
             marks={keyMarks}
             glyphs={keyGlyphs}
+            offGlyphs={offGlyphs}
             footpath={
               !market &&
               (model.footpaths ?? []).some((f) => !carried.has(f.id) && view.stations.some((s) => s.id === f.station))
@@ -2805,8 +2810,9 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
 
 /** A station mark's modal body (decision 0075, ui-jobs 964): its state now
  *  where the family knows it, one section per action with its pill (no
- *  amounts: a setting moves no value), dotted rules between, then its
- *  timeline link where one place holds its transactions. */
+ *  amounts: a setting moves no value), dotted rules between, then its note
+ *  where it has one, then its timeline link where one place holds its
+ *  transactions. */
 function MarkBody({
   m,
   party = null,
@@ -2875,6 +2881,11 @@ function MarkBody({
           <Pill n={x.n} ink={FG} />
         </p>
       ))}
+      {m.note && (
+        <p className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
+          {m.note}
+        </p>
+      )}
       {m.timelineHref && (
         <a href={m.timelineHref} className={`block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
           Open in the timeline →
@@ -3024,6 +3035,7 @@ function RailKey({
   flowAbove = false,
   marks = [],
   glyphs = [],
+  offGlyphs = [],
   footpath = false,
   party = null,
 }: {
@@ -3040,6 +3052,8 @@ function RailKey({
   marks?: readonly RailMark[];
   /** The station marks the map draws, each glyph once (ui-jobs 964). */
   glyphs?: readonly RailStationGlyph[];
+  /** The glyphs of the drawn marks whose setting is off now, each once. */
+  offGlyphs?: readonly RailStationGlyph[];
   /** The overview draws a footpath mark (decision 0075). */
   footpath?: boolean;
   /** A drawn mark's glyph where it carries the party badge (ui-jobs 965). */
@@ -3174,6 +3188,16 @@ function RailKey({
             </g>
           </Sample>
           {RAIL_STATION_MARK_WORDS[g]}
+        </li>
+      ))}
+      {offGlyphs.map((g) => (
+        <li key={`station-mark-off-${g}`} className={item} data-rail-key-station-mark={`${g}-off`}>
+          <Sample>
+            <g transform="translate(13 6)">
+              <RailStationMarkSample glyph={g} off scale={0.65} />
+            </g>
+          </Sample>
+          {RAIL_STATION_MARK_OFF_WORDS[g]}
         </li>
       ))}
       {party && (

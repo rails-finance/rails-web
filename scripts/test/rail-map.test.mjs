@@ -2224,7 +2224,7 @@ test("station marks: the rate mark inside the Troves at their right end, its wid
   assert.ok(checked > 40, `${checked} marks checked`);
 });
 
-test("station marks: Aave V3's shield, bolt and footpath, clear of every name, label, marker, line and station; the delegate's footpath and name clear of the reserve map's words (ui-jobs 963)", async () => {
+test("station marks: Aave V3's tick, bolt and allowance mark with its badge, clear of every name, label, marker, line and station; each station's name inset clear of its marks; the delegate's footpath and name clear of the reserve map's words (ui-jobs 963)", async () => {
   const A = await import("../../lib/aave-v3/rail-map.ts");
   const AF = await import("../../lib/aave-v3/rail-map-family.ts");
   const json = JSON.parse(readFileSync(new URL("../fixtures/aave-v3-rail-map/sample.json", import.meta.url), "utf8"));
@@ -2247,6 +2247,13 @@ test("station marks: Aave V3's shield, bolt and footpath, clear of every name, l
     const lines = linesOf(v);
     for (const b of boxes) {
       checked++;
+      // Its station's own name, inset where it would meet the marks.
+      const own = v.stations.find((st) => `station ${st.id}` === b.on);
+      if (own?.shape === "pill") {
+        const nm = S.railCapsuleLabel(own, own.label, { start: true, end: own.id.startsWith("debt") });
+        const box = textBox(`name ${own.id}`, nm.text, [nm.x, own.at[1] + 4], 13.2, "middle");
+        assert.ok(!overlaps(b, box), `${name}: ${b.what} over its station's name`);
+      }
       assert.ok(b.y0 >= 0 && b.x0 >= 0 && b.x1 <= v.size.w, `${name}: ${b.what} inside the view`);
       for (const w of words) assert.ok(!overlaps(b, w), `${name}: ${b.what} over ${w.what}`);
       for (const st of stations)
@@ -2264,9 +2271,15 @@ test("station marks: Aave V3's shield, bolt and footpath, clear of every name, l
     const v = f.view(null, state);
     const boxes = [];
     for (const st of v.stations.filter((x) => x.id.startsWith("supply:")))
-      boxes.push({ ...circle(`shield ${st.id}`, S.railStationMarkAt(st)), on: `station ${st.id}` });
+      boxes.push({ ...circle(`tick ${st.id}`, S.railStationMarkAt(st, "start")), on: `station ${st.id}` });
     for (const st of v.stations.filter((x) => x.id.startsWith("debt:")))
-      boxes.push({ ...circle(`footpath mark ${st.id}`, [st.at[0] + st.w / 2 - 14, st.at[1]]), on: `station ${st.id}` });
+      boxes.push({
+        what: `allowance ${st.id}`,
+        // No pill on the overview: the circle and the badge at its top left.
+        ...S.railStationMarkBox(S.railStationMarkAt(st, "end"), "", true),
+        y0: st.at[1] + S.RAIL_PARTY_BADGE.at[1] - S.RAIL_PARTY_BADGE.r - S.RAIL_PARTY_BADGE.edge,
+        on: `station ${st.id}`,
+      });
     for (const [k, at] of Object.entries(v.markAnchors ?? {}))
       boxes.push({ what: `bolt ${k}`, ...S.railStationMarkBox(at, "99+") });
     clear(`Aave V3 overview${open.length ? ", opened" : ""}`, v, state.marks, boxes);
@@ -2275,8 +2288,18 @@ test("station marks: Aave V3's shield, bolt and footpath, clear of every name, l
     const v = f.view(g.key, { gathered: [], open: false, marks: {}, footpaths: [g.key] });
     const name = `Aave V3 ${g.key} map, delegated`;
     const supply = v.stations.find((x) => x.id === "supply");
+    const debt = v.stations.find((x) => x.id === "debt");
     clear(name, v, {}, [
-      { what: "shield supply", on: "station supply", ...S.railStationMarkBox(S.railStationMarkAt(supply), "99+") },
+      {
+        what: "tick supply",
+        on: "station supply",
+        ...S.railStationMarkBox(S.railStationMarkAt(supply, "start"), "99+"),
+      },
+      {
+        what: "allowance debt",
+        on: "station debt",
+        ...S.railStationMarkBox(S.railStationMarkAt(debt, "end"), "99+", true),
+      },
     ]);
     const d = v.stations.find((x) => x.id === "delegate");
     assert.ok(d, `${name}: the delegate's station`);

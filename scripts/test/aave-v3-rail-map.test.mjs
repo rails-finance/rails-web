@@ -376,15 +376,17 @@ test("figures: the liquidation bonus and the reserve factor from the markets pag
   assert.equal(bare.reserves.length, 3, "the answer's three reserves");
 });
 
-test("collateral: a shield on WETH supply, no pill on the overview, its switches and state on the reserve map", () => {
+test("collateral: a tick inside WETH's supply, filled while collateral now, an empty ring on wstETH's, switched off; counts on the reserve map alone", () => {
   const m = model.stationMarks.find((x) => x.id === "collateral:core-weth");
   assert.deepEqual(
-    [m.station, m.glyph, m.changes, m.stateLine, m.overviewCount, m.sections.map((x) => [x.head, x.n])],
+    [m.station, m.glyph, m.place, m.off, m.changes, m.stateLine, m.overviewCount, m.sections.map((x) => [x.head, x.n])],
     [
       "supply:core-weth",
-      "shield",
+      "tick",
+      "start",
+      undefined,
       2,
-      "Counts as collateral now",
+      "Collateral now",
       false,
       [
         ["Switched on", 1],
@@ -392,10 +394,36 @@ test("collateral: a shield on WETH supply, no pill on the overview, its switches
       ],
     ],
   );
+  const off = model.stationMarks.find((x) => x.id === "collateral:core-wsteth");
+  assert.deepEqual(
+    [off.glyph, off.place, off.off, off.changes, off.stateLine],
+    ["tick", "start", true, 1, "Not collateral now"],
+  );
   const h = SSR();
-  assert.match(h.sample, /aria-label="open collateral, Core · WETH: 2 changes, counts as collateral now"/);
-  const over = h.sample.slice(h.sample.indexOf('data-rail-mark-id="collateral:core-weth"'));
-  assert.doesNotMatch(over.slice(0, over.indexOf("</g>") + 400), /data-rail-mark-pill/, "no pill on the overview");
+  assert.match(h.sample, /aria-label="open collateral, Core · WETH: 2 changes, collateral now"/);
+  assert.match(h.sample, /aria-label="open collateral, Core · wstETH: 1 change, not collateral now"/);
+  // A mark's drawing: from its hook to the next control's.
+  const markOf = (html, id) => {
+    const i = html.indexOf(`data-rail-mark-id="${id}"`);
+    return html.slice(i, html.indexOf('role="button"', i));
+  };
+  // Filled with the tick while on; the ring alone, no glyph, while off.
+  const on = markOf(h.sample, "collateral:core-weth");
+  assert.match(on, /data-rail-mark-glyph="tick"/);
+  assert.doesNotMatch(on, /data-rail-mark-off/);
+  assert.doesNotMatch(on, /data-rail-mark-pill/, "no pill on the overview");
+  const ring = markOf(h.sample, "collateral:core-wsteth");
+  assert.match(ring, /data-rail-mark-off=""/);
+  assert.doesNotMatch(ring, /data-rail-mark-glyph/, "no tick");
+  // Inside its supply's start, 14 in from the capsule's left end.
+  const f = F.aaveRailFamily(ctxOf(sample).reserves);
+  const v = f.view(null, B.railViewStateOf(model, f.groups, f.groupRoutes, false));
+  const st = v.stations.find((x) => x.id === "supply:core-weth");
+  const [cx] = on
+    .match(/<circle cx="([\d.]+)"/)
+    .slice(1)
+    .map(Number);
+  assert.equal(cx, st.at[0] - st.w / 2 + 14);
   const res = h.reserveCoreWeth.slice(h.reserveCoreWeth.indexOf('data-rail-mark-id="collateral:core-weth"'));
   assert.match(res.slice(0, 1500), /data-rail-mark-pill=""/, "its pill on the reserve map");
   // A market whose collateral the answer cannot count: the not-counted mark on each supply used there.
@@ -404,11 +432,12 @@ test("collateral: a shield on WETH supply, no pill on the overview, its switches
     not_counted: [...json.not_counted, "collateral:core"],
     not_counted_reason: { ...json.not_counted_reason, "collateral:core": "the market's switches pass 1,000 rows" },
   });
-  const bm = A.buildAaveRailModel(blind, ctxOf(blind)).stationMarks.filter((x) => x.glyph === "shield");
+  const bm = A.buildAaveRailModel(blind, ctxOf(blind)).stationMarks.filter((x) => x.glyph === "tick");
   assert.deepEqual(
-    bm.map((x) => [x.station, x.notCounted]),
+    bm.map((x) => [x.station, x.place, x.notCounted]),
     ["supply:core-weth", "supply:core-wsteth", "supply:core-usdc"].map((s) => [
       s,
+      "start",
       "Not counted: the market's switches pass 1,000 rows.",
     ]),
   );
@@ -445,7 +474,7 @@ test("eMode: a bolt at Core's title, off with 2 switches; Prime's not counted wi
   assert.deepEqual(A.buildAaveRailModel(sample, ctxOf(sample), { tx: liquidation }).stationMarks, []);
 });
 
-test("footpath: the delegate's borrows on WETH debt, a mark on the overview, a footpath and pop-up on the reserve map", () => {
+test("footpath: the delegate's borrows on WETH debt, an allowance mark with its badge on the debt, a footpath and pop-up on the reserve map", () => {
   const [f] = model.footpaths;
   assert.deepEqual(
     [f.id, f.station, f.third, f.name, f.words],
@@ -471,8 +500,33 @@ test("footpath: the delegate's borrows on WETH debt, a mark on the overview, a f
     ],
   );
   assert.equal(f.notCounted, A.AAVE_ALLOWANCE_NOT_COUNTED);
+  // The allowance mark: a key inside the debt's end, the delegate's badge,
+  // its borrows counted and the allowance's line.
+  const k = model.stationMarks.find((x) => x.id === "allowance:core-weth");
+  assert.deepEqual(
+    [k.station, k.glyph, k.place, k.party, k.changes, k.overviewCount, k.note, k.notCounted],
+    ["debt:core-weth", "key", "end", "delegate:core-weth", 2, false, A.AAVE_ALLOWANCE_NOT_COUNTED, undefined],
+  );
+  assert.deepEqual(
+    k.sections.map((x) => [x.head, x.n]),
+    [["Borrowed by the delegate", 2]],
+  );
   const h = SSR();
-  assert.match(h.sample, /data-rail-footpath-mark="delegate:core-weth"/);
+  // On the overview it stands for the footpath's mark.
+  assert.doesNotMatch(h.sample, /data-rail-footpath-mark=/);
+  const mark = h.sample.slice(h.sample.indexOf('data-rail-mark-id="allowance:core-weth"'));
+  assert.match(
+    h.sample,
+    /aria-label="open allowance, Core · WETH: 2 borrows by the delegate; This address let 0x51d6…b4c5 borrow WETH against its collateral\. The debt is this address’s\."/,
+  );
+  assert.match(mark.slice(0, mark.indexOf('role="button"')), /data-rail-mark-glyph="key"[^]*data-rail-mark-party=""/);
+  const f0 = F.aaveRailFamily(ctxOf(sample).reserves);
+  const v = f0.view(null, B.railViewStateOf(model, f0.groups, f0.groupRoutes, false));
+  const debt = v.stations.find((x) => x.id === "debt:core-weth");
+  assert.deepEqual(S.railStationMarkAt(debt, "end"), [debt.at[0] + debt.w / 2 - 14, debt.at[1]]);
+  // On the reserve map, the mark with its count, the footpath and the delegate.
+  const res = h.reserveCoreWeth.slice(h.reserveCoreWeth.indexOf('data-rail-mark-id="allowance:core-weth"'));
+  assert.match(res.slice(0, res.indexOf('role="button"')), /data-rail-mark-pill=""/);
   assert.match(h.reserveCoreWeth, /data-rail-footpath="delegate"/);
   assert.match(h.reserveCoreWeth, /data-rail-station="delegate"[^]*?>Delegate 0x51d6…b4c5</);
   assert.doesNotMatch(h.reserveCoreUsdc, /data-rail-footpath=/, "USDC's debt has no delegate");

@@ -356,7 +356,7 @@ export type RailStationMarkPlace = "lead" | "start" | "end";
 
 /** The glyphs a setting's mark carries (decision 0075): drawn in
  *  components/shared/rail-map/station-mark.tsx. */
-export type RailStationGlyph = "percent" | "shield" | "bolt";
+export type RailStationGlyph = "percent" | "tick" | "bolt" | "key";
 
 /** A third party the owner gave a standing say on a holding (decision
  *  0075; Liquity V2's interest rate delegate on a branch's Troves). */
@@ -416,9 +416,19 @@ export interface RailStationMarkModel {
    *  (Aave V3's collateral and eMode switches, ui-jobs 963); else
    *  `txs.length`. */
   changes?: number;
-  /** The pop-up's state line in place of "Now <state>" ("Counts as
-   *  collateral now"), and the words a reader hears. */
+  /** The pop-up's state line in place of "Now <state>" ("Collateral
+   *  now"), and the words a reader hears. */
   stateLine?: string;
+  /** True where the setting is off now (Aave V3's collateral switched
+   *  off): the mark draws as an empty ring in the station's ink, with no
+   *  glyph. */
+  off?: boolean;
+  /** What its count counts, where not changes (Aave V3's allowance: the
+   *  delegate's borrows); the words a reader hears. */
+  unit?: { one: string; many: string };
+  /** A line its pop-up ends with (Aave V3's allowance, which Rails does
+   *  not read yet). */
+  note?: string;
   /** False: no pill on the overview, its count on the group's map alone
    *  (Aave V3's collateral). */
   overviewCount?: false;

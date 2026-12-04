@@ -1,8 +1,9 @@
 // The Aave V3 rail map's layout (ui-jobs 963): the shared grammar
 // (lib/shared/rail-map/layout.ts) on Aave V3's three Ethereum markets, as
 // data. Two views. The overview: the address as a loop; one bundle per
-// reserve with counted use (Supply to its supply, Borrow to its debt), in
-// its market's titled zone (CORE, PRIME, ETHERFI), each market's other
+// reserve with counted use (Supply to its supply, Borrow to its debt), its
+// box the link to its map, in its market's titled zone (CORE, PRIME,
+// ETHERFI), each market's other
 // reserves gathered into one stub of its own; the reserve factor from each
 // debt down a trunk to the Treasury, right; the routes out of Aave on the
 // left (Other addresses counted; Rewards, As liquidator and Flash loans not
@@ -88,6 +89,9 @@ const ROUTER_PARK_UP = 30;
  *  reserve factor's trunk. */
 const TREASURY_W = 110;
 const TRUNK_OUT = 56;
+/** How far in from a debt's right end the reserve factor leaves its top:
+ *  left of the allowance mark inside that end and its badge. */
+const FOOT_IN = 44;
 
 function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState): RailView {
   const sym = (k: string) => reserves.find((r) => r.key === k)?.symbol ?? k;
@@ -125,7 +129,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
   const tCentre = tx + 130 + TREASURY_W / 2;
 
   // The reserve factor: up from each drawn debt's top, out above its row
-  // (clear of the reserve's map button) to the trunk, down or up the trunk,
+  // to the trunk, down or up the trunk,
   // and on to the Treasury. The stubs into the trunk carry no head: the
   // trunk's says where it goes.
   const out = (y: number) => y - RAIL_ROW_STEP / 2;
@@ -134,8 +138,8 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
       (d): RailLane => ({
         id: `reserve-factor:${d.key}`,
         points: [
-          [E - 24, d.y - 14],
-          [E - 24, out(d.y)],
+          [E - FOOT_IN, d.y - 14],
+          [E - FOOT_IN, out(d.y)],
           [tx, out(d.y)],
         ],
         way: "two",

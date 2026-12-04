@@ -3,8 +3,10 @@
 // focus draws a ring about the circle in the focus colour (app/globals.css,
 // `data-rail-station-mark`). Two kinds:
 // - "setting": a setting that changes the holding's terms, at the station's
-//   leading end or inside it at its trailing end (`place`): a circle filled in the station's ink with a canvas-coloured
-//   edge and a glyph in the canvas's colour, its count above in a pill
+//   leading end or inside it at its start or its end (`place`): a circle
+//   filled in the station's ink with a canvas-coloured edge and a glyph in
+//   the canvas's colour (where the setting is off now, `off`, an empty ring
+//   in the ink instead), its count above in a pill
 //   filled in the same ink (none where `count` is null), and its state now
 //   in short muted words under it where the family knows it.
 // - "footpath": a third party with a standing say on the holding where no
@@ -52,11 +54,18 @@ function Glyph({ glyph, ink = CANVAS }: { glyph: RailStationGlyph; ink?: string 
           <path d="M3.4 -3.6 L-3.4 3.6" />
         </g>
       );
-    case "shield":
-      // A shield: collateral (Aave V3, ui-jobs 963).
+    case "tick":
+      // A tick: collateral on now (Aave V3, ui-jobs 963).
       return (
-        <g fill="none" stroke={ink} strokeWidth={1.5} strokeLinejoin="round" data-rail-mark-glyph="shield">
-          <path d="M0 -4.6 L3.8 -3.1 V0.4 C3.8 2.8 2 4.2 0 4.9 C-2 4.2 -3.8 2.8 -3.8 0.4 V-3.1 Z" />
+        <g
+          fill="none"
+          stroke={ink}
+          strokeWidth={1.8}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          data-rail-mark-glyph="tick"
+        >
+          <path d="M-3.8 0.2 L-1.2 2.8 L3.8 -2.6" />
         </g>
       );
     case "bolt":
@@ -64,6 +73,22 @@ function Glyph({ glyph, ink = CANVAS }: { glyph: RailStationGlyph; ink?: string 
       return (
         <g fill={ink} stroke="none" data-rail-mark-glyph="bolt">
           <path d="M1.2 -5 L-3.4 0.8 H-0.2 L-1.2 5 L3.4 -0.8 H0.2 Z" />
+        </g>
+      );
+    case "key":
+      // A key: a borrowing allowance another party holds (Aave V3's credit
+      // delegation, ui-jobs 963).
+      return (
+        <g
+          fill="none"
+          stroke={ink}
+          strokeWidth={1.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          data-rail-mark-glyph="key"
+        >
+          <circle cx={-2.3} cy={-2.3} r={2.3} />
+          <path d="M-0.7 -0.7 L4.2 4.2 M2.2 2.2 L3.6 0.8 M3.5 3.5 L4.9 2.1" />
         </g>
       );
   }
@@ -96,9 +121,15 @@ function PartyBadge() {
  *  ("the branch map"; `railFootpathKeyWords`). */
 export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", string> = {
   percent: "A rate set on the station; the pill counts its changes",
-  shield: "Counts as collateral now",
+  tick: "Collateral now",
   bolt: "eMode",
+  key: "Allowance: a delegate may borrow against this address’s collateral",
   footpath: "Footpath mark: another party has a say here; its footpath is on the branch map",
+};
+
+/** The key's words for a mark drawn as an empty ring: the setting off now. */
+export const RAIL_STATION_MARK_OFF_WORDS: Partial<Record<RailStationGlyph, string>> = {
+  tick: "Not collateral now",
 };
 
 /** The footpath mark's key words, naming the family's group's map. */
@@ -116,11 +147,13 @@ export function RailStationMarkSample({
   glyph = "percent",
   scale = 1,
   party = false,
+  off = false,
 }: {
   kind?: RailStationMarkKind;
   glyph?: RailStationGlyph;
   scale?: number;
   party?: boolean;
+  off?: boolean;
 }) {
   return (
     <g transform={`scale(${scale})`}>
@@ -129,6 +162,8 @@ export function RailStationMarkSample({
           <circle r={RAIL_STATION_MARK.r} fill={PARTY} />
           <PathGlyph />
         </>
+      ) : off ? (
+        <circle r={RAIL_STATION_MARK.r - 1} fill={CANVAS} stroke={INK} strokeWidth={2} />
       ) : (
         <>
           <circle r={RAIL_STATION_MARK.r} fill={INK} />
@@ -148,6 +183,7 @@ export function RailStationMark({
   state = null,
   counted = true,
   party = false,
+  off = false,
   control,
 }: {
   /** The circle's centre: a setting's `railStationMarkAt`, a footpath's
@@ -166,6 +202,8 @@ export function RailStationMark({
   counted?: boolean;
   /** A setting another party holds: the person badge at its top left. */
   party?: boolean;
+  /** A setting off now: an empty ring in the ink, no glyph. */
+  off?: boolean;
   /** Its press, aria-label and hooks: the mark is its pop-up's opener. */
   control: SVGProps<SVGGElement> & { [hook: `data-${string}`]: string | undefined };
 }) {
@@ -200,6 +238,17 @@ export function RailStationMark({
           <g transform={`translate(${x} ${y})`}>
             <PathGlyph />
           </g>
+        </>
+      ) : off ? (
+        <>
+          {/* The ring inside the circle's edge, on a canvas-coloured disc. */}
+          <circle cx={x} cy={y} r={r} fill={CANVAS} />
+          <circle cx={x} cy={y} r={r - 1} fill="none" stroke={INK} strokeWidth={2} data-rail-mark-off="" />
+          {badge && (
+            <g transform={`translate(${x} ${y})`}>
+              <PartyBadge />
+            </g>
+          )}
         </>
       ) : (
         <>
