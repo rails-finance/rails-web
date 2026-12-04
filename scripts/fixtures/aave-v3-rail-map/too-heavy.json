@@ -1,0 +1,34 @@
+{
+  "_note": "SYNTHETIC: the Aave V3 rail answer past the route's 20,000-row gate (ui-jobs 963).",
+  "status": "too_heavy",
+  "reason": "more than 20000 rows",
+  "address": "0x9a3c0f5e2b7d4e18c6a1f0b3d5e7c9a2b4d6e8f0",
+  "markets": ["core", "prime", "etherfi"],
+  "served_thru_block": {
+    "events": "23950021",
+    "settings": {
+      "core": "23950021",
+      "prime": "23950021",
+      "etherfi": "23950021"
+    }
+  },
+  "route_totals": null,
+  "route_ways": null,
+  "signal_totals": null,
+  "not_counted": ["rewards", "flash-loans", "as-liquidator", "delegation-allowance", "via-swap-adapter", "emode:prime"],
+  "not_counted_reason": {
+    "rewards": "reward claims are not in the rail answer yet",
+    "flash-loans": "flash loans are not in the rail answer yet",
+    "as-liquidator": "this address's liquidations of others are not in the rail answer yet",
+    "delegation-allowance": "credit delegation allowances are not read yet",
+    "via-swap-adapter": "swap adapter transactions are not marked yet",
+    "emode:prime": "the market's eMode switches pass 1,000 rows"
+  },
+  "marks": null,
+  "footpaths": null,
+  "total_rows": null,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": null
+}

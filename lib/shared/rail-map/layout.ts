@@ -617,6 +617,11 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   const leftNeed = Math.max(
     OUT_NAME_X + outNameW + 8 + 2 * STEP_RUN,
     ...spec.outside.map((_, k) => (outMarksW[k] > 0 ? outMarkAt[k] + outMarksW[k] + MARK_GAP + STEP_RUN - lOff[k] : 0)),
+    // A line coming down onto its row turns level right of its name, which
+    // sits over the row (a loop grown tall, ui-jobs 963).
+    ...spec.outside.map((o, k) =>
+      lys[k] > ojys[k] + 1 ? OUT_NAME_X + railTextWidth(o.name, 13) + 6 + STEP_RUN - lOff[k] : 0,
+    ),
   );
   const cx = Math.max(spec.loopX, Math.round(leftNeed + 24 + r));
   const c: Pt = [cx, cy];

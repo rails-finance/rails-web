@@ -1,0 +1,732 @@
+// How one address used Aave V3 on Ethereum, as a rail map (ui-jobs 963):
+// which of the fixed network's routes (lib/aave-v3/rail-map-layout.ts) its
+// transactions travelled, which protocol flows its activity touched, and what
+// each route's pop-up says. Built on the Next server from the rail answer
+// (GET /api/aave-v3/rail/<address>), read through ONE adapter,
+// `aaveRailAnswer`, so the answer's field names live in one place. The one
+// route-state rule, its words and the route records are the shared rail
+// map's (lib/shared/rail-map); the family is lib/aave-v3/rail-map-family.ts.
+//
+// COUNTING. A transaction counts once on each route its row lists. A
+// delegate's borrow on the address's debt is on no route of the address:
+// it touches the debt's flows (`debt:<reserve>`) and its transaction counts
+// in the total. While the answer is not served (too heavy, or the route not
+// deployed), every route and flow is not counted and the map says why.
+// `?tx=<hash>` draws one row of the rows read, the address's whole map under
+// its sheet.
+//
+// Each route's pop-up has a section per action (ui-jobs 961's rule), read
+// from the row's way: Supply's Supplied (to), Withdrawn (from), Used to
+// repay (a repay with aTokens) and Seized in a liquidation (no way); Borrow's Borrowed (from), Repaid (to), Repaid in a
+// liquidation and Bad debt written off (no way, told apart by the legs'
+// action). The answer carries `marks` and `footpaths` for phase 2's station
+// marks; the model keeps the footpaths' debt touch alone.
+//
+// Pure, and imports nothing through `@/`, so scripts/test loads it directly.
+
+import type {
+  RailFlow,
+  RailGap,
+  RailLaneModel,
+  RailLink,
+  RailModel,
+  RailRoute,
+  RailRouterModel,
+  RailStationModel,
+  RailViewFacts,
+  RailWay,
+  RailWholeModel,
+} from "../shared/rail-map/types";
+import {
+  railDecide,
+  railGapLine,
+  railLaneBlindBy,
+  railLaneTouchedBy,
+  railListWords,
+  railTxWords,
+  RAIL_NOT_COUNTED_LINE,
+} from "../shared/rail-map/decision";
+import {
+  railFlowsOf,
+  railRouteOf,
+  railTimeOf,
+  railWholeOf,
+  type RailAct,
+  type RailAmountText,
+  type RailLeg,
+  type RailRouteHits,
+} from "../shared/rail-map/build";
+import { railPickTx } from "../shared/rail-map/tx";
+import { formatCompact } from "../shared/format-compact";
+import {
+  AAVE_NOT_COUNTED,
+  AAVE_ROUTE_NAME,
+  AAVE_SWAP_ADAPTER_NOT_COUNTED,
+  aaveRailFamily,
+  aaveRouteColour,
+  type AaveRouteKind,
+} from "./rail-map-family";
+import { AAVE_RAIL_MARKETS, type AaveRailMarket, type AaveRailReserve } from "./rail-map-layout";
+
+const VIA = "GET /api/aave-v3/rail/<address>";
+const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
+const ZERO = BigInt(0);
+const big = (raw: unknown): bigint => {
+  const s = typeof raw === "string" ? raw.split(".")[0] : typeof raw === "number" ? String(Math.trunc(raw)) : "";
+  return /^-?\d+$/.test(s) ? BigInt(s) : ZERO;
+};
+const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object" ? (x as Record<string, unknown>) : {});
+const str = (x: unknown): string | null => (typeof x === "string" ? x : typeof x === "number" ? String(x) : null);
+const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
+const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+const isMarket = (x: unknown): x is AaveRailMarket => AAVE_RAIL_MARKETS.some((m) => m.key === x);
+
+// ── The adapter: every read of the rail answer ──────────────────────────────
+
+/** A route of the answer as the map names it: its kind, and for a reserve
+ *  route its market and underlying token. */
+export interface AaveRailRouteRef {
+  kind: "supply" | "borrow" | "transfers";
+  market: AaveRailMarket | null;
+  reserve: string | null;
+}
+
+/** One leg of a route: an amount moved into Aave from the address (`in`),
+ *  out of it to the address (`out`), or by a liquidation (`none`). */
+export interface AaveRailLeg {
+  action: string;
+  reserve: string;
+  raw: string;
+  dir: "in" | "out" | "none";
+}
+
+export interface AaveRailHit extends AaveRailRouteRef {
+  way: "to" | "from" | "none";
+  legs: AaveRailLeg[];
+}
+
+export interface AaveRailRow {
+  hash: string;
+  block: string | null;
+  time: number | null;
+  routes: AaveRailHit[];
+  /** "liquidated" or "bad_debt" on a market's reserve. */
+  signals: { name: string; market: AaveRailMarket; reserve: string }[];
+  /** A delegate's borrow on this address's debt. */
+  footpath: { delegate: string } | null;
+}
+
+export interface AaveRailFootpath {
+  market: AaveRailMarket;
+  reserve: string;
+  delegate: string;
+  borrows: number;
+  txs: string[];
+}
+
+/** The rail answer as the map reads it; `unserved`: the route answered 404
+ *  (not deployed); `reading`: a status the map does not know. */
+export interface AaveRailAnswer {
+  status: "ok" | "too_heavy" | "reading" | "unserved";
+  notCounted: string[];
+  totalRows: number | null;
+  rows: AaveRailRow[] | null;
+  /** The newest block the answer's events are served through. */
+  block: string | null;
+  /** The address's whole history as counts, by the answer's route ids. */
+  routeTotals: Record<string, number> | null;
+  signalTotals: Record<string, number> | null;
+  footpaths: AaveRailFootpath[];
+  /** The answer's station marks, kept whole for phase 2. */
+  marks: unknown;
+  /** Each market's reserves where the answer serves them. */
+  reserves: { market: AaveRailMarket; address: string; symbol: string }[] | null;
+}
+
+/** A route id of the answer ("supply:core:0xc02a…", "transfers"), or null
+ *  where the map does not draw it. */
+export function aaveRouteRef(raw: string): AaveRailRouteRef | null {
+  if (raw === "transfers") return { kind: "transfers", market: null, reserve: null };
+  const [kind, market, reserve] = raw.split(":");
+  if ((kind !== "supply" && kind !== "borrow") || !isMarket(market) || !/^0x[0-9a-f]{40}$/i.test(reserve ?? ""))
+    return null;
+  return { kind, market, reserve: lc(reserve) };
+}
+
+/** A signal id of the answer ("liquidated:core:0x…"), or null. */
+function signalRef(raw: string): AaveRailRow["signals"][number] | null {
+  const [name, market, reserve] = raw.split(":");
+  if ((name !== "liquidated" && name !== "bad_debt") || !isMarket(market) || !/^0x[0-9a-f]{40}$/i.test(reserve ?? ""))
+    return null;
+  return { name, market, reserve: lc(reserve) };
+}
+
+/** The adapter: the rail answer's JSON (the contract's shape) as the map
+ *  reads it. A route the map does not draw is left out. */
+export function aaveRailAnswer(json: unknown): AaveRailAnswer {
+  const d = obj(json);
+  const status: AaveRailAnswer["status"] = d.status === "ok" || d.status === "too_heavy" ? d.status : "reading";
+  const rows =
+    d.rows == null || status !== "ok"
+      ? null
+      : arr(d.rows).flatMap((raw): AaveRailRow[] => {
+          const r = obj(raw);
+          const hash = lc(str(r.tx_hash));
+          if (!/^0x[0-9a-f]{64}$/.test(hash)) return [];
+          const fp = r.footpath ? obj(r.footpath) : null;
+          return [
+            {
+              hash,
+              block: str(r.block_number),
+              time: railTimeOf(Date.parse(str(r.block_timestamp) ?? "") / 1000),
+              routes: arr(r.routes).flatMap((x): AaveRailHit[] => {
+                const h = obj(x);
+                const ref = aaveRouteRef(str(h.id) ?? "");
+                if (!ref) return [];
+                const way = h.way === "to" || h.way === "from" ? h.way : "none";
+                return [
+                  {
+                    ...ref,
+                    way,
+                    legs: arr(h.legs).map((l) => {
+                      const g = obj(l);
+                      return {
+                        action: str(g.action) ?? "",
+                        reserve: lc(str(g.reserve)),
+                        raw: str(g.amount_raw) ?? "0",
+                        dir: g.dir === "in" || g.dir === "out" ? g.dir : "none",
+                      };
+                    }),
+                  },
+                ];
+              }),
+              signals: arr(r.signals).flatMap((x) => {
+                const s = signalRef(str(obj(x).id) ?? "");
+                return s && num(obj(x).n) > 0 ? [s] : [];
+              }),
+              footpath: fp ? { delegate: lc(str(fp.delegate)) } : null,
+            },
+          ];
+        });
+  const totals = (x: unknown): Record<string, number> | null =>
+    x && typeof x === "object"
+      ? Object.fromEntries(Object.entries(obj(x)).flatMap(([k, n]) => (num(n) > 0 ? [[k, num(n)]] : [])))
+      : null;
+  const reserves = d.reserves
+    ? Object.entries(obj(d.reserves)).flatMap(([m, list]) =>
+        isMarket(m)
+          ? arr(list).flatMap((x) => {
+              const address = lc(str(obj(x).reserve));
+              const symbol = str(obj(x).symbol);
+              return /^0x[0-9a-f]{40}$/.test(address) && symbol ? [{ market: m, address, symbol }] : [];
+            })
+          : [],
+      )
+    : null;
+  return {
+    status,
+    notCounted: arr(d.not_counted).flatMap((x) => (str(x) ? [str(x)!] : [])),
+    totalRows: typeof d.total_rows === "number" ? d.total_rows : null,
+    rows,
+    block: str(obj(d.served_thru_block).events),
+    routeTotals: status === "ok" ? totals(d.route_totals) : null,
+    signalTotals: status === "ok" ? totals(d.signal_totals) : null,
+    footpaths: arr(d.footpaths).flatMap((x): AaveRailFootpath[] => {
+      const f = obj(x);
+      return isMarket(f.market)
+        ? [
+            {
+              market: f.market,
+              reserve: lc(str(f.reserve)),
+              delegate: lc(str(f.delegate)),
+              borrows: num(f.borrows),
+              txs: arr(f.tx_hashes).map((t) => lc(str(t))),
+            },
+          ]
+        : [];
+    }),
+    marks: d.marks ?? null,
+    reserves,
+  };
+}
+
+/** The answer while the route is not deployed: nothing served. */
+export const AAVE_RAIL_UNSERVED: AaveRailAnswer = {
+  status: "unserved",
+  notCounted: [],
+  totalRows: null,
+  rows: null,
+  block: null,
+  routeTotals: null,
+  signalTotals: null,
+  footpaths: [],
+  marks: null,
+  reserves: null,
+};
+
+/** A whole-address answer's JSON as the route answers `?tx=<hash>`: rows
+ *  holds that transaction's row alone; the totals stay; total_rows, limit
+ *  and offset are null. The development fixture's `?tx=` read. */
+export function aaveRailTxJson(json: unknown, tx: string): Record<string, unknown> {
+  const d = obj(json);
+  const hash = tx.toLowerCase();
+  // The route's `summary` on `?tx=` is the answer's status.
+  const summary = d.status === "ok" ? "ok" : d.status;
+  if (d.status !== "ok") return { ...d, tx: hash, summary };
+  return {
+    ...d,
+    summary,
+    total_rows: null,
+    limit: null,
+    offset: null,
+    tx: hash,
+    rows: arr(d.rows).filter((r) => lc(str(obj(r).tx_hash)) === hash),
+  };
+}
+
+/** Every reserve the answer names, by market, for the reserves list
+ *  (`aaveRailReserves`): its served lists, its routes, signals and
+ *  footpaths. `symbolOf` names a token. */
+export function aaveRailAnswerReserves(
+  a: AaveRailAnswer,
+  symbolOf: (address: string) => string,
+): { market: AaveRailMarket; address: string; symbol: string }[] {
+  const out = [...(a.reserves ?? [])];
+  const add = (market: AaveRailMarket | null, address: string | null) => {
+    if (!market || !address || out.some((x) => x.market === market && x.address === address)) return;
+    out.push({ market, address, symbol: symbolOf(address) });
+  };
+  for (const r of a.rows ?? []) {
+    for (const h of r.routes) add(h.market, h.reserve);
+    for (const s of r.signals) add(s.market, s.reserve);
+  }
+  for (const k of [...Object.keys(a.routeTotals ?? {}), ...Object.keys(a.signalTotals ?? {})]) {
+    const ref = aaveRouteRef(k) ?? signalRef(k);
+    if (ref) add(ref.market, ref.reserve);
+  }
+  for (const f of a.footpaths) add(f.market, f.reserve);
+  return out;
+}
+
+// ── The model ────────────────────────────────────────────────────────────────
+
+/** What the model reads beside the answer: the map's reserves, each
+ *  token's symbol and decimals (an amount whose decimals are not known is
+ *  left out), and the page of the address's position in a market. */
+export interface AaveRailContext {
+  reserves: readonly AaveRailReserve[];
+  tokens: Readonly<Record<string, { symbol: string; decimals: number }>>;
+  positionHref: (market: AaveRailMarket) => string;
+}
+
+const amountText: RailAmountText = (raw, token) => {
+  const d = token.decimals ?? 18;
+  const base = BigInt(10) ** BigInt(d);
+  return formatCompact(Number(raw / base) + Number(raw % base) / 10 ** d);
+};
+
+const OUTSIDE_KINDS: AaveRouteKind[] = ["transfers", "rewards", "as-liquidator", "flash-loans"];
+
+/** Every route id the map draws over these reserves. */
+export function aaveRailRouteIds(reserves: readonly AaveRailReserve[]): string[] {
+  return [...OUTSIDE_KINDS, ...reserves.flatMap((r) => [`supply:${r.key}`, `borrow:${r.key}`])];
+}
+
+/** The map's route id for a route of the answer, or null where its reserve
+ *  is not on the map. */
+const mapId = (reserves: readonly AaveRailReserve[], ref: AaveRailRouteRef): string | null => {
+  if (ref.kind === "transfers") return "transfers";
+  const r = reserves.find((x) => x.market === ref.market && x.address === ref.reserve);
+  return r ? `${ref.kind}:${r.key}` : null;
+};
+const keyOf = (reserves: readonly AaveRailReserve[], market: string, reserve: string): string | null =>
+  reserves.find((x) => x.market === market && x.address === reserve)?.key ?? null;
+
+const BAD_DEBT = /bad|deficit/i;
+
+/** A hit's action on its route (ui-jobs 961), from its way and, with no
+ *  way, its legs' action. */
+export function aaveRailAct(h: Pick<AaveRailHit, "kind" | "way" | "legs">): RailAct {
+  const liquidation = { one: "liquidation", many: "liquidations" };
+  switch (h.kind) {
+    case "supply":
+      if (h.way === "to") return { key: "supplied", head: "Supplied", way: "to", rank: 0 };
+      if (h.way === "from") return { key: "withdrawn", head: "Withdrawn", way: "from", rank: 1 };
+      // A repay with aTokens: the supply's value went to the debt.
+      if (h.legs.some((l) => l.action === "repay_with_atokens"))
+        return {
+          key: "repay",
+          head: "Used to repay",
+          way: null,
+          rank: 2,
+          words: { one: "repay with aTokens", many: "repays with aTokens" },
+        };
+      return { key: "seized", head: "Seized in a liquidation", way: null, rank: 3, words: liquidation };
+    case "borrow":
+      if (h.way === "from") return { key: "borrowed", head: "Borrowed", way: "from", rank: 0 };
+      if (h.way === "to") return { key: "repaid", head: "Repaid", way: "to", rank: 1 };
+      if (h.legs.some((l) => BAD_DEBT.test(l.action)))
+        return {
+          key: "bad-debt",
+          head: "Bad debt written off",
+          way: null,
+          rank: 3,
+          words: { one: "bad debt write-off", many: "bad debt write-offs" },
+        };
+      return { key: "liquidation", head: "Repaid in a liquidation", way: null, rank: 2, words: liquidation };
+    default:
+      if (h.way === "to") return { key: "sent", head: "Sent to another address", way: "to", rank: 0 };
+      if (h.way === "from") return { key: "received", head: "Received from another address", way: "from", rank: 1 };
+      return { key: "none", head: "Direction not recorded", way: null, rank: 9 };
+  }
+}
+
+const gapOf = (a: AaveRailAnswer): RailGap | null =>
+  a.status === "too_heavy" || a.status === "unserved" ? a.status : a.status !== "ok" || !a.rows ? "reading" : null;
+
+function allRows(a: AaveRailAnswer): AaveRailRow[] {
+  const seen = new Set<string>();
+  return (a.rows ?? []).filter((r) => (seen.has(r.hash) ? false : (seen.add(r.hash), true)));
+}
+
+/** The address's rail map, from its answer; with `tx`, that one
+ *  transaction's. */
+export function buildAaveRailModel(
+  a: AaveRailAnswer,
+  ctx: AaveRailContext,
+  opts: { tx?: string | null } = {},
+): RailModel {
+  const { reserves } = ctx;
+  const family = aaveRailFamily(reserves);
+  const gap = gapOf(a);
+  const all = gap ? [] : allRows(a);
+  const partial =
+    !gap && a.totalRows != null && all.length < a.totalRows ? { read: all.length, total: a.totalRows } : null;
+  const { picked, notice } = railPickTx(all, (r) => r.hash, opts.tx, partial, gap != null);
+  const one = picked != null;
+  const rows = picked ? [picked] : all;
+
+  const perRoute = new Map<string, RailRouteHits & { places: RailLink[] }>();
+  const signals = new Set<string>();
+  for (const r of rows) {
+    for (const h of r.routes) {
+      const id = mapId(reserves, h);
+      if (!id) continue;
+      const e = perRoute.get(id) ?? {
+        txs: [],
+        zapTxs: new Set<string>(),
+        legs: [],
+        places: [],
+        ways: new Map<string, Set<RailWay>>(),
+        acts: new Map<string, RailAct>(),
+      };
+      if (!e.txs.includes(r.hash)) e.txs.push(r.hash);
+      const act = aaveRailAct(h);
+      // A transaction on the route twice counts once, under its first action.
+      const had = e.acts!.get(r.hash);
+      const use = had && had.rank <= act.rank ? had : act;
+      e.acts!.set(r.hash, use);
+      e.ways!.set(r.hash, new Set(use.way ? [use.way] : []));
+      for (const l of h.legs) {
+        const token = ctx.tokens[l.reserve];
+        if (!token) continue;
+        // A leg with no way (a liquidation's, a repay with aTokens) moved
+        // value out of the address's holding toward the route's station.
+        const leg: RailLeg = {
+          way: l.dir === "out" ? "from" : "to",
+          token: { symbol: token.symbol, address: l.reserve, decimals: token.decimals },
+          raw: big(l.raw),
+          field: `legs · ${l.action || "amount_raw"}`,
+        };
+        e.legs.push({ leg, tx: r.hash });
+      }
+      if (h.market) {
+        const href = ctx.positionHref(h.market);
+        if (!e.places.some((p) => p.href === href)) e.places.push({ label: `${marketName(h.market)} position`, href });
+      }
+      perRoute.set(id, e);
+    }
+    for (const s of r.signals) {
+      const k = keyOf(reserves, s.market, s.reserve);
+      if (k) signals.add(`${s.name === "bad_debt" ? "bad-debt" : "liquidated"}:${k}`);
+    }
+  }
+  // A delegate's borrow on the address's debt touches the debt's flows: over
+  // the whole history, or on one transaction's map where it is one of them.
+  for (const f of a.footpaths) {
+    const k = keyOf(reserves, f.market, f.reserve);
+    if (!k || gap) continue;
+    if (!one || f.txs.includes(picked!.hash)) signals.add(`debt:${k}`);
+  }
+
+  const facts: RailViewFacts = { gap: gap != null, one };
+  const states = aaveRailStates(
+    reserves,
+    Object.fromEntries([...perRoute].map(([id, e]) => [id, e.txs.length])),
+    signals,
+    facts,
+    gap,
+  );
+  for (const s of states.signals) signals.add(s);
+  const routes: Record<string, RailRoute> = {};
+  for (const id of aaveRailRouteIds(reserves)) {
+    const [kindRaw, keyRaw] = id.split(":");
+    const kind = kindRaw as AaveRouteKind;
+    const key = keyRaw ?? null;
+    const e = perRoute.get(id);
+    const place = where(reserves, kind, key);
+    routes[id] = railRouteOf({
+      rules: family,
+      id,
+      kind,
+      market: key,
+      name: AAVE_ROUTE_NAME[kind],
+      colour: aaveRouteColour(kind, key),
+      hits: e,
+      facts,
+      partial,
+      gap,
+      via: null,
+      place,
+      flows: (h) => railFlowsOf(AAVE_ROUTE_NAME[kind], place, h.legs, VIA, a.block, one, amountText),
+      places: e?.places ?? [],
+      timelineHref: null,
+    });
+  }
+  const other = routes.transfers;
+  if (other && other.state === "used") other.notes.push("Each is an aToken sent to or received from another address.");
+
+  const footpathTxs = new Set(a.footpaths.flatMap((f) => f.txs));
+  return {
+    total: all.filter((r) => r.routes.length > 0 || r.footpath != null || footpathTxs.has(r.hash)).length,
+    partial,
+    gap,
+    routes,
+    lanes: laneModels(reserves, routes, signals, states.whole, gap, partial, one),
+    stations: stationModels(reserves),
+    signals: [...signals].sort(),
+    holder: [],
+    tx: picked ? { hash: picked.hash, time: picked.time, zap: false, eventHref: null } : null,
+    txNotice: notice,
+    times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
+    router: swapAdapter(),
+    ...(one ? wholeOf(a, ctx) : {}),
+  };
+}
+
+/** The Swap adapter while the answer does not count it. */
+const swapAdapter = (): RailRouterModel => ({
+  count: 0,
+  routes: [],
+  unrouted: 0,
+  timelineHref: null,
+  legs: [],
+  notCounted: AAVE_SWAP_ADAPTER_NOT_COUNTED,
+});
+
+/** The address's whole map under one transaction's sheet: from its rows on
+ *  the address's answer, from its totals on one transaction's. */
+function wholeOf(a: AaveRailAnswer, ctx: AaveRailContext): { whole?: RailWholeModel } {
+  if (a.totalRows != null) return { whole: railWholeOf(buildAaveRailModel(a, ctx)) };
+  if (!a.routeTotals) return {};
+  const counts: Record<string, number> = {};
+  for (const [raw, n] of Object.entries(a.routeTotals)) {
+    const ref = aaveRouteRef(raw);
+    const id = ref && mapId(ctx.reserves, ref);
+    if (id) counts[id] = (counts[id] ?? 0) + n;
+  }
+  const signals = new Set<string>();
+  for (const raw of Object.keys(a.signalTotals ?? {})) {
+    const s = signalRef(raw);
+    const k = s && keyOf(ctx.reserves, s.market, s.reserve);
+    if (s && k) signals.add(`${s.name === "bad_debt" ? "bad-debt" : "liquidated"}:${k}`);
+  }
+  for (const f of a.footpaths) {
+    const k = keyOf(ctx.reserves, f.market, f.reserve);
+    if (k) signals.add(`debt:${k}`);
+  }
+  return { whole: aaveRailStates(ctx.reserves, counts, signals, { gap: false, one: false }, null).whole };
+}
+
+/** Every flow the map draws: its key, its rule's id and its reserve. */
+function aaveLaneSpecs(reserves: readonly AaveRailReserve[]): { key: string; id: string; group: string | null }[] {
+  const per = ["lent-out", "borrowed", "interest", "seized", "fee", "to-treasury", "umbrella"];
+  return [
+    { key: "reserve-factor", id: "reserve-factor", group: null },
+    ...reserves.map((r) => ({ key: `reserve-factor:${r.key}`, id: `reserve-factor:${r.key}`, group: null })),
+    ...reserves.flatMap((r) => per.map((id) => ({ key: `${id}:${r.key}`, id, group: r.key }))),
+  ];
+}
+
+/** The one rule from counts to states: each route's state from its
+ *  transactions, each flow's touch from the signals plus the routes used.
+ *  The overview and the whole map under a sheet both come through here. */
+export function aaveRailStates(
+  reserves: readonly AaveRailReserve[],
+  counts: Record<string, number>,
+  signals: ReadonlySet<string>,
+  facts: RailViewFacts,
+  gap: RailGap | null,
+): { whole: RailWholeModel; signals: Set<string> } {
+  const family = aaveRailFamily(reserves);
+  const all = new Set(signals);
+  const routes: RailWholeModel["routes"] = {};
+  for (const id of aaveRailRouteIds(reserves)) {
+    const n = counts[id] ?? 0;
+    const state = railDecide(family, id.split(":")[0], n, facts).state;
+    routes[id] = { state, zap: 0, direct: n };
+    if (state === "used") all.add(id);
+  }
+  const lanes: RailWholeModel["lanes"] = {};
+  for (const l of aaveLaneSpecs(reserves))
+    lanes[l.key] = { touched: gap ? null : railLaneTouchedBy(family, l.id, all, l.group) };
+  return { whole: { routes, lanes, gap, tx: null }, signals: all };
+}
+
+const marketName = (m: string) => AAVE_RAIL_MARKETS.find((x) => x.key === m)?.name ?? m;
+
+const where = (reserves: readonly AaveRailReserve[], kind: AaveRouteKind, key: string | null): string => {
+  const r = reserves.find((x) => x.key === key);
+  switch (kind) {
+    case "supply":
+      return `the ${marketName(r?.market ?? "")} ${r?.symbol ?? ""} supply`;
+    case "borrow":
+      return `the ${marketName(r?.market ?? "")} ${r?.symbol ?? ""} debt`;
+    case "transfers":
+      return "other addresses";
+    case "rewards":
+      return "the rewards";
+    case "as-liquidator":
+      return "other accounts’ liquidations";
+    default:
+      return "flash loans";
+  }
+};
+
+function laneModels(
+  reserves: readonly AaveRailReserve[],
+  routes: Record<string, RailRoute>,
+  signals: Set<string>,
+  states: RailWholeModel,
+  gap: RailGap | null,
+  partial: { read: number } | null,
+  one: boolean,
+): Record<string, RailLaneModel> {
+  const out: Record<string, Omit<RailLaneModel, "faded">> = {};
+  const n = (id: string) => routes[id]?.txs.length ?? 0;
+  const who = one ? "This transaction" : "This address";
+  const none = (full: string) =>
+    partial && !one ? full.replace(/\.$/, ` in the newest ${railTxWords(partial.read)} read.`) : full;
+  const add = (key: string, id: string, note: string, part: string, amounts: RailFlow[] = []) => {
+    out[key] = { id, touched: states.lanes[key]?.touched ?? null, note, part, amounts };
+  };
+  /** Its own borrows and a delegate's on its debt, in words. */
+  const debtWords = (rs: readonly AaveRailReserve[]) => {
+    const own = rs
+      .filter((r) => n(`borrow:${r.key}`) > 0)
+      .map((r) => (one ? r.symbol : `${r.symbol} on ${railTxWords(n(`borrow:${r.key}`))}`));
+    const lent = rs.filter((r) => signals.has(`debt:${r.key}`)).map((r) => r.symbol);
+    const parts = [
+      own.length ? `${who} borrowed ${railListWords(own)}.` : null,
+      lent.length ? `A delegate borrowed ${railListWords(lent)} on this address’s debt.` : null,
+    ].filter((x): x is string => x != null);
+    return parts.length ? parts.join(" ") : none(`${who} had no debt here.`);
+  };
+  add(
+    "reserve-factor",
+    "reserve-factor",
+    "Each reserve sends a share of the interest its borrowers pay, the reserve factor, to the Treasury.",
+    debtWords(reserves),
+  );
+  for (const r of reserves) {
+    const k = r.key;
+    const sym = r.symbol;
+    add(
+      `reserve-factor:${k}`,
+      `reserve-factor:${k}`,
+      `The ${sym} reserve sends its reserve factor to the Treasury.`,
+      debtWords([r]),
+    );
+    const supplied =
+      n(`supply:${k}`) > 0
+        ? one
+          ? `${who} moved ${sym} on its supply.`
+          : `${who} moved ${sym} on its supply on ${railTxWords(n(`supply:${k}`))}.`
+        : none(`${who} made no ${sym} supply change.`);
+    const liq = signals.has(`liquidated:${k}`);
+    const g = (id: string, note: string, part: string) => add(`${id}:${k}`, id, note, part);
+    g("lent-out", `What suppliers deposit, the reserve lends to borrowers.`, supplied);
+    g("borrowed", `Borrowers take their ${sym} from the reserve.`, debtWords([r]));
+    g("interest", `Borrowers’ interest goes to the ${sym} suppliers, less the reserve factor.`, supplied);
+    g(
+      "seized",
+      "A liquidator repays part of an account’s debt and takes as much of its collateral, with a bonus on top.",
+      liq ? `${who} had a liquidation take ${sym}.` : none(`${who} had no liquidation take ${sym}.`),
+    );
+    g(
+      "fee",
+      "A share of the liquidation bonus goes to the Treasury.",
+      liq ? `${who} had a liquidation take ${sym}.` : none(`${who} had no liquidation take ${sym}.`),
+    );
+    g(
+      "to-treasury",
+      "A share of the interest borrowers pay, the reserve factor, goes to the Treasury.",
+      debtWords([r]),
+    );
+    g(
+      "umbrella",
+      "Umbrella covers the debt a liquidation leaves once an account has no collateral left.",
+      signals.has(`bad-debt:${k}`)
+        ? `${who} had ${sym} debt written off as bad debt.`
+        : none(`${who} had no ${sym} debt written off.`),
+    );
+  }
+  for (const l of Object.values(out)) {
+    const blind = l.touched === null ? railLaneBlindBy({ laneRules: {}, notCounted: AAVE_NOT_COUNTED }, l.id) : null;
+    if (blind) l.part = RAIL_NOT_COUNTED_LINE;
+  }
+  if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
+  return Object.fromEntries(
+    Object.entries(out).map(([k, l]) => [k, { ...l, faded: one ? l.touched === false : false }]),
+  );
+}
+
+function stationModels(reserves: readonly AaveRailReserve[]): Record<string, RailStationModel> {
+  const s: Record<string, RailStationModel> = {};
+  const add = (key: string, id: string, name: string, blurb: string) => {
+    s[key] = { id, name, blurb };
+  };
+  add(
+    "treasury",
+    "treasury",
+    "Treasury",
+    "Aave’s Treasury: it takes each reserve’s reserve factor and a share of liquidation bonuses.",
+  );
+  add("transfers", "transfers", "Other addresses", "aTokens sent to and received from other addresses.");
+  add("rewards", "rewards", "Rewards", "Incentives paid on supplies and borrows, claimed from the rewards controller.");
+  add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other accounts.");
+  add("flash-loans", "flash-loans", "Flash loans", "Loans taken and repaid in one transaction.");
+  for (const r of reserves) {
+    const m = marketName(r.market);
+    add(
+      `supply:${r.key}`,
+      "supply",
+      `${r.symbol} supply`,
+      `Every ${m} account’s ${r.symbol} supplied to Aave. It earns the interest borrowers pay.`,
+    );
+    add(`debt:${r.key}`, "debt", `${r.symbol} debt`, `Every ${m} account’s ${r.symbol} debt, which pays interest.`);
+    add(
+      `reserve:${r.key}`,
+      "reserve",
+      `${r.symbol} reserve`,
+      `The ${r.symbol} the ${m} market holds, shared by all its accounts: what suppliers deposit and borrowers draw.`,
+    );
+    add(
+      `liquidators:${r.key}`,
+      "liquidators",
+      "Liquidators",
+      "Anyone may liquidate an account whose health factor falls below 1.",
+    );
+  }
+  return s;
+}

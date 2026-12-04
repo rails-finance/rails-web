@@ -403,6 +403,9 @@ export interface RailStationMarkModel {
 export interface RailRouterModel {
   /** The transactions that went through it. */
   count: number;
+  /** Why the answer does not count it (Aave V3's Swap adapter, ui-jobs
+   *  963): its pop-up's line, in place of its count and routes. */
+  notCounted?: string;
   /** Each route it carried transactions to and how many, in the map's
    *  order. A transaction through two routes counts on both. */
   routes: { id: string; n: number }[];

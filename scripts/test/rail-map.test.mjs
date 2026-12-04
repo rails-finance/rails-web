@@ -53,6 +53,7 @@ const polarisSsr = ssrOf("scripts/test/polaris-rail-map.render.mjs");
 const liquitySsr = ssrOf("scripts/test/liquity-v2-rail-map.render.mjs");
 /** The event pages' map (ui-jobs 947), both families in one run. */
 const embedSsr = ssrOf("scripts/test/rail-event-map.render.mjs");
+const aaveSsr = ssrOf("scripts/test/aave-v3-rail-map.render.mjs");
 
 // ── The families ─────────────────────────────────────────────────────────────
 
@@ -190,6 +191,60 @@ const FAMILIES = [];
   });
 }
 
+{
+  const A = await import("../../lib/aave-v3/rail-map.ts");
+  const AF = await import("../../lib/aave-v3/rail-map-family.ts");
+  const fixture = (name) =>
+    JSON.parse(readFileSync(new URL(`../fixtures/aave-v3-rail-map/${name}.json`, import.meta.url), "utf8"));
+  const json = fixture("sample");
+  const ctx = {
+    reserves: AF.AAVE_V3_RAIL.groups.map((g) => AF.aaveRailReserves().find((r) => r.key === g.key)),
+    tokens: json._tokens,
+    positionHref: (m) => `/ethereum/aave-v3/${json.address}?market=${m}`,
+  };
+  const liquidation = json.rows.find((r) => r.signals.length > 0).tx_hash;
+  const ALWAYS = Object.entries(AF.AAVE_NOT_COUNTED)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  const partial = { ...json, total_rows: json.rows.length + 40 };
+  FAMILIES.push({
+    name: "Aave V3",
+    family: AF.AAVE_V3_RAIL,
+    minChecked: 40,
+    cases: () =>
+      [
+        ["overview, the sample", json, null, ALWAYS],
+        ["a partial read", partial, null, ALWAYS],
+        ["too heavy: every route", fixture("too-heavy"), null, null],
+        ["the route not served: every route", null, null, null],
+        ["?tx, a liquidation", json, liquidation, ALWAYS],
+        ["?tx on a partial read", partial, liquidation, ALWAYS],
+      ].map(([label, raw, tx, kinds]) => {
+        const answer = raw ? A.aaveRailAnswer(raw) : A.AAVE_RAIL_UNSERVED;
+        const m = A.buildAaveRailModel(answer, ctx, { tx });
+        if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
+        return { label, model: m, kinds, facts: { gap: m.gap != null, one: m.tx != null } };
+      }),
+    ssr: () => aaveSsr(),
+    ssrCases: () => [
+      ["sample", ALWAYS],
+      ["reserveCoreWeth", ALWAYS],
+      ["unserved", "every"],
+      ["tooHeavy", "every"],
+      ["gapReserveCoreWeth", "every"],
+      ["txLiquidation", ALWAYS],
+      ["txReserveCoreWeth", ALWAYS],
+      ["txTransfer", ALWAYS],
+    ],
+    groupCase: "reserveCoreWeth",
+    groupView: "core-weth",
+    tableAria: /^(rewards|as liquidator|flash loans)/,
+    // A reserve's map draws none of the table's routes (every route on a gap).
+    groupDrawnMin: 0,
+    sameColour: ["sample", "reserveCoreWeth", ["supply:core-weth", "borrow:core-weth"]],
+  });
+}
+
 // ── One route-state rule for every view (ui-jobs 944) ────────────────────────
 
 /** The words that say a route was left unused: none of them may be said of a
@@ -267,8 +322,11 @@ for (const F of FAMILIES) {
       // Each table route the view draws: all of them on the overview, but
       // a group's where every group is gathered into the stub; on a group's
       // map, the family's minimum (every route on a gap).
-      const isGroup = /market|branch/i.test(name);
-      const gathered = (html.match(/data-rail-gathered="([^"]*)"/)?.[1] ?? "").split(" ").filter(Boolean);
+      const isGroup = /market|branch|reserve/i.test(name);
+      // Every stub's groups: one stub, or one per zone (ui-jobs 963).
+      const gathered = [...html.matchAll(/data-rail-gathered="([^"]*)"/g)].flatMap((m) =>
+        m[1].split(" ").filter(Boolean),
+      );
       const shut = gathered.length === f.groups.length;
       const need = kinds.filter((k) => !(shut && f.groupRoutes.includes(k))).length;
       assert.ok(drawn >= (isGroup ? F.groupDrawnMin : need), `${name}: ${drawn} drawn`);
@@ -1087,7 +1145,7 @@ test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out 
     for (const b of v.bundles)
       assert.equal(
         v.tracks.filter((t) => t.route.endsWith(`:${b.group}`)).length,
-        name.startsWith("zoned") ? 2 : LQ.LIQUITY_BRANCH_ROUTES.length,
+        /^(zoned|Aave)/.test(name) ? 2 : LQ.LIQUITY_BRANCH_ROUTES.length,
         `${name}: ${b.group}'s routes`,
       );
   }
@@ -1394,7 +1452,9 @@ for (const F of FAMILIES) {
         assert.doesNotMatch(path, /var\(--rail-lane\)/, `${name}: flow ${id} not sage`);
       }
     }
-    assert.ok(flows > 0, `${F.name}: not-counted flows checked under a sheet`);
+    // Where a flow's rule names a route Rails can't see.
+    if (Object.keys(F.family.laneRules).some((l) => D.railLaneBlindBy(F.family, l)))
+      assert.ok(flows > 0, `${F.name}: not-counted flows checked under a sheet`);
     assert.ok(routes >= 0);
   });
 

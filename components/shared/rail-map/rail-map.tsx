@@ -1390,6 +1390,7 @@ export function RailMap<F extends RailFamily<never>>({
   const routerAria = (): string => {
     if (!routerWords || !routerModel) return "";
     const name = routerWords.name;
+    if (routerModel.notCounted) return `${name}: not counted`;
     if (model.tx) {
       if (!model.tx.zap) return `${name}: this transaction did not go through it`;
       const said = routerLegs.map((l) => (l.words ? `${l.words} at ${l.place}` : `through ${l.place}`));
@@ -1633,8 +1634,12 @@ export function RailMap<F extends RailFamily<never>>({
             </a>
           )}
           <h3 className="text-lg font-semibold text-foreground">
-            {group.short}
-            {` ${group.noun}`}
+            {group.heading ?? (
+              <>
+                {group.short}
+                {` ${group.noun}`}
+              </>
+            )}
           </h3>
         </div>
       )}
@@ -2573,33 +2578,40 @@ function RouterBody({ family, model }: { family: RailFamily; model: RailModel })
       <p className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
         {words.line}
       </p>
-      {!model.tx && model.partial && rm.count > 0 && (
+      {rm.notCounted && (
+        <p className="text-xs leading-5 text-rb-500" data-rail-popup-note="" data-rail-router-not-counted="">
+          {rm.notCounted}
+        </p>
+      )}
+      {!rm.notCounted && !model.tx && model.partial && rm.count > 0 && (
         <p className="text-xs leading-5 text-foreground" data-rail-popup-read="">
           In the newest {railTxWords(model.partial.read)} read, {rm.count.toLocaleString("en-US")} went through it.
         </p>
       )}
-      {model.tx
-        ? model.tx.zap
-          ? rm.legs.map((l) => (
-              <p key={l.route} className="text-xs text-foreground" data-rail-popup-route={l.route}>
-                {l.label}
-              </p>
-            ))
-          : [
-              <p key="none" className="text-xs leading-5 text-foreground">
-                This transaction did not go through it.
-              </p>,
-            ]
-        : rm.count === 0
-          ? [
-              <p key="none" className="text-xs leading-5 text-foreground">
-                No transaction of this address
-                {model.partial ? ` in the newest ${railTxWords(model.partial.read)} read` : ""} went through it.
-              </p>,
-            ]
-          : rm.routes.map((x) =>
-              row(x.id, `${x.n.toLocaleString("en-US")} of the ${rm.count.toLocaleString("en-US")}`),
-            )}
+      {rm.notCounted
+        ? null
+        : model.tx
+          ? model.tx.zap
+            ? rm.legs.map((l) => (
+                <p key={l.route} className="text-xs text-foreground" data-rail-popup-route={l.route}>
+                  {l.label}
+                </p>
+              ))
+            : [
+                <p key="none" className="text-xs leading-5 text-foreground">
+                  This transaction did not go through it.
+                </p>,
+              ]
+          : rm.count === 0
+            ? [
+                <p key="none" className="text-xs leading-5 text-foreground">
+                  No transaction of this address
+                  {model.partial ? ` in the newest ${railTxWords(model.partial.read)} read` : ""} went through it.
+                </p>,
+              ]
+            : rm.routes.map((x) =>
+                row(x.id, `${x.n.toLocaleString("en-US")} of the ${rm.count.toLocaleString("en-US")}`),
+              )}
       {!model.tx && rm.unrouted > 0 && (
         <p className="text-xs leading-5 text-rb-500" data-rail-popup-note="">
           {words.unrouted(rm.unrouted, rm.count)}

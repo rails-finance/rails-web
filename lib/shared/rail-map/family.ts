@@ -32,6 +32,9 @@ export interface RailGroup {
   short: string;
   /** "market", "branch". */
   noun: string;
+  /** The group map's heading where the family words it its own way
+   *  ("Core · WETH", ui-jobs 963); absent, `${short} ${noun}`. */
+  heading?: string;
   /** Its line colour: its first route's, its other routes' a lighter
    *  shade of it (railShades), in every view. */
   colour: RailInk;
