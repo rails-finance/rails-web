@@ -54,6 +54,7 @@ import { Facehash } from "@/components/shared/facehash";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { protocolIconSrc } from "@/lib/shared/protocols";
 import { UserGlyph } from "@/components/shared/rate-pill";
+import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -505,20 +506,32 @@ export function RailMap<F extends RailFamily<never>>({
   const pushed = useRef(false);
   const opener = useRef<Element | null>(null);
 
+  // The entry the panel pushed carries `railPanel` in its history state, so
+  // Back then Forward reaches it knowing so. Only our key is passed: Next's
+  // patched history copies its own keys in, and a state already carrying
+  // them (`__NA`) would skip its URL sync.
+  useEffect(() => {
+    const read = () => {
+      pushed.current = (window.history.state as { railPanel?: boolean } | null)?.railPanel === true;
+    };
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+  }, []);
   const closePanel = useCallback(() => {
     if (pushed.current) {
       pushed.current = false;
       window.history.back();
-    } else window.history.replaceState(null, "", railMapQueryHref(pathname, null, txHash, param));
+    } else window.history.replaceState({ railPanel: false }, "", railMapQueryHref(pathname, null, txHash, param));
   }, [pathname, txHash, param]);
   const go = useCallback(
     (m: string | null, from?: Element | null) => {
       if (m == null) return closePanel();
       const href = railMapQueryHref(pathname, m, txHash, param);
-      if (market != null) return window.history.replaceState(null, "", href);
+      if (market != null) return window.history.replaceState({ railPanel: pushed.current }, "", href);
       opener.current = from ?? document.activeElement;
       pushed.current = true;
-      window.history.pushState(null, "", href);
+      window.history.pushState({ railPanel: true }, "", href);
     },
     [closePanel, market, pathname, txHash, param],
   );
@@ -1080,6 +1093,9 @@ function RailMapView({
         data-rail-state={stateOf(t.route)}
         data-rail-drawn={whole ? state : undefined}
         data-rail-via-router={r && viaRouter.has(r.id) ? "" : undefined}
+        // Its stretch into a group's zone lets a press through to the zone's
+        // link (ui-jobs 965); a stretch answers no press anyway.
+        pointerEvents={t.points.some(inGroupZone) ? "none" : undefined}
       >
         {lines}
       </g>
@@ -1411,8 +1427,9 @@ function RailMapView({
   /** A zone (O13.9); on the overview a group's zone is one link that opens
    *  the group's map in its panel (O13.3, ui-jobs 965): its border turns the
    *  in-place teal under the pointer and keyboard focus (app/globals.css).
-   *  What draws inside it is a drawing; a press there reaches the zone
-   *  (`inGroupZone`). */
+   *  Everything drawn inside it is a drawing, and a press there reaches the
+   *  zone (`inGroupZone`); the routes' counts and names sit outside every
+   *  zone. */
   const zoneEl = (z: { id: string; box: { x: number; y: number; w: number; h: number } }) => {
     const { x, y, w, h } = z.box;
     const rect = (
@@ -2338,13 +2355,7 @@ function RailModal({
   // A backdrop press with a receipt pinned closes the receipt alone (the
   // inspector's click-away), as Escape does; the next press closes the card.
   const receiptOpen = useRef(false);
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useEffect(() => railScrollLock(document.body), []);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
@@ -2428,13 +2439,7 @@ function RailGroupPanel({ title, onClose, children }: { title: string; onClose: 
     () => false,
   );
   const receiptOpen = useRef(false);
-  useEffect(() => {
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = prev;
-    };
-  }, []);
+  useEffect(() => railScrollLock(document.body), []);
   useEffect(() => {
     if (hydrated) card.current?.focus({ preventScroll: true });
   }, [hydrated]);
@@ -3202,7 +3207,7 @@ function RailKey({
           <Sample>
             <path d="M2 6 H24" stroke="var(--rail-party)" strokeWidth={2} />
           </Sample>
-          Footpath: another party with a say on the station
+          Footpath: another party has a say here
         </li>
       )}
       {market && (
