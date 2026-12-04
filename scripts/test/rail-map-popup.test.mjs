@@ -350,3 +350,27 @@ test("under the sheet, a route with no opener hands focus back to the map when i
     await browser.close();
   }
 });
+
+test("a map pop-up's amounts sit one to a row: the pools' three tokens sent and two LP tokens received (ui-jobs 961)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    await page.waitForSelector('[data-rail-opener~="pools"]');
+    await page.locator('[data-rail-opener~="pools"]').first().dispatchEvent("click");
+    await page.waitForSelector('[data-rail-popup="route:pools"]');
+    const flows = await page.evaluate(() =>
+      [...document.querySelectorAll("[data-rail-popup] [data-map-flow]")].map((f) => ({
+        words: f.getAttribute("data-map-flow"),
+        tops: [...f.querySelectorAll("[data-map-amount]")].map((a) => Math.round(a.getBoundingClientRect().top)),
+      })),
+    );
+    const two = flows.filter((f) => f.tops.length > 1);
+    assert.ok(two.length >= 2, `a sent and a received line with two amounts: ${JSON.stringify(flows)}`);
+    for (const f of two)
+      for (let i = 1; i < f.tops.length; i++)
+        assert.ok(f.tops[i] > f.tops[i - 1], `${f.words}: amount ${i} on its own row (${f.tops})`);
+  } finally {
+    await browser.close();
+  }
+});

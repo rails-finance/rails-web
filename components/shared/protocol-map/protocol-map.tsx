@@ -43,8 +43,9 @@ function Amount({ a, receipt, echo }: { a: MapAmount; receipt?: MapReceipt; echo
   );
 }
 
-/** A pop-up's amounts one way: the muted words, then the amounts, wrapping,
- *  each with its receipt, or the line's; `inline`, the words beside them. */
+/** A pop-up's amounts one way: the muted words, then the amounts, one to a
+ *  row (ui-jobs 961), each with its receipt, or the line's; `inline`, the
+ *  words beside them. */
 export function FlowLine({
   words,
   amounts,
@@ -67,21 +68,26 @@ export function FlowLine({
         <span className="w-16 shrink-0 text-rb-500">
           {cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}
         </span>
-        <span className="flex min-w-0 flex-wrap gap-x-2.5">
-          {amounts.map((a, i) => (
-            <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={receipt} echo={echo} />
-          ))}
-        </span>
+        <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
       </div>
     );
   return (
     <div className="text-xs leading-5" data-map-flow={words}>
       <span className="text-rb-500">{cap ? words.charAt(0).toUpperCase() + words.slice(1) : words}</span>
-      <span className="flex flex-wrap gap-x-2.5">
-        {amounts.map((a, i) => (
-          <Amount key={`${a.address ?? a.asset}-${i}`} a={a} receipt={receipt} echo={echo} />
-        ))}
-      </span>
+      <AmountRows amounts={amounts} receipt={receipt} echo={echo} />
+    </div>
+  );
+}
+
+/** The amounts, each on its own row. */
+function AmountRows({ amounts, receipt, echo }: { amounts: MapAmount[]; receipt?: MapReceipt; echo?: boolean }) {
+  return (
+    <div className="min-w-0">
+      {amounts.map((a, i) => (
+        <div key={`${a.address ?? a.asset}-${i}`}>
+          <Amount a={a} receipt={receipt} echo={echo} />
+        </div>
+      ))}
     </div>
   );
 }
