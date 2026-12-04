@@ -26,6 +26,7 @@ process.stdout.write(
     tooHeavy: render(heavy),
     reserveCoreWeth: render(sample, undefined, "core-weth"),
     reserveCoreUsdc: render(sample, undefined, "core-usdc"),
+    reserveCoreWsteth: render(sample, undefined, "core-wsteth"),
     gapReserveCoreWeth: render(unserved, undefined, "core-weth"),
     txLiquidation: render(sample, liquidation),
     txReserveCoreWeth: render(sample, liquidation, "core-weth"),

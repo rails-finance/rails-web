@@ -931,6 +931,12 @@ function RailMapView({
     "aria-expanded": isOpen(p),
     "aria-controls": isOpen(p) ? POPUP_ID + sfx : undefined,
   });
+  /** On the overview a group's zone is one control, the link to its map
+   *  (ui-jobs 965): what draws inside it answers no press, hover or focus
+   *  of its own, and a press on it reaches the zone. */
+  const groupBoxes = market ? [] : view.zones.filter((z) => z.id.startsWith("group:")).map((z) => z.box);
+  const inGroupZone = ([x, y]: Pt) => groupBoxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  const INERT = { "aria-hidden": true as const, style: { pointerEvents: "none" as const } };
 
   /** Where focus returns when a route's pop-up, opened by the pointer,
    *  closes: its opener, or where it has none (under the sheet a route with
@@ -1007,12 +1013,14 @@ function RailMapView({
           <g
             {...(over
               ? {}
-              : {
-                  ...trigger({ kind: "lane", id: l.id }),
-                  "aria-label": `open ${l.label}${said}`,
-                  "aria-haspopup": "dialog" as const,
-                  "data-rail-lane-label": l.id,
-                })}
+              : inGroupZone(l.labelAt)
+                ? INERT
+                : {
+                    ...trigger({ kind: "lane", id: l.id }),
+                    "aria-label": `open ${l.label}${said}`,
+                    "aria-haspopup": "dialog" as const,
+                    "data-rail-lane-label": l.id,
+                  })}
           >
             <text
               x={l.labelAt[0]}
@@ -1022,7 +1030,13 @@ function RailMapView({
               fill={on ? "var(--rail-lane-text)" : MUTED}
               {...(over ? TEXT_HALO : {})}
             >
-              {l.label}
+              {l.labelLines
+                ? l.labelLines.map((line, i) => (
+                    <tspan key={i} x={l.labelAt[0]} dy={i === 0 ? 0 : 14}>
+                      {line}
+                    </tspan>
+                  ))
+                : l.label}
             </text>
           </g>
         )}
@@ -1180,27 +1194,31 @@ function RailMapView({
           counted={!m.notCounted}
           party={partyOf(m) != null}
           off={m.off === true}
-          control={{
-            ...trigger({ kind: "mark", id: m.id }),
-            "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
-              m.notCounted
-                ? "not counted"
-                : `${n.toLocaleString("en-US")} ${n === 1 ? (m.unit?.one ?? "change") : (m.unit?.many ?? "changes")}${
-                    m.stateLine ? `, ${lowerFirst(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
-                  }${model.tx ? ", in this transaction" : ""}${partyOf(m) ? `; ${partyOf(m)!.words}` : ""}`
-            }`,
-            "data-rail-opener": m.id,
-            "data-rail-mark-id": m.id,
-            "data-anatomy": "O13.13",
-          }}
+          control={
+            inGroupZone(at)
+              ? { ...INERT, "data-rail-mark-id": m.id, "data-anatomy": "O13.13" }
+              : {
+                  ...trigger({ kind: "mark", id: m.id }),
+                  "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
+                    m.notCounted
+                      ? "not counted"
+                      : `${n.toLocaleString("en-US")} ${n === 1 ? (m.unit?.one ?? "change") : (m.unit?.many ?? "changes")}${
+                          m.stateLine ? `, ${lowerFirst(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
+                        }${model.tx ? ", in this transaction" : ""}${partyOf(m) ? `; ${partyOf(m)!.words}` : ""}`
+                  }`,
+                  "data-rail-opener": m.id,
+                  "data-rail-mark-id": m.id,
+                  "data-anatomy": "O13.13",
+                }
+          }
         />
       );
     });
 
   /** A third party's footpath mark (decision 0075, ui-jobs 964), where no
-   *  drawn setting carries its badge (ui-jobs 965): on the
-   *  overview, at its holding station's trailing end, opening a pop-up that
-   *  says who has a say and links to the group's map, where its footpath is. */
+   *  drawn setting carries its badge (ui-jobs 965): on the overview, at its
+   *  holding station's trailing end, inside the group's zone, so a drawing
+   *  with no press of its own. */
   const footpathMarksEl = () =>
     market
       ? null
@@ -1209,18 +1227,12 @@ function RailMapView({
           if (carried.has(f.id)) return null;
           const st = view.stations.find((s) => s.id === f.station);
           if (!st || st.shape !== "pill") return null;
-          const g = railGroupOf(family, f.market);
           return (
             <RailStationMark
               key={`footpath-mark-${f.id}`}
               kind="footpath"
               at={[st.at[0] + (st.w ?? 0) / 2 - 14, st.at[1]]}
-              control={{
-                ...trigger({ kind: "footpath", id: f.id }),
-                "aria-label": `open ${lowerFirst(f.name)}${g ? `, ${g.name}` : ""}: ${f.words}`,
-                "data-rail-footpath-mark": f.id,
-                "data-anatomy": "O13.15",
-              }}
+              control={{ ...INERT, "data-rail-footpath-mark": f.id, "data-anatomy": "O13.15" }}
             />
           );
         });
@@ -1314,17 +1326,24 @@ function RailMapView({
         <g
           {...(over
             ? { "data-rail-over-station": s.id }
-            : {
-                ...trigger(
-                  footpathAt(s.id) ? { kind: "footpath", id: footpathAt(s.id)!.id } : { kind: "station", id: s.id },
-                ),
-                "aria-label": stationAria(s),
-                "aria-haspopup": "dialog" as const,
-                "data-rail-station": s.id,
-                "data-rail-used": stationUsed(s.id) ? "" : undefined,
-                "data-rail-idle": idle ? "" : undefined,
-                "data-rail-opener": stationOpens(s.id).join(" ") || undefined,
-              })}
+            : inGroupZone(s.at)
+              ? {
+                  ...INERT,
+                  "data-rail-station": s.id,
+                  "data-rail-used": stationUsed(s.id) ? "" : undefined,
+                  "data-rail-idle": idle ? "" : undefined,
+                }
+              : {
+                  ...trigger(
+                    footpathAt(s.id) ? { kind: "footpath", id: footpathAt(s.id)!.id } : { kind: "station", id: s.id },
+                  ),
+                  "aria-label": stationAria(s),
+                  "aria-haspopup": "dialog" as const,
+                  "data-rail-station": s.id,
+                  "data-rail-used": stationUsed(s.id) ? "" : undefined,
+                  "data-rail-idle": idle ? "" : undefined,
+                  "data-rail-opener": stationOpens(s.id).join(" ") || undefined,
+                })}
         >
           {over &&
             (s.shape === "dot" ? (
@@ -2179,14 +2198,7 @@ function RailMapView({
             onClose={() => close(true)}
             trap={trapTab}
           >
-            <MarkBody
-              m={markOf(open.popup.id)!}
-              party={partyOf(markOf(open.popup.id)!) ?? null}
-              groupName={(k) => railGroupOf(family, k)?.name ?? k}
-              openGroup={embed || market ? null : (k) => goTo(k)}
-              groupHref={(k) => (embed ? embed.href(k) : railMapQueryHref(pathname, k, txHash, param))}
-              linkGroup={!market}
-            />
+            <MarkBody m={markOf(open.popup.id)!} party={partyOf(markOf(open.popup.id)!) ?? null} />
           </RailModal>
         )}
         {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
@@ -2581,6 +2593,7 @@ function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailMod
     const names = (stub?.groups ?? []).map((k) => railGroupOf(family, k)?.short ?? k);
     return `${railListWords(names)} ${names.length === 1 ? (family.groups[0]?.noun ?? "") : family.words.groups}`;
   }
+  // A third party's station on a group's map opens its footpath (ui-jobs 963).
   if (p.kind === "footpath") return model.footpaths?.find((f) => f.id === p.id)?.name ?? p.id;
   if (p.kind === "mark") {
     const k = model.stationMarks?.find((x) => x.id === p.id);
@@ -2654,11 +2667,10 @@ function PopupBody({
   if (popup.kind === "footpath") {
     const f = model.footpaths?.find((x) => x.id === popup.id);
     if (!f) return null;
-    const g = railGroupOf(family, f.market);
     return (
       <>
         <p className="text-sm leading-6 text-rb-500">{f.words}</p>
-        {market && (f.sections ?? []).length > 0 && (
+        {(f.sections ?? []).length > 0 && (
           <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-1 text-sm leading-6">
             {f.sections!.map((x) => (
               <div key={x.head} className="contents" data-rail-popup-section={x.kind}>
@@ -2673,24 +2685,10 @@ function PopupBody({
             ))}
           </div>
         )}
-        {market && f.notCounted && (
+        {f.notCounted && (
           <p className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
             {f.notCounted}
           </p>
-        )}
-        {!market && f.market && (
-          <a
-            href={groupHref(f.market)}
-            onClick={(e) => {
-              if (!openGroup) return;
-              e.preventDefault();
-              openGroup(f.market!);
-            }}
-            className={`block text-sm ${INLINE_LINK}`}
-            data-rail-popup-footpath-link=""
-          >
-            Open the {g?.name ?? f.market} map →
-          </a>
         )}
       </>
     );
@@ -2817,19 +2815,10 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
 function MarkBody({
   m,
   party = null,
-  groupName,
-  openGroup,
-  groupHref,
-  linkGroup,
 }: {
   m: RailStationMarkModel;
-  /** The footpath whose third party holds it (its badge): its words, and on
-   *  the overview the link to the group's map, where the footpath is. */
+  /** The footpath whose third party holds it (its badge): its words. */
   party?: RailFootpathModel | null;
-  groupName: (key: string) => string;
-  openGroup: ((key: string) => void) | null;
-  groupHref: (key: string) => string;
-  linkGroup: boolean;
 }): ReactNode {
   return (
     <div className="divide-y divide-dotted divide-[var(--rail-idle)] [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
@@ -2855,20 +2844,6 @@ function MarkBody({
             </span>
             {party.words}
           </p>
-          {linkGroup && party.market && (
-            <a
-              href={groupHref(party.market)}
-              onClick={(e) => {
-                if (!openGroup) return;
-                e.preventDefault();
-                openGroup(party.market!);
-              }}
-              className={`block text-sm ${INLINE_LINK}`}
-              data-rail-popup-footpath-link=""
-            >
-              Open the {groupName(party.market)} map →
-            </a>
-          )}
         </div>
       )}
       {/* Each section its own part, dotted rules between. */}
@@ -3208,7 +3183,7 @@ function RailKey({
               <RailStationMarkSample glyph={party} party scale={0.65} />
             </g>
           </Sample>
-          {railPartyBadgeWords(!market, family.groups[0]?.noun ?? "branch")}
+          {railPartyBadgeWords(family.words.keyParty, !market)}
         </li>
       )}
       {footpath && (

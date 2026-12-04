@@ -724,62 +724,44 @@ test("a route's modal says each way once and links one page: no Sent or Received
   }
 });
 
-test("the rate mark's modal (ui-jobs 964): titled with its branch, its sections with filled pills, Escape returns focus; the key lists the mark", async (t) => {
+test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zone, its press the zone's; in the branch's panel its modal titled with its branch, its sections, the delegate's words, Escape back to the mark; the key lists the mark and its badge", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
   try {
     const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-key.dom.tsx") });
     await page.waitForSelector('[data-case="sample"] [data-rail-station-mark="setting"]');
-    const mark = page.locator('[data-case="sample"] [data-rail-mark-id="rate:weth"]');
-    assert.equal(await mark.getAttribute("aria-label"), "open interest rate, WETH branch: 1 change");
-    await mark.focus();
-    await page.keyboard.press("Enter");
-    await page.waitForSelector('[data-rail-popup="mark:rate:weth"]');
-    const pop = await page.evaluate(() => {
-      const p = document.querySelector('[data-rail-popup="mark:rate:weth"]');
-      return {
-        title: p.querySelector("h2")?.textContent,
-        sections: [...p.querySelectorAll("[data-rail-popup-section]")].map((s) => [
-          s.querySelector("span").textContent,
-          s.querySelector("[data-rail-pill]").textContent,
-        ]),
-      };
+    // The overview: the mark, its station and the flows' words inside a
+    // group's zone take no focus, press or words of their own.
+    for (const c of ["sample", "delegated"]) {
+      const inert = await page.evaluate((c) => {
+        const root = document.querySelector(`[data-case="${c}"] [data-rail-view="overview"]`);
+        const els = [
+          root.querySelector('[data-rail-mark-id="rate:weth"]'),
+          root.querySelector('[data-rail-station="troves:weth"]'),
+        ];
+        return els.map((el) => ({
+          tab: el.getAttribute("tabindex"),
+          aria: el.getAttribute("aria-label"),
+          hidden: el.getAttribute("aria-hidden"),
+          events: getComputedStyle(el).pointerEvents,
+        }));
+      }, c);
+      for (const e of inert) assert.deepEqual(e, { tab: null, aria: null, hidden: "true", events: "none" }, c);
+    }
+    // A press on the mark lands on the zone's link.
+    const hit = await page.evaluate(() => {
+      const m = document.querySelector('[data-case="sample"] [data-rail-mark-id="rate:weth"] circle');
+      m.scrollIntoView({ block: "center" });
+      const q = m.getBoundingClientRect();
+      const el = document.elementFromPoint(q.x + q.width / 2, q.y + q.height / 2);
+      return el?.closest("[data-rail-open-market]")?.getAttribute("data-rail-open-market");
     });
-    assert.equal(pop.title, "Interest rate · WETH branch");
-    assert.deepEqual(pop.sections, [["Rate changes", "1"]]);
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
-    assert.equal(
-      await page.evaluate(() => document.activeElement?.getAttribute("data-rail-mark-id")),
-      "rate:weth",
-      "focus back on the mark",
-    );
+    assert.equal(hit, "weth");
     await page.locator('[data-case="sample"] [data-rail-key-open]').click();
     await page.waitForSelector('[data-rail-popup="key"]');
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="percent"]').count(), 1);
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="party"]').count(), 0);
-    await page.keyboard.press("Escape");
-    await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
-
-    // Delegated (ui-jobs 965): the mark carries the badge; its modal says the
-    // delegate's words and links to the branch's map; the key lists the badge.
-    const dmark = page.locator('[data-case="delegated"] [data-rail-mark-id="rate:weth"]');
-    assert.match(
-      await dmark.getAttribute("aria-label"),
-      /; An interest rate delegate sets the rate of these Troves\.$/,
-    );
-    await dmark.focus();
-    await page.keyboard.press("Enter");
-    await page.waitForSelector('[data-rail-popup="mark:rate:weth"] [data-rail-popup-party="delegate:weth"]');
-    const party = await page.evaluate(() => {
-      const p = document.querySelector('[data-rail-popup="mark:rate:weth"] [data-rail-popup-party]');
-      const a = p.querySelector("[data-rail-popup-footpath-link]");
-      return { text: p.querySelector("p").textContent, link: a?.textContent, href: a?.getAttribute("href") };
-    });
-    assert.equal(party.text, "An interest rate delegate sets the rate of these Troves.");
-    assert.equal(party.link, "Open the WETH branch map →");
-    assert.match(party.href, /\?branch=weth$/);
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
     await page.locator('[data-case="delegated"] [data-rail-key-open]').click();
@@ -791,6 +773,43 @@ test("the rate mark's modal (ui-jobs 964): titled with its branch, its sections 
       "Person badge: another party sets this; its footpath is on the branch map",
     );
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
+
+    // The delegated WETH branch in its panel: the mark opens its modal.
+    const { page: p2 } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-panel.dom.tsx") });
+    await p2.waitForSelector('[data-rail-panel] [data-rail-mark-id="rate:weth"]');
+    const mark = p2.locator('[data-rail-panel] [data-rail-mark-id="rate:weth"]');
+    assert.match(
+      await mark.getAttribute("aria-label"),
+      /^open interest rate, WETH branch: \d+ changes?; An interest rate delegate sets the rate of these Troves\.$/,
+    );
+    await mark.focus();
+    await p2.keyboard.press("Enter");
+    await p2.waitForSelector('[data-rail-popup="mark:rate:weth"] [data-rail-popup-party="delegate:weth"]');
+    const pop = await p2.evaluate(() => {
+      const p = document.querySelector('[data-rail-popup="mark:rate:weth"]');
+      return {
+        title: p.querySelector("h2")?.textContent,
+        sections: [...p.querySelectorAll("[data-rail-popup-section]")].map((s) => s.querySelector("span").textContent),
+        party: p.querySelector("[data-rail-popup-party] p").textContent,
+        links: [...p.querySelectorAll("a")].map((a) => a.textContent),
+      };
+    });
+    assert.equal(pop.title, "Interest rate · WETH branch");
+    assert.ok(pop.sections.includes("Delegations"), JSON.stringify(pop.sections));
+    assert.equal(pop.party, "An interest rate delegate sets the rate of these Troves.");
+    assert.ok(!pop.links.some((l) => /map →/.test(l)), "no link to the map it is on");
+    await p2.keyboard.press("Escape");
+    await p2.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
+    assert.equal(
+      await p2.evaluate(() => document.activeElement?.getAttribute("data-rail-mark-id")),
+      "rate:weth",
+      "focus back on the mark",
+    );
+    assert.ok(await p2.locator("[data-rail-panel]").count(), "the panel stays open");
+    // And a station inside the zone opens its pop-up there.
+    await p2.locator('[data-rail-panel] [data-rail-station="coll-surplus"]').focus();
+    await p2.keyboard.press("Enter");
+    await p2.waitForSelector("[data-rail-popup]");
   } finally {
     await browser.close();
   }

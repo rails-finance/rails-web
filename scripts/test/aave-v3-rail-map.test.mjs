@@ -410,12 +410,17 @@ test("collateral: a tick inside WETH's supply, filled while collateral now, an e
     ["tick", "start", true, 1, "Not collateral now"],
   );
   const h = SSR();
-  assert.match(h.sample, /aria-label="open collateral, Core · WETH: 2 changes, collateral now"/);
-  assert.match(h.sample, /aria-label="open collateral, Core · wstETH: 1 change, not collateral now"/);
-  // A mark's drawing: from its hook to the next control's.
+  // Each opens its pop-up on its reserve's map; on the overview the
+  // reserve's box is the one control, the mark a drawing (ui-jobs 965).
+  assert.match(h.reserveCoreWeth, /aria-label="open collateral, Core · WETH: 2 changes, collateral now"/);
+  assert.match(h.reserveCoreWsteth, /aria-label="open collateral, Core · wstETH: 1 change, not collateral now"/);
+  assert.match(h.sample, /aria-hidden="true" style="pointer-events:none" data-rail-mark-id="collateral:core-weth"/);
+  assert.doesNotMatch(h.sample, /aria-label="open collateral/);
+  // A mark's drawing: from its hook to the next mark's, at most 1,500 on.
   const markOf = (html, id) => {
     const i = html.indexOf(`data-rail-mark-id="${id}"`);
-    return html.slice(i, html.indexOf('role="button"', i));
+    const next = html.indexOf("data-rail-mark-id=", i + 20);
+    return html.slice(i, Math.min(next < 0 ? Infinity : next, i + 1500));
   };
   // Filled with the tick while on; the ring alone, no glyph, while off.
   const on = markOf(h.sample, "collateral:core-weth");
@@ -525,11 +530,12 @@ test("footpath: the delegate's borrows on WETH debt, an allowance mark with its 
   // On the overview it stands for the footpath's mark.
   assert.doesNotMatch(h.sample, /data-rail-footpath-mark=/);
   const mark = h.sample.slice(h.sample.indexOf('data-rail-mark-id="allowance:core-weth"'));
+  assert.match(mark.slice(0, 1500), /data-rail-mark-glyph="key"[^]*data-rail-mark-party=""/);
+  assert.doesNotMatch(h.sample, /aria-label="open allowance/, "a drawing inside the reserve's box");
   assert.match(
-    h.sample,
+    h.reserveCoreWeth,
     /aria-label="open allowance, Core · WETH: 2 borrows by the delegate; This address let 0x51d6…b4c5 borrow WETH against its collateral\. The debt is this address’s\."/,
   );
-  assert.match(mark.slice(0, mark.indexOf('role="button"')), /data-rail-mark-glyph="key"[^]*data-rail-mark-party=""/);
   const f0 = F.aaveRailFamily(ctxOf(sample).reserves);
   const v = f0.view(null, B.railViewStateOf(model, f0.groups, f0.groupRoutes, false));
   const debt = v.stations.find((x) => x.id === "debt:core-weth");

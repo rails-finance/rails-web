@@ -19,7 +19,7 @@ import type { Pt, RailLane, RailView, RailViewState, RailZone } from "../shared/
 import {
   RAIL_ROW_STEP,
   RAIL_VIEW_STATE_NONE,
-  railMarksAfterNames,
+  railGroupLeft,
   railMarksWidth,
   railOverview,
   railTextWidth,
@@ -244,11 +244,12 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
   const borrow = onArc(DEBT_Y);
   const left = ST_X - ST_W / 2;
   const right = ST_X + ST_W / 2;
-  // Each route's markers start a step right of the widest name (ui-jobs 960).
-  const marksAt = railMarksAfterNames(["Supply", "Borrow"], 160);
+  // The zone, the names and the markers as the overview draws them: the
+  // zone 10 left of the supply and debt capsules (ui-jobs 965).
+  const at = railGroupLeft(left, ["Supply", "Borrow"], Math.max(supply[0], borrow[0]));
   return {
     size: delegated ? { ...AAVE_GROUP_SIZE, h: DELEGATE_Y + 26 } : AAVE_GROUP_SIZE,
-    zones: [{ id: "reserve", box: { x: 150, y: 52, w: 812, h: 436 } }],
+    zones: [{ id: "reserve", box: { x: at.edge, y: 52, w: 962 - at.edge, h: 436 } }],
     loop: { c: ARC_C, r: ARC_R, label: { text: ["This", "address"], at: [6, 236], anchor: "start" } },
     stations: [
       { id: "supply", at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W, label: `${r.symbol} supply` },
@@ -293,17 +294,15 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
         route: `supply:${r.key}`,
         points: [supply, [left - 2, SUPPLY_Y]],
         junction: supply,
-        pill: marksAt(state.marks[`supply:${r.key}`], SUPPLY_Y),
-        name: { text: "Supply", at: [160, SUPPLY_Y - 14] },
-        caption: { text: "supply, withdraw", at: [160, SUPPLY_Y + 30] },
+        pill: at.pill(SUPPLY_Y),
+        name: at.name("Supply", SUPPLY_Y),
       },
       {
         route: `borrow:${r.key}`,
         points: [borrow, [left - 2, DEBT_Y]],
         junction: borrow,
-        pill: marksAt(state.marks[`borrow:${r.key}`], DEBT_Y),
-        name: { text: "Borrow", at: [160, DEBT_Y - 14] },
-        caption: { text: "borrow, repay", at: [160, DEBT_Y + 30] },
+        pill: at.pill(DEBT_Y),
+        name: at.name("Borrow", DEBT_Y),
       },
     ],
     lanes: [
@@ -338,8 +337,8 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
         ],
         way: "one",
         label: "interest",
-        labelAt: [left + 22, LIQ_Y + 4],
-        anchor: "end",
+        // Right of its line, inside the zone, above the Liquidators.
+        labelAt: [left + 38, (SUPPLY_Y + LIQ_Y) / 2 + 4],
       },
       {
         id: "seized",

@@ -136,10 +136,10 @@ export const RAIL_STATION_MARK_OFF_WORDS: Partial<Record<RailStationGlyph, strin
 export const railFootpathKeyWords = (noun: string): string =>
   RAIL_STATION_MARK_WORDS.footpath.replace("the branch map", `the ${noun} map`);
 
-/** The key's words for the party badge on a mark; `overview` adds where its
- *  footpath is, on the family's group's map (`noun`). */
-export const railPartyBadgeWords = (overview: boolean, noun = "branch"): string =>
-  `Person badge: another party sets this${overview ? `; its footpath is on the ${noun} map` : ""}`;
+/** The key's words for the party badge on a mark, from the family's
+ *  `keyParty`; `overview` adds where its footpath is. */
+export const railPartyBadgeWords = (words: { badge: string; where: string } | undefined, overview: boolean): string =>
+  words ? `${words.badge}${overview ? `; ${words.where}` : ""}` : "Person badge: another party has a say here";
 
 /** A mark's circle and glyph alone, about (0, 0) at `scale`: the key's sample. */
 export function RailStationMarkSample({

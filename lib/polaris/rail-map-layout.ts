@@ -23,7 +23,7 @@
 import type { Pt, RailInk, RailLane, RailTrack, RailView, RailViewState } from "../shared/rail-map/types";
 import {
   RAIL_VIEW_STATE_NONE,
-  railMarksAfterNames,
+  railGroupLeft,
   railOnCircleX,
   railOverview,
   railShadeColour,
@@ -484,24 +484,27 @@ function marketView(m: RailMarket, state: RailViewState): RailView {
   const peg = onArc(110);
   const borrow = onArc(240);
   const save = onArc(370);
-  // Each route's markers start a step right of the widest name (ui-jobs 960),
-  // and the PSM and the vault sit far enough right to leave them room.
-  const marksAt = railMarksAfterNames(["Peg swap", "Borrow", "Save & earn"], 160);
+  // The zone, the names and the markers as the overview draws them: the
+  // zone 10 left of the way round the vault, the leftmost thing it holds
+  // (ui-jobs 965).
+  const left = railGroupLeft(412, ["Peg swap", "Borrow", "Save & earn"], Math.max(peg[0], borrow[0], save[0]));
   return {
     size: RAIL_VIEW_SIZE.market,
-    zones: [{ id: "market", box: { x: 150, y: 52, w: 812, h: 396 } }],
+    // 50 above the first station, as the overview's; its foot under the
+    // way round the vault and its words.
+    zones: [{ id: "market", box: { x: left.edge, y: 60, w: 962 - left.edge, h: 452 - 60 } }],
     loop: { c: ARC_C, r: ARC_R, label: { text: ["This", "address"], at: [6, 236], anchor: "start" } },
     stations: [
       {
         id: "psm",
-        at: [400, 110],
+        at: [440, 110],
         shape: "dot",
         label: `${m.stable} PSM`,
-        labelAt: [400, 136],
+        labelAt: [440, 136],
         anchor: "middle",
         note: ["each swap moves the base rate"],
-        noteAt: [400, 152],
-        noteAnchor: "middle",
+        noteAt: [422, 152],
+        noteAnchor: "start",
       },
       {
         id: "cdps",
@@ -515,13 +518,14 @@ function marketView(m: RailMarket, state: RailViewState): RailView {
       },
       {
         id: "vault",
-        at: [400, 370],
+        at: [440, 370],
         shape: "dot",
         label: `${m.vault} vault`,
-        labelAt: [400, 354],
-        anchor: "middle",
+        // Left-aligned with its note, inside the zone.
+        labelAt: [422, 354],
+        anchor: "start",
         note: ["10% fee to the Fee router"],
-        noteAt: [382, 394],
+        noteAt: [422, 394],
         noteAnchor: "start",
       },
       { id: "earn-pool", at: [620, 370], shape: "pill", w: 160, label: "Earn Pool" },
@@ -530,29 +534,29 @@ function marketView(m: RailMarket, state: RailViewState): RailView {
     tracks: [
       {
         route: `peg-swap:${m.key}`,
-        points: [peg, [391, 110]],
+        points: [peg, [431, 110]],
         junction: peg,
-        pill: marksAt(state.marks[`peg-swap:${m.key}`], 110),
-        name: { text: "Peg swap", at: [160, 96] },
+        pill: left.pill(110),
+        name: left.name("Peg swap", 110),
       },
       {
         route: `borrow:${m.key}`,
         points: [borrow, [540, 240]],
         junction: borrow,
-        pill: marksAt(state.marks[`borrow:${m.key}`], 240),
-        name: { text: "Borrow", at: [160, 226] },
+        pill: left.pill(240),
+        name: left.name("Borrow", 240),
       },
       {
         route: `save-earn:${m.key}`,
-        points: [save, [391, 370]],
+        points: [save, [431, 370]],
         junction: save,
-        pill: marksAt(state.marks[`save-earn:${m.key}`], 370),
-        name: { text: "Save & earn", at: [160, 356] },
+        pill: left.pill(370),
+        name: left.name("Save & earn", 370),
       },
       {
         route: `save-earn:${m.key}`,
         points: [
-          [409, 370],
+          [449, 370],
           [540, 370],
         ],
       },
@@ -560,25 +564,25 @@ function marketView(m: RailMarket, state: RailViewState): RailView {
       {
         route: `save-earn:${m.key}`,
         points: [
-          [372, 370],
-          [372, 418],
+          [412, 370],
+          [412, 418],
           [620, 418],
           [620, 384],
         ],
-        caption: { text: "direct to the Earn Pool", at: [380, 436] },
+        caption: { text: "direct to the Earn Pool", at: [420, 436] },
       },
     ],
     lanes: [
       {
         id: "psm-cdps",
         points: [
-          [409, 110],
+          [449, 110],
           [600, 110],
           [600, 226],
         ],
         way: "two",
         label: "shared by all CDPs",
-        labelAt: [470, 102],
+        labelAt: [480, 102],
       },
       {
         id: "reward-peth",
@@ -650,7 +654,7 @@ function marketView(m: RailMarket, state: RailViewState): RailView {
     },
     router: {
       parked: [ROUTER_PARK_X, RAIL_VIEW_SIZE.market.h - ROUTER_PARK_UP],
-      entries: { [`peg-swap:${m.key}`]: { at: [391, 110], from: "left" } },
+      entries: { [`peg-swap:${m.key}`]: { at: [431, 110], from: "left" } },
     },
   };
 }
