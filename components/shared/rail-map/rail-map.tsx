@@ -45,7 +45,7 @@ import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { LinkedValue } from "@/components/shared/linked-value";
 import { shortAddr } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
-import { FlowLine } from "@/components/shared/protocol-map/protocol-map";
+import { FlowCells, FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
 import {
   RAIL_MARK,
@@ -2196,33 +2196,35 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
           {router.all ? (router.n === 1 ? "Via" : "All via") : `${router.n.toLocaleString("en-US")} via`} {router.via}
         </p>
       )}
-      {r.state === "used" &&
-        r.sections.map((x) => {
-          // "Sent" and "Received" only where the section holds both ways.
-          const bare = x.kind !== "dot" && x.flows.every((g) => g.way === x.kind);
-          return (
-            <div key={x.kind} className="space-y-1.5" data-rail-popup-section={x.kind}>
-              <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                <span>{x.head}</span>
-                <Pill n={x.n} ink={inkVar(r.colour)} />
-              </p>
-              <div className="space-y-0.5">
+      {r.state === "used" && r.sections.length > 0 && (
+        // One grid for every section, so the icons, figures and words each
+        // keep one column down the modal.
+        <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-1 text-sm leading-6">
+          {r.sections.map((x, k) => {
+            // "Sent" and "Received" only where the section holds both ways.
+            const bare = x.kind !== "dot" && x.flows.every((g) => g.way === x.kind);
+            return (
+              <div key={x.kind} className="contents" data-rail-popup-section={x.kind}>
+                <p
+                  className={`col-span-full flex items-center gap-1.5 font-semibold text-foreground ${k > 0 ? "mt-3" : ""}`}
+                >
+                  <span>{x.head}</span>
+                  <Pill n={x.n} ink={inkVar(r.colour)} />
+                </p>
                 {x.flows.map((f) => (
-                  <FlowLine
+                  <FlowCells
                     key={f.words}
                     words={f.way === "to" ? "sent" : "received"}
                     amounts={f.amounts}
-                    cap
-                    inline
                     label={!bare}
                     way={f.way}
-                    size="sm"
                   />
                 ))}
               </div>
-            </div>
-          );
-        })}
+            );
+          })}
+        </div>
+      )}
       {r.notes.map((n) => (
         <p key={n} className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
           {n}

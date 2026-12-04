@@ -60,6 +60,61 @@ function Amount({ a, receipt, echo, way }: { a: MapAmount; receipt?: MapReceipt;
   );
 }
 
+/** A modal's amounts one way as grid cells (ui-jobs 961), for a grid of
+ *  three columns the caller lays out: the token icon with the timeline's
+ *  arrow on its flank, a gap before the arrow; the figure and symbol; and
+ *  the muted words on the first row, where `label` is set. Every row's icon
+ *  sits in the same slot, so the icons line up down the modal. */
+export function FlowCells({
+  words,
+  amounts,
+  receipt,
+  echo,
+  label,
+  way,
+}: {
+  words: string;
+  amounts: MapAmount[];
+  receipt?: MapReceipt;
+  echo?: boolean;
+  label: boolean;
+  way?: MapWay;
+}) {
+  const rows = amounts.map((a, i) => {
+    const exact = mapExact(a);
+    const r = a.receipt ?? receipt;
+    return (
+      <div key={`${a.address ?? a.asset}-${i}`} className="contents">
+        <span className="flex items-center gap-1" data-map-way={way}>
+          <span className="relative -left-[2px] flex w-[9px] justify-end">
+            {way === "from" && <ArrowFromDot direction="left" size={20} />}
+          </span>
+          <TokenChipIcon symbol={a.asset} address={a.address} size={18} filterable={false} untitled />
+          <span className="flex w-[9px]">{way === "to" && <ArrowFromDot direction="right" size={20} />}</span>
+        </span>
+        <span className="whitespace-nowrap tabular-nums" title={`${exact} ${a.asset}`} data-map-amount="">
+          {r ? (
+            <Prov info={receiptProv(r)} value={exact} symbol={a.asset} echo={echo}>
+              {a.text}
+            </Prov>
+          ) : (
+            a.text
+          )}{" "}
+          <span className="text-rb-500" data-map-symbol="">
+            {a.asset}
+          </span>
+        </span>
+        <span className="text-rb-500">{label && i === 0 ? words.charAt(0).toUpperCase() + words.slice(1) : ""}</span>
+      </div>
+    );
+  });
+  return (
+    <div className="contents" data-map-flow={words}>
+      {rows}
+    </div>
+  );
+}
+
 /** A pop-up's amounts one way: the muted words, then the amounts, one to a
  *  row (ui-jobs 961), each with its receipt, or the line's; `inline`, the
  *  words beside them; `label={false}`, the amounts alone, where the heading
