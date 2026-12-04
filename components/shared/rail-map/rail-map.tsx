@@ -137,6 +137,9 @@ const VARS = [
   "[--rail-idle-station:#c3c9d2] dark:[--rail-idle-station:#3A414C]",
   "[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:#7A89A3]",
   "[--rail-router-hover:#7E7074] dark:[--rail-router-hover:#8E9BB1]",
+  // A third party's footpath and station (decision 0075): the timeline's
+  // party pink, as its party chips' text takes it.
+  "[--rail-party:var(--color-pink-700)] dark:[--rail-party:var(--color-pink-400)]",
 ].join(" ");
 
 /** Each family's colour properties, built once. */
@@ -1194,15 +1197,15 @@ function RailMapView({
             />
           );
         });
-  /** A group's map's footpaths: thin neutral lines to the third party's
-   *  station outside the zone (decision 0075). */
+  /** A group's map's footpaths: thin lines in the third party's pink to
+   *  its station outside the zone (decision 0075). */
   const footpathsEl = () =>
     (view.footpaths ?? []).map((f) => (
       <path
         key={`footpath-${f.id}`}
         d={railPathD(f.points)}
         fill="none"
-        stroke="var(--rail-idle-text)"
+        stroke="var(--rail-party)"
         strokeWidth={2}
         data-rail-footpath={f.id}
         data-anatomy="O13.15"
@@ -1244,9 +1247,9 @@ function RailMapView({
     const used = over
       ? stationUsed(s.id) || stationUsed(s.id, whole ?? model) || above?.flowStations.has(s.id) === true
       : stationUsed(s.id, whole ?? model);
-    const idle = !used && !s.router && stationIdle(s.id);
-    const ring = used ? FG : idle ? "var(--rail-idle)" : "var(--rail-idle-station)";
-    const ink = used ? FG : idle ? "var(--rail-idle-text)" : MUTED;
+    const idle = !used && !s.router && !s.party && stationIdle(s.id);
+    const ring = s.party ? "var(--rail-party)" : used ? FG : idle ? "var(--rail-idle)" : "var(--rail-idle-station)";
+    const ink = s.party ? "var(--rail-party)" : used ? FG : idle ? "var(--rail-idle-text)" : MUTED;
     const [x, y] = s.at;
     const anchor = s.anchor ?? "start";
     const label = (
@@ -3032,7 +3035,7 @@ function RailKey({
       {(view.footpaths ?? []).length > 0 && (
         <li className={item} data-rail-key-footpath="">
           <Sample>
-            <path d="M2 6 H24" stroke="var(--rail-idle-text)" strokeWidth={2} />
+            <path d="M2 6 H24" stroke="var(--rail-party)" strokeWidth={2} />
           </Sample>
           Footpath: another party with a say on the station
         </li>

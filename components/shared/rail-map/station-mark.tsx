@@ -8,21 +8,22 @@
 //   filled in the same ink (none where `count` is null), and its state now
 //   in short muted words under it where the family knows it.
 // - "footpath": a third party with a standing say on the holding, on the
-//   overview, at the station's trailing end: a circle in the canvas's
-//   colour ringed in the station's ink, holding a short cased path in the
-//   flows' neutral, no pill; its footpath is on the group's map.
+//   overview, at the station's trailing end: the timeline's third-party
+//   badge (the spine's actor badge), a person in white on party pink with a
+//   canvas-coloured edge, no pill; its footpath is on the group's map.
 // Its geometry is lib/shared/rail-map/layout.ts's (`RAIL_STATION_MARK`,
 // `railStationMarkAt`, `railStationMarkBox`).
 
 import type { SVGProps } from "react";
+import { UserGlyph } from "@/components/shared/rate-pill";
 import { RAIL_PILL, RAIL_STATION_MARK, railPillWidth, railStationMarkBox } from "@/lib/shared/rail-map/layout";
 import type { Pt, RailStationGlyph } from "@/lib/shared/rail-map/types";
 
 const INK = "var(--foreground)";
 const CANVAS = "var(--background)";
 const MUTED = "var(--rail-idle-text)";
-/** The footpath's neutral: the flows' untouched line. */
-const PATH = "var(--rail-idle-text)";
+/** A third party's pink: the timeline's actor badge's (spine-column.tsx). */
+const PARTY = "var(--color-pink-500)";
 
 export type RailStationMarkKind = "setting" | "footpath";
 
@@ -44,13 +45,12 @@ function Glyph({ glyph, ink = CANVAS }: { glyph: RailStationGlyph; ink?: string 
   }
 }
 
-/** The footpath's cased stretch: 10 long, 5 wide in the neutral, a 2 wide
- *  core in the canvas's colour. */
-function PathGlyph() {
+/** The footpath mark's glyph: the timeline's third-party person
+ *  (UserGlyph), 11 across, in `ink` (white on the badge). */
+function PathGlyph({ ink = "#fff" }: { ink?: string }) {
   return (
-    <g strokeLinecap="round" data-rail-mark-glyph="footpath">
-      <path d="M-5 0 H5" stroke={PATH} strokeWidth={5} />
-      <path d="M-5 0 H5" stroke={CANVAS} strokeWidth={2} />
+    <g transform="translate(-5.5 -5.5)" style={{ color: ink }} data-rail-mark-glyph="footpath">
+      <UserGlyph size={11} />
     </g>
   );
 }
@@ -75,7 +75,7 @@ export function RailStationMarkSample({
     <g transform={`scale(${scale})`}>
       {kind === "footpath" ? (
         <>
-          <circle r={RAIL_STATION_MARK.r} fill={CANVAS} stroke={INK} strokeWidth={1.4} />
+          <circle r={RAIL_STATION_MARK.r} fill={PARTY} />
           <PathGlyph />
         </>
       ) : (
@@ -134,12 +134,12 @@ export function RailStationMark({
         <>
           <circle cx={x} cy={y} r={r} fill={CANVAS} stroke={MUTED} strokeWidth={1.5} strokeDasharray="2 2.5" />
           <g transform={`translate(${x} ${y})`}>
-            {kind === "footpath" ? <PathGlyph /> : <Glyph glyph={glyph} ink={MUTED} />}
+            {kind === "footpath" ? <PathGlyph ink={MUTED} /> : <Glyph glyph={glyph} ink={MUTED} />}
           </g>
         </>
       ) : kind === "footpath" ? (
         <>
-          <circle cx={x} cy={y} r={r} fill={CANVAS} stroke={INK} strokeWidth={1.4} />
+          <circle cx={x} cy={y} r={r} fill={PARTY} stroke={CANVAS} strokeWidth={2} />
           <g transform={`translate(${x} ${y})`}>
             <PathGlyph />
           </g>

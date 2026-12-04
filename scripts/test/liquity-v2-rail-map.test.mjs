@@ -958,3 +958,18 @@ test("rate mark: drawn on the synthetic Liquity overview and WETH branch map, de
     assert.match(html, /data-rail-station-mark="setting"/, k);
   }
 });
+
+test("footpath: its line, station and the overview's mark in the timeline's third-party pink, the mark its person glyph (decision 0075)", () => {
+  // The overview's mark: the spine's actor badge, a person on party pink.
+  const mark = SSR.delegated.slice(SSR.delegated.indexOf('data-rail-station-mark="footpath"'));
+  const g = mark.slice(0, mark.indexOf("</g></g>"));
+  assert.match(g, /<circle [^>]*fill="var\(--color-pink-500\)"/);
+  assert.match(g, /data-rail-mark-glyph="footpath"[^>]*><svg[^>]*><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/);
+  // The branch map's footpath and its station in the party pink.
+  const branch = SSR.delegatedBranchWeth;
+  assert.match(branch, /stroke="var\(--rail-party\)"[^>]*data-rail-footpath="delegate"/);
+  const st = branch.slice(branch.indexOf('data-rail-station="delegate"'));
+  assert.match(st.slice(0, st.indexOf("</g></g>")), /stroke="var\(--rail-party\)"[^>]*data-rail-ring=""/);
+  assert.match(st, /fill="var\(--rail-party\)"[^>]*>Interest rate delegate</);
+  assert.match(branch, /\[--rail-party:var\(--color-pink-700\)\] dark:\[--rail-party:var\(--color-pink-400\)\]/);
+});

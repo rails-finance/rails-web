@@ -48,6 +48,9 @@ export interface RailStation {
   noteAnchor?: "start" | "middle" | "end";
   /** A protocol flow's router: drawn in the lanes' colour. */
   router?: true;
+  /** A third party's footpath station (decision 0075): drawn in the
+   *  timeline's third-party pink. */
+  party?: true;
 }
 
 /** One stretch of a route's line. `pill`: where its markers centre
