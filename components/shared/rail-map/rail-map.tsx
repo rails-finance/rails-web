@@ -64,6 +64,8 @@ import { formatDate } from "@/lib/date";
 import { FlowCells, FlowLine } from "@/components/shared/protocol-map/protocol-map";
 import { provInspector } from "@/components/shared/provenance";
 import {
+  RAIL_ARROW,
+  RAIL_ARROW_ARM,
   RAIL_MARK,
   RAIL_NAME_SIZE,
   RAIL_PILL,
@@ -75,6 +77,7 @@ import {
   railMarkCounted,
   railMarkDir,
   railMarkWidth,
+  railArrowD,
   railPathD,
   railPillTop,
   railPillWidth,
@@ -313,6 +316,46 @@ function TrackHead({
   const opacity = state === "faded" ? FADED : undefined;
   if (halo) return <path d={d} fill={SURFACE} stroke={SURFACE} strokeWidth={HALO * 2} strokeLinejoin="round" />;
   return <path d={d} fill={fill} fillOpacity={opacity} {...(hooked ? { "data-rail-track-head": "" } : {})} />;
+}
+
+/** An arrow station's head (ui-jobs 967): a chevron where a route leaves
+ *  the map, in its line's ink and weight. Used, in the route's colour on
+ *  its casing; faded, its ink faded; untouched, the idle neutral; not
+ *  counted, the idle neutral in dots, one at each arm's end, its middle
+ *  and the tip. */
+function StationArrow({
+  at,
+  state,
+  colour,
+  halo = false,
+}: {
+  at: RailStation["at"];
+  state: RailRouteState;
+  colour: RailColour;
+  /** Its halo in the canvas's colour, above the sheet. */
+  halo?: boolean;
+}) {
+  const d = railArrowD(at);
+  const join = { fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
+  const weight = state === "used" ? 7 : state === "faded" ? 5 : 4;
+  if (halo) return <path d={d} {...join} stroke={SURFACE} strokeWidth={(state === "used" ? 10 : weight) + HALO * 2} />;
+  const stroke = state === "used" ? colourVar(colour) : state === "faded" ? inkVar(colour) : "var(--rail-idle)";
+  return (
+    <>
+      {state === "used" && <path d={d} {...join} stroke={caseVar(colour)} strokeWidth={10} />}
+      <path
+        d={d}
+        {...join}
+        stroke={stroke}
+        strokeOpacity={state === "faded" ? FADED : undefined}
+        strokeWidth={weight}
+        strokeDasharray={
+          state === "not-counted" ? `0.1 ${Math.round((RAIL_ARROW_ARM / 2 - 0.1) * 100) / 100}` : undefined
+        }
+        data-rail-arrow=""
+      />
+    </>
+  );
 }
 
 /** The swap mark (lib/shared/swap-mark.ts) in one colour: turned 45°, the
@@ -1315,7 +1358,7 @@ function RailMapView({
     const name = inside.start || inside.end ? railCapsuleLabel(s, s.label, inside) : { x, text: s.label };
     const label = (
       <>
-        {s.shape === "dot" && s.labelAt && (
+        {s.shape !== "pill" && s.labelAt && (
           <text
             x={s.labelAt[0]}
             y={s.labelAt[1]}
@@ -1362,7 +1405,9 @@ function RailMapView({
                 })}
         >
           {over &&
-            (s.shape === "dot" ? (
+            (s.shape === "arrow" ? (
+              <StationArrow at={s.at} state={drawnOf(s.id)} colour={colourOf(s.id)} halo />
+            ) : s.shape === "dot" ? (
               <circle cx={x} cy={y} r={9} fill={SURFACE} stroke={SURFACE} strokeWidth={3 + HALO * 2} />
             ) : (
               <rect
@@ -1376,7 +1421,23 @@ function RailMapView({
                 strokeWidth={(s.router ? 2 : 3) + HALO * 2}
               />
             ))}
-          {s.shape === "dot" ? (
+          {s.shape === "arrow" ? (
+            <>
+              {/* Its press area, and its keyboard focus ring (app/globals.css). */}
+              <rect
+                x={x - RAIL_ARROW.tip - 6}
+                y={y - RAIL_ARROW.half - 6}
+                width={RAIL_ARROW.back + 12}
+                height={2 * RAIL_ARROW.half + 12}
+                rx={6}
+                fill="transparent"
+                stroke="none"
+                strokeWidth={2}
+                data-rail-arrow-ring=""
+              />
+              <StationArrow at={s.at} state={drawnOf(s.id)} colour={colourOf(s.id)} />
+            </>
+          ) : s.shape === "dot" ? (
             <circle cx={x} cy={y} r={9} fill={SURFACE} stroke={ring} strokeWidth={3} data-rail-ring="" />
           ) : (
             <>
@@ -2201,7 +2262,14 @@ function RailMapView({
             anatomy="O13.11"
             onClose={() => close(true)}
             trap={trapTab}
-            art={model.routes[open.popup.id] ? <RouteArt r={model.routes[open.popup.id]} /> : null}
+            art={
+              model.routes[open.popup.id] ? (
+                <RouteArt
+                  r={model.routes[open.popup.id]}
+                  leaves={view.stations.some((st) => st.id === open.popup.id && st.shape === "arrow")}
+                />
+              ) : null
+            }
           >
             {model.routes[open.popup.id] ? <RouteBody r={model.routes[open.popup.id]} /> : null}
           </RailModal>
@@ -2893,8 +2961,9 @@ function Pill({ n, ink }: { n: number; ink: string }) {
 
 /** A route's drawing beside its modal's title (ui-jobs 961), as the map
  *  draws it: the address's dot, a stretch of its line at the map's width,
- *  its marker on it and its station's ring, on a tile of the canvas. */
-function RouteArt({ r }: { r: RailRoute }) {
+ *  its marker on it and its station's ring, or its arrow where it leaves
+ *  the map (`leaves`, ui-jobs 967), on a tile of the canvas. */
+function RouteArt({ r, leaves = false }: { r: RailRoute; leaves?: boolean }) {
   const mark = railMarksOf(r)[0] ?? null;
   const state = r.state === "used" ? "used" : r.state;
   return (
@@ -2912,7 +2981,19 @@ function RouteArt({ r }: { r: RailRoute }) {
       {mark && <RouteMark at={[45, 24]} dir={[1, 0]} kind={mark.kind} fill={markVar(r.colour)} />}
       {/* The address's dot over the line, as the map draws its end stations. */}
       <circle cx={12} cy={24} r={4} fill="var(--rail-loop)" />
-      <circle cx={80} cy={24} r={7} fill={SURFACE} stroke={FG} strokeWidth={2.5} />
+      {leaves ? (
+        <path
+          d="M 74 16 L 82 24 L 74 32"
+          fill="none"
+          stroke={FG}
+          strokeWidth={2.5}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          data-rail-route-art-arrow=""
+        />
+      ) : (
+        <circle cx={80} cy={24} r={7} fill={SURFACE} stroke={FG} strokeWidth={2.5} />
+      )}
     </svg>
   );
 }
@@ -3162,6 +3243,21 @@ function RailKey({
         </Sample>
         Station
       </li>
+      {view.stations.some((st) => st.shape === "arrow") && (
+        <li className={item} data-rail-key-arrow="">
+          <Sample>
+            <path
+              d="M4 6 H24 M10 1 L4 6 L10 11"
+              fill="none"
+              stroke={FG}
+              strokeWidth={2.5}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </Sample>
+          Leaves the map
+        </li>
+      )}
       {glyphs.map((g) => (
         <li key={`station-mark-${g}`} className={item} data-rail-key-station-mark={g}>
           <Sample>

@@ -848,7 +848,7 @@ function wordsOf(v, marks) {
         out.push(textBox(`lane ${l.id}`, line, [l.labelAt[0], l.labelAt[1] + 14 * i], 12, l.anchor)),
       );
   for (const s of v.stations) {
-    if (s.shape === "dot" && s.labelAt)
+    if (s.shape !== "pill" && s.labelAt)
       out.push(textBox(`station name ${s.id}`, s.label + (s.aside ? ` ${s.aside}` : ""), s.labelAt, 13, s.anchor));
     if (s.note && s.noteAt)
       s.note.forEach((line, i) =>
@@ -875,10 +875,11 @@ function wordsOf(v, marks) {
 /** The stations, as boxes. */
 const stationsOf = (v) =>
   v.stations.map((s) => {
-    const hw = s.shape === "dot" ? 10.5 : (s.w ?? 100) / 2;
-    const hh = s.shape === "dot" ? 10.5 : 14;
+    const hw = s.shape === "pill" ? (s.w ?? 100) / 2 : 10.5;
+    const hh = s.shape === "pill" ? 14 : 10.5;
     return {
       what: `station ${s.id}`,
+      shape: s.shape,
       x0: s.at[0] - hw,
       x1: s.at[0] + hw,
       y0: s.at[1] - hh,
@@ -940,16 +941,41 @@ test("layout: no name, pill, flow label, note or control sits over a line, a sta
         assert.ok(inside || !overlaps(w, box), `${name}: ${w.what} across zone ${z.id}'s edge`);
       }
     }
-    // A pill station: no line through it.
+    // A pill station: no line through it. A route's line runs into its
+    // arrow's tip (ui-jobs 967).
     for (const s of stations.filter(
-      (x) =>
-        !/station (other-addresses|pools|dex-swaps|bootstrap|curve|floor-loan|splitter|svpeth|polar|vepolar)$/.test(
-          x.what,
-        ),
+      (x) => x.shape !== "arrow" && !/station (bootstrap|curve|floor-loan|splitter|svpeth|polar|vepolar)$/.test(x.what),
     ))
       for (const seg of lines) assert.ok(!crosses(seg, s, 5), `${name}: ${seg.id} through ${s.what}`);
   }
   assert.ok(checked > 500, `checked ${checked}`);
+});
+
+test("layout: a route out of the map ends in an arrow at its line's end, its name over it (ui-jobs 967)", () => {
+  let checked = 0;
+  for (const [name, v] of overviews())
+    for (const st of v.stations.filter((x) => x.shape === "arrow")) {
+      checked++;
+      const t = v.tracks.find((x) => x.route === st.id);
+      assert.ok(t, `${name}: ${st.id} has a line`);
+      assert.deepEqual(
+        t.points.at(-1),
+        [st.at[0] - S.RAIL_ARROW.tip, st.at[1]],
+        `${name}: ${st.id}'s line ends at the tip`,
+      );
+      // The line comes in from the right: the arrow points away from the loop.
+      assert.ok(t.points.at(-2)[0] > t.points.at(-1)[0], `${name}: ${st.id} points left`);
+      assert.ok(st.labelAt[1] < st.at[1] - S.RAIL_ARROW.half, `${name}: ${st.id}'s name over its arrow`);
+      assert.equal(S.railArrowD(st.at).split(" L ")[1], `${st.at[0] - S.RAIL_ARROW.tip} ${st.at[1]}`);
+    }
+  // Every family's overview draws them; a group's map draws none.
+  for (const F of FAMILIES) {
+    const v = F.family.view(null);
+    assert.ok(v.stations.filter((x) => x.shape === "arrow").length >= 3, `${F.name}: its routes out`);
+    for (const g of F.family.groups)
+      assert.ok(!F.family.view(g.key).stations.some((x) => x.shape === "arrow"), `${F.name} ${g.key}: no arrow`);
+  }
+  assert.ok(checked > 20, `checked ${checked}`);
 });
 
 /** The least distance between two segments, by sampling the first. */

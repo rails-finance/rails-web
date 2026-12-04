@@ -292,6 +292,23 @@ test("gaps: too heavy and not served count nothing and say why; the index unread
   assert.doesNotMatch(h.unread, /data-rail-map/);
 });
 
+test("routes out of the map: each ends in an arrow that opens its pop-up, dotted where not counted (ui-jobs 967)", () => {
+  const h = SSR();
+  const arrowOf = (id) => {
+    const i = h.sample.indexOf(`data-rail-station="${id}"`);
+    assert.ok(i > 0, id);
+    const g = h.sample.slice(h.sample.lastIndexOf("<g", i), h.sample.indexOf("</g>", i));
+    assert.match(g, /aria-haspopup="dialog"/, id);
+    assert.match(g, /data-rail-arrow-ring=""/, id);
+    assert.doesNotMatch(g, /data-rail-ring=/, id);
+    return g.match(/<path [^>]*data-rail-arrow=""[^>]*>/)?.[0] ?? "";
+  };
+  assert.match(arrowOf("transfers"), /stroke="var\(--rail-outside\)" stroke-width="7"/);
+  assert.doesNotMatch(arrowOf("transfers"), /stroke-dasharray/);
+  for (const id of ["rewards", "as-liquidator", "flash-loans"])
+    assert.match(arrowOf(id), /stroke="var\(--rail-idle\)" stroke-width="4" stroke-dasharray="0\.1 /, id);
+});
+
 test("?tx: one transaction's map, with the whole map under its sheet from the rows or the totals", () => {
   const m = A.buildAaveRailModel(sample, ctxOf(sample), { tx: liquidation });
   assert.equal(m.tx.hash, liquidation);

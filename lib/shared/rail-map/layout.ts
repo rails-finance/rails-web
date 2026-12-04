@@ -15,6 +15,7 @@ import type {
   RailMark,
   RailStation,
   RailStationMarkPlace,
+  RailStationShape,
   RailStub,
   RailTrack,
   RailViewState,
@@ -139,7 +140,7 @@ export const RAIL_CAPSULE_MARK = { inset: 14, room: 28 } as const;
  *  its route's line meets it (`lead`), or inside a capsule 14 from its start
  *  or its end (`start`, `end`; on a dot station, beside it). */
 export const railStationMarkAt = (
-  s: { at: Pt; shape: "dot" | "pill"; w?: number },
+  s: { at: Pt; shape: RailStationShape; w?: number },
   place: RailStationMarkPlace = "lead",
 ): Pt => {
   const half = s.shape === "pill" ? (s.w ?? 0) / 2 : 0;
@@ -473,9 +474,24 @@ const NAME_GAP = 14;
 const MARK_GAP = 8;
 /** The overview's name size (the drawing's). */
 export const RAIL_NAME_SIZE = 12;
-/** The left column's stations, their names over them. */
+/** The left column's ends, their names over them. */
 const OUT_X = 50;
 const OUT_NAME_X = 38;
+
+/** An "arrow" station's head (ui-jobs 967): its tip `tip` left of the
+ *  station's point, where the route's line ends, and its two arms running
+ *  `back` right of the tip and `half` above and below it, drawn at the
+ *  line's weight. */
+export const RAIL_ARROW = { tip: 5, back: 9, half: 8 } as const;
+
+/** An arrow station's head as a path: one arm, the tip, the other arm. */
+export const railArrowD = ([x, y]: Pt): string => {
+  const { tip, back, half } = RAIL_ARROW;
+  return `M ${x - tip + back} ${y - half} L ${x - tip} ${y} L ${x - tip + back} ${y + half}`;
+};
+
+/** An arrow's arm, tip to end. */
+export const RAIL_ARROW_ARM = Math.hypot(RAIL_ARROW.back, RAIL_ARROW.half);
 
 /** What a family gives the overview's grammar. */
 export interface RailOverviewSpec {
@@ -804,21 +820,21 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   const stub = lone ? stubOf(lone) : null;
   const stubs = zoned ? stubRows.map(stubOf) : [];
 
-  // The routes out to the left, spread over the column, each name over
-  // its station.
+  // The routes out to the left, spread over the column, each ending in an
+  // arrow pointing away from the loop, its name over it (ui-jobs 967).
   const ojs = ojys.map((jy): Pt => [Math.round((cx - Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy]);
   const x1l = cx - r - 24;
   const lxv = lOff.map((o) => x1l + o);
   spec.outside.forEach((o, k) => {
     const ly = lys[k];
-    const pts = [...bandPoints(ojs[k], ly, lxv[k], -1), [OUT_X + 9, ly] as Pt];
+    const pts = [...bandPoints(ojs[k], ly, lxv[k], -1), [OUT_X - RAIL_ARROW.tip, ly] as Pt];
     tracks.push({
       route: o.route,
       points: pts,
       junction: ojs[k],
       pill: [Math.round((outMarkAt[k] + outMarksW[k] / 2) * 10) / 10, ly],
     });
-    stations.push({ id: o.route, at: [OUT_X, ly], shape: "dot", label: o.name, labelAt: [OUT_NAME_X, ly - 16] });
+    stations.push({ id: o.route, at: [OUT_X, ly], shape: "arrow", label: o.name, labelAt: [OUT_NAME_X, ly - 16] });
     routeStations[o.route] = [o.route];
   });
 

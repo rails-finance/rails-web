@@ -86,7 +86,7 @@ function loopBusy(view: Pick<RailView, "loop" | "tracks" | "bundles" | "stub" | 
 }
 
 const stationBox = (s: RailView["stations"][number]): Box => {
-  const [hw, hh] = s.shape === "dot" ? [12, 12] : [(s.w ?? 100) / 2 + 4, 18];
+  const [hw, hh] = s.shape === "pill" ? [(s.w ?? 100) / 2 + 4, 18] : [12, 12];
   return { x0: s.at[0] - hw, x1: s.at[0] + hw, y0: s.at[1] - hh, y1: s.at[1] + hh };
 };
 
