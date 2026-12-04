@@ -361,16 +361,18 @@ export function railGatheredGroups(
 }
 
 /** What the overview is drawn for: the gathered groups, whether the reader
- *  opened them, and each route's markers from the one rule. */
+ *  opened them, and each route's markers from the one rule. `open`: every
+ *  stub opened or none, or the keys of the stubs the reader opened
+ *  (`railStubKey`: a zone's, "" for a view's one stub; ui-jobs 963). */
 export function railViewStateOf(
   model: { routes: Record<string, Pick<RailRoute, "id" | "state" | "marks">> },
   groups: readonly { key: string }[],
   groupRoutes: readonly string[],
-  open: boolean,
+  open: boolean | readonly string[],
 ): RailViewState {
   return {
     gathered: railGatheredGroups(model, groups, groupRoutes),
-    open,
+    ...(typeof open === "boolean" ? { open } : { open: open.includes(""), openZones: open.filter(Boolean) }),
     marks: Object.fromEntries(Object.values(model.routes).map((r) => [r.id, railMarksOf(r)])),
   };
 }

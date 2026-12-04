@@ -212,7 +212,9 @@ for (const F of FAMILIES) {
         // The stub's pop-up lists each of its groups' routes with its status.
         const drawn = new Set([
           ...v.tracks.map((t) => routeIdOf(t.route)),
-          ...(v.stub?.groups ?? []).flatMap((g) => f.groupRoutes.map((k) => `${k}:${g}`)),
+          ...S.railStubsOf(v)
+            .flatMap((st) => st.groups)
+            .flatMap((g) => f.groupRoutes.map((k) => `${k}:${g}`)),
           ...(view ? f.groupRoutes.map((k) => `${k}:${view}`) : []),
         ]);
         for (const id of drawn) {
@@ -681,8 +683,50 @@ const forkState = (syms, gathered, open = false) => {
 const forkView = (syms, gathered, open = false) =>
   LQ.liquityRailView(forkOf(syms), null, forkState(syms, gathered, open));
 
+/** A family whose groups sit in zones (ui-jobs 963), laid out by the
+ *  shared grammar alone: two zones, A with three groups and B with two, each
+ *  route a Supply and a Borrow. `used` are the groups with counted use. */
+const ZONED = [
+  { key: "a", name: "Alpha", groups: ["a-one", "a-two", "a-three"] },
+  { key: "b", name: "Beta", groups: ["b-one", "b-two"] },
+];
+const zonedState = (used, open = false) => {
+  const keys = ZONED.flatMap((z) => z.groups);
+  return {
+    gathered: keys.filter((k) => !used.includes(k)),
+    ...(typeof open === "boolean" ? { open } : { open: false, openZones: open }),
+    marks: Object.fromEntries(used.map((k) => [`supply:${k}`, [{ kind: "to", n: 3 }]])),
+  };
+};
+function zonedView(used, open = false) {
+  const state = zonedState(used, open);
+  const base = S.railOverview({
+    groups: ZONED.flatMap((z) => z.groups.map((k) => ({ key: k, short: k.toUpperCase() }))),
+    routes: [
+      { kind: "supply", name: "Supply" },
+      { kind: "borrow", name: "Borrow" },
+    ],
+    station: (g, kind) => ({ id: `${kind}:${g}`, label: `${g.toUpperCase()} ${kind}` }),
+    noun: { one: "reserve", many: "reserves" },
+    state,
+    loopX: 330,
+    loopR: 110,
+    top: 60,
+    minStationX: 640,
+    outside: [{ route: "transfers", name: "Other addresses" }],
+    zones: ZONED,
+  });
+  return {
+    ...base,
+    size: { w: base.stationEnd + 80, h: base.bottom + 40 },
+    loop: { ...base.loop, label: { text: ["This address"], at: base.loop.c } },
+    lanes: [],
+    tags: [],
+  };
+}
+
 /** Every overview a test lays out: each family's model cases, shut and
- *  opened, and the forks. */
+ *  opened, the forks, and the zoned family. */
 function overviews() {
   const out = [];
   for (const F of FAMILIES)
@@ -703,6 +747,14 @@ function overviews() {
   out.push(["1 branch, used", forkView(["WETH"], []), forkState(["WETH"], [])]);
   out.push(["1 branch, gathered", forkView(["WETH"], ["weth"]), forkState(["WETH"], ["weth"])]);
   out.push(["1 branch, gathered and opened", forkView(["WETH"], ["weth"], true), forkState(["WETH"], ["weth"], true)]);
+  for (const [label, used, open] of [
+    ["zoned, one used in A", ["a-two"], false],
+    ["zoned, one used in A, B opened", ["a-two"], ["b"]],
+    ["zoned, one used in A, both opened", ["a-two"], true],
+    ["zoned, none used", [], false],
+    ["zoned, every one used", ZONED.flatMap((z) => z.groups), false],
+  ])
+    out.push([label, zonedView(used, open), zonedState(used, open)]);
   return out;
 }
 
@@ -735,10 +787,11 @@ function wordsOf(v, marks) {
         out.push(textBox(`note ${s.id}`, line, [s.noteAt[0], s.noteAt[1] + i * 14], 11.5, s.noteAnchor ?? "middle")),
       );
   }
-  if (v.stub) {
-    const [x, y] = v.stub.at;
-    out.push({ what: "stub", x0: x, x1: x + v.stub.w, y0: y - 15, y1: y + 15, station: true });
-    if (v.stub.count.text) out.push(textBox("stub count", v.stub.count.text, v.stub.count.at, 12, "end"));
+  for (const st of S.railStubsOf(v)) {
+    const [x, y] = st.at;
+    const id = S.railStubPopupId(st);
+    out.push({ what: id, x0: x, x1: x + st.w, y0: y - 15, y1: y + 15, station: true });
+    if (st.count.text) out.push(textBox(`${id} count`, st.count.text, st.count.at, 12, "end"));
   }
   for (const b of v.bundles)
     out.push({
@@ -774,7 +827,7 @@ function linesOf(v) {
   };
   for (const t of v.tracks) add(t.route, t.points, 3.5);
   for (const l of v.lanes) add(`lane ${l.id}`, l.points, 1.25);
-  if (v.stub && v.stub.points.length) add("stub", v.stub.points, 2);
+  for (const st of S.railStubsOf(v)) if (st.points.length) add(S.railStubPopupId(st), st.points, 2);
   return out;
 }
 
@@ -857,9 +910,10 @@ test("layout: bundles never cross one another or the stub, and a bundle's routes
       if (!g) continue;
       for (let i = 1; i < t.points.length; i++) segs.push({ g, route: t.route, a: t.points[i - 1], b: t.points[i] });
     }
-    if (v.stub?.points.length)
-      for (let i = 1; i < v.stub.points.length; i++)
-        segs.push({ g: "stub", route: "stub", a: v.stub.points[i - 1], b: v.stub.points[i] });
+    for (const st of S.railStubsOf(v)) {
+      const id = S.railStubPopupId(st);
+      for (let i = 1; i < st.points.length; i++) segs.push({ g: id, route: id, a: st.points[i - 1], b: st.points[i] });
+    }
     for (const s of segs)
       for (const t of segs) {
         if (s === t || s.route === t.route) continue;
@@ -891,28 +945,32 @@ test("layout: the stub is there exactly when a group has no counted use, and nam
         `${F.name} ${label}: gathered`,
       );
       const v = f.view(null, B.railViewStateOf(model, f.groups, f.groupRoutes, false));
-      assert.equal(v.stub != null, gathered.length > 0, `${F.name} ${label}: the stub`);
+      const stubs = S.railStubsOf(v);
+      assert.equal(stubs.length > 0, gathered.length > 0, `${F.name} ${label}: the stub`);
       assert.deepEqual(
         v.bundles.map((b) => b.group),
         f.groups.filter((g) => !gathered.includes(g.key)).map((g) => g.key),
         `${F.name} ${label}: a bundle for each group with counted use`,
       );
-      if (v.stub) {
-        assert.deepEqual(v.stub.groups, gathered);
-        assert.equal(v.stub.text, S.railStubText(none.map((g) => g.short)));
-        assert.doesNotMatch(`${v.stub.text} ${v.stub.count.text}`, /not used|unused|did not use|nothing counted/i);
-        // Each gathered group keeps a route Rails can't see (its table's),
-        // which the stub's pop-up lists with its status.
-        for (const g of gathered)
-          assert.ok(
-            f.groupRoutes.some((k) => model.routes[`${k}:${g}`]?.state === "not-counted"),
-            `${F.name} ${label}: ${g} has a not-counted route`,
-          );
+      // Every gathered group in one stub, a zone's stub naming its own.
+      assert.deepEqual(stubs.flatMap((st) => st.groups).sort(), [...gathered].sort(), `${F.name} ${label}: stubs`);
+      for (const st of stubs) {
+        const names = st.groups.map((k) => f.groups.find((g) => g.key === k).short);
+        assert.equal(st.text, S.railStubText(names));
+        assert.doesNotMatch(`${st.text} ${st.count.text}`, /not used|unused|did not use|nothing counted/i);
+        // Where the family's table blinds a group route, each gathered group
+        // keeps it, which the stub's pop-up lists with its status.
+        if (f.groupRoutes.some((k) => f.notCounted[k]?.when === "always"))
+          for (const g of st.groups)
+            assert.ok(
+              f.groupRoutes.some((k) => model.routes[`${k}:${g}`]?.state === "not-counted"),
+              `${F.name} ${label}: ${g} has a not-counted route`,
+            );
       }
-      // Opened, every group is a bundle and the stub is only its control.
+      // Opened, every group is a bundle and each stub is only its control.
       const o = f.view(null, B.railViewStateOf(model, f.groups, f.groupRoutes, true));
       assert.equal(o.bundles.length, f.groups.length, `${F.name} ${label}: opened`);
-      if (v.stub) assert.equal(o.stub.open, true);
+      for (const st of S.railStubsOf(o)) assert.equal(st.open, true);
     }
   }
   const seven = SEVEN.map((x) => x.toLowerCase());
@@ -926,6 +984,57 @@ test("layout: the stub is there exactly when a group has no counted use, and nam
   assert.equal(forkView(SEVEN, []).stub, null);
 });
 
+test("layout: with zones, one stub per zone gathers that zone's groups, and + opens its zone alone (ui-jobs 963)", () => {
+  const v = zonedView(["a-two"]);
+  assert.equal(v.stub, null, "no one stub with zones");
+  assert.deepEqual(
+    v.stubs.map((st) => [st.zone, st.groups, st.text, st.count.text, st.open]),
+    [
+      ["a", ["a-one", "a-three"], "A-ONE and A-THREE", "2 reserves", false],
+      ["b", ["b-one", "b-two"], "B-ONE and B-TWO", "2 reserves", false],
+    ],
+  );
+  assert.deepEqual(
+    v.zones.map((z) => z.id),
+    ["zone:a", "zone:b"],
+    "one zone a family's zone, none a group's",
+  );
+  // Each zone's stub inside its zone, under its bundles.
+  for (const st of v.stubs) {
+    const z = v.zones.find((x) => x.id === `zone:${st.zone}`).box;
+    assert.ok(st.at[1] - 15 >= z.y && st.at[1] + 15 <= z.y + z.h, `${st.zone}'s stub inside its zone`);
+  }
+  // Opening B's stub opens B alone.
+  const b = zonedView(["a-two"], ["b"]);
+  assert.deepEqual(
+    b.bundles.map((x) => x.group),
+    ["a-two", "b-one", "b-two"],
+  );
+  assert.deepEqual(
+    b.stubs.map((st) => [st.zone, st.open, st.text]),
+    [
+      ["a", false, "A-ONE and A-THREE"],
+      ["b", true, "Gather 2 reserves"],
+    ],
+  );
+  // The state the map keeps: a list of opened stubs' keys.
+  const st = B.railViewStateOf({ routes: {} }, [], [], ["b"]);
+  assert.deepEqual([st.open, st.openZones], [false, ["b"]]);
+  assert.deepEqual(B.railViewStateOf({ routes: {} }, [], [], [""]).open, true, "a view's one stub opened");
+  // A zone with every group used has no stub; one with none, only its stub.
+  assert.deepEqual(
+    zonedView(["b-one", "b-two"]).stubs.map((x) => x.zone),
+    ["a"],
+  );
+  assert.equal(zonedView([]).bundles.length, 0);
+  assert.equal(zonedView([]).stubs.length, 2);
+  // Unzoned, the stub's key is "" and its pop-up id "stub", as before zones.
+  const one = forkView(SEVEN, SEVEN.map((x) => x.toLowerCase()).slice(3));
+  assert.deepEqual(S.railStubsOf(one), [one.stub]);
+  assert.deepEqual([S.railStubKey(one.stub), S.railStubPopupId(one.stub)], ["", "stub"]);
+  assert.equal("zone" in one.stub, false, "an unzoned stub carries no zone");
+});
+
 test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out inside their frames (ui-jobs 948)", () => {
   for (const [name, v] of overviews()) {
     const { w, h } = v.size;
@@ -935,12 +1044,12 @@ test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out 
     for (const l of v.lanes) l.points.forEach((p) => inside(p, `lane ${l.id}`));
     for (const s of v.stations) inside([s.at[0] + (s.w ?? 0) / 2, s.at[1]], `station ${s.id}`);
     for (const z of v.zones) inside([z.box.x + z.box.w, z.box.y + z.box.h], `zone ${z.id}`);
-    if (v.stub) inside([v.stub.at[0] + v.stub.w, v.stub.at[1]], "stub");
+    for (const st of S.railStubsOf(v)) inside([st.at[0] + st.w, st.at[1]], S.railStubPopupId(st));
     // Every open group's three routes reach their stations.
     for (const b of v.bundles)
       assert.equal(
         v.tracks.filter((t) => t.route.endsWith(`:${b.group}`)).length,
-        LQ.LIQUITY_BRANCH_ROUTES.length,
+        name.startsWith("zoned") ? 2 : LQ.LIQUITY_BRANCH_ROUTES.length,
         `${name}: ${b.group}'s routes`,
       );
   }
@@ -1533,7 +1642,7 @@ test("geometry: no line, flow, stub or router leg draws inside the loop, in ever
     const paths = [
       ...v.tracks.map((t) => [`track ${t.route}`, t.points]),
       ...v.lanes.map((l) => [`flow ${l.id}`, l.points]),
-      ...(v.stub?.points.length ? [["stub", v.stub.points]] : []),
+      ...S.railStubsOf(v).flatMap((st) => (st.points.length ? [[S.railStubPopupId(st), st.points]] : [])),
     ];
     // The router diverted to every route it can reach.
     if (v.router) {

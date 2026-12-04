@@ -449,6 +449,19 @@ export interface RailOverviewSpec {
   minStationX: number;
   /** The routes out to the left (Outside), top first. */
   outside: readonly { route: string; name: string }[];
+  /** The zones the groups sit in, top first (ui-jobs 963): one zone each,
+   *  holding its groups' bundles and one stub of its own for those it
+   *  gathers. Absent, each open group has a zone of its own and every
+   *  gathered group goes into one stub under them. */
+  zones?: readonly RailOverviewZone[];
+}
+
+/** A zone of groups on the overview (ui-jobs 963): its key, its name
+ *  ("Core") and its groups' keys. */
+export interface RailOverviewZone {
+  key: string;
+  name: string;
+  groups: readonly string[];
 }
 
 /** The overview's grammar, laid out: the loop, the stations' column (its x,
@@ -460,6 +473,7 @@ export interface RailOverviewBase {
   stationW: number;
   stationEnd: number;
   rows: { group: string; ys: number[] }[];
+  /** The stub's row; null with zones, whose stubs carry their own. */
   stubY: number | null;
   bottom: number;
   tracks: RailTrack[];
@@ -467,6 +481,8 @@ export interface RailOverviewBase {
   zones: RailZone[];
   bundles: RailBundle[];
   stub: RailStub | null;
+  /** With zones, each zone's stub, top first; else none. */
+  stubs: RailStub[];
   routeStations: Record<string, string[]>;
 }
 
@@ -495,22 +511,57 @@ export function railMarksAfterNames(names: readonly string[], x: number) {
 export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   const { state, routes } = spec;
   const n = routes.length;
-  const gathered = spec.groups.filter((g) => state.gathered.includes(g.key));
-  const shut = gathered.length > 0 && !state.open;
-  const open = spec.groups.filter((g) => !shut || !state.gathered.includes(g.key));
   const half = ((n - 1) / 2) * RAIL_ROW_STEP;
+  // The zones the column runs through: the family's, or one holding every
+  // group, whose open groups take a zone each and whose stub sits under
+  // them all.
+  const zoned = spec.zones != null;
+  const zoneList: readonly RailOverviewZone[] = spec.zones ?? [
+    { key: "", name: "", groups: spec.groups.map((g) => g.key) },
+  ];
+  const openZones = state.openZones ?? (state.open ? zoneList.map((z) => z.key) : []);
 
-  // The column, top down: each open group's zone, then the stub's row.
+  // The column, top down, zone by zone: each open group's rows, then the
+  // zone's stub. A zone's stub is shut until the reader opens it.
   let y = spec.top;
-  const items: { group: string | null; yb: number; top: number; bottom: number; lines: number }[] = [];
-  for (const g of open) {
-    const yb = y + 50 + half;
-    items.push({ group: g.key, yb, top: y, bottom: yb + half + 26, lines: n });
-    y = yb + half + 26 + 22;
+  const items: { group: string | null; zone: string; yb: number; top: number; bottom: number; lines: number }[] = [];
+  const stubRows: { zone: RailOverviewZone; y: number; shut: boolean; groups: RailOverviewSpec["groups"] }[] = [];
+  const zoneSpans: { key: string; top: number; bottom: number }[] = [];
+  const open: RailOverviewSpec["groups"][number][] = [];
+  for (const z of zoneList) {
+    const mine = spec.groups.filter((g) => z.groups.includes(g.key));
+    const gathered = mine.filter((g) => state.gathered.includes(g.key));
+    const shut = gathered.length > 0 && !openZones.includes(z.key);
+    const top = y;
+    let last = y;
+    for (const g of mine.filter((x) => !shut || !state.gathered.includes(x.key))) {
+      open.push(g);
+      const yb = y + 50 + half;
+      items.push({ group: g.key, zone: z.key, yb, top: y, bottom: yb + half + 26, lines: n });
+      last = yb + half + 26;
+      y = last + 22;
+    }
+    if (gathered.length > 0) {
+      // A zone of its stub alone keeps its count's room above the line.
+      const sy = zoned && last === top ? top + 34 : y + 18;
+      stubRows.push({ zone: z, y: sy, shut, groups: gathered });
+      if (shut) items.push({ group: null, zone: z.key, yb: sy, top: sy - 15, bottom: sy + 15, lines: 1 });
+      last = sy + 15 + (zoned ? 14 : 0);
+    }
+    if (zoned) {
+      zoneSpans.push({ key: z.key, top, bottom: last });
+      y = last + 22;
+    }
   }
-  const stubY = gathered.length > 0 ? y + 18 : null;
-  if (stubY != null && shut) items.push({ group: null, yb: stubY, top: stubY - 15, bottom: stubY + 15, lines: 1 });
-  const bottom = stubY != null ? stubY + 15 : y - 22;
+  const lone = zoned ? null : (stubRows[0] ?? null);
+  const stubY = lone?.y ?? null;
+  const bottom = zoned
+    ? zoneSpans.length
+      ? zoneSpans[zoneSpans.length - 1].bottom
+      : spec.top
+    : stubY != null
+      ? stubY + 15
+      : y - 22;
 
   // The loop: centred on the column, wide enough that its junctions sit
   // apart, and far enough right that the left column's names fit.
@@ -571,7 +622,8 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   // The stations' column: right of the fans, with room for every name
   // and markers over its line.
   const count = (k: number) => `${k} ${k === 1 ? spec.noun.one : spec.noun.many}`;
-  const stubText = railStubText(gathered.map((g) => g.short));
+  const stubTextOf = (row: (typeof stubRows)[number]) =>
+    row.shut ? railStubText(row.groups.map((g) => g.short)) : `Gather ${count(row.groups.length)}`;
   // A group's markers share one centre x (ui-jobs 960), so its column
   // holds its widest name and, left of every name, its widest markers.
   const nameW = Math.max(...routes.map((rt) => railTextWidth(rt.name, RAIL_NAME_SIZE)));
@@ -581,12 +633,12 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   );
   const labelW = Math.max(
     nameW + (marksW > 0 ? MARK_GAP + marksW + 16 : 0),
-    ...(shut ? [railTextWidth(count(gathered.length), RAIL_NAME_SIZE)] : []),
+    ...stubRows.filter((row) => row.shut).map((row) => railTextWidth(count(row.groups.length), RAIL_NAME_SIZE)),
   );
   const S0 = Math.max(spec.minStationX, Math.ceil((runFrom + 16 + labelW + NAME_GAP) / 10) * 10);
   const labels = open.flatMap((g) => routes.map((rt) => spec.station(g.key, rt.kind).label));
   // The stub's capsule is as wide as a station, its words given room.
-  const stubWords = gathered.length ? [shut ? stubText : `Gather ${count(gathered.length)}`] : [];
+  const stubWords = stubRows.map(stubTextOf);
   const SW = Math.max(
     STATION_W,
     ...labels.map((l) => railTextWidth(l, 12) + 24),
@@ -624,7 +676,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     const mid = Math.round(((runFrom + runTo) / 2) * 10) / 10;
     for (const t of own) t.pill = [mid, t.points[t.points.length - 1][1]];
     const box = { x: S0 - 10, y: it.top, w: SW + 58, h: it.bottom - it.top };
-    zones.push({ id: `group:${g}`, box });
+    if (!zoned) zones.push({ id: `group:${g}`, box });
     bundles.push({
       group: g,
       interchange: { at: js[i], h: (n - 1) * RAIL_BUNDLE_GAP + 18 },
@@ -633,21 +685,26 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     });
   });
 
-  let stub: RailStub | null = null;
-  if (stubY != null) {
-    const i = items.findIndex((it) => it.group == null);
-    const w = SW;
-    stub = {
-      groups: gathered.map((g) => g.key),
-      open: !shut,
-      points: shut ? [...bands[lines.findIndex((l) => l.item === i)], [S0, stubY]] : [],
-      junction: shut ? js[i] : null,
-      at: [S0, stubY],
-      w,
-      text: shut ? stubText : `Gather ${count(gathered.length)}`,
-      count: { text: shut ? count(gathered.length) : "", at: [S0 - NAME_GAP, stubY - 10] },
+  // Each zone's box, from its top to its last row (ui-jobs 963).
+  for (const z of zoneSpans)
+    zones.push({ id: `zone:${z.key}`, box: { x: S0 - 10, y: z.top, w: SW + 58, h: z.bottom - z.top } });
+
+  const stubOf = (row: (typeof stubRows)[number]): RailStub => {
+    const i = items.findIndex((it) => it.group == null && it.zone === row.zone.key);
+    return {
+      groups: row.groups.map((g) => g.key),
+      ...(zoned ? { zone: row.zone.key, name: row.zone.name } : {}),
+      open: !row.shut,
+      points: row.shut ? [...bands[lines.findIndex((l) => l.item === i)], [S0, row.y]] : [],
+      junction: row.shut ? js[i] : null,
+      at: [S0, row.y],
+      w: SW,
+      text: stubTextOf(row),
+      count: { text: row.shut ? count(row.groups.length) : "", at: [S0 - NAME_GAP, row.y - 10] },
     };
-  }
+  };
+  const stub = lone ? stubOf(lone) : null;
+  const stubs = zoned ? stubRows.map(stubOf) : [];
 
   // The routes out to the left, spread over the column, each name over
   // its station.
@@ -681,9 +738,21 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     zones,
     bundles,
     stub,
+    stubs,
     routeStations,
   };
 }
+
+/** A view's stubs: one per zone, or its one stub (ui-jobs 963). */
+export const railStubsOf = (v: { stub: RailStub | null; stubs?: RailStub[] }): RailStub[] =>
+  v.stubs ?? (v.stub ? [v.stub] : []);
+
+/** A stub's key among the zones the reader opened: its zone's, or "" for
+ *  a view's one stub. */
+export const railStubKey = (s: Pick<RailStub, "zone">): string => s.zone ?? "";
+
+/** A stub's pop-up and junction id: "stub", or "stub:<zone>". */
+export const railStubPopupId = (s: Pick<RailStub, "zone">): string => (s.zone ? `stub:${s.zone}` : "stub");
 
 /** The overview drawn with every group open and no markers: a view with
  *  no model (a test's, or a page before its answer). */

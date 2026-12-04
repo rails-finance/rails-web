@@ -117,9 +117,13 @@ export interface RailBundle {
  *  (ui-jobs 948): a muted line to a capsule that names up to two of them,
  *  then "and N others", with a "+" control that shows them in place as bundles.
  *  `count` sits over the line ("3 branches"). Open (`open`), the stub is
- *  only that control, which gathers them again. */
+ *  only that control, which gathers them again. A family whose groups sit in
+ *  zones (ui-jobs 963) has one stub per zone, `zone` its key and `name` its
+ *  name ("Core"). */
 export interface RailStub {
   groups: string[];
+  zone?: string;
+  name?: string;
   open: boolean;
   /** The line from its junction on the loop to the capsule. */
   points: Pt[];
@@ -133,10 +137,13 @@ export interface RailStub {
 
 /** What the overview is drawn for, from the model: the groups gathered
  *  into the stub, whether the reader opened them, and each route's markers
- *  (the labels' room is measured from them). */
+ *  (the labels' room is measured from them). With zones (ui-jobs 963), the
+ *  zones whose stub the reader opened (`openZones`); absent, `open` opens
+ *  every zone's. */
 export interface RailViewState {
   gathered: readonly string[];
   open: boolean;
+  openZones?: readonly string[];
   marks: Readonly<Record<string, readonly RailMark[]>>;
   /** The groups whose holding a third party has a standing say on now
    *  (decision 0075, ui-jobs 964): a group's map draws its footpath. */
@@ -184,6 +191,9 @@ export interface RailView {
   lanes: RailLane[];
   bundles: RailBundle[];
   stub: RailStub | null;
+  /** One stub per zone, where the family's groups sit in zones (ui-jobs
+   *  963); `stub` is then null. */
+  stubs?: RailStub[];
   tags: RailEdgeTag[];
   /** Which station each route reaches (its pop-up's place). */
   routeStations: Record<string, string[]>;

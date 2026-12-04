@@ -32,8 +32,9 @@
 // A coloured line is a route and nothing else. On the overview each open
 // group is a bundle: its routes leave the loop together at an interchange
 // and fan out to their stations, each name over its line with its markers left
-// of it. The groups with no counted use are gathered into one stub, which
-// names them and opens them in place (client state, as a pop-up is).
+// of it. The groups with no counted use are gathered into one stub, one per
+// zone where the family's groups sit in zones (ui-jobs 963), which names them
+// and opens them in place (client state, as a pop-up is).
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -62,6 +63,9 @@ import {
   railPillTop,
   railPillWidth,
   railStationMarkAt,
+  railStubKey,
+  railStubPopupId,
+  railStubsOf,
 } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_STATION_MARK_WORDS,
@@ -105,6 +109,7 @@ import type {
   RailRouteState,
   RailStation,
   RailStationMarkModel,
+  RailStub,
   RailTrack,
   RailTx,
   RailView,
@@ -159,7 +164,7 @@ const TEXT_HALO = {
 };
 
 type Popup =
-  | { kind: "stub"; id: "stub" }
+  | { kind: "stub"; id: string }
   | { kind: "route"; id: string }
   | { kind: "mark"; id: string }
   | { kind: "footpath"; id: string }
@@ -471,8 +476,9 @@ export function RailMap<F extends RailFamily<never>>({
   const market = embed
     ? railGroupFromParam(family, embed.group)
     : railGroupFromParam(family, params?.get(family.groupParam));
-  // The gathered groups, opened in place by the stub's control.
-  const [gatheredOpen, setGatheredOpen] = useState(false);
+  // The gathered groups, opened in place by a stub's control: the keys of
+  // the stubs opened (railStubKey; ui-jobs 963).
+  const [gatheredOpen, setGatheredOpen] = useState<readonly string[]>([]);
   // One transaction's map with the address's whole map under a sheet
   // (ui-jobs 954): the whole map draws as it does for the address, a sheet
   // of the canvas's colour covers it, and the transaction's routes, stations,
@@ -1282,13 +1288,16 @@ export function RailMap<F extends RailFamily<never>>({
     );
   };
 
-  // The gathered stub: its groups named in its capsule and its aria-label.
-  const stub = view.stub;
-  const stubNames = stub ? stub.groups.map((k) => railGroupOf(family, k)?.short ?? k) : [];
-  const stubEl = () => {
-    if (!stub) return null;
+  // The gathered stubs, one per zone where the family has zones (ui-jobs
+  // 963): each its groups named in its capsule and its aria-label.
+  const stubs = railStubsOf(view);
+  const stubEl = (stub: RailStub) => {
+    const key = railStubKey(stub);
+    const setStubOpen = (on: boolean) =>
+      setGatheredOpen((cur) => (on ? [...cur.filter((k) => k !== key), key] : cur.filter((k) => k !== key)));
     const [x, y] = stub.at;
-    const all = railListWords(stubNames);
+    const all = railListWords(stub.groups.map((k) => railGroupOf(family, k)?.short ?? k));
+    const what = stub.name ? `${stub.name}, ${stub.count.text}` : stub.count.text;
     const capsule = (
       <rect
         x={x}
@@ -1304,10 +1313,12 @@ export function RailMap<F extends RailFamily<never>>({
     if (stub.open)
       return (
         <g
-          {...press(() => setGatheredOpen(false))}
+          key={`stub-${key}`}
+          {...press(() => setStubOpen(false))}
           aria-label={`gather ${all} into one line again`}
           data-rail-stub=""
           data-rail-stub-open=""
+          data-rail-stub-zone={stub.zone}
           data-anatomy="O13.7"
         >
           {capsule}
@@ -1320,7 +1331,13 @@ export function RailMap<F extends RailFamily<never>>({
         </g>
       );
     return (
-      <g data-rail-stub="" data-rail-gathered={stub.groups.join(" ")} data-anatomy="O13.7">
+      <g
+        key={`stub-${key}`}
+        data-rail-stub=""
+        data-rail-gathered={stub.groups.join(" ")}
+        data-rail-stub-zone={stub.zone}
+        data-anatomy="O13.7"
+      >
         <path
           d={railPathD(stub.points, 14)}
           fill="none"
@@ -1340,8 +1357,8 @@ export function RailMap<F extends RailFamily<never>>({
           {stub.count.text}
         </text>
         <g
-          {...trigger({ kind: "stub", id: "stub" })}
-          aria-label={`open ${stub.count.text}: ${all}`}
+          {...trigger({ kind: "stub", id: railStubPopupId(stub) })}
+          aria-label={`open ${what}: ${all}`}
           aria-haspopup="dialog"
           data-rail-stub-names=""
         >
@@ -1353,7 +1370,7 @@ export function RailMap<F extends RailFamily<never>>({
         <g
           {...press(() => {
             setOpen(null);
-            setGatheredOpen(true);
+            setStubOpen(true);
           })}
           aria-label={`show ${all} on the map`}
           data-rail-stub-expand=""
@@ -1715,7 +1732,7 @@ export function RailMap<F extends RailFamily<never>>({
             {footpathsEl()}
             {view.lanes.map((l, i) => laneEl(l, i))}
             {view.tracks.map((t, i) => trackEl(t, i))}
-            {stubEl()}
+            {stubs.map(stubEl)}
             <circle
               cx={view.loop.c[0]}
               cy={view.loop.c[1]}
@@ -1740,16 +1757,20 @@ export function RailMap<F extends RailFamily<never>>({
                 />
               );
             })}
-            {stub?.junction && (
-              <circle
-                cx={stub.junction[0]}
-                cy={stub.junction[1]}
-                r={6}
-                fill={SURFACE}
-                stroke="var(--rail-idle)"
-                strokeWidth={3}
-                data-rail-junction="stub"
-              />
+            {stubs.map(
+              (stub) =>
+                stub.junction && (
+                  <circle
+                    key={`stub-j-${railStubKey(stub)}`}
+                    cx={stub.junction[0]}
+                    cy={stub.junction[1]}
+                    r={6}
+                    fill={SURFACE}
+                    stroke="var(--rail-idle)"
+                    strokeWidth={3}
+                    data-rail-junction={railStubPopupId(stub)}
+                  />
+                ),
             )}
             {/* Each bundle's interchange: its routes leave the loop together. */}
             {view.bundles.map((b) => (
@@ -2219,7 +2240,10 @@ function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailMod
   if (p.kind === "holder") return "This address";
   if (p.kind === "router") return family.words.router?.name ?? "";
   if (p.kind === "stub") {
-    const names = (view.stub?.groups ?? []).map((k) => railGroupOf(family, k)?.short ?? k);
+    const stub = railStubsOf(view).find((s) => railStubPopupId(s) === p.id);
+    // A zone's stub is titled by its zone and count ("Core · 51 reserves").
+    if (stub?.name) return `${stub.name} · ${stub.count.text}`;
+    const names = (stub?.groups ?? []).map((k) => railGroupOf(family, k)?.short ?? k);
     return `${railListWords(names)} ${names.length === 1 ? (family.groups[0]?.noun ?? "") : family.words.groups}`;
   }
   if (p.kind === "footpath") return model.footpaths?.find((f) => f.id === p.id)?.name ?? p.id;
@@ -2263,7 +2287,7 @@ function PopupBody({
   if (popup.kind === "stub")
     return (
       <>
-        {(view.stub?.groups ?? []).map((k) => {
+        {(railStubsOf(view).find((s) => railStubPopupId(s) === popup.id)?.groups ?? []).map((k) => {
           const g = railGroupOf(family, k);
           return (
             <div key={k} className="space-y-0.5" data-rail-popup-group={k}>
@@ -2617,7 +2641,7 @@ function RailKey({
   footpath?: boolean;
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
-  const shut = view.stub && !view.stub.open ? view.stub.groups : [];
+  const shut = railStubsOf(view).flatMap((st) => (st.open ? [] : st.groups));
   const sw = family.keySwatches(market).filter((s) => !shut.some((k) => s.colour === `market:${k}`));
   const item = "flex items-center gap-2";
   return (
@@ -2787,7 +2811,7 @@ function RailKey({
           {`Interchange: a ${family.groups[0]?.noun ?? "group"}’s routes leave together`}
         </li>
       )}
-      {view.stub && (
+      {railStubsOf(view).length > 0 && (
         <li className={item} data-rail-key-stub="">
           <Sample>
             <rect x={1} y={1} width={24} height={10} rx={5} fill="none" stroke="var(--rail-idle)" strokeWidth={2} />
