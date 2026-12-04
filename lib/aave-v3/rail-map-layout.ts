@@ -179,10 +179,8 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
   const outs = base.stations.filter((s) => AAVE_OUTSIDE.some((o) => o.route === s.id));
   const outBottom = Math.max(...outs.map((s) => s.at[1])) + 22;
   const h = Math.max(base.bottom, outBottom) + 76;
-  const zones = [
-    ...base.zones,
-    { id: "treasury", box: { x: tCentre - TREASURY_W / 2 - 14, y: ty - 30, w: TREASURY_W + 28, h: 60 } },
-  ];
+  // The Treasury stands without a zone, as the routes out of Aave do.
+  const zones = [...base.zones];
 
   return {
     size: { w: tCentre + TREASURY_W / 2 + 34, h },
