@@ -161,7 +161,7 @@ export function morphoRailFamily(groups: readonly MorphoRailGroup[]): RailFamily
       keyOpens: "A market’s or a vault’s box opens its map",
       keyParty: {
         badge: "Person badge: a delegate acted on this address’s position",
-        where: "its footpath is on the market map",
+        where: "the delegate’s line is on the market map",
       },
       keyMark: "Delegate mark: another account acted on this address’s position",
       holderAria: "open this address",

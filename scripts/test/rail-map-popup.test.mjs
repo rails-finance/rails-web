@@ -804,7 +804,7 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
     assert.equal(await keyParty.count(), 1);
     assert.equal(
       (await keyParty.textContent()).trim(),
-      "Person badge: a batch manager sets this rate; its footpath is on the branch map",
+      "Person badge: a batch manager sets this rate; the batch manager’s line is on the branch map",
     );
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
 

@@ -173,7 +173,10 @@ export function liquityRailFamily(
       mapLabel: `${cfg.protocol} rail map`,
       openGroup: "Open a branch for its full map.",
       keyOpens: "A branch’s box opens its map",
-      keyParty: { badge: "Person badge: a batch manager sets this rate", where: "its footpath is on the branch map" },
+      keyParty: {
+        badge: "Person badge: a batch manager sets this rate",
+        where: "the batch manager’s line is on the branch map",
+      },
       holderAria: "open this address",
       holderEmpty: `This map shows how this address used ${cfg.protocol}; its positions are on its wallet page.`,
       partialNoun: "transactions",

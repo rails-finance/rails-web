@@ -598,7 +598,7 @@ test("footpath: the delegate's borrows on WETH debt, an allowance mark with its 
   // The key's badge line names what the party can do, and where its footpath is.
   assert.deepEqual(F.aaveRailFamily([]).words.keyParty, {
     badge: "Person badge: another party borrowed on this address’s credit",
-    where: "its footpath is on the reserve map",
+    where: "the delegate’s line is on the reserve map",
   });
   assert.match(
     h.reserveCoreWeth,
