@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Prov, type Provenance } from "@/components/shared/provenance";
-import { formatTinyNonZero, isFloorText } from "@/lib/utils/format";
+import { isFloorText } from "@/lib/utils/format";
 import { ExactTip } from "@/components/shared/amount-text";
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -131,24 +131,6 @@ export const WITHDRAWN_PATTERN = reverseDiagonalPattern("rgba(96, 165, 250, 0.5)
 function RowAmount({ amount, exact }: { amount: string; exact?: string }) {
   if (exact && isFloorText(amount)) return <ExactTip text={amount} exact={exact} />;
   return <span title={exact}>{amount}</span>;
-}
-
-// ── Compact number formatter ──────────────────────────────────────────────
-
-function compactSuffix(n: number, divisor: number, suffix: string): string {
-  const v = (n / divisor).toFixed(1);
-  return v.endsWith(".0") ? v.slice(0, -2) + suffix : v + suffix;
-}
-
-/** A non-zero amount never renders as "0": one the fixed decimals would round
- *  away keeps its sign and first significant digits (formatTinyNonZero, the
- *  rule formatNumber applies everywhere else). */
-export function fmt(n: number, decimals = 2): string {
-  if (Math.abs(n) >= 1_000_000) return compactSuffix(n, 1_000_000, "M");
-  if (Math.abs(n) >= 1_000) return compactSuffix(n, 1_000, "K");
-  const s = n.toLocaleString("en-US", { maximumFractionDigits: decimals });
-  if (n !== 0 && Number.isFinite(n) && parseFloat(s) === 0) return formatTinyNonZero(n);
-  return s;
 }
 
 // ── Layout ─────────────────────────────────────────────────────────────────

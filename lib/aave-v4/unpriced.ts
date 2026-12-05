@@ -54,16 +54,6 @@ export function listSymbols(symbols: string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
 }
 
-/** Receipt for the `NO_PRICE_HINT` standing where a row's USD figure would be. */
-export function noPriceProv(symbol: string): Provenance {
-  const sym = aaveV4DisplaySymbol(symbol);
-  return {
-    kind: "derived",
-    summary: `${sym} has no on-chain price — no spoke oracle, Chainlink read or Pendle TWAP prices it, so the row gives the balance in ${sym} and no dollar figure.`,
-    via: "no on-chain price",
-  };
-}
-
 /** A USD total that includes an asset with no on-chain price draws no figure
  *  (ui-jobs 743): its receipt names the assets in place of the sum. Returns
  *  `base` unchanged when every asset is priced. */

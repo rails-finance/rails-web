@@ -139,11 +139,9 @@ export function TrackEnds({
 export interface BusyFlowsProps {
   /** The model, cut to the bars' window where it has one. */
   model: FlowModel;
-  /** A ledger's note while the slider is off its last stop (Aave V4). */
-  onLedgerNote?: (note: string | null) => void;
 }
 
-export function BusyFlows({ model, onLedgerNote }: BusyFlowsProps) {
+export function BusyFlows({ model }: BusyFlowsProps) {
   const { unit, bins } = useMemo(() => flowBins(model), [model]);
   const unitWord = model.totalTxs != null ? "transaction" : "event";
   const last = bins.length; // the live stop's index
@@ -187,12 +185,6 @@ export function BusyFlows({ model, onLedgerNote }: BusyFlowsProps) {
   // The readout states the date alone (Miles, 1 Oct 2026).
   const dateLine = s.isLive && !atClose ? (model.words.live ?? "Today") : dateText;
   const liveReceipts = s.isLive && !closed;
-
-  const ledgerText = s.isLive ? null : closed ? "Shows the position at close" : "Shows the position today";
-  useEffect(() => {
-    onLedgerNote?.(ledgerText);
-  }, [onLedgerNote, ledgerText]);
-  useEffect(() => () => onLedgerNote?.(null), [onLedgerNote]);
 
   const btn = `${CTRL_GHOST} ${CTRL_OFF} size-11 shrink-0 rounded-md sm:size-9`;
   const per = unit === "day" ? "day" : unit === "week" ? "week" : "month";

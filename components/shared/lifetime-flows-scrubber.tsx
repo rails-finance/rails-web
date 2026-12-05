@@ -127,11 +127,6 @@ const isToken = (h: FlowAssetHeld) => h.amount != null;
 /** The highlight key a segment answers to: its link group, else its own key. */
 const hlKey = (s: FlowSegment) => (s.link ? `link:${s.link}` : s.key);
 
-/** Set around the scrubber by a panel that draws a ledger under it (Aave V4):
- *  told what the ledger shows while the slider is off its last stop ("Shows
- *  the position today"), and null at the last stop, where the two agree. */
-export const FlowsLedgerNoteContext = createContext<((note: string | null) => void) | null>(null);
-
 /** Set around the scrubber by the panel that holds it: told what the life
  *  draws under the one-day rule (`flowsLife`), so the panel stands aside
  *  where it draws nothing. */
@@ -611,7 +606,6 @@ export function LifetimeFlowsScrubber({
   const from = model ? windowFromDay(model.eventDays) : 0;
   const bars = useMemo(() => (model ? windowModel(model, from) : null), [model, from]);
   const busy = bars ? isBusy(bars) : false;
-  const ledgerNote = useContext(FlowsLedgerNoteContext);
   const reportKey = useContext(FlowsKeyContext);
   // A page that ties the panel to its timeline: the words say a tap lists events.
   const focused = useFlowFocus() != null;
@@ -713,11 +707,7 @@ export function LifetimeFlowsScrubber({
     return (
       <FlowUnitContext.Provider value={model.unit ?? null}>
         <FlowSideUnitsContext.Provider value={model.sideUnits ?? null}>
-          {busy ? (
-            <BusyFlows model={bars} onLedgerNote={ledgerNote ?? undefined} />
-          ) : (
-            <ScrubberBody model={bars} onKey={setHatches} />
-          )}
+          {busy ? <BusyFlows model={bars} /> : <ScrubberBody model={bars} onKey={setHatches} />}
         </FlowSideUnitsContext.Provider>
       </FlowUnitContext.Provider>
     );
@@ -734,7 +724,6 @@ export function LifetimeFlowsScrubber({
           failed={lifetime?.failed ?? false}
           priceOnly={life === "price"}
           chartAlone={life === "full" && timeline.chartAlone === true}
-          onLedgerNote={ledgerNote ?? undefined}
           renderBars={(stop, when, isLive, atLive) => (
             <PlainBars model={bars} stop={stop} when={when} isLive={isLive} atLive={atLive} onKey={setHatches} />
           )}
@@ -967,13 +956,6 @@ function ScrubberBody({
     onKey({ items: keyItems, outline: keyOutline });
   }, [onKey, keyItems, keyOutline]);
   useEffect(() => () => onKey(null), [onKey]);
-  // The ledger under the panel shows the last stop; say so while the slider is elsewhere.
-  const ledgerNote = useContext(FlowsLedgerNoteContext);
-  const ledgerText = s.isLive ? null : closed ? "Shows the position at close" : "Shows the position today";
-  useEffect(() => {
-    ledgerNote?.(ledgerText);
-  }, [ledgerNote, ledgerText]);
-  useEffect(() => () => ledgerNote?.(null), [ledgerNote]);
   // A pip's tip: the day and the timeline's names for its events.
   const pipText = (t: FlowModel["ticks"][number]) =>
     `${dayStamp(dayStart(model, t.day))}${t.kinds.length ? `: ${t.kinds.join(", ")}` : ""}`;
