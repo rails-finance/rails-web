@@ -72,6 +72,8 @@ interface Step {
   vassets?: string;
   detail?: Record<string, unknown>;
   caller?: string;
+  /** The transaction's sender where it is not the caller (a contract caller is never a sender). */
+  txFrom?: string;
 }
 
 const activation = (amount: string, activating: string, dust: string, block: number) => ({
@@ -225,6 +227,7 @@ const HISTORIES: Record<string, Step[]> = {
       coll: "-2",
       debt: "-2.439",
       caller: M.vault.address,
+      txFrom: A.depositor,
       detail: SETTLE_C,
     },
     {
@@ -345,7 +348,7 @@ function build(owner: string): Built {
       log_index: st.log ?? 0,
       block_number: String(st.block),
       block_timestamp: String(tsOf(st.block)),
-      tx_from: st.caller && st.caller !== owner ? st.caller : null,
+      tx_from: st.caller && st.caller !== owner ? (st.txFrom ?? st.caller) : null,
       caller: st.caller && st.caller !== owner ? st.caller : null,
       tx_gas_used: st.side === "market" || st.side === "account" ? null : "182400",
       tx_gas_price: st.side === "market" || st.side === "account" ? null : "9100000000",

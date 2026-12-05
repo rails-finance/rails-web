@@ -233,7 +233,8 @@ test("an outside actor is named: the liquidator, a lender settling, a third part
   const actorOf = (t, kind) =>
     lidoLendActor(lidoLendView(t.events.find((e) => e.actionType === kind).context.data, M), t.account);
   assert.equal(actorOf(liq, "liquidation"), "0x" + "f1".repeat(20));
-  assert.equal(actorOf(liq, "settle"), M.vault.address);
+  // The vault is the settle's caller; the depositor's account sent the exit.
+  assert.equal(actorOf(liq, "settle"), A.depositor);
   assert.equal(actorOf(liq, "supply_collateral"), null);
   const dep = buildLidoLendTimeline(fixtureTimeline(A.depositor));
   assert.equal(actorOf(dep, "fallback_exit"), null, "the depositor's own exit");
@@ -254,13 +255,22 @@ test("a fallback exit's first sentence follows what it paid and what it settled"
     /paid 30 WETH from free liquidity and settled the rest against borrowers the controller selects\./,
   );
   assert.match(both[1], /cancelled .* of debt and paid 2 wstETH/);
-  const liquid = say({ assetsWithdrawn: W(30), collateralSeized: "0" });
+  const liquid = say({ assetsWithdrawn: W(30), collateralSeized: "0", sharesSettled: "0", debtCanceled: "0" });
   assert.match(liquid[0], /paid 30 WETH from free liquidity, which covered the whole exit\./);
   assert.ok(
     liquid.every((l) => !/settle/i.test(l)),
     liquid.join(" "),
   );
   const none = say({ assetsWithdrawn: "0", collateralSeized: W(2) });
+  // Shares settled or debt cancelled count as a settlement with no collateral seized.
+  for (const d of [
+    { sharesSettled: W(1), debtCanceled: "0" },
+    { sharesSettled: "0", debtCanceled: W(1) },
+  ]) {
+    const lines = say({ assetsWithdrawn: W(30), collateralSeized: "0", ...d });
+    assert.match(lines[0], /and settled the rest against borrowers the controller selects\./);
+    assert.match(lines[1], /^The settlement cancelled .* of debt\.$/);
+  }
   assert.match(none[0], /had no free liquidity and settled the whole exit against borrowers the controller selects\./);
   assert.ok(none.every((l) => !/paid 0/.test(l)));
 });
