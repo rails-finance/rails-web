@@ -47,6 +47,7 @@ import { readGroupedAaveV3Base } from "@/lib/aave-v3-base/timeline-folders";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import type { ChainId } from "@/lib/shared/chains";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 
 // Bound the server wait, well inside the platform's function timeout. Both legs
 // measure under a second; one that blows this budget is a throttled RPC or a
@@ -66,23 +67,15 @@ export interface V3PoolPositionTail {
 
 const EMPTY: V3PoolPositionTail = { position: null, timeline: null };
 
-async function withTimeout<T>(p: Promise<T>, label: string): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function withTimeout<T>(read: () => Promise<T>, label: string): Promise<T | null> {
   try {
-    return await Promise.race([
-      p,
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => {
-          console.error(`${label} exceeded ${READ_TIMEOUT_MS}ms`);
-          resolve(null);
-        }, READ_TIMEOUT_MS);
-      }),
-    ]);
+    return await withReadDeadline(READ_TIMEOUT_MS, read, () => {
+      console.error(`${label} exceeded ${READ_TIMEOUT_MS}ms`);
+      return null;
+    });
   } catch (err) {
     console.error(`${label} failed`, err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -106,9 +99,9 @@ export function sweptPositionLoader<Head>(opts: {
     try {
       const readerIp = await readerIpFromHeaders();
       const [head, timeline] = await Promise.all([
-        withTimeout(opts.readHead(subject), `${opts.label} position page: head read`),
+        withTimeout(() => opts.readHead(subject), `${opts.label} position page: head read`),
         withTimeout(
-          opts.readWholeIndexedHistory(subject, readerIp),
+          () => opts.readWholeIndexedHistory(subject, readerIp),
           `${opts.label} position page: indexed history read`,
         ),
       ]);
@@ -152,11 +145,14 @@ export function v3PoolPositionLoader(opts: {
       const readerIp = await readerIpFromHeaders();
       const [position, timeline] = await Promise.all([
         withTimeout(
-          loadAaveV3PositionFromChain(wallet, opts.pool, undefined, opts.chainId),
+          () => loadAaveV3PositionFromChain(wallet, opts.pool, undefined, opts.chainId),
           `${opts.label} position page: Pool read`,
         ),
         withTimeout(
-          grouped ? readGroupedIndexedHistory(opts, wallet, readerIp) : readWholeIndexedHistory(opts, wallet, readerIp),
+          () =>
+            grouped
+              ? readGroupedIndexedHistory(opts, wallet, readerIp)
+              : readWholeIndexedHistory(opts, wallet, readerIp),
           `${opts.label} position page: indexed history read`,
         ),
       ]);

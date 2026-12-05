@@ -49,6 +49,7 @@
 import { ssrHop, type SsrHop } from "@/lib/shared/listing-ssr";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 
 // Bound the server wait. A force-dynamic page whose backend read runs long would
 // otherwise hold the render until the platform kills it with a function-timeout
@@ -117,22 +118,18 @@ export async function loadPositionTail<Positions, Timeline extends TimelineRead 
 
   const deadline = Date.now() + TAIL_FETCH_TIMEOUT_MS;
   const remaining = () => Math.max(deadline - Date.now(), 0);
-  const withTimeout = <T>(p: Promise<T>, what: string): Promise<T> => {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const ms = remaining();
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`${opts.label} ${what} exceeded its budget`)), ms);
+  const withTimeout = <T>(read: () => Promise<T>, what: string): Promise<T> =>
+    withReadDeadline(remaining(), read, () => {
+      throw new Error(`${opts.label} ${what} exceeded its budget`);
     });
-    return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
-  };
 
   // Settled separately: a rejected positions read and a rejected timeline read
   // mean different things, and Promise.all would lose that by failing on the
   // first of them.
   const readPositions = opts.readPositions;
   const [positions, timeline] = await Promise.allSettled([
-    readPositions ? withTimeout(readPositions(origin, headers), "positions read") : Promise.resolve(null),
-    withTimeout(opts.readTimeline(origin, headers), "timeline read"),
+    readPositions ? withTimeout(() => readPositions(origin, headers), "positions read") : Promise.resolve(null),
+    withTimeout(() => opts.readTimeline(origin, headers), "timeline read"),
   ]);
 
   if (positions.status === "rejected") {
@@ -161,7 +158,7 @@ export async function loadPositionTail<Positions, Timeline extends TimelineRead 
   if (cutoffBlock != null && opts.readOpening) {
     const readOpening = opts.readOpening;
     try {
-      opening = await withTimeout(readOpening(origin, cutoffBlock, headers), "opening-balance read");
+      opening = await withTimeout(() => readOpening(origin, cutoffBlock, headers), "opening-balance read");
     } catch (err) {
       console.error(`${opts.label}-position-page-data: opening balance failed; client will fetch`, err);
     }
