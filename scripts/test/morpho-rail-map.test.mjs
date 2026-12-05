@@ -34,6 +34,7 @@ const MA = await import("../../lib/morpho/rail-map-answer.ts");
 const MF = await import("../../lib/morpho/rail-map-family.ts");
 const L = await import("../../lib/morpho/rail-map-layout.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
+const FX = await import("../../lib/morpho/rail-map-fixture.ts");
 const D = await import("../../lib/shared/rail-map/decision.ts");
 
 const fixture = (name) =>
@@ -506,7 +507,7 @@ test("gaps, one rule: unserved, too heavy and still reading, with no market to d
 });
 
 test("fixtures: each made-up address in the loader names a fixture file", () => {
-  const src = readFileSync(path.join(REPO, "lib/morpho/rail-map-load.ts"), "utf8");
+  const src = readFileSync(path.join(REPO, "lib/morpho/rail-map-fixture.ts"), "utf8");
   const pairs = [...src.matchAll(/"(0x[0-9a-f]{40})": "([a-z-]+)"/g)];
   assert.equal(pairs.length, 7);
   for (const [, address, name] of pairs) {
@@ -612,4 +613,36 @@ test("Lido Lend's slots: a fixture that turns them on draws the Settle route and
   // Morpho's answer carries none: its map draws no slot.
   for (const html of [h.borrower, h.marketWsteth, h.supplier])
     assert.doesNotMatch(html, /data-rail-route="settle:|data-rail-mark-glyph="(clock|pause|ban)"/);
+});
+
+test("fixtures: only on a preview or in local dev; production reads the route for every address", () => {
+  const fx = "0x9630000000000000000000000000000000000001";
+  const real = "0x1111111111111111111111111111111111111111";
+  const cwd = "/app";
+  const file = (a, env) => FX.morphoRailFixturePath(a, env, cwd);
+  // Production: no fixture for any address, whatever NODE_ENV says.
+  assert.equal(file(fx, { VERCEL_ENV: "production", NODE_ENV: "production" }), null);
+  assert.equal(file(fx, { VERCEL_ENV: "production", NODE_ENV: "development" }), null);
+  assert.equal(file(fx, { NODE_ENV: "production" }), null, "a production build off Vercel");
+  assert.equal(file(fx, { VERCEL_ENV: "production", MORPHO_RAIL_FIXTURE: "/x.json" }), null);
+  // Preview (a production build): all seven made-up addresses read theirs.
+  const pre = { VERCEL_ENV: "preview", NODE_ENV: "production" };
+  assert.equal(file(fx, pre), "/app/scripts/fixtures/morpho-rail-map/borrower.json");
+  assert.equal(Object.keys(FX.MORPHO_RAIL_FIXTURE_ADDRESSES).length, 7);
+  for (const [addr, name] of Object.entries(FX.MORPHO_RAIL_FIXTURE_ADDRESSES))
+    assert.ok(existsSync(file(addr, { ...pre }).replace("/app", REPO)), name);
+  // Local dev.
+  assert.ok(file(fx, { NODE_ENV: "development" }));
+  // A real address reads the route, so a 404 draws the not-served line.
+  assert.equal(file(real, pre), null);
+  assert.match(RAW().unserved, /data-morpho-map-gap="unserved"/);
+  assert.doesNotMatch(RAW().unserved, /data-morpho-map-fixture/);
+});
+
+test("fixtures: a fixture render carries the Fixture data banner, a live one does not", () => {
+  assert.match(
+    RAW().fixtureBanner,
+    /data-morpho-map-fixture="">Fixture data: this account is made up, to show the map before Rails serves Morpho’s history\./,
+  );
+  assert.doesNotMatch(RAW().fixtureOff, /data-morpho-map-fixture/);
 });

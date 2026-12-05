@@ -70,6 +70,8 @@ process.stdout.write(
     ),
     slots: render(slots, read(slots)),
     slotsMarket: render(slots, read(slots), undefined, "usdc-wsteth-86"),
+    fixtureBanner: renderToString(h(MorphoRailPageTree, { address: borrower.address, answer: B, fixture: true })),
+    fixtureOff: render(borrower, B),
     unread: render(borrower, null),
     liquidator: render(fixture("liquidator"), read(fixture("liquidator"))),
     // An answer with no row at all, and one whose status the map does not

@@ -13,6 +13,7 @@ import { notFound, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { morphoMapHref } from "@/lib/morpho/map-routes";
 import { loadMorphoRail } from "@/lib/morpho/rail-map-load";
+import { morphoRailFixturePath } from "@/lib/morpho/rail-map-fixture";
 import { morphoMapState } from "@/lib/morpho/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -76,7 +77,11 @@ export default async function MorphoMapPage({ params, searchParams }: Props) {
   ];
   return (
     <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This Morpho map">
-      <MapView address={address} state={morphoMapState(address, answer, tx)} />
+      <MapView
+        address={address}
+        state={morphoMapState(address, answer, tx)}
+        fixture={morphoRailFixturePath(address, process.env, process.cwd()) != null}
+      />
     </AimGate>
   );
 }

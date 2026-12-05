@@ -25,7 +25,20 @@ const PROV_EXEMPT =
 
 export type MorphoMapViewState = { kind: "ok"; model: RailModel; groups: MorphoRailGroup[] } | { kind: "unread" };
 
-export default function MorphoMapView({ address, state }: { address: string; state: MorphoMapViewState }) {
+/** The line over a fixture's map (lib/morpho/rail-map-fixture.ts). */
+export const MORPHO_FIXTURE_BANNER =
+  "Fixture data: this account is made up, to show the map before Rails serves Morpho’s history.";
+
+export default function MorphoMapView({
+  address,
+  state,
+  fixture = false,
+}: {
+  address: string;
+  state: MorphoMapViewState;
+  /** The answer is a fixture's: the page says so. */
+  fixture?: boolean;
+}) {
   const registry = useReceiptRegistry();
   const groups = state.kind === "ok" ? state.groups : null;
   // One family object per groups list: the map keys its colours by it.
@@ -43,6 +56,15 @@ export default function MorphoMapView({ address, state }: { address: string; sta
         showPrices={false}
         tools={false}
       />
+      {fixture && (
+        <p
+          className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
+          role="note"
+          data-morpho-map-fixture=""
+        >
+          {MORPHO_FIXTURE_BANNER}
+        </p>
+      )}
       {state.kind === "unread" && (
         <p className="text-sm text-rb-500">The index did not answer for this address. Reload to try again.</p>
       )}

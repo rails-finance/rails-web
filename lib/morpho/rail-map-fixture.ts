@@ -1,0 +1,53 @@
+// The Morpho map's fixtures (ui-jobs 963): made-up answers built to the
+// rail answer's contract (scripts/fixtures/morpho-rail-map/), read in place
+// of the route on a preview and in local dev, and never in production. Kept
+// in a module of its own, imported only on the path that passes
+// `morphoRailFixturePath`, so the production read does not load it.
+//
+// The fixture addresses are 0x963...0001 to 0x963...0007. A fixture's
+// `_http_status` stands for the route's: 404 the route not served, any other
+// failure the index not answering.
+
+import path from "node:path";
+import {
+  MORPHO_RAIL_UNSERVED,
+  morphoRailAnswer,
+  type MorphoRailAnswer,
+  type MorphoRailAnswerJson,
+} from "./rail-map-answer";
+
+/** Each fixture's made-up address, by its file's name. */
+export const MORPHO_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
+  "0x9630000000000000000000000000000000000001": "borrower",
+  "0x9630000000000000000000000000000000000002": "supplier",
+  "0x9630000000000000000000000000000000000003": "vault",
+  "0x9630000000000000000000000000000000000004": "too-heavy",
+  "0x9630000000000000000000000000000000000005": "error",
+  "0x9630000000000000000000000000000000000006": "slots",
+  "0x9630000000000000000000000000000000000007": "liquidator",
+};
+
+type Env = Record<string, string | undefined>;
+
+/** Whether this deployment may read fixtures: a Vercel preview, or local
+ *  dev (no `VERCEL_ENV`, not a production build). Production never does. */
+export const morphoFixturesAllowed = (env: Env): boolean =>
+  env.VERCEL_ENV === "preview" || (env.VERCEL_ENV === undefined && env.NODE_ENV !== "production");
+
+/** The fixture file an address reads, or null: the file `MORPHO_RAIL_FIXTURE`
+ *  names (any address), else the made-up address's own; null in production
+ *  and for every real address. */
+export function morphoRailFixturePath(address: string, env: Env, cwd: string): string | null {
+  if (!morphoFixturesAllowed(env)) return null;
+  if (env.MORPHO_RAIL_FIXTURE) return env.MORPHO_RAIL_FIXTURE;
+  const name = MORPHO_RAIL_FIXTURE_ADDRESSES[address];
+  return name ? path.join(cwd, "scripts/fixtures/morpho-rail-map", `${name}.json`) : null;
+}
+
+export async function readMorphoFixture(file: string): Promise<MorphoRailAnswer | null> {
+  const { readFile } = await import("node:fs/promises");
+  const json = JSON.parse(await readFile(file, "utf8")) as MorphoRailAnswerJson & { _http_status?: number };
+  const status = typeof json._http_status === "number" ? json._http_status : 200;
+  if (status === 404) return MORPHO_RAIL_UNSERVED;
+  return status === 200 ? morphoRailAnswer(json) : null;
+}

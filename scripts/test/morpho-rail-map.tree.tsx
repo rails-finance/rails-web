@@ -14,6 +14,7 @@ export function MorphoRailPageTree({
   answer,
   tx,
   market,
+  fixture,
 }: {
   address: string;
   answer: MorphoRailAnswer | null;
@@ -21,6 +22,8 @@ export function MorphoRailPageTree({
   tx?: string;
   /** The page's `?market=`, a market's or a vault's map. */
   market?: string;
+  /** The page's fixture banner. */
+  fixture?: boolean;
 }) {
   const search = new URLSearchParams(market ? { market } : {});
   // The wallet heading's address menu reads the app router.
@@ -29,7 +32,7 @@ export function MorphoRailPageTree({
     <AppRouterContext.Provider value={router as never}>
       <PathnameContext.Provider value={morphoMapHref(address)}>
         <SearchParamsContext.Provider value={search as never}>
-          <MapView address={address} state={morphoMapState(address, answer, tx)} />
+          <MapView address={address} state={morphoMapState(address, answer, tx)} fixture={fixture} />
         </SearchParamsContext.Provider>
       </PathnameContext.Provider>
     </AppRouterContext.Provider>
