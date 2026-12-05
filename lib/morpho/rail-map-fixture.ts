@@ -29,10 +29,11 @@ export const MORPHO_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
 
 type Env = Record<string, string | undefined>;
 
-/** Whether this deployment may read fixtures: a Vercel preview, or local
- *  dev (no `VERCEL_ENV`, not a production build). Production never does. */
+/** Whether this deployment may read fixtures: a Vercel preview, or `next dev`.
+ *  Production never does, and neither does a plain `next build` / `next start`
+ *  (`NODE_ENV` "production" with no `VERCEL_ENV`). */
 export const morphoFixturesAllowed = (env: Env): boolean =>
-  env.VERCEL_ENV === "preview" || (env.VERCEL_ENV === undefined && env.NODE_ENV !== "production");
+  env.VERCEL_ENV === "preview" || env.NODE_ENV === "development";
 
 /** The fixture file an address reads, or null: the file `MORPHO_RAIL_FIXTURE`
  *  names (any address), else the made-up address's own; null in production

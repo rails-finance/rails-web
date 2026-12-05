@@ -623,7 +623,13 @@ test("fixtures: only on a preview or in local dev; production reads the route fo
   // Production: no fixture for any address, whatever NODE_ENV says.
   assert.equal(file(fx, { VERCEL_ENV: "production", NODE_ENV: "production" }), null);
   assert.equal(file(fx, { VERCEL_ENV: "production", NODE_ENV: "development" }), null);
-  assert.equal(file(fx, { NODE_ENV: "production" }), null, "a production build off Vercel");
+  assert.equal(
+    file(fx, { NODE_ENV: "production" }),
+    null,
+    "no VERCEL_ENV, NODE_ENV production: next build / next start",
+  );
+  assert.equal(file(fx, {}), null, "nothing set");
+  assert.equal(file(fx, { NODE_ENV: "test" }), null);
   assert.equal(file(fx, { VERCEL_ENV: "production", MORPHO_RAIL_FIXTURE: "/x.json" }), null);
   // Preview (a production build): all seven made-up addresses read theirs.
   const pre = { VERCEL_ENV: "preview", NODE_ENV: "production" };
