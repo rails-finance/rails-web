@@ -127,6 +127,10 @@ export type SessionProtocol =
   // Lido on Ethereum, at `/ethereum/lido`: a wallet's stake is its stETH
   // shares and wstETH, with its withdrawal requests (ui-jobs 570).
   | "lido"
+  // Lido Lend on Ethereum, at `/ethereum/lido-lend`: Lido's Morpho Blue fork,
+  // a position being an account's place in one market (Miles, 5 Dec 2026:
+  // a separate roster entry, linked from Lido's front door).
+  | "lido-lend"
   // Fluid's vaults on Base, at `/base/fluid`: a position is a VaultFactory NFT,
   // read from the chain when a page opens (ui-jobs 574).
   | "fluid-base"

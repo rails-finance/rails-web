@@ -750,6 +750,32 @@ const SKY_SAVINGS_OP_LABELS: Record<string, string> = {
   self: "Transfer to self",
 };
 
+/** Lido Lend: Blue's verbs in Lido's docs' words, then the kinds Lido adds
+ *  (the core's settle, the vault's fallback exit, the controller's collateral
+ *  activation, freeze, pause, supply cap and the guardian bans). The rows'
+ *  labels are the same table (lib/lido-lend/words.ts). */
+const LIDO_LEND_OP_LABELS: Record<string, string> = {
+  ...MORPHO_DOCS_OP_LABELS,
+  settle: "Settlement",
+  fallback_exit: "Fallback exit",
+  collateral_activating: "Activation started",
+  collateral_activated: "Collateral activated",
+  collateral_dusted: "Held as dust",
+  collateral_drained: "Inactive collateral withdrawn",
+  frozen: "Market frozen",
+  unfrozen: "Market unfrozen",
+  paused: "Market paused",
+  resumed: "Market resumed",
+  banned: "Account banned",
+  unbanned: "Ban cleared",
+  supply_cap_set: "Supply cap set",
+  vault_deposit: "Vault deposit",
+  vault_withdraw: "Vault withdrawal",
+  vault_transfer_in: "Vault shares received",
+  vault_transfer_out: "Vault shares sent",
+  vault_settle: "Vault settlement",
+};
+
 /** Alchemix V3's Alchemist timeline. Registered rather than left to the global
  *  fall-through, because four of these keys mean something else on another
  *  roster: "mint" is a Fluid position NFT and a Moonwell supply, "burn",
@@ -796,6 +822,7 @@ const PROTOCOL_OP_LABELS: Record<string, Record<string, string>> = {
   "aave-v4": AAVE_V4_OP_LABELS,
   "aave-v3": AAVE_V3_OP_LABELS,
   morpho: MORPHO_DOCS_OP_LABELS,
+  "lido-lend": LIDO_LEND_OP_LABELS,
   "makerdao-vaults": MAKERDAO_OP_LABELS,
   spark: SPARK_OP_LABELS,
   maple: MAPLE_OP_LABELS,
@@ -874,6 +901,17 @@ export const DEMOTED_ACTIONS: Record<string, string[]> = {
   "aave-v4": ["collateral_toggle", "collateral"],
   "aave-v3": [],
   morpho: [],
+  // The market's controls and an activation's steps are real, and secondary
+  // to the position's moves.
+  "lido-lend": [
+    "collateral_activating",
+    "collateral_activated",
+    "frozen",
+    "unfrozen",
+    "paused",
+    "resumed",
+    "supply_cap_set",
+  ],
   "makerdao-vaults": [],
   spark: [],
   // Share transfers are real position moves but secondary to the lender
@@ -929,6 +967,7 @@ export const DEFAULT_HIDDEN_ACTIONS: Record<string, string[]> = {
   "aave-v4": [],
   "aave-v3": [],
   morpho: [],
+  "lido-lend": [],
   "makerdao-vaults": [],
   spark: [],
   maple: [],

@@ -14,7 +14,7 @@ import { HeadingTip } from "@/components/shared/tip-label";
 import { ProvSection, SectionHeading } from "@/components/shared/section-menu";
 import { PoolReadStamp } from "@/components/protocol/uniswap/uniswap-readout";
 import { NAV_PILL } from "@/lib/shared/ui-grammar";
-import { historyOf } from "@/lib/shared/protocols";
+import { historyOf, isUnlaunchedPath } from "@/lib/shared/protocols";
 import { lidoTotals } from "@/lib/lido/stake";
 import { totalsProv } from "@/lib/lido/provenance";
 import type { LidoProtocolRead } from "@/lib/lido/types";
@@ -117,10 +117,16 @@ export function LidoFrontDoor({ r, readCeiling = false }: { r: LidoProtocolRead 
           {FRONT_DOOR.unanswered}
         </UnansweredLine>
       )}
-      <nav aria-label="Explorer sections" className="mt-6 flex justify-center">
+      <nav aria-label="Explorer sections" className="mt-6 flex flex-wrap justify-center gap-2">
         <Link href={`${ROUTE}/info`} className={NAV_PILL}>
           About {LABEL} on Rails
         </Link>
+        {/* A launched explorer never links into an unlaunched one (lib/ipor-fusion/label-href.ts). */}
+        {!isUnlaunchedPath(FRONT_DOOR.lendHref) && (
+          <Link href={FRONT_DOOR.lendHref} className={NAV_PILL} data-lido-lend-link="">
+            {FRONT_DOOR.lend}
+          </Link>
+        )}
       </nav>
     </div>
   );

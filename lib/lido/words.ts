@@ -39,6 +39,9 @@ export const FRONT_DOOR = {
   queueSub: (t: LidoTotals) =>
     `${t.waitingRequests.toLocaleString("en-US")} ${t.waitingRequests === 1 ? "request" : "requests"}`,
   unanswered: "The read of Lido's totals did not answer. Try again in a minute.",
+  /** Lido Lend, Lido's lending market, has a separate explorer. */
+  lend: "Lido Lend: WETH lent against wstETH",
+  lendHref: "/ethereum/lido-lend",
 };
 
 export const STAKE_PAGE = {

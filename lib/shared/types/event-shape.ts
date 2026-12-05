@@ -993,6 +993,157 @@ export interface MorphoContext {
   oraclePriceAtBlock?: { loanPerCollateral: number; source: "morpho-oracle"; block?: number };
 }
 
+// ───────────────────────── Lido Lend ─────────────────────────
+//
+// One row of /api/lido-lend/position/:id/timeline (routes/lido-lend.ts), read
+// from mv_lido_lend_events (migration 540). Lido Lend is a Morpho Blue fork
+// with a per-market controller, lender vault and GuardianSignals; a position
+// is (marketId, owner, side). Amounts are raw integers as strings: the loan
+// token for debt and supply, the collateral token for collateral, 1e6-scaled
+// shares for borrow and supply shares, the vault's shares for vault rows.
+
+export type LidoLendEventType =
+  // borrow side
+  | "supply_collateral"
+  | "withdraw_collateral"
+  | "borrow"
+  | "repay"
+  | "liquidation"
+  | "settle"
+  | "collateral_activating"
+  | "collateral_activated"
+  | "collateral_dusted"
+  | "collateral_drained"
+  // lend side (and "settle", the lender's leg)
+  | "supply"
+  | "withdraw"
+  // vault side
+  | "vault_deposit"
+  | "vault_withdraw"
+  | "vault_transfer_in"
+  | "vault_transfer_out"
+  | "fallback_exit"
+  | "vault_settle"
+  // the market
+  | "frozen"
+  | "unfrozen"
+  | "paused"
+  | "resumed"
+  | "supply_cap_set"
+  // the account
+  | "banned"
+  | "unbanned";
+
+/** A timeline row's side: whose balance it moves (a borrower, a direct core
+ *  lender, a vault depositor), or the market's or the account's state. */
+export type LidoLendSide = "borrow" | "lend" | "vault" | "market" | "account";
+
+/** The sides a position has; `?side=` on the listing and the timeline takes these. */
+export type LidoLendPositionSide = Exclude<LidoLendSide, "market" | "account">;
+
+/** One timeline row as the route sends it: Morpho's row fields (routes/morpho.ts
+ *  MorphoTimelineRow) with the same meaning on the borrow side, plus Lido Lend's. */
+export interface LidoLendTimelineRow {
+  src: LidoLendEventType;
+  side: LidoLendSide;
+  /** On a settle row: 'borrower' or 'lender'; null elsewhere. */
+  role: "borrower" | "lender" | null;
+  /** The emitting contract: the core, or the market's controller, vault or GuardianSignals. */
+  contract: string;
+  /** Borrow side: the signed changes and the balances after. */
+  coll: string;
+  borr: string;
+  bsh: string;
+  coll_after: string;
+  borr_after: string;
+  bsh_after: string;
+  /** Lend side: supplied principal and supply shares, the change and after. */
+  supply: string;
+  ssh: string;
+  supply_after: string;
+  ssh_after: string;
+  /** Vault side: vault shares (moved by the share Transfers alone) and the loan token through the vault. */
+  vsh: string;
+  vsh_after: string;
+  vassets: string;
+  /** Borrow side: the debt before and after the row at the market's replayed
+   *  totals at that point (toAssetsUp), and the change since the position's
+   *  previous borrow-side row, the one below a window included. Null elsewhere. */
+  debt_before: string | null;
+  debt_after: string | null;
+  interest_prev: string | null;
+  /** Lend side: the supply shares' value before and after (toAssetsDown). Null elsewhere. */
+  supply_value_before: string | null;
+  supply_value_after: string | null;
+  tx: string;
+  log_index: number;
+  block_number: string;
+  block_timestamp: string | null;
+  /** The transaction sender and the event's caller, present only when neither
+   *  is the owner (Morpho's third-party rule). */
+  tx_from: string | null;
+  caller: string | null;
+  tx_gas_used: string | null;
+  tx_gas_price: string | null;
+  /** Always null: Lido Lend's rows carry no oracle price yet. */
+  price_raw: string | null;
+  price_source: string | null;
+  price_block: string | null;
+  /** The log's fields beyond the deltas: settle's counterparty and amounts,
+   *  the activation amount and position, a vault log's shares and legs, a
+   *  market setting, a ban's account. */
+  detail: Record<string, unknown> | null;
+}
+
+/** One row of /api/lido-lend/positions as the route sends it: Morpho's
+ *  listing row (routes/morpho.ts) with `borrower` the owner on every side,
+ *  plus Lido Lend's. Raw integers as decimal strings. */
+export interface LidoLendPositionRow {
+  /** Bare hex market id. */
+  market: string;
+  owner: string;
+  /** The same address as owner, under Morpho's column name. */
+  borrower: string;
+  side: LidoLendPositionSide;
+  /** The core for borrow and lend positions, the market's vault for vault positions. */
+  contract: string;
+  coll_raw: string;
+  borr_raw: string;
+  bsh_raw: string;
+  supplied_raw: string;
+  ssh_raw: string;
+  vsh_raw: string;
+  status: "open" | "closed" | "liquidated" | "settled";
+  liquidated: boolean;
+  settled: boolean;
+  market_params: string;
+  event_count: string;
+  first_block: string;
+  last_block: string;
+  last_ts: string | null;
+  last_tx_hash: string | null;
+  peak_coll_raw: string;
+  peak_borr_raw: string;
+  timeline_tx_count: number;
+  /** The market's replayed totals at the copy worker's sealed block. */
+  total_borrow_assets: string | null;
+  total_borrow_shares: string | null;
+  total_supply_assets: string | null;
+  total_supply_shares: string | null;
+  state_block: string | null;
+  state_read_at: string | null;
+  state_in_refresh_set: boolean | null;
+  state_stale: boolean | null;
+  /** The position's transactions, liquidations excluded. */
+  tx_count: number | null;
+  bad_debt_raw: string | null;
+  /** The owner's last GuardianSignals Banned/Unbanned log in this market is Banned. */
+  banned: boolean;
+}
+
+/** The Lido Lend context is the timeline row as served. */
+export type LidoLendContext = LidoLendTimelineRow;
+
 // ───────────────────────── Spark (SparkLend) detail types ─────────────────────────
 //
 // SparkLend is an Aave V3 fork,
@@ -3351,6 +3502,7 @@ export type ProtocolContext =
   | { protocol: "maple"; data: MapleContext }
   | { protocol: "moonwell"; data: MoonwellContext }
   | { protocol: "morpho"; data: MorphoContext }
+  | { protocol: "lido-lend"; data: LidoLendContext }
   | { protocol: "spark"; data: SparkContext }
   | { protocol: "compound"; data: CompoundContext }
   | { protocol: "compound-v2"; data: CompoundV2Context }
@@ -3574,6 +3726,14 @@ export function isMorphoEvent(
   context: { protocol: "morpho"; data: MorphoContext };
 } {
   return e.context?.protocol === "morpho";
+}
+
+export function isLidoLendEvent(
+  e: BaseActivityEvent,
+): e is BaseActivityEvent & {
+  context: { protocol: "lido-lend"; data: LidoLendContext };
+} {
+  return e.context?.protocol === "lido-lend";
 }
 
 export function isSparkEvent(
