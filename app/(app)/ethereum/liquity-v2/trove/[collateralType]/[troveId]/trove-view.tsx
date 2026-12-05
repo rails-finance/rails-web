@@ -132,8 +132,6 @@ export default function TroveView({
   const [liveRead, setLiveRead] = useState<PositionRead | null>(null);
   useReportPositionRead(liveRead);
   const [prices, setPrices] = useState<OraclePricesData | undefined>(initialPrices ?? undefined);
-  // When the prices were read: the server's render, or the client's read.
-  const [pricesAt, setPricesAt] = useState<number | null>(initialPrices ? Math.floor(renderedAt) : null);
 
   // Closed / liquidated troves have ownership transferred to the zero address,
   // so `owner` reads as the burn address. Real wallet lives in `lastOwner`.
@@ -239,7 +237,6 @@ export default function TroveView({
       setTotalEvents(timelineResult?.pagination?.hasMore ? timelineResult.totalEvents : null);
       if (pricesResult?.success && pricesResult.data) {
         setPrices(pricesResult.data);
-        setPricesAt(Math.floor(Date.now() / 1000));
       }
 
       setLoading(false);
@@ -438,6 +435,18 @@ export default function TroveView({
       };
     return { state: "loading", load: () => {} };
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
+  // The "Against holding" line's inputs (components/trove/TroveBody.tsx):
+  // ownership over the whole history, and BOLD's head price where the page
+  // reads one. Kept stable, so the Trove's replay runs only when they change.
+  const holdingBold = troveData?.status === "open" || boldChip ? boldPrice : null;
+  const holdingOwnerChanged = useMemo(
+    () => changedHands || troveChangedHands(totalEvents == null ? events : (flowHistory.events ?? [])),
+    [changedHands, totalEvents, events, flowHistory.events],
+  );
+  const holding = useMemo(
+    () => ({ ownerChanged: holdingOwnerChanged, bold: holdingBold }),
+    [holdingOwnerChanged, holdingBold],
+  );
   const flowEvents = useMemo(
     () => liquityV2FlowEvents(totalEvents == null ? liquityEvents : (flowHistory.events ?? [])),
     [totalEvents, liquityEvents, flowHistory.events],
@@ -671,10 +680,7 @@ export default function TroveView({
         daily={flowDaily.obs != null}
         surplusState={surplusState}
         troveMeta={troveMeta}
-        holding={{
-          ownerChanged: changedHands || troveChangedHands(totalEvents == null ? events : (flowHistory.events ?? [])),
-          pricedAt: pricesAt,
-        }}
+        holding={holding}
       />
       <ProvInspectorLayer />
     </>

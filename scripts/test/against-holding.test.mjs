@@ -80,6 +80,9 @@ const v4 = (reserves, over = {}) =>
     priceBlock: 24_000_000,
     pricedAt: 1_796_486_400,
     historyComplete: true,
+    chainRead: true,
+    since: 1_781_568_000,
+    now: 1_796_486_400,
     ...over,
   });
 
@@ -120,6 +123,21 @@ test("Aave V4: no line where a token has no price, the history is cut, or the ba
   // A balance the chain holds with no supply behind it: the history lags.
   const lag = [...EXAMPLE, reserve({ symbol: "USDT2", currentSupplied: 5, currentBorrowed: 0 })];
   assert.equal(v4(lag, { priceOf: () => 1 }), null);
+  // The overlay did not answer.
+  assert.equal(v4(EXAMPLE, { chainRead: false }), null);
+  // A reserve whose flows net to nothing, unread: its interest is unknown.
+  const zero = [...EXAMPLE, reserve({ symbol: "USDT2", supplied: 1, withdrawn: 1 })];
+  assert.equal(v4(zero, { priceOf: () => 1 }), null);
+});
+
+test("Aave V4: no line where the chain is ahead of the index", () => {
+  const one = (current) => [reserve({ symbol: "WETH", supplied: 1, currentSupplied: current, currentBorrowed: 0 })];
+  // Interest on 1 WETH: within the bound.
+  assert.ok(v4(one(1.02)));
+  // 10 WETH supplied that the index has not caught: out of bound.
+  assert.equal(v4(one(11)), null);
+  // A withdrawal the index has not caught: below the principal.
+  assert.equal(v4(one(0.5)), null);
 });
 
 test("no line where the position changed owner", () => {
@@ -166,9 +184,10 @@ const lq = (events, over = {}) =>
     surplusClaimed: false,
     gasComp: { symbol: "WETH", amount: 0.0375, price: { usd: 2500, note: "WETH / USD" } },
     ownerChanged: false,
-    pricedAt: 1_796_486_400,
+    pricedAt: "page",
     ...over,
   });
+const live = (coll, debt, o = {}) => ({ coll, debt, collRedist: 0, debtRecorded: debt, batched: false, ...o });
 
 test("Liquity V2: open, borrow, repay, close leaves the interest and fees", () => {
   const events = [
@@ -200,9 +219,57 @@ test("Liquity V2: an open Trove counts its live balances", () => {
   const events = [ev({ collAfter: 10, debtAfter: 10_050, collOp: 10, debtOp: 10_000, upfrontFee: 50 })];
   // No live read: no line.
   assert.equal(lq(events, { open: true }), null);
-  const r = lq(events, { open: true, live: { coll: 10, debt: 10_080 } });
+  const r = lq(events, { open: true, live: live(10, 10_080, { debtRecorded: 10_050 }) });
   // −80 BOLD (fee and interest), WETH even.
-  assert.equal(againstHoldingReceipt(r).usd, -80);
+  const fig = againstHoldingReceipt(r);
+  assert.equal(fig.usd, -80);
+  assert.match(fig.prov.summary, /read with this page/);
+  // The amounts are worked out, not read.
+  assert.equal(fig.prov.inputs.find((i) => i.label === "BOLD amount").kind, "derived");
+  // BOLD at a price the page read.
+  const curve = { usd: 0.9985, note: "BOLD / USD: the Curve pool at block 1" };
+  const atCurve = againstHoldingReceipt(
+    lq(events, { open: true, live: live(10, 10_080, { debtRecorded: 10_050 }), debtPrice: curve }),
+  );
+  assert.equal(atCurve.usd, -79.88);
+  assert.equal(atCurve.prov.inputs.find((i) => i.label === "BOLD price").definition, undefined);
+});
+
+test("Liquity V2: no line where the chain is ahead of the index", () => {
+  const events = [ev({ collAfter: 10, debtAfter: 10_050, collOp: 10, debtOp: 10_000, upfrontFee: 50 })];
+  // 2 WETH added that the index has not caught.
+  assert.equal(lq(events, { open: true, live: live(12, 10_080, { debtRecorded: 10_050 }) }), null);
+  // A repayment the index has not caught.
+  assert.equal(lq(events, { open: true, live: live(10, 5_030, { debtRecorded: 5_000 }) }), null);
+  // Closed on chain, open in the index.
+  assert.equal(lq(events, { open: true, live: live(0, 0) }), null);
+  // A batch member's recorded debt moves with the batch: the debt now at
+  // least the last event's is enough.
+  assert.ok(lq(events, { open: true, live: live(10, 10_090, { debtRecorded: 10_070, batched: true }) }));
+});
+
+test("Liquity V2: a redistribution counts through the balances", () => {
+  const events = [
+    ev({ collAfter: 10, debtAfter: 10_000, collOp: 10, debtOp: 10_000 }),
+    // A liquidated neighbour's collateral and debt, applied at a touch.
+    ev({ kind: "other", collAfter: 10.5, debtAfter: 10_800, collFromRedist: 0.5, debtFromRedist: 800 }),
+  ];
+  // Pending since: 0.2 WETH and 300 BOLD more.
+  const r = lq(events, { open: true, live: live(10.7, 11_100, { collRedist: 0.2, debtRecorded: 10_800 }) });
+  // WETH: 10.7 held less 10 put in → +0.7 at $2,500; BOLD: 10,000 out less
+  // 11,100 owed → −1,100.
+  assert.equal(againstHoldingReceipt(r).usd, 650);
+});
+
+test("Liquity V2: a zombie Trove keeps its leftover collateral", () => {
+  const events = [
+    ev({ collAfter: 10, debtAfter: 10_000, collOp: 10, debtOp: 10_000 }),
+    // A redemption takes the whole debt for 4 WETH at $2,500.
+    ev({ kind: "redemption", collAfter: 6, debtAfter: 0, collOp: -4, debtOp: -10_000 }),
+  ];
+  const r = lq(events, { open: true, live: live(6, 0), collPrice: { usd: 3000, note: "WETH / USD" } });
+  // WETH: 6 held less 10 put in → −4 at $3,000; BOLD: +10,000.
+  assert.equal(againstHoldingReceipt(r).usd, -2000);
 });
 
 test("Liquity V2: a redemption counts through the balances at today's price", () => {
@@ -227,6 +294,8 @@ test("Liquity V2: a liquidation keeps the surplus and loses the gas compensation
   assert.equal(againstHoldingReceipt(lq(events)).usd, -8843.75);
   // Claimed, the surplus is out to the owner: the same figure.
   assert.equal(againstHoldingReceipt(lq(events, { surplusClaimed: true })).usd, -8843.75);
+  // A family with no gas compensation: −9.5 WETH and +15,000 BOLD.
+  assert.equal(againstHoldingReceipt(lq(events, { gasComp: null })).usd, -8750);
   // No WETH price for the gas compensation on another branch: no line.
   assert.equal(
     lq(events, {
@@ -240,6 +309,7 @@ test("Liquity V2: a liquidation keeps the surplus and loses the gas compensation
 
 test("Liquity V2: no line on a Trove that changed hands or has no price", () => {
   const events = [ev({ collAfter: 10, debtAfter: 10_000, collOp: 10, debtOp: 10_000 })];
-  assert.equal(lq(events, { ownerChanged: true, open: true, live: { coll: 10, debt: 10_000 } }), null);
-  assert.equal(lq(events, { collPrice: null, open: true, live: { coll: 10, debt: 10_000 } }), null);
+  assert.ok(lq(events, { open: true, live: live(10, 10_000) }));
+  assert.equal(lq(events, { ownerChanged: true, open: true, live: live(10, 10_000) }), null);
+  assert.equal(lq(events, { collPrice: null, open: true, live: live(10, 10_000) }), null);
 });

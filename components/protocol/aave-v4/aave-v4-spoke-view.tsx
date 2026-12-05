@@ -124,6 +124,7 @@ import { useWalletContext } from "@/components/nav/wallet-context";
 import { useAaveV4UiState } from "@/hooks/useAaveV4UiState";
 import { oraclePriceSource, useAaveV4OracleRead, type OraclePriceMap } from "@/lib/aave-v4/use-oracle-prices";
 import { aaveV4AgainstHolding } from "@/lib/aave-v4/against-holding";
+import type { PricedAt } from "@/lib/shared/against-holding";
 import { AgainstHoldingLine, AgainstHoldingWords } from "@/components/shared/against-holding-line";
 import { computeOnchainUsd } from "@/lib/aave-v4/onchain-usd";
 import { priceKeyFor } from "@/lib/aave/prices";
@@ -305,11 +306,8 @@ function AaveV4SpokePageInner({
   // nothing. Until the map loads the map is empty, and the figures wait.
   const oracleRead = useAaveV4OracleRead();
   // When the oracle read was taken: its block's time where the read names
-  // one, else when the page received it.
-  const oracleReadAt = useMemo(
-    () => (oracleRead && !oracleRead.failed ? (oracleRead.blockTimestamp ?? Math.floor(Date.now() / 1000)) : null),
-    [oracleRead],
-  );
+  // one, else read with this page.
+  const oracleReadAt: PricedAt = oracleRead && !oracleRead.failed ? (oracleRead.blockTimestamp ?? "page") : null;
   const oraclePrices = oracleRead?.prices ?? null;
   const chainTruthPrices = useMemo<Record<string, PriceEntry | number>>(() => {
     const out: Record<string, PriceEntry | number> = {};
@@ -774,6 +772,7 @@ function AaveV4SpokePageInner({
             gasEth={activeGroup.result.totalGasCostEth}
             priceBlock={oracleRead?.blockNumber ?? null}
             priceReadAt={oracleReadAt}
+            chainRead={chainPosition != null && !chainPosition.chainStale}
             historyComplete={olderCount === 0}
             onFlowTimeline={setFocusTimeline}
             events={positionEvents}
@@ -843,6 +842,7 @@ function AaveV4SpokeTowerBlock({
   gasEth,
   priceBlock,
   priceReadAt,
+  chainRead,
   historyComplete,
   onFlowTimeline,
   events,
@@ -874,7 +874,9 @@ function AaveV4SpokeTowerBlock({
   /** The block the oracle read stands at. */
   priceBlock: number | null;
   /** Unix seconds the oracle read was taken. */
-  priceReadAt: number | null;
+  priceReadAt: PricedAt;
+  /** The chain overlay answered: the reserves carry their balances now. */
+  chainRead: boolean;
   /** False when the page holds a window of the timeline (lib/aave-v4/lifetime-totals.ts). */
   historyComplete: boolean;
 }) {
@@ -936,9 +938,12 @@ function AaveV4SpokeTowerBlock({
             priceBlock,
             pricedAt: priceReadAt,
             historyComplete,
+            chainRead,
+            since: events.reduce((m, e) => Math.min(m, e.timestamp), Math.floor(Date.now() / 1000)),
+            now: Math.floor(Date.now() / 1000),
           })
         : null,
-    [priceRead, reserves, prices, oraclePrices, priceBlock, priceReadAt, historyComplete],
+    [priceRead, reserves, prices, oraclePrices, priceBlock, priceReadAt, historyComplete, chainRead, events],
   );
   // What liquidations cost the borrower: collateral seized minus debt cleared,
   // in tokens and in dollars at each event's price and at today's.
@@ -1205,7 +1210,7 @@ function AaveV4SpokeTowerBlock({
                     <div className="flex items-start gap-2 leading-relaxed" data-against-holding-bullet="">
                       <span className="select-none text-rb-500">•</span>
                       <span>
-                        <AgainstHoldingWords result={holding} />.
+                        <AgainstHoldingWords result={holding} />
                       </span>
                     </div>
                   )}

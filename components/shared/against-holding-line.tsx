@@ -1,10 +1,9 @@
 "use client";
 
-// The "Against holding" line under Lifetime flows (rails-ops TO-DO-ui-jobs
-// 976; lib/shared/against-holding.ts): the position against keeping its
-// tokens, every token at today's price, with the receipt listing each token's
-// net amount × price. Nothing where the calculation has no result. Inside a
-// receipts scope (the panel's).
+// The "Against holding" line and its Explanation bullet (rails-ops
+// TO-DO-ui-jobs 976; the figure and its receipt are lib/shared/against-holding.ts).
+// Neither draws where the calculation has no result. Both go inside the
+// panel's receipts scope.
 
 import { useMemo } from "react";
 import { Prov } from "@/components/shared/provenance";
@@ -48,7 +47,8 @@ export function AgainstHoldingWords({ result }: { result: AgainstHolding | null 
       <Prov info={fig.prov} value={text} echo>
         <span className="font-medium tabular-nums">{text}</span>
       </Prov>
-      : what the position gained or lost against keeping its tokens in the wallet
+      : what the position made (+) or lost (−) against keeping its tokens in the wallet, every token at today&apos;s
+      price.
     </>
   );
 }

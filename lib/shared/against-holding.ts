@@ -1,7 +1,6 @@
-// "Against holding": what a position made or lost against keeping its tokens,
-// every token at today's price (rails-ops TO-DO-ui-jobs 976). One line under
-// Lifetime flows (components/shared/against-holding-line.tsx); a family gets
-// it by supplying its flows, its holdings now and today's prices.
+// "Against holding" (rails-ops TO-DO-ui-jobs 976), the line under Lifetime
+// flows (components/shared/against-holding-line.tsx). A family gets it by
+// supplying its flows, its holdings now and today's prices.
 //
 //     result = Σ over tokens of (out + still in − in) × today's price
 //
@@ -67,10 +66,13 @@ export interface AgainstHoldingInput {
   now: readonly HoldingNow[];
   /** Today's price per symbol; null or absent: none. */
   prices: Readonly<Record<string, HoldingPrice | null | undefined>>;
-  /** Unix seconds the prices were read, where known. */
-  pricedAt: number | null;
-  /** The block the prices stand at, where the read names one. */
+  /** Unix seconds the prices were read, where the read states it; "page"
+   *  where the read states no time (read with the page); null unknown. */
+  pricedAt: PricedAt;
+  /** The block the prices stand at, where one read names it for all. */
   block?: number | null;
+  /** The prices stand at different reads, each named in its row's note. */
+  blocksPerRow?: boolean;
   /** The position passed to another owner at some point. */
   ownerChanged: boolean;
 }
@@ -89,9 +91,14 @@ export interface AgainstHoldingToken {
 
 export interface AgainstHolding {
   tokens: AgainstHoldingToken[];
-  pricedAt: number | null;
+  pricedAt: PricedAt;
   block: number | null;
+  blocksPerRow: boolean;
 }
+
+/** When the prices were read: a time the read states, or "page" for a read
+ *  that states none. */
+export type PricedAt = number | "page" | null;
 
 /** A net under this many token units is nothing: no row. */
 const DUST = 1e-12;
@@ -129,7 +136,7 @@ export function againstHolding(input: AgainstHoldingInput): AgainstHolding | nul
     const net = t.outOf + t.held - t.owed - t.into;
     tokens.push({ ...t, net: Math.abs(net) < DUST ? 0 : net, price });
   }
-  return { tokens, pricedAt: input.pricedAt, block: input.block ?? null };
+  return { tokens, pricedAt: input.pricedAt, block: input.block ?? null, blocksPerRow: input.blocksPerRow ?? false };
 }
 
 /** "5 Dec 2026, 14:02 UTC". */
@@ -162,14 +169,22 @@ export function againstHoldingReceipt(r: AgainstHolding): { usd: number; dollars
     amountNote: amountWords(t),
     price: t.price.usd,
     priceNote: t.price.note,
+    // Worked out from the flows and the balances, not read.
+    amountKind: { kind: "derived" },
     ...(t.price.face ? { face: true } : {}),
   }));
-  const when = r.pricedAt != null ? ` The prices were read on ${pricedAtText(r.pricedAt)}.` : "";
+  const when =
+    r.pricedAt === "page"
+      ? " The prices were read with this page."
+      : r.pricedAt != null
+        ? ` The prices were read on ${pricedAtText(r.pricedAt)}.`
+        : "";
   const { usd, prov } = holderUsdReceipt({
     what: "Against holding",
     legs,
-    block: r.block,
-    via: "the position's events and its balances now · each token's net amount × its price today · summed",
+    block: r.blocksPerRow ? null : r.block,
+    blocksPerRow: r.blocksPerRow,
+    via: "Rails' index · the position's events and balances now · each token's net amount × its price today · summed",
     caveat: `Each token's net amount is what the owner took out and what the position still holds, less what it still owes and what the owner put in. A liquidation or a redemption is another party's act, so its tokens count only through the balances.${when} To the cent, shown to the dollar.`,
   });
   return {
@@ -177,7 +192,9 @@ export function againstHoldingReceipt(r: AgainstHolding): { usd: number; dollars
     dollars: roundAway(usd),
     prov: {
       ...prov,
-      ...(r.pricedAt != null ? { source: { ...(prov.source ?? {}), timestamp: pricedAtText(r.pricedAt) } } : {}),
+      ...(typeof r.pricedAt === "number"
+        ? { source: { ...(prov.source ?? {}), timestamp: pricedAtText(r.pricedAt) } }
+        : {}),
     },
   };
 }
