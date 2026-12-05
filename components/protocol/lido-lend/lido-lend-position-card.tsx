@@ -24,6 +24,7 @@ import { Prov, type Provenance } from "@/components/shared/provenance";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { WalletPill } from "@/components/shared/wallet-pill";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { MORPHO_TERMS } from "@/lib/morpho/terms";
 import { positionName } from "@/lib/shared/position-name";
 import { positionLink } from "@/lib/shared/position-link";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
@@ -102,8 +103,7 @@ export function lidoLendCardSlots({
       id: "collateral",
       label: "Collateral",
       tier: "amount",
-      labelTip:
-        "The wstETH the position holds in the market: active, activating and dust together, as the core stores it.",
+      labelTip: "The wstETH the position holds in the market: active, activating and dust together.",
       value:
         b.collateral.n > 0
           ? amountNode(b.collateral, C, collateralAfterProv(C.symbol, { ...coords, blockNumber: p.lastBlock }))
@@ -114,8 +114,7 @@ export function lidoLendCardSlots({
       id: "debt",
       label: "Debt",
       tier: "amount",
-      labelTip:
-        "The WETH the position owes, interest included: its borrow shares at the market's totals, rounded up as the core rounds a debt.",
+      labelTip: "The WETH the position owes, interest included: its borrow shares at the market's totals.",
       value:
         b.debt.n > 0
           ? amountNode(
@@ -130,8 +129,7 @@ export function lidoLendCardSlots({
       id: "supplied",
       label: p.isVault ? "Supplied by the vault" : "Supplied",
       tier: "amount",
-      labelTip:
-        "The WETH the position has lent, interest earned included: its supply shares at the market's totals, rounded down as the core rounds a lender's claim.",
+      labelTip: "The WETH the position has lent, interest earned included: its supply shares at the market's totals.",
       value:
         l.supplied.n > 0
           ? amountNode(
@@ -150,7 +148,7 @@ export function lidoLendCardSlots({
       id: "vault",
       label: "Vault shares",
       tier: "amount",
-      labelTip: `The account's shares of ${m.vault.name}, the market's lender vault, from the vault's Transfer logs.`,
+      labelTip: `The account's shares of ${m.vault.name}, the market's lender vault.`,
       value:
         p.vault.shares.n > 0 ? (
           <Prov info={vaultSharesProv(m, coords)}>
@@ -183,7 +181,7 @@ export function lidoLendCardSlots({
     {
       id: "market",
       label: "Market",
-      tip: "The market this position is in: WETH lent against wstETH, liquidated above 98% loan-to-value.",
+      tip: `The market this position is in: WETH lent against wstETH, liquidated above its ${Math.round(m.lltv * 100)}% ${MORPHO_TERMS.lltv}.`,
       value: m.label,
     },
     ...(p.banned

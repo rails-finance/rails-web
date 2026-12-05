@@ -768,6 +768,17 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
     forensics: true,
     views: true,
   }),
+  // Lido Lend (5 Dec 2026), Lido's fork of Morpho Blue, template-built on
+  // Morpho's pieces at essentials depth. `explainers`: every event card has
+  // its explanation, the new kinds (settlement, fallback exit, collateral
+  // activation, freeze, pause, bans) included. `views`: the market page reads
+  // the market's totals and its controller's state from the index. No head
+  // overlay, no verifier and no oracle price at the event's block yet.
+  "lido-lend": explorerDepth({
+    explainers: true,
+    views: true,
+    oracleUsd: { why: ORACLE_USD_REASON["lido-lend"] },
+  }),
   // Liquidation forensics (2026-07-14): the valued two-leg block in the
   // market's OWN denomination — seized collateral at the market oracle's
   // price captured at the event's block (server mig 112) against the loan
@@ -780,17 +791,6 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
   // grouped by loan token, each carrying the single lltv that is its whole risk
   // surface. Only oracleUsd remains ruled out, so Morpho now sits at its
   // maximum.
-  // Lido Lend (5 Dec 2026), Lido's fork of Morpho Blue, template-built on
-  // Morpho's pieces at essentials depth. `explainers`: every event card has
-  // its explanation, the new kinds (settlement, fallback exit, collateral
-  // activation, freeze, pause, bans) included. `views`: the market page reads
-  // the market's totals and its controller's state from the index. No head
-  // overlay, no verifier and no oracle price at the event's block yet.
-  "lido-lend": explorerDepth({
-    explainers: true,
-    views: true,
-    oracleUsd: { why: ORACLE_USD_REASON["lido-lend"] },
-  }),
   morpho: explorerDepth({
     atBlockPrices: true,
     dashboard: true,

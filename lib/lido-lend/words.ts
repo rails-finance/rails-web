@@ -2,7 +2,7 @@
 // explanation and the "?" lessons, in the terms of Lido's docs
 // (docs.lido.fi/lend/glossary). Blue's seven kinds keep Morpho's words; the
 // kinds Lido adds are described as Lido describes them. Every figure an
-// explanation states is the event's own or the index's running balance.
+// explanation states is the event's or the index's running balance.
 // Relative imports only, so the unit tests read it.
 
 import type { LidoLendEventType } from "../shared/types/event-shape";
@@ -134,10 +134,10 @@ function splitClause(c: LidoLendContext): string | null {
   const a = c.activation;
   if (!a) return null;
   const parts = [
-    a.activating != null ? `${amountWords(a.activating, c.collateralSymbol)} activating` : null,
-    a.dust != null && Number(a.dust) > 0 ? `${amountWords(a.dust, c.collateralSymbol)} held as dust` : null,
+    a.activating != null ? `${amountWords(a.activating, c.collateralSymbol)} is activating` : null,
+    a.dust != null && Number(a.dust) > 0 ? `${amountWords(a.dust, c.collateralSymbol)} is held as dust` : null,
   ].filter((p): p is string => p != null);
-  return parts.length ? `The controller's log puts the position at ${parts.join(" and ")} after it.` : null;
+  return parts.length ? `After it, ${parts.join(" and ")}.` : null;
 }
 
 function debtClause(c: LidoLendContext): string | null {
@@ -283,7 +283,7 @@ export function lidoLendExplanation(c: LidoLendContext): string[] {
     case "collateral_activated":
       out.push(
         `${moved} of collateral became active and now counts toward borrow capacity.`,
-        "Activation completes on a later action once the delay has passed, the market is not frozen and the account is not banned.",
+        "Activation completes on a later action once the delay has passed, the guardians have reviewed past its end or 48 hours have passed without that coverage, the market is not frozen and the account is not banned.",
         splitClause(c),
       );
       break;
@@ -302,23 +302,23 @@ export function lidoLendExplanation(c: LidoLendContext): string[] {
       break;
     case "frozen":
       out.push(
-        "The market was frozen: new borrowing, collateral withdrawal while debt remains and the completion of collateral activation stopped.",
-        "Repayment, liquidation, settlement and lender withdrawal stay available. Only governance can unfreeze a market.",
-        c.control?.by ? `The freeze was set by ${short(c.control.by)}.` : null,
+        "The market was frozen: new borrowing, collateral withdrawal while debt remains and the maturation of activating collateral stopped.",
+        "Supply, collateral supply, repayment, lender withdrawal, liquidation and settlement stay available. Unfreezing takes an Easy Track motion of the Lend Operational Committee.",
+        c.control?.by ? `The freeze was sent by ${short(c.control.by)}.` : null,
       );
       break;
     case "unfrozen":
       out.push(
         "The market was unfrozen: borrowing, collateral withdrawal and collateral activation run again.",
-        c.control?.by ? `Governance unfroze it through ${short(c.control.by)}.` : null,
+        c.control?.by ? `The unfreeze was sent by ${short(c.control.by)}.` : null,
       );
       break;
     case "paused":
       out.push(
         c.control?.pauseSeconds != null
-          ? `The market was paused for ${durationWords(c.control.pauseSeconds)}: every action the controller checks stopped, repayment and liquidation included.`
-          : "The market was paused: every action the controller checks stopped, repayment and liquidation included.",
-        "Interest keeps accruing during a pause, and a pause lapses when its time runs out.",
+          ? `The market was paused for ${durationWords(c.control.pauseSeconds)}: every action that passes through the controller stopped, repayment, lender withdrawal, liquidation and settlement included.`
+          : "The market was paused: every action that passes through the controller stopped, repayment, lender withdrawal, liquidation and settlement included.",
+        "The Lend Emergency Brakes Committee pauses a market through Lido Lend's CircuitBreaker. Interest keeps accruing during a pause, and the pause expires at the end of its time.",
       );
       break;
     case "resumed":
@@ -326,12 +326,15 @@ export function lidoLendExplanation(c: LidoLendContext): string[] {
       break;
     case "banned":
       out.push(
-        "Guardian reports banned this account in the market: it cannot borrow, and its activating collateral cannot become active.",
+        "Guardian flags banned this account in the market: a borrow reverts when it is the caller, the debt's owner or the loan's receiver, and its activating collateral cannot mature.",
         "A ban does not block repayment, liquidation, settlement or collateral withdrawal.",
       );
       break;
     case "unbanned":
-      out.push("The account's ban in this market was cleared, and it can borrow again.");
+      out.push(
+        "The account's ban in this market was cleared, and it can borrow again.",
+        "An Easy Track motion of the Lend Operational Committee clears a ban.",
+      );
       break;
     case "supply_cap_set": {
       const cap = c.control?.supplyCap;

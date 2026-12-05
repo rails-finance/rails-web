@@ -84,7 +84,6 @@ test("the vault's story: a depositor's fallback exit settles through the vault, 
   assert.deepEqual(kinds, [
     "vault_transfer_in",
     "vault_deposit",
-    "vault_settle",
     "vault_transfer_out",
     "vault_withdraw",
     "fallback_exit",
@@ -92,6 +91,12 @@ test("the vault's story: a depositor's fallback exit settles through the vault, 
   const exit = lidoLendView(dep.events.find((e) => e.actionType === "fallback_exit").context.data, M);
   assert.equal(exit.fallbackExit.assetsWithdrawn, "30");
   assert.equal(exit.fallbackExit.collateralSeized, "2");
+  // Each token leg of the exit's transaction is drawn on one row only.
+  const exitTx = dep.events.find((e) => e.actionType === "fallback_exit").txHash;
+  const legs = dep.events
+    .filter((e) => e.txHash === exitTx)
+    .flatMap((e) => e.flows.map((f) => `${e.actionType}:${f.tokenSymbol}`));
+  assert.deepEqual(legs.sort(), ["fallback_exit:wstETH", "vault_withdraw:WETH"]);
   const last = lidoLendView(dep.events.filter((e) => e.context.data.side === "vault").at(-1).context.data, M);
   assert.equal(last.vaultSharesAfter, "0");
   const vault = buildLidoLendTimeline(fixtureTimeline(A.vault));
@@ -206,4 +211,18 @@ test("a 503 with the code LIDO_LEND_HISTORY_INCOMPLETE is the history still load
   assert.equal(await isIncompleteAnswer(res(503, { code: "upstream" })), false);
   assert.equal(await isIncompleteAnswer(res(404, { code: "LIDO_LEND_HISTORY_INCOMPLETE" })), false);
   assert.equal(await isIncompleteAnswer(res(503, { code: "incomplete" })), false);
+});
+
+test("the market page's reads: only the history-still-loading answer is soft", async () => {
+  const { LidoLendHistoryLoading, nullWhileLoading } = await import("../../lib/lido-lend/loading.ts");
+  let told = 0;
+  const onLoading = () => {
+    told += 1;
+  };
+  assert.equal(await nullWhileLoading(Promise.resolve(7), onLoading), 7);
+  assert.equal(await nullWhileLoading(Promise.reject(new LidoLendHistoryLoading()), onLoading), null);
+  assert.equal(told, 1);
+  const boom = Object.assign(new Error("upstream 502"), { status: 502 });
+  await assert.rejects(nullWhileLoading(Promise.reject(boom), onLoading), /upstream 502/);
+  assert.equal(told, 1);
 });

@@ -187,21 +187,6 @@ const HISTORIES: Record<string, Step[]> = {
     },
     {
       block: 26_557_000,
-      log: 3,
-      src: "vault_settle",
-      side: "vault",
-      caller: A.depositor,
-      detail: {
-        caller: A.depositor,
-        owner: A.depositor,
-        receiver: A.depositor,
-        sharesBurned: s(w("2.439")),
-        collateralSeized: s(w("2")),
-        debtCanceled: s(w("2.439")),
-      },
-    },
-    {
-      block: 26_557_000,
       log: 5,
       src: "vault_transfer_out",
       side: "vault",

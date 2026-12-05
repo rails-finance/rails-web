@@ -12,7 +12,7 @@ import {
   readLidoLendTimeline,
 } from "@/lib/sources/api/lido-lend";
 import { lidoLendMarket, splitLidoLendPositionId, type LidoLendMarket } from "@/lib/lido-lend/deployment";
-import { LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
+import { LidoLendHistoryLoading, nullWhileLoading } from "@/lib/lido-lend/loading";
 import {
   buildLidoLendTimeline,
   lidoLendMarketView,
@@ -74,10 +74,11 @@ export const loadLidoLendMarket = cache(async (marketId: string): Promise<LidoLe
   if (!market) return null;
   const readerIp = await readerIpFromHeaders();
   let loading = false;
-  const soft = <T>(p: Promise<T>): Promise<T | null> =>
-    p.catch((err) => {
-      if (err instanceof LidoLendHistoryLoading) loading = true;
-      return null;
+  // Only "history still loading" is soft; the controls reader turns its 404
+  // (a market with no controller) into null; any other failure is thrown.
+  const soft = <T>(p: Promise<T>) =>
+    nullWhileLoading(p, () => {
+      loading = true;
     });
   const [state, controls, vault] = await Promise.all([
     soft(readLidoLendMarketState(readerIp)),

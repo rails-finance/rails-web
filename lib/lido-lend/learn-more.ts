@@ -11,12 +11,12 @@ const D = LIDO_LEND_DOCS;
 
 const FORK: LearnMoreDetail = {
   bold: "A fork of Morpho Blue",
-  text: "Lido Lend's core keeps Morpho Blue's accounting: positions in shares, interest accrued on each action, liquidation below the loan-to-value limit. Lido added a controller per market that the core calls before most actions, and only the LidoLendOwner contract can create a market.",
+  text: "Lido Lend's core keeps Morpho Blue's accounting: positions in shares, interest accrued on each action, liquidation above the market's LLTV. Lido added a controller per market that the core calls before most actions, and only the LidoLendOwner contract can create a market.",
   sources: [link(D.architecture)],
 };
 const ACTIVATION: LearnMoreDetail = {
   bold: "Collateral activation",
-  text: "New collateral waits out an activation delay before it counts toward borrow capacity: 2 hours, up to 8 if a guardian flags it, 48 hours while no guardian covers the market. Activating collateral still protects the position in a liquidation. A supply below 1 wstETH is refused; one below 10 wstETH is held as dust with no timer.",
+  text: "New collateral protects the position at once and counts toward borrow capacity only once it is active. The activation delay is 2 hours with no recent inflow, rising to 8 hours as the market's recent collateral inflow approaches 1,000 wstETH, and each guardian suspect report adds 12 hours. Activation completes once the guardians have reviewed past the end of the delay, or after 48 hours without that coverage. A supply below 1 wstETH reverts; one below 10 wstETH is held as dust, with no timer.",
   sources: [link(D.glossary), link(D.market)],
 };
 const SETTLE: LearnMoreDetail = {
@@ -36,18 +36,18 @@ const VAULT: LearnMoreDetail = {
 };
 const FREEZE: LearnMoreDetail = {
   bold: "Freeze",
-  text: "Stewards can freeze a market: no new supply and no new borrowing, while repayment, withdrawal and liquidation go on. Only an address holding the unfreezer role lifts it.",
-  sources: [link(D.committees), link(D.glossary)],
+  text: "A freeze stops new borrowing, collateral withdrawal while debt remains and the maturation of activating collateral. Supply, collateral supply, repayment, lender withdrawal, liquidation and settlement stay available. The market's steward, the Lend Risk Steward Committee, can freeze it; unfreezing takes an Easy Track motion of the Lend Operational Committee.",
+  sources: [link(D.committees), link(D.governance), link(D.architecture)],
 };
 const PAUSE: LearnMoreDetail = {
   bold: "Pause",
-  text: "The circuit breaker can pause a market for a set time, 21 days by default and between 5 and 60 days. Interest keeps accruing while it is paused, and the pause lapses when its time runs out.",
-  sources: [link(D.committees), link(D.glossary)],
+  text: "The Lend Emergency Brakes Committee can pause a market's controller once per registration, through Lido Lend's CircuitBreaker, for a fixed time: 21 days in the initial configuration. The pause blocks every action that passes through the controller, repayment, lender withdrawal, liquidation, settlement and explicit interest accrual included. Interest keeps accruing, and the pause expires at the end of its time.",
+  sources: [link(D.committees), link(D.governance), link(D.glossary)],
 };
 const BAN: LearnMoreDetail = {
   bold: "Guardian bans",
-  text: "A guardian can ban an account from the market through GuardianSignals. A banned account cannot open new borrowing or activate collateral until the ban is cleared.",
-  sources: [link(D.committees), link(D.glossary)],
+  text: "When guardian flags on an account reach the quorum, the account is banned in that market. A borrow reverts when its caller, the debt's owner or the loan's receiver is banned, and the account's activating collateral cannot mature. A ban does not block repayment, liquidation, settlement or collateral withdrawal. An Easy Track motion of the Lend Operational Committee clears it.",
+  sources: [link(D.committees), link(D.glossary), link(D.governance)],
 };
 const CAP: LearnMoreDetail = {
   bold: "Supply cap",
@@ -92,7 +92,7 @@ const LESSON: Record<LidoLendEventType, { title: string; intro: string; details:
   liquidation: {
     title: "Liquidation",
     intro:
-      "A position whose debt passes 98% of its collateral's value can be liquidated: a liquidator repays debt and takes collateral worth that much plus a 0.60% incentive.",
+      "A position whose debt passes its 98% LLTV can be liquidated: a liquidator repays debt and takes collateral worth that much plus a 0.60% bonus, the market's Liquidation Incentive Factor.",
     details: [SETTLE, FORK],
   },
   settle: { title: "Settlement", intro: SETTLE.text, details: [SETTLE, EXIT] },

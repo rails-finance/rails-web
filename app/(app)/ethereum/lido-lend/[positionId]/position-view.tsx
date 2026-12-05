@@ -40,7 +40,7 @@ function positionSentences(p: LidoLendPositionSummary, label: string): string[] 
   if (b && b.collateral.n > 0) {
     out.push(`The position holds ${amountWords(b.collateral.text, "wstETH")} of collateral.`);
     out.push(
-      "How much of it is active and how much still activating is a read of the market's controller that comes later; the timeline shows each activation step.",
+      "The split between active and activating collateral is not shown here; the timeline shows each activation step.",
     );
   }
   if (b?.debt && b.debt.n > 0) out.push(`It owes ${amountWords(b.debt.text, "WETH")}, interest included.`);

@@ -17,7 +17,7 @@ import type { MarketModel, ProductSection } from "@/lib/shared/product/model";
 import type { ProtocolEntry } from "@/lib/shared/protocols";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { morphoLif } from "@/lib/morpho/terms";
+import { LLTV_TIP, lifBonusText, MORPHO_TERMS, morphoLif } from "@/lib/morpho/terms";
 import {
   LIDO_LEND_BASE_PATH,
   LIDO_LEND_CONTRACTS,
@@ -27,6 +27,7 @@ import {
 import type { LidoLendMarketPage } from "@/lib/lido-lend/page-data";
 import { durationWords, timeWords } from "@/lib/lido-lend/words";
 import {
+  bannedCountProv,
   changeCountProv,
   controllerStateProv,
   marketTotalProv,
@@ -108,9 +109,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
           <dl className="divide-y divide-rb-200 dark:divide-rb-800" data-lido-lend-controls="">
             <Row label="Supply cap">
               <Prov info={controllerStateProv("The supply cap", m, k.block, k.supplyCap.raw)}>
-                <span>
-                  {n(k.supplyCap.n)} {L.symbol}
-                </span>
+                <span>{k.supplyCap.raw === "0" ? "None" : `${n(k.supplyCap.n)} ${L.symbol}`}</span>
               </Prov>{" "}
               <Prov info={changeCountProv("Supply cap changes", "SupplyCapSet", m, k.block)}>
                 <span className="font-normal text-rb-500">· {times(k.changes.supplyCap)}</span>
@@ -139,7 +138,9 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               <span className="font-normal text-rb-500">· set when the market was created</span>
             </Row>
             <Row label="Accounts banned by a guardian">
-              <span>{n(k.bannedAccounts)}</span>
+              <Prov info={bannedCountProv(m, k.block)}>
+                <span>{n(k.bannedAccounts)}</span>
+              </Prov>
             </Row>
           </dl>
           {k.history.length > 0 && (
@@ -220,8 +221,10 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
       raised: "narrow",
       body: (
         <dl className="divide-y divide-rb-200 dark:divide-rb-800 text-sm">
-          <Row label="Liquidation loan-to-value">{pct(m.lltv)}</Row>
-          <Row label="Liquidation incentive">{pct(morphoLif(m.lltv) - 1)}</Row>
+          <Row label={MORPHO_TERMS.lltv} tip={LLTV_TIP}>
+            {pct(m.lltv)}
+          </Row>
+          <Row label={MORPHO_TERMS.lif}>{lifBonusText(morphoLif(m.lltv))}</Row>
           <Row label="Oracle">
             {m.oracle.name} · <AddressLink address={m.oracle.address} />
           </Row>
@@ -245,8 +248,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
       title: m.label,
       subtitle: (
         <span>
-          WETH lent against wstETH on Ethereum. Only Lido&rsquo;s LidoLendOwner contract creates markets, and this is
-          the first.{" "}
+          WETH lent against wstETH. Only Lido&rsquo;s LidoLendOwner contract creates markets.{" "}
           <a className={INLINE_LINK} href={m.docs} target="_blank" rel="noreferrer">
             {LIDO_LEND_DOCS.market.label}
           </a>
@@ -299,7 +301,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
           <Prov info={marketTotalProv("The fee", "fee", m, s.block, s.feeRaw)}>
             <span className="text-foreground">{pct(s.fee)}</span>
           </Prov>{" "}
-          of interest goes to the Lido DAO Agent.
+          of the interest borrowers pay.
         </span>
       ) : (
         <span>The index holds no totals for this market yet.</span>
@@ -311,10 +313,10 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
         label: "market explanation",
         body: (
           <p className="text-sm leading-relaxed">
-            Borrowers post wstETH and borrow WETH up to {pct(m.lltv)} of the collateral&rsquo;s value at the
-            oracle&rsquo;s price, which follows stETH&rsquo;s share rate and counts one stETH as one ETH. New collateral
-            counts toward borrowing once it has finished activating. Lenders earn the interest borrowers pay, less the
-            fee.
+            Borrowers post wstETH and borrow WETH up to the market&rsquo;s {pct(m.lltv)} {MORPHO_TERMS.lltv}, with the
+            collateral valued at the oracle&rsquo;s price, which follows stETH&rsquo;s share rate and counts one stETH
+            as one ETH. New collateral counts toward borrowing once it has finished activating. Lenders earn the
+            interest borrowers pay, less the fee.
           </p>
         ),
       },

@@ -148,7 +148,10 @@ export function boundaryStateFromOldestRow(e: BaseActivityEvent | undefined): Bo
       // The row is the server's, raw; the market's two tokens carry 18 decimals.
       const d = c.data;
       const at = (raw: string | null | undefined) => (raw == null ? undefined : units(BigInt(raw.split(".")[0]), 18));
-      const collBefore = d.side === "borrow" ? BigInt(d.coll_after) - BigInt(d.coll) : null;
+      // coll_after is clamped at zero (rails-server mig 540), so the opening
+      // collateral is exact only from a row whose collateral after is above it.
+      const collBefore =
+        d.side === "borrow" && BigInt(d.coll_after) > BigInt(0) ? BigInt(d.coll_after) - BigInt(d.coll) : null;
       return lines(
         line("Supplied", at(d.supply_value_before), "WETH"),
         line("Collateral", collBefore != null ? units(collBefore, 18) : undefined, "wstETH"),

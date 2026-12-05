@@ -20,7 +20,7 @@ const GLOSSARY: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Market creation",
     definition:
-      "Only Lido's LidoLendOwner contract can create a Lido Lend market. Each market has fixed terms: the token lent, the collateral, the oracle, the interest rate model and the liquidation loan-to-value.",
+      "Only Lido's LidoLendOwner contract can create a Lido Lend market. Each market has fixed terms: the token lent, the collateral, the oracle, the interest rate model and the LLTV.",
     sources: [D.architecture, D.governance],
   },
   {
@@ -32,20 +32,20 @@ const GLOSSARY: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Committees",
     definition:
-      "Lido DAO appoints committees to run the markets. Risk stewards adjust parameters such as the supply cap within set bounds; the emergency brakes committee can pause a market; guardians watch new collateral and can delay it or ban an account.",
-    sources: [D.committees],
+      "The Lido DAO appoints committees to run the markets. The Lend Operational Committee configures them through Easy Track motions; the Lend Risk Steward Committee can only tighten a market's settings or freeze it; the Lend Emergency Brakes Committee can pause a market; guardians screen new collateral and can delay it or ban an account.",
+    sources: [D.committees, D.governance],
   },
   {
     term: "Collateral activation",
     definition:
-      "New collateral waits out an activation delay before it counts toward borrow capacity: 2 hours, up to 8 if a guardian flags it, and 48 hours while no guardian covers the market. Until then it is activating: it still protects the position in a liquidation.",
+      "New collateral protects the position at once and counts toward borrow capacity only once it is active. The activation delay is 2 hours with no recent inflow, rising to 8 hours as the market's recent collateral inflow approaches 1,000 wstETH, and each guardian suspect report adds 12 hours. Activation completes once the guardians have reviewed past the end of the delay, or after 48 hours without that coverage. A supply below 1 wstETH reverts; one below 10 wstETH is held as dust, with no timer.",
     sources: [D.glossary, D.market],
   },
   {
     term: "Dust",
     definition:
-      "A supply of collateral below 10 wstETH, the amount that starts activation, is held as dust: inactive and with no timer. A supply below 1 wstETH is refused.",
-    sources: [D.market],
+      "A supply of collateral below 10 wstETH, the amount that starts activation, is held as dust: inactive and with no timer. A supply below 1 wstETH, the market's minimum deposit, reverts.",
+    sources: [D.market, D.glossary],
   },
   {
     term: "Settlement",
@@ -62,25 +62,25 @@ const GLOSSARY: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Freeze",
     definition:
-      "Stewards can freeze a market: no new supply and no new borrowing, while repayment, withdrawal and liquidation go on. Only an address with the unfreezer role lifts it.",
-    sources: [D.committees, D.glossary],
+      "A freeze stops new borrowing, collateral withdrawal while debt remains and the maturation of activating collateral. Supply, collateral supply, repayment, lender withdrawal, liquidation and settlement stay available. The market's steward, the Lend Risk Steward Committee, can freeze it; unfreezing takes an Easy Track motion of the Lend Operational Committee.",
+    sources: [D.committees, D.governance, D.architecture],
   },
   {
     term: "Pause",
     definition:
-      "The circuit breaker can pause a market for a set time, 21 days by default and between 5 and 60 days. Interest keeps accruing while it is paused, and the pause lapses when its time runs out.",
-    sources: [D.committees, D.glossary],
+      "The Lend Emergency Brakes Committee can pause a market's controller once per registration, through Lido Lend's CircuitBreaker, for a fixed time: 21 days in the initial configuration. The pause blocks every action that passes through the controller, repayment, lender withdrawal, liquidation, settlement and explicit interest accrual included. Interest keeps accruing, and the pause expires at the end of its time.",
+    sources: [D.committees, D.governance, D.glossary],
   },
   {
     term: "Guardian ban",
     definition:
-      "A guardian can ban an account from a market through the GuardianSignals contract. A banned account cannot open new borrowing or activate collateral until the ban is cleared.",
-    sources: [D.committees, D.glossary],
+      "When guardian flags on an account reach the quorum, the account is banned in that market. A borrow reverts when its caller, the debt's owner or the loan's receiver is banned, and the account's activating collateral cannot mature. A ban does not block repayment, liquidation, settlement or collateral withdrawal. An Easy Track motion of the Lend Operational Committee clears it.",
+    sources: [D.committees, D.glossary, D.governance],
   },
   {
     term: "Lender vault",
     definition:
-      "LidoLendERC4626 is the vault depositors lend through. It holds one supply position in its market, so the explorer shows the depositors' lending as that one position.",
+      "LidoLendERC4626 is the vault depositors lend through. It holds one supply position in its market, and each depositor holds vault shares, which the explorer lists as a position.",
     sources: [D.architecture, D.contracts],
   },
 ];
@@ -99,7 +99,7 @@ export default function InfoPage() {
           with its controls.
         </>
       }
-      notCovered="Staking ETH for stETH is on the Lido explorer. Positions held through the lender vault show as the vault's one position."
+      notCovered="Staking ETH for stETH is on the Lido explorer."
       howItWorks={[
         <>
           Lido Lend is Lido&apos;s lending protocol, a fork of Morpho Blue. In the WETH / wstETH market a borrower posts
@@ -150,8 +150,7 @@ export default function InfoPage() {
             <p>
               The position page merges an account&apos;s sides in the market, and its timeline lists every event: Morpho
               Blue&apos;s supply, borrow and liquidation, and the kinds Lido adds, such as settlements, vault deposits
-              and exits, activation steps, freezes, pauses and bans. How much collateral is active is a read of the
-              market&apos;s controller that comes later.
+              and exits, activation steps, freezes, pauses and bans.
             </p>
           ),
         },

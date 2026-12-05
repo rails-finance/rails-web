@@ -23,3 +23,19 @@ export async function isIncompleteAnswer(res: Response): Promise<boolean> {
     return false;
   }
 }
+
+/** A read whose "history still loading" answer becomes null, with `onLoading`
+ *  told; every other failure stays thrown, so it reaches the error boundary.
+ *  (A 404 the reader treats as "no such record" is the reader's to turn into
+ *  null, as readLidoLendMarketControls does.) */
+export async function nullWhileLoading<T>(read: Promise<T>, onLoading: () => void): Promise<T | null> {
+  try {
+    return await read;
+  } catch (err) {
+    if (err instanceof LidoLendHistoryLoading) {
+      onLoading();
+      return null;
+    }
+    throw err;
+  }
+}

@@ -902,7 +902,7 @@ export const DEMOTED_ACTIONS: Record<string, string[]> = {
   "aave-v3": [],
   morpho: [],
   // The market's controls and an activation's steps are real, and secondary
-  // to the position's own moves.
+  // to the position's moves.
   "lido-lend": [
     "collateral_activating",
     "collateral_activated",

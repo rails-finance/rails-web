@@ -92,5 +92,6 @@ export interface RawLidoLendMarketControls {
   paused_until: string | null;
   settlement_enabled: boolean;
   banned_accounts: number;
+  /** Newest first, at most the newest 1,000 (the route's MAX_CONTROL_CHANGES). */
   changes: RawLidoLendControlChange[];
 }

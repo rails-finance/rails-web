@@ -6,7 +6,7 @@
 // Relative imports only, so the unit tests read it.
 
 import type { LidoLendEventType, LidoLendSide, LidoLendTimelineRow } from "../shared/types/event-shape";
-import type { LidoLendMarket } from "./deployment";
+import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
 
 const ZERO = BigInt(0);
 
@@ -35,10 +35,6 @@ const unitsOf = (raw: unknown, decimals: number): string | undefined => {
 };
 
 const str = (v: unknown): string | undefined => (typeof v === "string" && v !== "" ? v.toLowerCase() : undefined);
-
-/** The vault's share token: LidoLendERC4626's decimals, taken as 18 until the
- *  server names them. */
-export const VAULT_SHARE_DECIMALS = 18;
 
 export interface LidoLendSettleView {
   role: "lender" | "borrower";

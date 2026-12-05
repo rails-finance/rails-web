@@ -117,8 +117,6 @@ export function LidoLendEventCard({
       value: f.amountFormatted,
     });
   }
-  const third =
-    kind === "liquidation" || (kind === "settle" && c.settle?.role === "borrower") ? (c.caller ?? null) : null;
   const spine: SpineColumnProps = control
     ? { icon: "protocol-change", isLast: !!isLast }
     : activation
@@ -219,7 +217,11 @@ export function LidoLendEventCard({
     spine,
     head,
     caption: page ? LIDO_LEND_EVENT_LABEL[kind] : lidoLendT1Kind(kind),
-    actor: control ? { byOwner: false } : third ? { by: third } : undefined,
+    actor: control
+      ? { byOwner: false }
+      : kind === "settle" && c.settle?.role === "borrower" && c.caller
+        ? { by: c.caller }
+        : undefined,
     cells,
     ledgers: { none: "no flows panel on Lido Lend" },
     explainer: {

@@ -232,3 +232,14 @@ export const vaultSharesProv = (m: LidoLendMarket, c: LidoLendCoords): Provenanc
   via: `${VIA} · vault Transfer logs`,
   inputs: coordsInputs(c),
 });
+
+/** Accounts banned in the market: those whose last GuardianSignals
+ *  Banned / Unbanned log for the market is Banned, counted by the index. */
+export const bannedCountProv = (m: LidoLendMarket, block: number | null): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  summary: `Accounts banned by a guardian${block != null ? ` up to block ${n(block)}` : ""}. A count of the accounts whose last Banned or Unbanned log from the market's GuardianSignals is Banned.`,
+  contract: { name: "GuardianSignals", address: m.guardianSignals },
+  via: `${VIA} · GuardianSignals Banned and Unbanned logs`,
+  verify: recompute("To check: call isBanned(market id, account) on GuardianSignals for each account."),
+});

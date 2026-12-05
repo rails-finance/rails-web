@@ -58,6 +58,14 @@ export interface LidoLendMarket {
   docs: string;
 }
 
+/** The lender vault's share decimals: 18. LidoLendERC4626 normalises its
+ *  shares to SHARE_DECIMALS = 18 with a virtual-share offset of 18 minus the
+ *  loan token's decimals (lidofinance/lend-markets, LidoLendERC4626.sol
+ *  lines 47-49, 109-110 and 205-207), and decimals() on the WETH / wstETH
+ *  vault proxy 0xd8765fa896be3d30a49b9a7d95453e34e2c7a056 returned 18 at
+ *  Ethereum block 26,562,491. */
+export const VAULT_SHARE_DECIMALS = 18;
+
 export const WETH_WSTETH_MARKET: LidoLendMarket = {
   id: "0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29",
   label: "WETH / wstETH",

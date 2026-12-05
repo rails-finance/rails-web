@@ -12,7 +12,7 @@ export function LidoLendFixtureNote() {
   );
 }
 
-/** rails-server is still seeding Lido Lend's history (its 503 `incomplete`):
+/** rails-server is still seeding Lido Lend's history (its 503 LIDO_LEND_HISTORY_INCOMPLETE):
  *  the page says so in place of the figures. */
 export function LidoLendHistoryLoadingNote() {
   return (
@@ -20,8 +20,7 @@ export function LidoLendHistoryLoadingNote() {
       className="mt-4 rounded-md border border-rb-300 px-3 py-2 text-sm text-rb-500 dark:border-rb-700"
       data-lido-lend-loading=""
     >
-      Lido Lend&rsquo;s history is still loading into Rails&rsquo; index. The positions and their events show once it
-      has caught up with the chain; try again later.
+      Lido Lend&rsquo;s history is still loading. Positions and events show once it has finished; try again later.
     </p>
   );
 }

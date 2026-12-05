@@ -14,8 +14,14 @@ import type {
   LidoLendPositionSide,
   LidoLendTimelineRow,
 } from "../shared/types/event-shape";
-import { lidoLendMarket, lidoLendPositionId, type LidoLendMarket, type LidoLendToken } from "./deployment";
-import { big, units, VAULT_SHARE_DECIMALS } from "./view";
+import {
+  lidoLendMarket,
+  lidoLendPositionId,
+  VAULT_SHARE_DECIMALS,
+  type LidoLendMarket,
+  type LidoLendToken,
+} from "./deployment";
+import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
 
@@ -77,6 +83,10 @@ function flowsOf(r: LidoLendTimelineRow, m: LidoLendMarket): AssetFlow[] {
       // A lender's receiver is paid collateral; a borrower's collateral leaves.
       push(big(d.seizedAssets), m.collateral, "out");
       break;
+    // The vault's two exits are separate calls (LidoLendERC4626 fallbackExit and
+    // settle) and never share a transaction. A fallback exit's WETH is drawn on
+    // its vault_withdraw row; its collateral here. A vault settle moves only
+    // collateral. Each leg is drawn on one row.
     case "fallback_exit":
     case "vault_settle":
       push(big(d.collateralSeized), m.collateral, "out");
