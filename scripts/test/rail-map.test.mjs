@@ -777,7 +777,7 @@ function zonedView(used, open = false) {
     loopR: 110,
     top: 60,
     minStationX: 640,
-    outside: [{ route: "transfers", name: "Other addresses" }],
+    outside: [{ route: "transfers", name: "Other addresses", leaves: true }],
     zones: ZONED,
   });
   return {
@@ -848,7 +848,7 @@ function wordsOf(v, marks) {
         out.push(textBox(`lane ${l.id}`, line, [l.labelAt[0], l.labelAt[1] + 14 * i], 12, l.anchor)),
       );
   for (const s of v.stations) {
-    if (s.shape === "dot" && s.labelAt)
+    if (s.shape !== "pill" && s.labelAt)
       out.push(textBox(`station name ${s.id}`, s.label + (s.aside ? ` ${s.aside}` : ""), s.labelAt, 13, s.anchor));
     if (s.note && s.noteAt)
       s.note.forEach((line, i) =>
@@ -875,10 +875,11 @@ function wordsOf(v, marks) {
 /** The stations, as boxes. */
 const stationsOf = (v) =>
   v.stations.map((s) => {
-    const hw = s.shape === "dot" ? 10.5 : (s.w ?? 100) / 2;
-    const hh = s.shape === "dot" ? 10.5 : 14;
+    const hw = s.shape === "pill" ? (s.w ?? 100) / 2 : 10.5;
+    const hh = s.shape === "pill" ? 14 : 10.5;
     return {
       what: `station ${s.id}`,
+      shape: s.shape,
       x0: s.at[0] - hw,
       x1: s.at[0] + hw,
       y0: s.at[1] - hh,
@@ -940,16 +941,139 @@ test("layout: no name, pill, flow label, note or control sits over a line, a sta
         assert.ok(inside || !overlaps(w, box), `${name}: ${w.what} across zone ${z.id}'s edge`);
       }
     }
-    // A pill station: no line through it.
+    // A pill station: no line through it. A route's line runs into its
+    // arrow's tip (ui-jobs 967).
     for (const s of stations.filter(
-      (x) =>
-        !/station (other-addresses|pools|dex-swaps|bootstrap|curve|floor-loan|splitter|svpeth|polar|vepolar)$/.test(
-          x.what,
-        ),
+      (x) => x.shape !== "arrow" && !/station (bootstrap|curve|floor-loan|splitter|svpeth|polar|vepolar)$/.test(x.what),
     ))
       for (const seg of lines) assert.ok(!crosses(seg, s, 5), `${name}: ${seg.id} through ${s.what}`);
   }
   assert.ok(checked > 500, `checked ${checked}`);
+});
+
+test("layout: a route whose far end is outside the protocol ends in an arrow at its line's end, its name over it (ui-jobs 967)", () => {
+  let checked = 0;
+  for (const [name, v] of overviews())
+    for (const st of v.stations.filter((x) => x.shape === "arrow")) {
+      checked++;
+      const t = v.tracks.find((x) => x.route === st.id);
+      assert.ok(t, `${name}: ${st.id} has a line`);
+      assert.deepEqual(
+        t.points.at(-1),
+        [st.at[0] - S.RAIL_ARROW.tip, st.at[1]],
+        `${name}: ${st.id}'s line ends at the tip`,
+      );
+      // The line comes in from the right: the arrow points away from the loop.
+      assert.ok(t.points.at(-2)[0] > t.points.at(-1)[0], `${name}: ${st.id} points left`);
+      assert.ok(st.labelAt[1] < st.at[1] - S.RAIL_ARROW.half, `${name}: ${st.id}'s name over its arrow`);
+      assert.equal(S.railArrowD(st.at).split(" L ")[1], `${st.at[0] - S.RAIL_ARROW.tip} ${st.at[1]}`);
+    }
+  // Every family's overview draws them for the routes that leave the
+  // protocol, and a station for each route out to the left that stays
+  // inside it (Miles, 5 Dec 2026); a group's map draws none.
+  const LEAVES = {
+    Polaris: { arrow: ["other-addresses", "pools", "dex-swaps"], dot: [] },
+    "Liquity V2": { arrow: ["other-addresses", "pools", "dex-swaps"], dot: [] },
+    "Aave V3": { arrow: ["transfers"], dot: ["rewards", "as-liquidator", "flash-loans"] },
+  };
+  for (const F of FAMILIES) {
+    const v = F.family.view(null);
+    const ids = (shape) => v.stations.filter((x) => x.shape === shape).map((x) => x.id);
+    assert.deepEqual(ids("arrow"), LEAVES[F.name].arrow, `${F.name}: its arrows`);
+    for (const id of LEAVES[F.name].dot) {
+      assert.ok(ids("dot").includes(id), `${F.name}: ${id} a station`);
+      const st = v.stations.find((x) => x.id === id);
+      assert.deepEqual(
+        v.tracks.find((x) => x.route === id).points.at(-1),
+        [st.at[0] + 9, st.at[1]],
+        `${id} meets its ring`,
+      );
+    }
+    for (const g of F.family.groups)
+      assert.ok(!F.family.view(g.key).stations.some((x) => x.shape === "arrow"), `${F.name} ${g.key}: no arrow`);
+  }
+  assert.ok(checked > 20, `checked ${checked}`);
+});
+
+test("bands: a step's vertical holds two whole bends, so a diagonal draws no jog (ui-jobs 967)", () => {
+  /** A path's pieces from its SVG: each straight run and each arc, with
+   *  their ends. */
+  const pieces = (d) => {
+    const nums = d.match(/-?[\d.]+/g).map(Number);
+    let at = [nums[0], nums[1]];
+    const out = [];
+    for (const seg of d.slice(d.indexOf("L")).split(/(?=[LQ])/)) {
+      const v = seg.slice(1).trim().split(/\s+/).map(Number);
+      if (seg[0] === "L") {
+        out.push({ kind: "L", a: at, b: [v[0], v[1]] });
+        at = [v[0], v[1]];
+      } else {
+        out.push({ kind: "Q", a: at, c: [v[0], v[1]], b: [v[2], v[3]] });
+        at = [v[2], v[3]];
+      }
+    }
+    return out;
+  };
+  /** The heading along an arc at t. */
+  const arcHeading = (q, t) =>
+    Math.atan2(
+      2 * (1 - t) * (q.c[1] - q.a[1]) + 2 * t * (q.b[1] - q.c[1]),
+      2 * (1 - t) * (q.c[0] - q.a[0]) + 2 * t * (q.b[0] - q.c[0]),
+    );
+  // Rises of 61 to 87 left a vertical under 28 (Polaris's 63, Liquity
+  // V2's 72, Aave V3's 73); 40 and 60 have none; 120 a long one; each way
+  // out, the junction 90 short of the vertical.
+  for (const dir of [1, -1])
+    for (const dy of [40, 60, 61, 63, 65, 68, 72, 73, 87, 120, -40, -72]) {
+      const j = [200, 300];
+      const band = S.bandPoints(j, j[1] + dy, 200 + dir * 90, dir);
+      // The route runs on, level, past the band's last point.
+      const pts = [...band, [band.at(-1)[0] + dir * 60, band.at(-1)[1]]];
+      const what = `dy ${dy}, dir ${dir}`;
+      // Every stretch is level, vertical or at 45°, and one between two
+      // corners holds both corners' whole radius.
+      for (let i = 1; i < pts.length - 2; i++) {
+        const [dx, dv] = [pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]];
+        assert.ok(dx === 0 || dv === 0 || Math.abs(Math.abs(dx) - Math.abs(dv)) < 0.01, `${what}: stretch ${i} at 45°`);
+        assert.ok(
+          Math.hypot(dx, dv) >= 28,
+          `${what}: stretch ${i} of ${Math.hypot(dx, dv).toFixed(1)} holds two whole bends`,
+        );
+      }
+      // A rise too short for a step, a vertical and a step takes one
+      // diagonal, with no corner in its middle.
+      if (Math.abs(dy) < 67) assert.equal(band.length, 3, `${what}: one diagonal`);
+      const ps = pieces(S.railPathD(pts, 14));
+      // The arcs do not overlap: every straight run between two arcs runs
+      // forward, from where the last arc ends toward where the next starts.
+      ps.forEach((p, k) => {
+        if (p.kind !== "L" || k === 0) return;
+        const prev = ps[k - 1];
+        const way = [prev.b[0] - prev.c[0], prev.b[1] - prev.c[1]];
+        assert.ok(
+          (p.b[0] - p.a[0]) * way[0] + (p.b[1] - p.a[1]) * way[1] >= -1e-9,
+          `${what}: run ${k} runs back over arc ${k - 1}`,
+        );
+      });
+      // The direction does not reverse: the heading turns one way into the
+      // step and back the other way out of it, and never points back
+      // toward the junction (within 0.05 rad: the path's points are rounded
+      // to tenths).
+      const hs = ps.flatMap((p) =>
+        p.kind === "L"
+          ? Math.hypot(p.b[0] - p.a[0], p.b[1] - p.a[1]) > 0.05
+            ? [Math.atan2(p.b[1] - p.a[1], p.b[0] - p.a[0])]
+            : []
+          : Array.from({ length: 9 }, (_, n) => arcHeading(p, n / 8)),
+      );
+      const rel = hs.map((h) => Math.atan2(Math.sin(h), dir * Math.cos(h)) * Math.sign(dy));
+      const peak = rel.indexOf(Math.max(...rel));
+      for (let k = 1; k < rel.length; k++) {
+        assert.ok(Math.cos(hs[k]) * dir > -1e-9, `${what}: it never runs back`);
+        const step = rel[k] - rel[k - 1];
+        assert.ok(k <= peak ? step > -0.05 : step < 0.05, `${what}: one turn in, one turn out (${k}: ${step})`);
+      }
+    }
 });
 
 /** The least distance between two segments, by sampling the first. */

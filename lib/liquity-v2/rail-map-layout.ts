@@ -86,9 +86,9 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
     loopTop: TOP_Y + 30,
     minStationX: 640,
     outside: [
-      { route: "other-addresses", name: "Other addresses" },
-      { route: "pools", name: "Liquidity pools" },
-      { route: "dex-swaps", name: "DEX swaps" },
+      { route: "other-addresses", name: "Other addresses", leaves: true },
+      { route: "pools", name: "Liquidity pools", leaves: true },
+      { route: "dex-swaps", name: "DEX swaps", leaves: true },
     ],
   });
   const { loop, stationX: S0, stationW: SW, stationEnd: E, rows, stub } = base;

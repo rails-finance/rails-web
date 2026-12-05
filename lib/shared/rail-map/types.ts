@@ -28,12 +28,18 @@ export type RailColour = string;
 
 // ── The layout ──────────────────────────────────────────────────────────────
 
+/** A station's shape (`RailStation.shape`). */
+export type RailStationShape = "dot" | "pill" | "arrow";
+
 /** A station: a place a route reaches. `shape` "dot" is a small ring,
- *  "pill" a rounded box with its name inside (a shared pool, a router). */
+ *  "pill" a rounded box with its name inside (a shared pool, a router),
+ *  "arrow" a route's end where it leaves the map (ui-jobs 967): an
+ *  arrowhead pointing left, away from the loop, as a tube map's "Towards …"
+ *  does (layout.ts `RAIL_ARROW`). */
 export interface RailStation {
   id: string;
   at: Pt;
-  shape: "dot" | "pill";
+  shape: RailStationShape;
   /** The pill's width (its height is 28). */
   w?: number;
   /** The name, and where it sits: its anchor point and alignment. */

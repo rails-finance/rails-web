@@ -385,14 +385,14 @@ export function railViewStateOf(
  *  A flow leaving the view (to an edge tag) has no station at that end. */
 export function railLaneEnds(
   lane: { points: readonly (readonly [number, number])[] },
-  stations: readonly { id: string; at: readonly [number, number]; shape: "dot" | "pill"; w?: number }[],
+  stations: readonly { id: string; at: readonly [number, number]; shape: "dot" | "pill" | "arrow"; w?: number }[],
 ): string[] {
   const ends = [lane.points[0], lane.points[lane.points.length - 1]].filter(Boolean);
   const out: string[] = [];
   for (const [x, y] of ends) {
     let best: { id: string; d: number } | null = null;
     for (const s of stations) {
-      const [hw, hh] = s.shape === "dot" ? [9, 9] : [(s.w ?? 100) / 2, 14];
+      const [hw, hh] = s.shape === "pill" ? [(s.w ?? 100) / 2, 14] : [9, 9];
       const dx = Math.max(0, Math.abs(x - s.at[0]) - hw);
       const dy = Math.max(0, Math.abs(y - s.at[1]) - hh);
       const d = Math.hypot(dx, dy);

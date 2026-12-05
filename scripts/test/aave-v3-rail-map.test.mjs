@@ -292,6 +292,31 @@ test("gaps: too heavy and not served count nothing and say why; the index unread
   assert.doesNotMatch(h.unread, /data-rail-map/);
 });
 
+test("routes out to the left: Other addresses leaves Aave in an arrow; Rewards, As liquidator and Flash loans end in stations, dotted (ui-jobs 967)", () => {
+  const h = SSR();
+  const stationOf = (id) => {
+    const i = h.sample.indexOf(`data-rail-station="${id}"`);
+    assert.ok(i > 0, id);
+    const g = h.sample.slice(h.sample.lastIndexOf("<g", i), h.sample.indexOf("</g>", i));
+    assert.match(g, /aria-haspopup="dialog"/, id);
+    return g;
+  };
+  const arrow = stationOf("transfers");
+  assert.match(arrow, /data-rail-arrow-ring=""/);
+  assert.doesNotMatch(arrow, /data-rail-ring=/);
+  const head = arrow.match(/<path [^>]*data-rail-arrow=""[^>]*>/)?.[0] ?? "";
+  assert.match(head, /stroke="var\(--rail-outside\)" stroke-width="7"/);
+  assert.doesNotMatch(head, /stroke-dasharray/);
+  for (const id of ["rewards", "as-liquidator", "flash-loans"]) {
+    const g = stationOf(id);
+    assert.match(g, /data-rail-ring=""/, id);
+    assert.doesNotMatch(g, /data-rail-arrow/, id);
+    // Its line stays dotted: Rails does not count it.
+    const t = h.sample.indexOf(`data-rail-route="${id}"`);
+    assert.match(h.sample.slice(t, h.sample.indexOf("</g>", t)), /stroke-dasharray="0\.1 8"/, id);
+  }
+});
+
 test("?tx: one transaction's map, with the whole map under its sheet from the rows or the totals", () => {
   const m = A.buildAaveRailModel(sample, ctxOf(sample), { tx: liquidation });
   assert.equal(m.tx.hash, liquidation);
