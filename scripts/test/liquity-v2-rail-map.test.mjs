@@ -989,3 +989,19 @@ test("footpath: its line and station in the timeline's third-party pink; the rat
   assert.match(st, /fill="var\(--rail-party\)"[^>]*>Interest rate delegate</);
   assert.match(branch, /\[--rail-party:var\(--color-pink-700\)\] dark:\[--rail-party:var\(--color-pink-400\)\]/);
 });
+
+test("routes out of the map (ui-jobs 967): Other addresses ends in a solid arrow, Liquidity pools and DEX swaps in dotted ones, each its pop-up's opener", () => {
+  const html = SSR.sample;
+  const arrowOf = (id) => {
+    const i = html.indexOf(`data-rail-station="${id}"`);
+    assert.ok(i > 0, id);
+    const g = html.slice(html.lastIndexOf("<g", i), html.indexOf("</g>", i));
+    assert.match(g, /aria-haspopup="dialog"/, id);
+    return g.match(/<path [^>]*data-rail-arrow=""[^>]*>/)?.[0] ?? "";
+  };
+  assert.match(arrowOf("other-addresses"), /stroke="var\(--rail-outside\)" stroke-width="7"/);
+  for (const id of ["pools", "dex-swaps"]) assert.match(arrowOf(id), /stroke-dasharray="0\.1 /, id);
+  // A branch's map, in its panel, draws none.
+  assert.match(SSR.branchWeth, /^<div[^>]*data-rail-panel-backdrop/);
+  assert.doesNotMatch(SSR.branchWeth, /data-rail-arrow=""/);
+});

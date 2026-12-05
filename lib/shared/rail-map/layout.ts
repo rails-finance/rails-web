@@ -15,6 +15,7 @@ import type {
   RailMark,
   RailStation,
   RailStationMarkPlace,
+  RailStationShape,
   RailStub,
   RailTrack,
   RailViewState,
@@ -139,7 +140,7 @@ export const RAIL_CAPSULE_MARK = { inset: 14, room: 28 } as const;
  *  its route's line meets it (`lead`), or inside a capsule 14 from its start
  *  or its end (`start`, `end`; on a dot station, beside it). */
 export const railStationMarkAt = (
-  s: { at: Pt; shape: "dot" | "pill"; w?: number },
+  s: { at: Pt; shape: RailStationShape; w?: number },
   place: RailStationMarkPlace = "lead",
 ): Pt => {
   const half = s.shape === "pill" ? (s.w ?? 0) / 2 : 0;
@@ -414,14 +415,34 @@ const STEP_RUN = 30;
 /** Two bands' verticals sit this far apart. */
 const BAND_STEP = 34;
 
+/** A route's bend radius on the overview (`railPathD`'s default). */
+const BEND_R = 14;
+
+/** A band's step at full length for a rise of `dy`: half the rise, up to
+ *  STEP_RUN. */
+const bandRun = (dy: number): number => (Math.abs(dy) <= 1 ? 0 : Math.min(Math.abs(dy) / 2, STEP_RUN));
+
+/** The least rise a band takes as a step, a vertical and a step with
+ *  every corner's whole radius: a vertical of 2 × BEND_R between two
+ *  diagonals of 2 × BEND_R. */
+const STEP_RISE = 2 * BEND_R * (1 + Math.SQRT2);
+
 /** A band from its junction `j` to height `ty`, running out in `dir`:
  *  level, a 45° step, vertical at `xv`, a 45° step, level again. Its last
- *  point is where it is level at `ty`. */
-function bandPoints(j: Pt, ty: number, xv: number, dir: 1 | -1): Pt[] {
+ *  point is where it is level at `ty`. Each stretch between two corners
+ *  holds both corners' whole radius (ui-jobs 967): a rise under STEP_RISE
+ *  takes one 45° diagonal and no vertical, and above it the steps shorten
+ *  until the vertical holds two bends. Two bends squeezed onto a short
+ *  stretch draw a jog in the diagonal. */
+export function bandPoints(j: Pt, ty: number, xv: number, dir: 1 | -1): Pt[] {
   const dy = ty - j[1];
   if (Math.abs(dy) <= 1) return [j, [xv, ty]];
   const s = Math.sign(dy);
-  const a = Math.min(Math.abs(dy) / 2, STEP_RUN);
+  if (Math.abs(dy) < STEP_RISE) {
+    const a = Math.abs(dy) / 2;
+    return dedupe([j, [xv - dir * a, j[1]], [xv + dir * a, ty]]);
+  }
+  const a = Math.min(STEP_RUN, (Math.abs(dy) - 2 * BEND_R) / 2);
   return dedupe([j, [xv - dir * a, j[1]], [xv, j[1] + s * a], [xv, ty - s * a], [xv + dir * a, ty]]);
 }
 
@@ -473,9 +494,28 @@ const NAME_GAP = 14;
 const MARK_GAP = 8;
 /** The overview's name size (the drawing's). */
 export const RAIL_NAME_SIZE = 12;
-/** The left column's stations, their names over them. */
+/** The left column's ends, their names over them. */
 const OUT_X = 50;
 const OUT_NAME_X = 38;
+
+/** An "arrow" station's head (ui-jobs 967): an open chevron, its tip `tip`
+ *  left of the station's point, where the route's line ends, and its two
+ *  arms running `back` right of the tip and `half` above and below it, at
+ *  45°, drawn at the line's weight with a mitred point. `hit` is the side
+ *  of the square a press lands in, centred on the head. */
+export const RAIL_ARROW = { tip: 5, back: 6, half: 6, hit: 24 } as const;
+
+/** An arrow station's head as a path: one arm, the tip, the other arm.
+ *  `way` -1 points it left (the map's); 1 points it right (a pop-up's
+ *  drawing, whose line runs left to right). */
+export const railArrowD = ([x, y]: Pt, way: -1 | 1 = -1): string => {
+  const { tip, back, half } = RAIL_ARROW;
+  const t = x + way * tip;
+  return `M ${t - way * back} ${y - half} L ${t} ${y} L ${t - way * back} ${y + half}`;
+};
+
+/** An arrow's arm, tip to end. */
+export const RAIL_ARROW_ARM = Math.hypot(RAIL_ARROW.back, RAIL_ARROW.half);
 
 /** What a family gives the overview's grammar. */
 export interface RailOverviewSpec {
@@ -497,8 +537,10 @@ export interface RailOverviewSpec {
   loopTop?: number;
   /** The least x of the stations' column. */
   minStationX: number;
-  /** The routes out to the left (Outside), top first. */
-  outside: readonly { route: string; name: string }[];
+  /** The routes out to the left (Outside), top first. `leaves`: its far
+   *  end is outside the protocol (another address, a pool, a DEX), so it
+   *  ends in an arrow; else in a station (ui-jobs 967). */
+  outside: readonly { route: string; name: string; leaves: boolean }[];
   /** The zones the groups sit in, top first (ui-jobs 963): one zone each,
    *  holding its groups' bundles and one stub for those it gathers.
    *  Absent, each open group takes a zone and every
@@ -707,7 +749,10 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     x1,
   );
   const bands = lines.map((l, j) => bandPoints(l.from, l.ty, lineXv[j], 1));
-  const runFrom = Math.max(x1 + 30, ...bands.map((b) => b[b.length - 1][0]));
+  // Where each band's step would end at full length: the column and the
+  // markers sit from there, so a step shortened for its bends moves neither.
+  const reach = lines.map((l, j) => lineXv[j] + bandRun(l.ty - l.from[1]));
+  const runFrom = Math.max(x1 + 30, ...reach);
 
   // The stations' column: right of the fans, with room for every name
   // and markers over its line.
@@ -761,7 +806,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     // Its markers share one centre: the middle of the run every line holds
     // level, from the last line to turn level to left of the widest name.
     const own = tracks.slice(-n);
-    const runFrom = Math.max(...own.map((t) => t.points[t.points.length - 2][0]));
+    const runFrom = Math.max(...reach.filter((_, j) => lines[j].item === i));
     const runTo = S0 - NAME_GAP - nameW - MARK_GAP;
     const mid = Math.round(((runFrom + runTo) / 2) * 10) / 10;
     for (const t of own) t.pill = [mid, t.points[t.points.length - 1][1]];
@@ -804,21 +849,29 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   const stub = lone ? stubOf(lone) : null;
   const stubs = zoned ? stubRows.map(stubOf) : [];
 
-  // The routes out to the left, spread over the column, each name over
-  // its station.
+  // The routes out to the left, spread over the column, each ending in an
+  // arrow pointing away from the loop where it leaves the protocol, else
+  // in a station, its name over it (ui-jobs 967).
   const ojs = ojys.map((jy): Pt => [Math.round((cx - Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy]);
   const x1l = cx - r - 24;
   const lxv = lOff.map((o) => x1l + o);
   spec.outside.forEach((o, k) => {
     const ly = lys[k];
-    const pts = [...bandPoints(ojs[k], ly, lxv[k], -1), [OUT_X + 9, ly] as Pt];
+    const end = o.leaves ? OUT_X - RAIL_ARROW.tip : OUT_X + 9;
+    const pts = [...bandPoints(ojs[k], ly, lxv[k], -1), [end, ly] as Pt];
     tracks.push({
       route: o.route,
       points: pts,
       junction: ojs[k],
       pill: [Math.round((outMarkAt[k] + outMarksW[k] / 2) * 10) / 10, ly],
     });
-    stations.push({ id: o.route, at: [OUT_X, ly], shape: "dot", label: o.name, labelAt: [OUT_NAME_X, ly - 16] });
+    stations.push({
+      id: o.route,
+      at: [OUT_X, ly],
+      shape: o.leaves ? "arrow" : "dot",
+      label: o.name,
+      labelAt: [OUT_NAME_X, ly - 16],
+    });
     routeStations[o.route] = [o.route];
   });
 

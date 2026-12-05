@@ -65,13 +65,14 @@ export const aavePercent = (x: number): string => `${Math.round(x * 10000) / 100
 /** The route kinds every reserve has, in its card's order. */
 export const AAVE_RESERVE_ROUTES = ["supply", "borrow"] as const;
 
-/** The routes out of Aave, top first: Other addresses (the answer's
- *  `transfers`), then three Rails' ledger does not record. */
+/** The routes out to the left, top first: Other addresses (the answer's
+ *  `transfers`), which leaves Aave and ends in an arrow, then three Rails'
+ *  ledger does not record, inside Aave, each ending in a station. */
 export const AAVE_OUTSIDE = [
-  { route: "transfers", name: "Other addresses" },
-  { route: "rewards", name: "Rewards" },
-  { route: "as-liquidator", name: "As liquidator" },
-  { route: "flash-loans", name: "Flash loans" },
+  { route: "transfers", name: "Other addresses", leaves: true },
+  { route: "rewards", name: "Rewards", leaves: false },
+  { route: "as-liquidator", name: "As liquidator", leaves: false },
+  { route: "flash-loans", name: "Flash loans", leaves: false },
 ] as const;
 
 /** A reserve's stretch on the overview is `reserves:<key>`. */
