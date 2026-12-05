@@ -30,7 +30,7 @@ import { LearnMore } from "@/components/shared/learn-more-modal";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import type { BaseActivityEvent, LidoLendTimelineRow } from "@/lib/shared/types/event-shape";
 import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
-import { lidoLendView } from "@/lib/lido-lend/view";
+import { lidoLendActor, lidoLendView } from "@/lib/lido-lend/view";
 import {
   ACTIVATION_KINDS,
   CONTROL_KINDS,
@@ -94,6 +94,7 @@ export function LidoLendEventCard({
     account: event.wallet,
   };
   const control = CONTROL_KINDS.has(kind);
+  const extBy = lidoLendActor(c, event.wallet);
   const activation = ACTIVATION_KINDS.has(kind);
   const log = LOG[kind];
 
@@ -217,11 +218,7 @@ export function LidoLendEventCard({
     spine,
     head,
     caption: page ? LIDO_LEND_EVENT_LABEL[kind] : lidoLendT1Kind(kind),
-    actor: control
-      ? { byOwner: false }
-      : kind === "settle" && c.settle?.role === "borrower" && c.caller
-        ? { by: c.caller }
-        : undefined,
+    actor: control ? { byOwner: false } : extBy ? { by: extBy } : undefined,
     cells,
     ledgers: { none: "no flows panel on Lido Lend" },
     explainer: {

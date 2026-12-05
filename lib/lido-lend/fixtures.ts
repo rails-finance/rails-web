@@ -54,6 +54,7 @@ const A = FIXTURE_ACCOUNTS;
 
 const STEWARD = LIDO_LEND_COMMITTEES.riskSteward.address;
 const GUARDIAN = M.guardianSignals;
+const LIQUIDATOR = "0x" + "f1".repeat(20);
 const GUARDIAN_DELEGATE = "0xb3779664cee33df484d7e610ed600fe1a2983651";
 
 /** One log of a fixture history. */
@@ -232,6 +233,7 @@ const HISTORIES: Record<string, Step[]> = {
       side: "borrow",
       coll: "-13",
       debt: "-15.361",
+      caller: LIQUIDATOR,
       detail: {
         repaidAssets: s(w("15.361")),
         repaidShares: s(w("15.361") * SHARE),

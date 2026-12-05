@@ -226,3 +226,61 @@ test("the market page's reads: only the history-still-loading answer is soft", a
   await assert.rejects(nullWhileLoading(Promise.reject(boom), onLoading), /upstream 502/);
   assert.equal(told, 1);
 });
+
+test("an outside actor is named: the liquidator, a lender settling, a third party's vault exit; the owner's own actions are not", async () => {
+  const { lidoLendActor } = await import("../../lib/lido-lend/view.ts");
+  const liq = buildLidoLendTimeline(fixtureTimeline(A.liquidated));
+  const actorOf = (t, kind) =>
+    lidoLendActor(lidoLendView(t.events.find((e) => e.actionType === kind).context.data, M), t.account);
+  assert.equal(actorOf(liq, "liquidation"), "0x" + "f1".repeat(20));
+  assert.equal(actorOf(liq, "settle"), M.vault.address);
+  assert.equal(actorOf(liq, "supply_collateral"), null);
+  const dep = buildLidoLendTimeline(fixtureTimeline(A.depositor));
+  assert.equal(actorOf(dep, "fallback_exit"), null, "the depositor's own exit");
+  const row = dep.events.find((e) => e.actionType === "fallback_exit").context.data;
+  const other = "0x" + "99".repeat(20);
+  const third = lidoLendView({ ...row, tx_from: other, caller: other }, M);
+  assert.equal(lidoLendActor(third, A.depositor), other);
+});
+
+test("a fallback exit's first sentence follows what it paid and what it settled", () => {
+  const row = buildLidoLendTimeline(fixtureTimeline(A.depositor)).events.find((e) => e.actionType === "fallback_exit")
+    .context.data;
+  const say = (detail) => lidoLendExplanation(lidoLendView({ ...row, detail: { ...row.detail, ...detail } }, M));
+  const W = (v) => (BigInt(v) * BigInt(10) ** BigInt(18)).toString();
+  const both = say({ assetsWithdrawn: W(30), collateralSeized: W(2) });
+  assert.match(
+    both[0],
+    /paid 30 WETH from free liquidity and settled the rest against borrowers the controller selects\./,
+  );
+  assert.match(both[1], /cancelled .* of debt and paid 2 wstETH/);
+  const liquid = say({ assetsWithdrawn: W(30), collateralSeized: "0" });
+  assert.match(liquid[0], /paid 30 WETH from free liquidity, which covered the whole exit\./);
+  assert.ok(
+    liquid.every((l) => !/settle/i.test(l)),
+    liquid.join(" "),
+  );
+  const none = say({ assetsWithdrawn: "0", collateralSeized: W(2) });
+  assert.match(none[0], /had no free liquidity and settled the whole exit against borrowers the controller selects\./);
+  assert.ok(none.every((l) => !/paid 0/.test(l)));
+});
+
+test("control changes: a cap of 0 is removed, a cap is exact, and the server's 1,000 cap is flagged", async () => {
+  const { controlChangeWords, LIDO_LEND_MAX_CONTROL_CHANGES } = await import("../../lib/lido-lend/rows.ts");
+  const L = { symbol: "WETH", decimals: 18 };
+  const cap = (raw) =>
+    controlChangeWords(
+      { kind: "supply_cap_set", block_number: "1", block_timestamp: null, tx: "0x", supply_cap: raw },
+      L,
+    );
+  assert.equal(cap("0"), "Supply cap removed");
+  assert.equal(cap("1500500000000000000000"), "Supply cap set to 1,500.5 WETH");
+  assert.equal(
+    controlChangeWords({ kind: "frozen", block_number: "1", block_timestamp: null, tx: "0x" }, L),
+    "Market frozen",
+  );
+  const c = fixtureMarketControls();
+  assert.equal(lidoLendMarketView(M, null, c).controls.capped, false);
+  const many = { ...c, changes: Array.from({ length: LIDO_LEND_MAX_CONTROL_CHANGES }, () => c.changes[0]) };
+  assert.equal(lidoLendMarketView(M, null, many).controls.capped, true);
+});

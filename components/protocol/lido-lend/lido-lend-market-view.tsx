@@ -25,6 +25,7 @@ import {
   lidoLendPositionHref,
 } from "@/lib/lido-lend/deployment";
 import type { LidoLendMarketPage } from "@/lib/lido-lend/page-data";
+import { controlChangeWords } from "@/lib/lido-lend/rows";
 import { durationWords, timeWords } from "@/lib/lido-lend/words";
 import {
   bannedCountProv,
@@ -47,14 +48,6 @@ const n = (v: number) => v.toLocaleString("en-US");
 const weth = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const pct = (f: number, places = 2) => `${(f * 100).toLocaleString("en-US", { maximumFractionDigits: places })}%`;
 const times = (k: number) => (k === 0 ? "never changed" : k === 1 ? "changed once" : `changed ${n(k)} times`);
-
-const CHANGE_WORDS: Record<string, string> = {
-  frozen: "Market frozen",
-  unfrozen: "Market unfrozen",
-  paused: "Market paused",
-  resumed: "Market resumed",
-  supply_cap_set: "Supply cap set",
-};
 
 function AddressLink({ address }: { address: string }) {
   return (
@@ -104,14 +97,15 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
         <div>
           <p className="mb-2 text-xs text-rb-500">
             The table below shows the market&rsquo;s controls{k.block != null ? ` at block ${n(k.block)}` : ""}, as its
-            controller holds them, and how many times each has changed since the market was deployed.
+            controller holds them, and how many times each has changed{" "}
+            {k.capped ? "in the newest 1,000 changes" : "since the market was deployed"}.
           </p>
           <dl className="divide-y divide-rb-200 dark:divide-rb-800" data-lido-lend-controls="">
             <Row label="Supply cap">
               <Prov info={controllerStateProv("The supply cap", m, k.block, k.supplyCap.raw)}>
                 <span>{k.supplyCap.raw === "0" ? "None" : `${n(k.supplyCap.n)} ${L.symbol}`}</span>
               </Prov>{" "}
-              <Prov info={changeCountProv("Supply cap changes", "SupplyCapSet", m, k.block)}>
+              <Prov info={changeCountProv("Supply cap changes", "SupplyCapSet", m, k.block, k.capped)}>
                 <span className="font-normal text-rb-500">· {times(k.changes.supplyCap)}</span>
               </Prov>
             </Row>
@@ -119,7 +113,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               <Prov info={controllerStateProv("Whether the market is frozen", m, k.block)}>
                 <span>{k.frozen ? "Yes" : "No"}</span>
               </Prov>{" "}
-              <Prov info={changeCountProv("Freezes and unfreezes", "FrozenSet", m, k.block)}>
+              <Prov info={changeCountProv("Freezes and unfreezes", "FrozenSet", m, k.block, k.capped)}>
                 <span className="font-normal text-rb-500">· {times(k.changes.frozen)}</span>
               </Prov>
             </Row>
@@ -127,7 +121,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               <Prov info={controllerStateProv("Whether the market is paused, and until when", m, k.block)}>
                 <span>{k.pausedUntil != null ? `Until ${timeWords(k.pausedUntil)}` : "No"}</span>
               </Prov>{" "}
-              <Prov info={changeCountProv("Pauses and resumes", "Paused and Resumed", m, k.block)}>
+              <Prov info={changeCountProv("Pauses and resumes", "Paused and Resumed", m, k.block, k.capped)}>
                 <span className="font-normal text-rb-500">· {times(k.changes.paused)}</span>
               </Prov>
             </Row>
@@ -145,16 +139,17 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
           </dl>
           {k.history.length > 0 && (
             <>
-              <p className="mt-4 mb-2 text-xs text-rb-500">The list below holds every change, newest first.</p>
+              <p className="mt-4 mb-2 text-xs text-rb-500">
+                {k.capped
+                  ? "The list below holds the newest 1,000 changes, newest first."
+                  : "The list below holds every change, newest first."}
+              </p>
               <ol className="space-y-1 text-xs tabular-nums text-rb-500" data-lido-lend-control-changes="">
                 {[...k.history]
                   .sort((a, b) => Number(b.block_number) - Number(a.block_number))
-                  .map((c) => (
-                    <li key={`${c.tx}-${c.kind}`}>
-                      <span className="text-foreground">{CHANGE_WORDS[c.kind] ?? c.kind}</span>
-                      {c.kind === "supply_cap_set" && c.supply_cap
-                        ? ` to ${n(Number(BigInt(c.supply_cap) / BigInt(10) ** BigInt(L.decimals)))} ${L.symbol}`
-                        : ""}
+                  .map((c, i) => (
+                    <li key={`${c.block_number}-${c.kind}-${i}`}>
+                      <span className="text-foreground">{controlChangeWords(c, L)}</span>
                       {c.kind === "paused" && c.pause_seconds ? ` for ${durationWords(Number(c.pause_seconds))}` : ""}
                       {" · block "}
                       {n(Number(c.block_number))}

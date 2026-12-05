@@ -268,6 +268,9 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
 
 // ── The market ───────────────────────────────────────────────────────────────
 
+/** rails-server's cap on /market-controls `changes` (MAX_CONTROL_CHANGES). */
+export const LIDO_LEND_MAX_CONTROL_CHANGES = 1000;
+
 export interface LidoLendMarketView {
   market: LidoLendMarket;
   /** The replayed market(id) fields at `block`; null where the index has no row. */
@@ -294,6 +297,9 @@ export interface LidoLendMarketView {
     bannedAccounts: number;
     changes: { frozen: number; paused: number; supplyCap: number };
     history: RawLidoLendMarketControls["changes"];
+    /** The answer holds the server's cap of changes (the newest 1,000), so
+     *  older ones may be missing and the counts are of those 1,000. */
+    capped: boolean;
   } | null;
 }
 
@@ -338,7 +344,32 @@ export function lidoLendMarketView(
             supplyCap: count(["supply_cap_set"]),
           },
           history: controls.changes,
+          capped: controls.changes.length >= LIDO_LEND_MAX_CONTROL_CHANGES,
         }
       : null,
   };
+}
+
+const CHANGE_WORDS: Record<RawLidoLendMarketControls["changes"][number]["kind"], string> = {
+  frozen: "Market frozen",
+  unfrozen: "Market unfrozen",
+  paused: "Market paused",
+  resumed: "Market resumed",
+  supply_cap_set: "Supply cap set",
+};
+
+/** One control change in words: a cap of 0 is the cap removed; a cap is
+ *  stated exactly, in the loan token. */
+export function controlChangeWords(
+  c: RawLidoLendMarketControls["changes"][number],
+  loan: { symbol: string; decimals: number },
+): string {
+  if (c.kind === "supply_cap_set" && c.supply_cap != null) {
+    const raw = big(c.supply_cap);
+    if (raw == null) return CHANGE_WORDS.supply_cap_set;
+    if (raw === ZERO) return "Supply cap removed";
+    const [whole, frac] = units(raw, loan.decimals).split(".");
+    return `Supply cap set to ${BigInt(whole).toLocaleString("en-US")}${frac ? `.${frac}` : ""} ${loan.symbol}`;
+  }
+  return CHANGE_WORDS[c.kind] ?? c.kind;
 }

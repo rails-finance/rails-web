@@ -240,11 +240,18 @@ export function lidoLendExplanation(c: LidoLendContext): string[] {
         out.push("A depositor left the lender vault by fallback exit.");
         break;
       }
+      const paid = Number(f.assetsWithdrawn ?? "0") > 0;
+      const settled = Number(f.collateralSeized) > 0;
+      const liquid = amountWords(f.assetsWithdrawn ?? "0", c.loanSymbol);
       out.push(
-        `The account left the lender vault by fallback exit: the vault paid ${amountWords(f.assetsWithdrawn ?? "0", c.loanSymbol)} from free liquidity and settled the rest against the borrower at the top of the controller's risk queue.`,
-        Number(f.collateralSeized) > 0
-          ? `The settlement cancelled ${amountWords(f.debtCanceled, c.loanSymbol)} of that borrower's debt and paid ${amountWords(f.collateralSeized, c.collateralSymbol)} of collateral to ${short(f.receiver)}.`
-          : "No settlement was needed: the free liquidity covered the exit.",
+        paid && settled
+          ? `The account left the lender vault by fallback exit: the vault paid ${liquid} from free liquidity and settled the rest against borrowers the controller selects.`
+          : paid
+            ? `The account left the lender vault by fallback exit: the vault paid ${liquid} from free liquidity, which covered the whole exit.`
+            : `The account left the lender vault by fallback exit: the vault had no free liquidity and settled the whole exit against borrowers the controller selects.`,
+        settled
+          ? `The settlement cancelled ${amountWords(f.debtCanceled, c.loanSymbol)} of debt and paid ${amountWords(f.collateralSeized, c.collateralSymbol)} of collateral to ${short(f.receiver)}.`
+          : null,
         vaultClause(c),
       );
       break;

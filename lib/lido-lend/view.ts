@@ -7,6 +7,7 @@
 
 import type { LidoLendEventType, LidoLendSide, LidoLendTimelineRow } from "../shared/types/event-shape";
 import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
+import { externalActor } from "../shared/external-actor";
 
 const ZERO = BigInt(0);
 
@@ -216,4 +217,12 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
     v.assetsDelta = v.activation.amount;
   }
   return v;
+}
+
+/** Who acted on the position from outside it: Morpho's test
+ *  (lib/shared/external-actor.ts) over the row's sender and the log's
+ *  caller, so a liquidator, a lender settling and a third party's vault exit
+ *  are named, and the owner's own actions are not. */
+export function lidoLendActor(v: LidoLendEventView, owner: string): string | null {
+  return externalActor({ txFrom: v.txFrom, poolCaller: v.caller }, owner);
 }

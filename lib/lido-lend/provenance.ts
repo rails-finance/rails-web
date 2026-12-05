@@ -213,10 +213,18 @@ export const settlementProv = (m: LidoLendMarket): Provenance => ({
 });
 
 /** How many times a control changed: a count of the controller's logs. */
-export const changeCountProv = (what: string, logs: string, m: LidoLendMarket, block: number | null): Provenance => ({
+export const changeCountProv = (
+  what: string,
+  logs: string,
+  m: LidoLendMarket,
+  block: number | null,
+  capped = false,
+): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `${what}${block != null ? ` up to block ${n(block)}` : ""}. A count of the controller's ${logs} logs the index holds since the market's deployment.`,
+  summary: capped
+    ? `${what} among the market's newest 1,000 control changes${block != null ? ` up to block ${n(block)}` : ""}. A count of the controller's ${logs} logs in the newest 1,000 the index serves.`
+    : `${what}${block != null ? ` up to block ${n(block)}` : ""}. A count of the controller's ${logs} logs the index holds since the market's deployment.`,
   contract: controllerOf(m),
   via: `${VIA} · count of ${logs} logs`,
 });
