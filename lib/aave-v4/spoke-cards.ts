@@ -76,21 +76,11 @@ export interface ReserveStats {
   /** The outflows with an event no on-chain price stands behind: their
    *  dollars above draw no figure (ui-jobs 743). */
   unpricedFlows?: ("withdrawn" | "repaid" | "liquidatedDebt" | "liquidatedCollateral")[];
-  /** Each priced outflow as its receipt lists it: the amount, its event's
-   *  on-chain price and that block. */
-  flowLegs?: {
-    flow: "withdrawn" | "repaid" | "liquidatedDebt" | "liquidatedCollateral";
-    amount: number;
-    price: number;
-    /** The read the price came from (lib/aave-v4/price-notes.ts). */
-    source: string;
-    block: number;
-  }[];
   /** Chain-state current balance for this reserve, when an on-chain read has
    *  been applied (see `patchReservesWithChain`). When absent, consumers
    *  derive current state from `supplied − withdrawn − liquidatedCollateral`.
    *  Keeping this separate from `supplied`/`withdrawn` preserves the lifetime
-   *  totals the historical tower chart needs. */
+   *  totals the Lifetime flows Explanation states. */
   currentSupplied?: number;
   /** Chain-state current debt balance for this reserve. See `currentSupplied`. */
   currentBorrowed?: number;
@@ -571,16 +561,9 @@ const FLOW_USD: Record<OutFlow, "withdrawnUsd" | "repaidUsd" | "liquidatedDebtUs
   liquidatedCollateral: "liquidatedCollateralUsd",
 };
 /** An outflow at its own block's on-chain price: its shown product adds to
- *  the flow's dollars, and its row is kept for the receipt. */
-function addFlow(
-  stats: ReserveStats,
-  flow: OutFlow,
-  amount: number,
-  p: { usd: number; source: string; block?: number },
-  eventBlock: number,
-): void {
+ *  the flow's dollars. */
+function addFlow(stats: ReserveStats, flow: OutFlow, amount: number, p: { usd: number }): void {
   stats[FLOW_USD[flow]] = Math.round((stats[FLOW_USD[flow]] + shownUsd(amount, p.usd)) * 100) / 100;
-  (stats.flowLegs ??= []).push({ flow, amount, price: p.usd, source: p.source, block: p.block ?? eventBlock });
 }
 
 /** An outflow at an event with no on-chain price: its side's dollars draw no figure. */
@@ -709,7 +692,7 @@ export function calculateAaveEconomics(
       }
       case "withdraw": {
         stats.withdrawn += amount;
-        if (priceNow > 0) addFlow(stats, "withdrawn", amount, ctx.price!, event.blockNumber);
+        if (priceNow > 0) addFlow(stats, "withdrawn", amount, ctx.price!);
         else if (amount > 0) markUnpriced(stats, "withdrawn");
         runningSupply.set(symbol, Math.max(0, (runningSupply.get(symbol) ?? 0) - amount));
         if (amount > 0)
@@ -738,7 +721,7 @@ export function calculateAaveEconomics(
         break;
       case "repay":
         stats.repaid += amount;
-        if (priceNow > 0) addFlow(stats, "repaid", amount, ctx.price!, event.blockNumber);
+        if (priceNow > 0) addFlow(stats, "repaid", amount, ctx.price!);
         else if (amount > 0) markUnpriced(stats, "repaid");
         runningDebt.set(symbol, (runningDebt.get(symbol) ?? 0) - amount);
         if (amount > 0)
@@ -769,8 +752,7 @@ export function calculateAaveEconomics(
         }
 
         stats.liquidatedDebt += debtCovered;
-        if (debtPx != null && debtCovered > 0)
-          addFlow(stats, "liquidatedDebt", debtCovered, ctx.debtPrice!, event.blockNumber);
+        if (debtPx != null && debtCovered > 0) addFlow(stats, "liquidatedDebt", debtCovered, ctx.debtPrice!);
         else if (debtCovered > 0) markUnpriced(stats, "liquidatedDebt");
         stats.liquidationCount++;
         runningDebt.set(symbol, (runningDebt.get(symbol) ?? 0) - debtCovered);
@@ -825,7 +807,7 @@ export function calculateAaveEconomics(
           }
           collStats.liquidatedCollateral += collSeized;
           if (collPx != null && collSeized > 0)
-            addFlow(collStats, "liquidatedCollateral", collSeized, ctx.collateralPrice!, event.blockNumber);
+            addFlow(collStats, "liquidatedCollateral", collSeized, ctx.collateralPrice!);
           else if (collSeized > 0) markUnpriced(collStats, "liquidatedCollateral");
           runningSupply.set(collStats.symbol, Math.max(0, (runningSupply.get(collStats.symbol) ?? 0) - collSeized));
           collStats.flowEvents.push({

@@ -358,36 +358,45 @@ export function liquityLifetimeFlowsContent(opts: { isBatched?: boolean } = {}):
 // Moved to content/liquity-v2/event-prose.yaml (`L5`), with the rest of an
 // event's strings.
 
-// ── Aave V4 — Economics panel ────────────────────────────────────────────────
+// ── Aave V4 — Lifetime flows panel ───────────────────────────────────────────
 //
-// State-explainer for the spoke economics section (lifetime towers + price
-// runways + health factor). Scoped to that section, distinct from the position
-// panel's "About this position".
-//
-// Layer-2 modal: it explains how the economics section works *in general* and
-// must read identically on every position — so it takes no per-position arguments
-// and never branches on live state (e.g. whether this wallet currently carries
-// debt). A supply-only position simply doesn't render the runway sub-section; the
-// modal still teaches what it shows. See learn-more-modal-grammar.md §1.
+// The "?" of the spoke's Lifetime flows panel: the lifetime totals' two sides
+// and, where the spoke has a flows series (Ethereum), the bars and the price
+// chart it draws. Layer-2 modal (learn-more-modal-grammar.md §1): it names a row only
+// when the position can show it, and otherwise reads the same on every
+// position.
 /** The Lifetime flows modal. Rows the panel can show only when the position
- *  has them (supply interest, liquidations) are named only then. */
+ *  has them (supply interest, liquidations) or the spoke draws them (the bars
+ *  and the price chart) are named only then. */
 export function aaveV4EconomicsContent(
-  has: { supplyInterest?: boolean; liquidations?: boolean } = {},
+  has: { supplyInterest?: boolean; liquidations?: boolean; bars?: boolean; priceChart?: boolean } = {},
 ): LearnMoreContent {
   const details: LearnMoreContent["details"] = [
     {
-      bold: "Collateral tower",
-      text: `what was supplied${has.supplyInterest ? " plus the interest it earned" : ""}, set against what left: withdrawals${has.liquidations ? " and collateral seized in liquidations" : ""}. What remains is the collateral held today.`,
+      bold: "Collateral",
+      text: `what was supplied${has.supplyInterest ? " plus the interest it earned" : ""}, less what left: withdrawals${has.liquidations ? " and collateral seized in liquidations" : ""}. What remains is the collateral held today.`,
     },
     {
-      bold: "Debt tower",
-      text: `what was borrowed plus the interest it accrued, set against what was repaid${has.liquidations ? " and what liquidators repaid" : ""}. What remains is the debt owed today.`,
+      bold: "Debt",
+      text: `what was borrowed plus the interest it accrued, less what was repaid${has.liquidations ? " and what liquidators repaid" : ""}. What remains is the debt owed today.`,
     },
     {
       bold: "Interest",
       text: "no event moves it: balances grow every block, so interest is what a balance holds beyond the amounts its events moved.",
     },
   ];
+  if (has.bars) {
+    details.push({
+      bold: "Bars",
+      text: "the collateral and the debt on one dollar axis at the day the cursor stands on, over the last active days of the position's life.",
+    });
+  }
+  if (has.priceChart) {
+    details.push({
+      bold: "Price chart",
+      text: "a held asset's price, or the position's health factor, day by day, with the events marked under it.",
+    });
+  }
   if (has.liquidations) {
     details.push({
       bold: "Liquidation cost",
@@ -396,8 +405,7 @@ export function aaveV4EconomicsContent(
   }
   return {
     title: "About lifetime flows",
-    intro:
-      "This panel totals every token that has moved into and out of a position over its life, as two towers: collateral on one side, debt on the other.",
+    intro: `This panel totals every token that has moved into and out of a position over its life, collateral on one side and debt on the other.`,
     detailsHeading: "Key concepts:",
     details,
     links: [

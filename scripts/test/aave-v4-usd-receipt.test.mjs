@@ -309,10 +309,9 @@ test("lifetime flows: each outflow its shown product; an outflow with no on-chai
   assert.ok(t.noFigure.includes("XAUt"), "the lifetime figures name XAUt and draw none");
 });
 
-const { aaveV4FlowReceipt } = await import(ROOT + "lib/aave-v4/usd-receipt.ts");
 const { lifetimeFiguresState } = await import(ROOT + "lib/aave-v4/lifetime-totals.ts");
 
-test("an outflow with no price at its own block takes no earlier event's; the priced ones rebuild with their blocks", () => {
+test("an outflow with no price at its own block takes no earlier event's", () => {
   const r = calculateAaveEconomics(
     [
       ev(1, "supply", "WETH", 5, { usd: 3000.123456, source: "iaave-oracle", block: 1001 }),
@@ -330,14 +329,6 @@ test("an outflow with no price at its own block takes no earlier event's; the pr
   assert.equal(usdc.withdrawnUsd, 0);
   const weth = r.reserves.find((x) => x.symbol === "WETH");
   assert.equal(weth.withdrawnUsd, Math.round((shownUsd(1.2345678, 3100.5) + shownUsd(0.5, 3205.987654)) * 100) / 100);
-  const receipt = aaveV4FlowReceipt("WETH withdrawn over the position's life", [
-    { symbol: "WETH", legs: weth.flowLegs },
-  ]);
-  assert.equal(receipt.usd, weth.withdrawnUsd);
-  assert.equal(rebuild(receipt.prov), weth.withdrawnUsd, "the rows multiply out to the drawn figure");
-  const notes = receipt.prov.inputs.map((i) => i.note ?? "").join(" | ");
-  assert.match(notes, /block 1,002/);
-  assert.match(notes, /Chainlink WETH\/USD at block 1,003/);
 });
 
 test("the lifetime figures wait for the oracle read, and say so while pending and once failed", () => {
@@ -349,10 +340,18 @@ test("the lifetime figures wait for the oracle read, and say so while pending an
   assert.equal(lifetimeFiguresState("answered", ["XAUt"]).draw, false);
   assert.match(lifetimeFiguresState("answered", ["XAUt"]).line, /XAUt has no on-chain price/);
   assert.deepEqual(lifetimeFiguresState("answered", []), { draw: true });
+  assert.match(
+    lifetimeFiguresState("answered", ["USDC"], ["USDC"]).line,
+    /USDC has no on-chain price at one of its events$/,
+  );
+  assert.match(
+    lifetimeFiguresState("answered", ["XAUt", "USDC"], ["USDC"]).line,
+    /XAUt has no on-chain price, and USDC has no on-chain price at one of its events$/,
+  );
 });
 
 // ── ui-jobs 743, Aave V4 follow-up ──
-const { reserveLifetime, lifetimeSideBarUsd } = await import(ROOT + "lib/aave-v4/lifetime-totals.ts");
+const { reserveLifetime } = await import(ROOT + "lib/aave-v4/lifetime-totals.ts");
 const { buildAaveV4SpokeCards } = await import(ROOT + "lib/aave-v4/spoke-cards.ts");
 const { spokeToMarkdown } = await import(ROOT + "lib/aave-v4/spoke-to-markdown.ts");
 const { priceKeyFor } = await import(ROOT + "lib/aave/prices.ts");
@@ -387,12 +386,6 @@ test("interest is priced only while all of it is held, at the latest block's pri
   assert.equal(left.interestUsd, null);
   assert.equal(left.inflowUsd, null);
   assert.equal(left.grossUsd, Math.round((shownUsd(2.01, 3000) + shownUsd(1, 2900)) * 100) / 100);
-});
-
-test("a side bar draws no height from a partial: an unpriced asset or outflow leaves it without a figure", () => {
-  assert.equal(lifetimeSideBarUsd([100.12, 50.01], []), 150.13);
-  assert.equal(lifetimeSideBarUsd([100.12, 50.01], ["XAUt"]), null);
-  assert.equal(lifetimeSideBarUsd([100.12, null], []), null);
 });
 
 test("an unpriced holding of any real size stops the lifetime figures and the peak", () => {

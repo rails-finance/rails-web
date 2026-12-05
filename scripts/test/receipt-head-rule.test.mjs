@@ -20,7 +20,7 @@ const FIXED_IN_82ED2D01 = [
       "Loan-to-value at the moment of the liquidation. The account's debt before the call divided by its collateral before the call, both valued at the ${brand} oracle's prices in the liquidation's block.${endOfPrevious != null ? ` At the end of the block before, at that block's prices, it was ${(endOfPrevious * 100).toFixed(2)}%.` : \"\"}",
   },
   {
-    file: "components/protocol/aave-v4/aave-v4-tower-chart.tsx",
+    file: "components/protocol/aave-v4/aave-v4-tower-chart.tsx (deleted in ui-jobs 977)",
     before:
       "${symbol} outflow value in USD: each event's amount at the price stored for its block, added up. The figure stays at what the tokens were worth as they left.",
     after:

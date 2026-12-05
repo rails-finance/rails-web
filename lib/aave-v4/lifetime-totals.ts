@@ -1,17 +1,12 @@
-import type { Provenance } from "@/components/shared/provenance";
 import { aaveV4NoFigureLine } from "@/lib/aave-v4/price-notes";
 import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { listSymbols, pricesHaveLoaded, unpricedFloor } from "@/lib/aave-v4/unpriced";
 import type { ReserveStats } from "@/lib/aave-v4/spoke-cards";
 
-/** Lifetime USD totals that mirror the tower chart's breakdown-legend rows
- *  (Deposited / + Interest earned / Withdrawn / Liquidated / In Protocol;
- *  Borrowed / + Accrued interest / Repaid / Liquidated / Outstanding). Lives
- *  apart from the chart component so the footnote narration can quote the
- *  figures the towers draw without pulling the whole chart module into the
- *  page's initial bundle (the chart is a lazy chunk) — surplus-included always
- *  (a lifetime summary doesn't honour the chart's hide-surplus display toggle).
+/** Lifetime USD totals the Lifetime flows Explanation states (Deposited /
+ *  Interest earned / Withdrawn / Liquidated / In protocol; Borrowed / Accrued
+ *  interest / Repaid / Liquidated / Outstanding), surplus included.
  *
  *  RULE (TO-DO-ui-jobs §98): the interest a chain balance carries beyond what
  *  the position's events moved is its own leg (`reserveLifetime`), so Deposited
@@ -54,6 +49,9 @@ export interface AaveLifetimeTotals {
   /** Every asset a figure above cannot stand on: a held balance or an outflow
    *  with no on-chain price. Where any, the figures are not drawn (ui-jobs 743). */
   noFigure: string[];
+  /** Of `noFigure`, the assets priced now that lack a price only at one of
+   *  their outflow events. */
+  unpricedAtEvent: string[];
 }
 
 /** Below this many tokens an interest leg is zero: share rounding. */
@@ -115,8 +113,7 @@ function leg(
 }
 
 /** A reserve's two lifetime legs: supply (Deposited + Interest earned) and
- *  debt (Borrowed + Accrued interest). The tower chart and the totals below
- *  both read this, so the rows and the narration state one set of figures. */
+ *  debt (Borrowed + Accrued interest), read by the totals below. */
 export function reserveLifetime(
   r: ReserveStats,
   price: number | null,
@@ -166,6 +163,7 @@ export function computeAaveLifetimeTotals(
     hasDebtHistory: false,
     unpricedSymbols: [],
     noFigure: [],
+    unpricedAtEvent: [],
   };
   // Nothing is known to be unpriced until the price map has answered at all.
   const mapAnswered = pricesHaveLoaded(prices);
@@ -191,12 +189,9 @@ export function computeAaveLifetimeTotals(
     t.debtInterestUsd = add(t.debtInterestUsd, debt.interestUsd);
     if (r.borrowed > 0 || r.repaid > 0 || r.liquidatedDebt > 0) t.hasDebtHistory = true;
   }
-  t.noFigure = [
-    ...new Set([
-      ...t.unpricedSymbols,
-      ...reserves.filter((r) => (r.unpricedFlows ?? []).length > 0).map((r) => r.symbol),
-    ]),
-  ];
+  const atEvent = reserves.filter((r) => (r.unpricedFlows ?? []).length > 0).map((r) => r.symbol);
+  t.noFigure = [...new Set([...t.unpricedSymbols, ...atEvent])];
+  t.unpricedAtEvent = t.noFigure.filter((s) => !t.unpricedSymbols.includes(s));
   return t;
 }
 
@@ -206,42 +201,20 @@ export function computeAaveLifetimeTotals(
 export function lifetimeFiguresState(
   read: "pending" | "failed" | "answered",
   noFigure: readonly string[],
+  atEvent: readonly string[] = [],
 ): { draw: true } | { draw: false; line: string } {
   if (read === "pending") return { draw: false, line: aaveV4NoFigureLine({ missing: [], state: "pending" }) };
   if (read === "failed") return { draw: false, line: aaveV4NoFigureLine({ missing: [], state: "failed" }) };
-  if (noFigure.length > 0)
-    return {
-      draw: false,
-      line: `No dollar figures here: ${listSymbols([...noFigure])} ${noFigure.length === 1 ? "has" : "have"} no on-chain price, so the breakdown gives those balances in their assets' units`,
-    };
+  if (noFigure.length > 0) {
+    const now = noFigure.filter((s) => !atEvent.includes(s));
+    const then = noFigure.filter((s) => atEvent.includes(s));
+    const parts = [
+      now.length > 0 ? `${listSymbols(now)} ${now.length === 1 ? "has" : "have"} no on-chain price` : null,
+      then.length > 0
+        ? `${listSymbols(then)} ${then.length === 1 ? "has" : "have"} no on-chain price at one of ${then.length === 1 ? "its" : "their"} events`
+        : null,
+    ].filter((p): p is string => p != null);
+    return { draw: false, line: `No dollar figures here: ${parts.join(", and ")}` };
+  }
   return { draw: true };
-}
-
-/** Where each interest row's amount comes from, by side. */
-export const INTEREST_AMOUNT_NOTE = {
-  supply:
-    "the spoke's supply balance at the latest block, less what the position's events supplied: all of it still held",
-  debt: "the spoke's debt at the latest block, less what the position's events borrowed: all of it still owed",
-} as const;
-
-/** Why an interest figure, or an all-time figure set apart from the interest,
- *  is not drawn. The receipt holds the reason in full; the Explanation's
- *  bullet gives it in a clause. */
-const SETTLED_INTEREST_NOTE =
-  "some of the interest may have left with the withdrawals, repayments or liquidations, each at its own block, and the events do not say how much left at which, so the interest has no on-chain price at its own block";
-
-export function noInterestFigureProv(what: string): Provenance {
-  return {
-    kind: "derived",
-    summary: `${what} — no dollar figure: ${SETTLED_INTEREST_NOTE}.`,
-    via: "no on-chain price at the interest's own block",
-  };
-}
-
-/** A side bar's figure: what has passed through the side, every holding and
- *  outflow a shown product, to the cent; null where the side has any asset or
- *  outflow with no on-chain price, so no bar is drawn from a partial. */
-export function lifetimeSideBarUsd(gross: readonly (number | null)[], excluded: readonly string[]): number | null {
-  if (excluded.length > 0 || gross.some((g) => g == null)) return null;
-  return cents(gross.reduce<number>((s, g) => s + (g ?? 0), 0));
 }

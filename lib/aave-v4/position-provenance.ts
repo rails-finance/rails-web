@@ -1,8 +1,8 @@
 // Provenance vocabulary for the Aave V4 spoke view — the Aave analogue of
 // Liquity's trove-state-origin helpers. The spoke detail page blends three
 // kinds of source, and these builders name each one the same way wherever a
-// figure surfaces (headline card, position explanation, event cards, lifetime
-// towers), so the receipts read consistently:
+// figure surfaces (headline card, position explanation, event cards, Lifetime
+// flows), so the receipts read consistently:
 //
 //   • ON-CHAIN VALUES  — live on-chain reads served by /api/aave-v4/spoke-position
 //     (health factor, current per-asset supply/debt balances, liquidation
@@ -572,30 +572,6 @@ export function pricePillProv(
     pclass: onChain ? "oracle" : "offchain",
     summary: `${symbol} price ${atBlock} — from ${label}.`,
     via: priceBlock == null ? `price source · ${source}` : `price source · ${source} · block ${priceBlock}`,
-  };
-}
-
-/** The live-price leg of a current-holding figure, named by whichever source
- *  answered for the asset at head: the V4 spoke oracle for an asset a spoke
- *  lists, a Chainlink feed for the registry assets none does, and the off-chain
- *  market feed where `source` is null because the registry omits the asset.
- *  An asset with no source at all gets no leg — see lib/aave-v4/unpriced.ts. */
-export function livePriceInput(source: AaveV4PriceSource | null): ProvInput {
-  const onChain = isOnChainPriceSource(source);
-  return {
-    label: "live price",
-    kind: onChain ? "chain" : "offchain",
-    pclass: onChain ? "oracle" : "offchain",
-    note:
-      source === "iaave-oracle"
-        ? "Aave's oracle at head (getReservePrice on the spoke's AaveOracle), which is what the spoke values this asset at"
-        : source === "chainlink"
-          ? "a Chainlink USD feed at head — Aave's oracle reads this asset through one, and no V4 spoke lists it"
-          : source === "chainlink-eth-derived"
-            ? "two Chainlink feeds at head multiplied together, the asset's price in ETH and ETH's in dollars, because no feed quotes it in dollars"
-            : source === "pendle-twap"
-              ? "Pendle's on-chain TWAP oracle at head, priced against the asset the principal token redeems for"
-              : "an off-chain market feed, which the page uses where the oracle registry omits the asset",
   };
 }
 

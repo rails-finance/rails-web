@@ -2,7 +2,7 @@
 // Chain-state overrides for Aave V4 spoke card + per-reserve stats
 // ============================================================================
 //
-// The detail page's economics band (tower chart + runway stack + headline
+// The detail page's economics band (Lifetime flows + runway stack + headline
 // card) historically derived "current state" from the event-indexed running
 // balances in ReserveStats. Those balances are a replay of the spoke's
 // Supply/Withdraw/Borrow/Repay/liquidation amounts, so they leave out what no
@@ -27,9 +27,8 @@ import { debtHubsOf } from "@/components/protocol/aave-v4/aave-v4-spoke-constant
 
 /** Patch a ReserveStats[] so each row carries the chain-state current
  *  balance alongside the event-derived lifetime fields. Lifetime
- *  `supplied`/`withdrawn`/`borrowed`/`repaid` are preserved — the historical
- *  tower chart needs them to render the Deposited/Borrowed side-bars and
- *  the lifetime breakdown rows. Current state is exposed as `currentSupplied`
+ *  `supplied`/`withdrawn`/`borrowed`/`repaid` are preserved — the Lifetime
+ *  flows totals (lib/aave-v4/lifetime-totals.ts) need them. Current state is exposed as `currentSupplied`
  *  / `currentBorrowed`, which consumers should prefer when computing
  *  what's-active-now.
  *

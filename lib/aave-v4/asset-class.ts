@@ -25,9 +25,7 @@ const GOLD = new Set<string>(["XAUt", "PAXG"]);
 // Pendle principal tokens of those, and the yield-bearing shares (sDAI, sUSDS,
 // sUSDe, syrup) that appreciate against a dollar. This bucket describes price
 // behaviour for the hub and exposure prose, so a name list is the right tool
-// here. It is NOT the $1-rail rule the liquidation figures use: that is
-// `isDollarRail` in lib/aave-v4/liquidation-thresholds.ts, decided per asset
-// from its own oracle price, because sDAI, sUSDS and sUSDe are stable-denominated
+// here. It is not a price rule: sDAI, sUSDS and sUSDe are stable-denominated
 // and not worth a dollar.
 const STABLE_DENOMINATED = new Set<string>([
   "USDC",

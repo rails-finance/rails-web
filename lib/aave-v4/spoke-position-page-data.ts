@@ -3,7 +3,7 @@
 // live in lib/shared/position-tail-page-data.ts.
 //
 // THREE reads, and the chain one belongs here. The page's card, risk strip and
-// tower read the spoke's own state at head; the indexed roster and timeline
+// Lifetime flows read the spoke's own state at head; the indexed roster and timeline
 // carry the rest, and the two are merged into one set of face figures. Seeding
 // the indexed halves alone would render a document whose numbers then changed
 // when the chain read landed.

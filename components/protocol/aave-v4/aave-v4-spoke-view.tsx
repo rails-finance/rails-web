@@ -18,7 +18,7 @@
 // lib/aave-v4/spoke-cards.ts → calculateAaveV4Position over the thresholds the
 // spoke reports. Net interest carry comes from chain-state balances vs. indexed
 // deposits (computeAaveV4InterestPnl). Every current-state USD figure — the
-// calculation's inputs, interest carry, runway, tower "today" totals and prices —
+// calculation's inputs, interest carry, runway, lifetime "today" totals and prices —
 // is valued at Aave's own on-chain oracle price (chainTruthPrices, oracle-first
 // with a DefiLlama fallback only for assets the oracle registry omits), so the
 // live position reads chain-true throughout, not just the headline totals.
@@ -30,7 +30,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import { aaveV4Explorer } from "@/lib/aave-v4/explorer";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
-import dynamic from "next/dynamic";
 import Link from "next/link";
 import { fetchAaveV4Timeline, fetchAaveV4Positions, type AaveV4Position } from "@/lib/api/fetch-aave-v4";
 import { expandAaveV4Swaps } from "@/lib/aave-v4/swaps";
@@ -55,13 +54,6 @@ import { LearnMore } from "@/components/shared/learn-more-modal";
 import { aaveV4EconomicsContent } from "@/lib/shared/learn-more-content";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { computeAaveLifetimeTotals, lifetimeFiguresState } from "@/lib/aave-v4/lifetime-totals";
-// Lazy chunk: the tower chart (below the fold, ~700 lines of legend/anatomy)
-// loads off the initial bundle. A mount-time prefetch (below) has it cached
-// well before the data fetch resolves and it first renders.
-const AaveV4TowerChart = dynamic(
-  () => import("@/components/protocol/aave-v4/aave-v4-tower-chart").then((m) => m.AaveV4TowerChart),
-  { loading: () => null },
-);
 import { aaveV4Exports } from "@/components/protocol/aave-v4/aave-v4-export-menu";
 import {
   buildAaveV4SpokeCards,
@@ -72,8 +64,6 @@ import {
   resolveFallbackCollateral,
   liquidationBuffer,
 } from "@/lib/aave-v4/spoke-cards";
-import { AAVE_V4_FALLBACK_LT, isDollarRail } from "@/lib/aave-v4/liquidation-thresholds";
-import { calculateAaveV4Position, type CalcPositionInputs } from "@/lib/aave-v4/utils/position-calculation";
 import { resolvePrice, type PriceEntry } from "@/lib/aave/prices";
 import { aaveV4DisplaySymbol } from "@/lib/aave-v4/pt-tokens";
 import { borrowRatesByDebt } from "@/lib/aave-v4/borrow-rate";
@@ -92,12 +82,10 @@ import { AAVE_V4_TIMELINE_RUNS } from "@/lib/aave-v4/timeline-runs";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { ProvenanceInfoTabs } from "@/components/shared/provenance-info-tabs";
 import { DetailBackButton, DetailTopRow } from "@/components/shared/detail-back-row";
-import { SECTION_HEADING, CTRL_GHOST, FOOT_LINK } from "@/lib/shared/ui-grammar";
-import { ChevronDown } from "lucide-react";
+import { SECTION_HEADING, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import {
   FlowsKey,
   FlowsKeyContext,
-  FlowsLedgerNoteContext,
   FlowsLifeContext,
   LifetimeFlowsScrubber,
   type FlowsKeyItems,
@@ -116,6 +104,7 @@ import {
   isAaveV4PositionEvent,
 } from "@/lib/aave-v4/flows-timeline";
 import { LifetimeFlowsSkeleton } from "@/components/shared/lifetime-flows-skeleton";
+import { aaveV4FlowsShape } from "@/lib/aave-v4/flows-panel-shape";
 import { useAaveFamilyHealth } from "@/hooks/useAaveFamilyHealth";
 import { AAVE_V4_HEALTH_SOURCE } from "@/lib/aave-v4/flows-health";
 import { fetchFlowSeries, type FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
@@ -213,7 +202,7 @@ function AaveV4SpokePageInner({
 
   // hasHydrated only — the timeline's own filter/sort/date/heatmap state now
   // lives in useTimelineEvents (below), keyed per spoke. This hook's flag
-  // still gates the tower panel so it doesn't flash before client-side UI
+  // still gates the Lifetime flows panel so it doesn't flash before client-side UI
   // state settles.
   const { hasHydrated: hasUiHydrated } = useAaveV4UiState(isValidWallet ? wallet : undefined);
 
@@ -222,12 +211,6 @@ function AaveV4SpokePageInner({
     if (!isValidWallet) return;
     setWallets([wallet], { [wallet]: null });
   }, [wallet, isValidWallet, setWallets]);
-
-  // Warm the lazy chunk while the data fetch is in flight, so the economics
-  // panel paints whole when the loading gate clears (no pop-in).
-  useEffect(() => {
-    void import("@/components/protocol/aave-v4/aave-v4-tower-chart");
-  }, []);
 
   // Mount. A seeded view already holds the tail and leaves this alone; an
   // unseeded one reads it exactly as this page always did.
@@ -371,7 +354,7 @@ function AaveV4SpokePageInner({
     if (!eventActiveGroup) return undefined;
     if (!chainPosition || chainPosition.chainStale) {
       // Same fallback as activeCard: resolve un-toggled supplies to
-      // non-collateral so the economics band (tower, exposure, runway) reads
+      // non-collateral so the economics band (lifetime flows, exposure, runway) reads
       // collateral consistently with the hardened headline card.
       return {
         ...eventActiveGroup,
@@ -769,10 +752,10 @@ function AaveV4SpokePageInner({
           />
         )}
 
-        {/* Lifetime-flow towers sit directly above the timeline — the towers are
-            the aggregate of the same flows the event list itemizes below. */}
+        {/* Lifetime flows sit directly above the timeline: the same flows the
+            event list itemizes below, over time. */}
         {!onEventPage && activeGroup && hasUiHydrated ? (
-          <AaveV4SpokeTowerBlock
+          <AaveV4SpokeFlowsBlock
             wallet={wallet}
             spokeName={spokeName}
             flowSeriesEnabled={deployment.key !== "base"}
@@ -838,11 +821,14 @@ function AaveV4SpokePageInner({
   );
 }
 
-// ── Lifetime-flow towers (history) ───────────────────────────────────────────
-// Sits directly above the event timeline: the towers are the aggregate of the
-// same lifetime flows the timeline itemizes (every supply, withdrawal, borrow
-// and repayment), so the two read as summary-then-detail.
-function AaveV4SpokeTowerBlock({
+// ── Lifetime flows ───────────────────────────────────────────────────────────
+// The shared date scrubber in Aave V4's panel, as LifetimeFlowsPanel draws it
+// for the other families (rails-ops reference/lifetime-flows-scrubber.md): no
+// towers and no Full breakdown; the one-day rule hides the panel or leaves the
+// price chart alone; a spoke with no flows series (Base), or a series read
+// with no day rows yet, draws the Explanation alone, open
+// (lib/aave-v4/flows-panel-shape.ts).
+function AaveV4SpokeFlowsBlock({
   wallet,
   spokeName,
   flowSeriesEnabled,
@@ -891,51 +877,16 @@ function AaveV4SpokeTowerBlock({
   /** False when the page holds a window of the timeline (lib/aave-v4/lifetime-totals.ts). */
   historyComplete: boolean;
 }) {
-  // Every <Prov> figure in the panel (the tower breakdown rows) reports into
-  // this registry, which the page-level inspector reads.
+  // Every <Prov> figure in the panel reports into this registry, which the
+  // page-level inspector reads.
   const registry = useReceiptRegistry();
 
-  // A calculated leg is priced by construction — every figure it feeds (the
-  // surplus split here, borrowing power, liquidation price) is a USD weighing.
-  // An asset with no price source can't be weighed, so it stays out of the
-  // calculation rather than entering it at a dollar a unit (RULE: Rails never invents a
-  // price — lib/aave-v4/unpriced.ts). The tower's breakdown names it instead.
-  const calcBase: CalcPositionInputs = useMemo(
-    () => ({
-      supplies: reserves
-        .map((r) => {
-          const netSupply = r.currentSupplied ?? Math.max(0, r.supplied - r.withdrawn - r.liquidatedCollateral);
-          if (netSupply <= 0.0001) return null;
-          const price = resolvePrice(r.symbol, prices);
-          if (price == null) return null;
-          // Chain-state LT from the chain-patched reserve; conservative fallback
-          // only when no on-chain read was applied (see liquidation-thresholds).
-          const lt = r.lt ?? AAVE_V4_FALLBACK_LT;
-          const collateralEnabled = r.collateralEnabled ?? true;
-          return { symbol: r.symbol, amount: netSupply, price, lt, collateralEnabled };
-        })
-        .filter(Boolean) as CalcPositionInputs["supplies"],
-      debts: reserves
-        .map((r) => {
-          const netDebt = r.currentBorrowed ?? Math.max(0, r.borrowed - r.repaid - r.liquidatedDebt);
-          if (netDebt <= 0.0001) return null;
-          const price = resolvePrice(r.symbol, prices);
-          if (price == null) return null;
-          return { symbol: r.symbol, amount: netDebt, price };
-        })
-        .filter(Boolean) as CalcPositionInputs["debts"],
-    }),
-    [reserves, prices],
-  );
-
-  const [surplusSymbols, hideSurplus, setHideSurplus] = useSurplusState(calcBase);
-
-  // Lifetime totals that mirror the tower legend, narrated in the footnote.
+  // Lifetime totals, stated in the Explanation.
   const totals = useMemo(
     () => computeAaveLifetimeTotals(reserves, prices, historyComplete),
     [reserves, prices, historyComplete],
   );
-  const figures = lifetimeFiguresState(priceRead, totals.noFigure);
+  const figures = lifetimeFiguresState(priceRead, totals.noFigure, totals.unpricedAtEvent);
   const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   // The position against keeping its tokens, at the oracle's prices now
   // (lib/shared/against-holding.ts).
@@ -983,9 +934,8 @@ function AaveV4SpokeTowerBlock({
   }, [reserves, prices, totals]);
 
   // Lifetime flows over time (rails-ops reference/lifetime-flows-scrubber.md):
-  // the date scrubber leads the panel and the towers sit one click under it.
-  // Its day rows and daily prices come from the index for the spoke's whole
-  // history. A failed read leaves the towers alone.
+  // the day rows and daily prices come from the index for the spoke's whole
+  // history.
   const [flowSeries, setFlowSeries] = useState<FlowSeries | null>(null);
   const [flowsFailed, setFlowsFailed] = useState(false);
   useEffect(() => {
@@ -1035,108 +985,84 @@ function AaveV4SpokeTowerBlock({
   useEffect(() => {
     onFlowTimeline?.(flowTimeline);
   }, [onFlowTimeline, flowTimeline]);
-  const [ledgerOpen, setLedgerOpen] = useState(false);
-  const [ledgerNote, setLedgerNote] = useState<string | null>(null);
   // The line's key and basis, reported by the scrubber: the key in the
   // Explanation, the basis beside the (i).
   const [flowsKey, setFlowsKey] = useState<FlowsKeyItems | null>(null);
-  // A life the one-day rule gives nothing to draw (`flowsLife`): the ledger
-  // stands alone, as where there is no timeline.
+  // What the life draws under the one-day rule (`flowsLife`), as the
+  // scrubber reports it: "none" hides the panel, "price" is drawn by the
+  // scrubber.
   const [life, setLife] = useState<FlowsLife>("full");
-  const scrubbed = flowTimeline != null && life !== "none";
   // The series is still on its way: the panel holds its settled shape in the
-  // loading skeleton, and the tower waits (a failed read lets it stand alone).
+  // loading skeleton.
   const flowsPending = flowSeriesEnabled && flowSeries == null && !flowsFailed;
   // The timeline holds back its Date pill while the series reads (ui-jobs 764).
   useFlowsWaiting(flowsPending);
-  const ledgerShown = !flowsPending && (!scrubbed || ledgerOpen);
+  const none = flowTimeline != null && life === "none";
+  const shape = aaveV4FlowsShape({
+    enabled: flowSeriesEnabled,
+    answered: flowSeries != null,
+    failed: flowsFailed,
+    timeline: flowTimeline != null,
+  });
   const title = (
     <span className={`${SECTION_HEADING} inline-flex items-center gap-1.5 text-rb-500`}>Lifetime flows</span>
   );
 
-  // Figures mirrored in the breakdown legend render foreground-bold; the rest of
-  // the prose stays muted (same grammar as the Liquity economics footnote).
+  // Figures render foreground-bold; the rest of the prose stays muted (same
+  // grammar as the Liquity economics footnote).
   const fig = (n: number) => <span className="font-semibold text-foreground tabular-nums">{fmtUsd(n).title}</span>;
 
   return (
     <ProvReceiptsScope registry={registry}>
       {/* Padding matches the position card's px-5 py-4 (the V2 trove
-          compaction), so the stacked panels read as one family. The section
-          title rides the chart's toolbar row instead of a row of its own.
-          data-skel-section feeds the skeleton memory layer, as on
-          ChainTruthTower. */}
-      <SectionSidebar section="flows">
-        <div data-skel-section="detail-economics" className="rounded-2xl bg-raised px-5 py-4">
+          compaction), so the stacked panels read as one family.
+          data-skel-section feeds the skeleton memory layer. */}
+      <SectionSidebar section="flows" hidden={none || undefined}>
+        <div
+          data-skel-section="detail-economics"
+          data-flows-life={flowTimeline != null ? life : undefined}
+          hidden={none || undefined}
+          className="rounded-2xl bg-raised px-5 py-4"
+        >
           <div className="space-y-3">
-            {flowTimeline != null && (
-              <div hidden={!scrubbed || undefined}>
-                <div className="flex min-h-[28px] items-center">{title}</div>
-                <div className="mt-2">
-                  <FlowsLedgerNoteContext.Provider value={setLedgerNote}>
-                    <FlowsKeyContext.Provider value={setFlowsKey}>
-                      <FlowsLifeContext.Provider value={setLife}>
-                        <LifetimeFlowsScrubber
-                          timeline={flowTimeline}
-                          series={{ path: "/api/aave-v4/flows/series", params: { wallet, spoke: spokeName } }}
-                        />
-                      </FlowsLifeContext.Provider>
-                    </FlowsKeyContext.Provider>
-                  </FlowsLedgerNoteContext.Provider>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center gap-x-2">
-                  <button
-                    type="button"
-                    onClick={() => setLedgerOpen((v) => !v)}
-                    aria-expanded={ledgerOpen}
-                    aria-controls="aave-v4-flows-ledger"
-                    className={`${CTRL_GHOST} -mx-1 gap-1 rounded-md px-1 text-xs font-semibold text-foreground`}
-                  >
-                    Full breakdown
-                    <ChevronDown size={14} aria-hidden className={ledgerOpen ? "rotate-180" : ""} />
-                  </button>
-                  {ledgerNote && (
-                    <span className="text-xs text-rb-500" data-flow-ledger-note="">
-                      {ledgerNote}
-                    </span>
-                  )}
-                </div>
+            <div className="flex min-h-[28px] items-center">{title}</div>
+            {shape === "scrubber" && flowTimeline != null ? (
+              <div className="mt-2">
+                <FlowsKeyContext.Provider value={setFlowsKey}>
+                  <FlowsLifeContext.Provider value={setLife}>
+                    <LifetimeFlowsScrubber
+                      timeline={flowTimeline}
+                      series={{ path: "/api/aave-v4/flows/series", params: { wallet, spoke: spokeName } }}
+                    />
+                  </FlowsLifeContext.Provider>
+                </FlowsKeyContext.Provider>
               </div>
-            )}
-            {flowsPending && (
+            ) : shape === "pending" ? (
               <div data-flows-read="pending">
-                <div className="flex min-h-[28px] items-center">{title}</div>
                 <LifetimeFlowsSkeleton viewToggle={false} />
               </div>
-            )}
-            <div id="aave-v4-flows-ledger" hidden={!ledgerShown}>
-              <AaveV4TowerChart
-                reserves={reserves}
-                prices={prices}
-                oraclePrices={oraclePrices}
-                surplusSymbols={surplusSymbols}
-                hideSurplus={hideSurplus}
-                onToggleHideSurplus={() => setHideSurplus((v) => !v)}
-                title={!scrubbed ? title : undefined}
-                historyComplete={historyComplete}
-                priceBlock={priceBlock}
-              />
-            </div>
+            ) : shape === "failed" ? (
+              <p
+                className="mt-2 flex h-24 items-center justify-center rounded-md bg-sunken px-3 text-center text-xs text-rb-500"
+                data-flows-read="failed"
+              >
+                The flow history was not read. Reload to try again.
+              </p>
+            ) : null}
 
-            {!flowsPending && <AgainstHoldingLine result={holding} />}
+            {flowTimeline != null && <AgainstHoldingLine result={holding} />}
 
-            {/* The panel's info area: (i) Explanation — the tower legend narrated
-              with its figures — beside route-icon Provenance, the receipts list
-              for the breakdown figures. */}
+            {/* The panel's info area: the (i) Explanation, the lifetime totals
+              narrated with their figures. */}
             <ProvenanceInfoTabs
               label="Lifetime flows explanation"
+              explanationDefaultOpen={shape === "explanation"}
               explanation={
                 <div className="space-y-2 text-sm text-rb-500">
-                  {/* Value-bearing narration of the tower legend — a one-line lead
-              (charter §4: a status lead over the enumeration), then figures
-              that mirror the breakdown rows render foreground-bold (the same
-              grammar the Liquity economics footnote uses). Two bullets: the
-              collateral story, then the debt story when this position ever
-              held debt. */}
+                  {/* A one-line lead (charter §4: a status lead over the
+              enumeration), then the figures foreground-bold (the same grammar
+              the Liquity economics footnote uses). Two bullets: the collateral
+              story, then the debt story when this position ever held debt. */}
                   <p className="leading-relaxed">
                     These figures add up every event on this spoke. What left the position (withdrawals, repayments,
                     liquidations) is valued at its price when it left, and what is still held at the latest block&apos;s
@@ -1215,7 +1141,7 @@ function AaveV4SpokeTowerBlock({
                       </span>
                     </div>
                   )}
-                  {holding && (
+                  {flowTimeline != null && holding && (
                     <div className="flex items-start gap-2 leading-relaxed" data-against-holding-bullet="">
                       <span className="select-none text-rb-500">•</span>
                       <span>
@@ -1251,6 +1177,8 @@ function AaveV4SpokeTowerBlock({
                     content={aaveV4EconomicsContent({
                       supplyInterest: (totals.supplyInterestUsd ?? 0) > 0.01,
                       liquidations: totals.liquidatedCollUsd > 0.01 || totals.liquidatedDebtUsd > 0.01,
+                      bars: flowTimeline != null && life === "full",
+                      priceChart: flowTimeline != null && life !== "none",
                     })}
                   />
                 </div>
@@ -1261,27 +1189,4 @@ function AaveV4SpokeTowerBlock({
       </SectionSidebar>
     </ProvReceiptsScope>
   );
-}
-
-function useSurplusState(
-  calcBase: CalcPositionInputs,
-): [Set<string>, boolean, React.Dispatch<React.SetStateAction<boolean>>] {
-  const [hideSurplus, setHideSurplus] = useState(false);
-  const surplusSymbols = useMemo(() => {
-    const out = new Set<string>();
-    if (calcBase.supplies.length > 0 && calcBase.debts.length > 0) {
-      const axis = calculateAaveV4Position({ supplies: calcBase.supplies, debts: calcBase.debts });
-      for (let i = 0; i < calcBase.supplies.length; i++) {
-        // A collateral the rest of the basket already over-covers (liq price 0)
-        // is surplus, unless it is a $1 rail — decided from its own oracle price
-        // (isDollarRail), so sUSDe and EURC are weighed like any other asset.
-        const supply = calcBase.supplies[i];
-        if (axis.assetLiqPrices[i]?.liqPrice === 0 && !isDollarRail(supply.price)) {
-          out.add(supply.symbol);
-        }
-      }
-    }
-    return out;
-  }, [calcBase]);
-  return [surplusSymbols, hideSurplus, setHideSurplus];
 }

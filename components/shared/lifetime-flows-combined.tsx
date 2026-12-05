@@ -486,8 +486,6 @@ export interface CombinedFlowsProps {
    *  (`FlowTimeline.chartAlone`, a Liquity V2 redeemer). The charts stay
    *  shown. */
   chartAlone?: boolean;
-  /** A ledger's note while the cursor is off its last stop (Aave V4). */
-  onLedgerNote?: (note: string | null) => void;
   /** The plain bars at a stop of `bars` (the scrubber's); `atLive` is the
    *  last stop, where no outline of today's length is drawn. */
   renderBars: (barStop: number, when: string, isLive: boolean, atLive: boolean) => ReactNode;
@@ -503,7 +501,6 @@ export function CombinedFlows({
   failed,
   priceOnly = false,
   chartAlone = false,
-  onLedgerNote,
   renderBars,
 }: CombinedFlowsProps) {
   // A cut restored from the address bar puts the cursor on its day, which
@@ -691,11 +688,6 @@ export function CombinedFlows({
   // The readout states the date alone (Miles, 1 Oct 2026).
   const dateLine = head.isLive && !atClose ? (model.words.live ?? "Today") : dateText;
   const liveReceipts = head.isLive && !closed;
-  const ledgerText = head.isLive ? null : closed ? "Shows the position at close" : "Shows the position today";
-  useEffect(() => {
-    onLedgerNote?.(ledgerText);
-  }, [onLedgerNote, ledgerText]);
-  useEffect(() => () => onLedgerNote?.(null), [onLedgerNote]);
   const outside = barState == null;
   // What the headline's figure and the bar under it rest on that the page
   // could not read, for the headline's mark.
