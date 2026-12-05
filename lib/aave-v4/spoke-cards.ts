@@ -80,7 +80,7 @@ export interface ReserveStats {
    *  been applied (see `patchReservesWithChain`). When absent, consumers
    *  derive current state from `supplied − withdrawn − liquidatedCollateral`.
    *  Keeping this separate from `supplied`/`withdrawn` preserves the lifetime
-   *  totals the historical tower chart needs. */
+   *  totals the Lifetime flows Explanation states. */
   currentSupplied?: number;
   /** Chain-state current debt balance for this reserve. See `currentSupplied`. */
   currentBorrowed?: number;

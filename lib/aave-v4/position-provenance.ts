@@ -1,8 +1,8 @@
 // Provenance vocabulary for the Aave V4 spoke view — the Aave analogue of
 // Liquity's trove-state-origin helpers. The spoke detail page blends three
 // kinds of source, and these builders name each one the same way wherever a
-// figure surfaces (headline card, position explanation, event cards, lifetime
-// towers), so the receipts read consistently:
+// figure surfaces (headline card, position explanation, event cards, Lifetime
+// flows), so the receipts read consistently:
 //
 //   • ON-CHAIN VALUES  — live on-chain reads served by /api/aave-v4/spoke-position
 //     (health factor, current per-asset supply/debt balances, liquidation

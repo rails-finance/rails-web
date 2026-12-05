@@ -340,6 +340,14 @@ test("the lifetime figures wait for the oracle read, and say so while pending an
   assert.equal(lifetimeFiguresState("answered", ["XAUt"]).draw, false);
   assert.match(lifetimeFiguresState("answered", ["XAUt"]).line, /XAUt has no on-chain price/);
   assert.deepEqual(lifetimeFiguresState("answered", []), { draw: true });
+  assert.match(
+    lifetimeFiguresState("answered", ["USDC"], ["USDC"]).line,
+    /USDC has no on-chain price at one of its events$/,
+  );
+  assert.match(
+    lifetimeFiguresState("answered", ["XAUt", "USDC"], ["USDC"]).line,
+    /XAUt has no on-chain price, and USDC has no on-chain price at one of its events$/,
+  );
 });
 
 // ── ui-jobs 743, Aave V4 follow-up ──

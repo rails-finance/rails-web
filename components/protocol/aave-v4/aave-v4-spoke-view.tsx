@@ -104,6 +104,7 @@ import {
   isAaveV4PositionEvent,
 } from "@/lib/aave-v4/flows-timeline";
 import { LifetimeFlowsSkeleton } from "@/components/shared/lifetime-flows-skeleton";
+import { aaveV4FlowsShape } from "@/lib/aave-v4/flows-panel-shape";
 import { useAaveFamilyHealth } from "@/hooks/useAaveFamilyHealth";
 import { AAVE_V4_HEALTH_SOURCE } from "@/lib/aave-v4/flows-health";
 import { fetchFlowSeries, type FlowSeries } from "@/lib/api/fetch-aave-v3-flow-series";
@@ -353,7 +354,7 @@ function AaveV4SpokePageInner({
     if (!eventActiveGroup) return undefined;
     if (!chainPosition || chainPosition.chainStale) {
       // Same fallback as activeCard: resolve un-toggled supplies to
-      // non-collateral so the economics band (tower, exposure, runway) reads
+      // non-collateral so the economics band (lifetime flows, exposure, runway) reads
       // collateral consistently with the hardened headline card.
       return {
         ...eventActiveGroup,
@@ -824,8 +825,9 @@ function AaveV4SpokePageInner({
 // The shared date scrubber in Aave V4's panel, as LifetimeFlowsPanel draws it
 // for the other families (rails-ops reference/lifetime-flows-scrubber.md): no
 // towers and no Full breakdown; the one-day rule hides the panel or leaves the
-// price chart alone; a spoke with no flows series (Base) draws the
-// Explanation alone, open.
+// price chart alone; a spoke with no flows series (Base), or a series read
+// with no day rows yet, draws the Explanation alone, open
+// (lib/aave-v4/flows-panel-shape.ts).
 function AaveV4SpokeFlowsBlock({
   wallet,
   spokeName,
@@ -884,7 +886,7 @@ function AaveV4SpokeFlowsBlock({
     () => computeAaveLifetimeTotals(reserves, prices, historyComplete),
     [reserves, prices, historyComplete],
   );
-  const figures = lifetimeFiguresState(priceRead, totals.noFigure);
+  const figures = lifetimeFiguresState(priceRead, totals.noFigure, totals.unpricedAtEvent);
   const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
   // The position against keeping its tokens, at the oracle's prices now
   // (lib/shared/against-holding.ts).
@@ -996,6 +998,12 @@ function AaveV4SpokeFlowsBlock({
   // The timeline holds back its Date pill while the series reads (ui-jobs 764).
   useFlowsWaiting(flowsPending);
   const none = flowTimeline != null && life === "none";
+  const shape = aaveV4FlowsShape({
+    enabled: flowSeriesEnabled,
+    answered: flowSeries != null,
+    failed: flowsFailed,
+    timeline: flowTimeline != null,
+  });
   const title = (
     <span className={`${SECTION_HEADING} inline-flex items-center gap-1.5 text-rb-500`}>Lifetime flows</span>
   );
@@ -1007,10 +1015,8 @@ function AaveV4SpokeFlowsBlock({
   return (
     <ProvReceiptsScope registry={registry}>
       {/* Padding matches the position card's px-5 py-4 (the V2 trove
-          compaction), so the stacked panels read as one family. The section
-          title rides the chart's toolbar row instead of a row of its own.
-          data-skel-section feeds the skeleton memory layer, as on
-          ChainTruthTower. */}
+          compaction), so the stacked panels read as one family.
+          data-skel-section feeds the skeleton memory layer. */}
       <SectionSidebar section="flows" hidden={none || undefined}>
         <div
           data-skel-section="detail-economics"
@@ -1020,7 +1026,7 @@ function AaveV4SpokeFlowsBlock({
         >
           <div className="space-y-3">
             <div className="flex min-h-[28px] items-center">{title}</div>
-            {!flowSeriesEnabled ? null : flowTimeline != null ? (
+            {shape === "scrubber" && flowTimeline != null ? (
               <div className="mt-2">
                 <FlowsKeyContext.Provider value={setFlowsKey}>
                   <FlowsLifeContext.Provider value={setLife}>
@@ -1031,18 +1037,18 @@ function AaveV4SpokeFlowsBlock({
                   </FlowsLifeContext.Provider>
                 </FlowsKeyContext.Provider>
               </div>
-            ) : flowsPending ? (
+            ) : shape === "pending" ? (
               <div data-flows-read="pending">
                 <LifetimeFlowsSkeleton viewToggle={false} />
               </div>
-            ) : (
+            ) : shape === "failed" ? (
               <p
                 className="mt-2 flex h-24 items-center justify-center rounded-md bg-sunken px-3 text-center text-xs text-rb-500"
                 data-flows-read="failed"
               >
                 The flow history was not read. Reload to try again.
               </p>
-            )}
+            ) : null}
 
             {flowTimeline != null && <AgainstHoldingLine result={holding} />}
 
@@ -1050,7 +1056,7 @@ function AaveV4SpokeFlowsBlock({
               narrated with their figures. */}
             <ProvenanceInfoTabs
               label="Lifetime flows explanation"
-              explanationDefaultOpen={!flowSeriesEnabled}
+              explanationDefaultOpen={shape === "explanation"}
               explanation={
                 <div className="space-y-2 text-sm text-rb-500">
                   {/* A one-line lead (charter §4: a status lead over the
@@ -1171,6 +1177,8 @@ function AaveV4SpokeFlowsBlock({
                     content={aaveV4EconomicsContent({
                       supplyInterest: (totals.supplyInterestUsd ?? 0) > 0.01,
                       liquidations: totals.liquidatedCollUsd > 0.01 || totals.liquidatedDebtUsd > 0.01,
+                      bars: flowTimeline != null && life === "full",
+                      priceChart: flowTimeline != null && life !== "none",
                     })}
                   />
                 </div>

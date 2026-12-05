@@ -49,6 +49,9 @@ export interface AaveLifetimeTotals {
   /** Every asset a figure above cannot stand on: a held balance or an outflow
    *  with no on-chain price. Where any, the figures are not drawn (ui-jobs 743). */
   noFigure: string[];
+  /** Of `noFigure`, the assets priced now that lack a price only at one of
+   *  their outflow events. */
+  unpricedAtEvent: string[];
 }
 
 /** Below this many tokens an interest leg is zero: share rounding. */
@@ -160,6 +163,7 @@ export function computeAaveLifetimeTotals(
     hasDebtHistory: false,
     unpricedSymbols: [],
     noFigure: [],
+    unpricedAtEvent: [],
   };
   // Nothing is known to be unpriced until the price map has answered at all.
   const mapAnswered = pricesHaveLoaded(prices);
@@ -185,12 +189,9 @@ export function computeAaveLifetimeTotals(
     t.debtInterestUsd = add(t.debtInterestUsd, debt.interestUsd);
     if (r.borrowed > 0 || r.repaid > 0 || r.liquidatedDebt > 0) t.hasDebtHistory = true;
   }
-  t.noFigure = [
-    ...new Set([
-      ...t.unpricedSymbols,
-      ...reserves.filter((r) => (r.unpricedFlows ?? []).length > 0).map((r) => r.symbol),
-    ]),
-  ];
+  const atEvent = reserves.filter((r) => (r.unpricedFlows ?? []).length > 0).map((r) => r.symbol);
+  t.noFigure = [...new Set([...t.unpricedSymbols, ...atEvent])];
+  t.unpricedAtEvent = t.noFigure.filter((s) => !t.unpricedSymbols.includes(s));
   return t;
 }
 
@@ -200,13 +201,20 @@ export function computeAaveLifetimeTotals(
 export function lifetimeFiguresState(
   read: "pending" | "failed" | "answered",
   noFigure: readonly string[],
+  atEvent: readonly string[] = [],
 ): { draw: true } | { draw: false; line: string } {
   if (read === "pending") return { draw: false, line: aaveV4NoFigureLine({ missing: [], state: "pending" }) };
   if (read === "failed") return { draw: false, line: aaveV4NoFigureLine({ missing: [], state: "failed" }) };
-  if (noFigure.length > 0)
-    return {
-      draw: false,
-      line: `No dollar figures here: ${listSymbols([...noFigure])} ${noFigure.length === 1 ? "has" : "have"} no on-chain price`,
-    };
+  if (noFigure.length > 0) {
+    const now = noFigure.filter((s) => !atEvent.includes(s));
+    const then = noFigure.filter((s) => atEvent.includes(s));
+    const parts = [
+      now.length > 0 ? `${listSymbols(now)} ${now.length === 1 ? "has" : "have"} no on-chain price` : null,
+      then.length > 0
+        ? `${listSymbols(then)} ${then.length === 1 ? "has" : "have"} no on-chain price at one of ${then.length === 1 ? "its" : "their"} events`
+        : null,
+    ].filter((p): p is string => p != null);
+    return { draw: false, line: `No dollar figures here: ${parts.join(", and ")}` };
+  }
   return { draw: true };
 }
