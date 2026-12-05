@@ -251,7 +251,8 @@ const isReadable = (d: YearnVaultDirectoryResponse) =>
 // and the uncached retry below (shared-fill.ts, ui-jobs 971).
 const sharedRead = () => sharedFill("yearn-ethereum-vault-directory", () => readDirectory());
 
-const cachedDirectory = unstable_cache(sharedRead, ["yearn-ethereum-vault-directory"], {
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
+const cachedDirectory = unstable_cache(sharedRead, ["yearn-ethereum-vault-directory", "2"], {
   revalidate: YEARN_DIRECTORY_REVALIDATE_SECONDS,
 });
 

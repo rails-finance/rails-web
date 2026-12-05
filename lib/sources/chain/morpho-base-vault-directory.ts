@@ -317,6 +317,7 @@ const isReadable = (d: MorphoBaseVaultDirectoryResponse) =>
 const sharedRead = (chainId: MetaMorphoChainId) =>
   sharedFill(`metamorpho-vault-directory:${chainId}`, () => readDirectory(chainId));
 
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
 // The arguments are part of the cache key, so each chain is its own entry. The
 // key's version moves when a row gains a field (the queue, ui-jobs 549 step 4).
 const cachedDirectory = unstable_cache(sharedRead, ["morpho-base-vault-directory", "2"], {

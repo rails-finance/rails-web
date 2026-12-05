@@ -411,6 +411,7 @@ const isReadable = (d: AaveEthereumVaultDirectoryResponse) =>
 // and the uncached retry below (shared-fill.ts, ui-jobs 971).
 const sharedRead = () => sharedFill("aave-ethereum-vault-directory", () => readDirectory());
 
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
 // The key's version moves when a row gains a field (the stake's owner, ui-jobs 549 step 4).
 const cachedDirectory = unstable_cache(sharedRead, ["aave-ethereum-vault-directory", "2"], {
   revalidate: AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS,

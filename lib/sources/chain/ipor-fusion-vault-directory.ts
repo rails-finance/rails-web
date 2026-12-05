@@ -179,7 +179,8 @@ const isReadable = (d: IporFusionVaultDirectoryResponse) => !d.chainStale && d.r
 const sharedRead = (chainId: IporFusionChainId) =>
   sharedFill(`ipor-fusion-vault-directory:${chainId}`, () => readDirectory(chainId));
 
-const cachedDirectory = unstable_cache(sharedRead, ["ipor-fusion-vault-directory"], {
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
+const cachedDirectory = unstable_cache(sharedRead, ["ipor-fusion-vault-directory", "2"], {
   revalidate: IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS,
 });
 

@@ -12,8 +12,8 @@
 // share holds among the renders one instance serves; two instances read once
 // each.
 //
-// Next keeps each request's cache write alive (`withExecuteRevalidates` awaits
-// the store's pending revalidations). The read is also handed to `after()`, so
+// At the end of a render Next keeps the request's cache writes alive through
+// `waitUntil` (`executeRevalidates`). The read is also handed to `after()`, so
 // the instance stays up until it settles when the request that started it ends
 // first while a joiner from another request still waits on it. Where there is
 // no work store (a script, a unit test) `after()` throws and the read runs
