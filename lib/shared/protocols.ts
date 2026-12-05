@@ -788,7 +788,7 @@ const SPECS: ProtocolSpec[] = [
     label: "Lido Lend",
     chainId: 1,
     slug: "lido-lend",
-    // Lido's hue: the repo holds no Lido Lend mark, so the icon is Lido's too.
+    // Lido's hue: Lido publishes no Lido Lend mark, so the colour PNG and the glyph are Lido's too.
     brand: 241.5,
     type: "lending",
     tags: ["Lend", "Borrow"],

@@ -81,6 +81,15 @@ const MOONWELL_MARK: Glyph = {
   ],
 };
 
+/** The Lido mark, shared by Lido and Lido Lend. Two pieces of
+ *  public/icons/protocols/lido.png, the upper diamond and the drop below its
+ *  notch, each measured off that image (ui-jobs 570). */
+const LIDO_MARK: Glyph = {
+  viewBox: "0 0 256 256",
+  inset: 0.06,
+  paths: [{ d: "M128 2L192 100L128 130L64 100Z" }, { d: "M54 116L128 152L202 116A88 88 0 1 1 54 116Z" }],
+};
+
 /** The Morpho mark, shared by Blue's two deployments (Ethereum and Base). Blue
  *  is one singleton at one address on both chains, so this is the same protocol
  *  twice over — separate rosters, separate positions, same brand. Mirrors
@@ -461,14 +470,10 @@ const GLYPHS: Record<string, Glyph> = {
       },
     ],
   },
-  // Lido: the two pieces of public/icons/protocols/lido.png, the upper
-  // diamond and the drop below its notch, each measured off that image
-  // (ui-jobs 570).
-  lido: {
-    viewBox: "0 0 256 256",
-    inset: 0.06,
-    paths: [{ d: "M128 2L192 100L128 130L64 100Z" }, { d: "M54 116L128 152L202 116A88 88 0 1 1 54 116Z" }],
-  },
+  // Lido and Lido Lend share one mark: Lido publishes no Lido Lend logo of its
+  // own (docs.lido.fi/lend shows only the Lido logo).
+  lido: LIDO_MARK,
+  "lido-lend": LIDO_MARK,
   // Basedollar's mark is two-tone (yellow disc, brown detail); the glyph keeps
   // only the detail — ring, rays, arch and base bars — so it reads as a
   // silhouette in currentColor. Traced from basedollar.org/favicon.svg, whose
