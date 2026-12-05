@@ -58,6 +58,7 @@
 // ever placed in one ordered list.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -326,9 +327,11 @@ const cachedDirectory = unstable_cache(readDirectory, ["morpho-base-vault-direct
 export async function loadMetaMorphoVaultDirectory(
   chainId: MetaMorphoChainId,
 ): Promise<MorphoBaseVaultDirectoryResponse> {
-  const cached = await cachedDirectory(chainId);
-  if (isReadable(cached)) return cached;
-  return readDirectory(chainId);
+  return sharedFill(`metamorpho-vault-directory:${chainId}`, async () => {
+    const cached = await cachedDirectory(chainId);
+    if (isReadable(cached)) return cached;
+    return readDirectory(chainId);
+  });
 }
 
 /** Base's directory: `loadMetaMorphoVaultDirectory(8453)`. */

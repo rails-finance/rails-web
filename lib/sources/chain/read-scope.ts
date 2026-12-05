@@ -34,6 +34,13 @@ export function currentReadSignal(): AbortSignal | undefined {
   return scope.getStore();
 }
 
+/** `fn()` run with no read scope, so no render's deadline can abandon its
+ *  calls: for a read whose answer is shared beyond the render that started it
+ *  (shared-fill.ts). */
+export function outsideReadScope<T>(fn: () => T): T {
+  return scope.exit(fn);
+}
+
 /** What an abandoned call rejects with. A viem `BaseError`, so viem's
  *  request wrapper passes it up unwrapped, named `AbortError`, as a fetch
  *  abort is, and carrying no `code` or `status`: the retry layers

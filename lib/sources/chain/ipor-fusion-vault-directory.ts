@@ -19,6 +19,7 @@
 // never cached. The Yearn roster's loader keeps the same contract.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -184,7 +185,9 @@ const cachedDirectory = unstable_cache(
 export async function loadIporFusionVaultDirectory(
   chainId: IporFusionChainId,
 ): Promise<IporFusionVaultDirectoryResponse> {
-  const cached = await cachedDirectory(chainId);
-  if (isReadable(cached)) return cached;
-  return readDirectory(chainId);
+  return sharedFill(`ipor-fusion-vault-directory:${chainId}`, async () => {
+    const cached = await cachedDirectory(chainId);
+    if (isReadable(cached)) return cached;
+    return readDirectory(chainId);
+  });
 }

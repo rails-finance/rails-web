@@ -42,6 +42,7 @@
 // cached — the same contract the Base roster's loader keeps.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -257,7 +258,9 @@ const cachedDirectory = unstable_cache(readDirectory, ["yearn-ethereum-vault-dir
  * reader after a blip gets a fresh attempt.
  */
 export async function loadYearnEthereumVaultDirectory(): Promise<YearnVaultDirectoryResponse> {
-  const cached = await cachedDirectory();
-  if (isReadable(cached)) return cached;
-  return readDirectory();
+  return sharedFill("yearn-ethereum-vault-directory", async () => {
+    const cached = await cachedDirectory();
+    if (isReadable(cached)) return cached;
+    return readDirectory();
+  });
 }

@@ -69,6 +69,7 @@
 // deliberately not read: this section states native units only.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi, type ContractFunctionParameters } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -416,7 +417,9 @@ const cachedDirectory = unstable_cache(readDirectory, ["aave-ethereum-vault-dire
  * cached for five minutes. A failed read is returned stale and NOT cached.
  */
 export async function loadAaveEthereumVaultDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
-  const cached = await cachedDirectory();
-  if (isReadable(cached)) return cached;
-  return readDirectory();
+  return sharedFill("aave-ethereum-vault-directory", async () => {
+    const cached = await cachedDirectory();
+    if (isReadable(cached)) return cached;
+    return readDirectory();
+  });
 }
