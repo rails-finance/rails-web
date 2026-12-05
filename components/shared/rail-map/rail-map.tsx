@@ -338,7 +338,8 @@ function StationArrow({
   /** Its halo in the canvas's colour, above the sheet. */
   halo?: boolean;
   way?: -1 | 1;
-  /** False for a pop-up's drawing, which carries no hook. */
+  /** False for a pop-up's drawing and the copy above the sheet, which
+   *  carry no hook. */
   hooked?: boolean;
 }) {
   const d = railArrowD(at, way);
@@ -1441,7 +1442,8 @@ function RailMapView({
                 strokeWidth={2}
                 data-rail-arrow-ring=""
               />
-              <StationArrow at={s.at} state={drawnOf(s.id)} colour={colourOf(s.id)} />
+              {/* The raised copy carries no hook, as TrackHead's does not. */}
+              <StationArrow at={s.at} state={drawnOf(s.id)} colour={colourOf(s.id)} hooked={!over} />
             </>
           ) : s.shape === "dot" ? (
             <circle cx={x} cy={y} r={9} fill={SURFACE} stroke={ring} strokeWidth={3} data-rail-ring="" />

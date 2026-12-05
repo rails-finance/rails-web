@@ -365,8 +365,10 @@ export interface RailModel {
 export type RailStationMarkPlace = "lead" | "start" | "end";
 
 /** The glyphs a setting's mark carries (decision 0075): drawn in
- *  components/shared/rail-map/station-mark.tsx. */
-export type RailStationGlyph = "percent" | "tick" | "bolt" | "key";
+ *  components/shared/rail-map/station-mark.tsx. "clock", "pause" and "ban"
+ *  are Lido Lend's collateral activation, market freeze or pause and
+ *  guardian ban, slots the Morpho layout holds (ui-jobs 963). */
+export type RailStationGlyph = "percent" | "tick" | "bolt" | "key" | "clock" | "pause" | "ban";
 
 /** A third party the owner gave a standing say on a holding (decision
  *  0075; Liquity V2's interest rate delegate on a branch's Troves). */

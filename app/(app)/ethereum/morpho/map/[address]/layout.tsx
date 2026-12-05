@@ -1,0 +1,12 @@
+// Mounts the settle-waterfall shell probe (lib/perf/settle-marks.ts) around
+// every render state of the map route, as the Aave V3 map's layout does.
+import { SettleShellMark } from "@/components/shared/settle-shell-mark";
+
+export default function MapLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <>
+      {children}
+      <SettleShellMark />
+    </>
+  );
+}

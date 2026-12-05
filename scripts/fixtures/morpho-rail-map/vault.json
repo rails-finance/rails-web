@@ -1,0 +1,166 @@
+{
+  "_note": "SYNTHETIC: a holder of the Steakhouse USDC vault (the answer's `vaults` and its deposit and withdraw routes are ahead of the server, which does not count vault routes on Ethereum yet), who also liquidated a borrower in wstETH / WETH · 96.5%, a market it never used. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
+  "status": "ok",
+  "reason": null,
+  "address": "0x9630000000000000000000000000000000000003",
+  "markets": [
+    {
+      "id": "0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c",
+      "loan_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "collateral_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+      "oracle": "0x9630000000000000000000000000000000000a11",
+      "irm": "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+      "lltv": "965000000000000000",
+      "loan_symbol": "WETH",
+      "loan_decimals": 18,
+      "collateral_symbol": "wstETH",
+      "collateral_decimals": 18,
+      "label": "wstETH / WETH · 96.5%"
+    }
+  ],
+  "served_thru_block": {
+    "events": "23950021"
+  },
+  "not_counted": ["flash-loans", "authorizations"],
+  "not_counted_reason": {
+    "flash-loans": "Rails stores no Morpho Blue FlashLoan events, so a flash loan the address took is not counted.",
+    "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted; a footpath is read from the caller of a borrow or a withdrawal instead."
+  },
+  "footpath_note": "A footpath is a borrow or withdrawal on the address's position whose caller and signer are both another account. Rails knows two Morpho bundler adapters; a call through any other bundler for a smart account whose relayer signs also reads as a footpath.",
+  "route_totals": {
+    "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c": 1,
+    "withdraw:0xbeef01735c132ada46aa9aa4c54623caa92a64cb": 1,
+    "deposit:0xbeef01735c132ada46aa9aa4c54623caa92a64cb": 2
+  },
+  "route_ways": {
+    "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c": {
+      "to": 0,
+      "from": 0,
+      "none": 1
+    },
+    "withdraw:0xbeef01735c132ada46aa9aa4c54623caa92a64cb": {
+      "to": 0,
+      "from": 1,
+      "none": 0
+    },
+    "deposit:0xbeef01735c132ada46aa9aa4c54623caa92a64cb": {
+      "to": 2,
+      "from": 0,
+      "none": 0
+    }
+  },
+  "signal_totals": {},
+  "marks": [],
+  "footpaths": [],
+  "total_rows": 4,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x0013001300130013001300130013001300130013001300130013001300130013",
+      "block_number": "23002400",
+      "block_timestamp": "2026-04-21T08:00:00.000Z",
+      "transaction_index": 1,
+      "routes": [
+        {
+          "id": "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c",
+          "way": "none",
+          "legs": [
+            {
+              "action": "liquidate",
+              "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "4000000000000000000",
+              "dir": "in"
+            },
+            {
+              "action": "liquidate",
+              "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "amount_raw": "3530000000000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x0012001200120012001200120012001200120012001200120012001200120012",
+      "block_number": "23002300",
+      "block_timestamp": "2026-03-02T04:00:00.000Z",
+      "transaction_index": 6,
+      "routes": [
+        {
+          "id": "withdraw:0xbeef01735c132ada46aa9aa4c54623caa92a64cb",
+          "way": "from",
+          "legs": [
+            {
+              "action": "withdraw",
+              "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount_raw": "50000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x0011001100110011001100110011001100110011001100110011001100110011",
+      "block_number": "23002200",
+      "block_timestamp": "2026-02-10T00:00:00.000Z",
+      "transaction_index": 4,
+      "routes": [
+        {
+          "id": "deposit:0xbeef01735c132ada46aa9aa4c54623caa92a64cb",
+          "way": "to",
+          "legs": [
+            {
+              "action": "deposit",
+              "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount_raw": "30000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x0010001000100010001000100010001000100010001000100010001000100010",
+      "block_number": "23002100",
+      "block_timestamp": "2026-01-18T20:00:00.000Z",
+      "transaction_index": 2,
+      "routes": [
+        {
+          "id": "deposit:0xbeef01735c132ada46aa9aa4c54623caa92a64cb",
+          "way": "to",
+          "legs": [
+            {
+              "action": "deposit",
+              "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount_raw": "120000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ],
+  "vaults": [
+    {
+      "address": "0xbeef01735c132ada46aa9aa4c54623caa92a64cb",
+      "name": "Steakhouse USDC",
+      "symbol": "steakUSDC",
+      "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "asset_symbol": "USDC",
+      "asset_decimals": 6,
+      "curator": "Steakhouse Financial"
+    }
+  ]
+}

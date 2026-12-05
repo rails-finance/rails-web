@@ -1,0 +1,27 @@
+{
+  "_note": "SYNTHETIC: the Morpho rail answer past the route's row gate (ui-jobs 963).",
+  "status": "too_heavy",
+  "reason": "more than 20000 rows",
+  "address": "0x9630000000000000000000000000000000000004",
+  "markets": null,
+  "served_thru_block": {
+    "events": "23950021"
+  },
+  "not_counted": ["flash-loans", "authorizations", "vaults"],
+  "not_counted_reason": {
+    "flash-loans": "Rails stores no Morpho Blue FlashLoan events, so a flash loan the address took is not counted.",
+    "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted; a footpath is read from the caller of a borrow or a withdrawal instead.",
+    "vaults": "Rails stores each MetaMorpho vault's deposits and withdrawals in a table of its own, which no address-led read reaches yet, so the address's vault shares on Ethereum are not counted."
+  },
+  "footpath_note": "A footpath is a borrow or withdrawal on the address's position whose caller and signer are both another account. Rails knows two Morpho bundler adapters; a call through any other bundler for a smart account whose relayer signs also reads as a footpath.",
+  "route_totals": null,
+  "route_ways": null,
+  "signal_totals": null,
+  "marks": null,
+  "footpaths": null,
+  "total_rows": null,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": null
+}
