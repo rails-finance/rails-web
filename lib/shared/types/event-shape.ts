@@ -406,6 +406,10 @@ export interface AaveV4Context {
   amount?: string;
   /** Reserve token symbol (resolved from reserve_id). */
   reserveSymbol?: string;
+  /** The spoke's reserve id the row moved (a liquidation's debt side). */
+  reserveId?: number;
+  /** A liquidation's collateral reserve id. */
+  collateralReserveId?: number;
   /** Spoke display name ("Main", "Bluechip", …). */
   spokeName?: string;
   /** Spoke contract address (lowercase). */

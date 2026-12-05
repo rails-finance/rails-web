@@ -127,17 +127,29 @@ test("Aave V4: no line where a token has no price, the history is cut, or the ba
 
 // ── Aave V4: the head's shares against the last events' ─────────────────────
 
+// The spoke's reserve ids in these cases: one asset on two hubs is two ids.
+const ID = { WETH: 0, USDT: 1, DAI: 2, "USDC core": 3, "USDC prime": 4 };
 let m = 0;
-const v4ev = (eventType, data = {}, raw = {}) => ({
-  id: `v4_${++m}`,
-  blockNumber: 24_000_000 + m,
-  timestamp: 1_781_568_000 + m * 3600,
-  txHash: `0x${m.toString(16).padStart(64, "0")}`,
-  context: { protocol: "aave-v4", data: { eventType, reserveSymbol: "WETH", hub: "core", raw, ...data } },
-});
-const headRow = (symbol, supplied, drawn, hub = "core") => ({
-  symbol,
-  hub,
+const v4ev = (eventType, data = {}, raw = {}) => {
+  const d = { eventType, reserveSymbol: "WETH", hub: "core", raw, ...data };
+  const key = (sym) => (sym === "USDC" ? `USDC ${d.hub}` : sym);
+  return {
+    id: `v4_${++m}`,
+    blockNumber: 24_000_000 + m,
+    timestamp: 1_781_568_000 + m * 3600,
+    txHash: `0x${m.toString(16).padStart(64, "0")}`,
+    context: {
+      protocol: "aave-v4",
+      data: {
+        reserveId: ID[key(d.reserveSymbol)],
+        ...(d.collateralSymbol ? { collateralReserveId: ID[d.collateralSymbol] } : {}),
+        ...d,
+      },
+    },
+  };
+};
+const headRow = (key, supplied, drawn) => ({
+  reserveId: ID[key],
   suppliedSharesRaw: supplied,
   drawnSharesRaw: drawn,
 });
@@ -152,7 +164,14 @@ test("Aave V4: the head's shares must equal the last events'", () => {
   // out holds none.
   assert.equal(aaveV4SharesMatch([events[0]], [headRow("WETH", "1000", "0")]), true);
   // An api from before the fields: no line.
-  assert.equal(aaveV4SharesMatch(events, [{ symbol: "WETH", hub: "core" }, headRow("USDT", "0", "3000")]), false);
+  assert.equal(aaveV4SharesMatch(events, [{ reserveId: 0 }, headRow("USDT", "0", "3000")]), false);
+  // An event or a head row with no reserve id: no line.
+  const noId = v4ev("supply", {}, { supplySharesAfter: "1000" });
+  delete noId.context.data.reserveId;
+  assert.equal(aaveV4SharesMatch([noId], [headRow("WETH", "1000", "0")]), false);
+  assert.equal(aaveV4SharesMatch([events[0]], [{ suppliedSharesRaw: "1000", drawnSharesRaw: "0" }]), false);
+  // A share figure that is not an integer: no line, no throw.
+  assert.equal(aaveV4SharesMatch([events[0]], [headRow("WETH", "1000.5", "0")]), false);
   // An event that moved shares and states none: no line.
   assert.equal(aaveV4SharesMatch([v4ev("supply")], [headRow("WETH", "1000", "0")]), false);
   // A reserve the head holds and no event names: the index lags.
@@ -175,6 +194,20 @@ test("Aave V4: the example's events, as the index serves them", () => {
   // The head holds the WETH left and no USDT row.
   assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "301674170447946775", "0")]), true);
   assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "301674170447946776", "0")]), false);
+});
+
+test("Aave V4: one asset on two hubs is two reserves", () => {
+  // USDC supplied on prime and on core; prime withdrawn on chain alone, and
+  // the head drops prime's row. By symbol the core row would pass for both.
+  const events = [
+    v4ev("supply", { reserveSymbol: "USDC", hub: "prime" }, { supplySharesAfter: "5000" }),
+    v4ev("supply", { reserveSymbol: "USDC", hub: "core" }, { supplySharesAfter: "7000" }),
+  ];
+  assert.equal(
+    aaveV4SharesMatch(events, [headRow("USDC prime", "5000", "0"), headRow("USDC core", "7000", "0")]),
+    true,
+  );
+  assert.equal(aaveV4SharesMatch(events, [headRow("USDC core", "7000", "0")]), false);
 });
 
 test("Aave V4: a 0.4 WETH deposit the index has not caught", () => {
@@ -330,6 +363,13 @@ test("Liquity V2: a batch member stands on its batch debt shares", () => {
   assert.equal(lq(events, { open: true, live: batched("9790", 10_085) }), null);
   // No shares in the live read (an api from before the field): no line.
   assert.equal(lq(events, { open: true, live: live(10, 10_090, { batched: true }) }), null);
+  // The last row states no shares (an applyPendingDebt row, whose shares are
+  // the view's estimate): no line.
+  const unstated = [events[0], ev({ kind: "other", collAfter: 10, debtAfter: 10_070, batchSharesAfter: undefined })];
+  delete unstated[1].batchSharesAfter;
+  assert.equal(lq(unstated, { open: true, live: batched("9800", 10_090) }), null);
+  // A share figure that is not an integer: no line, no throw.
+  assert.equal(lq(events, { open: true, live: batched("9800.5", 10_090) }), null);
 });
 
 test("Liquity V2: a redistribution counts through the balances", () => {

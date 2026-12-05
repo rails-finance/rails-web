@@ -331,31 +331,37 @@ export function TroveBody({
     // The collateral route names no block or time: read with this page.
     const priced = (usd: number | undefined, note: string) =>
       usd != null && usd > 0 ? { usd, note: liquityNoBlockNote(note) } : null;
-    return liquityAgainstHolding({
-      events: flowEvents,
-      collSymbol,
-      debtSymbol,
-      open: !closed,
-      live: liveState
-        ? {
-            coll: wadOf(liveState.collateral.entireRaw, liveState.collateral.entire),
-            debt: wadOf(liveState.debt.entireRaw, liveState.debt.entire),
-            collRedist: wadOf(liveState.collateral.redistGainRaw, liveState.collateral.redistGain),
-            debtRecorded: wadOf(liveState.debt.recordedRaw, liveState.debt.recorded),
-            batched: trove.batch?.isMember === true,
-            ...(liveState.debt.batchDebtSharesRaw != null ? { batchShares: liveState.debt.batchDebtSharesRaw } : {}),
-          }
-        : null,
-      collPrice: priced(p, liquityV2PriceNote(collSymbol)),
-      debtPrice:
-        bold?.state === "ok"
-          ? { usd: bold.price, note: liquityV2BoldPriceNote(bold.read.blockNumber) }
-          : debtFacePrice(debtSymbol, bold == null ? "unread" : bold.state === "no-pool" ? "no-pool" : "failed"),
-      surplusClaimed,
-      gasComp: { symbol: "WETH", amount: V2_GAS_COMP_WETH, price: priced(weth, liquityV2PriceNote("WETH")) },
-      ownerChanged: holding.ownerChanged,
-      pricedAt: "page",
-    });
+    // The live read's figures are the chain's raws: one that does not parse
+    // gives no line.
+    try {
+      return liquityAgainstHolding({
+        events: flowEvents,
+        collSymbol,
+        debtSymbol,
+        open: !closed,
+        live: liveState
+          ? {
+              coll: wadOf(liveState.collateral.entireRaw, liveState.collateral.entire),
+              debt: wadOf(liveState.debt.entireRaw, liveState.debt.entire),
+              collRedist: wadOf(liveState.collateral.redistGainRaw, liveState.collateral.redistGain),
+              debtRecorded: wadOf(liveState.debt.recordedRaw, liveState.debt.recorded),
+              batched: trove.batch?.isMember === true,
+              ...(liveState.debt.batchDebtSharesRaw != null ? { batchShares: liveState.debt.batchDebtSharesRaw } : {}),
+            }
+          : null,
+        collPrice: priced(p, liquityV2PriceNote(collSymbol)),
+        debtPrice:
+          bold?.state === "ok"
+            ? { usd: bold.price, note: liquityV2BoldPriceNote(bold.read.blockNumber) }
+            : debtFacePrice(debtSymbol, bold == null ? "unread" : bold.state === "no-pool" ? "no-pool" : "failed"),
+        surplusClaimed,
+        gasComp: { symbol: "WETH", amount: V2_GAS_COMP_WETH, price: priced(weth, liquityV2PriceNote("WETH")) },
+        ownerChanged: holding.ownerChanged,
+        pricedAt: "page",
+      });
+    } catch {
+      return null;
+    }
   }, [holding, flowsDone, prices, collSymbol, debtSymbol, flowEvents, closed, liveState, surplusClaimed, trove.batch]);
 
   return (

@@ -64,6 +64,16 @@ export const debtFacePrice = (symbol: string, why: FaceWhy): HoldingPrice => ({
   note: `$1, ${symbol}'s face: one ${symbol} counts as one dollar; ${FACE_WHY[why]}`,
 });
 
+/** Two share counts agree as integers; a figure that is not one agrees
+ *  with nothing. */
+function sameShares(a: string, b: string): boolean {
+  try {
+    return BigInt(a) === BigInt(b);
+  } catch {
+    return false;
+  }
+}
+
 /** Two balances agree to the float's last digits. */
 const tol = (v: number) => 1e-9 * Math.max(1, Math.abs(v));
 const near = (a: number, b: number) => Math.abs(a - b) <= tol(Math.max(Math.abs(a), Math.abs(b)));
@@ -115,7 +125,7 @@ export function liquityAgainstHolding(o: {
     if (!near(o.live.coll - o.live.collRedist, last.collAfter)) return null;
     if (o.live.batched) {
       if (o.live.batchShares == null || last.batchSharesAfter == null) return null;
-      if (BigInt(o.live.batchShares) !== BigInt(last.batchSharesAfter)) return null;
+      if (!sameShares(o.live.batchShares, last.batchSharesAfter)) return null;
     } else if (!near(o.live.debtRecorded, last.debtAfter)) return null;
   }
   for (const r of replayed) {
