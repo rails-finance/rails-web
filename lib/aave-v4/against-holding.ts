@@ -34,62 +34,55 @@ import {
 const DUST = 1e-9;
 
 /** The head's shares per reserve against the last event's: true where every
- *  reserve the events or the head name agrees. False where an event that
- *  moved shares states none, a head row carries no shares (an api from
- *  before the fields), or a symbol the events name cannot be told apart
- *  between two of the head's reserves. */
+ *  reserve the events or the head name agrees. Reserves are keyed by the
+ *  spoke's reserve id, so one asset on two hubs is two reserves. False where
+ *  an event that moved shares states none or names no reserve id, a head row
+ *  carries no shares or no id (an api from before the fields), or the inputs
+ *  do not parse. */
 export function aaveV4SharesMatch(
   events: readonly BaseActivityEvent[],
-  head: readonly Pick<AaveV4SpokeChainReserve, "symbol" | "hub" | "suppliedSharesRaw" | "drawnSharesRaw">[],
+  head: readonly Pick<AaveV4SpokeChainReserve, "reserveId" | "suppliedSharesRaw" | "drawnSharesRaw">[],
 ): boolean {
-  const lastSupply = new Map<string, string>();
-  const lastDrawn = new Map<string, string>();
-  const bySymbol = new Map<string, typeof head>();
-  for (const r of head) bySymbol.set(r.symbol, [...(bySymbol.get(r.symbol) ?? []), r]);
-  // The head's row for an event's reserve: by symbol, then hub where two
-  // reserves share a symbol; "none" where the head holds none of it.
-  const keyOf = (symbol: string | undefined, hub: string | undefined): string | null => {
-    if (!symbol) return null;
-    const rows = bySymbol.get(symbol) ?? [];
-    if (rows.length <= 1) return symbol;
-    const m = rows.filter((r) => r.hub != null && r.hub === hub);
-    return m.length === 1 ? `${symbol}|${hub}` : null;
-  };
-  for (const e of [...events].sort(compareEventsInOrder)) {
-    if (!isAaveV4Event(e)) continue;
-    const c = e.context.data;
-    if (c.eventType === "collateral_toggle") continue;
-    const raw = c.raw;
-    const liq = c.eventType === "liquidation";
-    const supplyKey = keyOf(liq ? c.collateralSymbol : c.reserveSymbol, liq ? undefined : c.hub);
-    const debtKey = keyOf(c.reserveSymbol, c.hub);
-    const movesSupply = liq || c.eventType === "supply" || c.eventType === "withdraw";
-    const movesDebt = liq || c.eventType === "borrow" || c.eventType === "repay";
-    if (movesSupply) {
-      if (supplyKey == null || raw?.supplySharesAfter == null) return false;
-      lastSupply.set(supplyKey, raw.supplySharesAfter);
+  try {
+    const lastSupply = new Map<number, string>();
+    const lastDrawn = new Map<number, string>();
+    const isId = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+    for (const e of [...events].sort(compareEventsInOrder)) {
+      if (!isAaveV4Event(e)) continue;
+      const c = e.context.data;
+      if (c.eventType === "collateral_toggle") continue;
+      const raw = c.raw;
+      const liq = c.eventType === "liquidation";
+      const movesSupply = liq || c.eventType === "supply" || c.eventType === "withdraw";
+      const movesDebt = liq || c.eventType === "borrow" || c.eventType === "repay";
+      if (movesSupply) {
+        const id = liq ? c.collateralReserveId : c.reserveId;
+        if (!isId(id) || raw?.supplySharesAfter == null) return false;
+        lastSupply.set(id, raw.supplySharesAfter);
+      }
+      if (movesDebt) {
+        if (!isId(c.reserveId) || raw?.drawnSharesAfter == null) return false;
+        lastDrawn.set(c.reserveId, raw.drawnSharesAfter);
+      }
     }
-    if (movesDebt) {
-      if (debtKey == null || raw?.drawnSharesAfter == null) return false;
-      lastDrawn.set(debtKey, raw.drawnSharesAfter);
+    const headSupply = new Map<number, string>();
+    const headDrawn = new Map<number, string>();
+    for (const r of head) {
+      if (!isId(r.reserveId) || r.suppliedSharesRaw == null || r.drawnSharesRaw == null) return false;
+      headSupply.set(r.reserveId, r.suppliedSharesRaw);
+      headDrawn.set(r.reserveId, r.drawnSharesRaw);
     }
+    // A reserve the head leaves out holds no shares.
+    const same = (fromEvents: Map<number, string>, fromHead: Map<number, string>) => {
+      for (const k of new Set([...fromEvents.keys(), ...fromHead.keys()]))
+        if (BigInt(fromEvents.get(k) ?? "0") !== BigInt(fromHead.get(k) ?? "0")) return false;
+      return true;
+    };
+    return same(lastSupply, headSupply) && same(lastDrawn, headDrawn);
+  } catch {
+    // A share figure that is not an integer: no line.
+    return false;
   }
-  const headKey = (r: (typeof head)[number]) =>
-    (bySymbol.get(r.symbol)?.length ?? 0) > 1 ? `${r.symbol}|${r.hub}` : r.symbol;
-  const headSupply = new Map<string, string>();
-  const headDrawn = new Map<string, string>();
-  for (const r of head) {
-    if (r.suppliedSharesRaw == null || r.drawnSharesRaw == null) return false;
-    headSupply.set(headKey(r), r.suppliedSharesRaw);
-    headDrawn.set(headKey(r), r.drawnSharesRaw);
-  }
-  // A reserve the head leaves out holds no shares.
-  const same = (events: Map<string, string>, chain: Map<string, string>) => {
-    for (const k of new Set([...events.keys(), ...chain.keys()]))
-      if (BigInt(events.get(k) ?? "0") !== BigInt(chain.get(k) ?? "0")) return false;
-    return true;
-  };
-  return same(lastSupply, headSupply) && same(lastDrawn, headDrawn);
 }
 
 export function aaveV4AgainstHolding(o: {

@@ -629,11 +629,15 @@ function AaveV4SpokePageInner({
   );
   // The chain's shares per reserve equal the last indexed event's: the index
   // holds every move (lib/aave-v4/against-holding.ts).
-  const sharesMatch = useMemo(
-    () =>
-      chainPosition != null && !chainPosition.chainStale && aaveV4SharesMatch(positionEvents, chainPosition.reserves),
-    [chainPosition, positionEvents],
-  );
+  const sharesMatch = useMemo(() => {
+    try {
+      return (
+        chainPosition != null && !chainPosition.chainStale && aaveV4SharesMatch(positionEvents, chainPosition.reserves)
+      );
+    } catch {
+      return false;
+    }
+  }, [chainPosition, positionEvents]);
   const [focusTimeline, setFocusTimeline] = useState<FlowTimeline | null>(null);
   const flowFocus = useFlowFocusValue(focusRoot, focusTimeline);
   const tl = useTimelineEvents(spokeDisplayEvents, {
