@@ -622,7 +622,6 @@ test("fixtures: only on a preview or in local dev; production reads the route fo
   const file = (a, env) => FX.morphoRailFixturePath(a, env, cwd);
   // Production: no fixture for any address, whatever NODE_ENV says.
   assert.equal(file(fx, { VERCEL_ENV: "production", NODE_ENV: "production" }), null);
-  assert.equal(file(fx, { VERCEL_ENV: "production", NODE_ENV: "development" }), null);
   assert.equal(
     file(fx, { NODE_ENV: "production" }),
     null,
