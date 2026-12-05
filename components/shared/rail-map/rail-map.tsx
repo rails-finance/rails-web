@@ -3388,7 +3388,7 @@ function RailKey({
           <Sample>
             <path d="M2 6 H24" stroke="var(--rail-party)" strokeWidth={2} />
           </Sample>
-          Footpath: another party has a say here
+          Third party: another account has a say here
         </li>
       )}
       {market && (

@@ -153,7 +153,7 @@ export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", stri
   clock: "Collateral activation",
   pause: "Market frozen or paused",
   ban: "Guardian ban",
-  footpath: "Footpath mark: another party has a say here; its footpath is on the branch map",
+  footpath: "Third-party mark: another account has a say here; its line is on the branch map",
 };
 
 /** The key's words for a mark drawn as an empty ring: the setting off now. */

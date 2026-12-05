@@ -89,7 +89,7 @@ test("adapter: the server's shape, its markets' symbols and LLTV, its routes, si
     [[M2, "borrow", 2, "15000000000"]],
   );
   assert.deepEqual(a.notCounted, ["flash-loans", "authorizations", "vaults"]);
-  assert.match(a.footpathNote, /^A footpath is a borrow or withdrawal/);
+  assert.match(a.footpathNote, /^A delegate.s action is a borrow or withdrawal/);
   assert.deepEqual(
     a.footpaths.map((f) => [f.delegate, f.signer]),
     [[json.footpaths[0].delegate, json.footpaths[0].signer]],

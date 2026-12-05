@@ -185,7 +185,7 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
       keyOpens: "A reserve’s box opens its map",
       keyParty: {
         badge: "Person badge: another party borrowed on this address’s credit",
-        where: "its footpath is on the reserve map",
+        where: "the delegate’s line is on the reserve map",
       },
       holderAria: "open this address",
       holderEmpty: "This map shows how this address used Aave V3; its positions are on its wallet page.",
