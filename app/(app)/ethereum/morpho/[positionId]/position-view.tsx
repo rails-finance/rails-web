@@ -49,6 +49,7 @@ import { MORPHO_FOLDER_REGISTER, MORPHO_LIQUIDATION_RUNS } from "@/lib/morpho/ti
 import { interleaveRowPlan, servedFoldersEnabled } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { closingPricesAt, DetailTopRow } from "@/components/shared/detail-back-row";
+import { morphoTrail } from "@/components/protocol/morpho/morpho-trail";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { oraclePriceProv } from "@/lib/morpho/position-provenance";
 import { atBlockOraclePriceProv } from "@/lib/morpho/event-provenance";
@@ -490,7 +491,13 @@ export default function MorphoPositionView({
       <div className="py-8 space-y-6">
         <DetailTopRow
           session="morpho"
-          owner={{ wallet: liveView?.owner, pending: loading, vault: liveView?.vaultOwner }}
+          owner={{
+            wallet: liveView?.owner,
+            pending: loading,
+            vault: liveView?.vaultOwner,
+            // The protocol menu leads with the owner's Morpho map (ui-jobs 963).
+            trail: morphoTrail(liveView?.owner),
+          }}
           assets={stripAssets}
           priceReason={ORACLE_USD_REASON.morpho}
           closed={liveView != null && liveView.status !== "open"}

@@ -91,6 +91,32 @@ function Glyph({ glyph, ink = CANVAS }: { glyph: RailStationGlyph; ink?: string 
           <path d="M-0.7 -0.7 L4.2 4.2 M2.2 2.2 L3.6 0.8 M3.5 3.5 L4.9 2.1" />
         </g>
       );
+    case "clock":
+      // A clock face: collateral waiting to activate (Lido Lend's slot on
+      // the Morpho layout, ui-jobs 963).
+      return (
+        <g fill="none" stroke={ink} strokeWidth={1.5} strokeLinecap="round" data-rail-mark-glyph="clock">
+          <circle r={4.4} />
+          <path d="M0 -2.4 V0 L1.8 1.4" />
+        </g>
+      );
+    case "pause":
+      // Two bars: a market frozen or paused (Lido Lend's slot, ui-jobs 963).
+      return (
+        <g fill={ink} stroke="none" data-rail-mark-glyph="pause">
+          <rect x={-3.4} y={-4} width={2.4} height={8} rx={0.6} />
+          <rect x={1} y={-4} width={2.4} height={8} rx={0.6} />
+        </g>
+      );
+    case "ban":
+      // A struck circle: an account the guardian banned (Lido Lend's slot,
+      // ui-jobs 963).
+      return (
+        <g fill="none" stroke={ink} strokeWidth={1.5} strokeLinecap="round" data-rail-mark-glyph="ban">
+          <circle r={4.2} />
+          <path d="M-3 3 L3 -3" />
+        </g>
+      );
   }
 }
 
@@ -124,6 +150,9 @@ export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", stri
   tick: "Collateral now",
   bolt: "E-Mode",
   key: "Allowance: a delegate borrowed against this address’s collateral",
+  clock: "Collateral activation",
+  pause: "Market frozen or paused",
+  ban: "Guardian ban",
   footpath: "Footpath mark: another party has a say here; its footpath is on the branch map",
 };
 

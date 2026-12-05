@@ -55,6 +55,8 @@ const liquitySsr = ssrOf("scripts/test/liquity-v2-rail-map.render.mjs");
 /** The event pages' map (ui-jobs 947), both families in one run. */
 const embedSsr = ssrOf("scripts/test/rail-event-map.render.mjs");
 const aaveSsr = ssrOf("scripts/test/aave-v3-rail-map.render.mjs");
+const morphoSsr = ssrOf("scripts/test/morpho-rail-map.render.mjs");
+const { railGroupRoutesOf } = await import("../../lib/shared/rail-map/family.ts");
 
 // ── The families ─────────────────────────────────────────────────────────────
 
@@ -251,6 +253,90 @@ const FAMILIES = [];
   });
 }
 
+{
+  const M = await import("../../lib/morpho/rail-map.ts");
+  const MA = await import("../../lib/morpho/rail-map-answer.ts");
+  const MF = await import("../../lib/morpho/rail-map-family.ts");
+  const fixture = (name) =>
+    JSON.parse(readFileSync(new URL(`../fixtures/morpho-rail-map/${name}.json`, import.meta.url), "utf8"));
+  const json = fixture("borrower");
+  const vault = fixture("vault");
+  // One family over the borrower's markets and the holder's vault, so the
+  // shared rules see both kinds of group.
+  const groups = [...M.morphoRailGroups(MA.morphoRailAnswer(json)), ...M.morphoRailGroups(MA.morphoRailAnswer(vault))];
+  const ctx = { groups, positionHref: (id) => `/ethereum/morpho/${id}-${json.address}`, vaultHref: (v) => `/v/${v}` };
+  const liquidation = json.rows.find((r) => r.signals.length > 0).tx_hash;
+  const ALWAYS = Object.entries(MF.MORPHO_NOT_COUNTED)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  const partial = { ...json, total_rows: json.rows.length + 40 };
+  const both = {
+    ...json,
+    rows: [...json.rows, ...vault.rows],
+    vaults: vault.vaults,
+    markets: [...json.markets, ...vault.markets],
+    route_totals: { ...json.route_totals, ...vault.route_totals },
+    total_rows: json.rows.length + vault.rows.length,
+  };
+  // A map with no vault draws no Other addresses.
+  const MARKETS_ONLY = ALWAYS.filter((k) => k !== "transfers");
+  const unservedVaults = { ...both, not_counted: [...both.not_counted, "vaults"] };
+  FAMILIES.push({
+    name: "Morpho",
+    family: MF.morphoRailFamily(groups),
+    minChecked: 40,
+    cases: () =>
+      [
+        ["overview, the borrower and the vault", both, null, ALWAYS],
+        ["vaults not counted", { ...unservedVaults, rows: json.rows }, null, [...ALWAYS, "deposit", "withdraw"]],
+        ["a partial read", partial, null, ALWAYS],
+        ["too heavy: every route", fixture("too-heavy"), null, null],
+        ["the route not served: every route", null, null, null],
+        ["?tx, a liquidation", both, liquidation, ALWAYS],
+        ["?tx on a partial read", partial, liquidation, ALWAYS],
+      ].map(([label, raw, tx, kinds]) => {
+        const answer = raw ? MA.morphoRailAnswer(raw) : MA.MORPHO_RAIL_UNSERVED;
+        const m = M.buildMorphoRailModel(answer, ctx, { tx });
+        if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
+        return {
+          label,
+          model: m,
+          kinds,
+          facts: { gap: m.gap != null, one: m.tx != null, vaultsServed: !answer.notCounted.includes("vaults") },
+        };
+      }),
+    ssr: () => railOneMapEach(morphoSsr()),
+    ssrCases: () => [
+      ["sample", ALWAYS],
+      ["borrower", MARKETS_ONLY],
+      ["supplier", MARKETS_ONLY],
+      ["marketWsteth", ALWAYS],
+      ["vault", ALWAYS],
+      // Its vault's routes not counted: the vault gathers into its zone's
+      // stub, whose pop-up lists them.
+      ["vaultUnserved", ALWAYS],
+      ["groupVaultSteak", ALWAYS],
+      // Too heavy and not served list no market or vault: the line alone,
+      // no map (morpho-rail-map.test.mjs's gap rule).
+      ["gapMarketWsteth", "every"],
+      ["txLiquidation", MARKETS_ONLY],
+      ["txMarketWsteth", ALWAYS],
+      ["txVaultLiquidator", ALWAYS],
+      ["txSampleVault", ALWAYS],
+    ],
+    groupCase: "marketWsteth",
+    groupView: "usdc-wsteth-86",
+    tableAria: /^(flash loans|other addresses)/,
+    // A market's map draws none of the table's routes (every route on a gap).
+    groupDrawnMin: 0,
+    sameColour: [
+      "borrower",
+      "marketWsteth",
+      ["supply:usdc-wsteth-86", "borrow:usdc-wsteth-86", "collateral:usdc-wsteth-86"],
+    ],
+  });
+}
+
 // ── One route-state rule for every view (ui-jobs 944) ────────────────────────
 
 /** The words that say a route was left unused: none of them may be said of a
@@ -328,7 +414,7 @@ for (const F of FAMILIES) {
       // Each table route the view draws: all of them on the overview, but
       // a group's where every group is gathered into the stub; on a group's
       // map, the family's minimum (every route on a gap).
-      const isGroup = /market|branch|reserve/i.test(name);
+      const isGroup = /market|branch|reserve|^group/i.test(name);
       // Every stub's groups: one stub, or one per zone (ui-jobs 963).
       const gathered = [...html.matchAll(/data-rail-gathered="([^"]*)"/g)].flatMap((m) =>
         m[1].split(" ").filter(Boolean),
@@ -600,7 +686,7 @@ const SHADE_APART = 1.2;
 test("contrast: each group's tints run lighter than its colour, apart from one another", () => {
   for (const F of FAMILIES)
     for (const g of F.family.groups) {
-      const sh = S.railShades(g.colour, F.family.groupRoutes.length);
+      const sh = S.railShades(g.colour, railGroupRoutesOf(F.family, g.key).length);
       assert.equal(sh[0], g.colour, `${g.key}: the first route in the group's colour`);
       const dbg = S.RAIL_CANVAS.dark[0];
       for (let i = 1; i < sh.length; i++) {
@@ -623,7 +709,7 @@ for (const F of FAMILIES)
     // The model: each group route's colour is its shade for its place.
     for (const r of Object.values(F.cases()[0].model.routes)) {
       if (!r.market) continue;
-      assert.equal(r.colour, S.railShadeColour(r.market, f.groupRoutes.indexOf(r.kind)), r.id);
+      assert.equal(r.colour, S.railShadeColour(r.market, railGroupRoutesOf(f, r.market).indexOf(r.kind)), r.id);
     }
     // The drawing: the colour each view strokes the route's stretch in.
     const strokeOf = (html, id) => {
@@ -975,6 +1061,7 @@ test("layout: a route whose far end is outside the protocol ends in an arrow at 
     Polaris: { arrow: ["other-addresses", "pools", "dex-swaps"], dot: [] },
     "Liquity V2": { arrow: ["other-addresses", "pools", "dex-swaps"], dot: [] },
     "Aave V3": { arrow: ["transfers"], dot: ["rewards", "as-liquidator", "flash-loans"] },
+    Morpho: { arrow: ["transfers"], dot: ["as-liquidator", "flash-loans"] },
   };
   for (const F of FAMILIES) {
     const v = F.family.view(null);
@@ -1300,7 +1387,11 @@ test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out 
     for (const b of v.bundles)
       assert.equal(
         v.tracks.filter((t) => t.route.endsWith(`:${b.group}`)).length,
-        /^(zoned|Aave)/.test(name) ? 2 : LQ.LIQUITY_BRANCH_ROUTES.length,
+        /^(zoned|Aave)/.test(name)
+          ? 2
+          : name.startsWith("Morpho ")
+            ? railGroupRoutesOf(FAMILIES.find((F) => F.name === "Morpho").family, b.group).length
+            : LQ.LIQUITY_BRANCH_ROUTES.length,
         `${name}: ${b.group}'s routes`,
       );
   }
@@ -2633,4 +2724,34 @@ test("loop centre: the protocol line draws on the overview, under the label, and
     // ssr() reads the group's panel alone: its map has neither.
     assert.doesNotMatch(html[F.groupCase], /data-rail-holder-protocol|data-rail-holder-address/, F.name);
   }
+});
+
+test("arrows above the sheet: the raised copy of an outside route's arrow carries no hook, so each map has one hooked arrow per arrow station (ui-jobs 967)", () => {
+  const H = aaveSsr();
+  const hooks = (h) => [...h.matchAll(/data-rail-arrow=""/g)].length;
+  // Other addresses is the transaction's route: its arrow rises above the
+  // sheet, and the copy there is drawn only.
+  const raised = H.txTransfer;
+  assert.match(raised, /data-rail-over=""/);
+  const over = raised.slice(raised.indexOf('data-rail-over=""'));
+  assert.match(over, /data-rail-arrow-ring=""/, "the arrow drawn above the sheet");
+  assert.doesNotMatch(over.split("</svg>")[0], /data-rail-arrow=""/, "no hook above the sheet");
+  assert.equal(hooks(raised), hooks(H.sample), "one hooked arrow, as on the whole map");
+  let checked = 0;
+  for (const F of FAMILIES) {
+    const html = F.ssr();
+    const base = hooks(html[F.name === "Polaris" ? "c513" : "sample"]);
+    for (const [name] of F.ssrCases())
+      if (/^tx/.test(name) && !/Market|Branch|Reserve/.test(name)) {
+        // Morpho's liquidation is the borrower's, whose map has no vault and
+        // so no Other addresses.
+        assert.equal(
+          hooks(html[name]),
+          F.name === "Morpho" && name === "txLiquidation" ? hooks(html.borrower) : base,
+          `${F.name} ${name}`,
+        );
+        checked++;
+      }
+  }
+  assert.ok(checked >= 4, `${checked} one-transaction overviews checked`);
 });
