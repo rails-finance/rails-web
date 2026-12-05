@@ -218,6 +218,8 @@ export interface LiquityRateNow {
   setBy: "owner" | "batch_manager";
   delegate: string | null;
   feeRaw: string | null;
+  /** The block its rate is read at (`as_of_block`), or null. */
+  asOfBlock: string | null;
 }
 
 /** A batch manager holding the rate of the address's Troves on a branch. */
@@ -486,6 +488,7 @@ function rateNowOf(raw: unknown[]): LiquityRateNow[] {
         setBy: batched ? "batch_manager" : "owner",
         delegate: batched ? lc(str(m.delegate)) || null : null,
         feeRaw: batched ? rawOrNull(m.management_fee_raw) : null,
+        asOfBlock: rawOrNull(m.as_of_block),
       },
     ];
   });
@@ -764,7 +767,7 @@ function rateLine(
     const rate =
       r.rateRaw != null
         ? `now ${fmtRate(pctOf(r.rateRaw, r.decimals))}, ${who}`
-        : `${who}; Rails has not stored its rate`;
+        : `${who}; Rails stores no rate for it`;
     return rates.length === 1 ? rate : `Trove ${r.troveId.slice(0, 6)}… ${rate}`;
   });
   const line = clauses.join("; ");
@@ -776,11 +779,10 @@ function rateLine(
  *  or who sets it, each under one action (`liquityRailAct` on its rate
  *  operations): Rate changes, Batch joins, Batch exits, Batch rate changes.
  *  Where the answer carries `marks.rate`, the rate of each Trove held now
- *  is its state, and a branch with a Trove held draws its mark with no
- *  change counted; on one transaction's map the mark states nothing. Where
+ *  is its state; on one transaction's map the mark states nothing. Where
  *  the rows read are the newest of more, the count is the answer's
- *  `rate_totals`, and the sections count the rows read. With the answer not
- *  served, none. */
+ *  `rate_totals`, and the sections and the pop-up's read line count the
+ *  rows read. With the answer not served, none. */
 export function liquityRateMarks(
   rows: readonly LiquityRailRow[],
   ctx: LiquityRailContext,
@@ -791,7 +793,7 @@ export function liquityRateMarks(
 ): RailStationMarkModel[] {
   if (gap) return [];
   const reason = a.notCounted.includes("rate-delegate:individual")
-    ? `Not counted: ${(a.notCountedReason["rate-delegate"] ?? "Rails does not see an individual interest delegate, so its Trove’s rate shows as owner-set.").replace(/\.$/, "")}.`
+    ? `Not counted: ${(a.notCountedReason["rate-delegate"] ?? "Rails stores no BorrowerOperations events, so an individual interest delegate’s Trove shows its rate as owner-set.").replace(/\.$/, "")}.`
     : null;
   return LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b): RailStationMarkModel[] => {
     const acts = new Map<string, RailAct>();
@@ -840,7 +842,7 @@ export function liquityRateMarks(
 /** What a batch manager's footpath says it does. */
 const BATCH_WORDS = "A batch manager sets the rate of these Troves until their owner leaves the batch.";
 const BATCH_BLURB = (sym: string) =>
-  `Sets the annual interest rate of the ${sym} Troves in its batch, for a management fee, until their owner leaves the batch.`;
+  `Sets the interest rate of the ${sym} Troves in its batch, for a management fee, until their owner leaves the batch.`;
 
 /** A branch's batch manager footpath. */
 const batchFootpath = (key: string, name: string, words = BATCH_WORDS): RailFootpathModel => ({
@@ -880,9 +882,9 @@ export function liquityBatchFootpaths(fps: readonly LiquityBatchFootpath[], gap:
  *  over; leaving it (`removeFromBatch`), closing the Trove, its liquidation
  *  (the `liquidated` signal) or sending it to another address takes it
  *  back. Where one hit both joins and leaves (`switchBatchManager` carries
- *  both), the later of the two in its operations wins: the answer lists
- *  them in log order from rails-server f0a9360d; an older answer's order
- *  is the database's, with no ORDER BY, so there it is best effort. The
+ *  both), the join wins: this answer lists a hit's operations in no set
+ *  order, and an answer with `footpaths` settles join-then-leave on the
+ *  server. The
  *  answer names no manager, so the footpath's station says what one does.
  *  An individual interest delegate emits no Trove operation, so it draws
  *  no footpath. */
@@ -905,9 +907,8 @@ export function liquityRateFootpaths(rows: readonly LiquityRailRow[], gap: boole
         held.set(key, false);
         continue;
       }
-      for (const o of h.operations)
-        if (LIQUITY_JOIN_OPS.has(o)) held.set(key, true);
-        else if (o === "removeFromBatch") held.set(key, false);
+      if (h.operations.some((o) => LIQUITY_JOIN_OPS.has(o))) held.set(key, true);
+      else if (h.operations.includes("removeFromBatch")) held.set(key, false);
     }
     // A liquidation reaches the row as a signal on the Trove.
     for (const s of r.signals)

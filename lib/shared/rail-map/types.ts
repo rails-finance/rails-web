@@ -450,8 +450,8 @@ export interface RailStationMarkModel {
    *  (Aave V3's collateral). */
   overviewCount?: false;
   /** Its state now in short words ("5.20%", "4.20–5.00%"), or null where
-   *  the answer does not say it. A mark with a state draws with no change
-   *  counted, and then no pill (ui-jobs 956). */
+   *  the answer does not say it. A mark with a state or a state line draws
+   *  with no change counted, and then no pill (ui-jobs 956). */
   state: string | null;
   sections: RailSection[];
   /** Its timeline filtered to its transactions, where one place holds them. */

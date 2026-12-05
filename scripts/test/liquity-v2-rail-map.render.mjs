@@ -57,6 +57,19 @@ const delegated = liquityRailAnswer({
 const rateNow = liquityRailAnswer(
   JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/rate-now.json", import.meta.url), "utf8")),
 );
+// The rETH Trove in a batch whose manager has no stored rate: a state line
+// and no state, with no change counted.
+const rateJson = JSON.parse(
+  readFileSync(new URL("../fixtures/liquity-v2-rail-map/rate-now.json", import.meta.url), "utf8"),
+);
+const rateUnstored = liquityRailAnswer({
+  ...rateJson,
+  marks: {
+    rate: rateJson.marks.rate.map((m) =>
+      m.branch === "rETH" ? { ...m, rate_raw: null, set_by: "batch_manager", delegate: "0x" + "cd".repeat(20) } : m,
+    ),
+  },
+});
 const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
 const render = (answer, tx, branch) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx, branch }));
 process.stdout.write(
@@ -74,5 +87,6 @@ process.stdout.write(
     rateNow: render(rateNow),
     rateNowBranchWeth: render(rateNow, undefined, "weth"),
     rateNowBranchReth: render(rateNow, undefined, "reth"),
+    rateUnstoredBranchReth: render(rateUnstored, undefined, "reth"),
   }),
 );

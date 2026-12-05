@@ -224,6 +224,13 @@ const lowerFirst = (s: string) => {
   const proper = /[A-Z]/.test(first.slice(1)) || rest.some((w) => /^[A-Z][a-z]/.test(w));
   return proper ? s : s.charAt(0).toLowerCase() + s.slice(1);
 };
+/** A sentence's first word lower-cased, unless it opens a name (its first two
+ *  words capitalised, or a capital inside the first): a state line read on
+ *  after a count, where a later name ("Rails") says nothing of the first. */
+const lowerLead = (s: string) => {
+  const [first, second = ""] = s.split(" ");
+  return /[A-Z]/.test(first.slice(1)) || /^[A-Z][a-z]/.test(second) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+};
 
 /** Keyboard and pointer activation for an SVG control. */
 function press(open: (el: Element) => void) {
@@ -950,7 +957,7 @@ function RailMapView({
   /** The station marks the map draws, each glyph once, for the key. */
   const drawnMarks = (model.stationMarks ?? []).filter(
     (m) =>
-      ((m.changes ?? m.txs.length) > 0 || !!m.notCounted || !!m.state) &&
+      ((m.changes ?? m.txs.length) > 0 || !!m.notCounted || !!m.state || !!m.stateLine) &&
       (m.station in (view.markAnchors ?? {}) ||
         view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
   );
@@ -1266,9 +1273,7 @@ function RailMapView({
       const st = view.stations.find((s) => (market ? `${s.id}:${market}` : s.id) === m.station);
       const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st, m.place) : null);
       const n = m.changes ?? m.txs.length;
-      // A mark with its state now and no change counted draws with no pill
-      // (ui-jobs 956).
-      if (!at || (n === 0 && !m.notCounted && !m.state)) return null;
+      if (!at || (n === 0 && !m.notCounted && !m.state && !m.stateLine)) return null;
       const g = railGroupOf(family, m.market);
       return (
         <RailStationMark
@@ -1288,8 +1293,8 @@ function RailMapView({
                     m.notCounted
                       ? "not counted"
                       : `${n === 0 ? "no" : n.toLocaleString("en-US")} ${n === 1 ? (m.unit?.one ?? "change") : (m.unit?.many ?? "changes")}${
-                          m.stateLine ? `, ${lowerFirst(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
-                        }${model.tx ? ", in this transaction" : ""}${partyOf(m) ? `; ${partyOf(m)!.words}` : ""}`
+                          m.stateLine ? `, ${lowerLead(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
+                        }${model.tx ? ", in this transaction" : ""}${partyOf(m) && !m.stateLine ? `; ${partyOf(m)!.words}` : ""}`
                   }`,
                   "data-rail-opener": m.id,
                   "data-rail-mark-id": m.id,
@@ -2321,7 +2326,11 @@ function RailMapView({
             onClose={() => close(true)}
             trap={trapTab}
           >
-            <MarkBody m={markOf(open.popup.id)!} party={partyOf(markOf(open.popup.id)!) ?? null} />
+            <MarkBody
+              m={markOf(open.popup.id)!}
+              party={partyOf(markOf(open.popup.id)!) ?? null}
+              read={!model.tx ? (model.partial?.read ?? null) : null}
+            />
           </RailModal>
         )}
         {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
@@ -2926,11 +2935,17 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
 function MarkBody({
   m,
   party = null,
+  read = null,
 }: {
   m: RailStationMarkModel;
   /** The footpath whose third party holds it (its badge): its words. */
   party?: RailFootpathModel | null;
+  /** The rows read, where they are the newest of more. */
+  read?: number | null;
 }): ReactNode {
+  // Its count is the whole history's where the sections count the rows
+  // read: a line says how many of those changed it.
+  const scoped = read != null && m.changes != null && m.txs.length > 0 && m.changes !== m.txs.length;
   return (
     <div className="divide-y divide-dotted divide-[var(--rail-idle)] [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
       {m.notCounted && (
@@ -2968,6 +2983,11 @@ function MarkBody({
           <Pill n={x.n} ink={FG} />
         </p>
       ))}
+      {scoped && (
+        <p className="text-sm leading-6 text-foreground" data-rail-popup-read="">
+          In the newest {railTxWords(read)} read, {railTxWords(m.txs.length)} changed it.
+        </p>
+      )}
       {m.note && (
         <p className="text-sm leading-6 text-rb-500" data-rail-popup-note="">
           {m.note}

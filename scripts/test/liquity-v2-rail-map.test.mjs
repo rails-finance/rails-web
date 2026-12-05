@@ -891,16 +891,16 @@ test("footpath: only while a Trove is in a batch, on the branch map; the rate ma
   assert.deepEqual(off("removeFromBatch"), []);
   assert.deepEqual(off("closeTrove"), []);
   assert.deepEqual(Q.buildLiquityRailModel(answerOf([row("1", "10", "adjustTroveInterestRate")]), CTX).footpaths, []);
-  // One hit that joins and leaves: the later of the two in its operations
-  // wins (log order on rails-server f0a9360d's answer). A switch of batch
-  // manager leaves the old and joins the new.
+  // One hit that joins and leaves: the join wins in either order, as an
+  // answer without `footpaths` lists a hit's operations in no set order (a
+  // switch of batch manager leaves the old and joins the new).
   const ops = (k, block, operations) => ({
     ...hitRow(h(k), [{ ...trove(operations[0], []), operations }]),
     block_number: block,
   });
   for (const [operations, ids] of [
     [["removeFromBatch", "setInterestBatchManager"], ["delegate:weth"]],
-    [["setInterestBatchManager", "removeFromBatch"], []],
+    [["setInterestBatchManager", "removeFromBatch"], ["delegate:weth"]],
   ])
     assert.deepEqual(
       Q.buildLiquityRailModel(
@@ -910,13 +910,14 @@ test("footpath: only while a Trove is in a batch, on the branch map; the rate ma
       ids,
       operations.join(","),
     );
-  // Joined and left in one transaction from no batch: none.
+  // Joined and left in one transaction from no batch: the join wins here
+  // too; the server's `footpaths` settles that case.
   assert.deepEqual(
     Q.buildLiquityRailModel(
       answerOf([ops("2", "20", ["setInterestBatchManager", "removeFromBatch"]), row("1", "10", "openTrove")]),
       CTX,
-    ).footpaths,
-    [],
+    ).footpaths.map((f) => f.id),
+    ["delegate:weth"],
   );
   // An individual interest delegate's rate change is an owner's operation:
   // no footpath.
@@ -1133,7 +1134,7 @@ test("rate mark: several Troves on a branch give the range and each Trove; a sto
   assert.equal(missing.state, null);
   assert.equal(
     missing.stateLine,
-    "Set by batch manager 0x0000…73ba with a 0.30% management fee; Rails has not stored its rate",
+    "Set by batch manager 0x0000…73ba with a 0.30% management fee; Rails stores no rate for it",
   );
 });
 
@@ -1153,6 +1154,11 @@ test("footpaths: the answer's over the rows', on the newest rows of more too; no
   );
   assert.equal(markOf(pm, "rate:weth").changes, 7);
   assert.equal(markOf(pm, "rate:weth").txs.length, 2, "the sections count the rows read");
+  // The rate now carries the block it is read at.
+  assert.deepEqual(
+    Q.liquityRailAnswer(RATE_JSON).rateNow.map((r) => r.asOfBlock),
+    ["24412000", "24410000"],
+  );
   // All rows read: the rows count.
   assert.equal(markOf(Q.buildLiquityRailModel(rateNow, CTX), "rate:weth").changes, undefined);
   // Two managers on one branch.
@@ -1182,7 +1188,7 @@ test("rendered: the rate now after the Troves' name and in the mark's label; the
   assert.match(SSR.rateNow, /data-rail-mark-state=""> (<!-- -->)?5\.00%</);
   assert.match(
     SSR.rateNowBranchWeth,
-    /aria-label="open interest rate, WETH branch: 2 changes, now 4\.20%, set by batch manager 0x0000…73ba with a 0\.30% management fee; A batch manager sets the rate of these Troves until their owner leaves the batch\."/,
+    /aria-label="open interest rate, WETH branch: 2 changes, now 4\.20%, set by batch manager 0x0000…73ba with a 0\.30% management fee"/,
   );
   assert.match(SSR.rateNowBranchWeth, />Batch manager 0x0000…73ba</);
   assert.match(SSR.rateNowBranchWeth, />WETH Troves<tspan[^>]*data-rail-mark-state=""> (<!-- -->)?4\.20%</);
@@ -1191,6 +1197,12 @@ test("rendered: the rate now after the Troves' name and in the mark's label; the
   assert.match(
     SSR.rateNowBranchReth,
     /aria-label="open interest rate, rETH branch: no changes, now 5\.00%, set by its owner"/,
+  );
+  // A state line alone, no rate stored and no change counted, draws the
+  // mark, its label saying why.
+  assert.match(
+    SSR.rateUnstoredBranchReth,
+    /aria-label="open interest rate, rETH branch: no changes, set by batch manager 0xcdcd…cdcd; Rails stores no rate for it"/,
   );
   // No pill on a mark with no change.
   const reth = SSR.rateNowBranchReth.slice(SSR.rateNowBranchReth.indexOf('data-rail-mark-id="rate:reth"'));
