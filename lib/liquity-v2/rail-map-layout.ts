@@ -86,9 +86,9 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
     loopTop: TOP_Y + 30,
     minStationX: 640,
     outside: [
-      { route: "other-addresses", name: "Other addresses" },
-      { route: "pools", name: "Liquidity pools" },
-      { route: "dex-swaps", name: "DEX swaps" },
+      { route: "other-addresses", name: "Other addresses", leaves: true },
+      { route: "pools", name: "Liquidity pools", leaves: true },
+      { route: "dex-swaps", name: "DEX swaps", leaves: true },
     ],
   });
   const { loop, stationX: S0, stationW: SW, stationEnd: E, rows, stub } = base;
@@ -277,8 +277,9 @@ const ARC_R = 300;
 const onArc = (y: number): Pt => [Math.round((ARC_C[0] + Math.sqrt(ARC_R ** 2 - (y - ARC_C[1]) ** 2)) * 10) / 10, y];
 
 /** The branch map's footpath (decision 0075, ui-jobs 964): from the Troves
- *  station's top up to the interest rate delegate's station above the zone,
- *  passing under the gas compensation flow. */
+ *  station's top up to the batch manager's station above the zone, passing
+ *  under the gas compensation flow; the station named as the model names
+ *  the footpath ("Batch manager 0x…", ui-jobs 956). */
 const DELEGATE_X = 560;
 const DELEGATE_Y = 26;
 
@@ -323,7 +324,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
               id: "delegate",
               at: [DELEGATE_X, DELEGATE_Y] as Pt,
               shape: "dot" as const,
-              label: "Interest rate delegate",
+              label: state.footpathNames?.[b.key] ?? "Batch manager",
               party: true as const,
               labelAt: [DELEGATE_X + 14, DELEGATE_Y + 4] as Pt,
               anchor: "start" as const,
@@ -379,7 +380,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         ],
         way: "two",
         label: "gas deposit, back on close",
-        // Right of its line, inside the zone, clear of the delegate's
+        // Right of its line, inside the zone, clear of the batch manager's
         // footpath (ui-jobs 965).
         labelAt: [448, 106],
         labelLines: ["gas deposit,", "back on close"],
@@ -394,7 +395,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         label: "gas compensation on liquidation",
         labelAt: [690, 72],
         anchor: "middle",
-        // The delegate's footpath passes beneath.
+        // The batch manager's footpath passes beneath.
         ...(delegated ? { bridges: [[DELEGATE_X, 80] as Pt] } : {}),
       },
       {

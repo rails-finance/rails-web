@@ -185,8 +185,8 @@ test("layout: the overview's markers do not overlap one another, a junction or a
   for (const a of boxes) for (const b of boxes) if (a !== b) assert.ok(!overlap(a, b), `${a.id} and ${b.id}`);
   for (const b of boxes) {
     for (const st of v.stations) {
-      const r = st.shape === "dot" ? 10.5 : 14;
-      const half = st.shape === "dot" ? r : (st.w ?? 100) / 2;
+      const r = st.shape === "pill" ? 14 : 10.5;
+      const half = st.shape === "pill" ? (st.w ?? 100) / 2 : r;
       const box = { x0: st.at[0] - half, x1: st.at[0] + half, y0: st.at[1] - r, y1: st.at[1] + r };
       assert.ok(!overlap(b, box), `${b.id} and the ${st.id} station`);
     }
@@ -1168,7 +1168,7 @@ test("router: one transaction's legs are the routes it reached through the route
 /** The overview for a model, as the map draws it. */
 const overviewOf = (m) => L.railView(null, BV.railViewStateOf(m, L.RAIL_MARKETS, L.RAIL_MARKET_ROUTES, false));
 const boxOfStation = (s) => {
-  const [hw, hh] = s.shape === "dot" ? [9, 9] : [s.w / 2, 14];
+  const [hw, hh] = s.shape === "pill" ? [s.w / 2, 14] : [9, 9];
   return { x0: s.at[0] - hw, x1: s.at[0] + hw, y0: s.at[1] - hh, y1: s.at[1] + hh };
 };
 const meets = (a, b) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;

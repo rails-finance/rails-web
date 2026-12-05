@@ -1,0 +1,411 @@
+{
+  "_note": "SYNTHETIC: sample.json in rails-server f0a9360d's shape (ui-jobs 956), with a newer row joining the WETH Trove to a batch: rate_totals, marks.rate (the WETH Trove's rate set by its batch manager, the rETH Trove's by its owner), footpaths and the rate-delegate not_counted entry. Hashes are made up; the batch manager's address is the example in rails-ops ui-jobs 956. Run the dev server with LIQUITY_RAIL_FIXTURE=<this file's path> to draw it.",
+  "status": "ok",
+  "reason": null,
+  "address": "0xaf87a69642e9c66cae994e2a85f26498a76aa30e",
+  "deployment": "liquity-v2",
+  "branches": ["WETH", "wstETH", "rETH"],
+  "tokens": {
+    "BOLD": {
+      "symbol": "BOLD",
+      "decimals": 18
+    },
+    "WETH": {
+      "symbol": "WETH",
+      "decimals": 18
+    },
+    "wstETH": {
+      "symbol": "wstETH",
+      "decimals": 18
+    },
+    "rETH": {
+      "symbol": "rETH",
+      "decimals": 18
+    }
+  },
+  "not_counted": ["surplus:WETH", "surplus:wstETH", "surplus:rETH", "via-multiply", "rate-delegate:individual"],
+  "not_counted_reason": {
+    "surplus": "Rails stores no per-address CollSurplusPool claim, so a collateral surplus claim is not counted.",
+    "via-multiply": "Rails stores no transaction recipient (tx.to), so a Multiply zapper call is not told apart from a direct one.",
+    "rate-delegate": "Rails stores no BorrowerOperations events, so an individual interest delegate is not seen: its Trove's rate shows as owner-set."
+  },
+  "served_thru_block": {
+    "trove_operations": "24420000",
+    "sp_operations": "24420000",
+    "transfer_events": "24420000"
+  },
+  "ownership_gaps": [],
+  "route_totals": {
+    "borrow:WETH": 5,
+    "borrow:wstETH": 0,
+    "borrow:rETH": 0,
+    "earn:WETH": 0,
+    "earn:wstETH": 3,
+    "earn:rETH": 0,
+    "redeem": 0,
+    "other-addresses": 1
+  },
+  "signal_totals": {
+    "redeemed_against:WETH": 1,
+    "redeemed_against:wstETH": 0,
+    "redeemed_against:rETH": 0,
+    "liquidated:WETH": 0,
+    "liquidated:wstETH": 0,
+    "liquidated:rETH": 0,
+    "in_batch:WETH": 2,
+    "in_batch:wstETH": 0,
+    "in_batch:rETH": 0
+  },
+  "flows": {
+    "WETH": {
+      "redeemed_against": true,
+      "liquidated": false,
+      "in_batch": true,
+      "interest": true,
+      "sp_gain": false
+    },
+    "wstETH": {
+      "redeemed_against": false,
+      "liquidated": false,
+      "in_batch": false,
+      "interest": false,
+      "sp_gain": true
+    },
+    "rETH": {
+      "redeemed_against": false,
+      "liquidated": false,
+      "in_batch": false,
+      "interest": true,
+      "sp_gain": false
+    }
+  },
+  "total_rows": 12,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a",
+      "block_number": "24412000",
+      "block_timestamp": "1773036800",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["setInterestBatchManager"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": [
+        {
+          "signal": "in_batch",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285"
+        }
+      ]
+    },
+    {
+      "tx_hash": "0x02b2a38eed524a02e9809c3b8882dd82384d0cc1521fe2294ade74cd8c8dc573",
+      "block_number": "24411000",
+      "block_timestamp": "1772950400",
+      "transaction_index": 12,
+      "routes": [],
+      "signals": [
+        {
+          "signal": "redeemed_against",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "debt_change_raw": "-400000000000000000000",
+          "coll_change_raw": "-125000000000000000"
+        }
+      ]
+    },
+    {
+      "tx_hash": "0x3c4438185aadfad061076860072d2adc15eca35b250c52075b1d19739a4b4eda",
+      "block_number": "24410000",
+      "block_timestamp": "1772864000",
+      "transaction_index": 7,
+      "routes": [
+        {
+          "route": "other-addresses",
+          "branch": "rETH",
+          "trove_id": "19392756892012588507808147823032851071198051944268422940534038614966657095964",
+          "legs": [],
+          "nft": {
+            "dir": "received",
+            "counterparty": "0x1111111111111111111111111111111111111111"
+          }
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xd41924b79cb920924a3693efd4baf24a962daf87dbabafc045e44d78efbb7984",
+      "block_number": "24409000",
+      "block_timestamp": "1772777600",
+      "transaction_index": 1,
+      "routes": [
+        {
+          "route": "earn:wstETH",
+          "branch": "wstETH",
+          "legs": [
+            {
+              "symbol": "BOLD",
+              "decimals": 18,
+              "kind": "deposit",
+              "dir": "out",
+              "raw": "1000000000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x97cc32ffb1bdad161b0e6014b210d10987b0f09cfa1c0bbfe779a91718a450f1",
+      "block_number": "24408000",
+      "block_timestamp": "1772691200",
+      "transaction_index": 1,
+      "routes": [
+        {
+          "route": "earn:wstETH",
+          "branch": "wstETH",
+          "legs": [
+            {
+              "symbol": "BOLD",
+              "decimals": 18,
+              "kind": "yield",
+              "dir": "out",
+              "raw": "12000000000000000000"
+            },
+            {
+              "symbol": "wstETH",
+              "decimals": 18,
+              "kind": "coll_gain",
+              "dir": "out",
+              "raw": "20000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0xfa986cf10c02a006d77561c7791a5f5a49dd6d0e98fe393825ecc9d053b6502c",
+      "block_number": "24407000",
+      "block_timestamp": "1772604800",
+      "transaction_index": 1,
+      "routes": [
+        {
+          "route": "earn:wstETH",
+          "branch": "wstETH",
+          "legs": [
+            {
+              "symbol": "BOLD",
+              "decimals": 18,
+              "kind": "deposit",
+              "dir": "in",
+              "raw": "3000000000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x0c3446f7516c928f72e1adbc46ffdb3d3a9704d4f6e4fb2bd5878c544841dd06",
+      "block_number": "24406000",
+      "block_timestamp": "1772518400",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            {
+              "symbol": "WETH",
+              "decimals": 18,
+              "kind": "collateral",
+              "dir": "out",
+              "raw": "500000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x399fe7c6a72a8e5eb6237a8c49594dadda6ae1ca968adabacfe302a2498f7413",
+      "block_number": "24405000",
+      "block_timestamp": "1772432000",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            {
+              "symbol": "BOLD",
+              "decimals": 18,
+              "kind": "debt",
+              "dir": "out",
+              "raw": "1500000000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x21f6ed573d6347d81d51c9d7210e33eded105041832e3dc97cb4e464bc4fcef8",
+      "block_number": "24404000",
+      "block_timestamp": "1772345600",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            {
+              "symbol": "BOLD",
+              "decimals": 18,
+              "kind": "debt",
+              "dir": "in",
+              "raw": "2000000000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x1715e74138d6745d897d6d54f4d6255f96eaf1d2ec667a8b78723671c51e8e37",
+      "block_number": "24403000",
+      "block_timestamp": "1772259200",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["adjustTroveInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x45299c35204ab65ca04eab331a33198ba46a340227253f8eb7c72655401533e6",
+      "block_number": "24402000",
+      "block_timestamp": "1772172800",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["adjustTrove"],
+          "upfront_fee_raw": "0",
+          "legs": [
+            {
+              "symbol": "WETH",
+              "decimals": 18,
+              "kind": "collateral",
+              "dir": "in",
+              "raw": "1000000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "signal": "in_batch",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285"
+        }
+      ]
+    },
+    {
+      "tx_hash": "0x1da586f1bb29c6ec9a43c8e88e19d3118bcacef004835867fd4117cb4c1edbe4",
+      "block_number": "24401000",
+      "block_timestamp": "1772086400",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["openTrove"],
+          "upfront_fee_raw": "3000000000000000000",
+          "legs": [
+            {
+              "symbol": "WETH",
+              "decimals": 18,
+              "kind": "collateral",
+              "dir": "in",
+              "raw": "5000000000000000000"
+            },
+            {
+              "symbol": "BOLD",
+              "decimals": 18,
+              "kind": "debt",
+              "dir": "out",
+              "raw": "8000000000000000000000"
+            }
+          ]
+        }
+      ],
+      "signals": []
+    }
+  ],
+  "rate_totals": {
+    "rate:WETH": 2,
+    "rate:wstETH": 0,
+    "rate:rETH": 0
+  },
+  "marks": {
+    "rate": [
+      {
+        "branch": "WETH",
+        "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+        "rate_raw": "42000000010000001",
+        "decimals": 18,
+        "set_by": "batch_manager",
+        "delegate": "0x00000000001991cee928c561e37725816cbf73ba",
+        "management_fee_raw": "3000000000000000",
+        "as_of_block": "24412000"
+      },
+      {
+        "branch": "rETH",
+        "trove_id": "19392756892012588507808147823032851071198051944268422940534038614966657095964",
+        "rate_raw": "50000000000000000",
+        "decimals": 18,
+        "set_by": "owner",
+        "delegate": null,
+        "management_fee_raw": null,
+        "as_of_block": "24410000"
+      }
+    ]
+  },
+  "footpaths": [
+    {
+      "kind": "batch_manager",
+      "branch": "WETH",
+      "delegate": "0x00000000001991cee928c561e37725816cbf73ba",
+      "trove_ids": ["58377395736213472185470357137287016620137542519497373006024993346016839613285"]
+    }
+  ]
+}

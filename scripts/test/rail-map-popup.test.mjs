@@ -159,6 +159,38 @@ test("Bootstrap's station opens its pop-up beside it, and no stretch takes a pre
   }
 });
 
+test("a route out of the map: a press on its arrow opens its pop-up, and keyboard focus rings the arrow (ui-jobs 967)", async (t) => {
+  const browser = await launch();
+  if (!browser) return t.skip("no Chromium to launch");
+  try {
+    const { page } = await openPage(browser, { html: anchorHtml, js: await bundle("rail-map-anchor.dom.tsx") });
+    const sel = '[data-rail-station="other-addresses"]';
+    await page.waitForSelector(`${sel} [data-rail-arrow]`);
+    const ring = () =>
+      page.evaluate((s) => getComputedStyle(document.querySelector(`${s} [data-rail-arrow-ring]`)).stroke, sel);
+    assert.equal(await ring(), "none", "no ring at rest");
+    const box = await page.locator(`${sel} [data-rail-arrow]`).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await page.waitForSelector('[data-rail-popup="station:other-addresses"]');
+    await page.mouse.move(2, 2);
+    await page.mouse.click(2, 2);
+    await page.waitForFunction(() => !document.querySelector("[data-rail-popup]"));
+    for (let i = 0; i < 80; i++) {
+      await page.keyboard.press("Tab");
+      if (await page.evaluate(() => document.activeElement?.getAttribute("data-rail-station") === "other-addresses"))
+        break;
+    }
+    assert.equal(
+      await page.evaluate(() => document.activeElement?.getAttribute("aria-label")?.startsWith("open other addresses")),
+      true,
+      "the arrow's station takes focus by Tab, named as before",
+    );
+    assert.equal(await ring(), "rgba(59, 130, 246, 0.4)", "the focus ring");
+  } finally {
+    await browser.close();
+  }
+});
+
 test("the parked Swap router opens its pop-up above it, inside the map (ui-jobs 957)", async (t) => {
   const browser = await launch();
   if (!browser) return t.skip("no Chromium to launch");
@@ -551,6 +583,7 @@ test("the key's modal: the (i) button under the map opens it, a modal dialog ove
         inMap: !!d.closest("[data-rail-map]"),
         focused: d.contains(document.activeElement),
         key: !!d.querySelector('[data-rail-key][data-anatomy="O13.4"]'),
+        arrow: d.querySelector("[data-rail-key-arrow]")?.textContent,
         expanded: document.querySelector("[data-rail-key-open]").getAttribute("aria-expanded"),
         controls: document.querySelector("[data-rail-key-open]").getAttribute("aria-controls") === d.id,
       };
@@ -563,6 +596,7 @@ test("the key's modal: the (i) button under the map opens it, a modal dialog ove
       inMap: false,
       focused: true,
       key: true,
+      arrow: "Leaves the map",
       expanded: "true",
       controls: true,
     });
@@ -770,7 +804,7 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
     assert.equal(await keyParty.count(), 1);
     assert.equal(
       (await keyParty.textContent()).trim(),
-      "Person badge: another party sets this; its footpath is on the branch map",
+      "Person badge: a batch manager sets this rate; its footpath is on the branch map",
     );
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
 
@@ -780,7 +814,7 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
     const mark = p2.locator('[data-rail-panel] [data-rail-mark-id="rate:weth"]');
     assert.match(
       await mark.getAttribute("aria-label"),
-      /^open interest rate, WETH branch: \d+ changes?; An interest rate delegate sets the rate of these Troves\.$/,
+      /^open interest rate, WETH branch: \d+ changes?; A batch manager sets the rate of these Troves until their owner leaves the batch\.$/,
     );
     await mark.focus();
     await p2.keyboard.press("Enter");
@@ -795,8 +829,8 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
       };
     });
     assert.equal(pop.title, "Interest rate · WETH branch");
-    assert.ok(pop.sections.includes("Delegations"), JSON.stringify(pop.sections));
-    assert.equal(pop.party, "An interest rate delegate sets the rate of these Troves.");
+    assert.ok(pop.sections.includes("Batch joins"), JSON.stringify(pop.sections));
+    assert.equal(pop.party, "A batch manager sets the rate of these Troves until their owner leaves the batch.");
     assert.ok(!pop.links.some((l) => /map →/.test(l)), "no link to the map it is on");
     await p2.keyboard.press("Escape");
     await p2.waitForFunction(() => !document.querySelector("[data-rail-modal]"));

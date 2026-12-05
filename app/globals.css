@@ -2602,7 +2602,7 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    A control answers the pointer and keyboard focus alike: a route's count's
    pill fills in its ink, its figures in the canvas's colour (ui-jobs 961),
    which keeps their contrast, a station's ring thickens a step
-   about its centre line, a route's name or a flow's label underlines, the
+   about its centre line, a route's arrow takes a ring, a route's name or a flow's label underlines, the
    parked router's fill lightens a shade, a group's zone's border turns teal.
    Nothing moves and nothing else on the map changes. Touch screens take no
    hover. */
@@ -2633,6 +2633,12 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
 }
 [data-rail-svg] [data-rail-station]:focus-visible [data-rail-ring="router"] {
   stroke-width: 3;
+}
+/* A route's arrow where it leaves the map (ui-jobs 967): keyboard focus
+   draws a ring about it in the focus colour, the pointer the same ring in
+   the station grey. */
+[data-rail-svg] [data-rail-station]:focus-visible [data-rail-arrow-ring] {
+  stroke: var(--focus-ring);
 }
 [data-rail-svg] [data-rail-route-name]:not([data-rail-words]):focus-visible,
 [data-rail-svg] [data-rail-lane-label]:focus-visible text,
@@ -2679,6 +2685,9 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   }
   [data-rail-svg] [data-rail-station]:hover [data-rail-ring="router"] {
     stroke-width: 3;
+  }
+  [data-rail-svg] [data-rail-station]:hover:not(:focus-visible) [data-rail-arrow-ring] {
+    stroke: var(--rail-idle-station);
   }
   [data-rail-svg] [data-rail-route-name]:not([data-rail-words]):hover,
   [data-rail-svg] [data-rail-lane-label]:hover text,
