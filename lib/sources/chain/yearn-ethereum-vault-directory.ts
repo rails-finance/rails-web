@@ -42,6 +42,7 @@
 // cached — the same contract the Base roster's loader keeps.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -246,7 +247,12 @@ async function readDirectory(): Promise<YearnVaultDirectoryResponse> {
 const isReadable = (d: YearnVaultDirectoryResponse) =>
   !d.chainStale && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
-const cachedDirectory = unstable_cache(readDirectory, ["yearn-ethereum-vault-directory"], {
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = () => sharedFill("yearn-ethereum-vault-directory", () => readDirectory());
+
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
+const cachedDirectory = unstable_cache(sharedRead, ["yearn-ethereum-vault-directory", "2"], {
   revalidate: YEARN_DIRECTORY_REVALIDATE_SECONDS,
 });
 
@@ -259,5 +265,5 @@ const cachedDirectory = unstable_cache(readDirectory, ["yearn-ethereum-vault-dir
 export async function loadYearnEthereumVaultDirectory(): Promise<YearnVaultDirectoryResponse> {
   const cached = await cachedDirectory();
   if (isReadable(cached)) return cached;
-  return readDirectory();
+  return sharedRead();
 }

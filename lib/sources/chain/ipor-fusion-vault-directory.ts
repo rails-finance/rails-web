@@ -19,6 +19,7 @@
 // never cached. The Yearn roster's loader keeps the same contract.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -173,11 +174,15 @@ async function readDirectory(chainId: IporFusionChainId): Promise<IporFusionVaul
 
 const isReadable = (d: IporFusionVaultDirectoryResponse) => !d.chainStale && d.rows.some((r) => r.totalAssets != null);
 
-const cachedDirectory = unstable_cache(
-  (chainId: IporFusionChainId) => readDirectory(chainId),
-  ["ipor-fusion-vault-directory"],
-  { revalidate: IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS },
-);
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = (chainId: IporFusionChainId) =>
+  sharedFill(`ipor-fusion-vault-directory:${chainId}`, () => readDirectory(chainId));
+
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
+const cachedDirectory = unstable_cache(sharedRead, ["ipor-fusion-vault-directory", "2"], {
+  revalidate: IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS,
+});
 
 /** Every censused IPOR Fusion vault on `chainId` at one pinned block, cached
  *  five minutes; a failed read is returned stale and not cached. */
@@ -186,5 +191,5 @@ export async function loadIporFusionVaultDirectory(
 ): Promise<IporFusionVaultDirectoryResponse> {
   const cached = await cachedDirectory(chainId);
   if (isReadable(cached)) return cached;
-  return readDirectory(chainId);
+  return sharedRead(chainId);
 }

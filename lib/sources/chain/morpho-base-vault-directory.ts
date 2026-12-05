@@ -58,6 +58,7 @@
 // ever placed in one ordered list.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -311,9 +312,15 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
 const isReadable = (d: MorphoBaseVaultDirectoryResponse) =>
   !d.chainStale && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = (chainId: MetaMorphoChainId) =>
+  sharedFill(`metamorpho-vault-directory:${chainId}`, () => readDirectory(chainId));
+
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
 // The arguments are part of the cache key, so each chain is its own entry. The
 // key's version moves when a row gains a field (the queue, ui-jobs 549 step 4).
-const cachedDirectory = unstable_cache(readDirectory, ["morpho-base-vault-directory", "2"], {
+const cachedDirectory = unstable_cache(sharedRead, ["morpho-base-vault-directory", "2"], {
   revalidate: DIRECTORY_REVALIDATE_SECONDS,
 });
 
@@ -328,7 +335,7 @@ export async function loadMetaMorphoVaultDirectory(
 ): Promise<MorphoBaseVaultDirectoryResponse> {
   const cached = await cachedDirectory(chainId);
   if (isReadable(cached)) return cached;
-  return readDirectory(chainId);
+  return sharedRead(chainId);
 }
 
 /** Base's directory: `loadMetaMorphoVaultDirectory(8453)`. */

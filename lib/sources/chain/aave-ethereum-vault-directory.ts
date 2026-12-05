@@ -69,6 +69,7 @@
 // deliberately not read: this section states native units only.
 
 import { unstable_cache } from "next/cache";
+import { sharedFill } from "./shared-fill";
 import { parseAbi, type ContractFunctionParameters } from "viem";
 import { vaultHeadClient } from "@/lib/sources/api/head-reads-client";
 import { serverHeadStampAt } from "@/lib/sources/api/server-head-stamps";
@@ -406,8 +407,13 @@ async function readDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
 const isReadable = (d: AaveEthereumVaultDirectoryResponse) =>
   !d.chainStale && d.rows.length > 0 && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = () => sharedFill("aave-ethereum-vault-directory", () => readDirectory());
+
+// An edit to readDirectory no longer moves the cache key: bump the version part when the row shape changes.
 // The key's version moves when a row gains a field (the stake's owner, ui-jobs 549 step 4).
-const cachedDirectory = unstable_cache(readDirectory, ["aave-ethereum-vault-directory", "2"], {
+const cachedDirectory = unstable_cache(sharedRead, ["aave-ethereum-vault-directory", "2"], {
   revalidate: AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS,
 });
 
@@ -418,5 +424,5 @@ const cachedDirectory = unstable_cache(readDirectory, ["aave-ethereum-vault-dire
 export async function loadAaveEthereumVaultDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
   const cached = await cachedDirectory();
   if (isReadable(cached)) return cached;
-  return readDirectory();
+  return sharedRead();
 }
