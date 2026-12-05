@@ -174,20 +174,21 @@ async function readDirectory(chainId: IporFusionChainId): Promise<IporFusionVaul
 
 const isReadable = (d: IporFusionVaultDirectoryResponse) => !d.chainStale && d.rows.some((r) => r.totalAssets != null);
 
-const cachedDirectory = unstable_cache(
-  (chainId: IporFusionChainId) => readDirectory(chainId),
-  ["ipor-fusion-vault-directory"],
-  { revalidate: IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS },
-);
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = (chainId: IporFusionChainId) =>
+  sharedFill(`ipor-fusion-vault-directory:${chainId}`, () => readDirectory(chainId));
+
+const cachedDirectory = unstable_cache(sharedRead, ["ipor-fusion-vault-directory"], {
+  revalidate: IPOR_FUSION_DIRECTORY_REVALIDATE_SECONDS,
+});
 
 /** Every censused IPOR Fusion vault on `chainId` at one pinned block, cached
  *  five minutes; a failed read is returned stale and not cached. */
 export async function loadIporFusionVaultDirectory(
   chainId: IporFusionChainId,
 ): Promise<IporFusionVaultDirectoryResponse> {
-  return sharedFill(`ipor-fusion-vault-directory:${chainId}`, async () => {
-    const cached = await cachedDirectory(chainId);
-    if (isReadable(cached)) return cached;
-    return readDirectory(chainId);
-  });
+  const cached = await cachedDirectory(chainId);
+  if (isReadable(cached)) return cached;
+  return sharedRead(chainId);
 }

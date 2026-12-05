@@ -407,8 +407,12 @@ async function readDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
 const isReadable = (d: AaveEthereumVaultDirectoryResponse) =>
   !d.chainStale && d.rows.length > 0 && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = () => sharedFill("aave-ethereum-vault-directory", () => readDirectory());
+
 // The key's version moves when a row gains a field (the stake's owner, ui-jobs 549 step 4).
-const cachedDirectory = unstable_cache(readDirectory, ["aave-ethereum-vault-directory", "2"], {
+const cachedDirectory = unstable_cache(sharedRead, ["aave-ethereum-vault-directory", "2"], {
   revalidate: AAVE_VAULT_DIRECTORY_REVALIDATE_SECONDS,
 });
 
@@ -417,9 +421,7 @@ const cachedDirectory = unstable_cache(readDirectory, ["aave-ethereum-vault-dire
  * cached for five minutes. A failed read is returned stale and NOT cached.
  */
 export async function loadAaveEthereumVaultDirectory(): Promise<AaveEthereumVaultDirectoryResponse> {
-  return sharedFill("aave-ethereum-vault-directory", async () => {
-    const cached = await cachedDirectory();
-    if (isReadable(cached)) return cached;
-    return readDirectory();
-  });
+  const cached = await cachedDirectory();
+  if (isReadable(cached)) return cached;
+  return sharedRead();
 }

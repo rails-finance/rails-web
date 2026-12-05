@@ -247,7 +247,11 @@ async function readDirectory(): Promise<YearnVaultDirectoryResponse> {
 const isReadable = (d: YearnVaultDirectoryResponse) =>
   !d.chainStale && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
-const cachedDirectory = unstable_cache(readDirectory, ["yearn-ethereum-vault-directory"], {
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = () => sharedFill("yearn-ethereum-vault-directory", () => readDirectory());
+
+const cachedDirectory = unstable_cache(sharedRead, ["yearn-ethereum-vault-directory"], {
   revalidate: YEARN_DIRECTORY_REVALIDATE_SECONDS,
 });
 
@@ -258,9 +262,7 @@ const cachedDirectory = unstable_cache(readDirectory, ["yearn-ethereum-vault-dir
  * reader after a blip gets a fresh attempt.
  */
 export async function loadYearnEthereumVaultDirectory(): Promise<YearnVaultDirectoryResponse> {
-  return sharedFill("yearn-ethereum-vault-directory", async () => {
-    const cached = await cachedDirectory();
-    if (isReadable(cached)) return cached;
-    return readDirectory();
-  });
+  const cached = await cachedDirectory();
+  if (isReadable(cached)) return cached;
+  return sharedRead();
 }

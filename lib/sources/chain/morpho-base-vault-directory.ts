@@ -312,9 +312,14 @@ async function readDirectory(chainId: MetaMorphoChainId): Promise<MorphoBaseVaul
 const isReadable = (d: MorphoBaseVaultDirectoryResponse) =>
   !d.chainStale && d.rows.some((r) => r.totalAssets != null && BigInt(r.totalAssets.raw) >= ZERO);
 
+// One read per key in this process, shared by a miss, a background revalidation
+// and the uncached retry below (shared-fill.ts, ui-jobs 971).
+const sharedRead = (chainId: MetaMorphoChainId) =>
+  sharedFill(`metamorpho-vault-directory:${chainId}`, () => readDirectory(chainId));
+
 // The arguments are part of the cache key, so each chain is its own entry. The
 // key's version moves when a row gains a field (the queue, ui-jobs 549 step 4).
-const cachedDirectory = unstable_cache(readDirectory, ["morpho-base-vault-directory", "2"], {
+const cachedDirectory = unstable_cache(sharedRead, ["morpho-base-vault-directory", "2"], {
   revalidate: DIRECTORY_REVALIDATE_SECONDS,
 });
 
@@ -327,11 +332,9 @@ const cachedDirectory = unstable_cache(readDirectory, ["morpho-base-vault-direct
 export async function loadMetaMorphoVaultDirectory(
   chainId: MetaMorphoChainId,
 ): Promise<MorphoBaseVaultDirectoryResponse> {
-  return sharedFill(`metamorpho-vault-directory:${chainId}`, async () => {
-    const cached = await cachedDirectory(chainId);
-    if (isReadable(cached)) return cached;
-    return readDirectory(chainId);
-  });
+  const cached = await cachedDirectory(chainId);
+  if (isReadable(cached)) return cached;
+  return sharedRead(chainId);
 }
 
 /** Base's directory: `loadMetaMorphoVaultDirectory(8453)`. */

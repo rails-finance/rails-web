@@ -1,19 +1,23 @@
-// One read per cache fill, kept alive until it lands (rails-ops ui-jobs 971).
+// One read per key at a time (rails-ops ui-jobs 971).
 // ----------------------------------------------------------------------------
-// The vault directories sit behind `unstable_cache`, which does not share a
-// miss: every render that misses at once starts its own multi-megabyte
-// multicall read. `sharedFill` keys the load by directory and chain, so
-// concurrent callers await one promise, and the entry is dropped when it
-// settles, success or failure, so the next miss reads again.
+// The vault directories sit behind `unstable_cache`, which shares neither a
+// miss nor a stale entry's background revalidation between requests: each
+// request that misses, or finds the entry stale, starts a multi-megabyte
+// multicall read. Each directory passes `unstable_cache` a callback that goes
+// through `sharedFill`, keyed by directory and chain, so those reads share one
+// promise. The entry is dropped when the read settles, success or failure, so
+// the next miss reads again.
 //
 // The map is per process. A Vercel function instance is one process, so the
-// share holds among the renders one instance serves; two instances still read
-// once each.
+// share holds among the renders one instance serves; two instances read once
+// each.
 //
-// The read is handed to `after()`, so the instance stays up until the answer
-// reaches the cache even when the response that asked for it has already
-// ended. Outside a request scope (build, a script) `after()` throws and the
-// promise runs on by itself.
+// Next keeps each request's cache write alive (`withExecuteRevalidates` awaits
+// the store's pending revalidations). The read is also handed to `after()`, so
+// the instance stays up until it settles when the request that started it ends
+// first while a joiner from another request still waits on it. Where there is
+// no work store (a script, a unit test) `after()` throws and the read runs
+// without it.
 //
 // The read runs outside any `withReadDeadline` scope: its answer is shared by
 // every render waiting on it, so no one render's deadline may abandon it.
@@ -37,7 +41,7 @@ export function sharedFill<T>(key: string, load: () => Promise<T>): Promise<T> {
   try {
     after(() => fill.catch(() => undefined));
   } catch {
-    // No request scope: nothing to keep alive.
+    // No work store: nothing to register with.
   }
   return fill;
 }

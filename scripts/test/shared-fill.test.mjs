@@ -19,7 +19,8 @@ export async function load(url, ctx, next) {
     return {
       format: "module",
       shortCircuit: true,
-      source: "export function after(fn) { (globalThis.__afterCalls ??= []).push(fn); }",
+      source:
+        "export function after(fn) { if (globalThis.__afterThrows) throw new Error('outside a request scope'); (globalThis.__afterCalls ??= []).push(fn); }",
     };
   return next(url, ctx);
 }
@@ -116,4 +117,63 @@ test("a fill started inside a render's deadline scope runs outside it", async ()
   );
   assert.equal(answer, "read");
   assert.equal(seen, undefined);
+});
+
+test("where after() throws, the read runs without it and still answers", async () => {
+  globalThis.__afterThrows = true;
+  try {
+    const reader = stubReader();
+    const fill = sharedFill("dir:no-store", reader.read);
+    await Promise.resolve();
+    reader.release("read");
+    assert.equal(await fill, "read");
+    assert.equal(reader.calls, 1);
+  } finally {
+    globalThis.__afterThrows = false;
+  }
+});
+
+test("caller A's deadline passes; caller B gets the answer from the same read", async () => {
+  const reader = stubReader();
+  let signal = "unset";
+  const read = () => {
+    signal = currentReadSignal();
+    return reader.read();
+  };
+  const a = withReadDeadline(
+    10,
+    () => sharedFill("dir:deadline", read),
+    () => "late",
+  );
+  const b = sharedFill("dir:deadline", read);
+  assert.equal(await a, "late");
+  reader.release("answer");
+  assert.equal(await b, "answer");
+  assert.equal(reader.calls, 1);
+  assert.equal(signal, undefined);
+});
+
+// A stand-in for unstable_cache's stale path (next 16.4.5, unstable-cache.js):
+// a stale entry is returned at once and the callback reruns in the background,
+// de-duplicated within one request's store only. It models that behaviour; it
+// does not load Next.
+function staleCache(cb) {
+  return (request) => {
+    request.pendingRevalidates ??= {};
+    request.pendingRevalidates.key ??= cb();
+    return "stale";
+  };
+}
+
+test("a stale entry revalidated by two requests makes one read", async () => {
+  const reader = stubReader();
+  const cached = staleCache(() => sharedFill("dir:stale", reader.read));
+  const one = {};
+  const two = {};
+  assert.equal(cached(one), "stale");
+  assert.equal(cached(two), "stale");
+  await Promise.resolve();
+  reader.release("fresh");
+  assert.deepEqual(await Promise.all([one.pendingRevalidates.key, two.pendingRevalidates.key]), ["fresh", "fresh"]);
+  assert.equal(reader.calls, 1);
 });

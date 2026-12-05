@@ -34,9 +34,8 @@ export function currentReadSignal(): AbortSignal | undefined {
   return scope.getStore();
 }
 
-/** `fn()` run with no read scope, so no render's deadline can abandon its
- *  calls: for a read whose answer is shared beyond the render that started it
- *  (shared-fill.ts). */
+/** Runs `fn()` with no read scope, so no render's deadline abandons the calls
+ *  it makes. */
 export function outsideReadScope<T>(fn: () => T): T {
   return scope.exit(fn);
 }
