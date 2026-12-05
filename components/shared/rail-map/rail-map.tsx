@@ -63,7 +63,7 @@ import { LinkedAddress } from "@/components/shared/linked-address";
 import { shortAddr } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import { FlowCells, FlowLine } from "@/components/shared/protocol-map/protocol-map";
-import { provInspector } from "@/components/shared/provenance";
+import { Prov, provInspector } from "@/components/shared/provenance";
 import {
   RAIL_ARROW,
   RAIL_ARROW_ARM,
@@ -104,6 +104,7 @@ import {
   railListWords,
   railMarkReadLine,
   railMarkWords,
+  railStateParts,
   railRouteMarkWords,
   railMarksOf,
   railRouteMark,
@@ -2959,7 +2960,7 @@ function MarkBody({
       )}
       {!m.notCounted && (m.stateLine || m.state) && (
         <p className="text-sm leading-6 text-rb-500" data-rail-popup-state="">
-          {m.stateLine ? withLinks(m.stateLine, m.stateLinks ?? []) : `Now ${m.state}`}
+          {m.stateLine ? stateLineOf(m.stateLine, m.stateLinks, m.stateReceipts) : `Now ${m.state}`}
         </p>
       )}
       {party && (
@@ -3006,18 +3007,26 @@ function MarkBody({
   );
 }
 
-/** A line with each address it names linked as the app links an address
- *  (`LinkedAddress`; ui-jobs 956). */
-function withLinks(line: string, links: readonly { text: string; address: string }[]): ReactNode {
-  const parts: ReactNode[] = [];
-  let rest = line;
-  for (const l of links) {
-    const i = rest.indexOf(l.text);
-    if (i < 0) continue;
-    parts.push(rest.slice(0, i), <LinkedAddress key={parts.length} address={l.address} label={l.text} />);
-    rest = rest.slice(i + l.text.length);
-  }
-  return [...parts, rest];
+/** A state line with each address it names linked as the app links an
+ *  address (`LinkedAddress`; ui-jobs 956) and each figure carrying its
+ *  receipt (`Prov`; ui-jobs 969). */
+function stateLineOf(
+  line: string,
+  links: RailStationMarkModel["stateLinks"],
+  receipts: RailStationMarkModel["stateReceipts"],
+): ReactNode {
+  return railStateParts(line, links, receipts).map((p, k) => {
+    if (p.address) return <LinkedAddress key={k} address={p.address} label={p.text} />;
+    if (p.receipt) {
+      const { rows: _rows, ...info } = p.receipt;
+      return (
+        <Prov key={k} info={info} value={p.value ?? p.text}>
+          {p.text}
+        </Prov>
+      );
+    }
+    return p.text;
+  });
 }
 
 /** A count in a pop-up (ui-jobs 961): the map's pill as it looks under

@@ -18,6 +18,7 @@ import "server-only";
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { readerIpFromHeaders } from "@/lib/api/reader-ip-server";
 import { blockTimestamps } from "@/lib/sources/chain/block-timestamps";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import type { PositionRead } from "@/lib/shared/position-read";
 
@@ -56,10 +57,11 @@ export async function indexReadAt(chainId: ChainId): Promise<PositionRead | null
 export async function timedRead(read: PositionRead | null, chainId: ChainId): Promise<PositionRead | null> {
   if (!read || read.at != null || read.block == null) return read;
   const block = read.block;
-  const times = await Promise.race([
-    blockTimestamps(chainId, [block]).catch(() => null),
-    new Promise<null>((r) => setTimeout(() => r(null), HEAD_TIMEOUT_MS)),
-  ]);
+  const times = await withReadDeadline(
+    HEAD_TIMEOUT_MS,
+    () => blockTimestamps(chainId, [block]).catch(() => null),
+    () => null,
+  );
   const at = times?.get(block);
   return at != null ? { ...read, at } : read;
 }

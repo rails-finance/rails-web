@@ -20,6 +20,7 @@
 //
 // SERVER-ONLY: the loaders read ALCHEMY_URL, RAILS_API_URL and the bearer token.
 
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import {
   loadMetaMorphoVaultDirectory,
@@ -395,9 +396,11 @@ const cachedVaultIndex = unstable_cache(readVaultIndex, ["vault-index"], {
 });
 
 /** The index, cached for five minutes; a read with a part unanswered is read
- *  again on the next request. */
-export async function loadVaultIndex(): Promise<VaultIndexRead> {
+ *  again on the next request. Read once per render: the data cache does not
+ *  share a miss between two callers, and /start's coin step asks twice at
+ *  once (its coin chips and its asset door; ui-jobs 966). */
+export const loadVaultIndex = cache(async (): Promise<VaultIndexRead> => {
   const cached = await cachedVaultIndex();
   if (!cached.indexDown) return cached;
   return readVaultIndex();
-}
+});

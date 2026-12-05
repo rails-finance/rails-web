@@ -45,6 +45,7 @@ import type {
   RailWay,
   RailWholeModel,
 } from "../shared/rail-map/types";
+import { mapExact, type MapReceipt } from "../shared/protocol-map/types";
 import {
   railDecide,
   railGapLine,
@@ -218,8 +219,10 @@ export interface LiquityRateNow {
   setBy: "owner" | "batch_manager";
   delegate: string | null;
   feeRaw: string | null;
-  /** The block its rate is read at (`as_of_block`), or null. */
+  /** The block and transaction of the event its rate is read from
+   *  (`as_of_block`, `as_of_tx`), or null. */
   asOfBlock: string | null;
+  asOfTx: string | null;
 }
 
 /** A batch manager holding the rate of the address's Troves on a branch. */
@@ -489,6 +492,7 @@ function rateNowOf(raw: unknown[]): LiquityRateNow[] {
         delegate: batched ? lc(str(m.delegate)) || null : null,
         feeRaw: batched ? rawOrNull(m.management_fee_raw) : null,
         asOfBlock: rawOrNull(m.as_of_block),
+        asOfTx: /^0x[0-9a-f]{64}$/.test(lc(str(m.as_of_tx))) ? lc(str(m.as_of_tx)) : null,
       },
     ];
   });
@@ -753,25 +757,77 @@ function rateRange(rates: readonly LiquityRateNow[]): string | null {
  *  several Troves, each named. The batch managers' addresses are linked. */
 function rateLine(
   rates: readonly LiquityRateNow[],
-): { line: string; links: { text: string; address: string }[] } | null {
+  sym: string,
+): {
+  line: string;
+  links: { text: string; address: string }[];
+  receipts: { text: string; value: string; receipt: MapReceipt }[];
+} | null {
   if (rates.length === 0) return null;
   const links: { text: string; address: string }[] = [];
+  const receipts: { text: string; value: string; receipt: MapReceipt }[] = [];
   const clauses = rates.map((r) => {
+    const rate = r.rateRaw != null ? fmtRate(pctOf(r.rateRaw, r.decimals)) : null;
+    if (rate)
+      receipts.push({
+        text: rate,
+        value: pctExact(r.rateRaw!, r.decimals),
+        receipt: rateReceipt(r, r.rateRaw!, "rate", sym),
+      });
     let who = "set by its owner";
     if (r.setBy === "batch_manager" && r.delegate) {
       const short = liquityShort(r.delegate);
       links.push({ text: short, address: r.delegate });
       const fee = r.feeRaw != null && big(r.feeRaw) > ZERO ? fmtRate(pctOf(r.feeRaw, r.decimals)) : null;
+      if (fee)
+        receipts.push({
+          text: fee,
+          value: pctExact(r.feeRaw!, r.decimals),
+          receipt: rateReceipt(r, r.feeRaw!, "fee", sym),
+        });
       who = `set by batch manager ${short}${fee ? ` with a ${fee} management fee` : ""}`;
     } else if (r.setBy === "batch_manager") who = "set by a batch manager";
-    const rate =
-      r.rateRaw != null
-        ? `now ${fmtRate(pctOf(r.rateRaw, r.decimals))}, ${who}`
-        : `${who}; Rails stores no rate for it`;
-    return rates.length === 1 ? rate : `Trove ${r.troveId.slice(0, 6)}… ${rate}`;
+    const said = rate ? `now ${rate}, ${who}` : `${who}; Rails stores no rate for it`;
+    return rates.length === 1 ? said : `Trove ${r.troveId.slice(0, 6)}… ${said}`;
   });
   const line = clauses.join("; ");
-  return { line: line.charAt(0).toUpperCase() + line.slice(1), links };
+  return { line: line.charAt(0).toUpperCase() + line.slice(1), links, receipts };
+}
+
+/** A rate's or a management fee's receipt (ui-jobs 969): the field of the
+ *  stored event it is read from, the Trove's last TroveUpdated or its batch
+ *  manager's last BatchUpdated, at that event's block and transaction. */
+/** `streamVia()` (lib/liquity/event-provenance.ts), which this pure module
+ *  cannot import. */
+const STREAM_VIA = "rails-server index of decoded Liquity V2 logs";
+
+/** A rate's exact percentage, from its raw fraction. */
+const pctExact = (raw: string, decimals: number): string =>
+  mapExact({ asset: "%", raw, decimals: decimals - 2, text: "" });
+
+function rateReceipt(r: LiquityRateNow, raw: string, what: "rate" | "fee", sym: string): MapReceipt {
+  const batch = r.setBy === "batch_manager";
+  const field = what === "fee" ? "_annualManagementFee" : "_annualInterestRate";
+  const places = r.decimals - 2;
+  const who = r.delegate ? `batch manager ${liquityShort(r.delegate)}` : "its batch manager";
+  return {
+    summary:
+      what === "fee"
+        ? `Management fee — the yearly fee ${who} takes from the ${sym} Troves in its batch, from its last BatchUpdated.`
+        : batch
+          ? `Interest rate — the yearly rate ${who} sets for the ${sym} Troves in its batch, from its last BatchUpdated.`
+          : `Interest rate — the ${sym} Trove’s yearly rate, from the Trove’s last TroveUpdated.`,
+    kind: "chain",
+    pclass: "emitted",
+    via: `${STREAM_VIA} · ${batch ? "BatchUpdated" : "TroveUpdated"} log · ${field} · ÷10^${places}`,
+    scaling: {
+      raw,
+      places,
+      why: "Liquity writes a rate as a fraction with 18 decimal places, where 1 means 100%",
+      unit: "%",
+    },
+    ...(r.asOfBlock ? { source: { block: r.asOfBlock, ...(r.asOfTx ? { txHash: r.asOfTx } : {}) } } : {}),
+  };
 }
 
 /** Each branch's interest rate mark on its Troves station (decision 0075,
@@ -814,7 +870,7 @@ export function liquityRateMarks(
     const changes = total != null ? Math.max(total, txs.length) : txs.length;
     if (changes === 0 && rates.length === 0) return [];
     const id = `rate:${b.key}`;
-    const said = rateLine(rates);
+    const said = rateLine(rates, b.symbol);
     return [
       {
         id,
@@ -831,7 +887,13 @@ export function liquityRateMarks(
         ...(changes !== txs.length ? { changes } : {}),
         ...(total != null ? { readScoped: true as const } : {}),
         state: rateRange(rates),
-        ...(said ? { stateLine: said.line, ...(said.links.length ? { stateLinks: said.links } : {}) } : {}),
+        ...(said
+          ? {
+              stateLine: said.line,
+              ...(said.links.length ? { stateLinks: said.links } : {}),
+              ...(said.receipts.length ? { stateReceipts: said.receipts } : {}),
+            }
+          : {}),
         ...(reason ? { note: reason } : {}),
         sections: railSections({ txs, zapTxs: new Set(), legs: [], acts }, `the ${b.symbol} Troves`, () => []),
         timelineHref: !one && places.length === 1 && ctx.timelineHref ? ctx.timelineHref(id, places[0]) : null,
