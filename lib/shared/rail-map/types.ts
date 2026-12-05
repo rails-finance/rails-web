@@ -6,7 +6,7 @@
 // route id is `<kind>:<group>`. Pure, and imports only types: scripts/test
 // loads it directly.
 
-import type { MapAmount } from "../protocol-map/types";
+import type { MapAmount, MapReceipt } from "../protocol-map/types";
 
 export type Pt = readonly [number, number];
 
@@ -440,6 +440,10 @@ export interface RailStationMarkModel {
    *  ("0x0000…73ba"): the pop-up links each as the app links an address
    *  (ui-jobs 956). */
   stateLinks?: { text: string; address: string }[];
+  /** Figures the state line names, each by the words it shows them in
+   *  ("4.20%", "Collateral now"), with its receipt: the event the state is
+   *  read from (ui-jobs 969). */
+  stateReceipts?: { text: string; receipt: MapReceipt }[];
   /** True where the setting is off now (Aave V3's collateral switched
    *  off): the mark draws as an empty ring in the station's ink, with no
    *  glyph. */

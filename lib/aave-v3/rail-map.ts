@@ -142,9 +142,31 @@ export interface AaveRailFootpath {
 /** The answer's settings marks: a reserve's collateral switches, a
  *  market's E-Mode switches. */
 export interface AaveRailMarks {
-  collateral: { market: AaveRailMarket; reserve: string; enabledNow: boolean; on: number; off: number }[];
-  emode: { market: AaveRailMarket; categoryNow: number; switches: number }[];
+  collateral: (AaveRailSetAt & {
+    market: AaveRailMarket;
+    reserve: string;
+    enabledNow: boolean;
+    on: number;
+    off: number;
+  })[];
+  emode: (AaveRailSetAt & { market: AaveRailMarket; categoryNow: number; switches: number })[];
 }
+
+/** The block and transaction of the latest switch a mark's state is read
+ *  from (`set_block`, `set_tx`), or null where the answer does not say. */
+export interface AaveRailSetAt {
+  setBlock: string | null;
+  setTx: string | null;
+}
+
+const setAtOf = (x: Record<string, unknown>): AaveRailSetAt => {
+  const block = str(x.set_block);
+  const tx = lc(str(x.set_tx));
+  return {
+    setBlock: block && /^\d+$/.test(block) ? block : null,
+    setTx: /^0x[0-9a-f]{64}$/.test(tx) ? tx : null,
+  };
+};
 
 /** The rail answer as the map reads it; `unserved`: the route answered 404
  *  (not deployed); `reading`: a status the map does not know. */
@@ -284,6 +306,7 @@ export function aaveRailAnswer(json: unknown): AaveRailAnswer {
                     enabledNow: c.enabled_now === true,
                     on: num(c.on),
                     off: num(c.off),
+                    ...setAtOf(c),
                   },
                 ]
               : [];
@@ -291,7 +314,7 @@ export function aaveRailAnswer(json: unknown): AaveRailAnswer {
           emode: arr(obj(d.marks).emode).flatMap((x) => {
             const e = obj(x);
             return isMarket(e.market)
-              ? [{ market: e.market, categoryNow: num(e.category_now), switches: num(e.switches) }]
+              ? [{ market: e.market, categoryNow: num(e.category_now), switches: num(e.switches), ...setAtOf(e) }]
               : [];
           }),
         }
@@ -607,6 +630,19 @@ function aaveStationMarks(
       changes: c.on + c.off,
       state: null,
       stateLine: c.enabledNow ? "Collateral now" : "Not collateral now",
+      stateReceipts: [
+        {
+          text: c.enabledNow ? "Collateral now" : "Not collateral now",
+          receipt: switchReceipt(
+            c,
+            a.block,
+            `${c.enabledNow ? "Collateral now" : "Not collateral now"} — whether this address's ${
+              ctx.reserves.find((r) => r.key === k)?.symbol ?? "reserve"
+            } supply counts as collateral, from its latest collateral switch`,
+            `${c.enabledNow ? "ReserveUsedAsCollateralEnabled" : "ReserveUsedAsCollateralDisabled"} log · reserve, user`,
+          ),
+        },
+      ],
       ...(c.enabledNow ? {} : { off: true }),
       overviewCount: false,
       sections: [
@@ -650,13 +686,41 @@ function aaveStationMarks(
         ? { notCounted: reasonLine(a, `emode:${m.key}`, "Rails does not count this market’s E-Mode switches.") }
         : {
             changes: e!.switches,
-            stateLine: e!.categoryNow === 0 ? "E-Mode off" : `E-Mode: ${label ?? `category ${e!.categoryNow}`}`,
+            stateLine: emodeLine(e!.categoryNow, label),
+            stateReceipts: [
+              {
+                text: emodeLine(e!.categoryNow, label),
+                receipt: switchReceipt(
+                  e!,
+                  a.block,
+                  `E-Mode now — the address's E-Mode category in ${m.name}, from its latest E-Mode switch`,
+                  "UserEModeSet log · categoryId",
+                ),
+              },
+            ],
           }),
       sections: !notCounted && e!.switches > 0 ? [{ kind: "dot", n: e!.switches, head: "Switched", flows: [] }] : [],
       timelineHref: null,
     });
   }
   return [...out, ...aaveAllowanceMarks(a, ctx)];
+}
+
+/** An E-Mode mark's state line. */
+const emodeLine = (category: number, label: string | undefined) =>
+  category === 0 ? "E-Mode off" : `E-Mode: ${label ?? `category ${category}`}`;
+
+/** A collateral or E-Mode state's receipt (ui-jobs 969): the latest switch
+ *  event, at its block and transaction; an answer that names neither says
+ *  the block its events are read through. */
+function switchReceipt(at: AaveRailSetAt, served: string | null, summary: string, via: string): MapReceipt {
+  return {
+    summary: `${summary}${at.setBlock == null && served ? `, read through block ${Number(served).toLocaleString("en-US")}` : ""}.`,
+    kind: "chain",
+    pclass: "emitted",
+    via,
+    ...(at.setBlock ? { source: { block: at.setBlock, ...(at.setTx ? { txHash: at.setTx } : {}) } } : {}),
+  };
 }
 
 /** The allowance marks (decision 0075; ui-jobs 963): a key inside the end

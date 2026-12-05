@@ -1138,6 +1138,62 @@ test("rate mark: several Troves on a branch give the range and each Trove; a sto
   );
 });
 
+test("receipts on the rate and the fee (ui-jobs 969): the event's field, block and tx; the parts of the state line in order", () => {
+  const TX = "0x" + "cd".repeat(32);
+  const withTx = Q.liquityRailAnswer({
+    ...RATE_JSON,
+    marks: { rate: RATE_JSON.marks.rate.map((m) => ({ ...m, as_of_tx: TX })) },
+  });
+  const weth = markOf(Q.buildLiquityRailModel(withTx, CTX), "rate:weth");
+  assert.deepEqual(
+    weth.stateReceipts.map((r) => [r.text, r.receipt.via, r.receipt.source]),
+    [
+      ["4.20%", "BatchUpdated log · annualInterestRate · ÷10^16", { block: "24412000", txHash: TX }],
+      ["0.30%", "BatchUpdated log · annualManagementFee · ÷10^16", { block: "24412000", txHash: TX }],
+    ],
+  );
+  assert.equal(weth.stateReceipts[0].receipt.scaling.raw, "42000000010000001");
+  assert.match(
+    weth.stateReceipts[0].receipt.summary,
+    /^Interest rate — the yearly rate batch manager 0x0000…73ba sets for the WETH Troves in its batch/,
+  );
+  const reth = markOf(Q.buildLiquityRailModel(withTx, CTX), "rate:reth");
+  assert.equal(reth.stateReceipts[0].receipt.via, "TroveUpdated log · annualInterestRate · ÷10^16");
+  // Today's answer carries no tx: the block alone.
+  assert.deepEqual(markOf(Q.buildLiquityRailModel(rateNow, CTX), "rate:weth").stateReceipts[0].receipt.source, {
+    block: "24412000",
+  });
+  // The line cut at its link and its figures, in order.
+  assert.deepEqual(
+    D.railStateParts(weth.stateLine, weth.stateLinks, weth.stateReceipts).map((p) => [
+      p.text,
+      p.address ? "link" : p.receipt ? "receipt" : "text",
+    ]),
+    [
+      ["Now ", "text"],
+      ["4.20%", "receipt"],
+      [", set by batch manager ", "text"],
+      ["0x0000…73ba", "link"],
+      [" with a ", "text"],
+      ["0.30%", "receipt"],
+      [" management fee", "text"],
+    ],
+  );
+  // The same figure twice: each receipt takes its own place.
+  const twice = D.railStateParts(
+    "a 1% b 1%",
+    [],
+    [
+      { text: "1%", receipt: { summary: "x — first", kind: "chain" } },
+      { text: "1%", receipt: { summary: "y — second", kind: "chain" } },
+    ],
+  );
+  assert.deepEqual(
+    twice.map((p) => p.receipt?.summary ?? p.text),
+    ["a ", "x — first", " b ", "y — second"],
+  );
+});
+
 test("footpaths: the answer's over the rows', on the newest rows of more too; none on one transaction's map", () => {
   // The rows say the WETH Trove joined; the answer's footpaths say no
   // batch manager holds it now.

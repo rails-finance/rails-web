@@ -487,6 +487,40 @@ test("collateral: a tick inside WETH's supply, filled while collateral now, an e
   );
 });
 
+test("receipts on the collateral and E-Mode states (ui-jobs 969): the latest switch's block and tx; an answer without them says the block it is read through", () => {
+  const tick = model.stationMarks.find((x) => x.id === "collateral:core-weth");
+  assert.deepEqual(
+    tick.stateReceipts.map((r) => r.text),
+    ["Collateral now"],
+  );
+  const r0 = tick.stateReceipts[0].receipt;
+  assert.equal(r0.source, undefined);
+  assert.match(
+    r0.summary,
+    /^Collateral now — whether this address's WETH supply counts as collateral, from its latest collateral switch, read through block [\d,]+\.$/,
+  );
+  assert.equal(r0.via, "ReserveUsedAsCollateralEnabled log · reserve, user");
+  const TX = "0x" + "ab".repeat(32);
+  const withAt = A.aaveRailAnswer({
+    ...json,
+    marks: {
+      collateral: json.marks.collateral.map((c) => ({ ...c, set_block: "24400000", set_tx: TX })),
+      emode: json.marks.emode.map((e) => ({ ...e, set_block: "24300000", set_tx: TX })),
+    },
+  });
+  const m2 = A.buildAaveRailModel(withAt, ctxOf(withAt));
+  const r1 = m2.stationMarks.find((x) => x.id === "collateral:core-weth").stateReceipts[0].receipt;
+  assert.deepEqual(r1.source, { block: "24400000", txHash: TX });
+  assert.match(r1.summary, /from its latest collateral switch\.$/);
+  const bolt = m2.stationMarks.find((x) => x.id === "emode:core");
+  assert.deepEqual(
+    [bolt.stateReceipts[0].text, bolt.stateReceipts[0].receipt.via, bolt.stateReceipts[0].receipt.source],
+    ["E-Mode off", "UserEModeSet log · categoryId", { block: "24300000", txHash: TX }],
+  );
+  // The allowance mark carries none.
+  assert.ok(m2.stationMarks.filter((x) => x.glyph === "key").every((x) => x.stateReceipts === undefined));
+});
+
 test("E-Mode: a bolt at Core's title, off with 2 switches; Prime's not counted with the answer's reason", () => {
   const core = model.stationMarks.find((x) => x.id === "emode:core");
   assert.deepEqual([core.station, core.glyph, core.changes, core.stateLine], ["zone:core", "bolt", 2, "E-Mode off"]);
