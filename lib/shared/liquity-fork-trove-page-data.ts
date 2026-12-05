@@ -32,6 +32,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { TimelineOpeningBalance } from "@/lib/shared/timeline-opening-balance";
 import { fetchTimelineOpeningBalance } from "@/lib/api/fetch-timeline-opening-balance";
 import type { GroupedTimelineFields } from "@/lib/shared/timeline-folder";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 
 // Bound the server wait. A force-dynamic page whose backend read runs long would
 // otherwise hold the render until the platform kills it with a function-timeout
@@ -65,12 +66,10 @@ export interface ForkTroveTail<Summary, Grouped extends ForkGroupedTimeline = Fo
   grouped: Grouped | null;
 }
 
-function withTimeout<T>(p: Promise<T>, label: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const timeout = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => reject(new Error(`${label} exceeded ${TAIL_FETCH_TIMEOUT_MS}ms`)), TAIL_FETCH_TIMEOUT_MS);
+function withTimeout<T>(read: () => Promise<T>, label: string): Promise<T> {
+  return withReadDeadline(TAIL_FETCH_TIMEOUT_MS, read, () => {
+    throw new Error(`${label} exceeded ${TAIL_FETCH_TIMEOUT_MS}ms`);
   });
-  return Promise.race([p, timeout]).finally(() => clearTimeout(timer));
 }
 
 /**
@@ -150,20 +149,22 @@ export function forkTroveTailLoader<Summary, Grouped extends ForkGroupedTimeline
     // first of them.
     const [troves, timeline] = await Promise.allSettled([
       withTimeout(
-        opts.fetchTroves({
-          troveId,
-          collateralTypes: [collateralType],
-          limit: 1,
-          former: true,
-          baseUrl: origin,
-          headers,
-        }),
+        () =>
+          opts.fetchTroves({
+            troveId,
+            collateralTypes: [collateralType],
+            limit: 1,
+            former: true,
+            baseUrl: origin,
+            headers,
+          }),
         `${opts.label} troves`,
       ),
       withTimeout<{ events: BaseActivityEvent[]; cutoffBlock?: number | null } | Grouped>(
-        grouped && opts.fetchGroupedTimeline
-          ? opts.fetchGroupedTimeline(collateralType, troveId, { baseUrl: origin, headers })
-          : opts.fetchTimeline(collateralType, troveId, { baseUrl: origin, headers, recent: opts.recent }),
+        () =>
+          grouped && opts.fetchGroupedTimeline
+            ? opts.fetchGroupedTimeline(collateralType, troveId, { baseUrl: origin, headers })
+            : opts.fetchTimeline(collateralType, troveId, { baseUrl: origin, headers, recent: opts.recent }),
         `${opts.label} timeline`,
       ),
     ]);
@@ -200,7 +201,7 @@ export function forkTroveTailLoader<Summary, Grouped extends ForkGroupedTimeline
       const path = opts.openingPath(collateralType, troveId);
       try {
         opening = await withTimeout(
-          fetchTimelineOpeningBalance({ path, params: {}, cutoffBlock, baseUrl: origin, headers }),
+          () => fetchTimelineOpeningBalance({ path, params: {}, cutoffBlock, baseUrl: origin, headers }),
           `${opts.label} opening balance`,
         );
       } catch (err) {

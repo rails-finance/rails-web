@@ -45,6 +45,10 @@ import {
   type ChainId,
   type ChainMeta,
 } from "@/lib/shared/chains";
+// Next's internal request stores (not a public API; next 16.4.5), as
+// head-reads-client.ts reads them: the path of the render making a call.
+import { workAsyncStorage } from "next/dist/server/app-render/work-async-storage.external.js";
+import { workUnitAsyncStorage } from "next/dist/server/app-render/work-unit-async-storage.external.js";
 import { byteBatchedHttp } from "./byte-batch";
 import { chainIdChecked } from "./chain-guard";
 import { isRangeRefusal, rangeRefusalsFailAtOnce } from "./range-refusal";
@@ -252,6 +256,15 @@ const batchCache = new Map<ChainId, PublicClient>();
  *  cap and sends a large batch as several POSTs in parallel. */
 const BATCH_BODY_BUDGET = 1024 * 1024;
 
+/** The path a batch POST's log line names (byte-batch.ts): the request's
+ *  pathname in a request render or route handler, else the route being
+ *  rendered (a build, an ISR render, a cached function), else none. */
+function renderPath(): string | undefined {
+  const unit = workUnitAsyncStorage.getStore();
+  if (unit?.type === "request") return unit.url.pathname;
+  return workAsyncStorage.getStore()?.route;
+}
+
 /** Same endpoint as `chainClient`, with JSON-RPC request batching switched on,
  *  each POST under BATCH_BODY_BUDGET and a 413 halved and sent again.
  *
@@ -274,7 +287,9 @@ export function chainBatchClient(chainId: ChainId = MAINNET_CHAIN_ID): PublicCli
       chain: VIEM_CHAINS[meta.id],
       transport: chainIdChecked(
         retryingRateLimits(
-          rangeRefusalsFailAtOnce(byteBatchedHttp(url, { batchSize: 60, wait: 8, maxBodyBytes: BATCH_BODY_BUDGET })),
+          rangeRefusalsFailAtOnce(
+            byteBatchedHttp(url, { batchSize: 60, wait: 8, maxBodyBytes: BATCH_BODY_BUDGET, pathOf: renderPath }),
+          ),
         ),
       ),
     });

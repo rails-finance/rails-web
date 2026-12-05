@@ -36,6 +36,7 @@ import { loadMoonwellPositionFromChain } from "@/lib/sources/chain/moonwell-posi
 import { MOONWELL_BASE_DEPLOYMENT } from "@/lib/moonwell-base/asset-catalog";
 import type { MoonwellChainResponse } from "@/lib/api/fetch-moonwell-position";
 import type { BaseLendingCoverage } from "@/lib/api/fetch-aave-v3-positions";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 
 const RAILS_API_URL = process.env.RAILS_API_URL;
 
@@ -54,23 +55,15 @@ export interface MoonwellBaseHead {
 
 const EMPTY_HEAD: MoonwellBaseHead = { position: null, coverage: null };
 
-async function withTimeout<T>(p: Promise<T>, label: string): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function withTimeout<T>(read: () => Promise<T>, label: string): Promise<T | null> {
   try {
-    return await Promise.race([
-      p,
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => {
-          console.error(`moonwell-base position page: ${label} exceeded ${HEAD_FETCH_TIMEOUT_MS}ms`);
-          resolve(null);
-        }, HEAD_FETCH_TIMEOUT_MS);
-      }),
-    ]);
+    return await withReadDeadline(HEAD_FETCH_TIMEOUT_MS, read, () => {
+      console.error(`moonwell-base position page: ${label} exceeded ${HEAD_FETCH_TIMEOUT_MS}ms`);
+      return null;
+    });
   } catch (err) {
     console.error(`moonwell-base position page: ${label} failed`, err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -106,8 +99,8 @@ export const loadMoonwellBaseHead = cache(async (wallet: string): Promise<Moonwe
   try {
     const readerIp = await readerIpFromHeaders();
     const [position, coverage] = await Promise.all([
-      withTimeout(loadMoonwellPositionFromChain(wallet, MOONWELL_BASE_DEPLOYMENT), "Comptroller read"),
-      withTimeout(readCoverage(readerIp), "coverage read"),
+      withTimeout(() => loadMoonwellPositionFromChain(wallet, MOONWELL_BASE_DEPLOYMENT), "Comptroller read"),
+      withTimeout(() => readCoverage(readerIp), "coverage read"),
     ]);
     // `chainStale` is the reader's own "the RPC failed and this is a stub".
     // Handing that to the client as a seed would paint an empty position as a

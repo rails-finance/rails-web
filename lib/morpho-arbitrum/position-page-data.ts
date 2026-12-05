@@ -18,28 +18,21 @@ import { loadMorphoArbitrumTimeline } from "@/lib/sources/api/morpho-arbitrum-ti
 import { MORPHO_ARBITRUM_MARKETS } from "@/lib/morpho-arbitrum/market-catalog";
 import { MORPHO_ARBITRUM_CHAIN_ID } from "@/lib/morpho-arbitrum/asset-catalog";
 import type { MorphoWalletChainResponse } from "@/lib/api/fetch-morpho-wallet";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 
 /** Well inside the platform's function timeout; a fast unseeded first paint
  *  beats a 503. The Aave V3 Arbitrum page waits the same. */
 const READ_TIMEOUT_MS = 6000;
 
-async function withTimeout<T>(p: Promise<T>, label: string): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function withTimeout<T>(read: () => Promise<T>, label: string): Promise<T | null> {
   try {
-    return await Promise.race([
-      p,
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => {
-          console.error(`${label} exceeded ${READ_TIMEOUT_MS}ms`);
-          resolve(null);
-        }, READ_TIMEOUT_MS);
-      }),
-    ]);
+    return await withReadDeadline(READ_TIMEOUT_MS, read, () => {
+      console.error(`${label} exceeded ${READ_TIMEOUT_MS}ms`);
+      return null;
+    });
   } catch (err) {
     console.error(`${label} failed`, err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -62,12 +55,15 @@ export const loadMorphoArbitrumTail = cache(async (wallet: string): Promise<Morp
   try {
     const readerIp = await readerIpFromHeaders();
     const [slots, history] = await Promise.all([
-      withTimeout(loadMorphoArbitrumWallet(wallet), "morpho-arbitrum position page: slot read"),
+      withTimeout(() => loadMorphoArbitrumWallet(wallet), "morpho-arbitrum position page: slot read"),
       withTimeout(
-        loadMorphoArbitrumTimeline(wallet, readerIp, { hopHeaders: readerHopHeaders(readerIp) }).catch((e: unknown) => {
-          console.error("morpho-arbitrum position page: history read failed", e);
-          return null;
-        }),
+        () =>
+          loadMorphoArbitrumTimeline(wallet, readerIp, { hopHeaders: readerHopHeaders(readerIp) }).catch(
+            (e: unknown) => {
+              console.error("morpho-arbitrum position page: history read failed", e);
+              return null;
+            },
+          ),
         "morpho-arbitrum position page: history read",
       ),
     ]);
@@ -76,7 +72,7 @@ export const loadMorphoArbitrumTail = cache(async (wallet: string): Promise<Morp
     const unrostered = historyMarketIds.filter((id) => !CENSUS_IDS.has(id));
     if (head && unrostered.length > 0) {
       const wider = await withTimeout(
-        loadMorphoArbitrumWallet(wallet, unrostered),
+        () => loadMorphoArbitrumWallet(wallet, unrostered),
         "morpho-arbitrum position page: unrostered slot read",
       );
       head = wider && !wider.chainStale ? wider : null;
