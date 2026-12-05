@@ -3341,7 +3341,7 @@ function RailKey({
               <RailStationMarkSample glyph={g} scale={0.65} />
             </g>
           </Sample>
-          {RAIL_STATION_MARK_WORDS[g]}
+          {g === "key" ? (family.words.keyMark ?? RAIL_STATION_MARK_WORDS[g]) : RAIL_STATION_MARK_WORDS[g]}
         </li>
       ))}
       {offGlyphs.map((g) => (

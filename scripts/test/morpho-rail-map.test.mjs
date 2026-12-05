@@ -412,7 +412,7 @@ test("twins: markets with one pair and LLTV take their ids' first 4 bytes in tit
   assert.deepEqual(
     groups.map((g) => [g.key, g.title, g.tag]),
     [
-      ["usdc-wsteth-86-963a963a", `USDC / wstETH · 86% · ${M1.slice(0, 10)}`, M1.slice(0, 10)],
+      ["usdc-wsteth-86", `USDC / wstETH · 86% · ${M1.slice(0, 10)}`, M1.slice(0, 10)],
       ["usdc-wbtc-86", "USDC / WBTC · 86%", null],
       ["usdc-wsteth-86-1a2b3c4d", "USDC / wstETH · 86% · 0x1a2b3c4d", "0x1a2b3c4d"],
     ],
@@ -430,6 +430,50 @@ test("twins: markets with one pair and LLTV take their ids' first 4 bytes in tit
     [groups[0].key, groups[2].key].map((k) => m.stations[`market:${k}`].name),
     [`USDC / wstETH · 86% · ${M1.slice(0, 10)} market`, "USDC / wstETH · 86% · 0x1a2b3c4d market"],
   );
+});
+
+test("twins: the first twin's key stays bare when a twin appears; only the later twin takes the suffix", () => {
+  const twin = {
+    ...json.markets[0],
+    id: `0x1a2b3c4d${"0".repeat(56)}`,
+    oracle: "0x9630000000000000000000000000000000000b22",
+  };
+  const before = M.morphoRailGroups(MA.morphoRailAnswer(json)).map((g) => g.key);
+  const after = M.morphoRailGroups(
+    MA.morphoRailAnswer({
+      ...json,
+      markets: [...json.markets, twin],
+      route_totals: { ...json.route_totals, [`supply:${twin.id}`]: 1 },
+    }),
+  ).map((g) => g.key);
+  assert.equal(before[0], "usdc-wsteth-86");
+  assert.equal(after[0], before[0]);
+  assert.equal(after[2], "usdc-wsteth-86-1a2b3c4d");
+});
+
+test("idle market: a zero collateral token reads USDC (idle) in title, key, stations and pill", () => {
+  const idleMarket = {
+    ...json.markets[0],
+    id: `0x1d1e${"0".repeat(60)}`,
+    collateral_token: `0x${"0".repeat(40)}`,
+    collateral_symbol: null,
+    lltv: "0",
+  };
+  const raw = {
+    ...json,
+    markets: [...json.markets, idleMarket],
+    route_totals: { ...json.route_totals, [`supply:${idleMarket.id}`]: 1 },
+  };
+  const a = MA.morphoRailAnswer(raw);
+  const groups = M.morphoRailGroups(a);
+  const g = groups.find((x) => x.id === idleMarket.id);
+  assert.equal(g.title, "USDC (idle)");
+  assert.equal(g.key, "usdc-idle");
+  const m = M.buildMorphoRailModel(a, ctxOf(a));
+  assert.equal(m.stations[`market:${g.key}`].name, "USDC (idle) market");
+  const f = MF.morphoRailFamily(groups);
+  assert.equal(f.view(g.key).stations.find((x) => x.id === "market").label, "USDC (idle) market");
+  assert.ok(f.groups.some((x) => x.name === "USDC (idle)"));
 });
 
 test("liquidator only: no market drawn, As liquidator used, and no line saying the address has no Morpho market", () => {

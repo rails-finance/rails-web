@@ -88,6 +88,9 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
      *  marks carry one: `badge` always, `where` on the overview ("Person
      *  badge: a batch manager sets this rate", "its footpath is on the branch map"). */
     keyParty?: { badge: string; where: string };
+    /** The key's line for the key glyph, where the shared "Allowance" line does not fit
+     *  ("Delegate mark: another account acted on this address’s position"). */
+    keyMark?: string;
     /** The "This address" control's aria-label. */
     holderAria: string;
     /** The "This address" pop-up with nothing to say. */
