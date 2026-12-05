@@ -461,3 +461,67 @@ test("the retry layer asks an abandoned call once", async (t) => {
   await sleep(400);
   assert.equal(asked, 1);
 });
+
+test("a call of a method viem shares between callers is not abandoned with its scope", async (t) => {
+  const posts = slow(t, 40);
+  const tr = keyed();
+  for (const method of ["eth_getCode", "eth_chainId"]) {
+    let shared;
+    const got = await withReadDeadline(
+      10,
+      () => (shared = tr.request({ method, params: [ADDR(5), "latest"] })),
+      () => "late",
+    );
+    assert.equal(got, "late", method);
+    assert.equal(await shared, ADDR(5), method);
+  }
+  assert.equal(posts.length, 2);
+  assert.ok(posts.every((p) => !p.signal.aborted));
+});
+
+test("an outer scope's abort abandons the calls of a scope opened inside it", async (t) => {
+  const posts = slow(t, null);
+  const tr = keyed();
+  let inner;
+  const got = await withReadDeadline(
+    10,
+    () =>
+      withReadDeadline(
+        10_000,
+        () => (inner = call(tr, 1)),
+        () => "inner late",
+      ),
+    () => "outer late",
+  );
+  assert.equal(got, "outer late");
+  await assert.rejects(inner, (e) => e instanceof ReadAbandonedError);
+  assert.equal(posts.length, 1);
+  assert.equal(posts[0].signal.aborted, true);
+});
+
+test("a 413 halving whose calls are all abandoned aborts both halves", async (t) => {
+  const signals = [];
+  t.mock.method(globalThis, "fetch", (_url, init) => {
+    const calls = JSON.parse(init.body);
+    signals.push({ n: calls.length, signal: init.signal });
+    if (calls.length > 1) return Promise.resolve(new Response("{}", { status: 413 }));
+    return new Promise((_, reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason)));
+  });
+  infos(t);
+  const tr = keyed();
+  const calls = [];
+  await withReadDeadline(
+    20,
+    () => {
+      calls.push(call(tr, 1), call(tr, 2));
+      return Promise.all(calls);
+    },
+    () => null,
+  );
+  for (const c of calls) await assert.rejects(c, (e) => e instanceof ReadAbandonedError);
+  assert.deepEqual(
+    signals.map((s) => s.n),
+    [2, 1, 1],
+  );
+  assert.ok(signals.slice(1).every((s) => s.signal.aborted));
+});

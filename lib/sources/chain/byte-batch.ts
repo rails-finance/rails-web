@@ -18,8 +18,8 @@
 // scope's signal. When the scope is aborted the call rejects with
 // `ReadAbandonedError`; if it is still queued it is dropped from its batch,
 // and a POST is aborted once every call in it is abandoned. A call queued
-// outside a scope is never abandoned, so a POST carrying one is left to
-// finish.
+// outside a scope, or of a method several callers share (`SHARED_METHODS`),
+// is never abandoned, so a POST carrying one is left to finish.
 //
 // Imports nothing through `@/` and is not server-only, so a test loads it
 // directly.
@@ -200,6 +200,27 @@ async function postChunk(
   });
 }
 
+/** Methods whose one request can answer several callers, so it belongs to no
+ *  read scope: one render's deadline would otherwise fail the others waiting
+ *  on it. viem 2.33.2 dedupes these (`{ dedupe }` in actions/public, keyed by
+ *  the client's uid) and caches `eth_blockNumber` (`withCache`);
+ *  chain-guard.ts shares its one `eth_chainId` check between renders. */
+const SHARED_METHODS: ReadonlySet<string> = new Set([
+  "eth_chainId",
+  "eth_blockNumber",
+  "eth_getBlockByNumber",
+  "eth_getBlockByHash",
+  "eth_getBlockTransactionCountByNumber",
+  "eth_getBlockTransactionCountByHash",
+  "eth_getCode",
+  "eth_getTransactionByHash",
+  "eth_getTransactionByBlockHashAndIndex",
+  "eth_getTransactionByBlockNumberAndIndex",
+  "eth_getTransactionReceipt",
+  "eth_getTransactionCount",
+  "eth_feeHistory",
+]);
+
 /** A queued or sent call, and how it settles. */
 interface Pending {
   call: RpcCall;
@@ -309,9 +330,7 @@ export function byteBatchedHttp(url: string, options: ByteBatchOptions): Transpo
         retryCount: 0,
         timeout,
         request: (async ({ method, params }: { method: string; params?: unknown }) => {
-          // chain-guard.ts's one `eth_chainId` is shared by every render that
-          // waits on it, so it belongs to no scope.
-          const signal = method === "eth_chainId" ? undefined : currentReadSignal();
+          const signal = SHARED_METHODS.has(method) ? undefined : currentReadSignal();
           if (signal?.aborted) throw new ReadAbandonedError();
           const call: RpcCall = { jsonrpc: "2.0", id: nextId++, method, params };
           const answer = await new Promise<RpcAnswer>((resolve, reject) => {

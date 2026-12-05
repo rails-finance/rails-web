@@ -2,12 +2,14 @@
 // ----------------------------------------------------------------------------
 // A server render that races a read against a deadline runs the read through
 // `withReadDeadline`, which opens a read scope: an AbortSignal carried in an
-// AsyncLocalStorage. Each call the byte-budget batch transport queues inside
-// the scope carries its signal (byte-batch.ts), and the scope is aborted when
-// the deadline wins. An abandoned call still queued is dropped from its batch;
-// a POST whose every call is abandoned is aborted; every abandoned call
-// rejects with `ReadAbandonedError`, which no retry layer asks again. A call
-// made outside any scope is never abandoned.
+// AsyncLocalStorage, aborted when the deadline wins. Only the byte-budget
+// batch transport (byte-batch.ts, `chainBatchClient`) reads the scope: a call
+// it queues inside one is abandoned with it, dropped from its batch if still
+// queued, and a POST whose every call is abandoned is aborted. Every
+// abandoned call rejects with `ReadAbandonedError`, which no retry layer asks
+// again. Reads through `chainClient` (viem's `http`) or an HTTP hop run in
+// the scope and are not cancelled by it. A call made outside any scope is
+// never abandoned.
 //
 // viem 2.33 passes no per-call signal from `readContract` or `multicall` down
 // to the transport, so the scope travels beside the call.

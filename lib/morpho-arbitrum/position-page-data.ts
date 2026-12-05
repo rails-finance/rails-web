@@ -60,7 +60,9 @@ export const loadMorphoArbitrumTail = cache(async (wallet: string): Promise<Morp
         () =>
           loadMorphoArbitrumTimeline(wallet, readerIp, { hopHeaders: readerHopHeaders(readerIp) }).catch(
             (e: unknown) => {
-              console.error("morpho-arbitrum position page: history read failed", e);
+              // Abandoned at the deadline (read-scope.ts): the deadline's own line says so.
+              if ((e as { name?: unknown } | null)?.name !== "AbortError")
+                console.error("morpho-arbitrum position page: history read failed", e);
               return null;
             },
           ),
