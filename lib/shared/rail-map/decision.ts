@@ -21,6 +21,7 @@ import type {
   RailRouteState,
   RailViewFacts,
 } from "./types";
+import type { MapReceipt } from "../protocol-map/types";
 
 /** A family's route-state rules: its not-counted table, the condition its
  *  table's `when` names, an extra blind rule, the pop-up line of its own
@@ -89,6 +90,36 @@ export function railDecide<V extends RailViewFacts>(
 }
 
 export const railTxWords = (k: number) => `${k.toLocaleString("en-US")} ${k === 1 ? "transaction" : "transactions"}`;
+
+/** A part of a station mark's state line: plain words, an address to link,
+ *  or a figure with its receipt. */
+export type RailStatePart = { text: string; address?: string; receipt?: MapReceipt; value?: string };
+
+/** A state line cut at the words its links and receipts name, in the
+ *  line's order. */
+export function railStateParts(
+  line: string,
+  links: readonly { text: string; address: string }[] = [],
+  receipts: readonly { text: string; receipt: MapReceipt; value?: string }[] = [],
+): RailStatePart[] {
+  const todo: RailStatePart[] = [...links, ...receipts];
+  const parts: RailStatePart[] = [];
+  let rest = line;
+  while (todo.length > 0) {
+    let best = -1;
+    let at = Infinity;
+    todo.forEach((t, k) => {
+      const i = rest.indexOf(t.text);
+      if (i >= 0 && i < at) [best, at] = [k, i];
+    });
+    if (best < 0) break;
+    const [t] = todo.splice(best, 1);
+    if (at > 0) parts.push({ text: rest.slice(0, at) });
+    parts.push(t);
+    rest = rest.slice(at + t.text.length);
+  }
+  return rest ? [...parts, { text: rest }] : parts;
+}
 
 /** A station mark's read line, where its count is the whole history's and
  *  its sections count the rows read (`readScoped`): how many of those

@@ -12,28 +12,21 @@ import { loadCompoundWalletFromChain } from "@/lib/sources/chain/compound-positi
 import { loadCompoundArbitrumTimeline } from "@/lib/sources/api/compound-arbitrum-timeline";
 import { COMPOUND_ARBITRUM_CHAIN_ID, COMPOUND_ARBITRUM_DEPLOYMENT } from "@/lib/compound-arbitrum/asset-catalog";
 import type { CompoundWalletChainResponse } from "@/lib/api/fetch-compound-wallet";
+import { withReadDeadline } from "@/lib/sources/chain/read-scope";
 
 /** Well inside the platform's function timeout; a fast unseeded first paint
  *  beats a 503. The Aave V3 and Morpho Blue Arbitrum pages wait the same. */
 const READ_TIMEOUT_MS = 6000;
 
-async function withTimeout<T>(p: Promise<T>, label: string): Promise<T | null> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+async function withTimeout<T>(read: () => Promise<T>, label: string): Promise<T | null> {
   try {
-    return await Promise.race([
-      p,
-      new Promise<null>((resolve) => {
-        timer = setTimeout(() => {
-          console.error(`${label} exceeded ${READ_TIMEOUT_MS}ms`);
-          resolve(null);
-        }, READ_TIMEOUT_MS);
-      }),
-    ]);
+    return await withReadDeadline(READ_TIMEOUT_MS, read, () => {
+      console.error(`${label} exceeded ${READ_TIMEOUT_MS}ms`);
+      return null;
+    });
   } catch (err) {
     console.error(`${label} failed`, err);
     return null;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -55,16 +48,17 @@ export const loadCompoundArbitrumTail = cache(async (wallet: string): Promise<Co
     const readerIp = await readerIpFromHeaders();
     const [read, history] = await Promise.all([
       withTimeout(
-        loadCompoundWalletFromChain(wallet, COMPOUND_ARBITRUM_DEPLOYMENT),
+        () => loadCompoundWalletFromChain(wallet, COMPOUND_ARBITRUM_DEPLOYMENT),
         "compound-arbitrum position page: Comet read",
       ),
       withTimeout(
-        loadCompoundArbitrumTimeline(wallet, readerIp, { hopHeaders: readerHopHeaders(readerIp) }).catch(
-          (e: unknown) => {
-            console.error("compound-arbitrum position page: history read failed", e);
-            return null;
-          },
-        ),
+        () =>
+          loadCompoundArbitrumTimeline(wallet, readerIp, { hopHeaders: readerHopHeaders(readerIp) }).catch(
+            (e: unknown) => {
+              console.error("compound-arbitrum position page: history read failed", e);
+              return null;
+            },
+          ),
         "compound-arbitrum position page: history read",
       ),
     ]);

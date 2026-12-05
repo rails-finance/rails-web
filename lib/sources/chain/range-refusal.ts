@@ -36,10 +36,12 @@ const RETRY_DELAY_MS = 150;
 const RETRIED_CODES = new Set([-1, -32005, -32603]);
 const RETRIED_STATUSES = new Set([403, 408, 429, 500, 502, 503, 504]);
 
-/** viem's rule for a retry, less 413: an unknown, limit-exceeded or internal
- *  RPC error, one of the HTTP statuses above, or an error carrying neither. */
+/** viem's rule for a retry, less 413 and an abort: an unknown, limit-exceeded
+ *  or internal RPC error, one of the HTTP statuses above, or an error carrying
+ *  neither. An `AbortError` is a read its render abandoned (read-scope.ts). */
 function viemWouldRetry(error: unknown): boolean {
-  const o = (error ?? {}) as { code?: unknown; status?: unknown };
+  const o = (error ?? {}) as { code?: unknown; status?: unknown; name?: unknown };
+  if (o.name === "AbortError") return false;
   if (typeof o.code === "number") return RETRIED_CODES.has(o.code);
   if (typeof o.status === "number") return RETRIED_STATUSES.has(o.status);
   return true;
