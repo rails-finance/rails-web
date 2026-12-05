@@ -8,14 +8,17 @@
 // FIXTURES (lib/morpho/rail-map-fixture.ts). On a Vercel preview and in
 // local dev, the made-up addresses 0x963...0001 to 0x963...0007 read their
 // fixture in place of the route, and so does any address when
-// MORPHO_RAIL_FIXTURE names a file. In production (VERCEL_ENV "production")
-// the fixture files are left out of the build's traced files (next.config.ts) and every address goes to the route.
+// MORPHO_RAIL_FIXTURE names a file. The runtime gate keeps production off the
+// fixtures: with VERCEL_ENV "production", or no VERCEL_ENV outside `next dev`,
+// every address goes to the route. A fixture file that cannot be read also
+// goes to the route. The build's exclude of the fixture files (next.config.ts)
+// applies only when VERCEL_ENV is "production" at build time and is a size measure.
 // Only a fixture draws vault zones; a live answer goes through
 // `morphoRailLive`.
 
 import { cache } from "react";
 import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
-import { morphoRailFixturePath, readMorphoFixture } from "@/lib/morpho/rail-map-fixture";
+import { morphoRailFixturePath, tryReadMorphoFixture } from "@/lib/morpho/rail-map-fixture";
 import { morphoRailOfReply, type MorphoRailAnswer } from "@/lib/morpho/rail-map-answer";
 
 /** The rows the map reads at most. */
@@ -25,7 +28,10 @@ const RAIL_LIMIT = 500;
  *  fails, the unserved answer on a 404. */
 export const loadMorphoRail = cache(async (address: string): Promise<MorphoRailAnswer | null> => {
   const fixture = morphoRailFixturePath(address, process.env, process.cwd());
-  if (fixture) return readMorphoFixture(fixture);
+  if (fixture) {
+    const read = await tryReadMorphoFixture(fixture);
+    if (read !== undefined) return read;
+  }
   try {
     const hop = await boxHop();
     if (!hop) return null;

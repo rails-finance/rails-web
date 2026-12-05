@@ -651,3 +651,22 @@ test("fixtures: a fixture render carries the Fixture data banner, a live one doe
   );
   assert.doesNotMatch(RAW().fixtureOff, /data-morpho-map-fixture/);
 });
+
+test("fixtures: a fixture file that cannot be read falls to the live route, with no throw", async () => {
+  assert.equal(
+    await FX.tryReadMorphoFixture(path.join(REPO, "scripts/fixtures/morpho-rail-map/missing.json")),
+    undefined,
+  );
+  const ok = await FX.tryReadMorphoFixture(path.join(REPO, "scripts/fixtures/morpho-rail-map/borrower.json"));
+  assert.ok(ok && ok.markets.length > 0);
+});
+
+test("twin keys: a twin's suffixed key falls back to the bare key on a view that holds the twin alone", async () => {
+  const FAM = await import("../../lib/shared/rail-map/family.ts");
+  const f = { groups: [{ key: "usdc-wsteth-86" }, { key: "usdc-wbtc-86" }] };
+  assert.equal(FAM.railGroupFromParam(f, "usdc-wsteth-86"), "usdc-wsteth-86");
+  assert.equal(FAM.railGroupFromParam(f, "usdc-wsteth-86-1a2b3c4d"), "usdc-wsteth-86");
+  assert.equal(FAM.railGroupFromParam(f, "usdc-dai-86-1a2b3c4d"), null);
+  const both = { groups: [...f.groups, { key: "usdc-wsteth-86-1a2b3c4d" }] };
+  assert.equal(FAM.railGroupFromParam(both, "usdc-wsteth-86-1a2b3c4d"), "usdc-wsteth-86-1a2b3c4d");
+});

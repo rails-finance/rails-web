@@ -1,8 +1,11 @@
 // The Morpho map's fixtures (ui-jobs 963): made-up answers built to the
 // rail answer's contract (scripts/fixtures/morpho-rail-map/), read in place
-// of the route on a preview and in local dev, and never in production. Kept
-// in a module of its own, imported only on the path that passes
-// `morphoRailFixturePath`, so the production read does not load it.
+// of the route on a preview and in local dev, and never in production. The
+// runtime gate (`morphoFixturesAllowed`) keeps production off the fixtures: the
+// page and the loader import this module in every build, and in production
+// the gate returns no path. The build's exclude of the fixture files
+// (next.config.ts) applies only when VERCEL_ENV is "production" at build time
+// and is a size measure.
 //
 // The fixture addresses are 0x963...0001 to 0x963...0007. A fixture's
 // `_http_status` stands for the route's: 404 the route not served, any other
@@ -51,4 +54,15 @@ export async function readMorphoFixture(file: string): Promise<MorphoRailAnswer 
   const status = typeof json._http_status === "number" ? json._http_status : 200;
   if (status === 404) return MORPHO_RAIL_UNSERVED;
   return status === 200 ? morphoRailAnswer(json) : null;
+}
+
+/** The fixture's answer, or undefined where the file cannot be read (a build
+ *  that did not trace it): the caller then goes to the live route. */
+export async function tryReadMorphoFixture(file: string): Promise<MorphoRailAnswer | null | undefined> {
+  try {
+    return await readMorphoFixture(file);
+  } catch (err) {
+    console.error("morpho map fixture unreadable:", err);
+    return undefined;
+  }
 }
