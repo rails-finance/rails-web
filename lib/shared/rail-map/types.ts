@@ -164,6 +164,9 @@ export interface RailViewState {
   /** The groups whose holding a third party has a standing say on now
    *  (decision 0075, ui-jobs 964): a group's map draws its footpath. */
   footpaths?: readonly string[];
+  /** Each such group's third party by name (RailFootpathModel `name`, by
+   *  group): a group's map names its station so (ui-jobs 956). */
+  footpathNames?: Readonly<Record<string, string>>;
 }
 
 /** One marker on a route's line (ui-jobs 960): a filled circle in its
@@ -371,14 +374,14 @@ export type RailStationMarkPlace = "lead" | "start" | "end";
 export type RailStationGlyph = "percent" | "tick" | "bolt" | "key" | "clock" | "pause" | "ban";
 
 /** A third party the owner gave a standing say on a holding (decision
- *  0075; Liquity V2's interest rate delegate on a branch's Troves). */
+ *  0075; Liquity V2's batch manager on a branch's Troves). */
 export interface RailFootpathModel {
   /** "delegate:weth"; on the group's map its station is "delegate". */
   id: string;
   market: string | null;
   /** The holding's station, as the model keys stations ("troves:weth"). */
   station: string;
-  /** "Interest rate delegate". */
+  /** "Batch manager 0x0000…73ba". */
   name: string;
   /** The overview mark's words: what the third party does on the holding. */
   words: string;
@@ -395,7 +398,7 @@ export interface RailFootpathModel {
 /** A setting's mark on a holding's station (decision 0075; ui-jobs 964,
  *  Liquity V2's interest rate on a branch's Troves): its changes counted,
  *  its state now where the answer says it, and its pop-up's sections by
- *  action. It draws only where it has a change. */
+ *  action. It draws where it has a change or a state. */
 export interface RailStationMarkModel {
   /** "rate:weth": the timeline filter's id too. */
   id: string;
@@ -428,9 +431,17 @@ export interface RailStationMarkModel {
    *  (Aave V3's collateral and E-Mode switches, ui-jobs 963); else
    *  `txs.length`. */
   changes?: number;
+  /** True where `changes` is the whole history's and `txs` the rows read,
+   *  the newest of more (Liquity V2's rate, ui-jobs 956): the pop-up says
+   *  how many of those changed it. */
+  readScoped?: true;
   /** The pop-up's state line in place of "Now <state>" ("Collateral
    *  now"), and the words a reader hears. */
   stateLine?: string;
+  /** Addresses the state line names, each by the words it shows them in
+   *  ("0x0000…73ba"): the pop-up links each as the app links an address
+   *  (ui-jobs 956). */
+  stateLinks?: { text: string; address: string }[];
   /** True where the setting is off now (Aave V3's collateral switched
    *  off): the mark draws as an empty ring in the station's ink, with no
    *  glyph. */
@@ -444,8 +455,9 @@ export interface RailStationMarkModel {
   /** False: no pill on the overview, its count on the group's map alone
    *  (Aave V3's collateral). */
   overviewCount?: false;
-  /** Its state now in short words ("5.20%", "delegated"), or null where the
-   *  answer does not say it. */
+  /** Its state now in short words ("5.20%", "4.20–5.00%"), or null where
+   *  the answer does not say it. A mark with a state or a state line draws
+   *  with no change counted, and then no pill (ui-jobs 956). */
   state: string | null;
   sections: RailSection[];
   /** Its timeline filtered to its transactions, where one place holds them. */

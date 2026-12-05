@@ -86,7 +86,7 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     keyOpens: string;
     /** The key's entry for the party badge on a mark, for a family whose
      *  marks carry one: `badge` always, `where` on the overview ("Person
-     *  badge: another party sets this", "its footpath is on the branch map"). */
+     *  badge: a batch manager sets this rate", "its footpath is on the branch map"). */
     keyParty?: { badge: string; where: string };
     /** The "This address" control's aria-label. */
     holderAria: string;

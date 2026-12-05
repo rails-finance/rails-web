@@ -7,8 +7,8 @@
 //   filled in the station's ink with a canvas-coloured edge and a glyph in
 //   the canvas's colour (where the setting is off now, `off`, an empty ring
 //   in the ink instead), its count above in a pill
-//   filled in the same ink (none where `count` is null), and its state now
-//   in short muted words under it where the family knows it.
+//   filled in the same ink (none where `count` is null). Its state now is
+//   drawn after the capsule's name (rail-map.tsx, ui-jobs 956).
 // - "footpath": a third party with a standing say on the holding where no
 //   drawn setting carries its badge, on the overview, at the station's
 //   trailing end: the timeline's third-party
@@ -209,7 +209,6 @@ export function RailStationMark({
   kind = "setting",
   glyph = "percent",
   count = null,
-  state = null,
   counted = true,
   party = false,
   off = false,
@@ -224,8 +223,6 @@ export function RailStationMark({
   /** A setting's count in words ("3", "99+"), drawn in the pill above; null
    *  draws no pill. */
   count?: string | null;
-  /** A setting's state now ("5.20%", "delegated"), or null. */
-  state?: string | null;
   /** False where the family cannot count the setting: drawn as a
    *  not-counted route is, the circle dotted in the idle ink, no pill. */
   counted?: boolean;
@@ -314,11 +311,6 @@ export function RailStationMark({
             {pill}
           </text>
         </>
-      )}
-      {kind === "setting" && counted && state && (
-        <text x={x} y={y + r + 12} textAnchor="middle" fontSize={10.5} fill={MUTED} data-rail-mark-state="">
-          {state}
-        </text>
       )}
     </g>
   );

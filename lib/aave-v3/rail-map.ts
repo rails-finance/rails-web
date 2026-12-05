@@ -820,6 +820,9 @@ export function aaveRailStates(
   for (const id of aaveRailRouteIds(reserves)) {
     const n = counts[id] ?? 0;
     const state = railDecide(family, id.split(":")[0], n, facts).state;
+    // zap 0: the answer counts no transaction through a swap adapter, and
+    // the map says so in its place (AAVE_SWAP_ADAPTER_NOT_COUNTED); its
+    // not_counted lists collateral and E-Mode switches alone.
     routes[id] = { state, zap: 0, direct: n };
     if (state === "used") all.add(id);
   }
