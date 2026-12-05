@@ -1154,6 +1154,20 @@ test("footpaths: the answer's over the rows', on the newest rows of more too; no
   );
   assert.equal(markOf(pm, "rate:weth").changes, 7);
   assert.equal(markOf(pm, "rate:weth").txs.length, 2, "the sections count the rows read");
+  assert.equal(markOf(pm, "rate:weth").readScoped, true);
+  assert.equal(
+    D.railMarkReadLine(markOf(pm, "rate:weth"), 38),
+    "In the newest 38 transactions read, 2 transactions changed it.",
+  );
+  // None of the rows read changed it: the line says so (K = 0).
+  assert.equal(
+    D.railMarkReadLine({ ...markOf(pm, "rate:weth"), txs: [] }, 500),
+    "In the newest 500 transactions read, none changed it.",
+  );
+  // A mark whose count is not scoped to the rows read (Aave V3's, txs
+  // empty) says nothing.
+  assert.equal(D.railMarkReadLine({ txs: [], changes: 4 }, 500), null);
+  assert.equal(markOf(Q.buildLiquityRailModel(rateNow, CTX), "rate:weth").readScoped, undefined);
   // The rate now carries the block it is read at.
   assert.deepEqual(
     Q.liquityRailAnswer(RATE_JSON).rateNow.map((r) => r.asOfBlock),
@@ -1203,6 +1217,11 @@ test("rendered: the rate now after the Troves' name and in the mark's label; the
   assert.match(
     SSR.rateUnstoredBranchReth,
     /aria-label="open interest rate, rETH branch: no changes, set by batch manager 0xcdcd…cdcd; Rails stores no rate for it"/,
+  );
+  // Two Troves on the branch: each named, "Trove" kept a name.
+  assert.match(
+    SSR.rateTwoBranchWeth,
+    /aria-label="open interest rate, WETH branch: 2 changes, Trove 583773… now 4\.20%, [^"]*; Trove 987654… now 5\.20%, set by its owner"/,
   );
   // No pill on a mark with no change.
   const reth = SSR.rateNowBranchReth.slice(SSR.rateNowBranchReth.indexOf('data-rail-mark-id="rate:reth"'));

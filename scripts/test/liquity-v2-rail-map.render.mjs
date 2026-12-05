@@ -70,6 +70,23 @@ const rateUnstored = liquityRailAnswer({
     ),
   },
 });
+// Two WETH Troves: the second owner-set.
+const rateTwo = liquityRailAnswer({
+  ...rateJson,
+  marks: {
+    rate: [
+      ...rateJson.marks.rate,
+      {
+        ...rateJson.marks.rate[0],
+        trove_id: "987654321",
+        rate_raw: "52000000000000000",
+        set_by: "owner",
+        delegate: null,
+        management_fee_raw: null,
+      },
+    ],
+  },
+});
 const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
 const render = (answer, tx, branch) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx, branch }));
 process.stdout.write(
@@ -88,5 +105,6 @@ process.stdout.write(
     rateNowBranchWeth: render(rateNow, undefined, "weth"),
     rateNowBranchReth: render(rateNow, undefined, "reth"),
     rateUnstoredBranchReth: render(rateUnstored, undefined, "reth"),
+    rateTwoBranchWeth: render(rateTwo, undefined, "weth"),
   }),
 );

@@ -90,6 +90,17 @@ export function railDecide<V extends RailViewFacts>(
 
 export const railTxWords = (k: number) => `${k.toLocaleString("en-US")} ${k === 1 ? "transaction" : "transactions"}`;
 
+/** A station mark's read line, where its count is the whole history's and
+ *  its sections count the rows read (`readScoped`): how many of those
+ *  changed it; else null. */
+export const railMarkReadLine = (
+  m: { readScoped?: true; txs: readonly string[] },
+  read: number | null,
+): string | null =>
+  m.readScoped && read != null
+    ? `In the newest ${railTxWords(read)} read, ${m.txs.length === 0 ? "none" : railTxWords(m.txs.length)} changed it.`
+    : null;
+
 export const railListWords = (xs: string[]) =>
   xs.length <= 1 ? (xs[0] ?? "") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 

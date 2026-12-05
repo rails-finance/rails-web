@@ -429,6 +429,10 @@ export interface RailStationMarkModel {
    *  (Aave V3's collateral and E-Mode switches, ui-jobs 963); else
    *  `txs.length`. */
   changes?: number;
+  /** True where `changes` is the whole history's and `txs` the rows read,
+   *  the newest of more (Liquity V2's rate, ui-jobs 956): the pop-up says
+   *  how many of those changed it. */
+  readScoped?: true;
   /** The pop-up's state line in place of "Now <state>" ("Collateral
    *  now"), and the words a reader hears. */
   stateLine?: string;

@@ -829,6 +829,7 @@ export function liquityRateMarks(
         party: `delegate:${b.key}`,
         txs,
         ...(changes !== txs.length ? { changes } : {}),
+        ...(total != null ? { readScoped: true as const } : {}),
         state: rateRange(rates),
         ...(said ? { stateLine: said.line, ...(said.links.length ? { stateLinks: said.links } : {}) } : {}),
         ...(reason ? { note: reason } : {}),

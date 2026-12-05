@@ -102,6 +102,7 @@ import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import {
   railLaneWords,
   railListWords,
+  railMarkReadLine,
   railMarkWords,
   railRouteMarkWords,
   railMarksOf,
@@ -225,11 +226,14 @@ const lowerFirst = (s: string) => {
   return proper ? s : s.charAt(0).toLowerCase() + s.slice(1);
 };
 /** A sentence's first word lower-cased, unless it opens a name (its first two
- *  words capitalised, or a capital inside the first): a state line read on
- *  after a count, where a later name ("Rails") says nothing of the first. */
+ *  words capitalised, a capital inside the first, or an id or address after
+ *  it: "Trove 123456…"): a state line read on after a count, where a later
+ *  name ("Rails") says nothing of the first. */
 const lowerLead = (s: string) => {
   const [first, second = ""] = s.split(" ");
-  return /[A-Z]/.test(first.slice(1)) || /^[A-Z][a-z]/.test(second) ? s : s.charAt(0).toLowerCase() + s.slice(1);
+  return /[A-Z]/.test(first.slice(1)) || /^([A-Z][a-z]|0x[0-9a-f]|\d+…)/.test(second)
+    ? s
+    : s.charAt(0).toLowerCase() + s.slice(1);
 };
 
 /** Keyboard and pointer activation for an SVG control. */
@@ -2943,9 +2947,7 @@ function MarkBody({
   /** The rows read, where they are the newest of more. */
   read?: number | null;
 }): ReactNode {
-  // Its count is the whole history's where the sections count the rows
-  // read: a line says how many of those changed it.
-  const scoped = read != null && m.changes != null && m.txs.length > 0 && m.changes !== m.txs.length;
+  const readLine = railMarkReadLine(m, read);
   return (
     <div className="divide-y divide-dotted divide-[var(--rail-idle)] [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
       {m.notCounted && (
@@ -2983,9 +2985,9 @@ function MarkBody({
           <Pill n={x.n} ink={FG} />
         </p>
       ))}
-      {scoped && (
+      {readLine && (
         <p className="text-sm leading-6 text-foreground" data-rail-popup-read="">
-          In the newest {railTxWords(read)} read, {railTxWords(m.txs.length)} changed it.
+          {readLine}
         </p>
       )}
       {m.note && (
