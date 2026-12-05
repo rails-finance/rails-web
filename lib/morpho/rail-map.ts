@@ -104,6 +104,11 @@ const HOLDING: Record<"supply" | "borrow" | "collateral", MorphoRailHolding> = {
 
 // ── The groups ───────────────────────────────────────────────────────────────
 
+/** The market's pair as `marketLabel` (lib/morpho/asset-catalog.ts) names it;
+ *  that module imports through the `@/` alias, which the node tests cannot load. */
+const marketLabel = (loan: string, collateral: string, isIdle: boolean): string =>
+  isIdle ? `${loan} (idle)` : `${loan} / ${collateral}`;
+
 /** A group key, kept to what a CSS custom property's name takes. */
 const keyOf = (s: string) =>
   s
@@ -140,28 +145,35 @@ export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
   const used = usedMarkets(a);
   const markets = a.markets.filter((x) => used.has(x.id));
   // Markets with one pair and LLTV differ by oracle or IRM: each takes its
-  // id's first 4 bytes in its title, key and market station.
-  const base = (m: (typeof markets)[number]) => `${m.loanSymbol} / ${m.collateralSymbol} · ${morphoPercent(m.lltv)}`;
-  const twins = (m: (typeof markets)[number]) => markets.filter((x) => base(x) === base(m)).length > 1;
+  // id's first 4 bytes in its title. The key keeps the bare form for the
+  // first twin in the answer's market order (it holds no creation block), so a later
+  // twin does not rename it; only the later twins take the suffix. An idle
+  // market (zero collateral token) reads "USDC (idle)", as `marketLabel` does.
+  const idle = (m: (typeof markets)[number]) => /^0x0*$/i.test(m.collateralToken);
+  const base = (m: (typeof markets)[number]) =>
+    idle(m)
+      ? marketLabel(m.loanSymbol, m.collateralSymbol, true)
+      : `${marketLabel(m.loanSymbol, m.collateralSymbol, false)} · ${morphoPercent(m.lltv)}`;
+  const twinsOf = (m: (typeof markets)[number]) => markets.filter((x) => base(x) === base(m));
   for (const m of markets) {
     const pct = morphoPercent(m.lltv);
-    const tag = twins(m) ? m.id.slice(0, 10) : null;
+    const twins = twinsOf(m);
+    const tag = twins.length > 1 ? m.id.slice(0, 10) : null;
+    const later = twins.indexOf(m) > 0;
+    const keyBase = idle(m)
+      ? `${m.loanSymbol}-idle`
+      : `${m.loanSymbol}-${m.collateralSymbol}-${pct.replace("%", "").replace(".", "-")}`;
     const fs = a.footpaths.filter((f) => f.market === m.id);
     const order: ("borrow" | "supply" | "collateral")[] = ["borrow", "collateral", "supply"];
     const first = order.find((r) => fs.some((f) => f.route === r));
     out.push({
       kind: "market",
-      key: free(
-        keyOf(
-          `${m.loanSymbol}-${m.collateralSymbol}-${pct.replace("%", "").replace(".", "-")}${tag ? `-${tag.slice(2)}` : ""}`,
-        ),
-        m.id,
-      ),
+      key: free(keyOf(`${keyBase}${tag && later ? `-${tag.slice(2)}` : ""}`), m.id),
       id: m.id,
       loanSymbol: m.loanSymbol,
       collateralSymbol: m.collateralSymbol,
       lltv: m.lltv,
-      pair: `${m.loanSymbol} / ${m.collateralSymbol}`,
+      pair: marketLabel(m.loanSymbol, m.collateralSymbol, idle(m)),
       tag,
       title: tag ? `${base(m)} · ${tag}` : base(m),
       ...(m.settle ? { settle: true } : {}),
@@ -560,7 +572,7 @@ function morphoAuthorizationMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): 
       id: `authorization:${f.market}`,
       market: f.market,
       station: f.station,
-      name: "Authorization",
+      name: "Delegate",
       glyph: "key",
       place: "end",
       party: f.id,

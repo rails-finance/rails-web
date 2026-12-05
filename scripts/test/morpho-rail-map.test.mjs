@@ -34,6 +34,7 @@ const MA = await import("../../lib/morpho/rail-map-answer.ts");
 const MF = await import("../../lib/morpho/rail-map-family.ts");
 const L = await import("../../lib/morpho/rail-map-layout.ts");
 const B = await import("../../lib/shared/rail-map/build.ts");
+const FX = await import("../../lib/morpho/rail-map-fixture.ts");
 const D = await import("../../lib/shared/rail-map/decision.ts");
 
 const fixture = (name) =>
@@ -412,7 +413,7 @@ test("twins: markets with one pair and LLTV take their ids' first 4 bytes in tit
   assert.deepEqual(
     groups.map((g) => [g.key, g.title, g.tag]),
     [
-      ["usdc-wsteth-86-963a963a", `USDC / wstETH · 86% · ${M1.slice(0, 10)}`, M1.slice(0, 10)],
+      ["usdc-wsteth-86", `USDC / wstETH · 86% · ${M1.slice(0, 10)}`, M1.slice(0, 10)],
       ["usdc-wbtc-86", "USDC / WBTC · 86%", null],
       ["usdc-wsteth-86-1a2b3c4d", "USDC / wstETH · 86% · 0x1a2b3c4d", "0x1a2b3c4d"],
     ],
@@ -430,6 +431,50 @@ test("twins: markets with one pair and LLTV take their ids' first 4 bytes in tit
     [groups[0].key, groups[2].key].map((k) => m.stations[`market:${k}`].name),
     [`USDC / wstETH · 86% · ${M1.slice(0, 10)} market`, "USDC / wstETH · 86% · 0x1a2b3c4d market"],
   );
+});
+
+test("twins: the first twin's key stays bare when a twin appears; only the later twin takes the suffix", () => {
+  const twin = {
+    ...json.markets[0],
+    id: `0x1a2b3c4d${"0".repeat(56)}`,
+    oracle: "0x9630000000000000000000000000000000000b22",
+  };
+  const before = M.morphoRailGroups(MA.morphoRailAnswer(json)).map((g) => g.key);
+  const after = M.morphoRailGroups(
+    MA.morphoRailAnswer({
+      ...json,
+      markets: [...json.markets, twin],
+      route_totals: { ...json.route_totals, [`supply:${twin.id}`]: 1 },
+    }),
+  ).map((g) => g.key);
+  assert.equal(before[0], "usdc-wsteth-86");
+  assert.equal(after[0], before[0]);
+  assert.equal(after[2], "usdc-wsteth-86-1a2b3c4d");
+});
+
+test("idle market: a zero collateral token reads USDC (idle) in title, key, stations and pill", () => {
+  const idleMarket = {
+    ...json.markets[0],
+    id: `0x1d1e${"0".repeat(60)}`,
+    collateral_token: `0x${"0".repeat(40)}`,
+    collateral_symbol: null,
+    lltv: "0",
+  };
+  const raw = {
+    ...json,
+    markets: [...json.markets, idleMarket],
+    route_totals: { ...json.route_totals, [`supply:${idleMarket.id}`]: 1 },
+  };
+  const a = MA.morphoRailAnswer(raw);
+  const groups = M.morphoRailGroups(a);
+  const g = groups.find((x) => x.id === idleMarket.id);
+  assert.equal(g.title, "USDC (idle)");
+  assert.equal(g.key, "usdc-idle");
+  const m = M.buildMorphoRailModel(a, ctxOf(a));
+  assert.equal(m.stations[`market:${g.key}`].name, "USDC (idle) market");
+  const f = MF.morphoRailFamily(groups);
+  assert.equal(f.view(g.key).stations.find((x) => x.id === "market").label, "USDC (idle) market");
+  assert.ok(f.groups.some((x) => x.name === "USDC (idle)"));
 });
 
 test("liquidator only: no market drawn, As liquidator used, and no line saying the address has no Morpho market", () => {
@@ -462,7 +507,7 @@ test("gaps, one rule: unserved, too heavy and still reading, with no market to d
 });
 
 test("fixtures: each made-up address in the loader names a fixture file", () => {
-  const src = readFileSync(path.join(REPO, "lib/morpho/rail-map-load.ts"), "utf8");
+  const src = readFileSync(path.join(REPO, "lib/morpho/rail-map-fixture.ts"), "utf8");
   const pairs = [...src.matchAll(/"(0x[0-9a-f]{40})": "([a-z-]+)"/g)];
   assert.equal(pairs.length, 7);
   for (const [, address, name] of pairs) {
@@ -568,4 +613,60 @@ test("Lido Lend's slots: a fixture that turns them on draws the Settle route and
   // Morpho's answer carries none: its map draws no slot.
   for (const html of [h.borrower, h.marketWsteth, h.supplier])
     assert.doesNotMatch(html, /data-rail-route="settle:|data-rail-mark-glyph="(clock|pause|ban)"/);
+});
+
+test("fixtures: only on a preview or in local dev; production reads the route for every address", () => {
+  const fx = "0x9630000000000000000000000000000000000001";
+  const real = "0x1111111111111111111111111111111111111111";
+  const cwd = "/app";
+  const file = (a, env) => FX.morphoRailFixturePath(a, env, cwd);
+  // Production: no fixture for any address, whatever NODE_ENV says.
+  assert.equal(file(fx, { VERCEL_ENV: "production", NODE_ENV: "production" }), null);
+  assert.equal(
+    file(fx, { NODE_ENV: "production" }),
+    null,
+    "no VERCEL_ENV, NODE_ENV production: next build / next start",
+  );
+  assert.equal(file(fx, {}), null, "nothing set");
+  assert.equal(file(fx, { NODE_ENV: "test" }), null);
+  assert.equal(file(fx, { VERCEL_ENV: "production", MORPHO_RAIL_FIXTURE: "/x.json" }), null);
+  // Preview (a production build): all seven made-up addresses read theirs.
+  const pre = { VERCEL_ENV: "preview", NODE_ENV: "production" };
+  assert.equal(file(fx, pre), "/app/scripts/fixtures/morpho-rail-map/borrower.json");
+  assert.equal(Object.keys(FX.MORPHO_RAIL_FIXTURE_ADDRESSES).length, 7);
+  for (const [addr, name] of Object.entries(FX.MORPHO_RAIL_FIXTURE_ADDRESSES))
+    assert.ok(existsSync(file(addr, { ...pre }).replace("/app", REPO)), name);
+  // Local dev.
+  assert.ok(file(fx, { NODE_ENV: "development" }));
+  // A real address reads the route, so a 404 draws the not-served line.
+  assert.equal(file(real, pre), null);
+  assert.match(RAW().unserved, /data-morpho-map-gap="unserved"/);
+  assert.doesNotMatch(RAW().unserved, /data-morpho-map-fixture/);
+});
+
+test("fixtures: a fixture render carries the Fixture data banner, a live one does not", () => {
+  assert.match(
+    RAW().fixtureBanner,
+    /data-morpho-map-fixture="">Fixture data: this account is made up, to show the map before Rails serves Morpho’s history\./,
+  );
+  assert.doesNotMatch(RAW().fixtureOff, /data-morpho-map-fixture/);
+});
+
+test("fixtures: a fixture file that cannot be read falls to the live route, with no throw", async () => {
+  assert.equal(
+    await FX.tryReadMorphoFixture(path.join(REPO, "scripts/fixtures/morpho-rail-map/missing.json")),
+    undefined,
+  );
+  const ok = await FX.tryReadMorphoFixture(path.join(REPO, "scripts/fixtures/morpho-rail-map/borrower.json"));
+  assert.ok(ok && ok.markets.length > 0);
+});
+
+test("twin keys: a twin's suffixed key falls back to the bare key on a view that holds the twin alone", async () => {
+  const FAM = await import("../../lib/shared/rail-map/family.ts");
+  const f = { groups: [{ key: "usdc-wsteth-86" }, { key: "usdc-wbtc-86" }] };
+  assert.equal(FAM.railGroupFromParam(f, "usdc-wsteth-86"), "usdc-wsteth-86");
+  assert.equal(FAM.railGroupFromParam(f, "usdc-wsteth-86-1a2b3c4d"), "usdc-wsteth-86");
+  assert.equal(FAM.railGroupFromParam(f, "usdc-dai-86-1a2b3c4d"), null);
+  const both = { groups: [...f.groups, { key: "usdc-wsteth-86-1a2b3c4d" }] };
+  assert.equal(FAM.railGroupFromParam(both, "usdc-wsteth-86-1a2b3c4d"), "usdc-wsteth-86-1a2b3c4d");
 });

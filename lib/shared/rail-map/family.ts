@@ -88,6 +88,9 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
      *  marks carry one: `badge` always, `where` on the overview ("Person
      *  badge: a batch manager sets this rate", "its footpath is on the branch map"). */
     keyParty?: { badge: string; where: string };
+    /** The key's line for the key glyph, where the shared "Allowance" line does not fit
+     *  ("Delegate mark: another account acted on this address’s position"). */
+    keyMark?: string;
     /** The "This address" control's aria-label. */
     holderAria: string;
     /** The "This address" pop-up with nothing to say. */
@@ -113,9 +116,15 @@ export const railGroupRoutesOf = (
   key: string,
 ): readonly string[] => f.groupRoutesOf?.(key) ?? f.groupRoutes;
 
-/** The group a query value names, or null. */
-export const railGroupFromParam = (f: Pick<RailFamily, "groups">, raw: string | null | undefined): string | null =>
-  raw != null && f.groups.some((g) => g.key === raw) ? raw : null;
+/** The group a query value names, or null. A value that names none but ends
+ *  in an id suffix ("-1a2b3c4d") falls back to the one group with the key
+ *  without it: a twin that holds the bare key on another view of the map. */
+export const railGroupFromParam = (f: Pick<RailFamily, "groups">, raw: string | null | undefined): string | null => {
+  if (raw == null) return null;
+  if (f.groups.some((g) => g.key === raw)) return raw;
+  const bare = raw.replace(/-[0-9a-f]{8}$/, "");
+  return bare !== raw && f.groups.some((g) => g.key === bare) ? bare : null;
+};
 
 /** Every colour a family draws in, by its custom property's name: the
  *  fixed lines, and each group's shades (`market-<key>`, then
