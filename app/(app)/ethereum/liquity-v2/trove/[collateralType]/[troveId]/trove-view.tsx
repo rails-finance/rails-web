@@ -132,6 +132,8 @@ export default function TroveView({
   const [liveRead, setLiveRead] = useState<PositionRead | null>(null);
   useReportPositionRead(liveRead);
   const [prices, setPrices] = useState<OraclePricesData | undefined>(initialPrices ?? undefined);
+  // When the prices were read: the server's render, or the client's read.
+  const [pricesAt, setPricesAt] = useState<number | null>(initialPrices ? Math.floor(renderedAt) : null);
 
   // Closed / liquidated troves have ownership transferred to the zero address,
   // so `owner` reads as the burn address. Real wallet lives in `lastOwner`.
@@ -237,6 +239,7 @@ export default function TroveView({
       setTotalEvents(timelineResult?.pagination?.hasMore ? timelineResult.totalEvents : null);
       if (pricesResult?.success && pricesResult.data) {
         setPrices(pricesResult.data);
+        setPricesAt(Math.floor(Date.now() / 1000));
       }
 
       setLoading(false);
@@ -668,6 +671,10 @@ export default function TroveView({
         daily={flowDaily.obs != null}
         surplusState={surplusState}
         troveMeta={troveMeta}
+        holding={{
+          ownerChanged: changedHands || troveChangedHands(totalEvents == null ? events : (flowHistory.events ?? [])),
+          pricedAt: pricesAt,
+        }}
       />
       <ProvInspectorLayer />
     </>

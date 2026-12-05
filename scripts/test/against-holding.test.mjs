@@ -1,0 +1,245 @@
+// "Against holding" (rails-ops ui-jobs 976): every token into a position and
+// every token out of it or still in it, each at today's price; result =
+// (out + still in) − in, counted from the owner's side. A liquidation or a
+// redemption is another party's act and counts only through the balances. No
+// result where a counted token has no price or the position changed owner.
+// Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { register } from "node:module";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import path from "node:path";
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
+const ROOT = pathToFileURL(REPO + "/").href;
+const hook = `
+import { existsSync, statSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const ROOT = ${JSON.stringify(ROOT)};
+export async function resolve(spec, ctx, next) {
+  let url = null;
+  if (spec.startsWith("@/")) url = ROOT + spec.slice(2);
+  else if (spec.startsWith("./") || spec.startsWith("../")) url = new URL(spec, ctx.parentURL).href;
+  if (url) {
+    if (!existsSync(fileURLToPath(url)) || statSync(fileURLToPath(url)).isDirectory()) {
+      for (const ext of [".ts", ".tsx", "/index.ts"]) {
+        if (existsSync(fileURLToPath(url + ext))) { url += ext; break; }
+      }
+    }
+    return next(url, ctx);
+  }
+  return next(spec, ctx);
+}
+`;
+register("data:text/javascript," + encodeURIComponent(hook));
+
+const { againstHolding, againstHoldingReceipt, signedDollars } = await import(ROOT + "lib/shared/against-holding.ts");
+const { aaveV4AgainstHolding } = await import(ROOT + "lib/aave-v4/against-holding.ts");
+const { liquityAgainstHolding } = await import(ROOT + "lib/liquity/against-holding.ts");
+
+const reserve = (o) => ({
+  supplied: 0,
+  withdrawn: 0,
+  borrowed: 0,
+  repaid: 0,
+  liquidatedDebt: 0,
+  liquidatedCollateral: 0,
+  liquidationCount: 0,
+  eventCount: 0,
+  debtSeries: [],
+  peakDebt: 0,
+  peakDebtTimestamp: 0,
+  peakSupply: 0,
+  flowEvents: [],
+  withdrawnUsd: 0,
+  repaidUsd: 0,
+  liquidatedDebtUsd: 0,
+  liquidatedCollateralUsd: 0,
+  ...o,
+});
+
+// The Aave V4 example (Main spoke, 0xdc48…6be84): 2.8127 WETH supplied,
+// 3,000 USDT borrowed, the debt cleared by a liquidation that seized most of
+// the WETH, 0.3053 WETH still supplied.
+const EXAMPLE = [
+  reserve({
+    symbol: "WETH",
+    supplied: 2.8127,
+    liquidatedCollateral: 2.5074,
+    currentSupplied: 0.3053,
+    currentBorrowed: 0,
+  }),
+  reserve({ symbol: "USDT", borrowed: 3000, liquidatedDebt: 3004.12, currentSupplied: 0, currentBorrowed: 0 }),
+];
+const PRICES = { WETH: 1321, USDT: 1 };
+const v4 = (reserves, over = {}) =>
+  aaveV4AgainstHolding({
+    reserves,
+    priceOf: (s) => PRICES[s] ?? null,
+    sourceOf: () => "iaave-oracle",
+    priceBlock: 24_000_000,
+    pricedAt: 1_796_486_400,
+    historyComplete: true,
+    ...over,
+  });
+
+test("the Aave V4 example comes to about −$312 at ETH $1,321", () => {
+  const r = v4(EXAMPLE);
+  assert.ok(r);
+  const weth = r.tokens.find((t) => t.symbol === "WETH");
+  const usdt = r.tokens.find((t) => t.symbol === "USDT");
+  // The seized WETH never reached the owner: only what was put in and what
+  // is still held count.
+  assert.equal(Number(weth.net.toFixed(6)), -2.5074);
+  // The liquidator's repayment is not the owner's: the 3,000 USDT borrowed
+  // stays with the owner.
+  assert.equal(usdt.net, 3000);
+  const fig = againstHoldingReceipt(r);
+  assert.equal(fig.usd, -312.28);
+  assert.equal(fig.dollars, -312);
+  assert.equal(signedDollars(fig.dollars), "−$312");
+  // The receipt lists each token's net amount × price and the read's time.
+  const labels = fig.prov.inputs.map((i) => i.label);
+  assert.ok(labels.includes("WETH amount") && labels.includes("USDT amount"));
+  assert.equal(fig.prov.inputs.find((i) => i.label === "WETH amount").value, "−2.5074 WETH");
+  assert.match(fig.prov.summary, /block 24,000,000/);
+  assert.match(fig.prov.summary, /read on \d+ \w+ 2026, \d\d:\d\d UTC/);
+  assert.ok(fig.prov.source.timestamp);
+});
+
+test("a liquidation's amounts change nothing but through the balances", () => {
+  const more = EXAMPLE.map((r) => ({ ...r, liquidatedDebt: r.liquidatedDebt * 2 }));
+  assert.equal(againstHoldingReceipt(v4(more)).usd, -312.28);
+});
+
+test("Aave V4: no line where a token has no price, the history is cut, or the balances are unread", () => {
+  assert.equal(v4(EXAMPLE, { priceOf: (s) => (s === "USDT" ? null : 1321) }), null);
+  assert.equal(v4(EXAMPLE, { historyComplete: false }), null);
+  const unread = EXAMPLE.map((r) => ({ ...r, currentSupplied: undefined, currentBorrowed: undefined }));
+  assert.equal(v4(unread), null);
+  // A balance the chain holds with no supply behind it: the history lags.
+  const lag = [...EXAMPLE, reserve({ symbol: "USDT2", currentSupplied: 5, currentBorrowed: 0 })];
+  assert.equal(v4(lag, { priceOf: () => 1 }), null);
+});
+
+test("no line where the position changed owner", () => {
+  const input = {
+    flows: [{ symbol: "WETH", amount: 1, dir: "in", by: "owner" }],
+    now: [{ symbol: "WETH", amount: 1, side: "held" }],
+    prices: { WETH: { usd: 2000, note: "x" } },
+    pricedAt: null,
+    ownerChanged: true,
+  };
+  assert.equal(againstHolding(input), null);
+  assert.ok(againstHolding({ ...input, ownerChanged: false }));
+  // Held what was put in: nothing gained or lost, and nothing to list.
+  assert.equal(againstHoldingReceipt(againstHolding({ ...input, ownerChanged: false })), null);
+});
+
+// ── Liquity V2 ──────────────────────────────────────────────────────────────
+
+let n = 0;
+const ev = (o) => ({
+  id: `e_${++n}`,
+  block: 20_000_000 + n,
+  ts: 1_750_000_000 + n * 86_400,
+  kind: "owner",
+  collOp: 0,
+  debtOp: 0,
+  upfrontFee: 0,
+  collFromRedist: 0,
+  debtFromRedist: 0,
+  surplus: 0,
+  price: 2000,
+  rate: 5,
+  fee: 0,
+  ...o,
+});
+const lq = (events, over = {}) =>
+  liquityAgainstHolding({
+    events,
+    collSymbol: "WETH",
+    debtSymbol: "BOLD",
+    live: null,
+    open: false,
+    collPrice: { usd: 2500, note: "WETH / USD" },
+    surplusClaimed: false,
+    gasComp: { symbol: "WETH", amount: 0.0375, price: { usd: 2500, note: "WETH / USD" } },
+    ownerChanged: false,
+    pricedAt: 1_796_486_400,
+    ...over,
+  });
+
+test("Liquity V2: open, borrow, repay, close leaves the interest and fees", () => {
+  const events = [
+    // Open: 10 WETH, 10,000 BOLD borrowed, a 50 BOLD upfront fee.
+    ev({ collAfter: 10, debtAfter: 10_050, collOp: 10, debtOp: 10_000, upfrontFee: 50 }),
+    // Borrow 2,000 more: 30 interest, a 10 fee.
+    ev({ collAfter: 10, debtAfter: 12_090, debtOp: 2000, upfrontFee: 10 }),
+    // Repay 5,000: 20 interest.
+    ev({ collAfter: 10, debtAfter: 7110, debtOp: -5000 }),
+    // Close: 15 interest, all repaid, the WETH back.
+    ev({ collAfter: 0, debtAfter: 0, collOp: -10, debtOp: -7125 }),
+  ];
+  const r = lq(events);
+  const fig = againstHoldingReceipt(r);
+  // The WETH came back whole: only the BOLD's interest and fees remain.
+  assert.deepEqual(
+    r.tokens.map((t) => [t.symbol, Number(t.net.toFixed(6))]),
+    [
+      ["WETH", 0],
+      ["BOLD", -125],
+    ],
+  );
+  assert.equal(fig.usd, -125);
+  // The debt token is counted at its $1 face, a definition.
+  assert.ok(fig.prov.inputs.find((i) => i.label === "BOLD price").definition);
+});
+
+test("Liquity V2: an open Trove counts its live balances", () => {
+  const events = [ev({ collAfter: 10, debtAfter: 10_050, collOp: 10, debtOp: 10_000, upfrontFee: 50 })];
+  // No live read: no line.
+  assert.equal(lq(events, { open: true }), null);
+  const r = lq(events, { open: true, live: { coll: 10, debt: 10_080 } });
+  // −80 BOLD (fee and interest), WETH even.
+  assert.equal(againstHoldingReceipt(r).usd, -80);
+});
+
+test("Liquity V2: a redemption counts through the balances at today's price", () => {
+  const events = [
+    ev({ collAfter: 10, debtAfter: 10_050, collOp: 10, debtOp: 10_000, upfrontFee: 50 }),
+    // A redeemer takes 1 WETH for 2,000 BOLD of debt at $2,000.
+    ev({ kind: "redemption", collAfter: 9, debtAfter: 8050, collOp: -1, debtOp: -2000 }),
+    ev({ collAfter: 0, debtAfter: 0, collOp: -9, debtOp: -8050 }),
+  ];
+  const r = lq(events);
+  // WETH: 10 in, 9 out → −1 at $2,500. BOLD: 10,000 out, 8,050 in → +1,950.
+  assert.equal(againstHoldingReceipt(r).usd, -550);
+});
+
+test("Liquity V2: a liquidation keeps the surplus and loses the gas compensation", () => {
+  const events = [
+    ev({ collAfter: 10, debtAfter: 15_000, collOp: 10, debtOp: 15_000 }),
+    ev({ kind: "liquidation", collAfter: 0, debtAfter: 0, collOp: -10, debtOp: -15_000, surplus: 0.5 }),
+  ];
+  // WETH: 10 + 0.0375 in, 0.5 surplus claimable → −9.5375 at $2,500;
+  // BOLD: 15,000 out → +15,000.
+  assert.equal(againstHoldingReceipt(lq(events)).usd, -8843.75);
+  // Claimed, the surplus is out to the owner: the same figure.
+  assert.equal(againstHoldingReceipt(lq(events, { surplusClaimed: true })).usd, -8843.75);
+  // No WETH price for the gas compensation on another branch: no line.
+  assert.equal(
+    lq(events, {
+      collSymbol: "rETH",
+      collPrice: { usd: 2800, note: "rETH" },
+      gasComp: { symbol: "WETH", amount: 0.0375, price: null },
+    }),
+    null,
+  );
+});
+
+test("Liquity V2: no line on a Trove that changed hands or has no price", () => {
+  const events = [ev({ collAfter: 10, debtAfter: 10_000, collOp: 10, debtOp: 10_000 })];
+  assert.equal(lq(events, { ownerChanged: true, open: true, live: { coll: 10, debt: 10_000 } }), null);
+  assert.equal(lq(events, { collPrice: null, open: true, live: { coll: 10, debt: 10_000 } }), null);
+});

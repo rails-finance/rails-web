@@ -24,6 +24,7 @@ import type { TimelineBoundary } from "@/lib/shared/timeline-boundary";
 import type { PositionCardExports } from "@/components/shared/position-card";
 import type { LiquityTroveSurplus } from "@/components/protocol/liquity-family/types";
 import { troveWords } from "@/lib/liquity/event-templates";
+import { liquityAgainstHolding } from "@/lib/liquity/against-holding";
 import { TroveSummaryStack } from "@/components/trove/TroveSummaryStack";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
@@ -213,7 +214,15 @@ export interface TroveBodyProps {
   /** The home page's picture of the page: the Lifetime flows panel keeps no
    *  collapse state and the timeline toolbar draws no controls. */
   still?: boolean;
+  /** For the "Against holding" line (lib/liquity/against-holding.ts): whether
+   *  the Trove changed hands, and when the prices were read. Absent: no line. */
+  holding?: { ownerChanged: boolean; pricedAt: number | null } | null;
 }
+
+/** Liquity V2's gas compensation: 0.0375 WETH into the GasPool at the
+ *  opening, back at the close, the liquidator's at a liquidation
+ *  (Constants.sol `ETH_GAS_COMPENSATION`). */
+const V2_GAS_COMP_WETH = 0.0375;
 
 export function TroveBody({
   trove,
@@ -248,6 +257,7 @@ export function TroveBody({
   surplusState,
   troveMeta,
   still,
+  holding,
 }: TroveBodyProps) {
   const currentPrice = prices?.[trove.collateralType.toLowerCase() as keyof OraclePricesData];
   const closed = trove.status !== "open";
@@ -302,6 +312,35 @@ export function TroveBody({
     now: accrualNow,
   });
 
+  // The Trove against keeping its tokens, at today's prices: over the whole
+  // history, with the live read's balances on an open Trove.
+  const flowsDone = flowsRead === "done";
+  const collSymbol = trove.collateralType;
+  const debtSymbol = trove.assetType || "BOLD";
+  const againstHolding = useMemo(() => {
+    if (!holding || !flowsDone) return null;
+    const p = prices?.[collSymbol.toLowerCase() as keyof OraclePricesData];
+    const weth = prices?.weth;
+    const priced = (usd: number | undefined, note: string) => (usd != null && usd > 0 ? { usd, note } : null);
+    return liquityAgainstHolding({
+      events: flowEvents,
+      collSymbol,
+      debtSymbol,
+      open: !closed,
+      live: liveState
+        ? {
+            coll: wadOf(liveState.collateral.entireRaw, liveState.collateral.entire),
+            debt: wadOf(liveState.debt.entireRaw, liveState.debt.entire),
+          }
+        : null,
+      collPrice: priced(p, liquityV2PriceNote(collSymbol)),
+      surplusClaimed,
+      gasComp: { symbol: "WETH", amount: V2_GAS_COMP_WETH, price: priced(weth, liquityV2PriceNote("WETH")) },
+      ownerChanged: holding.ownerChanged,
+      pricedAt: holding.pricedAt,
+    });
+  }, [holding, flowsDone, prices, collSymbol, debtSymbol, flowEvents, closed, liveState, surplusClaimed]);
+
   return (
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
@@ -346,6 +385,7 @@ export function TroveBody({
               />
             }
             learnMore={liquityLifetimeFlowsContent({ isBatched: economics.economics._meta.isInBatch })}
+            againstHolding={againstHolding}
             // Stated, not left to the route (ui-jobs 61): the home page belongs
             // to no protocol, so it has no collapse setting of its own to read
             // and must not borrow the Trove page's.
