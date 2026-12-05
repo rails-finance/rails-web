@@ -130,6 +130,8 @@ export interface TroveStateRaw {
   debt?: string;
   coll?: string;
   annualInterestRate?: string;
+  /** A batched row's batch debt shares (BatchedTroveUpdated), as an integer. */
+  batchDebtShares?: string;
 }
 
 export interface TroveOperationRaw {

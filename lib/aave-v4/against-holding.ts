@@ -4,11 +4,12 @@
 //
 // The balances are the chain's at its head and the flows the index's, so a
 // move the index has not caught up with would count as a gain or a loss. The
-// index states no block it has read to, so the chain's block cannot be held
-// against it; each balance is bounded instead. Interest only grows a supply
-// or a debt, so the balance now stands between what the flows leave
-// (principal) and that principal grown at INTEREST_CAP a year over the
-// position's life. Outside that, no figure.
+// spoke keeps each position's shares per reserve, and every event that moves
+// them states them after it (the raw supplySharesAfter and drawnSharesAfter).
+// Interest grows a balance through the hub's index and leaves the shares as
+// they are, so the head's shares equal the last event's exactly while the
+// index holds every event. The figure stands only where they do, for every
+// reserve. Drawn shares are compared: the premium sits outside them.
 //
 // Supplied and repaid are the owner's tokens in; withdrawn and borrowed the
 // owner's tokens out. A liquidation is the liquidator's act: the collateral
@@ -17,6 +18,9 @@
 
 import type { ReserveStats } from "@/lib/aave-v4/spoke-cards";
 import { aaveV4PriceNote, type AaveV4PriceSource } from "@/lib/aave-v4/price-notes";
+import type { AaveV4SpokeChainReserve } from "@/lib/api/fetch-aave-v4-spoke-position";
+import { isAaveV4Event, type BaseActivityEvent } from "@/lib/shared/types/event-shape";
+import { compareEventsInOrder } from "@/lib/shared/event-order";
 import {
   againstHolding,
   type AgainstHolding,
@@ -28,18 +32,64 @@ import {
 
 /** A balance under this is a rounding leftover: nothing to read. */
 const DUST = 1e-9;
-/** The most interest a year the bound allows a supply or a debt: 100 %,
- *  far above any rate a V4 hub has paid or charged. */
-const INTEREST_CAP = 1;
-/** The share of the gross flow the indexed amounts may round by. */
-const ROUNDING = 5e-4;
-const YEAR_S = 31_536_000;
 
-/** A balance now against what the flows leave of it: within the bound. */
-export function balanceInBound(current: number, principal: number, gross: number, years: number): boolean {
-  const p = Math.max(0, principal);
-  const slack = DUST + ROUNDING * gross;
-  return current >= p - slack && current <= p * (1 + INTEREST_CAP * Math.max(0, years)) + slack;
+/** The head's shares per reserve against the last event's: true where every
+ *  reserve the events or the head name agrees. False where an event that
+ *  moved shares states none, a head row carries no shares (an api from
+ *  before the fields), or a symbol the events name cannot be told apart
+ *  between two of the head's reserves. */
+export function aaveV4SharesMatch(
+  events: readonly BaseActivityEvent[],
+  head: readonly Pick<AaveV4SpokeChainReserve, "symbol" | "hub" | "suppliedSharesRaw" | "drawnSharesRaw">[],
+): boolean {
+  const lastSupply = new Map<string, string>();
+  const lastDrawn = new Map<string, string>();
+  const bySymbol = new Map<string, typeof head>();
+  for (const r of head) bySymbol.set(r.symbol, [...(bySymbol.get(r.symbol) ?? []), r]);
+  // The head's row for an event's reserve: by symbol, then hub where two
+  // reserves share a symbol; "none" where the head holds none of it.
+  const keyOf = (symbol: string | undefined, hub: string | undefined): string | null => {
+    if (!symbol) return null;
+    const rows = bySymbol.get(symbol) ?? [];
+    if (rows.length <= 1) return symbol;
+    const m = rows.filter((r) => r.hub != null && r.hub === hub);
+    return m.length === 1 ? `${symbol}|${hub}` : null;
+  };
+  for (const e of [...events].sort(compareEventsInOrder)) {
+    if (!isAaveV4Event(e)) continue;
+    const c = e.context.data;
+    if (c.eventType === "collateral_toggle") continue;
+    const raw = c.raw;
+    const liq = c.eventType === "liquidation";
+    const supplyKey = keyOf(liq ? c.collateralSymbol : c.reserveSymbol, liq ? undefined : c.hub);
+    const debtKey = keyOf(c.reserveSymbol, c.hub);
+    const movesSupply = liq || c.eventType === "supply" || c.eventType === "withdraw";
+    const movesDebt = liq || c.eventType === "borrow" || c.eventType === "repay";
+    if (movesSupply) {
+      if (supplyKey == null || raw?.supplySharesAfter == null) return false;
+      lastSupply.set(supplyKey, raw.supplySharesAfter);
+    }
+    if (movesDebt) {
+      if (debtKey == null || raw?.drawnSharesAfter == null) return false;
+      lastDrawn.set(debtKey, raw.drawnSharesAfter);
+    }
+  }
+  const headKey = (r: (typeof head)[number]) =>
+    (bySymbol.get(r.symbol)?.length ?? 0) > 1 ? `${r.symbol}|${r.hub}` : r.symbol;
+  const headSupply = new Map<string, string>();
+  const headDrawn = new Map<string, string>();
+  for (const r of head) {
+    if (r.suppliedSharesRaw == null || r.drawnSharesRaw == null) return false;
+    headSupply.set(headKey(r), r.suppliedSharesRaw);
+    headDrawn.set(headKey(r), r.drawnSharesRaw);
+  }
+  // A reserve the head leaves out holds no shares.
+  const same = (events: Map<string, string>, chain: Map<string, string>) => {
+    for (const k of new Set([...events.keys(), ...chain.keys()]))
+      if (BigInt(events.get(k) ?? "0") !== BigInt(chain.get(k) ?? "0")) return false;
+    return true;
+  };
+  return same(lastSupply, headSupply) && same(lastDrawn, headDrawn);
 }
 
 export function aaveV4AgainstHolding(o: {
@@ -53,14 +103,11 @@ export function aaveV4AgainstHolding(o: {
   pricedAt: PricedAt;
   /** The page holds the spoke's whole history. */
   historyComplete: boolean;
-  /** The chain overlay answered (not stale): the balances now are read. */
-  chainRead: boolean;
-  /** The position's first event and now, unix seconds: the bound's span. */
-  since: number;
-  now: number;
+  /** The chain overlay answered (not stale) and its shares equal the last
+   *  events' (`aaveV4SharesMatch`). */
+  sharesMatch: boolean;
 }): AgainstHolding | null {
-  if (!o.historyComplete || !o.chainRead) return null;
-  const years = (o.now - o.since) / YEAR_S;
+  if (!o.historyComplete || !o.sharesMatch) return null;
   const flows: HoldingFlow[] = [];
   const now: HoldingNow[] = [];
   const prices: Record<string, HoldingPrice | null> = {};
@@ -76,10 +123,6 @@ export function aaveV4AgainstHolding(o: {
     add(r.liquidatedDebt, "in", "other");
     // The balances now carry the interest: every reserve needs its chain read.
     if (r.currentSupplied == null || r.currentBorrowed == null) return null;
-    const principalSupply = r.supplied - r.withdrawn - r.liquidatedCollateral;
-    const principalDebt = r.borrowed - r.repaid - r.liquidatedDebt;
-    if (!balanceInBound(r.currentSupplied, principalSupply, r.supplied, years)) return null;
-    if (!balanceInBound(r.currentBorrowed, principalDebt, r.borrowed, years)) return null;
     if (r.currentSupplied > DUST) now.push({ symbol: r.symbol, amount: r.currentSupplied, side: "held" });
     if (r.currentBorrowed > DUST) now.push({ symbol: r.symbol, amount: r.currentBorrowed, side: "owed" });
     const p = o.priceOf(r.symbol);

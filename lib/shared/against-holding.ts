@@ -183,7 +183,9 @@ export function againstHoldingReceipt(r: AgainstHolding): { usd: number; dollars
     what: "Against holding",
     legs,
     block: r.blocksPerRow ? null : r.block,
-    blocksPerRow: r.blocksPerRow,
+    // Prices from reads that name a block and reads that name none: each row
+    // says which.
+    ...(r.blocksPerRow ? { priceAt: ", each price as its row states it" } : {}),
     via: "Rails' index · the position's events and balances now · each token's net amount × its price today · summed",
     caveat: `Each token's net amount is what the owner took out and what the position still holds, less what it still owes and what the owner put in. A liquidation or a redemption is another party's act, so its tokens count only through the balances.${when} To the cent, shown to the dollar.`,
   });

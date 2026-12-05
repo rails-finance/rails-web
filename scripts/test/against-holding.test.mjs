@@ -34,7 +34,7 @@ export async function resolve(spec, ctx, next) {
 register("data:text/javascript," + encodeURIComponent(hook));
 
 const { againstHolding, againstHoldingReceipt, signedDollars } = await import(ROOT + "lib/shared/against-holding.ts");
-const { aaveV4AgainstHolding } = await import(ROOT + "lib/aave-v4/against-holding.ts");
+const { aaveV4AgainstHolding, aaveV4SharesMatch } = await import(ROOT + "lib/aave-v4/against-holding.ts");
 const { liquityAgainstHolding } = await import(ROOT + "lib/liquity/against-holding.ts");
 
 const reserve = (o) => ({
@@ -80,9 +80,7 @@ const v4 = (reserves, over = {}) =>
     priceBlock: 24_000_000,
     pricedAt: 1_796_486_400,
     historyComplete: true,
-    chainRead: true,
-    since: 1_781_568_000,
-    now: 1_796_486_400,
+    sharesMatch: true,
     ...over,
   });
 
@@ -120,24 +118,95 @@ test("Aave V4: no line where a token has no price, the history is cut, or the ba
   assert.equal(v4(EXAMPLE, { historyComplete: false }), null);
   const unread = EXAMPLE.map((r) => ({ ...r, currentSupplied: undefined, currentBorrowed: undefined }));
   assert.equal(v4(unread), null);
-  // A balance the chain holds with no supply behind it: the history lags.
-  const lag = [...EXAMPLE, reserve({ symbol: "USDT2", currentSupplied: 5, currentBorrowed: 0 })];
-  assert.equal(v4(lag, { priceOf: () => 1 }), null);
-  // The overlay did not answer.
-  assert.equal(v4(EXAMPLE, { chainRead: false }), null);
+  // The overlay did not answer, or its shares are not the last events'.
+  assert.equal(v4(EXAMPLE, { sharesMatch: false }), null);
   // A reserve whose flows net to nothing, unread: its interest is unknown.
   const zero = [...EXAMPLE, reserve({ symbol: "USDT2", supplied: 1, withdrawn: 1 })];
   assert.equal(v4(zero, { priceOf: () => 1 }), null);
 });
 
-test("Aave V4: no line where the chain is ahead of the index", () => {
-  const one = (current) => [reserve({ symbol: "WETH", supplied: 1, currentSupplied: current, currentBorrowed: 0 })];
-  // Interest on 1 WETH: within the bound.
-  assert.ok(v4(one(1.02)));
-  // 10 WETH supplied that the index has not caught: out of bound.
-  assert.equal(v4(one(11)), null);
-  // A withdrawal the index has not caught: below the principal.
-  assert.equal(v4(one(0.5)), null);
+// ── Aave V4: the head's shares against the last events' ─────────────────────
+
+let m = 0;
+const v4ev = (eventType, data = {}, raw = {}) => ({
+  id: `v4_${++m}`,
+  blockNumber: 24_000_000 + m,
+  timestamp: 1_781_568_000 + m * 3600,
+  txHash: `0x${m.toString(16).padStart(64, "0")}`,
+  context: { protocol: "aave-v4", data: { eventType, reserveSymbol: "WETH", hub: "core", raw, ...data } },
+});
+const headRow = (symbol, supplied, drawn, hub = "core") => ({
+  symbol,
+  hub,
+  suppliedSharesRaw: supplied,
+  drawnSharesRaw: drawn,
+});
+
+test("Aave V4: the head's shares must equal the last events'", () => {
+  const events = [
+    v4ev("supply", {}, { supplySharesAfter: "1000", drawnSharesAfter: "0" }),
+    v4ev("borrow", { reserveSymbol: "USDT" }, { supplySharesAfter: "0", drawnSharesAfter: "3000" }),
+  ];
+  assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "1000", "0"), headRow("USDT", "0", "3000")]), true);
+  // The interest grows the balances, never the shares: a row the head leaves
+  // out holds none.
+  assert.equal(aaveV4SharesMatch([events[0]], [headRow("WETH", "1000", "0")]), true);
+  // An api from before the fields: no line.
+  assert.equal(aaveV4SharesMatch(events, [{ symbol: "WETH", hub: "core" }, headRow("USDT", "0", "3000")]), false);
+  // An event that moved shares and states none: no line.
+  assert.equal(aaveV4SharesMatch([v4ev("supply")], [headRow("WETH", "1000", "0")]), false);
+  // A reserve the head holds and no event names: the index lags.
+  assert.equal(aaveV4SharesMatch([events[0]], [headRow("WETH", "1000", "0"), headRow("DAI", "5", "0")]), false);
+});
+
+test("Aave V4: the example's events, as the index serves them", () => {
+  // Each supply states only its supply shares and each borrow its drawn
+  // shares; the liquidation states both (0xdc48…6be84, Main).
+  const events = [
+    v4ev("supply", {}, { supplySharesAfter: "2802052134745742791" }),
+    v4ev("borrow", { reserveSymbol: "USDT" }, { drawnSharesAfter: "1981420201" }),
+    v4ev("borrow", { reserveSymbol: "USDT" }, { drawnSharesAfter: "2971021793" }),
+    v4ev(
+      "liquidation",
+      { reserveSymbol: "USDT", collateralSymbol: "WETH" },
+      { supplySharesAfter: "301674170447946775", drawnSharesAfter: "0" },
+    ),
+  ];
+  // The head holds the WETH left and no USDT row.
+  assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "301674170447946775", "0")]), true);
+  assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "301674170447946776", "0")]), false);
+});
+
+test("Aave V4: a 0.4 WETH deposit the index has not caught", () => {
+  // A 1 WETH position six months old, then 0.4 WETH more on chain alone.
+  const events = [v4ev("supply", {}, { supplySharesAfter: "1000000000000000000", drawnSharesAfter: "0" })];
+  assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "1390000000000000000", "0")]), false);
+});
+
+test("Aave V4: a missed withdrawal on a reserve with cycled volume", () => {
+  // 50 WETH in and out many times, 1 WETH left, then 0.3 out on chain alone.
+  const events = [];
+  for (let i = 0; i < 10; i++) {
+    events.push(v4ev("supply", {}, { supplySharesAfter: "5900000000000000000", drawnSharesAfter: "0" }));
+    events.push(v4ev("withdraw", {}, { supplySharesAfter: "980000000000000000", drawnSharesAfter: "0" }));
+  }
+  assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "980000000000000000", "0")]), true);
+  assert.equal(aaveV4SharesMatch(events, [headRow("WETH", "690000000000000000", "0")]), false);
+});
+
+test("Aave V4: interest left after the principal nets to nothing draws a line", () => {
+  // 1 WETH supplied and 1 withdrawn; 0.05 WETH of interest still held.
+  const events = [
+    v4ev("supply", {}, { supplySharesAfter: "1000000000000000000", drawnSharesAfter: "0" }),
+    v4ev("withdraw", {}, { supplySharesAfter: "47600000000000000", drawnSharesAfter: "0" }),
+  ];
+  const head = [headRow("WETH", "47600000000000000", "0")];
+  assert.equal(aaveV4SharesMatch(events, head), true);
+  const r = v4([reserve({ symbol: "WETH", supplied: 1, withdrawn: 1, currentSupplied: 0.05, currentBorrowed: 0 })], {
+    sharesMatch: aaveV4SharesMatch(events, head),
+  });
+  // +0.05 WETH at $1,321.
+  assert.equal(againstHoldingReceipt(r).usd, 66.05);
 });
 
 test("no line where the position changed owner", () => {
@@ -232,6 +301,9 @@ test("Liquity V2: an open Trove counts its live balances", () => {
     lq(events, { open: true, live: live(10, 10_080, { debtRecorded: 10_050 }), debtPrice: curve }),
   );
   assert.equal(atCurve.usd, -79.88);
+  // One row names a block and one does not: the summary says each row states it.
+  assert.match(atCurve.prov.summary, /each price as its row states it/);
+  assert.doesNotMatch(atCurve.prov.summary, /block its row names/);
   assert.equal(atCurve.prov.inputs.find((i) => i.label === "BOLD price").definition, undefined);
 });
 
@@ -243,9 +315,21 @@ test("Liquity V2: no line where the chain is ahead of the index", () => {
   assert.equal(lq(events, { open: true, live: live(10, 5_030, { debtRecorded: 5_000 }) }), null);
   // Closed on chain, open in the index.
   assert.equal(lq(events, { open: true, live: live(0, 0) }), null);
-  // A batch member's recorded debt moves with the batch: the debt now at
-  // least the last event's is enough.
-  assert.ok(lq(events, { open: true, live: live(10, 10_090, { debtRecorded: 10_070, batched: true }) }));
+});
+
+test("Liquity V2: a batch member stands on its batch debt shares", () => {
+  const events = [
+    ev({ collAfter: 10, debtAfter: 10_050, collOp: 10, debtOp: 10_000, upfrontFee: 50, batchSharesAfter: "9800" }),
+  ];
+  const batched = (shares, debt) => live(10, debt, { debtRecorded: debt - 20, batched: true, batchShares: shares });
+  // The batch's recorded debt moved with the batch; the shares did not.
+  assert.ok(lq(events, { open: true, live: batched("9800", 10_090) }));
+  // A borrow the index has not caught adds shares.
+  assert.equal(lq(events, { open: true, live: batched("10780", 11_090) }), null);
+  // A repayment smaller than the interest since takes shares away.
+  assert.equal(lq(events, { open: true, live: batched("9790", 10_085) }), null);
+  // No shares in the live read (an api from before the field): no line.
+  assert.equal(lq(events, { open: true, live: live(10, 10_090, { batched: true }) }), null);
 });
 
 test("Liquity V2: a redistribution counts through the balances", () => {

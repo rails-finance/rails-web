@@ -123,7 +123,7 @@ import { shortAddr } from "@/lib/shared/format-event";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { useAaveV4UiState } from "@/hooks/useAaveV4UiState";
 import { oraclePriceSource, useAaveV4OracleRead, type OraclePriceMap } from "@/lib/aave-v4/use-oracle-prices";
-import { aaveV4AgainstHolding } from "@/lib/aave-v4/against-holding";
+import { aaveV4AgainstHolding, aaveV4SharesMatch } from "@/lib/aave-v4/against-holding";
 import type { PricedAt } from "@/lib/shared/against-holding";
 import { AgainstHoldingLine, AgainstHoldingWords } from "@/components/shared/against-holding-line";
 import { computeOnchainUsd } from "@/lib/aave-v4/onchain-usd";
@@ -627,6 +627,13 @@ function AaveV4SpokePageInner({
     () => spokeScopedEvents.filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
     [spokeScopedEvents, wallet, spokeName],
   );
+  // The chain's shares per reserve equal the last indexed event's: the index
+  // holds every move (lib/aave-v4/against-holding.ts).
+  const sharesMatch = useMemo(
+    () =>
+      chainPosition != null && !chainPosition.chainStale && aaveV4SharesMatch(positionEvents, chainPosition.reserves),
+    [chainPosition, positionEvents],
+  );
   const [focusTimeline, setFocusTimeline] = useState<FlowTimeline | null>(null);
   const flowFocus = useFlowFocusValue(focusRoot, focusTimeline);
   const tl = useTimelineEvents(spokeDisplayEvents, {
@@ -772,7 +779,7 @@ function AaveV4SpokePageInner({
             gasEth={activeGroup.result.totalGasCostEth}
             priceBlock={oracleRead?.blockNumber ?? null}
             priceReadAt={oracleReadAt}
-            chainRead={chainPosition != null && !chainPosition.chainStale}
+            sharesMatch={sharesMatch}
             historyComplete={olderCount === 0}
             onFlowTimeline={setFocusTimeline}
             events={positionEvents}
@@ -842,7 +849,7 @@ function AaveV4SpokeTowerBlock({
   gasEth,
   priceBlock,
   priceReadAt,
-  chainRead,
+  sharesMatch,
   historyComplete,
   onFlowTimeline,
   events,
@@ -875,8 +882,8 @@ function AaveV4SpokeTowerBlock({
   priceBlock: number | null;
   /** Unix seconds the oracle read was taken. */
   priceReadAt: PricedAt;
-  /** The chain overlay answered: the reserves carry their balances now. */
-  chainRead: boolean;
+  /** The chain overlay answered and its shares equal the last events'. */
+  sharesMatch: boolean;
   /** False when the page holds a window of the timeline (lib/aave-v4/lifetime-totals.ts). */
   historyComplete: boolean;
 }) {
@@ -938,12 +945,10 @@ function AaveV4SpokeTowerBlock({
             priceBlock,
             pricedAt: priceReadAt,
             historyComplete,
-            chainRead,
-            since: events.reduce((m, e) => Math.min(m, e.timestamp), Math.floor(Date.now() / 1000)),
-            now: Math.floor(Date.now() / 1000),
+            sharesMatch,
           })
         : null,
-    [priceRead, reserves, prices, oraclePrices, priceBlock, priceReadAt, historyComplete, chainRead, events],
+    [priceRead, reserves, prices, oraclePrices, priceBlock, priceReadAt, historyComplete, sharesMatch],
   );
   // What liquidations cost the borrower: collateral seized minus debt cleared,
   // in tokens and in dollars at each event's price and at today's.

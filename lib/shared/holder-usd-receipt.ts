@@ -71,6 +71,9 @@ export function holderUsdReceipt(opts: {
   numeraire?: "USD" | "ETH";
   /** The prices stand at different blocks, each named on its row. */
   blocksPerRow?: boolean;
+  /** The summary's clause on where the prices stand, in place of the one
+   *  `block` and `blocksPerRow` give (", each price as its row states it"). */
+  priceAt?: string;
   /** The face the figure prints as ("$51K"), given its cents: the last row
    *  says the figure is to the cent, shown as that face (ui-jobs 743). */
   shownAs?: (usd: number) => string;
@@ -131,13 +134,16 @@ export function holderUsdReceipt(opts: {
   const allFaces = legs.every((l) => l.face);
   const read = legs.filter((l) => !l.face).length;
   // A face is no read: a receipt of faces alone names no read and no block.
-  const at = allFaces
-    ? ""
-    : opts.blocksPerRow
-      ? ", each price at the block its row names"
-      : opts.block != null
-        ? `, the ${read > 1 ? "prices" : "price"} at block ${opts.block.toLocaleString("en-US")}`
-        : `, the ${read > 1 ? "prices" : "price"} at the latest read, which names no block`;
+  const at =
+    opts.priceAt != null
+      ? opts.priceAt
+      : allFaces
+        ? ""
+        : opts.blocksPerRow
+          ? ", each price at the block its row names"
+          : opts.block != null
+            ? `, the ${read > 1 ? "prices" : "price"} at block ${opts.block.toLocaleString("en-US")}`
+            : `, the ${read > 1 ? "prices" : "price"} at the latest read, which names no block`;
   const faces = legs.filter((l) => l.face).map((l) => `1 ${l.token} is counted as $1`);
   return {
     usd,

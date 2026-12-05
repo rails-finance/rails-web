@@ -343,13 +343,14 @@ export function TroveBody({
             collRedist: wadOf(liveState.collateral.redistGainRaw, liveState.collateral.redistGain),
             debtRecorded: wadOf(liveState.debt.recordedRaw, liveState.debt.recorded),
             batched: trove.batch?.isMember === true,
+            ...(liveState.debt.batchDebtSharesRaw != null ? { batchShares: liveState.debt.batchDebtSharesRaw } : {}),
           }
         : null,
       collPrice: priced(p, liquityV2PriceNote(collSymbol)),
       debtPrice:
         bold?.state === "ok"
           ? { usd: bold.price, note: liquityV2BoldPriceNote(bold.read.blockNumber) }
-          : debtFacePrice(debtSymbol, bold ? "failed" : "unread"),
+          : debtFacePrice(debtSymbol, bold == null ? "unread" : bold.state === "no-pool" ? "no-pool" : "failed"),
       surplusClaimed,
       gasComp: { symbol: "WETH", amount: V2_GAS_COMP_WETH, price: priced(weth, liquityV2PriceNote("WETH")) },
       ownerChanged: holding.ownerChanged,

@@ -20,9 +20,11 @@
 // The live read is the chain's at its head and the events the index's. The
 // figure stands only where the two agree on the Trove's last event: the
 // collateral now less its pending redistribution gain is the last event's
-// collateral, and the recorded debt its debt (a batch member's recorded debt
-// moves with the batch, so there the debt now must be at least it). A Trove
-// the chain has closed and the index still holds open fails the same test.
+// collateral, and the recorded debt its debt. A batch member's recorded debt
+// moves with the batch, so there its batch debt shares stand in: they change
+// only at the Trove's own events, and the head's must equal the last event's.
+// A Trove the chain has closed and the index still holds open fails the same
+// test.
 
 import {
   againstHolding,
@@ -43,14 +45,23 @@ const OWNER_LEGS: Record<string, HoldingFlow["dir"]> = {
 };
 
 /** A Liquity V2 collateral price's note: its read names no block. */
-export const liquityNoBlockNote = (note: string): string => `${note}, at the latest read, which names no block`;
+export const liquityNoBlockNote = (note: string): string => `${note}, read with this page`;
 
-/** The debt token at its $1 face, and why the pool's price stands aside:
- *  "failed" (the read did not answer) or "unread" (the page reads none). */
-export const debtFacePrice = (symbol: string, why: "failed" | "unread"): HoldingPrice => ({
+/** Why the debt token counts at its face: the pool's read failed, the
+ *  pool did not exist at the block read, or the page reads no pool price. */
+export type FaceWhy = "failed" | "no-pool" | "unread";
+
+const FACE_WHY: Record<FaceWhy, string> = {
+  failed: "the Curve pool's price was not read",
+  "no-pool": "the Curve BOLD/USDC pool did not exist at the block read",
+  unread: "this page reads no Curve pool price for this Trove",
+};
+
+/** The debt token at its $1 face, with why the pool's price stands aside. */
+export const debtFacePrice = (symbol: string, why: FaceWhy): HoldingPrice => ({
   usd: 1,
   face: true,
-  note: `$1, ${symbol}'s face: one ${symbol} counts as one dollar; the Curve pool's price ${why === "failed" ? "did not answer" : "is not read on this page"}`,
+  note: `$1, ${symbol}'s face: one ${symbol} counts as one dollar; ${FACE_WHY[why]}`,
 });
 
 /** Two balances agree to the float's last digits. */
@@ -63,9 +74,18 @@ export function liquityAgainstHolding(o: {
   debtSymbol: string;
   /** What the Trove holds and owes now (the live read: `coll` and `debt`
    *  with the pending redistribution and the interest, `collRedist` the
-   *  pending collateral gain, `debtRecorded` the debt as last written);
-   *  null on a closed Trove. A Trove open with no live read has no figure. */
-  live: { coll: number; debt: number; collRedist: number; debtRecorded: number; batched: boolean } | null;
+   *  pending collateral gain, `debtRecorded` the debt as last written,
+   *  `batchShares` the Troves record's batchDebtShares as an integer string,
+   *  absent where the read states none); null on a closed Trove. A Trove
+   *  open with no live read has no figure. */
+  live: {
+    coll: number;
+    debt: number;
+    collRedist: number;
+    debtRecorded: number;
+    batched: boolean;
+    batchShares?: string;
+  } | null;
   open: boolean;
   /** The collateral's price now, and whose. */
   collPrice: HoldingPrice | null;
@@ -93,10 +113,10 @@ export function liquityAgainstHolding(o: {
   if (o.open && o.live) {
     if (!last) return null;
     if (!near(o.live.coll - o.live.collRedist, last.collAfter)) return null;
-    if (
-      o.live.batched ? o.live.debt < last.debtAfter - tol(last.debtAfter) : !near(o.live.debtRecorded, last.debtAfter)
-    )
-      return null;
+    if (o.live.batched) {
+      if (o.live.batchShares == null || last.batchSharesAfter == null) return null;
+      if (BigInt(o.live.batchShares) !== BigInt(last.batchSharesAfter)) return null;
+    } else if (!near(o.live.debtRecorded, last.debtAfter)) return null;
   }
   for (const r of replayed) {
     const other = r.ev.kind === "redemption" || r.ev.kind === "liquidation";
