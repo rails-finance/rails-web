@@ -845,15 +845,15 @@ test("rate mark: a rate-only transaction leaves Borrow for the mark; a mixed one
   const mark = mm.stationMarks.find((x) => x.id === "rate:weth");
   assert.equal(mark.station, "troves:weth");
   assert.equal(mark.glyph, "percent");
-  assert.equal(mark.state, null, "the answer carries no rate or delegate");
+  assert.equal(mark.state, null, "the answer carries no rate now");
   assert.deepEqual(mark.txs.sort(), [h("2"), h("3"), h("4"), h("5")]);
   // The modal's sections, each transaction under one.
   assert.deepEqual(
     mark.sections.map((x) => [x.head, x.n]),
     [
       ["Rate changes", 2],
-      ["Delegations", 1],
-      ["Delegations ended", 1],
+      ["Batch joins", 1],
+      ["Batch exits", 1],
     ],
   );
   assert.deepEqual(
@@ -863,11 +863,11 @@ test("rate mark: a rate-only transaction leaves Borrow for the mark; a mixed one
   // The box filter resolves the mark's transactions.
   assert.equal(Q.liquityBoxFromParam("route:rate:weth"), "rate:weth");
   assert.deepEqual(Q.liquityRouteTxs(a, "rate:weth").sort(), mark.txs);
-  // The footpath: the last delegation was ended, so none.
+  // The footpath: the Trove left the batch last, so none.
   assert.deepEqual(mm.footpaths, []);
 });
 
-test("footpath: only while a Trove is with a delegate, on the branch map; the rate mark's badge on the overview", () => {
+test("footpath: only while a Trove is in a batch, on the branch map; the rate mark's badge on the overview", () => {
   const h = (k) => "0x" + k.repeat(64);
   const row = (k, block, op) => ({ ...hitRow(h(k), [{ ...trove(op, []), operations: [op] }]), block_number: block });
   const on = Q.buildLiquityRailModel(
@@ -878,7 +878,11 @@ test("footpath: only while a Trove is with a delegate, on the branch map; the ra
     on.footpaths.map((f) => [f.id, f.station, f.market]),
     [["delegate:weth", "troves:weth", "weth"]],
   );
-  assert.equal(on.footpaths[0].words, "An interest rate delegate sets the rate of these Troves.");
+  assert.equal(
+    on.footpaths[0].words,
+    "A batch manager sets the rate of these Troves until their owner leaves the batch.",
+  );
+  assert.equal(on.footpaths[0].name, "Batch manager", "an older answer names no manager");
   const off = (op) =>
     Q.buildLiquityRailModel(
       answerOf([row("3", "30", op), row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]),
@@ -886,26 +890,42 @@ test("footpath: only while a Trove is with a delegate, on the branch map; the ra
     ).footpaths;
   assert.deepEqual(off("removeFromBatch"), []);
   assert.deepEqual(off("closeTrove"), []);
-  assert.deepEqual(off("liquidate"), []);
   assert.deepEqual(Q.buildLiquityRailModel(answerOf([row("1", "10", "adjustTroveInterestRate")]), CTX).footpaths, []);
-  // Switching delegates: one hit leaves the old and joins the new, so the
-  // join wins whatever the operations' order.
+  // One hit that joins and leaves: the join wins in either order, as an
+  // answer without `footpaths` lists a hit's operations in no set order (a
+  // switch of batch manager leaves the old and joins the new).
   const ops = (k, block, operations) => ({
     ...hitRow(h(k), [{ ...trove(operations[0], []), operations }]),
     block_number: block,
   });
-  for (const operations of [
-    ["removeFromBatch", "setInterestBatchManager"],
-    ["setInterestBatchManager", "removeFromBatch"],
+  for (const [operations, ids] of [
+    [["removeFromBatch", "setInterestBatchManager"], ["delegate:weth"]],
+    [["setInterestBatchManager", "removeFromBatch"], ["delegate:weth"]],
   ])
     assert.deepEqual(
       Q.buildLiquityRailModel(
         answerOf([ops("3", "30", operations), row("2", "20", "setInterestBatchManager"), row("1", "10", "openTrove")]),
         CTX,
       ).footpaths.map((f) => f.id),
-      ["delegate:weth"],
+      ids,
       operations.join(","),
     );
+  // Joined and left in one transaction from no batch: the join wins here
+  // too; the server's `footpaths` settles that case.
+  assert.deepEqual(
+    Q.buildLiquityRailModel(
+      answerOf([ops("2", "20", ["setInterestBatchManager", "removeFromBatch"]), row("1", "10", "openTrove")]),
+      CTX,
+    ).footpaths.map((f) => f.id),
+    ["delegate:weth"],
+  );
+  // An individual interest delegate's rate change is an owner's operation:
+  // no footpath.
+  assert.deepEqual(
+    Q.buildLiquityRailModel(answerOf([row("2", "20", "adjustTroveInterestRate"), row("1", "10", "openTrove")]), CTX)
+      .footpaths,
+    [],
+  );
   // A liquidation by another address's transaction: a signal on the Trove.
   const liquidated = {
     ...hitRow(h("3"), []),
@@ -919,7 +939,7 @@ test("footpath: only while a Trove is with a delegate, on the branch map; the ra
     ).footpaths,
     [],
   );
-  // Opening into a delegate: the footpath, a Borrow open and a Delegation on
+  // Opening into a batch: the footpath, a Borrow open and a Batch join on
   // the rate mark.
   const joinOpen = Q.buildLiquityRailModel(answerOf([row("1", "10", "openTroveAndJoinBatch")]), CTX);
   assert.deepEqual(
@@ -933,7 +953,7 @@ test("footpath: only while a Trove is with a delegate, on the branch map; the ra
   );
   assert.deepEqual(
     joinOpen.stationMarks.find((x) => x.id === "rate:weth").sections.map((x) => [x.head, x.n]),
-    [["Delegations", 1]],
+    [["Batch joins", 1]],
   );
   // No standing say on rows that are not the whole history: one
   // transaction's map, the newest rows of more, one transaction's answer.
@@ -948,11 +968,11 @@ test("footpath: only while a Trove is with a delegate, on the branch map; the ra
   assert.match(SSR.delegated, /data-rail-mark-party=""/);
   assert.match(
     SSR.delegatedBranchWeth,
-    /aria-label="open interest rate, WETH branch: \d+ changes?; An interest rate delegate sets the rate of these Troves\."/,
+    /aria-label="open interest rate, WETH branch: \d+ changes?; A batch manager sets the rate of these Troves until their owner leaves the batch\."/,
   );
   assert.doesNotMatch(SSR.delegated, /data-rail-footpath="/);
   assert.match(SSR.delegatedBranchWeth, /data-rail-footpath="delegate"/);
-  assert.match(SSR.delegatedBranchWeth, />Interest rate delegate</);
+  assert.match(SSR.delegatedBranchWeth, />Batch manager</);
   assert.doesNotMatch(SSR.delegatedBranchWeth, /data-rail-footpath-mark=/);
   assert.doesNotMatch(SSR.branchWeth, /data-rail-footpath=/);
 });
@@ -986,8 +1006,226 @@ test("footpath: its line and station in the timeline's third-party pink; the rat
   assert.match(branch, /stroke="var\(--rail-party\)"[^>]*data-rail-footpath="delegate"/);
   const st = branch.slice(branch.indexOf('data-rail-station="delegate"'));
   assert.match(st.slice(0, st.indexOf("</g></g>")), /stroke="var\(--rail-party\)"[^>]*data-rail-ring=""/);
-  assert.match(st, /fill="var\(--rail-party\)"[^>]*>Interest rate delegate</);
+  assert.match(st, /fill="var\(--rail-party\)"[^>]*>Batch manager</);
   assert.match(branch, /\[--rail-party:var\(--color-pink-700\)\] dark:\[--rail-party:var\(--color-pink-400\)\]/);
+});
+
+// ── The rate now and the batch manager (ui-jobs 956) ───────────────────────
+
+const RATE_JSON = JSON.parse(
+  readFileSync(new URL("../fixtures/liquity-v2-rail-map/rate-now.json", import.meta.url), "utf8"),
+);
+const MGR = "0x00000000001991cee928c561e37725816cbf73ba";
+const rateNow = Q.liquityRailAnswer(RATE_JSON);
+const markOf = (mm, id) => mm.stationMarks.find((x) => x.id === id);
+
+test("adapter: marks.rate, footpaths, rate_totals and the reasons read; an older answer's are null", () => {
+  assert.deepEqual(rateNow.rateTotals, { weth: 2, wsteth: 0, reth: 0 });
+  assert.deepEqual(
+    rateNow.rateNow.map((r) => [r.branch, r.setBy, r.delegate, r.rateRaw, r.feeRaw]),
+    [
+      ["weth", "batch_manager", MGR, "42000000010000001", "3000000000000000"],
+      ["reth", "owner", null, "50000000000000000", null],
+    ],
+  );
+  assert.deepEqual(
+    rateNow.footpaths.map((f) => [f.branch, f.delegate, f.troveIds.length]),
+    [["weth", MGR, 1]],
+  );
+  assert.match(rateNow.notCountedReason["rate-delegate"], /individual interest delegate/);
+  for (const k of ["rateTotals", "rateNow", "footpaths"]) assert.equal(sample[k], null, k);
+  // Null on too_heavy and incomplete, and on one transaction's answer past
+  // the gate.
+  for (const a of [
+    Q.liquityRailAnswer({
+      ...RATE_JSON,
+      status: "too_heavy",
+      rows: null,
+      rate_totals: null,
+      marks: null,
+      footpaths: null,
+    }),
+    Q.liquityRailAnswer(INCOMPLETE(RATE_JSON)),
+    Q.liquityRailAnswer(Q.liquityRailTxJson(RATE_JSON, RATE_JSON.rows[0].tx_hash, "too_heavy")),
+  ])
+    for (const k of ["rateTotals", "rateNow", "footpaths"]) assert.equal(a[k], null, k);
+});
+
+test("rate mark: the rate now as its state, who sets it on the state line, the batch manager linked", () => {
+  const mm = Q.buildLiquityRailModel(rateNow, CTX);
+  const weth = markOf(mm, "rate:weth");
+  assert.equal(weth.state, "4.20%");
+  assert.equal(weth.stateLine, "Now 4.20%, set by batch manager 0x0000…73ba with a 0.30% management fee");
+  assert.deepEqual(weth.stateLinks, [{ text: "0x0000…73ba", address: MGR }]);
+  assert.deepEqual(
+    weth.sections.map((x) => [x.head, x.n]),
+    [
+      ["Rate changes", 1],
+      ["Batch joins", 1],
+    ],
+  );
+  assert.equal(weth.note, `Not counted: ${RATE_JSON.not_counted_reason["rate-delegate"].replace(/\.$/, "")}.`);
+  // The rETH Trove, received and never changed: its mark states the rate
+  // with no change counted.
+  const reth = markOf(mm, "rate:reth");
+  assert.deepEqual(
+    [reth.state, reth.stateLine, reth.txs, reth.stateLinks],
+    ["5.00%", "Now 5.00%, set by its owner", [], undefined],
+  );
+  assert.equal(markOf(mm, "rate:wsteth"), undefined, "no Trove held, no change: no mark");
+  // The batch manager's footpath, from the answer, named by its manager.
+  assert.deepEqual(
+    mm.footpaths.map((f) => [f.id, f.name, f.words]),
+    [
+      [
+        "delegate:weth",
+        "Batch manager 0x0000…73ba",
+        "A batch manager sets the rate of these Troves until their owner leaves the batch.",
+      ],
+    ],
+  );
+  assert.equal(mm.stations["delegate:weth"].name, "Batch manager 0x0000…73ba");
+  assert.match(mm.stations["delegate:weth"].blurb, /in its batch, for a management fee/);
+  // An older answer: no state, no note, the footpath from the rows.
+  const old = Q.buildLiquityRailModel(
+    Q.liquityRailAnswer({
+      ...RATE_JSON,
+      marks: undefined,
+      footpaths: undefined,
+      rate_totals: undefined,
+      not_counted: json.not_counted,
+    }),
+    CTX,
+  );
+  assert.deepEqual(
+    [markOf(old, "rate:weth").state, markOf(old, "rate:weth").stateLine, markOf(old, "rate:weth").note],
+    [null, undefined, undefined],
+  );
+  assert.equal(markOf(old, "rate:reth"), undefined);
+  assert.deepEqual(
+    old.footpaths.map((f) => [f.id, f.name]),
+    [["delegate:weth", "Batch manager"]],
+  );
+});
+
+test("rate mark: several Troves on a branch give the range and each Trove; a stored rate missing; no fee", () => {
+  const mark = (marks) =>
+    markOf(Q.buildLiquityRailModel(Q.liquityRailAnswer({ ...RATE_JSON, marks: { rate: marks } }), CTX), "rate:weth");
+  const m = (trove_id, rate_raw, set_by, delegate = null, management_fee_raw = null) => ({
+    branch: "WETH",
+    trove_id,
+    rate_raw,
+    decimals: 18,
+    set_by,
+    delegate,
+    management_fee_raw,
+    as_of_block: "1",
+  });
+  const two = mark([
+    m("1234567890", "42000000000000000", "batch_manager", MGR, "0"),
+    m("9876543210", "52000000000000000", "owner"),
+  ]);
+  assert.equal(two.state, "4.20–5.20%");
+  assert.equal(
+    two.stateLine,
+    "Trove 123456… now 4.20%, set by batch manager 0x0000…73ba; Trove 987654… now 5.20%, set by its owner",
+  );
+  const missing = mark([m("1234567890", null, "batch_manager", MGR, "3000000000000000")]);
+  assert.equal(missing.state, null);
+  assert.equal(
+    missing.stateLine,
+    "Set by batch manager 0x0000…73ba with a 0.30% management fee; Rails stores no rate for it",
+  );
+});
+
+test("footpaths: the answer's over the rows', on the newest rows of more too; none on one transaction's map", () => {
+  // The rows say the WETH Trove joined; the answer's footpaths say no
+  // batch manager holds it now.
+  const none = Q.buildLiquityRailModel(Q.liquityRailAnswer({ ...RATE_JSON, footpaths: [] }), CTX);
+  assert.deepEqual(none.footpaths, []);
+  assert.equal(none.stations["delegate:weth"].name, "Batch manager");
+  // The newest rows of more: the answer's footpaths still draw, and the
+  // mark counts the answer's rate_totals.
+  const partial = Q.liquityRailAnswer({ ...RATE_JSON, total_rows: 40, rate_totals: { "rate:WETH": 7 } });
+  const pm = Q.buildLiquityRailModel(partial, CTX);
+  assert.deepEqual(
+    pm.footpaths.map((f) => f.id),
+    ["delegate:weth"],
+  );
+  assert.equal(markOf(pm, "rate:weth").changes, 7);
+  assert.equal(markOf(pm, "rate:weth").txs.length, 2, "the sections count the rows read");
+  assert.equal(markOf(pm, "rate:weth").readScoped, true);
+  assert.equal(
+    D.railMarkReadLine(markOf(pm, "rate:weth"), 38),
+    "In the newest 38 transactions read, 2 transactions changed it.",
+  );
+  // None of the rows read changed it: the line says so (K = 0).
+  assert.equal(
+    D.railMarkReadLine({ ...markOf(pm, "rate:weth"), txs: [] }, 500),
+    "In the newest 500 transactions read, none changed it.",
+  );
+  // A mark whose count is not scoped to the rows read (Aave V3's, txs
+  // empty) says nothing.
+  assert.equal(D.railMarkReadLine({ txs: [], changes: 4 }, 500), null);
+  assert.equal(markOf(Q.buildLiquityRailModel(rateNow, CTX), "rate:weth").readScoped, undefined);
+  // The rate now carries the block it is read at.
+  assert.deepEqual(
+    Q.liquityRailAnswer(RATE_JSON).rateNow.map((r) => r.asOfBlock),
+    ["24412000", "24410000"],
+  );
+  // All rows read: the rows count.
+  assert.equal(markOf(Q.buildLiquityRailModel(rateNow, CTX), "rate:weth").changes, undefined);
+  // Two managers on one branch.
+  const twoM = Q.buildLiquityRailModel(
+    Q.liquityRailAnswer({
+      ...RATE_JSON,
+      footpaths: [
+        ...RATE_JSON.footpaths,
+        { kind: "batch_manager", branch: "WETH", delegate: "0x" + "ab".repeat(20), trove_ids: ["9"] },
+      ],
+    }),
+    CTX,
+  );
+  assert.deepEqual(
+    twoM.footpaths.map((f) => f.name),
+    ["2 batch managers"],
+  );
+  // One transaction's map: no footpath and no state.
+  const one = Q.buildLiquityRailModel(rateNow, CTX, { tx: RATE_JSON.rows[0].tx_hash });
+  assert.deepEqual(one.footpaths, []);
+  assert.equal(markOf(one, "rate:weth").state, null);
+  assert.equal(markOf(one, "rate:reth"), undefined);
+});
+
+test("rendered: the rate now after the Troves' name and in the mark's label; the batch manager's station named", () => {
+  assert.match(SSR.rateNow, /data-rail-mark-state=""> (<!-- -->)?4\.20%</);
+  assert.match(SSR.rateNow, /data-rail-mark-state=""> (<!-- -->)?5\.00%</);
+  assert.match(
+    SSR.rateNowBranchWeth,
+    /aria-label="open interest rate, WETH branch: 2 changes, now 4\.20%, set by batch manager 0x0000…73ba with a 0\.30% management fee"/,
+  );
+  assert.match(SSR.rateNowBranchWeth, />Batch manager 0x0000…73ba</);
+  assert.match(SSR.rateNowBranchWeth, />WETH Troves<tspan[^>]*data-rail-mark-state=""> (<!-- -->)?4\.20%</);
+  // An older answer states no rate.
+  assert.doesNotMatch(SSR.delegatedBranchWeth, /data-rail-mark-state/);
+  assert.match(
+    SSR.rateNowBranchReth,
+    /aria-label="open interest rate, rETH branch: no changes, now 5\.00%, set by its owner"/,
+  );
+  // A state line alone, no rate stored and no change counted, draws the
+  // mark, its label saying why.
+  assert.match(
+    SSR.rateUnstoredBranchReth,
+    /aria-label="open interest rate, rETH branch: no changes, set by batch manager 0xcdcd…cdcd; Rails stores no rate for it"/,
+  );
+  // Two Troves on the branch: each named, "Trove" kept a name.
+  assert.match(
+    SSR.rateTwoBranchWeth,
+    /aria-label="open interest rate, WETH branch: 2 changes, Trove 583773… now 4\.20%, [^"]*; Trove 987654… now 5\.20%, set by its owner"/,
+  );
+  // No pill on a mark with no change.
+  const reth = SSR.rateNowBranchReth.slice(SSR.rateNowBranchReth.indexOf('data-rail-mark-id="rate:reth"'));
+  assert.doesNotMatch(reth.slice(0, reth.indexOf("</g>")), /data-rail-mark-pill/);
 });
 
 test("routes out of the map (ui-jobs 967): Other addresses ends in a solid arrow, Liquidity pools and DEX swaps in dotted ones, each its pop-up's opener", () => {

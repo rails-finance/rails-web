@@ -804,7 +804,7 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
     assert.equal(await keyParty.count(), 1);
     assert.equal(
       (await keyParty.textContent()).trim(),
-      "Person badge: another party sets this; its footpath is on the branch map",
+      "Person badge: a batch manager sets this rate; its footpath is on the branch map",
     );
     assert.equal(await page.locator('[data-rail-popup="key"] [data-rail-key-station-mark="footpath"]').count(), 0);
 
@@ -814,7 +814,7 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
     const mark = p2.locator('[data-rail-panel] [data-rail-mark-id="rate:weth"]');
     assert.match(
       await mark.getAttribute("aria-label"),
-      /^open interest rate, WETH branch: \d+ changes?; An interest rate delegate sets the rate of these Troves\.$/,
+      /^open interest rate, WETH branch: \d+ changes?; A batch manager sets the rate of these Troves until their owner leaves the batch\.$/,
     );
     await mark.focus();
     await p2.keyboard.press("Enter");
@@ -829,8 +829,8 @@ test("the rate mark (ui-jobs 964, 965): on the overview a drawing inside the zon
       };
     });
     assert.equal(pop.title, "Interest rate · WETH branch");
-    assert.ok(pop.sections.includes("Delegations"), JSON.stringify(pop.sections));
-    assert.equal(pop.party, "An interest rate delegate sets the rate of these Troves.");
+    assert.ok(pop.sections.includes("Batch joins"), JSON.stringify(pop.sections));
+    assert.equal(pop.party, "A batch manager sets the rate of these Troves until their owner leaves the batch.");
     assert.ok(!pop.links.some((l) => /map →/.test(l)), "no link to the map it is on");
     await p2.keyboard.press("Escape");
     await p2.waitForFunction(() => !document.querySelector("[data-rail-modal]"));
