@@ -824,7 +824,8 @@ function AaveV4SpokePageInner({
 // The shared date scrubber in Aave V4's panel, as LifetimeFlowsPanel draws it
 // for the other families (rails-ops reference/lifetime-flows-scrubber.md): no
 // towers and no Full breakdown; the one-day rule hides the panel or leaves the
-// price chart alone; a spoke with no flows series draws no panel.
+// price chart alone; a spoke with no flows series (Base) draws the
+// Explanation alone, open.
 function AaveV4SpokeFlowsBlock({
   wallet,
   spokeName,
@@ -994,9 +995,6 @@ function AaveV4SpokeFlowsBlock({
   const flowsPending = flowSeriesEnabled && flowSeries == null && !flowsFailed;
   // The timeline holds back its Date pill while the series reads (ui-jobs 764).
   useFlowsWaiting(flowsPending);
-  // A spoke with no flows series draws no panel, as a family with no
-  // scrubber does.
-  if (!flowSeriesEnabled) return null;
   const none = flowTimeline != null && life === "none";
   const title = (
     <span className={`${SECTION_HEADING} inline-flex items-center gap-1.5 text-rb-500`}>Lifetime flows</span>
@@ -1022,7 +1020,7 @@ function AaveV4SpokeFlowsBlock({
         >
           <div className="space-y-3">
             <div className="flex min-h-[28px] items-center">{title}</div>
-            {flowTimeline != null ? (
+            {!flowSeriesEnabled ? null : flowTimeline != null ? (
               <div className="mt-2">
                 <FlowsKeyContext.Provider value={setFlowsKey}>
                   <FlowsLifeContext.Provider value={setLife}>
@@ -1052,6 +1050,7 @@ function AaveV4SpokeFlowsBlock({
               narrated with their figures. */}
             <ProvenanceInfoTabs
               label="Lifetime flows explanation"
+              explanationDefaultOpen={!flowSeriesEnabled}
               explanation={
                 <div className="space-y-2 text-sm text-rb-500">
                   {/* A one-line lead (charter §4: a status lead over the
