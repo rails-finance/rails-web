@@ -66,8 +66,8 @@ export const aavePercent = (x: number): string => `${Math.round(x * 10000) / 100
 export const AAVE_RESERVE_ROUTES = ["supply", "borrow"] as const;
 
 /** The routes out to the left, top first: Other addresses (the answer's
- *  `transfers`), which leaves Aave and ends in an arrow, then three Rails'
- *  ledger does not record, inside Aave, each ending in a station. */
+ *  `transfers`), which leaves Aave and ends in an arrow, then three routes
+ *  inside Aave that Rails' ledger does not record, each ending in a station. */
 export const AAVE_OUTSIDE = [
   { route: "transfers", name: "Other addresses", leaves: true },
   { route: "rewards", name: "Rewards", leaves: false },

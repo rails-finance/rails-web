@@ -1,0 +1,79 @@
+{
+  "_note": "SYNTHETIC: an address that only liquidated a borrower in WETH / wstETH · 96.5%, a market it never used: the map draws no market and As liquidator used. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
+  "status": "ok",
+  "reason": null,
+  "address": "0x9630000000000000000000000000000000000007",
+  "markets": [
+    {
+      "id": "0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c",
+      "loan_token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "collateral_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+      "oracle": "0x9630000000000000000000000000000000000a11",
+      "irm": "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+      "lltv": "965000000000000000",
+      "loan_symbol": "WETH",
+      "loan_decimals": 18,
+      "collateral_symbol": "wstETH",
+      "collateral_decimals": 18,
+      "label": "wstETH / WETH · 96.5%"
+    }
+  ],
+  "served_thru_block": {
+    "events": "23950021"
+  },
+  "not_counted": ["flash-loans", "authorizations", "vaults"],
+  "not_counted_reason": {
+    "flash-loans": "Rails stores no Morpho Blue FlashLoan events, so a flash loan the address took is not counted.",
+    "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted; a footpath is read from the caller of a borrow or a withdrawal instead.",
+    "vaults": "Rails stores each MetaMorpho vault's deposits and withdrawals in a table of its own, which no address-led read reaches yet, so the address's vault shares on Ethereum are not counted."
+  },
+  "footpath_note": "A footpath is a borrow or withdrawal on the address's position whose caller and signer are both another account. Rails knows two Morpho bundler adapters; a call through any other bundler for a smart account whose relayer signs also reads as a footpath.",
+  "route_totals": {
+    "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c": 1
+  },
+  "route_ways": {
+    "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c": {
+      "to": 0,
+      "from": 0,
+      "none": 1
+    }
+  },
+  "signal_totals": {},
+  "marks": [],
+  "positions": [],
+  "footpaths": [],
+  "total_rows": 1,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x0014001400140014001400140014001400140014001400140014001400140014",
+      "block_number": "23004100",
+      "block_timestamp": "2026-10-20T04:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c",
+          "way": "none",
+          "legs": [
+            {
+              "action": "liquidate",
+              "token": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "2000000000000000000",
+              "dir": "in"
+            },
+            {
+              "action": "liquidate",
+              "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "amount_raw": "1765000000000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}

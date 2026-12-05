@@ -1,0 +1,5 @@
+{
+  "_note": "SYNTHETIC: the Morpho rail route failing (ui-jobs 963); `_http_status` stands for the route's status, which the development fixture read takes as the route's.",
+  "_http_status": 500,
+  "error": "read failed"
+}

@@ -52,8 +52,13 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
   /** A group's stretch on the overview is `<prefix><key>` ("markets:"). */
   groupTrackPrefix: string;
   groups: readonly RailGroup[];
-  /** The route kinds every group has, in its card's order. */
+  /** The route kinds every group has, in its card's order; where groups
+   *  differ (`groupRoutesOf`), every kind any group has. */
   groupRoutes: readonly string[];
+  /** A group's own route kinds, in its card's order, where groups differ
+   *  (Morpho's markets and vaults, ui-jobs 963): its shades and the
+   *  colours of its routes follow them. Absent, `groupRoutes`. */
+  groupRoutesOf?: (group: string) => readonly string[];
   /** The fixed lines' colours, by name; `outside` the fallback, which
    *  every family has. */
   lines: Record<string, RailInk>;
@@ -101,6 +106,13 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
 export const railGroupOf = (f: Pick<RailFamily, "groups">, key: string | null | undefined): RailGroup | undefined =>
   key ? f.groups.find((g) => g.key === key) : undefined;
 
+/** A group's own route kinds: the family's `groupRoutesOf`, else its
+ *  `groupRoutes`. */
+export const railGroupRoutesOf = (
+  f: Pick<RailFamily, "groupRoutes" | "groupRoutesOf">,
+  key: string,
+): readonly string[] => f.groupRoutesOf?.(key) ?? f.groupRoutes;
+
 /** The group a query value names, or null. */
 export const railGroupFromParam = (f: Pick<RailFamily, "groups">, raw: string | null | undefined): string | null =>
   raw != null && f.groups.some((g) => g.key === raw) ? raw : null;
@@ -108,11 +120,13 @@ export const railGroupFromParam = (f: Pick<RailFamily, "groups">, raw: string | 
 /** Every colour a family draws in, by its custom property's name: the
  *  fixed lines, and each group's shades (`market-<key>`, then
  *  `market-<key>-<i>`). */
-export function railInks(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes">): [string, RailInk][] {
+export function railInks(
+  f: Pick<RailFamily, "lines" | "groups" | "groupRoutes" | "groupRoutesOf">,
+): [string, RailInk][] {
   return [
     ...Object.entries(f.lines),
     ...f.groups.flatMap((m) =>
-      railShades(m.colour, f.groupRoutes.length).map((c, i): [string, RailInk] => [
+      railShades(m.colour, railGroupRoutesOf(f, m.key).length).map((c, i): [string, RailInk] => [
         i === 0 ? `market-${m.key}` : `market-${m.key}-${i}`,
         c,
       ]),
@@ -132,7 +146,7 @@ export function railMarkFill(c: RailInk, dark: boolean): string {
  *  (ui-jobs 961), light and under `.dark`: `--rail-<line>` and `--rail-market-<key>[-<i>]`, each with its
  *  `-ink`, the text shade, its `-case` and its `-mark`, a marker's fill.
  *  From the family's tables, so a new group brings its colours. */
-export function railColourCss(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes">): string {
+export function railColourCss(f: Pick<RailFamily, "lines" | "groups" | "groupRoutes" | "groupRoutesOf">): string {
   const all = railInks(f);
   const decl = (dark: boolean) =>
     all
