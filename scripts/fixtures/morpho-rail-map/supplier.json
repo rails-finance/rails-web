@@ -1,0 +1,184 @@
+{
+  "_note": "SYNTHETIC: an address that only supplied USDC, to USDC / wstETH · 86% and USDC / cbBTC · 86%. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
+  "status": "ok",
+  "reason": null,
+  "address": "0x9630000000000000000000000000000000000002",
+  "markets": [
+    {
+      "id": "0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a",
+      "loan_token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "collateral_token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+      "oracle": "0x9630000000000000000000000000000000000a11",
+      "irm": "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+      "lltv": "860000000000000000",
+      "loan_symbol": "USDC",
+      "loan_decimals": 6,
+      "collateral_symbol": "wstETH",
+      "collateral_decimals": 18,
+      "label": "wstETH / USDC · 86%"
+    },
+    {
+      "id": "0x963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e",
+      "loan_token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "collateral_token": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+      "oracle": "0x9630000000000000000000000000000000000a11",
+      "irm": "0x870ac11d48b15db9a138cf899d20f13f79ba00bc",
+      "lltv": "860000000000000000",
+      "loan_symbol": "USDC",
+      "loan_decimals": 6,
+      "collateral_symbol": "cbBTC",
+      "collateral_decimals": 8,
+      "label": "cbBTC / USDC · 86%"
+    }
+  ],
+  "served_thru_block": {
+    "events": "23950021"
+  },
+  "not_counted": ["flash-loans", "authorizations", "vaults"],
+  "not_counted_reason": {
+    "flash-loans": "Rails stores no Morpho Blue FlashLoan events, so a flash loan the address took is not counted.",
+    "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted; a footpath is read from the caller of a borrow or a withdrawal instead.",
+    "vaults": "Rails stores each MetaMorpho vault's deposits and withdrawals in a table of its own, which no address-led read reaches yet, so the address's vault shares on Ethereum are not counted."
+  },
+  "footpath_note": "A footpath is a borrow or withdrawal on the address's position whose caller and signer are both another account. Rails knows two Morpho bundler adapters; a call through any other bundler for a smart account whose relayer signs also reads as a footpath.",
+  "route_totals": {
+    "supply:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a": 3,
+    "supply:0x963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e": 1
+  },
+  "route_ways": {
+    "supply:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a": {
+      "to": 2,
+      "from": 1,
+      "none": 0
+    },
+    "supply:0x963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e": {
+      "to": 1,
+      "from": 0,
+      "none": 0
+    }
+  },
+  "signal_totals": {},
+  "marks": [],
+  "positions": [
+    {
+      "market": "0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a",
+      "collateral_raw": "0",
+      "supply_shares_raw": "44100000000000000000",
+      "borrow_shares_raw": "0",
+      "supply_assets_raw": "45000000000",
+      "borrow_assets_raw": "0",
+      "totals": {
+        "total_supply_assets": "250000000000000",
+        "total_supply_shares": "245000000000000000000",
+        "total_borrow_assets": "200000000000000",
+        "total_borrow_shares": "195000000000000000000",
+        "last_update": "1764890000",
+        "block": "23950021"
+      }
+    },
+    {
+      "market": "0x963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e",
+      "collateral_raw": "0",
+      "supply_shares_raw": "100000000000000000000",
+      "borrow_shares_raw": "0",
+      "supply_assets_raw": null,
+      "borrow_assets_raw": null,
+      "totals": null
+    }
+  ],
+  "footpaths": [],
+  "total_rows": 4,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x000e000e000e000e000e000e000e000e000e000e000e000e000e000e000e000e",
+      "block_number": "23001300",
+      "block_timestamp": "2026-04-01T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a",
+          "way": "from",
+          "legs": [
+            {
+              "action": "withdraw",
+              "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount_raw": "30000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x000d000d000d000d000d000d000d000d000d000d000d000d000d000d000d000d",
+      "block_number": "23001200",
+      "block_timestamp": "2026-03-09T08:00:00.000Z",
+      "transaction_index": 5,
+      "routes": [
+        {
+          "id": "supply:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount_raw": "25000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f000f",
+      "block_number": "23001150",
+      "block_timestamp": "2026-08-13T06:00:00.000Z",
+      "transaction_index": 4,
+      "routes": [
+        {
+          "id": "supply:0x963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount_raw": "100000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x000c000c000c000c000c000c000c000c000c000c000c000c000c000c000c000c",
+      "block_number": "23001100",
+      "block_timestamp": "2026-02-17T04:00:00.000Z",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "id": "supply:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "token": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+              "amount_raw": "50000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}
