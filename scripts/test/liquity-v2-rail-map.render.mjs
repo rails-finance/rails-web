@@ -2,8 +2,9 @@
 // through tsx (the page is .tsx and imports through `@/`): the Liquity V2
 // map page for 0xaf87…a30e from the localhost fixture (SYNTHETIC rows in
 // rails-server 2afdf042's shape), the route not served yet, an answer with
-// an ownership gap, a branch's map, one transaction's map and an unread answer,
-// rendered on the server and printed as JSON.
+// an ownership gap, a branch's map, one transaction's map, an unread answer
+// and an answer with the rate now (rate-now.json, ui-jobs 956), rendered on
+// the server and printed as JSON.
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
@@ -51,6 +52,11 @@ const delegated = liquityRailAnswer({
     ...json.rows,
   ],
 });
+// The answer in rails-server f0a9360d's shape (ui-jobs 956): rate now,
+// the WETH Trove with a batch manager, the rETH Trove owner-set.
+const rateNow = liquityRailAnswer(
+  JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/rate-now.json", import.meta.url), "utf8")),
+);
 const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
 const render = (answer, tx, branch) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx, branch }));
 process.stdout.write(
@@ -65,5 +71,8 @@ process.stdout.write(
     unread: render(null),
     delegated: render(delegated),
     delegatedBranchWeth: render(delegated, undefined, "weth"),
+    rateNow: render(rateNow),
+    rateNowBranchWeth: render(rateNow, undefined, "weth"),
+    rateNowBranchReth: render(rateNow, undefined, "reth"),
   }),
 );

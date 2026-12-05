@@ -59,6 +59,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { LinkedValue } from "@/components/shared/linked-value";
+import { LinkedAddress } from "@/components/shared/linked-address";
 import { shortAddr } from "@/lib/shared/format-event";
 import { formatDate } from "@/lib/date";
 import { FlowCells, FlowLine } from "@/components/shared/protocol-map/protocol-map";
@@ -630,6 +631,9 @@ function RailMapView({
         !(model.stationMarks ?? []).some((m) => m.market === g) && !(model.footpaths ?? []).some((f) => f.market === g),
     );
     st.footpaths = (model.footpaths ?? []).flatMap((f) => (f.market ? [f.market] : []));
+    st.footpathNames = Object.fromEntries(
+      (model.footpaths ?? []).flatMap((f) => (f.market ? [[f.market, f.name]] : [])),
+    );
     return family.view(market, st);
   }, [family, market, model, whole, gatheredOpen]);
   const size = view.size;
@@ -897,7 +901,7 @@ function RailMapView({
   /** The station marks the map draws, each glyph once, for the key. */
   const drawnMarks = (model.stationMarks ?? []).filter(
     (m) =>
-      ((m.changes ?? m.txs.length) > 0 || !!m.notCounted) &&
+      ((m.changes ?? m.txs.length) > 0 || !!m.notCounted || !!m.state) &&
       (m.station in (view.markAnchors ?? {}) ||
         view.stations.some((s) => (market ? `${s.id}:${market}` : s.id) === m.station)),
   );
@@ -913,6 +917,21 @@ function RailMapView({
     const key = market ? `${id}:${market}` : id;
     const on = drawnMarks.filter((m) => m.station === key && !(m.station in (view.markAnchors ?? {})));
     return { start: on.some((m) => m.place === "start"), end: on.some((m) => m.place === "end") };
+  };
+  /** The state now of a counted mark inside a capsule (ui-jobs 956): drawn
+   *  after the capsule's name, where both fit whole. */
+  const capsuleState = (id: string): string | null => {
+    const key = market ? `${id}:${market}` : id;
+    const m = drawnMarks.find(
+      (x) =>
+        x.station === key &&
+        x.place &&
+        x.place !== "lead" &&
+        x.state &&
+        !x.notCounted &&
+        !(x.station in (view.markAnchors ?? {})),
+    );
+    return m?.state ?? null;
   };
   /** The footpaths a drawn mark's badge stands for on the overview. */
   const carried = new Set(drawnMarks.flatMap((m) => partyOf(m)?.id ?? []));
@@ -1198,15 +1217,16 @@ function RailMapView({
       const st = view.stations.find((s) => (market ? `${s.id}:${market}` : s.id) === m.station);
       const at = view.markAnchors?.[m.station] ?? (st ? railStationMarkAt(st, m.place) : null);
       const n = m.changes ?? m.txs.length;
-      if (!at || (n === 0 && !m.notCounted)) return null;
+      // A mark with its state now and no change counted draws with no pill
+      // (ui-jobs 956).
+      if (!at || (n === 0 && !m.notCounted && !m.state)) return null;
       const g = railGroupOf(family, m.market);
       return (
         <RailStationMark
           key={`station-mark-${m.id}`}
           at={at}
           glyph={m.glyph}
-          count={market || m.overviewCount !== false ? railMarkCount(n) : null}
-          state={m.state}
+          count={n > 0 && (market || m.overviewCount !== false) ? railMarkCount(n) : null}
           counted={!m.notCounted}
           party={partyOf(m) != null}
           off={m.off === true}
@@ -1218,7 +1238,7 @@ function RailMapView({
                   "aria-label": `open ${lowerFirst(m.name)}${g ? `, ${g.name}` : ""}: ${
                     m.notCounted
                       ? "not counted"
-                      : `${n.toLocaleString("en-US")} ${n === 1 ? (m.unit?.one ?? "change") : (m.unit?.many ?? "changes")}${
+                      : `${n === 0 ? "no" : n.toLocaleString("en-US")} ${n === 1 ? (m.unit?.one ?? "change") : (m.unit?.many ?? "changes")}${
                           m.stateLine ? `, ${lowerFirst(m.stateLine)}` : m.state ? `, now ${m.state}` : ""
                         }${model.tx ? ", in this transaction" : ""}${partyOf(m) ? `; ${partyOf(m)!.words}` : ""}`
                   }`,
@@ -1313,6 +1333,11 @@ function RailMapView({
     // A capsule's name clears the marks drawn inside it (ui-jobs 965).
     const inside = s.shape === "pill" ? capsuleMarks(s.id) : { start: false, end: false };
     const name = inside.start || inside.end ? railCapsuleLabel(s, s.label, inside) : { x, text: s.label };
+    // A mark's state now after the name, muted, where name and state fit
+    // whole; else the name alone (the mark's words and pop-up carry it).
+    const stateNow = s.shape === "pill" ? capsuleState(s.id) : null;
+    const withState = stateNow ? railCapsuleLabel(s, `${s.label} ${stateNow}`, inside) : null;
+    const said = withState && withState.text === `${s.label} ${stateNow}` ? { x: withState.x, state: stateNow! } : null;
     const label = (
       <>
         {s.shape === "dot" && s.labelAt && (
@@ -1392,14 +1417,20 @@ function RailMapView({
                 data-rail-ring={s.router ? "router" : ""}
               />
               <text
-                x={name.x}
+                x={said ? said.x : name.x}
                 y={y + 4}
                 textAnchor="middle"
                 fontSize={12}
                 fontWeight={700}
                 fill={s.router ? "var(--rail-lane-text)" : ink}
               >
-                {name.text}
+                {said ? s.label : name.text}
+                {said && (
+                  <tspan fontWeight={400} fill={MUTED} data-rail-mark-state="">
+                    {" "}
+                    {said.state}
+                  </tspan>
+                )}
               </text>
             </>
           )}
@@ -2835,7 +2866,7 @@ function MarkBody({
       )}
       {!m.notCounted && (m.stateLine || m.state) && (
         <p className="text-sm leading-6 text-rb-500" data-rail-popup-state="">
-          {m.stateLine ?? `Now ${m.state}`}
+          {m.stateLine ? withLinks(m.stateLine, m.stateLinks ?? []) : `Now ${m.state}`}
         </p>
       )}
       {party && (
@@ -2875,6 +2906,20 @@ function MarkBody({
       )}
     </div>
   );
+}
+
+/** A line with each address it names linked as the app links an address
+ *  (`LinkedAddress`; ui-jobs 956). */
+function withLinks(line: string, links: readonly { text: string; address: string }[]): ReactNode {
+  const parts: ReactNode[] = [];
+  let rest = line;
+  for (const l of links) {
+    const i = rest.indexOf(l.text);
+    if (i < 0) continue;
+    parts.push(rest.slice(0, i), <LinkedAddress key={parts.length} address={l.address} label={l.text} />);
+    rest = rest.slice(i + l.text.length);
+  }
+  return [...parts, rest];
 }
 
 /** A count in a pop-up (ui-jobs 961): the map's pill as it looks under
