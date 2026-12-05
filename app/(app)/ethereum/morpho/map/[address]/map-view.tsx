@@ -30,6 +30,9 @@ export default function MorphoMapView({ address, state }: { address: string; sta
   const groups = state.kind === "ok" ? state.groups : null;
   // One family object per groups list: the map keys its colours by it.
   const family = useMemo(() => (groups ? (morphoRailFamily(groups) as unknown as RailFamily) : null), [groups]);
+  // A route outside the markets the address used (As liquidator).
+  const outsideUsed =
+    state.kind === "ok" && Object.values(state.model.routes).some((r) => r.market == null && r.state === "used");
   return (
     <div className="py-8 space-y-6" data-morpho-map-page="">
       <DetailTopRow
@@ -51,13 +54,13 @@ export default function MorphoMapView({ address, state }: { address: string; sta
                 {railGapLine(state.model.gap)}
               </p>
             )}
-            {state.model.gap == null && state.groups.length === 0 && (
+            {state.model.gap == null && state.groups.length === 0 && !outsideUsed && (
               <p className="text-sm leading-relaxed text-rb-500" data-morpho-map-empty="">
                 This address has no Morpho market or vault on Ethereum in Rails’ index.
               </p>
             )}
-            {/* Not served, the answer lists no market: the line alone. */}
-            {state.model.gap !== "unserved" && (
+            {/* A gap with no market or vault to draw: the line alone. */}
+            {!(state.model.gap != null && state.groups.length === 0) && (
               <Suspense fallback={null}>
                 {/* A new transaction is a new map: its pop-up closes. */}
                 <RailMap key={state.model.tx?.hash ?? "all"} family={family} model={state.model} address={address} />

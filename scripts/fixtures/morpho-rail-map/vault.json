@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a holder of the Steakhouse USDC vault (the answer's `vaults` and its deposit and withdraw routes are ahead of the server, which does not count vault routes on Ethereum yet), who also liquidated a borrower in wstETH / WETH · 96.5%, a market it never used. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
+  "_note": "SYNTHETIC: a holder of the Steakhouse USDC vault (the answer's `vaults` and its deposit and withdraw routes are ahead of the server, which does not count vault routes on Ethereum yet), who also liquidated a borrower in WETH / wstETH · 96.5%, a market it never used. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
   "status": "ok",
   "reason": null,
   "address": "0x9630000000000000000000000000000000000003",
@@ -51,6 +51,7 @@
   },
   "signal_totals": {},
   "marks": [],
+  "positions": [],
   "footpaths": [],
   "total_rows": 4,
   "limit": 500,

@@ -1,5 +1,5 @@
 // Morpho on Ethereum as a rail map family (ui-jobs 963). Its groups are the
-// markets the address used (`?market=<key>`, "wsteth-usdc-86"), each with
+// markets the address used (`?market=<key>`, "usdc-wsteth-86"), each with
 // Supply, Borrow and Collateral, and the MetaMorpho vaults it holds
 // ("vault-steakusdc"), each with Deposit and Withdraw, in shades of the
 // group's colour; each group stands in a titled zone of its own; its fixed
@@ -65,11 +65,11 @@ export const MORPHO_NOT_COUNTED: Partial<Record<MorphoRouteKind, RailNotCountedR
   },
   deposit: {
     when: "vaults-unserved",
-    short: "Rails does not count this vault’s deposits on Ethereum yet, so this count can be short.",
+    short: "Rails does not count this vault’s deposits yet, so this count can be short.",
   },
   withdraw: {
     when: "vaults-unserved",
-    short: "Rails does not count this vault’s withdrawals on Ethereum yet, so this count can be short.",
+    short: "Rails does not count this vault’s withdrawals yet, so this count can be short.",
   },
 };
 
@@ -160,11 +160,11 @@ export function morphoRailFamily(groups: readonly MorphoRailGroup[]): RailFamily
       openGroup: "Open a market or a vault for its full map.",
       keyOpens: "A market’s or a vault’s box opens its map",
       keyParty: {
-        badge: "Person badge: an authorized account acted on this address’s position",
+        badge: "Person badge: a delegate acted on this address’s position",
         where: "its footpath is on the market map",
       },
       holderAria: "open this address",
-      holderEmpty: "This map shows how this address used Morpho; its positions are on its position pages.",
+      holderEmpty: "This map shows how this address used Morpho.",
       partialNoun: "transactions",
     },
   };

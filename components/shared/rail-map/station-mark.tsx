@@ -150,9 +150,9 @@ export const RAIL_STATION_MARK_WORDS: Record<RailStationGlyph | "footpath", stri
   tick: "Collateral now",
   bolt: "E-Mode",
   key: "Allowance: a delegate borrowed against this address’s collateral",
-  clock: "Collateral activating",
+  clock: "Collateral activation",
   pause: "Market frozen or paused",
-  ban: "Account banned by the guardian",
+  ban: "Guardian ban",
   footpath: "Footpath mark: another party has a say here; its footpath is on the branch map",
 };
 

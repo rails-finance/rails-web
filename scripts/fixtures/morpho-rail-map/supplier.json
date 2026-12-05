@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: an address that only supplied USDC, to wstETH / USDC · 86% and cbBTC / USDC · 86%. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
+  "_note": "SYNTHETIC: an address that only supplied USDC, to USDC / wstETH · 86% and USDC / cbBTC · 86%. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
   "status": "ok",
   "reason": null,
   "address": "0x9630000000000000000000000000000000000002",
@@ -58,18 +58,32 @@
     }
   },
   "signal_totals": {},
-  "marks": [
+  "marks": [],
+  "positions": [
     {
       "market": "0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a",
       "collateral_raw": "0",
-      "supply_shares_raw": "45000000000000000000000",
-      "borrow_shares_raw": "0"
+      "supply_shares_raw": "44100000000000000000",
+      "borrow_shares_raw": "0",
+      "supply_assets_raw": "45000000000",
+      "borrow_assets_raw": "0",
+      "totals": {
+        "total_supply_assets": "250000000000000",
+        "total_supply_shares": "245000000000000000000",
+        "total_borrow_assets": "200000000000000",
+        "total_borrow_shares": "195000000000000000000",
+        "last_update": "1764890000",
+        "block": "23950021"
+      }
     },
     {
       "market": "0x963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e963e",
       "collateral_raw": "0",
-      "supply_shares_raw": "100000000000000000000000",
-      "borrow_shares_raw": "0"
+      "supply_shares_raw": "100000000000000000000",
+      "borrow_shares_raw": "0",
+      "supply_assets_raw": null,
+      "borrow_assets_raw": null,
+      "totals": null
     }
   ],
   "footpaths": [],

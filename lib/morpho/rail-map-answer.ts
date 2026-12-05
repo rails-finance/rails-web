@@ -32,7 +32,8 @@ export interface MorphoRailMarketJson {
   loan_decimals: number | null;
   collateral_symbol: string | null;
   collateral_decimals: number | null;
-  /** "wstETH / USDC · 86%"; null where a symbol is not stored. */
+  /** The server's "wstETH / USDC · 86%" (collateral / loan); null where a
+   *  symbol is not stored. The map names a market loan / collateral. */
   label: string | null;
   /** Lido Lend's slot: the market settles a lender's supply into collateral. */
   settle?: boolean;
@@ -41,7 +42,7 @@ export interface MorphoRailMarketJson {
 export interface MorphoRailRowJson {
   tx_hash: string;
   block_number: string;
-  block_timestamp: string;
+  block_timestamp: string | null;
   transaction_index: number;
   routes: {
     id: string;
@@ -49,7 +50,9 @@ export interface MorphoRailRowJson {
     legs: { action: string; token: string; amount_raw: string; dir: "in" | "out" | "none" }[];
   }[];
   signals: { id: string; n: number }[];
-  footpath: { delegate: string } | null;
+  /** The caller that acted, and the transaction's signer (null where not
+   *  stored). */
+  footpath: { delegate: string; signer: string | null } | null;
 }
 
 export interface MorphoRailFootpathJson {
@@ -59,25 +62,28 @@ export interface MorphoRailFootpathJson {
   actions: number;
   amount_raw: string;
   tx_hashes: string[];
-  /** The transaction's signer, from the server's next round. */
-  signer?: string | null;
+  signer: string | null;
 }
 
-/** The address's position in a market (`positions`), the server's assets
- *  beside the raw shares, the market's totals and the block they were read
- *  at. */
+/** The address's position in a market (`positions`): the raw shares, the
+ *  server's assets for them (null where the market's totals are not
+ *  stored), and the totals they were computed against, at the market's last
+ *  accrual (`last_update`, a unix time) as written at `block`. */
 export interface MorphoRailPositionJson {
   market: string;
   collateral_raw: string;
   supply_shares_raw: string;
   borrow_shares_raw: string;
-  supply_assets_raw: string;
-  borrow_assets_raw: string;
-  total_supply_assets: string;
-  total_supply_shares: string;
-  total_borrow_assets: string;
-  total_borrow_shares: string;
-  block: string | null;
+  supply_assets_raw: string | null;
+  borrow_assets_raw: string | null;
+  totals: {
+    total_supply_assets: string | null;
+    total_supply_shares: string | null;
+    total_borrow_assets: string | null;
+    total_borrow_shares: string | null;
+    last_update: string | null;
+    block: string | null;
+  } | null;
 }
 
 /** A MetaMorpho vault the address holds (ahead of the server). */
@@ -176,13 +182,15 @@ export interface MorphoRailRow {
   time: number | null;
   routes: MorphoRailHit[];
   signals: { name: "liquidated" | "bad_debt"; market: string }[];
-  footpath: { delegate: string } | null;
+  footpath: { delegate: string; signer: string | null } | null;
 }
 
 export interface MorphoRailFootpath {
   market: string;
   route: "supply" | "borrow" | "collateral";
   delegate: string;
+  /** The transaction's signer; null where not stored. */
+  signer: string | null;
   actions: number;
   raw: string;
   txs: string[];
@@ -192,10 +200,14 @@ export interface MorphoRailFootpath {
  *  its shares, at `block`. */
 export interface MorphoRailPosition {
   market: string;
-  collateralRaw: bigint;
-  supplyAssets: bigint;
-  borrowAssets: bigint;
+  collateralRaw: bigint | null;
+  /** Null where the server could not convert the shares. */
+  supplyAssets: bigint | null;
+  borrowAssets: bigint | null;
+  /** The block the market's totals were written at, and the market's last
+   *  accrual (a unix time); null where not stored. */
   block: string | null;
+  lastUpdate: string | null;
 }
 
 export interface MorphoRailSettings {
@@ -251,9 +263,10 @@ export function morphoSignalRef(raw: string): MorphoRailRow["signals"][number] |
   return { name, market: lc(on) };
 }
 
-const bigOf = (x: unknown): bigint => {
+/** A raw integer string as a bigint; null where absent or not one. */
+const bigOf = (x: unknown): bigint | null => {
   const t = str(x);
-  return t && /^\d+$/.test(t) ? BigInt(t) : BigInt(0);
+  return t && /^\d+$/.test(t) ? BigInt(t) : null;
 };
 
 /** The LLTV's WAD as a fraction: "860000000000000000" is 0.86. */
@@ -306,7 +319,9 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
                 const s = morphoSignalRef(str(obj(x).id) ?? "");
                 return s && num(obj(x).n) > 0 ? [s] : [];
               }),
-              footpath: fp ? { delegate: lc(str(fp.delegate)) } : null,
+              footpath: fp
+                ? { delegate: lc(str(fp.delegate)), signer: str(fp.signer) ? lc(str(fp.signer)) : null }
+                : null,
             },
           ];
         });
@@ -369,13 +384,15 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
           const p = obj(x);
           const market = lc(str(p.market));
           if (!MARKET_ID.test(market)) return [];
+          const t = p.totals == null ? null : obj(p.totals);
           return [
             {
               market,
               collateralRaw: bigOf(p.collateral_raw),
               supplyAssets: bigOf(p.supply_assets_raw),
               borrowAssets: bigOf(p.borrow_assets_raw),
-              block: str(p.block),
+              block: t ? str(t.block) : null,
+              lastUpdate: t ? str(t.last_update) : null,
             },
           ];
         })
@@ -390,6 +407,7 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
               market,
               route,
               delegate: lc(str(f.delegate)),
+              signer: str(f.signer) ? lc(str(f.signer)) : null,
               actions: num(f.actions),
               raw: str(f.amount_raw) ?? "0",
               txs: arr(f.tx_hashes).map((t) => lc(str(t))),

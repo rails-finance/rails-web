@@ -34,6 +34,7 @@ export const MORPHO_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
   "0x9630000000000000000000000000000000000004": "too-heavy",
   "0x9630000000000000000000000000000000000005": "error",
   "0x9630000000000000000000000000000000000006": "slots",
+  "0x9630000000000000000000000000000000000007": "liquidator",
 };
 
 async function readFixture(path: string): Promise<MorphoRailAnswer | null> {

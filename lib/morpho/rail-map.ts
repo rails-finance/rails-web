@@ -132,25 +132,38 @@ function usedMarkets(a: MorphoRailAnswer): Set<string> {
 }
 
 /** The map's groups from the answer: each market the address used, in the
- *  answer's order ("wsteth-usdc-86"), with its delegates, then each vault
+ *  answer's order ("usdc-wsteth-86"), with its delegates, then each vault
  *  it holds ("vault-steakusdc"). A market it never used is not drawn. */
 export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
   const out: MorphoRailGroup[] = [];
   const free = (k: string, id: string) => (out.some((g) => g.key === k) ? `${k}-${id.slice(2, 8)}` : k);
   const used = usedMarkets(a);
-  for (const m of a.markets.filter((x) => used.has(x.id))) {
+  const markets = a.markets.filter((x) => used.has(x.id));
+  // Markets with one pair and LLTV differ by oracle or IRM: each takes its
+  // id's first 4 bytes in its title, key and market station.
+  const base = (m: (typeof markets)[number]) => `${m.loanSymbol} / ${m.collateralSymbol} · ${morphoPercent(m.lltv)}`;
+  const twins = (m: (typeof markets)[number]) => markets.filter((x) => base(x) === base(m)).length > 1;
+  for (const m of markets) {
     const pct = morphoPercent(m.lltv);
+    const tag = twins(m) ? m.id.slice(0, 10) : null;
     const fs = a.footpaths.filter((f) => f.market === m.id);
     const order: ("borrow" | "supply" | "collateral")[] = ["borrow", "collateral", "supply"];
     const first = order.find((r) => fs.some((f) => f.route === r));
     out.push({
       kind: "market",
-      key: free(keyOf(`${m.collateralSymbol}-${m.loanSymbol}-${pct.replace("%", "").replace(".", "-")}`), m.id),
+      key: free(
+        keyOf(
+          `${m.loanSymbol}-${m.collateralSymbol}-${pct.replace("%", "").replace(".", "-")}${tag ? `-${tag.slice(2)}` : ""}`,
+        ),
+        m.id,
+      ),
       id: m.id,
       loanSymbol: m.loanSymbol,
       collateralSymbol: m.collateralSymbol,
       lltv: m.lltv,
-      title: `${m.collateralSymbol} / ${m.loanSymbol} · ${pct}`,
+      pair: `${m.loanSymbol} / ${m.collateralSymbol}`,
+      tag,
+      title: tag ? `${base(m)} · ${tag}` : base(m),
       ...(m.settle ? { settle: true } : {}),
       ...(first
         ? { delegates: { names: [...new Set(fs.map((f) => morphoShort(f.delegate)))], from: HOLDING[first] } }
@@ -219,8 +232,12 @@ export function morphoRailRouteIds(groups: readonly MorphoRailGroup[]): string[]
   ];
 }
 
-const BAD_DEBT = /bad/i;
+/** A liquidation's borrow legs: `liquidation` the debt repaid, `bad_debt`
+ *  the debt written off. Both arrive under one no-way borrow entry. */
+const BAD_DEBT = /^bad_debt$/;
+const BAD_DEBT_HEAD = "Bad debt written off";
 const LIQUIDATION = { one: "liquidation", many: "liquidations" };
+const LIQUIDATION_HEAD = "Repaid in a liquidation";
 
 /** A hit's action on its route (ui-jobs 961), from its way and, with no
  *  way, its legs' action. */
@@ -233,15 +250,9 @@ export function morphoRailAct(h: Pick<MorphoRailHit, "kind" | "way" | "legs">): 
     case "borrow":
       if (h.way === "from") return { key: "borrowed", head: "Borrowed", way: "from", rank: 0 };
       if (h.way === "to") return { key: "repaid", head: "Repaid", way: "to", rank: 1 };
-      if (h.legs.some((l) => BAD_DEBT.test(l.action)))
-        return {
-          key: "bad-debt",
-          head: "Bad debt written off",
-          way: null,
-          rank: 3,
-          words: { one: "bad debt write-off", many: "bad debt write-offs" },
-        };
-      return { key: "liquidation", head: "Repaid in a liquidation", way: null, rank: 2, words: LIQUIDATION };
+      // A liquidation; its bad debt legs take a section of their own
+      // (`splitBadDebt`).
+      return { key: "liquidation", head: LIQUIDATION_HEAD, way: null, rank: 2, words: LIQUIDATION };
     case "collateral":
       if (h.way === "to") return { key: "supplied", head: "Supplied as collateral", way: "to", rank: 0 };
       if (h.way === "from") return { key: "withdrawn", head: "Withdrawn", way: "from", rank: 1 };
@@ -314,6 +325,7 @@ export function buildMorphoRailModel(
 
   const perRoute = new Map<string, RailRouteHits & { places: { label: string; href: string }[] }>();
   const signals = new Set<string>();
+  const badDebt = new Set<string>();
   for (const r of rows) {
     for (const h of r.routes) {
       const id = mapId(groups, h);
@@ -336,6 +348,7 @@ export function buildMorphoRailModel(
       for (const l of h.legs) {
         const token = tokens.get(l.token);
         if (!token || token.decimals == null) continue;
+        if (BAD_DEBT.test(l.action)) badDebt.add(`${r.hash}:${l.action}`);
         const leg: RailLeg = {
           way: l.dir === "out" ? "from" : l.dir === "in" ? "to" : (act.way ?? "none"),
           token: { symbol: token.symbol, address: l.token, decimals: token.decimals },
@@ -400,6 +413,10 @@ export function buildMorphoRailModel(
       places: e?.places ?? [],
       timelineHref: null,
     });
+    if (kind === "borrow" && e && badDebt.size > 0)
+      routes[id].sections = splitBadDebt(routes[id].sections, e, (legs) =>
+        railFlowsOf(MORPHO_ROUTE_NAME[kind], place, legs, VIA, a.block, one, amountText),
+      );
     // A vault route the answer does not count says why, in its words.
     const reason = a.notCountedReason.vaults;
     if ((kind === "deposit" || kind === "withdraw") && routes[id].state === "not-counted" && reason && !gap)
@@ -425,10 +442,34 @@ export function buildMorphoRailModel(
   };
 }
 
+/** A borrow route's liquidation section split by its legs' actions: the
+ *  debt repaid stays under "Repaid in a liquidation", the debt written off
+ *  goes under "Bad debt written off", each transaction counted in both. */
+function splitBadDebt(
+  sections: RailSection[],
+  e: RailRouteHits,
+  flows: (legs: RailRouteHits["legs"]) => RailFlow[],
+): RailSection[] {
+  const bad = (l: RailRouteHits["legs"][number]) => BAD_DEBT.test(l.leg.field?.replace(/^legs · /, "") ?? "");
+  const liq = new Set([...(e.acts ?? [])].filter(([, a]) => a.key === "liquidation").map(([tx]) => tx));
+  const own = e.legs.filter((l) => liq.has(l.tx));
+  const written = own.filter(bad);
+  if (written.length === 0) return sections;
+  const out = sections.map((s) =>
+    s.head === LIQUIDATION_HEAD ? { ...s, flows: flows(own.filter((l) => !bad(l))) } : s,
+  );
+  out.push({ kind: "dot", n: new Set(written.map((l) => l.tx)).size, head: BAD_DEBT_HEAD, flows: flows(written) });
+  return out;
+}
+
 /** The line a footpath's pop-up and its mark end with: Rails stores no
  *  SetAuthorization. */
-export const MORPHO_AUTHORIZATION_NOT_COUNTED =
-  "Rails does not record Morpho authorizations yet, so the map shows the account’s actions and not the grant itself.";
+export const MORPHO_AUTHORIZATION_NOT_COUNTED = "Rails does not record Morpho authorizations yet.";
+
+/** A footpath's and its mark's closing note: Rails' line, then the answer's
+ *  `footpath_note` on how a footpath is read, where it sends one. */
+const footpathNoteOf = (a: MorphoRailAnswer): string =>
+  a.footpathNote ? `${MORPHO_AUTHORIZATION_NOT_COUNTED} ${a.footpathNote}` : MORPHO_AUTHORIZATION_NOT_COUNTED;
 
 const ACTED: Record<"supply" | "borrow" | "collateral", { head: string; words: string }> = {
   borrow: { head: "Borrowed by the delegate", words: "debt added" },
@@ -501,9 +542,9 @@ function morphoFootpaths(a: MorphoRailAnswer, ctx: MorphoRailContext, tx: string
       station: `${g.delegates.from}:${g.key}`,
       third: "delegate",
       name: delegates.length === 1 ? `Delegate ${who}` : who,
-      words: `This address authorized ${who} to act on its ${g.title} position. What the delegate moved was this address’s.`,
+      words: `${delegates.length === 1 ? "The delegate" : "Each delegate"} acted on this address’s ${g.title} position; what it moved was this address’s.`,
       sections,
-      notCounted: MORPHO_AUTHORIZATION_NOT_COUNTED,
+      notCounted: footpathNoteOf(a),
     });
   }
   return out;
@@ -529,7 +570,7 @@ function morphoAuthorizationMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): 
       overviewCount: false,
       state: null,
       sections: (f.sections ?? []).map((x) => ({ ...x, flows: [] })),
-      note: MORPHO_AUTHORIZATION_NOT_COUNTED,
+      note: footpathNoteOf(a),
       timelineHref: null,
     };
   });
@@ -575,7 +616,7 @@ export function morphoSlotMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): Ra
       id: `freeze:${g.key}`,
       market: null,
       station: `zone:${g.key}`,
-      name: `Freeze and pause in ${g.title}`,
+      name: "Market frozen or paused",
       glyph: "pause",
       txs: [],
       changes: x.changes,
@@ -855,8 +896,8 @@ function stationModels(groups: readonly MorphoRailGroup[]): Record<string, RailS
     add(
       `market:${k}`,
       "market",
-      `${g.collateralSymbol} / ${g.loanSymbol} market`,
-      `The Morpho market itself: one loan token, one collateral token, one oracle, one interest rate model and one LLTV (${morphoPercent(g.lltv)}), shared by all its lenders and borrowers.`,
+      `${g.title} market`,
+      `The Morpho market itself: one loan token, one collateral token, one oracle, one interest rate model and one LLTV (${morphoPercent(g.lltv)}).`,
     );
     add(
       `liquidators:${k}`,
@@ -869,7 +910,7 @@ function stationModels(groups: readonly MorphoRailGroup[]): Record<string, RailS
         `delegate:${k}`,
         "delegate",
         g.delegates.names.length === 1 ? `Delegate ${g.delegates.names[0]}` : `${g.delegates.names.length} delegates`,
-        `Acts on this address’s ${g.title} position under its authorization.`,
+        `Acted on this address’s ${g.title} position.`,
       );
   }
   return s;

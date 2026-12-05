@@ -51,17 +51,17 @@ process.stdout.write(
     vaultUnserved: render(vault, read(vaultUnserved)),
     unserved: render(borrower, MORPHO_RAIL_UNSERVED),
     tooHeavy: render(fixture("too-heavy"), read(fixture("too-heavy"))),
-    marketWsteth: render(borrower, B, undefined, "wsteth-usdc-86"),
-    marketWbtc: render(borrower, B, undefined, "wbtc-usdc-86"),
+    marketWsteth: render(borrower, B, undefined, "usdc-wsteth-86"),
+    marketWbtc: render(borrower, B, undefined, "usdc-wbtc-86"),
     groupVaultSteak: render(vault, read(vault), undefined, "vault-steakusdc"),
     gapMarketWsteth: render(
       borrower,
       { ...MORPHO_RAIL_UNSERVED, markets: B.markets, routeTotals: B.routeTotals },
       undefined,
-      "wsteth-usdc-86",
+      "usdc-wsteth-86",
     ),
     txLiquidation: render(borrower, B, liquidation),
-    txMarketWsteth: render(borrower, B, liquidation, "wsteth-usdc-86"),
+    txMarketWsteth: render(borrower, B, liquidation, "usdc-wsteth-86"),
     txDelegate: render(borrower, B, delegated),
     txVaultLiquidator: render(
       vault,
@@ -69,7 +69,24 @@ process.stdout.write(
       vault.rows.find((r) => r.routes.some((x) => x.id.startsWith("liquidator:"))).tx_hash,
     ),
     slots: render(slots, read(slots)),
-    slotsMarket: render(slots, read(slots), undefined, "wsteth-usdc-86"),
+    slotsMarket: render(slots, read(slots), undefined, "usdc-wsteth-86"),
     unread: render(borrower, null),
+    liquidator: render(fixture("liquidator"), read(fixture("liquidator"))),
+    // An answer with no row at all, and one whose status the map does not
+    // know (still reading).
+    nothing: render(
+      borrower,
+      read({
+        ...borrower,
+        markets: [],
+        rows: [],
+        route_totals: {},
+        route_ways: {},
+        signal_totals: {},
+        footpaths: [],
+        total_rows: 0,
+      }),
+    ),
+    reading: render(borrower, read({ ...borrower, status: "reading", markets: [], rows: null })),
   }),
 );

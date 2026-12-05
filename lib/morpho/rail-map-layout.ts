@@ -2,7 +2,7 @@
 // (lib/shared/rail-map/layout.ts) on Morpho Blue's markets and MetaMorpho
 // vaults, as data. Two kinds of group, each in a titled zone of its own
 // (Miles, 5 Dec 2026: "zone per market"): a market the address used
-// ("wstETH / USDC · 86%", collateral / loan · LLTV) with Supply, Borrow and
+// ("USDC / wstETH · 86%", loan / collateral · LLTV) with Supply, Borrow and
 // Collateral; a vault it holds, with Deposit and Withdraw. A market the
 // address never used is not drawn. The routes out of Morpho stand on the
 // left: As liquidator (a station), Flash loans (a station, not counted) and,
@@ -41,6 +41,13 @@ export interface MorphoRailMarketGroup {
   loanSymbol: string;
   collateralSymbol: string;
   lltv: number;
+  /** "USDC / wstETH": loan / collateral, as every Morpho page names a
+   *  market (lib/morpho/asset-catalog.ts's `marketLabel`). */
+  pair: string;
+  /** The market id's first 4 bytes ("0x1a2b3c4d") where another market the
+   *  address used has the same pair and LLTV; else null. */
+  tag: string | null;
+  /** "USDC / wstETH · 86%", with " · <tag>" where the tag is set. */
   title: string;
   settle?: boolean;
   delegates?: { names: string[]; from: MorphoRailHolding };
@@ -258,7 +265,7 @@ function marketView(m: MorphoRailMarketGroup, state: RailViewState): RailView {
       at: [MK_X, MK_Y],
       shape: "pill",
       w: MK_W,
-      label: `${m.collateralSymbol} / ${m.loanSymbol} market`,
+      label: m.tag ? `${m.pair} ${m.tag}` : `${m.pair} market`,
       note: ["shared by its", "lenders and borrowers"],
       noteAt: [MK_X + MK_W / 2 + 10, MK_Y - 4],
       noteAnchor: "start",

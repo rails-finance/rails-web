@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a borrower in two Morpho markets: in wstETH / USDC · 86% a liquidation that wrote off bad debt; in WBTC / USDC · 86% two borrows by an authorized account (a footpath). Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
+  "_note": "SYNTHETIC: a borrower in two Morpho markets: in USDC / wstETH · 86% a liquidation that wrote off bad debt; in USDC / WBTC · 86% two borrows by a delegate (a footpath). Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
   "status": "ok",
   "reason": null,
   "address": "0x9630000000000000000000000000000000000001",
@@ -73,18 +73,39 @@
     "bad_debt:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a": 1,
     "liquidated:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a": 1
   },
-  "marks": [
+  "marks": [],
+  "positions": [
     {
       "market": "0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a",
       "collateral_raw": "0",
       "supply_shares_raw": "0",
-      "borrow_shares_raw": "0"
+      "borrow_shares_raw": "0",
+      "supply_assets_raw": "0",
+      "borrow_assets_raw": "0",
+      "totals": {
+        "total_supply_assets": "250000000000000",
+        "total_supply_shares": "245000000000000000000",
+        "total_borrow_assets": "200000000000000",
+        "total_borrow_shares": "195000000000000000000",
+        "last_update": "1764890000",
+        "block": "23950021"
+      }
     },
     {
       "market": "0x963b963b963b963b963b963b963b963b963b963b963b963b963b963b963b963b",
       "collateral_raw": "200000000",
       "supply_shares_raw": "0",
-      "borrow_shares_raw": "45000000000000000"
+      "borrow_shares_raw": "43875000000000000",
+      "supply_assets_raw": "0",
+      "borrow_assets_raw": "45000000000",
+      "totals": {
+        "total_supply_assets": "250000000000000",
+        "total_supply_shares": "245000000000000000000",
+        "total_borrow_assets": "200000000000000",
+        "total_borrow_shares": "195000000000000000000",
+        "last_update": "1764890000",
+        "block": "23950021"
+      }
     }
   ],
   "footpaths": [
@@ -92,6 +113,7 @@
       "market": "0x963b963b963b963b963b963b963b963b963b963b963b963b963b963b963b963b",
       "route": "borrow",
       "delegate": "0xde1e9a7e00000000000000000000000000000963",
+      "signer": "0xde1e9a7e00000000000000000000000000000963",
       "actions": 2,
       "amount_raw": "15000000000",
       "tx_hashes": [
@@ -135,7 +157,8 @@
       "routes": [],
       "signals": [],
       "footpath": {
-        "delegate": "0xde1e9a7e00000000000000000000000000000963"
+        "delegate": "0xde1e9a7e00000000000000000000000000000963",
+        "signer": "0xde1e9a7e00000000000000000000000000000963"
       }
     },
     {
@@ -195,7 +218,8 @@
       "routes": [],
       "signals": [],
       "footpath": {
-        "delegate": "0xde1e9a7e00000000000000000000000000000963"
+        "delegate": "0xde1e9a7e00000000000000000000000000000963",
+        "signer": "0xde1e9a7e00000000000000000000000000000963"
       }
     },
     {

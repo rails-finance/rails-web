@@ -316,9 +316,8 @@ const FAMILIES = [];
       // stub, whose pop-up lists them.
       ["vaultUnserved", ALWAYS],
       ["groupVaultSteak", ALWAYS],
-      // Too heavy, the answer lists no market or vault: its outside routes
-      // alone, each not counted.
-      ["tooHeavy", ["as-liquidator", "flash-loans"]],
+      // Too heavy and not served list no market or vault: the line alone,
+      // no map (morpho-rail-map.test.mjs's gap rule).
       ["gapMarketWsteth", "every"],
       ["txLiquidation", MARKETS_ONLY],
       ["txMarketWsteth", ALWAYS],
@@ -326,14 +325,14 @@ const FAMILIES = [];
       ["txSampleVault", ALWAYS],
     ],
     groupCase: "marketWsteth",
-    groupView: "wsteth-usdc-86",
+    groupView: "usdc-wsteth-86",
     tableAria: /^(flash loans|other addresses)/,
     // A market's map draws none of the table's routes (every route on a gap).
     groupDrawnMin: 0,
     sameColour: [
       "borrower",
       "marketWsteth",
-      ["supply:wsteth-usdc-86", "borrow:wsteth-usdc-86", "collateral:wsteth-usdc-86"],
+      ["supply:usdc-wsteth-86", "borrow:usdc-wsteth-86", "collateral:usdc-wsteth-86"],
     ],
   });
 }
