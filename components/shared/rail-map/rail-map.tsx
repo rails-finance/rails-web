@@ -318,41 +318,47 @@ function TrackHead({
   return <path d={d} fill={fill} fillOpacity={opacity} {...(hooked ? { "data-rail-track-head": "" } : {})} />;
 }
 
-/** An arrow station's head (ui-jobs 967): a chevron where a route leaves
- *  the map, in its line's ink and weight. Used, in the route's colour on
- *  its casing; faded, its ink faded; untouched, the idle neutral; not
- *  counted, the idle neutral in dots, one at each arm's end, its middle
- *  and the tip. */
+/** An arrow station's head (ui-jobs 967): an open chevron where a route
+ *  leaves the map, the line ending in a point, in its line's stroke
+ *  (`trackStroke`): used, in the route's colour on its casing; faded, its
+ *  ink faded; untouched, the idle neutral; not counted, the idle neutral
+ *  in dots, one at each arm's end and one at the tip. `way` as railArrowD
+ *  takes it. */
 function StationArrow({
   at,
   state,
   colour,
   halo = false,
+  way = -1,
+  hooked = true,
 }: {
   at: RailStation["at"];
   state: RailRouteState;
   colour: RailColour;
   /** Its halo in the canvas's colour, above the sheet. */
   halo?: boolean;
+  way?: -1 | 1;
+  /** False for a pop-up's drawing, which carries no hook. */
+  hooked?: boolean;
 }) {
-  const d = railArrowD(at);
-  const join = { fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
-  const weight = state === "used" ? 7 : state === "faded" ? 5 : 4;
-  if (halo) return <path d={d} {...join} stroke={SURFACE} strokeWidth={(state === "used" ? 10 : weight) + HALO * 2} />;
-  const stroke = state === "used" ? colourVar(colour) : state === "faded" ? inkVar(colour) : "var(--rail-idle)";
+  const d = railArrowD(at, way);
+  const line = trackStroke(state, colour);
+  const join = { fill: "none", strokeLinecap: "round" as const, strokeLinejoin: "miter" as const };
+  if (halo)
+    return (
+      <path d={d} {...join} stroke={SURFACE} strokeWidth={(state === "used" ? 10 : line.strokeWidth) + HALO * 2} />
+    );
   return (
     <>
       {state === "used" && <path d={d} {...join} stroke={caseVar(colour)} strokeWidth={10} />}
       <path
         d={d}
         {...join}
-        stroke={stroke}
-        strokeOpacity={state === "faded" ? FADED : undefined}
-        strokeWidth={weight}
-        strokeDasharray={
-          state === "not-counted" ? `0.1 ${Math.round((RAIL_ARROW_ARM / 2 - 0.1) * 100) / 100}` : undefined
-        }
-        data-rail-arrow=""
+        stroke={line.stroke}
+        strokeOpacity={"strokeOpacity" in line ? line.strokeOpacity : undefined}
+        strokeWidth={line.strokeWidth}
+        strokeDasharray={state === "not-counted" ? `0.1 ${Math.round((RAIL_ARROW_ARM - 0.1) * 100) / 100}` : undefined}
+        {...(hooked ? { "data-rail-arrow": "" } : {})}
       />
     </>
   );
@@ -1425,10 +1431,10 @@ function RailMapView({
             <>
               {/* Its press area, and its keyboard focus ring (app/globals.css). */}
               <rect
-                x={x - RAIL_ARROW.tip - 6}
-                y={y - RAIL_ARROW.half - 6}
-                width={RAIL_ARROW.back + 12}
-                height={2 * RAIL_ARROW.half + 12}
+                x={x - RAIL_ARROW.tip + RAIL_ARROW.back / 2 - RAIL_ARROW.hit / 2}
+                y={y - RAIL_ARROW.hit / 2}
+                width={RAIL_ARROW.hit}
+                height={RAIL_ARROW.hit}
                 rx={6}
                 fill="transparent"
                 stroke="none"
@@ -2959,13 +2965,20 @@ function Pill({ n, ink }: { n: number; ink: string }) {
   );
 }
 
+/** The point of RouteArt's arrow (railArrowD's `at`); its tip sits
+ *  RAIL_ARROW.tip right of it, pointing right. */
+const ART_ARROW_AT = 77;
+
 /** A route's drawing beside its modal's title (ui-jobs 961), as the map
  *  draws it: the address's dot, a stretch of its line at the map's width,
  *  its marker on it and its station's ring, or its arrow where it leaves
- *  the map (`leaves`, ui-jobs 967), on a tile of the canvas. */
+ *  the map (`leaves`, ui-jobs 967, StationArrow pointing right), on a
+ *  tile of the canvas. */
 function RouteArt({ r, leaves = false }: { r: RailRoute; leaves?: boolean }) {
   const mark = railMarksOf(r)[0] ?? null;
   const state = r.state === "used" ? "used" : r.state;
+  // Leaving the map, its line ends at the arrow's tip, as on the map.
+  const line = `M12 24 H${leaves ? ART_ARROW_AT + RAIL_ARROW.tip : 78}`;
   return (
     <svg
       aria-hidden="true"
@@ -2976,21 +2989,15 @@ function RouteArt({ r, leaves = false }: { r: RailRoute; leaves?: boolean }) {
       style={{ background: SURFACE }}
       data-rail-route-art={r.id}
     >
-      {state === "used" && <path d="M12 24 H78" stroke={caseVar(r.colour)} strokeWidth={10} strokeLinecap="round" />}
-      <path d="M12 24 H78" fill="none" {...trackStroke(state, r.colour)} />
+      {state === "used" && <path d={line} stroke={caseVar(r.colour)} strokeWidth={10} strokeLinecap="round" />}
+      <path d={line} fill="none" {...trackStroke(state, r.colour)} />
       {mark && <RouteMark at={[45, 24]} dir={[1, 0]} kind={mark.kind} fill={markVar(r.colour)} />}
       {/* The address's dot over the line, as the map draws its end stations. */}
       <circle cx={12} cy={24} r={4} fill="var(--rail-loop)" />
       {leaves ? (
-        <path
-          d="M 74 16 L 82 24 L 74 32"
-          fill="none"
-          stroke={FG}
-          strokeWidth={2.5}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          data-rail-route-art-arrow=""
-        />
+        <g data-rail-route-art-arrow="">
+          <StationArrow at={[ART_ARROW_AT, 24]} state={state} colour={r.colour} way={1} hooked={false} />
+        </g>
       ) : (
         <circle cx={80} cy={24} r={7} fill={SURFACE} stroke={FG} strokeWidth={2.5} />
       )}
