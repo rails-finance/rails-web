@@ -12,6 +12,9 @@ export interface TroveStateDebt {
   redistGain: number; // Debt gained from redistribution (BOLD)
   redistGainRaw: string; // Raw wei value
   weightedRecordedRaw: string; // recordedDebt × annualInterestRate (36 decimals, for frontend calculations only)
+  /** Troves(troveId).batchDebtShares as an integer string: "0" outside a
+   *  batch; absent from an api that predates it. */
+  batchDebtSharesRaw?: string;
 }
 
 /**

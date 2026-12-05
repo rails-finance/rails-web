@@ -435,6 +435,18 @@ export default function TroveView({
       };
     return { state: "loading", load: () => {} };
   }, [totalEvents, olderTaken, olderAsked, flowHistory.read]);
+  // The "Against holding" line's inputs (components/trove/TroveBody.tsx):
+  // ownership over the whole history, and BOLD's head price where the page
+  // reads one. Kept stable, so the Trove's replay runs only when they change.
+  const holdingBold = troveData?.status === "open" || boldChip ? boldPrice : null;
+  const holdingOwnerChanged = useMemo(
+    () => changedHands || troveChangedHands(totalEvents == null ? events : (flowHistory.events ?? [])),
+    [changedHands, totalEvents, events, flowHistory.events],
+  );
+  const holding = useMemo(
+    () => ({ ownerChanged: holdingOwnerChanged, bold: holdingBold }),
+    [holdingOwnerChanged, holdingBold],
+  );
   const flowEvents = useMemo(
     () => liquityV2FlowEvents(totalEvents == null ? liquityEvents : (flowHistory.events ?? [])),
     [totalEvents, liquityEvents, flowHistory.events],
@@ -668,6 +680,7 @@ export default function TroveView({
         daily={flowDaily.obs != null}
         surplusState={surplusState}
         troveMeta={troveMeta}
+        holding={holding}
       />
       <ProvInspectorLayer />
     </>

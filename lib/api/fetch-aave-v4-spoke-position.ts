@@ -31,6 +31,10 @@ export interface AaveV4SpokeChainReserve {
    *  server has not resolved it. A spoke can list one asset on two hubs, so
    *  this is what tells those reserves apart. */
   hub?: string | null;
+  /** The position's shares as the spoke's getUserPosition states them
+   *  (decimal strings); absent from an api that predates them. */
+  suppliedSharesRaw?: string;
+  drawnSharesRaw?: string;
   /** The maximum liquidation bonus (bps, 10000 plus the bonus: 10500 pays up
    *  to 5% over the debt repaid) at the position's dynamic config key, the
    *  key a liquidation reads. Carried by the at-block read and the web's chain

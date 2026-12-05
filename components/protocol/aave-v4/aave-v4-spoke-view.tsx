@@ -122,7 +122,10 @@ import { fetchFlowSeries, type FlowSeries } from "@/lib/api/fetch-aave-v3-flow-s
 import { shortAddr } from "@/lib/shared/format-event";
 import { useWalletContext } from "@/components/nav/wallet-context";
 import { useAaveV4UiState } from "@/hooks/useAaveV4UiState";
-import { useAaveV4OracleRead, type OraclePriceMap } from "@/lib/aave-v4/use-oracle-prices";
+import { oraclePriceSource, useAaveV4OracleRead, type OraclePriceMap } from "@/lib/aave-v4/use-oracle-prices";
+import { aaveV4AgainstHolding, aaveV4SharesMatch } from "@/lib/aave-v4/against-holding";
+import type { PricedAt } from "@/lib/shared/against-holding";
+import { AgainstHoldingLine, AgainstHoldingWords } from "@/components/shared/against-holding-line";
 import { computeOnchainUsd } from "@/lib/aave-v4/onchain-usd";
 import { priceKeyFor } from "@/lib/aave/prices";
 import { useAaveV4Deployment } from "@/lib/aave-v4/deployment";
@@ -302,6 +305,9 @@ function AaveV4SpokePageInner({
   // asset the map does not carry has none, and every total including it draws
   // nothing. Until the map loads the map is empty, and the figures wait.
   const oracleRead = useAaveV4OracleRead();
+  // When the oracle read was taken: its block's time where the read names
+  // one, else read with this page.
+  const oracleReadAt: PricedAt = oracleRead && !oracleRead.failed ? (oracleRead.blockTimestamp ?? "page") : null;
   const oraclePrices = oracleRead?.prices ?? null;
   const chainTruthPrices = useMemo<Record<string, PriceEntry | number>>(() => {
     const out: Record<string, PriceEntry | number> = {};
@@ -621,6 +627,13 @@ function AaveV4SpokePageInner({
     () => spokeScopedEvents.filter((e) => isAaveV4PositionEvent(e, wallet, spokeName)),
     [spokeScopedEvents, wallet, spokeName],
   );
+  // The chain's shares per reserve equal the last indexed event's: the index
+  // holds every move (lib/aave-v4/against-holding.ts).
+  const sharesMatch = useMemo(
+    () =>
+      chainPosition != null && !chainPosition.chainStale && aaveV4SharesMatch(positionEvents, chainPosition.reserves),
+    [chainPosition, positionEvents],
+  );
   const [focusTimeline, setFocusTimeline] = useState<FlowTimeline | null>(null);
   const flowFocus = useFlowFocusValue(focusRoot, focusTimeline);
   const tl = useTimelineEvents(spokeDisplayEvents, {
@@ -765,6 +778,8 @@ function AaveV4SpokePageInner({
             priceRead={!oracleRead ? "pending" : oracleRead.failed ? "failed" : "answered"}
             gasEth={activeGroup.result.totalGasCostEth}
             priceBlock={oracleRead?.blockNumber ?? null}
+            priceReadAt={oracleReadAt}
+            sharesMatch={sharesMatch}
             historyComplete={olderCount === 0}
             onFlowTimeline={setFocusTimeline}
             events={positionEvents}
@@ -833,6 +848,8 @@ function AaveV4SpokeTowerBlock({
   priceRead,
   gasEth,
   priceBlock,
+  priceReadAt,
+  sharesMatch,
   historyComplete,
   onFlowTimeline,
   events,
@@ -863,6 +880,10 @@ function AaveV4SpokeTowerBlock({
   gasEth: number | null;
   /** The block the oracle read stands at. */
   priceBlock: number | null;
+  /** Unix seconds the oracle read was taken. */
+  priceReadAt: PricedAt;
+  /** The chain overlay answered and its shares equal the last events'. */
+  sharesMatch: boolean;
   /** False when the page holds a window of the timeline (lib/aave-v4/lifetime-totals.ts). */
   historyComplete: boolean;
 }) {
@@ -912,6 +933,23 @@ function AaveV4SpokeTowerBlock({
   );
   const figures = lifetimeFiguresState(priceRead, totals.noFigure);
   const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+  // The position against keeping its tokens, at the oracle's prices now
+  // (lib/shared/against-holding.ts).
+  const holding = useMemo(
+    () =>
+      priceRead === "answered"
+        ? aaveV4AgainstHolding({
+            reserves,
+            priceOf: (sym) => resolvePrice(sym, prices),
+            sourceOf: (sym) => oraclePriceSource(sym, oraclePrices),
+            priceBlock,
+            pricedAt: priceReadAt,
+            historyComplete,
+            sharesMatch,
+          })
+        : null,
+    [priceRead, reserves, prices, oraclePrices, priceBlock, priceReadAt, historyComplete, sharesMatch],
+  );
   // What liquidations cost the borrower: collateral seized minus debt cleared,
   // in tokens and in dollars at each event's price and at today's.
   const liqNet = useMemo(() => {
@@ -1080,6 +1118,8 @@ function AaveV4SpokeTowerBlock({
               />
             </div>
 
+            {!flowsPending && <AgainstHoldingLine result={holding} />}
+
             {/* The panel's info area: (i) Explanation — the tower legend narrated
               with its figures — beside route-icon Provenance, the receipts list
               for the breakdown figures. */}
@@ -1168,6 +1208,14 @@ function AaveV4SpokeTowerBlock({
                           <> ({fmtSignedUsd(liqNet.todayUsd).display} at the latest block&apos;s prices)</>
                         )}
                         .
+                      </span>
+                    </div>
+                  )}
+                  {holding && (
+                    <div className="flex items-start gap-2 leading-relaxed" data-against-holding-bullet="">
+                      <span className="select-none text-rb-500">•</span>
+                      <span>
+                        <AgainstHoldingWords result={holding} />
                       </span>
                     </div>
                   )}

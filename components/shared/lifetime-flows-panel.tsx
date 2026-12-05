@@ -53,6 +53,8 @@ import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { CARD_PAD_X, CTRL_GHOST, CTRL_OFF, SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import { flowsCollapseKeyForPathname, isFlowsCollapsed } from "@/lib/shared/flows-collapse-store";
 import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
+import { AgainstHoldingBullet, AgainstHoldingLine } from "@/components/shared/against-holding-line";
+import type { AgainstHolding } from "@/lib/shared/against-holding";
 
 /** Where the scrubber's timeline read stands. `withheld`: the page made no
  *  read, because the history it holds is not whole (a capped sweep, a horizon,
@@ -89,6 +91,10 @@ export interface LifetimeFlowsPanelProps {
    *  one side for a savings position, a switch row over the bars. Two sides
    *  by default. */
   skeleton?: FlowsSkeletonShape;
+  /** The position against keeping its tokens, at today's prices
+   *  (lib/shared/against-holding.ts): a line under the body and a bullet
+   *  of the Lifetime totals. Null or absent: neither. */
+  againstHolding?: AgainstHolding | null;
 }
 
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
@@ -124,6 +130,7 @@ export function LifetimeFlowsPanel({
   collapseKey: collapseKeyProp,
   outcome,
   skeleton,
+  againstHolding,
 }: LifetimeFlowsPanelProps) {
   const pathname = usePathname();
   const collapseKey = collapseKeyProp !== undefined ? collapseKeyProp : flowsCollapseKeyForPathname(pathname);
@@ -262,16 +269,18 @@ export function LifetimeFlowsPanel({
                 <LifetimeFlowsWaiting count={lifeCount} line={building ? flowsBuildingLine(building) : undefined} />
               </div>
             )}
+            {scrubber != null && <AgainstHoldingLine result={againstHolding} className="mt-3" />}
             <ProvenanceInfoTabs
               className="mt-3"
               explanation={
                 explanation == null && !outcome && !flowsKey ? undefined : (
                   <>
                     {explanation}
-                    {(flowsKey?.totals || outcome) && (
+                    {(flowsKey?.totals || outcome || (scrubber != null && againstHolding)) && (
                       <ExplainGroup title="Lifetime totals" data-flow-totals="">
                         {flowsKey?.totals && <FlowsTotalsBullets t={flowsKey.totals} />}
                         {outcome}
+                        {scrubber != null && <AgainstHoldingBullet result={againstHolding} />}
                       </ExplainGroup>
                     )}
                     {scrubber != null && flowsKey && (

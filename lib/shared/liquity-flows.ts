@@ -91,6 +91,10 @@ export interface LiquityFlowEvent {
   priceFrom?: { source: "redemption-log" } | { source: "v2-weth-day"; day: number; block: number | null };
   /** A redemption's redemption price (the PriceFeed's redemption leg), where recorded. */
   redemptionPrice?: number | null;
+  /** The Trove's batch debt shares after the event, as an integer string:
+   *  "0" outside a batch; absent where the row does not state them. Carried
+   *  over rows that state no balances. */
+  batchSharesAfter?: string;
   /** The rate and the batch's management fee in force after the event. */
   rate: number;
   fee: number;
@@ -1100,6 +1104,7 @@ export function liquityV2FlowEvents(events: BaseActivityEvent[]): LiquityFlowEve
   const out: LiquityFlowEvent[] = [];
   let fee = 0;
   let prev = { coll: 0, debt: 0, rate: 0 };
+  let shares: string | undefined = "0";
   let prevEvent: BaseActivityEvent | undefined;
   const sorted = [...events].sort(
     (a, b) => a.timestamp - b.timestamp || a.blockNumber - b.blockNumber || compareWithinBlock(a, b),
@@ -1121,6 +1126,7 @@ export function liquityV2FlowEvents(events: BaseActivityEvent[]): LiquityFlowEve
         }
       : prev;
     prev = after;
+    if (st) shares = c.isInBatch ? st.raw?.batchDebtShares : "0";
     // The batch's fee is on its BatchUpdated rows; it stands until the next.
     if (c.batchUpdate) fee = num(c.batchUpdate.annualManagementFee);
     if (!c.isInBatch) fee = 0;
@@ -1163,6 +1169,7 @@ export function liquityV2FlowEvents(events: BaseActivityEvent[]): LiquityFlowEve
       rate: after.rate,
       fee,
       rateBy: rateByOf(c.operation),
+      ...(shares != null ? { batchSharesAfter: shares } : {}),
     });
   }
   return out;
