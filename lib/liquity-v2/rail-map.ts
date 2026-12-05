@@ -45,7 +45,7 @@ import type {
   RailWay,
   RailWholeModel,
 } from "../shared/rail-map/types";
-import type { MapReceipt } from "../shared/protocol-map/types";
+import { mapExact, type MapReceipt } from "../shared/protocol-map/types";
 import {
   railDecide,
   railGapLine,
@@ -761,20 +761,30 @@ function rateLine(
 ): {
   line: string;
   links: { text: string; address: string }[];
-  receipts: { text: string; receipt: MapReceipt }[];
+  receipts: { text: string; value: string; receipt: MapReceipt }[];
 } | null {
   if (rates.length === 0) return null;
   const links: { text: string; address: string }[] = [];
-  const receipts: { text: string; receipt: MapReceipt }[] = [];
+  const receipts: { text: string; value: string; receipt: MapReceipt }[] = [];
   const clauses = rates.map((r) => {
     const rate = r.rateRaw != null ? fmtRate(pctOf(r.rateRaw, r.decimals)) : null;
-    if (rate) receipts.push({ text: rate, receipt: rateReceipt(r, r.rateRaw!, "rate", sym) });
+    if (rate)
+      receipts.push({
+        text: rate,
+        value: pctExact(r.rateRaw!, r.decimals),
+        receipt: rateReceipt(r, r.rateRaw!, "rate", sym),
+      });
     let who = "set by its owner";
     if (r.setBy === "batch_manager" && r.delegate) {
       const short = liquityShort(r.delegate);
       links.push({ text: short, address: r.delegate });
       const fee = r.feeRaw != null && big(r.feeRaw) > ZERO ? fmtRate(pctOf(r.feeRaw, r.decimals)) : null;
-      if (fee) receipts.push({ text: fee, receipt: rateReceipt(r, r.feeRaw!, "fee", sym) });
+      if (fee)
+        receipts.push({
+          text: fee,
+          value: pctExact(r.feeRaw!, r.decimals),
+          receipt: rateReceipt(r, r.feeRaw!, "fee", sym),
+        });
       who = `set by batch manager ${short}${fee ? ` with a ${fee} management fee` : ""}`;
     } else if (r.setBy === "batch_manager") who = "set by a batch manager";
     const said = rate ? `now ${rate}, ${who}` : `${who}; Rails stores no rate for it`;
@@ -787,9 +797,17 @@ function rateLine(
 /** A rate's or a management fee's receipt (ui-jobs 969): the field of the
  *  stored event it is read from, the Trove's last TroveUpdated or its batch
  *  manager's last BatchUpdated, at that event's block and transaction. */
+/** `streamVia()` (lib/liquity/event-provenance.ts), which this pure module
+ *  cannot import. */
+const STREAM_VIA = "rails-server index of decoded Liquity V2 logs";
+
+/** A rate's exact percentage, from its raw fraction. */
+const pctExact = (raw: string, decimals: number): string =>
+  mapExact({ asset: "%", raw, decimals: decimals - 2, text: "" });
+
 function rateReceipt(r: LiquityRateNow, raw: string, what: "rate" | "fee", sym: string): MapReceipt {
   const batch = r.setBy === "batch_manager";
-  const field = what === "fee" ? "annualManagementFee" : "annualInterestRate";
+  const field = what === "fee" ? "_annualManagementFee" : "_annualInterestRate";
   const places = r.decimals - 2;
   const who = r.delegate ? `batch manager ${liquityShort(r.delegate)}` : "its batch manager";
   return {
@@ -798,10 +816,10 @@ function rateReceipt(r: LiquityRateNow, raw: string, what: "rate" | "fee", sym: 
         ? `Management fee — the yearly fee ${who} takes from the ${sym} Troves in its batch, from its last BatchUpdated.`
         : batch
           ? `Interest rate — the yearly rate ${who} sets for the ${sym} Troves in its batch, from its last BatchUpdated.`
-          : `Interest rate — the ${sym} Trove's yearly rate, from its owner's last TroveUpdated.`,
+          : `Interest rate — the ${sym} Trove’s yearly rate, from the Trove’s last TroveUpdated.`,
     kind: "chain",
     pclass: "emitted",
-    via: `${batch ? "BatchUpdated" : "TroveUpdated"} log · ${field} · ÷10^${places}`,
+    via: `${STREAM_VIA} · ${batch ? "BatchUpdated" : "TroveUpdated"} log · ${field} · ÷10^${places}`,
     scaling: {
       raw,
       places,

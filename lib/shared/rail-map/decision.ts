@@ -93,14 +93,14 @@ export const railTxWords = (k: number) => `${k.toLocaleString("en-US")} ${k === 
 
 /** A part of a station mark's state line: plain words, an address to link,
  *  or a figure with its receipt. */
-export type RailStatePart = { text: string; address?: string; receipt?: MapReceipt };
+export type RailStatePart = { text: string; address?: string; receipt?: MapReceipt; value?: string };
 
-/** A state line cut at the words its links and receipts name, each taken at
- *  its first place after the part before it, in the line's order. */
+/** A state line cut at the words its links and receipts name, in the
+ *  line's order. */
 export function railStateParts(
   line: string,
   links: readonly { text: string; address: string }[] = [],
-  receipts: readonly { text: string; receipt: MapReceipt }[] = [],
+  receipts: readonly { text: string; receipt: MapReceipt; value?: string }[] = [],
 ): RailStatePart[] {
   const todo: RailStatePart[] = [...links, ...receipts];
   const parts: RailStatePart[] = [];

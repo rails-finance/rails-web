@@ -3018,7 +3018,7 @@ function stateLineOf(
     if (p.receipt) {
       const { rows: _rows, ...info } = p.receipt;
       return (
-        <Prov key={k} info={info} value={p.text}>
+        <Prov key={k} info={info} value={p.value ?? p.text}>
           {p.text}
         </Prov>
       );

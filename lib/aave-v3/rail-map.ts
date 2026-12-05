@@ -636,7 +636,7 @@ function aaveStationMarks(
           receipt: switchReceipt(
             c,
             a.block,
-            `${c.enabledNow ? "Collateral now" : "Not collateral now"} — whether this address's ${
+            `${c.enabledNow ? "Collateral now" : "Not collateral now"} — whether this address’s ${
               ctx.reserves.find((r) => r.key === k)?.symbol ?? "reserve"
             } supply counts as collateral, from its latest collateral switch`,
             `${c.enabledNow ? "ReserveUsedAsCollateralEnabled" : "ReserveUsedAsCollateralDisabled"} log · reserve, user`,
@@ -693,7 +693,7 @@ function aaveStationMarks(
                 receipt: switchReceipt(
                   e!,
                   a.block,
-                  `E-Mode now — the address's E-Mode category in ${m.name}, from its latest E-Mode switch`,
+                  `E-Mode now — this address’s E-Mode category in ${m.name}, from its latest E-Mode switch`,
                   "UserEModeSet log · categoryId",
                 ),
               },

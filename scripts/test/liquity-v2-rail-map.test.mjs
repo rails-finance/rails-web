@@ -1148,17 +1148,37 @@ test("receipts on the rate and the fee (ui-jobs 969): the event's field, block a
   assert.deepEqual(
     weth.stateReceipts.map((r) => [r.text, r.receipt.via, r.receipt.source]),
     [
-      ["4.20%", "BatchUpdated log · annualInterestRate · ÷10^16", { block: "24412000", txHash: TX }],
-      ["0.30%", "BatchUpdated log · annualManagementFee · ÷10^16", { block: "24412000", txHash: TX }],
+      [
+        "4.20%",
+        "rails-server index of decoded Liquity V2 logs · BatchUpdated log · _annualInterestRate · ÷10^16",
+        { block: "24412000", txHash: TX },
+      ],
+      [
+        "0.30%",
+        "rails-server index of decoded Liquity V2 logs · BatchUpdated log · _annualManagementFee · ÷10^16",
+        { block: "24412000", txHash: TX },
+      ],
     ],
   );
   assert.equal(weth.stateReceipts[0].receipt.scaling.raw, "42000000010000001");
+  assert.deepEqual(
+    weth.stateReceipts.map((r) => r.value),
+    ["4.2000000010000001", "0.3"],
+    "the exact figure behind the rounded words",
+  );
   assert.match(
     weth.stateReceipts[0].receipt.summary,
     /^Interest rate — the yearly rate batch manager 0x0000…73ba sets for the WETH Troves in its batch/,
   );
   const reth = markOf(Q.buildLiquityRailModel(withTx, CTX), "rate:reth");
-  assert.equal(reth.stateReceipts[0].receipt.via, "TroveUpdated log · annualInterestRate · ÷10^16");
+  assert.equal(
+    reth.stateReceipts[0].receipt.via,
+    "rails-server index of decoded Liquity V2 logs · TroveUpdated log · _annualInterestRate · ÷10^16",
+  );
+  assert.match(
+    reth.stateReceipts[0].receipt.summary,
+    /the rETH Trove’s yearly rate, from the Trove’s last TroveUpdated\.$/,
+  );
   // Today's answer carries no tx: the block alone.
   assert.deepEqual(markOf(Q.buildLiquityRailModel(rateNow, CTX), "rate:weth").stateReceipts[0].receipt.source, {
     block: "24412000",
@@ -1179,7 +1199,7 @@ test("receipts on the rate and the fee (ui-jobs 969): the event's field, block a
       [" management fee", "text"],
     ],
   );
-  // The same figure twice: each receipt takes its own place.
+  // The same figure twice: each receipt takes its place.
   const twice = D.railStateParts(
     "a 1% b 1%",
     [],

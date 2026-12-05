@@ -442,8 +442,9 @@ export interface RailStationMarkModel {
   stateLinks?: { text: string; address: string }[];
   /** Figures the state line names, each by the words it shows them in
    *  ("4.20%", "Collateral now"), with its receipt: the event the state is
-   *  read from (ui-jobs 969). */
-  stateReceipts?: { text: string; receipt: MapReceipt }[];
+   *  read from (ui-jobs 969), and its exact value where the words round
+   *  it. */
+  stateReceipts?: { text: string; receipt: MapReceipt; value?: string }[];
   /** True where the setting is off now (Aave V3's collateral switched
    *  off): the mark draws as an empty ring in the station's ink, with no
    *  glyph. */

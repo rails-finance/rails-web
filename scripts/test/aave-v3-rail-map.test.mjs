@@ -497,7 +497,7 @@ test("receipts on the collateral and E-Mode states (ui-jobs 969): the latest swi
   assert.equal(r0.source, undefined);
   assert.match(
     r0.summary,
-    /^Collateral now — whether this address's WETH supply counts as collateral, from its latest collateral switch, read through block [\d,]+\.$/,
+    /^Collateral now — whether this address’s WETH supply counts as collateral, from its latest collateral switch, read through block [\d,]+\.$/,
   );
   assert.equal(r0.via, "ReserveUsedAsCollateralEnabled log · reserve, user");
   const TX = "0x" + "ab".repeat(32);
