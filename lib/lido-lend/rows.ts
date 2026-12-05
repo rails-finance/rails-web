@@ -1,46 +1,27 @@
-// The presentation transform: rails-server's /api/lido-lend rows (lib/lido-lend/wire.ts)
-// into the shared event shape and the position summary the cards draw. The
-// market's tokens come from the deployment record, so no token read is made.
-// Debt and supply are Blue's share maths at the market's totals
-// (lib/morpho/market-totals.ts), as Morpho's pages price them.
+// The presentation transform: rails-server's /api/lido-lend answers
+// (lib/lido-lend/wire.ts) into the shared event shape and the position
+// summary the cards draw. The market's tokens come from the deployment
+// record, so no token read is made. Debt and supply are Blue's share maths at
+// the market's totals (lib/morpho/market-totals.ts), as Morpho's pages price
+// them. Each event's context is the server's row as served; the cards build
+// their view of it with lib/lido-lend/view.ts.
 
 import { morphoBorrowAssetsUp, morphoSupplyAssetsDown } from "../morpho/market-totals";
-import type { AssetFlow, BaseActivityEvent, LidoLendContext } from "../shared/types/event-shape";
-import { lidoLendMarket, lidoLendPositionId, type LidoLendMarket } from "./deployment";
-import { LIDO_LEND_EVENT_LABEL } from "./words";
 import type {
-  RawLidoLendMarketControls,
-  RawLidoLendMarketState,
-  RawLidoLendPositionRow,
-  RawLidoLendTimelineResponse,
-  RawLidoLendTimelineRow,
-} from "./wire";
+  AssetFlow,
+  BaseActivityEvent,
+  LidoLendPositionRow,
+  LidoLendPositionSide,
+  LidoLendTimelineRow,
+} from "../shared/types/event-shape";
+import { lidoLendMarket, lidoLendPositionId, type LidoLendMarket, type LidoLendToken } from "./deployment";
+import { big, units, VAULT_SHARE_DECIMALS } from "./view";
+import { LIDO_LEND_EVENT_LABEL } from "./words";
+import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
+
+export { units } from "./view";
 
 const ZERO = BigInt(0);
-
-function big(raw: string | null | undefined): bigint | null {
-  if (raw == null || raw === "") return null;
-  try {
-    return BigInt(raw.split(".")[0]);
-  } catch {
-    return null;
-  }
-}
-
-/** Exact raw → decimal string at `decimals`, trailing zeros trimmed. */
-export function units(raw: bigint, decimals: number): string {
-  const neg = raw < ZERO;
-  const a = neg ? -raw : raw;
-  const div = BigInt("1" + "0".repeat(decimals));
-  const whole = (a / div).toString();
-  const frac = (a % div).toString().padStart(decimals, "0").replace(/0+$/, "");
-  return `${neg ? "-" : ""}${whole}${frac ? `.${frac}` : ""}`;
-}
-
-const unitsOf = (raw: string | null | undefined, decimals: number): string | undefined => {
-  const b = big(raw);
-  return b == null ? undefined : units(b, decimals);
-};
 
 /** A figure with its raw integer, for the card and its receipt. */
 export interface Amount {
@@ -56,42 +37,11 @@ const amount = (raw: bigint, decimals: number): Amount => {
 
 // ── Events ───────────────────────────────────────────────────────────────────
 
-function sideOf(r: RawLidoLendTimelineRow): LidoLendContext["side"] {
-  switch (r.src) {
-    case "supply_collateral":
-    case "withdraw_collateral":
-    case "liquidation":
-    case "collateral_activating":
-    case "collateral_activated":
-    case "collateral_dusted":
-    case "collateral_drained":
-      return "collateral";
-    case "supply":
-    case "withdraw":
-    case "borrow":
-    case "repay":
-    case "fallback_exit":
-      return "loan";
-    case "settle":
-      return r.settle?.role === "lender" ? "loan" : "collateral";
-    default:
-      return "none";
-  }
-}
-
-/** The signed amount the row moved on its side, raw. */
-function movedRaw(r: RawLidoLendTimelineRow, side: LidoLendContext["side"]): bigint {
-  if (side === "collateral") return big(r.coll) ?? ZERO;
-  if (side === "none") return ZERO;
-  const supply = big(r.supply_delta);
-  if (r.src === "supply" || r.src === "withdraw" || r.src === "fallback_exit" || r.src === "settle")
-    return supply ?? ZERO;
-  return big(r.borr) ?? ZERO;
-}
-
-function flowsOf(r: RawLidoLendTimelineRow, m: LidoLendMarket): AssetFlow[] {
+/** The tokens a row moved, in and out of the market ("in" = into it). */
+function flowsOf(r: LidoLendTimelineRow, m: LidoLendMarket): AssetFlow[] {
   const flows: AssetFlow[] = [];
-  const push = (raw: bigint | null, token: LidoLendMarket["loan"], direction: "in" | "out") => {
+  const d = (r.detail ?? {}) as Record<string, unknown>;
+  const push = (raw: bigint | null, token: LidoLendToken, direction: "in" | "out") => {
     if (raw == null || raw === ZERO) return;
     const mag = raw < ZERO ? -raw : raw;
     flows.push({
@@ -103,137 +53,39 @@ function flowsOf(r: RawLidoLendTimelineRow, m: LidoLendMarket): AssetFlow[] {
       direction,
     });
   };
+  const signed = (raw: bigint | null, token: LidoLendToken, inWhenPositive: boolean) =>
+    push(raw, token, (raw ?? ZERO) > ZERO === inWhenPositive ? "in" : "out");
   switch (r.src) {
     case "supply_collateral":
     case "withdraw_collateral":
-    case "liquidation": {
-      const c = big(r.coll);
-      push(c, m.collateral, c != null && c > ZERO ? "in" : "out");
+    case "liquidation":
+      signed(big(r.coll), m.collateral, true);
       break;
-    }
     case "borrow":
-    case "repay": {
-      const b = big(r.borr);
-      push(b, m.loan, b != null && b > ZERO ? "out" : "in");
+    case "repay":
+      signed(big(r.borr), m.loan, false);
       break;
-    }
     case "supply":
-    case "withdraw": {
-      const s = big(r.supply_delta);
-      push(s, m.loan, s != null && s > ZERO ? "in" : "out");
+    case "withdraw":
+      signed(big(r.supply), m.loan, true);
       break;
-    }
+    case "vault_deposit":
+    case "vault_withdraw":
+      signed(big(r.vassets), m.loan, true);
+      break;
     case "settle":
       // A lender's receiver is paid collateral; a borrower's collateral leaves.
-      push(big(r.settle?.seized_assets), m.collateral, "out");
+      push(big(d.seizedAssets), m.collateral, "out");
       break;
     case "fallback_exit":
-      push(big(r.fallback_exit?.assets_withdrawn), m.loan, "out");
-      push(big(r.fallback_exit?.collateral_seized), m.collateral, "out");
+    case "vault_settle":
+      push(big(d.collateralSeized), m.collateral, "out");
       break;
   }
   return flows;
 }
 
-function contextOf(r: RawLidoLendTimelineRow, m: LidoLendMarket, isOpen: boolean): LidoLendContext {
-  const L = m.loan.decimals;
-  const C = m.collateral.decimals;
-  const side = sideOf(r);
-  const moved = movedRaw(r, side);
-  const debtBefore = big(r.debt_before);
-  const debtAfter = big(r.debt_after);
-  const accrued = big(r.interest_prev);
-  const supplyBefore = big(r.supply_before);
-  const supplyAfter = big(r.supply_after);
-  const s = r.settle;
-  const f = r.fallback_exit;
-  const k = r.control;
-  const price = big(r.price_raw);
-  return {
-    eventType: r.src,
-    marketId: m.id,
-    loanSymbol: m.loan.symbol,
-    collateralSymbol: m.collateral.symbol,
-    side,
-    assetsDelta: units(moved, side === "collateral" ? C : L),
-    ...(r.bsh && r.bsh !== "0" ? { sharesDelta: r.bsh } : {}),
-    collateralAfter: unitsOf(r.coll_after, C),
-    activeCollateralAfter: unitsOf(r.active_after, C),
-    activatingCollateralAfter: unitsOf(r.activating_after, C),
-    dustCollateralAfter: unitsOf(r.dust_after, C),
-    ...(r.unlock_time != null ? { unlockTime: Number(r.unlock_time) } : {}),
-    borrowedAfter: unitsOf(r.borr_after, L),
-    ...(debtBefore != null && debtAfter != null
-      ? {
-          debtBefore: units(debtBefore, L),
-          debtAfter: units(debtAfter, L),
-          debtChange: units(debtAfter - debtBefore, L),
-          ...(accrued != null && accrued > BigInt(1) ? { interestSincePrevious: units(accrued, L) } : {}),
-        }
-      : {}),
-    ...(supplyAfter != null
-      ? {
-          suppliedAfter: units(supplyAfter, L),
-          ...(supplyBefore != null
-            ? { supplyBefore: units(supplyBefore, L), supplyChange: units(supplyAfter - supplyBefore, L) }
-            : {}),
-        }
-      : {}),
-    isOpen,
-    ...(r.tx_from && r.caller ? { txFrom: r.tx_from.toLowerCase(), caller: r.caller.toLowerCase() } : {}),
-    ...(r.src === "liquidation" ? { loanRepaid: units(-(big(r.borr) ?? ZERO), L) } : {}),
-    ...(price != null && price > ZERO
-      ? {
-          oraclePriceAtBlock: {
-            loanPerCollateral: (Number(price) * Math.pow(10, C - L)) / 1e36,
-            ...(r.price_block != null ? { block: Number(r.price_block) } : {}),
-          },
-        }
-      : {}),
-    ...(s
-      ? {
-          settle: {
-            role: s.role,
-            counterparty: (s.role === "lender" ? s.borrower : s.on_behalf).toLowerCase(),
-            caller: s.caller.toLowerCase(),
-            receiver: s.receiver.toLowerCase(),
-            supplySharesBurned: s.supply_shares_burned,
-            borrowSharesCanceled: s.borrow_shares_canceled,
-            borrowAssetsCanceled: unitsOf(s.borrow_assets_canceled, L) ?? "0",
-            seizedAssets: unitsOf(s.seized_assets, C) ?? "0",
-            ...(s.via_vault ? { viaVault: true } : {}),
-          },
-        }
-      : {}),
-    ...(f
-      ? {
-          fallbackExit: {
-            caller: f.caller.toLowerCase(),
-            owner: f.owner.toLowerCase(),
-            receiver: f.receiver.toLowerCase(),
-            sharesBurned: f.shares_burned,
-            sharesSettled: f.shares_settled,
-            assetsWithdrawn: unitsOf(f.assets_withdrawn, L) ?? "0",
-            debtCanceled: unitsOf(f.debt_canceled, L) ?? "0",
-            collateralSeized: unitsOf(f.collateral_seized, C) ?? "0",
-          },
-        }
-      : {}),
-    ...(k
-      ? {
-          control: {
-            ...(k.by ? { by: k.by.toLowerCase() } : {}),
-            ...(k.account ? { account: k.account.toLowerCase() } : {}),
-            ...(k.pause_seconds != null ? { pauseSeconds: Number(k.pause_seconds) } : {}),
-            ...(k.supply_cap != null ? { supplyCap: unitsOf(k.supply_cap, L) } : {}),
-            ...(k.previous_supply_cap != null ? { previousSupplyCap: unitsOf(k.previous_supply_cap, L) } : {}),
-          },
-        }
-      : {}),
-  };
-}
-
-function gasOf(r: RawLidoLendTimelineRow): BaseActivityEvent["gas"] {
+function gasOf(r: LidoLendTimelineRow): BaseActivityEvent["gas"] {
   const used = r.tx_gas_used != null ? Number(r.tx_gas_used) : NaN;
   const price = r.tx_gas_price != null ? Number(r.tx_gas_price) : NaN;
   if (!Number.isFinite(used) || !Number.isFinite(price) || used <= 0 || price <= 0) return undefined;
@@ -249,16 +101,16 @@ export interface LidoLendTimeline {
 }
 
 /** The timeline answer as events, oldest first. Null where the answer names a
- *  market the deployment record does not hold. */
+ *  market the deployment record does not hold. The id carries the side: one
+ *  log can be a row on two sides (a settle names the lender and the borrower). */
 export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLendTimeline | null {
   const m = lidoLendMarket(resp.marketId);
   if (!m) return null;
   const owner = resp.owner.toLowerCase();
-  const whole = resp.cutoffBlock == null;
-  const events: BaseActivityEvent[] = resp.rows.map((r, i) => {
+  const events: BaseActivityEvent[] = resp.rows.map((r) => {
     const gas = gasOf(r);
     return {
-      id: `${r.tx}:${r.log_index}`,
+      id: `${r.tx}:${r.log_index}:${r.side}`,
       txHash: r.tx,
       blockNumber: Number(r.block_number),
       timestamp: r.block_timestamp != null ? Number(r.block_timestamp) : 0,
@@ -267,7 +119,7 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
       actionLabel: LIDO_LEND_EVENT_LABEL[r.src],
       flows: flowsOf(r, m),
       etherscanUrl: `https://etherscan.io/tx/${r.tx}#eventlog`,
-      context: { protocol: "lido-lend", data: contextOf(r, m, r.is_open ?? (whole && i === 0)) },
+      context: { protocol: "lido-lend", data: r },
       ...(gas ? { gas } : {}),
     };
   });
@@ -282,37 +134,49 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
 
 // ── Positions ────────────────────────────────────────────────────────────────
 
-export type LidoLendStatus = "open" | "closed" | "liquidated";
+export type LidoLendStatus = LidoLendPositionRow["status"];
 
+export interface LidoLendTotals {
+  borrowAssets: string;
+  borrowShares: string;
+  supplyAssets: string | null;
+  supplyShares: string | null;
+}
+
+/** One owner in one market: the sides the rows hold, merged. A listing row
+ *  is one side; the position page merges every side the owner has. */
 export interface LidoLendPositionSummary {
   positionId: string;
   marketId: string;
   account: string;
+  sides: LidoLendPositionSide[];
+  /** Open where any side is open, else the first side's ending. */
   status: LidoLendStatus;
-  /** `position.collateral`: active, activating and dust together. */
-  collateral: Amount;
-  /** The controller's split, where the index carries it, at `split.block`. */
-  split: { active: Amount; activating: Amount; dust: Amount; unlockTime: number | null; block: number } | null;
-  borrowShares: string;
-  /** Borrow shares at the market's totals (toAssetsUp). Null where the index
-   *  holds no totals for the market. */
-  debt: Amount | null;
-  supplyShares: string | null;
-  /** Supply shares at the market's totals (toAssetsDown). */
-  supplied: Amount | null;
-  /** The block the totals were replayed at. */
-  totalsBlock: number | null;
-  totals: {
-    borrowAssets: string;
+  borrow: {
+    status: LidoLendStatus;
+    /** The core's position(id, user).collateral: active, activating and dust together. */
+    collateral: Amount;
     borrowShares: string;
-    supplyAssets: string | null;
-    supplyShares: string | null;
+    /** Borrow shares at the market's totals (toAssetsUp); null without totals. */
+    debt: Amount | null;
+    liquidated: boolean;
+    settled: boolean;
+    badDebt: Amount | null;
   } | null;
-  /** The account is the market's lender vault. */
+  lend: {
+    status: LidoLendStatus;
+    supplyShares: string;
+    /** Supply shares at the market's totals (toAssetsDown); null without totals. */
+    supplied: Amount | null;
+    settled: boolean;
+  } | null;
+  vault: { status: LidoLendStatus; shares: Amount; settled: boolean } | null;
+  totals: LidoLendTotals | null;
+  /** The block the totals were replayed at (the copy worker's sealed block). */
+  totalsBlock: number | null;
+  /** The account is the market's lender vault (its core supply position). */
   isVault: boolean;
   banned: boolean;
-  everLiquidated: boolean;
-  badDebt: Amount | null;
   eventCount: number;
   txCount: number | null;
   firstBlock: number;
@@ -321,43 +185,56 @@ export interface LidoLendPositionSummary {
   lastTxHash: string | null;
 }
 
-export function lidoLendSummary(r: RawLidoLendPositionRow): LidoLendPositionSummary | null {
-  const m = lidoLendMarket(r.market);
-  if (!m) return null;
+/** The owner's rows in one market as one summary; null where the rows are
+ *  empty or name a market the deployment record does not hold. */
+export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSummary | null {
+  const first = rows[0];
+  const m = first ? lidoLendMarket(first.market) : undefined;
+  if (!first || !m) return null;
   const L = m.loan.decimals;
   const C = m.collateral.decimals;
-  const account = r.borrower.toLowerCase();
-  const tba = big(r.total_borrow_assets);
-  const tbs = big(r.total_borrow_shares);
-  const tsa = big(r.total_supply_assets);
-  const tss = big(r.total_supply_shares);
-  const bsh = big(r.bsh_raw) ?? ZERO;
-  const ssh = big(r.ssh_raw);
-  const active = big(r.active_raw);
-  const activating = big(r.activating_raw);
-  const dust = big(r.dust_raw);
-  const badDebt = big(r.bad_debt_raw);
+  const account = (first.owner ?? first.borrower).toLowerCase();
+  const withTotals = rows.find((r) => r.total_borrow_assets != null) ?? first;
+  const tba = big(withTotals.total_borrow_assets);
+  const tbs = big(withTotals.total_borrow_shares);
+  const tsa = big(withTotals.total_supply_assets);
+  const tss = big(withTotals.total_supply_shares);
+  const b = rows.find((r) => r.side === "borrow");
+  const l = rows.find((r) => r.side === "lend");
+  const v = rows.find((r) => r.side === "vault");
+  const bsh = big(b?.bsh_raw) ?? ZERO;
+  const ssh = big(l?.ssh_raw) ?? ZERO;
+  const bad = big(b?.bad_debt_raw);
+  const last = [...rows].sort((x, y) => Number(y.last_block) - Number(x.last_block))[0];
+  const txCounts = rows.map((r) => r.timeline_tx_count ?? r.tx_count).filter((n): n is number => n != null);
   return {
     positionId: lidoLendPositionId(m.id, account),
     marketId: m.id,
     account,
-    status: r.status,
-    collateral: amount(big(r.coll_raw) ?? ZERO, C),
-    split:
-      active != null && activating != null && r.split_block != null
-        ? {
-            active: amount(active, C),
-            activating: amount(activating, C),
-            dust: amount(dust ?? ZERO, C),
-            unlockTime: r.unlock_time != null ? Number(r.unlock_time) : null,
-            block: Number(r.split_block),
-          }
-        : null,
-    borrowShares: bsh.toString(),
-    debt: tba != null && tbs != null ? amount(morphoBorrowAssetsUp(bsh, tba, tbs), L) : null,
-    supplyShares: ssh?.toString() ?? null,
-    supplied: ssh != null && tsa != null && tss != null ? amount(morphoSupplyAssetsDown(ssh, tsa, tss), L) : null,
-    totalsBlock: r.state_block != null ? Number(r.state_block) : null,
+    sides: rows.map((r) => r.side),
+    status: rows.some((r) => r.status === "open") ? "open" : first.status,
+    borrow: b
+      ? {
+          status: b.status,
+          collateral: amount(big(b.coll_raw) ?? ZERO, C),
+          borrowShares: bsh.toString(),
+          debt: tba != null && tbs != null ? amount(morphoBorrowAssetsUp(bsh, tba, tbs), L) : null,
+          liquidated: b.liquidated,
+          settled: b.settled,
+          badDebt: bad != null && bad > ZERO ? amount(bad, L) : null,
+        }
+      : null,
+    lend: l
+      ? {
+          status: l.status,
+          supplyShares: ssh.toString(),
+          supplied: tsa != null && tss != null ? amount(morphoSupplyAssetsDown(ssh, tsa, tss), L) : null,
+          settled: l.settled,
+        }
+      : null,
+    vault: v
+      ? { status: v.status, shares: amount(big(v.vsh_raw) ?? ZERO, VAULT_SHARE_DECIMALS), settled: v.settled }
+      : null,
     totals:
       tba != null && tbs != null
         ? {
@@ -367,16 +244,15 @@ export function lidoLendSummary(r: RawLidoLendPositionRow): LidoLendPositionSumm
             supplyShares: tss?.toString() ?? null,
           }
         : null,
+    totalsBlock: withTotals.state_block != null ? Number(withTotals.state_block) : null,
     isVault: account === m.vault.address,
-    banned: r.banned === true,
-    everLiquidated: r.liquidated,
-    badDebt: badDebt != null && badDebt > ZERO ? amount(badDebt, L) : null,
-    eventCount: Number(r.event_count),
-    txCount: r.timeline_tx_count ?? r.tx_count ?? null,
-    firstBlock: Number(r.first_block),
-    lastBlock: Number(r.last_block),
-    lastTimestamp: r.last_ts != null ? Number(r.last_ts) : null,
-    lastTxHash: r.last_tx_hash,
+    banned: rows.some((r) => r.banned === true),
+    eventCount: rows.reduce((n, r) => n + Number(r.event_count), 0),
+    txCount: txCounts.length ? Math.max(...txCounts) : null,
+    firstBlock: Math.min(...rows.map((r) => Number(r.first_block))),
+    lastBlock: Number(last.last_block),
+    lastTimestamp: last.last_ts != null ? Number(last.last_ts) : null,
+    lastTxHash: last.last_tx_hash,
   };
 }
 
@@ -399,8 +275,8 @@ export interface LidoLendMarketView {
     available: Amount;
   } | null;
   controls: {
-    block: number;
-    blockTimestamp: number | null;
+    /** The copy worker's sealed block; null before it has one. */
+    block: number | null;
     supplyCap: Amount;
     frozen: boolean;
     pausedUntil: number | null;
@@ -441,7 +317,6 @@ export function lidoLendMarketView(
     controls: controls
       ? {
           block: controls.blockNumber,
-          blockTimestamp: controls.blockTimestamp,
           supplyCap: amount(BigInt(controls.supply_cap), L),
           frozen: controls.frozen,
           pausedUntil: controls.paused_until != null ? Number(controls.paused_until) : null,

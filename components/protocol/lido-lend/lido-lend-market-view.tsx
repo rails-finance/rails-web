@@ -102,8 +102,8 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
       body: k ? (
         <div>
           <p className="mb-2 text-xs text-rb-500">
-            The table below shows the market&rsquo;s controls at block {n(k.block)}, as its controller holds them, and
-            how many times each has changed since the market was deployed.
+            The table below shows the market&rsquo;s controls{k.block != null ? ` at block ${n(k.block)}` : ""}, as its
+            controller holds them, and how many times each has changed since the market was deployed.
           </p>
           <dl className="divide-y divide-rb-200 dark:divide-rb-800" data-lido-lend-controls="">
             <Row label="Supply cap">
@@ -126,11 +126,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
             </Row>
             <Row label="Paused">
               <Prov info={controllerStateProv("Whether the market is paused, and until when", m, k.block)}>
-                <span>
-                  {k.pausedUntil != null && k.blockTimestamp != null && k.pausedUntil > k.blockTimestamp
-                    ? `Until ${timeWords(k.pausedUntil)}`
-                    : "No"}
-                </span>
+                <span>{k.pausedUntil != null ? `Until ${timeWords(k.pausedUntil)}` : "No"}</span>
               </Prov>{" "}
               <Prov info={changeCountProv("Pauses and resumes", "Paused and Resumed", m, k.block)}>
                 <span className="font-normal text-rb-500">· {times(k.changes.paused)}</span>
@@ -189,16 +185,20 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               <AddressLink address={m.vault.address} />
             </Row>
             <Row label="Supplied by the vault">
-              {vault?.supplied ? (
+              {vault?.lend?.supplied ? (
                 <Prov
                   info={suppliedProv(
                     L.symbol,
                     { marketId: m.id, account: m.vault.address, blockNumber: vault.totalsBlock ?? undefined },
-                    { raw: vault.supplied.raw, shares: vault.supplyShares, totals: vault.totals ?? undefined },
+                    {
+                      raw: vault.lend.supplied.raw,
+                      shares: vault.lend.supplyShares,
+                      totals: vault.totals ?? undefined,
+                    },
                   )}
                 >
                   <span>
-                    {formatCompact(vault.supplied.n)} {L.symbol}
+                    {formatCompact(vault.lend.supplied.n)} {L.symbol}
                   </span>
                 </Prov>
               ) : (

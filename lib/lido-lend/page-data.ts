@@ -42,7 +42,7 @@ export const loadLidoLendPosition = cache(async (positionId: string): Promise<Li
   let rows, raw;
   try {
     [rows, raw] = await Promise.all([
-      readLidoLendPositions({ user: account, market: market.id, limit: 1 }, readerIp),
+      readLidoLendPositions({ user: account, market: market.id, limit: 3 }, readerIp),
       readLidoLendTimeline(positionId, readerIp),
     ]);
   } catch (err) {
@@ -50,11 +50,11 @@ export const loadLidoLendPosition = cache(async (positionId: string): Promise<Li
       return { market, account, position: null, timeline: null, fixtures: false, loading: true };
     throw err;
   }
-  const row = rows.rows.find((r) => r.borrower.toLowerCase() === account);
+  const mine = rows.rows.filter((r) => r.owner.toLowerCase() === account);
   return {
     market,
     account,
-    position: row ? lidoLendSummary(row) : null,
+    position: lidoLendSummary(mine),
     timeline: raw ? buildLidoLendTimeline(raw) : null,
     fixtures: lidoLendFixtures(),
   };
@@ -82,12 +82,12 @@ export const loadLidoLendMarket = cache(async (marketId: string): Promise<LidoLe
   const [state, controls, vault] = await Promise.all([
     soft(readLidoLendMarketState(readerIp)),
     soft(readLidoLendMarketControls(market.id, readerIp)),
-    soft(readLidoLendPositions({ user: market.vault.address, market: market.id, limit: 1 }, readerIp)),
+    soft(readLidoLendPositions({ user: market.vault.address, market: market.id, side: ["lend"], limit: 1 }, readerIp)),
   ]);
-  const vaultRow = vault?.rows.find((r) => r.borrower.toLowerCase() === market.vault.address);
+  const vaultRows = vault?.rows.filter((r) => r.owner.toLowerCase() === market.vault.address) ?? [];
   return {
     view: lidoLendMarketView(market, state, controls),
-    vault: vaultRow ? lidoLendSummary(vaultRow) : null,
+    vault: lidoLendSummary(vaultRows),
     fixtures: lidoLendFixtures(),
     ...(loading ? { loading: true as const } : {}),
   };

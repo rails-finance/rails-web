@@ -49,7 +49,7 @@ export function LidoLendListing({
       headerExtra={fixtures ? <LidoLendFixtureNote /> : undefined}
       renderCard={(p) => <LidoLendPositionCard p={p} surface="listing" />}
       hrefFor={(p) => lidoLendPositionHref(p.marketId, p.account)}
-      keyFor={(p) => p.positionId}
+      keyFor={(p) => `${p.positionId}:${p.sides.join(",")}`}
       strategy={serverStrategy<LidoLendPositionSummary, LidoLendListFilters>({
         dimensions: lidoLendListDimensions(),
         itemsPerPage: LIDO_LEND_ITEMS_PER_PAGE,

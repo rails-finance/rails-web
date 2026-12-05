@@ -3,7 +3,8 @@
 // dimensions carry a URL param and no in-memory predicate.
 //
 // Facet: Status (Open / Closed / All, lib/shared/status-choice.ts), Closed
-// taking liquidated positions too. Sorts: recent activity, events, created.
+// taking liquidated and settled positions too. Each row is one side of an
+// owner's position (borrow, lend or vault). Sorts: recent activity, events, created.
 // Search: an address, or an ENS name resolved through this deployment's
 // resolver; other text lists nothing.
 
@@ -92,7 +93,9 @@ export async function fetchLidoLendListingPage(
 ): Promise<{ data: LidoLendPositionSummary[]; total: number }> {
   const limit = opts.limit ?? LIDO_LEND_ITEMS_PER_PAGE;
   const qs = new URLSearchParams();
-  const buckets = statusBuckets(statusChoice(filters), false);
+  // Closed takes every ending: closed, liquidated and settled.
+  const choice = statusChoice(filters);
+  const buckets = choice === "closed" ? ["closed", "liquidated", "settled"] : statusBuckets(choice, false);
   if (buckets) qs.set("status", buckets.join(","));
   qs.set("sortBy", lidoLendSortOptions.some((o) => o.value === filters.sortBy) ? filters.sortBy : "lastActivity");
   qs.set("sortOrder", filters.sortOrder);

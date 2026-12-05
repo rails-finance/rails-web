@@ -5,7 +5,8 @@
 // explanation states is the event's own or the index's running balance.
 // Relative imports only, so the unit tests read it.
 
-import type { LidoLendContext, LidoLendEventType } from "../shared/types/event-shape";
+import type { LidoLendEventType } from "../shared/types/event-shape";
+import type { LidoLendEventView as LidoLendContext } from "./view";
 
 /** The row's label: the filter menu's word (lib/shared/event-filter-helpers.ts
  *  LIDO_LEND_OP_LABELS holds the same table). */
@@ -30,6 +31,11 @@ export const LIDO_LEND_EVENT_LABEL: Record<LidoLendEventType, string> = {
   banned: "Account banned",
   unbanned: "Ban cleared",
   supply_cap_set: "Supply cap set",
+  vault_deposit: "Vault deposit",
+  vault_withdraw: "Vault withdrawal",
+  vault_transfer_in: "Vault shares received",
+  vault_transfer_out: "Vault shares sent",
+  vault_settle: "Vault settlement",
 };
 
 /** The timeline's head: the past-participle kind (rails-ops decision 0045). */
@@ -54,6 +60,11 @@ const T1: Record<LidoLendEventType, string> = {
   banned: "Account banned",
   unbanned: "Ban cleared",
   supply_cap_set: "Supply cap set",
+  vault_deposit: "Deposited in the vault",
+  vault_withdraw: "Withdrew from the vault",
+  vault_transfer_in: "Received vault shares",
+  vault_transfer_out: "Sent vault shares",
+  vault_settle: "Settled through the vault",
 };
 
 export function lidoLendT1Kind(kind: LidoLendEventType): string {
@@ -118,19 +129,15 @@ export function timeWords(unix: number): string {
 
 const has = (v: string | undefined): v is string => v != null && Number.isFinite(Number(v));
 
-/** The split after the event, in one clause, where the index carries it. */
+/** The controller's buckets the activation log states, in one clause. */
 function splitClause(c: LidoLendContext): string | null {
-  if (!has(c.activeCollateralAfter) && !has(c.activatingCollateralAfter)) return null;
+  const a = c.activation;
+  if (!a) return null;
   const parts = [
-    has(c.activeCollateralAfter) ? `${amountWords(c.activeCollateralAfter, c.collateralSymbol)} active` : null,
-    has(c.activatingCollateralAfter) && Number(c.activatingCollateralAfter) > 0
-      ? `${amountWords(c.activatingCollateralAfter, c.collateralSymbol)} activating`
-      : null,
-    has(c.dustCollateralAfter) && Number(c.dustCollateralAfter) > 0
-      ? `${amountWords(c.dustCollateralAfter, c.collateralSymbol)} held as dust`
-      : null,
+    a.activating != null ? `${amountWords(a.activating, c.collateralSymbol)} activating` : null,
+    a.dust != null && Number(a.dust) > 0 ? `${amountWords(a.dust, c.collateralSymbol)} held as dust` : null,
   ].filter((p): p is string => p != null);
-  return parts.length ? `Of the collateral, ${parts.join(", ")}.` : null;
+  return parts.length ? `The controller's log puts the position at ${parts.join(" and ")} after it.` : null;
 }
 
 function debtClause(c: LidoLendContext): string | null {
@@ -145,6 +152,13 @@ function collateralClause(c: LidoLendContext): string | null {
   return `The position holds ${amountWords(c.collateralAfter, c.collateralSymbol)} of collateral after it.`;
 }
 
+function vaultClause(c: LidoLendContext): string | null {
+  if (c.vaultSharesAfter == null) return null;
+  return Number(c.vaultSharesAfter) > 0
+    ? `The account holds ${amountWords(c.vaultSharesAfter, "vault shares")} after it.`
+    : "The account holds no vault shares after it.";
+}
+
 function suppliedClause(c: LidoLendContext): string | null {
   if (!has(c.suppliedAfter)) return null;
   return Number(c.suppliedAfter) > 0
@@ -155,7 +169,10 @@ function suppliedClause(c: LidoLendContext): string | null {
 /** The event's explanation, sentence by sentence. The first is the event
  *  page's title (rails-ops decision 0045). */
 export function lidoLendExplanation(c: LidoLendContext): string[] {
-  const moved = amountWords(c.assetsDelta, c.side === "collateral" ? c.collateralSymbol : c.loanSymbol);
+  const moved = amountWords(
+    c.assetsDelta,
+    c.moves === "collateral" || c.activation ? c.collateralSymbol : c.loanSymbol,
+  );
   const out: (string | null)[] = [];
   switch (c.eventType) {
     case "supply":
@@ -224,19 +241,41 @@ export function lidoLendExplanation(c: LidoLendContext): string[] {
         break;
       }
       out.push(
-        `A depositor, ${short(f.owner)}, left the lender vault by fallback exit: the vault withdrew ${amountWords(f.assetsWithdrawn, c.loanSymbol)} of free liquidity and settled the rest against the borrower at the top of the controller's risk queue.`,
+        `The account left the lender vault by fallback exit: the vault paid ${amountWords(f.assetsWithdrawn ?? "0", c.loanSymbol)} from free liquidity and settled the rest against the borrower at the top of the controller's risk queue.`,
         Number(f.collateralSeized) > 0
           ? `The settlement cancelled ${amountWords(f.debtCanceled, c.loanSymbol)} of that borrower's debt and paid ${amountWords(f.collateralSeized, c.collateralSymbol)} of collateral to ${short(f.receiver)}.`
           : "No settlement was needed: the free liquidity covered the exit.",
-        suppliedClause(c),
+        vaultClause(c),
       );
       break;
     }
+    case "vault_settle": {
+      const f = c.fallbackExit;
+      out.push(
+        f
+          ? `The vault settled ${amountWords(f.debtCanceled, c.loanSymbol)} of a borrower's debt for the account and paid it ${amountWords(f.collateralSeized, c.collateralSymbol)} of collateral.`
+          : "The vault settled part of the account's exit against a borrower.",
+        vaultClause(c),
+      );
+      break;
+    }
+    case "vault_deposit":
+      out.push(`The account deposited ${moved} in the lender vault, which lends it in the market.`, vaultClause(c));
+      break;
+    case "vault_withdraw":
+      out.push(`The account withdrew ${moved} from the lender vault.`, vaultClause(c));
+      break;
+    case "vault_transfer_in":
+      out.push("The account received vault shares.", vaultClause(c));
+      break;
+    case "vault_transfer_out":
+      out.push("The account's vault shares left it, sent on or burned.", vaultClause(c));
+      break;
     case "collateral_activating":
       out.push(
         `${moved} of collateral started activating.`,
-        c.unlockTime != null
-          ? `It can become active from ${timeWords(c.unlockTime)}, and until then it protects the position but backs no borrowing.`
+        c.activation?.unlockTime != null
+          ? `It can become active from ${timeWords(c.activation.unlockTime)}, and until then it protects the position but backs no borrowing.`
           : "Until it becomes active it protects the position but backs no borrowing.",
         splitClause(c),
       );

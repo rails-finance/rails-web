@@ -2,7 +2,7 @@
 
 // Lido Lend position — the card, then the timeline
 // (standards/detail-page-anatomy.md). Every figure is the index's; the card
-// splits the collateral as the market's controller holds it.
+// merges the sides the account holds in the market.
 
 import { useMemo } from "react";
 import { useParams } from "next/navigation";
@@ -21,7 +21,7 @@ import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { lidoLendMarketHref } from "@/lib/lido-lend/deployment";
 import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
-import { amountWords, timeWords } from "@/lib/lido-lend/words";
+import { amountWords } from "@/lib/lido-lend/words";
 import type { LidoLendPositionPage } from "@/lib/lido-lend/page-data";
 import type { LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 
@@ -36,15 +36,20 @@ function positionSentences(p: LidoLendPositionSummary, label: string): string[] 
     out.push(
       `This account is the market's lender vault: its one supply position stands for every depositor in the ${label} market.`,
     );
-  if (p.collateral.n > 0) out.push(`The position holds ${amountWords(p.collateral.text, "wstETH")} of collateral.`);
-  if (p.split && p.split.activating.n > 0)
+  const b = p.borrow;
+  if (b && b.collateral.n > 0) {
+    out.push(`The position holds ${amountWords(b.collateral.text, "wstETH")} of collateral.`);
     out.push(
-      `${amountWords(p.split.activating.text, "wstETH")} of it is still activating${p.split.unlockTime != null ? ` and becomes active at ${timeWords(p.split.unlockTime)}` : ""}; until then it backs no borrowing.`,
+      "How much of it is active and how much still activating is a read of the market's controller that comes later; the timeline shows each activation step.",
     );
-  if (p.debt && p.debt.n > 0) out.push(`It owes ${amountWords(p.debt.text, "WETH")}, interest included.`);
-  if (p.supplied && p.supplied.n > 0)
-    out.push(`It has ${amountWords(p.supplied.text, "WETH")} supplied, interest earned included.`);
+  }
+  if (b?.debt && b.debt.n > 0) out.push(`It owes ${amountWords(b.debt.text, "WETH")}, interest included.`);
+  if (p.lend?.supplied && p.lend.supplied.n > 0)
+    out.push(`It has ${amountWords(p.lend.supplied.text, "WETH")} supplied, interest earned included.`);
+  if (p.vault && p.vault.shares.n > 0)
+    out.push(`It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault.`);
   if (p.status === "liquidated") out.push("A liquidation closed it.");
+  if (p.status === "settled") out.push("A settlement closed it.");
   return out;
 }
 

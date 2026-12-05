@@ -3,12 +3,16 @@
 // One Lido Lend position: an account in one market. The listing row and the
 // position page draw it through the shared position card.
 //
+// An owner can hold three sides in a market: a borrow position and a lend
+// position in the core, and shares of the market's lender vault. A listing
+// row is one side; the position page merges them.
+//
 // Heads: collateral (the core's position(id, user).collateral, active,
 // activating and dust together), debt and supply (shares at the market's
-// replayed totals). The panel splits the collateral as the market's
-// controller holds it: active collateral counts toward borrowing, activating
-// collateral waits out its delay. Every figure is in the market's tokens:
-// Lido Lend has no USD oracle, so the card states no dollar value.
+// replayed totals), vault shares. How much collateral is active is a read of
+// the market's controller the index does not make yet; the timeline carries
+// each activation step. Every figure is in the market's tokens: Lido Lend has
+// no USD oracle, so the card states no dollar value.
 
 import { useState, type ReactNode } from "react";
 import { Hash, Link2 } from "lucide-react";
@@ -25,12 +29,11 @@ import { positionLink } from "@/lib/shared/position-link";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { lidoLendMarket, lidoLendPositionHref, WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
 import { lidoLendPositionContent } from "@/lib/lido-lend/learn-more";
-import { timeWords } from "@/lib/lido-lend/words";
 import type { Amount, LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 import {
   collateralAfterProv,
   debtProv,
-  splitProv,
+  vaultSharesProv,
   suppliedProv,
   type LidoLendCoords,
 } from "@/lib/lido-lend/provenance";
@@ -85,12 +88,16 @@ export function lidoLendCardSlots({
   const status =
     p.status === "liquidated"
       ? { word: "Liquidated", tone: "danger" as const }
-      : p.status === "closed"
-        ? { word: "Closed", tone: "muted" as const }
-        : null;
+      : p.status === "settled"
+        ? { word: "Settled", tone: "muted" as const }
+        : p.status === "closed"
+          ? { word: "Closed", tone: "muted" as const }
+          : null;
 
+  const b = p.borrow;
+  const l = p.lend;
   const heads: PositionCardHead[] = [];
-  if (p.collateral.n > 0 || !p.isVault)
+  if (b)
     heads.push({
       id: "collateral",
       label: "Collateral",
@@ -98,15 +105,11 @@ export function lidoLendCardSlots({
       labelTip:
         "The wstETH the position holds in the market: active, activating and dust together, as the core stores it.",
       value:
-        p.collateral.n > 0
-          ? amountNode(p.collateral, C, collateralAfterProv(C.symbol, { ...coords, blockNumber: p.lastBlock }))
+        b.collateral.n > 0
+          ? amountNode(b.collateral, C, collateralAfterProv(C.symbol, { ...coords, blockNumber: p.lastBlock }))
           : null,
-      sub:
-        p.split && p.split.activating.n > 0
-          ? `${formatCompact(p.split.active.n)} active · ${formatCompact(p.split.activating.n)} activating`
-          : undefined,
     });
-  if (p.debt && (p.debt.n > 0 || !p.isVault))
+  if (b?.debt)
     heads.push({
       id: "debt",
       label: "Debt",
@@ -114,26 +117,46 @@ export function lidoLendCardSlots({
       labelTip:
         "The WETH the position owes, interest included: its borrow shares at the market's totals, rounded up as the core rounds a debt.",
       value:
-        p.debt.n > 0
+        b.debt.n > 0
           ? amountNode(
-              p.debt,
+              b.debt,
               L,
-              debtProv(L.symbol, coords, { raw: p.debt.raw, shares: p.borrowShares, totals: p.totals ?? undefined }),
+              debtProv(L.symbol, coords, { raw: b.debt.raw, shares: b.borrowShares, totals: p.totals ?? undefined }),
             )
           : null,
     });
-  if (p.supplied && p.supplied.n > 0)
+  if (l?.supplied && (l.supplied.n > 0 || !b))
     heads.push({
       id: "supplied",
       label: p.isVault ? "Supplied by the vault" : "Supplied",
       tier: "amount",
       labelTip:
         "The WETH the position has lent, interest earned included: its supply shares at the market's totals, rounded down as the core rounds a lender's claim.",
-      value: amountNode(
-        p.supplied,
-        L,
-        suppliedProv(L.symbol, coords, { raw: p.supplied.raw, shares: p.supplyShares, totals: p.totals ?? undefined }),
-      ),
+      value:
+        l.supplied.n > 0
+          ? amountNode(
+              l.supplied,
+              L,
+              suppliedProv(L.symbol, coords, {
+                raw: l.supplied.raw,
+                shares: l.supplyShares,
+                totals: p.totals ?? undefined,
+              }),
+            )
+          : null,
+    });
+  if (p.vault)
+    heads.push({
+      id: "vault",
+      label: "Vault shares",
+      tier: "amount",
+      labelTip: `The account's shares of ${m.vault.name}, the market's lender vault, from the vault's Transfer logs.`,
+      value:
+        p.vault.shares.n > 0 ? (
+          <Prov info={vaultSharesProv(m, coords)}>
+            <span className="tabular-nums">{formatCompact(p.vault.shares.n)}</span>
+          </Prov>
+        ) : null,
     });
 
   const counters = {
@@ -146,50 +169,14 @@ export function lidoLendCardSlots({
 
   if (surface === "listing") return { surface: "listing", status, heads, counters, menu: null, identity };
 
-  const split = p.split;
-  const left: PositionPanelRow[] = split
+  const left: PositionPanelRow[] = b?.badDebt
     ? [
         {
-          id: "active",
-          label: "Active collateral",
-          tip: "The part of the collateral that counts toward borrow capacity, as the market's controller holds it.",
-          value: (
-            <Prov info={splitProv("active", C.symbol, m, split.block, split.active.raw)}>
-              <span className="tabular-nums">{formatCompact(split.active.n)}</span>
-            </Prov>
-          ),
-          asset: { symbol: C.symbol, address: C.address, figure: `${split.active.text} ${C.symbol}` },
+          id: "bad-debt",
+          label: "Bad debt",
+          tip: "Debt a liquidation left unbacked, which the market's lenders bore.",
+          value: amountNode(b.badDebt, L, debtProv(L.symbol, coords, { raw: b.badDebt.raw })),
         },
-        {
-          id: "activating",
-          label: "Activating",
-          tip: "Collateral waiting out its activation delay. It protects the position in a liquidation and backs no borrowing until it is active.",
-          value: (
-            <Prov info={splitProv("activating", C.symbol, m, split.block, split.activating.raw)}>
-              <span className="tabular-nums">{formatCompact(split.activating.n)}</span>
-            </Prov>
-          ),
-          sub:
-            split.activating.n > 0 && split.unlockTime != null
-              ? `active from ${timeWords(split.unlockTime)}`
-              : undefined,
-          asset: { symbol: C.symbol, address: C.address, figure: `${split.activating.text} ${C.symbol}` },
-        },
-        ...(split.dust.n > 0
-          ? [
-              {
-                id: "dust",
-                label: "Dust",
-                tip: "Inactive collateral with no timer, from a supply below the 10 wstETH that starts activation.",
-                value: (
-                  <Prov info={splitProv("dust", C.symbol, m, split.block, split.dust.raw)}>
-                    <span className="tabular-nums">{formatCompact(split.dust.n)}</span>
-                  </Prov>
-                ),
-                asset: { symbol: C.symbol, address: C.address, figure: `${split.dust.text} ${C.symbol}` },
-              },
-            ]
-          : []),
       ]
     : [];
   const right: PositionPanelRow[] = [
@@ -226,7 +213,7 @@ export function lidoLendCardSlots({
     return {
       ...shell,
       outcome: {
-        word: p.status === "liquidated" ? "Liquidated" : "Closed",
+        word: p.status === "liquidated" ? "Liquidated" : p.status === "settled" ? "Settled" : "Closed",
         ...(p.lastTimestamp != null ? { dates: [{ at: p.lastTimestamp }] } : {}),
       },
       panel: [left, right],

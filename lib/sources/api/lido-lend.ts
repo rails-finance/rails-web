@@ -10,7 +10,7 @@
 // before the server serves them; `lidoLendFixtures()` tells a page to say so.
 //
 // HISTORY LOADING. Until the history is seeded every route answers 503 with
-// the code `incomplete`; `read` throws LidoLendHistoryLoading for it, and
+// the code LIDO_LEND_HISTORY_INCOMPLETE; `read` throws LidoLendHistoryLoading for it, and
 // the pages show it as a loading state (lib/lido-lend/loading.ts).
 //
 // SERVER-ONLY: called by the pages' server halves and the listing's proxy
@@ -25,6 +25,7 @@ import type {
   RawLidoLendPositionsResponse,
   RawLidoLendTimelineResponse,
 } from "@/lib/lido-lend/wire";
+import type { LidoLendPositionRow, LidoLendPositionSide } from "@/lib/shared/types/event-shape";
 
 /** rails-server's route for each read. */
 export const LIDO_LEND_API = {
@@ -64,8 +65,9 @@ async function read<T>(path: string, readerIp?: string, signal?: AbortSignal): P
 }
 
 export interface LidoLendPositionsQuery {
-  status?: ("open" | "closed" | "liquidated")[];
+  status?: LidoLendPositionRow["status"][];
   user?: string;
+  side?: LidoLendPositionSide[];
   market?: string;
   sortBy?: "lastActivity" | "events" | "created";
   sortOrder?: "asc" | "desc";
@@ -77,7 +79,10 @@ export interface LidoLendPositionsQuery {
 export function parseLidoLendPositionsQuery(sp: URLSearchParams): LidoLendPositionsQuery {
   const status = (sp.get("status") ?? "")
     .split(",")
-    .filter((x): x is "open" | "closed" | "liquidated" => x === "open" || x === "closed" || x === "liquidated");
+    .filter((x): x is LidoLendPositionRow["status"] => ["open", "closed", "liquidated", "settled"].includes(x));
+  const side = (sp.get("side") ?? "")
+    .split(",")
+    .filter((x): x is LidoLendPositionSide => x === "borrow" || x === "lend" || x === "vault");
   const user = sp.get("user");
   const market = sp.get("market");
   const sortBy = sp.get("sortBy");
@@ -85,6 +90,7 @@ export function parseLidoLendPositionsQuery(sp: URLSearchParams): LidoLendPositi
   const offset = Number(sp.get("offset"));
   return {
     status: status.length ? status : undefined,
+    side: side.length ? side : undefined,
     user: user && /^0x[0-9a-fA-F]{40}$/.test(user) ? user.toLowerCase() : undefined,
     market: market && /^(0x)?[0-9a-fA-F]{64}$/.test(market) ? market.toLowerCase() : undefined,
     sortBy: sortBy === "events" || sortBy === "created" || sortBy === "lastActivity" ? sortBy : undefined,
@@ -103,6 +109,7 @@ export async function readLidoLendPositions(
   const qs = new URLSearchParams();
   if (q.status?.length) qs.set("status", q.status.join(","));
   if (q.user) qs.set("user", q.user);
+  if (q.side?.length) qs.set("side", q.side.join(","));
   if (q.market) qs.set("market", q.market.replace(/^0x/, ""));
   if (q.sortBy) qs.set("sortBy", q.sortBy);
   qs.set("sortOrder", q.sortOrder ?? "desc");

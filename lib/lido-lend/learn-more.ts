@@ -29,6 +29,11 @@ const EXIT: LearnMoreDetail = {
   text: "When the lender vault cannot pay a withdrawal from idle WETH, a depositor can take what WETH there is and settle the rest against borrowers, receiving their wstETH.",
   sources: [link(D.glossary), link(D.architecture)],
 };
+const VAULT: LearnMoreDetail = {
+  bold: "The lender vault",
+  text: "Depositors lend through an ERC-4626 vault that holds one supply position in the market. A deposit mints vault shares, a withdrawal burns them, and the shares can be sent from one account to another.",
+  sources: [link(D.architecture)],
+};
 const FREEZE: LearnMoreDetail = {
   bold: "Freeze",
   text: "Stewards can freeze a market: no new supply and no new borrowing, while repayment, withdrawal and liquidation go on. Only an address holding the unfreezer role lifts it.",
@@ -103,6 +108,11 @@ const LESSON: Record<LidoLendEventType, { title: string; intro: string; details:
   banned: { title: "Guardian bans", intro: BAN.text, details: [BAN, ACTIVATION] },
   unbanned: { title: "Guardian bans", intro: BAN.text, details: [BAN] },
   supply_cap_set: { title: "The supply cap", intro: CAP.text, details: [CAP] },
+  vault_deposit: { title: "The lender vault", intro: VAULT.text, details: [VAULT, EXIT] },
+  vault_withdraw: { title: "The lender vault", intro: VAULT.text, details: [VAULT, EXIT] },
+  vault_transfer_in: { title: "The lender vault", intro: VAULT.text, details: [VAULT] },
+  vault_transfer_out: { title: "The lender vault", intro: VAULT.text, details: [VAULT] },
+  vault_settle: { title: "Fallback exit", intro: EXIT.text, details: [EXIT, SETTLE] },
 };
 
 export function lidoLendEventContent(kind: LidoLendEventType): LearnMoreContent {

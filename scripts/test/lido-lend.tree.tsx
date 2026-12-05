@@ -21,7 +21,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 }
 
 export function BorrowerCardTree() {
-  const p = lidoLendSummary(fixturePositions({ user: FIXTURE_ACCOUNTS.borrower }).rows[0])!;
+  const p = lidoLendSummary(fixturePositions({ user: FIXTURE_ACCOUNTS.borrower }).rows)!;
   return (
     <Shell>
       <LidoLendPositionCard p={p} />

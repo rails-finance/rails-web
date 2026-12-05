@@ -1,11 +1,11 @@
 // rails-server answers every /api/lido-lend route 503 with the code
-// `incomplete` until the market's history is seeded. The pages show that as
+// LIDO_LEND_HISTORY_INCOMPLETE until the market's history is seeded. The pages show that as
 // a plain "history still loading" state. Shared by the server reads and the
 // listing's client fetch, so it imports nothing.
 
-export const LIDO_LEND_INCOMPLETE = "incomplete";
+export const LIDO_LEND_INCOMPLETE = "LIDO_LEND_HISTORY_INCOMPLETE";
 
-/** The history is still loading: the read answered 503 `incomplete`. */
+/** The history is still loading: the read answered 503 LIDO_LEND_HISTORY_INCOMPLETE. */
 export class LidoLendHistoryLoading extends Error {
   constructor() {
     super("Lido Lend history is still loading");
@@ -13,7 +13,7 @@ export class LidoLendHistoryLoading extends Error {
   }
 }
 
-/** Whether a response is the 503 `incomplete` answer. Reads the body. */
+/** Whether a response is the 503 LIDO_LEND_HISTORY_INCOMPLETE answer. Reads the body. */
 export async function isIncompleteAnswer(res: Response): Promise<boolean> {
   if (res.status !== 503) return false;
   try {

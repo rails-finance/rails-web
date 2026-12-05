@@ -769,6 +769,11 @@ const LIDO_LEND_OP_LABELS: Record<string, string> = {
   banned: "Account banned",
   unbanned: "Ban cleared",
   supply_cap_set: "Supply cap set",
+  vault_deposit: "Vault deposit",
+  vault_withdraw: "Vault withdrawal",
+  vault_transfer_in: "Vault shares received",
+  vault_transfer_out: "Vault shares sent",
+  vault_settle: "Vault settlement",
 };
 
 /** Alchemix V3's Alchemist timeline. Registered rather than left to the global

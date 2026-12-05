@@ -5,9 +5,9 @@
 //   T1 — the head: the past-participle kind on the timeline (decision 0045),
 //        the verb and the amounts on the event page; the spine carries the
 //        amounts.
-//   T2 — the cells: collateral after with its active and activating parts
-//        (the core's slot, then the controller's split), debt and supply
-//        after; the oracle price a settlement or liquidation used.
+//   T2 — the cells: collateral after (the core's slot), debt and supply
+//        after; on an activation step, the activating
+//        and dust balances its log states.
 //   T3 — the explanation (lib/lido-lend/words.ts).
 //   T4 — the lesson for the kind (lib/lido-lend/learn-more.ts).
 //
@@ -20,7 +20,6 @@
 
 import { useContext } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
-import type { EventCardPrice } from "@/components/shared/event-price-row";
 import type { EventCells } from "@/components/shared/event-cells";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
@@ -29,9 +28,9 @@ import { useStatCells } from "@/components/shared/chain-truth-cells";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { EventPageContext } from "@/components/shared/event-page-aside";
-import type { Provenance } from "@/components/shared/provenance";
-import type { BaseActivityEvent, LidoLendContext } from "@/lib/shared/types/event-shape";
-import { lidoLendMarket, WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
+import type { BaseActivityEvent, LidoLendTimelineRow } from "@/lib/shared/types/event-shape";
+import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
+import { lidoLendView } from "@/lib/lido-lend/view";
 import {
   ACTIVATION_KINDS,
   CONTROL_KINDS,
@@ -49,10 +48,10 @@ import {
   type LidoLendCoords,
 } from "@/lib/lido-lend/provenance";
 
-export type LidoLendEvent = BaseActivityEvent & { context: { protocol: "lido-lend"; data: LidoLendContext } };
+export type LidoLendEvent = BaseActivityEvent & { context: { protocol: "lido-lend"; data: LidoLendTimelineRow } };
 
-/** The core log each kind is decoded from, and the field its amount is. */
-const LOG: Partial<Record<LidoLendContext["eventType"], { log: string; field: string }>> = {
+/** The log each kind is decoded from, and the field its amount is. */
+const LOG: Partial<Record<LidoLendTimelineRow["src"], { log: string; field: string }>> = {
   supply: { log: "Supply", field: "assets" },
   withdraw: { log: "Withdraw", field: "assets" },
   borrow: { log: "Borrow", field: "assets" },
@@ -61,23 +60,17 @@ const LOG: Partial<Record<LidoLendContext["eventType"], { log: string; field: st
   withdraw_collateral: { log: "WithdrawCollateral", field: "assets" },
   liquidation: { log: "Liquidate", field: "seizedAssets" },
   settle: { log: "Settle", field: "seizedAssets" },
-  fallback_exit: { log: "FallbackExit", field: "assetsWithdrawn" },
+  fallback_exit: { log: "FallbackExit", field: "collateralSeized" },
+  vault_settle: { log: "Settled", field: "collateralSeized" },
+  vault_deposit: { log: "Deposit", field: "assets" },
+  vault_withdraw: { log: "Withdraw", field: "assets" },
+  collateral_activating: { log: "CollateralActivating", field: "amount" },
+  collateral_activated: { log: "CollateralActivated", field: "amount" },
+  collateral_dusted: { log: "CollateralDusted", field: "amount" },
+  collateral_drained: { log: "CollateralDrained", field: "amount" },
 };
 
 const num = (v: string | undefined) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
-
-function oracleProv(c: LidoLendContext, coords: LidoLendCoords): Provenance {
-  const m = lidoLendMarket(c.marketId) ?? WETH_WSTETH_MARKET;
-  return {
-    kind: "chain",
-    pclass: "oracle",
-    summary: `The price the market's oracle (${m.oracle.name}) gave one ${c.collateralSymbol} in ${c.loanSymbol}${c.oraclePriceAtBlock?.block != null ? ` at block ${c.oraclePriceAtBlock.block.toLocaleString("en-US")}` : ""}. It follows stETH's share rate and counts one stETH as one ETH.`,
-    contract: { name: m.oracle.name, address: m.oracle.address },
-    via: "Rails index · oracle price() at the block",
-    verify: { kind: "recompute", text: "To check: call price() on the oracle at the block before the event." },
-    inputs: coords.txHash ? [{ label: "tx", value: coords.txHash, kind: "chain" }] : undefined,
-  };
-}
 
 export function LidoLendEventCard({
   event,
@@ -88,15 +81,16 @@ export function LidoLendEventCard({
   isLast?: boolean;
   eventNumber?: number;
 }) {
-  const c = event.context.data;
+  // One market is deployed; its tokens price every row.
+  const market = WETH_WSTETH_MARKET;
+  const c = lidoLendView(event.context.data, market);
   const kind = c.eventType;
-  const market = lidoLendMarket(c.marketId) ?? WETH_WSTETH_MARKET;
   const toCells = useStatCells(true);
   const page = useContext(EventPageContext) != null;
   const coords: LidoLendCoords = {
     txHash: event.txHash,
     blockNumber: event.blockNumber,
-    marketId: c.marketId,
+    marketId: market.id,
     account: event.wallet,
   };
   const control = CONTROL_KINDS.has(kind);
@@ -124,9 +118,7 @@ export function LidoLendEventCard({
     });
   }
   const third =
-    kind === "liquidation" || (kind === "settle" && c.settle?.role === "borrower")
-      ? (c.settle?.caller ?? c.caller)
-      : null;
+    kind === "liquidation" || (kind === "settle" && c.settle?.role === "borrower") ? (c.caller ?? null) : null;
   const spine: SpineColumnProps = control
     ? { icon: "protocol-change", isLast: !!isLast }
     : activation
@@ -156,45 +148,35 @@ export function LidoLendEventCard({
   const stats: (ChainTruthStat & { key: string })[] = [];
   const C = market.collateral;
   const L = market.loan;
-  if (c.side === "collateral" || num(c.collateralAfter)) {
-    if (c.collateralAfter != null)
-      stats.push({
-        key: "collateral",
-        label: "Collateral",
-        value: c.collateralAfter,
-        symbol: C.symbol,
-        address: C.address,
-        prov: collateralAfterProv(C.symbol, coords),
-        changed: c.side === "collateral" && !activation,
-      });
-    if (c.activeCollateralAfter != null)
-      stats.push({
-        key: "active",
-        label: "Active",
-        value: c.activeCollateralAfter,
-        symbol: C.symbol,
-        address: C.address,
-        prov: splitProv("active", C.symbol, market, event.blockNumber),
-        changed: kind === "collateral_activated",
-      });
-    if (num(c.activatingCollateralAfter))
+  if (c.collateralAfter != null && (c.moves === "collateral" || num(c.collateralAfter)))
+    stats.push({
+      key: "collateral",
+      label: "Collateral",
+      value: c.collateralAfter,
+      symbol: C.symbol,
+      address: C.address,
+      prov: collateralAfterProv(C.symbol, coords),
+      changed: c.moves === "collateral",
+    });
+  if (c.activation && log) {
+    if (c.activation.activating != null)
       stats.push({
         key: "activating",
         label: "Activating",
-        value: c.activatingCollateralAfter!,
+        value: c.activation.activating,
         symbol: C.symbol,
         address: C.address,
-        prov: splitProv("activating", C.symbol, market, event.blockNumber),
-        changed: kind === "collateral_activating",
+        prov: splitProv("activating", C.symbol, market, log.log, coords),
+        changed: kind === "collateral_activating" || kind === "collateral_activated",
       });
-    if (num(c.dustCollateralAfter))
+    if (num(c.activation.dust))
       stats.push({
         key: "dust",
         label: "Dust",
-        value: c.dustCollateralAfter!,
+        value: c.activation.dust!,
         symbol: C.symbol,
         address: C.address,
-        prov: splitProv("dust", C.symbol, market, event.blockNumber),
+        prov: splitProv("dust", C.symbol, market, log.log, coords),
         changed: kind === "collateral_dusted",
       });
   }
@@ -224,25 +206,6 @@ export function LidoLendEventCard({
       ? toCells(stats)
       : { none: "No figure of the position moved" };
 
-  const price: EventCardPrice | undefined = c.oraclePriceAtBlock
-    ? {
-        prices: [],
-        figures: [
-          {
-            key: "oracle",
-            label: `1 ${C.symbol} =`,
-            symbol: L.symbol,
-            address: L.address,
-            text: c.oraclePriceAtBlock.loanPerCollateral.toFixed(6),
-            unit: L.symbol,
-            info: oracleProv(c, coords),
-            value: String(c.oraclePriceAtBlock.loanPerCollateral),
-            title: `The oracle's price of one ${C.symbol} in ${L.symbol}`,
-          },
-        ],
-      }
-    : undefined;
-
   const sentences = lidoLendExplanation(c);
   const slots: EventCardSlots = {
     event: {
@@ -259,7 +222,6 @@ export function LidoLendEventCard({
     actor: control ? { byOwner: false } : third ? { by: third } : undefined,
     cells,
     ledgers: { none: "no flows panel on Lido Lend" },
-    price,
     explainer: {
       body: sentences.length > 1 ? <ProseExplainer items={sentences.slice(1)} /> : null,
       first: sentences[0],

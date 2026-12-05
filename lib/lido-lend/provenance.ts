@@ -85,26 +85,22 @@ export const collateralAfterProv = (sym: string, c: LidoLendCoords): Provenance 
 
 /** One bucket of the controller's activation split. */
 export const splitProv = (
-  bucket: "active" | "activating" | "dust",
+  bucket: "activating" | "dust",
   sym: string,
   m: LidoLendMarket,
-  block: number | undefined,
-  raw?: string,
+  log: string,
+  c: LidoLendCoords,
 ): Provenance => ({
   kind: "chain",
-  pclass: "state",
-  verify: recompute(
-    `To check: read the controller's collateral-activation state for the account${block != null ? ` at block ${n(block)}` : ""}.`,
-  ),
+  pclass: "emitted",
+  verify: txVerify(c),
   summary:
-    bucket === "active"
-      ? `Active collateral (${sym}). The part that counts toward borrow capacity, as the market's controller stores it${block != null ? ` at block ${n(block)}` : ""}.`
-      : bucket === "activating"
-        ? `Activating collateral (${sym}). Collateral waiting out its activation delay. It protects the position and backs no borrowing until it becomes active. A state read of the market's controller${block != null ? ` at block ${n(block)}` : ""}.`
-        : `Dust (${sym}). Inactive collateral without a timer, from a supply below the amount that starts activation. A state read of the market's controller${block != null ? ` at block ${n(block)}` : ""}.`,
+    bucket === "activating"
+      ? `Activating collateral (${sym}) after the step. The position.activating field of the ${log} log the market's controller emitted${c.blockNumber != null ? ` at block ${n(c.blockNumber)}` : ""}. It protects the position and backs no borrowing until it becomes active.`
+      : `Dust (${sym}) after the step. The position.dust field of the ${log} log the market's controller emitted${c.blockNumber != null ? ` at block ${n(c.blockNumber)}` : ""}. Inactive collateral without a timer, from a supply below the amount that starts activation.`,
   contract: controllerOf(m),
-  via: `${VIA} · controller collateral activation · ${bucket}`,
-  scaling: scaling(raw),
+  via: `${VIA} · ${log} log · position.${bucket}`,
+  inputs: coordsInputs(c),
 });
 
 /** Debt from borrow shares at the market's totals (toAssetsUp). */
@@ -186,12 +182,19 @@ export const marketTotalProv = (
   scaling: scaling(raw),
 });
 
+const atBlock = (block: number | null) => (block != null ? ` at block ${n(block)}` : "");
+
 /** A value the controller stores (supply cap, frozen, pause end). */
-export const controllerStateProv = (what: string, m: LidoLendMarket, block: number, raw?: string): Provenance => ({
+export const controllerStateProv = (
+  what: string,
+  m: LidoLendMarket,
+  block: number | null,
+  raw?: string,
+): Provenance => ({
   kind: "chain",
   pclass: "state",
-  verify: recompute(`To check: read the market's controller at block ${n(block)}.`),
-  summary: `${what} at block ${n(block)}. The market's controller stores it, as the latest of its SupplyCapSet, FrozenSet, Paused and Resumed logs sets it.`,
+  verify: recompute(`To check: read the market's controller${atBlock(block)}.`),
+  summary: `${what}${atBlock(block)}. The market's controller stores it, as the latest of its SupplyCapSet, FrozenSet, Paused and Resumed logs sets it.`,
   contract: controllerOf(m),
   via: `${VIA} · controller logs`,
   scaling: raw ? scaling(raw) : undefined,
@@ -210,10 +213,22 @@ export const settlementProv = (m: LidoLendMarket): Provenance => ({
 });
 
 /** How many times a control changed: a count of the controller's logs. */
-export const changeCountProv = (what: string, logs: string, m: LidoLendMarket, block: number): Provenance => ({
+export const changeCountProv = (what: string, logs: string, m: LidoLendMarket, block: number | null): Provenance => ({
   kind: "chain-derived",
   pclass: "indexed",
-  summary: `${what} up to block ${n(block)}. A count of the controller's ${logs} logs the index holds since the market's deployment.`,
+  summary: `${what}${block != null ? ` up to block ${n(block)}` : ""}. A count of the controller's ${logs} logs the index holds since the market's deployment.`,
   contract: controllerOf(m),
   via: `${VIA} · count of ${logs} logs`,
+});
+
+/** An account's vault shares: the running sum of the vault's Transfer logs
+ *  to and from it, mints and burns included. */
+export const vaultSharesProv = (m: LidoLendMarket, c: LidoLendCoords): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: call balanceOf(${c.account ?? "the account"}) on ${m.vault.name}.`),
+  summary: `Vault shares. The sum of ${m.vault.name}'s Transfer logs to and from the account, which equals its balanceOf.`,
+  contract: { name: m.vault.name, address: m.vault.address },
+  via: `${VIA} · vault Transfer logs`,
+  inputs: coordsInputs(c),
 });

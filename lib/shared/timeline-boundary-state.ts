@@ -17,6 +17,7 @@
 
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import type { BoundaryStateLine } from "@/lib/shared/timeline-boundary";
+import { units } from "@/lib/lido-lend/view";
 import { DEBT_SYMBOL as EBISU_DEBT } from "@/lib/ebisu/asset-catalog";
 import { DEBT_SYMBOL as ASYMMETRY_DEBT } from "@/lib/asymmetry/asset-catalog";
 import { DEBT_SYMBOL as BASEDOLLAR_DEBT } from "@/lib/basedollar/asset-catalog";
@@ -144,14 +145,15 @@ export function boundaryStateFromOldestRow(e: BaseActivityEvent | undefined): Bo
     }
     // Lido Lend: Morpho's rows, and the supply before beside them.
     case "lido-lend": {
+      // The row is the server's, raw; the market's two tokens carry 18 decimals.
       const d = c.data;
-      const collMoved = d.side === "collateral" ? Number(d.assetsDelta) : 0;
-      const collBefore =
-        d.collateralAfter != null && Number.isFinite(collMoved) ? Number(d.collateralAfter) - collMoved : undefined;
+      const at = (raw: string | null | undefined) => (raw == null ? undefined : units(BigInt(raw.split(".")[0]), 18));
+      const collBefore = d.side === "borrow" ? BigInt(d.coll_after) - BigInt(d.coll) : null;
       return lines(
-        line("Supplied", d.supplyBefore, d.loanSymbol),
-        line("Collateral", collBefore, d.collateralSymbol),
-        line("Debt", d.debtBefore, d.loanSymbol),
+        line("Supplied", at(d.supply_value_before), "WETH"),
+        line("Collateral", collBefore != null ? units(collBefore, 18) : undefined, "wstETH"),
+        line("Debt", at(d.debt_before), "WETH"),
+        line("Vault shares", d.side === "vault" ? at((BigInt(d.vsh_after) - BigInt(d.vsh)).toString()) : undefined),
       );
     }
     // Alchemix V3 rows carry deltas, never the figure before them, and the

@@ -7,6 +7,7 @@ import { isLidoLendEvent, type BaseActivityEvent } from "@/lib/shared/types/even
 import { eventTitleWords, makeEventTitle, type EventTitle } from "@/lib/shared/event-title";
 import { lidoLendMarket, lidoLendMarketHref, WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
 import { LIDO_LEND_EVENT_LABEL, lidoLendFirstSentence } from "@/lib/lido-lend/words";
+import { lidoLendView } from "@/lib/lido-lend/view";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -21,7 +22,7 @@ export function lidoLendEventTitle(event: BaseActivityEvent): EventTitle {
   const c = event.context.data;
   return makeEventTitle(
     event,
-    LIDO_LEND_EVENT_LABEL[c.eventType],
+    LIDO_LEND_EVENT_LABEL[c.src],
     event.flows.map((f) => ({ value: f.amountFormatted, symbol: f.tokenSymbol, address: f.token })),
   );
 }
@@ -29,7 +30,9 @@ export function lidoLendEventTitle(event: BaseActivityEvent): EventTitle {
 /** The browser title's words: the explanation's first sentence (decision 0045). */
 export function lidoLendEventPageTitle(event: BaseActivityEvent): string {
   if (!isLidoLendEvent(event)) return eventTitleWords(lidoLendEventTitle(event));
-  return lidoLendFirstSentence(event.context.data) || eventTitleWords(lidoLendEventTitle(event));
+  // One market is deployed; its tokens price every row.
+  const view = lidoLendView(event.context.data, WETH_WSTETH_MARKET);
+  return lidoLendFirstSentence(view) || eventTitleWords(lidoLendEventTitle(event));
 }
 
 export function lidoLendEventPageDescription(account: string, timestamp: number): string {

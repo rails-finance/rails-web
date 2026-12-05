@@ -137,8 +137,9 @@ export default function InfoPage() {
           section: "positions",
           body: (
             <p>
-              The listing shows one card for each position: its collateral, with the part still activating, its debt and
-              its supply. A position is Open while it holds collateral, debt or supply. Search by address or ENS name.
+              The listing shows one card for each side of a position: a borrow with its collateral and debt, a supply in
+              the market, or a holding of the lender vault&apos;s shares. A side is Open while it holds collateral,
+              debt, supply or vault shares. Search by address or ENS name.
             </p>
           ),
         },
@@ -147,9 +148,10 @@ export default function InfoPage() {
           section: "positions",
           body: (
             <p>
-              The position page splits the collateral into active, activating and dust, and its timeline lists every
-              event: Morpho Blue&apos;s supply, borrow and liquidation, and the kinds Lido adds, such as settlements,
-              activation steps, freezes, pauses and bans.
+              The position page merges an account&apos;s sides in the market, and its timeline lists every event: Morpho
+              Blue&apos;s supply, borrow and liquidation, and the kinds Lido adds, such as settlements, vault deposits
+              and exits, activation steps, freezes, pauses and bans. How much collateral is active is a read of the
+              market&apos;s controller that comes later.
             </p>
           ),
         },

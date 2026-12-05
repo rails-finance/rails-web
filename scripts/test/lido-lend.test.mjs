@@ -1,4 +1,5 @@
-// Lido Lend's lib: the position id, the raw → event transform, the summary's
+// Lido Lend's lib: the position id, the server's rows → events and the view,
+// the summary's
 // share maths and the explanation's words, over the fixtures
 // (lib/lido-lend/fixtures.ts); then the cards rendered from them, through tsx
 // (lido-lend.render.mjs). The lib imports extensionless, so a registered
@@ -40,22 +41,30 @@ test("units is exact and trims trailing zeros", () => {
   assert.equal(units(BigInt(0), 18), "0");
 });
 
-test("the borrower's timeline: activation moves no collateral, settlement moves both sides", () => {
+const { lidoLendView } = await import("../../lib/lido-lend/view.ts");
+
+test("the borrower's timeline: rows as served, the view in human units; activation moves no collateral", () => {
   const t = buildLidoLendTimeline(fixtureTimeline(A.borrower));
   assert.ok(t);
   assert.equal(t.positionId, `${M.id}-${A.borrower}`);
-  const by = (kind) => t.events.filter((e) => e.actionType === kind).map((e) => e.context.data);
-  const [activating] = by("collateral_activating");
+  const rows = (kind) => t.events.filter((e) => e.actionType === kind).map((e) => e.context.data);
+  const view = (kind) => rows(kind).map((r) => lidoLendView(r, M));
+  // The context is the server's row: raw integers, the side and the role.
+  const [settleRow] = rows("settle");
+  assert.equal(settleRow.side, "borrow");
+  assert.equal(settleRow.role, "borrower");
+  assert.equal(settleRow.coll, "-4100000000000000000");
+  const [activating] = view("collateral_activating");
   assert.equal(activating.collateralAfter, "100");
-  assert.equal(activating.activatingCollateralAfter, "100");
-  assert.equal(activating.activeCollateralAfter, "0");
-  const [activated] = by("collateral_activated");
-  assert.equal(activated.activeCollateralAfter, "100");
-  assert.equal(activated.activatingCollateralAfter, "0");
-  const [settle] = by("settle");
+  assert.equal(activating.activation.activating, "100");
+  assert.equal(activating.activation.amount, "100");
+  assert.ok(activating.activation.unlockTime > 0);
+  assert.equal(activating.moves, "none");
+  const [settle] = view("settle");
   assert.equal(settle.settle.role, "borrower");
   assert.equal(settle.settle.borrowAssetsCanceled, "5");
   assert.equal(settle.settle.seizedAssets, "4.1");
+  assert.equal(settle.settle.counterparty, A.lender);
   assert.equal(settle.debtAfter, "105");
   assert.equal(settle.collateralAfter, "95.9");
   // The activation steps carry no token flow; the settlement's collateral leaves.
@@ -65,31 +74,66 @@ test("the borrower's timeline: activation moves no collateral, settlement moves 
     sf.map((f) => [f.tokenSymbol, f.direction, f.amountFormatted]),
     [["wstETH", "out", 4.1]],
   );
-  assert.equal(by("paused")[0].control.pauseSeconds, 21 * 86_400);
+  assert.equal(view("paused")[0].control.pauseSeconds, 21 * 86_400);
+  assert.equal(view("supply_cap_set").length, 0, "the cap was set before the borrower's first block");
 });
 
-test("the summary prices shares at the market's totals and keeps the controller's split", () => {
-  const rows = fixturePositions({ user: A.borrower }).rows;
-  const p = lidoLendSummary(rows[0]);
+test("the vault's story: a depositor's fallback exit settles through the vault, which lends in the core", () => {
+  const dep = buildLidoLendTimeline(fixtureTimeline(A.depositor));
+  const kinds = dep.events.filter((e) => e.context.data.side === "vault").map((e) => e.actionType);
+  assert.deepEqual(kinds, [
+    "vault_transfer_in",
+    "vault_deposit",
+    "vault_settle",
+    "vault_transfer_out",
+    "vault_withdraw",
+    "fallback_exit",
+  ]);
+  const exit = lidoLendView(dep.events.find((e) => e.actionType === "fallback_exit").context.data, M);
+  assert.equal(exit.fallbackExit.assetsWithdrawn, "30");
+  assert.equal(exit.fallbackExit.collateralSeized, "2");
+  const last = lidoLendView(dep.events.filter((e) => e.context.data.side === "vault").at(-1).context.data, M);
+  assert.equal(last.vaultSharesAfter, "0");
+  const vault = buildLidoLendTimeline(fixtureTimeline(A.vault));
+  const vs = lidoLendView(vault.events.find((e) => e.actionType === "settle").context.data, M);
+  assert.equal(vs.settle.role, "lender");
+  assert.equal(vs.settle.counterparty, A.liquidated);
+  assert.equal(vs.supplyChange, "-2.439");
+});
+
+test("the summary merges an owner's sides and prices shares at the market's totals", () => {
+  const p = lidoLendSummary(fixturePositions({ user: A.borrower }).rows);
   assert.ok(p);
   assert.equal(p.status, "open");
-  assert.equal(p.collateral.text, "115.9");
-  assert.equal(p.split.active.text, "95.9");
-  assert.equal(p.split.activating.text, "20");
-  assert.ok(p.split.unlockTime > 0);
-  assert.equal(p.debt.text, "105");
-  const lender = lidoLendSummary(fixturePositions({ user: A.lender }).rows[0]);
-  assert.equal(lender.supplied.text, "145");
-  const vault = lidoLendSummary(fixturePositions({ user: A.vault }).rows[0]);
+  assert.deepEqual(p.sides, ["borrow"]);
+  assert.equal(p.borrow.collateral.text, "115.9");
+  assert.equal(p.borrow.debt.text, "105");
+  assert.equal(p.borrow.settled, true);
+  assert.equal("split" in p, false);
+  const lender = lidoLendSummary(fixturePositions({ user: A.lender }).rows);
+  assert.equal(lender.lend.supplied.text, "145");
+  const vault = lidoLendSummary(fixturePositions({ user: A.vault }).rows);
   assert.equal(vault.isVault, true);
-  assert.equal(vault.supplied.text, "767.561");
+  assert.equal(vault.lend.supplied.text, "767.561");
+  const dep = lidoLendSummary(fixturePositions({ user: A.depositor }).rows);
+  assert.equal(dep.vault.status, "settled");
+  assert.equal(dep.status, "settled");
+  const banned = fixturePositions({ user: A.banned }).rows;
+  assert.equal(banned[0].banned, false, "the ban was cleared");
 });
 
-test("the listing fixture filters by status and sorts by last activity", () => {
+test("the listing fixture filters by status and side and sorts by last activity", () => {
   const open = fixturePositions({ status: ["open"] });
   assert.ok(open.rows.every((r) => r.status === "open"));
-  const closed = fixturePositions({ status: ["closed", "liquidated"] });
-  assert.deepEqual(closed.rows.map((r) => r.borrower).sort(), [A.banned, A.liquidated].sort());
+  const ended = fixturePositions({ status: ["closed", "liquidated", "settled"] });
+  assert.deepEqual(
+    ended.rows.map((r) => `${r.owner}:${r.side}:${r.status}`).sort(),
+    [`${A.banned}:borrow:closed`, `${A.liquidated}:borrow:liquidated`, `${A.depositor}:vault:settled`].sort(),
+  );
+  assert.deepEqual(
+    fixturePositions({ side: ["vault"] }).rows.map((r) => r.owner),
+    [A.depositor],
+  );
   const all = fixturePositions({});
   const blocks = all.rows.map((r) => Number(r.last_block));
   assert.deepEqual(
@@ -116,7 +160,7 @@ test("every kind's explanation is sentences, with no contrast tail", () => {
   for (const account of Object.values(A)) {
     const t = buildLidoLendTimeline(fixtureTimeline(account));
     for (const e of t.events) {
-      const s = lidoLendExplanation(e.context.data);
+      const s = lidoLendExplanation(lidoLendView(e.context.data, M));
       assert.ok(s.length > 0, `${e.actionType} has an explanation`);
       for (const line of s) {
         assert.match(line, /[.)]$/, `${e.actionType}: "${line}" ends a sentence`);
@@ -140,10 +184,10 @@ const rendered = JSON.parse(
   ),
 );
 
-test("the position card renders the collateral split from fixtures", () => {
+test("the position card renders the collateral total and the debt from fixtures, with no split", () => {
   assert.match(rendered.card, /Collateral/);
-  assert.match(rendered.card, /95\.90 active · 20\.00 activating/);
   assert.match(rendered.card, /Debt/);
+  assert.doesNotMatch(rendered.card, /active ·/);
 });
 
 test("each event card renders its timeline head from fixtures", () => {
@@ -151,13 +195,15 @@ test("each event card renders its timeline head from fixtures", () => {
   assert.match(rendered.events.collateral_activating, /Activation started/);
   assert.match(rendered.events.frozen, /Market frozen/);
   assert.match(rendered.events.fallback_exit, /Fallback exit/);
+  assert.match(rendered.events.vault_deposit, /Deposited in the vault/);
 });
 
-test("a 503 with the code incomplete is the history still loading; another 503 is not", async () => {
+test("a 503 with the code LIDO_LEND_HISTORY_INCOMPLETE is the history still loading; another 503 is not", async () => {
   const { isIncompleteAnswer } = await import("../../lib/lido-lend/loading.ts");
   const res = (status, body) => new Response(JSON.stringify(body), { status });
-  assert.equal(await isIncompleteAnswer(res(503, { code: "incomplete" })), true);
-  assert.equal(await isIncompleteAnswer(res(503, { error: { code: "incomplete" } })), true);
+  assert.equal(await isIncompleteAnswer(res(503, { error: "seeding", code: "LIDO_LEND_HISTORY_INCOMPLETE" })), true);
+  assert.equal(await isIncompleteAnswer(res(503, { error: { code: "LIDO_LEND_HISTORY_INCOMPLETE" } })), true);
   assert.equal(await isIncompleteAnswer(res(503, { code: "upstream" })), false);
-  assert.equal(await isIncompleteAnswer(res(404, { code: "incomplete" })), false);
+  assert.equal(await isIncompleteAnswer(res(404, { code: "LIDO_LEND_HISTORY_INCOMPLETE" })), false);
+  assert.equal(await isIncompleteAnswer(res(503, { code: "incomplete" })), false);
 });

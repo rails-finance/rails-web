@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
       readerIpFromRequest(request),
       request.signal,
     );
-    const data = page.rows.map(lidoLendSummary).filter((r): r is LidoLendPositionSummary => r != null);
+    const data = page.rows.map((r) => lidoLendSummary([r])).filter((r): r is LidoLendPositionSummary => r != null);
     return NextResponse.json(
       { success: true, data, total: page.total },
       { headers: { "Cache-Control": LISTING_CACHE_CONTROL } },
