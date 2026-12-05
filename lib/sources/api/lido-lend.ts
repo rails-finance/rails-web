@@ -9,10 +9,15 @@
 // lib/lido-lend/fixtures.ts and makes no request, so the pages can be built
 // before the server serves them; `lidoLendFixtures()` tells a page to say so.
 //
+// HISTORY LOADING. Until the history is seeded every route answers 503 with
+// the code `incomplete`; `read` throws LidoLendHistoryLoading for it, and
+// the pages show it as a loading state (lib/lido-lend/loading.ts).
+//
 // SERVER-ONLY: called by the pages' server halves and the listing's proxy
 // (app/api/lido-lend/positions), never from the browser bundle.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { isIncompleteAnswer, LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
 import { fixtureMarketControls, fixtureMarketState, fixturePositions, fixtureTimeline } from "@/lib/lido-lend/fixtures";
 import type {
   RawLidoLendMarketControls,
@@ -52,6 +57,7 @@ async function read<T>(path: string, readerIp?: string, signal?: AbortSignal): P
     ...createAuthFetchOptions({ signal }, readerIp),
     cache: "no-store",
   });
+  if (await isIncompleteAnswer(res)) throw new LidoLendHistoryLoading();
   if (!res.ok)
     throw new LidoLendReadError(res.status, `lido-lend ${path.split("?")[0]}: ${res.status} ${res.statusText}`);
   return (await res.json()) as T;

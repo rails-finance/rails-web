@@ -10,6 +10,7 @@ import { shortAddress } from "@/lib/shared/vault-amount-text";
 import { LIDO_LEND_POSITION_ID, lidoLendPositionHref, splitLidoLendPositionId } from "@/lib/lido-lend/deployment";
 import { loadLidoLendPosition } from "@/lib/lido-lend/page-data";
 import { PositionReadProvider } from "@/components/shared/position-read";
+import { LidoLendHistoryLoadingNote } from "@/components/protocol/lido-lend/lido-lend-fixture-note";
 import LidoLendPositionView from "./position-view";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +38,12 @@ export default async function LidoLendPositionPage({ params }: Props) {
     redirect(lidoLendPositionHref(market, account));
   }
   const data = await loadLidoLendPosition(id);
+  if (data?.loading)
+    return (
+      <div className="py-8">
+        <LidoLendHistoryLoadingNote />
+      </div>
+    );
   if (!data || (!data.position && !data.timeline)) notFound();
   // Focus gates the position by its market's tokens. The page makes no chain
   // read, so it names no read block.

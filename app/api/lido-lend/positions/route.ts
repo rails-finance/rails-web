@@ -3,6 +3,7 @@ import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { LISTING_CACHE_CONTROL } from "@/lib/api/proxy-cache";
 import { publicErrorMessage } from "@/lib/api/public-error";
 import { LidoLendReadError, parseLidoLendPositionsQuery, readLidoLendPositions } from "@/lib/sources/api/lido-lend";
+import { LIDO_LEND_INCOMPLETE, LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
 import { lidoLendSummary, type LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 
 // The Lido Lend listing's JSON face: one page of rails-server's
@@ -24,6 +25,8 @@ export async function GET(request: NextRequest) {
       { headers: { "Cache-Control": LISTING_CACHE_CONTROL } },
     );
   } catch (error) {
+    if (error instanceof LidoLendHistoryLoading)
+      return NextResponse.json({ success: false, code: LIDO_LEND_INCOMPLETE }, { status: 503 });
     const status = error instanceof LidoLendReadError ? error.status : 500;
     const message = publicErrorMessage(error, "Failed to fetch positions");
     console.error("lido-lend positions proxy:", message);

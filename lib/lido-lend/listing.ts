@@ -21,6 +21,7 @@ import {
   type StatusChoice,
 } from "@/lib/shared/status-choice";
 import type { LidoLendPositionSummary } from "@/lib/lido-lend/rows";
+import { isIncompleteAnswer, LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
 
 export const LIDO_LEND_ITEMS_PER_PAGE = 20;
 
@@ -108,6 +109,7 @@ export async function fetchLidoLendListingPage(
     signal: opts.signal,
     headers: opts.headers,
   });
+  if (await isIncompleteAnswer(res)) throw new LidoLendHistoryLoading();
   if (!res.ok) throw new Error(`Lido Lend listing: ${res.status} ${res.statusText}`);
   const json = (await res.json()) as { data?: LidoLendPositionSummary[]; total?: number };
   return { data: json.data ?? [], total: json.total ?? 0 };

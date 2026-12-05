@@ -5,7 +5,11 @@
 
 import { ChainTruthListingPage, serverStrategy } from "@/components/shared/chain-truth-listing-page";
 import { LidoLendPositionCard } from "@/components/protocol/lido-lend/lido-lend-position-card";
-import { LidoLendFixtureNote } from "@/components/protocol/lido-lend/lido-lend-fixture-note";
+import {
+  LidoLendFixtureNote,
+  LidoLendHistoryLoadingNote,
+} from "@/components/protocol/lido-lend/lido-lend-fixture-note";
+import { LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
 import {
   fetchLidoLendListingPage,
   lidoLendCountLine,
@@ -53,6 +57,7 @@ export function LidoLendListing({
         fetchPage: (filters, page) => fetchLidoLendListingPage(filters, page),
         countDraft: (filters) => fetchLidoLendListingPage(filters, 1, { limit: 1 }).then((r) => r.total),
       })}
+      renderError={(err) => (err instanceof LidoLendHistoryLoading ? <LidoLendHistoryLoadingNote /> : null)}
       initialItems={initialItems}
       initialTotal={initialTotal}
       initialKey={initialKey}

@@ -33,13 +33,17 @@ import {
   settlementProv,
   suppliedProv,
 } from "@/lib/lido-lend/provenance";
-import { LidoLendFixtureNote } from "@/components/protocol/lido-lend/lido-lend-fixture-note";
+import {
+  LidoLendFixtureNote,
+  LidoLendHistoryLoadingNote,
+} from "@/components/protocol/lido-lend/lido-lend-fixture-note";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
   "a page shell: its figures render inside MarketPage's head and sections, each a ProvSection that holds its receipts scope";
 
 const n = (v: number) => v.toLocaleString("en-US");
+const weth = (v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 2 });
 const pct = (f: number, places = 2) => `${(f * 100).toLocaleString("en-US", { maximumFractionDigits: places })}%`;
 const times = (k: number) => (k === 0 ? "never changed" : k === 1 ? "changed once" : `changed ${n(k)} times`);
 
@@ -256,7 +260,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               value: (
                 <Prov info={marketTotalProv("WETH supplied", "totalSupplyAssets", m, s.block, s.supplyAssets.raw)}>
                   <span data-vital="supplied">
-                    {formatCompact(s.supplyAssets.n)} {L.symbol}
+                    {weth(s.supplyAssets.n)} {L.symbol}
                   </span>
                 </Prov>
               ),
@@ -267,7 +271,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               value: (
                 <Prov info={marketTotalProv("WETH borrowed", "totalBorrowAssets", m, s.block, s.borrowAssets.raw)}>
                   <span data-vital="borrowed">
-                    {formatCompact(s.borrowAssets.n)} {L.symbol}
+                    {weth(s.borrowAssets.n)} {L.symbol}
                   </span>
                 </Prov>
               ),
@@ -278,7 +282,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
               tip: "Supplied less borrowed: the WETH a lender could withdraw now.",
               value: (
                 <span data-vital="available">
-                  {formatCompact(s.available.n)} {L.symbol}
+                  {weth(s.available.n)} {L.symbol}
                 </span>
               ),
             },
@@ -323,6 +327,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
   return (
     <>
       {data.fixtures && <LidoLendFixtureNote />}
+      {data.loading && <LidoLendHistoryLoadingNote />}
       <MarketPage
         header={{ protocol, title: `${m.label} market on Ethereum` }}
         market={{ state: "ok", data: model }}

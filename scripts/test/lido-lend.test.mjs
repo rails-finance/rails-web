@@ -152,3 +152,12 @@ test("each event card renders its timeline head from fixtures", () => {
   assert.match(rendered.events.frozen, /Market frozen/);
   assert.match(rendered.events.fallback_exit, /Fallback exit/);
 });
+
+test("a 503 with the code incomplete is the history still loading; another 503 is not", async () => {
+  const { isIncompleteAnswer } = await import("../../lib/lido-lend/loading.ts");
+  const res = (status, body) => new Response(JSON.stringify(body), { status });
+  assert.equal(await isIncompleteAnswer(res(503, { code: "incomplete" })), true);
+  assert.equal(await isIncompleteAnswer(res(503, { error: { code: "incomplete" } })), true);
+  assert.equal(await isIncompleteAnswer(res(503, { code: "upstream" })), false);
+  assert.equal(await isIncompleteAnswer(res(404, { code: "incomplete" })), false);
+});
