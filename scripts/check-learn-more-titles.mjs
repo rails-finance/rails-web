@@ -35,6 +35,8 @@ const PROPER = new Set([
   "Fluid",
   "Frankencoin",
   "Lido",
+  // Lido Lend's second word.
+  "Lend",
   "Liquity",
   "LlamaLend",
   "Llamalend",

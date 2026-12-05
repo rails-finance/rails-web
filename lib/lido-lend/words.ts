@@ -1,0 +1,316 @@
+// Lido Lend's words: each kind's row label and timeline head, the event
+// explanation and the "?" lessons, in the terms of Lido's docs
+// (docs.lido.fi/lend/glossary). Blue's seven kinds keep Morpho's words; the
+// kinds Lido adds are described as Lido describes them. Every figure an
+// explanation states is the event's own or the index's running balance.
+// Relative imports only, so the unit tests read it.
+
+import type { LidoLendContext, LidoLendEventType } from "../shared/types/event-shape";
+
+/** The row's label: the filter menu's word (lib/shared/event-filter-helpers.ts
+ *  LIDO_LEND_OP_LABELS holds the same table). */
+export const LIDO_LEND_EVENT_LABEL: Record<LidoLendEventType, string> = {
+  supply: "Supply",
+  withdraw: "Withdraw",
+  borrow: "Borrow",
+  repay: "Repay",
+  supply_collateral: "Supply Collateral",
+  withdraw_collateral: "Withdraw Collateral",
+  liquidation: "Liquidated",
+  settle: "Settlement",
+  fallback_exit: "Fallback exit",
+  collateral_activating: "Activation started",
+  collateral_activated: "Collateral activated",
+  collateral_dusted: "Held as dust",
+  collateral_drained: "Inactive collateral withdrawn",
+  frozen: "Market frozen",
+  unfrozen: "Market unfrozen",
+  paused: "Market paused",
+  resumed: "Market resumed",
+  banned: "Account banned",
+  unbanned: "Ban cleared",
+  supply_cap_set: "Supply cap set",
+};
+
+/** The timeline's head: the past-participle kind (rails-ops decision 0045). */
+const T1: Record<LidoLendEventType, string> = {
+  supply: "Supplied",
+  withdraw: "Withdrew",
+  borrow: "Borrowed",
+  repay: "Repaid",
+  supply_collateral: "Added collateral",
+  withdraw_collateral: "Withdrew collateral",
+  liquidation: "Liquidated",
+  settle: "Settled",
+  fallback_exit: "Fallback exit",
+  collateral_activating: "Activation started",
+  collateral_activated: "Collateral activated",
+  collateral_dusted: "Held as dust",
+  collateral_drained: "Inactive collateral withdrawn",
+  frozen: "Market frozen",
+  unfrozen: "Market unfrozen",
+  paused: "Market paused",
+  resumed: "Market resumed",
+  banned: "Account banned",
+  unbanned: "Ban cleared",
+  supply_cap_set: "Supply cap set",
+};
+
+export function lidoLendT1Kind(kind: LidoLendEventType): string {
+  return T1[kind];
+}
+
+/** The market's controls and a guardian ban: rows the account did not make. */
+export const CONTROL_KINDS: ReadonlySet<LidoLendEventType> = new Set([
+  "frozen",
+  "unfrozen",
+  "paused",
+  "resumed",
+  "supply_cap_set",
+  "banned",
+  "unbanned",
+]);
+
+/** The controller's activation steps: rows that move collateral between its
+ *  buckets and no token. */
+export const ACTIVATION_KINDS: ReadonlySet<LidoLendEventType> = new Set([
+  "collateral_activating",
+  "collateral_activated",
+  "collateral_dusted",
+  "collateral_drained",
+]);
+
+// ── Figures in words ─────────────────────────────────────────────────────────
+
+/** A human amount as the explanation states it: four significant decimals
+ *  under one, up to four places above. */
+export function amountWords(value: string | number, symbol: string): string {
+  const n = Math.abs(typeof value === "number" ? value : Number(value));
+  if (!Number.isFinite(n)) return `— ${symbol}`;
+  const text =
+    n === 0
+      ? "0"
+      : n < 1
+        ? n.toLocaleString("en-US", { maximumSignificantDigits: 4 })
+        : n.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  return `${text} ${symbol}`;
+}
+
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+/** A duration in words: "21 days", "8 hours". */
+export function durationWords(seconds: number): string {
+  if (seconds % 86_400 === 0) {
+    const d = seconds / 86_400;
+    return `${d} day${d === 1 ? "" : "s"}`;
+  }
+  const h = Math.round(seconds / 3600);
+  return `${h} hour${h === 1 ? "" : "s"}`;
+}
+
+/** A unix time in words, UTC: "5 Dec 2026, 08:49 UTC". */
+export function timeWords(unix: number): string {
+  const d = new Date(unix * 1000);
+  const day = d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  return `${day}, ${time} UTC`;
+}
+
+const has = (v: string | undefined): v is string => v != null && Number.isFinite(Number(v));
+
+/** The split after the event, in one clause, where the index carries it. */
+function splitClause(c: LidoLendContext): string | null {
+  if (!has(c.activeCollateralAfter) && !has(c.activatingCollateralAfter)) return null;
+  const parts = [
+    has(c.activeCollateralAfter) ? `${amountWords(c.activeCollateralAfter, c.collateralSymbol)} active` : null,
+    has(c.activatingCollateralAfter) && Number(c.activatingCollateralAfter) > 0
+      ? `${amountWords(c.activatingCollateralAfter, c.collateralSymbol)} activating`
+      : null,
+    has(c.dustCollateralAfter) && Number(c.dustCollateralAfter) > 0
+      ? `${amountWords(c.dustCollateralAfter, c.collateralSymbol)} held as dust`
+      : null,
+  ].filter((p): p is string => p != null);
+  return parts.length ? `Of the collateral, ${parts.join(", ")}.` : null;
+}
+
+function debtClause(c: LidoLendContext): string | null {
+  if (!has(c.debtAfter)) return null;
+  return Number(c.debtAfter) > 0
+    ? `The position owes ${amountWords(c.debtAfter, c.loanSymbol)} after it.`
+    : "The position owes nothing after it.";
+}
+
+function collateralClause(c: LidoLendContext): string | null {
+  if (!has(c.collateralAfter)) return null;
+  return `The position holds ${amountWords(c.collateralAfter, c.collateralSymbol)} of collateral after it.`;
+}
+
+function suppliedClause(c: LidoLendContext): string | null {
+  if (!has(c.suppliedAfter)) return null;
+  return Number(c.suppliedAfter) > 0
+    ? `The supply stands at ${amountWords(c.suppliedAfter, c.loanSymbol)} after it.`
+    : "Nothing is supplied after it.";
+}
+
+/** The event's explanation, sentence by sentence. The first is the event
+ *  page's title (rails-ops decision 0045). */
+export function lidoLendExplanation(c: LidoLendContext): string[] {
+  const moved = amountWords(c.assetsDelta, c.side === "collateral" ? c.collateralSymbol : c.loanSymbol);
+  const out: (string | null)[] = [];
+  switch (c.eventType) {
+    case "supply":
+      out.push(`The account supplied ${moved} to the market for borrowers to borrow.`, suppliedClause(c));
+      break;
+    case "withdraw":
+      out.push(`The account withdrew ${moved} of its supply from the market.`, suppliedClause(c));
+      break;
+    case "borrow":
+      out.push(
+        `The account borrowed ${moved} against its active collateral.`,
+        debtClause(c),
+        "Only active collateral counts toward borrow capacity.",
+      );
+      break;
+    case "repay":
+      out.push(`The account repaid ${moved} of its debt.`, debtClause(c));
+      break;
+    case "supply_collateral":
+      out.push(
+        `The account added ${moved} of collateral.`,
+        "It protects the position from liquidation at once, and backs new borrowing only once it is active.",
+        collateralClause(c),
+        splitClause(c),
+      );
+      break;
+    case "withdraw_collateral":
+      out.push(`The account withdrew ${moved} of collateral.`, collateralClause(c), splitClause(c));
+      break;
+    case "liquidation":
+      out.push(
+        `A liquidator repaid ${amountWords(c.loanRepaid ?? "0", c.loanSymbol)} of the position's debt and took ${moved} of its collateral, the incentive included.`,
+        debtClause(c),
+        collateralClause(c),
+      );
+      break;
+    case "settle": {
+      const s = c.settle;
+      if (!s) {
+        out.push("A settlement burned a lender's supply against this position's debt.");
+        break;
+      }
+      const debt = amountWords(s.borrowAssetsCanceled, c.loanSymbol);
+      const coll = amountWords(s.seizedAssets, c.collateralSymbol);
+      if (s.role === "lender")
+        out.push(
+          `The account exited ${debt} of its supply by settlement: the market cancelled that much of borrower ${short(s.counterparty)}'s debt and paid ${coll} of the borrower's collateral to ${short(s.receiver)}.`,
+          "Settlement pays at the oracle price with no liquidation incentive, and moves no loan tokens.",
+          s.viaVault ? "It ran inside the lender vault's fallback exit." : null,
+          suppliedClause(c),
+        );
+      else
+        out.push(
+          `A lender settled against this position: ${debt} of its debt was cancelled and ${coll} of its collateral went to the lender's receiver.`,
+          "The collateral was taken at the oracle price with no liquidation incentive, so the position's equity at that price stays the same.",
+          s.viaVault ? "The lender was the lender vault, in a fallback exit." : null,
+          debtClause(c),
+          collateralClause(c),
+        );
+      break;
+    }
+    case "fallback_exit": {
+      const f = c.fallbackExit;
+      if (!f) {
+        out.push("A depositor left the lender vault by fallback exit.");
+        break;
+      }
+      out.push(
+        `A depositor, ${short(f.owner)}, left the lender vault by fallback exit: the vault withdrew ${amountWords(f.assetsWithdrawn, c.loanSymbol)} of free liquidity and settled the rest against the borrower at the top of the controller's risk queue.`,
+        Number(f.collateralSeized) > 0
+          ? `The settlement cancelled ${amountWords(f.debtCanceled, c.loanSymbol)} of that borrower's debt and paid ${amountWords(f.collateralSeized, c.collateralSymbol)} of collateral to ${short(f.receiver)}.`
+          : "No settlement was needed: the free liquidity covered the exit.",
+        suppliedClause(c),
+      );
+      break;
+    }
+    case "collateral_activating":
+      out.push(
+        `${moved} of collateral started activating.`,
+        c.unlockTime != null
+          ? `It can become active from ${timeWords(c.unlockTime)}, and until then it protects the position but backs no borrowing.`
+          : "Until it becomes active it protects the position but backs no borrowing.",
+        splitClause(c),
+      );
+      break;
+    case "collateral_activated":
+      out.push(
+        `${moved} of collateral became active and now counts toward borrow capacity.`,
+        "Activation completes on a later action once the delay has passed, the market is not frozen and the account is not banned.",
+        splitClause(c),
+      );
+      break;
+    case "collateral_dusted":
+      out.push(
+        `${moved} of collateral is held as dust: the supply was below the amount that starts activation, so it has no activation timer.`,
+        "Dust protects the position and backs no borrowing.",
+        splitClause(c),
+      );
+      break;
+    case "collateral_drained":
+      out.push(
+        `${moved} of inactive collateral left the position, out of the activating or dust balance.`,
+        splitClause(c),
+      );
+      break;
+    case "frozen":
+      out.push(
+        "The market was frozen: new borrowing, collateral withdrawal while debt remains and the completion of collateral activation stopped.",
+        "Repayment, liquidation, settlement and lender withdrawal stay available. Only governance can unfreeze a market.",
+        c.control?.by ? `The freeze was set by ${short(c.control.by)}.` : null,
+      );
+      break;
+    case "unfrozen":
+      out.push(
+        "The market was unfrozen: borrowing, collateral withdrawal and collateral activation run again.",
+        c.control?.by ? `Governance unfroze it through ${short(c.control.by)}.` : null,
+      );
+      break;
+    case "paused":
+      out.push(
+        c.control?.pauseSeconds != null
+          ? `The market was paused for ${durationWords(c.control.pauseSeconds)}: every action the controller checks stopped, repayment and liquidation included.`
+          : "The market was paused: every action the controller checks stopped, repayment and liquidation included.",
+        "Interest keeps accruing during a pause, and a pause lapses when its time runs out.",
+      );
+      break;
+    case "resumed":
+      out.push("The market's pause ended, and the actions the controller checks run again.");
+      break;
+    case "banned":
+      out.push(
+        "Guardian reports banned this account in the market: it cannot borrow, and its activating collateral cannot become active.",
+        "A ban does not block repayment, liquidation, settlement or collateral withdrawal.",
+      );
+      break;
+    case "unbanned":
+      out.push("The account's ban in this market was cleared, and it can borrow again.");
+      break;
+    case "supply_cap_set": {
+      const cap = c.control?.supplyCap;
+      out.push(
+        cap == null
+          ? "The market's supply cap changed."
+          : Number(cap) === 0
+            ? "The market's supply cap was removed: lenders can supply without a limit."
+            : `The market's supply cap was set to ${amountWords(cap, c.loanSymbol)}.`,
+        "The cap limits new supply; interest can carry the total above it.",
+      );
+      break;
+    }
+  }
+  return out.filter((s): s is string => s != null);
+}
+
+/** The explanation's first sentence: the event page's title. */
+export function lidoLendFirstSentence(c: LidoLendContext): string {
+  return lidoLendExplanation(c)[0] ?? LIDO_LEND_EVENT_LABEL[c.eventType];
+}

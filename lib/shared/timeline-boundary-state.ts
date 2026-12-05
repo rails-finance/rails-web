@@ -142,6 +142,18 @@ export function boundaryStateFromOldestRow(e: BaseActivityEvent | undefined): Bo
         d.collateralAfter != null && Number.isFinite(collMoved) ? Number(d.collateralAfter) - collMoved : undefined;
       return lines(line("Collateral", collBefore, d.collateralSymbol), line("Debt", d.debtBefore, d.loanSymbol));
     }
+    // Lido Lend: Morpho's rows, and the supply before beside them.
+    case "lido-lend": {
+      const d = c.data;
+      const collMoved = d.side === "collateral" ? Number(d.assetsDelta) : 0;
+      const collBefore =
+        d.collateralAfter != null && Number.isFinite(collMoved) ? Number(d.collateralAfter) - collMoved : undefined;
+      return lines(
+        line("Supplied", d.supplyBefore, d.loanSymbol),
+        line("Collateral", collBefore, d.collateralSymbol),
+        line("Debt", d.debtBefore, d.loanSymbol),
+      );
+    }
     // Alchemix V3 rows carry deltas, never the figure before them, and the
     // boundary could not be restated from one even if they did: a redemption
     // moves every open position's debt at once and appears on the timeline as a

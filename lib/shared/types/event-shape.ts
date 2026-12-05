@@ -993,6 +993,134 @@ export interface MorphoContext {
   oraclePriceAtBlock?: { loanPerCollateral: number; source: "morpho-oracle"; block?: number };
 }
 
+// ───────────────────────── Lido Lend detail types ─────────────────────────
+//
+// Lido Lend's core is a Morpho Blue fork (rails-ops TO-DO-lido-lend-scoping.md
+// §2): Blue's seven position events keep Blue's meaning, so they keep Blue's
+// names here, and a position is keyed (marketId, account) as Morpho's is. The
+// kinds after them are Lido's: the core's Settle, the lender vault's
+// FallbackExit, the controller's collateral activation, its freeze, pause and
+// supply cap, and the guardian bans the controller reads. The server half
+// (`/api/lido-lend/*`) mirrors these names when it lands.
+
+export type LidoLendEventType =
+  | MorphoEventType
+  | "settle"
+  | "fallback_exit"
+  | "collateral_activating"
+  | "collateral_activated"
+  | "collateral_dusted"
+  | "collateral_drained"
+  | "frozen"
+  | "unfrozen"
+  | "paused"
+  | "resumed"
+  | "banned"
+  | "unbanned"
+  | "supply_cap_set";
+
+/** A Settle on the core, from the side of the position the row belongs to. */
+export interface LidoLendSettleDetail {
+  /** "lender": the row's account had its supply shares burned and its
+   *  receiver paid in collateral. "borrower": the row's account had debt
+   *  cancelled and collateral taken. */
+  role: "lender" | "borrower";
+  /** The other party: the borrower on a lender's row, the lender on a
+   *  borrower's. */
+  counterparty: string;
+  caller: string;
+  /** Who the collateral went to. */
+  receiver: string;
+  /** Raw integers, as the log carries them. */
+  supplySharesBurned: string;
+  borrowSharesCanceled: string;
+  /** Human loan token. */
+  borrowAssetsCanceled: string;
+  /** Human collateral token. */
+  seizedAssets: string;
+  /** The settle ran inside the lender vault's fallback exit. */
+  viaVault?: boolean;
+}
+
+/** The lender vault's FallbackExit: free liquidity first, then a settle
+ *  against the borrower at the root of the controller's risk queue. */
+export interface LidoLendFallbackExitDetail {
+  caller: string;
+  /** The vault-share owner who exited. */
+  owner: string;
+  receiver: string;
+  /** Raw vault shares. */
+  sharesBurned: string;
+  sharesSettled: string;
+  /** Human loan token. */
+  assetsWithdrawn: string;
+  debtCanceled: string;
+  /** Human collateral token. */
+  collateralSeized: string;
+}
+
+/** A controller change: freeze, pause, supply cap, or a guardian ban. */
+export interface LidoLendControlDetail {
+  /** The account the event names as making the change, where it names one. */
+  by?: string;
+  /** paused: the pause's length in seconds. */
+  pauseSeconds?: number;
+  /** supply_cap_set: the cap after, and before where the index holds it
+   *  (human loan token; "0" is uncapped). */
+  supplyCap?: string;
+  previousSupplyCap?: string;
+  /** banned / unbanned: the account. */
+  account?: string;
+}
+
+export interface LidoLendContext {
+  eventType: LidoLendEventType;
+  /** Market id, 0x-prefixed hex. */
+  marketId: string;
+  loanSymbol: string;
+  collateralSymbol: string;
+  /** Which token the event moved; "none" for a control or an activation
+   *  step, which move no token. */
+  side: "loan" | "collateral" | "none";
+  /** Signed amount of the moved token (human-readable). An activation step
+   *  states the amount it moved between the controller's buckets. */
+  assetsDelta: string;
+  /** Signed borrow-shares delta, plain integer string. */
+  sharesDelta?: string;
+  /** `position.collateral` after the event: active, activating and dust
+   *  together, which is what the core stores. */
+  collateralAfter?: string;
+  /** The controller's split of that collateral after the event, where the
+   *  index carries it. */
+  activeCollateralAfter?: string;
+  activatingCollateralAfter?: string;
+  dustCollateralAfter?: string;
+  /** When the activating collateral can become active (unix seconds). */
+  unlockTime?: number;
+  borrowedAfter?: string;
+  debtBefore?: string;
+  debtAfter?: string;
+  debtChange?: string;
+  interestSincePrevious?: string;
+  /** The lender axis: supply shares at the market's totals (toAssetsDown). */
+  suppliedAfter?: string;
+  supplyBefore?: string;
+  supplyChange?: string;
+  isOpen?: boolean;
+  /** Third-party facts, as Morpho's: set only where the account neither
+   *  signed nor called. */
+  txFrom?: string;
+  caller?: string;
+  /** liquidation rows: the loan-token amount cleared. */
+  loanRepaid?: string;
+  /** liquidation and settle rows: the market's oracle at the block, loan
+   *  token per collateral token. */
+  oraclePriceAtBlock?: { loanPerCollateral: number; block?: number };
+  settle?: LidoLendSettleDetail;
+  fallbackExit?: LidoLendFallbackExitDetail;
+  control?: LidoLendControlDetail;
+}
+
 // ───────────────────────── Spark (SparkLend) detail types ─────────────────────────
 //
 // SparkLend is an Aave V3 fork,
@@ -3351,6 +3479,7 @@ export type ProtocolContext =
   | { protocol: "maple"; data: MapleContext }
   | { protocol: "moonwell"; data: MoonwellContext }
   | { protocol: "morpho"; data: MorphoContext }
+  | { protocol: "lido-lend"; data: LidoLendContext }
   | { protocol: "spark"; data: SparkContext }
   | { protocol: "compound"; data: CompoundContext }
   | { protocol: "compound-v2"; data: CompoundV2Context }
@@ -3574,6 +3703,14 @@ export function isMorphoEvent(
   context: { protocol: "morpho"; data: MorphoContext };
 } {
   return e.context?.protocol === "morpho";
+}
+
+export function isLidoLendEvent(
+  e: BaseActivityEvent,
+): e is BaseActivityEvent & {
+  context: { protocol: "lido-lend"; data: LidoLendContext };
+} {
+  return e.context?.protocol === "lido-lend";
 }
 
 export function isSparkEvent(

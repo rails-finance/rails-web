@@ -1,0 +1,219 @@
+// Receipts for every Lido Lend figure, graded into the step classes
+// (rails-ops playbooks/template-tier-protocol-onboarding.md §3E):
+//   emitted  a field of the event's log (Supply, Settle, FallbackExit, …)
+//   state    a value equal to a slot a contract stores: the core's
+//            position(id, user).collateral, and the controller's activation
+//            split, supply cap, freeze and pause (a state read of the
+//            controller, not the core)
+//   indexed  what the index computes: debt and supply from shares at the
+//            market's replayed totals, counts of changes
+// Lido Lend has no USD oracle, so no figure here is priced in dollars.
+
+import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
+import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { LIDO_LEND_CONTRACTS, type LidoLendMarket } from "@/lib/lido-lend/deployment";
+
+export interface LidoLendCoords {
+  txHash?: string;
+  blockNumber?: number;
+  marketId: string;
+  account?: string;
+}
+
+const n = (v: number) => v.toLocaleString("en-US");
+const VIA = "Rails index · lido-lend events";
+const CORE = { name: "LidoLend (core)", address: LIDO_LEND_CONTRACTS.core };
+const controllerOf = (m: LidoLendMarket) => ({ name: "LidoLendMarketController", address: m.controller });
+
+const txVerify = (c: LidoLendCoords): ProvVerify | undefined =>
+  c.txHash
+    ? {
+        kind: "etherscan",
+        href: explorerUrl(MAINNET_CHAIN_ID, "tx-logs", c.txHash),
+        text: "Confirm in the tx event logs",
+      }
+    : undefined;
+
+const recompute = (text: string): ProvVerify => ({ kind: "recompute", text });
+
+function coordsInputs(c: LidoLendCoords): ProvInput[] {
+  const out: ProvInput[] = [{ label: "market", value: c.marketId, kind: "chain", note: "Lido Lend market id" }];
+  if (c.account) out.push({ label: "account", value: c.account, kind: "chain", note: "the position's account" });
+  if (c.blockNumber != null)
+    out.push({ label: "block", value: String(c.blockNumber), kind: "chain", note: "event block" });
+  if (c.txHash) out.push({ label: "tx", value: c.txHash, kind: "chain", note: "captured log" });
+  return out;
+}
+
+const scaling = (raw: string | undefined, places = 18) =>
+  raw ? { raw, places, why: "WETH and wstETH both carry 18 decimals" } : undefined;
+
+// ── Event fields ─────────────────────────────────────────────────────────────
+
+/** A field of the event's log. `log` names the event, `field` its
+ *  parameter; `contract` the emitter (the core unless stated). */
+export const emittedProv = (
+  what: string,
+  log: string,
+  field: string,
+  c: LidoLendCoords,
+  contract: { name: string; address: string } = CORE,
+): Provenance => ({
+  kind: "chain",
+  pclass: "emitted",
+  verify: txVerify(c),
+  summary: `${what}. The ${field} field of the ${log} log ${contract.name} emitted${c.blockNumber != null ? ` at block ${n(c.blockNumber)}` : ""}, scaled by the token's decimals.`,
+  contract,
+  via: `${VIA} · ${log} log · ${field}`,
+  inputs: coordsInputs(c),
+});
+
+/** The core's `position(id, user).collateral` after the event: replayed from
+ *  the logs, and equal to the slot, so a state read confirms it. Activating
+ *  and dust collateral are in it. */
+export const collateralAfterProv = (sym: string, c: LidoLendCoords): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  verify: recompute(
+    `To check: ask an archive node for LidoLend.position(${c.marketId.slice(0, 10)}…, account) at block ${c.blockNumber != null ? n(c.blockNumber) : "the event's"}.`,
+  ),
+  summary: `Collateral (${sym}) after this event. The core's position(id, user).collateral, replayed from the position's SupplyCollateral, WithdrawCollateral, Liquidate and Settle logs. It counts active, activating and dust collateral together.`,
+  contract: CORE,
+  via: `${VIA} · Σ collateral moves in log order`,
+  inputs: coordsInputs(c),
+});
+
+/** One bucket of the controller's activation split. */
+export const splitProv = (
+  bucket: "active" | "activating" | "dust",
+  sym: string,
+  m: LidoLendMarket,
+  block: number | undefined,
+  raw?: string,
+): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  verify: recompute(
+    `To check: read the controller's collateral-activation state for the account${block != null ? ` at block ${n(block)}` : ""}.`,
+  ),
+  summary:
+    bucket === "active"
+      ? `Active collateral (${sym}). The part that counts toward borrow capacity, as the market's controller stores it${block != null ? ` at block ${n(block)}` : ""}.`
+      : bucket === "activating"
+        ? `Activating collateral (${sym}). Collateral waiting out its activation delay. It protects the position and backs no borrowing until it becomes active. A state read of the market's controller${block != null ? ` at block ${n(block)}` : ""}.`
+        : `Dust (${sym}). Inactive collateral without a timer, from a supply below the amount that starts activation. A state read of the market's controller${block != null ? ` at block ${n(block)}` : ""}.`,
+  contract: controllerOf(m),
+  via: `${VIA} · controller collateral activation · ${bucket}`,
+  scaling: scaling(raw),
+});
+
+/** Debt from borrow shares at the market's totals (toAssetsUp). */
+export const debtProv = (
+  sym: string,
+  c: LidoLendCoords,
+  args: { raw?: string; shares?: string; totals?: { borrowAssets: string; borrowShares: string } },
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(
+    "To check: read LidoLend.position(id, user).borrowShares and LidoLend.market(id) at the block, and convert as below.",
+  ),
+  summary: `${sym} the position owes${c.blockNumber != null ? ` at block ${n(c.blockNumber)}` : ""}. Its borrow shares at the market's totalBorrowAssets ÷ totalBorrowShares, rounded up as the core rounds a debt. The totals are the index's replay of the market's logs.`,
+  contract: CORE,
+  via: `${VIA} · borrow shares × market totals (Blue's SharesMathLib)`,
+  formula: "ceil(shares × (totalBorrowAssets + 1) ÷ (totalBorrowShares + 10^6))",
+  inputs: [
+    ...(args.shares
+      ? [{ label: "borrow shares", value: args.shares, kind: "chain" as const, pclass: "state" as const }]
+      : []),
+    ...(args.totals
+      ? [
+          { label: "totalBorrowAssets", value: args.totals.borrowAssets, kind: "chain-derived" as const },
+          { label: "totalBorrowShares", value: args.totals.borrowShares, kind: "chain-derived" as const },
+        ]
+      : []),
+    ...coordsInputs(c),
+  ],
+  scaling: scaling(args.raw),
+});
+
+/** Supply from supply shares at the market's totals (toAssetsDown). */
+export const suppliedProv = (
+  sym: string,
+  c: LidoLendCoords,
+  args: { raw?: string; shares?: string | null; totals?: { supplyAssets: string | null; supplyShares: string | null } },
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(
+    "To check: read LidoLend.position(id, user).supplyShares and LidoLend.market(id) at the block, and convert as below.",
+  ),
+  summary: `${sym} the position has supplied${c.blockNumber != null ? ` at block ${n(c.blockNumber)}` : ""}. Its supply shares at the market's totalSupplyAssets ÷ totalSupplyShares, rounded down as the core rounds a lender's claim. Interest earned is in it.`,
+  contract: CORE,
+  via: `${VIA} · supply shares × market totals (Blue's SharesMathLib)`,
+  formula: "floor(shares × (totalSupplyAssets + 1) ÷ (totalSupplyShares + 10^6))",
+  inputs: [
+    ...(args.shares
+      ? [{ label: "supply shares", value: args.shares, kind: "chain" as const, pclass: "state" as const }]
+      : []),
+    ...(args.totals?.supplyAssets && args.totals.supplyShares
+      ? [
+          { label: "totalSupplyAssets", value: args.totals.supplyAssets, kind: "chain-derived" as const },
+          { label: "totalSupplyShares", value: args.totals.supplyShares, kind: "chain-derived" as const },
+        ]
+      : []),
+    ...coordsInputs(c),
+  ],
+  scaling: scaling(args.raw),
+});
+
+// ── The market ───────────────────────────────────────────────────────────────
+
+/** A total of market(id), replayed by the index at its block. */
+export const marketTotalProv = (
+  what: string,
+  field: string,
+  m: LidoLendMarket,
+  block: number,
+  raw?: string,
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: ask an archive node for LidoLend.market(${m.id.slice(0, 10)}…) at block ${n(block)}.`),
+  summary: `${what} at block ${n(block)}. The index replays market(id).${field} from the market's logs.`,
+  contract: CORE,
+  via: `${VIA} · market state replay · ${field}`,
+  scaling: scaling(raw),
+});
+
+/** A value the controller stores (supply cap, frozen, pause end). */
+export const controllerStateProv = (what: string, m: LidoLendMarket, block: number, raw?: string): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  verify: recompute(`To check: read the market's controller at block ${n(block)}.`),
+  summary: `${what} at block ${n(block)}. The market's controller stores it, as the latest of its SupplyCapSet, FrozenSet, Paused and Resumed logs sets it.`,
+  contract: controllerOf(m),
+  via: `${VIA} · controller logs`,
+  scaling: raw ? scaling(raw) : undefined,
+});
+
+/** Settlement on: fixed at the market's creation (the core's EnableSettlement). */
+export const settlementProv = (m: LidoLendMarket): Provenance => ({
+  kind: "chain",
+  pclass: "state",
+  verify: recompute("To check: read the core's isSettlementEnabled for the market id."),
+  summary:
+    "Settlement on. The core's EnableSettlement log at the market's creation turned it on, and the core has no setter for it.",
+  contract: CORE,
+  via: `${VIA} · EnableSettlement log`,
+  inputs: [{ label: "market", value: m.id, kind: "chain" }],
+});
+
+/** How many times a control changed: a count of the controller's logs. */
+export const changeCountProv = (what: string, logs: string, m: LidoLendMarket, block: number): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  summary: `${what} up to block ${n(block)}. A count of the controller's ${logs} logs the index holds since the market's deployment.`,
+  contract: controllerOf(m),
+  via: `${VIA} · count of ${logs} logs`,
+});

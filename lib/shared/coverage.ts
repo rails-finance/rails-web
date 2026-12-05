@@ -780,6 +780,17 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
   // grouped by loan token, each carrying the single lltv that is its whole risk
   // surface. Only oracleUsd remains ruled out, so Morpho now sits at its
   // maximum.
+  // Lido Lend (5 Dec 2026), Lido's fork of Morpho Blue, template-built on
+  // Morpho's pieces at essentials depth. `explainers`: every event card has
+  // its explanation, the new kinds (settlement, fallback exit, collateral
+  // activation, freeze, pause, bans) included. `views`: the market page reads
+  // the market's totals and its controller's state from the index. No head
+  // overlay, no verifier and no oracle price at the event's block yet.
+  "lido-lend": explorerDepth({
+    explainers: true,
+    views: true,
+    oracleUsd: { why: ORACLE_USD_REASON["lido-lend"] },
+  }),
   morpho: explorerDepth({
     atBlockPrices: true,
     dashboard: true,
@@ -1813,6 +1824,8 @@ export const VIEW_NOTES: Record<string, string> = {
     "The Savings Rate over the whole life of sUSDS: every change governance made, each at the block that made it, drawn as steps.",
   polaris:
     "The two markets side by side: each one's collateral and debt, the algorithmic rate in force, its mode and reserve ratio, the Earn Pool's depth, and the price legs the protocol values pETH with, beside the position counts the index holds.",
+  "lido-lend":
+    "The WETH/wstETH market: its totals, its lender vault, and its controller's supply cap, freeze, pause and settlement setting, with how often each has changed.",
   morpho:
     "Every Blue market grouped by the token it measures in, each with the single immutable loan-to-value that is its whole risk surface.",
   "compound-v3-optimism":
@@ -1887,6 +1900,8 @@ export const COVERAGE_NOTES: Record<string, string> = {
     "Compound V2 is the original cToken deployment, and what stands out about it is how little of it is still in use: it holds on the order of $100M supplied, under 12% of that is borrowed, and two markets, cDAI and cUSDC, carry almost all of the borrowing. Eight of its twenty markets have had their collateral factor set to zero, which switches the market off as collateral entirely. The protocol view states that from the markets' numbers: what each holds in its token, how much of it is working, the collateral factor it does or doesn't have, and the utilisation its rate model was tuned to expect. Dollars come from the oracle the Comptroller reads, with one caveat: three markets are priced by a constant stored in that oracle with no feed behind it, and the legacy SAI market's constant sits at $14.43 for a token that targets a dollar. Nothing keys on a token symbol, because symbols collide: twenty markets carry eighteen distinct ones, two different markets both answer \"cDAI\", and the legacy SAI token reports the string \"DAI\", so only a cToken address identifies a market. The position explorer replays the other side of that stillness: six years of account history (3.83M events, 26,639 liquidations across 5,864 borrowers, the deepest liquidation record on the roster), proven wei-exact against the chain per market, with each account's live standing read from the Comptroller. The present is quiet; the history is why the explorer exists.",
   dolomite:
     "Dolomite is a fork of dYdX's Solo Margin, and its grain is the contract's: a position is an (owner, account number) pair, cross-margined within an account number and isolated across them, so that is what a page is. The core has no borrow action; a negative balance is debt, and every balance is replayed from the emitted after-state, which is why the whole book proves wei-exact against the contract's totals with no exclusions. The margin line is the protocol's arithmetic re-derived: a global 117.65% minimum, per-market premiums applied multiplicatively (WLFI's effective requirement is 150.0%), and an on-chain override that gives ETH-and-LST pair accounts a 111.11% line with premiums skipped. The explorer reads that override per account. On mainnet Dolomite is in practice WLFI Markets (USD1 and WLFI dominate the book), and the pages state what is there without editorialising. Liquidations carry four named legs each, and the two that tell the story are valued at the core's oracle price read back at the block the seizure fired in, beside the liquidation spread the core set for that pair of markets at that block. The engine sizes every seizure from that constant, so the realized premium landing on it is the check that the arithmetic shown is the arithmetic the engine ran.",
+  "lido-lend":
+    "Lido Lend is Lido's fork of Morpho Blue, so a market measures everything in its loan token, WETH, as Morpho's markets do, and states no dollar value. Two figures differ from Morpho's. A position's collateral counts collateral that is still activating, which backs no borrowing until its delay ends; the controller holds the split, and the card states it where the index carries it. And a lender in the lender vault holds vault shares, so the vault's one supply position in the market stands for all its depositors.",
   morpho:
     "Each Morpho Blue market measures everything in one token: the loan token it was created with (USDC, for example). Debt is a count of that token, and the market's oracle prices the collateral in it too; the protocol states no dollar value anywhere. So the explorer states none either: showing USD would add an assumption the contracts never make, that the loan token is worth $1. Two more limits are the protocol's. Blue keeps no market-wide collateral total: collateral is per-position state, so a market's loan-to-value is a fact about each borrower, and there is no market figure to plot; what a market can state about its shape is how much of what was supplied is borrowed. And a market's totals are its last-settled balance: Blue accrues interest only when someone touches a market, so a market left alone carries the figures from the block it was last touched, and the explorer shows them as stored with the current rate beside them. Projecting them forward would be the explorer's arithmetic, and on markets untouched for months at rates the adaptive curve has driven into the hundreds of percent, that arithmetic would be the loudest number on the page.",
   fx: "f(x) socializes funding, rebalances and liquidations across whole ticks without emitting per-position events. The explorer reads exact current state from the pool's views, reconciles the socialized share explicitly, and replays tick lineage to place each tick rebalance on the timelines it touched. Those amounts are the whole tick's clear: no log states a single position's slice.",

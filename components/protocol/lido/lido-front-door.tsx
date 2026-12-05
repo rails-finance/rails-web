@@ -117,9 +117,12 @@ export function LidoFrontDoor({ r, readCeiling = false }: { r: LidoProtocolRead 
           {FRONT_DOOR.unanswered}
         </UnansweredLine>
       )}
-      <nav aria-label="Explorer sections" className="mt-6 flex justify-center">
+      <nav aria-label="Explorer sections" className="mt-6 flex flex-wrap justify-center gap-2">
         <Link href={`${ROUTE}/info`} className={NAV_PILL}>
           About {LABEL} on Rails
+        </Link>
+        <Link href={FRONT_DOOR.lendHref} className={NAV_PILL} data-lido-lend-link="">
+          {FRONT_DOOR.lend}
         </Link>
       </nav>
     </div>

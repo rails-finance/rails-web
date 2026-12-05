@@ -146,6 +146,8 @@ const LEGACY_EXPLORER_PATHS: [string, string][] = [
   ["/uniswap-v4-arc", "/arc/uniswap-v4"],
   // Lido never had a pre-0016 path; the row is for check:routes.
   ["/lido", "/ethereum/lido"],
+  // Lido Lend never had a pre-0016 path; the row is for check:routes.
+  ["/lido-lend", "/ethereum/lido-lend"],
   // Fluid on Base never had a pre-0016 path; the row is for check:routes.
   ["/fluid-base", "/base/fluid"],
   // Morpho Blue on Arc never had a pre-0016 path; the row is for check:routes.
