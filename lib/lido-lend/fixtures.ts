@@ -883,7 +883,7 @@ function railOf(owner: string, b: Built, tx?: string | null): MorphoRailAnswerJs
         "Rails stores no Lido Lend SetAuthorization events, so the accounts the address authorized to act on its positions are not counted.",
     },
     footpath_note:
-      "A delegate's action is a borrow or withdrawal on the address's position that another account both called and signed; a row stored without its signer is judged by the caller alone. Rails knows Lido Lend's Bundler3 and its two adapters; a call through any other contract for a smart account whose relayer signs also reads as a delegate's action.",
+      "A delegate's action is a borrow or withdrawal on the address's position that another account both called and signed; a row stored without its signer is judged by the caller alone. A borrow or withdrawal through Lido Lend's general adapter is the address's own, because the adapter acts only for the account that started the transaction. Lido Lend's vault adapter acts the same way for the vault exit and the withdrawal it records. A call through Lido Lend's Bundler3, or through any other contract for a smart account whose relayer signs, reads as a delegate's action.",
     route_totals,
     route_ways,
     signal_totals,

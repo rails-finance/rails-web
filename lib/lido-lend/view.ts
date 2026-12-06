@@ -226,8 +226,11 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
  *    bundler3's GeneralAdapter1 at its pinned 9afc2f4e, the same file as
  *    https://github.com/morpho-org/bundler3/blob/b4014349e3527f44ceaab697b26e29f2b11457f3/src/adapters/GeneralAdapter1.sol:
  *    borrow, withdraw and withdraw_collateral are on behalf of initiator()
- *    (L248, L316, L334); supply, supply_collateral and repay take a free
- *    onBehalf.
+ *    (L248, L316, L334). erc4626Withdraw (L105) and erc4626Redeem (L126)
+ *    allow owner only as the adapter or initiator() (L110, L131), so a
+ *    vault_withdraw it calls names the initiator. Supply (L199),
+ *    supply_collateral (L227), repay (L288), erc4626Deposit (L76, L89) and
+ *    erc4626Mint (L52, L62) take a free onBehalf or receiver.
  *  - Bundler3 forwards each call of a bundle to any address with any calldata
  *    (L54–63 of src/Bundler3.sol at the same commit), so it binds none.
  *  - LidoLendVaultAdapter never calls the core. Its one call is the vault's
@@ -237,7 +240,7 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
  *    the ERC-4626 Withdraw (vault_withdraw, L307 of src/LidoLendERC4626.sol at
  *    the same commit) and FallbackExit (fallback_exit, L354–355). */
 const LIDO_LEND_ADAPTER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
-  EthereumGeneralAdapter1: new Set(["borrow", "withdraw", "withdraw_collateral"]),
+  EthereumGeneralAdapter1: new Set(["borrow", "withdraw", "withdraw_collateral", "vault_withdraw"]),
   Bundler3: new Set(),
   LidoLendVaultAdapter: new Set(["vault_withdraw", "fallback_exit"]),
 };

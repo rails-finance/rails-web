@@ -18,8 +18,12 @@ import type { AdapterRule, BundlerAdapter } from "../shared/external-actor";
 /** BlueBundlesV1 calls Blue on behalf of msg.sender, the account that called
  *  it, on every action:
  *  https://github.com/morpho-org/bundles/blob/ba58e7a57a773a145218192ba30ac3ab6142b527/src/blue/BlueBundlesV1.sol
- *  L83 supplyCollateral, L96 and L116 borrow, L153 repay, L157
- *  withdrawCollateral, L199 supply, L231 and L261 withdraw. */
+ *  - L83 `IMorpho(BLUE).supplyCollateral(marketParams, collateralAssets, msg.sender, "")`
+ *  - L153 `IMorpho(BLUE).repay(marketParams, repayAssets, repayShares, msg.sender, "")`
+ *  - L157 `IMorpho(BLUE).withdrawCollateral(marketParams, collateralAssets, msg.sender, msg.sender)`
+ *  - L199 `IMorpho(BLUE).supply(marketParams, toSupply, 0, msg.sender, "")`
+ *  - borrow (L116) and withdraw (L261) take `sender`, passed msg.sender at
+ *    L96 and L231. */
 const BLUE_BUNDLES: BundlerAdapter = { name: "BlueBundlesV1", actions: "all" };
 
 /** A Bundler3 adapter or a v1 bundler: borrow, withdraw and
@@ -30,10 +34,10 @@ const BLUE_BUNDLES: BundlerAdapter = { name: "BlueBundlesV1", actions: "all" };
  *    initiator() at L248, L316, L334; free at L199, L227, L288.
  *  - MorphoBundler v1.0.0 (EthereumBundler, and AaveV3MigrationBundler through
  *    src/migration/MigrationBundler.sol):
- *    https://github.com/morpho-org/morpho-blue-bundlers/blob/v1.0.0/src/MorphoBundler.sol
+ *    https://github.com/morpho-org/morpho-blue-bundlers/blob/9c4f31311cc5a366d6bc27417bb76ee2d7d0b717/src/MorphoBundler.sol (tag v1.0.0)
  *    initiator() at L153, L212, L228; free at L103, L131, L187.
  *  - MorphoBundler v1.2.0 (EthereumBundlerV2):
- *    https://github.com/morpho-org/morpho-blue-bundlers/blob/v1.2.0/src/MorphoBundler.sol
+ *    https://github.com/morpho-org/morpho-blue-bundlers/blob/97ecc8b05b6a5ea8693668c24b946347d2847e4c/src/MorphoBundler.sol (tag v1.2.0)
  *    initiator() at L154, L213, L229; free at L104, L132, L188. */
 const initiatorBound = (name: string): BundlerAdapter => ({
   name,

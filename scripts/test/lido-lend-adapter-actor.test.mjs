@@ -118,3 +118,12 @@ test("a fallback exit through Lido's vault adapter is the owner's; a vault depos
   assert.equal(lidoLendActor({ txFrom: SIGNER, caller: VAULT_ADAPTER, eventType: "vault_withdraw" }, OWNER), null);
   assert.equal(lidoLendActor({ txFrom: SIGNER, caller: VAULT_ADAPTER, eventType: "vault_deposit" }, OWNER), SIGNER);
 });
+
+test("a repay through Lido's general adapter signed by the owner is the owner's", () => {
+  assert.equal(lidoLendActor({ txFrom: OWNER, caller: ADAPTER, eventType: "repay" }, OWNER), null);
+});
+
+test("a vault withdraw through Lido's general adapter names its initiator; a vault deposit through it is judged as any", () => {
+  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: ADAPTER, eventType: "vault_withdraw" }, OWNER), null);
+  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: ADAPTER, eventType: "vault_deposit" }, OWNER), SIGNER);
+});
