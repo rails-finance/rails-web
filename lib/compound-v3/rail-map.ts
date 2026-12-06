@@ -829,6 +829,26 @@ function stationModels(groups: readonly CompoundRailMarketGroup[]): Record<strin
   return s;
 }
 
+/** A Base holding's receipt: a base balance is the one Rails read at the
+ *  block of the address's last event in the market (carried from an earlier
+ *  read where the answer lists unread-balance, worked from the amounts where
+ *  it lists balances-unavailable); a collateral is the sum of its events. */
+function blockStateSummary(
+  head: string,
+  p: CompoundRailPosition,
+  g: CompoundRailMarketGroup,
+  notCounted: readonly string[],
+): string {
+  const m = compoundMarketName(g);
+  if (p.asset !== "base") return `${head}, the sum of this address’s events on this collateral in the ${m}.`;
+  const at = p.asOfBlock ? "at that block" : `after this address’s last event in the ${m}`;
+  if (notCounted.includes("balances-unavailable"))
+    return `${head}, worked from the amounts of this address’s events in the ${m}, as Rails could not read the balances right now.`;
+  if (notCounted.includes("unread-balance"))
+    return `${head}, from the balance Rails read ${at}, which may be carried from an earlier read.`;
+  return `${head}, from the balance Rails read ${at}.`;
+}
+
 /** The "This address" pop-up: each holding the answer states, the base
  *  balance (a debt below zero) and each collateral, in tokens, as of the
  *  block of the address's last event in the market. */
@@ -847,8 +867,12 @@ function holderLines(a: CompoundRailAnswer, ctx: CompoundRailContext): RailFlow[
           : `${compoundMarketName(g)}: ${token.symbol} collateral`;
       const held = p.asset === "base" ? (raw < ZERO ? "owed" : "supplied") : "collateral";
       const asOf = p.asOfBlock ? ` as of block ${Number(p.asOfBlock).toLocaleString("en-US")}` : "";
+      const head = `${amountText(abs, token, [])} ${token.symbol} ${held}${asOf}`;
       const receipt: MapReceipt = {
-        summary: `${amountText(abs, token, [])} ${token.symbol} ${held}${asOf} — the balance after this address’s last event in the ${compoundMarketName(g)}, as ${setting.source} states it.`,
+        summary:
+          setting.holdings === "event-view"
+            ? `${head} — the balance after this address’s last event in the ${compoundMarketName(g)}, as Rails’s Compound V3 event view states it.`
+            : blockStateSummary(head, p, g, a.notCounted),
         kind: "chain-derived",
         pclass: "indexed",
         via: `${viaOf(setting)} · positions.balance_raw`,

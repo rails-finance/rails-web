@@ -1,4 +1,5 @@
 {
   "_note": "SYNTHETIC: the Compound V3 Base rail route failing (ui-jobs 963): `_http_status` 500 stands for the route's answer, so the page says the index did not answer. The address is made up.",
-  "_http_status": 500
+  "_http_status": 500,
+  "error": "read failed"
 }

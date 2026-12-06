@@ -26,6 +26,23 @@ const render = (name, opts = {}) =>
     }),
   );
 const absorb = fixture("borrower").rows.find((r) => r.signals.length > 0).tx_hash;
+// The balances unread right now: the server lists balances-unavailable.
+const UNAVAILABLE =
+  "Rails could not read the balances right now, so how each base event splits between repaying, supplying, withdrawing and borrowing is worked from the amounts alone.";
+const unavailable = () => {
+  const j = fixture("crossing");
+  const ids = j.not_counted.filter((x) => x !== "unread-balance");
+  const { "unread-balance": _, ...reasons } = j.not_counted_reason;
+  return compoundV3FixtureRead(
+    {
+      ...j,
+      served_thru_block: { ...j.served_thru_block, unread_balance_rows: null },
+      not_counted: [...ids, "balances-unavailable"],
+      not_counted_reason: { ...reasons, "balances-unavailable": UNAVAILABLE },
+    },
+    COMPOUND_V3_BASE_RAIL,
+  );
+};
 process.stdout.write(
   JSON.stringify({
     borrower: render("borrower", { fixture: true }),
@@ -35,8 +52,17 @@ process.stdout.write(
     crossing: render("crossing"),
     unserved: render("unserved"),
     tooHeavy: render("too-heavy"),
+    // Past the gate a transaction's answer is too heavy too, with no rows.
+    tooHeavyTx: render("too-heavy", {
+      tx: fixture("borrower").rows[0].tx_hash,
+      read: compoundV3FixtureRead(
+        { ...fixture("too-heavy"), tx: fixture("borrower").rows[0].tx_hash },
+        COMPOUND_V3_BASE_RAIL,
+      ),
+    }),
     unread: render("error"),
     coverageNone: render("borrower", { read: { coverage: undefined } }),
+    unavailable: render("crossing", { read: unavailable() }),
     marketBorrower: render("borrower", { market: "usdc" }),
     marketSupplier: render("supplier", { market: "aero" }),
     marketFunded: render("funded", { market: "weth" }),

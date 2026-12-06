@@ -40,7 +40,7 @@ const servedLine = (block: string) =>
 /** Base's served line where the answer carries no events_note, in the
  *  server's words. */
 const baseServedLine = (block: string, state: string | undefined) =>
-  `The map reads Rails's Base copy of the Comet events through block ${block}${state ? `; balances are read through block ${state}` : ""}.`;
+  `The map reads the Comets' events on Base through block ${block}${state ? `; balances are read through block ${state}` : ""}.`;
 
 const blockText = (b: string) => Number(b).toLocaleString("en-US");
 

@@ -188,12 +188,18 @@ test("adapter: Base's market keys; Ethereum's usdt is not a Base market, nor Bas
   assert.equal(a.stateBlock, "54100100");
   assert.equal(
     a.eventsNote,
-    "The map reads Rails's Base copy of the Comet events through block 54100500; balances are read through block 54100100.",
+    "The map reads the Comets' events on Base through block 54100500; balances are read through block 54100100.",
   );
   assert.deepEqual(a.markets, ["usdc"]);
+  // The absorb's routes and signals sorted by id, as the server sorts them.
+  const absorb = fixture("borrower").rows.find((r) => r.signals.length);
+  assert.deepEqual(
+    absorb.routes.map((h) => h.id),
+    [...absorb.routes.map((h) => h.id)].sort(),
+  );
   assert.deepEqual(
     a.rows.find((r) => r.signals.length).signals.map((s) => s.asset),
-    ["base", WETH, CBETH],
+    [CBETH, WETH, "base"],
   );
   // Read on Ethereum's setting, nothing of Base's markets is drawn.
   const eth = C.compoundRailAnswer(fixture("supplier"));
@@ -273,15 +279,32 @@ test("01 borrower: WETH and cbETH collateral on USDC, borrowed and repaid, an ab
       ["USDC market: WETH collateral", "2.00"],
     ],
   );
+  // A base balance is the block state's; a collateral the sum of its events.
   assert.equal(
     m.holder[0].amounts[0].receipt.summary,
-    "210.00 USDC supplied as of block 54,080,000 — the balance after this address’s last event in the USDC market, as Rails’s Base copy of the Comet events states it.",
+    "210.00 USDC supplied as of block 54,080,000, from the balance Rails read at that block.",
+  );
+  assert.equal(
+    m.holder[1].amounts[0].receipt.summary,
+    "2.00 WETH collateral as of block 54,080,000, the sum of this address’s events on this collateral in the USDC market.",
   );
   assert.match(
     m.holder[0].amounts[0].receipt.via,
     /^GET \/api\/compound-base\/rail\/<address> · positions\.balance_raw$/,
   );
   assert.deepEqual(m.footpaths, []);
+});
+
+test("colours: each of Base's five markets its own; none takes the maroon every other asset shares", () => {
+  const groups = BASE.markets.map((m) => ({ baseSymbol: m.baseSymbol }));
+  const inks = groups.map((g) => CF.compoundGroupColour(g).light);
+  assert.equal(new Set(inks).size, 5);
+  assert.ok(!inks.includes("#823A62"));
+  // Ethereum's three keep the shared table's.
+  assert.deepEqual(
+    CF.COMPOUND_V3_ETHEREUM_RAIL.markets.map((m) => CF.compoundGroupColour(m).light),
+    ["#6950A1", "#003688", "#00782A"],
+  );
 });
 
 test("02 supplier: USDbC and AERO markets, zones in Base's catalog order", () => {
@@ -406,12 +429,51 @@ test("04 crossing: one supply repays then deposits, one withdrawal withdraws the
   assert.deepEqual(sec("borrow:usdc"), [["Repaid", "5000000000"]]);
   assert.deepEqual(sec("supply:usdc"), [["Supplied", "3000000000"]]);
   assert.equal(m.holder[0].words, "USDC market: USDC borrowed");
+  // With unread-balance listed, the base balance may be carried from an earlier read.
+  assert.deepEqual(
+    m.holder.map((f) => f.amounts[0].receipt.summary),
+    [
+      "1.0K USDC owed as of block 54,050,000, from the balance Rails read at that block, which may be carried from an earlier read.",
+      "10.00 WETH collateral as of block 54,010,000, the sum of this address’s events on this collateral in the USDC market.",
+    ],
+  );
   const h = SSR();
   assert.match(
     h.crossing,
-    /data-not-counted="unread-balance">Rails has not yet read the balance at 2 of the address(&#x27;|')s events, so their split between repaying and supplying is worked from the amounts alone\.</,
+    /data-not-counted="unread-balance">Rails has not read the balance at 2 of the address(&#x27;|')s events, so their balances, and how each splits between repaying, supplying, withdrawing and borrowing, carry the last balance Rails read plus the amounts since\.</,
   );
   assert.doesNotMatch(h.borrower, /data-not-counted="unread-balance"/);
+});
+
+test("unread-balance at one event: the server's singular sentence, verbatim", () => {
+  const ONE =
+    "Rails has not read the balance at 1 of the address's events, so its balance, and how it splits between repaying, supplying, withdrawing and borrowing, carries the last balance Rails read plus the amounts since.";
+  const j = fixture("crossing");
+  const read = FX.compoundV3FixtureRead(
+    {
+      ...j,
+      served_thru_block: { ...j.served_thru_block, unread_balance_rows: 1 },
+      not_counted_reason: { ...j.not_counted_reason, "unread-balance": ONE },
+    },
+    BASE,
+  );
+  assert.equal(read.answer.notCountedReason["unread-balance"], ONE);
+});
+
+test("balances-unavailable: the server's line verbatim; a base balance worked from the amounts", () => {
+  const h = SSR();
+  assert.match(
+    h.unavailable,
+    /data-not-counted="balances-unavailable">Rails could not read the balances right now, so how each base event splits between repaying, supplying, withdrawing and borrowing is worked from the amounts alone\.</,
+  );
+  assert.doesNotMatch(h.unavailable, /data-not-counted="unread-balance"/);
+  const j = fixture("crossing");
+  const a = C.compoundRailAnswer({ ...j, not_counted: ["rewards", "balances-unavailable"] }, BASE);
+  const m = C.buildCompoundRailModel(a, ctxOf("crossing").ctx, { owner: j.address });
+  assert.equal(
+    m.holder[0].amounts[0].receipt.summary,
+    "1.0K USDC owed as of block 54,050,000, worked from the amounts of this address’s events in the USDC market, as Rails could not read the balances right now.",
+  );
 });
 
 test("05 transfers: base and collateral moved inside the USDC market, naming the other accounts", () => {
@@ -431,6 +493,11 @@ test("05 transfers: base and collateral moved inside the USDC market, naming the
 });
 
 test("06 too heavy counts nothing over Base's five markets; 07 the error reads as the index unread", () => {
+  const j = fixture("too-heavy");
+  assert.equal(j.reason, "the address has more than 20,000 stored Compound V3 Base rows, so its rail is not stated");
+  assert.equal(j.marks, null);
+  assert.equal(j.served_thru_block.unread_balance_rows, null);
+  assert.deepEqual(fixture("error").error, "read failed");
   const m = modelOf("too-heavy");
   assert.equal(m.gap, "too_heavy");
   for (const r of Object.values(m.routes)) assert.equal(r.state, "not-counted", r.id);
@@ -440,6 +507,18 @@ test("06 too heavy counts nothing over Base's five markets; 07 the error reads a
   );
   const h = SSR();
   assert.match(h.tooHeavy, /data-compound-v3-map-gap="too_heavy">This address has too many transactions for one page/);
+  // ?tx= past the gate: too heavy, no rows, the tx echoed; the map states the gap.
+  const tx = fixture("borrower").rows[0].tx_hash;
+  const one = C.buildCompoundRailModel(C.compoundRailAnswer({ ...j, tx }, BASE), ctxOf("too-heavy").ctx, {
+    owner: j.address,
+    tx,
+  });
+  assert.equal(one.gap, "too_heavy");
+  assert.equal(one.tx, null);
+  assert.match(
+    h.tooHeavyTx,
+    /data-compound-v3-map-gap="too_heavy">This address has too many transactions for one page/,
+  );
   assert.match(h.unserved, /data-compound-v3-map-gap="unserved">Rails does not serve this map’s history yet/);
   assert.match(h.unread, /The index did not answer for this address\./);
   assert.doesNotMatch(h.unread, /data-rail-map/);
@@ -456,7 +535,7 @@ test("rendered: Base's anatomy, the banner naming Base, the served block with st
   );
   assert.match(
     h.borrower,
-    /data-compound-v3-map-served="54100500" data-compound-v3-map-state-block="54100100">The map reads Rails(&#x27;|')s Base copy of the Comet events through block 54100500; balances are read through block 54100100\.</,
+    /data-compound-v3-map-served="54100500" data-compound-v3-map-state-block="54100100">The map reads the Comets(&#x27;|') events on Base through block 54100500; balances are read through block 54100100\.</,
   );
   assert.match(
     h.borrower,
@@ -497,7 +576,7 @@ test("served line: where the answer carries no events_note, the web's sentence i
   const json = { ...fixture("borrower"), served_thru_block: served };
   const read = FX.compoundV3FixtureRead(json, BASE);
   const view = readFileSync(path.join(REPO, "components/protocol/compound/compound-v3-map-view.tsx"), "utf8");
-  assert.match(view, /The map reads Rails's Base copy of the Comet events through block \$\{block\}/);
+  assert.match(view, /`The map reads the Comets' events on Base through block \$\{block\}/);
   assert.match(view, /; balances are read through block \$\{state\}/);
   assert.equal(read.answer.eventsNote, undefined);
   assert.equal(read.answer.stateBlock, "54100100");
