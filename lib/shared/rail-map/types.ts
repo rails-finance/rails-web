@@ -267,6 +267,9 @@ export interface RailFlow {
   words: string;
   amounts: MapAmount[];
   way?: RailWay;
+  /** The words beside its amounts in a pop-up section, where its way names
+   *  none ("collateral taken"). */
+  label?: string;
 }
 
 /** The part of a route's pop-up under one of its markers (ui-jobs 960):
@@ -278,6 +281,9 @@ export interface RailSection {
   n: number;
   head: string;
   flows: RailFlow[];
+  /** A line under its head, where its transactions are another address's
+   *  (a redemption against a Trove of the address). */
+  note?: string;
 }
 
 export interface RailRoute {

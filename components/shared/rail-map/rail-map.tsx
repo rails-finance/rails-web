@@ -2930,13 +2930,19 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
                   <span>{x.head}</span>
                   <Pill n={x.n} ink={inkVar(r.colour)} />
                 </p>
+                {x.note && (
+                  <p className="col-span-full mb-1 text-rb-500" data-rail-popup-section-note="">
+                    {x.note}
+                  </p>
+                )}
                 {x.flows.map((f) => (
-                  // A leg with no way takes its section's head as its words.
+                  // A leg with no way takes its section's head as its words,
+                  // or its own label where it has one.
                   <FlowCells
                     key={f.words}
-                    words={f.way === "to" ? "sent" : f.way === "from" ? "received" : ""}
+                    words={f.label ?? (f.way === "to" ? "sent" : f.way === "from" ? "received" : "")}
                     amounts={f.amounts}
-                    label={!bare && (f.way === "to" || f.way === "from")}
+                    label={f.label != null || (!bare && (f.way === "to" || f.way === "from"))}
                     way={f.way}
                   />
                 ))}

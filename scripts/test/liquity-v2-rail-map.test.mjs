@@ -215,13 +215,15 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
   assert.equal(mm.routes["borrow:weth"].count, "5 transactions, 4 via Multiply");
   assert.deepEqual(mm.routes["borrow:weth"].marks.at(-1), { kind: "router", n: 4, via: "Multiply" });
   // Its pop-up's sections (ui-jobs 961): one per action, each transaction
-  // under one, so the counts add up to the route's.
+  // under one, so the counts add up to the route's; then the redemption
+  // against its Trove, another address's transaction, outside the count.
   const sec = mm.routes["borrow:weth"].sections;
   assert.deepEqual(
     sec.map((x) => [x.head, x.kind, x.n]),
     [
       ["Trove opens", "to", 1],
       ["Trove adjustments", "dot", 4],
+      ["Redeemed against", "dot", 1],
     ],
   );
   assert.equal(mm.routes["earn:wsteth"].count, "3 transactions");
@@ -343,11 +345,24 @@ test("the timeline filter: ?box= names a drawn route, and resolves to the route'
   assert.equal(Q.liquityBoxFromParam("route:redeem"), "redeem");
   for (const bad of [null, "", "earn:wsteth", "route:earn:dai", "route:", "route:borrow"])
     assert.equal(Q.liquityBoxFromParam(bad), null, String(bad));
-  for (const r of Object.values(m.routes))
-    assert.deepEqual(Q.liquityRouteTxs(sample, r.id), r.txs, `${r.id}: the pop-up's count`);
+  // Borrow's adds the redemptions and liquidations of its Troves its pop-up
+  // lists, in the answer's order.
+  for (const r of Object.values(m.routes)) {
+    const want = r.id.startsWith("borrow:")
+      ? json.rows
+          .filter(
+            (x) =>
+              r.txs.includes(x.tx_hash) ||
+              x.signals.some((s) => s.signal === "redeemed_against" && `borrow:${s.branch.toLowerCase()}` === r.id),
+          )
+          .map((x) => x.tx_hash)
+      : r.txs;
+    assert.deepEqual(Q.liquityRouteTxs(sample, r.id), want, `${r.id}: the pop-up's transactions`);
+  }
   const trove = json.rows.flatMap((r) => r.routes).find((x) => x.route === "borrow:WETH" && x.trove_id).trove_id;
   const onTrove = Q.liquityRouteTxs(sample, "borrow:weth", trove);
-  assert.ok(onTrove.length > 0 && onTrove.every((t) => m.routes["borrow:weth"].txs.includes(t)), "a Trove's share");
+  const all = Q.liquityRouteTxs(sample, "borrow:weth");
+  assert.ok(onTrove.length > 0 && onTrove.every((t) => all.includes(t)), "a Trove's share");
   assert.deepEqual(Q.liquityRouteTxs(sample, "borrow:weth", "999999999"), [], "another Trove's: none");
   assert.deepEqual(Q.liquityRouteTxs(Q.LIQUITY_RAIL_UNSERVED, "borrow:weth"), [], "none on a gap");
   assert.deepEqual(Q.liquityRouteTxs(null, "borrow:weth"), [], "none unread");
@@ -733,6 +748,74 @@ test("sections by action (ui-jobs 961): Borrow's open, adjustment and close each
   // The adjustment counts in the marker's total and leaves its arrow.
   assert.deepEqual(D.railMarksOf(r), [{ kind: "both", n: 3 }]);
   assert.deepEqual(D.railRouteMarkWords(r.marks, r.place), ["2 to and from the WETH Troves", "1 Trove adjustment"]);
+});
+
+test("another address's redemption and liquidation of a Trove: Borrow sections before the close, outside its count", () => {
+  const h = (k) => "0x" + k.repeat(64);
+  const hit = (k, signal, troveId, debt, coll) => ({
+    ...hitRow(h(k), []),
+    signals: [{ signal, branch: "WETH", trove_id: troveId, debt_change_raw: debt, coll_change_raw: coll }],
+  });
+  const a = answerOf([
+    hitRow(h("1"), [
+      trove("openTrove", [
+        ["WETH", "collateral", "in", "4136400000000000000"],
+        ["BOLD", "debt", "out", "5000000000000000000000"],
+      ]),
+    ]),
+    hit("4", "redeemed_against", "7", "-5000000000000000000000", "-940000000000000000"),
+    hit("5", "liquidated", "7", "-1200000000000000000000", "-500000000000000000"),
+    hitRow(h("3"), [trove("closeTrove", [["WETH", "collateral", "out", "3196400000000000000"]])]),
+  ]);
+  const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
+  const mm = Q.buildLiquityRailModel(a, ctx);
+  const r = mm.routes["borrow:weth"];
+  assert.deepEqual(
+    r.sections.map((s) => [s.head, s.kind, s.n]),
+    [
+      ["Trove opens", "to", 1],
+      ["Redeemed against", "dot", 1],
+      ["Liquidated", "dot", 1],
+      ["Trove closes", "from", 1],
+    ],
+  );
+  const [, redeemed, liquidated] = r.sections;
+  assert.deepEqual(
+    redeemed.flows.map((f) => [f.label, f.way, f.amounts.map((x) => [x.text, x.asset, x.raw])]),
+    [
+      ["collateral taken", undefined, [["0.9400", "WETH", "940000000000000000"]]],
+      ["debt cleared", undefined, [["5,000", "BOLD", "5000000000000000000000"]]],
+    ],
+  );
+  assert.equal(
+    redeemed.note,
+    "Another address’s redemption of BOLD took this collateral from the Trove and cleared this debt.",
+  );
+  assert.equal(
+    liquidated.note,
+    "Another address’s liquidation took this collateral from the Trove and cleared this debt.",
+  );
+  assert.match(redeemed.flows[0].amounts[0].receipt.via, /signals · coll_change_raw$/);
+  // The route's count, its markers and the map's total stay the address's
+  // transactions.
+  assert.deepEqual(r.txs, [h("1"), h("3")]);
+  assert.equal(r.count, "2 transactions");
+  assert.equal(mm.total, 2);
+  // The Trove stays the route's one place; its timeline filter takes the
+  // redemption and the liquidation too.
+  assert.deepEqual(r.places, [{ label: "WETH Trove 7…", href: "/t/WETH/7" }]);
+  assert.ok(r.timelineHref?.startsWith("/t/WETH/7?box="));
+  assert.deepEqual(Q.liquityRouteTxs(a, "borrow:weth", "7"), [h("1"), h("4"), h("5"), h("3")]);
+  assert.deepEqual(Q.liquityRouteTxs(a, "borrow:wsteth"), []);
+  // An older answer's signal without amounts: the section and count, no rows.
+  const bare = answerOf([hitRow(h("1"), [trove("openTrove", [])]), hit("4", "redeemed_against", "7")]);
+  assert.deepEqual(
+    Q.buildLiquityRailModel(bare, CTX).routes["borrow:weth"].sections.map((s) => [s.head, s.n, s.flows.length]),
+    [
+      ["Trove opens", 1, 0],
+      ["Redeemed against", 1, 0],
+    ],
+  );
 });
 
 test("sections by action (ui-jobs 961): Earn's deposit and withdrawal under Deposits and Withdrawals, a claim alone under Claims", () => {
