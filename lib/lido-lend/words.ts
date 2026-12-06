@@ -414,6 +414,30 @@ export function lidoLendExplanation(c: LidoLendContext): string[] {
   return out.filter((s): s is string => s != null);
 }
 
+/** The line a controller activation step draws on the card of the core action
+ *  logged in its transaction (lib/lido-lend/same-tx.ts): the step's words
+ *  above, cut to one line. */
+export function lidoLendRiderLine(rider: LidoLendContext, core: LidoLendEventType): string {
+  const amount = amountWords(rider.activation?.amount ?? rider.assetsDelta, rider.collateralSymbol);
+  switch (rider.eventType) {
+    case "collateral_activating": {
+      const t = rider.activation?.unlockTime;
+      const when = t != null ? lidoLendUnlockWords({ heldBy: null, notBefore: t }) : null;
+      return when ? `Activation started: ${when}.` : "Activation started.";
+    }
+    case "collateral_activated":
+      return core === "borrow"
+        ? `${amount} activated, so it could back this loan.`
+        : `${amount} activated and now counts toward borrow capacity.`;
+    case "collateral_dusted":
+      return `Held as dust: ${amount} was below the amount that starts activation.`;
+    case "collateral_drained":
+      return `Inactive collateral withdrawn: ${amount} came out of the activating or dust balance.`;
+    default:
+      return `${LIDO_LEND_EVENT_LABEL[rider.eventType]}.`;
+  }
+}
+
 /** The explanation's first sentence: the event page's title. */
 export function lidoLendFirstSentence(c: LidoLendContext): string {
   return lidoLendExplanation(c)[0] ?? LIDO_LEND_EVENT_LABEL[c.eventType];

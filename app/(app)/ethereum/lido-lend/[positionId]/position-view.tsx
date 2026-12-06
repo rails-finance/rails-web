@@ -45,6 +45,7 @@ import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import { vaultLedger } from "@/lib/lido-lend/vault";
 import { lidoLendAgainstHolding } from "@/lib/lido-lend/against-holding";
 import { lidoLendPositionSentences } from "@/lib/lido-lend/position-sentences";
+import { useLidoLendTimelineRuns } from "@/lib/lido-lend/timeline-runs";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -61,6 +62,9 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
     olderCount: Math.max(0, total - events.length),
   });
   const open = position?.status === "open";
+  // A controller activation step draws on the card of the core action in its
+  // transaction (lib/lido-lend/timeline-runs.tsx).
+  const runs = useLidoLendTimelineRuns(events);
 
   // The head read: the position page only, off the critical render path.
   const [live, setLive] = useState<LidoLendHeadResponse | null>(null);
@@ -239,6 +243,8 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
           eventPage={(slot) => lidoLendExplorer.eventPage({ ...slot, marketId: market.id, account })}
           closed={!open}
           tl={tl}
+          runs={runs}
+          countTooltip="Counts events, not rows: an activation step draws as a line on the card of the action in its transaction."
           displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
           emptyLabel="No Lido Lend event names this position."
           renderCard={(event, meta) =>
