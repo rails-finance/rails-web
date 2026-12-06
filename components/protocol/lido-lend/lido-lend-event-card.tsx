@@ -34,7 +34,7 @@ import { useStatCells } from "@/components/shared/chain-truth-cells";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { EventPageContext } from "@/components/shared/event-page-aside";
-import type { BaseActivityEvent, LidoLendTimelineRow } from "@/lib/shared/types/event-shape";
+import type { BaseActivityEvent, LidoLendRider, LidoLendTimelineRow } from "@/lib/shared/types/event-shape";
 import { WETH_WSTETH_MARKET, type LidoLendMarket } from "@/lib/lido-lend/deployment";
 import { lidoLendActor, lidoLendView, type LidoLendEventView } from "@/lib/lido-lend/view";
 import {
@@ -57,7 +57,9 @@ import {
   type LidoLendCoords,
 } from "@/lib/lido-lend/provenance";
 
-export type LidoLendEvent = BaseActivityEvent & { context: { protocol: "lido-lend"; data: LidoLendTimelineRow } };
+export type LidoLendEvent = BaseActivityEvent & {
+  context: { protocol: "lido-lend"; data: LidoLendTimelineRow; riders?: LidoLendRider[] };
+};
 
 /** The log each kind is decoded from, and the field its amount is. */
 const LOG: Partial<Record<LidoLendTimelineRow["src"], { log: string; field: string }>> = {
@@ -161,18 +163,10 @@ export function LidoLendEventCard({
   event,
   isLast,
   eventNumber,
-  eventNumberLast,
-  riders = [],
 }: {
   event: LidoLendEvent;
   isLast?: boolean;
   eventNumber?: number;
-  /** The highest event number the card draws, where it draws several logs. */
-  eventNumberLast?: number;
-  /** The controller's activation steps logged in this action's transaction,
-   *  in log order (lib/lido-lend/timeline-runs.tsx): each draws as a line on
-   *  this card and adds its split to the cells. */
-  riders?: LidoLendEvent[];
 }) {
   // One market is deployed; its tokens price every row.
   const market = WETH_WSTETH_MARKET;
@@ -190,7 +184,11 @@ export function LidoLendEventCard({
   const extBy = lidoLendActor(c, event.wallet);
   const activation = ACTIVATION_KINDS.has(kind);
   const log = LOG[kind];
-  const riderViews = riders.map((r) => lidoLendView(r.context.data, market));
+  // The controller's activation steps logged in this action's transaction, in
+  // log order (lib/lido-lend/same-tx.ts): each draws as a line on this card
+  // and adds its split to the cells.
+  const riders = event.context.riders ?? [];
+  const riderViews = riders.map((r) => lidoLendView(r.data, market));
   // The split the cells state: the card's own log's, else the last step's
   // (the controller's position struct after the transaction's last step).
   const lastRider = riderViews[riderViews.length - 1];
@@ -313,7 +311,11 @@ export function LidoLendEventCard({
   // The steps' lines, under the head: visible on the closed card.
   const band =
     riderViews.length > 0 ? (
-      <div className="px-5 pb-3 space-y-0.5" data-anatomy="T13·lido-lend" data-lido-lend-riders={riderViews.length}>
+      <div
+        className="px-5 pb-3 space-y-0.5"
+        data-anatomy="T13·lido-lend T14·lido-lend"
+        data-lido-lend-riders={riderViews.length}
+      >
         {riderViews.map((r, i) => (
           <p key={riders[i].id} className="text-xs leading-relaxed text-rb-500" data-lido-lend-rider={r.eventType}>
             {lidoLendRiderLine(r, kind)}
@@ -329,7 +331,6 @@ export function LidoLendEventCard({
       blockNumber: event.blockNumber,
       timestamp: event.timestamp,
       number: eventNumber,
-      ...(eventNumberLast != null && eventNumberLast !== eventNumber ? { numberLast: eventNumberLast } : {}),
     },
     ...(band ? { band } : {}),
     spine,

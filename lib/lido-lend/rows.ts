@@ -25,6 +25,7 @@ import {
 } from "./deployment";
 import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
+import { attachLidoLendRiders } from "./same-tx";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
 
 export { units } from "./view";
@@ -108,18 +109,26 @@ export interface LidoLendTimeline {
   positionId: string;
   market: LidoLendMarket;
   account: string;
+  /** One per action: a controller activation step logged with a core action
+   *  rides that action's event (lib/lido-lend/same-tx.ts). */
   events: BaseActivityEvent[];
+  /** The served history's count, in the same unit: the server's log count
+   *  less the steps attached here. Steps below a truncated window are not
+   *  seen, so a truncated history counts them. */
   totalEvents: number;
+  /** Each attached step's id → its core action's id, for links to the step. */
+  attached: Record<string, string>;
 }
 
-/** The timeline answer as events, oldest first. Null where the answer names a
- *  market the deployment record does not hold. The id carries the side: one
- *  log can be a row on two sides (a settle names the lender and the borrower). */
+/** The timeline answer as events, oldest first, one per action. Null where
+ *  the answer names a market the deployment record does not hold. The id
+ *  carries the side: one log can be a row on two sides (a settle names the
+ *  lender and the borrower). */
 export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLendTimeline | null {
   const m = lidoLendMarket(resp.marketId);
   if (!m) return null;
   const owner = resp.owner.toLowerCase();
-  const events: BaseActivityEvent[] = resp.rows.map((r) => {
+  const logs = resp.rows.map((r) => {
     const gas = gasOf(r);
     return {
       id: `${r.tx}:${r.log_index}:${r.side}`,
@@ -131,16 +140,18 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
       actionLabel: LIDO_LEND_EVENT_LABEL[r.src],
       flows: flowsOf(r, m),
       etherscanUrl: `https://etherscan.io/tx/${r.tx}#eventlog`,
-      context: { protocol: "lido-lend", data: r },
+      context: { protocol: "lido-lend" as const, data: r },
       ...(gas ? { gas } : {}),
     };
   });
+  const { events, attached } = attachLidoLendRiders(logs);
   return {
     positionId: lidoLendPositionId(m.id, owner),
     market: m,
     account: owner,
-    events,
-    totalEvents: resp.totalEvents,
+    events: events satisfies BaseActivityEvent[],
+    totalEvents: Math.max(events.length, resp.totalEvents - Object.keys(attached).length),
+    attached,
   };
 }
 

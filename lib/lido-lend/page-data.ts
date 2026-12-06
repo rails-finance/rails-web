@@ -53,11 +53,16 @@ export const loadLidoLendPosition = cache(async (positionId: string): Promise<Li
     throw err;
   }
   const mine = rows.rows.filter((r) => r.owner.toLowerCase() === account);
+  const timeline = raw ? buildLidoLendTimeline(raw) : null;
+  const summary = lidoLendSummary(mine);
+  // The card counts actions, as the timeline does: the index counts logs, so
+  // the activation steps attached to their actions come off.
+  const steps = timeline ? Object.keys(timeline.attached).length : 0;
   return {
     market,
     account,
-    position: lidoLendSummary(mine),
-    timeline: raw ? buildLidoLendTimeline(raw) : null,
+    position: summary && steps ? { ...summary, eventCount: Math.max(0, summary.eventCount - steps) } : summary,
+    timeline,
     fixtures: lidoLendFixtures(),
   };
 });

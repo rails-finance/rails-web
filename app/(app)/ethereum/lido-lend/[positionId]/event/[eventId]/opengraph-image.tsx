@@ -28,7 +28,8 @@ export default async function Image({ params }: Props) {
       if (!LIDO_LEND_POSITION_ID.test(id)) return null;
       const data = await loadLidoLendPosition(id);
       const decoded = decodeEventId(eventId);
-      const event = data?.timeline?.events.find((e) => e.id === decoded);
+      const shown = data?.timeline?.attached[decoded] ?? decoded;
+      const event = data?.timeline?.events.find((e) => e.id === shown);
       if (!data || !event) return null;
       return eventCardModel(event, {
         session: "lido-lend",
