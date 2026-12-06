@@ -1,6 +1,7 @@
-// Compound V3's input to the wallet heading's trail (H13.4; ui-jobs 963): on
-// Ethereum its protocol menu leads with the Compound V3 map of the whole
-// wallet, as Aave V4's does (components/protocol/aave-v4/aave-v4-trail.tsx).
+// Compound V3's input to the wallet heading's trail (H13.4; ui-jobs 963): its
+// protocol menu leads with the Compound V3 map of the whole wallet on the
+// page's chain, Ethereum or Base, as Aave V4's does
+// (components/protocol/aave-v4/aave-v4-trail.tsx).
 
 import { Map as MapIcon } from "lucide-react";
 import type { TrailInput } from "@/components/shared/wallet-positions-menu";
@@ -8,21 +9,25 @@ import { compoundV3MapHref } from "@/lib/compound-v3/map-routes";
 
 const inputs = new Map<string, TrailInput>();
 
-/** The trail's inputs for a wallet on an Ethereum Compound V3 page, one object per wallet. */
-export function compoundV3Trail(wallet: string | null | undefined): TrailInput | undefined {
+/** The trail's inputs for a wallet on a Compound V3 page, one object per wallet and chain. */
+export function compoundV3Trail(
+  wallet: string | null | undefined,
+  chain: "ethereum" | "base" = "ethereum",
+): TrailInput | undefined {
   if (!wallet) return undefined;
   const w = wallet.toLowerCase();
-  let input = inputs.get(w);
+  const k = `${chain}:${w}`;
+  let input = inputs.get(k);
   if (!input) {
-    input = {
-      map: {
-        family: "compound-v3",
-        title: "Compound V3 map",
-        href: compoundV3MapHref(w),
-        icon: <MapIcon size={14} />,
-      },
+    const map = {
+      family: "compound-v3",
+      title: "Compound V3 map",
+      href: compoundV3MapHref(w),
+      icon: <MapIcon size={14} />,
     };
-    inputs.set(w, input);
+    // On Base, the Base map.
+    input = { map: chain === "base" ? { ...map, href: compoundV3MapHref(w, "base") } : map };
+    inputs.set(k, input);
   }
   return input;
 }

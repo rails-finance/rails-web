@@ -1,6 +1,9 @@
-// Compound V3 on Ethereum as a rail map family (ui-jobs 963). Its groups are
-// the markets the address used (`?market=<key>`, the catalog's slug: "usdc",
-// "weth", "usdt"), each a Comet with Supply and Borrow of its base asset, a
+// Compound V3 as a rail map family (ui-jobs 963), on Ethereum or Base. Two
+// deployments take it, each a setting (`CompoundV3RailSetting`): Ethereum's
+// three Comets and Base's five, which differ in chain, api root, markets,
+// Bulkers, explorer links (by chainId) and session. Its groups are the
+// markets the address used (`?market=<key>`, the catalog's slug: "usdc",
+// "weth", "usdt"; on Base "usdbc", "aero", "usds" too), each a Comet with Supply and Borrow of its base asset, a
 // Collateral route per collateral asset the address used and Transfer where
 // it moved a balance to or from another account there, in shades of the
 // market's colour (its base asset's, from Aave V3's table, so an asset reads
@@ -27,7 +30,123 @@ import {
   type CompoundRailMarketGroup,
 } from "./rail-map-layout";
 
-const ETHEREUM_CHAIN_ID = 1;
+/** A Comet as the map names it: its key (the catalog's slug), base symbol,
+ *  base token, base decimals and label. */
+export interface CompoundV3RailMarket {
+  key: string;
+  baseSymbol: string;
+  baseToken: string;
+  baseDecimals: number;
+  label: string;
+}
+
+/** One Compound V3 deployment's map: where it is read and how it is named. */
+export interface CompoundV3RailSetting {
+  chain: "ethereum" | "base";
+  chainId: 1 | 8453;
+  /** The api root the rail answer hangs from. */
+  apiRoot: "/api/compound" | "/api/compound-base";
+  /** Its Comets, in the catalog's order. */
+  markets: readonly CompoundV3RailMarket[];
+  /** Its Bulkers: a withdrawal to one is the owner's, with no arrow out. */
+  bulkers: readonly string[];
+  /** The explorer's route: its position pages are under it. */
+  explorerPath: "/ethereum/compound-v3" | "/base/compound-v3";
+  /** The family's session on the roster. */
+  session: "compound" | "compound-base";
+  /** Where a base balance in the holdings comes from: Ethereum's event
+   *  view, or Base's block state (the balance Rails read at the block). */
+  holdings: "event-view" | "block-state";
+}
+
+/** Ethereum's three Comets, in the catalog's order (lib/compound/asset-catalog.ts
+ *  `COMPOUND_MARKETS`); its Bulkers, the current one (lib/compound/bulkers.ts)
+ *  and v1. */
+export const COMPOUND_V3_ETHEREUM_RAIL: CompoundV3RailSetting = {
+  chain: "ethereum",
+  chainId: 1,
+  apiRoot: "/api/compound",
+  markets: [
+    {
+      key: "usdc",
+      baseSymbol: "USDC",
+      baseToken: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      baseDecimals: 6,
+      label: "cUSDCv3",
+    },
+    {
+      key: "weth",
+      baseSymbol: "WETH",
+      baseToken: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      baseDecimals: 18,
+      label: "cWETHv3",
+    },
+    {
+      key: "usdt",
+      baseSymbol: "USDT",
+      baseToken: "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      baseDecimals: 6,
+      label: "cUSDTv3",
+    },
+  ],
+  bulkers: ["0xa397a8c2086c554b531c02e29f3291c9704b00c7", "0x74a81f84268744a40febc48f8b812a1f188d80c3"],
+  explorerPath: "/ethereum/compound-v3",
+  session: "compound",
+  holdings: "event-view",
+};
+
+/** Base's five Comets, in the catalog's order (lib/compound-base/asset-catalog.ts
+ *  `BASE_MARKETS`); its Bulker (lib/compound/bulkers.ts). */
+export const COMPOUND_V3_BASE_RAIL: CompoundV3RailSetting = {
+  chain: "base",
+  chainId: 8453,
+  apiRoot: "/api/compound-base",
+  markets: [
+    {
+      key: "usdc",
+      baseSymbol: "USDC",
+      baseToken: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      baseDecimals: 6,
+      label: "cUSDCv3",
+    },
+    {
+      key: "weth",
+      baseSymbol: "WETH",
+      baseToken: "0x4200000000000000000000000000000000000006",
+      baseDecimals: 18,
+      label: "cWETHv3",
+    },
+    {
+      key: "usds",
+      baseSymbol: "USDS",
+      baseToken: "0x820c137fa70c8691f0e44dc420a5e53c168921dc",
+      baseDecimals: 18,
+      label: "cUSDSv3",
+    },
+    {
+      key: "aero",
+      baseSymbol: "AERO",
+      baseToken: "0x940181a94a35a4569e4529a3cdfb74e38fd98631",
+      baseDecimals: 18,
+      label: "cAEROv3",
+    },
+    {
+      key: "usdbc",
+      baseSymbol: "USDbC",
+      baseToken: "0xd9aaec86b65d86f6a7b5b1b0c42ffa531710b6ca",
+      baseDecimals: 6,
+      label: "cUSDbCv3",
+    },
+  ],
+  bulkers: ["0x78d0677032a35c63d142a48a2037048871212a8c"],
+  explorerPath: "/base/compound-v3",
+  session: "compound-base",
+  holdings: "block-state",
+};
+
+/** The setting of a chain. */
+export const compoundV3RailSetting = (chain: CompoundV3RailSetting["chain"] = "ethereum"): CompoundV3RailSetting =>
+  chain === "base" ? COMPOUND_V3_BASE_RAIL : COMPOUND_V3_ETHEREUM_RAIL;
 
 /** The routes the rail answer cannot see. */
 export const COMPOUND_NOT_COUNTED: Partial<Record<string, RailNotCountedRule>> = {
@@ -58,9 +177,20 @@ export const COMPOUND_RAIL_LINES: Record<"outside", RailInk> = {
   outside: { light: "#5F6468", dark: "#A0A5A9", ink: "#5F6468" },
 };
 
-/** A market's colour: its base asset's. */
+/** Base's base assets the shared table does not name, each its own line's
+ *  colour so no two markets share the maroon every other asset takes:
+ *  USDbC the Central line's red, AERO the Trams' green, USDS the Circle
+ *  line's yellow. */
+const COMPOUND_BASE_COLOUR: Record<string, RailInk> = {
+  usdbc: { light: "#DC241F", dark: "#F0504B" },
+  aero: { light: "#84B817", dark: "#A3D13B", ink: "#4F7A0A", cased: true },
+  usds: { light: "#FFD300", dark: "#FFD300", ink: "#8A6D00", cased: true },
+};
+
+/** A market's colour: its base asset's, from Aave V3's table, or Base's own
+ *  for an asset that table does not name. */
 export const compoundGroupColour = (g: Pick<CompoundRailMarketGroup, "baseSymbol">): RailInk =>
-  aaveReserveColour(g.baseSymbol);
+  COMPOUND_BASE_COLOUR[g.baseSymbol.toLowerCase()] ?? aaveReserveColour(g.baseSymbol);
 
 /** A route's colour: a market route takes its market's shade for its place
  *  in that market's routes, the same in every view. */
@@ -74,14 +204,17 @@ export function compoundRouteColour(
   return g && i >= 0 ? railShadeColour(g.key, i) : "outside";
 }
 
-/** The Compound V3 rail map family over these markets. */
-export function compoundRailFamily(groups: readonly CompoundRailMarketGroup[]): RailFamily<RailViewFacts> {
+/** The Compound V3 rail map family over these markets, on its deployment. */
+export function compoundRailFamily(
+  groups: readonly CompoundRailMarketGroup[],
+  setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
+): RailFamily<RailViewFacts> {
   const by = (k: string) => groups.find((g) => g.key === k);
   return {
     notCounted: COMPOUND_NOT_COUNTED,
     laneRules: compoundLaneRules(groups),
     id: "compound-v3",
-    chainId: ETHEREUM_CHAIN_ID,
+    chainId: setting.chainId,
     protocol: { icon: "compound", name: "Compound V3" },
     groupParam: "market",
     groupTrackPrefix: COMPOUND_GROUP_TRACK,
