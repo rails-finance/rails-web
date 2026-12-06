@@ -82,6 +82,7 @@ import { AAVE_V4_TIMELINE_RUNS } from "@/lib/aave-v4/timeline-runs";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { ProvenanceInfoTabs } from "@/components/shared/provenance-info-tabs";
 import { DetailBackButton, DetailTopRow } from "@/components/shared/detail-back-row";
+import { aaveV4Trail } from "@/components/protocol/aave-v4/aave-v4-trail";
 import { SECTION_HEADING, FOOT_LINK } from "@/lib/shared/ui-grammar";
 import {
   FlowsKey,
@@ -723,7 +724,12 @@ function AaveV4SpokePageInner({
         <DetailTopRow
           session={session}
           wallet={wallet}
-          owner={{ wallet, chain: deployment.chainId }}
+          // On Ethereum the trail's protocol menu leads with the Aave V4 map.
+          owner={{
+            wallet,
+            chain: deployment.chainId,
+            trail: deployment.key === "ethereum" ? aaveV4Trail(wallet) : undefined,
+          }}
           assets={stripAssets}
           closed={positionClosed}
           // The card's ⋮ carries the menu; an event page draws no Tools.

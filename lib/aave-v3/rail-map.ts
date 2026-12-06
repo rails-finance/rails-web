@@ -81,6 +81,8 @@ import {
 } from "./rail-map-family";
 import {
   AAVE_V3_RAIL,
+  aaveDelegateName,
+  aaveOutsideDrawn,
   aavePercent,
   type AaveRailDeployment,
   type AaveRailMarket,
@@ -101,6 +103,17 @@ const isMarketOf =
   (dep: AaveRailDeployment) =>
   (x: unknown): x is AaveRailMarket =>
     dep.markets.some((m) => m.key === x);
+
+/** A reserve as the map names it from the answer's: its underlying
+ *  token's address, lower-cased; where the deployment names reserves by id
+ *  (Aave V4), `<market>/<id>`, or null where `raw` is no id. */
+const reserveOf = (dep: AaveRailDeployment, market: string, raw: string | null): string | null => {
+  if (dep.reserveIds !== "id") return /^0x[0-9a-f]{40}$/i.test(raw ?? "") ? lc(raw) : null;
+  return /^\d+$/.test(raw ?? "") ? `${market}/${Number(raw)}` : null;
+};
+
+/** An id deployment's reserve field: `reserve_id`, else `reserve`. */
+const idField = (x: Record<string, unknown>): string | null => str(x.reserve_id) ?? str(x.reserve);
 
 // ── The adapter: every read of the rail answer ──────────────────────────────
 
@@ -145,6 +158,23 @@ export interface AaveRailFootpath {
   /** The debt its borrows added, in the reserve's smallest unit. */
   raw: string;
   txs: string[];
+  /** Aave V4: the position manager the account acted through ("giver",
+   *  "taker", "config"; null where the address book does not list it), and
+   *  what it did ("supply", "repay", "withdraw", "borrow", "collateral"). */
+  manager?: string | null;
+  action?: string;
+  /** Its events (Aave V4: every action, where `borrows` counts borrows). */
+  events?: number;
+  /** Where the value went where not to the owner: "manager_caller", the
+   *  account that called the manager. */
+  valueTo?: string | null;
+}
+
+/** An Aave V4 collateral mark's switches another account made. */
+export interface AaveRailActingSwitches {
+  delegate: string;
+  manager: string | null;
+  switches: number;
 }
 
 /** The answer's settings marks: a reserve's collateral switches, a
@@ -156,6 +186,8 @@ export interface AaveRailMarks {
     enabledNow: boolean;
     on: number;
     off: number;
+    /** Aave V4: the switches another account made, where served. */
+    acting?: AaveRailActingSwitches[];
   })[];
   emode: (AaveRailSetAt & { market: AaveRailMarket; categoryNow: number; switches: number })[];
 }
@@ -192,8 +224,13 @@ export interface AaveRailAnswer {
   signalTotals: Record<string, number> | null;
   footpaths: AaveRailFootpath[];
   marks: AaveRailMarks | null;
-  /** Each market's reserves where the answer serves them. */
-  reserves: { market: AaveRailMarket; address: string; symbol: string }[] | null;
+  /** Each market's reserves where the answer serves them; an id
+   *  deployment's with their decimals and underlying token where served. */
+  reserves:
+    | { market: AaveRailMarket; address: string; symbol: string; decimals?: number; underlying?: string }[]
+    | null;
+  /** The answer's sentence on how its events are read (`events_note`). */
+  eventsNote?: string;
 }
 
 /** A route id of the answer ("supply:core:0xc02a…", "transfers"), or null
@@ -201,21 +238,17 @@ export interface AaveRailAnswer {
 export function aaveRouteRef(raw: string, dep: AaveRailDeployment = AAVE_V3_RAIL): AaveRailRouteRef | null {
   if (raw === "transfers") return { kind: "transfers", market: null, reserve: null };
   const [kind, market, reserve] = raw.split(":");
-  if ((kind !== "supply" && kind !== "borrow") || !isMarketOf(dep)(market) || !/^0x[0-9a-f]{40}$/i.test(reserve ?? ""))
-    return null;
-  return { kind, market, reserve: lc(reserve) };
+  if (kind !== "supply" && kind !== "borrow") return null;
+  const r = isMarketOf(dep)(market) ? reserveOf(dep, market, reserve ?? null) : null;
+  return r ? { kind, market, reserve: r } : null;
 }
 
 /** A signal id of the answer ("liquidated:core:0x…"), or null. */
 function signalRef(raw: string, dep: AaveRailDeployment): AaveRailRow["signals"][number] | null {
   const [name, market, reserve] = raw.split(":");
-  if (
-    (name !== "liquidated" && name !== "bad_debt") ||
-    !isMarketOf(dep)(market) ||
-    !/^0x[0-9a-f]{40}$/i.test(reserve ?? "")
-  )
-    return null;
-  return { name, market, reserve: lc(reserve) };
+  if (name !== "liquidated" && name !== "bad_debt") return null;
+  const r = isMarketOf(dep)(market) ? reserveOf(dep, market, reserve ?? null) : null;
+  return r ? { name, market, reserve: r } : null;
 }
 
 /** The adapter: the rail answer's JSON (the contract's shape) as the map
@@ -251,7 +284,12 @@ export function aaveRailAnswer(json: unknown, dep: AaveRailDeployment = AAVE_V3_
                       const g = obj(l);
                       return {
                         action: str(g.action) ?? "",
-                        reserve: lc(str(g.reserve)),
+                        // An id deployment's leg names its reserve's id, or
+                        // is the hit's reserve.
+                        reserve:
+                          dep.reserveIds === "id"
+                            ? (reserveOf(dep, ref.market ?? "", idField(g)) ?? ref.reserve ?? "")
+                            : lc(str(g.reserve)),
                         raw: str(g.amount_raw) ?? "0",
                         dir: g.dir === "in" || g.dir === "out" ? g.dir : "none",
                       };
@@ -275,13 +313,30 @@ export function aaveRailAnswer(json: unknown, dep: AaveRailDeployment = AAVE_V3_
     ? Object.entries(obj(d.reserves)).flatMap(([m, list]) =>
         isMarket(m)
           ? arr(list).flatMap((x) => {
-              const address = lc(str(obj(x).reserve));
               const symbol = str(obj(x).symbol);
+              if (dep.reserveIds === "id") {
+                const r = obj(x);
+                const address = reserveOf(dep, m, idField(r));
+                const underlying = lc(str(r.underlying));
+                return address && symbol
+                  ? [
+                      {
+                        market: m,
+                        address,
+                        symbol,
+                        ...(typeof r.decimals === "number" ? { decimals: r.decimals } : {}),
+                        ...(/^0x[0-9a-f]{40}$/.test(underlying) ? { underlying } : {}),
+                      },
+                    ]
+                  : [];
+              }
+              const address = lc(str(obj(x).reserve));
               return /^0x[0-9a-f]{40}$/.test(address) && symbol ? [{ market: m, address, symbol }] : [];
             })
           : [],
       )
     : null;
+  const eventsNote = str(d.events_note) ?? str(obj(d.served_thru_block).events_note);
   return {
     status,
     notCounted: arr(d.not_counted).flatMap((x) => (str(x) ? [str(x)!] : [])),
@@ -295,32 +350,67 @@ export function aaveRailAnswer(json: unknown, dep: AaveRailDeployment = AAVE_V3_
     signalTotals: status === "ok" ? totals(d.signal_totals) : null,
     footpaths: arr(d.footpaths).flatMap((x): AaveRailFootpath[] => {
       const f = obj(x);
-      return isMarket(f.market)
-        ? [
-            {
-              market: f.market,
-              reserve: lc(str(f.reserve)),
-              delegate: lc(str(f.delegate)),
-              borrows: num(f.borrows),
-              raw: str(f.amount_raw) ?? "0",
-              txs: arr(f.tx_hashes).map((t) => lc(str(t))),
-            },
-          ]
-        : [];
+      if (!isMarket(f.market)) return [];
+      if (dep.reserveIds === "id") {
+        const reserve = reserveOf(dep, f.market, idField(f));
+        // The answer names every footpath's action; one it does not is a
+        // borrow, as the server's footpaths default.
+        const action = str(f.action) ?? "borrow";
+        return reserve
+          ? [
+              {
+                market: f.market,
+                reserve,
+                delegate: lc(str(f.delegate)),
+                borrows: num(f.borrows),
+                raw: str(f.amount_raw) ?? "0",
+                txs: arr(f.tx_hashes).map((t) => lc(str(t))),
+                manager: str(f.manager),
+                ...(action ? { action } : {}),
+                ...(typeof f.events === "number" ? { events: f.events } : {}),
+                valueTo: str(f.value_to),
+              },
+            ]
+          : [];
+      }
+      return [
+        {
+          market: f.market,
+          reserve: lc(str(f.reserve)),
+          delegate: lc(str(f.delegate)),
+          borrows: num(f.borrows),
+          raw: str(f.amount_raw) ?? "0",
+          txs: arr(f.tx_hashes).map((t) => lc(str(t))),
+        },
+      ];
     }),
     marks: d.marks
       ? {
           collateral: arr(obj(d.marks).collateral).flatMap((x) => {
             const c = obj(x);
-            return isMarket(c.market)
+            const reserve = !isMarket(c.market)
+              ? null
+              : dep.reserveIds === "id"
+                ? reserveOf(dep, c.market, idField(c))
+                : lc(str(c.reserve));
+            return isMarket(c.market) && reserve != null
               ? [
                   {
                     market: c.market,
-                    reserve: lc(str(c.reserve)),
+                    reserve,
                     enabledNow: c.enabled_now === true,
                     on: num(c.on),
                     off: num(c.off),
                     ...setAtOf(c),
+                    ...(Array.isArray(c.acting)
+                      ? {
+                          acting: arr(c.acting).map((x) => ({
+                            delegate: lc(str(obj(x).delegate)),
+                            manager: str(obj(x).manager),
+                            switches: num(obj(x).switches),
+                          })),
+                        }
+                      : {}),
                   },
                 ]
               : [];
@@ -334,6 +424,7 @@ export function aaveRailAnswer(json: unknown, dep: AaveRailDeployment = AAVE_V3_
         }
       : null,
     reserves,
+    ...(eventsNote ? { eventsNote } : {}),
   };
 }
 
@@ -404,7 +495,7 @@ export function aaveRailAnswerReserves(
  *  left out), and the page of the address's position in a market. */
 export interface AaveRailContext {
   reserves: readonly AaveRailReserve[];
-  tokens: Readonly<Record<string, { symbol: string; decimals: number }>>;
+  tokens: Readonly<Record<string, { symbol: string; decimals: number; address?: string }>>;
   positionHref: (market: AaveRailMarket) => string;
   /** Each market's E-Mode categories' labels by id, where the roster loaded. */
   emodeLabels?: Partial<Record<AaveRailMarket, Record<string, string>>>;
@@ -424,9 +515,17 @@ const amountText: RailAmountText = (raw, token) => {
 const OUTSIDE_KINDS: AaveRouteKind[] = ["transfers", "rewards", "as-liquidator", "flash-loans"];
 
 /** Every route id the map draws over these reserves. */
-export function aaveRailRouteIds(reserves: readonly AaveRailReserve[]): string[] {
-  return [...OUTSIDE_KINDS, ...reserves.flatMap((r) => [`supply:${r.key}`, `borrow:${r.key}`])];
+export function aaveRailRouteIds(
+  reserves: readonly AaveRailReserve[],
+  dep: AaveRailDeployment = AAVE_V3_RAIL,
+): string[] {
+  const outside = OUTSIDE_KINDS.filter((k) => aaveOutsideDrawn(dep, k));
+  return [...outside, ...reserves.flatMap((r) => [`supply:${r.key}`, `borrow:${r.key}`])];
 }
+
+/** Whether a third party's acts reach the debt: a credit delegate's
+ *  borrows; Aave V4's borrows and repayments for the position. */
+const onDebt = (f: AaveRailFootpath): boolean => f.action == null || f.action === "borrow" || f.action === "repay";
 
 /** The map's route id for a route of the answer, or null where its reserve
  *  is not on the map. */
@@ -535,7 +634,13 @@ export function buildAaveRailModel(
         // neither (a liquidation's, a repay with aTokens) draws a plain dot.
         const leg: RailLeg = {
           way: l.dir === "out" ? "from" : l.dir === "in" ? "to" : (act.way ?? "none"),
-          token: { symbol: token.symbol, address: l.reserve, decimals: token.decimals },
+          // A reserve by id ("main/7") is no token address: its token's
+          // address where the page knows it, else none.
+          token: {
+            symbol: token.symbol,
+            address: token.address ?? (dep.reserveIds === "id" ? undefined : l.reserve),
+            decimals: token.decimals,
+          },
           raw: big(l.raw),
           field: `legs · ${l.action || "amount_raw"}`,
         };
@@ -557,7 +662,7 @@ export function buildAaveRailModel(
   // the whole history, or on one transaction's map where it is one of them.
   for (const f of a.footpaths) {
     const k = keyOf(reserves, f.market, f.reserve);
-    if (!k || gap) continue;
+    if (!k || gap || !onDebt(f)) continue;
     if (!one || f.txs.includes(picked!.hash)) signals.add(`debt:${k}`);
   }
 
@@ -572,7 +677,7 @@ export function buildAaveRailModel(
   );
   for (const s of states.signals) signals.add(s);
   const routes: Record<string, RailRoute> = {};
-  for (const id of aaveRailRouteIds(reserves)) {
+  for (const id of aaveRailRouteIds(reserves, dep)) {
     const [kindRaw, keyRaw] = id.split(":");
     const kind = kindRaw as AaveRouteKind;
     const key = keyRaw ?? null;
@@ -616,7 +721,7 @@ export function buildAaveRailModel(
     ...(dep.swapAdapter ? { router: swapAdapter() } : {}),
     // The answer counts settings over the whole history, not by transaction.
     stationMarks: gap || one ? [] : aaveStationMarks(a, ctx, routes),
-    footpaths: gap ? [] : aaveFootpaths(a, ctx, picked?.hash ?? null),
+    footpaths: gap ? [] : footpathsOf(dep)(a, ctx, picked?.hash ?? null),
     ...(one ? wholeOf(a, ctx) : {}),
   };
 }
@@ -755,27 +860,33 @@ function switchReceipt(at: AaveRailSetAt, served: string | null, summary: string
  *  reserve's map, where it opens, its pop-up names the delegate, counts
  *  its borrows and says the allowance is not read. */
 function aaveAllowanceMarks(a: AaveRailAnswer, ctx: AaveRailContext): RailStationMarkModel[] {
-  return aaveFootpaths(a, ctx, null).map((f) => {
-    const n = f.sections?.[0]?.n ?? 0;
+  const dep = ctx.deployment ?? AAVE_V3_RAIL;
+  const words = dep.third?.mark;
+  return footpathsOf(dep)(a, ctx, null).map((f) => {
+    const n = (f.sections ?? []).reduce((t, x) => t + x.n, 0);
     return {
-      id: `allowance:${f.market}`,
+      // Aave V4's supply side: "allowance-supply:<reserve>".
+      id: f.id.startsWith("delegate:") ? `allowance:${f.market}` : f.id.replace(/^delegate/, "allowance"),
       market: f.market,
       station: f.station,
-      name: "Allowance",
+      name: words?.name ?? "Allowance",
       glyph: "key",
       place: "end",
       party: f.id,
       txs: [],
       changes: n,
-      unit: { one: "borrow by the delegate", many: "borrows by the delegate" },
+      unit: words?.unit ?? { one: "borrow by the delegate", many: "borrows by the delegate" },
       overviewCount: false,
       state: null,
-      sections: [{ kind: "from", n, head: "Borrowed by the delegate", flows: [] }],
-      note: AAVE_ALLOWANCE_NOT_COUNTED,
+      sections: [{ kind: "from", n, head: words?.head ?? "Borrowed by the delegate", flows: [] }],
+      note: words?.note ?? AAVE_ALLOWANCE_NOT_COUNTED,
       timelineHref: null,
     };
   });
 }
+
+/** A deployment's footpaths: its third party's, else the credit delegates'. */
+const footpathsOf = (dep: AaveRailDeployment) => dep.third?.footpaths ?? aaveFootpaths;
 
 /** The delegation allowance's line in a footpath's pop-up. */
 export const AAVE_ALLOWANCE_NOT_COUNTED =
@@ -829,7 +940,7 @@ function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | nul
       market: r.key,
       station: `debt:${r.key}`,
       third: "delegate",
-      name: fs.length === 1 ? `Delegate ${who}` : who,
+      name: aaveDelegateName(fs.map((f) => aaveShort(f.delegate))),
       words: `This address let ${who} borrow ${r.symbol} against its collateral. The debt is this address’s.`,
       sections: [
         {
@@ -880,7 +991,7 @@ function wholeOf(a: AaveRailAnswer, ctx: AaveRailContext): { whole?: RailWholeMo
   }
   for (const f of a.footpaths) {
     const k = keyOf(ctx.reserves, f.market, f.reserve);
-    if (k) signals.add(`debt:${k}`);
+    if (k && onDebt(f)) signals.add(`debt:${k}`);
   }
   return { whole: aaveRailStates(ctx.reserves, counts, signals, { gap: false, one: false }, null, dep).whole };
 }
@@ -912,7 +1023,7 @@ export function aaveRailStates(
   const family = aaveRailFamily(reserves, dep);
   const all = new Set(signals);
   const routes: RailWholeModel["routes"] = {};
-  for (const id of aaveRailRouteIds(reserves)) {
+  for (const id of aaveRailRouteIds(reserves, dep)) {
     const n = counts[id] ?? 0;
     const state = railDecide(family, id.split(":")[0], n, facts).state;
     // zap 0: the answer counts no transaction through a swap adapter, and
@@ -978,14 +1089,17 @@ function laneModels(
     const lent = rs.filter((r) => signals.has(`debt:${r.key}`)).map((r) => r.symbol);
     const parts = [
       own.length ? `${who} borrowed ${railListWords(own)}.` : null,
-      lent.length ? `A delegate borrowed ${railListWords(lent)} on this address’s debt.` : null,
+      lent.length
+        ? (dep.third?.lane(railListWords(lent)) ?? `A delegate borrowed ${railListWords(lent)} on this address’s debt.`)
+        : null,
     ].filter((x): x is string => x != null);
     return parts.length ? parts.join(" ") : none(`${who} had no debt here.`);
   };
+  const fee = dep.fee ?? "reserve factor";
   add(
     "reserve-factor",
     "reserve-factor",
-    "Each reserve sends a share of the interest its borrowers pay, the reserve factor, to the Treasury.",
+    `Each reserve sends a share of the interest its borrowers pay, the ${fee}, to the Treasury.`,
     debtWords(reserves),
   );
   for (const r of reserves) {
@@ -994,7 +1108,7 @@ function laneModels(
     add(
       `reserve-factor:${k}`,
       `reserve-factor:${k}`,
-      `The ${sym} reserve sends its reserve factor to the Treasury.`,
+      `The ${sym} reserve sends its ${fee} to the Treasury.`,
       debtWords([r]),
     );
     const supplied =
@@ -1022,7 +1136,7 @@ function laneModels(
     );
     g(
       "to-treasury",
-      `A share of the interest borrowers pay, the reserve factor${
+      `A share of the interest borrowers pay, the ${fee}${
         r.reserveFactor != null ? ` (${aavePercent(r.reserveFactor)})` : ""
       }, goes to the Treasury.`,
       debtWords([r]),
@@ -1058,12 +1172,13 @@ function stationModels(
     "treasury",
     "treasury",
     "Treasury",
-    `${dep.house}’s Treasury: it takes each reserve’s reserve factor and a share of liquidation bonuses.`,
+    `${dep.house}’s Treasury: it takes each reserve’s ${dep.fee ?? "reserve factor"} and a share of liquidation bonuses.`,
   );
   add("transfers", "transfers", "Other addresses", `${dep.aToken}s sent to and received from other addresses.`);
   add("rewards", "rewards", "Rewards", "Incentives paid on supplies and borrows, claimed from the rewards controller.");
   add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other accounts.");
-  add("flash-loans", "flash-loans", "Flash loans", "Loans taken and repaid in one transaction.");
+  if (aaveOutsideDrawn(dep, "flash-loans"))
+    add("flash-loans", "flash-loans", "Flash loans", "Loans taken and repaid in one transaction.");
   for (const r of reserves) {
     const m = marketName(r.market, dep);
     add(
@@ -1083,9 +1198,11 @@ function stationModels(
       add(
         `delegate:${r.key}`,
         "delegate",
-        r.delegates.length === 1 ? `Delegate ${r.delegates[0]}` : `${r.delegates.length} delegates`,
-        `Borrows ${r.symbol} on this address’s debt, against its collateral.`,
+        (dep.third?.name ?? aaveDelegateName)(r.delegates),
+        dep.third?.blurb(r.symbol) ?? `Borrows ${r.symbol} on this address’s debt, against its collateral.`,
       );
+    if (r.supplyParties?.length && dep.third)
+      add(`delegate-supply:${r.key}`, "delegate-supply", dep.third.name(r.supplyParties), dep.third.blurb(r.symbol));
     add(
       `liquidators:${r.key}`,
       "liquidators",

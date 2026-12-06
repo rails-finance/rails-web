@@ -16,11 +16,17 @@ import type { RailModel } from "@/lib/shared/rail-map/types";
 export type AaveFamilyMapState = { kind: "ok"; model: RailModel; reserves: AaveRailReserve[] } | { kind: "unread" };
 
 /** What a deployment's page reads beside the answer: its catalog's symbols
- *  and the page of the address's position in a market. */
-interface AaveFamilyPage {
+ *  and the page of the address's position in a market; `delegates`, each
+ *  reserve's third parties by name where they are not the credit delegates
+ *  (Aave V4's position managers). */
+export interface AaveFamilyPage {
   deployment: AaveRailDeployment;
   symbolByAddr: Readonly<Record<string, string>>;
   positionHref: (address: string, market: string) => string;
+  delegates?: (read: AaveRailRead) => Record<string, string[]>;
+  /** Each reserve's third parties on its supply, by "<market>:<reserve>",
+   *  and whether a collateral switch was theirs (Aave V4). */
+  supplyParties?: (read: AaveRailRead) => Record<string, { names: string[]; atMark: boolean }>;
 }
 
 const AAVE_V3_PAGE: AaveFamilyPage = {
@@ -46,13 +52,19 @@ const delegatesOf = (read: AaveRailRead): Record<string, string[]> => {
  *  markets page's roster and the answer; its tokens; its position links. */
 function railContext(address: string, read: AaveRailRead, page: AaveFamilyPage): AaveRailContext {
   const dep = page.deployment;
+  const reserves = aaveRailReserves(
+    read.roster,
+    aaveRailAnswerReserves(read.answer, symbolOf(read.tokens, page.symbolByAddr), dep),
+    (page.delegates ?? delegatesOf)(read),
+    dep,
+  );
+  const above = page.supplyParties?.(read) ?? {};
+  for (const r of reserves) {
+    const p = above[`${r.market}:${r.address}`];
+    if (p?.names.length) Object.assign(r, { supplyParties: p.names, partyAtMark: p.atMark });
+  }
   return {
-    reserves: aaveRailReserves(
-      read.roster,
-      aaveRailAnswerReserves(read.answer, symbolOf(read.tokens, page.symbolByAddr), dep),
-      delegatesOf(read),
-      dep,
-    ),
+    reserves,
     tokens: read.tokens,
     emodeLabels: read.roster?.emode,
     positionHref: (market) => page.positionHref(address, market),

@@ -1,0 +1,178 @@
+{
+  "_note": "SYNTHETIC: a hand-made Aave V4 rail answer for localhost review and tests of the Aave V4 map (ui-jobs 963), built to the contract of GET /api/aave-v4/rail/:address (rails-server c4c993eb, api/src/routes/aaveV4Rail.ts: Aave V3's, a zone per spoke, reserves by reserveId); never read from the route. The address, the callers and every hash are made up; the spoke keys and reserve ids are Ethereum's (rails-server sql/migrations/012_create_aave_v4_reserves.sql), and so are the manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows one symbol naming two reserves on a spoke: USDC borrowed on Bluechip's reserves 4 and 7, each drawn from its own hub.",
+  "_positions": [
+    {
+      "spoke": "bluechip",
+      "spokeName": "Bluechip",
+      "reserveId": "0",
+      "reserveSymbol": "WETH",
+      "reserveAddress": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "reserveDecimals": 18,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 24000000,
+      "lastTxHash": null
+    },
+    {
+      "spoke": "bluechip",
+      "spokeName": "Bluechip",
+      "reserveId": "4",
+      "reserveSymbol": "USDC",
+      "reserveAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "reserveDecimals": 6,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 24000000,
+      "lastTxHash": null
+    },
+    {
+      "spoke": "bluechip",
+      "spokeName": "Bluechip",
+      "reserveId": "7",
+      "reserveSymbol": "USDC",
+      "reserveAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "reserveDecimals": 6,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 24000000,
+      "lastTxHash": null
+    }
+  ],
+  "status": "ok",
+  "reason": null,
+  "address": "0x9630000000000000000000000000000000000007",
+  "markets": ["bluechip"],
+  "served_thru_block": {
+    "events": "24100500",
+    "events_note": "The map reads Rails's Aave V4 event view, whose newest event is at block 24100500; events after it appear once the view is refreshed.",
+    "settings": {
+      "bluechip": "24100500"
+    }
+  },
+  "not_counted": ["rewards", "as-liquidator", "position-manager-approvals", "risk-premium", "deficit", "base", "arc"],
+  "not_counted_reason": {
+    "rewards": "Rails stores no Aave V4 incentive claims, so rewards the address collected are not counted.",
+    "as-liquidator": "Rails reads liquidations by the account liquidated, so liquidations the address carried out on other accounts are not counted.",
+    "position-manager-approvals": "Rails stores no position manager approvals, so what a manager may still do for this position is not counted.",
+    "risk-premium": "Rails does not read the risk premium a spoke adds to the address's debt, so it is not counted.",
+    "deficit": "Rails stores no Aave V4 deficit reports, so debt written off the address's positions as a deficit is not counted.",
+    "base": "This map reads Aave V4 on Ethereum, so the address's Aave V4 activity on Base is not counted.",
+    "arc": "Rails reads Aave V4 on Arc from chain state and stores no events there, so the address's activity on Arc is not counted."
+  },
+  "route_totals": {
+    "borrow:bluechip:7": 1,
+    "borrow:bluechip:4": 1,
+    "supply:bluechip:0": 1
+  },
+  "route_ways": {
+    "borrow:bluechip:7": {
+      "to": 0,
+      "from": 1,
+      "none": 0
+    },
+    "borrow:bluechip:4": {
+      "to": 0,
+      "from": 1,
+      "none": 0
+    },
+    "supply:bluechip:0": {
+      "to": 1,
+      "from": 0,
+      "none": 0
+    }
+  },
+  "signal_totals": {},
+  "positions": [],
+  "marks": {
+    "collateral": [
+      {
+        "market": "bluechip",
+        "reserve": "0",
+        "enabled_now": true,
+        "switches": 1,
+        "on": 1,
+        "off": 0,
+        "set_block": "24015000",
+        "set_tx": "0x0fe483e85f4d6dae83792dc7de9794e5cfa563b70a726d152b4adb4769cabc56",
+        "acting": []
+      }
+    ],
+    "emode": []
+  },
+  "footpaths": [],
+  "total_rows": 3,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x04b8788caf1a57511ab2daa986506c2190837bcd487f9b824b919cc0ce7b40bf",
+      "block_number": "24017000",
+      "block_timestamp": "2026-11-20T15:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:bluechip:7",
+          "way": "from",
+          "legs": [
+            {
+              "action": "borrow",
+              "reserve": "7",
+              "amount_raw": "2000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0xeb4d1af4efdde5f1eefb9837b11c7797cfe938a27350fb30aacc506e71c8b404",
+      "block_number": "24016000",
+      "block_timestamp": "2026-11-20T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:bluechip:4",
+          "way": "from",
+          "legs": [
+            {
+              "action": "borrow",
+              "reserve": "4",
+              "amount_raw": "3000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x0fe483e85f4d6dae83792dc7de9794e5cfa563b70a726d152b4adb4769cabc56",
+      "block_number": "24015000",
+      "block_timestamp": "2026-11-20T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:bluechip:0",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "0",
+              "amount_raw": "5000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}
