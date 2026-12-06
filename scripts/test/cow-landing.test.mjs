@@ -34,11 +34,45 @@ test("a value the cursor cannot carry lands nowhere", () => {
   assert.equal(parseCowLanding(null), null);
 });
 
-test("only an order the wallet owns, on Ethereum, links to its trade", () => {
+test("a permit order the wallet owns, on Ethereum, links to its trade", () => {
   const swap = { kind: "withdraw_and_swap", route: "cow_permit", orderUid: UID, tradeOwner: WALLET };
-  assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 1), `/ethereum/cow/${WALLET}?at=25824606-${UID}`);
-  assert.equal(aaveSwapCowTradeHref({ ...swap, kind: "collateral_swap" }, WALLET, 25824606, 1), undefined);
-  assert.equal(aaveSwapCowTradeHref({ ...swap, route: "paraswap" }, WALLET, 25824606, 1), undefined);
+  const href = `/ethereum/cow/${WALLET}?at=25824606-${UID}`;
+  assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 1), href);
+  assert.equal(aaveSwapCowTradeHref({ ...swap, kind: "collateral_swap" }, WALLET, 25824606, 1), href);
+  assert.equal(
+    aaveSwapCowTradeHref({ ...swap, tradeOwner: WALLET.toUpperCase().replace("0X", "0x") }, WALLET, 25824606, 1),
+    href,
+  );
   assert.equal(aaveSwapCowTradeHref({ ...swap, tradeOwner: "0x01" }, WALLET, 25824606, 1), undefined);
+  assert.equal(aaveSwapCowTradeHref({ ...swap, tradeOwner: undefined }, WALLET, 25824606, 1), undefined);
+});
+
+test("an adapter order links on all three kinds, whoever owns the trade", () => {
+  const P = "0xf66c4ef4f858589b1a08fe0fdc860ce0b0026651";
+  for (const kind of ["collateral_swap", "debt_swap", "repay_with_collateral"]) {
+    const swap = { kind, route: "cow_adapter", orderUid: UID, tradeOwner: P };
+    assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 1), `/ethereum/cow/${WALLET}?at=25824606-${UID}`);
+  }
+});
+
+test("ParaSwap, a missing order, a missing block and another chain do not link", () => {
+  const swap = { kind: "collateral_swap", route: "cow_adapter", orderUid: UID, tradeOwner: WALLET };
+  assert.equal(aaveSwapCowTradeHref({ ...swap, route: "paraswap" }, WALLET, 25824606, 1), undefined);
+  assert.equal(aaveSwapCowTradeHref({ ...swap, orderUid: undefined }, WALLET, 25824606, 1), undefined);
+  assert.equal(aaveSwapCowTradeHref(swap, WALLET, undefined, 1), undefined);
   assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 8453), undefined);
+  assert.equal(aaveSwapCowTradeHref(null, WALLET, 25824606, 1), undefined);
+});
+
+test("an `at` naming a trade the list does not hold matches nothing and throws nothing", () => {
+  // A well-formed id for a trade the wallet's list lacks, and an order UID in a block with none of its trades.
+  const missing = parseCowLanding("25824606-999-9");
+  const missingOrder = parseCowLanding(`25824606-0x${"ab".repeat(56)}`);
+  assert.ok(missing && missingOrder, "both parse: the read starts past them");
+  const held = [TRADE, { id: "25824600-1-0", blockNumber: 25824600, orderUid: UID }];
+  assert.ok(!held.some((t) => isCowLandingTrade(missing, t)));
+  assert.ok(!held.some((t) => isCowLandingTrade(missingOrder, t)));
+  assert.ok(!isCowLandingTrade(missing, { id: "", blockNumber: 0, orderUid: "" }));
+  // An `at` that is not a landing at all is no landing: the page reads from the newest trade.
+  assert.equal(parseCowLanding("not-a-trade"), null);
 });

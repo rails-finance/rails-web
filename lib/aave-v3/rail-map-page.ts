@@ -1,19 +1,39 @@
 // The Aave V3 map page's state from its read (ui-jobs 963), on the server:
 // the page reads it, and scripts/test renders the view from it, so a test
-// builds the model the page builds. `tx` is the page's `?tx=`.
+// builds the model the page builds. `tx` is the page's `?tx=`. SparkLend's
+// map page builds its state through `aaveFamilyMapState` on its deployment.
 
 import { aaveShort, buildAaveRailModel, aaveRailAnswerReserves, type AaveRailContext } from "@/lib/aave-v3/rail-map";
 import { aaveRailReserves } from "@/lib/aave-v3/rail-map-family";
 import type { AaveRailRead } from "@/lib/aave-v3/rail-map-load";
+import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
 import { V3_SYMBOL_BY_ADDR } from "@/lib/aave-v3/asset-catalog";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
-import type { AaveMapViewState } from "@/app/(app)/ethereum/aave-v3/map/[address]/map-view";
+import type { RailModel } from "@/lib/shared/rail-map/types";
+
+/** A map page's state: the model and the reserves it draws, or the index
+ *  unread. */
+export type AaveFamilyMapState = { kind: "ok"; model: RailModel; reserves: AaveRailReserve[] } | { kind: "unread" };
+
+/** What a deployment's page reads beside the answer: its catalog's symbols
+ *  and the page of the address's position in a market. */
+interface AaveFamilyPage {
+  deployment: AaveRailDeployment;
+  symbolByAddr: Readonly<Record<string, string>>;
+  positionHref: (address: string, market: string) => string;
+}
+
+const AAVE_V3_PAGE: AaveFamilyPage = {
+  deployment: AAVE_V3_RAIL,
+  symbolByAddr: V3_SYMBOL_BY_ADDR,
+  positionHref: (address, market) => `/ethereum/aave-v3/${address}${market === "core" ? "" : `?market=${market}`}`,
+};
 
 /** A token's symbol: the catalog's, the token's metadata's, or its address's head. */
 const symbolOf =
-  (tokens: AaveRailRead["tokens"]) =>
+  (tokens: AaveRailRead["tokens"], catalog: Readonly<Record<string, string>>) =>
   (address: string): string =>
-    V3_SYMBOL_BY_ADDR[address] ?? tokens[address]?.symbol ?? `${address.slice(0, 6)}…${address.slice(-4)}`;
+    catalog[address] ?? tokens[address]?.symbol ?? `${address.slice(0, 6)}…${address.slice(-4)}`;
 
 /** Each reserve's delegates, short, by "<market>:<reserve>". */
 const delegatesOf = (read: AaveRailRead): Record<string, string[]> => {
@@ -24,29 +44,40 @@ const delegatesOf = (read: AaveRailRead): Record<string, string[]> => {
 
 /** The model's context for an address: the map's reserves, from the
  *  markets page's roster and the answer; its tokens; its position links. */
-export function aaveRailContext(address: string, read: AaveRailRead): AaveRailContext {
+function railContext(address: string, read: AaveRailRead, page: AaveFamilyPage): AaveRailContext {
+  const dep = page.deployment;
   return {
     reserves: aaveRailReserves(
       read.roster,
-      aaveRailAnswerReserves(read.answer, symbolOf(read.tokens)),
+      aaveRailAnswerReserves(read.answer, symbolOf(read.tokens, page.symbolByAddr), dep),
       delegatesOf(read),
+      dep,
     ),
     tokens: read.tokens,
     emodeLabels: read.roster?.emode,
-    positionHref: (market) => `/ethereum/aave-v3/${address}${market === "core" ? "" : `?market=${market}`}`,
+    positionHref: (market) => page.positionHref(address, market),
+    deployment: dep,
   };
 }
 
-export function aaveMapState(
+/** A deployment's map page state (SparkLend's, lib/spark/rail-map-page.ts). */
+export function aaveFamilyMapState(
   address: string,
   read: AaveRailRead | null,
-  tx?: string | string[] | null,
-): AaveMapViewState {
+  tx: string | string[] | null | undefined,
+  page: AaveFamilyPage,
+): AaveFamilyMapState {
   if (read == null) return { kind: "unread" };
-  const ctx = aaveRailContext(address, read);
+  const ctx = railContext(address, read, page);
   return {
     kind: "ok",
     model: buildAaveRailModel(read.answer, ctx, { tx: railTxFromParam(tx) }),
     reserves: [...ctx.reserves],
   };
 }
+
+export const aaveMapState = (
+  address: string,
+  read: AaveRailRead | null,
+  tx?: string | string[] | null,
+): AaveFamilyMapState => aaveFamilyMapState(address, read, tx, AAVE_V3_PAGE);

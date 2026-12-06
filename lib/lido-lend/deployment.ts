@@ -18,6 +18,17 @@ export const LIDO_LEND_CONTRACTS = {
   riskStewardDashboard: "0xc3c241bc213ef3ba16234a7c689999209ce515d7",
 } as const;
 
+/** Lido's Bundler3 and its two adapters (docs.lido.fi/lend/deployed-contracts),
+ *  lowercase. Each acts only for the account that started the bundle, so a
+ *  call through one is that account's own; rails-server's rail map
+ *  (services/lido-lend-rail.ts LIDO_LEND_ADAPTERS) excludes the same three
+ *  from its delegate marks. */
+export const LIDO_LEND_ADAPTERS: Readonly<Record<string, string>> = {
+  "0x0056b888e90a1b783311351b54b782de5de61e87": "Bundler3",
+  "0x0c6151f0205a6edf143b42c4f7b4e97a8f099260": "EthereumGeneralAdapter1",
+  "0xb1a64663b5390ecf1a582df7e19d0a6753d1b84a": "LidoLendVaultAdapter",
+};
+
 /** The three committee Safes (docs.lido.fi/lend/committees). */
 export const LIDO_LEND_COMMITTEES = {
   operational: { name: "Lend Operational Committee", address: "0x4f29aa4c299e17176b48c41d67ee97ae673d29bc" },

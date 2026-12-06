@@ -14,17 +14,14 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { aaveV3Trail } from "@/components/protocol/aave-v3/aave-v3-trail";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
-import type { RailModel } from "@/lib/shared/rail-map/types";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
-import type { AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
+import type { AaveFamilyMapState } from "@/lib/aave-v3/rail-map-page";
 
 // check:prov reads this.
 const PROV_EXEMPT =
   "a page shell: its chain figures render inside the rail map's pop-ups (RailMap), which hold their receipts";
 
-export type AaveMapViewState = { kind: "ok"; model: RailModel; reserves: AaveRailReserve[] } | { kind: "unread" };
-
-export default function AaveMapView({ address, state }: { address: string; state: AaveMapViewState }) {
+export default function AaveMapView({ address, state }: { address: string; state: AaveFamilyMapState }) {
   const registry = useReceiptRegistry();
   const reserves = state.kind === "ok" ? state.reserves : null;
   // One family object per reserves list: the map keys its colours by it.

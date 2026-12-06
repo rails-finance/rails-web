@@ -11,13 +11,9 @@
 // wallet's open positions, at the market's sealed totals, with the split now
 // (the positions route's `activation`). Lido Lend prices nothing in USD, so
 // neither does the wallet (decision 0041).
-//
-// While the explorer is unlaunched its rows stay off the wallet page
-// (`LIDO_LEND_ON_WALLET`, read-wallet.ts), as Arc's do.
 
 import { parseUnits } from "viem";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import { protocolForSession } from "@/lib/shared/protocols";
 import type { LidoLendHeldBy, LidoLendPositionRow, LidoLendPositionSide } from "@/lib/shared/types/event-shape";
 import { lidoLendMarket } from "@/lib/lido-lend/deployment";
 import { lidoLendSummary, type Amount, type LidoLendPositionSummary } from "@/lib/lido-lend/rows";
@@ -26,9 +22,6 @@ import { readLidoLendPositions } from "@/lib/sources/api/lido-lend";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { historyBase, storeStamp, type WalletSummaryRow } from "@/lib/wallet/summary-row";
 import type { FamilyModule, HeadResult } from "./module";
-
-/** Lido Lend's rows stay off the wallet page while its explorer is unlaunched. */
-export const LIDO_LEND_ON_WALLET = !protocolForSession("lido-lend")?.unlaunched;
 
 /** The stored card (mig 545). */
 export interface LidoLendWalletCard {

@@ -1,0 +1,323 @@
+{
+  "_note": "SYNTHETIC: a hand-made SparkLend rail answer for localhost review and tests of the SparkLend map (ui-jobs 963), built to the contract of GET /api/spark/rail/:address (Aave V3's, markets [\"spark\"]); never read from the route. The address, the delegate and every hash are made up; the reserves are real Ethereum tokens. `_markets` is a roster in the markets page's shape with round figures, and `_tokens` each reserve's symbol and decimals, so nothing calls a chain.",
+  "_markets": {
+    "reserves": {
+      "spark": [
+        {
+          "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+          "symbol": "DAI",
+          "bonus": 0.045,
+          "reserveFactor": 0.1
+        },
+        {
+          "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "symbol": "USDC",
+          "bonus": null,
+          "reserveFactor": 0.1
+        },
+        {
+          "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "symbol": "WETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+          "symbol": "wstETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+          "symbol": "WBTC",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xae78736cd615f374d3085123a210448e74fc6393",
+          "symbol": "rETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+          "symbol": "USDT",
+          "bonus": null,
+          "reserveFactor": 0.1
+        },
+        {
+          "address": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "symbol": "weETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+          "symbol": "cbBTC",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+          "symbol": "USDS",
+          "bonus": null,
+          "reserveFactor": 0.1
+        }
+      ]
+    },
+    "emode": {
+      "spark": {
+        "1": "ETH correlated",
+        "3": "BTC correlated"
+      }
+    }
+  },
+  "_tokens": {
+    "0x6b175474e89094c44da98b954eedeac495271d0f": {
+      "symbol": "DAI",
+      "decimals": 18
+    },
+    "0xdc035d45d973e3ec169d2276ddab16f1e407384f": {
+      "symbol": "USDS",
+      "decimals": 18
+    },
+    "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+      "symbol": "WETH",
+      "decimals": 18
+    },
+    "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+      "symbol": "wstETH",
+      "decimals": 18
+    }
+  },
+  "status": "ok",
+  "reason": null,
+  "address": "0x9630000000000000000000000000000000000001",
+  "markets": ["spark"],
+  "served_thru_block": {
+    "events": "24100500",
+    "settings": {
+      "spark": "24100500"
+    }
+  },
+  "route_totals": {
+    "borrow:spark:0x6b175474e89094c44da98b954eedeac495271d0f": 3,
+    "supply:spark:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 2,
+    "borrow:spark:0xdc035d45d973e3ec169d2276ddab16f1e407384f": 1,
+    "supply:spark:0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": 1
+  },
+  "route_ways": {
+    "borrow:spark:0x6b175474e89094c44da98b954eedeac495271d0f": {
+      "to": 1,
+      "from": 1,
+      "none": 1
+    },
+    "supply:spark:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+      "to": 1,
+      "from": 0,
+      "none": 1
+    },
+    "borrow:spark:0xdc035d45d973e3ec169d2276ddab16f1e407384f": {
+      "to": 0,
+      "from": 1,
+      "none": 0
+    },
+    "supply:spark:0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+      "to": 1,
+      "from": 0,
+      "none": 0
+    }
+  },
+  "signal_totals": {
+    "liquidated:spark:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 1,
+    "liquidated:spark:0x6b175474e89094c44da98b954eedeac495271d0f": 1
+  },
+  "not_counted": ["rewards", "flash-loans", "as-liquidator", "delegation-allowance"],
+  "not_counted_reason": {
+    "rewards": "Rails stores no SparkLend incentive claims, so rewards the address collected are not counted.",
+    "flash-loans": "Rails stores no SparkLend flash loan events, so a flash loan the address took is not counted.",
+    "as-liquidator": "Rails reads liquidations by the account liquidated, so liquidations the address carried out on other accounts are not counted.",
+    "delegation-allowance": "Rails stores no credit delegation approvals, so allowances the address granted or was granted are not counted."
+  },
+  "marks": {
+    "collateral": [
+      {
+        "market": "spark",
+        "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "enabled_now": true,
+        "switches": 1,
+        "on": 1,
+        "off": 0,
+        "set_block": "24000000",
+        "set_tx": "0x1f5856e17174cda0e0b4a63eb1f4496c5ccdda4f15061003c93f995c633bcabf"
+      }
+    ],
+    "emode": []
+  },
+  "footpaths": [],
+  "total_rows": 6,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x2aed16ddb1022419fa4eb70d84d6781e6441807b83b4cc97fa65af69074de182",
+      "block_number": "24100000",
+      "block_timestamp": "2026-11-28T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:spark:0x6b175474e89094c44da98b954eedeac495271d0f",
+          "way": "to",
+          "legs": [
+            {
+              "action": "repay",
+              "reserve": "0x6b175474e89094c44da98b954eedeac495271d0f",
+              "amount_raw": "1500000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x4859759ab0f5865d1dd810f6f1ea97c2c6ee0185861a7e7a674a48e8b7ef443d",
+      "block_number": "24079000",
+      "block_timestamp": "2026-11-27T10:00:00.000Z",
+      "transaction_index": 1,
+      "routes": [
+        {
+          "id": "supply:spark:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "way": "none",
+          "legs": [
+            {
+              "action": "liquidation_collateral",
+              "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "840000000000000000",
+              "dir": "none"
+            },
+            {
+              "action": "liquidation_fee",
+              "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "4000000000000000",
+              "dir": "none"
+            }
+          ]
+        },
+        {
+          "id": "borrow:spark:0x6b175474e89094c44da98b954eedeac495271d0f",
+          "way": "none",
+          "legs": [
+            {
+              "action": "liquidation_repay",
+              "reserve": "0x6b175474e89094c44da98b954eedeac495271d0f",
+              "amount_raw": "2400000000000000000000",
+              "dir": "none"
+            }
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "id": "liquidated:spark:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "n": 1
+        },
+        {
+          "id": "liquidated:spark:0x6b175474e89094c44da98b954eedeac495271d0f",
+          "n": 1
+        }
+      ],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x12d433a1b524c44986bfbb62288b3b5967d17cdbca3c5619e97b5c20c7694178",
+      "block_number": "24058000",
+      "block_timestamp": "2026-11-26T11:00:00.000Z",
+      "transaction_index": 2,
+      "routes": [
+        {
+          "id": "borrow:spark:0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+          "way": "from",
+          "legs": [
+            {
+              "action": "borrow",
+              "reserve": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+              "amount_raw": "1000000000000000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x944a9b02029e140d9137129550002f072d1f6fa9b1665fd1c558a5d5934502b1",
+      "block_number": "24037000",
+      "block_timestamp": "2026-11-25T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:spark:0x6b175474e89094c44da98b954eedeac495271d0f",
+          "way": "from",
+          "legs": [
+            {
+              "action": "borrow",
+              "reserve": "0x6b175474e89094c44da98b954eedeac495271d0f",
+              "amount_raw": "5000000000000000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0xf5b43ecd95575fada4757c6dd74bb0fc5b75ef0cf1145cc67f4141fb6fb6dca8",
+      "block_number": "24016000",
+      "block_timestamp": "2026-11-24T13:00:00.000Z",
+      "transaction_index": 1,
+      "routes": [
+        {
+          "id": "supply:spark:0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+              "amount_raw": "1500000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x1f5856e17174cda0e0b4a63eb1f4496c5ccdda4f15061003c93f995c633bcabf",
+      "block_number": "23995000",
+      "block_timestamp": "2026-11-23T14:00:00.000Z",
+      "transaction_index": 2,
+      "routes": [
+        {
+          "id": "supply:spark:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "4000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}

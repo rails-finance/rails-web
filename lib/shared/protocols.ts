@@ -781,8 +781,8 @@ const SPECS: ProtocolSpec[] = [
     // TO-DO-lido-lend-scoping.md): a separate entry, linked from Lido's front
     // door (Miles, 5 Dec 2026). A position is one account in one market. The
     // lender vault, LidoLendERC4626, is the market's lender and is shown on
-    // the market page, so there is no Vaults section. Unlaunched until the
-    // server's /api/lido-lend routes serve it.
+    // the market page, so there is no Vaults section. Launched, and read
+    // from the server's /api/lido-lend routes.
     id: "lido-lend",
     session: "lido-lend",
     label: "Lido Lend",
@@ -793,7 +793,6 @@ const SPECS: ProtocolSpec[] = [
     type: "lending",
     tags: ["Lend", "Borrow"],
     desc: "Lido Lend on Ethereum, Lido's fork of Morpho Blue: WETH lent against wstETH, every position replayed from events, with settlement, collateral activation and the market's freeze and pause",
-    unlaunched: true,
     subPages: [
       { segment: "markets", label: "Markets overview", tab: "Markets" },
       { segment: "assets", label: "Assets", tab: "Assets" },

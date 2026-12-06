@@ -1,0 +1,102 @@
+{
+  "_note": "SYNTHETIC: the SparkLend rail answer past the route's 20,000-row gate (ui-jobs 963), with the borrower's roster. The address is made up.",
+  "_markets": {
+    "reserves": {
+      "spark": [
+        {
+          "address": "0x6b175474e89094c44da98b954eedeac495271d0f",
+          "symbol": "DAI",
+          "bonus": 0.045,
+          "reserveFactor": 0.1
+        },
+        {
+          "address": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+          "symbol": "USDC",
+          "bonus": null,
+          "reserveFactor": 0.1
+        },
+        {
+          "address": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "symbol": "WETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+          "symbol": "wstETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+          "symbol": "WBTC",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xae78736cd615f374d3085123a210448e74fc6393",
+          "symbol": "rETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+          "symbol": "USDT",
+          "bonus": null,
+          "reserveFactor": 0.1
+        },
+        {
+          "address": "0xcd5fe23c85820f7b72d0926fc9b05b43e359b7ee",
+          "symbol": "weETH",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xcbb7c0000ab88b473b1f5afd9ef808440eed33bf",
+          "symbol": "cbBTC",
+          "bonus": 0.05,
+          "reserveFactor": 0.05
+        },
+        {
+          "address": "0xdc035d45d973e3ec169d2276ddab16f1e407384f",
+          "symbol": "USDS",
+          "bonus": null,
+          "reserveFactor": 0.1
+        }
+      ]
+    },
+    "emode": {
+      "spark": {
+        "1": "ETH correlated",
+        "3": "BTC correlated"
+      }
+    }
+  },
+  "status": "too_heavy",
+  "reason": "the address has more than 20,000 stored SparkLend rows, so its rail is not stated",
+  "address": "0x9630000000000000000000000000000000000005",
+  "markets": ["spark"],
+  "served_thru_block": {
+    "events": "24100500",
+    "settings": {
+      "spark": "24100500"
+    }
+  },
+  "route_totals": null,
+  "route_ways": null,
+  "signal_totals": null,
+  "not_counted": ["rewards", "flash-loans", "as-liquidator", "delegation-allowance"],
+  "not_counted_reason": {
+    "rewards": "Rails stores no SparkLend incentive claims, so rewards the address collected are not counted.",
+    "flash-loans": "Rails stores no SparkLend flash loan events, so a flash loan the address took is not counted.",
+    "as-liquidator": "Rails reads liquidations by the account liquidated, so liquidations the address carried out on other accounts are not counted.",
+    "delegation-allowance": "Rails stores no credit delegation approvals, so allowances the address granted or was granted are not counted."
+  },
+  "marks": null,
+  "footpaths": null,
+  "total_rows": null,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": null
+}

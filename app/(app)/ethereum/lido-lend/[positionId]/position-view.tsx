@@ -32,6 +32,7 @@ import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { headOraclePriceProv } from "@/lib/lido-lend/provenance";
 import { lidoLendExports } from "@/components/protocol/lido-lend/lido-lend-export-menu";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
+import { lidoLendActorCaller } from "@/lib/lido-lend/view";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
@@ -112,7 +113,7 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
           })
           .map((e) => ({
             txFrom: e.context.data.tx_from ?? undefined,
-            poolCaller: e.context.data.caller ?? undefined,
+            poolCaller: lidoLendActorCaller(e.context.data.caller, e.wallet),
             wallet: e.wallet,
           })),
       ),
