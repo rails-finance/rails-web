@@ -8,12 +8,15 @@
 //
 // As landed on rails-server main (9cd6ebd; /positions 8a81dea). Collateral on/off events are stored
 // there and not returned as rows; the arb1 witness covers Pool rows only, so
-// `arb1ThroughBlock` says nothing about the aToken transfers.
+// `arb1ThroughBlock` says nothing about the aToken transfers. The Aave V3
+// timeline can also answer from victoria's Sieve (`source` "sieve"), the
+// per-wallet store staying the fallback.
 //
 // SERVER-ONLY in use (the callers send the bearer token); the types are plain.
 
 import type { AaveV3PositionChainResponse } from "@/lib/api/fetch-aave-v3-position";
 import type { AaveV3IndexRow } from "@/lib/sources/api/aave-v3-base-timeline";
+import type { CaptureSource } from "@/lib/shared/capture-source";
 
 /** rails-server's mount for this lane. */
 export const AAVE_V3_ARBITRUM_API_PREFIX = "/api/aave-v3-arbitrum";
@@ -63,11 +66,21 @@ export function visitBodyOf(read: AaveV3PositionChainResponse): AaveV3ArbitrumVi
  *  `tx_from` is null until the validator fills it. */
 export type AaveV3ArbitrumTimelineRow = AaveV3IndexRow;
 
+/** Where an answer's rows came from: the per-wallet store's body (Etherscan,
+ *  Tenderly or Alchemy), or victoria's Sieve, whose every row sits in a block
+ *  proved by its roots and which answers only a whole life. */
+export type AaveV3ArbitrumTimelineSource = "etherscan" | "tenderly" | "alchemy" | "sieve";
+
+/** An answer's source as the page's custody lines and footer name it: the
+ *  Sieve is the index, a store body its provider. */
+export const captureSourceOfAnswer = (source: AaveV3ArbitrumTimelineSource): CaptureSource =>
+  source === "sieve" ? "index" : source;
+
 /** Which store answered and what a second witness has said about it. Block
  *  fields are null where the server has not reached them. */
 export interface AaveV3ArbitrumTimelineCoverage {
   /** Where the body of the history came from. */
-  source: "etherscan" | "tenderly" | "alchemy";
+  source: AaveV3ArbitrumTimelineSource;
   status: "unconfirmed" | "confirmed" | "disputed";
   /** The newest block the body covers. */
   bodyThroughBlock: number | null;
@@ -125,7 +138,8 @@ export function readTimelineAnswer<Row = AaveV3ArbitrumTimelineRow>(
   const r = raw as Record<string, unknown>;
   const c = r.coverage as Record<string, unknown> | undefined;
   if (!Array.isArray(r.rows) || !c || typeof c !== "object") return null;
-  if (c.source !== "etherscan" && c.source !== "tenderly" && c.source !== "alchemy") return null;
+  if (c.source !== "etherscan" && c.source !== "tenderly" && c.source !== "alchemy" && c.source !== "sieve")
+    return null;
   if (c.status !== "unconfirmed" && c.status !== "confirmed" && c.status !== "disputed") return null;
   const gaps = Array.isArray(c.gaps)
     ? (c.gaps as { fromBlock?: unknown; toBlock?: unknown; reason?: unknown }[]).flatMap((g) => {

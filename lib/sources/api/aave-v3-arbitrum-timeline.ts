@@ -1,16 +1,18 @@
 // A wallet's history on the Aave V3 Arbitrum Pool, from rails-server.
 // ----------------------------------------------------------------------------
 // ONE call: GET /api/aave-v3-arbitrum/timeline?wallet= (the wire shape is
-// lib/aave-v3-arbitrum/api-contract.ts). The server holds the body of the
+// lib/aave-v3-arbitrum/api-contract.ts). The server answers from victoria's
+// Sieve where it can vouch for the whole life (`source` "sieve", read here as
+// the index, as Base's is), else from its per-wallet store: the body of the
 // history (Etherscan's log index, or Tenderly's) with a Tenderly tail merged
-// over it; nothing here sweeps the chain's logs — the Pool is 500M blocks
-// deep, and the chunked sweep does not run on this chain (rails-ops
-// TO-DO-arbitrum-scoping.md §8 phase 3).
+// over it. Nothing here sweeps the chain's logs — the Pool is 500M blocks
+// deep, and the chunked sweep does not run on this chain.
 //
 // The rows go through the replay the Base index tier uses (decodeAaveV3IndexRows
 // → replayAaveV3Rows), so the cards, the running balances and the lifetime sums
-// are the same arithmetic. What differs is the verdict: the coverage carries
-// the store's confirmation state, which the page's whole-life gate reads.
+// are the same arithmetic. What differs is the verdict: a store answer's
+// coverage carries its confirmation state, which the page's whole-life gate
+// reads; an index answer carries none, since the server sends it only whole.
 //
 // SERVER-ONLY.
 
@@ -20,7 +22,11 @@ import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { replayAaveV3Rows, type AaveV3ChainTimelineResult } from "@/lib/sources/chain/aave-v3-events";
 import { resolveV3Tokens } from "@/lib/sources/chain/aave-v3-tokens";
 import { decodeAaveV3IndexRows } from "@/lib/sources/api/aave-v3-base-timeline";
-import { AAVE_V3_ARBITRUM_API_PREFIX, readTimelineAnswer } from "@/lib/aave-v3-arbitrum/api-contract";
+import {
+  AAVE_V3_ARBITRUM_API_PREFIX,
+  captureSourceOfAnswer,
+  readTimelineAnswer,
+} from "@/lib/aave-v3-arbitrum/api-contract";
 import { AAVE_V3_ARBITRUM_CHAIN_ID, AAVE_V3_ARBITRUM_DEPLOY_BLOCK } from "@/lib/aave-v3-arbitrum/asset-catalog";
 
 /** The server fetches Etherscan on a wallet it has not seen; past this the
@@ -66,6 +72,7 @@ export async function loadAaveV3ArbitrumTimeline(
   }
   const metas = await resolveV3Tokens([...reserves], AAVE_V3_ARBITRUM_CHAIN_ID);
   const cov = answer.coverage;
+  const indexed = cov.source === "sieve";
   const result = replayAaveV3Rows({
     wallet: w,
     chainId: AAVE_V3_ARBITRUM_CHAIN_ID,
@@ -80,13 +87,18 @@ export async function loadAaveV3ArbitrumTimeline(
     anchorWalletRows: senders.size === new Set(rows.map((r) => r.txHash)).size,
     coverage: {
       fromBlock: AAVE_V3_ARBITRUM_DEPLOY_BLOCK,
-      toBlock: Math.max(cov.tailThroughBlock ?? 0, cov.bodyThroughBlock ?? 0, AAVE_V3_ARBITRUM_DEPLOY_BLOCK),
+      toBlock: Math.max(
+        cov.throughBlock ?? 0,
+        cov.tailThroughBlock ?? 0,
+        cov.bodyThroughBlock ?? 0,
+        AAVE_V3_ARBITRUM_DEPLOY_BLOCK,
+      ),
       // An answer without the aToken transfers, or cut at the row ceiling, is
       // not the whole life.
       fromDeployment: cov.fromDeployment && answer.transfersCaptured && !answer.truncated,
       deployBlock: AAVE_V3_ARBITRUM_DEPLOY_BLOCK,
       gaps: cov.gaps.map((g) => ({ from: g.from, to: g.to })),
-      source: cov.source,
+      source: captureSourceOfAnswer(cov.source),
     },
   });
   return {
@@ -94,12 +106,16 @@ export async function loadAaveV3ArbitrumTimeline(
     coverage: {
       ...result.coverage,
       ...(cov.throughBlock != null ? { throughBlock: cov.throughBlock } : {}),
-      confirmation: {
-        status: cov.status,
-        confirmedThroughBlock: cov.confirmedThroughBlock,
-        droppedCount: cov.droppedCount,
-        dropped: cov.dropped,
-      },
+      ...(indexed
+        ? {}
+        : {
+            confirmation: {
+              status: cov.status,
+              confirmedThroughBlock: cov.confirmedThroughBlock,
+              droppedCount: cov.droppedCount,
+              dropped: cov.dropped,
+            },
+          }),
     },
   };
 }
