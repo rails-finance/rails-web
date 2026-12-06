@@ -32,6 +32,12 @@ export interface CowTrade {
   /** The Aave position swap this trade served; null where it served none. Absent from an
    *  answer made before rails-server served it, and read as null. */
   aave?: CowTradeAaveSwap | null;
+  /** The Trade log's owner, lowercase: the wallet, or on Aave's flash-loan adapter route the
+   *  per-order proxy. Absent from an answer made before rails-server served it, and read as null. */
+  owner?: string | null;
+  /** Non-null where the owner is not the wallet: Aave V3's flash-loan adapter placed the order
+   *  for the wallet. Absent from an older answer, and read as null. */
+  placedBy?: "aave-v3-adapter" | null;
 }
 
 /** An Aave position swap a CoW trade served, keyed as the swap listings key it
@@ -62,6 +68,9 @@ export interface CowTradesPage {
   trades: CowTrade[];
   next: string | null;
   tokens: Record<string, CowTokenScale>;
+  /** "unread" where the server could not read which Aave adapter proxies are this wallet's, so trades
+   *  Aave's adapter placed for it may be missing. Absent from an older answer, and read as "read". */
+  adapterTrades?: "read" | "unread";
 }
 
 /** One token the wallet sold or bought. */
@@ -90,6 +99,8 @@ export interface CowWalletTokens {
   asOf: CowAsOf;
   summary: CowWalletSummary;
   tokens: CowWalletToken[];
+  /** As on `CowTradesPage`. */
+  adapterTrades?: "read" | "unread";
 }
 
 /** What the wallet view draws for CoW (W7): the summary and its block. */

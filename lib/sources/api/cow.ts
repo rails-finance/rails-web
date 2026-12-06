@@ -81,8 +81,41 @@ export async function readCowTrades(
   let fixture: Record<string, CowTradeAaveSwap> | null = null;
   if (process.env.NODE_ENV !== "production" && process.env.COW_AAVE_SWAP_FIXTURES === "1")
     fixture = (await import("@/lib/cow/dev-aave-swap-fixture.json")).default as Record<string, CowTradeAaveSwap>;
-  for (const t of page.trades) t.aave = t.aave ?? fixture?.[t.id] ?? null;
+  if (process.env.NODE_ENV !== "production" && process.env.COW_ADAPTER_TRADE_FIXTURES === "1" && !q.tokens.length)
+    await mergeAdapterTradeFixture(page, wallet, q);
+  for (const t of page.trades) {
+    t.aave = t.aave ?? fixture?.[t.id] ?? null;
+    t.owner = t.owner ?? null;
+    t.placedBy = t.placedBy ?? null;
+  }
   return page;
+}
+
+/** Dev only (`COW_ADAPTER_TRADE_FIXTURES=1`, never in production; with `COW_ADAPTER_UNREAD_FIXTURE=1` too the page also
+ *  answers `adapterTrades: "unread"`): adds the adapter-placed trades in
+ *  lib/cow/dev-adapter-trade-fixture.json, read on production from the settlement route, to the
+ *  wallet's page where the trades route does not return them yet (the server half, ui-jobs follow-up
+ *  to 853). A trade joins a page whose `before` cursor lies past it, in id order. */
+async function mergeAdapterTradeFixture(page: CowTradesPage, wallet: string, q: CowTradesQuery): Promise<void> {
+  const all = (await import("@/lib/cow/dev-adapter-trade-fixture.json")).default as Record<
+    string,
+    { trades: CowTradesPage["trades"]; tokens: CowTradesPage["tokens"] }
+  >;
+  const entry = all[wallet.toLowerCase()];
+  if (!entry) return;
+  if (process.env.COW_ADAPTER_UNREAD_FIXTURE === "1") page.adapterTrades = "unread";
+  const key = (id: string) => id.split("-").map(Number);
+  const cmp = (a: string, b: string) => {
+    const [x, y] = [key(a), key(b)];
+    return (x[0] - y[0] || x[1] - y[1] || x[2] - y[2]) as number;
+  };
+  const have = new Set(page.trades.map((t) => t.id));
+  const add = entry.trades.filter((t) => !have.has(t.id) && (!q.before || cmp(t.id, q.before) < 0));
+  if (!add.length) return;
+  page.trades = [...page.trades, ...add].sort((a, b) => cmp(b.id, a.id));
+  if (q.limit) page.trades = page.trades.slice(0, q.limit);
+  page.tokens = { ...entry.tokens, ...page.tokens };
+  if (page.matched != null) page.matched += add.length;
 }
 
 export function readCowTokens(wallet: string, readerIp?: string, signal?: AbortSignal): Promise<CowWalletTokens> {

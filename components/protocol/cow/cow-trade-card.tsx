@@ -34,7 +34,7 @@ import {
   tradeAmountProv,
   type CowTokenLabel,
 } from "@/lib/cow/trade";
-import { COW_AAVE_SWAP_WORDS, COW_TERMS, cowFeeSentence } from "@/lib/cow/terms";
+import { COW_AAVE_SWAP_WORDS, COW_ADAPTER_WORDS, COW_TERMS, cowFeeSentence } from "@/lib/cow/terms";
 import { cowSwapEventHref } from "@/lib/cow/aave-totals";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { executedPriceNone } from "@/lib/cow/price";
@@ -171,6 +171,7 @@ export function CowTradeCard({
   const boughtWords = `${amountText(trade.buyAmount, buy)} ${tokenText(buy)}`;
   const others = trade.settlementTrades - 1;
   const aave = trade.aave ?? null;
+  const adapter = trade.placedBy === "aave-v3-adapter";
 
   const slots: EventCardSlots = {
     event: {
@@ -204,8 +205,8 @@ export function CowTradeCard({
       body: (
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
           <li>
-            This wallet&rsquo;s order sold {soldWords} and bought {boughtWords} through{" "}
-            {COW_TERMS.settlement.replace(/'/g, "’")}.
+            {adapter ? `${COW_ADAPTER_WORDS.placed} ${COW_ADAPTER_WORDS.lead}` : "This wallet\u2019s order"} sold{" "}
+            {soldWords} and bought {boughtWords} through {COW_TERMS.settlement.replace(/'/g, "’")}.
             {aave && (
               <>
                 {" "}

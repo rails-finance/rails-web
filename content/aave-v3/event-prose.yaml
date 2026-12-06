@@ -290,7 +290,7 @@ words:
     ParaSwap adapter
   venue_cow: |-
     CoW settlement
-  # The CoW settlement's link where the wallet owns the order: its tooltip
+  # The CoW settlement's link where the order is the wallet's or Aave's adapter placed it for the wallet: its tooltip
   # names the trade's page on the wallet's CoW page; the prose adds "→".
   cow_trade_link: |-
     This trade on the wallet's CoW page
