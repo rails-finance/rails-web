@@ -10,9 +10,8 @@
 
 import type { MorphoFlowEvent } from "../morpho/flows";
 import type { LidoLendTimelineRow } from "../shared/types/event-shape";
-import { externalActor } from "../shared/external-actor";
 import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
-import { big } from "./view";
+import { big, lidoLendActor } from "./view";
 import { vaultAssetsOf } from "./vault";
 
 /** At most this many UTC days' oracle reads for one page's flows; the rest
@@ -77,7 +76,7 @@ export function lidoLendFlowEvents(
     const r = f.row;
     const stored = storedPrice(r, m);
     const price = stored ?? prices?.get(f.block) ?? null;
-    const byOther = externalActor({ txFrom: r.tx_from ?? undefined, poolCaller: r.caller ?? undefined }, f.owner);
+    const byOther = lidoLendActor({ txFrom: r.tx_from ?? undefined, caller: r.caller ?? undefined }, f.owner);
     const base = { id: f.id, ts: f.ts, block: f.block, tx: f.tx, ...(byOther ? { byOther: true } : {}) };
     if (r.side === "borrow") {
       if (r.src.startsWith("collateral_")) continue;

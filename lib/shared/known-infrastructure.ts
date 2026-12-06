@@ -569,6 +569,24 @@ const LIDO_LEND_WSTETH_ORACLE = lidoLend(
   "WstEthRateOracle",
   "the WETH / wstETH market’s oracle, which prices wstETH in ETH at Lido’s share rate, counting one stETH as one ETH",
 );
+const LIDO_LEND_BUNDLER3 = lidoLend(
+  "Lido Lend Bundler3",
+  "multicall",
+  "Bundler3",
+  "Lido Lend’s bundler, which runs a wallet’s batch of calls through its adapters in one transaction",
+);
+const LIDO_LEND_GENERAL_ADAPTER = lidoLend(
+  "Lido Lend bundler adapter",
+  "adapter",
+  "EthereumGeneralAdapter1",
+  "Lido Lend’s bundler adapter, which runs the steps of a Lido Lend Bundler3 bundle for a wallet",
+);
+const LIDO_LEND_VAULT_ADAPTER = lidoLend(
+  "Lido Lend vault adapter",
+  "adapter",
+  "LidoLendVaultAdapter",
+  "Lido Lend’s vault adapter, which runs the vault steps of a Lido Lend Bundler3 bundle for a wallet",
+);
 const FLUID_LIQUIDITY: ProtocolContract = {
   name: "Fluid Liquidity",
   kind: "lending-pool",
@@ -1386,6 +1404,9 @@ const ENTRIES: [ChainId, string, KnownInfrastructure][] = [
   [MAINNET_CHAIN_ID, "0x81b7cc9523b30429110282d90db2fa90ff443d91", LIDO_LEND_IRM_ROUTER],
   [MAINNET_CHAIN_ID, "0xf6f1565f4fd3d29e6bdab86764a50bcde381422f", LIDO_LEND_ADAPTIVE_CURVE_IRM],
   [MAINNET_CHAIN_ID, "0x20a078f9940dc05c46de4153d1bcbd54d2b5b151", LIDO_LEND_WSTETH_ORACLE],
+  [MAINNET_CHAIN_ID, "0x0056b888e90a1b783311351b54b782de5de61e87", LIDO_LEND_BUNDLER3],
+  [MAINNET_CHAIN_ID, "0x0c6151f0205a6edf143b42c4f7b4e97a8f099260", LIDO_LEND_GENERAL_ADAPTER],
+  [MAINNET_CHAIN_ID, "0xb1a64663b5390ecf1a582df7e19d0a6753d1b84a", LIDO_LEND_VAULT_ADAPTER],
   [MAINNET_CHAIN_ID, "0xdb852896a23c7e2519b75aea692cacf834d086ab", alchemixRouter("alETH")],
   [MAINNET_CHAIN_ID, "0x6733aa6b2a622e43e8ff61945e8fbe5f1b6b00fd", alchemixRouter("alUSD")],
   // ── Ethereum, batch 1 (item 430) ──
