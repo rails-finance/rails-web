@@ -55,7 +55,7 @@ export const COW_AAVE_SWAP_WORDS = {
 export const COW_ADAPTER_WORDS = {
   placed: "Aave\u2019s adapter placed this order for the wallet.",
   /** The note under the trade count when the server could not read the wallet's adapter proxies. */
-  unread: "Trades Aave\u2019s adapter placed for this wallet could not be read just now; refresh to try again.",
+  unread: "Trades Aave\u2019s adapter placed for this wallet could not be read just now. Reload to try again.",
   /** "It sold …" continues the sentence above. */
   lead: "It",
 } as const;

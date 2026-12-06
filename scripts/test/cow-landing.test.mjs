@@ -63,3 +63,16 @@ test("ParaSwap, a missing order, a missing block and another chain do not link",
   assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 8453), undefined);
   assert.equal(aaveSwapCowTradeHref(null, WALLET, 25824606, 1), undefined);
 });
+
+test("an `at` naming a trade the list does not hold matches nothing and throws nothing", () => {
+  // A well-formed id for a trade the wallet's list lacks, and an order UID in a block with none of its trades.
+  const missing = parseCowLanding("25824606-999-9");
+  const missingOrder = parseCowLanding(`25824606-0x${"ab".repeat(56)}`);
+  assert.ok(missing && missingOrder, "both parse: the read starts past them");
+  const held = [TRADE, { id: "25824600-1-0", blockNumber: 25824600, orderUid: UID }];
+  assert.ok(!held.some((t) => isCowLandingTrade(missing, t)));
+  assert.ok(!held.some((t) => isCowLandingTrade(missingOrder, t)));
+  assert.ok(!isCowLandingTrade(missing, { id: "", blockNumber: 0, orderUid: "" }));
+  // An `at` that is not a landing at all is no landing: the page reads from the newest trade.
+  assert.equal(parseCowLanding("not-a-trade"), null);
+});
