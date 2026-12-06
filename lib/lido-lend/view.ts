@@ -6,7 +6,7 @@
 // Relative imports only, so the unit tests read it.
 
 import type { LidoLendEventType, LidoLendSide, LidoLendTimelineRow } from "../shared/types/event-shape";
-import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
+import { LIDO_LEND_ADAPTERS, VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
 import { externalActor } from "../shared/external-actor";
 
 const ZERO = BigInt(0);
@@ -219,10 +219,19 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
   return v;
 }
 
+/** The log's caller as the actor test reads it: a call through one of Lido's
+ *  bundler contracts counts as the owner's, the rule rails-server's rail map
+ *  applies to its delegate marks, so the card, the flows and the "who acted"
+ *  line agree with the map. */
+export function lidoLendActorCaller(caller: string | null | undefined, owner: string): string | undefined {
+  if (!caller) return undefined;
+  return caller.toLowerCase() in LIDO_LEND_ADAPTERS ? owner.toLowerCase() : caller;
+}
+
 /** Who acted on the position from outside it: Morpho's test
  *  (lib/shared/external-actor.ts) over the row's sender and the log's
  *  caller, so a liquidator, a lender settling and a third party's vault exit
  *  are named, and the owner's own actions are not. */
-export function lidoLendActor(v: LidoLendEventView, owner: string): string | null {
-  return externalActor({ txFrom: v.txFrom, poolCaller: v.caller }, owner);
+export function lidoLendActor(v: Pick<LidoLendEventView, "txFrom" | "caller">, owner: string): string | null {
+  return externalActor({ txFrom: v.txFrom, poolCaller: lidoLendActorCaller(v.caller, owner) }, owner);
 }
