@@ -47,7 +47,9 @@ test("the borrower's timeline: rows as served, the view in human units; activati
   const t = buildLidoLendTimeline(fixtureTimeline(A.borrower));
   assert.ok(t);
   assert.equal(t.positionId, `${M.id}-${A.borrower}`);
-  const rows = (kind) => t.events.filter((e) => e.actionType === kind).map((e) => e.context.data);
+  // Every log the server sent: the events and the activation steps they carry.
+  const logs = t.events.flatMap((e) => [e.context.data, ...(e.context.riders ?? []).map((x) => x.data)]);
+  const rows = (kind) => logs.filter((r) => r.src === kind);
   const view = (kind) => rows(kind).map((r) => lidoLendView(r, M));
   // The context is the server's row: raw integers, the side and the role.
   const [settleRow] = rows("settle");
@@ -67,8 +69,8 @@ test("the borrower's timeline: rows as served, the view in human units; activati
   assert.equal(settle.settle.counterparty, A.lender);
   assert.equal(settle.debtAfter, "105");
   assert.equal(settle.collateralAfter, "95.9");
-  // The activation steps carry no token flow; the settlement's collateral leaves.
-  assert.equal(t.events.find((e) => e.actionType === "collateral_activated").flows.length, 0);
+  // The activation steps move no token; the settlement's collateral leaves.
+  assert.equal(view("collateral_activated")[0].moves, "none");
   const sf = t.events.find((e) => e.actionType === "settle").flows;
   assert.deepEqual(
     sf.map((f) => [f.tokenSymbol, f.direction, f.amountFormatted]),
@@ -205,7 +207,7 @@ test("each event card renders its timeline head from fixtures", () => {
   assert.match(rendered.events.vault_deposit, /Deposited in the vault/);
 });
 
-test("a core action's card draws the activation steps of its transaction as lines, numbered by both logs", () => {
+test("a core action's card draws the activation steps attached to it as lines, under one number", () => {
   const add = rendered.merged.supply_collateral;
   assert.match(add, /Added collateral/);
   assert.match(add, /data-lido-lend-rider="collateral_activating"[^>]*>Activation started: can activate from /);
@@ -215,30 +217,15 @@ test("a core action's card draws the activation steps of its transaction as line
     borrow,
     /data-lido-lend-rider="collateral_activated"[^>]*>100 wstETH activated, so it could back this loan\./,
   );
-  // A lone card draws no line.
-  assert.doesNotMatch(rendered.events.supply_collateral, /data-lido-lend-rider/);
+  assert.match(borrow, /data-anatomy="T13·lido-lend T14·lido-lend"/);
+  // One number, no range.
+  assert.doesNotMatch(borrow, /1–2|Events 1 to/);
 });
 
-test("the merged row: one card, and each member after the first carries one event-<id> anchor", () => {
-  const { html, ids } = rendered.rows.merged;
-  const count = (id) => html.split(`id="event-${id}"`).length - 1;
-  // The timeline anchors the row on its first member.
-  assert.equal(count(ids[0]), 0);
-  for (const id of ids.slice(1)) assert.equal(count(id), 1, id);
-  assert.match(html, /data-anatomy="T14·lido-lend"/);
-  assert.equal(html.split("data-lido-lend-rider=").length - 1, 1);
-  assert.match(html, /Borrowed/);
-});
-
-test("a run whose core action a filter hid draws its steps as their own cards in one row", () => {
-  const { html, ids } = rendered.rows.noCore;
-  const count = (id) => html.split(`id="event-${id}"`).length - 1;
-  assert.equal(count(ids[0]), 0);
-  assert.equal(count(ids[1]), 1);
-  assert.match(html, /Held as dust/);
-  assert.match(html, /Activation started/);
-  assert.doesNotMatch(html, /data-lido-lend-rider=/);
-  assert.doesNotMatch(html, /T14·lido-lend/);
+test("a lone step's card draws as its own event, with no line", () => {
+  assert.match(rendered.events.collateral_activating, /Activation started/);
+  assert.doesNotMatch(rendered.events.collateral_activating, /data-lido-lend-rider/);
+  assert.match(rendered.events.collateral_dusted, /Held as dust/);
 });
 
 test("a 503 with the code LIDO_LEND_HISTORY_INCOMPLETE is the history still loading; another 503 is not", async () => {
