@@ -95,6 +95,9 @@ export interface RailLane {
    *  gap in the canvas colour under it, so the trunk reads as passing
    *  beneath. */
   bridges?: Pt[];
+  /** Where its count of another address's actions (`RailLaneModel.hit`)
+   *  draws; else the middle of its longest stretch. */
+  hitAt?: Pt;
 }
 
 /** A tag at the frame's edge where a flow leaves the view (a group map).
@@ -284,6 +287,9 @@ export interface RailSection {
   /** A line under its head, where its transactions are another address's
    *  (a redemption against a Trove of the address). */
   note?: string;
+  /** The timeline's tone for another address's act on the position (a
+   *  redemption caution, a liquidation critical): its figures take it. */
+  tone?: "caution" | "critical";
 }
 
 export interface RailRoute {
@@ -334,6 +340,19 @@ export interface RailLaneModel {
   /** Which part of it this address touched, or why it did not. */
   part: string;
   amounts: RailFlow[];
+  /** Another address's transactions that reached a position of this
+   *  address along it (a redemption against its Trove, a liquidation): the
+   *  flow draws dashed in the timeline's tone for them, with their count. */
+  hit?: RailLaneHit;
+}
+
+/** A flow's count of another address's actions on a position of this
+ *  address: the timeline's tone for them (caution for a redemption,
+ *  critical for a liquidation), how many, and the count in words. */
+export interface RailLaneHit {
+  tone: "caution" | "critical";
+  n: number;
+  words: string;
 }
 
 export interface RailStationModel {

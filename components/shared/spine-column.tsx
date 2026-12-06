@@ -856,8 +856,9 @@ function spokenWarningLegs(legs: SpineWarningLeg[], unreadOf: ReturnType<typeof 
 }
 
 /** A taken leg's ring: its stroke and the ground left between it and the token. */
-const RING_WIDTH = 2;
-const RING_GAP = 2;
+/** A warning leg's ring around its token icon, and the gap inside it. */
+export const RING_WIDTH = 2;
+export const RING_GAP = 2;
 
 /** A warning event's legs, one node each: the token, its arrow, and the
  *  magnitude in the event's tone. Each leg takes the side the custody row's

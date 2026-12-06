@@ -50,6 +50,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import { Facehash } from "@/components/shared/facehash";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { protocolIconSrc } from "@/lib/shared/protocols";
@@ -115,6 +116,7 @@ import {
   railAboveSheet,
   railGatheredGroups,
   railLaneEnds,
+  railLaneMiddle,
   railRouteOpener,
   railStationLook,
   railTrackStateOf,
@@ -127,6 +129,7 @@ import { railColourCss, railGroupFromParam, railGroupOf, type RailFamily } from 
 import type {
   RailColour,
   RailLane,
+  RailLaneHit,
   RailLaneModel,
   RailMark,
   RailMarkKind,
@@ -294,8 +297,30 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
 /** A flow's stroke: touched, not touched (the solid neutral), or not
  *  counted in the neutral's dots (`touched` null: its rule names a route Rails can't see and
  *  nothing counted touched it, or the ledger is not served). */
-function laneStroke(touched: boolean | null, faded: boolean) {
+/** A flow another address acted along (`RailLaneModel.hit`): the
+ *  timeline's tone for the event, its row ring's and its spine's. */
+const HIT_INK: Record<RailLaneHit["tone"], string> = {
+  caution: "var(--tone-caution)",
+  critical: "var(--tone-critical)",
+};
+/** The count's triangle in the listing card's shade: a redemption's
+ *  caution, a liquidation's red (position-card-meta, LiquidatedBadge). */
+const HIT_MARK_INK: Record<RailLaneHit["tone"], string> = {
+  caution: "var(--color-caution-400)",
+  critical: "var(--color-red-500)",
+};
+/** A flow head's fill but an idle one's: the touched flow's ink, or the
+ *  hit tone's. */
+const headFill = (k: "lane" | "faded" | RailLaneHit["tone"]) =>
+  k === "lane" || k === "faded" ? "var(--rail-lane)" : HIT_INK[k];
+/** The timeline's dashed spine stretch, 3 on and 3 off on its 1px line
+ *  (spine-line.tsx), at twice the length on a 2.5px flow, where 3 reads
+ *  as the not-counted dots. */
+const HIT_DASH = "6 6";
+
+function laneStroke(touched: boolean | null, faded: boolean, hit?: RailLaneHit) {
   if (faded) return { stroke: "var(--rail-lane)", strokeOpacity: FADED, strokeWidth: 2 };
+  if (hit) return { stroke: HIT_INK[hit.tone], strokeWidth: 2.5, strokeDasharray: HIT_DASH };
   if (touched === true) return { stroke: "var(--rail-lane)", strokeWidth: 2.5 };
   if (touched === null) return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
   return { stroke: "var(--rail-idle)", strokeWidth: 2 };
@@ -854,6 +879,16 @@ function RailMapView({
       : (routeOf(routeIdOf(trackRoute))?.colour ?? "outside");
   const laneKey = (id: string) => (market ? `${id}:${market}` : id);
   const laneOf = (id: string): RailLaneModel | undefined => model.lanes[laneKey(id)];
+  /** The tones of the flows drawn dashed for another address's act, each
+   *  once (`RailLaneModel.hit`). */
+  const hitTones = [
+    ...new Set(
+      view.lanes.flatMap((l) => {
+        const lm = laneOf(l.id);
+        return lm?.hit && !lm.faded ? [lm.hit.tone] : [];
+      }),
+    ),
+  ];
   /** A flow's touch on the whole map under the sheet. */
   const wholeLaneOf = (id: string, w: RailWholeModel) => w.lanes[laneKey(id)];
   const stationUsed = (id: string, m: RailStateSource = model) =>
@@ -1063,8 +1098,9 @@ function RailMapView({
     const touched = drawn ? drawn.touched : false;
     const faded = whole ? false : lm ? lm.faded : model.tx != null;
     const on = touched === true;
-    const marker = `url(#rail-head-${on ? "lane" : faded ? "faded" : "idle"}${sfx})`;
-    const said = railLaneWords(lm, model.tx != null);
+    const hit = faded ? undefined : lm?.hit;
+    const marker = `url(#rail-head-${hit ? hit.tone : on ? "lane" : faded ? "faded" : "idle"}${sfx})`;
+    const said = railLaneWords(lm, model.tx != null) + (hit && l.label !== "" ? `, ${lowerFirst(hit.words)}` : "");
     return (
       <g
         key={`lane-${l.id}-${i}`}
@@ -1073,6 +1109,7 @@ function RailMapView({
           : {
               "data-rail-lane": l.id,
               "data-rail-touched": lm?.touched === true ? "" : undefined,
+              "data-rail-hit": hit ? hit.tone : undefined,
               "data-rail-faded": (lm ? lm.faded : model.tx != null) ? "" : undefined,
               "data-rail-drawn": whole
                 ? touched === true
@@ -1106,8 +1143,8 @@ function RailMapView({
         <path
           d={railPathD(l.points, 10)}
           fill="none"
-          {...laneStroke(touched, faded)}
-          strokeLinecap="round"
+          {...laneStroke(touched, faded, hit)}
+          strokeLinecap={hit ? "butt" : "round"}
           markerEnd={l.way === "one" ? marker : undefined}
         />
         {/* A lane with no words (a stub of a flow whose words sit on its trunk) answers no control. */}
@@ -1142,6 +1179,38 @@ function RailMapView({
             </text>
           </g>
         )}
+      </g>
+    );
+  };
+
+  /** A flow's count of another address's actions (`RailLaneModel.hit`):
+   *  the listing card's triangle and number on a pill in the canvas's
+   *  colour, at `hitAt` or the middle of its longest stretch. */
+  const hitEl = (l: RailLane, i: number) => {
+    const lm = laneOf(l.id);
+    const hit = lm && !lm.faded ? lm.hit : undefined;
+    if (!hit) return null;
+    const [x, y] = l.hitAt ?? railLaneMiddle(l.points);
+    const digits = hit.n.toLocaleString("en-US");
+    const w = 4 + 12 + 3 + digits.length * 7.5 + 5;
+    const ink = HIT_MARK_INK[hit.tone];
+    return (
+      <g
+        key={`hit-${l.id}-${i}`}
+        transform={`translate(${x} ${y})`}
+        role="img"
+        aria-label={hit.words}
+        pointerEvents="none"
+        data-rail-lane-hit={l.id}
+        data-rail-hit-tone={hit.tone}
+      >
+        <rect x={-w / 2} y={-9} width={w} height={18} rx={9} fill={SURFACE} />
+        <g transform={`translate(${-w / 2 + 4} -6)`} style={{ color: ink }}>
+          <Icon name="triangle" size={12} />
+        </g>
+        <text x={-w / 2 + 19} y={4.5} fontSize={12} fontWeight={600} fill={ink}>
+          {digits}
+        </text>
       </g>
     );
   };
@@ -2019,7 +2088,7 @@ function RailMapView({
             data-rail-svg=""
           >
             <defs>
-              {(["lane", "idle", "faded"] as const).map((k) => (
+              {(["lane", "idle", "faded", ...hitTones] as const).map((k) => (
                 <marker
                   key={k}
                   id={`rail-head-${k}${sfx}`}
@@ -2035,7 +2104,7 @@ function RailMapView({
                     d="M0 0 L10 5 L0 10 Z"
                     // An idle flow's head says its way, so it takes the idle
                     // text's shade (3:1); the line stays decoration.
-                    fill={k === "idle" ? "var(--rail-idle-text)" : "var(--rail-lane)"}
+                    fill={k === "idle" ? "var(--rail-idle-text)" : headFill(k)}
                     fillOpacity={k === "faded" ? FADED : undefined}
                   />
                 </marker>
@@ -2103,6 +2172,7 @@ function RailMapView({
             {footpathsEl()}
             {view.lanes.map((l, i) => laneEl(l, i))}
             {view.tracks.map((t, i) => trackEl(t, i))}
+            {view.lanes.map((l, i) => hitEl(l, i))}
             {stubs.map(stubEl)}
             <circle
               cx={view.loop.c[0]}
@@ -2469,6 +2539,7 @@ function RailMapView({
               (model.footpaths ?? []).some((f) => !carried.has(f.id) && view.stations.some((s) => s.id === f.station))
             }
             party={drawnMarks.find((m) => partyOf(m) != null)?.glyph ?? null}
+            hits={hitTones}
           />
         </RailModal>
       )}
@@ -2944,6 +3015,7 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
                     amounts={f.amounts}
                     label={f.label != null || (!bare && (f.way === "to" || f.way === "from"))}
                     way={f.way}
+                    tone={x.tone}
                   />
                 ))}
               </div>
@@ -3226,6 +3298,7 @@ function RailKey({
   offGlyphs = [],
   footpath = false,
   party = null,
+  hits = [],
 }: {
   family: RailFamily;
   view: RailView;
@@ -3246,6 +3319,9 @@ function RailKey({
   footpath?: boolean;
   /** A drawn mark's glyph where it carries the party badge (ui-jobs 965). */
   party?: RailStationGlyph | null;
+  /** The tones of the flows drawn dashed for another address's actions
+   *  (`RailLaneModel.hit`), each once. */
+  hits?: readonly RailLaneHit["tone"][];
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = railStubsOf(view).flatMap((st) => (st.open ? [] : st.groups));
@@ -3332,6 +3408,37 @@ function RailKey({
           ? "Flow not counted: Rails can’t see whether this transaction touched it"
           : "Flow not counted: Rails can’t see whether this address touched it"}
       </li>
+      {hits.length > 0 && (
+        <li className={item} data-rail-key-hit="">
+          <Sample>
+            {hits.map((t, i) => {
+              const step = 24 / hits.length;
+              return (
+                <path
+                  key={t}
+                  d={`M${1 + i * step} 6 H${1 + (i + 1) * step}`}
+                  stroke={HIT_INK[t]}
+                  strokeWidth={2.5}
+                  strokeDasharray={HIT_DASH}
+                />
+              );
+            })}
+          </Sample>
+          Another address acted on this position
+        </li>
+      )}
+      {hits.length > 0 && (
+        <li className={item} data-rail-key-hit-count="">
+          <span className="flex w-[26px] shrink-0 items-center justify-center" aria-hidden="true">
+            {hits.map((t) => (
+              <span key={t} style={{ color: HIT_MARK_INK[t] }} className="inline-flex">
+                <Icon name="triangle" size={12} />
+              </span>
+            ))}
+          </span>
+          How many times another address acted on it
+        </li>
+      )}
       <li className={item}>
         <Sample>
           <path d="M1 6 H17" stroke="var(--rail-lane)" strokeWidth={2.5} />

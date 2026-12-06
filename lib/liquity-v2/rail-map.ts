@@ -35,6 +35,7 @@
 import type {
   RailFlow,
   RailGap,
+  RailLaneHit,
   RailLaneModel,
   RailLink,
   RailModel,
@@ -1147,7 +1148,7 @@ export function buildLiquityRailModel(
     partial,
     gap,
     routes,
-    lanes: laneModels(routes, signals, states.whole, gap, partial, one),
+    lanes: laneModels(routes, signals, states.whole, gap, partial, one, gap ? new Map() : troveHitCounts(rows)),
     stations: stationModels(footpaths),
     signals: [...signals].sort(),
     holder: [],
@@ -1240,7 +1241,7 @@ export function liquityTroveHitSections(
         label: "debt cleared",
         amounts: [amount(debt, LIQUITY_V2_RAIL_CONFIG.stable, "debt_change_raw", "debt cleared")],
       });
-    return [{ kind: "dot", n, head: words.head, flows, note: words.note(n) }];
+    return [{ kind: "dot", n, head: words.head, flows, note: words.note(n), tone: HIT_LANES[signal].tone }];
   });
 }
 
@@ -1370,6 +1371,36 @@ export function liquityRouteTxs(a: LiquityRailAnswer | null, routeId: string, tr
     .map((r) => r.hash);
 }
 
+/** Another address's transactions on a Trove of the address, by signal
+ *  and branch ("redeemed_against:weth" → 2). */
+function troveHitCounts(rows: readonly LiquityRailRow[]): Map<string, number> {
+  const txs = new Map<string, Set<string>>();
+  for (const r of rows)
+    for (const s of r.signals) {
+      if (!TROVE_HIT[s.signal] || !s.branch) continue;
+      const k = `${s.signal}:${s.branch}`;
+      txs.set(k, (txs.get(k) ?? new Set()).add(r.hash));
+    }
+  return new Map([...txs].map(([k, v]) => [k, v.size]));
+}
+
+/** The flows a Trove hit reaches its Troves along, and its count's words
+ *  (the listing card's): a redemption the branch's "lowest rate first", on
+ *  the overview and the branch map; a liquidation the branch's
+ *  liquidations. */
+const HIT_LANES: Record<string, { tone: RailLaneHit["tone"]; lanes: string[]; words: (n: number) => string }> = {
+  redeemed_against: {
+    tone: "caution",
+    lanes: ["lowest-rate", "from-redemptions"],
+    words: (n) => `Redeemed against ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`,
+  },
+  liquidated: {
+    tone: "critical",
+    lanes: ["liquidations"],
+    words: (n) => `Liquidated ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`,
+  },
+};
+
 function laneModels(
   routes: Record<string, RailRoute>,
   signals: Set<string>,
@@ -1377,6 +1408,7 @@ function laneModels(
   gap: RailGap | null,
   partial: { read: number } | null,
   one: boolean,
+  hits: ReadonlyMap<string, number>,
 ): Record<string, RailLaneModel> {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const out: Record<string, Omit<RailLaneModel, "faded">> = {};
@@ -1495,6 +1527,15 @@ function laneModels(
     if (line) l.part = one ? line.replace("this address", "this transaction") : line;
   }
   if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
+  for (const [k, n] of hits) {
+    const [signal, branch] = k.split(":");
+    const h = HIT_LANES[signal];
+    if (h && n > 0)
+      for (const id of h.lanes) {
+        const l = out[`${id}:${branch}`];
+        if (l) l.hit = { tone: h.tone, n, words: h.words(n) };
+      }
+  }
   return Object.fromEntries(
     Object.entries(out).map(([k, l]) => [k, { ...l, faded: one ? l.touched === false : false }]),
   );

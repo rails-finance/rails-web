@@ -136,6 +136,8 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
         way: "two",
         label: "",
         labelAt: [txr, r.t],
+        // Above the short tap, which keeps its dashes in view.
+        hitAt: [(txr + E + 2) / 2, r.t - 13],
       }),
     ),
     ...(shut && S0 + shut.w + 2 < txr
@@ -410,6 +412,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         label: "lowest rate first",
         labelAt: [700, 104],
         anchor: "middle",
+        hitAt: [612, 110],
       },
       {
         id: "interest",
@@ -454,6 +457,7 @@ function branchView(cfg: LiquityRailConfig, b: LiquityRailBranch, state: RailVie
         label: "liquidations",
         labelAt: [492, 230],
         anchor: "end",
+        hitAt: [500, 188],
       },
       {
         id: "surplus",

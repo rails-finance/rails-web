@@ -322,6 +322,34 @@ const RAW = JSON.parse(
 // it (ui-jobs 965); SSR reads the panel's map there (rail-map-panel.mjs).
 const SSR = railOneMapEach(RAW);
 
+test("another address's act on a Trove (ui-jobs 986): its flow dashed in the timeline's tone, with the listing card's count", () => {
+  const hit = { tone: "caution", n: 1, words: "Redeemed against 1 time" };
+  assert.deepEqual(m.lanes["lowest-rate:weth"].hit, hit);
+  assert.deepEqual(m.lanes["from-redemptions:weth"].hit, hit);
+  for (const id of ["lowest-rate", "lowest-rate:wsteth", "from-redemptions:wsteth", "liquidations:weth"])
+    assert.equal(m.lanes[id].hit, undefined, id);
+  // Drawn: the overview's WETH tap and the WETH map's flow from Redemptions,
+  // dashed 6 on 6 off in --tone-caution, the count's triangle and number.
+  const lane = (html, id) => html.match(new RegExp(`<g data-rail-lane="${id}"[^>]*>[\\s\\S]*?</g>`))?.[0] ?? "";
+  for (const [html, id] of [
+    [railOverviewOf(RAW.sample), "lowest-rate:weth"],
+    [SSR.branchWeth, "from-redemptions"],
+  ]) {
+    const g = lane(html, id);
+    assert.match(g, /data-rail-hit="caution"/, id);
+    assert.match(g, /stroke="var\(--tone-caution\)" stroke-width="2.5" stroke-dasharray="6 6"/, id);
+    assert.match(
+      html,
+      new RegExp(
+        `role="img" aria-label="Redeemed against 1 time"[^>]*data-rail-lane-hit="${id}" data-rail-hit-tone="caution"`,
+      ),
+      id,
+    );
+    assert.match(html, /<use href="#icon-triangle"/);
+  }
+  assert.doesNotMatch(lane(railOverviewOf(RAW.sample), "lowest-rate:wsteth"), /data-rail-hit/);
+});
+
 test("the timeline filter (ui-jobs 947): a route with one place links its timeline filtered to the route", () => {
   const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
   const mm = Q.buildLiquityRailModel(sample, ctx);
@@ -796,6 +824,11 @@ test("another address's redemption and liquidation of a Trove: Borrow sections b
     "Another address’s liquidation took this collateral from the Trove and cleared this debt.",
   );
   assert.match(redeemed.flows[0].amounts[0].receipt.via, /signals · coll_change_raw$/);
+  assert.equal(redeemed.tone, "caution");
+  assert.equal(liquidated.tone, "critical");
+  // The liquidation's count on the branch's liquidations flow, in its tone.
+  assert.deepEqual(mm.lanes["liquidations:weth"].hit, { tone: "critical", n: 1, words: "Liquidated 1 time" });
+  assert.equal(mm.lanes["lowest-rate:weth"].hit.words, "Redeemed against 1 time");
   // The route's count, its markers and the map's total stay the address's
   // transactions.
   assert.deepEqual(r.txs, [h("1"), h("3")]);
