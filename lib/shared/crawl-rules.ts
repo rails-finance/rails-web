@@ -110,7 +110,7 @@ export const CLOSED_PATHS: string[] = [
   "/api/",
   "/wallet/",
   "/export/",
-  // Router payloads: prefetches and client navigations, never a page.
+  // Router payloads: prefetches and client navigations.
   "/*_rsc=",
   "/*.rsc",
   ...CLOSED_SEGMENTS.map((s) => `/*/${s}/`),
@@ -142,3 +142,17 @@ export const PREVIEW_AGENTS = [
 ];
 
 export const PREVIEW_CLOSED_PATHS: string[] = ["/api/", "/wallet/", "/export/", "/*_rsc=", "/*.rsc"];
+
+/** The open pages Vercel's cache serves (next.config.ts `headers()`), as Next route
+ *  sources. crawl-rules.test.mjs fails when a page keyed by a wallet or a position
+ *  matches one. */
+const CHAIN = "/:chain(ethereum|base|arbitrum|optimism|arc|sepolia)";
+export const OPEN_PAGE_SOURCES = [
+  "/protocols",
+  `${CHAIN}/:protocol`,
+  `${CHAIN}/:protocol/:section(info|markets|assets|branches|stability-pool|system|staking|hubs|pools|vaults|rates|book|reserve-loans|transmuter|cow-swaps)`,
+  `${CHAIN}/:protocol/:section(markets|assets|pools|ilks)/:key`,
+  `${CHAIN}/:protocol/markets/:loanToken/:marketId`,
+  `${CHAIN}/:protocol/vaults/:vault(0x[0-9a-fA-F]{40})`,
+  `${CHAIN}/:protocol/vaults/:section(info|positions)`,
+];

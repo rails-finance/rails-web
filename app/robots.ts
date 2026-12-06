@@ -8,8 +8,9 @@ import { CLOSED_PATHS, PREVIEW_AGENTS, PREVIEW_CLOSED_PATHS } from "@/lib/shared
 // 6 Dec 2026): the protocol, market, vault and explainer pages, and none of
 // the pages keyed by one wallet or position (lib/shared/crawl-rules.ts). Each
 // group carries the whole list, because a crawler that matches a named group
-// ignores the `*` group. The link-preview fetchers get their own, shorter
-// list, so a shared position link still draws its card. No group says `Allow: /`: a crawler that takes the
+// ignores the `*` group. The link-preview fetchers' group closes only the
+// wallet page, exports, the api and router payloads, so a shared position
+// link draws its card. No group says `Allow: /`: a crawler that takes the
 // first matching line would read it before any Disallow.
 const SEARCH_AND_USER_AGENTS = [
   "Googlebot",

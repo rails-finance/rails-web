@@ -8,7 +8,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CLOSED_PATHS, PREVIEW_AGENTS, PREVIEW_CLOSED_PATHS } from "../../lib/shared/crawl-rules.ts";
+import { createRequire } from "node:module";
+import { CLOSED_PATHS, OPEN_PAGE_SOURCES, PREVIEW_AGENTS, PREVIEW_CLOSED_PATHS } from "../../lib/shared/crawl-rules.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
@@ -55,31 +56,31 @@ const CATALOGS = {
 const compoundKeys = (chain) =>
   [...fs.readFileSync(path.join(REPO, CATALOGS[chain]), "utf8").matchAll(/^ {4}key: "([a-z0-9]+)"/gm)].map((m) => m[1]);
 
-/** Wallet, holder and position segments. A MakerDAO `[vault]` is a CDP; a Compound V3
- *  `[market]` standing last is the holder view. */
-const KEYED = new Set([
-  "wallet",
-  "holder",
-  "address",
-  "owner",
-  "user",
-  "account",
-  "troveId",
-  "positionId",
-  "nft",
-  "nftId",
-  "tokenId",
-  "position",
-  "id",
-  "eventId",
-]);
+/** Whether a page is keyed by one reader is read from its sample values' shapes, not
+ *  from segment names. An address or a numeric id (a trove, CDP, NFT, event or `<pool>-<n>`
+ *  slug) is a reader's key unless it is the first dynamic value under an entity section
+ *  (`markets`, `assets`, `vaults`, `pools`, `ilks`), where it names a market, token, vault
+ *  or pool. A 32-byte market id is never a reader's key. So `vaults/<vault>/<holder>`,
+ *  `pools/<pool>/<wallet>` and a Compound `<wallet>` standing in a `[market]` segment all
+ *  count as closed. */
+const ENTITY_SECTIONS = new Set(["markets", "assets", "vaults", "pools", "ilks"]);
+const ADDRESS_SHAPE = /(^|[^0-9a-f])0x[0-9a-f]{40}($|[^0-9a-f])/i;
+const NUMERIC_SHAPE = /(^|-)\d+$/;
 
-function isClosed(segs) {
-  const route = "/" + segs.join("/");
-  if (route.startsWith("/wallet/") || route.startsWith("/export/")) return true;
-  if (/^\/ethereum\/makerdao\/\[vault\]/.test(route)) return true;
-  if (/^\/[a-z]+\/compound-v3\/\[market\]$/.test(route)) return true;
-  return segs.some((s) => KEYED.has(s.replace(/^\[+\.*|\]+$/g, "")));
+function isClosed(segs, values) {
+  let entitySlot = false;
+  for (let i = 0; i < segs.length; i++) {
+    const dynamic = segs[i].startsWith("[");
+    if (!dynamic) {
+      entitySlot = ENTITY_SECTIONS.has(segs[i]);
+      continue;
+    }
+    const v = values[i];
+    const keyShaped = ADDRESS_SHAPE.test(v) || NUMERIC_SHAPE.test(v);
+    if (keyShaped && !entitySlot) return true;
+    if (keyShaped) entitySlot = false;
+  }
+  return false;
 }
 
 /** The sample values a segment takes in a route; several where its forms differ. */
@@ -146,12 +147,13 @@ function samples(segs, i) {
   }
 }
 
+/** Each sample of a route: its URL and the value each segment took. */
 function urls(segs) {
-  let acc = [""];
+  let acc = [[]];
   segs.forEach((_, i) => {
-    acc = acc.flatMap((a) => samples(segs, i).map((v) => (v === "" ? a : `${a}/${v}`)));
+    acc = acc.flatMap((vals) => samples(segs, i).map((v) => [...vals, v]));
   });
-  return acc.map((u) => u || "/");
+  return acc.map((values) => ({ url: "/" + values.filter((v) => v !== "").join("/"), values }));
 }
 
 const ROUTES = pageRoutes();
@@ -160,21 +162,46 @@ test("the route tree is read", () => {
   assert.ok(ROUTES.length > 400, `only ${ROUTES.length} page routes found`);
 });
 
+const SAMPLES = ROUTES.flatMap((segs) => urls(segs).map((u) => ({ ...u, segs, closed: isClosed(segs, u.values) })));
+
 test("every page keyed by a wallet, holder or position is closed", () => {
-  const open = [];
-  for (const segs of ROUTES.filter(isClosed))
-    for (const u of urls(segs)) if (closedBy(u).length === 0) open.push(`${u}  (/${segs.join("/")})`);
+  const open = SAMPLES.filter((s) => s.closed && closedBy(s.url).length === 0).map(
+    (s) => `${s.url}  (/${s.segs.join("/")})`,
+  );
   assert.deepEqual(open, [], "left open to crawlers");
 });
 
 test("every protocol, market, vault and explainer page stays open", () => {
-  const closed = [];
-  for (const segs of ROUTES.filter((s) => !isClosed(s)))
-    for (const u of urls(segs)) {
-      const by = closedBy(u);
-      if (by.length) closed.push(`${u}  (/${segs.join("/")}) by ${by.join(", ")}`);
-    }
+  const closed = SAMPLES.filter((s) => !s.closed && closedBy(s.url).length > 0).map(
+    (s) => `${s.url}  (/${s.segs.join("/")}) by ${closedBy(s.url).join(", ")}`,
+  );
   assert.deepEqual(closed, [], "closed to crawlers");
+});
+
+test("the classifier closes a wallet under an entity segment", () => {
+  assert.ok(isClosed(["base", "x", "pools", "[pool]", "[wallet]"], ["base", "x", "pools", ADDR, ADDR]));
+  assert.ok(isClosed(["base", "x", "[market]"], ["base", "x", ADDR]));
+  assert.ok(!isClosed(["base", "x", "pools", "[pool]"], ["base", "x", "pools", ADDR]));
+});
+
+/** Next's route matching for a `headers()` source. */
+const { pathToRegexp } = createRequire(path.join(REPO, "package.json"))("next/dist/compiled/path-to-regexp");
+const CACHE_SOURCES = OPEN_PAGE_SOURCES.map((source) => ({
+  source,
+  re: pathToRegexp(source, [], { strict: true, sensitive: false, delimiter: "/" }),
+}));
+
+test("no page keyed by a wallet or a position takes the CDN cache header", () => {
+  const cached = SAMPLES.filter((s) => s.closed)
+    .map((s) => ({ s, by: CACHE_SOURCES.filter((c) => c.re.test(s.url)).map((c) => c.source) }))
+    .filter(({ by }) => by.length)
+    .map(({ s, by }) => `${s.url}  (/${s.segs.join("/")}) by ${by.join(", ")}`);
+  assert.deepEqual(cached, [], "cached for every reader");
+  for (const u of ["/ethereum/spark", "/protocols", `/ethereum/morpho/vaults/${ADDR}`])
+    assert.ok(
+      CACHE_SOURCES.some((c) => c.re.test(u)),
+      u,
+    );
 });
 
 test("router payloads and the api are closed; a listing's query is not", () => {

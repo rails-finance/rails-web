@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { OPEN_PAGE_SOURCES } from "./lib/shared/crawl-rules";
 
 type Redirect = Awaited<ReturnType<NonNullable<NextConfig["redirects"]>>>[number];
 
@@ -16,18 +17,6 @@ const LEGACY_LISTING_QUERY_KEYS: { from: string; to: string; key: string; param:
   { from: "/liquity-v2", to: "/ethereum/liquity-v2", key: "collateralType", param: "collateralTypes" },
   { from: "/aave-v4", to: "/ethereum/aave-v4", key: "wallet", param: "q" },
   { from: "/aave-v4", to: "/ethereum/aave-v4", key: "ownerEns", param: "q" },
-];
-
-/** The open pages Vercel's cache serves (see `headers()`). */
-const CHAIN = "/:chain(ethereum|base|arbitrum|optimism|arc|sepolia)";
-const OPEN_PAGE_SOURCES = [
-  "/protocols",
-  `${CHAIN}/:protocol`,
-  `${CHAIN}/:protocol/:section(info|markets|assets|branches|stability-pool|system|staking|hubs|pools|vaults|rates|book|reserve-loans|transmuter|cow-swaps)`,
-  `${CHAIN}/:protocol/:section(markets|assets|pools|ilks)/:key`,
-  `${CHAIN}/:protocol/markets/:loanToken/:marketId`,
-  `${CHAIN}/:protocol/vaults/:vault(0x[0-9a-fA-F]{40})`,
-  `${CHAIN}/:protocol/vaults/:section(info|positions)`,
 ];
 
 function legacyListingQueryRedirects(): Redirect[] {
@@ -310,12 +299,13 @@ const nextConfig: NextConfig = {
       // an explorer's index and its sections, the protocol roster, and the market, asset
       // and vault pages. They render per request (force-dynamic, filters in the query)
       // and read no cookie, so one answer serves every reader of the same URL for a
-      // minute, and a stale one is served while the next renders. The query and the
+      // minute, and a stale one for at most five more while the next renders (a failed
+      // read renders as a 200 notice, so its copy must not last). The query and the
       // router's prefetch headers stay in the cache key. Pages keyed by a wallet or a
       // position are not listed (lib/shared/crawl-rules.ts).
       ...OPEN_PAGE_SOURCES.map((source) => ({
         source,
-        headers: [{ key: "Vercel-CDN-Cache-Control", value: "max-age=60, stale-while-revalidate=3600" }],
+        headers: [{ key: "Vercel-CDN-Cache-Control", value: "max-age=60, stale-while-revalidate=300" }],
       })),
     ];
   },
