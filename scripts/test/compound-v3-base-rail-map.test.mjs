@@ -467,6 +467,14 @@ test("balances-unavailable: the server's line verbatim; a base balance worked fr
     /data-not-counted="balances-unavailable">Rails could not read the balances right now, so how each base event splits between repaying, supplying, withdrawing and borrowing is worked from the amounts alone\.</,
   );
   assert.doesNotMatch(h.unavailable, /data-not-counted="unread-balance"/);
+  // The served line drops the balances clause: the server's note, and the web's own without one.
+  for (const html of [h.unavailable, h.unavailableNoNote])
+    assert.match(
+      html,
+      /data-compound-v3-map-served="54100500" data-compound-v3-map-state-block="54100100">The map reads the Comets(&#x27;|') events on Base through block (54100500|54,100,500)\.</,
+    );
+  assert.match(h.unavailableNoNote, />The map reads the Comets(&#x27;|') events on Base through block 54,100,500\.</);
+  assert.match(h.unavailable, />The map reads the Comets(&#x27;|') events on Base through block 54100500\.</);
   const j = fixture("crossing");
   const a = C.compoundRailAnswer({ ...j, not_counted: ["rewards", "balances-unavailable"] }, BASE);
   const m = C.buildCompoundRailModel(a, ctxOf("crossing").ctx, { owner: j.address });

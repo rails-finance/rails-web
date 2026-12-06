@@ -38,7 +38,8 @@ const servedLine = (block: string) =>
   `The map reads Rails's Compound V3 event view, whose newest event is at block ${block}; events after it appear once the view is refreshed.`;
 
 /** Base's served line where the answer carries no events_note, in the
- *  server's words. */
+ *  server's words; with no balances read (balances-unavailable), no
+ *  balances clause. */
 const baseServedLine = (block: string, state: string | undefined) =>
   `The map reads the Comets' events on Base through block ${block}${state ? `; balances are read through block ${state}` : ""}.`;
 
@@ -127,7 +128,12 @@ export default function CompoundV3MapView({
               >
                 {ok.eventsNote ??
                   (base
-                    ? baseServedLine(blockText(ok.block!), ok.stateBlock && blockText(ok.stateBlock))
+                    ? baseServedLine(
+                        blockText(ok.block!),
+                        ok.notCounted.some((x) => x.id === "balances-unavailable")
+                          ? undefined
+                          : ok.stateBlock && blockText(ok.stateBlock),
+                      )
                     : servedLine(blockText(ok.block!)))}
               </p>
             )}
