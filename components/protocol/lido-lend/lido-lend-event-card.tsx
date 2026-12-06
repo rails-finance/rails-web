@@ -42,6 +42,7 @@ import {
   CONTROL_KINDS,
   LIDO_LEND_EVENT_LABEL,
   lidoLendExplanation,
+  lidoLendRiderLine,
   lidoLendT1Kind,
 } from "@/lib/lido-lend/words";
 import { lidoLendEventContent } from "@/lib/lido-lend/learn-more";
@@ -160,10 +161,18 @@ export function LidoLendEventCard({
   event,
   isLast,
   eventNumber,
+  eventNumberLast,
+  riders = [],
 }: {
   event: LidoLendEvent;
   isLast?: boolean;
   eventNumber?: number;
+  /** The highest event number the card draws, where it draws several logs. */
+  eventNumberLast?: number;
+  /** The controller's activation steps logged in this action's transaction,
+   *  in log order (lib/lido-lend/timeline-runs.tsx): each draws as a line on
+   *  this card and adds its split to the cells. */
+  riders?: LidoLendEvent[];
 }) {
   // One market is deployed; its tokens price every row.
   const market = WETH_WSTETH_MARKET;
@@ -181,6 +190,16 @@ export function LidoLendEventCard({
   const extBy = lidoLendActor(c, event.wallet);
   const activation = ACTIVATION_KINDS.has(kind);
   const log = LOG[kind];
+  const riderViews = riders.map((r) => lidoLendView(r.context.data, market));
+  // The split the cells state: the card's own log's, else the last step's
+  // (the controller's position struct after the transaction's last step).
+  const lastRider = riderViews[riderViews.length - 1];
+  const split = c.activation
+    ? { a: c.activation, log }
+    : lastRider?.activation
+      ? { a: lastRider.activation, log: LOG[lastRider.eventType] }
+      : null;
+  const riderKinds = new Set(riderViews.map((r) => r.eventType));
 
   // ── T1 and the spine ──────────────────────────────────────────────────────
   const deltas: ChainTruthDelta[] = [];
@@ -241,26 +260,27 @@ export function LidoLendEventCard({
       prov: collateralAfterProv(C.symbol, coords),
       changed: c.moves === "collateral",
     });
-  if (c.activation && log) {
-    if (c.activation.activating != null)
+  if (split?.log) {
+    const moved = (k: string) => kind === k || riderKinds.has(k as typeof kind);
+    if (split.a.activating != null)
       stats.push({
         key: "activating",
         label: "Activating",
-        value: c.activation.activating,
+        value: split.a.activating,
         symbol: C.symbol,
         address: C.address,
-        prov: splitProv("activating", C.symbol, market, log.log, coords),
-        changed: kind === "collateral_activating" || kind === "collateral_activated",
+        prov: splitProv("activating", C.symbol, market, split.log.log, coords),
+        changed: moved("collateral_activating") || moved("collateral_activated"),
       });
-    if (num(c.activation.dust))
+    if (num(split.a.dust))
       stats.push({
         key: "dust",
         label: "Dust",
-        value: c.activation.dust!,
+        value: split.a.dust!,
         symbol: C.symbol,
         address: C.address,
-        prov: splitProv("dust", C.symbol, market, log.log, coords),
-        changed: kind === "collateral_dusted",
+        prov: splitProv("dust", C.symbol, market, split.log.log, coords),
+        changed: moved("collateral_dusted"),
       });
   }
   if (c.debtAfter != null && (num(c.debtAfter) || num(c.debtBefore)))
@@ -289,7 +309,18 @@ export function LidoLendEventCard({
       ? toCells(stats)
       : { none: "No figure of the position moved" };
 
-  const sentences = lidoLendExplanation(c);
+  const sentences = [...lidoLendExplanation(c), ...riderViews.flatMap((r) => lidoLendExplanation(r))];
+  // The steps' lines, under the head: visible on the closed card.
+  const band =
+    riderViews.length > 0 ? (
+      <div className="px-5 pb-3 space-y-0.5" data-anatomy="T13·lido-lend" data-lido-lend-riders={riderViews.length}>
+        {riderViews.map((r, i) => (
+          <p key={riders[i].id} className="text-xs leading-relaxed text-rb-500" data-lido-lend-rider={r.eventType}>
+            {lidoLendRiderLine(r, kind)}
+          </p>
+        ))}
+      </div>
+    ) : undefined;
   const slots: EventCardSlots = {
     event: {
       id: event.id,
@@ -298,7 +329,9 @@ export function LidoLendEventCard({
       blockNumber: event.blockNumber,
       timestamp: event.timestamp,
       number: eventNumber,
+      ...(eventNumberLast != null && eventNumberLast !== eventNumber ? { numberLast: eventNumberLast } : {}),
     },
+    ...(band ? { band } : {}),
     spine,
     head,
     caption: page ? LIDO_LEND_EVENT_LABEL[kind] : lidoLendT1Kind(kind),

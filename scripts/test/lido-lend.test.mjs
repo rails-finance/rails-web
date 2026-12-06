@@ -205,6 +205,42 @@ test("each event card renders its timeline head from fixtures", () => {
   assert.match(rendered.events.vault_deposit, /Deposited in the vault/);
 });
 
+test("a core action's card draws the activation steps of its transaction as lines, numbered by both logs", () => {
+  const add = rendered.merged.supply_collateral;
+  assert.match(add, /Added collateral/);
+  assert.match(add, /data-lido-lend-rider="collateral_activating"[^>]*>Activation started: can activate from /);
+  const borrow = rendered.merged.borrow;
+  assert.match(borrow, /Borrowed/);
+  assert.match(
+    borrow,
+    /data-lido-lend-rider="collateral_activated"[^>]*>100 wstETH activated, so it could back this loan\./,
+  );
+  // A lone card draws no line.
+  assert.doesNotMatch(rendered.events.supply_collateral, /data-lido-lend-rider/);
+});
+
+test("the merged row: one card, and each member after the first carries one event-<id> anchor", () => {
+  const { html, ids } = rendered.rows.merged;
+  const count = (id) => html.split(`id="event-${id}"`).length - 1;
+  // The timeline anchors the row on its first member.
+  assert.equal(count(ids[0]), 0);
+  for (const id of ids.slice(1)) assert.equal(count(id), 1, id);
+  assert.match(html, /data-anatomy="T14·lido-lend"/);
+  assert.equal(html.split("data-lido-lend-rider=").length - 1, 1);
+  assert.match(html, /Borrowed/);
+});
+
+test("a run whose core action a filter hid draws its steps as their own cards in one row", () => {
+  const { html, ids } = rendered.rows.noCore;
+  const count = (id) => html.split(`id="event-${id}"`).length - 1;
+  assert.equal(count(ids[0]), 0);
+  assert.equal(count(ids[1]), 1);
+  assert.match(html, /Held as dust/);
+  assert.match(html, /Activation started/);
+  assert.doesNotMatch(html, /data-lido-lend-rider=/);
+  assert.doesNotMatch(html, /T14·lido-lend/);
+});
+
 test("a 503 with the code LIDO_LEND_HISTORY_INCOMPLETE is the history still loading; another 503 is not", async () => {
   const { isIncompleteAnswer } = await import("../../lib/lido-lend/loading.ts");
   const res = (status, body) => new Response(JSON.stringify(body), { status });

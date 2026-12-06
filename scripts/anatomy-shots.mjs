@@ -54,6 +54,10 @@ const FALLBACKS = {
   T4: '[data-anatomy~="T6"] button[aria-label="Learn more"]',
   // The economics tower: components/shared/chain-truth-tower.tsx, frozen under item 206.
   F15: '[data-skel-section="detail-economics"]:not([data-lifetime-flows-panel])',
+  // The shared number pill, on a Lido Lend row that draws two logs.
+  "T14.1·lido-lend": '[data-anatomy~="T14·lido-lend"] [data-event-number]',
+  // The shared count line's tooltip, where a page sets one (`countTooltip`).
+  "L1.2.1": '[data-anatomy~="L1.2"] [data-reveal-tip]',
 };
 
 const REGION_HUE = {
