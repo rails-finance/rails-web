@@ -22,9 +22,13 @@ import { LinkedValue } from "@/components/shared/linked-value";
 import { NoteRowShell } from "@/components/shared/note-row-shell";
 import { Prov, type Provenance, type ProvInput } from "@/components/shared/provenance";
 import { formatDate } from "@/lib/date";
-import { liquityRateCooldownContent, type LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
+import {
+  cooldownFeeWords,
+  liquityRateCooldownContent,
+  type LiquityForkLearnMoreParams,
+} from "@/lib/shared/learn-more-content";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { LIQUITY_FAMILY_TERMS } from "@/lib/liquity/ltv";
+import { LIQUITY_FAMILY_TERMS, type LiquityFamilyTerms } from "@/lib/liquity/ltv";
 import { formatTimestamp } from "@/lib/shared/format-event";
 import { useChainId } from "@/lib/shared/chain-context";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -145,7 +149,7 @@ function clockInput(label: string, clock: RateCooldownClock, chainId: ChainId): 
 }
 
 /** The receipt behind the deadline the fee test reads. */
-function deadlineProv(state: RateCooldown, chainId: ChainId): Provenance {
+function deadlineProv(state: RateCooldown, chainId: ChainId, fee: string): Provenance {
   const batched = state.batchManager != null;
   const inputs = batched
     ? [
@@ -157,8 +161,8 @@ function deadlineProv(state: RateCooldown, chainId: ChainId): Provenance {
   return {
     kind: "chain-derived",
     summary: batched
-      ? "End of the Trove's rate-change cooldown — the later of the Trove's and the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; leaving the batch at any other rate before it adds an Upfront Borrowing Fee to the debt. It is also called the premature adjustment fee."
-      : "End of the Trove's rate-change cooldown — its lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a rate change before it adds an Upfront Borrowing Fee to the debt. It is also called the premature adjustment fee.",
+      ? `End of the Trove's rate-change cooldown — the later of the Trove's and the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; leaving the batch at any other rate before it adds ${fee} to the debt.`
+      : `End of the Trove's rate-change cooldown — its lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a rate change before it adds ${fee} to the debt.`,
     formula: batched
       ? "max(Trove, batch lastInterestRateAdjTime) + INTEREST_RATE_ADJ_COOLDOWN"
       : "lastInterestRateAdjTime + INTEREST_RATE_ADJ_COOLDOWN",
@@ -168,11 +172,10 @@ function deadlineProv(state: RateCooldown, chainId: ChainId): Provenance {
 }
 
 /** The receipt behind the delegate's cooldown on the batch's rate. */
-function delegateProv(clock: RateCooldownClock, chainId: ChainId): Provenance {
+function delegateProv(clock: RateCooldownClock, chainId: ChainId, fee: string): Provenance {
   return {
     kind: "chain-derived",
-    summary:
-      "End of the batch's rate-change cooldown — the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a batch rate change before it adds an Upfront Borrowing Fee to the batch's debt.",
+    summary: `End of the batch's rate-change cooldown — the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a batch rate change before it adds ${fee} to the batch's debt.`,
     formula: "batch lastInterestRateAdjTime + INTEREST_RATE_ADJ_COOLDOWN",
     inputs: [clockInput("batch lastInterestRateAdjTime", clock, chainId), COOLDOWN_INPUT],
     source: { block: clock.row.blockNumber, txHash: clock.row.txHash },
@@ -205,42 +208,70 @@ export function CooldownEventLink({ clock, positionPath }: { clock: RateCooldown
   );
 }
 
-export function RateCooldownRow({
+/** The row's sentences in a deployment's words (`terms`: Liquity V2's, or a
+ *  fork's), so the row names the fee as the Learn more does. */
+export function rateCooldownWords(batched: boolean, terms: LiquityFamilyTerms) {
+  const { fee, size } = cooldownFeeWords(terms);
+  return {
+    fee,
+    rule: batched
+      ? `Until then, leaving the batch at any other rate adds ${fee} to the debt${size}.`
+      : `Until then, a rate change adds ${fee} to the debt${size}.`,
+    same: batched ? "Leaving at the batch's rate adds no fee." : "A change to the same rate adds no fee.",
+    batchRule: `A batch rate change before then adds ${fee} to the batch's debt, shared across its Troves.`,
+  };
+}
+
+/** The open row's words: the rule until the end date, the same-rate line and
+ *  the Learn more link. */
+export function RateCooldownBody({
+  batched,
+  terms,
+  onLearnMore,
+}: {
+  batched: boolean;
+  terms: LiquityFamilyTerms;
+  onLearnMore: () => void;
+}) {
+  const words = rateCooldownWords(batched, terms);
+  return (
+    <p>
+      <span data-rate-cooldown-fee="">{words.rule}</span> <span data-rate-cooldown-same="">{words.same}</span>{" "}
+      <button
+        type="button"
+        onClick={onLearnMore}
+        className={`cursor-pointer focus-ring rounded-sm ${INLINE_LINK}`}
+        data-rate-cooldown-learn-more=""
+      >
+        Learn more
+      </button>
+    </p>
+  );
+}
+
+/** This Trove's clocks, after the Learn more's shared text: the events that
+ *  set them, linked, the deadline with its receipt, and the delegate's
+ *  cooldown on the batch rate where it runs. */
+export function RateCooldownClocks({
   state,
-  now,
+  terms,
   positionPath,
-  fork,
 }: {
   state: RateCooldown;
-  now: number;
+  terms: LiquityFamilyTerms;
   positionPath: string;
-  /** A fork's names and links for the Learn more (Ebisu, Asymmetry, Basedollar). */
-  fork?: LiquityForkLearnMoreParams;
 }) {
   const chainId = useChainId();
-  const [learnOpen, setLearnOpen] = useState(false);
+  const words = rateCooldownWords(state.batchManager != null, terms);
   const eventLink = (clock: RateCooldownClock) => <CooldownEventLink clock={clock} positionPath={positionPath} />;
-  const batched = state.batchManager != null;
-  const ends = dateTime(state.clock.endsAt);
-  const left = cooldownLeft(state.clock.endsAt - now);
-  const prov = deadlineProv(state, chainId);
   const deadline = (
-    <Prov info={prov} value={String(state.clock.endsAt)}>
-      {ends}
+    <Prov info={deadlineProv(state, chainId, words.fee)} value={String(state.clock.endsAt)}>
+      {dateTime(state.clock.endsAt)}
     </Prov>
   );
-  const fromBatch = batched && state.clock.start === "batch-rate";
-  const terms = fork?.terms ?? LIQUITY_FAMILY_TERMS["liquity-v2"];
-  const content = liquityRateCooldownContent(
-    fork ? { family: "fork", fork } : { family: "liquity-v2", protocolName: "Liquity V2" },
-    batched,
-  );
-
-  // This Trove's clocks, after the modal's shared text: the events that set
-  // them, linked, and the deadline with its receipt.
-  const clocks = (
+  return (
     <div className="space-y-3">
-      {fromBatch ? (
+      {state.batchManager != null && state.clock.start === "batch-rate" ? (
         <p data-rate-cooldown-clock="">
           This Trove&apos;s clock started on {dateTime(state.troveClock.row.timestamp)}, when{" "}
           {eventLink(state.troveClock)}. The batch&apos;s clock started on {dateTime(state.clock.row.timestamp)}, when{" "}
@@ -255,14 +286,38 @@ export function RateCooldownRow({
       {state.delegate && (
         <p data-rate-cooldown-delegate="">
           The {terms.delegate}&apos;s cooldown on the batch rate runs until{" "}
-          <Prov info={delegateProv(state.delegate, chainId)} value={String(state.delegate.endsAt)}>
+          <Prov info={delegateProv(state.delegate, chainId, words.fee)} value={String(state.delegate.endsAt)}>
             {dateTime(state.delegate.endsAt)}
           </Prov>
-          . A batch rate change before then adds an Upfront Borrowing Fee to the batch&apos;s debt, shared across its
-          Troves.
+          . {words.batchRule}
         </p>
       )}
     </div>
+  );
+}
+
+export function RateCooldownRow({
+  state,
+  now,
+  positionPath,
+  fork,
+}: {
+  state: RateCooldown;
+  now: number;
+  positionPath: string;
+  /** A fork's names, terms and links (Ebisu, Asymmetry, Basedollar). */
+  fork?: LiquityForkLearnMoreParams;
+}) {
+  const chainId = useChainId();
+  const [learnOpen, setLearnOpen] = useState(false);
+  const batched = state.batchManager != null;
+  const terms = fork?.terms ?? LIQUITY_FAMILY_TERMS["liquity-v2"];
+  const ends = dateTime(state.clock.endsAt);
+  const left = cooldownLeft(state.clock.endsAt - now);
+  const prov = deadlineProv(state, chainId, rateCooldownWords(batched, terms).fee);
+  const content = liquityRateCooldownContent(
+    fork ? { family: "fork", fork } : { family: "liquity-v2", protocolName: "Liquity V2" },
+    batched,
   );
 
   return (
@@ -284,7 +339,10 @@ export function RateCooldownRow({
             className="min-w-0 max-w-full text-sm text-rb-500 max-sm:text-center max-sm:text-xs sm:flex-1"
             data-head-kind=""
           >
-            Rate-change cooldown · ends {deadline}
+            Rate-change cooldown · ends{" "}
+            <Prov info={prov} value={String(state.clock.endsAt)}>
+              {ends}
+            </Prov>
           </span>
         }
         meta={
@@ -296,28 +354,16 @@ export function RateCooldownRow({
         }
       >
         <div className="space-y-2.5 px-5 pb-3 pt-3 text-sm max-sm:text-xs">
-          <p>
-            <span data-rate-cooldown-fee="">
-              {batched
-                ? "Until then, leaving the batch at any other rate adds an Upfront Borrowing Fee to the debt: 7 days of average interest."
-                : "Until then, a rate change adds an Upfront Borrowing Fee to the debt: 7 days of average interest."}
-            </span>{" "}
-            <span data-rate-cooldown-same="">
-              {batched ? "Leaving at the batch's rate adds no fee." : "A change to the same rate adds no fee."}
-            </span>{" "}
-            <button
-              type="button"
-              onClick={() => setLearnOpen(true)}
-              className={`cursor-pointer focus-ring rounded-sm ${INLINE_LINK}`}
-              data-rate-cooldown-learn-more=""
-            >
-              Learn more
-            </button>
-          </p>
+          <RateCooldownBody batched={batched} terms={terms} onLearnMore={() => setLearnOpen(true)} />
           <p className="text-xs text-rb-500">Not counted in this page&apos;s events.</p>
           {/* Inside the body, so its receipts open in the row's receipts scope. */}
           {learnOpen && (
-            <LearnMoreModal content={content} onClose={() => setLearnOpen(false)} anatomy="L7.3" extra={clocks} />
+            <LearnMoreModal
+              content={content}
+              onClose={() => setLearnOpen(false)}
+              anatomy="L7.3"
+              extra={<RateCooldownClocks state={state} terms={terms} positionPath={positionPath} />}
+            />
           )}
         </div>
       </NoteRowShell>

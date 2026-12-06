@@ -1170,7 +1170,7 @@ export function liquityForkRateContent(p: LiquityForkLearnMoreParams): LearnMore
     steps: [
       "Carrying cost: interest accrues on the debt at the chosen annual rate, second by second.",
       `Redemption order: when ${p.stablecoin} trades below $1, holders redeem it against the system at face value, sweeping the lowest-rate Troves first. A higher rate pushes the Trove later in that queue.`,
-      "A rate change within 7 days of the last one adds an Upfront Borrowing Fee to the debt (also called the premature adjustment fee); a later change adds no fee.",
+      `A rate change within 7 days of the last one adds ${cooldownFeeWords(p.terms).fee} to the debt${liquityFeeName(p.terms) ? " (also called the premature adjustment fee)" : ""}; a later change adds no fee.`,
     ],
     links: forkLinks(p, "rate"),
   };
@@ -1712,6 +1712,19 @@ export function liquityCollSurplusClaimContent(
 
 // ── Liquity family — the rate-change cooldown ────────────────────────────────
 
+/** The fee a rate change inside the cooldown adds, in a deployment's words:
+ *  the article and name ("an upfront borrow fee"), and its size where the
+ *  name does not say it (": 7 days of average interest"). */
+export function cooldownFeeWords(t: LiquityFamilyTerms): { fee: string; size: string } {
+  return {
+    fee: `${indefiniteArticle(t.upfrontFeeText).toLowerCase()} ${t.upfrontFeeText}`,
+    size: /^7-day/.test(t.upfrontFeeText) ? "" : ": 7 days of average interest",
+  };
+}
+
+/** True where the deployment calls the fee by Liquity V2's name. */
+const liquityFeeName = (t: LiquityFamilyTerms) => t.upfrontFeeText === "Upfront Borrowing Fee";
+
 /** The Learn more on a Trove's rate-change cooldown row (anatomy L7.3): why a
  *  rate change inside 7 days costs a fee, and which clocks set the end.
  *  Shared by Liquity V2 and its forks, each with its name, fee and links.
@@ -1724,12 +1737,11 @@ export function liquityRateCooldownContent(
   const fork = p.family === "fork" ? p.fork : null;
   const name = p.family === "fork" ? p.fork.protocolName : p.protocolName;
   const t = fork ? fork.terms : LIQUITY_FAMILY_TERMS["liquity-v2"];
-  // The fee keeps Liquity's name; a fork whose docs name it otherwise has
-  // that name in the gloss.
-  const gloss =
-    t.upfrontFeeText === "Upfront Borrowing Fee"
-      ? "It is also called the premature adjustment fee."
-      : `It is also called the premature adjustment fee, or on ${name} the ${t.upfrontFeeText}.`;
+  // The deployment's name for the fee leads; Liquity V2's names are glossed once.
+  const { fee, size } = cooldownFeeWords(t);
+  const gloss = liquityFeeName(t)
+    ? "It is also called the premature adjustment fee."
+    : "Liquity V2 calls it the Upfront Borrowing Fee, or the premature adjustment fee.";
   const links = fork
     ? [...(forkLinks(fork, "rate") ?? []), ...(batched ? (forkLinks(fork, "batch") ?? []) : [])].filter(
         (l, i, all) => all.findIndex((o) => o.url === l.url) === i,
@@ -1740,7 +1752,7 @@ export function liquityRateCooldownContent(
       ];
   return {
     title: "How the rate-change cooldown works",
-    intro: `On ${name}, changing a Trove's interest rate within 7 days of its last change adds an Upfront Borrowing Fee to the debt: 7 days of average interest. ${gloss}`,
+    intro: `On ${name}, changing a Trove's interest rate within 7 days of its last change adds ${fee} to the debt${size}. ${gloss}`,
     detailsHeading: batched
       ? "A batched Trove's cooldown runs on the two clocks below, and the later one sets its end."
       : "The cooldown runs on the clock below.",
