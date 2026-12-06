@@ -1710,6 +1710,53 @@ export function liquityCollSurplusClaimContent(
   };
 }
 
+// ── Liquity family — the rate-change cooldown ────────────────────────────────
+
+/** The Learn more on a Trove's rate-change cooldown row (anatomy L7.3): why a
+ *  rate change inside 7 days costs a fee, and which clocks set the end.
+ *  Shared by Liquity V2 and its forks, each with its name, fee and links.
+ *  `batched` is the Trove's kind; this Trove's clocks and their events are
+ *  the row's `extra`. */
+export function liquityRateCooldownContent(
+  p: { family: "liquity-v2"; protocolName: string } | { family: "fork"; fork: LiquityForkLearnMoreParams },
+  batched: boolean,
+): LearnMoreContent {
+  const fork = p.family === "fork" ? p.fork : null;
+  const name = p.family === "fork" ? p.fork.protocolName : p.protocolName;
+  const fee = fork ? forkFeePhrase(fork.terms, "a") : "an Upfront Borrowing Fee: 7 days of average interest";
+  const links = fork
+    ? forkLinks(fork, "rate")
+    : [
+        { label: "Are there any other fees related to borrowing?", url: FAQ_URLS.BORROWING_FEES },
+        ...(batched ? [{ label: "What is delegation of interest rates?", url: FAQ_URLS.DELEGATION }] : []),
+      ];
+  return {
+    title: "How the rate-change cooldown works",
+    intro: `On ${name}, changing a Trove's interest rate within 7 days of its last change costs ${fee}, added to the debt. Liquity's docs call it the premature adjustment fee.`,
+    detailsHeading: batched
+      ? "A batched Trove's cooldown runs on the two clocks below, and the later one sets its end."
+      : "The cooldown runs on the clock below.",
+    details: batched
+      ? [
+          {
+            bold: "The Trove's clock",
+            text: "starts when the Trove opens in the batch or joins it, and runs for 7 days.",
+          },
+          {
+            bold: "The batch's clock",
+            text: "starts when the delegate changes the batch's rate, and runs for 7 days.",
+          },
+        ]
+      : [
+          {
+            bold: "The Trove's clock",
+            text: "starts when the Trove opens, leaves a batch or changes its rate, and runs for 7 days.",
+          },
+        ],
+    links,
+  };
+}
+
 /** The asset chart's how-to-read on Lightweight Charts (anatomy A3.7). */
 export function assetLwChartContent(symbol: string): LearnMoreContent {
   return {

@@ -13,10 +13,10 @@
 //
 //   - inside a cooldown, `[data-note-item="rate-cooldown"]` stands in the head
 //     slot with `data-rate-cooldown-ends` equal to the deadline, the words
-//     ("A rate change before …" / "Leaving the batch at another rate before …"),
-//     the time left, the hourglass node and no number; opened, the fee, the
-//     same-rate line and the link to the event that set the clock, and the timeline's
-//     `data-market-notes` count does not include it;
+//     ("Rate-change cooldown · ends …"), the time left, the hourglass node and
+//     no number; opened, the fee rule and the same-rate line; its Learn more
+//     modal, the clock and the link to the event that set it; and the
+//     timeline's `data-market-notes` count does not include it;
 //   - outside one, no row.
 //
 // Usage: BASE=http://localhost:3831 node scripts/verify/verify-rate-cooldown.mjs
@@ -152,12 +152,8 @@ for (const s of await samples()) {
     "drawn as the head slot's live window, outside the notes' gap",
   );
   const words = (await row.locator("[data-head-kind]").innerText()).trim();
-  assert(
-    exp.batched
-      ? /^Leaving the batch at another rate before .+ UTC costs an Upfront Borrowing Fee$/.test(words)
-      : /^A rate change before .+ UTC costs an Upfront Borrowing Fee$/.test(words),
-    `words: "${words}"`,
-  );
+  assert(/^Rate-change cooldown · ends .+ UTC$/.test(words), `words: "${words}"`);
+  assert((await row.locator("[data-head-kind] [data-prov-covered]").count()) === 1, "the end date carries its receipt");
   const left = (await row.locator("[data-rate-cooldown-left]").innerText()).trim();
   assert(/^(\d+d( \d+h)?|\d+h( \d+m)?|\d+m|under 1m)$/.test(left), `time left "${left}"`);
   assert((await row.locator("[data-spine-cooldown-glyph]").count()) === 1, "the hourglass node");
@@ -168,15 +164,31 @@ for (const s of await samples()) {
   await row.locator('[role="button"]').first().click();
   await row.locator("[data-rate-cooldown-fee]").waitFor({ timeout: 10_000 });
   const fee = await row.locator("[data-rate-cooldown-fee]").innerText();
-  assert(/7 days of average interest on the Trove's debt, added to the debt/.test(fee), "the fee rule");
+  assert(
+    exp.batched
+      ? fee ===
+          "Until then, leaving the batch at a rate other than the batch's adds an Upfront Borrowing Fee to the debt: 7 days of average interest."
+      : fee === "Until then, a rate change adds an Upfront Borrowing Fee to the debt: 7 days of average interest.",
+    `the fee rule "${fee}"`,
+  );
   const same = await row.locator("[data-rate-cooldown-same]").innerText();
   assert(
     exp.batched
-      ? same === "Leaving at the batch's rate pays nothing."
-      : same === "A change to the same rate pays nothing.",
+      ? same === "Leaving at the batch's rate costs nothing."
+      : same === "A change to the same rate costs nothing.",
     `same-rate line "${same}"`,
   );
-  assert((await row.locator("[data-rate-cooldown-event]").count()) >= 1, "the clock links the event that set it");
+  // The Learn more modal holds the clocks and the events that set them.
+  await row.locator("[data-rate-cooldown-learn-more]").click();
+  const dialog = page.locator('[role="dialog"][data-anatomy="L7.3"]');
+  await dialog.waitFor({ timeout: 10_000 });
+  assert(
+    (await dialog.locator("h2").innerText()).trim() === "How the rate-change cooldown works",
+    "the Learn more modal opens",
+  );
+  assert((await dialog.locator("[data-rate-cooldown-clock]").count()) === 1, "the modal states this Trove's clock");
+  assert((await dialog.locator("[data-rate-cooldown-event]").count()) >= 1, "the clock links the event that set it");
+  await page.keyboard.press("Escape");
   await page.close();
 }
 
