@@ -1,6 +1,7 @@
 import { execSync } from "node:child_process";
 import path from "node:path";
 import type { NextConfig } from "next";
+import { OPEN_PAGE_SOURCES } from "./lib/shared/crawl-rules";
 
 type Redirect = Awaited<ReturnType<NonNullable<NextConfig["redirects"]>>>[number];
 
@@ -294,6 +295,18 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [{ key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }],
       },
+      // The open pages are served from Vercel's cache (ui-jobs 970; Miles, 6 Dec 2026):
+      // an explorer's index and its sections, the protocol roster, and the market, asset
+      // and vault pages. They render per request (force-dynamic, filters in the query)
+      // and read no cookie, so one answer serves every reader of the same URL for a
+      // minute, and a stale one for at most five more while the next renders (a failed
+      // read renders as a 200 notice, so its copy must not last). The query and the
+      // router's prefetch headers stay in the cache key. Pages keyed by a wallet or a
+      // position are not listed (lib/shared/crawl-rules.ts).
+      ...OPEN_PAGE_SOURCES.map((source) => ({
+        source,
+        headers: [{ key: "Vercel-CDN-Cache-Control", value: "max-age=60, stale-while-revalidate=300" }],
+      })),
     ];
   },
   async redirects() {
