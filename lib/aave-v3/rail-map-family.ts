@@ -178,7 +178,7 @@ export function aaveRailFamily(
     notCounted: AAVE_NOT_COUNTED,
     laneRules: aaveLaneRules(reserves.map((r) => r.key)),
     id: dep.id,
-    chainId: ETHEREUM_CHAIN_ID,
+    chainId: (dep.chainId ?? ETHEREUM_CHAIN_ID) as RailFamily["chainId"],
     protocol: { icon: dep.id, name: dep.name },
     groupParam: "reserve",
     groupTrackPrefix: AAVE_RESERVE_TRACK,

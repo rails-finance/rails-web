@@ -226,6 +226,7 @@ const nextConfig: NextConfig = {
           "/ethereum/morpho/map/[address]": ["./scripts/fixtures/morpho-rail-map/**"],
           "/ethereum/spark/map/[address]": ["./scripts/fixtures/spark-rail-map/**"],
           "/ethereum/aave-v4/map/[address]": ["./scripts/fixtures/aave-v4-rail-map/**"],
+          "/base/aave-v4/map/[address]": ["./scripts/fixtures/aave-v4-base-rail-map/**"],
         },
       }),
   experimental: {

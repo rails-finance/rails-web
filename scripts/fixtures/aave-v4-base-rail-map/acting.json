@@ -1,0 +1,167 @@
+{
+  "_note": "SYNTHETIC: a hand-made Aave V4 Base rail answer for localhost review and tests of the Aave V4 Base map (ui-jobs 982), built to the contract of GET /api/aave-v4-base/rail/:address (rails-server 42e3cc6b, api/src/routes/baseAaveV4Rail.ts: the Ethereum answer on the Mag7 spoke, with served_thru_block.coverage); never read from the route. The address, the callers and every hash are made up; the spoke key is the server's (mag7) and the reserve ids are the Mag7 spoke's (rails-ops reference/aave-v4-base.md §2: 0 AAPLc, 5 NVDAc, 7 USDC; rails-server's migrations seed none), and so are the Base manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows accounts acting for the position on Mag7: in one transaction the Giver position manager's NVDAc supply and the Taker position manager's USDC borrow (the funds to the account that called it), each off the owner's routes. Rails does not pair Aave V4 position swaps on Base, so a swap made through the two shows as a position manager acting, and the not-counted list says so (position-swaps).",
+  "_positions": [
+    {
+      "spoke": "mag7",
+      "spokeName": "Mag7",
+      "reserveId": "5",
+      "reserveSymbol": "NVDAc",
+      "reserveAddress": "0xb20000000000000000000078ee7ce2fe4908108c",
+      "reserveDecimals": 8,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 54000000,
+      "lastTxHash": null
+    },
+    {
+      "spoke": "mag7",
+      "spokeName": "Mag7",
+      "reserveId": "7",
+      "reserveSymbol": "USDC",
+      "reserveAddress": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "reserveDecimals": 6,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 54000000,
+      "lastTxHash": null
+    }
+  ],
+  "status": "ok",
+  "reason": null,
+  "address": "0x9820000000000000000000000000000000000003",
+  "markets": ["mag7"],
+  "served_thru_block": {
+    "events": "54300500",
+    "events_note": "The map reads Rails's Base copy of the Mag7 spoke's events, newest at block 54300500.",
+    "settings": {
+      "mag7": "54300500"
+    },
+    "coverage": {
+      "deployBlock": 51478830,
+      "historyComplete": true,
+      "backfillNextBlock": 52100001,
+      "backfillTo": 52100000,
+      "sourceCheckpoint": 54300500,
+      "accountsTotal": 1412,
+      "accountsRead": 1412,
+      "refreshedAt": "2026-12-05T10:00:00.000Z"
+    }
+  },
+  "not_counted": [
+    "rewards",
+    "as-liquidator",
+    "position-manager-approvals",
+    "risk-premium",
+    "deficit",
+    "ethereum",
+    "arc",
+    "position-swaps"
+  ],
+  "not_counted_reason": {
+    "rewards": "Rails stores no Aave V4 incentive claims, so rewards the address collected are not counted.",
+    "as-liquidator": "Rails reads liquidations by the account liquidated, so liquidations the address carried out on other accounts are not counted.",
+    "position-manager-approvals": "Rails stores no position manager approvals, so what a manager may still do for this position is not counted.",
+    "risk-premium": "Rails does not read the risk premium a spoke adds to the address's debt, so it is not counted.",
+    "deficit": "Rails stores no Aave V4 deficit reports, so debt written off the address's positions as a deficit is not counted.",
+    "ethereum": "This map reads Aave V4 on Base, so the address's Aave V4 activity on Ethereum is not counted.",
+    "arc": "Rails reads Aave V4 on Arc from chain state and stores no events there, so the address's activity on Arc is not counted.",
+    "position-swaps": "Rails does not yet pair Aave V4 position swaps on Base, so a swap made for this address through the Giver and Taker shows as a position manager acting."
+  },
+  "route_totals": {
+    "supply:mag7:5": 1
+  },
+  "route_ways": {
+    "supply:mag7:5": {
+      "to": 1,
+      "from": 0,
+      "none": 0
+    }
+  },
+  "signal_totals": {},
+  "positions": [],
+  "marks": {
+    "collateral": [
+      {
+        "market": "mag7",
+        "reserve": "5",
+        "enabled_now": true,
+        "switches": 1,
+        "on": 1,
+        "off": 0,
+        "set_block": "54030000",
+        "set_tx": "0xb2be1804d7ee6bfcfc847d5331adf28fba3a2cd1e4efe6c271962a7b49fb631b",
+        "acting": []
+      }
+    ],
+    "emode": []
+  },
+  "footpaths": [
+    {
+      "market": "mag7",
+      "reserve": "5",
+      "delegate": "0x9e81c2fde4e34cab3ab1667ca3c932dbaed95f08",
+      "action": "supply",
+      "manager": "giver",
+      "value_to": null,
+      "events": 1,
+      "borrows": 0,
+      "amount_raw": "400000000",
+      "tx_hashes": ["0x358acf50a54cab920f265c570c9da172fc7b8b38554d464f6051c1081d49063a"]
+    },
+    {
+      "market": "mag7",
+      "reserve": "7",
+      "delegate": "0x8481204e528735af2f3391ad98f36e757a56d695",
+      "action": "borrow",
+      "manager": "taker",
+      "value_to": "manager_caller",
+      "events": 1,
+      "borrows": 1,
+      "amount_raw": "700000000",
+      "tx_hashes": ["0x358acf50a54cab920f265c570c9da172fc7b8b38554d464f6051c1081d49063a"]
+    }
+  ],
+  "total_rows": 2,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x358acf50a54cab920f265c570c9da172fc7b8b38554d464f6051c1081d49063a",
+      "block_number": "54046000",
+      "block_timestamp": "2026-11-25T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [],
+      "signals": [],
+      "footpath": {
+        "delegate": "0x9e81c2fde4e34cab3ab1667ca3c932dbaed95f08",
+        "manager": "giver",
+        "value_to": null
+      }
+    },
+    {
+      "tx_hash": "0xb2be1804d7ee6bfcfc847d5331adf28fba3a2cd1e4efe6c271962a7b49fb631b",
+      "block_number": "54030000",
+      "block_timestamp": "2026-11-23T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:mag7:5",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "5",
+              "amount_raw": "3000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}

@@ -577,15 +577,15 @@ test("rendered: the page under the wallet heading, the banner, the zones, the se
   assert.ok(h.txLiquidation.length > 0);
 });
 
-test("routes: the map's path, and the spoke position page's trail links it on Ethereum", () => {
+test("routes: the map's path, and the spoke position page's trail links its chain's map", () => {
   assert.equal(
     R.aaveV4MapHref("0xABCDEF0000000000000000000000000000000001"),
     "/ethereum/aave-v4/map/0xabcdef0000000000000000000000000000000001",
   );
   const view = readFileSync(path.join(REPO, "components/protocol/aave-v4/aave-v4-spoke-view.tsx"), "utf8");
-  assert.match(view, /trail: deployment\.key === "ethereum" \? aaveV4Trail\(wallet\) : undefined/);
+  assert.match(view, /trail: aaveV4Trail\(wallet, deployment\.key\)/);
   const trail = readFileSync(path.join(REPO, "components/protocol/aave-v4/aave-v4-trail.tsx"), "utf8");
-  assert.match(trail, /title: "Aave V4 map",\s+href: aaveV4MapHref\(w\)/);
+  assert.match(trail, /title: "Aave V4 map",\s+href: aaveV4MapHref\(w, chain\)/);
   const config = readFileSync(path.join(REPO, "next.config.ts"), "utf8");
   assert.match(config, /"\/ethereum\/aave-v4\/map\/\[address\]": \["\.\/scripts\/fixtures\/aave-v4-rail-map\/\*\*"\]/);
 });

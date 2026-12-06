@@ -1,0 +1,225 @@
+{
+  "_note": "SYNTHETIC: a hand-made Aave V4 Base rail answer for localhost review and tests of the Aave V4 Base map (ui-jobs 982), built to the contract of GET /api/aave-v4-base/rail/:address (rails-server 42e3cc6b, api/src/routes/baseAaveV4Rail.ts: the Ethereum answer on the Mag7 spoke, with served_thru_block.coverage); never read from the route. The address, the callers and every hash are made up; the spoke key is the server's (mag7) and the reserve ids are the Mag7 spoke's (rails-ops reference/aave-v4-base.md §2: 0 AAPLc, 5 NVDAc, 7 USDC; rails-server's migrations seed none), and so are the Base manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows a borrower against a stock token on Mag7: AAPLc collateral, USDC debt, liquidated once (the signal on the AAPLc collateral and the USDC debt). The lane's coverage is complete.",
+  "_positions": [
+    {
+      "spoke": "mag7",
+      "spokeName": "Mag7",
+      "reserveId": "0",
+      "reserveSymbol": "AAPLc",
+      "reserveAddress": "0xb200000000000000000000c2e324d24d7eecd1fb",
+      "reserveDecimals": 8,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 54000000,
+      "lastTxHash": null
+    },
+    {
+      "spoke": "mag7",
+      "spokeName": "Mag7",
+      "reserveId": "7",
+      "reserveSymbol": "USDC",
+      "reserveAddress": "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+      "reserveDecimals": 6,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 54000000,
+      "lastTxHash": null
+    }
+  ],
+  "status": "ok",
+  "reason": null,
+  "address": "0x9820000000000000000000000000000000000001",
+  "markets": ["mag7"],
+  "served_thru_block": {
+    "events": "54300500",
+    "events_note": "The map reads Rails's Base copy of the Mag7 spoke's events, newest at block 54300500.",
+    "settings": {
+      "mag7": "54300500"
+    },
+    "coverage": {
+      "deployBlock": 51478830,
+      "historyComplete": true,
+      "backfillNextBlock": 52100001,
+      "backfillTo": 52100000,
+      "sourceCheckpoint": 54300500,
+      "accountsTotal": 1412,
+      "accountsRead": 1412,
+      "refreshedAt": "2026-12-05T10:00:00.000Z"
+    }
+  },
+  "not_counted": [
+    "rewards",
+    "as-liquidator",
+    "position-manager-approvals",
+    "risk-premium",
+    "deficit",
+    "ethereum",
+    "arc",
+    "position-swaps"
+  ],
+  "not_counted_reason": {
+    "rewards": "Rails stores no Aave V4 incentive claims, so rewards the address collected are not counted.",
+    "as-liquidator": "Rails reads liquidations by the account liquidated, so liquidations the address carried out on other accounts are not counted.",
+    "position-manager-approvals": "Rails stores no position manager approvals, so what a manager may still do for this position is not counted.",
+    "risk-premium": "Rails does not read the risk premium a spoke adds to the address's debt, so it is not counted.",
+    "deficit": "Rails stores no Aave V4 deficit reports, so debt written off the address's positions as a deficit is not counted.",
+    "ethereum": "This map reads Aave V4 on Base, so the address's Aave V4 activity on Ethereum is not counted.",
+    "arc": "Rails reads Aave V4 on Arc from chain state and stores no events there, so the address's activity on Arc is not counted.",
+    "position-swaps": "Rails does not yet pair Aave V4 position swaps on Base, so a swap made for this address through the Giver and Taker shows as a position manager acting."
+  },
+  "route_totals": {
+    "supply:mag7:0": 2,
+    "borrow:mag7:7": 3
+  },
+  "route_ways": {
+    "supply:mag7:0": {
+      "to": 1,
+      "from": 0,
+      "none": 1
+    },
+    "borrow:mag7:7": {
+      "to": 1,
+      "from": 1,
+      "none": 1
+    }
+  },
+  "signal_totals": {
+    "liquidated:mag7:0": 1,
+    "liquidated:mag7:7": 1
+  },
+  "positions": [],
+  "marks": {
+    "collateral": [
+      {
+        "market": "mag7",
+        "reserve": "0",
+        "enabled_now": true,
+        "switches": 1,
+        "on": 1,
+        "off": 0,
+        "set_block": "54010000",
+        "set_tx": "0x25a5e71809611c168c621b3f07227df4d1b068a1963f148571460abc87efec55",
+        "acting": []
+      }
+    ],
+    "emode": []
+  },
+  "footpaths": [],
+  "total_rows": 4,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x02d35c37edb5a4fb27a171ad429cd858c22b710f2c8b1ca130c4e2fe204ed47c",
+      "block_number": "54060000",
+      "block_timestamp": "2026-11-27T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:mag7:0",
+          "way": "none",
+          "legs": [
+            {
+              "action": "liquidation",
+              "reserve": "0",
+              "amount_raw": "1200000000",
+              "dir": "none"
+            }
+          ]
+        },
+        {
+          "id": "borrow:mag7:7",
+          "way": "none",
+          "legs": [
+            {
+              "action": "liquidation",
+              "reserve": "7",
+              "amount_raw": "3600000000",
+              "dir": "none"
+            }
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "id": "liquidated:mag7:0",
+          "n": 1
+        },
+        {
+          "id": "liquidated:mag7:7",
+          "n": 1
+        }
+      ],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x905d823ed8ccb0da8218ca0532086089d172754af853371234407717c10e07a9",
+      "block_number": "54030000",
+      "block_timestamp": "2026-11-23T10:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:mag7:7",
+          "way": "to",
+          "legs": [
+            {
+              "action": "repay",
+              "reserve": "7",
+              "amount_raw": "1500000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x49c004f384ab616ee6a38c16ebed1ab3fbb984d38323f569b320a501f401c72e",
+      "block_number": "54012000",
+      "block_timestamp": "2026-11-20T15:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:mag7:7",
+          "way": "from",
+          "legs": [
+            {
+              "action": "borrow",
+              "reserve": "7",
+              "amount_raw": "9000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x25a5e71809611c168c621b3f07227df4d1b068a1963f148571460abc87efec55",
+      "block_number": "54010000",
+      "block_timestamp": "2026-11-20T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:mag7:0",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "0",
+              "amount_raw": "4000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}

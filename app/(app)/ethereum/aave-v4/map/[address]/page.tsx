@@ -16,7 +16,7 @@ import { aaveV4MapState } from "@/lib/aave-v4/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
-import MapView from "./map-view";
+import MapView from "@/components/protocol/aave-v4/aave-v4-map-view";
 
 interface Props {
   params: Promise<{ address: string }>;

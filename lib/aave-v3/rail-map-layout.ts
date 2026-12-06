@@ -81,6 +81,8 @@ export interface AaveRailDeployment {
    *  credit delegate (Aave V4's accounts acting through a position
    *  manager). */
   third?: AaveRailThird;
+  /** The chain its transactions link to on the explorer; absent, Ethereum. */
+  chainId?: number;
 }
 
 /** A deployment's third party (decision 0075) where it is not the credit
