@@ -28,7 +28,7 @@ import {
 } from "@/lib/sources/chain/compound-v3-events";
 import { decodeCometIndexRows } from "@/lib/sources/api/compound-base-timeline";
 import { resolveErc20Meta, type Erc20Meta } from "@/lib/sources/chain/erc20-meta";
-import { captureSourceOfAnswer, readTimelineAnswer } from "@/lib/aave-v3-arbitrum/api-contract";
+import { captureSourceOfAnswer, storeConfirmationOf, readTimelineAnswer } from "@/lib/aave-v3-arbitrum/api-contract";
 import { COMPOUND_ARBITRUM_API_PREFIX, type CompoundArbitrumTimelineRow } from "@/lib/compound-arbitrum/api-contract";
 import {
   COMPOUND_ARBITRUM_CHAIN_ID,
@@ -124,12 +124,7 @@ export async function loadCompoundArbitrumTimeline(
     coverage: {
       ...result.coverage,
       ...(cov.throughBlock != null ? { throughBlock: cov.throughBlock } : {}),
-      confirmation: {
-        status: cov.status,
-        confirmedThroughBlock: cov.confirmedThroughBlock,
-        droppedCount: cov.droppedCount,
-        dropped: cov.dropped,
-      },
+      confirmation: storeConfirmationOf(cov),
     },
   };
 }

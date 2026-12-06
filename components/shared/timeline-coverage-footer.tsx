@@ -94,7 +94,15 @@ export function TimelineCoverageFooter({ coverage, sourceLabel }: TimelineCovera
   // A capped list is not "missing" here: the boundary card on the spine
   // states it (rails-ops decision 0019), and one statement is enough.
   const confirmation = coverage.confirmation;
-  if (!holed && coverage.fromDeployment && undated === 0 && !confirmation && coverage.throughBlock == null) return null;
+  if (
+    !holed &&
+    coverage.fromDeployment &&
+    undated === 0 &&
+    !confirmation &&
+    coverage.throughBlock == null &&
+    !coverage.indexProof
+  )
+    return null;
 
   return (
     <div className={`mt-2 pt-3 ${NOTE}`} data-anatomy="L10">
@@ -107,6 +115,9 @@ export function TimelineCoverageFooter({ coverage, sourceLabel }: TimelineCovera
         />
       )}
       {coverage.throughBlock != null && <ThroughBlockLine block={blockLink(coverage.throughBlock)} />}
+      {coverage.indexProof && (
+        <IndexProofLine chainVerifiedFrom={coverage.indexProof.chainVerifiedFrom} blockLink={blockLink} />
+      )}
       {holed ? (
         <p>
           <span className="text-foreground">This history has holes in it.</span> Rails swept {sourceLabel} from block{" "}
@@ -166,7 +177,7 @@ export function TimelineCoverageFooter({ coverage, sourceLabel }: TimelineCovera
  *  coverage carries no confirmation. */
 export function TimelineConfirmationFooter({ coverage }: { coverage: ChainTimelineCoverage }) {
   const chainId = useChainId();
-  if (!coverage.confirmation && coverage.throughBlock == null) return null;
+  if (!coverage.confirmation && coverage.throughBlock == null && !coverage.indexProof) return null;
   const blockLink = (b: number) => <BlockLink chainId={chainId} block={b} />;
   return (
     <div className={`mt-2 pt-3 ${NOTE}`} data-anatomy="L10">
@@ -179,6 +190,9 @@ export function TimelineConfirmationFooter({ coverage }: { coverage: ChainTimeli
         />
       )}
       {coverage.throughBlock != null && <ThroughBlockLine block={blockLink(coverage.throughBlock)} />}
+      {coverage.indexProof && (
+        <IndexProofLine chainVerifiedFrom={coverage.indexProof.chainVerifiedFrom} blockLink={blockLink} />
+      )}
     </div>
   );
 }
@@ -197,6 +211,30 @@ function BlockLink({ chainId, block }: { chainId: ChainId; block: number }) {
     >
       {text}
     </LinkedValue>
+  );
+}
+
+/** How an answer from the Arbitrum Sieve is proved: from `chainVerifiedFrom`
+ *  the blocks are proved as one continuous chain, and each event block before
+ *  it against the roots in its header. The block moves up as the backward verifier advances. */
+function IndexProofLine({
+  chainVerifiedFrom,
+  blockLink,
+}: {
+  chainVerifiedFrom: number | null;
+  blockLink: (b: number) => React.ReactNode;
+}) {
+  return (
+    <p className="mb-1.5" data-history-index-proof>
+      {chainVerifiedFrom != null ? (
+        <>
+          Blocks from {blockLink(chainVerifiedFrom)} onward are proved as one continuous chain; each earlier block
+          holding one of these events is proved against the roots in its header.
+        </>
+      ) : (
+        <>Each block holding one of these events is proved against the roots in its header.</>
+      )}
+    </p>
   );
 }
 

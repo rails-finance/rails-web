@@ -1,7 +1,8 @@
 // The Aave V3 Arbitrum timeline answered from victoria's Sieve (rails-server
-// routes/arbitrumFamily.ts, coverage.source "sieve"): the contract accepts the
-// source, the reader turns it into the index with no confirmation line, and
-// the whole-life gate takes it whole; a store answer keeps its confirmation.
+// routes/arbitrumFamily.ts, coverage.source "sieve", status "indexed"): the
+// contract accepts the pair, the reader turns it into the index with the block
+// its chain proof starts at and no confirmation line, and the whole-life gate
+// takes it whole; a store answer keeps its confirmation and its swept span.
 // The modules import through `@/`, so this file resolves `@/` and
 // extensionless paths as arbitrum-over-budget.test.mjs does.
 // Run: npm test
@@ -48,7 +49,7 @@ const { aaveV3ArbitrumWholeLife } = await import(ROOT + "lib/aave-v3-arbitrum/wh
 const WALLET = "0x4b1e00000000000000000000000000000000d618";
 
 /** The server's envelope with no rows (no token reads), from `source`. */
-function answer(source, status) {
+function answer(source, status, extra = {}) {
   return {
     wallet: WALLET,
     rows: [],
@@ -68,6 +69,7 @@ function answer(source, status) {
       dropped: [],
       fromDeployment: true,
       gaps: [],
+      ...extra,
     },
   };
 }
@@ -82,20 +84,56 @@ function stubFetch(body) {
 
 test.afterEach(() => test.mock.restoreAll());
 
-test("the contract accepts source 'sieve' and still refuses an unknown one", () => {
-  assert.equal(readTimelineAnswer(answer("sieve", "confirmed"))?.coverage.source, "sieve");
+const SIEVE = { chainVerifiedFrom: 524_836_785, indexVerifiedThrough: 525_762_480, confirmedThroughBlock: null };
+
+test("the contract accepts source 'sieve' with status 'indexed', and refuses 'indexed' from a store or an unknown source", () => {
+  const c = readTimelineAnswer(answer("sieve", "indexed", SIEVE))?.coverage;
+  assert.equal(c?.source, "sieve");
+  assert.equal(c?.status, "indexed");
+  assert.equal(c?.chainVerifiedFrom, 524_836_785, "the chain proof's first block is read");
+  assert.equal(readTimelineAnswer(answer("tenderly", "indexed")), null, "a store answer is never 'indexed'");
   assert.equal(readTimelineAnswer(answer("hypersync", "confirmed")), null);
+  assert.equal(
+    readTimelineAnswer(answer("tenderly", "confirmed"))?.coverage.chainVerifiedFrom,
+    undefined,
+    "a store answer carries no chain proof",
+  );
 });
 
-test("a Sieve answer reads as the index: no confirmation line, and whole", async () => {
-  stubFetch(answer("sieve", "confirmed"));
+test("a Sieve answer reads as the index: the chain proof's block, no confirmation line, and whole", async () => {
+  stubFetch(answer("sieve", "indexed", SIEVE));
   const t = await loadAaveV3ArbitrumTimeline(WALLET);
   assert.ok(t, "the answer is read");
   assert.equal(t.coverage.source, "index");
   assert.equal(t.coverage.confirmation, undefined, "the index carries no store verdict");
   assert.equal(t.coverage.throughBlock, 528_000_000);
   assert.equal(t.coverage.toBlock, 528_000_000, "the span reaches the block the Sieve is current to");
+  assert.deepEqual(
+    t.coverage.indexProof,
+    { chainVerifiedFrom: 524_836_785 },
+    "the footer's block, read from the answer",
+  );
   assert.equal(aaveV3ArbitrumWholeLife(t.coverage), true);
+});
+
+test("a store answer's span ends where its body and tail swept, not at the block it is current to", async () => {
+  stubFetch(
+    answer("tenderly", "confirmed", {
+      bodyThroughBlock: 520_000_000,
+      tailThroughBlock: null,
+      confirmedThroughBlock: 528_000_000,
+      throughBlock: 528_000_000,
+    }),
+  );
+  const t = await loadAaveV3ArbitrumTimeline(WALLET);
+  assert.ok(t, "the answer is read");
+  assert.equal(t.coverage.toBlock, 520_000_000, "the holes footer's 'swept to' block is the body's");
+  assert.equal(
+    t.coverage.throughBlock,
+    528_000_000,
+    "the through line still names the block the history is current to",
+  );
+  assert.equal(t.coverage.indexProof, undefined);
 });
 
 test("a store answer keeps its confirmation, and an unconfirmed one is not whole", async () => {

@@ -5,14 +5,16 @@
 // Sieve where it can vouch for the whole life (`source` "sieve", read here as
 // the index, as Base's is), else from its per-wallet store: the body of the
 // history (Etherscan's log index, or Tenderly's) with a Tenderly tail merged
-// over it. Nothing here sweeps the chain's logs — the Pool is 500M blocks
-// deep, and the chunked sweep does not run on this chain.
+// over it. The chunked sweep of the chain's logs does not run on this chain,
+// whose Pool history spans 500M blocks.
 //
 // The rows go through the replay the Base index tier uses (decodeAaveV3IndexRows
 // → replayAaveV3Rows), so the cards, the running balances and the lifetime sums
 // are the same arithmetic. What differs is the verdict: a store answer's
 // coverage carries its confirmation state, which the page's whole-life gate
-// reads; an index answer carries none, since the server sends it only whole.
+// reads; an index answer carries none, since the server sends it only whole,
+// and carries instead the block its chain proof starts at, which the footer
+// states.
 //
 // SERVER-ONLY.
 
@@ -25,6 +27,7 @@ import { decodeAaveV3IndexRows } from "@/lib/sources/api/aave-v3-base-timeline";
 import {
   AAVE_V3_ARBITRUM_API_PREFIX,
   captureSourceOfAnswer,
+  storeConfirmationOf,
   readTimelineAnswer,
 } from "@/lib/aave-v3-arbitrum/api-contract";
 import { AAVE_V3_ARBITRUM_CHAIN_ID, AAVE_V3_ARBITRUM_DEPLOY_BLOCK } from "@/lib/aave-v3-arbitrum/asset-catalog";
@@ -87,8 +90,10 @@ export async function loadAaveV3ArbitrumTimeline(
     anchorWalletRows: senders.size === new Set(rows.map((r) => r.txHash)).size,
     coverage: {
       fromBlock: AAVE_V3_ARBITRUM_DEPLOY_BLOCK,
+      // A Sieve answer reaches the block it is current to; a store answer's
+      // span is what its body and tail swept.
       toBlock: Math.max(
-        cov.throughBlock ?? 0,
+        indexed ? (cov.throughBlock ?? 0) : 0,
         cov.tailThroughBlock ?? 0,
         cov.bodyThroughBlock ?? 0,
         AAVE_V3_ARBITRUM_DEPLOY_BLOCK,
@@ -107,15 +112,8 @@ export async function loadAaveV3ArbitrumTimeline(
       ...result.coverage,
       ...(cov.throughBlock != null ? { throughBlock: cov.throughBlock } : {}),
       ...(indexed
-        ? {}
-        : {
-            confirmation: {
-              status: cov.status,
-              confirmedThroughBlock: cov.confirmedThroughBlock,
-              droppedCount: cov.droppedCount,
-              dropped: cov.dropped,
-            },
-          }),
+        ? { indexProof: { chainVerifiedFrom: cov.chainVerifiedFrom ?? null } }
+        : { confirmation: storeConfirmationOf(cov) }),
     },
   };
 }

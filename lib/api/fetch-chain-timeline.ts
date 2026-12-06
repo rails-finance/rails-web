@@ -87,6 +87,11 @@ export interface ChainTimelineCoverage {
   /** The block the Arbitrum store's history is current to. Absent on a sweep
    *  and from an api that predates the field. */
   throughBlock?: number;
+  /** On an answer from the Arbitrum Sieve: the block from which its headers
+   *  are proved to link as one chain (null before that proof has started);
+   *  each event block before it is proved against the roots in its header. The footer states
+   *  it. Absent everywhere else. */
+  indexProof?: { chainVerifiedFrom: number | null };
   /** The lane's oracle-at-block walk, when one prices this family's rows
    *  (rails-server api/src/services/price-walk-fill.ts). Absent on a sweep,
    *  on a lane with no walk, and from a server before the field. */
