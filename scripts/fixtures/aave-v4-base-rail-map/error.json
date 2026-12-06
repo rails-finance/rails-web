@@ -1,0 +1,5 @@
+{
+  "_note": "SYNTHETIC: the Aave V4 Base rail route failing (ui-jobs 982): `_http_status` 500 stands for the route's answer, so the page says the index did not answer. The address is made up.",
+  "_http_status": 500,
+  "error": "read failed"
+}

@@ -724,11 +724,11 @@ function AaveV4SpokePageInner({
         <DetailTopRow
           session={session}
           wallet={wallet}
-          // On Ethereum the trail's protocol menu leads with the Aave V4 map.
+          // The trail's protocol menu leads with the Aave V4 map of the page's chain.
           owner={{
             wallet,
             chain: deployment.chainId,
-            trail: deployment.key === "ethereum" ? aaveV4Trail(wallet) : undefined,
+            trail: aaveV4Trail(wallet, deployment.key),
           }}
           assets={stripAssets}
           closed={positionClosed}
