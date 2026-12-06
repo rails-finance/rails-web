@@ -427,10 +427,10 @@ export function lidoLendRiderLine(rider: LidoLendContext, core: LidoLendEventTyp
     }
     case "collateral_activated":
       return core === "borrow"
-        ? `${amount} activated first, so it could back this loan.`
-        : `${amount} activated first and now counts toward borrow capacity.`;
+        ? `${amount} activated, so it could back this loan.`
+        : `${amount} activated and now counts toward borrow capacity.`;
     case "collateral_dusted":
-      return `Held as dust: ${amount} was below the amount that starts activation, so it has no activation timer.`;
+      return `Held as dust: ${amount} was below the amount that starts activation.`;
     case "collateral_drained":
       return `Inactive collateral withdrawn: ${amount} came out of the activating or dust balance.`;
     default:

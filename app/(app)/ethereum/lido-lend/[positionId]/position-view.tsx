@@ -244,7 +244,7 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
           closed={!open}
           tl={tl}
           runs={runs}
-          countTooltip="Counts events, not rows: a controller activation step draws as a line on the card of the action logged in its transaction."
+          countTooltip="Counts events, not rows: an activation step draws as a line on the card of the action in its transaction."
           displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
           emptyLabel="No Lido Lend event names this position."
           renderCard={(event, meta) =>

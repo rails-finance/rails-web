@@ -61,7 +61,7 @@ function renderMerged(
   // The timeline anchors the row on its first member; the others get an
   // anchor here, so a `?at=` link to any of the logs lands on this card.
   for (const e of members.slice(1)) node = <div id={`event-${e.id}`}>{node}</div>;
-  return node;
+  return <div data-anatomy="T14·lido-lend">{node}</div>;
 }
 
 /** The Lido Lend position page's run spec. Memoised on the page's events: the

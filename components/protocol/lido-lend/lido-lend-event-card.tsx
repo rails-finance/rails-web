@@ -313,7 +313,7 @@ export function LidoLendEventCard({
   // The steps' lines, under the head: visible on the closed card.
   const band =
     riderViews.length > 0 ? (
-      <div className="px-5 pb-3 space-y-0.5" data-lido-lend-riders={riderViews.length}>
+      <div className="px-5 pb-3 space-y-0.5" data-anatomy="T13·lido-lend" data-lido-lend-riders={riderViews.length}>
         {riderViews.map((r, i) => (
           <p key={riders[i].id} className="text-xs leading-relaxed text-rb-500" data-lido-lend-rider={r.eventType}>
             {lidoLendRiderLine(r, kind)}

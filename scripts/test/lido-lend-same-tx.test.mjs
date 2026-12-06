@@ -131,7 +131,7 @@ test("the step's line on the card, in Lido Lend's words", () => {
   );
   assert.equal(
     lidoLendRiderLine(view("collateral_activated", "16570000000000000000"), "borrow"),
-    "16.57 wstETH activated first, so it could back this loan.",
+    "16.57 wstETH activated, so it could back this loan.",
   );
   assert.match(
     lidoLendRiderLine(view("collateral_dusted", "500000000000000000"), "supply_collateral"),

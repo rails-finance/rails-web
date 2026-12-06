@@ -9,8 +9,10 @@ import {
   BorrowerCardTree,
   EventCardTree,
   MergedCardTree,
+  MergedRowTree,
   fixtureEventsByKind,
   mergedEventsByKind,
+  mergedRowCases,
 } from "./lido-lend.tree.tsx";
 
 const card = renderToStaticMarkup(h(BorrowerCardTree));
@@ -23,4 +25,11 @@ const events = Object.fromEntries(
 const merged = Object.fromEntries(
   Object.entries(mergedEventsByKind()).map(([kind, m]) => [kind, renderToStaticMarkup(h(MergedCardTree, m))]),
 );
-process.stdout.write(JSON.stringify({ card, events, merged }));
+const cases = mergedRowCases();
+const rows = Object.fromEntries(
+  Object.entries(cases).map(([name, c]) => [
+    name,
+    { html: renderToStaticMarkup(h(MergedRowTree, c)), ids: c.run.map((e) => e.id) },
+  ]),
+);
+process.stdout.write(JSON.stringify({ card, events, merged, rows }));
