@@ -18,6 +18,18 @@ const LEGACY_LISTING_QUERY_KEYS: { from: string; to: string; key: string; param:
   { from: "/aave-v4", to: "/ethereum/aave-v4", key: "ownerEns", param: "q" },
 ];
 
+/** The open pages Vercel's cache serves (see `headers()`). */
+const CHAIN = "/:chain(ethereum|base|arbitrum|optimism|arc|sepolia)";
+const OPEN_PAGE_SOURCES = [
+  "/protocols",
+  `${CHAIN}/:protocol`,
+  `${CHAIN}/:protocol/:section(info|markets|assets|branches|stability-pool|system|staking|hubs|pools|vaults|rates|book|reserve-loans|transmuter|cow-swaps)`,
+  `${CHAIN}/:protocol/:section(markets|assets|pools|ilks)/:key`,
+  `${CHAIN}/:protocol/markets/:loanToken/:marketId`,
+  `${CHAIN}/:protocol/vaults/:vault(0x[0-9a-fA-F]{40})`,
+  `${CHAIN}/:protocol/vaults/:section(info|positions)`,
+];
+
 function legacyListingQueryRedirects(): Redirect[] {
   return LEGACY_LISTING_QUERY_KEYS.flatMap(({ from, to, key, param }) =>
     [from, to].map((source) => ({
@@ -294,6 +306,17 @@ const nextConfig: NextConfig = {
         source: "/:path*",
         headers: [{ key: "Referrer-Policy", value: "strict-origin-when-cross-origin" }],
       },
+      // The open pages are served from Vercel's cache (ui-jobs 970; Miles, 6 Dec 2026):
+      // an explorer's index and its sections, the protocol roster, and the market, asset
+      // and vault pages. They render per request (force-dynamic, filters in the query)
+      // and read no cookie, so one answer serves every reader of the same URL for a
+      // minute, and a stale one is served while the next renders. The query and the
+      // router's prefetch headers stay in the cache key. Pages keyed by a wallet or a
+      // position are not listed (lib/shared/crawl-rules.ts).
+      ...OPEN_PAGE_SOURCES.map((source) => ({
+        source,
+        headers: [{ key: "Vercel-CDN-Cache-Control", value: "max-age=60, stale-while-revalidate=3600" }],
+      })),
     ];
   },
   async redirects() {
