@@ -2,7 +2,9 @@
 // server: the model over the markets the answer names, each market's
 // position page, and beside it the answer's block and its sentence on the
 // event view, and what it does not count, with its reasons; on Base, the
-// block its balances are read through and the lane's coverage. scripts/test
+// block its balances are read through and the lane's coverage; on Arbitrum,
+// an address whose history Rails has not read is its own state, naming the
+// position pages that read it. scripts/test
 // renders the view from it, so a test builds the model the page builds.
 
 import { buildCompoundRailModel, compoundRailGroups } from "@/lib/compound-v3/rail-map";
@@ -30,7 +32,10 @@ export type CompoundV3MapState =
       /** Base's lane coverage, where the answer carries it. */
       coverage?: RailLaneCoverage | null;
     }
-  | { kind: "unread" };
+  | { kind: "unread" }
+  /** Arbitrum: Rails has not read this address's history; the answer's
+   *  words, and the wallet's position pages, where opening one reads it. */
+  | { kind: "not_stored"; reason: string | null; overviewHref: string };
 
 /** An address's position page in a market, on the deployment's explorer. */
 export const compoundV3PositionHref = (
@@ -47,6 +52,12 @@ export function compoundV3MapState(
 ): CompoundV3MapState {
   if (read == null) return { kind: "unread" };
   const a = read.answer;
+  if (a.status === "not_stored")
+    return {
+      kind: "not_stored",
+      reason: a.notStoredReason ?? null,
+      overviewHref: `${setting.explorerPath}/${address}`,
+    };
   const groups = compoundRailGroups(a, read.tokens, setting);
   // Ethereum's context and state keep their keys: its golden hashes them.
   const base = setting !== COMPOUND_V3_ETHEREUM_RAIL;

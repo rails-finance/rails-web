@@ -8,6 +8,7 @@
 import { cometUsdPrice } from "@/lib/compound/comet-usd";
 import { HolderStrip, type HolderStripProps } from "@/components/shared/holder-strip";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { compoundV3Trail } from "@/components/protocol/compound/compound-v3-trail";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { PriceStripAsset } from "@/components/shared/price-strip";
 import type { CometMarket } from "@/lib/compound/asset-catalog";
@@ -104,7 +105,7 @@ export function CompoundArbitrumWalletOverview({
           walletPage
           session="compound-v3-arbitrum"
           wallet={wallet}
-          owner={{ wallet, chain: 42161 }}
+          owner={{ wallet, chain: 42161, trail: compoundV3Trail(wallet, "arbitrum") }}
           assets={stripAssets(head)}
           closed={markets.length > 0 && markets.every((m) => m.chain == null)}
           tools={false}

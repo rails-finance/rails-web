@@ -3,7 +3,7 @@
 // route. Morpho's, SparkLend's, Aave V4's and Compound V3's maps read it
 // (lib/morpho/rail-map-fixture.ts, lib/spark/rail-map-fixture.ts,
 // lib/aave-v4/rail-map-fixture.ts on Ethereum and Base,
-// lib/compound-v3/rail-map-fixture.ts on Ethereum and Base). Pure, and
+// lib/compound-v3/rail-map-fixture.ts on Ethereum, Base and Arbitrum). Pure, and
 // imports nothing through `@/`.
 
 export type RailFixtureEnv = Record<string, string | undefined>;

@@ -37,6 +37,7 @@ export const COMPOUND_ARBITRUM_PAGE: CompoundPageDeployment = {
   wholeOf: compoundArbitrumWholeLife,
   vocab: () => COMPOUND_ARBITRUM_VOCABULARY,
   lane: { chainId: COMPOUND_ARBITRUM_CHAIN_ID },
+  railMap: "arbitrum",
   words: {
     reading: "Reading this wallet’s history from Rails’ store of the Comets’ logs.",
     unavailable:

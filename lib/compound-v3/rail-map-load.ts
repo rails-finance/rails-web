@@ -1,6 +1,7 @@
 // The Compound V3 map's read, done on the server (ui-jobs 963): the rail
 // answer (GET <api root>/rail/<address>?limit=500; the api root is the
-// chain's setting, /api/compound or /api/compound-base) and the names of the
+// chain's setting, /api/compound, /api/compound-base or
+// /api/compound-v3-arbitrum) and the names of the
 // collateral tokens it lists. A base asset's symbol and decimals are the
 // catalog's; a collateral's come from the answer where it names them, else
 // from the api's stored token metadata (POST /api/reference/erc20, the read
@@ -13,9 +14,10 @@
 //
 // FIXTURES (lib/compound-v3/rail-map-fixture.ts). On a Vercel preview and in
 // local dev, the made-up addresses 0x963...c301 to 0x963...c308 (Base:
-// 0x982c...01 to 0x982c...07) read their fixture in place of the route, and
-// so does any address when COMPOUND_V3_RAIL_FIXTURE (Base:
-// COMPOUND_V3_BASE_RAIL_FIXTURE) names a file. Production never does.
+// 0x982c...01 to 0x982c...07; Arbitrum: 0x963a...01 to 0x963a...08) read
+// their fixture in place of the route, and so does any address when
+// COMPOUND_V3_RAIL_FIXTURE (Base: COMPOUND_V3_BASE_RAIL_FIXTURE; Arbitrum:
+// COMPOUND_V3_ARBITRUM_RAIL_FIXTURE) names a file. Production never does.
 
 import { cache } from "react";
 import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
