@@ -1,0 +1,147 @@
+{
+  "_note": "SYNTHETIC: a hand-made Compound V3 rail answer for localhost review and tests of the Compound V3 map (ui-jobs 963), built to the contract of GET /api/compound/rail/:address (rails-server bb5aee9f, api/src/routes/compoundV3Rail.ts and services/compound-v3-rail.ts: the Aave rails' wire shape, a zone per Comet, with the v1 Bulker, as_of_block, funded_by/funded_via on the legs, no value_to to a Bulker, footpaths [] and rows' footpath null); never read from the route. The address, the other accounts and every hash are made up; the market keys are the catalog's (lib/compound/asset-catalog.ts) and the collateral tokens are Ethereum's (lib/shared/token-addresses.ts). `_tokens` stands for the api's stored token names (POST /api/reference/erc20), so nothing else is read. It shows a supplier on two markets: USDC supplied and partly withdrawn on the USDC market, and WETH supplied on the WETH market.",
+  "_tokens": {
+    "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+      "symbol": "WETH",
+      "decimals": 18,
+      "name": "Wrapped Ether"
+    },
+    "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": {
+      "symbol": "WBTC",
+      "decimals": 8,
+      "name": "Wrapped BTC"
+    },
+    "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+      "symbol": "wstETH",
+      "decimals": 18,
+      "name": "Wrapped liquid staked Ether 2.0"
+    }
+  },
+  "status": "ok",
+  "reason": null,
+  "address": "0x963000000000000000000000000000000000c302",
+  "markets": ["usdc", "weth"],
+  "served_thru_block": {
+    "events": "24100500",
+    "events_note": "The map reads Rails's Compound V3 event view, whose newest event is at block 24100500; events after it appear once the view is refreshed.",
+    "settings": {}
+  },
+  "not_counted": ["rewards", "manager-approvals", "interest", "base", "arbitrum", "optimism", "as-absorber"],
+  "not_counted_reason": {
+    "rewards": "Rails stores no Compound V3 reward claims, so COMP the address collected is not counted.",
+    "manager-approvals": "Rails stores no Comet manager approvals, so a withdrawal a manager made for this address reads as the address's.",
+    "interest": "Interest that accrued between the address's events is not counted as a route.",
+    "base": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Base is not counted.",
+    "arbitrum": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Arbitrum is not counted.",
+    "optimism": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Optimism is not counted.",
+    "as-absorber": "Rails reads absorbs by the account absorbed, so absorbs the address carried out on other accounts are not counted."
+  },
+  "route_totals": {
+    "supply:usdc:base": 2,
+    "supply:weth:base": 1
+  },
+  "route_ways": {
+    "supply:usdc:base": {
+      "to": 1,
+      "from": 1,
+      "none": 0
+    },
+    "supply:weth:base": {
+      "to": 1,
+      "from": 0,
+      "none": 0
+    }
+  },
+  "signal_totals": {},
+  "positions": [
+    {
+      "market": "usdc",
+      "reserve": "base",
+      "balance_raw": "40000000000",
+      "as_of_block": "24050000"
+    },
+    {
+      "market": "weth",
+      "reserve": "base",
+      "balance_raw": "12000000000000000000",
+      "as_of_block": "24040000"
+    }
+  ],
+  "marks": {
+    "collateral": [],
+    "emode": []
+  },
+  "footpaths": [],
+  "total_rows": 3,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0xde50ec877ba775a7554b5df381571f300c7885d69f043d726b32551e3f81f6d5",
+      "block_number": "24050000",
+      "block_timestamp": "2026-11-26T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:usdc:base",
+          "way": "from",
+          "legs": [
+            {
+              "action": "withdraw",
+              "reserve": "base",
+              "amount_raw": "10000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x69534c0c3e8314e088bfcfde2bed2fbaff7840af37c3aea8855997889b430349",
+      "block_number": "24040000",
+      "block_timestamp": "2026-11-25T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:weth:base",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "base",
+              "amount_raw": "12000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0xa739aa63e47965c18ea77b4de519e899c49a9f55fb7e214a04fba6076aab1cfa",
+      "block_number": "24020000",
+      "block_timestamp": "2026-11-21T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:usdc:base",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "base",
+              "amount_raw": "50000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}

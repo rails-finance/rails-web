@@ -94,6 +94,7 @@ import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-his
 import type { PositionCardExports } from "@/components/shared/position-card";
 import { compoundExports } from "@/components/protocol/compound/compound-export-menu";
 import { COMPOUND_V3_TERMS } from "@/lib/compound/product";
+import { compoundV3Trail } from "@/components/protocol/compound/compound-v3-trail";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -537,7 +538,7 @@ export default function CompoundPositionView({
           <DetailTopRow
             session="compound"
             wallet={wallet}
-            owner={{ wallet }}
+            owner={{ wallet, trail: compoundV3Trail(wallet) }}
             assets={stripAssets}
             pricesSubject={COMPOUND_V3_TERMS.position.one}
             closed={view != null && view.status !== "open"}
