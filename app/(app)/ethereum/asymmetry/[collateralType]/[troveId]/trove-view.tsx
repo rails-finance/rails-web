@@ -401,6 +401,7 @@ export default function AsymmetryTroveDetail({
     folders: servedFolders,
     active: view?.status === "open" && chain != null && chain.status !== "zombie" && shutdown == null,
     positionPath: `/ethereum/asymmetry/${collateralType}/${troveId}`,
+    fork: ASYMMETRY_FORK,
   });
 
   // Lifetime flows: the Trove's whole history replayed (lib/shared/liquity-flows.ts).

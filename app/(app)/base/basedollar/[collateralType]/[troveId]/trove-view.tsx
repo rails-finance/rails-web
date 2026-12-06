@@ -401,6 +401,7 @@ export default function BasedollarTroveDetail({
     folders: servedFolders,
     active: view?.status === "open" && chain != null && chain.status !== "zombie" && shutdown == null,
     positionPath: `/base/basedollar/${collateralType}/${troveId}`,
+    fork: BASEDOLLAR_FORK,
   });
 
   // Lifetime flows: the Trove's whole history replayed (lib/shared/liquity-flows.ts).
