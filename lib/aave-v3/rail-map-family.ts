@@ -16,16 +16,20 @@
 // in every view; nor which transactions went through a swap adapter, so the
 // Swap adapter carries no count.
 //
+// SparkLend runs the same Pool: its family is this one over its deployment
+// (lib/spark/rail-map-family.ts), one market and its words.
+//
 // Pure, and imports nothing through `@/`.
 
 import type { RailFamily } from "../shared/rail-map/family";
 import type { RailInk, RailNotCountedRule, RailViewFacts } from "../shared/rail-map/types";
 import { railShadeColour } from "../shared/rail-map/layout";
 import {
-  AAVE_RAIL_MARKETS,
   AAVE_RESERVE_ROUTES,
+  AAVE_V3_RAIL,
   AAVE_RESERVE_TRACK,
   aaveRailView,
+  type AaveRailDeployment,
   type AaveRailMarket,
   type AaveRailReserve,
   type AaveRailRoster,
@@ -117,9 +121,10 @@ export function aaveRailReserves(
   roster: AaveRailRoster | null,
   extra: readonly { market: AaveRailMarket; address: string; symbol: string }[] = [],
   delegates: Readonly<Record<string, string[]>> = {},
+  dep: AaveRailDeployment = AAVE_V3_RAIL,
 ): AaveRailReserve[] {
   const out: AaveRailReserve[] = [];
-  for (const m of AAVE_RAIL_MARKETS) {
+  for (const m of dep.markets) {
     const rows = [
       ...(roster?.reserves[m.key] ?? []),
       ...extra.filter((x) => x.market === m.key).map((x) => ({ ...x, bonus: null, reserveFactor: null })),
@@ -144,16 +149,19 @@ export function aaveRouteColour(kind: string, reserve: string | null): string {
   return "outside";
 }
 
-const marketName = (m: string) => AAVE_RAIL_MARKETS.find((x) => x.key === m)?.name ?? m;
-
-/** The Aave V3 rail map family over these reserves. */
-export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily<RailViewFacts> {
+/** The Aave V3 rail map family over these reserves; `dep` another
+ *  deployment of the Pool (SparkLend's). */
+export function aaveRailFamily(
+  reserves: readonly AaveRailReserve[],
+  dep: AaveRailDeployment = AAVE_V3_RAIL,
+): RailFamily<RailViewFacts> {
+  const marketName = (m: string) => dep.markets.find((x) => x.key === m)?.name ?? m;
   return {
     notCounted: AAVE_NOT_COUNTED,
     laneRules: aaveLaneRules(reserves.map((r) => r.key)),
-    id: "aave-v3",
+    id: dep.id,
     chainId: ETHEREUM_CHAIN_ID,
-    protocol: { icon: "aave-v3", name: "Aave V3" },
+    protocol: { icon: dep.id, name: dep.name },
     groupParam: "reserve",
     groupTrackPrefix: AAVE_RESERVE_TRACK,
     groups: reserves.map((r) => ({
@@ -166,7 +174,7 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
     })),
     groupRoutes: AAVE_RESERVE_ROUTES,
     lines: AAVE_RAIL_LINES,
-    view: (group, state) => aaveRailView(reserves, group, state),
+    view: (group, state) => aaveRailView(reserves, group, state, dep),
     keySwatches: (group) => {
       const own = reserves
         .filter((r) => group == null || r.key === group)
@@ -176,11 +184,11 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
           stack: AAVE_RESERVE_ROUTES.map((_, i) => railShadeColour(r.key, i)),
         }));
       if (group) return own;
-      return [...own, { colour: "outside", name: "Outside Aave" }];
+      return [...own, { colour: "outside", name: `Outside ${dep.house}` }];
     },
     words: {
       groups: "reserves",
-      mapLabel: "Aave V3 rail map",
+      mapLabel: `${dep.name} rail map`,
       openGroup: "Open a reserve for its full map.",
       keyOpens: "A reserve’s box opens its map",
       keyParty: {
@@ -188,14 +196,18 @@ export function aaveRailFamily(reserves: readonly AaveRailReserve[]): RailFamily
         where: "the delegate’s line is on the reserve map",
       },
       holderAria: "open this address",
-      holderEmpty: "This map shows how this address used Aave V3; its positions are on its wallet page.",
+      holderEmpty: `This map shows how this address used ${dep.name}; its positions are on its wallet page.`,
       partialNoun: "transactions",
-      router: {
-        name: "Swap adapter",
-        line: "Aave’s swap adapters move a position from one reserve to another in one transaction: a collateral swap, a debt swap or a repay with collateral.",
-        unrouted: (n, count) =>
-          `${n.toLocaleString("en-US")} of the ${count.toLocaleString("en-US")} reached no route.`,
-      },
+      ...(dep.swapAdapter
+        ? {
+            router: {
+              name: "Swap adapter",
+              line: `${dep.house}’s swap adapters move a position from one reserve to another in one transaction: a collateral swap, a debt swap or a repay with collateral.`,
+              unrouted: (n: number, count: number) =>
+                `${n.toLocaleString("en-US")} of the ${count.toLocaleString("en-US")} reached no route.`,
+            },
+          }
+        : {}),
     },
   };
 }

@@ -56,6 +56,7 @@ const liquitySsr = ssrOf("scripts/test/liquity-v2-rail-map.render.mjs");
 const embedSsr = ssrOf("scripts/test/rail-event-map.render.mjs");
 const aaveSsr = ssrOf("scripts/test/aave-v3-rail-map.render.mjs");
 const morphoSsr = ssrOf("scripts/test/morpho-rail-map.render.mjs");
+const sparkSsr = ssrOf("scripts/test/spark-rail-map.render.mjs");
 const { railGroupRoutesOf } = await import("../../lib/shared/rail-map/family.ts");
 
 // ── The families ─────────────────────────────────────────────────────────────
@@ -250,6 +251,74 @@ const FAMILIES = [];
     // A reserve's map draws none of the table's routes (every route on a gap).
     groupDrawnMin: 0,
     sameColour: ["sample", "reserveCoreWeth", ["supply:core-weth", "borrow:core-weth"]],
+  });
+}
+
+{
+  // SparkLend: Aave V3's family on SparkLend's deployment, one market.
+  const A = await import("../../lib/aave-v3/rail-map.ts");
+  const SP = await import("../../lib/spark/rail-map.ts");
+  const SF = await import("../../lib/spark/rail-map-family.ts");
+  const AF = await import("../../lib/aave-v3/rail-map-family.ts");
+  const fixture = (name) =>
+    JSON.parse(readFileSync(new URL(`../fixtures/spark-rail-map/${name}.json`, import.meta.url), "utf8"));
+  const json = fixture("borrower");
+  const delegate = fixture("delegate");
+  // One family over the roster, with the delegate on USDT's debt.
+  const reserves = SF.sparkRailReserves(json._markets, [], {
+    [`spark:${delegate.footpaths[0].reserve}`]: [A.aaveShort(delegate.footpaths[0].delegate)],
+  });
+  const ctx = {
+    reserves,
+    tokens: { ...json._tokens, ...delegate._tokens },
+    emodeLabels: json._markets.emode,
+    positionHref: () => `/ethereum/spark/${json.address}`,
+  };
+  const liquidation = json.rows.find((r) => r.signals.length > 0).tx_hash;
+  const ALWAYS = Object.entries(AF.AAVE_NOT_COUNTED)
+    .filter(([, r]) => r.when === "always")
+    .map(([k]) => k);
+  const partial = { ...json, total_rows: json.rows.length + 40 };
+  FAMILIES.push({
+    name: "SparkLend",
+    family: SF.sparkRailFamily(reserves),
+    minChecked: 30,
+    cases: () =>
+      [
+        ["overview, the borrower", json, null, ALWAYS],
+        ["the delegate", delegate, null, ALWAYS],
+        ["a partial read", partial, null, ALWAYS],
+        ["too heavy: every route", fixture("too-heavy"), null, null],
+        ["the route not served: every route", null, null, null],
+        ["?tx, a liquidation", json, liquidation, ALWAYS],
+        ["?tx on a partial read", partial, liquidation, ALWAYS],
+      ].map(([label, raw, tx, kinds]) => {
+        const answer = raw ? SP.sparkRailAnswer(raw) : A.AAVE_RAIL_UNSERVED;
+        const m = SP.buildSparkRailModel(answer, ctx, { tx });
+        if (tx) assert.equal(m.tx?.hash, tx, `${label}: the transaction is drawn`);
+        return { label, model: m, kinds, facts: { gap: m.gap != null, one: m.tx != null } };
+      }),
+    ssr: () => railOneMapEach(sparkSsr()),
+    ssrCases: () => [
+      ["sample", ALWAYS],
+      ["supplier", ALWAYS],
+      ["delegate", ALWAYS],
+      ["settings", ALWAYS],
+      ["transfers", ALWAYS],
+      ["reserveSparkWeth", ALWAYS],
+      ["reserveSparkUsdt", ALWAYS],
+      ["unserved", "every"],
+      ["tooHeavy", "every"],
+      ["gapReserveSparkWeth", "every"],
+      ["txLiquidation", ALWAYS],
+      ["txReserveSparkWeth", ALWAYS],
+      ["txGateway", ALWAYS],
+    ],
+    groupCase: "reserveSparkWeth",
+    groupView: "spark-weth",
+    tableAria: /^(rewards|as liquidator|flash loans)/,
+    groupDrawnMin: 0,
+    sameColour: ["sample", "reserveSparkWeth", ["supply:spark-weth", "borrow:spark-weth"]],
   });
 }
 
@@ -1072,6 +1141,7 @@ test("layout: a route whose far end is outside the protocol ends in an arrow at 
     Polaris: { arrow: ["other-addresses", "pools", "dex-swaps"], dot: [] },
     "Liquity V2": { arrow: ["other-addresses", "pools", "dex-swaps"], dot: [] },
     "Aave V3": { arrow: ["transfers"], dot: ["rewards", "as-liquidator", "flash-loans"] },
+    SparkLend: { arrow: ["transfers"], dot: ["rewards", "as-liquidator", "flash-loans"] },
     Morpho: { arrow: ["transfers"], dot: ["as-liquidator", "flash-loans"] },
   };
   for (const F of FAMILIES) {
@@ -1387,8 +1457,37 @@ test("layout: a zone's title sits in its top-left, inside its zone, clear of eve
   assert.match(src, /fill="var\(--rail-idle-text\)"\s+data-rail-zone-title=/);
 });
 
-test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out inside their frames (ui-jobs 948)", () => {
-  for (const [name, v] of overviews()) {
+test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out inside their frames (ui-jobs 948)", async () => {
+  // Aave V3 with its roster unread (loadAaveRailRoster failed): the
+  // answer's Core reserves alone, one zone, so the map leans on LOOP_TOP
+  // to keep its routes out to the left inside the frame.
+  const A = await import("../../lib/aave-v3/rail-map.ts");
+  const AF = await import("../../lib/aave-v3/rail-map-family.ts");
+  const aaveFx = (name) =>
+    JSON.parse(readFileSync(new URL(`../fixtures/aave-v3-rail-map/${name}.json`, import.meta.url), "utf8"));
+  const sample = aaveFx("sample");
+  const coreOnly = AF.aaveRailReserves(
+    null,
+    A.aaveRailAnswerReserves(A.aaveRailAnswer(sample), (a) => sample._tokens[a]?.symbol ?? a.slice(0, 6)),
+  );
+  assert.deepEqual([...new Set(coreOnly.map((r) => r.market))], ["core"]);
+  const coreFamily = AF.aaveRailFamily(coreOnly);
+  const coreCases = [
+    ["sample", A.aaveRailAnswer(sample)],
+    ["too heavy", A.aaveRailAnswer(aaveFx("too-heavy"))],
+    ["not served", A.AAVE_RAIL_UNSERVED],
+  ].flatMap(([label, answer]) => {
+    const m = A.buildAaveRailModel(answer, {
+      reserves: coreOnly,
+      tokens: sample._tokens,
+      positionHref: () => "/",
+    });
+    return [false, true].map((open) => [
+      `Aave V3 roster unread, Core only, ${label}${open ? ", opened" : ""}`,
+      coreFamily.view(null, B.railViewStateOf(m, coreFamily.groups, coreFamily.groupRoutes, open)),
+    ]);
+  });
+  for (const [name, v] of [...overviews(), ...coreCases]) {
     const { w, h } = v.size;
     const inside = (p, what) =>
       assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${name}: ${what} ${p} inside ${w}×${h}`);
@@ -1401,7 +1500,7 @@ test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out 
     for (const b of v.bundles)
       assert.equal(
         v.tracks.filter((t) => t.route.endsWith(`:${b.group}`)).length,
-        /^(zoned|Aave)/.test(name)
+        /^(zoned|Aave|SparkLend)/.test(name)
           ? 2
           : name.startsWith("Morpho ")
             ? railGroupRoutesOf(FAMILIES.find((F) => F.name === "Morpho").family, b.group).length
