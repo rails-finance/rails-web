@@ -13,7 +13,6 @@ import { notFound, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { sparkMapHref } from "@/lib/spark/map-routes";
 import { loadSparkRail } from "@/lib/spark/rail-map-load";
-import { sparkRailFixturePath } from "@/lib/spark/rail-map-fixture";
 import { sparkMapState } from "@/lib/spark/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -28,7 +27,7 @@ interface Props {
 export const dynamic = "force-dynamic";
 
 const SPARK_MAP_DESCRIPTION =
-  "A Rails map of how this address used SparkLend on Ethereum: its routes to each reserve’s supply and debt, and outside SparkLend, each with its transactions.";
+  "A Rails map of how this address used SparkLend on Ethereum: its routes to each reserve’s supply and debt, and to addresses outside SparkLend, each with its transactions.";
 
 const addressOf = (raw: string): string | null => {
   const a = decodeURIComponent(raw).trim();
@@ -65,17 +64,13 @@ export default async function SparkMapPage({ params, searchParams }: Props) {
     }
     redirect(`${sparkMapHref(address)}${keep.size ? `?${keep}` : ""}`);
   }
-  const read = await loadSparkRail(address);
+  const { read, fromFixture } = await loadSparkRail(address);
   const state = sparkMapState(address, read, tx);
   // The map draws the reserves it lists.
   const keys = state.kind === "ok" ? state.reserves.map((r) => assetKey(MAINNET_CHAIN_ID, r.address)) : [];
   return (
     <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This SparkLend map">
-      <MapView
-        address={address}
-        state={state}
-        fixture={sparkRailFixturePath(address, process.env, process.cwd()) != null}
-      />
+      <MapView address={address} state={state} fixture={fromFixture} />
     </AimGate>
   );
 }

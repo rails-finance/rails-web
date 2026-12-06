@@ -154,8 +154,9 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
     loopX: 330,
     loopR: 110,
     // The loop's top at least this low, so the four routes out to the left
-    // stay inside the map when it draws one stub alone (a one-market
-    // deployment's gap, SparkLend's).
+    // stay inside the map on an overview of fewer than three zones:
+    // SparkLend's one market, and Aave V3's while its roster is unread (the
+    // answer's Core reserves alone) or holds no reserve.
     loopTop: LOOP_TOP,
     top: 40,
     minStationX: 640,

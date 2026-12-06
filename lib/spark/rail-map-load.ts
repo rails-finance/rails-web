@@ -20,15 +20,21 @@ import { sparkRailFixturePath, tryReadSparkFixture } from "@/lib/spark/rail-map-
 /** The rows the map reads at most. */
 const RAIL_LIMIT = 500;
 
-export const loadSparkRail = cache(async (address: string): Promise<AaveRailRead | null> => {
+/** The read, and whether it is a fixture's (the page says so). */
+export interface SparkRailLoad {
+  read: AaveRailRead | null;
+  fromFixture: boolean;
+}
+
+export const loadSparkRail = cache(async (address: string): Promise<SparkRailLoad> => {
   const fixture = sparkRailFixturePath(address, process.env, process.cwd());
   if (fixture) {
     const read = await tryReadSparkFixture(fixture);
-    if (read !== undefined) return read;
+    if (read !== undefined) return { read, fromFixture: true };
   }
   const [read, roster] = await Promise.all([
     readAaveFamilyRail("spark", address, `limit=${RAIL_LIMIT}`, SPARK_RAIL),
     loadSparkRailRoster(),
   ]);
-  return read ? { ...read, roster } : null;
+  return { read: read ? { ...read, roster } : null, fromFixture: false };
 });

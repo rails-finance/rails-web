@@ -1457,8 +1457,37 @@ test("layout: a zone's title sits in its top-left, inside its zone, clear of eve
   assert.match(src, /fill="var\(--rail-idle-text\)"\s+data-rail-zone-title=/);
 });
 
-test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out inside their frames (ui-jobs 948)", () => {
-  for (const [name, v] of overviews()) {
+test("layout: a seven-branch fork, a one-branch fork and an opened stub lay out inside their frames (ui-jobs 948)", async () => {
+  // Aave V3 with its roster unread (loadAaveRailRoster failed): the
+  // answer's Core reserves alone, one zone, so the map leans on LOOP_TOP
+  // to keep its routes out to the left inside the frame.
+  const A = await import("../../lib/aave-v3/rail-map.ts");
+  const AF = await import("../../lib/aave-v3/rail-map-family.ts");
+  const aaveFx = (name) =>
+    JSON.parse(readFileSync(new URL(`../fixtures/aave-v3-rail-map/${name}.json`, import.meta.url), "utf8"));
+  const sample = aaveFx("sample");
+  const coreOnly = AF.aaveRailReserves(
+    null,
+    A.aaveRailAnswerReserves(A.aaveRailAnswer(sample), (a) => sample._tokens[a]?.symbol ?? a.slice(0, 6)),
+  );
+  assert.deepEqual([...new Set(coreOnly.map((r) => r.market))], ["core"]);
+  const coreFamily = AF.aaveRailFamily(coreOnly);
+  const coreCases = [
+    ["sample", A.aaveRailAnswer(sample)],
+    ["too heavy", A.aaveRailAnswer(aaveFx("too-heavy"))],
+    ["not served", A.AAVE_RAIL_UNSERVED],
+  ].flatMap(([label, answer]) => {
+    const m = A.buildAaveRailModel(answer, {
+      reserves: coreOnly,
+      tokens: sample._tokens,
+      positionHref: () => "/",
+    });
+    return [false, true].map((open) => [
+      `Aave V3 roster unread, Core only, ${label}${open ? ", opened" : ""}`,
+      coreFamily.view(null, B.railViewStateOf(m, coreFamily.groups, coreFamily.groupRoutes, open)),
+    ]);
+  });
+  for (const [name, v] of [...overviews(), ...coreCases]) {
     const { w, h } = v.size;
     const inside = (p, what) =>
       assert.ok(p[0] >= 0 && p[0] <= w && p[1] >= 0 && p[1] <= h, `${name}: ${what} ${p} inside ${w}×${h}`);
