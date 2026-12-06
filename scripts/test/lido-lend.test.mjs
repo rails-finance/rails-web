@@ -205,6 +205,20 @@ test("each event card renders its timeline head from fixtures", () => {
   assert.match(rendered.events.vault_deposit, /Deposited in the vault/);
 });
 
+test("a core action's card draws the activation steps of its transaction as lines, numbered by both logs", () => {
+  const add = rendered.merged.supply_collateral;
+  assert.match(add, /Added collateral/);
+  assert.match(add, /data-lido-lend-rider="collateral_activating"[^>]*>Activation started: can activate from /);
+  const borrow = rendered.merged.borrow;
+  assert.match(borrow, /Borrowed/);
+  assert.match(
+    borrow,
+    /data-lido-lend-rider="collateral_activated"[^>]*>100 wstETH activated first, so it could back this loan\./,
+  );
+  // A lone card draws no line.
+  assert.doesNotMatch(rendered.events.supply_collateral, /data-lido-lend-rider/);
+});
+
 test("a 503 with the code LIDO_LEND_HISTORY_INCOMPLETE is the history still loading; another 503 is not", async () => {
   const { isIncompleteAnswer } = await import("../../lib/lido-lend/loading.ts");
   const res = (status, body) => new Response(JSON.stringify(body), { status });

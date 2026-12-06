@@ -7,6 +7,7 @@ import { LidoLendPositionCard } from "@/components/protocol/lido-lend/lido-lend-
 import { LidoLendEventCard, type LidoLendEvent } from "@/components/protocol/lido-lend/lido-lend-event-card";
 import { FIXTURE_ACCOUNTS, fixturePositions, fixtureTimeline } from "@/lib/lido-lend/fixtures";
 import { buildLidoLendTimeline, lidoLendSummary } from "@/lib/lido-lend/rows";
+import { lidoLendRiderAnchors } from "@/lib/lido-lend/same-tx";
 
 const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
 
@@ -41,6 +42,26 @@ export function EventCardTree({ event }: { event: LidoLendEvent }) {
   return (
     <Shell>
       <LidoLendEventCard event={event} eventNumber={1} />
+    </Shell>
+  );
+}
+
+/** The borrower's core actions with the activation steps of their
+ *  transactions riding them, by the core's kind (lib/lido-lend/same-tx.ts). */
+export function mergedEventsByKind(): Record<string, { event: LidoLendEvent; riders: LidoLendEvent[] }> {
+  const events = buildLidoLendTimeline(fixtureTimeline(FIXTURE_ACCOUNTS.borrower)!)!.events as LidoLendEvent[];
+  const anchors = lidoLendRiderAnchors(events);
+  const out: Record<string, { event: LidoLendEvent; riders: LidoLendEvent[] }> = {};
+  for (const e of events)
+    if (anchors.get(e.id) === e.id)
+      out[e.actionType] ??= { event: e, riders: events.filter((r) => r !== e && anchors.get(r.id) === e.id) };
+  return out;
+}
+
+export function MergedCardTree({ event, riders }: { event: LidoLendEvent; riders: LidoLendEvent[] }) {
+  return (
+    <Shell>
+      <LidoLendEventCard event={event} riders={riders} eventNumber={1} eventNumberLast={2} />
     </Shell>
   );
 }
