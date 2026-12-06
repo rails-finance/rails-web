@@ -2,9 +2,9 @@
 // client half reads `eventId` from the route and draws the event's card in
 // page mode with the shared column (`ChainTruthTimeline`'s `eventPage`). An
 // activation step attached to its core action (lib/lido-lend/same-tx.ts) has
-// no page of its own: its id answers with a 308 to the action's page.
+// no page of its own: its id redirects (307) to the action's page.
 import type { Metadata } from "next";
-import { permanentRedirect } from "next/navigation";
+import { redirect } from "next/navigation";
 import { decodeEventId, eventMetadata } from "@/lib/shared/page-metadata";
 import { shortAddress } from "@/lib/shared/vault-amount-text";
 import { LIDO_LEND_POSITION_ID, lidoLendPositionHref, splitLidoLendPositionId } from "@/lib/lido-lend/deployment";
@@ -43,7 +43,7 @@ export default async function LidoLendEventPage({ params }: Props) {
     const core = data?.timeline?.attached[decodeEventId(eventId)];
     if (core) {
       const { market, account } = splitLidoLendPositionId(id);
-      permanentRedirect(`${lidoLendPositionHref(market, account)}/event/${encodeURIComponent(core)}`);
+      redirect(`${lidoLendPositionHref(market, account)}/event/${encodeURIComponent(core)}`);
     }
   }
   return LidoLendPositionPage({ params: Promise.resolve({ positionId }) });

@@ -60,7 +60,7 @@ test("the brief's position: 8 logs are 6 events; the steps ride Added collateral
     ["0x01:0:borrow", "0x02:0:borrow", "0x03:0:borrow", "0x04:0:borrow", "0x7c45:2:borrow", "0xdd8e:3:borrow"],
   );
   // A link to an attached step maps to its action (the `?at=` landing and
-  // the event page's 308).
+  // the event page's redirect).
   assert.deepEqual(attached, { "0x7c45:1:borrow": "0x7c45:2:borrow", "0xdd8e:2:borrow": "0xdd8e:3:borrow" });
 });
 
