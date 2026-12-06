@@ -372,6 +372,21 @@ test("adapter: a vault's family, holding, share, census and counts; older answer
     ],
   );
   assert.equal(M.morphoVaultHolding(bare.vaults[0]), "0.42% of the vault");
+  // No census block: null, and the zone draws as with one.
+  const withCensus = MA.morphoRailAnswer(fixture("vault"));
+  const noCensus = MA.morphoRailAnswer({
+    ...fixture("vault"),
+    vaults: fixture("vault").vaults.map((x) => ({ ...x, census_block: null })),
+  });
+  assert.deepEqual(
+    noCensus.vaults.map((x) => x.censusBlock),
+    [null, null, null],
+  );
+  const zones = (ans) =>
+    MF.morphoRailFamily(M.morphoRailGroups(ans))
+      .view(null)
+      .zones.map((z) => [z.id, z.title?.text, z.note?.lines]);
+  assert.deepEqual(zones(noCensus), zones(withCensus));
 });
 
 test("vault zones: the title names the family, the line under it the holding; a closed one dims and reads Closed", () => {
@@ -443,7 +458,13 @@ test("vault routes: stored ones counted; a not-stored one has none, its zone say
   // The answer's reason, under the map, once.
   assert.match(
     h.vault,
-    /data-morpho-map-vault-history="">Rails stores the deposits and withdrawals of some vault holdings only, so a vault with counts “?&quot;not stored&quot;”? has no deposit or withdraw routes\.</,
+    /data-morpho-map-vault-history="">Rails stores the deposits and withdrawals of some vault holdings only\. A vault zone that reads &quot;Deposits and withdrawals not stored&quot; has no deposit or withdraw routes\.</,
+  );
+  // The reason quotes the zone's line word for word.
+  assert.ok(v.not_counted_reason["vault-history"].includes(`"${L.MORPHO_VAULT_NOT_STORED}"`));
+  assert.match(
+    h.vault,
+    new RegExp(`data-rail-zone-note="zone:vault-sweth"[^>]*>.*<tspan[^>]*>${L.MORPHO_VAULT_NOT_STORED}</tspan>`),
   );
   assert.doesNotMatch(h.borrower, /data-morpho-map-vault-history/);
   // The link to the vault's page: MetaMorpho V1's alone.

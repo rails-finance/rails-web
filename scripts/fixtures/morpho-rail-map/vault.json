@@ -25,7 +25,7 @@
   "not_counted_reason": {
     "flash-loans": "Rails stores no Morpho Blue FlashLoan events, so a flash loan the address took is not counted.",
     "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted.",
-    "vault-history": "Rails stores the deposits and withdrawals of some vault holdings only, so a vault with counts \"not stored\" has no deposit or withdraw routes."
+    "vault-history": "Rails stores the deposits and withdrawals of some vault holdings only. A vault zone that reads \"Deposits and withdrawals not stored\" has no deposit or withdraw routes."
   },
   "footpath_note": "A delegate's action is a borrow or withdrawal on the address's position that another account both called and signed; a row stored without its signer is judged by the caller alone. Rails knows five Morpho bundler contracts; a call through any other bundler for a smart account whose relayer signs also reads as a delegate's action.",
   "route_totals": {

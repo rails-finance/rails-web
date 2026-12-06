@@ -109,7 +109,8 @@ export interface MorphoRailVaultJson {
   share_ppm?: number | null;
   /** False once the holder's shares are gone. */
   live?: boolean;
-  census_block?: string;
+  /** Null where the server has no census of the vault. */
+  census_block?: string | null;
   /** Holder-to-holder Transfers; null where `counts` is "not stored". */
   transfer_count?: number | null;
   deposits?: number | null;
