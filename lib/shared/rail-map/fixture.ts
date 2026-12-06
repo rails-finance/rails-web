@@ -1,8 +1,8 @@
 // The rail maps' fixture gate (ui-jobs 963): where a map may read its
 // made-up answers (scripts/fixtures/<family>-rail-map/) in place of its
-// route. Morpho's, SparkLend's and Aave V4's maps read it
+// route. Morpho's, SparkLend's, Aave V4's and Compound V3's maps read it
 // (lib/morpho/rail-map-fixture.ts, lib/spark/rail-map-fixture.ts,
-// lib/aave-v4/rail-map-fixture.ts). Pure, and imports nothing through `@/`.
+// lib/aave-v4/rail-map-fixture.ts, lib/compound-v3/rail-map-fixture.ts). Pure, and imports nothing through `@/`.
 
 export type RailFixtureEnv = Record<string, string | undefined>;
 
