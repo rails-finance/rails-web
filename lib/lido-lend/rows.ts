@@ -26,7 +26,12 @@ import {
 import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
 import { attachLidoLendRiders } from "./same-tx";
-import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
+import type {
+  LidoLendCountsBy,
+  RawLidoLendMarketControls,
+  RawLidoLendMarketState,
+  RawLidoLendTimelineResponse,
+} from "./wire";
 
 export { units } from "./view";
 
@@ -112,9 +117,10 @@ export interface LidoLendTimeline {
   /** One per action: a controller activation step logged with a core action
    *  rides that action's event (lib/lido-lend/same-tx.ts). */
   events: BaseActivityEvent[];
-  /** The served history's count, in the same unit: the server's log count
-   *  less the steps attached here. Steps below a truncated window are not
-   *  seen, so a truncated history counts them. */
+  /** The served history's count, in the same unit: the server's total where
+   *  it counts by action (`countsBy`), else its log count less the steps
+   *  attached here, which on a truncated window still counts the steps
+   *  below it. */
   totalEvents: number;
   /** Each attached step's id → its core action's id, for links to the step. */
   attached: Record<string, string>;
@@ -150,7 +156,10 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
     market: m,
     account: owner,
     events: events satisfies BaseActivityEvent[],
-    totalEvents: Math.max(events.length, resp.totalEvents - Object.keys(attached).length),
+    totalEvents: Math.max(
+      events.length,
+      resp.countsBy === "action" ? resp.totalEvents : resp.totalEvents - Object.keys(attached).length,
+    ),
     attached,
   };
 }
@@ -233,6 +242,18 @@ export interface LidoLendPositionSummary {
   lastBlock: number;
   lastTimestamp: number | null;
   lastTxHash: string | null;
+}
+
+/** The position card's count in the timeline's unit, actions. A positions
+ *  answer by action (`countsBy`) stands; one that counts every log loses the
+ *  activation steps the timeline attached to their actions. */
+export function lidoLendSummaryByAction(
+  summary: LidoLendPositionSummary | null,
+  countsBy: LidoLendCountsBy | undefined,
+  timeline: Pick<LidoLendTimeline, "attached"> | null,
+): LidoLendPositionSummary | null {
+  const steps = timeline && countsBy !== "action" ? Object.keys(timeline.attached).length : 0;
+  return summary && steps ? { ...summary, eventCount: Math.max(0, summary.eventCount - steps) } : summary;
 }
 
 /** The owner's rows in one market as one summary; null where the rows are

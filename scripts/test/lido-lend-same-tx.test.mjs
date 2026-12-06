@@ -16,7 +16,7 @@ const { buildLidoLendTimeline } = await import("../../lib/lido-lend/rows.ts");
 const { FIXTURE_ACCOUNTS, fixtureTimeline } = await import("../../lib/lido-lend/fixtures.ts");
 const { lidoLendFlowEvents } = await import("../../lib/lido-lend/flows.ts");
 const { lidoLendPositionToMarkdown } = await import("../../lib/lido-lend/position-to-markdown.ts");
-const { lidoLendSummary } = await import("../../lib/lido-lend/rows.ts");
+const { lidoLendSummary, lidoLendSummaryByAction } = await import("../../lib/lido-lend/rows.ts");
 const { fixturePositions } = await import("../../lib/lido-lend/fixtures.ts");
 const { eventsToCsv } = await import("../../lib/shared/events-to-csv.ts");
 
@@ -141,6 +141,38 @@ test("the build counts by action: the served total loses the attached steps", ()
   assert.equal(t.events.length, raw.rows.length - 3);
   assert.equal(t.totalEvents, raw.totalEvents - 3);
   assert.ok(t.events.every((e) => !e.context.data.src.startsWith("collateral_")));
+});
+
+test("a timeline answer by action (countsBy) keeps the server's total: steps below a window are already off", () => {
+  const raw = fixtureTimeline(A.borrower);
+  const steps = Object.keys(buildLidoLendTimeline(raw).attached).length;
+  const byAction = { ...raw, totalEvents: raw.totalEvents - steps, countsBy: "action" };
+  assert.equal(buildLidoLendTimeline(byAction).totalEvents, raw.totalEvents - steps);
+  // A truncated window: the server counts the whole history by action, the
+  // steps below the window included; the web takes it as served.
+  const windowed = { ...byAction, rows: raw.rows.slice(-2), totalEvents: 40 };
+  assert.equal(buildLidoLendTimeline(windowed).totalEvents, 40);
+  // Without the flag the steps seen are subtracted, as before.
+  assert.equal(
+    buildLidoLendTimeline({ ...windowed, countsBy: undefined }).totalEvents,
+    40 - Object.keys(buildLidoLendTimeline(windowed).attached).length,
+  );
+  // Never fewer than the events drawn.
+  assert.equal(
+    buildLidoLendTimeline({ ...byAction, totalEvents: 1 }).totalEvents,
+    buildLidoLendTimeline(byAction).events.length,
+  );
+});
+
+test("the position card's count: a positions answer by action stands; one by log loses the attached steps", () => {
+  const t = buildLidoLendTimeline(fixtureTimeline(A.borrower));
+  const steps = Object.keys(t.attached).length;
+  assert.ok(steps > 0);
+  const summary = lidoLendSummary(fixturePositions({ user: A.borrower }).rows);
+  assert.equal(lidoLendSummaryByAction(summary, undefined, t).eventCount, summary.eventCount - steps);
+  assert.equal(lidoLendSummaryByAction(summary, "action", t).eventCount, summary.eventCount);
+  assert.equal(lidoLendSummaryByAction(summary, undefined, null).eventCount, summary.eventCount);
+  assert.equal(lidoLendSummaryByAction(null, undefined, t), null);
 });
 
 test("the flows read the same totals from the actions as from every log: a step moves no value", () => {
