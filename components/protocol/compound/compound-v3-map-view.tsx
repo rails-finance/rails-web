@@ -27,7 +27,7 @@ const PROV_EXEMPT =
 const COMPOUND_V3_FIXTURE_BANNER =
   "Fixture data: this account is made up, to show the map before Rails serves Compound V3’s history.";
 
-/** The served line where the answer carries no sentence of its own. */
+/** The served line where the answer carries no events_note. */
 const servedLine = (block: string) =>
   `The map reads Rails's Compound V3 event view, whose newest event is at block ${block}; events after it appear once the view is refreshed.`;
 

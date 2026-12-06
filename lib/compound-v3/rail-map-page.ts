@@ -10,7 +10,7 @@ import type { CompoundRailRead } from "@/lib/compound-v3/rail-map-fixture";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
 import type { RailModel } from "@/lib/shared/rail-map/types";
 
-/** The page's state: the map's, and the answer's own lines. */
+/** The page's state: the map's, and the answer's lines under it. */
 export type CompoundV3MapState =
   | {
       kind: "ok";

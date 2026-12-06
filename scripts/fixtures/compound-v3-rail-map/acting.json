@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a hand-made Compound V3 rail answer for localhost review and tests of the Compound V3 map (ui-jobs 963), built to the contract of GET /api/compound/rail/:address (rails-server a664277d, api/src/routes/compoundV3Rail.ts and services/compound-v3-rail.ts: the Aave rails' wire shape, a zone per Comet); never read from the route. The address, the other accounts and every hash are made up; the market keys are the catalog's (lib/compound/asset-catalog.ts) and the collateral tokens are Ethereum's (lib/shared/token-addresses.ts). `_tokens` stands for the api's stored token names (POST /api/reference/erc20), so nothing else is read. It shows supplies another account funded, drawn acting: one account's 25,000 USDC to the address's USDC supply and another's 3 wstETH to its collateral, each off the owner's routes; the owner's withdrawal of 8,000 USDC sent to another address; and on the WETH market a native ETH supply through the Bulker signed by the owner, its own Supply route, then a withdrawal of 1 WETH to the Bulker, which unwraps it.",
+  "_note": "SYNTHETIC: a hand-made Compound V3 rail answer for localhost review and tests of the Compound V3 map (ui-jobs 963), built to the contract of GET /api/compound/rail/:address (rails-server a664277d, api/src/routes/compoundV3Rail.ts and services/compound-v3-rail.ts: the Aave rails' wire shape, a zone per Comet; with the announced v1 Bulker, positions' as_of_block and a Bulker supply's manager \"bulker\"); never read from the route. The address, the other accounts and every hash are made up; the market keys are the catalog's (lib/compound/asset-catalog.ts) and the collateral tokens are Ethereum's (lib/shared/token-addresses.ts). `_tokens` stands for the api's stored token names (POST /api/reference/erc20), so nothing else is read. It shows supplies another account funded, drawn acting: one account's 25,000 USDC to the address's USDC supply and another's 3 wstETH to its collateral, each off the owner's routes; the owner's withdrawal of 8,000 USDC sent to another address; and on the WETH market a native ETH supply through the Bulker signed by the owner, on the owner's Supply route, a native 2 ETH supply through the v1 Bulker that another account signed (the address a smart wallet, say), drawn acting with the signer as delegate and the Bulker as manager, then a withdrawal of 1 WETH to the Bulker, which unwraps it.",
   "_tokens": {
     "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
       "symbol": "WETH",
@@ -57,17 +57,20 @@
     {
       "market": "usdc",
       "reserve": "base",
-      "balance_raw": "17000000000"
+      "balance_raw": "17000000000",
+      "as_of_block": "24050000"
     },
     {
       "market": "usdc",
       "reserve": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
-      "balance_raw": "3000000000000000000"
+      "balance_raw": "3000000000000000000",
+      "as_of_block": "24021000"
     },
     {
       "market": "weth",
       "reserve": "base",
-      "balance_raw": "4000000000000000000"
+      "balance_raw": "6000000000000000000",
+      "as_of_block": "24060000"
     }
   ],
   "marks": {
@@ -98,9 +101,21 @@
       "borrows": 0,
       "amount_raw": "3000000000000000000",
       "tx_hashes": ["0xddb92363d46f440eb350dd8296ef8ac28f10dc545d7e9dd469c1eec74dc58bf9"]
+    },
+    {
+      "market": "weth",
+      "reserve": "base",
+      "delegate": "0xcf84cae63c2221b4db5c79908a1c0db674a331b0",
+      "action": "supply",
+      "manager": "bulker",
+      "value_to": null,
+      "events": 1,
+      "borrows": 0,
+      "amount_raw": "2000000000000000000",
+      "tx_hashes": ["0x2b56cf7e26fb24d386c812071e4a6d6c180e32856508ce7ae231abd89d103016"]
     }
   ],
-  "total_rows": 5,
+  "total_rows": 6,
   "limit": 500,
   "offset": 0,
   "tx": null,
@@ -152,6 +167,19 @@
       ],
       "signals": [],
       "footpath": null
+    },
+    {
+      "tx_hash": "0x2b56cf7e26fb24d386c812071e4a6d6c180e32856508ce7ae231abd89d103016",
+      "block_number": "24040000",
+      "block_timestamp": "2026-11-25T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [],
+      "signals": [],
+      "footpath": {
+        "delegate": "0xcf84cae63c2221b4db5c79908a1c0db674a331b0",
+        "manager": "bulker",
+        "value_to": null
+      }
     },
     {
       "tx_hash": "0xf3ee6b3c76817bc9b1ded207a975ecd147fefdd20ce61a6e22569fcf79817624",

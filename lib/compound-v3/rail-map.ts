@@ -32,8 +32,10 @@
 // THIRD PARTIES (decision 0075). An account acting for the position (a
 // supply another account funded, `footpaths` with action "supply" or
 // "supply_collateral"; a withdrawal another account signed, where the server
-// rules it acting) is drawn on a line from the station it acted on to its
-// own station, "Supplied by <account>". No marks.
+// rules it acting) is drawn on a line from the station it acted on to a
+// station for the account, "Supplied by <account>". A supply through
+// Compound's Bulker names the signer, "through the Bulker" (footpath
+// `manager` "bulker"). No marks.
 //
 // Pure, and imports nothing through `@/`, so scripts/test loads it directly.
 
@@ -120,8 +122,12 @@ export const COMPOUND_V3_RAIL_MARKETS: readonly {
   },
 ];
 
-/** Compound's Bulker on Ethereum (lib/compound/bulkers.ts). */
-export const COMPOUND_V3_BULKER = "0xa397a8c2086c554b531c02e29f3291c9704b00c7";
+/** Compound's Bulkers on Ethereum: the current one (lib/compound/bulkers.ts)
+ *  and v1, which the rail answer names too. */
+export const COMPOUND_V3_BULKERS = [
+  "0xa397a8c2086c554b531c02e29f3291c9704b00c7",
+  "0x74a81f84268744a40febc48f8b812a1f188d80c3",
+];
 
 const marketOf = (key: string) => COMPOUND_V3_RAIL_MARKETS.find((m) => m.key === key);
 
@@ -176,6 +182,9 @@ export interface CompoundRailFootpath {
   asset: string;
   delegate: string;
   action: string;
+  /** "bulker": the supply went through Compound's Bulker, `delegate` its
+   *  signer; else null. */
+  manager: string | null;
   /** Where a withdrawal another account signed sent the value. */
   valueTo: string | null;
   events: number;
@@ -183,12 +192,14 @@ export interface CompoundRailFootpath {
   txs: string[];
 }
 
-/** A holding now: the base principal (signed: below zero a debt) or a
- *  collateral's amount. */
+/** A holding after the address's last event in its market: the base
+ *  balance (signed: below zero a debt) or a collateral's amount, with that
+ *  event's block (`as_of_block`), null where the answer leaves it out. */
 export interface CompoundRailPosition {
   market: string;
   asset: string;
   raw: string;
+  asOfBlock: string | null;
 }
 
 /** The rail answer as the map reads it; `unserved`: the route answered 404
@@ -325,6 +336,7 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
           asset,
           delegate,
           action: str(f.action) ?? "supply",
+          manager: str(f.manager) === "bulker" || COMPOUND_V3_BULKERS.includes(lc(str(f.manager))) ? "bulker" : null,
           valueTo: str(f.value_to) ? lc(str(f.value_to)) : null,
           events: num(f.events) || arr(f.tx_hashes).length,
           raw: str(f.amount_raw) ?? "0",
@@ -337,7 +349,10 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
       const market = str(p.market) ?? "";
       const asset = assetOf(str(p.reserve) ?? str(p.asset));
       const raw = str(p.balance_raw) ?? str(p.amount_raw);
-      return marketOf(market) && asset && raw && /^-?\d+$/.test(raw) ? [{ market, asset, raw }] : [];
+      const asOf = str(p.as_of_block) ?? (typeof p.as_of_block === "number" ? String(p.as_of_block) : null);
+      return marketOf(market) && asset && raw && /^-?\d+$/.test(raw)
+        ? [{ market, asset, raw, asOfBlock: asOf && /^\d+$/.test(asOf) ? asOf : null }]
+        : [];
     }),
     tokens,
   };
@@ -487,13 +502,13 @@ const amountText: RailAmountText = (raw, token) => {
   return formatCompact(Number(abs / base) + Number(abs % base) / 10 ** d);
 };
 
-/** A route's kind on the map for a hit: a collateral's own kind. */
+/** A route's kind on the map for a hit: for a collateral, its station's kind. */
 const kindOf = (g: CompoundRailMarketGroup, h: CompoundRailHit): string | null =>
   h.kind === "collateral" ? (g.collateral.find((c) => c.address === h.asset)?.kind ?? null) : h.kind;
 
 /** Where value went, in words: "the Bulker", or the address short. */
 const placeWords = (to: string): string =>
-  to === "bulker" || to === COMPOUND_V3_BULKER ? "the Bulker" : compoundShort(to);
+  to === "bulker" || COMPOUND_V3_BULKERS.includes(to) ? "the Bulker" : compoundShort(to);
 
 /** A hit's action on its route (ui-jobs 961), from its way and, with no
  *  way, its legs. */
@@ -544,7 +559,7 @@ type Hits = RailRouteHits & { places: RailLink[]; elsewhere: Set<string>; others
 
 /** The address's rail map, from its answer; with `tx`, that one
  *  transaction's. `owner`: the address, so a withdrawal sent back to it
- *  stays its own. */
+ *  stays on the owner's route. */
 export function buildCompoundRailModel(
   a: CompoundRailAnswer,
   ctx: CompoundRailContext,
@@ -851,7 +866,7 @@ function stationModels(groups: readonly CompoundRailMarketGroup[]): Record<strin
       `transferred:${k}`,
       "transferred",
       "Transferred",
-      `Balances this account moved to or received from other accounts in the ${m}. The value stays in Compound.`,
+      `Balances this address moved to or received from other accounts in the ${m}. The value stays in Compound.`,
     );
     add(
       `comet:${k}`,
@@ -881,7 +896,8 @@ function stationModels(groups: readonly CompoundRailMarketGroup[]): Record<strin
 }
 
 /** The "This address" pop-up: each holding the answer states, the base
- *  principal (a debt below zero) and each collateral, in tokens. */
+ *  balance (a debt below zero) and each collateral, in tokens, as of the
+ *  block of the address's last event in the market. */
 function holderLines(a: CompoundRailAnswer, ctx: CompoundRailContext): RailFlow[] {
   const out: RailFlow[] = [];
   for (const g of ctx.groups)
@@ -894,12 +910,14 @@ function holderLines(a: CompoundRailAnswer, ctx: CompoundRailContext): RailFlow[
         p.asset === "base"
           ? `${compoundMarketName(g)}: ${token.symbol} ${raw < ZERO ? "borrowed" : "supplied"}`
           : `${compoundMarketName(g)}: ${token.symbol} collateral`;
+      const held = p.asset === "base" ? (raw < ZERO ? "owed" : "supplied") : "collateral";
+      const asOf = p.asOfBlock ? ` as of block ${Number(p.asOfBlock).toLocaleString("en-US")}` : "";
       const receipt: MapReceipt = {
-        summary: `${words} — ${p.asset === "base" ? "the base principal (signed: below zero a debt)" : "the collateral balance"} as Rails’s Compound V3 event view states it${a.block ? `, through block ${Number(a.block).toLocaleString("en-US")}` : ""}.`,
+        summary: `${amountText(abs, token, [])} ${token.symbol} ${held}${asOf} — the balance after this address’s last event in the ${compoundMarketName(g)}, as Rails’s Compound V3 event view states it.`,
         kind: "chain-derived",
         pclass: "indexed",
-        via: `${VIA} · positions.amount_raw`,
-        ...(a.block ? { source: { block: a.block } } : {}),
+        via: `${VIA} · positions.balance_raw`,
+        ...(p.asOfBlock ? { source: { block: p.asOfBlock } } : {}),
       };
       out.push({
         words,
@@ -953,7 +971,7 @@ export function compoundFootpaths(
         const raw = tx ? ZERO : big(f.raw);
         const noun = act.kind === "to" ? (n === 1 ? "supply" : "supplies") : n === 1 ? "withdrawal" : "withdrawals";
         const receipt: MapReceipt = {
-          summary: `${act.verb} by ${who} — the ${s.symbol} this account moved on this address’s ${s.what}, summed over ${n} ${noun}.`,
+          summary: `${act.verb} by ${who}${f.manager ? " through the Bulker" : ""} — the ${s.symbol} ${who} moved on this address’s ${s.what}, summed over ${n} ${noun}.`,
           kind: "chain-derived",
           pclass: "indexed",
           via: `${VIA} · footpaths.amount_raw`,
@@ -977,7 +995,7 @@ export function compoundFootpaths(
         return {
           kind: act.kind,
           n,
-          head: `${act.verb} by ${who}${to}`,
+          head: `${act.verb} by ${who}${f.manager ? " through the Bulker" : ""}${to}`,
           flows: amounts.length ? [{ words: act.flow(s.what), amounts }] : [],
         };
       });
@@ -993,7 +1011,7 @@ export function compoundFootpaths(
         third: `party-${s.kind}`,
         name: compoundPartyName(fs),
         words: supplied
-          ? `${railListWords(names)} supplied ${s.symbol} to this address’s ${s.what} in the ${compoundMarketName(g)}. The ${s.what} is this address’s.`
+          ? `${railListWords(names)} supplied ${s.symbol}${fs.every((f) => f.manager) ? " through the Bulker" : ""} to this address’s ${s.what} in the ${compoundMarketName(g)}. The ${s.what} is this address’s.`
           : `${railListWords(names)} acted for this address’s ${s.symbol} ${s.what} in the ${compoundMarketName(g)}.`,
         sections,
         links: addresses.map((address) => ({ text: compoundShort(address), address })),

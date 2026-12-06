@@ -1,19 +1,19 @@
 // The Compound V3 rail map's layout (ui-jobs 963): the shared grammar
 // (lib/shared/rail-map/layout.ts) on Compound V3's three Ethereum Comets, as
-// data. A group is a market (one Comet: "USDC market"), in a titled zone of
-// its own, with Supply and Borrow of its base asset, a Collateral route per
+// data. A group is a market (one Comet: "USDC market"), in a titled zone,
+// with Supply and Borrow of its base asset, a Collateral route per
 // collateral asset the address used, and Transfer where it moved a balance to
 // or from another account in the market (a station inside the zone: the
 // value stays in Compound). The routes out stand on the left: Withdrawn to
 // another address (an arrow, value leaving Compound), Rewards and As absorber
 // (stations, not counted).
 //
-// The market map: the market's stations, the Comet itself (shared by its
+// The market map: the market's stations, the Comet (shared by its
 // suppliers and borrowers), its reserves, and its flows (lent out, borrowed,
 // interest, the reserves' share, an absorb's seizure of each collateral and
 // the reserves taking on the debt), with an account that supplied for the
-// position on a line from the station it funded to its own station outside
-// the zone (decision 0075). Pure, and imports nothing through `@/`.
+// position on a line from the station it funded to a station for the
+// account outside the zone (decision 0075). Pure, and imports nothing through `@/`.
 
 import type { Pt, RailLane, RailStation, RailView, RailViewState } from "../shared/rail-map/types";
 import { RAIL_VIEW_STATE_NONE, railGroupLeft, railOverview } from "../shared/rail-map/layout";

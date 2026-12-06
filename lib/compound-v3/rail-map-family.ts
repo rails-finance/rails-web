@@ -4,11 +4,11 @@
 // Collateral route per collateral asset the address used and Transfer where
 // it moved a balance to or from another account there, in shades of the
 // market's colour (its base asset's, from Aave V3's table, so an asset reads
-// the same on every lending map); each market stands in a titled zone of its
-// own; its fixed line is Outside (Jubilee grey); its views are
+// the same on every lending map); each market stands in a titled zone; its
+// fixed line is Outside (Jubilee grey); its views are
 // lib/compound-v3/rail-map-layout.ts's.
 //
-// NOT COUNTED. Rails' rail answer does not record reward claims or the
+// NOT COUNTED. Rails's rail answer does not record reward claims or the
 // address's absorbs of other accounts, so those routes are not counted in
 // every view.
 //
@@ -31,10 +31,10 @@ const ETHEREUM_CHAIN_ID = 1;
 
 /** The routes the rail answer cannot see. */
 export const COMPOUND_NOT_COUNTED: Partial<Record<string, RailNotCountedRule>> = {
-  rewards: { when: "always", short: "Rails’ ledger does not record reward claims yet, so this count can be short." },
+  rewards: { when: "always", short: "Rails’s ledger does not record reward claims yet, so this count can be short." },
   "as-absorber": {
     when: "always",
-    short: "Rails’ ledger does not record this address’s absorbs of other accounts yet, so this count can be short.",
+    short: "Rails’s ledger does not record this address’s absorbs of other accounts yet, so this count can be short.",
   },
 };
 

@@ -3,8 +3,10 @@
 // zone per market the address used, titled with its name; the adapter on
 // `supply|borrow:<market>:base`, `collateral:<market>:<asset>` and
 // `transferred:<market>` ids (rails-server routes/compoundV3Rail.ts); a supply or withdrawal split at zero
-// onto both base routes; an absorb on the debt and each collateral; a
-// supply another account funded, drawn acting; a withdrawal sent elsewhere
+// onto both base routes; an absorb on the debt and each collateral, with
+// any credit past the debt on the supply and none with bad debt; a row with
+// no base_before drawing no base leg; a supply another account funded, and a
+// Bulker supply another account signed, drawn acting; a withdrawal sent elsewhere
 // on the owner's route and on the arrow out; transfers inside the market;
 // what the answer does not count; `?tx=`; the gaps; the fixture gate; the
 // trail link; and the page rendered on the server.
@@ -78,12 +80,12 @@ const RAW = () =>
 let ssr = null;
 const SSR = () => (ssr ??= railOneMapEach(RAW()));
 
-test("fixtures: seven made-up addresses, each synthetic, on the catalog's markets and Ethereum's tokens", () => {
+test("fixtures: eight made-up addresses, each synthetic, on the catalog's markets and Ethereum's tokens", () => {
   const names = Object.entries(FX.COMPOUND_V3_RAIL_FIXTURE_ADDRESSES);
-  assert.equal(names.length, 7);
+  assert.equal(names.length, 8);
   const tokens = readFileSync(path.join(REPO, "lib/shared/token-addresses.ts"), "utf8");
   for (const [addr, name] of names) {
-    assert.match(addr, /^0x963000000000000000000000000000000000c30[1-7]$/);
+    assert.match(addr, /^0x963000000000000000000000000000000000c30[1-8]$/);
     const json = fixture(name);
     assert.match(json._note, /^SYNTHETIC/, name);
     if (json.address) assert.equal(json.address, addr, name);
@@ -277,6 +279,7 @@ test("acting: another account's supply off the owner's routes, drawn acting on t
     [
       ["acting-supply:usdc", "supply:usdc", "party-supply", "Supplied by 0x4cdc…130e"],
       ["acting-collateral-wsteth:usdc", "collateral-wsteth:usdc", "party-collateral-wsteth", "Supplied by 0x6ce8…74e3"],
+      ["acting-supply:weth", "supply:weth", "party-supply", "Supplied by 0xcf84…31b0"],
     ],
   );
   const usdc = m.footpaths[0];
@@ -563,4 +566,127 @@ test("routes: the map's path, and the Ethereum position page's trail links the m
     config,
     /"\/ethereum\/compound-v3\/map\/\[address\]": \["\.\/scripts\/fixtures\/compound-v3-rail-map\/\*\*"\]/,
   );
+});
+
+test("absorb: credit past the debt on the supply; bad debt clears the debt with no supply leg", () => {
+  // c301: 210 USDC credited past the 15,000 cleared.
+  const b = modelOf("borrower");
+  const absorb = fixture("borrower").rows.find((r) => r.signals.some((x) => x.id === "liquidated:usdc:base")).tx_hash;
+  assert.deepEqual(heads(b.routes["supply:usdc"]), [["Credited in an absorb", 1]]);
+  assert.deepEqual(b.routes["supply:usdc"].txs, [absorb]);
+  // c308: the 8 WETH debt cleared, all the wstETH seized, nothing credited.
+  const m = modelOf("bad-debt");
+  assert.equal(m.gap, null);
+  assert.deepEqual(heads(m.routes["borrow:weth"]), [
+    ["Borrowed", 1],
+    ["Absorbed by the market", 1],
+  ]);
+  assert.deepEqual(heads(m.routes["collateral-wsteth:weth"]), [
+    ["Supplied", 1],
+    ["Seized in an absorb", 1],
+  ]);
+  assert.equal(m.routes["supply:weth"].state, "untouched");
+  assert.ok(!m.routes["supply:weth"].sections.some((s) => s.head === "Credited in an absorb"));
+  assert.ok(m.signals.includes("absorbed:weth"));
+  assert.ok(m.signals.includes("seized-wsteth:weth"));
+  // Nothing held after it: the pop-up has no holdings.
+  assert.deepEqual(m.holder, []);
+});
+
+test("no base_before: the row draws no base leg on any route", () => {
+  const m = modelOf("bad-debt");
+  const tx = fixture("bad-debt").rows.find((r) => r.routes.length === 0).tx_hash;
+  for (const r of Object.values(m.routes)) assert.ok(!r.txs.includes(tx), r.id);
+  assert.equal(m.routes["supply:weth"].state, "untouched");
+  // Its supply is not on the borrow either: one borrow, one absorb.
+  assert.equal(m.routes["borrow:weth"].txs.length, 2);
+});
+
+test("Bulker supply another account signed: drawn acting, the signer the delegate, through the Bulker", () => {
+  const a = C.compoundRailAnswer(fixture("acting"));
+  const f = a.footpaths.find((x) => x.market === "weth");
+  assert.equal(f.manager, "bulker");
+  assert.match(f.delegate, /^0xcf84[0-9a-f]{32}31b0$/);
+  // The owner's own Bulker supply stays on its Supply route; the smart
+  // wallet's goes to the party.
+  const m = modelOf("acting");
+  assert.deepEqual(heads(m.routes["supply:weth"]), [
+    ["Supplied", 1],
+    ["Withdrawn", 1],
+  ]);
+  const weth = m.footpaths.find((x) => x.id === "acting-supply:weth");
+  assert.equal(weth.name, "Supplied by 0xcf84…31b0");
+  assert.equal(
+    weth.words,
+    "0xcf84…31b0 supplied WETH through the Bulker to this address’s supply in the WETH market. The supply is this address’s.",
+  );
+  assert.deepEqual(
+    weth.sections.map((s) => [s.kind, s.head, s.flows[0].amounts[0].raw]),
+    [["to", "Supplied by 0xcf84…31b0 through the Bulker", "2000000000000000000"]],
+  );
+  assert.match(weth.sections[0].flows[0].amounts[0].receipt.summary, /^Supplied by 0xcf84…31b0 through the Bulker — /);
+  assert.ok(m.signals.includes("funded:weth"));
+  // A manager the answer names by a Bulker's address reads the same; any
+  // other manager is not the Bulker's.
+  const by = (manager) =>
+    C.compoundRailAnswer({ ...fixture("acting"), footpaths: [{ ...fixture("acting").footpaths[2], manager }] })
+      .footpaths[0].manager;
+  assert.equal(by("0x74a81f84268744a40febc48f8b812a1f188d80c3"), "bulker");
+  assert.equal(by(null), null);
+  assert.equal(by("0x1111111111111111111111111111111111111111"), null);
+});
+
+test("v1 Bulker: a withdrawal to either Bulker's address names the Bulker", () => {
+  assert.deepEqual(C.COMPOUND_V3_BULKERS, [
+    "0xa397a8c2086c554b531c02e29f3291c9704b00c7",
+    "0x74a81f84268744a40febc48f8b812a1f188d80c3",
+  ]);
+  for (const bulker of C.COMPOUND_V3_BULKERS) {
+    const j = fixture("supplier");
+    const answer = C.compoundRailAnswer({
+      ...j,
+      rows: j.rows.map((r) => ({
+        ...r,
+        routes: r.routes.map((h) => ({
+          ...h,
+          legs: h.legs.map((l) => (l.action === "withdraw" ? { ...l, value_to: bulker, value_to_name: null } : l)),
+        })),
+      })),
+    });
+    const { ctx } = ctxOf("supplier");
+    const m = C.buildCompoundRailModel(answer, ctx, { owner: j.address });
+    assert.equal(m.routes["withdrawn-to"].notes.join(" "), "The funds went to the Bulker.", bulker);
+  }
+});
+
+test("holdings: in tokens, supplied or owed, as of the block of the address's last event in the market", () => {
+  const a = C.compoundRailAnswer(fixture("crossing"));
+  assert.deepEqual(
+    a.positions.map((p) => [p.asset, p.raw, p.asOfBlock]),
+    [
+      ["base", "-1000000000", "24050000"],
+      [WETH, "10000000000000000000", "24050000"],
+    ],
+  );
+  const owed = modelOf("crossing").holder;
+  assert.equal(
+    owed[0].amounts[0].receipt.summary,
+    "1.0K USDC owed as of block 24,050,000 — the balance after this address’s last event in the USDC market, as Rails’s Compound V3 event view states it.",
+  );
+  assert.equal(owed[0].amounts[0].receipt.source.block, "24050000");
+  assert.equal(owed[0].amounts[0].receipt.via.endsWith("positions.balance_raw"), true);
+  const held = modelOf("acting").holder.map((f) => f.amounts[0].receipt.summary);
+  assert.match(held[0], /^17\.0K USDC supplied as of block 24,050,000 — /);
+  assert.match(held[1], /^3\.00 wstETH collateral as of block 24,021,000 — /);
+  assert.match(
+    held[2],
+    /^6\.00 WETH supplied as of block 24,060,000 — the balance after this address’s last event in the WETH market/,
+  );
+  for (const s of held) assert.doesNotMatch(s, /principal|through block/);
+  // Without as_of_block the receipt names no block.
+  const bare = C.compoundRailAnswer({
+    ...fixture("crossing"),
+    positions: fixture("crossing").positions.map(({ as_of_block, ...p }) => p),
+  });
+  assert.equal(bare.positions[0].asOfBlock, null);
 });

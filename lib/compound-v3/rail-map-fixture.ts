@@ -5,7 +5,7 @@
 // exclude of the fixture files (next.config.ts) applies only when VERCEL_ENV
 // is "production" at build time.
 //
-// The fixture addresses are 0x963...c301 to 0x963...c307. A fixture carries
+// The fixture addresses are 0x963...c301 to 0x963...c308. A fixture carries
 // the token names the load reads for its collateral (`_tokens`, the shape of
 // the api's POST /api/reference/erc20 `tokens`), so nothing else is read; its
 // `_http_status` stands for the route's: 404 the route not served, any other
@@ -35,11 +35,12 @@ export const COMPOUND_V3_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
   "0x963000000000000000000000000000000000c305": "crossing",
   "0x963000000000000000000000000000000000c306": "too-heavy",
   "0x963000000000000000000000000000000000c307": "error",
+  "0x963000000000000000000000000000000000c308": "bad-debt",
 };
 
 /** The fixture file an address reads, or null: the file
  *  `COMPOUND_V3_RAIL_FIXTURE` names (any address), else the made-up
- *  address's own; null in production and for every real address. */
+ *  address's file; null in production and for every real address. */
 export function compoundV3RailFixturePath(address: string, env: RailFixtureEnv, cwd: string): string | null {
   if (!railFixturesAllowed(env)) return null;
   const named = env.COMPOUND_V3_RAIL_FIXTURE;
