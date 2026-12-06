@@ -355,9 +355,7 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState, d
   // A third party on the supply: its line up from the supply, or from the
   // collateral mark inside its start.
   const above = state.footpaths?.includes(r.key) === true && (r.supplyParties?.length ?? 0) > 0;
-  const ax = r.partyAtMark
-    ? railStationMarkAt({ at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W }, "start")[0]
-    : ST_X;
+  const ax = r.partyAtMark ? railStationMarkAt({ at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W }, "start")[0] : ST_X;
   const aboveParts = above
     ? {
         station: {
