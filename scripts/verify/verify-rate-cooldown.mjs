@@ -167,15 +167,15 @@ for (const s of await samples()) {
   assert(
     exp.batched
       ? fee ===
-          "Until then, leaving the batch at a rate other than the batch's adds an Upfront Borrowing Fee to the debt: 7 days of average interest."
+          "Until then, leaving the batch at any other rate adds an Upfront Borrowing Fee to the debt: 7 days of average interest."
       : fee === "Until then, a rate change adds an Upfront Borrowing Fee to the debt: 7 days of average interest.",
     `the fee rule "${fee}"`,
   );
   const same = await row.locator("[data-rate-cooldown-same]").innerText();
   assert(
     exp.batched
-      ? same === "Leaving at the batch's rate costs nothing."
-      : same === "A change to the same rate costs nothing.",
+      ? same === "Leaving at the batch's rate adds no fee."
+      : same === "A change to the same rate adds no fee.",
     `same-rate line "${same}"`,
   );
   // The Learn more modal holds the clocks and the events that set them.

@@ -1170,7 +1170,7 @@ export function liquityForkRateContent(p: LiquityForkLearnMoreParams): LearnMore
     steps: [
       "Carrying cost: interest accrues on the debt at the chosen annual rate, second by second.",
       `Redemption order: when ${p.stablecoin} trades below $1, holders redeem it against the system at face value, sweeping the lowest-rate Troves first. A higher rate pushes the Trove later in that queue.`,
-      "Adjusting the rate shortly after the last adjustment pays an upfront fee (rate-change spam protection); otherwise it is free.",
+      "A rate change within 7 days of the last one adds an Upfront Borrowing Fee to the debt (also called the premature adjustment fee); a later change adds no fee.",
     ],
     links: forkLinks(p, "rate"),
   };
@@ -1723,16 +1723,24 @@ export function liquityRateCooldownContent(
 ): LearnMoreContent {
   const fork = p.family === "fork" ? p.fork : null;
   const name = p.family === "fork" ? p.fork.protocolName : p.protocolName;
-  const fee = fork ? forkFeePhrase(fork.terms, "a") : "an Upfront Borrowing Fee: 7 days of average interest";
+  const t = fork ? fork.terms : LIQUITY_FAMILY_TERMS["liquity-v2"];
+  // The fee keeps Liquity's name; a fork whose docs name it otherwise has
+  // that name in the gloss.
+  const gloss =
+    t.upfrontFeeText === "Upfront Borrowing Fee"
+      ? "It is also called the premature adjustment fee."
+      : `It is also called the premature adjustment fee, or on ${name} the ${t.upfrontFeeText}.`;
   const links = fork
-    ? forkLinks(fork, "rate")
+    ? [...(forkLinks(fork, "rate") ?? []), ...(batched ? (forkLinks(fork, "batch") ?? []) : [])].filter(
+        (l, i, all) => all.findIndex((o) => o.url === l.url) === i,
+      )
     : [
         { label: "Are there any other fees related to borrowing?", url: FAQ_URLS.BORROWING_FEES },
         ...(batched ? [{ label: "What is delegation of interest rates?", url: FAQ_URLS.DELEGATION }] : []),
       ];
   return {
     title: "How the rate-change cooldown works",
-    intro: `On ${name}, changing a Trove's interest rate within 7 days of its last change costs ${fee}, added to the debt. Liquity's docs call it the premature adjustment fee.`,
+    intro: `On ${name}, changing a Trove's interest rate within 7 days of its last change adds an Upfront Borrowing Fee to the debt: 7 days of average interest. ${gloss}`,
     detailsHeading: batched
       ? "A batched Trove's cooldown runs on the two clocks below, and the later one sets its end."
       : "The cooldown runs on the clock below.",
@@ -1744,7 +1752,7 @@ export function liquityRateCooldownContent(
           },
           {
             bold: "The batch's clock",
-            text: "starts when the delegate changes the batch's rate, and runs for 7 days.",
+            text: `starts when the ${t.delegate} changes the batch's rate, and runs for 7 days.`,
           },
         ]
       : [
@@ -1753,7 +1761,7 @@ export function liquityRateCooldownContent(
             text: "starts when the Trove opens, leaves a batch or changes its rate, and runs for 7 days.",
           },
         ],
-    links,
+    links: links.length > 0 ? links : undefined,
   };
 }
 

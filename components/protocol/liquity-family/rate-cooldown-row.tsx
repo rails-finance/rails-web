@@ -24,6 +24,7 @@ import { Prov, type Provenance, type ProvInput } from "@/components/shared/prove
 import { formatDate } from "@/lib/date";
 import { liquityRateCooldownContent, type LiquityForkLearnMoreParams } from "@/lib/shared/learn-more-content";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
+import { LIQUITY_FAMILY_TERMS } from "@/lib/liquity/ltv";
 import { formatTimestamp } from "@/lib/shared/format-event";
 import { useChainId } from "@/lib/shared/chain-context";
 import { explorerUrl, type ChainId } from "@/lib/shared/chains";
@@ -156,8 +157,8 @@ function deadlineProv(state: RateCooldown, chainId: ChainId): Provenance {
   return {
     kind: "chain-derived",
     summary: batched
-      ? "End of the Trove's rate-change cooldown — the later of the Trove's and the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; leaving the batch at another rate before it costs an Upfront Borrowing Fee. Liquity's docs call it the premature adjustment fee."
-      : "End of the Trove's rate-change cooldown — its lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a rate change before it costs an Upfront Borrowing Fee. Liquity's docs call it the premature adjustment fee.",
+      ? "End of the Trove's rate-change cooldown — the later of the Trove's and the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; leaving the batch at any other rate before it adds an Upfront Borrowing Fee to the debt. It is also called the premature adjustment fee."
+      : "End of the Trove's rate-change cooldown — its lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a rate change before it adds an Upfront Borrowing Fee to the debt. It is also called the premature adjustment fee.",
     formula: batched
       ? "max(Trove, batch lastInterestRateAdjTime) + INTEREST_RATE_ADJ_COOLDOWN"
       : "lastInterestRateAdjTime + INTEREST_RATE_ADJ_COOLDOWN",
@@ -171,7 +172,7 @@ function delegateProv(clock: RateCooldownClock, chainId: ChainId): Provenance {
   return {
     kind: "chain-derived",
     summary:
-      "End of the batch's rate-change cooldown — the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a batch rate change before it costs the batch an Upfront Borrowing Fee.",
+      "End of the batch's rate-change cooldown — the batch's lastInterestRateAdjTime plus INTEREST_RATE_ADJ_COOLDOWN; a batch rate change before it adds an Upfront Borrowing Fee to the batch's debt.",
     formula: "batch lastInterestRateAdjTime + INTEREST_RATE_ADJ_COOLDOWN",
     inputs: [clockInput("batch lastInterestRateAdjTime", clock, chainId), COOLDOWN_INPUT],
     source: { block: clock.row.blockNumber, txHash: clock.row.txHash },
@@ -229,6 +230,7 @@ export function RateCooldownRow({
     </Prov>
   );
   const fromBatch = batched && state.clock.start === "batch-rate";
+  const terms = fork?.terms ?? LIQUITY_FAMILY_TERMS["liquity-v2"];
   const content = liquityRateCooldownContent(
     fork ? { family: "fork", fork } : { family: "liquity-v2", protocolName: "Liquity V2" },
     batched,
@@ -238,19 +240,11 @@ export function RateCooldownRow({
   // them, linked, and the deadline with its receipt.
   const clocks = (
     <div className="space-y-3">
-      {batched ? (
+      {fromBatch ? (
         <p data-rate-cooldown-clock="">
-          On this Trove, the Trove&apos;s clock started on {dateTime(state.troveClock.row.timestamp)}, when{" "}
-          {eventLink(state.troveClock)}.
-          {fromBatch ? (
-            <>
-              {" "}
-              The batch&apos;s clock started on {dateTime(state.clock.row.timestamp)}, when {eventLink(state.clock)}.
-              The later one sets the end: {deadline}.
-            </>
-          ) : (
-            <> That clock is the later of the two and sets the end: {deadline}.</>
-          )}
+          This Trove&apos;s clock started on {dateTime(state.troveClock.row.timestamp)}, when{" "}
+          {eventLink(state.troveClock)}. The batch&apos;s clock started on {dateTime(state.clock.row.timestamp)}, when{" "}
+          {eventLink(state.clock)}. The later one sets the end: {deadline}.
         </p>
       ) : (
         <p data-rate-cooldown-clock="">
@@ -260,11 +254,12 @@ export function RateCooldownRow({
       )}
       {state.delegate && (
         <p data-rate-cooldown-delegate="">
-          The delegate&apos;s cooldown on the batch rate runs until{" "}
+          The {terms.delegate}&apos;s cooldown on the batch rate runs until{" "}
           <Prov info={delegateProv(state.delegate, chainId)} value={String(state.delegate.endsAt)}>
             {dateTime(state.delegate.endsAt)}
           </Prov>
-          . A batch rate change before then costs the batch an Upfront Borrowing Fee, shared across its Troves.
+          . A batch rate change before then adds an Upfront Borrowing Fee to the batch&apos;s debt, shared across its
+          Troves.
         </p>
       )}
     </div>
@@ -304,11 +299,11 @@ export function RateCooldownRow({
           <p>
             <span data-rate-cooldown-fee="">
               {batched
-                ? "Until then, leaving the batch at a rate other than the batch's adds an Upfront Borrowing Fee to the debt: 7 days of average interest."
+                ? "Until then, leaving the batch at any other rate adds an Upfront Borrowing Fee to the debt: 7 days of average interest."
                 : "Until then, a rate change adds an Upfront Borrowing Fee to the debt: 7 days of average interest."}
             </span>{" "}
             <span data-rate-cooldown-same="">
-              {batched ? "Leaving at the batch's rate costs nothing." : "A change to the same rate costs nothing."}
+              {batched ? "Leaving at the batch's rate adds no fee." : "A change to the same rate adds no fee."}
             </span>{" "}
             <button
               type="button"
