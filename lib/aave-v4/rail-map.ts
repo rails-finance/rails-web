@@ -44,41 +44,12 @@ export const aaveV4AnswerMarkets = (json: unknown, setting: AaveV4RailSetting = 
 export const aaveV4RailAnswer = (json: unknown, setting: AaveV4RailSetting = AAVE_V4_ETHEREUM_RAIL): AaveRailAnswer =>
   aaveRailAnswer(json, aaveV4RailDeployment(aaveV4AnswerMarkets(json, setting), setting));
 
-/** How complete Base's lending lane is, as /api/aave-v4-base/coverage shapes
- *  `coverage` (rails-server base_lending_coverage). */
-export interface AaveV4RailCoverage {
-  deployBlock: number;
-  historyComplete: boolean;
-  backfillNextBlock: number | null;
-  backfillTo: number | null;
-  sourceCheckpoint: number | null;
-  accountsTotal: number;
-  accountsRead: number;
-  refreshedAt: string;
-}
-
-/** The answer's `coverage`, inside served_thru_block (Base's route puts it
- *  there) or beside it: undefined
- *  where the answer carries none, null where it says it could not tell. */
-export function aaveV4RailCoverage(json: unknown): AaveV4RailCoverage | null | undefined {
-  const top = obj(json);
-  const served = obj(top.served_thru_block);
-  const c = "coverage" in top ? top.coverage : "coverage" in served ? served.coverage : undefined;
-  if (c === undefined) return undefined;
-  const o = obj(c);
-  const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
-  if (num(o.deployBlock) == null || typeof o.historyComplete !== "boolean") return null;
-  return {
-    deployBlock: num(o.deployBlock)!,
-    historyComplete: o.historyComplete,
-    backfillNextBlock: num(o.backfillNextBlock),
-    backfillTo: num(o.backfillTo),
-    sourceCheckpoint: num(o.sourceCheckpoint),
-    accountsTotal: num(o.accountsTotal) ?? 0,
-    accountsRead: num(o.accountsRead) ?? 0,
-    refreshedAt: typeof o.refreshedAt === "string" ? o.refreshedAt : "",
-  };
-}
+/** How complete Base's lending lane is: the shared reading
+ *  (lib/shared/rail-map/coverage.ts), which Compound V3's Base map reads too. */
+export {
+  railLaneCoverage as aaveV4RailCoverage,
+  type RailLaneCoverage as AaveV4RailCoverage,
+} from "../shared/rail-map/coverage";
 
 /** A token as the map reads it: its symbol, decimals and address. */
 export type AaveV4RailToken = { symbol: string; decimals: number; address?: string };

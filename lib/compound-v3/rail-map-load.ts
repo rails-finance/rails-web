@@ -1,5 +1,6 @@
 // The Compound V3 map's read, done on the server (ui-jobs 963): the rail
-// answer (GET /api/compound/rail/<address>?limit=500) and the names of the
+// answer (GET <api root>/rail/<address>?limit=500; the api root is the
+// chain's setting, /api/compound or /api/compound-base) and the names of the
 // collateral tokens it lists. A base asset's symbol and decimals are the
 // catalog's; a collateral's come from the answer where it names them, else
 // from the api's stored token metadata (POST /api/reference/erc20, the read
@@ -8,14 +9,19 @@
 // route not served yet: the map draws its gap state. Any other failure is
 // null: the page says the index did not answer.
 //
+// Base's answer carries the lane's coverage, read beside it.
+//
 // FIXTURES (lib/compound-v3/rail-map-fixture.ts). On a Vercel preview and in
-// local dev, the made-up addresses 0x963...c301 to 0x963...c307 read their
-// fixture in place of the route, and so does any address when
-// COMPOUND_V3_RAIL_FIXTURE names a file. Production never does.
+// local dev, the made-up addresses 0x963...c301 to 0x963...c308 (Base:
+// 0x982c...01 to 0x982c...07) read their fixture in place of the route, and
+// so does any address when COMPOUND_V3_RAIL_FIXTURE (Base:
+// COMPOUND_V3_BASE_RAIL_FIXTURE) names a file. Production never does.
 
 import { cache } from "react";
 import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
 import { compoundAnswerCollateral, compoundRailAnswer } from "@/lib/compound-v3/rail-map";
+import { compoundV3RailSetting, type CompoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
+import { railLaneCoverage } from "@/lib/shared/rail-map/coverage";
 import {
   COMPOUND_V3_RAIL_UNSERVED,
   compoundTokensOf,
@@ -26,7 +32,6 @@ import {
 
 /** The rows the map reads at most. */
 const RAIL_LIMIT = 500;
-const MAINNET = 1;
 
 /** The read, and whether it is a fixture's (the page says so). */
 export interface CompoundV3RailLoad {
@@ -34,23 +39,29 @@ export interface CompoundV3RailLoad {
   fromFixture: boolean;
 }
 
-export const loadCompoundV3Rail = cache(async (address: string): Promise<CompoundV3RailLoad> => {
-  const fixture = compoundV3RailFixturePath(address, process.env, process.cwd());
+export const loadCompoundV3Rail = cache(
+  async (address: string, chain: CompoundV3RailSetting["chain"] = "ethereum"): Promise<CompoundV3RailLoad> =>
+    loadWith(address, compoundV3RailSetting(chain)),
+);
+
+async function loadWith(address: string, setting: CompoundV3RailSetting): Promise<CompoundV3RailLoad> {
+  const fixture = compoundV3RailFixturePath(address, process.env, process.cwd(), setting);
   if (fixture) {
-    const read = await tryReadCompoundV3Fixture(fixture);
+    const read = await tryReadCompoundV3Fixture(fixture, setting);
     if (read !== undefined) return { read, fromFixture: true };
   }
   try {
     const hop = await boxHop();
     if (!hop) return { read: null, fromFixture: false };
-    const res = await fetch(`${hop.baseUrl}/api/compound/rail/${address}?limit=${RAIL_LIMIT}`, {
+    const res = await fetch(`${hop.baseUrl}${setting.apiRoot}/rail/${address}?limit=${RAIL_LIMIT}`, {
       cache: "no-store",
       headers: hop.headers,
       signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
     });
     if (res.status === 404) return { read: COMPOUND_V3_RAIL_UNSERVED, fromFixture: false };
     if (!res.ok) return { read: null, fromFixture: false };
-    const answer = compoundRailAnswer(await res.json());
+    const json: unknown = await res.json();
+    const answer = compoundRailAnswer(json, setting);
     const tokens = { ...answer.tokens };
     const unnamed = [...new Set(compoundAnswerCollateral(answer).map((c) => c.asset))].filter((a) => !tokens[a]);
     if (unnamed.length > 0) {
@@ -59,7 +70,7 @@ export const loadCompoundV3Rail = cache(async (address: string): Promise<Compoun
           method: "POST",
           cache: "no-store",
           headers: { ...Object.fromEntries(new Headers(hop.headers)), "Content-Type": "application/json" },
-          body: JSON.stringify({ chain: MAINNET, addresses: unnamed }),
+          body: JSON.stringify({ chain: setting.chainId, addresses: unnamed }),
           signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
         });
         if (named.ok) Object.assign(tokens, compoundTokensOf(((await named.json()) as { tokens?: unknown }).tokens));
@@ -67,9 +78,10 @@ export const loadCompoundV3Rail = cache(async (address: string): Promise<Compoun
         console.warn("compound v3 map: the token names read failed; its collateral goes unnamed", err);
       }
     }
-    return { read: { answer, tokens }, fromFixture: false };
+    const coverage = railLaneCoverage(json);
+    return { read: { answer, tokens, ...(coverage === undefined ? {} : { coverage }) }, fromFixture: false };
   } catch (err) {
     console.error("Compound V3 map read failed:", err);
     return { read: null, fromFixture: false };
   }
-});
+}

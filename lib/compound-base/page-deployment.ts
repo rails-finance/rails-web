@@ -14,6 +14,7 @@ export const COMPOUND_BASE_PAGE: CompoundPageDeployment = {
   session: "compound-base",
   deployment: COMPOUND_BASE_DEPLOYMENT,
   explorerDeployment: "base",
+  railMap: "base",
   routes: {
     wallet: "/api/chain/compound-base/wallet",
     timeline: "/api/chain/compound-base/timeline",

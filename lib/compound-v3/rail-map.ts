@@ -1,13 +1,15 @@
-// How one address used Compound V3 on Ethereum, as a rail map (ui-jobs 963):
+// How one address used Compound V3 on Ethereum or Base, as a rail map (ui-jobs 963):
 // which routes of its markets (lib/compound-v3/rail-map-layout.ts) its
 // transactions travelled, which of a market's flows its activity touched, and
 // what each route's pop-up says. Built on the Next server from the rail
-// answer (GET /api/compound/rail/<address>, rails-server
+// answer (GET /api/compound/rail/<address>, on Base
+// GET /api/compound-base/rail/<address>, the deployment's setting; rails-server
 // routes/compoundV3Rail.ts and services/compound-v3-rail.ts: the Aave rails'
 // wire shape, rows of routes with legs, signals, route and signal totals,
 // positions, not_counted with its reasons and served_thru_block), read
 // through ONE adapter, `compoundRailAnswer`, so the answer's field names live
-// in one place. The one route-state rule, its words and the route records are
+// in one place. Base's answer carries served_thru_block.state_block (the
+// block its balances are read through) and `coverage` too. The one route-state rule, its words and the route records are
 // the shared rail map's (lib/shared/rail-map); the family is
 // lib/compound-v3/rail-map-family.ts. Decision 0075 is the grammar.
 //
@@ -64,7 +66,14 @@ import {
 } from "../shared/rail-map/build";
 import { railPickTx } from "../shared/rail-map/tx";
 import { formatCompact } from "../shared/format-compact";
-import { compoundLaneRules, compoundRailFamily, compoundRouteColour } from "./rail-map-family";
+import {
+  COMPOUND_V3_ETHEREUM_RAIL,
+  compoundLaneRules,
+  compoundRailFamily,
+  compoundRouteColour,
+  type CompoundV3RailMarket,
+  type CompoundV3RailSetting,
+} from "./rail-map-family";
 import {
   COMPOUND_OUTSIDE,
   compoundGroupRoutes,
@@ -89,44 +98,14 @@ const isAddr = (x: string): boolean => /^0x[0-9a-f]{40}$/.test(x);
 /** Compound V3's three Ethereum markets, in the catalog's order
  *  (lib/compound/asset-catalog.ts `COMPOUND_MARKETS`): key, base symbol,
  *  base token, base decimals, the Comet's label. */
-export const COMPOUND_V3_RAIL_MARKETS: readonly {
-  key: string;
-  baseSymbol: string;
-  baseToken: string;
-  baseDecimals: number;
-  label: string;
-}[] = [
-  {
-    key: "usdc",
-    baseSymbol: "USDC",
-    baseToken: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
-    baseDecimals: 6,
-    label: "cUSDCv3",
-  },
-  {
-    key: "weth",
-    baseSymbol: "WETH",
-    baseToken: "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-    baseDecimals: 18,
-    label: "cWETHv3",
-  },
-  {
-    key: "usdt",
-    baseSymbol: "USDT",
-    baseToken: "0xdac17f958d2ee523a2206206994597c13d831ec7",
-    baseDecimals: 6,
-    label: "cUSDTv3",
-  },
-];
+export const COMPOUND_V3_RAIL_MARKETS: readonly CompoundV3RailMarket[] = COMPOUND_V3_ETHEREUM_RAIL.markets;
 
 /** Compound's Bulkers on Ethereum: the current one (lib/compound/bulkers.ts)
  *  and v1. A withdrawal to one is the owner's: no arrow out. */
-export const COMPOUND_V3_BULKERS = [
-  "0xa397a8c2086c554b531c02e29f3291c9704b00c7",
-  "0x74a81f84268744a40febc48f8b812a1f188d80c3",
-];
+export const COMPOUND_V3_BULKERS: readonly string[] = COMPOUND_V3_ETHEREUM_RAIL.bulkers;
 
-const marketOf = (key: string) => COMPOUND_V3_RAIL_MARKETS.find((m) => m.key === key);
+const marketOf = (key: string, setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL) =>
+  setting.markets.find((m) => m.key === key);
 
 /** An asset of a market as the answer names it: "base", or a collateral's
  *  token address, lower-cased; null where it is neither. */
@@ -195,6 +174,9 @@ export interface CompoundRailAnswer {
   rows: CompoundRailRow[] | null;
   /** The newest block the answer's events are served through. */
   block: string | null;
+  /** The block the answer's balances are read through, where it says
+   *  (Base's `state_block`). */
+  stateBlock?: string;
   eventsNote?: string;
   /** The markets the answer names, by key. */
   markets: string[];
@@ -204,28 +186,35 @@ export interface CompoundRailAnswer {
 }
 
 /** A route id of the answer ("supply:usdc:base"), or null where the map
- *  does not draw it. */
-export function compoundRouteRef(raw: string): { kind: CompoundRailKind; market: string; asset: string } | null {
+ *  does not draw it: a market the deployment does not hold is not drawn. */
+export function compoundRouteRef(
+  raw: string,
+  setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
+): { kind: CompoundRailKind; market: string; asset: string } | null {
   const [kind, market, asset] = raw.split(":");
   // A transfer's route names its market; each leg names its reserve.
-  if (kind === "transferred") return marketOf(market) && asset == null ? { kind: "transfer", market, asset: "" } : null;
+  if (kind === "transferred")
+    return marketOf(market, setting) && asset == null ? { kind: "transfer", market, asset: "" } : null;
   if (kind !== "supply" && kind !== "borrow" && kind !== "collateral") return null;
   const a = assetOf(asset ?? null);
-  if (!marketOf(market) || !a) return null;
+  if (!marketOf(market, setting) || !a) return null;
   if ((kind === "supply" || kind === "borrow") && a !== "base") return null;
   if (kind === "collateral" && a === "base") return null;
   return { kind, market, asset: a };
 }
 
 /** A signal id of the answer ("liquidated:usdc:base"), or null. */
-function signalRef(raw: string): { market: string; asset: string } | null {
+function signalRef(raw: string, setting: CompoundV3RailSetting): { market: string; asset: string } | null {
   const [name, market, asset] = raw.split(":");
   const a = assetOf(asset ?? null);
-  return name === "liquidated" && marketOf(market) && a ? { market, asset: a } : null;
+  return name === "liquidated" && marketOf(market, setting) && a ? { market, asset: a } : null;
 }
 
-/** The adapter: the rail answer's JSON as the map reads it. */
-export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
+/** The adapter: the rail answer's JSON as the map reads it, on its deployment. */
+export function compoundRailAnswer(
+  json: unknown,
+  setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
+): CompoundRailAnswer {
   const d = obj(json);
   const status: CompoundRailAnswer["status"] = d.status === "ok" || d.status === "too_heavy" ? d.status : "reading";
   const rows =
@@ -242,7 +231,7 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
               time: railTimeOf(Date.parse(str(r.block_timestamp) ?? "") / 1000),
               routes: arr(r.routes).flatMap((x): CompoundRailHit[] => {
                 const h = obj(x);
-                const ref = compoundRouteRef(str(h.id) ?? "");
+                const ref = compoundRouteRef(str(h.id) ?? "", setting);
                 if (!ref) return [];
                 const legs = arr(h.legs).map((l): CompoundRailLeg => {
                   const g = obj(l);
@@ -261,7 +250,7 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
                 const sent = legOf("value_to");
                 const to = lc(str(sent?.value_to));
                 // The server sends none to a Bulker; one it did would stay the owner's.
-                const bulker = COMPOUND_V3_BULKERS.includes(to);
+                const bulker = setting.bulkers.includes(to);
                 const cp = lc(str(legOf("counterparty")?.counterparty));
                 const funded = legOf("funded_by");
                 const by = lc(str(funded?.funded_by));
@@ -280,7 +269,7 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
                 ];
               }),
               signals: arr(r.signals).flatMap((x) => {
-                const s = signalRef(str(obj(x).id) ?? "");
+                const s = signalRef(str(obj(x).id) ?? "", setting);
                 return s && num(obj(x).n) > 0 ? [s] : [];
               }),
             },
@@ -298,7 +287,10 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
         tokens[a] = { symbol, ...(typeof t.decimals === "number" ? { decimals: t.decimals } : {}) };
     }
   const eventsNote = str(d.events_note) ?? str(obj(d.served_thru_block).events_note);
-  const markets = [...new Set(arr(d.markets).flatMap((m) => (typeof m === "string" && marketOf(m) ? [m] : [])))];
+  const markets = [
+    ...new Set(arr(d.markets).flatMap((m) => (typeof m === "string" && marketOf(m, setting) ? [m] : []))),
+  ];
+  const stateBlock = str(obj(d.served_thru_block).state_block);
   return {
     status,
     notCounted: arr(d.not_counted).flatMap((x) => (str(x) ? [str(x)!] : [])),
@@ -308,6 +300,7 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
     totalRows: typeof d.total_rows === "number" ? d.total_rows : null,
     rows,
     block: str(obj(d.served_thru_block).events),
+    ...(stateBlock && /^\d+$/.test(stateBlock) ? { stateBlock } : {}),
     ...(eventsNote ? { eventsNote } : {}),
     markets,
     positions: arr(d.positions).flatMap((x): CompoundRailPosition[] => {
@@ -316,7 +309,7 @@ export function compoundRailAnswer(json: unknown): CompoundRailAnswer {
       const asset = assetOf(str(p.reserve) ?? str(p.asset));
       const raw = str(p.balance_raw) ?? str(p.amount_raw);
       const asOf = str(p.as_of_block) ?? (typeof p.as_of_block === "number" ? String(p.as_of_block) : null);
-      return marketOf(market) && asset && raw && /^-?\d+$/.test(raw)
+      return marketOf(market, setting) && asset && raw && /^-?\d+$/.test(raw)
         ? [{ market, asset, raw, asOfBlock: asOf && /^\d+$/.test(asOf) ? asOf : null }]
         : [];
     }),
@@ -367,51 +360,56 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 /** An address short: "0x51d6…b4c5". */
 export const compoundShort = (a: string): string => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
-/** The map's markets: those the answer names, in the catalog's order, each
+/** The map's markets: those the answer names, in the deployment's catalog order, each
  *  with the collateral assets it names (named by `tokens`; an asset nothing
  *  names is its address short) and whether it transferred there. While the answer is
  *  not served, every market of the catalog, with no collateral. */
 export function compoundRailGroups(
   a: CompoundRailAnswer,
   tokens: Readonly<Record<string, CompoundRailToken>>,
+  setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
 ): CompoundRailMarketGroup[] {
   const served = a.status === "ok";
   const named = new Set<string>(a.markets);
   const collateral = compoundAnswerCollateral(a);
   for (const c of collateral) named.add(c.market);
   for (const r of a.rows ?? []) for (const h of r.routes) named.add(h.market);
-  return COMPOUND_V3_RAIL_MARKETS.filter((m) => !served || named.has(m.key)).map((m) => {
-    const cs: CompoundRailCollateral[] = [];
-    for (const c of collateral.filter((x) => x.market === m.key)) {
-      const symbol = tokens[c.asset]?.symbol ?? compoundShort(c.asset);
-      let kind = `collateral-${slug(symbol) || c.asset.slice(2, 8)}`;
-      if (cs.some((x) => x.kind === kind)) kind = `${kind}${c.asset.slice(2, 8)}`;
-      cs.push({ kind, address: c.asset, symbol });
-    }
-    const transfers = (a.rows ?? []).some((r) => r.routes.some((h) => h.market === m.key && h.kind === "transfer"));
-    return {
-      key: m.key,
-      baseSymbol: m.baseSymbol,
-      baseToken: m.baseToken,
-      label: m.label,
-      collateral: cs,
-      transfers,
-    };
-  });
+  return setting.markets
+    .filter((m) => !served || named.has(m.key))
+    .map((m) => {
+      const cs: CompoundRailCollateral[] = [];
+      for (const c of collateral.filter((x) => x.market === m.key)) {
+        const symbol = tokens[c.asset]?.symbol ?? compoundShort(c.asset);
+        let kind = `collateral-${slug(symbol) || c.asset.slice(2, 8)}`;
+        if (cs.some((x) => x.kind === kind)) kind = `${kind}${c.asset.slice(2, 8)}`;
+        cs.push({ kind, address: c.asset, symbol });
+      }
+      const transfers = (a.rows ?? []).some((r) => r.routes.some((h) => h.market === m.key && h.kind === "transfer"));
+      return {
+        key: m.key,
+        baseSymbol: m.baseSymbol,
+        baseToken: m.baseToken,
+        label: m.label,
+        collateral: cs,
+        transfers,
+      };
+    });
 }
 
 // ── The model ────────────────────────────────────────────────────────────────
 
 /** What the model reads beside the answer: the map's markets, each
  *  collateral token's symbol and decimals (an amount whose decimals are not
- *  known is left out), and the page of the address's position in a market. */
+ *  known is left out), the page of the address's position in a market, and
+ *  the deployment (absent, Ethereum's). */
 export interface CompoundRailContext {
   groups: readonly CompoundRailMarketGroup[];
   tokens: Readonly<Record<string, CompoundRailToken>>;
   positionHref: (market: string) => string;
+  setting?: CompoundV3RailSetting;
 }
 
-const VIA = "GET /api/compound/rail/<address>";
+const viaOf = (setting: CompoundV3RailSetting) => `GET ${setting.apiRoot}/rail/<address>`;
 
 /** A market asset's token: the base's from the catalog, a collateral's
  *  from the context; null where its decimals are not known. */
@@ -421,7 +419,7 @@ function tokenOf(
   asset: string,
 ): { symbol: string; address: string; decimals: number } | null {
   if (asset === "base") {
-    const m = marketOf(market)!;
+    const m = marketOf(market, ctx.setting)!;
     return { symbol: m.baseSymbol, address: m.baseToken, decimals: m.baseDecimals };
   }
   const t = ctx.tokens[asset];
@@ -512,8 +510,10 @@ export function buildCompoundRailModel(
   opts: { tx?: string | null; owner?: string | null } = {},
 ): RailModel {
   const { groups } = ctx;
+  const setting = ctx.setting ?? COMPOUND_V3_ETHEREUM_RAIL;
+  const via = viaOf(setting);
   const owner = opts.owner ? lc(opts.owner) : null;
-  const family = compoundRailFamily(groups);
+  const family = compoundRailFamily(groups, setting);
   const gap = gapOf(a);
   const all = gap ? [] : allRows(a);
   const partial =
@@ -595,6 +595,7 @@ export function buildCompoundRailModel(
     signals,
     facts,
     gap,
+    setting,
   );
   for (const s of states.signals) signals.add(s);
 
@@ -621,7 +622,7 @@ export function buildCompoundRailModel(
       gap,
       via: null,
       place,
-      flows: (h) => railFlowsOf(name, place, h.legs, VIA, a.block, one, amountText),
+      flows: (h) => railFlowsOf(name, place, h.legs, via, a.block, one, amountText),
       places: e?.places ?? [],
       timelineHref: null,
     });
@@ -660,8 +661,9 @@ export function compoundRailStates(
   signals: ReadonlySet<string>,
   facts: RailViewFacts,
   gap: RailGap | null,
+  setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
 ): { whole: RailWholeModel; signals: Set<string> } {
-  const family = compoundRailFamily(groups);
+  const family = compoundRailFamily(groups, setting);
   const all = new Set(signals);
   const routes: RailWholeModel["routes"] = {};
   for (const id of compoundRailRouteIds(groups)) {
@@ -831,6 +833,7 @@ function stationModels(groups: readonly CompoundRailMarketGroup[]): Record<strin
  *  balance (a debt below zero) and each collateral, in tokens, as of the
  *  block of the address's last event in the market. */
 function holderLines(a: CompoundRailAnswer, ctx: CompoundRailContext): RailFlow[] {
+  const setting = ctx.setting ?? COMPOUND_V3_ETHEREUM_RAIL;
   const out: RailFlow[] = [];
   for (const g of ctx.groups)
     for (const p of a.positions.filter((x) => x.market === g.key)) {
@@ -845,10 +848,10 @@ function holderLines(a: CompoundRailAnswer, ctx: CompoundRailContext): RailFlow[
       const held = p.asset === "base" ? (raw < ZERO ? "owed" : "supplied") : "collateral";
       const asOf = p.asOfBlock ? ` as of block ${Number(p.asOfBlock).toLocaleString("en-US")}` : "";
       const receipt: MapReceipt = {
-        summary: `${amountText(abs, token, [])} ${token.symbol} ${held}${asOf} — the balance after this address’s last event in the ${compoundMarketName(g)}, as Rails’s Compound V3 event view states it.`,
+        summary: `${amountText(abs, token, [])} ${token.symbol} ${held}${asOf} — the balance after this address’s last event in the ${compoundMarketName(g)}, as ${setting.source} states it.`,
         kind: "chain-derived",
         pclass: "indexed",
-        via: `${VIA} · positions.balance_raw`,
+        via: `${viaOf(setting)} · positions.balance_raw`,
         ...(p.asOfBlock ? { source: { block: p.asOfBlock } } : {}),
       };
       out.push({

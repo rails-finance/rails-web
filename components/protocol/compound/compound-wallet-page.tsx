@@ -71,6 +71,7 @@ import { compoundFlowsSides, type CompoundLive } from "@/lib/compound/flows";
 import { scaleCompoundChainBalance } from "@/lib/api/fetch-compound-position";
 import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { compoundV3Trail } from "@/components/protocol/compound/compound-v3-trail";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { cometPriceProv } from "@/lib/compound/event-provenance";
@@ -925,7 +926,11 @@ export function CompoundWalletView({
               walletPage
               session={d.session}
               wallet={wallet}
-              owner={{ wallet, chain: d.deployment.chainId }}
+              owner={{
+                wallet,
+                chain: d.deployment.chainId,
+                ...(d.railMap ? { trail: compoundV3Trail(wallet, d.railMap) } : {}),
+              }}
               assets={stripAssets}
               pricesSubject={COMPOUND_V3_TERMS.position.one}
               closed={views.length > 0 && views.every((v) => v.status !== "open")}

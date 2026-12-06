@@ -1,13 +1,16 @@
 "use client";
 
-// How one address used Compound V3 on Ethereum (ui-jobs 963): the wallet
-// heading and its trail (H13; "Compound V3 map" the protocol menu's first
-// row, ticked here), then the rail map (components/shared/rail-map/rail-map.tsx,
-// the Compound V3 family over the markets the server listed) on the model the
-// server built (lib/compound-v3/rail-map.ts), as the Aave V4 map page draws
-// it. Under the map, the answer's sentence on the event view it reads and
-// what the answer does not count, each with its reason. `?market=<key>`
-// opens a market's map; `?tx=<hash>` draws one transaction's.
+// How one address used Compound V3 on Ethereum or Base (ui-jobs 963): the
+// wallet heading and its trail (H13; "Compound V3 map" the protocol menu's
+// first row, ticked here), then the rail map
+// (components/shared/rail-map/rail-map.tsx, the Compound V3 family over the
+// markets the server listed, on the chain's setting) on the model the server
+// built (lib/compound-v3/rail-map.ts), as the Aave V4 map page draws it.
+// Under the map, the answer's sentence on the events it reads, on Base how
+// much of the Comets' history Rails holds, from the lane's coverage
+// (`coverageLine`), and what the answer does not count, each with its
+// reason. `?market=<key>` opens a market's map; `?tx=<hash>` draws one
+// transaction's.
 
 import { Suspense, useMemo } from "react";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -16,43 +19,69 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { compoundV3Trail } from "@/components/protocol/compound/compound-v3-trail";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
-import { compoundRailFamily } from "@/lib/compound-v3/rail-map-family";
+import { compoundRailFamily, compoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
 import type { CompoundV3MapState } from "@/lib/compound-v3/rail-map-page";
+import type { RailLaneCoverage } from "@/lib/shared/rail-map/coverage";
 
 // check:prov reads this.
 const PROV_EXEMPT =
   "a page shell: its chain figures render inside the rail map's pop-ups (RailMap), which hold their receipts";
 
-/** The line over a fixture's map (lib/compound-v3/rail-map-fixture.ts). */
-const COMPOUND_V3_FIXTURE_BANNER =
-  "Fixture data: this account is made up, to show the map before Rails serves Compound V3’s history.";
+/** The line over a fixture's map (lib/compound-v3/rail-map-fixture.ts), by chain. */
+const COMPOUND_V3_FIXTURE_BANNER = {
+  ethereum: "Fixture data: this account is made up, to show the map before Rails serves Compound V3’s history.",
+  base: "Fixture data: this account is made up, to show the map before Rails serves Compound V3’s history on Base.",
+};
 
 /** The served line where the answer carries no events_note. */
 const servedLine = (block: string) =>
   `The map reads Rails's Compound V3 event view, whose newest event is at block ${block}; events after it appear once the view is refreshed.`;
 
+/** Base's served line where the answer carries no events_note, in the
+ *  server's words. */
+const baseServedLine = (block: string, state: string | undefined) =>
+  `The map reads Rails's Base copy of the Comet events through block ${block}${state ? `; balances are read through block ${state}` : ""}.`;
+
+const blockText = (b: string) => Number(b).toLocaleString("en-US");
+
+/** The map's line on how much of the Comets' history Rails holds, from the
+ *  lane's coverage (base_lending_coverage): the history read's block and the
+ *  gap it leaves while it walks; null where the answer could not tell. */
+function coverageLine(c: RailLaneCoverage | null): string {
+  if (c === null) return "Rails could not read how complete its record of the Comets is.";
+  if (c.historyComplete) return "Rails holds the Comets’ events from their first blocks.";
+  const at = (c.backfillNextBlock ?? c.deployBlock).toLocaleString("en-US");
+  const to = c.backfillTo != null ? `, block ${c.backfillTo.toLocaleString("en-US")}` : "";
+  return `Rails is still reading the Comets’ history and has reached block ${at}, so this map may miss events between that block and where the live index takes over${to}.`;
+}
+
 export default function CompoundV3MapView({
   address,
   state,
   fixture = false,
+  chain = "ethereum",
 }: {
   address: string;
   state: CompoundV3MapState;
   /** The answer is a fixture's: the page says so. */
   fixture?: boolean;
+  /** The deployment the map draws. */
+  chain?: "ethereum" | "base";
 }) {
   const registry = useReceiptRegistry();
+  const setting = compoundV3RailSetting(chain);
   const ok = state.kind === "ok" ? state : null;
   const groups = ok?.groups ?? null;
   // One family object per markets list: the map keys its colours by it.
-  const family = useMemo(() => (groups ? compoundRailFamily(groups) : null), [groups]);
+  const family = useMemo(() => (groups ? compoundRailFamily(groups, setting) : null), [groups, setting]);
   const reasons = ok?.notCounted.filter((x) => x.reason) ?? [];
+  const base = chain === "base";
   return (
     <div className="py-8 space-y-6" data-compound-v3-map-page="">
       <DetailTopRow
-        session="compound"
+        session={setting.session}
         wallet={address}
-        owner={{ wallet: address, pending: false, chain: 1, trail: compoundV3Trail(address) }}
+        owner={{ wallet: address, pending: false, chain: setting.chainId, trail: compoundV3Trail(address, chain) }}
         // The recency alone over the map (ui-jobs 961).
         showPrices={false}
         tools={false}
@@ -63,7 +92,7 @@ export default function CompoundV3MapView({
           role="note"
           data-compound-v3-map-fixture=""
         >
-          {COMPOUND_V3_FIXTURE_BANNER}
+          {COMPOUND_V3_FIXTURE_BANNER[chain]}
         </p>
       )}
       {state.kind === "unread" && (
@@ -74,7 +103,7 @@ export default function CompoundV3MapView({
           <section
             data-compound-v3-map=""
             data-prov-scope="compound-v3-map"
-            data-anatomy="O12·compound-v3"
+            data-anatomy={base ? "O12·compound-v3-base" : "O12·compound-v3"}
             className="space-y-2"
           >
             {ok.model.gap != null && (
@@ -87,12 +116,22 @@ export default function CompoundV3MapView({
               <RailMap key={ok.model.tx?.hash ?? "all"} family={family} model={ok.model} address={address} />
             </Suspense>
           </section>
-          <section className="space-y-3 text-sm leading-relaxed text-rb-500" data-anatomy="O12.1·compound-v3">
+          <section
+            className="space-y-3 text-sm leading-relaxed text-rb-500"
+            data-anatomy={base ? "O12.1·compound-v3-base" : "O12.1·compound-v3"}
+          >
             {(ok.eventsNote || ok.block) && (
-              <p data-compound-v3-map-served={ok.block ?? ""}>
-                {ok.eventsNote ?? servedLine(Number(ok.block).toLocaleString("en-US"))}
+              <p
+                data-compound-v3-map-served={ok.block ?? ""}
+                {...(ok.stateBlock ? { "data-compound-v3-map-state-block": ok.stateBlock } : {})}
+              >
+                {ok.eventsNote ??
+                  (base
+                    ? baseServedLine(blockText(ok.block!), ok.stateBlock && blockText(ok.stateBlock))
+                    : servedLine(blockText(ok.block!)))}
               </p>
             )}
+            {ok.coverage !== undefined && <p data-compound-v3-map-coverage="">{coverageLine(ok.coverage)}</p>}
             {reasons.length > 0 && (
               <>
                 <p>The list below names what this map does not count, each with the reason.</p>
