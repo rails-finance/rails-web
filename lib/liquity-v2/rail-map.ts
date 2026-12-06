@@ -794,9 +794,6 @@ function rateLine(
   return { line: line.charAt(0).toUpperCase() + line.slice(1), links, receipts };
 }
 
-/** A rate's or a management fee's receipt (ui-jobs 969): the field of the
- *  stored event it is read from, the Trove's last TroveUpdated or its batch
- *  manager's last BatchUpdated, at that event's block and transaction. */
 /** `streamVia()` (lib/liquity/event-provenance.ts), which this pure module
  *  cannot import. */
 const STREAM_VIA = "rails-server index of decoded Liquity V2 logs";
@@ -805,6 +802,9 @@ const STREAM_VIA = "rails-server index of decoded Liquity V2 logs";
 const pctExact = (raw: string, decimals: number): string =>
   mapExact({ asset: "%", raw, decimals: decimals - 2, text: "" });
 
+/** A rate's or a management fee's receipt: the field of the stored event it is
+ *  read from, the Trove's last TroveUpdated or its batch manager's last
+ *  BatchUpdated, at that event's block and transaction. */
 function rateReceipt(r: LiquityRateNow, raw: string, what: "rate" | "fee", sym: string): MapReceipt {
   const batch = r.setBy === "batch_manager";
   const field = what === "fee" ? "_annualManagementFee" : "_annualInterestRate";
