@@ -33,6 +33,8 @@
 
 import type { BaseActivityEvent, MorphoContext } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
+import { MORPHO_ADAPTERS } from "@/lib/morpho/adapters";
+import { viaAdapter } from "@/lib/shared/external-actor";
 import { MORPHO_LIQUIDATION_REPAID_VERB } from "@/lib/morpho/position-legs";
 import type { TimelineRowPlanEntry } from "@/lib/shared/timeline-folder";
 import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
@@ -110,11 +112,12 @@ export function morphoBaseFolderSpecs(
   };
   // The route's verdict, as mainnet's: the replay puts the signer and the
   // caller on a row exactly when the position's owner is neither, and a
-  // liquidation's actor is the liquidator, never counted.
+  // liquidation's actor is the liquidator, never counted. A call through one
+  // of Morpho's bundler contracts is the owner's.
   const actorOf = (e: BaseActivityEvent) => {
     const d = dataOf(e);
     if (!d || d.eventType === "liquidation") return null;
-    return d.txFrom && d.caller ? d.txFrom : null;
+    return d.txFrom && d.caller && !viaAdapter(d.caller, MORPHO_ADAPTERS) ? d.txFrom : null;
   };
   const cellOf = (e: BaseActivityEvent) => ({
     kind: getEventActionKey(e),

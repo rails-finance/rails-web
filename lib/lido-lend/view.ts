@@ -7,7 +7,7 @@
 
 import type { LidoLendEventType, LidoLendSide, LidoLendTimelineRow } from "../shared/types/event-shape";
 import { LIDO_LEND_ADAPTERS, VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
-import { externalActor } from "../shared/external-actor";
+import { externalActor, ownerRoutedCaller } from "../shared/external-actor";
 
 const ZERO = BigInt(0);
 
@@ -220,12 +220,11 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
 }
 
 /** The log's caller as the actor test reads it: a call through one of Lido's
- *  bundler contracts counts as the owner's, the rule rails-server's rail map
- *  applies to its delegate marks, so the card, the flows and the "who acted"
- *  line agree with the map. */
+ *  bundler contracts counts as the owner's (lib/shared/external-actor.ts
+ *  `ownerRoutedCaller`), the rule rails-server's rail map applies to its
+ *  delegate marks. */
 export function lidoLendActorCaller(caller: string | null | undefined, owner: string): string | undefined {
-  if (!caller) return undefined;
-  return caller.toLowerCase() in LIDO_LEND_ADAPTERS ? owner.toLowerCase() : caller;
+  return ownerRoutedCaller(caller, owner, LIDO_LEND_ADAPTERS);
 }
 
 /** Who acted on the position from outside it: Morpho's test
@@ -233,5 +232,5 @@ export function lidoLendActorCaller(caller: string | null | undefined, owner: st
  *  caller, so a liquidator, a lender settling and a third party's vault exit
  *  are named, and the owner's own actions are not. */
 export function lidoLendActor(v: Pick<LidoLendEventView, "txFrom" | "caller">, owner: string): string | null {
-  return externalActor({ txFrom: v.txFrom, poolCaller: lidoLendActorCaller(v.caller, owner) }, owner);
+  return externalActor({ txFrom: v.txFrom, poolCaller: v.caller }, owner, LIDO_LEND_ADAPTERS);
 }

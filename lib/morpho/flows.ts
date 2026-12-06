@@ -38,6 +38,7 @@
 // Pure: tested offline in scripts/verify/verify-morpho-flows.ts.
 
 import { actedByOther } from "@/lib/shared/external-actor";
+import { MORPHO_ADAPTERS } from "@/lib/morpho/adapters";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
@@ -283,7 +284,7 @@ export function morphoFlowEvents(events: BaseActivityEvent[], prices?: Map<numbe
       assetsDelta: c.side === "loan" ? delta : 0,
       loanRepaid: num(c.loanRepaid) ?? 0,
       price: stored != null && stored > 0 ? stored : read != null && read > 0 ? read : null,
-      byOther: actedByOther({ txFrom: c.txFrom, poolCaller: c.caller }, e.wallet),
+      byOther: actedByOther({ txFrom: c.txFrom, poolCaller: c.caller }, e.wallet, MORPHO_ADAPTERS),
     };
   });
 }

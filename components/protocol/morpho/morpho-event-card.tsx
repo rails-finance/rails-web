@@ -14,6 +14,7 @@ import { EventPageContext } from "@/components/shared/event-page-aside";
 import { useContext } from "react";
 import { MORPHO_LEG_WORDS, morphoT1Kind } from "@/lib/morpho/head-words";
 import { externalActor } from "@/lib/shared/external-actor";
+import { MORPHO_ADAPTERS } from "@/lib/morpho/adapters";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { useMorphoHeadSpec } from "./morpho-event-header";
 import { useMorphoCells, useMorphoOpened } from "./morpho-cells";
@@ -55,8 +56,9 @@ export function MorphoEventCard({ event, isLast, eventNumber }: MorphoEventCardP
   // Third-party action: the owner (onBehalf) neither signed the tx nor made
   // the Morpho call. Such events badge the token icon pink, and the head
   // names the actor in a "by …" chip — but the flow still renders.
-  // WHO acted annotates WHAT moved; it never replaces it.
-  const extBy = externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, event.wallet);
+  // WHO acted annotates WHAT moved; it never replaces it. A call through one
+  // of Morpho's bundler contracts is the owner's.
+  const extBy = externalActor({ txFrom: ctx.txFrom, poolCaller: ctx.caller }, event.wallet, MORPHO_ADAPTERS);
 
   // The chain and the capture lane are route facts read from context, so the
   // receipts name the right explorer and the right custody on a Base page.

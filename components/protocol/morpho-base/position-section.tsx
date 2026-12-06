@@ -52,6 +52,7 @@ import type { MorphoSweptPosition } from "@/lib/api/fetch-morpho-base-timeline";
 import type { MorphoChainPositionResponse } from "@/lib/api/fetch-morpho-position";
 import { morphoViewFromSweep } from "@/lib/morpho/swept-position-view";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
+import { MORPHO_ADAPTERS } from "@/lib/morpho/adapters";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import { AssetAmount } from "@/components/shared/asset-amount";
 import { CARD_VOCAB, notRecordedNote } from "@/lib/shared/card-vocab";
@@ -230,6 +231,7 @@ export function MorphoBasePositionSection({
       withFolderActors(
         summariseExternalActors(
           events.map((e) => ({ txFrom: e.context.data.txFrom, poolCaller: e.context.data.caller, wallet: e.wallet })),
+          MORPHO_ADAPTERS,
         ),
         servedFolders,
       ),

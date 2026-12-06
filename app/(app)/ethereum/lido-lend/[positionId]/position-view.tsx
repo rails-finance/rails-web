@@ -24,7 +24,7 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { lidoLendMarketHref } from "@/lib/lido-lend/deployment";
+import { LIDO_LEND_ADAPTERS, lidoLendMarketHref } from "@/lib/lido-lend/deployment";
 import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
 import { CONTROL_KINDS } from "@/lib/lido-lend/words";
 import { fetchLidoLendHead } from "@/lib/api/fetch-lido-lend-head";
@@ -32,7 +32,6 @@ import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { headOraclePriceProv } from "@/lib/lido-lend/provenance";
 import { lidoLendExports } from "@/components/protocol/lido-lend/lido-lend-export-menu";
 import { summariseExternalActors } from "@/lib/shared/external-actor";
-import { lidoLendActorCaller } from "@/lib/lido-lend/view";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
@@ -103,9 +102,10 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
           })
           .map((e) => ({
             txFrom: e.context.data.tx_from ?? undefined,
-            poolCaller: lidoLendActorCaller(e.context.data.caller, e.wallet),
+            poolCaller: e.context.data.caller ?? undefined,
             wallet: e.wallet,
           })),
+        LIDO_LEND_ADAPTERS,
       ),
     [events],
   );

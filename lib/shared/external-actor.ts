@@ -13,13 +13,40 @@
 
 import type { ChainId } from "@/lib/shared/chains";
 
+/** A family's bundler contracts, lowercase address → contract name. Each acts
+ *  only for the account that started the bundle, so a call through one is
+ *  that account's own (rails-server's rail maps clear the same callers). */
+export type BundlerAdapters = Readonly<Record<string, string>>;
+
+/** Is this caller one of the family's bundler contracts? */
+export function viaAdapter(caller: string | null | undefined, adapters: BundlerAdapters | undefined): boolean {
+  return !!caller && !!adapters && caller.toLowerCase() in adapters;
+}
+
+/** The caller as the actor test reads it: one of the family's bundler
+ *  contracts counts as the owner. */
+export function ownerRoutedCaller(
+  caller: string | null | undefined,
+  owner: string,
+  adapters: BundlerAdapters | undefined,
+): string | undefined {
+  if (!caller) return undefined;
+  return viaAdapter(caller, adapters) ? owner.toLowerCase() : caller;
+}
+
 /** The display address for a third-party-acted event — the transaction sender
  *  (the party who signed) — or null when the owner acted (or the facts are
- *  absent, e.g. recipient-only rows, liquidations, or a pre-fact payload). */
-export function externalActor(ctx: { txFrom?: string; poolCaller?: string }, wallet: string): string | null {
-  if (!ctx.txFrom || !ctx.poolCaller) return null;
+ *  absent, e.g. recipient-only rows, liquidations, or a pre-fact payload).
+ *  `adapters` is the family's bundler contracts, read as the owner. */
+export function externalActor(
+  ctx: { txFrom?: string; poolCaller?: string },
+  wallet: string,
+  adapters?: BundlerAdapters,
+): string | null {
+  const poolCaller = ownerRoutedCaller(ctx.poolCaller, wallet, adapters);
+  if (!ctx.txFrom || !poolCaller) return null;
   const w = wallet.toLowerCase();
-  if (ctx.txFrom === w || ctx.poolCaller === w) return null;
+  if (ctx.txFrom === w || poolCaller === w) return null;
   return ctx.txFrom;
 }
 
@@ -28,8 +55,9 @@ export function externalActor(ctx: { txFrom?: string; poolCaller?: string }, wal
 export function actedByOther(
   ctx: { txFrom?: string; poolCaller?: string },
   wallet: string | undefined | null,
+  adapters?: BundlerAdapters,
 ): boolean {
-  return !!wallet && externalActor(ctx, wallet) != null;
+  return !!wallet && externalActor(ctx, wallet, adapters) != null;
 }
 
 /** The facts the transaction-sender test reads. */
@@ -77,11 +105,12 @@ export interface ExternalActorSummary {
  *  can include rows where the queried wallet acted on someone else's position. */
 export function summariseExternalActors(
   rows: { txFrom?: string; poolCaller?: string; wallet: string }[],
+  adapters?: BundlerAdapters,
 ): ExternalActorSummary {
   const counts = new Map<string, number>();
   let external = 0;
   for (const row of rows) {
-    const actor = externalActor(row, row.wallet);
+    const actor = externalActor(row, row.wallet, adapters);
     if (!actor) continue;
     external++;
     counts.set(actor, (counts.get(actor) ?? 0) + 1);
