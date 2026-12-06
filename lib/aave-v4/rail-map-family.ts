@@ -52,6 +52,7 @@ export function aaveV4RailDeployment(markets: readonly string[]): AaveRailDeploy
     swapAdapter: false,
     reserveIds: "id",
     transfers: false,
+    flashLoans: false,
     fee: "liquidity fee",
     third: AAVE_V4_THIRD,
   };

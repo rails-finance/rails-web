@@ -363,6 +363,22 @@ export function railGatheredGroups(
     .map((g) => g.key);
 }
 
+/** A view state's third parties from the model (decision 0075): the groups
+ *  with a footpath, each one's name, the footpaths by id, and whether the
+ *  model is one transaction's. */
+export function railFootpathStateOf(model: {
+  footpaths?: readonly { id: string; market: string | null; name: string }[];
+  tx?: unknown;
+}): Pick<RailViewState, "footpaths" | "footpathNames" | "footpathIds" | "one"> {
+  const fs = model.footpaths ?? [];
+  return {
+    footpaths: fs.flatMap((f) => (f.market ? [f.market] : [])),
+    footpathNames: Object.fromEntries(fs.flatMap((f) => (f.market ? [[f.market, f.name]] : []))),
+    footpathIds: fs.map((f) => f.id),
+    one: model.tx != null,
+  };
+}
+
 /** What the overview is drawn for: the gathered groups, whether the reader
  *  opened them, and each route's markers from the one rule. `open`: every
  *  stub opened or none, or the keys of the stubs the reader opened

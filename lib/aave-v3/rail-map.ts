@@ -82,6 +82,7 @@ import {
 import {
   AAVE_V3_RAIL,
   aaveDelegateName,
+  aaveOutsideDrawn,
   aavePercent,
   type AaveRailDeployment,
   type AaveRailMarket,
@@ -354,7 +355,7 @@ export function aaveRailAnswer(json: unknown, dep: AaveRailDeployment = AAVE_V3_
         const reserve = reserveOf(dep, f.market, idField(f));
         // The answer names every footpath's action; one it does not is a
         // borrow, as the server's footpaths default.
-        const action = str(f.action) ?? undefined;
+        const action = str(f.action) ?? "borrow";
         return reserve
           ? [
               {
@@ -518,7 +519,7 @@ export function aaveRailRouteIds(
   reserves: readonly AaveRailReserve[],
   dep: AaveRailDeployment = AAVE_V3_RAIL,
 ): string[] {
-  const outside = dep.transfers === false ? OUTSIDE_KINDS.filter((k) => k !== "transfers") : OUTSIDE_KINDS;
+  const outside = OUTSIDE_KINDS.filter((k) => aaveOutsideDrawn(dep, k));
   return [...outside, ...reserves.flatMap((r) => [`supply:${r.key}`, `borrow:${r.key}`])];
 }
 
@@ -633,7 +634,13 @@ export function buildAaveRailModel(
         // neither (a liquidation's, a repay with aTokens) draws a plain dot.
         const leg: RailLeg = {
           way: l.dir === "out" ? "from" : l.dir === "in" ? "to" : (act.way ?? "none"),
-          token: { symbol: token.symbol, address: token.address ?? l.reserve, decimals: token.decimals },
+          // A reserve by id ("main/7") is no token address: its token's
+          // address where the page knows it, else none.
+          token: {
+            symbol: token.symbol,
+            address: token.address ?? (dep.reserveIds === "id" ? undefined : l.reserve),
+            decimals: token.decimals,
+          },
           raw: big(l.raw),
           field: `legs · ${l.action || "amount_raw"}`,
         };
@@ -1170,7 +1177,8 @@ function stationModels(
   add("transfers", "transfers", "Other addresses", `${dep.aToken}s sent to and received from other addresses.`);
   add("rewards", "rewards", "Rewards", "Incentives paid on supplies and borrows, claimed from the rewards controller.");
   add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other accounts.");
-  add("flash-loans", "flash-loans", "Flash loans", "Loans taken and repaid in one transaction.");
+  if (aaveOutsideDrawn(dep, "flash-loans"))
+    add("flash-loans", "flash-loans", "Flash loans", "Loans taken and repaid in one transaction.");
   for (const r of reserves) {
     const m = marketName(r.market, dep);
     add(

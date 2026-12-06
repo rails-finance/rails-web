@@ -43,6 +43,7 @@ const D = await import("../../lib/shared/rail-map/decision.ts");
 const fixture = (name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/aave-v4-rail-map/${name}.json`, import.meta.url), "utf8"));
 const TAKER = "0x6c044c0d3801499bcabfad458b70880bc518e9f7";
+const VT_GIVER = "0x17a54b8d6d9c68e7fa1c7112ac998ea1ba51d11e";
 
 /** The page's context for a fixture, as lib/aave-v4/rail-map-page.ts builds it. */
 const ctxOf = (name, read = FX.aaveV4FixtureRead(fixture(name))) => {
@@ -148,7 +149,10 @@ test("adapter: `<spoke>:<reserveId>` ids on the answer's spokes; an address id i
   // Aave V3's adapter keeps to its addresses.
   assert.equal(A.aaveRouteRef("supply:core:7"), null);
   const a = V.aaveV4RailAnswer(fixture("borrower"));
-  assert.match(a.eventsNote, /^The map reads Rails's Aave V4 event view as of its last refresh, at block 24100500/);
+  assert.match(
+    a.eventsNote,
+    /^The map reads Rails's Aave V4 event view, whose newest event is at block 24100500; events after it appear once the view is refreshed\.$/,
+  );
   // The liquidation's signal on both the collateral and the debt.
   assert.deepEqual(
     a.rows.find((r) => r.signals.length).signals.map((s) => s.reserve),
@@ -259,20 +263,25 @@ test("acting: the Taker's borrows and the Giver's supply off the owner's routes;
   assert.match(m.lanes["borrowed:main-usdc"].part, /Another account acting for the position moved USDC on its debt\./);
   const taker = m.footpaths.find((f) => f.id === "delegate:main-usdc");
   assert.deepEqual([taker.station, taker.name], ["debt:main-usdc", "Taker position manager, acting for the position"]);
-  assert.match(taker.words, /The funds went to the account that called the manager\./);
+  // Where the funds went is said once, in the section's head.
+  assert.equal(taker.words, "The Taker position manager acted for this position on its USDC debt.");
   assert.deepEqual(
     taker.sections.map((s) => [s.head, s.n, s.flows.map((f) => [f.words, f.amounts[0].text])]),
     [
       [
-        "Borrowed through the Taker position manager; the funds went to the account that called the manager",
+        "Borrowed through the Taker position manager; the funds went to the contract or account that used the Taker",
         2,
-        [
-          ["debt added", "9.0K"],
-          ["sent to the account that called the manager", "9.0K"],
-        ],
+        [["debt added", "9.0K"]],
       ],
     ],
   );
+  assert.equal(
+    taker.sections[0].flows[0].amounts[0].receipt.summary,
+    "Borrowed for the position — the USDC moved through the Taker position manager, summed over 2 actions.",
+  );
+  // Its token's address from the page's reads; a reserve id ("main/7") is none.
+  assert.match(taker.sections[0].flows[0].amounts[0].address, /^0x[0-9a-f]{40}$/);
+  assert.equal(taker.links, undefined);
   // The Giver's supply hangs from the supply, its own side.
   const giver = m.footpaths.find((f) => f.id === "delegate-supply:main-wsteth");
   assert.deepEqual(
@@ -301,19 +310,97 @@ test("acting: the Taker's borrows and the Giver's supply off the owner's routes;
   );
 });
 
-test("taker: the funds went to the caller the footpath names, where it is an account", () => {
+test("taker: the funds named where the answer gives an address; an unlisted caller's receipt says moved by", () => {
   const json = structuredClone(fixture("acting"));
-  const caller = "0x7a3e5c0b91d24f6e8a1c3b5d7f9e0a2c4b6d8e1f";
-  for (const f of json.footpaths) if (f.manager === "taker") Object.assign(f, { delegate: caller });
+  const to = "0x7a3e5c0b91d24f6e8a1c3b5d7f9e0a2c4b6d8e1f";
+  const caller = "0x5b1c0000000000000000000000000000000042ab";
+  for (const f of json.footpaths) if (f.manager === "taker") Object.assign(f, { value_to: to });
+  for (const f of json.footpaths)
+    if (f.manager === "giver") Object.assign(f, { delegate: caller, manager: null, action: "supply" });
   const m = modelOf("acting", undefined, FX.aaveV4FixtureRead(json));
   const f = m.footpaths.find((x) => x.id === "delegate:main-usdc");
   assert.equal(f.sections[0].head, "Borrowed through the Taker position manager; the funds went to 0x7a3e…8e1f");
-  assert.deepEqual(
-    f.sections[0].flows.map((x) => x.words),
-    ["debt added", "sent to 0x7a3e…8e1f"],
+  assert.deepEqual(f.links, [{ text: "0x7a3e…8e1f", address: to }]);
+  const g = m.footpaths.find((x) => x.id === "delegate-supply:main-wsteth");
+  assert.equal(g.sections[0].head, "Supplied by 0x5b1c…42ab");
+  assert.equal(
+    g.sections[0].flows[0].amounts[0].receipt.summary,
+    "Supplied for the position — the wstETH moved by 0x5b1c…42ab, summed over 1 action.",
   );
-  assert.match(f.words, /The funds went to 0x7a3e…8e1f\./);
-  assert.deepEqual(f.links, [{ text: "0x7a3e…8e1f", address: caller }]);
+  assert.deepEqual(g.links, [{ text: "0x5b1c…42ab", address: caller }]);
+});
+
+test("?tx: each side's line only where its footpath is drawn; none from the collateral mark", () => {
+  // The acting answer with a Giver supply on USDC too, so the USDC reserve
+  // has a party on each side.
+  const json = structuredClone(fixture("acting"));
+  const giverTx = json.footpaths.find((f) => f.manager === "giver").tx_hashes[0];
+  json.footpaths.push({ ...json.footpaths.find((f) => f.manager === "giver"), reserve: "7", amount_raw: "1000000" });
+  const read = FX.aaveV4FixtureRead(json);
+  const { ctx, dep } = ctxOf("acting", read);
+  const fam = AF.aaveRailFamily(ctx.reserves, dep);
+  const viewOf = (tx, key) => {
+    const m = V.buildAaveV4RailModel(read.answer, read.markets, ctx, tx ? { tx } : {});
+    const st = { ...B.railViewStateOf(m, fam.groups, fam.groupRoutes, true), ...B.railFootpathStateOf(m) };
+    return fam.view(key, st);
+  };
+  const lines = (v) => v.footpaths.map((x) => [x.id, x.points[0]]);
+  // The whole map: both lines on USDC.
+  assert.deepEqual(lines(viewOf(null, "main-usdc")), [
+    ["delegate", [540, 364]],
+    ["delegate-supply", [470, 116]],
+  ]);
+  // A Taker borrow's map: the debt's line alone.
+  const takerTx = json.footpaths.find((f) => f.manager === "taker").tx_hashes[0];
+  const v = viewOf(takerTx, "main-usdc");
+  assert.deepEqual(lines(v), [["delegate", [540, 364]]]);
+  assert.equal(
+    v.stations.some((x) => x.id === "delegate-supply"),
+    false,
+  );
+  // The Giver's supply's map: the supply's line alone.
+  assert.deepEqual(lines(viewOf(giverTx, "main-usdc")), [["delegate-supply", [470, 116]]]);
+});
+
+test("?tx: a Config switch's line hangs from the collateral mark on the whole map only", () => {
+  // The settings answer with a Giver supply on wstETH in one of its
+  // transactions, beside the Config manager's switch.
+  const json = structuredClone(fixture("settings"));
+  const tx = json.rows[1].tx_hash;
+  json.rows[1].footpath = { delegate: VT_GIVER, manager: "giver", value_to: null };
+  json.footpaths.push({
+    market: "main",
+    reserve: "1",
+    delegate: VT_GIVER,
+    action: "supply",
+    manager: "giver",
+    value_to: null,
+    events: 1,
+    borrows: 0,
+    amount_raw: "1000000000000000000",
+    tx_hashes: [tx],
+  });
+  const read = FX.aaveV4FixtureRead(json);
+  const { ctx, dep } = ctxOf("settings", read);
+  const fam = AF.aaveRailFamily(ctx.reserves, dep);
+  const viewOf = (t) => {
+    const m = V.buildAaveV4RailModel(read.answer, read.markets, ctx, t ? { tx: t } : {});
+    return fam.view("main-wsteth", {
+      ...B.railViewStateOf(m, fam.groups, fam.groupRoutes, true),
+      ...B.railFootpathStateOf(m),
+    });
+  };
+  assert.deepEqual(
+    viewOf(null).footpaths.map((x) => [x.id, x.points[0]]),
+    [["delegate-supply", [389, 119.5]]],
+  );
+  // That transaction's map draws no marks, so the line rises from the supply.
+  assert.deepEqual(
+    viewOf(tx).footpaths.map((x) => [x.id, x.points[0]]),
+    [["delegate-supply", [470, 116]]],
+  );
+  // A transaction with no party in it draws no line.
+  assert.deepEqual(viewOf(json.rows[0].tx_hash).footpaths, []);
 });
 
 test("settings: collateral ticks on wstETH (on) and WETH (off), the Config manager's switch acting", () => {
@@ -388,7 +475,7 @@ test("overview: zones titled MAIN and LIDO, the Treasury and its liquidity fee, 
   );
   assert.deepEqual(
     v.stations.filter((s) => ["rewards", "as-liquidator", "flash-loans"].includes(s.id)).map((s) => s.id),
-    ["rewards", "as-liquidator", "flash-loans"],
+    ["rewards", "as-liquidator"],
   );
   assert.ok(v.lanes.some((l) => l.label === "liquidity fee"));
   assert.equal(v.router, undefined);
@@ -420,13 +507,13 @@ test("rendered: the page under the wallet heading, the banner, the zones, the se
   );
   assert.match(
     h.borrower,
-    /data-aave-v4-map-served="24100500">The map reads Rails(&#x27;|')s Aave V4 event view as of its last refresh, at block 24100500/,
+    /data-aave-v4-map-served="24100500">The map reads Rails(&#x27;|')s Aave V4 event view, whose newest event is at block 24100500; events after it appear once the view is refreshed\.</,
   );
   assert.match(h.borrower, /data-anatomy="O12\.1·aave-v4"/);
   assert.match(h.borrower, /<p>The list below names what this map does not count, each with the reason\.<\/p>/);
   assert.match(
     h.borrower,
-    /data-not-counted="position-manager-approvals"[^>]*>Rails stores no Aave V4 position manager approvals/,
+    /data-not-counted="position-manager-approvals"[^>]*>Rails stores no position manager approvals, so what a manager may still do for this position is not counted\.</,
   );
   assert.match(
     h.borrower,

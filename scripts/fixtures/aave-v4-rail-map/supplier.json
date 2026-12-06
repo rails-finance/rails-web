@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a hand-made Aave V4 rail answer for localhost review and tests of the Aave V4 map (ui-jobs 963), built to the contract of GET /api/aave-v4/rail/:address (rails-server api/src/routes/aaveV4Rail.ts: Aave V3's, a zone per spoke, reserves by reserveId); never read from the route. The address, the callers and every hash are made up; the spoke keys and reserve ids are Ethereum's (rails-server sql/migrations/012_create_aave_v4_reserves.sql), and so are the manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows a supplier on Main: USDT supplied twice and withdrawn once, and GHO supplied; no debt.",
+  "_note": "SYNTHETIC: a hand-made Aave V4 rail answer for localhost review and tests of the Aave V4 map (ui-jobs 963), built to the contract of GET /api/aave-v4/rail/:address (rails-server c4c993eb, api/src/routes/aaveV4Rail.ts: Aave V3's, a zone per spoke, reserves by reserveId); never read from the route. The address, the callers and every hash are made up; the spoke keys and reserve ids are Ethereum's (rails-server sql/migrations/012_create_aave_v4_reserves.sql), and so are the manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows a supplier on Main: USDT supplied twice and withdrawn once, and GHO supplied; no debt.",
   "_positions": [
     {
       "spoke": "main",
@@ -34,7 +34,7 @@
   "markets": ["main"],
   "served_thru_block": {
     "events": "24100500",
-    "events_note": "The map reads Rails's Aave V4 event view as of its last refresh, at block 24100500, so events after that block appear at the next refresh.",
+    "events_note": "The map reads Rails's Aave V4 event view, whose newest event is at block 24100500; events after it appear once the view is refreshed.",
     "settings": {
       "main": "24100500"
     }
@@ -43,7 +43,7 @@
   "not_counted_reason": {
     "rewards": "Rails stores no Aave V4 incentive claims, so rewards the address collected are not counted.",
     "as-liquidator": "Rails reads liquidations by the account liquidated, so liquidations the address carried out on other accounts are not counted.",
-    "position-manager-approvals": "Rails stores no Aave V4 position manager approvals, so the managers the address approved or removed are not counted.",
+    "position-manager-approvals": "Rails stores no position manager approvals, so what a manager may still do for this position is not counted.",
     "risk-premium": "Rails does not read the risk premium a spoke adds to the address's debt, so it is not counted.",
     "deficit": "Rails stores no Aave V4 deficit reports, so debt written off the address's positions as a deficit is not counted.",
     "base": "This map reads Aave V4 on Ethereum, so the address's Aave V4 activity on Base is not counted.",

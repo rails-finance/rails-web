@@ -71,6 +71,9 @@ export interface AaveRailDeployment {
   /** false: its tokens do not move between addresses (Aave V4's supply
    *  shares), so the map draws no Other addresses route. */
   transfers?: false;
+  /** false: it has no flash loans (Aave V4's spokes and hubs), so the map
+   *  draws no Flash loans route. */
+  flashLoans?: false;
   /** The share of borrowers' interest the Treasury takes, in words;
    *  absent, "reserve factor". */
   fee?: string;
@@ -182,8 +185,11 @@ const TRUNK_OUT = 56;
 const FOOT_IN = 44;
 
 /** The routes out to the left a deployment draws. */
-const outsideOf = (dep: AaveRailDeployment) =>
-  dep.transfers === false ? AAVE_OUTSIDE.filter((o) => o.route !== "transfers") : AAVE_OUTSIDE;
+const outsideOf = (dep: AaveRailDeployment) => AAVE_OUTSIDE.filter((o) => aaveOutsideDrawn(dep, o.route));
+
+/** Whether a deployment draws an outside route. */
+export const aaveOutsideDrawn = (dep: AaveRailDeployment, route: string): boolean =>
+  !(route === "transfers" && dep.transfers === false) && !(route === "flash-loans" && dep.flashLoans === false);
 
 /** A twin reserve's tag under its overview station: in the gap below the
  *  group's last capsule. */
@@ -350,12 +356,18 @@ export const aaveDelegateName = (who: readonly string[]): string =>
 function reserveView(r: AaveRailReserve, market: string, state: RailViewState, dep: AaveRailDeployment): RailView {
   const cover = dep.cover;
   const fee = dep.fee ?? "reserve factor";
-  const delegated = state.footpaths?.includes(r.key) === true && (r.delegates?.length ?? 0) > 0;
+  // Each side's line where its footpath is drawn (`footpathIds`; a state
+  // without them, every footpath of the reserve).
+  const drawn = (id: string) =>
+    state.footpaths?.includes(r.key) === true && (state.footpathIds?.includes(`${id}:${r.key}`) ?? true);
+  const delegated = drawn("delegate") && (r.delegates?.length ?? 0) > 0;
   const delegate = (dep.third?.name ?? aaveDelegateName)(r.delegates ?? []);
   // A third party on the supply: its line up from the supply, or from the
-  // collateral mark inside its start.
-  const above = state.footpaths?.includes(r.key) === true && (r.supplyParties?.length ?? 0) > 0;
-  const ax = r.partyAtMark ? railStationMarkAt({ at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W }, "start")[0] : ST_X;
+  // collateral mark inside its start where the map draws that mark (one
+  // transaction's map draws none).
+  const above = drawn("delegate-supply") && (r.supplyParties?.length ?? 0) > 0;
+  const atMark = r.partyAtMark === true && state.one !== true;
+  const ax = atMark ? railStationMarkAt({ at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W }, "start")[0] : ST_X;
   const aboveParts = above
     ? {
         station: {
@@ -369,7 +381,7 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState, d
         footpath: {
           id: "delegate-supply",
           points: [
-            [ax, SUPPLY_Y - (r.partyAtMark ? RAIL_STATION_MARK.r + 1 : 14)],
+            [ax, SUPPLY_Y - (atMark ? RAIL_STATION_MARK.r + 1 : 14)],
             [ax, PARTY_ABOVE_Y + 7],
           ] as Pt[],
         },

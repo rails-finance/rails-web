@@ -26,7 +26,7 @@ interface Props {
 export const dynamic = "force-dynamic";
 
 const AAVE_V4_MAP_DESCRIPTION =
-  "A Rails map of how this address used Aave V4 on Ethereum: a zone per spoke, its routes to each reserve’s supply and debt, each with its transactions.";
+  "A Rails map of how this address used Aave V4 on Ethereum: a zone per spoke, and the address’s routes to each reserve’s supply and debt, each with its transactions.";
 
 const addressOf = (raw: string): string | null => {
   const a = decodeURIComponent(raw).trim();

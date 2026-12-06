@@ -172,6 +172,13 @@ export interface RailViewState {
   /** Each such group's third party by name (RailFootpathModel `name`, by
    *  group): a group's map names its station so (ui-jobs 956). */
   footpathNames?: Readonly<Record<string, string>>;
+  /** The footpaths drawn, by id (RailFootpathModel `id`): a group with a
+   *  footpath on each of two stations draws each only where its id is here
+   *  (Aave V4's debt and supply sides). */
+  footpathIds?: readonly string[];
+  /** One transaction's map: no station marks are drawn, so nothing hangs
+   *  from one. */
+  one?: boolean;
 }
 
 /** One marker on a route's line (ui-jobs 960): a filled circle in its

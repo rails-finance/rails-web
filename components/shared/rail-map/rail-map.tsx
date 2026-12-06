@@ -119,6 +119,7 @@ import {
   railStationLook,
   railTrackStateOf,
   railViewStateOf,
+  railFootpathStateOf,
 } from "@/lib/shared/rail-map/build";
 import { railMapQueryHref } from "@/lib/shared/rail-map/tx";
 import { RAIL_ROUTER_H, RAIL_ROUTER_ICON, railRouterPlace, railRouterWidth } from "@/lib/shared/rail-map/router";
@@ -695,11 +696,7 @@ function RailMapView({
       (g) =>
         !(model.stationMarks ?? []).some((m) => m.market === g) && !(model.footpaths ?? []).some((f) => f.market === g),
     );
-    st.footpaths = (model.footpaths ?? []).flatMap((f) => (f.market ? [f.market] : []));
-    st.footpathNames = Object.fromEntries(
-      (model.footpaths ?? []).flatMap((f) => (f.market ? [[f.market, f.name]] : [])),
-    );
-    return family.view(market, st);
+    return family.view(market, { ...st, ...railFootpathStateOf(model) });
   }, [family, market, model, whole, gatheredOpen]);
   const size = view.size;
   const param = family.groupParam;

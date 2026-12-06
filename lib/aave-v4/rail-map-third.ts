@@ -34,6 +34,8 @@ const MANAGER_NAME: Record<string, string> = {
   giver: "Giver position manager",
   taker: "Taker position manager",
   config: "Config position manager",
+  native_gateway: "native-token gateway",
+  signature_gateway: "signature gateway",
 };
 
 /** The manager a footpath names: the answer's, else the caller's in the
@@ -47,7 +49,8 @@ export const aaveV4PartyName = (f: { manager?: string | null; delegate: string }
   return m && MANAGER_NAME[m] ? MANAGER_NAME[m] : aaveShort(f.delegate);
 };
 
-/** "through the Taker position manager", or "by 0x12…ab". */
+/** How the party took part, after a verb: "through the Taker position
+ *  manager", or "by 0x12…ab". */
 const byWords = (f: { manager?: string | null; delegate: string }): string => {
   const m = managerOf(f);
   return m && MANAGER_NAME[m] ? `through the ${MANAGER_NAME[m]}` : `by ${aaveShort(f.delegate)}`;
@@ -55,7 +58,7 @@ const byWords = (f: { manager?: string | null; delegate: string }): string => {
 
 /** The line on what the answer does not count about a manager. */
 export const AAVE_V4_APPROVALS_NOT_COUNTED =
-  "Rails does not store position manager approvals, so the map does not say what a manager may still do for this position.";
+  "Rails stores no position manager approvals, so what a manager may still do for this position is not counted.";
 
 /** Each action's section: its head's verb, its way and its flows' words. */
 const ACTIONS: Record<string, { verb: string; kind: RailSection["kind"]; flows: string[] }> = {
@@ -65,14 +68,14 @@ const ACTIONS: Record<string, { verb: string; kind: RailSection["kind"]; flows: 
   borrow: { verb: "Borrowed", kind: "from", flows: ["debt added"] },
 };
 
-/** Where a Taker's value went: the caller the answer names (its footpath's
- *  `delegate`, where that is an account and not the manager's contract),
- *  else the account that called the manager. */
-const wentTo = (f: { valueTo?: string | null; delegate: string }): string | null => {
+/** Where a Taker's value went: the address the answer names, else the
+ *  caller of the manager, which the answer does not name (on a CoW swap,
+ *  the owner's own clone contract). */
+const wentTo = (f: { valueTo?: string | null; manager?: string | null; delegate: string }): string | null => {
   if (f.valueTo == null) return null;
   if (/^0x[0-9a-f]{40}$/.test(f.valueTo)) return aaveShort(f.valueTo);
   if (f.valueTo !== "manager_caller") return null;
-  return aaveV4ManagerKind(f.delegate) == null ? aaveShort(f.delegate) : "the account that called the manager";
+  return `the contract or account that used the ${managerOf(f) === "taker" ? "Taker" : "manager"}`;
 };
 
 /** The station an action hangs from: borrows and repayments the debt;
@@ -119,11 +122,14 @@ function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | n
       if (fs.length === 0 && switches.length === 0) continue;
       const sections: RailSection[] = [];
       for (const f of fs) {
-        const act = ACTIONS[f.action ?? "borrow"] ?? ACTIONS.borrow;
+        // The adapter names every footpath's action (a borrow where the
+        // answer names none); one the map has no words for is left out.
+        const act = ACTIONS[f.action ?? ""];
+        if (!act) continue;
         const n = tx ? 1 : (f.events ?? f.borrows);
         const raw = tx ? ZERO : big(f.raw);
         const receipt: MapReceipt = {
-          summary: `${act.verb} for the position — the ${r.symbol} ${byWords(f).replace(/^through/, "moved through")}, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
+          summary: `${act.verb} for the position — the ${r.symbol} ${movedWords(f)}, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
           kind: "chain-derived",
           pclass: "indexed",
           via: `${via} · footpaths.amount_raw`,
@@ -135,7 +141,7 @@ function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | n
             ? [
                 {
                   asset: token.symbol,
-                  address: token.address ?? r.address,
+                  ...(token.address ? { address: token.address } : {}),
                   raw: raw.toString(),
                   decimals: token.decimals,
                   text: formatCompact(
@@ -147,16 +153,13 @@ function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | n
               ]
             : [];
         const to = wentTo(f);
-        const flows: RailFlow[] = amounts.length
-          ? [...act.flows, ...(to ? [`sent to ${to}`] : [])].map((words) => ({ words, amounts }))
-          : [];
+        const flows: RailFlow[] = amounts.length ? act.flows.map((words) => ({ words, amounts })) : [];
         const head = `${act.verb} ${byWords(f)}${to ? `; the funds went to ${to}` : ""}`;
         sections.push({ kind: act.kind, n, head, flows });
       }
       for (const x of switches)
         sections.push({ kind: "dot", n: x.switches, head: `Collateral switched ${byWords(x)}`, flows: [] });
       const names = [...new Set([...fs, ...switches].map(aaveV4PartyName))];
-      const went = [...new Set(fs.flatMap((f) => wentTo(f) ?? []))];
       // Each caller the words name by its short address, linked.
       const links = [
         ...new Map(
@@ -164,8 +167,7 @@ function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | n
             const out: [string, string][] = [];
             if (aaveV4PartyName(f) === aaveShort(f.delegate)) out.push([aaveShort(f.delegate), f.delegate]);
             const v = "valueTo" in f ? f.valueTo : null;
-            const to = wentTo({ valueTo: v, delegate: f.delegate });
-            if (to?.startsWith("0x")) out.push([to, v && /^0x[0-9a-f]{40}$/.test(v) ? v : f.delegate]);
+            if (v && /^0x[0-9a-f]{40}$/.test(v)) out.push([aaveShort(v), v]);
             return out;
           }),
         ).entries(),
@@ -176,9 +178,7 @@ function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | n
         station: `${side}:${r.key}`,
         third: side === "debt" ? "delegate" : "delegate-supply",
         name: AAVE_V4_THIRD.name(names),
-        words: `${listWords(names)} acted for this position on its ${r.symbol} ${side}.${
-          went.length ? ` The funds went to ${went.join(" and ")}.` : ""
-        }`,
+        words: `${listWords(names)} acted for this position on its ${r.symbol} ${side}.`,
         sections,
         notCounted: AAVE_V4_APPROVALS_NOT_COUNTED,
         ...(links.length ? { links } : {}),
@@ -187,6 +187,13 @@ function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | n
   }
   return out;
 }
+
+/** The receipt's words for how the reserve moved: "moved through the Taker
+ *  position manager", or "moved by 0x12…ab". */
+const movedWords = (f: { manager?: string | null; delegate: string }): string => {
+  const m = managerOf(f);
+  return m && MANAGER_NAME[m] ? `moved through the ${MANAGER_NAME[m]}` : `moved by ${aaveShort(f.delegate)}`;
+};
 
 const listWords = (names: string[]): string => {
   const the = names.map((n) => (MANAGER_NAME_SET.has(n) ? `The ${n}` : n));
@@ -199,7 +206,8 @@ const MANAGER_NAME_SET = new Set(Object.values(MANAGER_NAME));
 export const AAVE_V4_THIRD: AaveRailThird = {
   name: (who) =>
     who.length === 1 ? `${who[0]}, acting for the position` : `${who.length} accounts acting for the position`,
-  blurb: (symbol) => `Acts for this position on its ${symbol}, through a position manager or with the owner’s leave.`,
+  blurb: (symbol) =>
+    `Another account acts for this position on its ${symbol}, through a position manager (a contract the owner approved) or with the owner’s approval.`,
   lane: (symbols) => `Another account acting for the position moved ${symbols} on its debt.`,
   key: {
     badge: "Person badge: another account acted for this position",
