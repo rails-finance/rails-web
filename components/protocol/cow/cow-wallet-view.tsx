@@ -23,7 +23,7 @@ import { CowAccountCard } from "@/components/protocol/cow/cow-account-card";
 import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { formatDate } from "@/lib/date";
 import { COW_CHAIN_ID, checkpointProv, type CowTokenLabel } from "@/lib/cow/trade";
-import { COW_FILLS_SENTENCE, COW_LANDING_WORDS, COW_TERMS } from "@/lib/cow/terms";
+import { COW_ADAPTER_WORDS, COW_FILLS_SENTENCE, COW_LANDING_WORDS, COW_TERMS } from "@/lib/cow/terms";
 import { isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
 import type { CowTrade, CowTradesPage, CowWalletTokens } from "@/lib/cow/types";
 import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
@@ -76,6 +76,7 @@ export function CowWalletView({
   const [labels, setLabels] = useState(initial?.tokens ?? {});
   const [loading, setLoading] = useState<"filter" | "more" | null>(null);
   const [failed, setFailed] = useState(false);
+  const [adapterUnread, setAdapterUnread] = useState((initial?.adapterTrades ?? tokens?.adapterTrades) === "unread");
   const reqId = useRef(0);
   // The landing holds until a read of the first page drops it.
   const [landing, setLanding] = useState<CowLanding | null>(initialLanding);
@@ -144,6 +145,7 @@ export function CowWalletView({
         setTrades((prev) => (append ? [...prev, ...body.trades] : body.trades));
         setNext(body.next);
         if (!append) setMatched(body.matched);
+        setAdapterUnread(body.adapterTrades === "unread");
         setLabels((prev) => ({ ...prev, ...body.tokens }));
       } catch {
         if (id === reqId.current) setFailed(true);
@@ -310,6 +312,13 @@ export function CowWalletView({
               )
             )}
           </div>
+          {adapterUnread && (
+            <div className={CARD_INSET_START}>
+              <p className="text-xs text-rb-500" data-cow-adapter-unread="">
+                {COW_ADAPTER_WORDS.unread}
+              </p>
+            </div>
+          )}
           <div className={CARD_INSET_START}>
             <AssetChooser
               options={options}

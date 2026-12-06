@@ -34,11 +34,32 @@ test("a value the cursor cannot carry lands nowhere", () => {
   assert.equal(parseCowLanding(null), null);
 });
 
-test("only an order the wallet owns, on Ethereum, links to its trade", () => {
+test("a permit order the wallet owns, on Ethereum, links to its trade", () => {
   const swap = { kind: "withdraw_and_swap", route: "cow_permit", orderUid: UID, tradeOwner: WALLET };
-  assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 1), `/ethereum/cow/${WALLET}?at=25824606-${UID}`);
-  assert.equal(aaveSwapCowTradeHref({ ...swap, kind: "collateral_swap" }, WALLET, 25824606, 1), undefined);
-  assert.equal(aaveSwapCowTradeHref({ ...swap, route: "paraswap" }, WALLET, 25824606, 1), undefined);
+  const href = `/ethereum/cow/${WALLET}?at=25824606-${UID}`;
+  assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 1), href);
+  assert.equal(aaveSwapCowTradeHref({ ...swap, kind: "collateral_swap" }, WALLET, 25824606, 1), href);
+  assert.equal(
+    aaveSwapCowTradeHref({ ...swap, tradeOwner: WALLET.toUpperCase().replace("0X", "0x") }, WALLET, 25824606, 1),
+    href,
+  );
   assert.equal(aaveSwapCowTradeHref({ ...swap, tradeOwner: "0x01" }, WALLET, 25824606, 1), undefined);
+  assert.equal(aaveSwapCowTradeHref({ ...swap, tradeOwner: undefined }, WALLET, 25824606, 1), undefined);
+});
+
+test("an adapter order links on all three kinds, whoever owns the trade", () => {
+  const P = "0xf66c4ef4f858589b1a08fe0fdc860ce0b0026651";
+  for (const kind of ["collateral_swap", "debt_swap", "repay_with_collateral"]) {
+    const swap = { kind, route: "cow_adapter", orderUid: UID, tradeOwner: P };
+    assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 1), `/ethereum/cow/${WALLET}?at=25824606-${UID}`);
+  }
+});
+
+test("ParaSwap, a missing order, a missing block and another chain do not link", () => {
+  const swap = { kind: "collateral_swap", route: "cow_adapter", orderUid: UID, tradeOwner: WALLET };
+  assert.equal(aaveSwapCowTradeHref({ ...swap, route: "paraswap" }, WALLET, 25824606, 1), undefined);
+  assert.equal(aaveSwapCowTradeHref({ ...swap, orderUid: undefined }, WALLET, 25824606, 1), undefined);
+  assert.equal(aaveSwapCowTradeHref(swap, WALLET, undefined, 1), undefined);
   assert.equal(aaveSwapCowTradeHref(swap, WALLET, 25824606, 8453), undefined);
+  assert.equal(aaveSwapCowTradeHref(null, WALLET, 25824606, 1), undefined);
 });

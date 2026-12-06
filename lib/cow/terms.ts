@@ -50,6 +50,16 @@ export const COW_AAVE_SWAP_WORDS = {
   title: "This swap on the Aave position's timeline",
 } as const;
 
+/** A trade whose Trade-log owner is Aave V3's per-order adapter proxy, placed for the wallet
+ *  (`placedBy: "aave-v3-adapter"`): the explainer's opening sentence in place of "This wallet's order". */
+export const COW_ADAPTER_WORDS = {
+  placed: "Aave\u2019s adapter placed this order for the wallet.",
+  /** The note under the trade count when the server could not read the wallet's adapter proxies. */
+  unread: "Trades Aave\u2019s adapter placed for this wallet could not be read just now; refresh to try again.",
+  /** "It sold …" continues the sentence above. */
+  lead: "It",
+} as const;
+
 /** The wallet page opened at one trade (`?at=`, lib/cow/landing.ts): the list starts there. */
 export const COW_LANDING_WORDS = {
   /** Reads the first page again, the newest trade at the top. */

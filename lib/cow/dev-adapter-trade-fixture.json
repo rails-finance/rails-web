@@ -1,0 +1,42 @@
+{
+  "0xbcdd0f64a5901745f5bf28f11f6ac84e73469e44": {
+    "trades": [
+      {
+        "id": "26494623-86-7",
+        "blockNumber": 26494623,
+        "timestamp": 1795638947,
+        "txHash": "0x97e35fd313d4784b1c531c1f7d70226308cc8beedcc568718dde301371ed974c",
+        "txIndex": 86,
+        "logIndex": 7,
+        "txFrom": "0xb9332b6301e5983272c30dd5b48a4e3b1664511b",
+        "sellToken": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+        "buyToken": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+        "sellAmount": "3000000",
+        "buyAmount": "1697559038511389",
+        "feeAmount": "0",
+        "orderUid": "0x6940946704850178915b8bb81de4f592481f8e4f7aadfb28f38119554f5b625e99fbeccfe464af1f37c18256f471ba7728f84bf66b074cbe",
+        "validTo": 1795640510,
+        "settlementTrades": 1,
+        "aave": {
+          "family": "aave-v3",
+          "market": "core",
+          "wallet": "0xbcdd0f64a5901745f5bf28f11f6ac84e73469e44",
+          "swapKey": "transfer_out:0x23878914efe38d27c4d67ab83ed1b93a74d4086a:0x97e35fd313d4784b1c531c1f7d70226308cc8beedcc568718dde301371ed974c:20",
+          "kind": "collateral_swap"
+        },
+        "owner": "0x99fbeccfe464af1f37c18256f471ba7728f84bf6",
+        "placedBy": "aave-v3-adapter"
+      }
+    ],
+    "tokens": {
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+        "symbol": "WETH",
+        "decimals": 18
+      },
+      "0xdac17f958d2ee523a2206206994597c13d831ec7": {
+        "symbol": "USDT",
+        "decimals": 6
+      }
+    }
+  }
+}

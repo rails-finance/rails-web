@@ -402,13 +402,13 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
       v.r_symbol = s.receivedSymbol ?? "";
       v.venue = para ? V3_WORDS.venue_paraswap : V3_WORDS.venue_cow;
       const legs = { given: "given", received: "received" } as const;
-      // An order the wallet owns names its CoW settlement as a link to the trade.
+      // An order the wallet owns, or Aave's adapter placed for it, names its CoW settlement as a link to the trade.
       const tradeHref = aaveSwapCowTradeHref(s, owner, input.blockNumber, chainId);
       const cowTrade = tradeHref ? { venue: { href: tradeHref, title: V3_WORDS.cow_trade_link } } : undefined;
       // What a ParaSwap adapter returned unused (server mig 248).
       const back = s.events?.find((e) => e.leftover);
       if (variant === "debt_swap") {
-        sp.say("swap.debt", legs);
+        sp.say("swap.debt", legs, cowTrade);
         const funded = s.events?.find((e) => e.action === "borrow" && !e.leftover);
         if (para && funded && back) {
           v.funded = abs(funded.amount);
@@ -417,7 +417,7 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
         }
         sp.say("swap.debt_owes");
       } else if (variant === "repay_with_collateral") {
-        sp.say("swap.repay", legs);
+        sp.say("swap.repay", legs, cowTrade);
         const sent = back ? s.events?.find((e) => e.action === "transfer_out" && !e.leftover) : undefined;
         if (para && back && sent) {
           v.sent = abs(sent.amount);
@@ -431,7 +431,7 @@ export function aaveV3EventProse(input: AaveV3ProseInput): AaveV3EventProse {
       } else if (variant === "withdraw_and_swap") {
         sp.say("swap.withdraw", legs, cowTrade);
         sp.say(para ? "swap.withdraw_wallet" : "swap.withdraw_receiver");
-      } else sp.say("swap.collateral", legs);
+      } else sp.say("swap.collateral", legs, cowTrade);
       if (variant !== "debt_swap" && switchedOff()) sp.say("swap.off");
       hfLine(true);
       priorLine();
