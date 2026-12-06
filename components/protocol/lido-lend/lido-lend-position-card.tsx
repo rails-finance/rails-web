@@ -43,7 +43,7 @@ import {
 } from "@/lib/lido-lend/deployment";
 import { lidoLendPositionContent } from "@/lib/lido-lend/learn-more";
 import type { Amount, LidoLendPositionSummary } from "@/lib/lido-lend/rows";
-import type { HeadAmount, LidoLendHeadResponse } from "@/lib/lido-lend/head";
+import { lidoLendMatured, type HeadAmount, type LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import type { VaultLedger } from "@/lib/lido-lend/vault";
 import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords, timeWords } from "@/lib/lido-lend/words";
 import { units } from "@/lib/lido-lend/view";
@@ -284,7 +284,7 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string, served: S
   // The controller matures a lot only at the account's next action, so
   // positionOf still holds a lot past its unlock time as activating; Rails
   // states it as active where nothing holds it (the served split's state).
-  const matured = sp != null && sp.activating.n > 0 && served?.state === "matured";
+  const matured = sp != null && lidoLendMatured(head.pos, served?.state) != null;
   const unlock = sp
     ? lidoLendUnlockWords({
         heldBy: served ? served.heldBy : head.pos.banned ? "ban" : null,
@@ -603,7 +603,7 @@ export function lidoLendCardSlots({
           m,
           p.account,
           b.debt != null && b.debt.n > 0,
-          (head.pos.split?.activating.n ?? 0) > 0 && b.split?.state === "matured",
+          lidoLendMatured(head.pos, b.split?.state) != null,
         )
       : !b && !l && p.vault && vaultLedger
         ? vaultRows(vaultLedger, p.vault.value, m, coords)
@@ -620,7 +620,7 @@ export function lidoLendCardSlots({
               info={headFigureProv("Guardian strikes and ban", m, head.block, {
                 account: p.account,
                 source: "controller",
-                body: "Read from the market's controller. The guardian flags on the account and whether they ban it, the stored ban or a flag count at the guardians' quorum.",
+                body: "Read from the market's controller. The guardian flags on the account and whether they ban it, the stored ban or enough guardian flags to ban it.",
               })}
             >
               {`${head.pos.strikes ?? 0}${head.pos.banned ? " · banned" : ""}`}

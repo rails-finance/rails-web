@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { lidoLendBlockReached, loadLidoLendPriceAtBlock } from "@/lib/sources/chain/lido-lend-head";
 import { lidoLendMarket } from "@/lib/lido-lend/deployment";
-import { protocolForSession } from "@/lib/shared/protocols";
 
 // The oracle price one Lido Lend event met: price() at the end of the block
 // before the event's (lib/sources/chain/lido-lend-head.ts). One call; a past
 // block's answer never changes, so it is cached hard. A block past the last
-// head is refused, and while Lido Lend is unlaunched the production
-// deployment answers 404. Node runtime.
+// head is refused. Node runtime.
 
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  if (protocolForSession("lido-lend")?.unlaunched && process.env.VERCEL_ENV === "production")
-    return NextResponse.json({ error: "Not found" }, { status: 404 });
   const sp = request.nextUrl.searchParams;
   const market = lidoLendMarket(sp.get("market"));
   const block = Number(sp.get("block"));

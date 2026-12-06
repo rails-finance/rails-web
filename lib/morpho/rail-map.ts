@@ -94,7 +94,7 @@ import {
   type MorphoRailMarketGroup,
 } from "./rail-map-layout";
 
-const VIA = "GET /api/morpho/rail/<address>";
+const VIA = (ctx: MorphoRailContext) => (ctx.copy ?? MORPHO_RAIL_COPY).via;
 const ZERO = BigInt(0);
 const big = (raw: string): bigint => (/^-?\d+$/.test(raw.split(".")[0]) ? BigInt(raw.split(".")[0]) : ZERO);
 
@@ -210,6 +210,9 @@ export interface MorphoRailContext {
   vaultHref: (vault: string) => string;
   /** The pop-ups' protocol words; Morpho's where absent. */
   copy?: MorphoRailCopy;
+  /** Unix seconds now, for Lido Lend's activation mark: an unlock time
+   *  already past reads as passed. Absent, the mark writes no clock. */
+  now?: number;
 }
 
 /** The token a leg names: its symbol and decimals, from the answer's
@@ -428,13 +431,13 @@ export function buildMorphoRailModel(
       gap,
       via: null,
       place,
-      flows: (h) => railFlowsOf(MORPHO_ROUTE_NAME[kind], place, h.legs, VIA, a.block, one, amountText),
+      flows: (h) => railFlowsOf(MORPHO_ROUTE_NAME[kind], place, h.legs, VIA(ctx), a.block, one, amountText),
       places: e?.places ?? [],
       timelineHref: null,
     });
     if (kind === "borrow" && e && badDebt.size > 0)
       routes[id].sections = splitBadDebt(routes[id].sections, e, (legs) =>
-        railFlowsOf(MORPHO_ROUTE_NAME[kind], place, legs, VIA, a.block, one, amountText),
+        railFlowsOf(MORPHO_ROUTE_NAME[kind], place, legs, VIA(ctx), a.block, one, amountText),
       );
     // A vault route the answer does not count says why, in its words.
     const reason = a.notCountedReason.vaults;
@@ -526,7 +529,7 @@ function morphoFootpaths(a: MorphoRailAnswer, ctx: MorphoRailContext, tx: string
         summary: `${ACTED[route].head} — the ${t?.symbol ?? "token"} the delegate moved on this address’s position, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
         kind: "chain-derived",
         pclass: "indexed",
-        via: `${VIA} · footpaths.amount_raw`,
+        via: `${VIA(ctx)} · footpaths.amount_raw`,
         formula: "Σ footpaths.amount_raw over the delegate's actions",
         rows: n,
       };
@@ -599,11 +602,16 @@ function morphoAuthorizationMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): 
 
 /** The activation mark's line, from the server's state: active, a matured
  *  lot (counted as active), dust alone, or activating with its unlock clause. */
-const lidoActivationLine = (x: MorphoRailSettings["activation"][number]) => {
+const lidoActivationLine = (x: MorphoRailSettings["activation"][number], now: number | undefined) => {
   if (x.active || x.matured) return "Active now";
   if (x.dustOnly) return "Held as dust, under the amount that starts activation";
   const sec = (v: string | null | undefined) => (v ? Math.floor(Date.parse(v) / 1000) : null);
-  const w = lidoLendUnlockWords({ heldBy: x.heldBy, notBefore: sec(x.unlockAt), certainBy: sec(x.unlockCertainBy) });
+  const w = lidoLendUnlockWords({
+    heldBy: x.heldBy,
+    notBefore: sec(x.unlockAt),
+    certainBy: sec(x.unlockCertainBy),
+    now,
+  });
   return w ? `Activating, ${w}` : "Activating";
 };
 
@@ -630,7 +638,7 @@ export function morphoSlotMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): Ra
       txs: [],
       changes: x.changes,
       state: null,
-      stateLine: lidoActivationLine(x),
+      stateLine: lidoActivationLine(x, ctx.now),
       ...(x.active || x.matured ? {} : { off: true }),
       note: x.matured ? `${LIDO_MATURED_LINE} ${LIDO_MATURING_RULE}` : LIDO_MATURING_RULE,
       overviewCount: false,

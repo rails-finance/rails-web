@@ -148,6 +148,17 @@ export interface LidoLendHeadPosition {
 }
 
 /** What /api/chain/lido-lend/position answers. */
+/** The figures with the activating lot counted as active, where the head
+ *  read holds an activating lot and the positions route states it as
+ *  matured (`state`); else null. The card, its Explanation and the Markdown
+ *  export all take this gate. */
+export function lidoLendMatured(
+  pos: LidoLendHeadPosition,
+  state: string | null | undefined,
+): LidoLendHeadPosition["ifMatured"] {
+  return pos.split && pos.split.activating.n > 0 && state === "matured" ? pos.ifMatured : null;
+}
+
 export interface LidoLendHeadResponse {
   marketId: string;
   /** Lowercase; absent on a market read. */

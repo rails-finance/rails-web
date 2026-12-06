@@ -14,7 +14,7 @@ import {
   type MarkdownHistoryScope,
 } from "@/lib/shared/markdown-history";
 import type { LidoLendMarket } from "./deployment";
-import type { LidoLendHeadResponse } from "./head";
+import { lidoLendMatured, type LidoLendHeadResponse } from "./head";
 import type { LidoLendPositionSummary } from "./rows";
 import { lidoLendView } from "./view";
 import { LIDO_LEND_EVENT_LABEL, LIDO_MATURED_LINE } from "./words";
@@ -79,8 +79,7 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
     if (h.liquidationPrice != null)
       lines.push(`- **Liquidation price (${at}):** 1 ${C} = ${amt(h.liquidationPrice)} ${L}`);
     // A lot the positions route states as matured counts as active, as on the card.
-    const g =
-      h.split && h.split.activating.n > 0 && p.borrow?.split?.state === "matured" && h.ifMatured ? h.ifMatured : null;
+    const g = lidoLendMatured(h, p.borrow?.split?.state);
     if (h.split)
       lines.push(
         g

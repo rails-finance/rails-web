@@ -186,17 +186,28 @@ export function loadLidoLendHead(m: LidoLendMarket, userRaw?: string | null): Pr
   return p;
 }
 
-/** The oracle price an event met: price() at the end of block `block − 1`. */
+/** The head read in flight, shared by the requests that wait on it. */
+let headRead: Promise<number> | null = null;
+
 /** Whether a block has been reached: at or under the last head seen, else
- *  after one head read, made at most once per HEAD_TTL_MS. */
+ *  after one head read, made at most once per HEAD_TTL_MS of successful
+ *  reads. A failed read throws and is not counted, so it refuses nothing. */
 export async function lidoLendBlockReached(block: number): Promise<boolean> {
   if (lidoLendFixtures() || block <= lastHead.block) return true;
   if (Date.now() - lastHead.asked < HEAD_TTL_MS) return false;
-  lastHead.asked = Date.now();
-  noteHead(Number(await counted(chainClient(MAINNET_CHAIN_ID).getBlockNumber())));
-  return block <= lastHead.block;
+  headRead ??= counted(chainClient(MAINNET_CHAIN_ID).getBlockNumber())
+    .then((n) => {
+      noteHead(Number(n));
+      lastHead.asked = Date.now();
+      return lastHead.block;
+    })
+    .finally(() => {
+      headRead = null;
+    });
+  return block <= (await headRead);
 }
 
+/** The oracle price an event met: price() at the end of block `block − 1`. */
 export function loadLidoLendPriceAtBlock(m: LidoLendMarket, block: number): Promise<LidoLendAtBlockResponse> {
   if (lidoLendFixtures()) return Promise.resolve(fixtureAtBlock(m, block));
   const key = `${m.id}:${block}`;

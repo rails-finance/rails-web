@@ -13,4 +13,5 @@ export const LIDO_LEND_RAIL_COPY: MorphoRailCopy = {
   allocated: (sym) => `The vault supplies its ${sym} to the Lido Lend market and takes it back for withdrawals.`,
   market: (lltv) =>
     `The Lido Lend market: one loan token, one collateral token, one oracle, one interest rate model and one LLTV (${lltv}), with a controller that times collateral activation and picks the borrowers a settlement reaches.`,
+  via: "GET /api/lido-lend/rail/<address>",
 };

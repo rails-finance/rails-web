@@ -126,266 +126,273 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   ok ? pass++ : fail++;
 };
-// A failed read in full: viem's short message, its details and its cause.
-const errText = (e) =>
-  [e?.shortMessage, e?.details, e?.cause?.message].filter(Boolean).join(" · ") || String(e?.message ?? e);
+// A failed read in one line: viem's short message.
+const errText = (e) => String(e?.shortMessage ?? e?.message ?? e);
 const ok = (r, what) => {
-  if (r.status !== "success") throw new Error(`${what} failed: ${errText(r.error)}`, { cause: r.error });
+  if (r.status !== "success") throw new Error(`${what} failed: ${errText(r.error)}`);
   return r.result;
 };
 const big = (v) => BigInt(String(v ?? "0").split(".")[0] || "0");
 const fmt = (x) => (Number(x) / 1e18).toFixed(6);
 
-// ── 1–4: identity, oracle, market, rates at head ──
-console.log(`Lido Lend core ${CORE}, market ${MARKET.id}`);
-const head = await mc([
-  { address: MULTICALL3, abi: mc3Abi, functionName: "getBlockNumber" },
-  { address: MULTICALL3, abi: mc3Abi, functionName: "getCurrentBlockTimestamp" },
-  { address: CORE, abi: coreAbi, functionName: "idToMarketParams", args: [MARKET.id] },
-  { address: CORE, abi: coreAbi, functionName: "market", args: [MARKET.id] },
-  { address: CORE, abi: coreAbi, functionName: "marketController", args: [MARKET.id] },
-  { address: MARKET.oracle, abi: oracleAbi, functionName: "price" },
-  { address: MARKET.collateral, abi: wstethAbi, functionName: "getStETHByWstETH", args: [ORACLE_SCALE] },
-  { address: MARKET.controller, abi: controllerAbi, functionName: "collateralActivationConfig" },
-]);
-const headBlock = ok(head[0], "getBlockNumber");
-const now = ok(head[1], "getCurrentBlockTimestamp");
-const params = ok(head[2], "idToMarketParams");
-const mkt = ok(head[3], "market");
-const price = ok(head[5], "price");
-const minActivation = ok(head[7], "collateralActivationConfig").minActivationAmount;
-console.log(`head block ${headBlock}`);
+// The run, wrapped: a read that throws prints its short message and exits 1.
+async function main() {
+  // ── 1–4: identity, oracle, market, rates at head ──
+  console.log(`Lido Lend core ${CORE}, market ${MARKET.id}`);
+  const head = await mc([
+    { address: MULTICALL3, abi: mc3Abi, functionName: "getBlockNumber" },
+    { address: MULTICALL3, abi: mc3Abi, functionName: "getCurrentBlockTimestamp" },
+    { address: CORE, abi: coreAbi, functionName: "idToMarketParams", args: [MARKET.id] },
+    { address: CORE, abi: coreAbi, functionName: "market", args: [MARKET.id] },
+    { address: CORE, abi: coreAbi, functionName: "marketController", args: [MARKET.id] },
+    { address: MARKET.oracle, abi: oracleAbi, functionName: "price" },
+    { address: MARKET.collateral, abi: wstethAbi, functionName: "getStETHByWstETH", args: [ORACLE_SCALE] },
+    { address: MARKET.controller, abi: controllerAbi, functionName: "collateralActivationConfig" },
+  ]);
+  const headBlock = ok(head[0], "getBlockNumber");
+  const now = ok(head[1], "getCurrentBlockTimestamp");
+  const params = ok(head[2], "idToMarketParams");
+  const mkt = ok(head[3], "market");
+  const price = ok(head[5], "price");
+  const minActivation = ok(head[7], "collateralActivationConfig").minActivationAmount;
+  console.log(`head block ${headBlock}`);
 
-const [loanToken, collateralToken, oracle, irm, lltv] = params;
-const id = keccak256(
-  encodeAbiParameters(
-    [{ type: "address" }, { type: "address" }, { type: "address" }, { type: "address" }, { type: "uint256" }],
-    [loanToken, collateralToken, oracle, irm, lltv],
-  ),
-);
-check("market id == keccak256(abi.encode(params))", id.toLowerCase() === MARKET.id);
-check(
-  "params are the deployment's (WETH, wstETH, WstEthRateOracle, IrmRouter, 98%)",
-  loanToken.toLowerCase() === MARKET.loan &&
-    collateralToken.toLowerCase() === MARKET.collateral &&
-    oracle.toLowerCase() === MARKET.oracle &&
-    irm.toLowerCase() === MARKET.irm &&
-    lltv === MARKET.lltv,
-);
-check(
-  "core names the controller the explorer reads",
-  head[4].status === "success" && head[4].result.toLowerCase() === MARKET.controller,
-  head[4].status === "success" ? head[4].result : "marketController failed",
-);
-const stEth = ok(head[6], "getStETHByWstETH");
-check(
-  "oracle price == wstETH.getStETHByWstETH(1e36), 1 wstETH in (1, 1.6) WETH",
-  price === stEth && price > ORACLE_SCALE && price < (ORACLE_SCALE * 16n) / 10n,
-  `1 wstETH = ${(Number(price) / 1e36).toFixed(6)} WETH`,
-);
-const [tsa, tss, tba, tbs, lastUpdate, fee] = mkt;
-check(
-  "market slots sane (lastUpdate <= head, fee <= 25%, borrow <= supply)",
-  lastUpdate <= now && fee <= MAX_FEE && tba <= tsa,
-  `fee=${Number(fee) / 1e18}, dt=${now - lastUpdate}s`,
-);
-console.log(`      minActivationAmount ${fmt(minActivation)} wstETH`);
-
-const mp = { loanToken, collateralToken, oracle, irm, lltv };
-const ms = {
-  totalSupplyAssets: tsa,
-  totalSupplyShares: tss,
-  totalBorrowAssets: tba,
-  totalBorrowShares: tbs,
-  lastUpdate,
-  fee,
-};
-const rates = await mc(
-  [
-    { address: MARKET.irm, abi: irmAbi, functionName: "borrowRateView", args: [mp, ms] },
-    { address: MARKET.adaptiveCurveIrm, abi: irmAbi, functionName: "borrowRateView", args: [mp, ms] },
-  ],
-  headBlock,
-);
-const rate = ok(rates[0], "IrmRouter.borrowRateView");
-const apr = (Number(rate) / 1e18) * YEAR;
-check(
-  "IrmRouter rate == AdaptiveCurveIrm rate for the market",
-  rates[1].status === "success" && rates[1].result === rate,
-  rates[1].status === "success" ? `${rate} / ${rates[1].result}` : "AdaptiveCurveIrm read failed",
-);
-check(
-  "borrow APR in (0, 4.47%]",
-  rate > 0n && apr <= MAX_APR + 1e-9,
-  `APR=${(apr * 100).toFixed(3)}%, APY=${(Math.expm1(apr) * 100).toFixed(3)}%`,
-);
-const util = tsa > 0n ? Number(tba) / Number(tsa) : 0;
-check("utilization in [0, 1]", util >= 0 && util <= 1, `util=${(util * 100).toFixed(1)}%`);
-
-// ── 5: each open position against the index ──
-async function indexRows() {
-  if (!env.RAILS_API_URL || !env.API_BEARER_TOKEN) return null;
-  const res = await fetch(
-    `${env.RAILS_API_URL}/api/lido-lend/positions?market=${MARKET.id.slice(2)}&status=open&limit=500`,
-    { headers: { Authorization: `Bearer ${env.API_BEARER_TOKEN}` } },
+  const [loanToken, collateralToken, oracle, irm, lltv] = params;
+  const id = keccak256(
+    encodeAbiParameters(
+      [{ type: "address" }, { type: "address" }, { type: "address" }, { type: "address" }, { type: "uint256" }],
+      [loanToken, collateralToken, oracle, irm, lltv],
+    ),
   );
-  if (!res.ok) throw new Error(`index answered ${res.status}`);
-  return (await res.json()).rows ?? [];
-}
-const rows = await indexRows();
-if (!rows) {
-  console.log("\n(no RAILS_API_URL / API_BEARER_TOKEN — the position checks are skipped)");
-} else {
-  // The index states its figures at one block; the chain is read there too,
-  // so the comparison is exact.
-  const at = big(rows[0]?.state_block);
-  console.log(`\n== ${rows.length} open positions, at the index's state block ${at} ==`);
-  const owners = [...new Set(rows.map((r) => r.owner.toLowerCase()))];
-  const borrowers = owners.filter((o) => rows.some((r) => r.owner.toLowerCase() === o && r.side === "borrow"));
-  const holders = owners.filter((o) => rows.some((r) => r.owner.toLowerCase() === o && r.side === "vault"));
-  const res = await mc(
-    [
-      { address: CORE, abi: coreAbi, functionName: "market", args: [MARKET.id] },
-      ...owners.map((o) => ({ address: CORE, abi: coreAbi, functionName: "position", args: [MARKET.id, o] })),
-      ...borrowers.map((o) => ({
-        address: MARKET.controller,
-        abi: controllerAbi,
-        functionName: "positionOf",
-        args: [o],
-      })),
-      ...holders.map((o) => ({ address: MARKET.vault, abi: erc20Abi, functionName: "balanceOf", args: [o] })),
-    ],
-    at,
-  );
-  const [aTsa, aTss, aTba, aTbs, aLast, aFee] = ok(res[0], "market at the state block");
-  const r0 = rows[0];
+  check("market id == keccak256(abi.encode(params))", id.toLowerCase() === MARKET.id);
   check(
-    "market totals == the index's (wei-exact)",
-    aTsa === big(r0.total_supply_assets) &&
-      aTss === big(r0.total_supply_shares) &&
-      aTba === big(r0.total_borrow_assets) &&
-      aTbs === big(r0.total_borrow_shares),
+    "params are the deployment's (WETH, wstETH, WstEthRateOracle, IrmRouter, 98%)",
+    loanToken.toLowerCase() === MARKET.loan &&
+      collateralToken.toLowerCase() === MARKET.collateral &&
+      oracle.toLowerCase() === MARKET.oracle &&
+      irm.toLowerCase() === MARKET.irm &&
+      lltv === MARKET.lltv,
   );
-  // The rate at the state block, for the controller's accrued debt.
-  const atRead = await mc(
+  check(
+    "core names the controller the explorer reads",
+    head[4].status === "success" && head[4].result.toLowerCase() === MARKET.controller,
+    head[4].status === "success" ? head[4].result : "marketController failed",
+  );
+  const stEth = ok(head[6], "getStETHByWstETH");
+  check(
+    "oracle price == wstETH.getStETHByWstETH(1e36), 1 wstETH in (1, 1.6) WETH",
+    price === stEth && price > ORACLE_SCALE && price < (ORACLE_SCALE * 16n) / 10n,
+    `1 wstETH = ${(Number(price) / 1e36).toFixed(6)} WETH`,
+  );
+  const [tsa, tss, tba, tbs, lastUpdate, fee] = mkt;
+  check(
+    "market slots sane (lastUpdate <= head, fee <= 25%, borrow <= supply)",
+    lastUpdate <= now && fee <= MAX_FEE && tba <= tsa,
+    `fee=${Number(fee) / 1e18}, dt=${now - lastUpdate}s`,
+  );
+  console.log(`      minActivationAmount ${fmt(minActivation)} wstETH`);
+
+  const mp = { loanToken, collateralToken, oracle, irm, lltv };
+  const ms = {
+    totalSupplyAssets: tsa,
+    totalSupplyShares: tss,
+    totalBorrowAssets: tba,
+    totalBorrowShares: tbs,
+    lastUpdate,
+    fee,
+  };
+  const rates = await mc(
     [
-      {
-        address: MARKET.irm,
-        abi: irmAbi,
-        functionName: "borrowRateView",
-        args: [
-          mp,
-          {
-            totalSupplyAssets: aTsa,
-            totalSupplyShares: aTss,
-            totalBorrowAssets: aTba,
-            totalBorrowShares: aTbs,
-            lastUpdate: aLast,
-            fee: aFee,
-          },
-        ],
-      },
-      { address: MULTICALL3, abi: mc3Abi, functionName: "getCurrentBlockTimestamp" },
-      { address: MARKET.oracle, abi: oracleAbi, functionName: "price" },
+      { address: MARKET.irm, abi: irmAbi, functionName: "borrowRateView", args: [mp, ms] },
+      { address: MARKET.adaptiveCurveIrm, abi: irmAbi, functionName: "borrowRateView", args: [mp, ms] },
     ],
-    at,
+    headBlock,
   );
-  const atRate = ok(atRead[0], "borrowRateView at the state block");
-  const atTs = ok(atRead[1], "the state block's timestamp");
-  const pos = new Map(owners.map((o, i) => [o, ok(res[1 + i], `position ${o}`)]));
-  const ctl = new Map(borrowers.map((o, i) => [o, res[1 + owners.length + i]]));
-  const vsh = new Map(holders.map((o, i) => [o, res[1 + owners.length + borrowers.length + i]]));
-  const atPrice = ok(atRead[2], "price at the state block");
-  let healthy = 0;
-  for (const r of rows) {
-    const o = r.owner.toLowerCase();
-    const [ssh, bsh, coll] = pos.get(o);
-    const tag = `${r.side} ${o.slice(0, 10)}…`;
-    if (r.side === "borrow") {
-      check(`${tag} collateral == coll_raw`, coll === big(r.coll_raw), `${fmt(coll)} wstETH`);
-      check(`${tag} borrow shares == bsh_raw`, bsh === big(r.bsh_raw));
-      const c = ctl.get(o);
-      if (c.status !== "success") {
-        check(`${tag} controller positionOf answers`, false, errText(c.error));
-        continue;
-      }
-      const b = c.result;
-      check(
-        `${tag} split sums to the core's collateral`,
-        b.active + b.activating + b.dust === coll,
-        `active ${fmt(b.active)}, activating ${fmt(b.activating)}, dust ${fmt(b.dust)}`,
-      );
-      // The split, from the same read. The controller matures a lot only at
-      // the borrower's next action, so positionOf holds the stored buckets:
-      // they match the index's split as of the last log. The index's split
-      // now counts a lot past its unlock time as active unless something
-      // holds it. Where the index says matured, the next sync moves the whole
-      // lot to active, and positionOf must allow it (past its unlock time, no
-      // ban, no strikes); elsewhere the split now is the stored one.
-      const act = r.activation;
-      if (act) {
-        const asOf = act.as_of_last_log ?? {};
-        check(
-          `${tag} positionOf split == the index's as of the last log`,
-          b.activating === big(asOf.activating_raw) &&
-            b.active === big(asOf.active_raw) &&
-            b.dust === big(act.dust_raw),
-          `activating ${fmt(b.activating)} / ${fmt(big(asOf.activating_raw))}`,
-        );
-        const nowSec = BigInt(Math.floor(Date.now() / 1000));
-        const matures = act.state === "matured";
-        if (matures)
-          check(
-            `${tag} a matured lot is one positionOf lets mature`,
-            b.activating > 0n && b.unlockTime > 0n && nowSec >= b.unlockTime && !b.banned && b.flagCount === 0n,
-            `unlockTime ${b.unlockTime}, banned ${b.banned}, flags ${b.flagCount}`,
-          );
-        const want = matures
-          ? { active: b.active + b.activating, activating: 0n }
-          : { active: b.active, activating: b.activating };
-        check(
-          `${tag} split now == what the next sync would record${matures ? " (matured lot)" : ""}`,
-          want.active === big(act.active_raw) && want.activating === big(act.activating_raw),
-          `active ${fmt(want.active)} / ${fmt(big(act.active_raw))}`,
-        );
-      }
-      // positionOf's debt is accrued to the block: interest over the gap
-      // since lastUpdate, at the state block's rate.
-      const tbaAccrued = aTba + wMulDown(aTba, wTaylor(atRate, atTs - aLast));
-      const debt = b.debtAssets;
-      check(
-        `${tag} controller debtAssets == toAssetsUp(shares, accrued totals)`,
-        debt === toAssetsUp(bsh, tbaAccrued, aTbs),
-        `${fmt(debt)} WETH`,
-      );
-      if (bsh > 0n) {
-        const maxBorrow = wMulDown((coll * atPrice) / ORACLE_SCALE, MARKET.lltv);
-        const isHealthy = maxBorrow >= debt;
-        if (isHealthy) healthy++;
-        check(
-          `${tag} healthy over all collateral (_isHealthy replica)`,
-          isHealthy,
-          `LTV ${((Number(debt) / Number((coll * atPrice) / ORACLE_SCALE)) * 100).toFixed(2)}%`,
-        );
-        const cap = b.active < minActivation ? 0n : wMulDown((b.active * atPrice) / ORACLE_SCALE, MARKET.lltv);
-        console.log(
-          `      borrow capacity from active collateral ${fmt(cap)} WETH${b.active < minActivation ? " (under minActivationAmount)" : ""}`,
-        );
-      }
-    } else if (r.side === "lend") {
-      check(`${tag} supply shares == ssh_raw`, ssh === big(r.ssh_raw));
-    } else if (r.side === "vault") {
-      const v = vsh.get(o);
-      check(
-        `${tag} vault shares == vsh_raw`,
-        v.status === "success" && v.result === big(r.vsh_raw),
-        v.status === "success" ? fmt(v.result) : `balanceOf failed: ${errText(v.error)}`,
-      );
-    }
+  const rate = ok(rates[0], "IrmRouter.borrowRateView");
+  const apr = (Number(rate) / 1e18) * YEAR;
+  check(
+    "IrmRouter rate == AdaptiveCurveIrm rate for the market",
+    rates[1].status === "success" && rates[1].result === rate,
+    rates[1].status === "success" ? `${rate} / ${rates[1].result}` : "AdaptiveCurveIrm read failed",
+  );
+  check(
+    "borrow APR in (0, 4.47%]",
+    rate > 0n && apr <= MAX_APR + 1e-9,
+    `APR=${(apr * 100).toFixed(3)}%, APY=${(Math.expm1(apr) * 100).toFixed(3)}%`,
+  );
+  const util = tsa > 0n ? Number(tba) / Number(tsa) : 0;
+  check("utilization in [0, 1]", util >= 0 && util <= 1, `util=${(util * 100).toFixed(1)}%`);
+
+  // ── 5: each open position against the index ──
+  async function indexRows() {
+    if (!env.RAILS_API_URL || !env.API_BEARER_TOKEN) return null;
+    const res = await fetch(
+      `${env.RAILS_API_URL}/api/lido-lend/positions?market=${MARKET.id.slice(2)}&status=open&limit=500`,
+      { headers: { Authorization: `Bearer ${env.API_BEARER_TOKEN}` } },
+    );
+    if (!res.ok) throw new Error(`index answered ${res.status}`);
+    return (await res.json()).rows ?? [];
   }
-  console.log(`      ${healthy} open borrowers healthy`);
+  const rows = await indexRows();
+  if (!rows) {
+    console.log("\n(no RAILS_API_URL / API_BEARER_TOKEN — the position checks are skipped)");
+  } else {
+    // The index states its figures at one block; the chain is read there too,
+    // so the comparison is exact.
+    const at = big(rows[0]?.state_block);
+    console.log(`\n== ${rows.length} open positions, at the index's state block ${at} ==`);
+    const owners = [...new Set(rows.map((r) => r.owner.toLowerCase()))];
+    const borrowers = owners.filter((o) => rows.some((r) => r.owner.toLowerCase() === o && r.side === "borrow"));
+    const holders = owners.filter((o) => rows.some((r) => r.owner.toLowerCase() === o && r.side === "vault"));
+    const res = await mc(
+      [
+        { address: CORE, abi: coreAbi, functionName: "market", args: [MARKET.id] },
+        ...owners.map((o) => ({ address: CORE, abi: coreAbi, functionName: "position", args: [MARKET.id, o] })),
+        ...borrowers.map((o) => ({
+          address: MARKET.controller,
+          abi: controllerAbi,
+          functionName: "positionOf",
+          args: [o],
+        })),
+        ...holders.map((o) => ({ address: MARKET.vault, abi: erc20Abi, functionName: "balanceOf", args: [o] })),
+      ],
+      at,
+    );
+    const [aTsa, aTss, aTba, aTbs, aLast, aFee] = ok(res[0], "market at the state block");
+    const r0 = rows[0];
+    check(
+      "market totals == the index's (wei-exact)",
+      aTsa === big(r0.total_supply_assets) &&
+        aTss === big(r0.total_supply_shares) &&
+        aTba === big(r0.total_borrow_assets) &&
+        aTbs === big(r0.total_borrow_shares),
+    );
+    // The rate at the state block, for the controller's accrued debt.
+    const atRead = await mc(
+      [
+        {
+          address: MARKET.irm,
+          abi: irmAbi,
+          functionName: "borrowRateView",
+          args: [
+            mp,
+            {
+              totalSupplyAssets: aTsa,
+              totalSupplyShares: aTss,
+              totalBorrowAssets: aTba,
+              totalBorrowShares: aTbs,
+              lastUpdate: aLast,
+              fee: aFee,
+            },
+          ],
+        },
+        { address: MULTICALL3, abi: mc3Abi, functionName: "getCurrentBlockTimestamp" },
+        { address: MARKET.oracle, abi: oracleAbi, functionName: "price" },
+      ],
+      at,
+    );
+    const atRate = ok(atRead[0], "borrowRateView at the state block");
+    const atTs = ok(atRead[1], "the state block's timestamp");
+    const pos = new Map(owners.map((o, i) => [o, ok(res[1 + i], `position ${o}`)]));
+    const ctl = new Map(borrowers.map((o, i) => [o, res[1 + owners.length + i]]));
+    const vsh = new Map(holders.map((o, i) => [o, res[1 + owners.length + borrowers.length + i]]));
+    const atPrice = ok(atRead[2], "price at the state block");
+    let healthy = 0;
+    for (const r of rows) {
+      const o = r.owner.toLowerCase();
+      const [ssh, bsh, coll] = pos.get(o);
+      const tag = `${r.side} ${o.slice(0, 10)}…`;
+      if (r.side === "borrow") {
+        check(`${tag} collateral == coll_raw`, coll === big(r.coll_raw), `${fmt(coll)} wstETH`);
+        check(`${tag} borrow shares == bsh_raw`, bsh === big(r.bsh_raw));
+        const c = ctl.get(o);
+        if (c.status !== "success") {
+          check(`${tag} controller positionOf answers`, false, errText(c.error));
+          continue;
+        }
+        const b = c.result;
+        check(
+          `${tag} split sums to the core's collateral`,
+          b.active + b.activating + b.dust === coll,
+          `active ${fmt(b.active)}, activating ${fmt(b.activating)}, dust ${fmt(b.dust)}`,
+        );
+        // The split, from the same read. The controller matures a lot only at
+        // the borrower's next action, so positionOf holds the stored buckets:
+        // they match the index's split as of the last log. The index's split
+        // now counts a lot past its unlock time as active unless something
+        // holds it. Where the index says matured, the next sync moves the whole
+        // lot to active, and positionOf must allow it (past its unlock time, no
+        // ban, no strikes); elsewhere the split now is the stored one.
+        const act = r.activation;
+        if (act) {
+          const asOf = act.as_of_last_log ?? {};
+          check(
+            `${tag} positionOf split == the index's as of the last log`,
+            b.activating === big(asOf.activating_raw) &&
+              b.active === big(asOf.active_raw) &&
+              b.dust === big(act.dust_raw),
+            `activating ${fmt(b.activating)} / ${fmt(big(asOf.activating_raw))}`,
+          );
+          const nowSec = BigInt(Math.floor(Date.now() / 1000));
+          const matures = act.state === "matured";
+          if (matures)
+            check(
+              `${tag} a matured lot is one positionOf lets mature`,
+              b.activating > 0n && b.unlockTime > 0n && nowSec >= b.unlockTime && !b.banned && b.flagCount === 0n,
+              `unlockTime ${b.unlockTime}, banned ${b.banned}, flags ${b.flagCount}`,
+            );
+          const want = matures
+            ? { active: b.active + b.activating, activating: 0n }
+            : { active: b.active, activating: b.activating };
+          check(
+            `${tag} split now == what the next sync would record${matures ? " (matured lot)" : ""}`,
+            want.active === big(act.active_raw) && want.activating === big(act.activating_raw),
+            `active ${fmt(want.active)} / ${fmt(big(act.active_raw))}`,
+          );
+        }
+        // positionOf's debt is accrued to the block: interest over the gap
+        // since lastUpdate, at the state block's rate.
+        const tbaAccrued = aTba + wMulDown(aTba, wTaylor(atRate, atTs - aLast));
+        const debt = b.debtAssets;
+        check(
+          `${tag} controller debtAssets == toAssetsUp(shares, accrued totals)`,
+          debt === toAssetsUp(bsh, tbaAccrued, aTbs),
+          `${fmt(debt)} WETH`,
+        );
+        if (bsh > 0n) {
+          const maxBorrow = wMulDown((coll * atPrice) / ORACLE_SCALE, MARKET.lltv);
+          const isHealthy = maxBorrow >= debt;
+          if (isHealthy) healthy++;
+          check(
+            `${tag} healthy over all collateral (_isHealthy replica)`,
+            isHealthy,
+            `LTV ${((Number(debt) / Number((coll * atPrice) / ORACLE_SCALE)) * 100).toFixed(2)}%`,
+          );
+          const cap = b.active < minActivation ? 0n : wMulDown((b.active * atPrice) / ORACLE_SCALE, MARKET.lltv);
+          console.log(
+            `      borrow capacity from active collateral ${fmt(cap)} WETH${b.active < minActivation ? " (under minActivationAmount)" : ""}`,
+          );
+        }
+      } else if (r.side === "lend") {
+        check(`${tag} supply shares == ssh_raw`, ssh === big(r.ssh_raw));
+      } else if (r.side === "vault") {
+        const v = vsh.get(o);
+        check(
+          `${tag} vault shares == vsh_raw`,
+          v.status === "success" && v.result === big(r.vsh_raw),
+          v.status === "success" ? fmt(v.result) : `balanceOf failed: ${errText(v.error)}`,
+        );
+      }
+    }
+    console.log(`      ${healthy} open borrowers healthy`);
+  }
+
+  console.log(`\n${"-".repeat(60)}\nRPC calls: ${rpc} of ${BUDGET}`);
+  console.log(`${pass} PASS, ${fail} FAIL`);
+  process.exit(fail > 0 ? 1 : 0);
 }
 
-console.log(`\n${"-".repeat(60)}\nRPC calls: ${rpc} of ${BUDGET}`);
-console.log(`${pass} PASS, ${fail} FAIL`);
-process.exit(fail > 0 ? 1 : 0);
+main().catch((e) => {
+  console.error(`FAIL  ${errText(e)}`);
+  process.exit(1);
+});

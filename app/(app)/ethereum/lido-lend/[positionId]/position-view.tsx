@@ -26,17 +26,16 @@ import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { lidoLendMarketHref } from "@/lib/lido-lend/deployment";
 import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
-import { amountWords, CONTROL_KINDS, timeWords } from "@/lib/lido-lend/words";
+import { CONTROL_KINDS } from "@/lib/lido-lend/words";
 import { fetchLidoLendHead } from "@/lib/api/fetch-lido-lend-head";
 import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import { headOraclePriceProv } from "@/lib/lido-lend/provenance";
 import { lidoLendExports } from "@/components/protocol/lido-lend/lido-lend-export-menu";
-import { operatorLead, summariseExternalActors, type ExternalActorSummary } from "@/lib/shared/external-actor";
+import { summariseExternalActors } from "@/lib/shared/external-actor";
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import type { LidoLendPositionPage } from "@/lib/lido-lend/page-data";
-import type { LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import { FlowFocusContext } from "@/components/shared/flow-focus-context";
@@ -45,74 +44,11 @@ import { useLidoLendFlows } from "@/hooks/useLidoLendFlows";
 import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import { vaultLedger } from "@/lib/lido-lend/vault";
 import { lidoLendAgainstHolding } from "@/lib/lido-lend/against-holding";
+import { lidoLendPositionSentences } from "@/lib/lido-lend/position-sentences";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
   "a page shell: its figures render inside the cards it composes (LidoLendPositionCard and the timeline's cards), which hold the receipts scopes";
-
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-const pctWords = (f: number) => `${(f * 100).toFixed(1)}%`;
-
-/** The card's explanation: what the position holds and owes, in sentences. */
-function positionSentences(
-  p: LidoLendPositionSummary,
-  label: string,
-  live: LidoLendHeadResponse | null,
-  ext: ExternalActorSummary,
-  where: string,
-): string[] {
-  const out: string[] = [];
-  if (p.isVault)
-    out.push(
-      `This account is the market's lender vault: its one supply position stands for every depositor in the ${label} market.`,
-    );
-  const b = p.borrow;
-  const h = live?.position && live.user === p.account ? live.position : null;
-  if (b && b.collateral.n > 0) {
-    out.push(`The position holds ${amountWords(b.collateral.text, "wstETH")} of collateral.`);
-    const sp = h?.split;
-    if (sp)
-      out.push(
-        sp.activating.n > 0 || sp.dust.n > 0
-          ? `Of it, ${amountWords(sp.active.n, "wstETH")} is active and backs borrowing${sp.activating.n > 0 ? `, ${amountWords(sp.activating.n, "wstETH")} is activating${sp.unlockTime != null ? ` and can become active from ${timeWords(sp.unlockTime)}` : ""}` : ""}${sp.dust.n > 0 ? `, and ${amountWords(sp.dust.n, "wstETH")} is held as dust` : ""}.`
-          : "All of it is active and backs borrowing.",
-      );
-    else out.push("The timeline shows each step of its activation.");
-  }
-  if (h && h.ltv != null && h.liquidationPrice != null && live)
-    out.push(
-      `Its LTV is ${pctWords(h.ltv)} against all of its collateral; it can be liquidated if one wstETH falls below ${h.liquidationPrice.toFixed(4)} WETH at the market's oracle, which reads ${live.market.oraclePrice.toFixed(4)} WETH now.`,
-    );
-  if (h?.capacity && h.debt.n > 0 && h.roomToBorrow)
-    out.push(
-      h.belowActivation
-        ? "Its active collateral is under the amount that starts activation, so it backs no further borrowing."
-        : `Its active collateral backs ${amountWords(h.capacity.n, "WETH")} of debt, ${amountWords(h.roomToBorrow.n, "WETH")} more than it owes.`,
-    );
-  if (h?.isNextToSettle) out.push("It is next in the settlement queue: a lender's settlement reaches it first.");
-  if (h?.banned)
-    out.push("The market's guardians have banned it: it cannot borrow, and activating collateral stays inactive.");
-  if (b?.debt && b.debt.n > 0) out.push(`It owes ${amountWords(b.debt.text, "WETH")}, interest included.`);
-  if (p.lend?.supplied && p.lend.supplied.n > 0)
-    out.push(`It has ${amountWords(p.lend.supplied.text, "WETH")} supplied, interest earned included.`);
-  if (p.vault && p.vault.shares.n > 0)
-    out.push(
-      p.vault.value
-        ? `It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault, worth ${amountWords(p.vault.value.text, "WETH")}: the vault lends its depositors' WETH through one supply position in this market.`
-        : `It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault.`,
-    );
-  if (p.status === "liquidated") out.push("A liquidation closed it.");
-  if (p.status === "settled") out.push("A settlement closed it.");
-  // Who acted for the position: Morpho's operator line (lib/shared/external-actor.ts).
-  if (ext.external > 0) {
-    const lead = ext.actors[0];
-    const one = ext.actors.length === 1;
-    out.push(
-      `${operatorLead(ext, null, where)}${ext.external.toLocaleString("en-US")} ${ext.external === 1 ? "was" : "were"} run by another account, ${one ? "all of them" : "most of them"} through ${short(lead.address)}.`,
-    );
-  }
-  return out;
-}
 
 export default function LidoLendPositionView({ data }: { data: LidoLendPositionPage }) {
   const { market, account, position, timeline } = data;
@@ -278,7 +214,7 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
             live={liveFailed ? undefined : live}
             exports={exports}
             vaultLedger={ledger}
-            explanation={<ProseExplainer items={positionSentences(position, market.label, live, ext, where)} />}
+            explanation={<ProseExplainer items={lidoLendPositionSentences(position, market.label, live, ext, where)} />}
           />
         )}
 

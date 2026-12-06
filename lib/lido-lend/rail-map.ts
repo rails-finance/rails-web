@@ -16,6 +16,7 @@ export function lidoLendRailContext(address: string, answer: MorphoRailAnswer): 
   return {
     groups: morphoRailGroups(answer),
     copy: LIDO_LEND_RAIL_COPY,
+    now: Math.floor(Date.now() / 1000),
     positionHref: (id) => lidoLendPositionHref(id, address),
     vaultHref: (vault) => {
       const m = LIDO_LEND_MARKETS.find((x) => x.vault.address === vault.toLowerCase());

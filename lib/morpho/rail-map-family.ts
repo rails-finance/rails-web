@@ -69,6 +69,8 @@ export interface MorphoRailCopy {
   allocated: (assetSymbol: string) => string;
   /** A market's station; `lltv` in words ("86%"). */
   market: (lltv: string) => string;
+  /** The route the flow receipts cite as their source. */
+  via: string;
 }
 
 /** The routes the rail answer cannot see. */
@@ -102,6 +104,7 @@ export const MORPHO_RAIL_COPY: MorphoRailCopy = {
     `The vault supplies its ${sym} to the Morpho markets its curator chose, and takes it back for withdrawals.`,
   market: (lltv) =>
     `The Morpho market itself: one loan token, one collateral token, one oracle, one interest rate model and one LLTV (${lltv}).`,
+  via: "GET /api/morpho/rail/<address>",
 };
 
 /** What touches each flow: route ids ("borrow:*" any group), or a signal

@@ -342,3 +342,80 @@ test("the activation mark's line follows the state: matured, dust alone, held", 
   const bare = mark({ active: false, state: "activating", held_by: null, unlock_at: null, activating_raw: "5" });
   assert.equal(bare.stateLine, "Activating");
 });
+
+test("the Explanation counts a matured lot as the card does", async () => {
+  const { lidoLendHead } = await import("../../lib/lido-lend/head.ts");
+  const { fixtureHeadRaw } = await import("../../lib/lido-lend/fixtures.ts");
+  const { lidoLendPositionSentences } = await import("../../lib/lido-lend/position-sentences.ts");
+  const live = lidoLendHead(fixtureHeadRaw(A.borrower), M, A.borrower, true);
+  const s = lidoLendSummary(fixturePositions({ user: A.borrower }).rows);
+  const ext = { total: 0, external: 0, actors: [] };
+  const say = (state) =>
+    lidoLendPositionSentences(
+      { ...s, borrow: { ...s.borrow, split: { ...s.borrow.split, state } } },
+      M.label,
+      live,
+      ext,
+      "",
+    ).join(" ");
+  const pos = live.position;
+  const g = pos.ifMatured;
+  const matured = say("matured");
+  assert.doesNotMatch(matured, /is activating/);
+  assert.match(matured, new RegExp(LIDO_MATURED_LINE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  const activating = say("activating");
+  assert.match(activating, /is activating and can become active from/);
+  // The capacity sentence follows the gate: the matured figure is the larger.
+  const { amountWords } = await import("../../lib/lido-lend/words.ts");
+  assert.ok(pos.debt.n > 0, "the fixture borrower owes WETH");
+  assert.ok(g.capacity.n > pos.capacity.n);
+  assert.ok(matured.includes(`backs ${amountWords(g.capacity.n, "WETH")} of debt`));
+  assert.ok(activating.includes(`backs ${amountWords(pos.capacity.n, "WETH")} of debt`));
+});
+
+test("the flow receipts cite each family's rail route", () => {
+  const a = morphoRailAnswer(fixtureRail(A.borrower));
+  const groups = morphoRailGroups(a);
+  const ctx = { groups, positionHref: (id) => id, vaultHref: (v) => v };
+  return import("../../lib/lido-lend/rail-copy.ts").then(({ LIDO_LEND_RAIL_COPY }) => {
+    const vias = (m) => [...JSON.stringify(m).matchAll(/"via":"(GET [^"]+)"/g)].map((x) => x[1]);
+    const lido = vias(buildMorphoRailModel(a, { ...ctx, copy: LIDO_LEND_RAIL_COPY }, {}));
+    const morpho = vias(buildMorphoRailModel(a, ctx, {}));
+    assert.ok(lido.length > 0 && lido.length === morpho.length);
+    assert.ok(
+      lido.every((v) => v.startsWith("GET /api/lido-lend/rail/<address> · ")),
+      lido[0],
+    );
+    assert.ok(
+      morpho.every((v) => v.startsWith("GET /api/morpho/rail/<address> · ")),
+      morpho[0],
+    );
+  });
+});
+
+test("the activation mark reads a passed unlock time against the injected clock", () => {
+  const b = fixtureRail(A.borrower);
+  const j = {
+    ...b,
+    settings: {
+      ...b.settings,
+      activation: b.settings.activation.map((y) => ({
+        ...y,
+        active: false,
+        state: "activating",
+        held_by: null,
+        activating_raw: "5",
+        unlock_at: "2026-12-05T08:49:00.000Z",
+      })),
+    },
+  };
+  const a = morphoRailAnswer(j);
+  const mark = (now) =>
+    morphoSlotMarks(a, { groups: morphoRailGroups(a), positionHref: (x) => x, vaultHref: (x) => x, now }).find((m) =>
+      m.id.startsWith("activation:"),
+    ).stateLine;
+  const t = Date.parse("2026-12-05T08:49:00.000Z") / 1000;
+  assert.equal(mark(t + 60), "Activating, its unlock time passed at 5 Dec 2026, 08:49 UTC");
+  assert.equal(mark(t - 60), "Activating, can activate from 5 Dec 2026, 08:49 UTC");
+  assert.equal(mark(undefined), "Activating, can activate from 5 Dec 2026, 08:49 UTC");
+});
