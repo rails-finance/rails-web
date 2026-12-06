@@ -260,7 +260,11 @@ export interface ProtocolContract extends KnownContractBase {
     // Takes a wallet's aTokens into a stake: a transfer out to one is a stake.
     | "staking"
     // An ERC-4626 vault that holds deposits elsewhere in its name (sBOLD in Liquity V2's Stability Pools).
-    | "vault";
+    | "vault"
+    // A protocol's own contract that holds no wallet's tokens: a market's
+    // controller, a rate model, an oracle, a guardian registry. Named where it
+    // appears as an event's caller or a transaction's target.
+    | "protocol";
   /** A noun phrase that completes "The recipient is …" / "The sender is …" in
    *  an event's explanation. Says what the contract does, nothing more. */
   role: string;
@@ -504,6 +508,67 @@ const MORPHO_BLUE: ProtocolContract = {
   protocolIcon: "morpho",
   role: "Morpho Blue’s singleton contract, which holds the collateral and the loans of every Morpho Blue market",
 };
+// Lido Lend (rails-ops TO-DO-lido-lend-scoping.md §1): the addresses are
+// docs.lido.fi/lend/deployed-contracts; each `contractName` is the contract's
+// name in Lido's source (lidofinance/lend, lend-markets, lend-irm), and the
+// core's proxy is the OssifiableProxy the docs name. Roles from the same source.
+const lidoLend = (
+  name: string,
+  kind: ProtocolContract["kind"],
+  contractName: string,
+  role: string,
+  proxyContractName?: string,
+): ProtocolContract => ({
+  name,
+  kind,
+  contractName,
+  protocolIcon: "lido-lend",
+  role,
+  ...(proxyContractName ? { proxyContractName } : {}),
+});
+const LIDO_LEND_CORE = lidoLend(
+  "Lido Lend",
+  "lending-pool",
+  "LidoLend",
+  "Lido Lend’s core, Lido’s fork of Morpho Blue, which holds the collateral and the loans of every Lido Lend market",
+  "OssifiableProxy",
+);
+const LIDO_LEND_CONTROLLER = lidoLend(
+  "Lido Lend market controller",
+  "protocol",
+  "LidoLendMarketController",
+  "the WETH / wstETH market’s controller, which the core calls before each action to apply the supply cap, freeze, pause, collateral activation, guardian bans and the settlement queue",
+);
+const LIDO_LEND_VAULT = lidoLend(
+  "Lido Lend vault",
+  "vault",
+  "LidoLendERC4626",
+  "the WETH / wstETH market’s lender vault, an ERC-4626 vault that lends its depositors’ WETH through one supply position in the market",
+);
+const LIDO_LEND_GUARDIAN_SIGNALS = lidoLend(
+  "Lido Lend GuardianSignals",
+  "protocol",
+  "GuardianSignals",
+  "the WETH / wstETH market’s guardian registry, where the Guardian Security Council flags, suspects and bans accounts",
+);
+const LIDO_LEND_IRM_ROUTER = lidoLend(
+  "Lido Lend IrmRouter",
+  "protocol",
+  "IrmRouter",
+  "Lido Lend’s interest rate router, which each market names as its rate model and which routes it to the model set for the market",
+);
+const LIDO_LEND_ADAPTIVE_CURVE_IRM = lidoLend(
+  "Lido Lend AdaptiveCurveIrm",
+  "protocol",
+  "AdaptiveCurveIrm",
+  "Lido Lend’s adaptive curve rate model, Morpho’s AdaptiveCurveIrm with a cap on the borrow rate, which the IrmRouter routes the WETH / wstETH market to",
+);
+const LIDO_LEND_WSTETH_ORACLE = lidoLend(
+  "Lido Lend wstETH oracle",
+  "protocol",
+  "WstEthRateOracle",
+  "the WETH / wstETH market’s oracle, which prices wstETH in ETH at Lido’s share rate, counting one stETH as one ETH",
+);
 const FLUID_LIQUIDITY: ProtocolContract = {
   name: "Fluid Liquidity",
   kind: "lending-pool",
@@ -1314,6 +1379,13 @@ const ENTRIES: [ChainId, string, KnownInfrastructure][] = [
   [MAINNET_CHAIN_ID, "0xf007476bb27430795138c511f18f821e8d1e5ee2", syrupRouter("syrupUSDT", "USDT")],
   [MAINNET_CHAIN_ID, "0xbbbbbbbbbb9cc5e90e3b3af64bdaf62c37eeffcb", MORPHO_BLUE],
   [MAINNET_CHAIN_ID, "0x52aa899454998be5b000ad077a46bbe360f4e497", FLUID_LIQUIDITY],
+  [MAINNET_CHAIN_ID, "0x026a770badc7126c7252ef8d407e5b9c56147491", LIDO_LEND_CORE],
+  [MAINNET_CHAIN_ID, "0xcf1b266d320ca9c0d4e13ef2c46465962f040e88", LIDO_LEND_CONTROLLER],
+  [MAINNET_CHAIN_ID, "0xd8765fa896be3d30a49b9a7d95453e34e2c7a056", LIDO_LEND_VAULT],
+  [MAINNET_CHAIN_ID, "0xc8a8cbbf4c55980f85332fd8470df0fc52d690ac", LIDO_LEND_GUARDIAN_SIGNALS],
+  [MAINNET_CHAIN_ID, "0x81b7cc9523b30429110282d90db2fa90ff443d91", LIDO_LEND_IRM_ROUTER],
+  [MAINNET_CHAIN_ID, "0xf6f1565f4fd3d29e6bdab86764a50bcde381422f", LIDO_LEND_ADAPTIVE_CURVE_IRM],
+  [MAINNET_CHAIN_ID, "0x20a078f9940dc05c46de4153d1bcbd54d2b5b151", LIDO_LEND_WSTETH_ORACLE],
   [MAINNET_CHAIN_ID, "0xdb852896a23c7e2519b75aea692cacf834d086ab", alchemixRouter("alETH")],
   [MAINNET_CHAIN_ID, "0x6733aa6b2a622e43e8ff61945e8fbe5f1b6b00fd", alchemixRouter("alUSD")],
   // ── Ethereum, batch 1 (item 430) ──

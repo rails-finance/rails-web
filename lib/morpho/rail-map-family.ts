@@ -53,6 +53,26 @@ export const MORPHO_ROUTE_NAME: Record<MorphoRouteKind, string> = {
   "flash-loans": "Flash loans",
 };
 
+/** The pop-up words that name the protocol. Morpho's map writes Morpho's;
+ *  a family drawn on it (Lido Lend) passes its own, on the model's context
+ *  and to `morphoRailFamily`. */
+export interface MorphoRailCopy {
+  /** The Flash loans station. */
+  flashLoans: string;
+  /** The Flash loans route's not-counted line. */
+  flashLoansNotCounted: string;
+  /** The line a footpath's pop-up and its mark open their closing note with. */
+  authorizationsNotCounted: string;
+  /** A vault's station. */
+  vault: (g: { curator: string | null }) => string;
+  /** A vault's Allocated flow. */
+  allocated: (assetSymbol: string) => string;
+  /** A market's station; `lltv` in words ("86%"). */
+  market: (lltv: string) => string;
+  /** The route the flow receipts cite as their source. */
+  via: string;
+}
+
 /** The routes the rail answer cannot see. */
 export const MORPHO_NOT_COUNTED: Partial<Record<MorphoRouteKind, RailNotCountedRule>> = {
   "flash-loans": {
@@ -71,6 +91,20 @@ export const MORPHO_NOT_COUNTED: Partial<Record<MorphoRouteKind, RailNotCountedR
     when: "vaults-unserved",
     short: "Rails does not count this vault’s withdrawals yet, so this count can be short.",
   },
+};
+
+/** Morpho's pop-up words. */
+export const MORPHO_RAIL_COPY: MorphoRailCopy = {
+  flashLoans: "Loans taken from Morpho and repaid in one transaction.",
+  flashLoansNotCounted: MORPHO_NOT_COUNTED["flash-loans"]!.short,
+  authorizationsNotCounted: "Rails does not record Morpho authorizations yet.",
+  vault: (g) =>
+    `A MetaMorpho vault: its depositors share what it holds, which its curator${g.curator ? `, ${g.curator},` : ""} spreads over Morpho markets.`,
+  allocated: (sym) =>
+    `The vault supplies its ${sym} to the Morpho markets its curator chose, and takes it back for withdrawals.`,
+  market: (lltv) =>
+    `The Morpho market itself: one loan token, one collateral token, one oracle, one interest rate model and one LLTV (${lltv}).`,
+  via: "GET /api/morpho/rail/<address>",
 };
 
 /** What touches each flow: route ids ("borrow:*" any group), or a signal
@@ -117,10 +151,16 @@ export function morphoRouteColour(groups: readonly MorphoRailGroup[], kind: stri
 export const morphoGroupName = (g: MorphoRailGroup): string => (g.kind === "vault" ? g.name : g.title);
 
 /** The Morpho rail map family over these groups. */
-export function morphoRailFamily(groups: readonly MorphoRailGroup[]): RailFamily<MorphoRailFacts> {
+export function morphoRailFamily(
+  groups: readonly MorphoRailGroup[],
+  copy: MorphoRailCopy = MORPHO_RAIL_COPY,
+): RailFamily<MorphoRailFacts> {
   const by = (k: string) => groups.find((g) => g.key === k);
   return {
-    notCounted: MORPHO_NOT_COUNTED,
+    notCounted:
+      copy === MORPHO_RAIL_COPY
+        ? MORPHO_NOT_COUNTED
+        : { ...MORPHO_NOT_COUNTED, "flash-loans": { when: "always", short: copy.flashLoansNotCounted } },
     notCountedApplies: (rule, view) => rule.when === "vaults-unserved" && !view.vaultsServed,
     laneRules: MORPHO_LANE_RULES,
     id: "morpho",

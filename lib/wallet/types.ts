@@ -10,6 +10,8 @@
 // family: the risk figure, the buffer, dollars at the family's oracle now and
 // the block. A field a family cannot fill stays undefined.
 
+import type { LidoLendPositionSummary } from "@/lib/lido-lend/rows";
+import type { LidoLendPositionSide } from "@/lib/shared/types/event-shape";
 import type { ChainId } from "@/lib/shared/chains";
 import type { ProvClass } from "@/components/shared/provenance";
 import type { AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
@@ -83,6 +85,10 @@ export type WalletCard =
    *  nothing held. */
   | { kind: "compound-v3-arbitrum"; row: ArbitrumReadRow; comet?: CometCard }
   | { kind: "morpho"; row: MorphoPositionSummary }
+  /** One side of a Lido Lend account in a market (borrow, lend or vault):
+   *  the stored card, or the positions route's row where the head read
+   *  answered. */
+  | { kind: "lido-lend"; side: LidoLendPositionSide; row: LidoLendPositionSummary }
   /** A Morpho Blue Base position. `read`: "listing" where the figures are the
    *  stored chain read at the row's block, "wallet" where the wallet page read
    *  the slots and the market at one head block. `vaultOwner`: the wallet is a

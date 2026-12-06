@@ -45,6 +45,8 @@ import type {
   RailWholeModel,
 } from "../shared/rail-map/types";
 import type { MapReceipt } from "../shared/protocol-map/types";
+import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords } from "../lido-lend/words";
+
 import {
   railDecide,
   railGapLine,
@@ -68,14 +70,17 @@ import {
   morphoRouteRef,
   morphoSignalRef,
   type MorphoRailAnswer,
+  type MorphoRailSettings,
   type MorphoRailHit,
   type MorphoRailRouteRef,
   type MorphoRailRow,
 } from "./rail-map-answer";
 import {
+  MORPHO_RAIL_COPY,
   MORPHO_ROUTE_NAME,
   morphoRailFamily,
   morphoRouteColour,
+  type MorphoRailCopy,
   type MorphoRailFacts,
   type MorphoRouteKind,
 } from "./rail-map-family";
@@ -89,7 +94,7 @@ import {
   type MorphoRailMarketGroup,
 } from "./rail-map-layout";
 
-const VIA = "GET /api/morpho/rail/<address>";
+const VIA = (ctx: MorphoRailContext) => (ctx.copy ?? MORPHO_RAIL_COPY).via;
 const ZERO = BigInt(0);
 const big = (raw: string): bigint => (/^-?\d+$/.test(raw.split(".")[0]) ? BigInt(raw.split(".")[0]) : ZERO);
 
@@ -203,6 +208,11 @@ export interface MorphoRailContext {
   groups: readonly MorphoRailGroup[];
   positionHref: (marketId: string) => string;
   vaultHref: (vault: string) => string;
+  /** The pop-ups' protocol words; Morpho's where absent. */
+  copy?: MorphoRailCopy;
+  /** Unix seconds now, for Lido Lend's activation mark: an unlock time
+   *  already past reads as passed. Absent, the mark writes no clock. */
+  now?: number;
 }
 
 /** The token a leg names: its symbol and decimals, from the answer's
@@ -421,13 +431,13 @@ export function buildMorphoRailModel(
       gap,
       via: null,
       place,
-      flows: (h) => railFlowsOf(MORPHO_ROUTE_NAME[kind], place, h.legs, VIA, a.block, one, amountText),
+      flows: (h) => railFlowsOf(MORPHO_ROUTE_NAME[kind], place, h.legs, VIA(ctx), a.block, one, amountText),
       places: e?.places ?? [],
       timelineHref: null,
     });
     if (kind === "borrow" && e && badDebt.size > 0)
       routes[id].sections = splitBadDebt(routes[id].sections, e, (legs) =>
-        railFlowsOf(MORPHO_ROUTE_NAME[kind], place, legs, VIA, a.block, one, amountText),
+        railFlowsOf(MORPHO_ROUTE_NAME[kind], place, legs, VIA(ctx), a.block, one, amountText),
       );
     // A vault route the answer does not count says why, in its words.
     const reason = a.notCountedReason.vaults;
@@ -440,8 +450,8 @@ export function buildMorphoRailModel(
     partial,
     gap,
     routes,
-    lanes: laneModels(groups, routes, signals, states.whole, gap, partial, one, facts),
-    stations: stationModels(groups),
+    lanes: laneModels(groups, routes, signals, states.whole, gap, partial, one, facts, ctx.copy ?? MORPHO_RAIL_COPY),
+    stations: stationModels(groups, ctx.copy ?? MORPHO_RAIL_COPY),
     signals: [...signals].sort(),
     holder: [],
     tx: picked ? { hash: picked.hash, time: picked.time, zap: false, eventHref: null } : null,
@@ -476,12 +486,14 @@ function splitBadDebt(
 
 /** The line a footpath's pop-up and its mark end with: Rails stores no
  *  SetAuthorization. */
-export const MORPHO_AUTHORIZATION_NOT_COUNTED = "Rails does not record Morpho authorizations yet.";
+export const MORPHO_AUTHORIZATION_NOT_COUNTED = MORPHO_RAIL_COPY.authorizationsNotCounted;
 
 /** A footpath's and its mark's closing note: Rails' line, then the answer's
  *  `footpath_note` on how a footpath is read, where it sends one. */
-const footpathNoteOf = (a: MorphoRailAnswer): string =>
-  a.footpathNote ? `${MORPHO_AUTHORIZATION_NOT_COUNTED} ${a.footpathNote}` : MORPHO_AUTHORIZATION_NOT_COUNTED;
+const footpathNoteOf = (a: MorphoRailAnswer, ctx: MorphoRailContext): string => {
+  const line = (ctx.copy ?? MORPHO_RAIL_COPY).authorizationsNotCounted;
+  return a.footpathNote ? `${line} ${a.footpathNote}` : line;
+};
 
 const ACTED: Record<"supply" | "borrow" | "collateral", { head: string; words: string }> = {
   borrow: { head: "Borrowed by the delegate", words: "debt added" },
@@ -517,7 +529,7 @@ function morphoFootpaths(a: MorphoRailAnswer, ctx: MorphoRailContext, tx: string
         summary: `${ACTED[route].head} — the ${t?.symbol ?? "token"} the delegate moved on this address’s position, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
         kind: "chain-derived",
         pclass: "indexed",
-        via: `${VIA} · footpaths.amount_raw`,
+        via: `${VIA(ctx)} · footpaths.amount_raw`,
         formula: "Σ footpaths.amount_raw over the delegate's actions",
         rows: n,
       };
@@ -556,7 +568,7 @@ function morphoFootpaths(a: MorphoRailAnswer, ctx: MorphoRailContext, tx: string
       name: delegates.length === 1 ? `Delegate ${who}` : who,
       words: `${delegates.length === 1 ? "The delegate" : "Each delegate"} acted on this address’s ${g.title} position; what it moved was this address’s.`,
       sections,
-      notCounted: footpathNoteOf(a),
+      notCounted: footpathNoteOf(a, ctx),
     });
   }
   return out;
@@ -582,11 +594,26 @@ function morphoAuthorizationMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): 
       overviewCount: false,
       state: null,
       sections: (f.sections ?? []).map((x) => ({ ...x, flows: [] })),
-      note: footpathNoteOf(a),
+      note: footpathNoteOf(a, ctx),
       timelineHref: null,
     };
   });
 }
+
+/** The activation mark's line, from the server's state: active, a matured
+ *  lot (counted as active), dust alone, or activating with its unlock clause. */
+const lidoActivationLine = (x: MorphoRailSettings["activation"][number], now: number | undefined) => {
+  if (x.active || x.matured) return "Active now";
+  if (x.dustOnly) return "Held as dust, under the amount that starts activation";
+  const sec = (v: string | null | undefined) => (v ? Math.floor(Date.parse(v) / 1000) : null);
+  const w = lidoLendUnlockWords({
+    heldBy: x.heldBy,
+    notBefore: sec(x.unlockAt),
+    certainBy: sec(x.unlockCertainBy),
+    now,
+  });
+  return w ? `Activating, ${w}` : "Activating";
+};
 
 /** Lido Lend's marks (TO-DO-lido-lend-scoping.md §5), from the answer's
  *  `settings`: collateral activation on the collateral station, freeze and
@@ -611,10 +638,9 @@ export function morphoSlotMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): Ra
       txs: [],
       changes: x.changes,
       state: null,
-      stateLine: x.active
-        ? "Active now"
-        : `Activating${x.unlockAt ? `, unlocks ${x.unlockAt.slice(0, 16).replace("T", " ")} UTC` : ""}`,
-      ...(x.active ? {} : { off: true }),
+      stateLine: lidoActivationLine(x, ctx.now),
+      ...(x.active || x.matured ? {} : { off: true }),
+      note: x.matured ? `${LIDO_MATURED_LINE} ${LIDO_MATURING_RULE}` : LIDO_MATURING_RULE,
       overviewCount: false,
       sections: switched(x.changes),
       timelineHref: null,
@@ -757,6 +783,7 @@ function laneModels(
   partial: { read: number } | null,
   one: boolean,
   facts: MorphoRailFacts,
+  copy: MorphoRailCopy,
 ): Record<string, RailLaneModel> {
   const out: Record<string, Omit<RailLaneModel, "faded">> = {};
   const n = (id: string) => routes[id]?.txs.length ?? 0;
@@ -795,7 +822,7 @@ function laneModels(
       );
       lane(
         "allocated",
-        `The vault supplies its ${g.assetSymbol} to the Morpho markets its curator chose, and takes it back for withdrawals.`,
+        copy.allocated(g.assetSymbol),
         blind
           ? RAIL_NOT_COUNTED_LINE
           : n(`deposit:${k}`) + n(`withdraw:${k}`) > 0
@@ -854,14 +881,14 @@ function laneModels(
   );
 }
 
-function stationModels(groups: readonly MorphoRailGroup[]): Record<string, RailStationModel> {
+function stationModels(groups: readonly MorphoRailGroup[], copy: MorphoRailCopy): Record<string, RailStationModel> {
   const s: Record<string, RailStationModel> = {};
   const add = (key: string, id: string, name: string, blurb: string) => {
     s[key] = { id, name, blurb };
   };
   add("transfers", "transfers", "Other addresses", "Vault shares sent to and received from other addresses.");
   add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other borrowers, in any market.");
-  add("flash-loans", "flash-loans", "Flash loans", "Loans taken from Morpho and repaid in one transaction.");
+  add("flash-loans", "flash-loans", "Flash loans", copy.flashLoans);
   for (const g of groups) {
     const k = g.key;
     if (g.kind === "vault") {
@@ -877,12 +904,7 @@ function stationModels(groups: readonly MorphoRailGroup[]): Record<string, RailS
         `${g.assetSymbol} withdrawals`,
         `${g.assetSymbol} withdrawn from the ${g.name} vault.`,
       );
-      add(
-        `vault:${k}`,
-        "vault",
-        g.name,
-        `A MetaMorpho vault: its depositors share what it holds, which its curator${g.curator ? `, ${g.curator},` : ""} spreads over Morpho markets.`,
-      );
+      add(`vault:${k}`, "vault", g.name, copy.vault(g));
       continue;
     }
     add(
@@ -905,12 +927,7 @@ function stationModels(groups: readonly MorphoRailGroup[]): Record<string, RailS
     );
     if (g.settle)
       add(`settled:${k}`, "settled", "Settled to collateral", "A lender’s supply the market settled into collateral.");
-    add(
-      `market:${k}`,
-      "market",
-      `${g.title} market`,
-      `The Morpho market itself: one loan token, one collateral token, one oracle, one interest rate model and one LLTV (${morphoPercent(g.lltv)}).`,
-    );
+    add(`market:${k}`, "market", `${g.title} market`, copy.market(morphoPercent(g.lltv)));
     add(
       `liquidators:${k}`,
       "liquidators",

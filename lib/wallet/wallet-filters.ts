@@ -56,6 +56,7 @@ export const WALLET_PROTOCOLS: WalletProtocol[] = [
   { slug: "pwn", name: "PWN", kinds: ["loans", "deposits"] },
   { slug: "polaris", name: "Polaris", kinds: ["loans", "deposits"] },
   { slug: "lido", name: "Lido", kinds: ["stakes"] },
+  { slug: "lido-lend", name: "Lido Lend", kinds: ["loans", "deposits"] },
   // MetaMorpho, Yearn V3 and Aave's vaults, from the holder census (ui-jobs
   // 783): a share holding is a deposit.
   { slug: "vaults", name: "Vault shares", kinds: ["deposits"] },
@@ -139,6 +140,11 @@ export function kindOfRow(row: WalletSummaryRow): WalletKind {
   const card = row.card as { role?: unknown; kind?: unknown } | null;
   if (row.family === "pwn" && (card?.role === "borrower" || card?.role === "lender"))
     return card.role === "borrower" ? "loans" : "deposits";
+  // A Lido Lend row names its side: the borrow side is a loan, the lend
+  // and vault sides deposits (mig 545).
+  const side = (row.card as { side?: unknown } | null)?.side;
+  if (row.family === "lido-lend" && (side === "borrow" || side === "lend" || side === "vault"))
+    return side === "borrow" ? "loans" : "deposits";
   if (row.family === "polaris" && (card?.kind === "sp" || card?.kind === "cdp" || card?.kind === "loan"))
     return card.kind === "sp" ? "deposits" : "loans";
   // An Euler V2 pair states no amount: its vault is the account's controller

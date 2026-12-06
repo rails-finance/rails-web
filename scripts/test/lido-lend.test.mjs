@@ -136,8 +136,10 @@ test("the listing fixture filters by status and side and sorts by last activity"
     [`${A.banned}:borrow:closed`, `${A.liquidated}:borrow:liquidated`, `${A.depositor}:vault:settled`].sort(),
   );
   assert.deepEqual(
-    fixturePositions({ side: ["vault"] }).rows.map((r) => r.owner),
-    [A.depositor],
+    fixturePositions({ side: ["vault"] })
+      .rows.map((r) => r.owner)
+      .sort(),
+    [A.depositor, A.holder].sort(),
   );
   const all = fixturePositions({});
   const blocks = all.rows.map((r) => Number(r.last_block));

@@ -68,7 +68,7 @@ export function holderUsdReceipt(opts: {
   /** The unit the prices and products are in: dollars by default, or ETH
    *  (a Compound V2 liquidation before the oracle's dollar years), whose
    *  products run to six decimals. `usd` is then that figure in ETH. */
-  numeraire?: "USD" | "ETH";
+  numeraire?: "USD" | "ETH" | "WETH";
   /** The prices stand at different blocks, each named on its row. */
   blocksPerRow?: boolean;
   /** The summary's clause on where the prices stand, in place of the one
@@ -78,15 +78,16 @@ export function holderUsdReceipt(opts: {
    *  says the figure is to the cent, shown as that face (ui-jobs 743). */
   shownAs?: (usd: number) => string;
 }): { prov: Provenance; usd: number } {
-  const eth = opts.numeraire === "ETH";
+  const eth = opts.numeraire === "ETH" || opts.numeraire === "WETH";
+  const unit = opts.numeraire === "WETH" ? "WETH" : "ETH";
   const product = eth ? shownEth : shownUsd;
   // A negative amount or product leads with "−", as signedCents does.
   const minus = (v: number) => (v < 0 ? "−" : "");
   const valueText = (v: number) =>
     eth
-      ? `${minus(v)}${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 6 })} ETH`
+      ? `${minus(v)}${Math.abs(v).toLocaleString("en-US", { maximumFractionDigits: 6 })} ${unit}`
       : `${minus(v)}${formatUsdValue(Math.abs(v))}`;
-  const priceOf = (p: number) => (eth ? `${priceText(p).slice(1)} ETH` : priceText(p));
+  const priceOf = (p: number) => (eth ? `${priceText(p).slice(1)} ${unit}` : priceText(p));
   const legs = opts.byValue
     ? [...opts.legs].sort((a, b) => product(b.amount, b.price) - product(a.amount, a.price))
     : opts.legs;

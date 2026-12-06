@@ -18,7 +18,14 @@
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { isIncompleteAnswer, LidoLendHistoryLoading } from "@/lib/lido-lend/loading";
-import { fixtureMarketControls, fixtureMarketState, fixturePositions, fixtureTimeline } from "@/lib/lido-lend/fixtures";
+import {
+  fixtureMarketControls,
+  fixtureMarketState,
+  fixturePositions,
+  fixtureRail,
+  fixtureTimeline,
+} from "@/lib/lido-lend/fixtures";
+import { MORPHO_RAIL_UNSERVED, morphoRailAnswer, type MorphoRailAnswer } from "@/lib/morpho/rail-map-answer";
 import type {
   RawLidoLendMarketControls,
   RawLidoLendMarketState,
@@ -35,6 +42,9 @@ export const LIDO_LEND_API = {
   marketState: "/market-state",
   /** No Morpho twin: the controller's state and its changes. */
   marketControls: "/market-controls",
+  /** One address's activity as rail-map rows, Morpho's rail answer with
+   *  Lido Lend's slots filled (rails-server routes/lidoLendRail.ts). */
+  rail: (address: string) => `/rail/${address}`,
 } as const;
 
 /** The fixture switch: development only. */
@@ -43,11 +53,10 @@ export function lidoLendFixtures(): boolean {
 }
 
 export class LidoLendReadError extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-  ) {
+  readonly status: number;
+  constructor(status: number, message: string) {
     super(message);
+    this.status = status;
   }
 }
 
@@ -157,5 +166,32 @@ export async function readLidoLendMarketControls(
   } catch (err) {
     if (err instanceof LidoLendReadError && err.status === 404) return null;
     throw err;
+  }
+}
+
+/** The rows the map reads at most. */
+const RAIL_LIMIT = 500;
+
+/** One address's rail answer (Morpho's shape, Lido Lend's slots filled, its
+ *  vault served): the unserved answer on a 404 (the route not deployed), an
+ *  ok answer with no rows for an address with none, null where the read
+ *  fails or the history is still loading. The fixtures answer for their
+ *  accounts. */
+export async function readLidoLendRail(
+  address: string,
+  tx?: string | null,
+  readerIp?: string,
+): Promise<MorphoRailAnswer | null> {
+  if (lidoLendFixtures()) {
+    const json = fixtureRail(address, tx);
+    return json ? morphoRailAnswer(json) : { ...MORPHO_RAIL_UNSERVED, status: "ok", rows: [], totalRows: 0 };
+  }
+  const qs = tx ? `?tx=${tx}` : `?limit=${RAIL_LIMIT}`;
+  try {
+    return morphoRailAnswer(await read<unknown>(`${LIDO_LEND_API.rail(address)}${qs}`, readerIp));
+  } catch (err) {
+    if (err instanceof LidoLendReadError && err.status === 404) return MORPHO_RAIL_UNSERVED;
+    console.error("lido-lend map read failed:", err);
+    return null;
   }
 }

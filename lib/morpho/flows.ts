@@ -63,10 +63,17 @@ export const MO = {
   repaid: "mo-repaid",
   debtLiquidated: "mo-debt-liquidated",
   badDebt: "mo-bad-debt",
+  // Lido Lend's settlements (lib/lido-lend/flows.ts): a lender's supply
+  // cancels a borrower's debt and takes collateral at the oracle's price.
+  // No Morpho Blue row is a settlement.
+  collSettled: "mo-coll-settled",
+  debtSettled: "mo-debt-settled",
+  supplySettled: "mo-supply-settled",
 } as const;
 
-const COLL_KEYS = new Set<string>([MO.collIn, MO.collOut, MO.collSeized]);
-const SUPPLY_KEYS = new Set<string>([MO.supplied, MO.earned, MO.withdrawn, MO.supplyLoss]);
+const COLL_KEYS = new Set<string>([MO.collIn, MO.collOut, MO.collSeized, MO.collSettled]);
+const SUPPLY_KEYS = new Set<string>([MO.supplied, MO.earned, MO.withdrawn, MO.supplyLoss, MO.supplySettled]);
+const SETTLE_KEYS = new Set<string>([MO.collSettled, MO.debtSettled, MO.supplySettled]);
 const OUT_KEYS = new Set<string>([
   MO.collOut,
   MO.collSeized,
@@ -75,6 +82,7 @@ const OUT_KEYS = new Set<string>([
   MO.repaid,
   MO.debtLiquidated,
   MO.badDebt,
+  ...SETTLE_KEYS,
 ]);
 const ACCRUAL_KEYS = new Set<string>([MO.earned, MO.accrued, MO.supplyLoss]);
 
@@ -83,6 +91,8 @@ const ACCRUAL_KEYS = new Set<string>([MO.earned, MO.accrued, MO.supplyLoss]);
 export interface MorphoRoles {
   borrower: boolean;
   lender: boolean;
+  /** A settlement moved the position (Lido Lend only). */
+  settled?: boolean;
 }
 
 /** The buckets in drawing order. A lender's supply sits on the collateral
@@ -110,6 +120,18 @@ export function morphoFlowBuckets(roles: MorphoRoles): FlowBucket[] {
         link: "liquidation",
       },
     );
+  if (roles.borrower && roles.settled)
+    out.push({
+      key: MO.collSettled,
+      label: "Taken in settlements",
+      event: "Settlement",
+      side: "collateral",
+      dir: "out",
+      tone: "redemption",
+      hatch: "forward",
+      link: "settlement",
+      ledgerLabel: "Settled",
+    });
   if (roles.lender)
     out.push(
       {
@@ -141,6 +163,15 @@ export function morphoFlowBuckets(roles: MorphoRoles): FlowBucket[] {
         hatch: "vertical",
       },
     );
+  if (roles.lender && roles.settled)
+    out.push({
+      key: MO.supplySettled,
+      label: "Exchanged in settlements",
+      event: "Settlement",
+      side: "collateral",
+      dir: "out",
+      hatch: "horizontal",
+    });
   if (roles.borrower)
     out.push(
       { key: MO.borrowed, label: "Borrowed", event: "Borrow", side: "debt", dir: "in" },
@@ -167,6 +198,18 @@ export function morphoFlowBuckets(roles: MorphoRoles): FlowBucket[] {
         link: "liquidation",
       },
     );
+  if (roles.borrower && roles.settled)
+    out.push({
+      key: MO.debtSettled,
+      label: "Cancelled in settlements",
+      event: "Settlement",
+      side: "debt",
+      dir: "out",
+      tone: "redemption",
+      hatch: "forward",
+      link: "settlement",
+      ledgerLabel: "Settled",
+    });
   return out;
 }
 
@@ -200,6 +243,10 @@ export interface MorphoFlowEvent {
   /** A sender and caller both other than the owner (the card's
    *  `externalActor` verdict). */
   byOther?: boolean;
+  /** Lido Lend: the row is a settlement, on the borrower's side (its
+   *  collateral taken and debt cancelled) or a lender's (its supply
+   *  exchanged for collateral). */
+  settled?: "borrower" | "lender";
 }
 
 const num = (v: unknown): number | null => {
@@ -280,6 +327,7 @@ export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoRep
     const collAfter = ev.collAfter ?? Math.max(0, coll + ev.collDelta);
     const dColl = collAfter - coll;
     if (ev.kind === "liquidation") add(MO.collSeized, -dColl);
+    else if (ev.settled === "borrower" && dColl < 0) add(MO.collSettled, -dColl);
     else if (dColl > 0) add(MO.collIn, dColl);
     else add(MO.collOut, -dColl);
     // Debt: interest since the last row, then the act.
@@ -297,6 +345,7 @@ export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoRep
       add(MO.badDebt, bad);
       if (act > 0) add(MO.borrowed, act);
     } else if (act > 0) add(MO.borrowed, act);
+    else if (ev.settled === "borrower") add(MO.debtSettled, -act);
     else add(MO.repaid, -act);
     // Supply: interest (or a loss) since the last row, then the act.
     let supplyAfter = supply;
@@ -306,6 +355,7 @@ export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoRep
       else add(MO.supplyLoss, -gap);
       const sAct = ev.supplyAfter - ev.supplyBefore;
       if (sAct > 0) add(MO.supplied, sAct);
+      else if (ev.settled === "lender") add(MO.supplySettled, -sAct);
       else add(MO.withdrawn, -sAct);
       supplyAfter = ev.supplyAfter;
     } else if (ev.kind === "supply" || ev.kind === "withdraw") {
@@ -336,13 +386,15 @@ export function replayMorpho(events: MorphoFlowEvent[], lltv: number): MorphoRep
 export function morphoRoles(replayed: MorphoReplayed[]): MorphoRoles {
   let borrower = false;
   let lender = false;
+  let settled = false;
   for (const r of replayed)
     for (const l of r.legs) {
       if (SUPPLY_KEYS.has(l.bucket)) lender = true;
       else borrower = true;
+      if (SETTLE_KEYS.has(l.bucket)) settled = true;
     }
   if (!borrower && !lender) borrower = true;
-  return { borrower, lender };
+  return settled ? { borrower, lender, settled } : { borrower, lender };
 }
 
 /** The rate (a fraction a year) a balance grew at between two rows: the

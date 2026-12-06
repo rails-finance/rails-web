@@ -8,7 +8,7 @@
 import { useMemo } from "react";
 import { Prov } from "@/components/shared/provenance";
 import { ExplainBullet } from "@/components/shared/explain-groups";
-import { againstHoldingReceipt, signedDollars, type AgainstHolding } from "@/lib/shared/against-holding";
+import { againstHoldingReceipt, type AgainstHolding } from "@/lib/shared/against-holding";
 
 export function useAgainstHolding(r: AgainstHolding | null | undefined) {
   return useMemo(() => (r ? againstHoldingReceipt(r) : null), [r]);
@@ -23,14 +23,20 @@ export function AgainstHoldingLine({
 }) {
   const fig = useAgainstHolding(result);
   if (!fig) return null;
-  const text = signedDollars(fig.dollars);
+  const text = fig.text;
   return (
-    <p className={`text-xs text-rb-500 ${className}`} data-against-holding={fig.dollars} data-anatomy="F24">
+    <p
+      className={`text-xs text-rb-500 ${className}`}
+      // Whole dollars, or in a token unit the figure to six decimals with its symbol.
+      data-against-holding={result?.unit ? Number(fig.usd.toFixed(6)) : fig.dollars}
+      data-against-holding-unit={result?.unit?.symbol}
+      data-anatomy="F24"
+    >
       Against holding:{" "}
       <Prov info={fig.prov} value={text}>
         <span className="font-medium tabular-nums text-foreground">{text}</span>
       </Prov>{" "}
-      at today&apos;s prices
+      {fig.at}
     </p>
   );
 }
@@ -40,15 +46,15 @@ export function AgainstHoldingLine({
 export function AgainstHoldingWords({ result }: { result: AgainstHolding | null | undefined }) {
   const fig = useAgainstHolding(result);
   if (!fig) return null;
-  const text = signedDollars(fig.dollars);
+  const text = fig.text;
   return (
     <>
       Against holding{" "}
       <Prov info={fig.prov} value={text} echo>
         <span className="font-medium tabular-nums">{text}</span>
       </Prov>
-      : what the position made (+) or lost (−) against keeping its tokens in the wallet, every token at today&apos;s
-      price.
+      : what the position made (+) or lost (−) against keeping its tokens in the wallet,{" "}
+      {result?.unit ? `in ${result.unit.symbol}, every token ${result.unit.at}` : "every token at today's price"}.
     </>
   );
 }

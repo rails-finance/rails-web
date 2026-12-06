@@ -131,3 +131,11 @@ export function lidoLendPositionHref(marketId: string, account: string): string 
 export function lidoLendMarketHref(marketId: string): string {
   return `${LIDO_LEND_MARKETS_PATH}/${marketId.toLowerCase()}`;
 }
+
+/** The map page of an address, lower-cased: how it used Lido Lend
+ *  (`/ethereum/lido-lend/map/<address>`, beside the position page's
+ *  `[positionId]`). */
+export function lidoLendMapHref(address: string): string {
+  const a = address.trim();
+  return `${LIDO_LEND_BASE_PATH}/map/${/^0x[0-9a-fA-F]{40}$/.test(a) ? a.toLowerCase() : encodeURIComponent(a)}`;
+}

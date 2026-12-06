@@ -58,6 +58,7 @@ import { resolveErc20Meta } from "@/lib/sources/chain/erc20-meta";
 import { MORPHO_SUPPLY_READ, MORPHO_SUPPLY_TOKENS } from "@/lib/morpho/supply-tokens";
 import type { ChainId } from "@/lib/shared/chains";
 import { SBOLD_PAGE_PATH, SBOLD_VAULT } from "@/lib/liquity-v2/sbold";
+import { LIDO_LEND_MARKETS } from "@/lib/lido-lend/deployment";
 import { readPendleRoster } from "@/lib/sources/api/pendle";
 import { chipUses, pendleUses, type PendleMarketRef, type TokenUse } from "@/lib/shared/asset-uses";
 
@@ -241,6 +242,26 @@ function staticCatalogHits(): Hit[] {
     for (const t of loans) hit({ explorer, chain, token: t, page: `/markets/${t}` });
     for (const t of colls)
       if (!loans.has(t)) hit({ explorer, chain, token: t, facet: { param: "coll", value: chain === 1 ? "" : t } });
+  }
+  // Lido Lend: each market's loan token and collateral, each to its market page.
+  for (const m of LIDO_LEND_MARKETS) {
+    const page = `/markets/${m.id}`;
+    hit({
+      explorer: "lido-lend",
+      chain: 1,
+      token: m.loan.address,
+      page,
+      symbol: m.loan.symbol,
+      uses: [{ label: `Lent in ${m.label}`, page }],
+    });
+    hit({
+      explorer: "lido-lend",
+      chain: 1,
+      token: m.collateral.address,
+      page,
+      symbol: m.collateral.symbol,
+      uses: [{ label: `Collateral in ${m.label}`, page }],
+    });
   }
   for (const v of YEARN_VAULTS)
     hit({ explorer: "yearn", chain: 1, token: v.asset.address, page: "/vaults", symbol: v.asset.symbol ?? undefined });
