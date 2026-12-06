@@ -19,7 +19,9 @@
 //   5. Each open position against the index, at the index's state block:
 //      collateral, borrow shares, supply shares and vault shares wei-exact; the
 //      controller's positionOf split (active + activating + dust) sums to the
-//      core's collateral; its debtAssets equals toAssetsUp over the accrued
+//      core's collateral, and equals the index's split as of the last log;
+//      the index's split now equals what the borrower's next sync would
+//      record (a matured lot active); its debtAssets equals toAssetsUp over the accrued
 //      totals; every open borrower is healthy by the _isHealthy replica over
 //      ALL collateral; borrow capacity from active collateral is 0 below
 //      minActivationAmount, as the card states it.
@@ -310,6 +312,40 @@ if (!rows) {
         b.active + b.activating + b.dust === coll,
         `active ${fmt(b.active)}, activating ${fmt(b.activating)}, dust ${fmt(b.dust)}`,
       );
+      // The split, from the same read. The controller matures a lot only at
+      // the borrower's next action, so positionOf holds the stored buckets:
+      // they match the index's split as of the last log. The index's split
+      // now counts a lot past its unlock time as active unless something
+      // holds it. Where the index says matured, the next sync moves the whole
+      // lot to active, and positionOf must allow it (past its unlock time, no
+      // ban, no strikes); elsewhere the split now is the stored one.
+      const act = r.activation;
+      if (act) {
+        const asOf = act.as_of_last_log ?? {};
+        check(
+          `${tag} positionOf split == the index's as of the last log`,
+          b.activating === big(asOf.activating_raw) &&
+            b.active === big(asOf.active_raw) &&
+            b.dust === big(act.dust_raw),
+          `activating ${fmt(b.activating)} / ${fmt(big(asOf.activating_raw))}`,
+        );
+        const nowSec = BigInt(Math.floor(Date.now() / 1000));
+        const matures = act.state === "matured";
+        if (matures)
+          check(
+            `${tag} a matured lot is one positionOf lets mature`,
+            b.activating > 0n && b.unlockTime > 0n && nowSec >= b.unlockTime && !b.banned && b.flagCount === 0n,
+            `unlockTime ${b.unlockTime}, banned ${b.banned}, flags ${b.flagCount}`,
+          );
+        const want = matures
+          ? { active: b.active + b.activating, activating: 0n }
+          : { active: b.active, activating: b.activating };
+        check(
+          `${tag} split now == what the next sync would record${matures ? " (matured lot)" : ""}`,
+          want.active === big(act.active_raw) && want.activating === big(act.activating_raw),
+          `active ${fmt(want.active)} / ${fmt(big(act.active_raw))}`,
+        );
+      }
       // positionOf's debt is accrued to the block: interest over the gap
       // since lastUpdate, at the state block's rate.
       const tbaAccrued = aTba + wMulDown(aTba, wTaylor(atRate, atTs - aLast));

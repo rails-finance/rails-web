@@ -6,11 +6,13 @@
 // them. Each event's context is the server's row as served; the cards build
 // their view of it with lib/lido-lend/view.ts.
 
+import { vaultAssetsOf } from "./vault";
 import { morphoBorrowAssetsUp, morphoSupplyAssetsDown } from "../morpho/market-totals";
 import type {
   AssetFlow,
   BaseActivityEvent,
   LidoLendPositionRow,
+  LidoLendHeldBy,
   LidoLendPositionSide,
   LidoLendTimelineRow,
 } from "../shared/types/event-shape";
@@ -172,6 +174,23 @@ export interface LidoLendPositionSummary {
     liquidated: boolean;
     settled: boolean;
     badDebt: Amount | null;
+    /** The collateral split as the index serves it after the position's last
+     *  row (activating, dust, active; unlock time in unix seconds); null
+     *  where the answer carries none. */
+    split: {
+      active: Amount;
+      activating: Amount;
+      dust: Amount;
+      unlockAt: number | null;
+      /** The server's state now; null where the answer predates it. */
+      state: "none" | "activating" | "matured" | null;
+      /** While activating: the earliest it can unlock (unix seconds), by
+       *  when it surely does under guardian cover, and what holds a lot past
+       *  that time. */
+      notBefore: number | null;
+      certainBy: number | null;
+      heldBy: LidoLendHeldBy | null;
+    } | null;
   } | null;
   lend: {
     status: LidoLendStatus;
@@ -180,7 +199,17 @@ export interface LidoLendPositionSummary {
     supplied: Amount | null;
     settled: boolean;
   } | null;
-  vault: { status: LidoLendStatus; shares: Amount; settled: boolean } | null;
+  vault: {
+    status: LidoLendStatus;
+    shares: Amount;
+    settled: boolean;
+    /** The shares in WETH at the sealed block: the vault's core supply shares
+     *  at the market's supply totals over the vault's share supply
+     *  (lib/lido-lend/vault.ts); null where the answer has no vault figures. */
+    value: Amount | null;
+    vaultTotalShares: string | null;
+    vaultCoreShares: string | null;
+  } | null;
   totals: LidoLendTotals | null;
   /** The block the totals were replayed at (the copy worker's sealed block). */
   totalsBlock: number | null;
@@ -197,6 +226,8 @@ export interface LidoLendPositionSummary {
 
 /** The owner's rows in one market as one summary; null where the rows are
  *  empty or name a market the deployment record does not hold. */
+const isoSeconds = (v: string | null | undefined): number | null => (v ? Math.floor(Date.parse(v) / 1000) : null);
+
 export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSummary | null {
   const first = rows[0];
   const m = first ? lidoLendMarket(first.market) : undefined;
@@ -232,6 +263,20 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
           liquidated: b.liquidated,
           settled: b.settled,
           badDebt: bad != null && bad > ZERO ? amount(bad, L) : null,
+          split:
+            b.active_raw != null && b.activating_raw != null
+              ? {
+                  active: amount(big(b.active_raw) ?? ZERO, C),
+                  activating: amount(big(b.activating_raw) ?? ZERO, C),
+                  dust: amount(big(b.dust_raw) ?? ZERO, C),
+                  unlockAt: b.unlock_at_earliest != null ? Number(b.unlock_at_earliest) : null,
+                  state: b.activation?.state ?? null,
+                  // The server's split-now fields are read here alone.
+                  notBefore: isoSeconds(b.activation?.unlock_not_before),
+                  certainBy: isoSeconds(b.activation?.unlock_certain_by),
+                  heldBy: b.activation?.held_by ?? null,
+                }
+              : null,
         }
       : null,
     lend: l
@@ -243,7 +288,24 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
         }
       : null,
     vault: v
-      ? { status: v.status, shares: amount(big(v.vsh_raw) ?? ZERO, VAULT_SHARE_DECIMALS), settled: v.settled }
+      ? (() => {
+          const shares = big(v.vsh_raw) ?? ZERO;
+          const value = vaultAssetsOf(shares, {
+            tsa: v.total_supply_assets ?? withTotals.total_supply_assets,
+            tss: v.total_supply_shares ?? withTotals.total_supply_shares,
+            vaultSupply: v.vault_total_shares,
+            coreShares: v.vault_core_supply_shares,
+            loanDecimals: L,
+          });
+          return {
+            status: v.status,
+            shares: amount(shares, VAULT_SHARE_DECIMALS),
+            settled: v.settled,
+            value: value != null ? amount(value, L) : null,
+            vaultTotalShares: v.vault_total_shares ?? null,
+            vaultCoreShares: v.vault_core_supply_shares ?? null,
+          };
+        })()
       : null,
     totals:
       tba != null && tbs != null

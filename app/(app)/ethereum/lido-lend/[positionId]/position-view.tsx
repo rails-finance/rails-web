@@ -13,6 +13,7 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
+import { lidoLendTrail } from "@/components/protocol/lido-lend/lido-lend-trail";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
@@ -36,6 +37,14 @@ import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import type { LidoLendPositionPage } from "@/lib/lido-lend/page-data";
 import type { LidoLendPositionSummary } from "@/lib/lido-lend/rows";
+import { LifetimeFlowsPanel } from "@/components/shared/lifetime-flows-panel";
+import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
+import { FlowFocusContext } from "@/components/shared/flow-focus-context";
+import { LidoLendFlowsNote, lidoLendFlowsContent } from "@/components/protocol/lido-lend/lido-lend-flows-note";
+import { useLidoLendFlows } from "@/hooks/useLidoLendFlows";
+import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
+import { vaultLedger } from "@/lib/lido-lend/vault";
+import { lidoLendAgainstHolding } from "@/lib/lido-lend/against-holding";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -87,7 +96,11 @@ function positionSentences(
   if (p.lend?.supplied && p.lend.supplied.n > 0)
     out.push(`It has ${amountWords(p.lend.supplied.text, "WETH")} supplied, interest earned included.`);
   if (p.vault && p.vault.shares.n > 0)
-    out.push(`It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault.`);
+    out.push(
+      p.vault.value
+        ? `It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault, worth ${amountWords(p.vault.value.text, "WETH")}: the vault lends its depositors' WETH through one supply position in this market.`
+        : `It holds ${amountWords(p.vault.shares.text, "shares")} of the market's lender vault.`,
+    );
   if (p.status === "liquidated") out.push("A liquidation closed it.");
   if (p.status === "settled") out.push("A settlement closed it.");
   // Who acted for the position: Morpho's operator line (lib/shared/external-actor.ts).
@@ -157,6 +170,51 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
   );
   const where = events.length < total ? "loaded on this page" : "recorded on this position";
 
+  // Lifetime flows over the whole history; a window draws none.
+  const flowRows = useMemo<LidoLendFlowRow[] | null>(
+    () =>
+      events.length < total
+        ? null
+        : events.map((e) => ({
+            id: e.id,
+            ts: e.timestamp,
+            block: e.blockNumber,
+            tx: e.txHash,
+            owner: account,
+            row: e.context.data,
+          })),
+    [events, total, account],
+  );
+  // A depositor's deposits and withdrawals, over the whole history only.
+  const ledger = useMemo(
+    () => (position?.vault && events.length >= total ? vaultLedger(events.map((e) => e.context.data)) : null),
+    [position, events, total],
+  );
+  const flows = useLidoLendFlows({
+    wholeRows: flowRows,
+    market,
+    open,
+    live: live?.user === account ? live : null,
+  });
+
+  // Against holding, in WETH at today's oracle price (lib/lido-lend/against-holding.ts).
+  const holding = useMemo(() => {
+    const h = live?.user === account ? live : null;
+    return lidoLendAgainstHolding({
+      rows: flowRows ? flowRows.map((f) => f.row) : null,
+      market,
+      head: h
+        ? { block: h.market.blockNumber, timestamp: h.market.timestamp, price: h.market.oraclePrice, pos: h.position }
+        : null,
+      index: {
+        collateralRaw: position?.borrow?.collateral.raw ?? null,
+        borrowShares: position?.borrow?.borrowShares ?? null,
+        supplyShares: position?.lend?.supplyShares ?? null,
+      },
+      ...(position?.vault ? { vaultValue: position.vault.value?.n ?? null } : {}),
+    });
+  }, [flowRows, market, live, account, position]);
+
   const stripAssets = useMemo<LatestPriceAsset[]>(() => {
     const C = market.collateral;
     const L = market.loan;
@@ -191,51 +249,70 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
     : null;
 
   return (
-    <div className="py-8 space-y-6">
-      {data.fixtures && <LidoLendFixtureNote />}
-      <DetailTopRow
-        session="lido-lend"
-        wallet={account}
-        owner={{ wallet: account }}
-        assets={stripAssets}
-        priceReason={ORACLE_USD_REASON["lido-lend"]}
-        tools={false}
-      />
-
-      {!onEventPage && (
-        <p className="text-xs text-rb-500">
-          Lido Lend ·{" "}
-          <Link className={INLINE_LINK} href={lidoLendMarketHref(market.id)} prefetch={false}>
-            {market.label} market
-          </Link>{" "}
-          on Ethereum
-        </p>
-      )}
-
-      {!onEventPage && position && (
-        <LidoLendPositionCard
-          p={position}
-          surface="detail"
-          live={liveFailed ? undefined : live}
-          exports={exports}
-          explanation={<ProseExplainer items={positionSentences(position, market.label, live, ext, where)} />}
+    <FlowFocusContext.Provider value={flows.focus}>
+      <div className="py-8 space-y-6">
+        {data.fixtures && <LidoLendFixtureNote />}
+        <DetailTopRow
+          session="lido-lend"
+          wallet={account}
+          owner={{ wallet: account, trail: lidoLendTrail(account) }}
+          assets={stripAssets}
+          priceReason={ORACLE_USD_REASON["lido-lend"]}
+          tools={false}
         />
-      )}
 
-      <ChainTruthTimeline
-        persistKeyPrefix="lido-lend"
-        eventPage={(slot) => lidoLendExplorer.eventPage({ ...slot, marketId: market.id, account })}
-        closed={!open}
-        tl={tl}
-        displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
-        emptyLabel="No Lido Lend event names this position."
-        renderCard={(event, meta) =>
-          isLidoLendEvent(event) ? (
-            <LidoLendEventCard event={event as LidoLendEvent} eventNumber={meta.eventNumber} isLast={meta.isLast} />
-          ) : null
-        }
-      />
-      <ProvInspectorLayer />
-    </div>
+        {!onEventPage && (
+          <p className="text-xs text-rb-500">
+            Lido Lend ·{" "}
+            <Link className={INLINE_LINK} href={lidoLendMarketHref(market.id)} prefetch={false}>
+              {market.label} market
+            </Link>{" "}
+            on Ethereum
+          </p>
+        )}
+
+        {!onEventPage && position && (
+          <LidoLendPositionCard
+            p={position}
+            surface="detail"
+            live={liveFailed ? undefined : live}
+            exports={exports}
+            vaultLedger={ledger}
+            explanation={<ProseExplainer items={positionSentences(position, market.label, live, ext, where)} />}
+          />
+        )}
+
+        {/* Lifetime flows: the bars and the line over the position's replay
+        (lib/lido-lend/flows.ts through lib/morpho/flows.ts), in WETH. */}
+        {!onEventPage && position && (
+          <LifetimeFlowsPanel
+            scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
+            read={flows.read}
+            againstHolding={holding}
+            explanation={
+              <div className="space-y-2 text-sm text-rb-500">
+                <LidoLendFlowsNote facts={flows.facts} />
+              </div>
+            }
+            learnMore={lidoLendFlowsContent()}
+          />
+        )}
+
+        <ChainTruthTimeline
+          persistKeyPrefix="lido-lend"
+          eventPage={(slot) => lidoLendExplorer.eventPage({ ...slot, marketId: market.id, account })}
+          closed={!open}
+          tl={tl}
+          displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
+          emptyLabel="No Lido Lend event names this position."
+          renderCard={(event, meta) =>
+            isLidoLendEvent(event) ? (
+              <LidoLendEventCard event={event as LidoLendEvent} eventNumber={meta.eventNumber} isLast={meta.isLast} />
+            ) : null
+          }
+        />
+        <ProvInspectorLayer />
+      </div>
+    </FlowFocusContext.Provider>
   );
 }

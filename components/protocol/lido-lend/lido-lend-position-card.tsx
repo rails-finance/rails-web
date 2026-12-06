@@ -44,7 +44,9 @@ import {
 import { lidoLendPositionContent } from "@/lib/lido-lend/learn-more";
 import type { Amount, LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 import type { HeadAmount, LidoLendHeadResponse } from "@/lib/lido-lend/head";
-import { timeWords } from "@/lib/lido-lend/words";
+import type { VaultLedger } from "@/lib/lido-lend/vault";
+import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords, timeWords } from "@/lib/lido-lend/words";
+import { units } from "@/lib/lido-lend/view";
 import {
   headFigureProv,
   headOraclePriceProv,
@@ -52,6 +54,9 @@ import {
   collateralAfterProv,
   debtProv,
   vaultSharesProv,
+  splitNowProv,
+  vaultValueProv,
+  vaultLedgerProv,
   suppliedProv,
   type LidoLendCoords,
 } from "@/lib/lido-lend/provenance";
@@ -101,10 +106,43 @@ export interface LidoLendPositionCardProps {
   live?: LidoLendHeadResponse | null;
   /** The ⋮'s export shapes (Copy for LLM, Markdown, CSV). */
   exports?: PositionCardExports | null;
+  /** A vault depositor's deposits and withdrawals over its whole history;
+   *  absent where the page holds part of it. */
+  vaultLedger?: VaultLedger | null;
 }
 
 const pct = (f: number, places = 1) => `${(f * 100).toFixed(places)}%`;
 const price4 = (v: number) => v.toLocaleString("en-US", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+
+/** A vault depositor's ledger: what it deposited (with what it took out
+ *  under it) and what it earned, the shares' worth now included. */
+function vaultRows(g: VaultLedger, value: Amount | null, m: LidoLendMarket, c: LidoLendCoords): PositionPanelRow[] {
+  const L = { symbol: m.loan.symbol, address: m.loan.address };
+  const d = m.loan.decimals;
+  const amt = (raw: bigint): Amount => ({ raw: raw.toString(), n: Number(raw) / 10 ** d, text: units(raw, d) });
+  const rows: PositionPanelRow[] = [
+    {
+      id: "vault-deposited",
+      label: "Deposited",
+      value: amountNode(amt(g.putIn), L, vaultLedgerProv("Deposited", m, c, g.putIn.toString())),
+      sub:
+        g.takenOut > BigInt(0)
+          ? `${formatCompact(Number(g.takenOut) / 10 ** d)} ${L.symbol} taken out${g.takenAsCollateral > BigInt(0) ? `, ${formatCompact(Number(g.takenAsCollateral) / 10 ** d)} of it paid in ${m.collateral.symbol} by a fallback exit` : ""}`
+          : undefined,
+      tip: "The WETH the account deposited into the vault, from its Deposit logs. Under it, what it took out: its withdrawals, and any fallback exit's settled part at the debt it cancelled.",
+    },
+  ];
+  if (value) {
+    const earned = BigInt(value.raw) + g.takenOut - g.putIn;
+    rows.push({
+      id: "vault-earned",
+      label: "Earned",
+      value: amountNode(amt(earned), L, vaultLedgerProv("Earned", m, c, earned.toString())),
+      tip: "What the shares are worth now, plus what was taken out, less what was deposited: the interest the vault's supply earned for this account.",
+    });
+  }
+  return rows;
+}
 
 type Head = { block: number; pos: NonNullable<LidoLendHeadResponse["position"]>; mkt: LidoLendHeadResponse["market"] };
 
@@ -171,7 +209,46 @@ function borrowRows(head: Head, m: LidoLendMarket, account: string, hasDebt: boo
 
 /** The right column at the head: the controller's collateral split and the
  *  settlement queue. */
-function headRightRows(head: Head, m: LidoLendMarket, account: string): PositionPanelRow[] {
+type ServedSplit = NonNullable<NonNullable<LidoLendPositionSummary["borrow"]>["split"]>;
+
+/** The split's tooltip: what each bucket is, and how a lot matures. */
+const SPLIT_TIP = `Collateral that backs borrowing. New collateral is activating until its delay ends, and a supply under the amount that starts activation is held as dust: both protect the position from liquidation and back no borrowing. ${LIDO_MATURING_RULE}`;
+
+/** The split as Rails states it now, where the page has no head read (the
+ *  listing, the wallet): the positions route's `activation`. */
+function servedSplitRow(sp: ServedSplit, m: LidoLendMarket, c: LidoLendCoords): PositionPanelRow {
+  const C = { symbol: m.collateral.symbol, address: m.collateral.address };
+  const fig = (b: "Active" | "Activating" | "Dust", a: Amount) => (
+    <Prov info={splitNowProv(b, m, c, a.raw, b === "Active" && sp.state === "matured")}>{formatCompact(a.n)}</Prov>
+  );
+  const unlock = lidoLendUnlockWords({
+    heldBy: sp.heldBy,
+    notBefore: sp.notBefore ?? sp.unlockAt,
+    certainBy: sp.certainBy,
+  });
+  return {
+    id: "collateral-split",
+    label: "Active collateral",
+    value: fig("Active", sp.active),
+    asset: C,
+    sub:
+      sp.activating.n > 0 || sp.dust.n > 0 ? (
+        <>
+          {sp.activating.n > 0 && (
+            <>
+              {fig("Activating", sp.activating)} activating
+              {unlock ? `, ${unlock}` : ""}
+            </>
+          )}
+          {sp.activating.n > 0 && sp.dust.n > 0 && " · "}
+          {sp.dust.n > 0 && <>{fig("Dust", sp.dust)} dust</>}
+        </>
+      ) : undefined,
+    tip: SPLIT_TIP,
+  };
+}
+
+function headRightRows(head: Head, m: LidoLendMarket, account: string, served: ServedSplit | null): PositionPanelRow[] {
   const C = { symbol: m.collateral.symbol, address: m.collateral.address };
   const rows: PositionPanelRow[] = [];
   const sp = head.pos.split;
@@ -187,30 +264,55 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string): Position
       {formatCompact(sp![id].n)}
     </Prov>
   );
+  // The controller matures a lot only at the account's next action, so
+  // positionOf still holds a lot past its unlock time as activating; Rails
+  // states it as active where nothing holds it (the served split's state).
+  const matured = sp != null && sp.activating.n > 0 && served?.state === "matured";
+  const unlock = sp
+    ? lidoLendUnlockWords({
+        heldBy: served?.heldBy,
+        notBefore: served?.notBefore ?? sp.unlockTime,
+        certainBy: served?.certainBy,
+      })
+    : null;
   if (sp && head.pos.collateral.n > 0)
     rows.push({
       id: "collateral-split",
       label: "Active collateral",
-      value: part(
-        "active",
-        "Active",
-        "The controller's positionOf. The position's collateral outside the activating and dust buckets.",
+      value: matured ? (
+        <Prov
+          info={headFigureProv("Active collateral", m, head.block, {
+            account,
+            source: "controller",
+            body: `The controller's positionOf, its active bucket and its activating lot together: the lot is past its unlock time and nothing holds it, so it counts as active. ${LIDO_MATURED_LINE}`,
+            raw: (BigInt(sp.active.raw) + BigInt(sp.activating.raw)).toString(),
+          })}
+        >
+          {formatCompact(sp.active.n + sp.activating.n)}
+        </Prov>
+      ) : (
+        part(
+          "active",
+          "Active",
+          "The controller's positionOf. The position's collateral outside the activating and dust buckets.",
+        )
       ),
       asset: C,
       sub:
-        sp.activating.n > 0 || sp.dust.n > 0 ? (
+        (sp.activating.n > 0 && !matured) || sp.dust.n > 0 ? (
           <>
-            {sp.activating.n > 0 && (
+            {sp.activating.n > 0 && !matured && (
               <>
                 {part(
                   "activating",
                   "Activating",
                   "The controller's positionOf. Collateral inside its activation timer, which protects the position and backs no borrowing yet.",
                 )}{" "}
-                activating{sp.unlockTime != null ? `, can activate from ${timeWords(sp.unlockTime)}` : ""}
+                activating
+                {unlock ? `, ${unlock}` : ""}
               </>
             )}
-            {sp.activating.n > 0 && sp.dust.n > 0 && " · "}
+            {sp.activating.n > 0 && !matured && sp.dust.n > 0 && " · "}
             {sp.dust.n > 0 && (
               <>
                 {part(
@@ -223,7 +325,7 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string): Position
             )}
           </>
         ) : undefined,
-      tip: "Collateral that backs borrowing. New collateral is activating until its delay ends, and a supply under the amount that starts activation is held as dust: both protect the position from liquidation and back no borrowing.",
+      tip: SPLIT_TIP,
     });
   if (head.pos.debt.n > 0 && head.pos.isNextToSettle != null)
     rows.push({
@@ -253,6 +355,7 @@ export function lidoLendCardSlots({
   explanation,
   live,
   exports,
+  vaultLedger,
 }: LidoLendPositionCardProps): PositionCardSlots {
   const m = lidoLendMarket(p.marketId) ?? WETH_WSTETH_MARKET;
   const C = m.collateral;
@@ -412,19 +515,46 @@ export function lidoLendCardSlots({
           }
         : {}),
     });
-  else if (p.vault)
+  else if (p.vault) {
+    const vv = p.vault;
+    const vCoords = { ...coords, blockNumber: p.totalsBlock ?? undefined };
     heads.push({
       id: "vault",
-      label: "Vault shares",
+      label: "In the vault",
       tier: "amount",
-      labelTip: `The account's shares of ${m.vault.name}, the market's lender vault.`,
+      labelTip: `The account's shares of ${m.vault.name}, the market's lender vault, in WETH: what the vault's supply in the market is worth per share.`,
       value:
-        p.vault.shares.n > 0 ? (
-          <Prov info={vaultSharesProv(m, coords)}>
-            <span className="tabular-nums">{formatCompact(p.vault.shares.n)}</span>
-          </Prov>
+        vv.shares.n > 0 ? (
+          vv.value ? (
+            amountNode(
+              vv.value,
+              L,
+              vaultValueProv(m, vCoords, {
+                shares: vv.shares.text,
+                vaultTotalShares: vv.vaultTotalShares,
+                vaultCoreShares: vv.vaultCoreShares,
+              }),
+            )
+          ) : (
+            <Prov info={vaultSharesProv(m, coords)}>
+              <span className="tabular-nums">{formatCompact(vv.shares.n)}</span>
+            </Prov>
+          )
         ) : null,
+      ...(vv.value && vv.shares.n > 0
+        ? {
+            sub: (
+              <>
+                <Prov info={vaultSharesProv(m, coords)}>
+                  <span className="tabular-nums">{formatCompact(vv.shares.n)}</span>
+                </Prov>{" "}
+                shares of {m.vault.name}
+              </>
+            ),
+          }
+        : {}),
     });
+  }
 
   const counters = {
     lastActivityAt: p.lastTimestamp,
@@ -447,7 +577,9 @@ export function lidoLendCardSlots({
       ]
     : head && b && p.status === "open"
       ? borrowRows(head, m, p.account, b.debt != null && b.debt.n > 0)
-      : [];
+      : !b && !l && p.vault && vaultLedger
+        ? vaultRows(vaultLedger, p.vault.value, m, coords)
+        : [];
   // The guardians' view: the head read's strikes and ban where it has them,
   // else the index's ban.
   const guardian: PositionPanelRow | null =
@@ -477,7 +609,11 @@ export function lidoLendCardSlots({
           }
         : null;
   const right: PositionPanelRow[] = [
-    ...(head ? headRightRows(head, m, p.account) : []),
+    ...(head
+      ? headRightRows(head, m, p.account, b?.split ?? null)
+      : b?.split && b.collateral.n > 0 && p.status === "open"
+        ? [servedSplitRow(b.split, m, coords)]
+        : []),
     ...(guardian ? [guardian] : []),
     {
       id: "market",

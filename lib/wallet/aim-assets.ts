@@ -46,6 +46,7 @@ import { SCOPE_SYMBOLS } from "@/lib/shared/asset-scope";
 import type { WalletPosition } from "@/lib/wallet/types";
 import { poolTokenKeys } from "@/components/protocol/uniswap/pool-focus-keys";
 import { STETH, WSTETH } from "@/lib/lido/types";
+import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
 
 // The forks' debt symbols (lib/<fork>/asset-catalog.ts DEBT_SYMBOL), written
 // out so this module does not pull the catalogs into the wallet's bundle.
@@ -169,6 +170,10 @@ export function walletPositionAssetKeys(p: WalletPosition): string[] {
       break;
     case "lido":
       addresses.push(STETH, WSTETH);
+      break;
+    case "lido-lend":
+      // WETH lent against wstETH, Lido Lend's one market.
+      addresses.push(WETH_WSTETH_MARKET.loan.address, WETH_WSTETH_MARKET.collateral.address);
       break;
     default:
       break;

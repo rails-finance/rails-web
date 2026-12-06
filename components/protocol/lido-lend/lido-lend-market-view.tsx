@@ -34,6 +34,7 @@ import {
   changeCountProv,
   headOraclePriceProv,
   headRateProv,
+  vaultValueProv,
   controllerStateProv,
   marketTotalProv,
   settlementProv,
@@ -74,7 +75,7 @@ const docLink = (d: { label: string; href: string }, item: string) => ({
 });
 
 /** One row of a two-column list: the label, then the value. */
-function Row({ label, children, tip }: { label: string; children: ReactNode; tip?: string }) {
+function Row({ label, children, tip }: { label: ReactNode; children: ReactNode; tip?: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2" title={tip}>
       <dt className="text-sm text-rb-500">{label}</dt>
@@ -210,6 +211,50 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
           <Link className={INLINE_LINK} href={lidoLendPositionHref(m.id, m.vault.address)} prefetch={false}>
             The vault&rsquo;s position and its history
           </Link>
+          {data.depositors && data.depositors.rows.length > 0 && (
+            <div className="pt-2" data-lido-lend-depositors="">
+              <p className="text-rb-500">
+                The list below names the vault&rsquo;s depositors, largest first, each with its shares in {L.symbol} at
+                the vault&rsquo;s rate
+                {data.depositors.total > data.depositors.rows.length
+                  ? ` (the largest ${data.depositors.rows.length} of ${data.depositors.total.toLocaleString("en-US")})`
+                  : ""}
+                .
+              </p>
+              <dl className="divide-y divide-rb-200 dark:divide-rb-800">
+                {data.depositors.rows.map((d) => (
+                  <Row
+                    key={d.account}
+                    label={
+                      <Link className={INLINE_LINK} href={lidoLendPositionHref(m.id, d.account)} prefetch={false}>
+                        {`${d.account.slice(0, 6)}…${d.account.slice(-4)}`}
+                      </Link>
+                    }
+                  >
+                    {d.vault?.value ? (
+                      <Prov
+                        info={vaultValueProv(
+                          m,
+                          { marketId: m.id, account: d.account, blockNumber: d.totalsBlock ?? undefined },
+                          {
+                            shares: d.vault.shares.text,
+                            vaultTotalShares: d.vault.vaultTotalShares,
+                            vaultCoreShares: d.vault.vaultCoreShares,
+                          },
+                        )}
+                      >
+                        <span>
+                          {formatCompact(d.vault.value.n)} {L.symbol}
+                        </span>
+                      </Prov>
+                    ) : (
+                      <span>{formatCompact(d.vault?.shares.n ?? 0)} shares</span>
+                    )}
+                  </Row>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
       ),
     },

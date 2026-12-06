@@ -1091,14 +1091,72 @@ export interface LidoLendTimelineRow {
   caller: string | null;
   tx_gas_used: string | null;
   tx_gas_price: string | null;
-  /** Always null: Lido Lend's rows carry no oracle price yet. */
+  /** On settle and liquidation rows: the market oracle's price() at the
+   *  block, raw 1e36 (loan units per collateral unit), from
+   *  lido_lend_historic_prices (server mig 544); price_block is the block whose
+   *  end it was read at. Null on every other row and until the filler prices
+   *  the block. */
   price_raw: string | null;
   price_source: string | null;
   price_block: string | null;
+  /** The market's totals just before and just after the row's log (server mig
+   *  543): totalSupplyAssets, totalSupplyShares, totalBorrowAssets,
+   *  totalBorrowShares. Equal where the log moves none; null before the
+   *  market's creation. Optional: rows from before the server shipped them. */
+  tsa_before?: string | null;
+  tss_before?: string | null;
+  tba_before?: string | null;
+  tbs_before?: string | null;
+  tsa_after?: string | null;
+  tss_after?: string | null;
+  tba_after?: string | null;
+  tbs_after?: string | null;
+  /** Vault side: what a depositor's vault shares convert at, at the end of
+   *  the row's transaction: the market's supply totals, the vault share
+   *  token's totalSupply and the vault's managed core supply shares. Null on
+   *  the other sides. */
+  tsa_tx_end?: string | null;
+  tss_tx_end?: string | null;
+  vault_supply_tx_end?: string | null;
+  vault_core_shares_tx_end?: string | null;
+  /** Borrow side: the controller's split of collateral_after after the row
+   *  (activating + dust + active = collateral), and activatingStart +
+   *  activatingDelay, unix seconds, null with no timer running. Null on the
+   *  other sides. */
+  activating_after?: string | null;
+  dust_after?: string | null;
+  active_after?: string | null;
+  unlock_at_earliest?: string | null;
   /** The log's fields beyond the deltas: settle's counterparty and amounts,
    *  the activation amount and position, a vault log's shares and legs, a
    *  market setting, a ban's account. */
   detail: Record<string, unknown> | null;
+}
+
+/** What holds a lot past its earliest unlock (server
+ *  services/lido-lend-activation.ts HeldBy): a guardian ban (never while
+ *  banned), strikes above 0 or no activation config indexed (until the next
+ *  controller log), a market freeze (while frozen), or guardian cover (it may
+ *  wait for the guardians' quorum until unlock_certain_by); null while the
+ *  lot is simply not yet due. */
+export type LidoLendHeldBy = "ban" | "guardian" | "freeze" | "config" | "guardian_cover";
+
+/** A borrower's collateral split as the server states it now: a lot past
+ *  its unlock time reads as active unless a guardian ban, a strike or a
+ *  market freeze holds it ("activating, not before <unlock_not_before>"). */
+export interface LidoLendActivationNow {
+  activating_raw: string;
+  dust_raw: string;
+  active_raw: string;
+  state: "none" | "activating" | "matured";
+  /** The earliest the lot can unlock, ISO, while it is activating. */
+  unlock_not_before: string | null;
+  /** From this time the lot is matured on the chain's rules (ISO); null
+   *  while it is held until the next controller log. */
+  unlock_certain_by?: string | null;
+  held_by: LidoLendHeldBy | null;
+  /** The split as of the borrower's last controller log. */
+  as_of_last_log: { activating_raw: string; active_raw: string };
 }
 
 /** One row of /api/lido-lend/positions as the route sends it: Morpho's
@@ -1131,7 +1189,7 @@ export interface LidoLendPositionRow {
   peak_coll_raw: string;
   peak_borr_raw: string;
   timeline_tx_count: number;
-  /** The market's replayed totals at the copy worker's sealed block. */
+  /** The market's totals after its newest log, at the copy worker's sealed block. */
   total_borrow_assets: string | null;
   total_borrow_shares: string | null;
   total_supply_assets: string | null;
@@ -1145,6 +1203,22 @@ export interface LidoLendPositionRow {
   bad_debt_raw: string | null;
   /** The owner's last GuardianSignals Banned/Unbanned log in this market is Banned. */
   banned: boolean;
+  /** Borrow side: the controller's split of coll_raw as it stands now (a lot
+   *  past its unlock time with nothing holding it reads as active; see
+   *  `activation`), and activatingStart + activatingDelay as of the last
+   *  controller log (unix seconds; null with no timer running). Null on the
+   *  other sides. Optional: rows from before the server shipped them. */
+  activating_raw?: string | null;
+  dust_raw?: string | null;
+  active_raw?: string | null;
+  unlock_at_earliest?: string | null;
+  /** Borrow side: the split now with its state, earliest unlock and what
+   *  holds a lot past it (server services/lido-lend-activation.ts). */
+  activation?: LidoLendActivationNow | null;
+  /** The market's vault share supply and its managed core supply shares at
+   *  the copy worker's sealed block; null where the market has no vault log. */
+  vault_total_shares?: string | null;
+  vault_core_supply_shares?: string | null;
 }
 
 /** The Lido Lend context is the timeline row as served. */

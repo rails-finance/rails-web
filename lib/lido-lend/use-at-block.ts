@@ -11,7 +11,8 @@ export type LidoLendAtBlock = { status: "loading" } | { status: "miss" } | ({ st
 
 const cache = new Map<string, Promise<LidoLendAtBlockResponse | null>>();
 
-function load(marketId: string, block: number): Promise<LidoLendAtBlockResponse | null> {
+/** The read for one event's block, kept for the page's life; null where it failed. */
+export function loadLidoLendAtBlock(marketId: string, block: number): Promise<LidoLendAtBlockResponse | null> {
   const url = `/api/chain/lido-lend/at-block?market=${marketId}&block=${block}`;
   let p = cache.get(url);
   if (!p) {
@@ -31,7 +32,7 @@ export function useLidoLendAtBlock(marketId: string, block: number): LidoLendAtB
   const [state, setState] = useState<LidoLendAtBlock>({ status: "loading" });
   useEffect(() => {
     let live = true;
-    load(marketId, block).then((v) => {
+    loadLidoLendAtBlock(marketId, block).then((v) => {
       if (live) setState(v ? { status: "ok", ...v } : { status: "miss" });
     });
     return () => {

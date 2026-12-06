@@ -1,0 +1,157 @@
+// Lido Lend's flows, vault, rail map, unlock words and against holding over
+// the fixtures (lib/lido-lend/fixtures.ts): the vault's share conversion and
+// a depositor's ledger, the rows as Morpho's flows replay reads them, the
+// fixture rail answer drawn as Morpho's map, the unlock clause by what holds
+// a lot, and the against-holding line in WETH. Run: npm test
+import test from "node:test";
+import assert from "node:assert/strict";
+import { registerAppResolver } from "../lib/app-resolver.mjs";
+
+registerAppResolver();
+
+const { WETH_WSTETH_MARKET: M } = await import("../../lib/lido-lend/deployment.ts");
+const {
+  FIXTURE_ACCOUNTS: A,
+  fixtureTimeline,
+  fixturePositions,
+  fixtureRail,
+} = await import("../../lib/lido-lend/fixtures.ts");
+const { vaultAssetsOf, vaultTotalAssets, vaultLedger } = await import("../../lib/lido-lend/vault.ts");
+const { lidoLendFlowEvents, storedPrice, lidoLendNeedsPrices } = await import("../../lib/lido-lend/flows.ts");
+const { lidoLendUnlockWords, LIDO_MATURING_RULE } = await import("../../lib/lido-lend/words.ts");
+const { lidoLendAgainstHolding } = await import("../../lib/lido-lend/against-holding.ts");
+const { againstHoldingReceipt } = await import("../../lib/shared/against-holding.ts");
+const { morphoRailAnswer } = await import("../../lib/morpho/rail-map-answer.ts");
+const { buildMorphoRailModel, morphoRailGroups, morphoSlotMarks } = await import("../../lib/morpho/rail-map.ts");
+const { lidoLendSummary } = await import("../../lib/lido-lend/rows.ts");
+
+const E18 = BigInt("1000000000000000000");
+const rowsOf = (a) => fixtureTimeline(a).rows;
+const flowRows = (a) =>
+  rowsOf(a).map((r) => ({
+    id: `${r.tx}:${r.log_index}:${r.side}`,
+    ts: Number(r.block_timestamp),
+    block: Number(r.block_number),
+    tx: r.tx,
+    owner: a,
+    row: r,
+  }));
+
+test("vault shares convert as LidoLendERC4626 does, rounded down", () => {
+  const rate = { tsa: "1000", tss: "1000000000", vaultSupply: "500", coreShares: "500000000", loanDecimals: 18 };
+  // core shares at the totals: 500e6 × 1001 ÷ (1e9 + 1e6), rounded down
+  assert.equal(vaultTotalAssets(rate), BigInt(500_000_000 * 1001) / BigInt(1_001_000_000));
+  const total = vaultTotalAssets(rate);
+  assert.equal(vaultAssetsOf(BigInt(100), rate), (BigInt(100) * (total + BigInt(1))) / BigInt(501));
+  assert.equal(vaultAssetsOf(BigInt(1), { ...rate, vaultSupply: null }), null);
+});
+
+test("a depositor's ledger: deposits in, withdrawals and the fallback exit's settled part out", () => {
+  const g = vaultLedger(rowsOf(A.depositor));
+  assert.equal(g.putIn, BigInt("32439000000000000000"));
+  assert.equal(g.takenOut, BigInt(30) * E18 + BigInt("2439000000000000000"));
+  assert.equal(g.takenAsCollateral, BigInt("2439000000000000000"));
+  assert.equal(g.collateralPaid, BigInt(2) * E18);
+});
+
+test("the vault position's value is its shares at the vault's rate", () => {
+  const s = lidoLendSummary(fixturePositions({ user: A.holder }).rows);
+  assert.ok(s?.vault?.value);
+  assert.ok(s.vault.value.n > 20 && s.vault.value.n < 21, String(s.vault.value.n));
+});
+
+test("flows: a settlement is marked on both sides, and stored prices are kept", () => {
+  const b = lidoLendFlowEvents(flowRows(A.borrower), M);
+  const settle = b.find((e) => e.settled === "borrower");
+  assert.ok(settle, "the borrower's settlement");
+  assert.equal(settle.kind, "repay");
+  assert.ok(settle.price > 1.2 && settle.price < 1.23, String(settle.price));
+  assert.ok(lidoLendNeedsPrices(b));
+  const l = lidoLendFlowEvents(flowRows(A.lender), M);
+  assert.equal(l.filter((e) => e.settled === "lender").length, 1);
+  assert.ok(!lidoLendNeedsPrices(l));
+  const settleRow = rowsOf(A.borrower).find((r) => r.src === "settle");
+  assert.equal(storedPrice(settleRow, M), settle.price);
+});
+
+test("flows: a fallback exit's settled shares leave on the exit's row", () => {
+  const d = lidoLendFlowEvents(flowRows(A.depositor), M);
+  const exit = d.find((e) => e.settled === "lender");
+  assert.ok(exit);
+  assert.ok(Math.abs(exit.assetsDelta + 2.439) < 1e-9);
+  assert.ok(d.every((e) => e.supplyBefore != null && e.supplyAfter != null));
+});
+
+test("the unlock clause names what holds the lot", () => {
+  const t = 1_800_000_000;
+  const f = (s) => String(s);
+  assert.equal(lidoLendUnlockWords({ heldBy: null, notBefore: t }, f), `can activate from ${t}`);
+  assert.equal(lidoLendUnlockWords({ heldBy: "guardian", notBefore: t }, f), "held until the next controller log");
+  assert.equal(lidoLendUnlockWords({ heldBy: "config", notBefore: t }, f), "held until the next controller log");
+  assert.equal(
+    lidoLendUnlockWords({ heldBy: "guardian_cover", notBefore: t, certainBy: t + 1 }, f),
+    `may unlock from ${t}; certain by ${t + 1}`,
+  );
+  assert.equal(lidoLendUnlockWords({ heldBy: "ban", notBefore: t }, f), "never while banned");
+  assert.equal(lidoLendUnlockWords({ heldBy: "freeze", notBefore: t }, f), "held while the market is frozen");
+  assert.ok(!/footpath|fold|honest/i.test(LIDO_MATURING_RULE));
+});
+
+test("the rail fixture draws the Settle route to a station and the vault's routes", () => {
+  const a = morphoRailAnswer(fixtureRail(A.depositor));
+  assert.equal(a.status, "ok");
+  assert.equal(a.vaults.length, 1);
+  assert.ok(Object.keys(a.routeTotals).some((k) => k.startsWith("settle:")));
+  assert.ok(Object.keys(a.routeTotals).some((k) => k.startsWith("deposit:")));
+  const groups = morphoRailGroups(a);
+  const model = buildMorphoRailModel(a, { groups, positionHref: (id) => id, vaultHref: (v) => v }, {});
+  assert.equal(model.gap, null);
+  const b = morphoRailAnswer(fixtureRail(A.borrower));
+  const marks = morphoSlotMarks(b, { groups: morphoRailGroups(b), positionHref: (x) => x, vaultHref: (x) => x });
+  const act = marks.find((m) => m.id.startsWith("activation:"));
+  assert.ok(act, "an activation mark");
+  assert.match(act.note, /unlock time passes/);
+  const one = fixtureRail(A.borrower, b.rows[0].hash);
+  assert.equal(one.rows.length, 1);
+  assert.equal(fixtureRail("0x" + "77".repeat(20)), null);
+});
+
+test("against holding: in WETH at the oracle's price; hidden on a partial history or a mismatch", () => {
+  const rows = rowsOf(A.lender);
+  const s = lidoLendSummary(fixturePositions({ user: A.lender }).rows);
+  const pos = {
+    collateral: { raw: "0", n: 0 },
+    debt: { raw: "0", n: 0 },
+    supplied: { raw: "0", n: 146 },
+    supplyShares: s.lend.supplyShares,
+    borrowShares: "0",
+  };
+  const input = {
+    rows,
+    market: M,
+    head: { block: 26_562_491, timestamp: 1_796_453_399, price: 1.2234, pos },
+    index: { collateralRaw: null, borrowShares: null, supplyShares: s.lend.supplyShares },
+  };
+  const r = lidoLendAgainstHolding(input);
+  assert.ok(r);
+  assert.equal(r.unit.symbol, "WETH");
+  const fig = againstHoldingReceipt(r);
+  // 200 in; 50 out; 146 held; 4.1 wstETH out at 1.2234: −4 + 5.01594
+  assert.ok(Math.abs(fig.usd - (50 + 146 - 200 + 4.1 * 1.2234)) < 1e-6, String(fig.usd));
+  assert.match(fig.text, /WETH$/);
+  assert.equal(fig.at, "at today's oracle price");
+  assert.equal(lidoLendAgainstHolding({ ...input, rows: null }), null);
+  assert.equal(lidoLendAgainstHolding({ ...input, head: null }), null);
+  assert.equal(lidoLendAgainstHolding({ ...input, index: { ...input.index, supplyShares: "1" } }), null);
+  // A holder still in the vault: its deposit in, its shares now in WETH.
+  const held = lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), vaultValue: 20.1 });
+  assert.ok(held);
+  assert.ok(Math.abs(againstHoldingReceipt(held).usd - (20.1 - 20.08)) < 1e-9);
+  // Shares received from another address: the flows are not the owner's alone.
+  const moved = rowsOf(A.holder).map((r) =>
+    r.src === "vault_transfer_in" ? { ...r, detail: { ...r.detail, from: A.depositor } } : r,
+  );
+  assert.equal(lidoLendAgainstHolding({ ...input, rows: moved, vaultValue: 20.1 }), null);
+  // An unread vault balance.
+  assert.equal(lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), vaultValue: null }), null);
+});

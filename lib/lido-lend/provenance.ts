@@ -9,6 +9,7 @@
 //            market's replayed totals, counts of changes
 // Lido Lend has no USD oracle, so no figure here is priced in dollars.
 
+import { LIDO_MATURED_LINE } from "./words";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { LIDO_LEND_CONTRACTS, type LidoLendMarket } from "@/lib/lido-lend/deployment";
@@ -101,6 +102,32 @@ export const splitProv = (
   contract: controllerOf(m),
   via: `${VIA} · ${log} log · position.${bucket}`,
   inputs: coordsInputs(c),
+});
+
+/** The collateral split as Rails states it now (the positions route's
+ *  `activation`): the controller's buckets after the borrower's last log,
+ *  with a lot past its unlock time counted as active unless a guardian ban,
+ *  a strike or a market freeze holds it. */
+export const splitNowProv = (
+  bucket: "Active" | "Activating" | "Dust",
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  raw: string,
+  /** The figure includes a lot past its unlock time that the controller
+   *  still holds as activating. */
+  matured = false,
+): Provenance => ({
+  kind: "derived",
+  pclass: "indexed",
+  ...(matured ? { note: LIDO_MATURED_LINE } : {}),
+  verify: recompute(
+    `To check: call positionOf(market id, ${c.account ?? "account"}) on the market's controller, then count an activating lot whose unlock time has passed as active where isBanned, the strikes and the freeze are all clear.`,
+  ),
+  summary: `${bucket} collateral now. The controller's split after the account's last log, a lot past its unlock time counted as active unless a guardian ban, a strike or a market freeze holds it.`,
+  contract: controllerOf(m),
+  via: `${VIA} · controller collateral logs, the unlock time against now`,
+  inputs: coordsInputs(c),
+  scaling: { raw, places: m.collateral.decimals, why: "wstETH carries 18 decimals" },
 });
 
 /** Debt from borrow shares at the market's totals (toAssetsUp). */
@@ -239,6 +266,54 @@ export const vaultSharesProv = (m: LidoLendMarket, c: LidoLendCoords): Provenanc
   contract: { name: m.vault.name, address: m.vault.address },
   via: `${VIA} · vault Transfer logs`,
   inputs: coordsInputs(c),
+});
+
+/** A depositor's vault shares in WETH at the index's sealed block
+ *  (lib/lido-lend/vault.ts). */
+export const vaultValueProv = (
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  v: { shares: string; vaultTotalShares: string | null; vaultCoreShares: string | null },
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: call convertToAssets(shares) on ${m.vault.name}${atBlock(c.blockNumber ?? null)}.`),
+  summary: `The vault shares in ${m.loan.symbol}${atBlock(c.blockNumber ?? null)}. The vault's supply in the market (its supply shares at the market's totals) over the vault's share supply, times the account's shares, rounded down as ${m.vault.name} converts them.`,
+  contract: { name: m.vault.name, address: m.vault.address },
+  via: `${VIA} · vault Transfer logs, the market's totals`,
+  formula: "shares × (vault supply in the market + 1) ÷ (vault share supply + 1)",
+  inputs: [
+    { label: "shares", value: v.shares, kind: "chain-derived", pclass: "indexed" },
+    ...(v.vaultTotalShares
+      ? [{ label: "vault share supply", value: v.vaultTotalShares, kind: "chain-derived" as const }]
+      : []),
+    ...(v.vaultCoreShares
+      ? [{ label: "vault supply shares in the market", value: v.vaultCoreShares, kind: "chain-derived" as const }]
+      : []),
+    ...coordsInputs(c),
+  ],
+});
+
+/** What a depositor put into the vault and took out, from its Deposit,
+ *  Withdraw and fallback-exit logs, and what it earned. */
+export const vaultLedgerProv = (
+  what: "Deposited" | "Earned",
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  raw: string,
+): Provenance => ({
+  kind: what === "Earned" ? "derived" : "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: add the assets of the account's ${m.vault.name} Deposit and Withdraw logs.`),
+  summary:
+    what === "Deposited"
+      ? `${m.loan.symbol} deposited into the vault. The sum of the assets on the account's ${m.vault.name} Deposit logs.`
+      : `${m.loan.symbol} earned in the vault. What the shares are worth now, plus what was taken out (Withdraw logs' assets and the debt a fallback exit cancelled), less what was deposited.`,
+  contract: { name: m.vault.name, address: m.vault.address },
+  via: `${VIA} · vault Deposit, Withdraw and fallback-exit logs`,
+  ...(what === "Earned" ? { formula: "worth now + taken out − deposited" } : {}),
+  inputs: coordsInputs(c),
+  ...(what === "Deposited" ? { scaling: { raw, places: m.loan.decimals, why: "WETH carries 18 decimals" } } : {}),
 });
 
 /** Accounts banned in the market: those whose last GuardianSignals

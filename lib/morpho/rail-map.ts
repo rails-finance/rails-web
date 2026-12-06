@@ -45,6 +45,8 @@ import type {
   RailWholeModel,
 } from "../shared/rail-map/types";
 import type { MapReceipt } from "../shared/protocol-map/types";
+import { LIDO_MATURED_LINE, LIDO_MATURING_RULE, lidoLendUnlockWords } from "../lido-lend/words";
+
 import {
   railDecide,
   railGapLine,
@@ -588,6 +590,16 @@ function morphoAuthorizationMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): 
   });
 }
 
+/** The activation mark's unlock clause, its times as the map writes them. */
+const lidoUnlockLine = (x: { unlockAt: string | null; heldBy?: string | null; unlockCertainBy?: string | null }) => {
+  const sec = (v: string | null | undefined) => (v ? Math.floor(Date.parse(v) / 1000) : null);
+  const w = lidoLendUnlockWords(
+    { heldBy: x.heldBy, notBefore: sec(x.unlockAt), certainBy: sec(x.unlockCertainBy) },
+    (t) => `${new Date(t * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`,
+  );
+  return w ? `, ${w}` : "";
+};
+
 /** Lido Lend's marks (TO-DO-lido-lend-scoping.md §5), from the answer's
  *  `settings`: collateral activation on the collateral station, freeze and
  *  pause on the market, the guardian ban on the account. Each draws where
@@ -611,10 +623,9 @@ export function morphoSlotMarks(a: MorphoRailAnswer, ctx: MorphoRailContext): Ra
       txs: [],
       changes: x.changes,
       state: null,
-      stateLine: x.active
-        ? "Active now"
-        : `Activating${x.unlockAt ? `, unlocks ${x.unlockAt.slice(0, 16).replace("T", " ")} UTC` : ""}`,
+      stateLine: x.active ? "Active now" : `Activating${lidoUnlockLine(x)}`,
       ...(x.active ? {} : { off: true }),
+      note: x.matured ? `${LIDO_MATURED_LINE} ${LIDO_MATURING_RULE}` : LIDO_MATURING_RULE,
       overviewCount: false,
       sections: switched(x.changes),
       timelineHref: null,

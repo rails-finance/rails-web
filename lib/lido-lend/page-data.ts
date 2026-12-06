@@ -66,6 +66,9 @@ export interface LidoLendMarketPage {
   view: LidoLendMarketView;
   /** The market's lender vault as a position: its one supply position. */
   vault: LidoLendPositionSummary | null;
+  /** The vault's open depositors, each a vault-side position, largest first
+   *  (at most LIDO_LEND_DEPOSITORS_SHOWN); null where the read failed. */
+  depositors: { rows: LidoLendPositionSummary[]; total: number } | null;
   /** The market at the head block (rates, the oracle's price); null where
    *  the read failed. */
   head: LidoLendHeadResponse | null;
@@ -73,6 +76,9 @@ export interface LidoLendMarketPage {
   /** rails-server is still seeding the history (503 `incomplete`). */
   loading?: true;
 }
+
+/** The depositors the market page lists under its vault. */
+export const LIDO_LEND_DEPOSITORS_SHOWN = 25;
 
 export const loadLidoLendMarket = cache(async (marketId: string): Promise<LidoLendMarketPage | null> => {
   const market = lidoLendMarket(marketId);
@@ -85,7 +91,7 @@ export const loadLidoLendMarket = cache(async (marketId: string): Promise<LidoLe
     nullWhileLoading(p, () => {
       loading = true;
     });
-  const [state, controls, vault, head] = await Promise.all([
+  const [state, controls, vault, head, deps] = await Promise.all([
     soft(readLidoLendMarketState(readerIp)),
     soft(readLidoLendMarketControls(market.id, readerIp)),
     soft(readLidoLendPositions({ user: market.vault.address, market: market.id, side: ["lend"], limit: 1 }, readerIp)),
@@ -93,11 +99,20 @@ export const loadLidoLendMarket = cache(async (marketId: string): Promise<LidoLe
       console.error("Lido Lend market head read failed:", err);
       return null;
     }),
+    soft(readLidoLendPositions({ market: market.id, side: ["vault"], status: ["open"], limit: 200 }, readerIp)),
   ]);
+  // Largest first, by shares: one vault, one rate.
+  const depositorRows = (deps?.rows ?? [])
+    .map((r) => lidoLendSummary([r]))
+    .filter((p): p is LidoLendPositionSummary => p != null && (p.vault?.shares.n ?? 0) > 0)
+    .sort((a, b) => (b.vault?.shares.n ?? 0) - (a.vault?.shares.n ?? 0));
   const vaultRows = vault?.rows.filter((r) => r.owner.toLowerCase() === market.vault.address) ?? [];
   return {
     view: lidoLendMarketView(market, state, controls),
     vault: lidoLendSummary(vaultRows),
+    depositors: deps
+      ? { rows: depositorRows.slice(0, LIDO_LEND_DEPOSITORS_SHOWN), total: deps.total ?? depositorRows.length }
+      : null,
     head,
     fixtures: lidoLendFixtures(),
     ...(loading ? { loading: true as const } : {}),

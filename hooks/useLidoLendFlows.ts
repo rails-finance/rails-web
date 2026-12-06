@@ -1,0 +1,202 @@
+"use client";
+
+// The Lifetime flows timeline for a Lido Lend position page: the rows as
+// Morpho's replay reads them (lib/lido-lend/flows.ts) through Morpho's flows
+// (lib/morpho/flows.ts), in WETH. The page's events must be the whole
+// history; a window draws nothing. Collateral is valued at the oracle price a
+// row stored (a settlement or a liquidation), else once a UTC day at the
+// block of the day's last row, read through /api/chain/lido-lend/at-block
+// (the price at the end of that block), at most LIDO_LEND_FLOW_PRICE_DAYS
+// days a page, two reads at a time. It also gives the page the value that ties
+// the panel to the timeline (components/shared/flow-focus-context.tsx).
+
+import { useEffect, useMemo, useState } from "react";
+import type { FlowsRead } from "@/components/shared/lifetime-flows-panel";
+import { useFlowFocusRoot, useFlowFocusValue, type FlowFocusValue } from "@/components/shared/flow-focus-context";
+import type { FlowTimeline } from "@/lib/shared/flows-timeline";
+import { useFlowsHealth } from "@/hooks/useFlowsHealth";
+import { MORPHO_COLL_KEY, morphoHealthSource, morphoLiqPrice, morphoLltvReads } from "@/lib/morpho/flows-health";
+import {
+  MO,
+  morphoFlowReplay,
+  morphoFlowTimeline,
+  morphoFocusEvents,
+  morphoUnpriced,
+  type MorphoLive,
+  type MorphoRoles,
+} from "@/lib/morpho/flows";
+import { morphoDayPriceMap, morphoPriceDayBlocks } from "@/lib/morpho/price-days";
+import {
+  LIDO_LEND_FLOW_PRICE_DAYS,
+  lidoLendFlowEvents,
+  lidoLendNeedsPrices,
+  type LidoLendFlowRow,
+} from "@/lib/lido-lend/flows";
+import { loadLidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
+import type { LidoLendMarket } from "@/lib/lido-lend/deployment";
+import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+
+const NO_EVENTS: never[] = [];
+
+export interface LidoLendFlowsInput {
+  /** The page's rows when they are the whole history; null otherwise. */
+  wholeRows: LidoLendFlowRow[] | null;
+  market: LidoLendMarket;
+  open: boolean;
+  /** The head read, where the page has it for this account. */
+  live: LidoLendHeadResponse | null;
+}
+
+export interface LidoLendFlowsNoteFacts {
+  roles: MorphoRoles;
+  /** Collateral flows valued at a stored or a read price, and at the nearest priced day's. */
+  priced: number;
+  nearest: number;
+  /** Oracle reads the panel made for this page. */
+  reads: number;
+  liquidations: number;
+  badDebt: number;
+  settlements: number;
+  /** The rows include a vault depositor's. */
+  vault: boolean;
+}
+
+export function useLidoLendFlows(p: LidoLendFlowsInput): {
+  timeline: FlowTimeline | null;
+  read: FlowsRead;
+  focus: FlowFocusValue;
+  facts: LidoLendFlowsNoteFacts | null;
+} {
+  const { wholeRows, market } = p;
+  const bare = useMemo(() => (wholeRows ? lidoLendFlowEvents(wholeRows, market) : []), [wholeRows, market]);
+  const blocks = useMemo(
+    () => (lidoLendNeedsPrices(bare) ? morphoPriceDayBlocks(bare, LIDO_LEND_FLOW_PRICE_DAYS) : []),
+    [bare],
+  );
+  const blocksKey = `${market.id}:${blocks.join(",")}`;
+  const [prices, setPrices] = useState<{ key: string; map: Map<number, number>; reads: number } | null>(null);
+  useEffect(() => {
+    if (wholeRows == null) return;
+    let live = true;
+    const reads = new Map<number, number>();
+    let next = 0;
+    // The price at the end of the day's last block: the at-block read of the
+    // block after it.
+    const worker = async () => {
+      while (live && next < blocks.length) {
+        const b = blocks[next++];
+        const r = await loadLidoLendAtBlock(market.id, b + 1);
+        if (r && r.price > 0) reads.set(b, r.price);
+      }
+    };
+    Promise.all(Array.from({ length: Math.min(2, blocks.length) }, worker)).then(() => {
+      if (live) setPrices({ key: blocksKey, map: morphoDayPriceMap(bare, reads), reads: blocks.length });
+    });
+    return () => {
+      live = false;
+    };
+    // `blocksKey` stands for the market and the blocks.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [blocksKey, wholeRows == null]);
+  const priced = prices?.key === blocksKey ? prices.map : null;
+  const rows = useMemo(
+    () => (wholeRows && priced ? lidoLendFlowEvents(wholeRows, market, priced) : null),
+    [wholeRows, market, priced],
+  );
+
+  // Set on mount, so the server's render and the first client render agree.
+  const [now, setNow] = useState<number | null>(null);
+  useEffect(() => setNow(Date.now() / 1000), []);
+  const h = p.live;
+  const flowLive = useMemo<MorphoLive | null>(
+    () =>
+      h
+        ? {
+            price: h.market.oraclePrice > 0 ? h.market.oraclePrice : null,
+            ...(h.position
+              ? { coll: h.position.collateral.n, debt: h.position.debt.n, supply: h.position.supplied.n || undefined }
+              : {}),
+            borrowApr: h.market.borrowApr,
+            supplyApr: h.market.supplyApr,
+          }
+        : null,
+    [h],
+  );
+  const opts = useMemo(
+    () =>
+      now != null
+        ? {
+            loanSymbol: market.loan.symbol,
+            collSymbol: market.collateral.symbol,
+            loanAddress: market.loan.address,
+            collAddress: market.collateral.address,
+            lltv: market.lltv,
+            now,
+            live: p.open ? flowLive : null,
+          }
+        : null,
+    [now, market, p.open, flowLive],
+  );
+  const replay = useMemo(() => (rows && opts && rows.length > 0 ? morphoFlowReplay(rows, opts) : null), [rows, opts]);
+  const replayedTimeline = useMemo(() => (rows && opts ? morphoFlowTimeline(rows, opts) : null), [rows, opts]);
+  const given = useMemo(
+    () =>
+      replay?.roles.borrower
+        ? morphoLltvReads(
+            replay.replayed.map((r) => r.ev),
+            market.lltv,
+          )
+        : null,
+    [replay, market.lltv],
+  );
+  const healthSource = useMemo(() => morphoHealthSource(MAINNET_CHAIN_ID, market.loan.symbol), [market.loan.symbol]);
+  const pos = p.open ? (h?.position ?? null) : null;
+  const risk = pos && pos.ltv != null && pos.ltv > 0 && pos.debt.n > 0 ? pos : null;
+  const grain = 10 ** (replayedTimeline?.unit?.scale ?? 0);
+  const [rColl, rDebt] = [risk?.collateral.n ?? 0, risk?.debt.n ?? 0];
+  const liveLevels = useMemo(
+    () => (rColl > 0 ? { [MORPHO_COLL_KEY]: morphoLiqPrice(rColl, rDebt, market.lltv) * grain } : null),
+    [rColl, rDebt, market.lltv, grain],
+  );
+  const timeline = useFlowsHealth(replayedTimeline, {
+    reader: null,
+    given,
+    source: healthSource,
+    events: NO_EVENTS,
+    liveHf: risk?.ltv ? market.lltv / risk.ltv : null,
+    liveLevels,
+    liveLine: risk ? market.lltv : null,
+  });
+  const focusEvents = useMemo(
+    () => (replay ? morphoFocusEvents(replay, market.loan.symbol, market.collateral.symbol) : []),
+    [replay, market],
+  );
+  const focus = useFlowFocusValue(useFlowFocusRoot(focusEvents), timeline);
+  const facts = useMemo<LidoLendFlowsNoteFacts | null>(() => {
+    if (!replay) return null;
+    const collFlows = replay.replayed.filter((r) =>
+      r.legs.some(
+        (l) =>
+          l.bucket === MO.collIn ||
+          l.bucket === MO.collOut ||
+          l.bucket === MO.collSeized ||
+          l.bucket === MO.collSettled,
+      ),
+    );
+    const nearest = morphoUnpriced(replay);
+    const liq = replay.replayed.filter((r) => r.ev.kind === "liquidation");
+    return {
+      roles: replay.roles,
+      priced: collFlows.length - nearest,
+      nearest,
+      reads: prices?.reads ?? 0,
+      liquidations: liq.length,
+      badDebt: liq.filter((r) => r.legs.some((l) => l.bucket === MO.badDebt)).length,
+      settlements: replay.replayed.filter((r) => r.ev.settled != null).length,
+      vault: (wholeRows ?? []).some((f) => f.row.side === "vault"),
+    };
+  }, [replay, prices, wholeRows]);
+  const read: FlowsRead = wholeRows == null ? "withheld" : now == null || priced == null ? "reading" : "done";
+  return { timeline, read, focus, facts };
+}

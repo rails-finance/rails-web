@@ -582,7 +582,7 @@ test("Lido Lend's slots: a fixture that turns them on draws the Settle route and
         "collateral:usdc-wsteth-86",
         "clock",
         1,
-        "Activating, unlocks 2026-12-08 12:00 UTC",
+        "Activating, can activate from 2026-12-08 12:00 UTC",
         true,
       ],
       ["freeze:usdc-wsteth-86", "zone:usdc-wsteth-86", "pause", 2, "Frozen now", false],
