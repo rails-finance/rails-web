@@ -91,18 +91,18 @@ const RAW = () =>
 let ssr = null;
 const SSR = () => (ssr ??= railOneMapEach(RAW()));
 
-test("fixtures: seven made-up addresses, each synthetic, on Ethereum's spokes and reserve ids", () => {
+test("fixtures: eight made-up addresses, each synthetic, on Ethereum's spokes and reserve ids", () => {
   const names = Object.entries(FX.AAVE_V4_RAIL_FIXTURE_ADDRESSES);
-  assert.equal(names.length, 7);
+  assert.equal(names.length, 8);
   for (const [addr, name] of names) {
-    assert.match(addr, /^0x963000000000000000000000000000000000000[1-7]$/);
+    assert.match(addr, /^0x963000000000000000000000000000000000000[1-8]$/);
     const json = fixture(name);
     assert.match(json._note, /^SYNTHETIC/, name);
     if (json.address) assert.equal(json.address, addr, name);
   }
   // Every spoke key is one the explorer knows.
   const meta = readFileSync(path.join(REPO, "lib/aave-v4/spoke-meta.ts"), "utf8");
-  for (const name of ["borrower", "supplier", "acting", "settings", "twins"])
+  for (const name of ["borrower", "supplier", "acting", "settings", "twins", "own-swap"])
     for (const m of fixture(name).markets) assert.match(meta, new RegExp(`\\b${m}: "0x[0-9a-f]{40}"`), m);
   assert.deepEqual(fixture("borrower").not_counted, [
     "rewards",
@@ -401,6 +401,36 @@ test("?tx: a Config switch's line hangs from the collateral mark on the whole ma
   );
   // A transaction with no party in it draws no line.
   assert.deepEqual(viewOf(json.rows[0].tx_hash).footpaths, []);
+});
+
+test("own swap: a CoW debt swap's Giver repay and Taker borrow are the owner's routes, with no line acting", () => {
+  const m = modelOf("own-swap");
+  assert.deepEqual(m.footpaths, []);
+  assert.equal(
+    m.stationMarks.some((x) => x.id.startsWith("allowance")),
+    false,
+  );
+  // The USDC borrow lands on the owner's Borrow route; the WETH repay on its
+  // own, both ways in one transaction.
+  assert.equal(m.routes["borrow:main-usdc"].state, "used");
+  assert.deepEqual(
+    m.routes["borrow:main-usdc"].sections.map((s) => [s.kind, s.n]),
+    [["from", 1]],
+  );
+  assert.deepEqual(m.routes["borrow:main-weth"].sections.map((s) => [s.kind, s.n]).sort(), [
+    ["from", 1],
+    ["to", 1],
+  ]);
+  const swap = fixture("own-swap").rows.find((r) => r.routes.length === 2).tx_hash;
+  const one = modelOf("own-swap", { tx: swap });
+  assert.deepEqual(one.footpaths, []);
+  assert.equal(one.routes["borrow:main-usdc"].state, "used");
+  // 0x963…0003's Giver and Taker, which no own swap pairs, still act.
+  assert.deepEqual(
+    modelOf("acting").footpaths.map((f) => f.id),
+    ["delegate-supply:main-wsteth", "delegate:main-usdc"],
+  );
+  assert.match(fixture("acting")._note, /No swap of the owner's own/);
 });
 
 test("settings: collateral ticks on wstETH (on) and WETH (off), the Config manager's switch acting", () => {

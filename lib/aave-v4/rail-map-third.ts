@@ -7,7 +7,10 @@
 // mark the switches another account made (`acting`). Per manager and per
 // action the server rules which calls act for the position: a Giver's supply
 // and repay, a Taker's withdraw and borrow, a Config's collateral switch. A
-// call through the native-token or signature gateway is the owner's route.
+// call through the native-token or signature gateway is the owner's route,
+// and so is a Giver's or Taker's call paired (by transaction and wallet) to
+// the wallet's own position swap (aave_v4_position_swaps; Miles, 6 Dec 2026):
+// the answer carries it as an owner's event, with no footpath.
 //
 // A footpath per reserve and side: a section per action, its amounts summed
 // over the whole history; on one transaction's map, the count alone where

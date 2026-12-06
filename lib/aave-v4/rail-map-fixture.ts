@@ -5,7 +5,7 @@
 // of the fixture files (next.config.ts) applies only when VERCEL_ENV is
 // "production" at build time.
 //
-// The fixture addresses are 0x963...0001 to 0x963...0007. A fixture carries
+// The fixture addresses are 0x963...0001 to 0x963...0008. A fixture carries
 // the positions list the position page reads (`_positions`), which names its
 // reserves, so nothing else is read; its `_http_status` stands for the
 // route's: 404 the route not served, any other failure the index not
@@ -34,6 +34,7 @@ export const AAVE_V4_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
   "0x9630000000000000000000000000000000000005": "too-heavy",
   "0x9630000000000000000000000000000000000006": "error",
   "0x9630000000000000000000000000000000000007": "twins",
+  "0x9630000000000000000000000000000000000008": "own-swap",
 };
 
 /** The fixture file an address reads, or null: the file
