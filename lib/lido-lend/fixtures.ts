@@ -525,15 +525,21 @@ function positionRows(owner: string): LidoLendPositionRow[] {
             activating_raw: last.activating_after ?? "0",
             dust_raw: last.dust_after ?? "0",
             active_raw: last.active_after ?? s(f.coll),
-            unlock_at_earliest: last.unlock_at_earliest ?? null,
+            // The not-before figure, strikes included; null on a ban.
+            unlock_at_earliest: banned ? null : (last.unlock_at_earliest ?? null),
             activation: {
               activating_raw: last.activating_after ?? "0",
               dust_raw: last.dust_after ?? "0",
               active_raw: last.active_after ?? s(f.coll),
               state: BigInt(last.activating_after ?? "0") > ZERO ? ("activating" as const) : ("none" as const),
               unlock_not_before:
-                last.unlock_at_earliest != null ? new Date(Number(last.unlock_at_earliest) * 1000).toISOString() : null,
-              held_by: null,
+                !banned && last.unlock_at_earliest != null
+                  ? new Date(Number(last.unlock_at_earliest) * 1000).toISOString()
+                  : null,
+              // The fixtures' timers run past the head with nothing to bound
+              // them: held until the next controller log where banned.
+              unlock_certain_by: null,
+              held_by: banned && BigInt(last.activating_after ?? "0") > ZERO ? ("ban" as const) : null,
               as_of_last_log: {
                 activating_raw: last.activating_after ?? "0",
                 active_raw: last.active_after ?? s(f.coll),

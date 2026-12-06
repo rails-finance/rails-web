@@ -97,10 +97,10 @@ export interface MorphoRailVaultJson {
   curator?: string | null;
   family?: "metamorpho" | "vault-v2";
   shares?: string;
-  share_decimals?: number;
+  share_decimals?: number | null;
   share_ppm?: number | null;
   live?: boolean;
-  census_block?: string;
+  census_block?: string | null;
   transfer_count?: number | null;
   deposits?: number | null;
   withdraws?: number | null;

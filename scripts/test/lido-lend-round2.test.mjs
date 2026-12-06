@@ -5,9 +5,17 @@
 // a lot, and the against-holding line in WETH. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
+import { register } from "node:module";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
+// The wallet module is server-only; next/* resolves to its .js entry.
+const stub = `export async function resolve(specifier, context, next) {
+  if (specifier === "server-only") return { url: "data:text/javascript,", shortCircuit: true };
+  if (/^next\\/[a-z-]+$/.test(specifier)) return next(specifier + ".js", context);
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(stub)}`);
 
 const { WETH_WSTETH_MARKET: M } = await import("../../lib/lido-lend/deployment.ts");
 const {
@@ -18,7 +26,7 @@ const {
 } = await import("../../lib/lido-lend/fixtures.ts");
 const { vaultAssetsOf, vaultTotalAssets, vaultLedger } = await import("../../lib/lido-lend/vault.ts");
 const { lidoLendFlowEvents, storedPrice, lidoLendNeedsPrices } = await import("../../lib/lido-lend/flows.ts");
-const { lidoLendUnlockWords, LIDO_MATURING_RULE } = await import("../../lib/lido-lend/words.ts");
+const { lidoLendUnlockWords, LIDO_MATURING_RULE, LIDO_MATURED_LINE } = await import("../../lib/lido-lend/words.ts");
 const { lidoLendAgainstHolding } = await import("../../lib/lido-lend/against-holding.ts");
 const { againstHoldingReceipt } = await import("../../lib/shared/against-holding.ts");
 const { morphoRailAnswer } = await import("../../lib/morpho/rail-map-answer.ts");
@@ -154,4 +162,74 @@ test("against holding: in WETH at the oracle's price; hidden on a partial histor
   assert.equal(lidoLendAgainstHolding({ ...input, rows: moved, vaultValue: 20.1 }), null);
   // An unread vault balance.
   assert.equal(lidoLendAgainstHolding({ ...input, rows: rowsOf(A.holder), vaultValue: null }), null);
+});
+
+test("the wallet card's split words match the position card's, by what holds the lot", async () => {
+  const { lidoLendStoredSummary } = await import("../../lib/wallet/families/lido-lend.ts");
+  const t = 1_800_000_000;
+  const row = (card) => ({
+    chain: "ethereum",
+    family: "lido-lend",
+    positionId: `borrow:${M.id}-${A.borrower}`,
+    owner: A.borrower,
+    market: M.id.slice(2),
+    status: "open",
+    collateral: { amount: "120", symbol: "wstETH" },
+    debt: { amount: "105", symbol: "WETH" },
+    lastActivityAt: t - 100,
+    href: `/ethereum/lido-lend/${M.id}-${A.borrower}`,
+    card: {
+      side: "borrow",
+      market: M.id,
+      owner: A.borrower,
+      status: "open",
+      everLiquidated: false,
+      everSettled: false,
+      collateralRaw: "120000000000000000000",
+      borrowSharesRaw: "105000000000000000000000000",
+      supplySharesRaw: "0",
+      vaultSharesRaw: "0",
+      activatingRaw: "20000000000000000000",
+      dustRaw: "0",
+      activeRaw: "100000000000000000000",
+      activationState: "activating",
+      heldBy: null,
+      unlockAtEarliest: t,
+      unlockCertainBy: null,
+      splitAt: t - 500,
+      firstBlock: "1",
+      lastBlockNumber: "2",
+      lastTxHash: null,
+      eventCount: 2,
+      txCount: 2,
+      ...card,
+    },
+  });
+  const words = (card) => {
+    const sp = lidoLendStoredSummary(row(card)).borrow.split;
+    return lidoLendUnlockWords(
+      { heldBy: sp.heldBy, notBefore: sp.notBefore ?? sp.unlockAt, certainBy: sp.certainBy, state: sp.state },
+      String,
+    );
+  };
+  assert.equal(words({}), `can activate from ${t}`);
+  assert.equal(
+    words({ heldBy: "guardian_cover", unlockCertainBy: String(t + 3600) }),
+    `may unlock from ${t}; certain by ${t + 3600}`,
+  );
+  assert.equal(words({ heldBy: "ban", unlockAtEarliest: null }), "never while banned");
+  assert.equal(words({ heldBy: "freeze" }), "held while the market is frozen");
+  assert.equal(words({ heldBy: "guardian" }), "held until the next controller log");
+  assert.equal(words({ heldBy: "config" }), "held until the next controller log");
+  const matured = {
+    activationState: "matured",
+    activatingRaw: "0",
+    activeRaw: "120000000000000000000",
+    unlockAtEarliest: null,
+    unlockCertainBy: null,
+  };
+  assert.equal(words(matured), LIDO_MATURED_LINE);
+  const sp = lidoLendStoredSummary(row(matured)).borrow.split;
+  assert.equal(sp.activating.n, 0);
+  assert.equal(sp.active.n, 120);
 });

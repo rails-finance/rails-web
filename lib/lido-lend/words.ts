@@ -23,9 +23,16 @@ export const LIDO_MATURED_LINE = "Counts as active from the borrower's next acti
  *  under strikes or with no activation config indexed. Times are unix
  *  seconds; `fmt` writes one. The held_by values are read here alone. */
 export function lidoLendUnlockWords(
-  s: { heldBy: string | null | undefined; notBefore: number | null; certainBy?: number | null },
+  s: {
+    heldBy: string | null | undefined;
+    notBefore: number | null;
+    certainBy?: number | null;
+    /** The server's state: a matured lot reads `LIDO_MATURED_LINE`. */
+    state?: string | null;
+  },
   fmt: (unix: number) => string = timeWords,
 ): string | null {
+  if (s.state === "matured") return LIDO_MATURED_LINE;
   const t = s.notBefore;
   switch (s.heldBy) {
     case "ban":

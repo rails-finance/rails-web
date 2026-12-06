@@ -18,7 +18,7 @@
 import { parseUnits } from "viem";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForSession } from "@/lib/shared/protocols";
-import type { LidoLendPositionRow, LidoLendPositionSide } from "@/lib/shared/types/event-shape";
+import type { LidoLendHeldBy, LidoLendPositionRow, LidoLendPositionSide } from "@/lib/shared/types/event-shape";
 import { lidoLendMarket } from "@/lib/lido-lend/deployment";
 import { lidoLendSummary, type Amount, type LidoLendPositionSummary } from "@/lib/lido-lend/rows";
 import { units } from "@/lib/lido-lend/view";
@@ -46,8 +46,15 @@ export interface LidoLendWalletCard {
   dustRaw: string | null;
   activeRaw: string | null;
   activationState: "none" | "activating" | "matured" | null;
-  /** Null on a matured lot. */
-  unlockAtEarliest: string | null;
+  /** What holds the lot past its earliest unlock (the positions route's
+   *  held_by); null while it is simply not yet due. */
+  heldBy?: LidoLendHeldBy | null;
+  /** Unix seconds: the earliest it can unlock, strikes included; null on a
+   *  ban or a matured lot. */
+  unlockAtEarliest: number | string | null;
+  /** Unix seconds from which it is matured on the chain's rules; null once
+   *  matured or while held until the next controller log. */
+  unlockCertainBy?: number | string | null;
   /** Unix seconds the stated split took effect (the time the lot must have
    *  matured, else the last controller log); not the time it was read. */
   splitAt?: number | string | null;
@@ -57,6 +64,10 @@ export interface LidoLendWalletCard {
   eventCount: number;
   txCount: number;
 }
+
+/** A stored unix time (jsonb number or string) as ISO, or null. */
+const iso = (v: number | string | null | undefined): string | null =>
+  v == null || v === "" || !Number.isFinite(Number(v)) ? null : new Date(Number(v) * 1000).toISOString();
 
 const SIDE_NAME: Record<LidoLendPositionSide, string> = { borrow: "Loan", lend: "Deposit", vault: "Vault deposit" };
 
@@ -102,7 +113,7 @@ function rowOfCard(c: LidoLendWalletCard, r: WalletSummaryRow): LidoLendPosition
     activating_raw: c.side === "borrow" ? c.activatingRaw : null,
     dust_raw: c.side === "borrow" ? c.dustRaw : null,
     active_raw: c.side === "borrow" ? c.activeRaw : null,
-    unlock_at_earliest: c.side === "borrow" ? c.unlockAtEarliest : null,
+    unlock_at_earliest: c.side === "borrow" && c.unlockAtEarliest != null ? String(c.unlockAtEarliest) : null,
     activation:
       c.side === "borrow" && c.activationState
         ? {
@@ -110,9 +121,9 @@ function rowOfCard(c: LidoLendWalletCard, r: WalletSummaryRow): LidoLendPosition
             dust_raw: c.dustRaw ?? "0",
             active_raw: c.activeRaw ?? "0",
             state: c.activationState,
-            unlock_not_before:
-              c.unlockAtEarliest != null ? new Date(Number(c.unlockAtEarliest) * 1000).toISOString() : null,
-            held_by: null,
+            unlock_not_before: iso(c.unlockAtEarliest),
+            unlock_certain_by: iso(c.unlockCertainBy),
+            held_by: c.heldBy ?? null,
             as_of_last_log: { activating_raw: c.activatingRaw ?? "0", active_raw: c.activeRaw ?? "0" },
           }
         : null,
