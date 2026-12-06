@@ -1,11 +1,13 @@
 // Aave V3 on Arbitrum as the shared position page draws it
 // (components/protocol/aave-v3/aave-v3-pool-position-page.tsx). Two things set
 // it apart from Base (rails-ops TO-DO-arbitrum-scoping.md §7 item 1):
-//   • the history is one read of rails-server's store, served flat; nothing is
+//   • the history is one read of rails-server, served flat: victoria's Sieve
+//     where it answers (the index), else the per-wallet store; nothing is
 //     swept and there is no server replay for the lifetime flows;
-//   • a whole life also needs the store's rows confirmed by a second chain
-//     witness, so an unconfirmed or disputed history holds back the peaks,
-//     the all-time interest, the lifetime flows and the "never touched" claim.
+//   • from the store, a whole life also needs the rows confirmed by a second
+//     chain witness, so an unconfirmed or disputed history holds back the
+//     peaks, the all-time interest, the lifetime flows and the "never touched"
+//     claim (whole-life.ts).
 
 import { aaveV3OriginRules } from "@/lib/aave-v3/liquidation-terms";
 import type { AaveV3PoolPageDeployment } from "@/components/protocol/aave-v3/aave-v3-pool-position-page";
@@ -42,7 +44,9 @@ export const AAVE_V3_ARBITRUM_PAGE: AaveV3PoolPageDeployment = {
   flows: { family: "aave-v3-arbitrum", chainId: AAVE_V3_ARBITRUM_CHAIN_ID, routeless: true, noDailyStore: true },
   writeOff: { firstBlock: AAVE_V3_ARBITRUM_FIRST_WRITE_OFF_BLOCK, chain: "Arbitrum" },
   captureSourceOf: (coverage) =>
-    coverage?.source === "tenderly" || coverage?.source === "alchemy" ? coverage.source : "etherscan",
+    coverage?.source === "index" || coverage?.source === "tenderly" || coverage?.source === "alchemy"
+      ? coverage.source
+      : "etherscan",
   wholeOf: aaveV3ArbitrumWholeLife,
   flowsNeedWhole: true,
   words: {

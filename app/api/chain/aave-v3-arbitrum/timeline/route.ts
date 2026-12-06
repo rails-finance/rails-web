@@ -6,11 +6,13 @@ import { toTimelineWire } from "@/lib/shared/timeline-wire";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { ApiOverBudget, overBudgetResponse } from "@/lib/api/api-over-budget";
 
-// A wallet's history on Aave V3 Arbitrum: one read of rails-server's store
+// A wallet's history on Aave V3 Arbitrum: one read of rails-server, which
+// answers from victoria's Sieve or from its per-wallet store
 // (lib/sources/api/aave-v3-arbitrum-timeline), replayed into the shared cards.
-// There is no sweep to fall back to on this chain, so a store that does not
+// There is no sweep to fall back to on this chain, so a server that does not
 // answer is a 503 the page states as "history not read", never an empty life.
-// The answer carries `coverage` with the store's confirmation state.
+// The answer's `coverage` carries the store's confirmation state, or for a
+// Sieve answer the block its chain proof starts at.
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";

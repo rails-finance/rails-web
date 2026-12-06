@@ -170,6 +170,11 @@ export interface ChainTimelineCoverage {
   /** The Arbitrum store's confirmation state (lib/api/fetch-chain-timeline.ts
    *  `TimelineConfirmation`). Absent on every other lane. */
   confirmation?: TimelineConfirmation;
+  /** On an answer from the Arbitrum Sieve: the block from which its headers
+   *  are proved to link as one chain (null before that proof has started);
+   *  each event block before it is proved against the roots in its header. The footer states
+   *  it. Absent everywhere else. */
+  indexProof?: { chainVerifiedFrom: number | null };
   /** The lane's oracle-at-block walk, index answers only (lib/api/fetch-chain-
    *  timeline.ts `TimelineFillState`). */
   fill?: TimelineFillState;

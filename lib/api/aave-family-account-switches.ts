@@ -7,7 +7,7 @@
 //
 // Base and Seamless have no fallback: a failed read answers 502 and the
 // backend's Cache-Control is forwarded. The Ethereum lanes (Aave V3 Core,
-// Prime, EtherFi; SparkLend) pass the Pool-log read
+// Prime, EtherFi; SparkLend) and Aave V3 Arbitrum pass the Pool-log read
 // (lib/sources/chain/aave-family-account-switches.ts) as a fallback, asked
 // through route-gate.ts: where rails-server cannot answer, the page reads the
 // chain as before.
@@ -30,7 +30,8 @@ export type AccountSwitchesLane =
   | "aave-v3-core"
   | "aave-v3-prime"
   | "aave-v3-etherfi"
-  | "spark";
+  | "spark"
+  | "aave-v3-arbitrum";
 
 /** The chain read a lane falls back to: the Pool-log route's GET. */
 export type AccountSwitchesChainRead = (wallet: string | null) => Promise<NextResponse>;

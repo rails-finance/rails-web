@@ -22,7 +22,7 @@ import { TIMELINE_WINDOW_ROWS } from "@/lib/shared/timeline-opening-balance";
 import { replayMorphoRows, type MorphoChainTimelineResult } from "@/lib/sources/chain/morpho-blue-events";
 import { decodeMorphoIndexRows } from "@/lib/sources/api/morpho-base-timeline";
 import { MORPHO_ARBITRUM_DEPLOYMENT } from "@/lib/sources/chain/morpho-deployments";
-import { readTimelineAnswer } from "@/lib/aave-v3-arbitrum/api-contract";
+import { captureSourceOfAnswer, storeConfirmationOf, readTimelineAnswer } from "@/lib/aave-v3-arbitrum/api-contract";
 import { MORPHO_ARBITRUM_API_PREFIX, type MorphoArbitrumTimelineRow } from "@/lib/morpho-arbitrum/api-contract";
 import { MORPHO_ARBITRUM_DEPLOY_BLOCK } from "@/lib/morpho-arbitrum/asset-catalog";
 
@@ -76,7 +76,7 @@ export async function loadMorphoArbitrumTimeline(
       fromDeployment: cov.fromDeployment && !answer.truncated,
       deployBlock: MORPHO_ARBITRUM_DEPLOY_BLOCK,
       gaps: cov.gaps.map((g) => ({ from: g.from, to: g.to })),
-      source: cov.source,
+      source: captureSourceOfAnswer(cov.source),
     },
   });
   return {
@@ -84,12 +84,7 @@ export async function loadMorphoArbitrumTimeline(
     coverage: {
       ...result.coverage,
       ...(cov.throughBlock != null ? { throughBlock: cov.throughBlock } : {}),
-      confirmation: {
-        status: cov.status,
-        confirmedThroughBlock: cov.confirmedThroughBlock,
-        droppedCount: cov.droppedCount,
-        dropped: cov.dropped,
-      },
+      confirmation: storeConfirmationOf(cov),
     },
   };
 }
