@@ -119,8 +119,22 @@ test("Base's folder actor reads a Base adapter caller as the owner and still nam
   assert.equal(actorOf(baseControl), SIGNER);
 });
 
-test("a rule scoped to some actions reads the adapter as the owner on those actions only", () => {
-  const rule = { adapters: { [ETH_ADAPTER]: "EthereumGeneralAdapter1" }, actions: new Set(["borrow"]) };
-  assert.equal(externalActor({ txFrom: SIGNER, poolCaller: ETH_ADAPTER, action: "borrow" }, OWNER, rule), null);
-  assert.equal(externalActor({ txFrom: SIGNER, poolCaller: ETH_ADAPTER, action: "repay" }, OWNER, rule), SIGNER);
+const BLUE_BUNDLES = "0x38b0c12ab81976e9417d4ebfe2a34db6df22e6ad"; // BlueBundlesV1 on Ethereum
+
+test("a repay through BlueBundlesV1 is the owner's: it repays for its caller only", () => {
+  const facts = { txFrom: SIGNER, poolCaller: BLUE_BUNDLES, action: "repay" };
+  assert.equal(externalActor(facts, OWNER, morphoAdapterRule(ETHEREUM)), null);
+  assert.equal(morphoFlowEvents([event(6, "repay", BLUE_BUNDLES)], ETHEREUM)[0].byOther, false);
+});
+
+test("a repay through GeneralAdapter1 for another account's position is that account's", () => {
+  const facts = { txFrom: SIGNER, poolCaller: ETH_ADAPTER, action: "repay" };
+  assert.equal(externalActor(facts, OWNER, morphoAdapterRule(ETHEREUM)), SIGNER);
+  assert.equal(morphoFlowEvents([event(7, "repay", ETH_ADAPTER)], ETHEREUM)[0].byOther, true);
+  assert.equal(externalActor({ ...facts, poolCaller: BASE_ADAPTER }, OWNER, morphoAdapterRule(BASE)), SIGNER);
+});
+
+test("a borrow through GeneralAdapter1 is still the owner's", () => {
+  const facts = { txFrom: SIGNER, poolCaller: BASE_ADAPTER, action: "borrow" };
+  assert.equal(externalActor(facts, OWNER, morphoAdapterRule(BASE)), null);
 });

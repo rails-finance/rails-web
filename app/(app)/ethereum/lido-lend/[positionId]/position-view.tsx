@@ -104,6 +104,7 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
           .map((e) => ({
             txFrom: e.context.data.tx_from ?? undefined,
             poolCaller: e.context.data.caller ?? undefined,
+            action: e.context.data.src,
             wallet: e.wallet,
           })),
         LIDO_LEND_ADAPTER_RULE,

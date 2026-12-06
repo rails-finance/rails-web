@@ -33,6 +33,17 @@ const borrow = {
   detail: { receiver: ADAPTER },
 };
 const control = { ...borrow, log_index: 3, caller: OTHER };
+// A repay through the same adapter on behalf of this position, sent by another
+// account: the adapter takes a free onBehalf on repay, so the two-fact test
+// judges it.
+const repay = {
+  src: "repay",
+  side: "borrow",
+  log_index: 4,
+  tx_from: OTHER,
+  caller: ADAPTER,
+  borr: "-1000000000000000000",
+};
 
 const flowsOf = (rows) =>
   lidoLendFlowEvents(
@@ -48,8 +59,12 @@ const flowsOf = (rows) =>
   );
 
 test("a borrow through Lido's bundler adapter, signed by the owner's signer, is the owner's", () => {
-  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: ADAPTER }, OWNER), null);
-  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: OWNER }, OWNER), null, "the owner's own supply");
+  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: ADAPTER, eventType: "borrow" }, OWNER), null);
+  assert.equal(
+    lidoLendActor({ txFrom: SIGNER, caller: OWNER, eventType: "supply_collateral" }, OWNER),
+    null,
+    "the owner's own supply",
+  );
   const [s, b] = flowsOf([supply, borrow]);
   assert.equal(s.byOther, undefined);
   assert.equal(b.byOther, undefined);
@@ -57,6 +72,7 @@ test("a borrow through Lido's bundler adapter, signed by the owner's signer, is 
     [supply, borrow].map((r) => ({
       txFrom: r.tx_from,
       poolCaller: r.caller,
+      action: r.src,
       wallet: OWNER,
     })),
     LIDO_LEND_ADAPTER_RULE,
@@ -65,16 +81,33 @@ test("a borrow through Lido's bundler adapter, signed by the owner's signer, is 
 });
 
 test("a borrow whose caller is no Lido bundler contract is still another account's", () => {
-  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: OTHER }, OWNER), SIGNER);
+  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: OTHER, eventType: "borrow" }, OWNER), SIGNER);
   const [, , c] = flowsOf([supply, borrow, control]);
   assert.equal(c.byOther, true);
   const ext = summariseExternalActors(
     [supply, borrow, control].map((r) => ({
       txFrom: r.tx_from,
       poolCaller: r.caller,
+      action: r.src,
       wallet: OWNER,
     })),
     LIDO_LEND_ADAPTER_RULE,
   );
   assert.deepEqual(ext, { total: 3, external: 1, actors: [{ address: SIGNER, count: 1 }] });
+});
+
+test("a repay through Lido's bundler adapter, sent by another account, is that account's", () => {
+  assert.equal(lidoLendActor({ txFrom: OTHER, caller: ADAPTER, eventType: "repay" }, OWNER), OTHER);
+  const [, , r] = flowsOf([supply, borrow, repay]);
+  assert.equal(r.byOther, true);
+  const ext = summariseExternalActors(
+    [supply, borrow, repay].map((row) => ({
+      txFrom: row.tx_from,
+      poolCaller: row.caller,
+      action: row.src,
+      wallet: OWNER,
+    })),
+    LIDO_LEND_ADAPTER_RULE,
+  );
+  assert.deepEqual(ext, { total: 3, external: 1, actors: [{ address: OTHER, count: 1 }] });
 });

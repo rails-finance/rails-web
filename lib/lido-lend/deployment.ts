@@ -19,9 +19,9 @@ export const LIDO_LEND_CONTRACTS = {
 } as const;
 
 /** Lido's Bundler3 and its two adapters (docs.lido.fi/lend/deployed-contracts),
- *  lowercase. Each acts only for the account that started the bundle, so a
- *  call through one is that account's own; rails-server's rail map
- *  (services/lido-lend-rail.ts LIDO_LEND_ADAPTERS) excludes the same three
+ *  lowercase. The actions each binds to the account that started the bundle
+ *  are in lib/lido-lend/view.ts (LIDO_LEND_ADAPTER_RULE); rails-server's rail
+ *  map (services/lido-lend-rail.ts LIDO_LEND_ADAPTERS) excludes the same three
  *  from its delegate marks. */
 export const LIDO_LEND_ADAPTERS: Readonly<Record<string, string>> = {
   "0x0056b888e90a1b783311351b54b782de5de61e87": "Bundler3",

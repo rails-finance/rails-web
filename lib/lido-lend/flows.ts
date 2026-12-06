@@ -76,7 +76,10 @@ export function lidoLendFlowEvents(
     const r = f.row;
     const stored = storedPrice(r, m);
     const price = stored ?? prices?.get(f.block) ?? null;
-    const byOther = lidoLendActor({ txFrom: r.tx_from ?? undefined, caller: r.caller ?? undefined }, f.owner);
+    const byOther = lidoLendActor(
+      { txFrom: r.tx_from ?? undefined, caller: r.caller ?? undefined, eventType: r.src },
+      f.owner,
+    );
     const base = { id: f.id, ts: f.ts, block: f.block, tx: f.tx, ...(byOther ? { byOther: true } : {}) };
     if (r.side === "borrow") {
       if (r.src.startsWith("collateral_")) continue;

@@ -13,17 +13,18 @@
 
 import type { ChainId } from "@/lib/shared/chains";
 
-/** A family's bundler contracts, lowercase address → contract name. Each acts
- *  for the account that started the bundle, so a call through one is that
- *  account's own (rails-server's rail maps clear the same callers). */
-export type BundlerAdapters = Readonly<Record<string, string>>;
-
-/** A family's adapter rule: its bundler contracts and the row actions the rule
- *  covers (every action where `actions` is unset). */
-export interface AdapterRule {
-  adapters: BundlerAdapters;
-  actions?: ReadonlySet<string>;
+/** One bundler contract of a family: its name and the row actions on which it
+ *  binds the position to the account that started the bundle ("all" where it
+ *  binds every action). On the other actions it can name any position. */
+export interface BundlerAdapter {
+  name: string;
+  actions: ReadonlySet<string> | "all";
 }
+
+/** A family's adapter rule, lowercase address → contract. A call through one
+ *  on an action it binds is the owner's (rails-server's rail maps clear the
+ *  same callers). */
+export type AdapterRule = Readonly<Record<string, BundlerAdapter>>;
 
 /** Does the rule read this caller, on a row of this action, as the owner? */
 export function viaAdapter(
@@ -31,8 +32,9 @@ export function viaAdapter(
   rule: AdapterRule | undefined,
   action?: string | null,
 ): boolean {
-  if (!caller || !rule || !(caller.toLowerCase() in rule.adapters)) return false;
-  return !rule.actions || (!!action && rule.actions.has(action));
+  const adapter = caller && rule ? rule[caller.toLowerCase()] : undefined;
+  if (!adapter) return false;
+  return adapter.actions === "all" || (!!action && adapter.actions.has(action));
 }
 
 /** The caller as the actor test reads it: a call the rule covers counts as

@@ -219,15 +219,38 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
   return v;
 }
 
-/** Lido Lend's adapter rule (lib/shared/external-actor.ts): a call through one
- *  of Lido's bundler contracts counts as the owner's, the rule rails-server's
- *  rail map applies to its delegate marks. */
-export const LIDO_LEND_ADAPTER_RULE: AdapterRule = { adapters: LIDO_LEND_ADAPTERS };
+/** The row actions each of Lido's bundler contracts binds to the account
+ *  that started the bundle (lib/shared/external-actor.ts `AdapterRule`).
+ *  - EthereumGeneralAdapter1 is Morpho's GeneralAdapter1: borrow, withdraw and
+ *    withdraw_collateral are on behalf of initiator() (L248, L316, L334 of
+ *    https://github.com/morpho-org/bundler3/blob/b4014349e3527f44ceaab697b26e29f2b11457f3/src/adapters/GeneralAdapter1.sol);
+ *    supply, supply_collateral and repay take a free onBehalf.
+ *  - Bundler3 forwards each call of a bundle to any address with any calldata
+ *    (L54–63 of src/Bundler3.sol at the same commit), so it binds none.
+ *  - LidoLendVaultAdapter: no source in morpho-org or in Lido's deploy records
+ *    on hand, so it binds none until one is read. */
+const LIDO_LEND_ADAPTER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  EthereumGeneralAdapter1: new Set(["borrow", "withdraw", "withdraw_collateral"]),
+  Bundler3: new Set(),
+  LidoLendVaultAdapter: new Set(),
+};
+
+/** Lido Lend's adapter rule: a call through one of Lido's bundler contracts,
+ *  on an action it binds, is the owner's. */
+export const LIDO_LEND_ADAPTER_RULE: AdapterRule = Object.fromEntries(
+  Object.entries(LIDO_LEND_ADAPTERS).map(([address, name]) => [
+    address,
+    { name, actions: LIDO_LEND_ADAPTER_ACTIONS[name] ?? new Set<string>() },
+  ]),
+);
 
 /** Who acted on the position from outside it: Morpho's test
  *  (lib/shared/external-actor.ts) over the row's sender and the log's
  *  caller, so a liquidator, a lender settling and a third party's vault exit
  *  are named, and the owner's own actions are not. */
-export function lidoLendActor(v: Pick<LidoLendEventView, "txFrom" | "caller">, owner: string): string | null {
-  return externalActor({ txFrom: v.txFrom, poolCaller: v.caller }, owner, LIDO_LEND_ADAPTER_RULE);
+export function lidoLendActor(
+  v: Pick<LidoLendEventView, "txFrom" | "caller" | "eventType">,
+  owner: string,
+): string | null {
+  return externalActor({ txFrom: v.txFrom, poolCaller: v.caller, action: v.eventType }, owner, LIDO_LEND_ADAPTER_RULE);
 }
