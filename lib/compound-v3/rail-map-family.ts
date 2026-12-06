@@ -38,16 +38,15 @@ export const COMPOUND_NOT_COUNTED: Partial<Record<string, RailNotCountedRule>> =
   },
 };
 
-/** What touches each flow: route ids, or a signal ("funded:<m>", another
- *  account's supply to the address's base; "absorbed:<m>", its debt
- *  absorbed; "seized-<asset>:<m>", a collateral seized in an absorb). `{m}`
+/** What touches each flow: route ids, or a signal ("absorbed:<m>", the
+ *  address's debt absorbed; "seized-<asset>:<m>", a collateral seized in an absorb). `{m}`
  *  is the market map's market. */
 export function compoundLaneRules(groups: readonly CompoundRailMarketGroup[]): Record<string, readonly string[]> {
   const seized = [...new Set(groups.flatMap((g) => g.collateral.map((c) => c.kind.slice("collateral-".length))))];
   return {
-    "lent-out": ["supply:{m}", "funded:{m}"],
+    "lent-out": ["supply:{m}"],
     borrowed: ["borrow:{m}"],
-    interest: ["supply:{m}", "funded:{m}", "borrow:{m}"],
+    interest: ["supply:{m}", "borrow:{m}"],
     "to-reserves": ["borrow:{m}"],
     absorbed: ["absorbed:{m}"],
     ...Object.fromEntries(seized.map((s) => [`seized-${s}`, [`seized-${s}:{m}`]])),
@@ -122,10 +121,6 @@ export function compoundRailFamily(groups: readonly CompoundRailMarketGroup[]): 
       mapLabel: "Compound V3 rail map",
       openGroup: "Open a market for its full map.",
       keyOpens: "A market’s box opens its map",
-      keyParty: {
-        badge: "Person badge: another account supplied to this address’s position",
-        where: "its line is on the market map",
-      },
       holderAria: "open this address",
       holderEmpty: "This map shows how this address used Compound V3; its positions are on its wallet page.",
       partialNoun: "transactions",

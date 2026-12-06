@@ -11,9 +11,7 @@
 // The market map: the market's stations, the Comet (shared by its
 // suppliers and borrowers), its reserves, and its flows (lent out, borrowed,
 // interest, the reserves' share, an absorb's seizure of each collateral and
-// the reserves taking on the debt), with an account that supplied for the
-// position on a line from the station it funded to a station for the
-// account outside the zone (decision 0075). Pure, and imports nothing through `@/`.
+// the reserves taking on the debt). Pure, and imports nothing through `@/`.
 
 import type { Pt, RailLane, RailStation, RailView, RailViewState } from "../shared/rail-map/types";
 import { RAIL_VIEW_STATE_NONE, railGroupLeft, railOverview } from "../shared/rail-map/layout";
@@ -28,9 +26,8 @@ export interface CompoundRailCollateral {
 
 /** A market as the map names it: its key (`?market=`, the catalog's slug),
  *  its base asset's symbol and token, the Comet's label ("cUSDCv3"), the
- *  collateral assets the address used, whether it transferred a balance
- *  there, and the stations another account acted for the position on, each
- *  with its party station's name ("Supplied by 0x51d6…b4c5"). */
+ *  collateral assets the address used, and whether it transferred a balance
+ *  there. */
 export interface CompoundRailMarketGroup {
   key: string;
   baseSymbol: string;
@@ -38,8 +35,6 @@ export interface CompoundRailMarketGroup {
   label: string;
   collateral: CompoundRailCollateral[];
   transfers: boolean;
-  /** By station id on the market map ("supply", "collateral-weth"). */
-  parties?: Record<string, string>;
 }
 
 export const COMPOUND_ROUTE_NAMES: Record<string, string> = {
@@ -169,12 +164,6 @@ const ABSORB_X = ST_X + 40;
 const SEIZE_X = 700;
 const ZONE_TOP = 52;
 const GROUP_W = 1080;
-/** A party's station above the zone (on the supply), and below it (on a
- *  collateral): the first one's line runs down at FOOT_X, each next one 16
- *  left of it and 26 lower. */
-const PARTY_ABOVE_Y = 22;
-const FOOT_X = 680;
-
 /** The arc the address's routes leave from, wide enough for every row. */
 function arcOf(lastY: number): { c: Pt; r: number; onArc: (y: number) => Pt } {
   const mid = Math.round((SUPPLY_Y + lastY) / 2);
@@ -183,7 +172,7 @@ function arcOf(lastY: number): { c: Pt; r: number; onArc: (y: number) => Pt } {
   return { c, r, onArc: (y) => [Math.round((c[0] + Math.sqrt(r ** 2 - (y - c[1]) ** 2)) * 10) / 10, y] };
 }
 
-function marketView(m: CompoundRailMarketGroup, state: RailViewState): RailView {
+function marketView(m: CompoundRailMarketGroup): RailView {
   const left = ST_X - ST_W / 2;
   const right = ST_X + ST_W / 2;
   const rows: { kind: string; y: number }[] = [
@@ -198,27 +187,6 @@ function marketView(m: CompoundRailMarketGroup, state: RailViewState): RailView 
   const names = rows.map((r) => compoundRouteName(r.kind));
   const at = railGroupLeft(left, names, Math.max(...rows.map((r) => arc.onArc(r.y)[0])));
   const stationOf = (kind: string) => compoundStation(m, kind).id.split(":")[0];
-
-  // The parties drawn: on the supply, a station above the zone; on a
-  // collateral, below it, one under the other.
-  const drawn = (station: string) =>
-    state.footpaths?.includes(m.key) === true &&
-    (state.footpathIds?.includes(`acting-${station}:${m.key}`) ?? true) &&
-    m.parties?.[station] != null;
-  const above = drawn("supply");
-  const below = m.collateral.filter((c) => drawn(c.kind));
-  const partyY = (i: number) => zoneBottom + 36 + i * 26;
-  const footX = (i: number) => FOOT_X - i * 16;
-  const belowAt = new Map(below.map((c, i) => [c.kind, i]));
-
-  // A collateral's seizure passes over each party's line from a row above it.
-  const bridgesAt = (y: number): { bridges?: Pt[] } => {
-    const pts = below.flatMap((c, i) => {
-      const from = rows.find((r) => r.kind === c.kind)!.y;
-      return y > from ? [[footX(i), y] as Pt] : [];
-    });
-    return pts.length ? { bridges: pts } : {};
-  };
 
   const stations: RailStation[] = [
     ...rows.map((r): RailStation => {
@@ -236,30 +204,6 @@ function marketView(m: CompoundRailMarketGroup, state: RailViewState): RailView 
       noteAnchor: "start",
     },
     { id: "reserves", at: [RS_X, RS_Y], shape: "pill", w: RS_W, label: "Reserves" },
-    ...(above
-      ? [
-          {
-            id: "party-supply",
-            at: [ST_X, PARTY_ABOVE_Y] as Pt,
-            shape: "dot" as const,
-            label: m.parties!.supply,
-            labelAt: [ST_X + 14, PARTY_ABOVE_Y + 4] as Pt,
-            anchor: "start" as const,
-            party: true as const,
-          },
-        ]
-      : []),
-    ...below.map(
-      (c, i): RailStation => ({
-        id: `party-${c.kind}`,
-        at: [footX(i), partyY(i)],
-        shape: "dot",
-        label: m.parties![c.kind],
-        labelAt: [footX(i) + 14, partyY(i) + 4],
-        anchor: "start",
-        party: true,
-      }),
-    ),
   ];
 
   const lanes: RailLane[] = [
@@ -332,45 +276,17 @@ function marketView(m: CompoundRailMarketGroup, state: RailViewState): RailView 
         way: "one",
         label: "seized in an absorb",
         labelAt: [right + 10, y - 8],
-        ...bridgesAt(y),
       };
     }),
   ];
 
-  const footpaths: { id: string; points: Pt[] }[] = [
-    ...(above
-      ? [
-          {
-            id: "party-supply",
-            points: [
-              [ST_X, SUPPLY_Y - 14],
-              [ST_X, PARTY_ABOVE_Y + 7],
-            ] as Pt[],
-          },
-        ]
-      : []),
-    ...below.map((c) => {
-      const i = belowAt.get(c.kind)!;
-      const y = rows.find((r) => r.kind === c.kind)!.y;
-      return {
-        id: `party-${c.kind}`,
-        points: [
-          [right - 20, y + 14],
-          [right - 20, y + 30],
-          [footX(i), y + 30],
-          [footX(i), partyY(i) - 7],
-        ] as Pt[],
-      };
-    }),
-  ];
-
-  const bottom = below.length ? partyY(below.length - 1) + 26 : zoneBottom + 30;
+  const bottom = zoneBottom + 30;
   return {
     size: { w: GROUP_W, h: bottom },
     zones: [{ id: "market", box: { x: at.edge, y: ZONE_TOP, w: GROUP_W - 40 - at.edge, h: zoneBottom - ZONE_TOP } }],
     loop: { c: arc.c, r: arc.r, label: { text: ["This", "address"], at: [6, arc.c[1]], anchor: "start" } },
     stations,
-    footpaths,
+    footpaths: [],
     tracks: rows.map((r) => {
       const p = arc.onArc(r.y);
       return {
@@ -396,5 +312,5 @@ export function compoundRailView(
   state: RailViewState = RAIL_VIEW_STATE_NONE,
 ): RailView {
   const g = group ? groups.find((x) => x.key === group) : undefined;
-  return g ? marketView(g, state) : overviewView(groups, state);
+  return g ? marketView(g) : overviewView(groups, state);
 }
