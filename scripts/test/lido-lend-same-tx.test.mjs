@@ -1,113 +1,184 @@
-// Lido Lend: a controller activation step logged in the same transaction as a
-// core action of the position draws on that action's card, one row for both
-// (lib/lido-lend/same-tx.ts, lib/lido-lend/timeline-runs.tsx). Settled through
-// the timeline's own row pass (lib/shared/timeline-chunks.ts) with the spec's
-// match and sameRun. Run: npm test
+// Lido Lend counts and numbers by action, as Liquity V2 does: a controller
+// activation step logged in the same transaction as a core action of the
+// position is attached to that action's event before the timeline sees the
+// list (lib/lido-lend/same-tx.ts, lib/lido-lend/rows.ts). Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { registerAppResolver } from "../lib/app-resolver.mjs";
 
 registerAppResolver();
 
-const { lidoLendRiderAnchors } = await import("../../lib/lido-lend/same-tx.ts");
-const { settleRunRows } = await import("../../lib/shared/timeline-chunks.ts");
+const { attachLidoLendRiders } = await import("../../lib/lido-lend/same-tx.ts");
 const { lidoLendRiderLine } = await import("../../lib/lido-lend/words.ts");
 const { lidoLendView } = await import("../../lib/lido-lend/view.ts");
 const { WETH_WSTETH_MARKET } = await import("../../lib/lido-lend/deployment.ts");
+const { buildLidoLendTimeline } = await import("../../lib/lido-lend/rows.ts");
+const { FIXTURE_ACCOUNTS, fixtureTimeline } = await import("../../lib/lido-lend/fixtures.ts");
+const { lidoLendFlowEvents } = await import("../../lib/lido-lend/flows.ts");
+const { lidoLendPositionToMarkdown } = await import("../../lib/lido-lend/position-to-markdown.ts");
+const { lidoLendSummary } = await import("../../lib/lido-lend/rows.ts");
+const { fixturePositions } = await import("../../lib/lido-lend/fixtures.ts");
+const { eventsToCsv } = await import("../../lib/shared/events-to-csv.ts");
 
-let ts = 1_700_000_000;
-/** One row: [tx, log index, kind, side?]; each tx a later time. */
-function events(spec) {
-  const at = new Map();
-  return spec.map(([tx, log, src, side = "borrow"]) => {
-    if (!at.has(tx)) at.set(tx, (ts += 60));
-    return {
-      id: `${tx}:${log}:${side}`,
-      txHash: tx,
-      timestamp: at.get(tx),
-      context: { data: { src, side, log_index: log } },
-    };
-  });
+/** Logs oldest first: [tx, log index, kind, side?]. */
+function logs(spec) {
+  return spec.map(([tx, log, src, side = "borrow"]) => ({
+    id: `${tx}:${log}:${side}`,
+    txHash: tx,
+    context: { protocol: "lido-lend", data: { src, side, log_index: log } },
+  }));
 }
 
-/** The page's rows, newest first, as the timeline settles them. */
-function rows(list) {
-  const anchors = lidoLendRiderAnchors(list);
-  const spec = {
-    asOneEvent: true,
-    match: (e) => anchors.has(e.id),
-    min: 2,
-    sameRun: (a, b) => anchors.get(a.id) === anchors.get(b.id),
-  };
-  const newestFirst = [...list].reverse();
-  return settleRunRows(newestFirst, anchors.size ? [spec] : [], () => true).map((r) =>
-    r.kind === "run" ? r.events.map((e) => e.context.data.src).sort() : [r.event.context.data.src],
-  );
+/** The events as the timeline gets them, each as its kind and its steps'. */
+function shape(list) {
+  return attachLidoLendRiders(list).events.map((e) => [
+    e.context.data.src,
+    ...(e.context.riders ?? []).map((r) => r.data.src),
+  ]);
 }
 
-test("the example position: activation started merges into Added collateral, activated into Borrowed; 8 rows become 6", () => {
-  const list = events([
+test("the brief's position: 8 logs are 6 events; the steps ride Added collateral and Borrowed", () => {
+  const list = logs([
     ["0x01", 0, "supply_collateral"],
     ["0x02", 0, "supply_collateral"],
     ["0x03", 0, "borrow"],
     ["0x04", 0, "repay"],
-    ["0x7c45", 3, "collateral_activating"],
-    ["0x7c45", 4, "supply_collateral"],
-    ["0xdd8e", 7, "collateral_activated"],
-    ["0xdd8e", 8, "borrow"],
+    ["0x7c45", 1, "collateral_activating"],
+    ["0x7c45", 2, "supply_collateral"],
+    ["0xdd8e", 2, "collateral_activated"],
+    ["0xdd8e", 3, "borrow"],
   ]);
-  const r = rows(list);
-  assert.equal(r.length, 6);
-  assert.deepEqual(r[0], ["borrow", "collateral_activated"]);
-  assert.deepEqual(r[1], ["collateral_activating", "supply_collateral"]);
+  const { events, attached } = attachLidoLendRiders(list);
+  assert.equal(events.length, 6);
+  assert.deepEqual(shape(list).slice(4), [
+    ["supply_collateral", "collateral_activating"],
+    ["borrow", "collateral_activated"],
+  ]);
+  // Numbered by action, 1..6, oldest first: the order is the served order.
+  assert.deepEqual(
+    events.map((e) => e.id),
+    ["0x01:0:borrow", "0x02:0:borrow", "0x03:0:borrow", "0x04:0:borrow", "0x7c45:2:borrow", "0xdd8e:3:borrow"],
+  );
+  // A link to an attached step maps to its action (the `?at=` landing and
+  // the event page's 308).
+  assert.deepEqual(attached, { "0x7c45:1:borrow": "0x7c45:2:borrow", "0xdd8e:2:borrow": "0xdd8e:3:borrow" });
+});
+
+test("the example's shape: 13 logs, six of them steps on six actions, are 7 events", () => {
+  const spec = [["0x00", 0, "supply_collateral"]];
+  for (let i = 1; i <= 3; i++)
+    spec.push(
+      [`0xa${i}`, 1, "collateral_activating"],
+      [`0xa${i}`, 2, "supply_collateral"],
+      [`0xb${i}`, 1, "collateral_activated"],
+      [`0xb${i}`, 2, "borrow"],
+    );
+  const { events, attached } = attachLidoLendRiders(logs(spec));
+  assert.equal(spec.length, 13);
+  assert.equal(events.length, 7);
+  assert.equal(Object.keys(attached).length, 6);
 });
 
 test("a step logged after its core action rides it too", () => {
-  const r = rows(
-    events([
-      ["0xa", 0, "supply_collateral"],
-      ["0xa", 1, "collateral_dusted"],
-    ]),
+  assert.deepEqual(
+    shape(
+      logs([
+        ["0xa", 0, "supply_collateral"],
+        ["0xa", 1, "collateral_dusted"],
+      ]),
+    ),
+    [["supply_collateral", "collateral_dusted"]],
   );
-  assert.deepEqual(r, [["collateral_dusted", "supply_collateral"]]);
 });
 
-test("two core actions in one transaction stay two rows; each takes its own step", () => {
-  const r = rows(
-    events([
-      ["0xb", 0, "collateral_activating"],
-      ["0xb", 1, "supply_collateral"],
-      ["0xb", 2, "collateral_activated"],
-      ["0xb", 3, "borrow"],
-    ]),
-  );
-  assert.deepEqual(r, [
-    ["borrow", "collateral_activated"],
-    ["collateral_activating", "supply_collateral"],
-  ]);
-  // With no step, two core actions are untouched.
+test("two core actions in one transaction stay two events; each takes its own step", () => {
   assert.deepEqual(
-    rows(
-      events([
+    shape(
+      logs([
+        ["0xb", 0, "collateral_activating"],
+        ["0xb", 1, "supply_collateral"],
+        ["0xb", 2, "collateral_activated"],
+        ["0xb", 3, "borrow"],
+      ]),
+    ),
+    [
+      ["supply_collateral", "collateral_activating"],
+      ["borrow", "collateral_activated"],
+    ],
+  );
+  assert.deepEqual(
+    shape(
+      logs([
         ["0xc", 0, "supply_collateral"],
         ["0xc", 1, "borrow"],
       ]),
     ),
-    [["borrow"], ["supply_collateral"]],
+    [["supply_collateral"], ["borrow"]],
   );
 });
 
-test("a step with no core action of the position in its transaction keeps its own row", () => {
-  const r = rows(
-    events([
-      ["0xd", 0, "supply_collateral"],
-      ["0xe", 0, "collateral_activated"],
-      // A lender's settlement is the lend side: no borrow-side core action.
-      ["0xf", 0, "collateral_drained"],
-      ["0xf", 1, "settle", "lend"],
-    ]),
-  );
-  assert.deepEqual(r, [["settle"], ["collateral_drained"], ["collateral_activated"], ["supply_collateral"]]);
+test("a step with no core action of the position in its transaction stays its own event", () => {
+  const list = logs([
+    ["0xd", 0, "supply_collateral"],
+    ["0xe", 0, "collateral_activated"],
+    // A lender's settlement is the lend side: no borrow-side core action.
+    ["0xf", 0, "collateral_drained"],
+    ["0xf", 1, "settle", "lend"],
+  ]);
+  assert.deepEqual(shape(list), [["supply_collateral"], ["collateral_activated"], ["collateral_drained"], ["settle"]]);
+  assert.deepEqual(attachLidoLendRiders(list).attached, {});
+});
+
+const A = FIXTURE_ACCOUNTS;
+const M = WETH_WSTETH_MARKET;
+
+test("the build counts by action: the served total loses the attached steps", () => {
+  const raw = fixtureTimeline(A.borrower);
+  const t = buildLidoLendTimeline(raw);
+  // Three steps, each in a core action's transaction: two activations
+  // started, one activated.
+  assert.equal(Object.keys(t.attached).length, 3);
+  assert.equal(t.events.length, raw.rows.length - 3);
+  assert.equal(t.totalEvents, raw.totalEvents - 3);
+  assert.ok(t.events.every((e) => !e.context.data.src.startsWith("collateral_")));
+});
+
+test("the flows read the same totals from the actions as from every log: a step moves no value", () => {
+  for (const account of Object.values(A)) {
+    const raw = fixtureTimeline(account);
+    if (!raw) continue;
+    const t = buildLidoLendTimeline(raw);
+    const flowRow = (id, r) => ({
+      id,
+      ts: Number(r.block_timestamp),
+      block: Number(r.block_number),
+      tx: r.tx,
+      owner: t.account,
+      row: r,
+    });
+    const all = raw.rows.map((r) => flowRow(`${r.tx}:${r.log_index}:${r.side}`, r));
+    const actions = t.events.map((e) => flowRow(e.id, e.context.data));
+    assert.deepEqual(lidoLendFlowEvents(actions, M), lidoLendFlowEvents(all, M), account);
+  }
+});
+
+test("the exports list one entry per action, each with its activation line", () => {
+  const t = buildLidoLendTimeline(fixtureTimeline(A.borrower));
+  const md = lidoLendPositionToMarkdown({
+    market: M,
+    position: lidoLendSummary(fixturePositions({ user: A.borrower }).rows),
+    live: null,
+    events: t.events,
+    generatedAt: new Date(0),
+  });
+  const tableRows = md.split("\n").filter((l) => /^\| \d+ \|/.test(l));
+  assert.equal(tableRows.length, t.events.length);
+  assert.ok(tableRows.some((l) => /Borrow\. 100 wstETH activated, so it could back this loan\./.test(l)));
+  assert.ok(tableRows.some((l) => /Supply Collateral\. Activation started: can activate from /.test(l)));
+  const csv = eventsToCsv(t.events).trim().split("\n");
+  assert.equal(csv.length, 1 + t.events.length);
+  assert.match(csv[0], /Activation/);
+  assert.ok(csv.some((l) => /activated, so it could back this loan/.test(l)));
 });
 
 test("the step's line on the card, in Lido Lend's words", () => {

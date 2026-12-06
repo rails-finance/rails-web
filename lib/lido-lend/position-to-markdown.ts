@@ -17,7 +17,7 @@ import type { LidoLendMarket } from "./deployment";
 import { lidoLendMatured, type LidoLendHeadResponse } from "./head";
 import type { LidoLendPositionSummary } from "./rows";
 import { lidoLendView } from "./view";
-import { LIDO_LEND_EVENT_LABEL, LIDO_MATURED_LINE } from "./words";
+import { LIDO_LEND_EVENT_LABEL, LIDO_MATURED_LINE, lidoLendRiderLine } from "./words";
 
 export interface LidoLendMarkdownArgs {
   market: LidoLendMarket;
@@ -130,8 +130,10 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
     const sym = v.moves === "collateral" || v.activation ? C : v.moves === "none" ? "" : L;
     const amount = v.moves === "none" && !v.activation ? "" : `${amt(Math.abs(Number(v.assetsDelta)))} ${sym}`;
     const cell = (x: string | undefined) => (x != null ? amt(Number(x)) : "");
+    // The activation steps attached to the action, as its card states them.
+    const steps = (e.context.riders ?? []).map((r) => ` ${lidoLendRiderLine(lidoLendView(r.data, m), v.eventType)}`);
     lines.push(
-      `| ${firstIndex + i} | ${utc(e.timestamp)} | ${LIDO_LEND_EVENT_LABEL[v.eventType]} | ${amount} | ${cell(v.collateralAfter)} | ${cell(v.debtAfter)} | ${cell(v.suppliedAfter)} | ${txCell(e)} |`,
+      `| ${firstIndex + i} | ${utc(e.timestamp)} | ${LIDO_LEND_EVENT_LABEL[v.eventType]}${steps.length ? `.${steps.join("")}` : ""} | ${amount} | ${cell(v.collateralAfter)} | ${cell(v.debtAfter)} | ${cell(v.suppliedAfter)} | ${txCell(e)} |`,
     );
   });
   lines.push("");

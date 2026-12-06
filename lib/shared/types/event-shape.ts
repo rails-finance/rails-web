@@ -1224,6 +1224,14 @@ export interface LidoLendPositionRow {
 /** The Lido Lend context is the timeline row as served. */
 export type LidoLendContext = LidoLendTimelineRow;
 
+/** A controller activation step the web attaches to the core action logged in
+ *  its transaction (lib/lido-lend/same-tx.ts): the step's id and row. Web-only;
+ *  the server sends every log as its own row. */
+export interface LidoLendRider {
+  id: string;
+  data: LidoLendContext;
+}
+
 // ───────────────────────── Spark (SparkLend) detail types ─────────────────────────
 //
 // SparkLend is an Aave V3 fork,
@@ -3582,7 +3590,7 @@ export type ProtocolContext =
   | { protocol: "maple"; data: MapleContext }
   | { protocol: "moonwell"; data: MoonwellContext }
   | { protocol: "morpho"; data: MorphoContext }
-  | { protocol: "lido-lend"; data: LidoLendContext }
+  | { protocol: "lido-lend"; data: LidoLendContext; riders?: LidoLendRider[] }
   | { protocol: "spark"; data: SparkContext }
   | { protocol: "compound"; data: CompoundContext }
   | { protocol: "compound-v2"; data: CompoundV2Context }
@@ -3811,7 +3819,7 @@ export function isMorphoEvent(
 export function isLidoLendEvent(
   e: BaseActivityEvent,
 ): e is BaseActivityEvent & {
-  context: { protocol: "lido-lend"; data: LidoLendContext };
+  context: { protocol: "lido-lend"; data: LidoLendContext; riders?: LidoLendRider[] };
 } {
   return e.context?.protocol === "lido-lend";
 }

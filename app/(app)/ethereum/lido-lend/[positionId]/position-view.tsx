@@ -8,7 +8,7 @@
 // the oracle's price. The card's ⋮ exports the position (Copy for LLM,
 // Markdown, CSV).
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
 import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
@@ -45,7 +45,7 @@ import type { LidoLendFlowRow } from "@/lib/lido-lend/flows";
 import { vaultLedger } from "@/lib/lido-lend/vault";
 import { lidoLendAgainstHolding } from "@/lib/lido-lend/against-holding";
 import { lidoLendPositionSentences } from "@/lib/lido-lend/position-sentences";
-import { useLidoLendTimelineRuns } from "@/lib/lido-lend/timeline-runs";
+import { decodeEventId } from "@/lib/shared/page-metadata";
 
 // check:prov reads this (ui-jobs 874).
 const PROV_EXEMPT =
@@ -62,9 +62,19 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
     olderCount: Math.max(0, total - events.length),
   });
   const open = position?.status === "open";
-  // A controller activation step draws on the card of the core action in its
-  // transaction (lib/lido-lend/timeline-runs.tsx).
-  const runs = useLidoLendTimelineRuns(events);
+  // A `?at=` link to an activation step attached to its core action
+  // (lib/lido-lend/same-tx.ts) lands on that action: the address is rewritten
+  // before the timeline reads it, which it does in a passive effect.
+  const attached = timeline?.attached;
+  useLayoutEffect(() => {
+    if (!attached) return;
+    const url = new URL(window.location.href);
+    const at = url.searchParams.get("at");
+    const core = at ? attached[decodeEventId(at)] : undefined;
+    if (!core) return;
+    url.searchParams.set("at", core);
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [attached]);
 
   // The head read: the position page only, off the critical render path.
   const [live, setLive] = useState<LidoLendHeadResponse | null>(null);
@@ -243,8 +253,6 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
           eventPage={(slot) => lidoLendExplorer.eventPage({ ...slot, marketId: market.id, account })}
           closed={!open}
           tl={tl}
-          runs={runs}
-          countTooltip="Counts events, not rows: an activation step draws as a line on the card of the action in its transaction."
           displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
           emptyLabel="No Lido Lend event names this position."
           renderCard={(event, meta) =>

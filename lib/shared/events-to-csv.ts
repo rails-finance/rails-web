@@ -37,6 +37,7 @@ import { toPlainDecimal } from "@/lib/utils/format";
 import { NOT_LOADED_CELL, unreadToken } from "./decimals-unread";
 import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
 import { lidoLendView, type LidoLendEventView } from "@/lib/lido-lend/view";
+import { lidoLendRiderLine } from "@/lib/lido-lend/words";
 
 type Column = {
   header: string;
@@ -118,6 +119,16 @@ const LIDO_LEND_COLUMNS: Column[] = [
   { header: "Debt After (WETH)", get: lidoLend((v) => v.debtAfter) },
   { header: "Supplied After (WETH)", get: lidoLend((v) => v.suppliedAfter) },
   { header: "Vault Shares After", get: lidoLend((v) => v.vaultSharesAfter) },
+  // The controller's activation steps attached to the action (lib/lido-lend/same-tx.ts).
+  {
+    header: "Activation",
+    get: (e) =>
+      isLidoLendEvent(e)
+        ? (e.context.riders ?? [])
+            .map((r) => lidoLendRiderLine(lidoLendView(r.data, WETH_WSTETH_MARKET), e.context.data.src))
+            .join(" ")
+        : "",
+  },
 ];
 
 const AAVE_COLUMNS: Column[] = [
