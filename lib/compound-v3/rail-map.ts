@@ -1,15 +1,19 @@
-// How one address used Compound V3 on Ethereum or Base, as a rail map (ui-jobs 963):
+// How one address used Compound V3 on Ethereum, Base or Arbitrum, as a rail map (ui-jobs 963):
 // which routes of its markets (lib/compound-v3/rail-map-layout.ts) its
 // transactions travelled, which of a market's flows its activity touched, and
 // what each route's pop-up says. Built on the Next server from the rail
 // answer (GET /api/compound/rail/<address>, on Base
-// GET /api/compound-base/rail/<address>, the deployment's setting; rails-server
+// GET /api/compound-base/rail/<address>, on Arbitrum
+// GET /api/compound-v3-arbitrum/rail/<address>, the deployment's setting; rails-server
 // routes/compoundV3Rail.ts and services/compound-v3-rail.ts: the Aave rails'
 // wire shape, rows of routes with legs, signals, route and signal totals,
 // positions, not_counted with its reasons and served_thru_block), read
 // through ONE adapter, `compoundRailAnswer`, so the answer's field names live
 // in one place. Base's answer carries served_thru_block.state_block (the
-// block its balances are read through) and `coverage` too. The one route-state rule, its words and the route records are
+// block its balances are read through) and `coverage` too; Arbitrum's,
+// served_thru_block.position_block (the block of the position page's read its
+// holdings come from) and status "not_stored" for an address whose history
+// Rails has not read. The one route-state rule, its words and the route records are
 // the shared rail map's (lib/shared/rail-map); the family is
 // lib/compound-v3/rail-map-family.ts. Decision 0075 is the grammar.
 //
@@ -167,7 +171,7 @@ export interface CompoundRailPosition {
 /** The rail answer as the map reads it; `unserved`: the route answered 404
  *  (not deployed); `reading`: a status the map does not know. */
 export interface CompoundRailAnswer {
-  status: "ok" | "too_heavy" | "reading" | "unserved";
+  status: "ok" | "too_heavy" | "reading" | "unserved" | "not_stored";
   notCounted: string[];
   notCountedReason: Record<string, string>;
   totalRows: number | null;
@@ -177,6 +181,11 @@ export interface CompoundRailAnswer {
   /** The block the answer's balances are read through, where it says
    *  (Base's `state_block`). */
   stateBlock?: string;
+  /** The block of the position page's read the holdings come from, where
+   *  the answer says (Arbitrum's `position_block`). */
+  positionBlock?: string;
+  /** The answer's reason where its status is not_stored. */
+  notStoredReason?: string;
   eventsNote?: string;
   /** The markets the answer names, by key. */
   markets: string[];
@@ -216,7 +225,8 @@ export function compoundRailAnswer(
   setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
 ): CompoundRailAnswer {
   const d = obj(json);
-  const status: CompoundRailAnswer["status"] = d.status === "ok" || d.status === "too_heavy" ? d.status : "reading";
+  const status: CompoundRailAnswer["status"] =
+    d.status === "ok" || d.status === "too_heavy" || d.status === "not_stored" ? d.status : "reading";
   const rows =
     d.rows == null || status !== "ok"
       ? null
@@ -291,6 +301,7 @@ export function compoundRailAnswer(
     ...new Set(arr(d.markets).flatMap((m) => (typeof m === "string" && marketOf(m, setting) ? [m] : []))),
   ];
   const stateBlock = str(obj(d.served_thru_block).state_block);
+  const positionBlock = str(obj(d.served_thru_block).position_block);
   return {
     status,
     notCounted: arr(d.not_counted).flatMap((x) => (str(x) ? [str(x)!] : [])),
@@ -301,6 +312,8 @@ export function compoundRailAnswer(
     rows,
     block: str(obj(d.served_thru_block).events),
     ...(stateBlock && /^\d+$/.test(stateBlock) ? { stateBlock } : {}),
+    ...(positionBlock && /^\d+$/.test(positionBlock) ? { positionBlock } : {}),
+    ...(status === "not_stored" && str(d.reason) ? { notStoredReason: str(d.reason)! } : {}),
     ...(eventsNote ? { eventsNote } : {}),
     markets,
     positions: arr(d.positions).flatMap((x): CompoundRailPosition[] => {
@@ -849,6 +862,15 @@ function blockStateSummary(
   return `${head}, from the balance Rails read ${at}.`;
 }
 
+/** An Arbitrum holding's receipt: the Comet as the position page read it at
+ *  its block, base and collateral alike; with no read stored, a collateral is
+ *  the sum of its events and no base is stated. */
+function positionReadSummary(head: string, p: CompoundRailPosition, g: CompoundRailMarketGroup, read: boolean): string {
+  const m = compoundMarketName(g);
+  if (!read) return `${head}, the sum of this address’s events on this collateral in the ${m}.`;
+  return `${head}, from the ${m}’s balance as Rails read it when this address’s position page was opened.`;
+}
+
 /** The "This address" pop-up: each holding the answer states, the base
  *  balance (a debt below zero) and each collateral, in tokens, as of the
  *  block of the address's last event in the market. */
@@ -872,7 +894,9 @@ function holderLines(a: CompoundRailAnswer, ctx: CompoundRailContext): RailFlow[
         summary:
           setting.holdings === "event-view"
             ? `${head} — the balance after this address’s last event in the ${compoundMarketName(g)}, as Rails’s Compound V3 event view states it.`
-            : blockStateSummary(head, p, g, a.notCounted),
+            : setting.holdings === "position-read"
+              ? positionReadSummary(head, p, g, a.positionBlock != null)
+              : blockStateSummary(head, p, g, a.notCounted),
         kind: "chain-derived",
         pclass: "indexed",
         via: `${viaOf(setting)} · positions.balance_raw`,

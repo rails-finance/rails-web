@@ -1,9 +1,10 @@
 // The Compound V3 map page's view from a saved read, built as the page builds
 // it (lib/compound-v3/rail-map-page.ts): rendered on the server by
-// compound-v3-rail-map.render.mjs and compound-v3-base-rail-map.render.mjs. A
-// .tsx file, so the view reads the module instances the page does. Base's
-// map renders inside the chain Base's layout provides (app/(app)/base/layout.tsx),
-// as the page does.
+// compound-v3-rail-map.render.mjs, compound-v3-base-rail-map.render.mjs and
+// compound-v3-arbitrum-rail-map.render.mjs. A .tsx file, so the view reads the
+// module instances the page does. Base's and Arbitrum's maps render inside the
+// chain their layout provides (app/(app)/base/layout.tsx,
+// app/(app)/arbitrum/layout.tsx), as the page does.
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
 import MapView from "@/components/protocol/compound/compound-v3-map-view";
@@ -12,7 +13,7 @@ import { compoundV3MapState } from "@/lib/compound-v3/rail-map-page";
 import { compoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
 import type { CompoundRailRead } from "@/lib/compound-v3/rail-map-fixture";
 import { ChainProvider } from "@/lib/shared/chain-context";
-import { BASE_CHAIN_ID } from "@/lib/shared/chains";
+import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID } from "@/lib/shared/chains";
 
 export function CompoundV3RailPageTree({
   address,
@@ -30,8 +31,8 @@ export function CompoundV3RailPageTree({
   market?: string;
   /** The read is a fixture's. */
   fixture?: boolean;
-  /** The deployment: Ethereum's map or Base's. */
-  chain?: "ethereum" | "base";
+  /** The deployment: Ethereum's map, Base's or Arbitrum's. */
+  chain?: "ethereum" | "base" | "arbitrum";
 }) {
   const search = new URLSearchParams(market ? { market } : {});
   // The wallet heading's address menu reads the app router.
@@ -50,5 +51,6 @@ export function CompoundV3RailPageTree({
       </PathnameContext.Provider>
     </AppRouterContext.Provider>
   );
-  return chain === "base" ? <ChainProvider chainId={BASE_CHAIN_ID}>{tree}</ChainProvider> : tree;
+  if (chain === "base") return <ChainProvider chainId={BASE_CHAIN_ID}>{tree}</ChainProvider>;
+  return chain === "arbitrum" ? <ChainProvider chainId={ARBITRUM_CHAIN_ID}>{tree}</ChainProvider> : tree;
 }

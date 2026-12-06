@@ -1,9 +1,9 @@
-// Compound V3 as a rail map family (ui-jobs 963), on Ethereum or Base. Two
-// deployments take it, each a setting (`CompoundV3RailSetting`): Ethereum's
-// three Comets and Base's five, which differ in chain, api root, markets,
+// Compound V3 as a rail map family (ui-jobs 963), on Ethereum, Base or
+// Arbitrum. Three deployments take it, each a setting (`CompoundV3RailSetting`):
+// Ethereum's three Comets, Base's five and Arbitrum's four, which differ in chain, api root, markets,
 // Bulkers, explorer links (by chainId) and session. Its groups are the
 // markets the address used (`?market=<key>`, the catalog's slug: "usdc",
-// "weth", "usdt"; on Base "usdbc", "aero", "usds" too), each a Comet with Supply and Borrow of its base asset, a
+// "weth", "usdt"; on Base "usdbc", "aero", "usds" too; on Arbitrum "usdce"), each a Comet with Supply and Borrow of its base asset, a
 // Collateral route per collateral asset the address used and Transfer where
 // it moved a balance to or from another account there, in shades of the
 // market's colour (its base asset's, from Aave V3's table, so an asset reads
@@ -42,21 +42,22 @@ export interface CompoundV3RailMarket {
 
 /** One Compound V3 deployment's map: where it is read and how it is named. */
 export interface CompoundV3RailSetting {
-  chain: "ethereum" | "base";
-  chainId: 1 | 8453;
+  chain: "ethereum" | "base" | "arbitrum";
+  chainId: 1 | 8453 | 42161;
   /** The api root the rail answer hangs from. */
-  apiRoot: "/api/compound" | "/api/compound-base";
+  apiRoot: "/api/compound" | "/api/compound-base" | "/api/compound-v3-arbitrum";
   /** Its Comets, in the catalog's order. */
   markets: readonly CompoundV3RailMarket[];
   /** Its Bulkers: a withdrawal to one is the owner's, with no arrow out. */
   bulkers: readonly string[];
   /** The explorer's route: its position pages are under it. */
-  explorerPath: "/ethereum/compound-v3" | "/base/compound-v3";
+  explorerPath: "/ethereum/compound-v3" | "/base/compound-v3" | "/arbitrum/compound-v3";
   /** The family's session on the roster. */
-  session: "compound" | "compound-base";
-  /** Where a base balance in the holdings comes from: Ethereum's event
-   *  view, or Base's block state (the balance Rails read at the block). */
-  holdings: "event-view" | "block-state";
+  session: "compound" | "compound-base" | "compound-v3-arbitrum";
+  /** Where a balance in the holdings comes from: Ethereum's event view,
+   *  Base's block state (the balance Rails read at the block), or
+   *  Arbitrum's position read (the Comet as the position page read it). */
+  holdings: "event-view" | "block-state" | "position-read";
 }
 
 /** Ethereum's three Comets, in the catalog's order (lib/compound/asset-catalog.ts
@@ -144,9 +145,56 @@ export const COMPOUND_V3_BASE_RAIL: CompoundV3RailSetting = {
   holdings: "block-state",
 };
 
+/** Arbitrum's four Comets, in the catalog's order (lib/compound-arbitrum/asset-catalog.ts
+ *  `ARBITRUM_MARKETS`); its Bulker, compound-finance/comet@f766f51
+ *  deployments/arbitrum/{usdc,usdc.e,usdt,weth}/roots.json:6. */
+export const COMPOUND_V3_ARBITRUM_RAIL: CompoundV3RailSetting = {
+  chain: "arbitrum",
+  chainId: 42161,
+  apiRoot: "/api/compound-v3-arbitrum",
+  markets: [
+    {
+      key: "usdc",
+      baseSymbol: "USDC",
+      baseToken: "0xaf88d065e77c8cc2239327c5edb3a432268e5831",
+      baseDecimals: 6,
+      label: "cUSDCv3",
+    },
+    {
+      key: "usdce",
+      baseSymbol: "USDC.e",
+      baseToken: "0xff970a61a04b1ca14834a43f5de4533ebddb5cc8",
+      baseDecimals: 6,
+      label: "cUSDCev3",
+    },
+    {
+      key: "usdt",
+      baseSymbol: "USD₮0",
+      baseToken: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",
+      baseDecimals: 6,
+      label: "cUSDTv3",
+    },
+    {
+      key: "weth",
+      baseSymbol: "WETH",
+      baseToken: "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",
+      baseDecimals: 18,
+      label: "cWETHv3",
+    },
+  ],
+  bulkers: ["0xbde8f31d2ddda895264e27dd990fab3dc87b372d"],
+  explorerPath: "/arbitrum/compound-v3",
+  session: "compound-v3-arbitrum",
+  holdings: "position-read",
+};
+
 /** The setting of a chain. */
 export const compoundV3RailSetting = (chain: CompoundV3RailSetting["chain"] = "ethereum"): CompoundV3RailSetting =>
-  chain === "base" ? COMPOUND_V3_BASE_RAIL : COMPOUND_V3_ETHEREUM_RAIL;
+  chain === "base"
+    ? COMPOUND_V3_BASE_RAIL
+    : chain === "arbitrum"
+      ? COMPOUND_V3_ARBITRUM_RAIL
+      : COMPOUND_V3_ETHEREUM_RAIL;
 
 /** The routes the rail answer cannot see. */
 export const COMPOUND_NOT_COUNTED: Partial<Record<string, RailNotCountedRule>> = {
@@ -177,12 +225,15 @@ export const COMPOUND_RAIL_LINES: Record<"outside", RailInk> = {
   outside: { light: "#5F6468", dark: "#A0A5A9", ink: "#5F6468" },
 };
 
-/** Base's base assets the shared table does not name, each its own line's
- *  colour so no two markets share the maroon every other asset takes:
- *  USDbC the Central line's red, AERO the Trams' green, USDS the Circle
- *  line's yellow. */
+/** Base's and Arbitrum's base assets the shared table does not name, each its
+ *  own line's colour so no two markets share the maroon every other asset
+ *  takes: USDbC and USDC.e, each a bridged USDC, the Central line's red; AERO
+ *  the Trams' green; USDS the Circle line's yellow; USD₮0, Tether's
+ *  Arbitrum USDT, USDT's green. */
 const COMPOUND_BASE_COLOUR: Record<string, RailInk> = {
   usdbc: { light: "#DC241F", dark: "#F0504B" },
+  "usdc.e": { light: "#DC241F", dark: "#F0504B" },
+  "usd₮0": aaveReserveColour("usdt"),
   aero: { light: "#84B817", dark: "#A3D13B", ink: "#4F7A0A", cased: true },
   usds: { light: "#FFD300", dark: "#FFD300", ink: "#8A6D00", cased: true },
 };

@@ -1,6 +1,6 @@
 "use client";
 
-// How one address used Compound V3 on Ethereum or Base (ui-jobs 963): the
+// How one address used Compound V3 on Ethereum, Base or Arbitrum (ui-jobs 963): the
 // wallet heading and its trail (H13; "Compound V3 map" the protocol menu's
 // first row, ticked here), then the rail map
 // (components/shared/rail-map/rail-map.tsx, the Compound V3 family over the
@@ -9,9 +9,11 @@
 // Under the map, the answer's sentence on the events it reads, on Base how
 // much of the Comets' history Rails holds, from the lane's coverage
 // (`coverageLine`), and what the answer does not count, each with its
-// reason. `?market=<key>` opens a market's map; `?tx=<hash>` draws one
+// reason. On Arbitrum, an address whose history Rails has not read draws no
+// map: the answer's line, and a link to its positions, whose pages read it. `?market=<key>` opens a market's map; `?tx=<hash>` draws one
 // transaction's.
 
+import Link from "next/link";
 import { Suspense, useMemo } from "react";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
@@ -31,7 +33,16 @@ const PROV_EXEMPT =
 const COMPOUND_V3_FIXTURE_BANNER = {
   ethereum: "Fixture data: this account is made up, to show the map before Rails serves Compound V3’s history.",
   base: "Fixture data: this account is made up, to show the map before Rails serves Compound V3’s history on Base.",
+  arbitrum:
+    "Fixture data: this account is made up, to show the map before Rails serves Compound V3’s history on Arbitrum.",
 };
+
+/** The anatomy rows of the map and of the lines under it, by chain (each on a
+ *  line naming anatomy, where scripts/anatomy-shots.mjs finds them). */
+const ETHEREUM_ANATOMY = ["O12·compound-v3", "O12.1·compound-v3"] as const;
+const BASE_ANATOMY = ["O12·compound-v3-base", "O12.1·compound-v3-base"] as const;
+const ARBITRUM_ANATOMY = ["O12·compound-v3-arbitrum", "O12.1·compound-v3-arbitrum"] as const;
+const ANATOMY = { ethereum: ETHEREUM_ANATOMY, base: BASE_ANATOMY, arbitrum: ARBITRUM_ANATOMY };
 
 /** The served line where the answer carries no events_note. */
 const servedLine = (block: string) =>
@@ -42,6 +53,11 @@ const servedLine = (block: string) =>
  *  balances clause. */
 const baseServedLine = (block: string, state: string | undefined) =>
   `The map reads the Comets' events on Base through block ${block}${state ? `; balances are read through block ${state}` : ""}.`;
+
+/** Arbitrum's served line where the answer carries no events_note, in the
+ *  server's words. */
+const arbitrumServedLine = (block: string) =>
+  `The map reads Rails's stored Compound V3 history of this address on Arbitrum through block ${block}.`;
 
 const blockText = (b: string) => Number(b).toLocaleString("en-US");
 
@@ -67,7 +83,7 @@ export default function CompoundV3MapView({
   /** The answer is a fixture's: the page says so. */
   fixture?: boolean;
   /** The deployment the map draws. */
-  chain?: "ethereum" | "base";
+  chain?: "ethereum" | "base" | "arbitrum";
 }) {
   const registry = useReceiptRegistry();
   const setting = compoundV3RailSetting(chain);
@@ -77,6 +93,7 @@ export default function CompoundV3MapView({
   const family = useMemo(() => (groups ? compoundRailFamily(groups, setting) : null), [groups, setting]);
   const reasons = ok?.notCounted.filter((x) => x.reason) ?? [];
   const base = chain === "base";
+  const [mapRow, linesRow] = ANATOMY[chain];
   return (
     <div className="py-8 space-y-6" data-compound-v3-map-page="">
       <DetailTopRow
@@ -96,15 +113,36 @@ export default function CompoundV3MapView({
           {COMPOUND_V3_FIXTURE_BANNER[chain]}
         </p>
       )}
-      {state.kind === "unread" && (
+      {/* One slot for both lines, so the tree keeps the shape React's ids
+          are counted from on every chain. */}
+      {state.kind === "unread" ? (
         <p className="text-sm text-rb-500">The index did not answer for this address. Reload to try again.</p>
-      )}
+      ) : state.kind === "not_stored" ? (
+        <section
+          className="space-y-2 text-sm leading-relaxed text-rb-500"
+          data-compound-v3-map-not-stored=""
+          data-anatomy={mapRow}
+        >
+          <p>
+            {state.reason ??
+              "Rails has not read this address’s Compound V3 history on Arbitrum yet. Opening its position page reads and stores it."}
+          </p>
+          <p>
+            <Link
+              href={state.overviewHref}
+              className="underline underline-offset-2 hover:text-rb-700 dark:hover:text-rb-300"
+            >
+              Open this address’s Compound V3 positions on Arbitrum
+            </Link>
+          </p>
+        </section>
+      ) : null}
       {ok && family && (
         <ProvReceiptsScope registry={registry}>
           <section
             data-compound-v3-map=""
             data-prov-scope="compound-v3-map"
-            data-anatomy={base ? "O12·compound-v3-base" : "O12·compound-v3"}
+            data-anatomy={mapRow}
             className="space-y-2"
           >
             {ok.model.gap != null && (
@@ -117,10 +155,7 @@ export default function CompoundV3MapView({
               <RailMap key={ok.model.tx?.hash ?? "all"} family={family} model={ok.model} address={address} />
             </Suspense>
           </section>
-          <section
-            className="space-y-3 text-sm leading-relaxed text-rb-500"
-            data-anatomy={base ? "O12.1·compound-v3-base" : "O12.1·compound-v3"}
-          >
+          <section className="space-y-3 text-sm leading-relaxed text-rb-500" data-anatomy={linesRow}>
             {(ok.eventsNote || ok.block) && (
               <p
                 data-compound-v3-map-served={ok.block ?? ""}
@@ -134,7 +169,9 @@ export default function CompoundV3MapView({
                           ? undefined
                           : ok.stateBlock && blockText(ok.stateBlock),
                       )
-                    : servedLine(blockText(ok.block!)))}
+                    : chain === "arbitrum"
+                      ? arbitrumServedLine(blockText(ok.block!))
+                      : servedLine(blockText(ok.block!)))}
               </p>
             )}
             {ok.coverage !== undefined && <p data-compound-v3-map-coverage="">{coverageLine(ok.coverage)}</p>}

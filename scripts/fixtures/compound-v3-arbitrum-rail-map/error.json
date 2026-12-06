@@ -1,0 +1,5 @@
+{
+  "_note": "SYNTHETIC: a hand-made Compound V3 Arbitrum rail answer for localhost review and tests of the Compound V3 Arbitrum map (ui-jobs 963), standing for a failed read of GET /api/compound-v3-arbitrum/rail/:address (rails-server c5597a8d, api/src/routes/arbitrumCompoundV3Rail.ts and services/compound-v3-rail.ts `COMPOUND_V3_ARBITRUM`: the Ethereum answer on Arbitrum's four Comets, read from the stored per-wallet history (mig 385), the split at zero from the Comets' Transfer echoes, positions from the position page's read at served_thru_block.position_block, not_counted naming ethereum, base and optimism); never read from a live route. The address, the other accounts and every hash are made up; the market keys are the catalog's (lib/compound-arbitrum/asset-catalog.ts) and the collateral tokens are Arbitrum's (WETH 0x82af…bab1, wstETH 0x5979…0529, ARB 0x912c…6548, from the same catalog). `_tokens` stands for the api's stored token names (POST /api/reference/erc20, chain 42161), so nothing else is read. It shows the route's 500 body: the page says the index did not answer.",
+  "_http_status": 500,
+  "error": "read failed"
+}

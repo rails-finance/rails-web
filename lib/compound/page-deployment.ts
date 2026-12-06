@@ -87,7 +87,7 @@ export interface CompoundPageDeployment {
   vocab: (baseAtChain: boolean) => CompoundTowerVocabulary;
   /** The Compound V3 map the wallet heading's trail links (H13.5), by its
    *  chain; unset, none. */
-  railMap?: "base";
+  railMap?: "base" | "arbitrum";
   /** The chain and capture the card's receipts name; Base leaves it unset. */
   lane?: CompoundCardLane;
   words: CompoundPageWords;

@@ -165,7 +165,7 @@ test("fixture gate: Base's folder and variable; production and real addresses ne
   assert.equal(file(WETH, { NODE_ENV: "development", COMPOUND_V3_RAIL_FIXTURE: "/x.json" }), null);
   assert.equal(FX.compoundV3FixtureRead(fixture("error"), BASE), null);
   const shared = readFileSync(path.join(REPO, "lib/shared/rail-map/fixture.ts"), "utf8");
-  assert.match(shared, /lib\/compound-v3\/rail-map-fixture\.ts on Ethereum and Base/);
+  assert.match(shared, /lib\/compound-v3\/rail-map-fixture\.ts on Ethereum, Base and Arbitrum/);
   const config = readFileSync(path.join(REPO, "next.config.ts"), "utf8");
   assert.match(
     config,
@@ -600,7 +600,7 @@ test("routes: the Base map's path; the Base position page's trail links it", () 
     "/ethereum/compound-v3/map/0xabcdef0000000000000000000000000000000001",
   );
   const trail = readFileSync(path.join(REPO, "components/protocol/compound/compound-v3-trail.tsx"), "utf8");
-  assert.match(trail, /chain === "base" \? \{ \.\.\.map, href: compoundV3MapHref\(w, "base"\) \}/);
+  assert.match(trail, /chain === "ethereum" \? map : \{ \.\.\.map, href: compoundV3MapHref\(w, chain\) \}/);
   const dep = readFileSync(path.join(REPO, "lib/compound-base/page-deployment.ts"), "utf8");
   assert.match(dep, /railMap: "base"/);
   const page = readFileSync(path.join(REPO, "components/protocol/compound/compound-wallet-page.tsx"), "utf8");

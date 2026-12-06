@@ -1,13 +1,15 @@
 // The Compound V3 maps' fixtures (ui-jobs 963): made-up answers built to the
 // rail answer's contract (scripts/fixtures/compound-v3-rail-map/ on Ethereum,
-// scripts/fixtures/compound-v3-base-rail-map/ on Base), read in
+// scripts/fixtures/compound-v3-base-rail-map/ on Base,
+// scripts/fixtures/compound-v3-arbitrum-rail-map/ on Arbitrum), read in
 // place of the route on a preview and in local dev, and never in production,
 // under the rail maps' gate (lib/shared/rail-map/fixture.ts). The build's
 // exclude of the fixture files (next.config.ts) applies only when VERCEL_ENV
 // is "production" at build time.
 //
 // The fixture addresses are 0x963...c301 to 0x963...c308 on Ethereum and
-// 0x982c...01 to 0x982c...07 on Base. A fixture carries
+// 0x982c...01 to 0x982c...07 on Base, 0x963a...01 to 0x963a...08 on
+// Arbitrum. A fixture carries
 // the token names the load reads for its collateral (`_tokens`, the shape of
 // the api's POST /api/reference/erc20 `tokens`), so nothing else is read; its
 // `_http_status` stands for the route's: 404 the route not served, any other
@@ -55,6 +57,18 @@ export const COMPOUND_V3_BASE_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
   "0x982c000000000000000000000000000000000007": "error",
 };
 
+/** Each Arbitrum fixture's made-up address, by its file's name. */
+export const COMPOUND_V3_ARBITRUM_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
+  "0x963a000000000000000000000000000000000001": "borrower",
+  "0x963a000000000000000000000000000000000002": "supplier",
+  "0x963a000000000000000000000000000000000003": "funded",
+  "0x963a000000000000000000000000000000000004": "crossing",
+  "0x963a000000000000000000000000000000000005": "not-stored",
+  "0x963a000000000000000000000000000000000006": "too-heavy",
+  "0x963a000000000000000000000000000000000007": "error",
+  "0x963a000000000000000000000000000000000008": "unconfirmed",
+};
+
 /** Each chain's fixtures: their addresses, folder and the variable that
  *  names a file for any address. */
 const FIXTURES: Record<
@@ -71,10 +85,16 @@ const FIXTURES: Record<
     dir: "compound-v3-base-rail-map",
     env: "COMPOUND_V3_BASE_RAIL_FIXTURE",
   },
+  arbitrum: {
+    addresses: COMPOUND_V3_ARBITRUM_RAIL_FIXTURE_ADDRESSES,
+    dir: "compound-v3-arbitrum-rail-map",
+    env: "COMPOUND_V3_ARBITRUM_RAIL_FIXTURE",
+  },
 };
 
 /** The fixture file an address reads, or null: the file
- *  `COMPOUND_V3_RAIL_FIXTURE` (on Base `COMPOUND_V3_BASE_RAIL_FIXTURE`) names
+ *  `COMPOUND_V3_RAIL_FIXTURE` (on Base `COMPOUND_V3_BASE_RAIL_FIXTURE`, on
+ *  Arbitrum `COMPOUND_V3_ARBITRUM_RAIL_FIXTURE`) names
  *  (any address), else the made-up address's file; null in production and
  *  for every real address. */
 export function compoundV3RailFixturePath(

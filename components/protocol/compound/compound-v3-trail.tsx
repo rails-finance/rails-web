@@ -1,6 +1,6 @@
 // Compound V3's input to the wallet heading's trail (H13.4; ui-jobs 963): its
 // protocol menu leads with the Compound V3 map of the whole wallet on the
-// page's chain, Ethereum or Base, as Aave V4's does
+// page's chain, Ethereum, Base or Arbitrum, as Aave V4's does
 // (components/protocol/aave-v4/aave-v4-trail.tsx).
 
 import { Map as MapIcon } from "lucide-react";
@@ -12,7 +12,7 @@ const inputs = new Map<string, TrailInput>();
 /** The trail's inputs for a wallet on a Compound V3 page, one object per wallet and chain. */
 export function compoundV3Trail(
   wallet: string | null | undefined,
-  chain: "ethereum" | "base" = "ethereum",
+  chain: "ethereum" | "base" | "arbitrum" = "ethereum",
 ): TrailInput | undefined {
   if (!wallet) return undefined;
   const w = wallet.toLowerCase();
@@ -25,8 +25,8 @@ export function compoundV3Trail(
       href: compoundV3MapHref(w),
       icon: <MapIcon size={14} />,
     };
-    // On Base, the Base map.
-    input = { map: chain === "base" ? { ...map, href: compoundV3MapHref(w, "base") } : map };
+    // On Base or Arbitrum, that chain's map.
+    input = { map: chain === "ethereum" ? map : { ...map, href: compoundV3MapHref(w, chain) } };
     inputs.set(k, input);
   }
   return input;

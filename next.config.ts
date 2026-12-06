@@ -230,6 +230,7 @@ const nextConfig: NextConfig = {
           "/base/aave-v4/map/[address]": ["./scripts/fixtures/aave-v4-base-rail-map/**"],
           "/ethereum/compound-v3/map/[address]": ["./scripts/fixtures/compound-v3-rail-map/**"],
           "/base/compound-v3/map/[address]": ["./scripts/fixtures/compound-v3-base-rail-map/**"],
+          "/arbitrum/compound-v3/map/[address]": ["./scripts/fixtures/compound-v3-arbitrum-rail-map/**"],
         },
       }),
   experimental: {
