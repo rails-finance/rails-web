@@ -26,12 +26,7 @@ import {
 import { big, units } from "./view";
 import { LIDO_LEND_EVENT_LABEL } from "./words";
 import { attachLidoLendRiders } from "./same-tx";
-import type {
-  LidoLendCountsBy,
-  RawLidoLendMarketControls,
-  RawLidoLendMarketState,
-  RawLidoLendTimelineResponse,
-} from "./wire";
+import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
 
 export { units } from "./view";
 
@@ -117,9 +112,9 @@ export interface LidoLendTimeline {
   /** One per action: a controller activation step logged with a core action
    *  rides that action's event (lib/lido-lend/same-tx.ts). */
   events: BaseActivityEvent[];
-  /** The served history's count, in the same unit: the server's total where
-   *  it counts by action (`countsBy`), else its log count less the steps
-   *  attached here, which on a truncated window still counts the steps
+  /** The served history's count, in the same unit: the server's
+   *  totalActions where the answer has it, else its log count less the
+   *  steps attached here, which on a truncated window still counts the steps
    *  below it. */
   totalEvents: number;
   /** Each attached step's id → its core action's id, for links to the step. */
@@ -156,10 +151,7 @@ export function buildLidoLendTimeline(resp: RawLidoLendTimelineResponse): LidoLe
     market: m,
     account: owner,
     events: events satisfies BaseActivityEvent[],
-    totalEvents: Math.max(
-      events.length,
-      resp.countsBy === "action" ? resp.totalEvents : resp.totalEvents - Object.keys(attached).length,
-    ),
+    totalEvents: Math.max(events.length, resp.totalActions ?? resp.totalEvents - Object.keys(attached).length),
     attached,
   };
 }
@@ -236,7 +228,10 @@ export interface LidoLendPositionSummary {
   /** The account is the market's lender vault (its core supply position). */
   isVault: boolean;
   banned: boolean;
+  /** By action where every row carries action_count (`eventCountByAction`),
+   *  else one per log. */
   eventCount: number;
+  eventCountByAction: boolean;
   txCount: number | null;
   firstBlock: number;
   lastBlock: number;
@@ -244,15 +239,14 @@ export interface LidoLendPositionSummary {
   lastTxHash: string | null;
 }
 
-/** The position card's count in the timeline's unit, actions. A positions
- *  answer by action (`countsBy`) stands; one that counts every log loses the
- *  activation steps the timeline attached to their actions. */
+/** The position card's count in the timeline's unit, actions. A count read
+ *  from the rows' action_count stands; a log count loses the activation
+ *  steps the timeline attached to their actions. */
 export function lidoLendSummaryByAction(
   summary: LidoLendPositionSummary | null,
-  countsBy: LidoLendCountsBy | undefined,
   timeline: Pick<LidoLendTimeline, "attached"> | null,
 ): LidoLendPositionSummary | null {
-  const steps = timeline && countsBy !== "action" ? Object.keys(timeline.attached).length : 0;
+  const steps = timeline && !summary?.eventCountByAction ? Object.keys(timeline.attached).length : 0;
   return summary && steps ? { ...summary, eventCount: Math.max(0, summary.eventCount - steps) } : summary;
 }
 
@@ -267,6 +261,8 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
   const L = m.loan.decimals;
   const C = m.collateral.decimals;
   const account = (first.owner ?? first.borrower).toLowerCase();
+  // The count by action where the api states it for every side.
+  const byAction = rows.every((r) => r.action_count != null);
   const withTotals = rows.find((r) => r.total_borrow_assets != null) ?? first;
   const tba = big(withTotals.total_borrow_assets);
   const tbs = big(withTotals.total_borrow_shares);
@@ -353,7 +349,10 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
     totalsBlock: withTotals.state_block != null ? Number(withTotals.state_block) : null,
     isVault: account === m.vault.address,
     banned: rows.some((r) => r.banned === true),
-    eventCount: rows.reduce((n, r) => n + Number(r.event_count), 0),
+    eventCount: byAction
+      ? rows.reduce((n, r) => n + Number(r.action_count), 0)
+      : rows.reduce((n, r) => n + Number(r.event_count), 0),
+    eventCountByAction: byAction,
     txCount: txCounts.length ? Math.max(...txCounts) : null,
     firstBlock: Math.min(...rows.map((r) => Number(r.first_block))),
     lastBlock: Number(last.last_block),

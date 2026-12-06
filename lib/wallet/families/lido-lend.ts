@@ -54,7 +54,11 @@ export interface LidoLendWalletCard {
   firstBlock: string;
   lastBlockNumber: string;
   lastTxHash: string | null;
+  /** One per log. */
   eventCount: number;
+  /** By action (rails-server's wallet route adds it at answer time); absent
+   *  from an api that predates it or where its read failed. */
+  actionCount?: number;
   txCount: number;
 }
 
@@ -85,6 +89,7 @@ function rowOfCard(c: LidoLendWalletCard, r: WalletSummaryRow): LidoLendPosition
     settled: c.everSettled,
     market_params: "",
     event_count: String(c.eventCount),
+    ...(c.actionCount != null ? { action_count: String(c.actionCount) } : {}),
     first_block: c.firstBlock,
     last_block: c.lastBlockNumber,
     last_ts: r.lastActivityAt != null ? String(r.lastActivityAt) : null,

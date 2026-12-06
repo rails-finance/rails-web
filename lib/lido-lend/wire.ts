@@ -11,18 +11,10 @@ import type { LidoLendPositionRow, LidoLendPositionSide, LidoLendTimelineRow } f
 /** A token the answer names, by address. */
 export type RawTokenScales = Record<string, { symbol: string; decimals: number }>;
 
-/** The unit a count is in: "action" where the server leaves out the
- *  activation steps that ride a core action (rails-server
- *  services/lido-lend-count.ts, the rule of ./same-tx.ts). Absent on an
- *  answer that counts every log. */
-export type LidoLendCountsBy = "action";
-
 /** GET /positions. */
 export interface RawLidoLendPositionsResponse {
   rows: LidoLendPositionRow[];
   total: number;
-  /** "action" where each row's event_count is by action. */
-  countsBy?: LidoLendCountsBy;
   limit: number;
   offset: number;
   tokens?: RawTokenScales;
@@ -51,9 +43,12 @@ export interface RawLidoLendTimelineResponse {
   rows: LidoLendTimelineRow[];
   grouped: false;
   sides: LidoLendPositionSide[];
+  /** Every log of the history. */
   totalEvents: number;
-  /** "action" where totalEvents is by action. */
-  countsBy?: LidoLendCountsBy;
+  /** The history's events by action: its logs less the activation steps
+   *  that ride a core action (rails-server services/lido-lend-count.ts, the
+   *  rule of ./same-tx.ts). Absent from an api that predates it. */
+  totalActions?: number;
   truncated: boolean;
   cutoffBlock: number | null;
   span: { from: number; to: number } | null;

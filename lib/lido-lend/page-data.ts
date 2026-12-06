@@ -56,7 +56,7 @@ export const loadLidoLendPosition = cache(async (positionId: string): Promise<Li
   const mine = rows.rows.filter((r) => r.owner.toLowerCase() === account);
   const timeline = raw ? buildLidoLendTimeline(raw) : null;
   // The card counts actions, as the timeline does.
-  const position = lidoLendSummaryByAction(lidoLendSummary(mine), rows.countsBy, timeline);
+  const position = lidoLendSummaryByAction(lidoLendSummary(mine), timeline);
   return {
     market,
     account,

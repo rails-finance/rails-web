@@ -244,6 +244,9 @@ test("the wallet card's split words match the position card's, by what holds the
   assert.equal(words({ heldBy: "freeze" }), "held while the market is frozen");
   assert.equal(words({ heldBy: "guardian" }), "held while guardian strikes stand");
   assert.equal(words({ heldBy: "config" }), "held until Lido Lend records activation settings");
+  // The card's count: actionCount where the api adds it, else the stored log count.
+  assert.equal(lidoLendStoredSummary(row({ eventCount: 13, actionCount: 7 })).eventCount, 7);
+  assert.equal(lidoLendStoredSummary(row({ eventCount: 13 })).eventCount, 13);
   // State "none": nothing activating, no clause, the split as stored.
   const none = { activationState: "none", activatingRaw: "0", unlockAtEarliest: null };
   assert.equal(words(none), null);

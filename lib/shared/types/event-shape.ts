@@ -1181,7 +1181,12 @@ export interface LidoLendPositionRow {
   liquidated: boolean;
   settled: boolean;
   market_params: string;
+  /** The side's rows, one per log. */
   event_count: string;
+  /** The side's events by action: its rows less the activation steps that
+   *  ride a core action (lib/lido-lend/same-tx.ts). Absent from an api that
+   *  predates it. */
+  action_count?: string;
   first_block: string;
   last_block: string;
   last_ts: string | null;
