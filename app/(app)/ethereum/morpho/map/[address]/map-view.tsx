@@ -18,7 +18,7 @@ import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailModel } from "@/lib/shared/rail-map/types";
 import { morphoRailFamily } from "@/lib/morpho/rail-map-family";
-import type { MorphoRailGroup } from "@/lib/morpho/rail-map-layout";
+import { MORPHO_VAULT_ZONES, type MorphoRailGroup } from "@/lib/morpho/rail-map-layout";
 import type { MorphoMoreVault } from "@/lib/morpho/rail-map";
 
 // check:prov reads this.
@@ -118,13 +118,14 @@ export default function MorphoMapView({
 }
 
 /** The vaults past the map's bound, under the map (ui-jobs 963): each one's
- *  name, the holder's share of it and whether the holding is live. */
+ *  name, whether the holding is open or closed, and the holder's share of
+ *  an open one. */
 function MoreVaults({ vaults }: { vaults: MorphoMapMoreVault[] }) {
   const n = vaults.length;
   return (
     <div className="space-y-2 pt-2 text-sm text-rb-500" data-morpho-map-more-vaults="" data-anatomy="O12.1·morpho">
       <h3 className="font-medium text-foreground">{`${n} more ${n === 1 ? "vault" : "vaults"}`}</h3>
-      <p>The list below names the vaults this address holds or held that the map does not draw.</p>
+      <p>{`The map draws the first ${MORPHO_VAULT_ZONES} vaults. The list below names the rest.`}</p>
       <ul className="flex flex-col gap-1.5">
         {vaults.map((v) => (
           <li key={v.address} className="flex flex-wrap items-baseline gap-x-2" data-morpho-map-more-vault={v.address}>
@@ -135,7 +136,7 @@ function MoreVaults({ vaults }: { vaults: MorphoMapMoreVault[] }) {
             ) : (
               <span className="text-foreground">{v.name}</span>
             )}
-            <span>{v.live ? (v.share ? `${v.share} of the vault` : "Live") : "Closed"}</span>
+            <span>{v.live ? (v.share ? `Open · ${v.share} of the vault` : "Open") : "Closed"}</span>
           </li>
         ))}
       </ul>

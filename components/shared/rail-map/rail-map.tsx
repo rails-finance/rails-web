@@ -1034,6 +1034,12 @@ function RailMapView({
   const groupBoxes = market ? [] : view.zones.filter((z) => z.id.startsWith("group:")).map((z) => z.box);
   const inGroupZone = ([x, y]: Pt) => groupBoxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
   const dimBoxes = view.zones.filter((z) => z.dim).map((z) => z.box);
+  /** The groups whose zone draws dimmed: their routes' lines and markers dim with it. */
+  const dimGroups = new Set(view.zones.flatMap((z) => (z.dim && z.id.startsWith("group:") ? [z.id.slice(6)] : [])));
+  const dimRoute = (id: string | null | undefined) => {
+    const m = id ? routeOf(id)?.market : null;
+    return m != null && dimGroups.has(m);
+  };
   const inDimZone = ([x, y]: Pt) => dimBoxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
   const INERT = { "aria-hidden": true as const, style: { pointerEvents: "none" as const } };
 
@@ -1182,6 +1188,7 @@ function RailMapView({
         // Its stretch into a group's zone lets a press through to the zone's
         // link (ui-jobs 965); a stretch answers no press anyway.
         pointerEvents={t.points.some(inGroupZone) ? "none" : undefined}
+        opacity={dimRoute(routeId) ? ZONE_DIM : undefined}
       >
         {lines}
       </g>
@@ -1209,7 +1216,7 @@ function RailMapView({
       ...(router ? [railMarkWords(router, r.place)] : []),
     ].join(", ")}${model.tx ? ", in this transaction" : ""}`;
     return (
-      <g key={`marks-${t.route}`} data-rail-marks={r.id}>
+      <g key={`marks-${t.route}`} data-rail-marks={r.id} opacity={dimRoute(r.id) ? ZONE_DIM : undefined}>
         {marks.map((m, k) => (
           <RouteMark
             key={`mark-${m.kind}`}

@@ -95,9 +95,9 @@ export interface MorphoRailPositionJson {
 export interface MorphoRailVaultJson {
   address: string;
   name: string | null;
-  symbol: string;
+  symbol: string | null;
   asset: string | null;
-  asset_symbol: string;
+  asset_symbol: string | null;
   asset_decimals: number | null;
   curator?: string | null;
   family?: "metamorpho" | "vault-v2";

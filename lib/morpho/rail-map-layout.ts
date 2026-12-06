@@ -122,6 +122,12 @@ export const MORPHO_OUTSIDE = [
 export const morphoOutside = (groups: readonly MorphoRailGroup[]) =>
   MORPHO_OUTSIDE.filter((o) => o.route !== "transfers" || groups.some((g) => g.kind === "vault"));
 
+/** The most vault zones a map draws (ui-jobs 963): the first in the
+ *  answer's order; the rest go in the "N more vaults" list. ui-jobs 974
+ *  (an address with 628 vaults and 1,137 markets) settles one bound for
+ *  markets and vaults. */
+export const MORPHO_VAULT_ZONES = 24;
+
 /** The line in a vault's zone whose deposits and withdrawals the answer
  *  does not store; the reason stands under the map. */
 export const MORPHO_VAULT_NOT_STORED = "Deposits and withdrawals not stored";

@@ -81,6 +81,7 @@ import {
   type MorphoRouteKind,
 } from "./rail-map-family";
 import {
+  MORPHO_VAULT_ZONES,
   morphoGroupDrawn,
   morphoGroupRoutes,
   morphoLiquidationBonus,
@@ -202,12 +203,6 @@ export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
   return out;
 }
 
-/** The most vault zones a map draws (ui-jobs 963): the first in the
- *  answer's order; the rest go in the "N more vaults" list. ui-jobs 974
- *  (an address with 628 vaults and 1,137 markets) settles one bound for
- *  markets and vaults. */
-export const MORPHO_VAULT_ZONES = 24;
-
 /** A vault family's name in a zone's title. */
 export const MORPHO_VAULT_FAMILY: Record<"metamorpho" | "vault-v2", string> = {
   metamorpho: "MetaMorpho V1",
@@ -215,29 +210,35 @@ export const MORPHO_VAULT_FAMILY: Record<"metamorpho" | "vault-v2", string> = {
 };
 
 /** The holder's share of a vault in words, from whole parts per million
- *  (floored, so 0 is a balance under one): "0.42%", "12.5%", "under
- *  0.01%"; null where not known or the balance is zero. */
+ *  (floored, so 0 is a balance under one), floored again to two decimals
+ *  under 1% and one from 1% up, so a share short of the whole never reads
+ *  100%: "0.42%", "12.5%", "99.9%", "under 0.01%"; null where not known or
+ *  the balance is zero. */
 export function morphoVaultShare(ppm: number | null): string | null {
   if (ppm == null) return null;
   if (ppm < 100) return "under 0.01%";
-  const pct = ppm / 10000;
-  return `${pct.toLocaleString("en-US", { maximumFractionDigits: pct < 1 ? 2 : 1 })}%`;
+  const pct = ppm < 10000 ? Math.floor(ppm / 100) / 100 : Math.floor(ppm / 1000) / 10;
+  return `${pct.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
 }
 
 /** The line under a vault zone's title: "Closed", or the shares held in
  *  the share token's decimals and the holder's share of the vault
  *  ("1.2K steakUSDC · 0.42% of the vault"), each where known; no shares
- *  where the asset's decimals are not stored. */
+ *  where the asset's decimals or the share symbol are not stored. */
 export function morphoVaultHolding(v: MorphoRailVaultRead): string | null {
   if (!v.live) return "Closed";
   const shares =
-    v.shares != null && v.shareDecimals != null && v.assetDecimals != null
-      ? `${amountText(v.shares, { symbol: v.symbol, address: v.address, decimals: v.shareDecimals }, [])} ${v.symbol}`.trim()
+    v.shares != null && v.shareDecimals != null && v.assetDecimals != null && v.symbol
+      ? `${amountText(v.shares, { symbol: v.symbol, address: v.address, decimals: v.shareDecimals }, [])} ${v.symbol}`
       : null;
   const share = morphoVaultShare(v.sharePpm);
   const words = [shares, share ? `${share} of the vault` : null].filter((x): x is string => x != null);
   return words.length ? words.join(" · ") : null;
 }
+
+/** The notice on a transaction whose routes all go into vaults past the
+ *  bound. */
+export const MORPHO_TX_PAST_BOUND = "This transaction moved value in a vault listed under the map.";
 
 /** The vaults past the bound, as the "N more vaults" list names them. */
 export function morphoMoreVaults(a: MorphoRailAnswer): MorphoMoreVault[] {
@@ -276,8 +277,10 @@ function tokensOf(a: MorphoRailAnswer): Map<string, { symbol: string; decimals: 
     t.set(m.loanToken, { symbol: m.loanSymbol, decimals: m.loanDecimals });
     t.set(m.collateralToken, { symbol: m.collateralSymbol, decimals: m.collateralDecimals });
   }
+  // A vault with no asset decimals sets no scale for its asset.
   for (const v of a.vaults)
-    if (v.asset && !t.has(v.asset)) t.set(v.asset, { symbol: v.assetSymbol, decimals: v.assetDecimals });
+    if (v.asset && v.assetDecimals != null && !t.has(v.asset))
+      t.set(v.asset, { symbol: v.assetSymbol, decimals: v.assetDecimals });
   return t;
 }
 
@@ -395,7 +398,21 @@ export function buildMorphoRailModel(
   const all = gap ? [] : allRows(a);
   const partial =
     !gap && a.totalRows != null && all.length < a.totalRows ? { read: all.length, total: a.totalRows } : null;
-  const { picked, notice } = railPickTx(all, (r) => r.hash, opts.tx, partial, gap != null);
+  const { picked, notice: pickNotice } = railPickTx(all, (r) => r.hash, opts.tx, partial, gap != null);
+  // A transaction whose routes all go into vaults past the bound draws on
+  // no route: the notice points at the list under the map.
+  const notice =
+    pickNotice ??
+    (picked &&
+    picked.routes.length > 0 &&
+    picked.routes.every(
+      (h) =>
+        (h.kind === "deposit" || h.kind === "withdraw") &&
+        !mapId(groups, h) &&
+        a.vaults.some((v) => v.address === h.on),
+    )
+      ? MORPHO_TX_PAST_BOUND
+      : null);
   const one = picked != null;
   const rows = picked ? [picked] : all;
 

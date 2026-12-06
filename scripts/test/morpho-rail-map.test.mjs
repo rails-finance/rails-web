@@ -372,6 +372,17 @@ test("adapter: a vault's family, holding, share, census and counts; older answer
     ],
   );
   assert.equal(M.morphoVaultHolding(bare.vaults[0]), "0.42% of the vault");
+  // No share symbol: the shares go, so no figure stands without its unit.
+  assert.equal(M.morphoVaultHolding(bare.vaults[1]), "0.42% of the vault");
+  // A vault with no asset decimals sets no scale for its asset: its legs
+  // draw no amount.
+  const v = fixture("vault");
+  const unscaled = build({ ...v, vaults: v.vaults.map((x, i) => (i === 0 ? { ...x, asset_decimals: null } : x)) });
+  assert.equal(unscaled.routes["deposit:vault-steakusdc"].txs.length, 2);
+  assert.deepEqual(
+    unscaled.routes["deposit:vault-steakusdc"].sections.flatMap((x) => x.flows.flatMap((f) => f.amounts)),
+    [],
+  );
   // No census block: null, and the zone draws as with one.
   const withCensus = MA.morphoRailAnswer(fixture("vault"));
   const noCensus = MA.morphoRailAnswer({
@@ -413,13 +424,15 @@ test("vault zones: the title names the family, the line under it the holding; a 
   for (const z of v.zones.filter((x) => x.title))
     assert.ok(z.box.w >= Math.round(z.title.text.length * (10.5 * 0.6 + 0.9)) + 24, z.id);
   // The share in words.
-  assert.deepEqual([null, 0, 50, 100, 4200, 125000, 1000000].map(M.morphoVaultShare), [
+  assert.deepEqual([null, 0, 50, 100, 4200, 9999, 125000, 999999, 1000000].map(M.morphoVaultShare), [
     null,
     "under 0.01%",
     "under 0.01%",
     "0.01%",
     "0.42%",
+    "0.99%",
     "12.5%",
+    "99.9%",
     "100%",
   ]);
   const h = SSR();
@@ -429,6 +442,12 @@ test("vault zones: the title names the family, the line under it the holding; a 
   );
   assert.match(h.vault, /data-rail-zone-note="zone:vault-susdt"[^>]*><tspan[^>]*>Closed</);
   assert.match(h.vault, /opacity="0\.5" data-rail-zone="zone:vault-susdt" data-rail-zone-dim=""/);
+  // A closed vault's lines and markers dim with its zone; an open one's do not.
+  for (const id of ["deposit:vault-susdt", "withdraw:vault-susdt"]) {
+    assert.match(h.vault, new RegExp(`<g data-rail-route="${id}"[^>]*opacity="0\\.5"`), id);
+    assert.match(h.vault, new RegExp(`<g data-rail-marks="${id}" opacity="0\\.5"`), id);
+  }
+  assert.doesNotMatch(h.vault, /<g data-rail-route="deposit:vault-steakusdc"[^>]*opacity=/);
   assert.match(h.vault, /data-rail-zone-title="zone:vault-sweth"[^>]*>Sample WETH · Vault V2</);
 });
 
@@ -505,7 +524,7 @@ test("Lido Lend's vault: no family, the name alone as its title, no link", () =>
 });
 
 test("bound: 24 vault zones in the server's order, the rest in the N more vaults list under the map", () => {
-  assert.equal(M.MORPHO_VAULT_ZONES, 24);
+  assert.equal(L.MORPHO_VAULT_ZONES, 24);
   const l = fixture("liquidator");
   const a = MA.morphoRailAnswer(l);
   const groups = M.morphoRailGroups(a);
@@ -516,12 +535,12 @@ test("bound: 24 vault zones in the server's order, the rest in the N more vaults
   );
   assert.deepEqual(
     groups.filter((g) => g.closed).map((g) => g.name),
-    ["Sample USDC 23", "Sample WETH 24"],
+    [],
   );
   assert.deepEqual(
     M.morphoMoreVaults(a).map((v) => [v.name, v.share, v.live]),
     [
-      ["Sample USDC 25", null, false],
+      ["Sample USDC 25", "0.07%", true],
       ["Sample WETH 26", null, false],
       ["Sample USDC 27", null, false],
       ["Sample WETH 28", null, false],
@@ -530,7 +549,11 @@ test("bound: 24 vault zones in the server's order, the rest in the N more vaults
   assert.deepEqual(M.morphoMoreVaults(MA.morphoRailAnswer(fixture("vault"))), []);
   const h = SSR().liquidator;
   assert.equal([...h.matchAll(/data-rail-zone-title="zone:vault-/g)].length, 24);
-  assert.match(h, /data-morpho-map-more-vaults=""[^>]*><h3[^>]*>4 more vaults<\/h3>/);
+  assert.match(
+    h,
+    /data-morpho-map-more-vaults=""[^>]*><h3[^>]*>4 more vaults<\/h3><p>The map draws the first 24 vaults\. The list below names the rest\.<\/p>/,
+  );
+  assert.doesNotMatch(h, /\bLive\b/);
   assert.equal([...h.matchAll(/data-morpho-map-more-vault="/g)].length, 4);
   // A MetaMorpho V1 vault's name links its page; a Vault V2's does not.
   const item = (addr) => h.slice(h.indexOf(`data-morpho-map-more-vault="${addr}"`)).split("</li>")[0];
@@ -539,8 +562,39 @@ test("bound: 24 vault zones in the server's order, the rest in the N more vaults
     new RegExp(`href="/ethereum/morpho/vaults/${l.vaults[24].address}/${l.address}"`),
   );
   assert.doesNotMatch(item(l.vaults[26].address), /href=/);
-  assert.match(item(l.vaults[24].address), />Closed</);
+  assert.match(item(l.vaults[24].address), />Open · 0\.07% of the vault</);
+  assert.match(item(l.vaults[25].address), />Closed</);
   assert.doesNotMatch(SSR().vault, /data-morpho-map-more-vaults/);
+});
+
+test("bound, ?tx: a transaction into a vault past the bound counts in the total and names the list", () => {
+  const l = fixture("liquidator");
+  const row = (n, vault) => ({
+    tx_hash: `0x00${n}${"0".repeat(62 - String(n).length)}`,
+    block_number: "23005000",
+    block_timestamp: "2026-11-01T00:00:00.000Z",
+    transaction_index: null,
+    routes: [
+      {
+        id: `deposit:${vault}`,
+        way: "to",
+        legs: [{ action: "deposit", token: l.vaults[0].asset, amount_raw: "1000000", dir: "in" }],
+      },
+    ],
+    signals: [],
+    footpath: null,
+  });
+  const past = row(91, l.vaults[24].address);
+  const drawn = row(92, l.vaults[0].address);
+  const raw = { ...l, rows: [...l.rows, past, drawn], total_rows: l.rows.length + 2 };
+  // The total counts it.
+  assert.equal(build(raw).total, 3);
+  const one = build(raw, past.tx_hash);
+  assert.equal(one.tx.hash, past.tx_hash);
+  assert.equal(one.txNotice, "This transaction moved value in a vault listed under the map.");
+  assert.equal(one.txNotice, M.MORPHO_TX_PAST_BOUND);
+  assert.equal(build(raw, drawn.tx_hash).txNotice, null);
+  assert.equal(build(raw, l.rows[0].tx_hash).txNotice, null);
 });
 
 test("live: an answer read from the route draws its vault zones", async () => {
