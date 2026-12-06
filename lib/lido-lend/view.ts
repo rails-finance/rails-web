@@ -221,18 +221,25 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
 
 /** The row actions each of Lido's bundler contracts binds to the account
  *  that started the bundle (lib/shared/external-actor.ts `AdapterRule`).
- *  - EthereumGeneralAdapter1 is Morpho's GeneralAdapter1: borrow, withdraw and
- *    withdraw_collateral are on behalf of initiator() (L248, L316, L334 of
- *    https://github.com/morpho-org/bundler3/blob/b4014349e3527f44ceaab697b26e29f2b11457f3/src/adapters/GeneralAdapter1.sol);
- *    supply, supply_collateral and repay take a free onBehalf.
+ *  - EthereumGeneralAdapter1 (lidofinance/lend-markets 9c0ba345, the deploy
+ *    record's commit, src/adapters/EthereumGeneralAdapter1.sol) inherits
+ *    bundler3's GeneralAdapter1 at its pinned 9afc2f4e, the same file as
+ *    https://github.com/morpho-org/bundler3/blob/b4014349e3527f44ceaab697b26e29f2b11457f3/src/adapters/GeneralAdapter1.sol:
+ *    borrow, withdraw and withdraw_collateral are on behalf of initiator()
+ *    (L248, L316, L334); supply, supply_collateral and repay take a free
+ *    onBehalf.
  *  - Bundler3 forwards each call of a bundle to any address with any calldata
  *    (L54–63 of src/Bundler3.sol at the same commit), so it binds none.
- *  - LidoLendVaultAdapter: no source in morpho-org or in Lido's deploy records
- *    on hand, so it binds none until one is read. */
+ *  - LidoLendVaultAdapter never calls the core. Its one call is the vault's
+ *    fallbackExit with owner = initiator() (L54, L59 of
+ *    https://github.com/lidofinance/lend-markets/blob/9c0ba34580ab5cff4354be8cb701419fb02b65d5/src/adapters/LidoLendVaultAdapter.sol).
+ *    The vault names the adapter as caller on the two rows that call emits:
+ *    the ERC-4626 Withdraw (vault_withdraw, L307 of src/LidoLendERC4626.sol at
+ *    the same commit) and FallbackExit (fallback_exit, L354–355). */
 const LIDO_LEND_ADAPTER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   EthereumGeneralAdapter1: new Set(["borrow", "withdraw", "withdraw_collateral"]),
   Bundler3: new Set(),
-  LidoLendVaultAdapter: new Set(),
+  LidoLendVaultAdapter: new Set(["vault_withdraw", "fallback_exit"]),
 };
 
 /** Lido Lend's adapter rule: a call through one of Lido's bundler contracts,

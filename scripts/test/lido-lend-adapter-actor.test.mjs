@@ -111,3 +111,10 @@ test("a repay through Lido's bundler adapter, sent by another account, is that a
   );
   assert.deepEqual(ext, { total: 3, external: 1, actors: [{ address: OTHER, count: 1 }] });
 });
+
+test("a fallback exit through Lido's vault adapter is the owner's; a vault deposit through it is judged as any", () => {
+  const VAULT_ADAPTER = "0xb1a64663b5390ecf1a582df7e19d0a6753d1b84a";
+  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: VAULT_ADAPTER, eventType: "fallback_exit" }, OWNER), null);
+  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: VAULT_ADAPTER, eventType: "vault_withdraw" }, OWNER), null);
+  assert.equal(lidoLendActor({ txFrom: SIGNER, caller: VAULT_ADAPTER, eventType: "vault_deposit" }, OWNER), SIGNER);
+});
