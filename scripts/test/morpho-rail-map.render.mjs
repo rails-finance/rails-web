@@ -2,6 +2,7 @@
 // tsx (the page is .tsx and imports through `@/`): the Morpho map page from
 // the fixtures (SYNTHETIC answers built to the contract), the route not
 // served yet, an answer too heavy to serve, a market's and a vault's map,
+// the 24-vault bound (the liquidator's fixture),
 // one transaction's map, the Lido Lend slots turned on and an unread answer,
 // rendered on the server and printed as JSON.
 import { createElement as h } from "react";
@@ -21,16 +22,16 @@ const B = read(borrower);
 const liquidation = borrower.rows.find((r) => r.signals.length > 0).tx_hash;
 const delegated = borrower.rows.find((r) => r.footpath).tx_hash;
 const slots = fixture("slots");
-// The vault as the server answers today: its routes not counted, no rows on them.
+// Every vault's history not stored: its routes not counted, no rows on them.
 const isVault = (id) => /^(deposit|withdraw):/.test(id);
 const vaultUnserved = {
   ...vault,
-  not_counted: [...vault.not_counted, "vaults"],
-  not_counted_reason: { ...vault.not_counted_reason, vaults: "the vault's deposits and withdrawals are not read yet" },
+  vaults: vault.vaults.map((v) => ({ ...v, counts: "not stored", deposits: null, withdraws: null })),
   route_totals: Object.fromEntries(Object.entries(vault.route_totals).filter(([k]) => !isVault(k))),
   rows: vault.rows.filter((r) => !r.routes.some((x) => isVault(x.id))),
   total_rows: vault.rows.filter((r) => !r.routes.some((x) => isVault(x.id))).length,
 };
+const liquidator = fixture("liquidator");
 // The borrower's markets and the holder's vault on one map: the shared
 // tests' overview (rail-map.test.mjs's Morpho family holds both).
 const both = {
@@ -73,7 +74,8 @@ process.stdout.write(
     fixtureBanner: renderToString(h(MorphoRailPageTree, { address: borrower.address, answer: B, fixture: true })),
     fixtureOff: render(borrower, B),
     unread: render(borrower, null),
-    liquidator: render(fixture("liquidator"), read(fixture("liquidator"))),
+    liquidator: render(liquidator, read(liquidator)),
+    liquidatorOnly: render(liquidator, read({ ...liquidator, vaults: [] })),
     // An answer with no row at all, and one whose status the map does not
     // know (still reading).
     nothing: render(

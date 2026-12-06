@@ -5,11 +5,13 @@
 // api/src/services/morpho-rail.ts and routes/morphoRail.ts; while that route
 // is not deployed the page reads the fixtures (scripts/fixtures/morpho-rail-map/).
 //
-// Two parts are ahead of the server, each optional and absent from its
-// answer: `vaults`, the MetaMorpho vaults the address holds, with route ids
-// `deposit:<vault>` and `withdraw:<vault>`, drawn from the fixtures alone
-// (`morphoRailLive`); and `settings` with a market's `settle` flag, the
-// slots Lido Lend fills (its collateral activation,
+// `vaults` lists every vault the address holds or held (MetaMorpho V1 and
+// Vault V2), live ones by the holder's share first, then closed ones. A
+// vault whose `counts` is "stored" has its `deposit:<vault>` and
+// `withdraw:<vault>` routes on the rows; one "not stored" has none, and
+// `not_counted_reason["vault-history"]` says why. One part is ahead of the
+// server, optional and absent from its answer: `settings` with a market's
+// `settle` flag, the slots Lido Lend fills (its collateral activation,
 // freeze or pause, guardian ban and the settle route `settle:<market>`).
 // Pure, and imports nothing through `@/`.
 
@@ -43,7 +45,8 @@ export interface MorphoRailRowJson {
   tx_hash: string;
   block_number: string;
   block_timestamp: string | null;
-  transaction_index: number;
+  /** Null on a row that holds vault routes alone. */
+  transaction_index: number | null;
   routes: {
     id: string;
     way: MorphoRailWayJson;
@@ -86,15 +89,34 @@ export interface MorphoRailPositionJson {
   } | null;
 }
 
-/** A MetaMorpho vault the address holds (ahead of the server). */
+/** A vault the address holds or held. The fields after `curator` are
+ *  optional so older answers still read; Lido Lend's vault leaves `family`
+ *  unset. Its name, asset and asset decimals may be null. */
 export interface MorphoRailVaultJson {
   address: string;
-  name: string;
+  name: string | null;
   symbol: string;
-  asset: string;
+  asset: string | null;
   asset_symbol: string;
-  asset_decimals: number;
+  asset_decimals: number | null;
   curator?: string | null;
+  family?: "metamorpho" | "vault-v2";
+  /** The holder's shares, raw. */
+  shares?: string;
+  share_decimals?: number | null;
+  /** The holder's share of the vault, in whole parts per million
+   *  (floored); null where the balance is zero. */
+  share_ppm?: number | null;
+  /** False once the holder's shares are gone. */
+  live?: boolean;
+  census_block?: string;
+  /** Holder-to-holder Transfers; null where `counts` is "not stored". */
+  transfer_count?: number | null;
+  deposits?: number | null;
+  withdraws?: number | null;
+  /** "stored": the rows carry its deposit and withdraw routes; "not
+   *  stored": it has none. */
+  counts?: "stored" | "not stored";
 }
 
 /** Lido Lend's settings slots (ahead of the server; the Morpho map draws
@@ -153,8 +175,21 @@ export interface MorphoRailVaultRead {
   symbol: string;
   asset: string;
   assetSymbol: string;
-  assetDecimals: number;
+  /** Null where not stored: no amount in the asset is drawn. */
+  assetDecimals: number | null;
   curator: string | null;
+  /** Null where the answer names none (Lido Lend's vault). */
+  family: "metamorpho" | "vault-v2" | null;
+  shares: bigint | null;
+  shareDecimals: number | null;
+  sharePpm: number | null;
+  live: boolean;
+  censusBlock: string | null;
+  transferCount: number | null;
+  deposits: number | null;
+  withdraws: number | null;
+  /** The rows carry its routes ("stored"); else it has none. */
+  counted: boolean;
 }
 
 /** A route of the answer: its kind and its market or vault. */
@@ -240,6 +275,7 @@ const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object"
 const str = (x: unknown): string | null => (typeof x === "string" ? x : typeof x === "number" ? String(x) : null);
 const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
+const numOrNull = (x: unknown): number | null => (typeof x === "number" && Number.isFinite(x) ? x : null);
 const MARKET_ID = /^0x[0-9a-f]{64}$/;
 const ADDRESS = /^0x[0-9a-f]{40}$/;
 const KINDS = ["supply", "borrow", "collateral", "liquidator", "settle", "deposit", "withdraw"] as const;
@@ -370,12 +406,23 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
       return [
         {
           address,
-          name: str(v.name) ?? address,
+          // No name: its symbol, then its address short.
+          name: str(v.name) || str(v.symbol) || `${address.slice(0, 6)}…${address.slice(-4)}`,
           symbol: str(v.symbol) ?? "",
           asset: lc(str(v.asset)),
           assetSymbol: str(v.asset_symbol) ?? "",
-          assetDecimals: typeof v.asset_decimals === "number" ? v.asset_decimals : 18,
+          assetDecimals: numOrNull(v.asset_decimals),
           curator: str(v.curator),
+          family: v.family === "metamorpho" || v.family === "vault-v2" ? v.family : null,
+          shares: bigOf(v.shares),
+          shareDecimals: numOrNull(v.share_decimals),
+          sharePpm: numOrNull(v.share_ppm),
+          live: v.live !== false,
+          censusBlock: str(v.census_block),
+          transferCount: numOrNull(v.transfer_count),
+          deposits: numOrNull(v.deposits),
+          withdraws: numOrNull(v.withdraws),
+          counted: v.counts !== "not stored",
         },
       ];
     }),
@@ -441,12 +488,6 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
   };
 }
 
-/** A live answer as the map draws it: no vault zone until Rails serves a
- *  holder read, whatever the answer lists (manager, 5 Dec 2026). The
- *  vaults' not-counted line stays. Tests and the localhost fixtures draw
- *  vault zones. */
-export const morphoRailLive = (a: MorphoRailAnswer): MorphoRailAnswer => ({ ...a, vaults: [] });
-
 /** The answer while the route is not deployed: nothing served. */
 export const MORPHO_RAIL_UNSERVED: MorphoRailAnswer = {
   status: "unserved",
@@ -475,7 +516,7 @@ export async function morphoRailOfReply(
 ): Promise<MorphoRailAnswer | null> {
   if (status === 404) return MORPHO_RAIL_UNSERVED;
   if (status < 200 || status > 299) return null;
-  return morphoRailLive(morphoRailAnswer(await body()));
+  return morphoRailAnswer(await body());
 }
 
 /** A whole-address answer's JSON as the route answers `?tx=<hash>`: rows

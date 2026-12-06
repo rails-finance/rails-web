@@ -71,6 +71,7 @@ import {
   type MorphoRailHit,
   type MorphoRailRouteRef,
   type MorphoRailRow,
+  type MorphoRailVaultRead,
 } from "./rail-map-answer";
 import {
   MORPHO_ROUTE_NAME,
@@ -80,6 +81,7 @@ import {
   type MorphoRouteKind,
 } from "./rail-map-family";
 import {
+  morphoGroupDrawn,
   morphoGroupRoutes,
   morphoLiquidationBonus,
   morphoOutside,
@@ -182,7 +184,7 @@ export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
         : {}),
     });
   }
-  for (const v of a.vaults)
+  for (const v of a.vaults.slice(0, MORPHO_VAULT_ZONES))
     out.push({
       kind: "vault",
       key: free(keyOf(`vault-${v.symbol || v.name}`), v.address),
@@ -191,8 +193,69 @@ export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
       symbol: v.symbol,
       assetSymbol: v.assetSymbol,
       curator: v.curator,
+      family: v.family,
+      title: v.family ? `${v.name} · ${MORPHO_VAULT_FAMILY[v.family]}` : v.name,
+      holding: morphoVaultHolding(v),
+      closed: !v.live,
+      counted: v.counted,
     });
   return out;
+}
+
+/** The most vault zones a map draws (ui-jobs 963): the first in the
+ *  answer's order; the rest go in the "N more vaults" list. ui-jobs 974
+ *  (an address with 628 vaults and 1,137 markets) settles one bound for
+ *  markets and vaults. */
+export const MORPHO_VAULT_ZONES = 24;
+
+/** A vault family's name in a zone's title. */
+export const MORPHO_VAULT_FAMILY: Record<"metamorpho" | "vault-v2", string> = {
+  metamorpho: "MetaMorpho V1",
+  "vault-v2": "Vault V2",
+};
+
+/** The holder's share of a vault in words, from whole parts per million
+ *  (floored, so 0 is a balance under one): "0.42%", "12.5%", "under
+ *  0.01%"; null where not known or the balance is zero. */
+export function morphoVaultShare(ppm: number | null): string | null {
+  if (ppm == null) return null;
+  if (ppm < 100) return "under 0.01%";
+  const pct = ppm / 10000;
+  return `${pct.toLocaleString("en-US", { maximumFractionDigits: pct < 1 ? 2 : 1 })}%`;
+}
+
+/** The line under a vault zone's title: "Closed", or the shares held in
+ *  the share token's decimals and the holder's share of the vault
+ *  ("1.2K steakUSDC · 0.42% of the vault"), each where known; no shares
+ *  where the asset's decimals are not stored. */
+export function morphoVaultHolding(v: MorphoRailVaultRead): string | null {
+  if (!v.live) return "Closed";
+  const shares =
+    v.shares != null && v.shareDecimals != null && v.assetDecimals != null
+      ? `${amountText(v.shares, { symbol: v.symbol, address: v.address, decimals: v.shareDecimals }, [])} ${v.symbol}`.trim()
+      : null;
+  const share = morphoVaultShare(v.sharePpm);
+  const words = [shares, share ? `${share} of the vault` : null].filter((x): x is string => x != null);
+  return words.length ? words.join(" · ") : null;
+}
+
+/** The vaults past the bound, as the "N more vaults" list names them. */
+export function morphoMoreVaults(a: MorphoRailAnswer): MorphoMoreVault[] {
+  return a.vaults.slice(MORPHO_VAULT_ZONES).map((v) => ({
+    address: v.address,
+    name: v.name,
+    family: v.family,
+    share: morphoVaultShare(v.sharePpm),
+    live: v.live,
+  }));
+}
+
+export interface MorphoMoreVault {
+  address: string;
+  name: string;
+  family: MorphoRailVaultRead["family"];
+  share: string | null;
+  live: boolean;
 }
 
 // ── The model ────────────────────────────────────────────────────────────────
@@ -213,7 +276,8 @@ function tokensOf(a: MorphoRailAnswer): Map<string, { symbol: string; decimals: 
     t.set(m.loanToken, { symbol: m.loanSymbol, decimals: m.loanDecimals });
     t.set(m.collateralToken, { symbol: m.collateralSymbol, decimals: m.collateralDecimals });
   }
-  for (const v of a.vaults) if (!t.has(v.asset)) t.set(v.asset, { symbol: v.assetSymbol, decimals: v.assetDecimals });
+  for (const v of a.vaults)
+    if (v.asset && !t.has(v.asset)) t.set(v.asset, { symbol: v.assetSymbol, decimals: v.assetDecimals });
   return t;
 }
 
@@ -371,11 +435,14 @@ export function buildMorphoRailModel(
       }
       const g = groupOf(groups, h.on);
       if (g) {
+        // A vault's page is MetaMorpho V1's alone.
         const place =
           g.kind === "vault"
-            ? { label: `${g.name} position`, href: ctx.vaultHref(g.address) }
+            ? g.family === "metamorpho"
+              ? { label: `${g.name} position`, href: ctx.vaultHref(g.address) }
+              : null
             : { label: `${g.title} position`, href: ctx.positionHref(g.id) };
-        if (!e.places.some((p) => p.href === place.href)) e.places.push(place);
+        if (place && !e.places.some((p) => p.href === place.href)) e.places.push(place);
       }
       perRoute.set(id, e);
     }
@@ -686,7 +753,7 @@ const VAULT_LANES = ["deposited", "withdrawn", "allocated"];
 
 /** Every flow the map draws: its key, its rule's id and its group. */
 const laneSpecs = (groups: readonly MorphoRailGroup[]) =>
-  groups.flatMap((g) =>
+  groups.filter(morphoGroupDrawn).flatMap((g) =>
     (g.kind === "vault" ? VAULT_LANES : MARKET_LANES).map((id) => ({
       key: `${id}:${g.key}`,
       id,
@@ -772,7 +839,7 @@ function laneModels(
         ? `${who} moved ${sym} on its ${on}.`
         : `${who} moved ${sym} on its ${on} on ${railTxWords(n(id))}.`
       : none(`${who} made no ${sym} ${on} change.`);
-  for (const g of groups) {
+  for (const g of groups.filter(morphoGroupDrawn)) {
     const k = g.key;
     const lane = (id: string, note: string, part: string) => add(`${id}:${k}`, id, note, part);
     if (g.kind === "vault") {
@@ -862,7 +929,7 @@ function stationModels(groups: readonly MorphoRailGroup[]): Record<string, RailS
   add("transfers", "transfers", "Other addresses", "Vault shares sent to and received from other addresses.");
   add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other borrowers, in any market.");
   add("flash-loans", "flash-loans", "Flash loans", "Loans taken from Morpho and repaid in one transaction.");
-  for (const g of groups) {
+  for (const g of groups.filter(morphoGroupDrawn)) {
     const k = g.key;
     if (g.kind === "vault") {
       add(
@@ -881,7 +948,7 @@ function stationModels(groups: readonly MorphoRailGroup[]): Record<string, RailS
         `vault:${k}`,
         "vault",
         g.name,
-        `A MetaMorpho vault: its depositors share what it holds, which its curator${g.curator ? `, ${g.curator},` : ""} spreads over Morpho markets.`,
+        `${g.family === "vault-v2" ? "A Morpho Vault V2" : g.family === "metamorpho" ? "A MetaMorpho vault" : "A vault"}: its depositors share what it holds, which its curator${g.curator ? `, ${g.curator},` : ""} spreads over Morpho markets.`,
       );
       continue;
     }

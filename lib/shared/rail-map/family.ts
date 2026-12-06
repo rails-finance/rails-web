@@ -38,6 +38,9 @@ export interface RailGroup {
   /** Its line colour: its first route's, its other routes' a lighter
    *  shade of it (railShades), in every view. */
   colour: RailInk;
+  /** The overview never gathers it into a stub (Morpho's vaults, ui-jobs
+   *  963: each a zone that draws its routes, counted or not). */
+  keepsOpen?: boolean;
 }
 
 export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends RailRules<V> {

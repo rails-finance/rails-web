@@ -10,8 +10,9 @@
 //
 // NOT COUNTED. Rails stores no Morpho Blue FlashLoan events, so Flash loans
 // is never counted; Other addresses (vault share transfers) is not counted
-// until the answer carries them; a vault's routes are not counted where the
-// answer says so (`vaults`).
+// until the answer carries them. A vault whose history the answer does not
+// store (its `counts`, "not stored") has no Deposit or Withdraw: its zone
+// says so. A vault's zone is never gathered into a stub (`keepsOpen`).
 //
 // Pure, and imports nothing through `@/`.
 
@@ -23,6 +24,7 @@ import {
   MORPHO_GROUP_ROUTES,
   MORPHO_GROUP_TRACK,
   MORPHO_ROUTE_NAMES,
+  morphoGroupDrawn,
   morphoGroupRoutes,
   morphoRailView,
   type MorphoRailGroup,
@@ -128,13 +130,16 @@ export function morphoRailFamily(groups: readonly MorphoRailGroup[]): RailFamily
     protocol: { icon: "morpho", name: "Morpho" },
     groupParam: "market",
     groupTrackPrefix: MORPHO_GROUP_TRACK,
-    groups: groups.map((g) => ({
+    // A vault with no routes is a zone alone, with no map of its own.
+    groups: groups.filter(morphoGroupDrawn).map((g) => ({
       key: g.key,
       name: morphoGroupName(g),
       short: morphoGroupName(g),
       noun: g.kind,
       heading: g.kind === "vault" ? `${g.name} vault` : `${g.title} market`,
       colour: morphoGroupColour(g),
+      // A vault's zone draws its routes, counted or not.
+      ...(g.kind === "vault" ? { keepsOpen: true } : {}),
     })),
     groupRoutes: MORPHO_GROUP_ROUTES,
     groupRoutesOf: (k) => morphoGroupRoutes(by(k)),
@@ -142,7 +147,7 @@ export function morphoRailFamily(groups: readonly MorphoRailGroup[]): RailFamily
     view: (group, state) => morphoRailView(groups, group, state),
     keySwatches: (group) => {
       const own = groups
-        .filter((g) => group == null || g.key === group)
+        .filter((g) => morphoGroupDrawn(g) && (group == null || g.key === group))
         .map((g) => {
           const kinds = morphoGroupRoutes(g);
           return {

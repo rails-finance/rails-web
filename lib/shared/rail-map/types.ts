@@ -119,6 +119,11 @@ export interface RailZone {
   id: string;
   box: { x: number; y: number; w: number; h: number };
   title?: { text: string; at: Pt };
+  /** Lines under the title, the first's baseline at `at` (ui-jobs 963, a
+   *  vault's holding). */
+  note?: { lines: string[]; at: Pt };
+  /** Drawn dimmed (ui-jobs 963, a vault the address no longer holds). */
+  dim?: boolean;
 }
 
 /** A group's bundle on the overview (ui-jobs 948): its routes leave the loop

@@ -3,8 +3,10 @@
 // vaults, as data. Two kinds of group, each in a titled zone of its own
 // (Miles, 5 Dec 2026: "zone per market"): a market the address used
 // ("USDC / wstETH · 86%", loan / collateral · LLTV) with Supply, Borrow and
-// Collateral; a vault it holds, with Deposit and Withdraw. A market the
-// address never used is not drawn. The routes out of Morpho stand on the
+// Collateral; a vault it holds or held, with Deposit and Withdraw, titled
+// with its family ("Steakhouse USDC · MetaMorpho V1"), the holding on a line
+// under the title, and dimmed once closed. A market the address never used
+// is not drawn. The routes out of Morpho stand on the
 // left: As liquidator (a station), Flash loans (a station, not counted) and,
 // where the address holds a vault, Other addresses (an arrow: vault shares
 // are tokens and can be sent; a Blue position cannot).
@@ -54,7 +56,10 @@ export interface MorphoRailMarketGroup {
 }
 
 /** A vault as the map names it: its group key, address, name, share and
- *  asset symbols and curator. */
+ *  asset symbols and curator; its family (null where the answer names
+ *  none); its zone's title ("Steakhouse USDC · MetaMorpho V1") and the
+ *  line under it (the holding, or "Closed"); whether the holding is closed;
+ *  and whether the answer counts its routes. */
 export interface MorphoRailVaultGroup {
   kind: "vault";
   key: string;
@@ -63,6 +68,11 @@ export interface MorphoRailVaultGroup {
   symbol: string;
   assetSymbol: string;
   curator: string | null;
+  family: "metamorpho" | "vault-v2" | null;
+  title: string;
+  holding: string | null;
+  closed: boolean;
+  counted: boolean;
 }
 
 export type MorphoRailGroup = MorphoRailMarketGroup | MorphoRailVaultGroup;
@@ -79,10 +89,13 @@ export const MORPHO_VAULT_ROUTES = ["deposit", "withdraw"] as const;
 /** Every kind any group has, for the shared rules that look across groups. */
 export const MORPHO_GROUP_ROUTES = [...MORPHO_MARKET_ROUTES, MORPHO_SETTLE_ROUTE, ...MORPHO_VAULT_ROUTES] as const;
 
-/** A group's own route kinds. */
+/** A group's own route kinds: none for a vault whose history the answer
+ *  does not store. */
 export const morphoGroupRoutes = (g: MorphoRailGroup | undefined): readonly string[] =>
   g?.kind === "vault"
-    ? MORPHO_VAULT_ROUTES
+    ? g.counted
+      ? MORPHO_VAULT_ROUTES
+      : []
     : g?.settle
       ? [...MORPHO_MARKET_ROUTES, MORPHO_SETTLE_ROUTE]
       : MORPHO_MARKET_ROUTES;
@@ -108,6 +121,14 @@ export const MORPHO_OUTSIDE = [
  *  holds a vault, whose shares are tokens. */
 export const morphoOutside = (groups: readonly MorphoRailGroup[]) =>
   MORPHO_OUTSIDE.filter((o) => o.route !== "transfers" || groups.some((g) => g.kind === "vault"));
+
+/** The line in a vault's zone whose deposits and withdrawals the answer
+ *  does not store; the reason stands under the map. */
+export const MORPHO_VAULT_NOT_STORED = "Deposits and withdrawals not stored";
+
+/** A group that draws routes: every market, and a vault whose history the
+ *  answer stores. */
+export const morphoGroupDrawn = (g: MorphoRailGroup): boolean => g.kind === "market" || g.counted;
 
 /** A group's stretch on the overview is `markets:<key>`. */
 export const MORPHO_GROUP_TRACK = "markets:";
@@ -147,7 +168,7 @@ function overviewView(groups: readonly MorphoRailGroup[], state: RailViewState):
   const by = (k: string) => groups.find((g) => g.key === k);
   const outside = morphoOutside(groups);
   const base = railOverview({
-    groups: groups.map((g) => ({ key: g.key, short: g.kind === "vault" ? g.name : g.title })),
+    groups: groups.filter(morphoGroupDrawn).map((g) => ({ key: g.key, short: g.kind === "vault" ? g.name : g.title })),
     routes: MORPHO_MARKET_ROUTES.map((kind) => ({ kind, name: MORPHO_ROUTE_NAMES[kind] })),
     routesOf: (k) => morphoGroupRoutes(by(k)).map((kind) => ({ kind, name: MORPHO_ROUTE_NAMES[kind] })),
     station: (k, kind) => morphoStation(by(k)!, kind),
@@ -159,14 +180,22 @@ function overviewView(groups: readonly MorphoRailGroup[], state: RailViewState):
     minStationX: 640,
     outside,
     // One zone per market and per vault, each titled with its name, the
-    // tokens' symbols in their own case.
-    zones: groups.map((g) => ({
-      key: g.key,
-      name: g.kind === "vault" ? g.name : g.title,
-      groups: [g.key],
-      titled: true,
-      keepCase: true,
-    })),
+    // tokens' symbols in their own case; a vault's holding on a line under
+    // its title, and a closed one dimmed. A vault whose history is not
+    // stored has no routes: its zone holds its title and lines alone.
+    zones: groups.map((g) => {
+      const note =
+        g.kind === "vault" ? [g.holding, g.counted ? null : MORPHO_VAULT_NOT_STORED].filter((x) => x != null) : [];
+      return {
+        key: g.key,
+        name: g.title,
+        groups: morphoGroupDrawn(g) ? [g.key] : [],
+        titled: true,
+        keepCase: true,
+        ...(note.length ? { note } : {}),
+        ...(g.kind === "vault" && g.closed ? { dim: true } : {}),
+      };
+    }),
   });
   const outs = base.stations.filter((s) => outside.some((o) => o.route === s.id));
   const outBottom = Math.max(0, ...outs.map((s) => s.at[1])) + 22;
@@ -502,6 +531,6 @@ export function morphoRailView(
   state: RailViewState = RAIL_VIEW_STATE_NONE,
 ): RailView {
   const g = group ? groups.find((x) => x.key === group) : undefined;
-  if (!g) return overviewView(groups, state);
+  if (!g || !morphoGroupDrawn(g)) return overviewView(groups, state);
   return g.kind === "vault" ? vaultView(g) : marketView(g, state);
 }

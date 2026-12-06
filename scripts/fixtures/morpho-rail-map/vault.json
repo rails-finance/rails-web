@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a holder of the Steakhouse USDC vault (the answer's `vaults` and its deposit and withdraw routes are ahead of the server, which does not count vault routes on Ethereum yet), who also liquidated a borrower in WETH / wstETH · 96.5%, a market it never used. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes and the address are made up; the tokens are Ethereum's.",
+  "_note": "SYNTHETIC: a holder of three vaults, in the server's order (live by the holder's share, then closed): Steakhouse USDC (MetaMorpho V1, its deposits and withdrawals stored, with rows), a made-up Vault V2 whose history is not stored (no deposit or withdraw routes), and a made-up MetaMorpho V1 vault the address has left (closed, two rows). It also liquidated a borrower in WETH / wstETH · 96.5%, a market it never used. Built to the contract of rails-server's GET /api/morpho/rail/:address (ui-jobs 963) for localhost review and tests of the Morpho map; never read from the route. Market ids, hashes, the address, the two made-up vaults and every share figure are made up; the tokens and Steakhouse USDC's address are Ethereum's.",
   "status": "ok",
   "reason": null,
   "address": "0x9630000000000000000000000000000000000003",
@@ -21,16 +21,19 @@
   "served_thru_block": {
     "events": "23950021"
   },
-  "not_counted": ["flash-loans", "authorizations"],
+  "not_counted": ["flash-loans", "authorizations", "vault-history"],
   "not_counted_reason": {
     "flash-loans": "Rails stores no Morpho Blue FlashLoan events, so a flash loan the address took is not counted.",
-    "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted."
+    "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted.",
+    "vault-history": "Rails stores the deposits and withdrawals of some vault holdings only, so a vault with counts \"not stored\" has no deposit or withdraw routes."
   },
   "footpath_note": "A delegate's action is a borrow or withdrawal on the address's position that another account both called and signed; a row stored without its signer is judged by the caller alone. Rails knows five Morpho bundler contracts; a call through any other bundler for a smart account whose relayer signs also reads as a delegate's action.",
   "route_totals": {
     "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c": 1,
     "withdraw:0xbeef01735c132ada46aa9aa4c54623caa92a64cb": 1,
-    "deposit:0xbeef01735c132ada46aa9aa4c54623caa92a64cb": 2
+    "deposit:0xbeef01735c132ada46aa9aa4c54623caa92a64cb": 2,
+    "deposit:0x963000000000000000000000000000000000c003": 1,
+    "withdraw:0x963000000000000000000000000000000000c003": 1
   },
   "route_ways": {
     "liquidator:0x963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c963c": {
@@ -47,13 +50,23 @@
       "to": 2,
       "from": 0,
       "none": 0
+    },
+    "deposit:0x963000000000000000000000000000000000c003": {
+      "to": 1,
+      "from": 0,
+      "none": 0
+    },
+    "withdraw:0x963000000000000000000000000000000000c003": {
+      "to": 0,
+      "from": 1,
+      "none": 0
     }
   },
   "signal_totals": {},
   "marks": [],
   "positions": [],
   "footpaths": [],
-  "total_rows": 4,
+  "total_rows": 6,
   "limit": 500,
   "offset": 0,
   "tx": null,
@@ -78,6 +91,28 @@
               "action": "liquidate",
               "token": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
               "amount_raw": "3530000000000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x0016001600160016001600160016001600160016001600160016001600160016",
+      "block_number": "23003300",
+      "block_timestamp": "2026-07-14T12:00:00.000Z",
+      "transaction_index": null,
+      "routes": [
+        {
+          "id": "withdraw:0x963000000000000000000000000000000000c003",
+          "way": "from",
+          "legs": [
+            {
+              "action": "withdraw",
+              "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+              "amount_raw": "25500000000",
               "dir": "out"
             }
           ]
@@ -151,6 +186,28 @@
       ],
       "signals": [],
       "footpath": null
+    },
+    {
+      "tx_hash": "0x0015001500150015001500150015001500150015001500150015001500150015",
+      "block_number": "23001500",
+      "block_timestamp": "2025-12-02T09:00:00.000Z",
+      "transaction_index": 3,
+      "routes": [
+        {
+          "id": "deposit:0x963000000000000000000000000000000000c003",
+          "way": "to",
+          "legs": [
+            {
+              "action": "deposit",
+              "token": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+              "amount_raw": "25000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
     }
   ],
   "vaults": [
@@ -161,7 +218,55 @@
       "asset": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
       "asset_symbol": "USDC",
       "asset_decimals": 6,
-      "curator": "Steakhouse Financial"
+      "curator": "Steakhouse Financial",
+      "family": "metamorpho",
+      "shares": "96512345678901234567890",
+      "share_decimals": 18,
+      "share_ppm": 4200,
+      "live": true,
+      "census_block": "23950021",
+      "transfer_count": 0,
+      "deposits": 2,
+      "withdraws": 1,
+      "counts": "stored"
+    },
+    {
+      "address": "0x963000000000000000000000000000000000b002",
+      "name": "Sample WETH",
+      "symbol": "sWETH",
+      "asset": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "asset_symbol": "WETH",
+      "asset_decimals": 18,
+      "curator": "Sample Curator",
+      "family": "vault-v2",
+      "shares": "2500000000000000000",
+      "share_decimals": 18,
+      "share_ppm": 40,
+      "live": true,
+      "census_block": "23950021",
+      "transfer_count": null,
+      "deposits": null,
+      "withdraws": null,
+      "counts": "not stored"
+    },
+    {
+      "address": "0x963000000000000000000000000000000000c003",
+      "name": "Sample USDT",
+      "symbol": "sUSDT",
+      "asset": "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      "asset_symbol": "USDT",
+      "asset_decimals": 6,
+      "curator": null,
+      "family": "metamorpho",
+      "shares": "0",
+      "share_decimals": 18,
+      "share_ppm": null,
+      "live": false,
+      "census_block": "23950021",
+      "transfer_count": 0,
+      "deposits": 1,
+      "withdraws": 1,
+      "counts": "stored"
     }
   ]
 }

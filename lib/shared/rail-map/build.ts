@@ -351,14 +351,15 @@ export const railTimeOf = (raw: string | number | null | undefined): number | nu
 };
 
 /** The groups with no counted use: none of their routes is used in the
- *  rows drawn. The overview gathers them into one stub (ui-jobs 948). */
+ *  rows drawn. The overview gathers them into one stub (ui-jobs 948), but
+ *  for a group that keeps open (ui-jobs 963). */
 export function railGatheredGroups(
   model: { routes: Record<string, Pick<RailRoute, "state">> },
-  groups: readonly { key: string }[],
+  groups: readonly { key: string; keepsOpen?: boolean }[],
   groupRoutes: readonly string[],
 ): string[] {
   return groups
-    .filter((g) => !groupRoutes.some((k) => model.routes[`${k}:${g.key}`]?.state === "used"))
+    .filter((g) => !g.keepsOpen && !groupRoutes.some((k) => model.routes[`${k}:${g.key}`]?.state === "used"))
     .map((g) => g.key);
 }
 
@@ -368,7 +369,7 @@ export function railGatheredGroups(
  *  (`railStubKey`: a zone's, "" for a view's one stub; ui-jobs 963). */
 export function railViewStateOf(
   model: { routes: Record<string, Pick<RailRoute, "id" | "state" | "marks">> },
-  groups: readonly { key: string }[],
+  groups: readonly { key: string; keepsOpen?: boolean }[],
   groupRoutes: readonly string[],
   open: boolean | readonly string[],
 ): RailViewState {

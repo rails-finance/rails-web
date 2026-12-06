@@ -13,8 +13,6 @@
 // every address goes to the route. A fixture file that cannot be read also
 // goes to the route. The build's exclude of the fixture files (next.config.ts)
 // applies only when VERCEL_ENV is "production" at build time and is a size measure.
-// Only a fixture draws vault zones; a live answer goes through
-// `morphoRailLive`.
 
 import { cache } from "react";
 import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
