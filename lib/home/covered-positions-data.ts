@@ -104,6 +104,7 @@ const LISTING_ENDPOINT: Record<string, string> = {
   fluid: "/api/fluid/positions",
   frankencoin: "/api/frankencoin/positions",
   fx: "/api/fx/positions",
+  "lido-lend": "/api/lido-lend/positions",
   "liquity-v1": "/api/liquity-v1/positions",
   liquity: "/api/troves",
   llamalend: "/api/llamalend/positions",

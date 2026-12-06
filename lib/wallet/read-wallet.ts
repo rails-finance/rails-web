@@ -47,7 +47,7 @@ import { aaveV3Optimism, compoundV3Optimism } from "@/lib/wallet/families/optimi
 import { morphoArc, morphoOptimism } from "@/lib/wallet/families/morpho-at-block";
 import { fluidBase } from "@/lib/wallet/families/fluid-base";
 import { lido } from "@/lib/wallet/families/lido";
-import { LIDO_LEND_ON_WALLET, lidoLendEthereum } from "@/lib/wallet/families/lido-lend";
+import { lidoLendEthereum } from "@/lib/wallet/families/lido-lend";
 import { readVisitFamilies, visitFamiliesLine, type VisitModule, type VisitRead } from "@/lib/wallet/families/visit";
 import { skySavings } from "@/lib/wallet/families/sky-savings";
 import { llamalend } from "@/lib/wallet/families/llamalend";
@@ -175,7 +175,6 @@ export function walletFamiliesLine(): string {
   const byChain = new Map<string, { chain: WalletSummaryRow["chain"]; onVisit: boolean; names: string[] }>();
   for (const f of WALLET_FAMILIES) {
     if (f.summaryChain === "arc" && !ARC_ON_WALLET) continue;
-    if (f.summaryFamily === "lido-lend" && !LIDO_LEND_ON_WALLET) continue;
     const key = `${f.summaryChain}:${f.storedOnVisit === true}`;
     const g = byChain.get(key) ?? { chain: f.summaryChain, onVisit: f.storedOnVisit === true, names: [] };
     for (const n of f.lineNames ?? [f.name]) if (!g.names.includes(n)) g.names.push(n);
@@ -559,10 +558,7 @@ async function summaryWithListing(
   // Testnet rows stay in `rows` and leave the totals. Arc's rows, while its
   // explorer is unlaunched, leave the rows and the totals.
   const testnet = rows.filter((r) => !countedRow(r));
-  // Lido Lend's rows likewise, while its explorer is unlaunched.
-  const hidden = rows.filter(
-    (r) => (!ARC_ON_WALLET && r.chain === "arc") || (!LIDO_LEND_ON_WALLET && r.family === "lido-lend"),
-  );
+  const hidden = rows.filter((r) => !ARC_ON_WALLET && r.chain === "arc");
   const left = [...testnet, ...hidden];
   const leftOpen = left.filter((r) => r.status === "open").length;
   return {

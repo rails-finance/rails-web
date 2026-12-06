@@ -1,5 +1,5 @@
 {
-  "computedAt": "2026-11-05T13:30:21.992Z",
+  "computedAt": "2026-12-06T10:56:14.963Z",
   "byChain": {
     "1": [
       "aave-v3",
@@ -7,12 +7,11 @@
       "sky-savings",
       "compound-v3",
       "makerdao",
-      "dolomite",
       "aave-v4",
       "maple",
-      "aave",
-      "llamalend",
+      "dolomite",
       "liquity-v1",
+      "llamalend",
       "compound-v2",
       "liquity-v2",
       "alchemix",
@@ -20,6 +19,6 @@
       "asymmetry",
       "ebisu"
     ],
-    "8453": ["morpho", "aave-v3", "compound-v3", "moonwell", "aave-v4", "alchemix", "seamless", "basedollar"]
+    "8453": ["morpho", "aave-v3", "aave-v4", "moonwell", "compound-v3", "alchemix", "seamless", "basedollar"]
   }
 }
