@@ -43,7 +43,12 @@ export interface RawLidoLendTimelineResponse {
   rows: LidoLendTimelineRow[];
   grouped: false;
   sides: LidoLendPositionSide[];
+  /** Every log of the history. */
   totalEvents: number;
+  /** The history's events by action: its logs less the activation steps
+   *  that ride a core action (rails-server services/lido-lend-count.ts, the
+   *  rule of ./same-tx.ts). Absent from an api that predates it. */
+  totalActions?: number;
   truncated: boolean;
   cutoffBlock: number | null;
   span: { from: number; to: number } | null;

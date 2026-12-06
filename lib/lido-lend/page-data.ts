@@ -19,6 +19,7 @@ import {
   buildLidoLendTimeline,
   lidoLendMarketView,
   lidoLendSummary,
+  lidoLendSummaryByAction,
   type LidoLendMarketView,
   type LidoLendPositionSummary,
   type LidoLendTimeline,
@@ -54,14 +55,12 @@ export const loadLidoLendPosition = cache(async (positionId: string): Promise<Li
   }
   const mine = rows.rows.filter((r) => r.owner.toLowerCase() === account);
   const timeline = raw ? buildLidoLendTimeline(raw) : null;
-  const summary = lidoLendSummary(mine);
-  // The card counts actions, as the timeline does: the index counts logs, so
-  // the activation steps attached to their actions come off.
-  const steps = timeline ? Object.keys(timeline.attached).length : 0;
+  // The card counts actions, as the timeline does.
+  const position = lidoLendSummaryByAction(lidoLendSummary(mine), timeline);
   return {
     market,
     account,
-    position: summary && steps ? { ...summary, eventCount: Math.max(0, summary.eventCount - steps) } : summary,
+    position,
     timeline,
     fixtures: lidoLendFixtures(),
   };
