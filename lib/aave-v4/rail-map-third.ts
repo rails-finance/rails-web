@@ -9,10 +9,12 @@
 // and repay, a Taker's withdraw and borrow, a Config's collateral switch. A
 // call through the native-token or signature gateway is the owner's route.
 //
-// One footpath per reserve: a section per action, its amounts summed over
-// the whole history; on one transaction's map, the count alone where that
-// transaction is one of them. It hangs from the debt where an action
-// reached the debt (a borrow or repayment), else from the supply.
+// A footpath per reserve and side: a section per action, its amounts summed
+// over the whole history; on one transaction's map, the count alone where
+// that transaction is one of them. Each hangs from the station its action
+// touched: a borrow or repayment from the debt, a supply or withdrawal from
+// the supply, a collateral switch from the supply's collateral mark. A
+// Taker's withdrawal or borrow names where the funds went.
 //
 // Pure, and imports nothing through `@/`.
 
@@ -63,102 +65,125 @@ const ACTIONS: Record<string, { verb: string; kind: RailSection["kind"]; flows: 
   borrow: { verb: "Borrowed", kind: "from", flows: ["debt added"] },
 };
 
-/** Where a Taker's value went, as a flow's words. */
-const wentTo = (to: string | null | undefined): string | null =>
-  to == null
-    ? null
-    : to === "manager_caller"
-      ? "sent to the account that called the manager"
-      : /^0x[0-9a-f]{40}$/.test(to)
-        ? `sent to ${aaveShort(to)}`
-        : null;
+/** Where a Taker's value went: the caller the answer names (its footpath's
+ *  `delegate`, where that is an account and not the manager's contract),
+ *  else the account that called the manager. */
+const wentTo = (f: { valueTo?: string | null; delegate: string }): string | null => {
+  if (f.valueTo == null) return null;
+  if (/^0x[0-9a-f]{40}$/.test(f.valueTo)) return aaveShort(f.valueTo);
+  if (f.valueTo !== "manager_caller") return null;
+  return aaveV4ManagerKind(f.delegate) == null ? aaveShort(f.delegate) : "the account that called the manager";
+};
 
-/** Whether a footpath's acts reach the debt. */
-const onDebt = (action: string | undefined) => action === "borrow" || action === "repay";
+/** The station an action hangs from: borrows and repayments the debt;
+ *  supplies, withdrawals and collateral switches the supply. */
+const sideOf = (action: string | undefined): "debt" | "supply" =>
+  action === "borrow" || action === "repay" ? "debt" : "supply";
 
-/** Each reserve's parties by name, by "<market>:<reserve>": its footpaths'
- *  and its collateral switches' callers. */
-export function aaveV4Parties(a: AaveRailAnswer): Record<string, string[]> {
-  const out: Record<string, string[]> = {};
-  const add = (k: string, name: string) => {
-    const list = (out[k] ??= []);
-    if (!list.includes(name)) list.push(name);
+/** Each reserve's parties by name on each side, by "<market>:<reserve>",
+ *  and whether a collateral switch hangs its line from the collateral mark. */
+export function aaveV4Parties(
+  a: AaveRailAnswer,
+): Record<string, { debt: string[]; supply: string[]; atMark: boolean }> {
+  const out: Record<string, { debt: string[]; supply: string[]; atMark: boolean }> = {};
+  const add = (k: string, side: "debt" | "supply", name: string) => {
+    const e = (out[k] ??= { debt: [], supply: [], atMark: false });
+    if (!e[side].includes(name)) e[side].push(name);
   };
-  for (const f of a.footpaths) add(`${f.market}:${f.reserve}`, aaveV4PartyName(f));
+  for (const f of a.footpaths) add(`${f.market}:${f.reserve}`, sideOf(f.action), aaveV4PartyName(f));
   for (const c of a.marks?.collateral ?? [])
-    for (const x of c.acting ?? []) add(`${c.market}:${c.reserve}`, aaveV4PartyName(x));
+    for (const x of c.acting ?? []) {
+      add(`${c.market}:${c.reserve}`, "supply", aaveV4PartyName(x));
+      out[`${c.market}:${c.reserve}`].atMark = true;
+    }
   return out;
 }
 
-/** The footpaths, one per reserve another account acted on. */
+/** The footpaths, one per reserve and side another account acted on: the
+ *  debt's (`delegate:<reserve>`) and the supply's (`delegate-supply:<reserve>`). */
 function aaveV4Footpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | null): RailFootpathModel[] {
   const via = ctx.deployment?.via ?? "GET /api/aave-v4/rail/<address>";
   const out: RailFootpathModel[] = [];
   for (const r of ctx.reserves) {
-    const fs = a.footpaths.filter(
+    const mine = a.footpaths.filter(
       (f) => f.market === r.market && f.reserve === r.address && (!tx || f.txs.includes(tx)),
     );
     // A switch carries no transaction, so one transaction's map draws none.
-    const switches = tx
+    const allSwitches = tx
       ? []
       : (a.marks?.collateral.find((c) => c.market === r.market && c.reserve === r.address)?.acting ?? []);
-    if (fs.length === 0 && switches.length === 0) continue;
     const token = ctx.tokens[r.address];
-    const sections: RailSection[] = [];
-    for (const f of fs) {
-      const act = ACTIONS[f.action ?? "borrow"] ?? ACTIONS.borrow;
-      const n = tx ? 1 : (f.events ?? f.borrows);
-      const raw = tx ? ZERO : big(f.raw);
-      const receipt: MapReceipt = {
-        summary: `${act.verb} for the position — the ${r.symbol} ${byWords(f).replace(/^through/, "moved through")}, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
-        kind: "chain-derived",
-        pclass: "indexed",
-        via: `${via} · footpaths.amount_raw`,
-        formula: "Σ footpaths.amount_raw over the account's actions",
-        rows: n,
-      };
-      const amounts =
-        token && raw > ZERO
-          ? [
-              {
-                asset: token.symbol,
-                address: token.address ?? r.address,
-                raw: raw.toString(),
-                decimals: token.decimals,
-                text: formatCompact(
-                  Number(raw / BigInt(10) ** BigInt(token.decimals)) +
-                    Number(raw % BigInt(10) ** BigInt(token.decimals)) / 10 ** token.decimals,
-                ),
-                receipt,
-              },
-            ]
+    for (const side of ["debt", "supply"] as const) {
+      const fs = mine.filter((f) => sideOf(f.action) === side);
+      const switches = side === "supply" ? allSwitches : [];
+      if (fs.length === 0 && switches.length === 0) continue;
+      const sections: RailSection[] = [];
+      for (const f of fs) {
+        const act = ACTIONS[f.action ?? "borrow"] ?? ACTIONS.borrow;
+        const n = tx ? 1 : (f.events ?? f.borrows);
+        const raw = tx ? ZERO : big(f.raw);
+        const receipt: MapReceipt = {
+          summary: `${act.verb} for the position — the ${r.symbol} ${byWords(f).replace(/^through/, "moved through")}, summed over ${n} ${n === 1 ? "action" : "actions"}.`,
+          kind: "chain-derived",
+          pclass: "indexed",
+          via: `${via} · footpaths.amount_raw`,
+          formula: "Σ footpaths.amount_raw over the account's actions",
+          rows: n,
+        };
+        const amounts =
+          token && raw > ZERO
+            ? [
+                {
+                  asset: token.symbol,
+                  address: token.address ?? r.address,
+                  raw: raw.toString(),
+                  decimals: token.decimals,
+                  text: formatCompact(
+                    Number(raw / BigInt(10) ** BigInt(token.decimals)) +
+                      Number(raw % BigInt(10) ** BigInt(token.decimals)) / 10 ** token.decimals,
+                  ),
+                  receipt,
+                },
+              ]
+            : [];
+        const to = wentTo(f);
+        const flows: RailFlow[] = amounts.length
+          ? [...act.flows, ...(to ? [`sent to ${to}`] : [])].map((words) => ({ words, amounts }))
           : [];
-      const to = wentTo(f.valueTo);
-      const flows: RailFlow[] = amounts.length
-        ? [...act.flows, ...(to ? [to] : [])].map((words) => ({ words, amounts }))
-        : [];
-      sections.push({ kind: act.kind, n, head: `${act.verb} ${byWords(f)}`, flows });
+        const head = `${act.verb} ${byWords(f)}${to ? `; the funds went to ${to}` : ""}`;
+        sections.push({ kind: act.kind, n, head, flows });
+      }
+      for (const x of switches)
+        sections.push({ kind: "dot", n: x.switches, head: `Collateral switched ${byWords(x)}`, flows: [] });
+      const names = [...new Set([...fs, ...switches].map(aaveV4PartyName))];
+      const went = [...new Set(fs.flatMap((f) => wentTo(f) ?? []))];
+      // Each caller the words name by its short address, linked.
+      const links = [
+        ...new Map(
+          [...fs, ...switches].flatMap((f) => {
+            const out: [string, string][] = [];
+            if (aaveV4PartyName(f) === aaveShort(f.delegate)) out.push([aaveShort(f.delegate), f.delegate]);
+            const v = "valueTo" in f ? f.valueTo : null;
+            const to = wentTo({ valueTo: v, delegate: f.delegate });
+            if (to?.startsWith("0x")) out.push([to, v && /^0x[0-9a-f]{40}$/.test(v) ? v : f.delegate]);
+            return out;
+          }),
+        ).entries(),
+      ].map(([text, address]) => ({ text, address }));
+      out.push({
+        id: `${side === "debt" ? "delegate" : "delegate-supply"}:${r.key}`,
+        market: r.key,
+        station: `${side}:${r.key}`,
+        third: side === "debt" ? "delegate" : "delegate-supply",
+        name: AAVE_V4_THIRD.name(names),
+        words: `${listWords(names)} acted for this position on its ${r.symbol} ${side}.${
+          went.length ? ` The funds went to ${went.join(" and ")}.` : ""
+        }`,
+        sections,
+        notCounted: AAVE_V4_APPROVALS_NOT_COUNTED,
+        ...(links.length ? { links } : {}),
+      });
     }
-    for (const x of switches)
-      sections.push({ kind: "dot", n: x.switches, head: `Collateral switched ${byWords(x)}`, flows: [] });
-    const names = [...new Set([...fs, ...switches].map(aaveV4PartyName))];
-    const debt = fs.some((f) => onDebt(f.action));
-    // What went to the manager's caller: "borrowed", "withdrew or borrowed".
-    const took = [
-      ...new Set(fs.filter((f) => f.valueTo != null).map((f) => (f.action === "withdraw" ? "withdrew" : "borrowed"))),
-    ];
-    out.push({
-      id: `delegate:${r.key}`,
-      market: r.key,
-      station: debt ? `debt:${r.key}` : `supply:${r.key}`,
-      third: "delegate",
-      name: AAVE_V4_THIRD.name(names),
-      words: `${listWords(names)} acted for this position on its ${r.symbol} ${debt ? "debt" : "supply"}.${
-        took.length ? ` What it ${took.sort().reverse().join(" or ")} went to the account that called the manager.` : ""
-      }`,
-      sections,
-      notCounted: AAVE_V4_APPROVALS_NOT_COUNTED,
-    });
   }
   return out;
 }

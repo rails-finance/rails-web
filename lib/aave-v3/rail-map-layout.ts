@@ -22,10 +22,12 @@ import type { Pt, RailFootpathModel, RailLane, RailView, RailViewState, RailZone
 import type { AaveRailAnswer, AaveRailContext } from "./rail-map";
 import {
   RAIL_ROW_STEP,
+  RAIL_STATION_MARK,
   RAIL_VIEW_STATE_NONE,
   railGroupLeft,
   railMarksWidth,
   railOverview,
+  railStationMarkAt,
   railTextWidth,
   railZoneTitleAnchor,
 } from "../shared/rail-map/layout";
@@ -123,6 +125,11 @@ export interface AaveRailReserve {
   /** Words under its name where its symbol names two reserves in one
    *  market ("reserve 4", Aave V4). */
   tag?: string;
+  /** Aave V4: the parties that acted on its supply, short, their line up
+   *  from the supply, from its collateral mark where one switched it
+   *  (`partyAtMark`). */
+  supplyParties?: string[];
+  partyAtMark?: boolean;
 }
 
 /** Each market's reserves as the Aave V3 markets page reads them (the
@@ -333,6 +340,8 @@ const LIQ_W = 130;
  *  the debt, under the reserve factor and Umbrella's cover. */
 const DELEGATE_X = 540;
 const DELEGATE_Y = 524;
+/** A supply's third party's station, above the zone. */
+const PARTY_ABOVE_Y = 22;
 
 /** The credit delegate's station name: "Delegate 0x7a3e…8e1f", "2 delegates". */
 export const aaveDelegateName = (who: readonly string[]): string =>
@@ -343,6 +352,31 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState, d
   const fee = dep.fee ?? "reserve factor";
   const delegated = state.footpaths?.includes(r.key) === true && (r.delegates?.length ?? 0) > 0;
   const delegate = (dep.third?.name ?? aaveDelegateName)(r.delegates ?? []);
+  // A third party on the supply: its line up from the supply, or from the
+  // collateral mark inside its start.
+  const above = state.footpaths?.includes(r.key) === true && (r.supplyParties?.length ?? 0) > 0;
+  const ax = r.partyAtMark
+    ? railStationMarkAt({ at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W }, "start")[0]
+    : ST_X;
+  const aboveParts = above
+    ? {
+        station: {
+          id: "delegate-supply",
+          at: [ax, PARTY_ABOVE_Y] as Pt,
+          shape: "dot" as const,
+          label: (dep.third?.name ?? aaveDelegateName)(r.supplyParties ?? []),
+          labelAt: [ax + 14, PARTY_ABOVE_Y + 4] as Pt,
+          anchor: "start" as const,
+        },
+        footpath: {
+          id: "delegate-supply",
+          points: [
+            [ax, SUPPLY_Y - (r.partyAtMark ? RAIL_STATION_MARK.r + 1 : 14)],
+            [ax, PARTY_ABOVE_Y + 7],
+          ] as Pt[],
+        },
+      }
+    : null;
   // A twin reserve's tag under its supply's name.
   const tagged = r.tag ? { note: [r.tag], noteAt: [ST_X, SUPPLY_Y + 30] as Pt } : {};
   const under = (p: Pt): { bridges?: Pt[] } => (delegated ? { bridges: [p] } : {});
@@ -383,18 +417,22 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState, d
             },
           ]
         : []),
+      ...(aboveParts ? [aboveParts.station] : []),
     ],
-    footpaths: delegated
-      ? [
-          {
-            id: "delegate",
-            points: [
-              [DELEGATE_X, DEBT_Y + 14],
-              [DELEGATE_X, DELEGATE_Y - 7],
-            ],
-          },
-        ]
-      : [],
+    footpaths: [
+      ...(delegated
+        ? [
+            {
+              id: "delegate",
+              points: [
+                [DELEGATE_X, DEBT_Y + 14],
+                [DELEGATE_X, DELEGATE_Y - 7],
+              ] as Pt[],
+            },
+          ]
+        : []),
+      ...(aboveParts ? [aboveParts.footpath] : []),
+    ],
     tracks: [
       {
         route: `supply:${r.key}`,

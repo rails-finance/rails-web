@@ -40,7 +40,16 @@ export function aaveV4MapState(
     deployment: aaveV4RailDeployment(read.markets),
     symbolByAddr: read.symbols,
     positionHref: aaveV4PositionHref,
-    delegates: (r) => aaveV4Parties(r.answer),
+    delegates: (r) =>
+      Object.fromEntries(
+        Object.entries(aaveV4Parties(r.answer)).flatMap(([k, p]) => (p.debt.length ? [[k, p.debt]] : [])),
+      ),
+    supplyParties: (r) =>
+      Object.fromEntries(
+        Object.entries(aaveV4Parties(r.answer)).flatMap(([k, p]) =>
+          p.supply.length ? [[k, { names: p.supply, atMark: p.atMark }]] : [],
+        ),
+      ),
   });
   if (state.kind !== "ok") return state;
   const a = read.answer;

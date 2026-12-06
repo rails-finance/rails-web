@@ -114,20 +114,6 @@ const reserveOf = (dep: AaveRailDeployment, market: string, raw: string | null):
 /** An id deployment's reserve field: `reserve_id`, else `reserve`. */
 const idField = (x: Record<string, unknown>): string | null => str(x.reserve_id) ?? str(x.reserve);
 
-/** What another account did for the position (Aave V4): the answer's
- *  `action`, else its manager's one kind of act. */
-const actingAction = (f: Record<string, unknown>): string | undefined => {
-  const a = str(f.action);
-  if (a) return a;
-  return f.manager === "giver"
-    ? "supply"
-    : f.manager === "taker"
-      ? "borrow"
-      : f.manager === "config"
-        ? "collateral"
-        : undefined;
-};
-
 // ── The adapter: every read of the rail answer ──────────────────────────────
 
 /** A route of the answer as the map names it: its kind, and for a reserve
@@ -366,7 +352,9 @@ export function aaveRailAnswer(json: unknown, dep: AaveRailDeployment = AAVE_V3_
       if (!isMarket(f.market)) return [];
       if (dep.reserveIds === "id") {
         const reserve = reserveOf(dep, f.market, idField(f));
-        const action = actingAction(f);
+        // The answer names every footpath's action; one it does not is a
+        // borrow, as the server's footpaths default.
+        const action = str(f.action) ?? undefined;
         return reserve
           ? [
               {
@@ -870,7 +858,8 @@ function aaveAllowanceMarks(a: AaveRailAnswer, ctx: AaveRailContext): RailStatio
   return footpathsOf(dep)(a, ctx, null).map((f) => {
     const n = (f.sections ?? []).reduce((t, x) => t + x.n, 0);
     return {
-      id: `allowance:${f.market}`,
+      // Aave V4's supply side: "allowance-supply:<reserve>".
+      id: f.id.startsWith("delegate:") ? `allowance:${f.market}` : f.id.replace(/^delegate/, "allowance"),
       market: f.market,
       station: f.station,
       name: words?.name ?? "Allowance",
@@ -1204,6 +1193,8 @@ function stationModels(
         (dep.third?.name ?? aaveDelegateName)(r.delegates),
         dep.third?.blurb(r.symbol) ?? `Borrows ${r.symbol} on this address’s debt, against its collateral.`,
       );
+    if (r.supplyParties?.length && dep.third)
+      add(`delegate-supply:${r.key}`, "delegate-supply", dep.third.name(r.supplyParties), dep.third.blurb(r.symbol));
     add(
       `liquidators:${r.key}`,
       "liquidators",

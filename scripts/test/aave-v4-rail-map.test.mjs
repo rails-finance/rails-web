@@ -45,27 +45,32 @@ const fixture = (name) =>
 const TAKER = "0x6c044c0d3801499bcabfad458b70880bc518e9f7";
 
 /** The page's context for a fixture, as lib/aave-v4/rail-map-page.ts builds it. */
-const ctxOf = (name) => {
-  const read = FX.aaveV4FixtureRead(fixture(name));
+const ctxOf = (name, read = FX.aaveV4FixtureRead(fixture(name))) => {
   const dep = VF.aaveV4RailDeployment(read.markets);
+  const parties = VT.aaveV4Parties(read.answer);
+  const reserves = AF.aaveRailReserves(
+    null,
+    A.aaveRailAnswerReserves(read.answer, (x) => read.symbols[x], dep),
+    Object.fromEntries(Object.entries(parties).flatMap(([k, p]) => (p.debt.length ? [[k, p.debt]] : []))),
+    dep,
+  );
+  for (const r of reserves) {
+    const p = parties[`${r.market}:${r.address}`];
+    if (p?.supply.length) Object.assign(r, { supplyParties: p.supply, partyAtMark: p.atMark });
+  }
   return {
     read,
     dep,
     ctx: {
-      reserves: AF.aaveRailReserves(
-        null,
-        A.aaveRailAnswerReserves(read.answer, (x) => read.symbols[x], dep),
-        VT.aaveV4Parties(read.answer),
-        dep,
-      ),
+      reserves,
       tokens: read.tokens,
       positionHref: (m) => `/ethereum/aave-v4/spoke/${m}/${fixture(name).address}`,
     },
   };
 };
-const modelOf = (name, opts) => {
-  const { read, ctx } = ctxOf(name);
-  return V.buildAaveV4RailModel(read.answer, read.markets, ctx, opts);
+const modelOf = (name, opts, read) => {
+  const { read: r, ctx } = ctxOf(name, read);
+  return V.buildAaveV4RailModel(r.answer, r.markets, ctx, opts);
 };
 
 let raw = null;
@@ -254,12 +259,12 @@ test("acting: the Taker's borrows and the Giver's supply off the owner's routes;
   assert.match(m.lanes["borrowed:main-usdc"].part, /Another account acting for the position moved USDC on its debt\./);
   const taker = m.footpaths.find((f) => f.id === "delegate:main-usdc");
   assert.deepEqual([taker.station, taker.name], ["debt:main-usdc", "Taker position manager, acting for the position"]);
-  assert.match(taker.words, /What it borrowed went to the account that called the manager\./);
+  assert.match(taker.words, /The funds went to the account that called the manager\./);
   assert.deepEqual(
     taker.sections.map((s) => [s.head, s.n, s.flows.map((f) => [f.words, f.amounts[0].text])]),
     [
       [
-        "Borrowed through the Taker position manager",
+        "Borrowed through the Taker position manager; the funds went to the account that called the manager",
         2,
         [
           ["debt added", "9.0K"],
@@ -268,7 +273,8 @@ test("acting: the Taker's borrows and the Giver's supply off the owner's routes;
       ],
     ],
   );
-  const giver = m.footpaths.find((f) => f.id === "delegate:main-wsteth");
+  // The Giver's supply hangs from the supply, its own side.
+  const giver = m.footpaths.find((f) => f.id === "delegate-supply:main-wsteth");
   assert.deepEqual(
     [giver.station, giver.name, giver.sections[0].head],
     [
@@ -282,6 +288,10 @@ test("acting: the Taker's borrows and the Giver's supply off the owner's routes;
     [k.name, k.changes, k.party, k.note],
     ["Acting for the position", 2, "delegate:main-usdc", VT.AAVE_V4_APPROVALS_NOT_COUNTED],
   );
+  assert.equal(
+    m.stationMarks.find((x) => x.id === "allowance-supply:main-wsteth").party,
+    "delegate-supply:main-wsteth",
+  );
   // One transaction's map draws the Taker's line only on its borrow.
   const tx = fixture("acting").rows.find((r) => r.footpath?.manager === "taker").tx_hash;
   const one = modelOf("acting", { tx });
@@ -289,6 +299,21 @@ test("acting: the Taker's borrows and the Giver's supply off the owner's routes;
     one.footpaths.map((f) => [f.id, f.sections[0].n]),
     [["delegate:main-usdc", 1]],
   );
+});
+
+test("taker: the funds went to the caller the footpath names, where it is an account", () => {
+  const json = structuredClone(fixture("acting"));
+  const caller = "0x7a3e5c0b91d24f6e8a1c3b5d7f9e0a2c4b6d8e1f";
+  for (const f of json.footpaths) if (f.manager === "taker") Object.assign(f, { delegate: caller });
+  const m = modelOf("acting", undefined, FX.aaveV4FixtureRead(json));
+  const f = m.footpaths.find((x) => x.id === "delegate:main-usdc");
+  assert.equal(f.sections[0].head, "Borrowed through the Taker position manager; the funds went to 0x7a3e…8e1f");
+  assert.deepEqual(
+    f.sections[0].flows.map((x) => x.words),
+    ["debt added", "sent to 0x7a3e…8e1f"],
+  );
+  assert.match(f.words, /The funds went to 0x7a3e…8e1f\./);
+  assert.deepEqual(f.links, [{ text: "0x7a3e…8e1f", address: caller }]);
 });
 
 test("settings: collateral ticks on wstETH (on) and WETH (off), the Config manager's switch acting", () => {
@@ -302,7 +327,7 @@ test("settings: collateral ticks on wstETH (on) and WETH (off), the Config manag
     [tick("collateral:main-weth").off, tick("collateral:main-weth").stateLine],
     [true, "Not collateral now"],
   );
-  const f = m.footpaths.find((x) => x.id === "delegate:main-wsteth");
+  const f = m.footpaths.find((x) => x.id === "delegate-supply:main-wsteth");
   assert.deepEqual(
     [f.name, f.station, f.sections.map((s) => [s.head, s.n, s.kind])],
     [
@@ -419,6 +444,18 @@ test("rendered: the page under the wallet heading, the banner, the zones, the se
     /data-rail-station="delegate"[^]*?>Taker position manager, acting for the position</,
   );
   assert.match(h.reserveTwin, /data-rail-note="supply"[^>]*><tspan[^>]*>reserve 7</);
+  // A supply's third party is above the zone: the Giver's line from the
+  // supply, the Config manager's from the collateral mark.
+  assert.match(h.reserveActingWsteth, /data-rail-footpath="delegate-supply"/);
+  assert.match(
+    h.reserveActingWsteth,
+    /data-rail-station="delegate-supply"[^]*?>Giver position manager, acting for the position</,
+  );
+  assert.doesNotMatch(h.reserveActingWsteth, /data-rail-footpath="delegate"[ >]/);
+  assert.match(
+    h.reserveSettingsWsteth,
+    /data-rail-station="delegate-supply"[^]*?>Config position manager, acting for the position</,
+  );
   assert.doesNotMatch(Object.values(RAW()).join(""), /footpath</i, "no footpath in reader copy");
   assert.ok(h.txLiquidation.length > 0);
 });

@@ -398,6 +398,9 @@ export interface RailFootpathModel {
   sections?: RailSection[];
   /** A line on what the answer does not count about it. */
   notCounted?: string;
+  /** Addresses its words and section heads name, each by the words it shows
+   *  them in, linked as the app links an address (Aave V4's callers). */
+  links?: { text: string; address: string }[];
 }
 
 /** A setting's mark on a holding's station (decision 0075; ui-jobs 964,

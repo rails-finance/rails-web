@@ -38,6 +38,8 @@ process.stdout.write(
     unread: render("error"),
     reserveMainUsdc: render("borrower", { reserve: "main-usdc" }),
     reserveActingUsdc: render("acting", { reserve: "main-usdc" }),
+    reserveActingWsteth: render("acting", { reserve: "main-wsteth" }),
+    reserveSettingsWsteth: render("settings", { reserve: "main-wsteth" }),
     reserveTwin: render("twins", { reserve: "bluechip-usdc-r7" }),
     txLiquidation: render("borrower", { tx: liquidation }),
   }),

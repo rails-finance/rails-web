@@ -2833,13 +2833,13 @@ function PopupBody({
     if (!f) return null;
     return (
       <>
-        <p className="text-sm leading-6 text-rb-500">{f.words}</p>
+        <p className="text-sm leading-6 text-rb-500">{f.links ? stateLineOf(f.words, f.links, []) : f.words}</p>
         {(f.sections ?? []).length > 0 && (
           <div className="grid grid-cols-[auto_auto_1fr] items-center gap-x-3 gap-y-1 text-sm leading-6">
             {f.sections!.map((x) => (
               <div key={x.head} className="contents" data-rail-popup-section={x.kind}>
                 <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
-                  <span>{x.head}</span>
+                  <span>{f.links ? stateLineOf(x.head, f.links, []) : x.head}</span>
                   <Pill n={x.n} ink={FG} />
                 </p>
                 {x.flows.map((g) => (
