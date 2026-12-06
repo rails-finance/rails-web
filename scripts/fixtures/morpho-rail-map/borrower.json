@@ -40,7 +40,7 @@
     "authorizations": "Rails stores no Morpho Blue SetAuthorization events, so the accounts the address authorized to act on its positions are not counted.",
     "vaults": "Rails stores each MetaMorpho vault's deposits and withdrawals in a table of its own, which no address-led read reaches yet, so the address's vault shares on Ethereum are not counted."
   },
-  "footpath_note": "A delegate's action is a borrow or withdrawal on the address's position that another account both called and signed; a row stored without its signer is judged by the caller alone. Rails knows five Morpho bundler contracts; a call through any other bundler counts as a delegate's when another account sent the transaction, including a smart-contract wallet whose transactions another account sends for it.",
+  "footpath_note": "A delegate's action is a borrow or withdrawal on the address's position that another account both called and signed. Where Rails holds no signer for a row, the caller decides. Rails knows five Morpho bundler contracts; a call through any other bundler counts as a delegate's when another account sent the transaction, including a smart-contract wallet whose transactions another account sends for it.",
   "route_totals": {
     "collateral:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a": 3,
     "borrow:0x963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a963a": 4,
