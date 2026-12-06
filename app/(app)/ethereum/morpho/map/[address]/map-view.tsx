@@ -14,16 +14,31 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { morphoTrail } from "@/components/protocol/morpho/morpho-trail";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailModel } from "@/lib/shared/rail-map/types";
 import { morphoRailFamily } from "@/lib/morpho/rail-map-family";
-import type { MorphoRailGroup } from "@/lib/morpho/rail-map-layout";
+import { MORPHO_VAULT_ZONES, type MorphoRailGroup } from "@/lib/morpho/rail-map-layout";
+import type { MorphoMoreVault } from "@/lib/morpho/rail-map";
 
 // check:prov reads this.
 const PROV_EXEMPT =
   "a page shell: its chain figures render inside the rail map's pop-ups (RailMap), which hold their receipts";
 
-export type MorphoMapViewState = { kind: "ok"; model: RailModel; groups: MorphoRailGroup[] } | { kind: "unread" };
+/** A vault past the map's bound (`MORPHO_VAULT_ZONES`), in the list under
+ *  the map; `href` its holder page, none for Vault V2. */
+export type MorphoMapMoreVault = MorphoMoreVault & { href: string | null };
+
+export type MorphoMapViewState =
+  | {
+      kind: "ok";
+      model: RailModel;
+      groups: MorphoRailGroup[];
+      moreVaults: MorphoMapMoreVault[];
+      /** The answer's reason a vault zone draws no routes, where one does not. */
+      vaultHistory: string | null;
+    }
+  | { kind: "unread" };
 
 /** The line over a fixture's map (lib/morpho/rail-map-fixture.ts). */
 export const MORPHO_FIXTURE_BANNER =
@@ -88,10 +103,43 @@ export default function MorphoMapView({
                 <RailMap key={state.model.tx?.hash ?? "all"} family={family} model={state.model} address={address} />
               </Suspense>
             )}
+            {state.vaultHistory && (
+              <p className="text-sm leading-relaxed text-rb-500" data-morpho-map-vault-history="">
+                {state.vaultHistory}
+              </p>
+            )}
+            {state.moreVaults.length > 0 && <MoreVaults vaults={state.moreVaults} />}
           </section>
         </ProvReceiptsScope>
       )}
       <ProvInspectorLayer />
+    </div>
+  );
+}
+
+/** The vaults past the map's bound, under the map (ui-jobs 963): each one's
+ *  name, whether the holding is open or closed, and the holder's share of
+ *  an open one. */
+function MoreVaults({ vaults }: { vaults: MorphoMapMoreVault[] }) {
+  const n = vaults.length;
+  return (
+    <div className="space-y-2 pt-2 text-sm text-rb-500" data-morpho-map-more-vaults="" data-anatomy="O12.1·morpho">
+      <h3 className="font-medium text-foreground">{`${n} more ${n === 1 ? "vault" : "vaults"}`}</h3>
+      <p>{`The map draws the first ${MORPHO_VAULT_ZONES} vaults. The list below names the rest.`}</p>
+      <ul className="flex flex-col gap-1.5">
+        {vaults.map((v) => (
+          <li key={v.address} className="flex flex-wrap items-baseline gap-x-2" data-morpho-map-more-vault={v.address}>
+            {v.href ? (
+              <a href={v.href} className={INLINE_LINK}>
+                {v.name}
+              </a>
+            ) : (
+              <span className="text-foreground">{v.name}</span>
+            )}
+            <span>{v.live ? (v.share ? `Open · ${v.share} of the vault` : "Open") : "Closed"}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

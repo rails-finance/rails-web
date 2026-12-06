@@ -2,7 +2,12 @@
 // page reads it, and scripts/test renders the view from it, so a test builds
 // the model the page builds. `tx` is the page's `?tx=`.
 
-import { buildMorphoRailModel, morphoRailGroups, type MorphoRailContext } from "@/lib/morpho/rail-map";
+import {
+  buildMorphoRailModel,
+  morphoMoreVaults,
+  morphoRailGroups,
+  type MorphoRailContext,
+} from "@/lib/morpho/rail-map";
 import type { MorphoRailAnswer } from "@/lib/morpho/rail-map-answer";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
 import type { MorphoMapViewState } from "@/app/(app)/ethereum/morpho/map/[address]/map-view";
@@ -28,5 +33,14 @@ export function morphoMapState(
     kind: "ok",
     model: buildMorphoRailModel(answer, ctx, { tx: railTxFromParam(tx) }),
     groups: [...ctx.groups],
+    // Vault V2 has no page.
+    moreVaults: morphoMoreVaults(answer).map((v) => ({
+      ...v,
+      href: v.family !== "vault-v2" ? ctx.vaultHref(v.address) : null,
+    })),
+    // Why a vault zone draws no routes, where one does not.
+    vaultHistory: ctx.groups.some((g) => g.kind === "vault" && !g.counted)
+      ? (answer.notCountedReason["vault-history"] ?? null)
+      : null,
   };
 }

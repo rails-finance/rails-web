@@ -74,6 +74,7 @@ import {
   type MorphoRailHit,
   type MorphoRailRouteRef,
   type MorphoRailRow,
+  type MorphoRailVaultRead,
 } from "./rail-map-answer";
 import {
   MORPHO_RAIL_COPY,
@@ -85,6 +86,8 @@ import {
   type MorphoRouteKind,
 } from "./rail-map-family";
 import {
+  MORPHO_VAULT_ZONES,
+  morphoGroupDrawn,
   morphoGroupRoutes,
   morphoLiquidationBonus,
   morphoOutside,
@@ -187,7 +190,7 @@ export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
         : {}),
     });
   }
-  for (const v of a.vaults)
+  for (const v of a.vaults.slice(0, MORPHO_VAULT_ZONES))
     out.push({
       kind: "vault",
       key: free(keyOf(`vault-${v.symbol || v.name}`), v.address),
@@ -196,8 +199,69 @@ export function morphoRailGroups(a: MorphoRailAnswer): MorphoRailGroup[] {
       symbol: v.symbol,
       assetSymbol: v.assetSymbol,
       curator: v.curator,
+      family: v.family,
+      title: v.family ? `${v.name} · ${MORPHO_VAULT_FAMILY[v.family]}` : v.name,
+      holding: morphoVaultHolding(v),
+      closed: !v.live,
+      counted: v.counted,
     });
   return out;
+}
+
+/** A vault family's name in a zone's title. */
+export const MORPHO_VAULT_FAMILY: Record<"metamorpho" | "vault-v2", string> = {
+  metamorpho: "MetaMorpho V1",
+  "vault-v2": "Vault V2",
+};
+
+/** The holder's share of a vault in words, from whole parts per million
+ *  (floored, so 0 is a balance under one), floored again to two decimals
+ *  under 1% and one from 1% up, so a share short of the whole never reads
+ *  100%: "0.42%", "12.5%", "99.9%", "under 0.01%"; null where not known or
+ *  the balance is zero. */
+export function morphoVaultShare(ppm: number | null): string | null {
+  if (ppm == null) return null;
+  if (ppm < 100) return "under 0.01%";
+  const pct = ppm < 10000 ? Math.floor(ppm / 100) / 100 : Math.floor(ppm / 1000) / 10;
+  return `${pct.toLocaleString("en-US", { maximumFractionDigits: 2 })}%`;
+}
+
+/** The line under a vault zone's title: "Closed", or the shares held in
+ *  the share token's decimals and the holder's share of the vault
+ *  ("1.2K steakUSDC · 0.42% of the vault"), each where known; no shares
+ *  where the asset's decimals or the share symbol are not stored. */
+export function morphoVaultHolding(v: MorphoRailVaultRead): string | null {
+  if (!v.live) return "Closed";
+  const shares =
+    v.shares != null && v.shareDecimals != null && v.assetDecimals != null && v.symbol
+      ? `${amountText(v.shares, { symbol: v.symbol, address: v.address, decimals: v.shareDecimals }, [])} ${v.symbol}`
+      : null;
+  const share = morphoVaultShare(v.sharePpm);
+  const words = [shares, share ? `${share} of the vault` : null].filter((x): x is string => x != null);
+  return words.length ? words.join(" · ") : null;
+}
+
+/** The notice on a transaction whose routes all go into vaults past the
+ *  bound. */
+export const MORPHO_TX_PAST_BOUND = "This transaction moved value in a vault listed under the map.";
+
+/** The vaults past the bound, as the "N more vaults" list names them. */
+export function morphoMoreVaults(a: MorphoRailAnswer): MorphoMoreVault[] {
+  return a.vaults.slice(MORPHO_VAULT_ZONES).map((v) => ({
+    address: v.address,
+    name: v.name,
+    family: v.family,
+    share: morphoVaultShare(v.sharePpm),
+    live: v.live,
+  }));
+}
+
+export interface MorphoMoreVault {
+  address: string;
+  name: string;
+  family: MorphoRailVaultRead["family"];
+  share: string | null;
+  live: boolean;
 }
 
 // ── The model ────────────────────────────────────────────────────────────────
@@ -223,7 +287,10 @@ function tokensOf(a: MorphoRailAnswer): Map<string, { symbol: string; decimals: 
     t.set(m.loanToken, { symbol: m.loanSymbol, decimals: m.loanDecimals });
     t.set(m.collateralToken, { symbol: m.collateralSymbol, decimals: m.collateralDecimals });
   }
-  for (const v of a.vaults) if (!t.has(v.asset)) t.set(v.asset, { symbol: v.assetSymbol, decimals: v.assetDecimals });
+  // A vault with no asset decimals sets no scale for its asset.
+  for (const v of a.vaults)
+    if (v.asset && v.assetDecimals != null && !t.has(v.asset))
+      t.set(v.asset, { symbol: v.assetSymbol, decimals: v.assetDecimals });
   return t;
 }
 
@@ -341,7 +408,21 @@ export function buildMorphoRailModel(
   const all = gap ? [] : allRows(a);
   const partial =
     !gap && a.totalRows != null && all.length < a.totalRows ? { read: all.length, total: a.totalRows } : null;
-  const { picked, notice } = railPickTx(all, (r) => r.hash, opts.tx, partial, gap != null);
+  const { picked, notice: pickNotice } = railPickTx(all, (r) => r.hash, opts.tx, partial, gap != null);
+  // A transaction whose routes all go into vaults past the bound draws on
+  // no route: the notice points at the list under the map.
+  const notice =
+    pickNotice ??
+    (picked &&
+    picked.routes.length > 0 &&
+    picked.routes.every(
+      (h) =>
+        (h.kind === "deposit" || h.kind === "withdraw") &&
+        !mapId(groups, h) &&
+        a.vaults.some((v) => v.address === h.on),
+    )
+      ? MORPHO_TX_PAST_BOUND
+      : null);
   const one = picked != null;
   const rows = picked ? [picked] : all;
 
@@ -381,11 +462,15 @@ export function buildMorphoRailModel(
       }
       const g = groupOf(groups, h.on);
       if (g) {
+        // Vault V2 has no page; a vault with no family (Lido Lend's) takes
+        // the context's.
         const place =
           g.kind === "vault"
-            ? { label: `${g.name} position`, href: ctx.vaultHref(g.address) }
+            ? g.family !== "vault-v2"
+              ? { label: `${g.name} position`, href: ctx.vaultHref(g.address) }
+              : null
             : { label: `${g.title} position`, href: ctx.positionHref(g.id) };
-        if (!e.places.some((p) => p.href === place.href)) e.places.push(place);
+        if (place && !e.places.some((p) => p.href === place.href)) e.places.push(place);
       }
       perRoute.set(id, e);
     }
@@ -712,7 +797,7 @@ const VAULT_LANES = ["deposited", "withdrawn", "allocated"];
 
 /** Every flow the map draws: its key, its rule's id and its group. */
 const laneSpecs = (groups: readonly MorphoRailGroup[]) =>
-  groups.flatMap((g) =>
+  groups.filter(morphoGroupDrawn).flatMap((g) =>
     (g.kind === "vault" ? VAULT_LANES : MARKET_LANES).map((id) => ({
       key: `${id}:${g.key}`,
       id,
@@ -799,7 +884,7 @@ function laneModels(
         ? `${who} moved ${sym} on its ${on}.`
         : `${who} moved ${sym} on its ${on} on ${railTxWords(n(id))}.`
       : none(`${who} made no ${sym} ${on} change.`);
-  for (const g of groups) {
+  for (const g of groups.filter(morphoGroupDrawn)) {
     const k = g.key;
     const lane = (id: string, note: string, part: string) => add(`${id}:${k}`, id, note, part);
     if (g.kind === "vault") {
@@ -889,7 +974,7 @@ function stationModels(groups: readonly MorphoRailGroup[], copy: MorphoRailCopy)
   add("transfers", "transfers", "Other addresses", "Vault shares sent to and received from other addresses.");
   add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other borrowers, in any market.");
   add("flash-loans", "flash-loans", "Flash loans", copy.flashLoans);
-  for (const g of groups) {
+  for (const g of groups.filter(morphoGroupDrawn)) {
     const k = g.key;
     if (g.kind === "vault") {
       add(

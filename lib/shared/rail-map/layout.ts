@@ -427,15 +427,12 @@ const bandRun = (dy: number): number => (Math.abs(dy) <= 1 ? 0 : Math.min(Math.a
  *  diagonals of 2 × BEND_R. */
 const STEP_RISE = 2 * BEND_R * (1 + Math.SQRT2);
 
-/** A band from its junction `j` to height `ty`, running out in `dir`:
- *  level, a 45° step, vertical at `xv`, a 45° step, level again. Its last
- *  point is where it is level at `ty` (ui-jobs 967). A rise under
- *  STEP_RISE (about 67.6) takes one 45° diagonal and no vertical; the
- *  diagonal is √2 × the rise long, so it holds both corners' whole radius
- *  from a rise of 2 × BEND_R / √2 (about 19.8) up, and under that its two
- *  corners take smaller arcs. From STEP_RISE up the steps shorten until
- *  the vertical holds two whole bends. Two bends squeezed onto a short
- *  stretch draw a jog in the diagonal. */
+/** A band from its junction `j` to height `ty`, running out in `dir`, its
+ *  last point level at `ty` (ui-jobs 967). A rise under STEP_RISE is one
+ *  45° diagonal centred on `xv`, whose corners take smaller arcs when the
+ *  rise is short. A rise from STEP_RISE up is level, a 45° step, vertical
+ *  at `xv`, a 45° step and level again, the steps shortened so the
+ *  vertical holds two whole bends. */
 export function bandPoints(j: Pt, ty: number, xv: number, dir: 1 | -1): Pt[] {
   const dy = ty - j[1];
   if (Math.abs(dy) <= 1) return [j, [xv, ty]];
@@ -563,6 +560,11 @@ export interface RailOverviewZone {
   /** Its title keeps its name's case (a market's token symbols, "wstETH /
    *  USDC · 86%"); absent, the title is in capitals. */
   keepCase?: boolean;
+  /** Lines under its title, each taking RAIL_ZONE_NOTE.room more above
+   *  the zone's first row. */
+  note?: readonly string[];
+  /** The zone and the groups in it draw dimmed. */
+  dim?: boolean;
 }
 
 /** A zone's title (ui-jobs 963): its size, its letters' tracking, its
@@ -575,6 +577,17 @@ export const RAIL_ZONE_TITLE = { size: 10.5, tracking: 0.9, x: 12, y: 18, room: 
  *  capitals, above what Inter draws, as railTextWidth is. */
 export const railZoneTitleWidth = (text: string): number =>
   Math.round(text.length * (RAIL_ZONE_TITLE.size * 0.75 + RAIL_ZONE_TITLE.tracking));
+
+/** A zone's note under its title: its size, and each line's step below
+ *  the one above, the room it adds above the zone's first row. */
+export const RAIL_ZONE_NOTE = { size: 11, room: 15 } as const;
+
+/** The least width a titled zone takes so its title and note fit. */
+const zoneTextWidth = (z: RailOverviewZone): number =>
+  z.titled
+    ? Math.max(railZoneTitleWidth(z.name), ...(z.note ?? []).map((l) => railTextWidth(l, RAIL_ZONE_NOTE.size))) +
+      2 * RAIL_ZONE_TITLE.x
+    : 0;
 
 /** A zone's title placed in its box's top-left, in capitals unless
  *  `keepCase`. */
@@ -662,8 +675,16 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   let y = spec.top;
   const items: { group: string | null; zone: string; yb: number; top: number; bottom: number; lines: number }[] = [];
   const stubRows: { zone: RailOverviewZone; y: number; shut: boolean; groups: RailOverviewSpec["groups"] }[] = [];
-  const zoneSpans: { key: string; name: string; titled: boolean; keepCase: boolean; top: number; bottom: number }[] =
-    [];
+  const zoneSpans: {
+    key: string;
+    name: string;
+    titled: boolean;
+    keepCase: boolean;
+    note?: readonly string[];
+    dim?: boolean;
+    top: number;
+    bottom: number;
+  }[] = [];
   const open: RailOverviewSpec["groups"][number][] = [];
   for (const z of zoneList) {
     const mine = spec.groups.filter((g) => z.groups.includes(g.key));
@@ -671,7 +692,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     const shut = gathered.length > 0 && !openZones.includes(z.key);
     const top = y;
     // A titled zone's rows start under its title.
-    if (zoned && z.titled) y += RAIL_ZONE_TITLE.room;
+    if (zoned && z.titled) y += RAIL_ZONE_TITLE.room + (z.note?.length ?? 0) * RAIL_ZONE_NOTE.room;
     const first = y;
     let last = y;
     for (const g of mine.filter((x) => !shut || !state.gathered.includes(x.key))) {
@@ -697,6 +718,8 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
         name: z.name,
         titled: z.titled === true,
         keepCase: z.keepCase === true,
+        ...(z.note?.length ? { note: z.note } : {}),
+        ...(z.dim ? { dim: true } : {}),
         top,
         bottom: last + 6,
       });
@@ -804,6 +827,8 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     STATION_W,
     ...labels.map((l) => railTextWidth(l, 12) + 24),
     ...stubWords.map((t) => railTextWidth(t, 12) + 52),
+    // A zone's box is 30 wider than the column.
+    ...(zoned ? zoneList.map((z) => zoneTextWidth(z) - 30) : []),
   );
   const E = S0 + SW;
 
@@ -843,7 +868,7 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
     const box = zoned
       ? { x: S0 - 4, y: it.top, w: SW + 14, h: it.bottom - it.top }
       : { x: S0 - 10, y: it.top, w: SW + 20, h: it.bottom - it.top };
-    zones.push({ id: `group:${g}`, box });
+    zones.push({ id: `group:${g}`, box, ...(zoneSpans.find((z) => z.key === it.zone)?.dim ? { dim: true } : {}) });
     bundles.push({
       group: g,
       interchange: { at: js[i], h: (n - 1) * RAIL_BUNDLE_GAP + 18 },
@@ -856,7 +881,16 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   zones.unshift(
     ...zoneSpans.map((z) => {
       const box = { x: S0 - 10, y: z.top, w: SW + 30, h: z.bottom - z.top };
-      return { id: `zone:${z.key}`, box, ...(z.titled ? { title: railZoneTitle(box, z.name, z.keepCase) } : {}) };
+      const title = z.titled ? railZoneTitle(box, z.name, z.keepCase) : null;
+      return {
+        id: `zone:${z.key}`,
+        box,
+        ...(title ? { title } : {}),
+        ...(title && z.note
+          ? { note: { lines: [...z.note], at: [title.at[0], title.at[1] + RAIL_ZONE_NOTE.room] as Pt } }
+          : {}),
+        ...(z.dim ? { dim: true } : {}),
+      };
     }),
   );
 
@@ -877,9 +911,9 @@ export function railOverview(spec: RailOverviewSpec): RailOverviewBase {
   const stub = lone ? stubOf(lone) : null;
   const stubs = zoned ? stubRows.map(stubOf) : [];
 
-  // The routes out to the left, spread over the column, each ending in an
-  // arrow pointing away from the loop where it leaves the protocol, else
-  // in a station, its name over it (ui-jobs 967).
+  // The routes out to the left, spread over the column, each with its name
+  // over it. A route that leaves the protocol ends in an arrow pointing away
+  // from the loop; any other ends in a station (ui-jobs 967).
   const ojs = ojys.map((jy): Pt => [Math.round((cx - Math.sqrt(r ** 2 - (jy - cy) ** 2)) * 10) / 10, jy]);
   const x1l = cx - r - 24;
   const lxv = lOff.map((o) => x1l + o);

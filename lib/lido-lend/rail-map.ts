@@ -36,5 +36,7 @@ export function lidoLendMapState(
     kind: "ok",
     model: buildMorphoRailModel(answer, ctx, { tx: railTxFromParam(tx) }),
     groups: [...ctx.groups],
+    moreVaults: [],
+    vaultHistory: null,
   };
 }

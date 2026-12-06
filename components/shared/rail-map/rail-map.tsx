@@ -71,6 +71,7 @@ import {
   RAIL_NAME_SIZE,
   RAIL_PILL,
   RAIL_SHEET,
+  RAIL_ZONE_NOTE,
   RAIL_ZONE_TITLE,
   railMarkCentres,
   railMarkHitBoxes,
@@ -180,6 +181,8 @@ const inkVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-ink)`;
 const caseVar = (c: RailColour) => `var(--rail-${c.replace(":", "-")}-case)`;
 const FG = "var(--foreground)";
 const MUTED = "var(--color-rb-500)";
+/** A dimmed zone's opacity, and its stations' (ui-jobs 963, a closed vault). */
+const ZONE_DIM = 0.5;
 /** The page canvas the map sits on (ui-jobs 960: no panel behind it). */
 const SURFACE = "var(--background)";
 /** Above the sheet every mark is ringed by this much of the canvas's colour
@@ -1030,6 +1033,14 @@ function RailMapView({
    *  of its own, and a press on it reaches the zone. */
   const groupBoxes = market ? [] : view.zones.filter((z) => z.id.startsWith("group:")).map((z) => z.box);
   const inGroupZone = ([x, y]: Pt) => groupBoxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
+  const dimBoxes = view.zones.filter((z) => z.dim).map((z) => z.box);
+  /** The groups whose zone draws dimmed: their routes' lines and markers dim with it. */
+  const dimGroups = new Set(view.zones.flatMap((z) => (z.dim && z.id.startsWith("group:") ? [z.id.slice(6)] : [])));
+  const dimRoute = (id: string | null | undefined) => {
+    const m = id ? routeOf(id)?.market : null;
+    return m != null && dimGroups.has(m);
+  };
+  const inDimZone = ([x, y]: Pt) => dimBoxes.some((b) => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h);
   const INERT = { "aria-hidden": true as const, style: { pointerEvents: "none" as const } };
 
   /** Where focus returns when a route's pop-up, opened by the pointer,
@@ -1177,6 +1188,7 @@ function RailMapView({
         // Its stretch into a group's zone lets a press through to the zone's
         // link (ui-jobs 965); a stretch answers no press anyway.
         pointerEvents={t.points.some(inGroupZone) ? "none" : undefined}
+        opacity={dimRoute(routeId) ? ZONE_DIM : undefined}
       >
         {lines}
       </g>
@@ -1204,7 +1216,7 @@ function RailMapView({
       ...(router ? [railMarkWords(router, r.place)] : []),
     ].join(", ")}${model.tx ? ", in this transaction" : ""}`;
     return (
-      <g key={`marks-${t.route}`} data-rail-marks={r.id}>
+      <g key={`marks-${t.route}`} data-rail-marks={r.id} opacity={dimRoute(r.id) ? ZONE_DIM : undefined}>
         {marks.map((m, k) => (
           <RouteMark
             key={`mark-${m.kind}`}
@@ -1423,7 +1435,7 @@ function RailMapView({
     );
     const w = s.w ?? 100;
     return (
-      <g key={`${over ? "over-" : ""}station-${s.id}`}>
+      <g key={`${over ? "over-" : ""}station-${s.id}`} opacity={!over && inDimZone(s.at) ? ZONE_DIM : undefined}>
         <g
           {...(over
             ? { "data-rail-over-station": s.id }
@@ -1540,7 +1552,7 @@ function RailMapView({
    *  Everything drawn inside it is a drawing, and a press there reaches the
    *  zone (`inGroupZone`); the routes' counts and names sit outside every
    *  zone. */
-  const zoneEl = (z: { id: string; box: { x: number; y: number; w: number; h: number } }) => {
+  const zoneEl = (z: { id: string; box: { x: number; y: number; w: number; h: number }; dim?: boolean }) => {
     const { x, y, w, h } = z.box;
     const rect = (
       <rect
@@ -1552,7 +1564,9 @@ function RailMapView({
         rx={12}
         fill="var(--surface-band)"
         stroke="var(--edge-raised)"
+        opacity={z.dim ? ZONE_DIM : undefined}
         data-rail-zone={z.id}
+        data-rail-zone-dim={z.dim ? "" : undefined}
         data-anatomy="O13.9"
       />
     );
@@ -2059,10 +2073,33 @@ function RailMapView({
                     fontSize={RAIL_ZONE_TITLE.size}
                     fontWeight={600}
                     letterSpacing={RAIL_ZONE_TITLE.tracking}
+                    opacity={z.dim ? ZONE_DIM : undefined}
                     fill="var(--rail-idle-text)"
                     data-rail-zone-title={z.id}
                   >
                     {z.title.text}
+                  </text>
+                ),
+            )}
+            {/* Lines under a zone's title (ui-jobs 963, a vault's holding). */}
+            {view.zones.map(
+              (z) =>
+                z.note && (
+                  <text
+                    key={`note-${z.id}`}
+                    x={z.note.at[0]}
+                    y={z.note.at[1]}
+                    fontSize={RAIL_ZONE_NOTE.size}
+                    fill={MUTED}
+                    opacity={z.dim ? ZONE_DIM : undefined}
+                    data-rail-zone-note={z.id}
+                    data-anatomy="O13.17"
+                  >
+                    {z.note.lines.map((line, i) => (
+                      <tspan key={i} x={z.note!.at[0]} dy={i === 0 ? 0 : RAIL_ZONE_NOTE.room}>
+                        {line}
+                      </tspan>
+                    ))}
                   </text>
                 ),
             )}

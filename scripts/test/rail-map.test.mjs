@@ -312,8 +312,7 @@ const FAMILIES = [];
       ["supplier", MARKETS_ONLY],
       ["marketWsteth", ALWAYS],
       ["vault", ALWAYS],
-      // Its vault's routes not counted: the vault gathers into its zone's
-      // stub, whose pop-up lists them.
+      // Its vaults' routes not counted: each vault's zone draws them.
       ["vaultUnserved", ALWAYS],
       ["groupVaultSteak", ALWAYS],
       // Too heavy and not served list no market or vault: the line alone,
@@ -949,6 +948,18 @@ function wordsOf(v, marks) {
       const size = S.RAIL_ZONE_TITLE.size;
       out.push({ what: `zone title ${z.id}`, x0: x, x1: x + w, y0: y - 0.75 * size, y1: y + 0.25 * size });
     }
+  // A zone's note under its title (ui-jobs 963, a vault's holding).
+  for (const z of v.zones)
+    for (const [i, line] of (z.note?.lines ?? []).entries())
+      out.push(
+        textBox(
+          `zone note ${z.id} ${i}`,
+          line,
+          [z.note.at[0], z.note.at[1] + i * S.RAIL_ZONE_NOTE.room],
+          S.RAIL_ZONE_NOTE.size,
+          "start",
+        ),
+      );
   for (const st of S.railStubsOf(v)) {
     const [x, y] = st.at;
     const id = S.railStubPopupId(st);
@@ -1217,7 +1228,10 @@ test("layout: the stub is there exactly when a group has no counted use, and nam
     const f = F.family;
     for (const { label, model } of F.cases()) {
       const gathered = B.railGatheredGroups(model, f.groups, f.groupRoutes);
-      const none = f.groups.filter((g) => !f.groupRoutes.some((k) => model.routes[`${k}:${g.key}`]?.state === "used"));
+      // A group that keeps open (Morpho's vaults, ui-jobs 963) is never gathered.
+      const none = f.groups.filter(
+        (g) => !g.keepsOpen && !f.groupRoutes.some((k) => model.routes[`${k}:${g.key}`]?.state === "used"),
+      );
       assert.deepEqual(
         gathered,
         none.map((g) => g.key),
