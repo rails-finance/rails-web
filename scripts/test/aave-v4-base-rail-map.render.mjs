@@ -17,7 +17,7 @@ const render = (name, opts = {}) =>
   renderToString(
     h(AaveV4RailPageTree, {
       address: fixture(name === "unserved" ? "borrower" : name).address ?? "0x9820000000000000000000000000000000000006",
-      read: name === "unserved" ? AAVE_V4_RAIL_UNSERVED : read(name),
+      read: name === "unserved" ? AAVE_V4_RAIL_UNSERVED : opts.read ? { ...read(name), ...opts.read } : read(name),
       tx: opts.tx,
       reserve: opts.reserve,
       fixture: opts.fixture ?? false,
@@ -34,6 +34,8 @@ process.stdout.write(
     unserved: render("unserved"),
     tooHeavy: render("too-heavy"),
     unread: render("error"),
+    coverageNull: render("borrower", { read: { coverage: null } }),
+    coverageNone: render("borrower", { read: { coverage: undefined } }),
     reserveUsdc: render("borrower", { reserve: "mag7-usdc" }),
     reserveActingUsdc: render("acting", { reserve: "mag7-usdc" }),
     reserveActingNvda: render("acting", { reserve: "mag7-nvdac" }),

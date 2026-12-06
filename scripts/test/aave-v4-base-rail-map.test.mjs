@@ -103,16 +103,15 @@ const MAG7 = {
   7: ["USDC", 6, "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"],
 };
 
-test("setting: Base's chain, api root, spoke, explorer and words; Ethereum's unchanged", () => {
+test("setting: Base's chain, api root, spoke, explorer root and session; Ethereum's its own", () => {
   assert.deepEqual(
-    [BASE.chain, BASE.chainId, BASE.apiRoot, BASE.spokes, BASE.explorerTx, BASE.mapPath, BASE.explorerPath],
-    ["base", 8453, "/api/aave-v4-base", ["mag7"], "https://basescan.org/tx/", "/base/aave-v4/map", "/base/aave-v4"],
+    [BASE.chain, BASE.chainId, BASE.apiRoot, BASE.spokes, BASE.explorerPath, BASE.session],
+    ["base", 8453, "/api/aave-v4-base", ["mag7"], "/base/aave-v4", "aave-v4-base"],
   );
-  assert.deepEqual(BASE.labels, { network: "Base", map: "Aave V4 map", session: "aave-v4-base" });
   const eth = VF.AAVE_V4_ETHEREUM_RAIL;
   assert.deepEqual(
-    [eth.chain, eth.chainId, eth.apiRoot, eth.explorerTx],
-    ["ethereum", 1, "/api/aave-v4", "https://etherscan.io/tx/"],
+    [eth.chain, eth.chainId, eth.apiRoot, eth.explorerPath, eth.session],
+    ["ethereum", 1, "/api/aave-v4", "/ethereum/aave-v4", "aave-v4"],
   );
   assert.equal(VF.aaveV4RailSetting("base"), BASE);
   assert.equal(VF.aaveV4RailSetting(), eth);
@@ -121,7 +120,8 @@ test("setting: Base's chain, api root, spoke, explorer and words; Ethereum's unc
     [dep.via, dep.chainId, dep.markets],
     ["GET /api/aave-v4-base/rail/<address>", 8453, [{ key: "mag7", name: "Mag7" }]],
   );
-  // Ethereum's deployment names no chain: the family's default.
+  // Ethereum's deployment names no chain: the family's default. The chain
+  // id alone picks the explorer a transaction links to.
   assert.equal("chainId" in VF.aaveV4RailDeployment(["main"]), false);
   assert.equal(AF.aaveRailFamily([], dep).chainId, 8453);
 });
@@ -187,7 +187,7 @@ test("adapter: `mag7:<reserveId>` ids; the events note and the coverage from ser
   assert.equal(A.aaveRouteRef("borrow:main:7", dep), null);
   const json = fixture("borrower");
   const a = V.aaveV4RailAnswer(json, BASE);
-  assert.equal(a.eventsNote, "The map reads Rails's Base copy of the Mag7 spoke's events, newest at block 54300500.");
+  assert.equal(a.eventsNote, "The map reads the Mag7 spoke's events on Base through block 54300500.");
   assert.deepEqual(
     a.rows.find((r) => r.signals.length).signals.map((s) => s.reserve),
     ["mag7/0", "mag7/7"],
@@ -345,7 +345,7 @@ test("gaps: too heavy counts nothing; not served says so; the error reads as the
   assert.doesNotMatch(h.unread, /data-rail-map/);
 });
 
-test("rendered: the Base banner, the MAG7 zone, the events note, the coverage, what is not counted", () => {
+test("rendered: the Base fixture line, the MAG7 zone, the events note, the coverage, what is not counted", () => {
   const h = SSR();
   assert.match(h.borrower, /data-anatomy="O12·aave-v4-base"/);
   assert.match(h.borrower, /data-anatomy="O12\.1·aave-v4-base"/);
@@ -360,15 +360,21 @@ test("rendered: the Base banner, the MAG7 zone, the events note, the coverage, w
   );
   assert.match(
     h.borrower,
-    /data-aave-v4-map-served="54300500">The map reads Rails(&#x27;|')s Base copy of the Mag7 spoke(&#x27;|')s events, newest at block 54300500\.</,
+    /data-aave-v4-map-served="54300500">The map reads the Mag7 spoke(&#x27;|')s events on Base through block 54300500\.</,
   );
-  // The coverage as the Base explorer states it (React's text separators out).
+  // The coverage in the map's words (React's text separators out): what
+  // Rails holds of the spoke's history, with no account or balance clause.
   const text = (x) => x.replace(/<!-- -->/g, "");
-  assert.match(
-    text(h.borrower),
-    /data-aave-v4-map-coverage=""[^]*?Every account that ever touched this spoke is listed, 1,412 of them/,
+  const cov = (x) => text(x).match(/<p data-aave-v4-map-coverage="">([^<]*)</)?.[1];
+  assert.equal(cov(h.borrower), "Rails holds the spoke’s events from its first block.");
+  assert.equal(
+    cov(h.supplier),
+    "Rails is still reading the spoke’s history and has reached block 51,800,000, so this map may miss events between that block and where the live index takes over, block 52,100,000.",
   );
-  assert.match(text(h.supplier), /data-aave-v4-map-coverage=""[^]*?has reached block 51,800,000/);
+  assert.equal(cov(h.coverageNull), "Rails could not read how complete its record of the spoke is.");
+  assert.doesNotMatch(text(Object.values(h).join("")), /data-aave-v4-map-coverage=""[^<]*(account|balance)/);
+  // With no coverage in the answer, no line.
+  assert.equal(cov(h.coverageNone), undefined);
   assert.match(
     h.acting,
     /data-not-counted="position-swaps"[^>]*>Rails does not yet pair Aave V4 position swaps on Base, so a swap made for this address through the Giver and Taker shows as a position manager acting\.</,
@@ -400,6 +406,7 @@ test("rendered: the Base banner, the MAG7 zone, the events note, the coverage, w
   // One transaction's map links Basescan.
   assert.match(h.txLiquidation, /https:\/\/basescan\.org\/tx\/0x[0-9a-f]{64}/);
   assert.doesNotMatch(h.txLiquidation, /etherscan\.io/);
+  assert.doesNotMatch(h.acting, /etherscan\.io/);
   assert.doesNotMatch(Object.values(RAW()).join(""), /footpath</i, "no footpath in reader copy");
 });
 
@@ -408,7 +415,6 @@ test("routes: the Base map's path, and the spoke position page's trail links it 
     R.aaveV4MapHref("0xABCDEF0000000000000000000000000000000001", "base"),
     "/base/aave-v4/map/0xabcdef0000000000000000000000000000000001",
   );
-  assert.equal(R.AAVE_V4_BASE_MAP_PATH, BASE.mapPath);
   const view = readFileSync(path.join(REPO, "components/protocol/aave-v4/aave-v4-spoke-view.tsx"), "utf8");
   assert.match(view, /trail: aaveV4Trail\(wallet, deployment\.key\)/);
   const page = readFileSync(path.join(REPO, "app/(app)/base/aave-v4/map/[address]/page.tsx"), "utf8");

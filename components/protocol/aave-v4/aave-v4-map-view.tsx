@@ -7,9 +7,10 @@
 // chain's setting) on the model the server built (lib/aave-v4/rail-map.ts),
 // as the SparkLend and Aave V3 map pages draw it. Under the map, the block
 // the answer's events are read through with its sentence on the event view,
-// what the answer does not count, and on Base the lane's coverage as the
-// Base explorer states it (BaseLendingCoverageBanner). `?reserve=<key>`
-// opens a reserve's map; `?tx=<hash>` draws one transaction's.
+// what the answer does not count, and on Base how much of the spoke's
+// history Rails holds, from the lane's coverage (`coverageLine`).
+// `?reserve=<key>` opens a reserve's map; `?tx=<hash>` draws one
+// transaction's.
 
 import { Suspense, useMemo } from "react";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
@@ -18,8 +19,8 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { aaveV4Trail } from "@/components/protocol/aave-v4/aave-v4-trail";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
-import { BaseLendingCoverageBanner } from "@/components/shared/base-lending-coverage-banner";
 import { aaveV4RailFamily, aaveV4RailSetting } from "@/lib/aave-v4/rail-map-family";
+import type { AaveV4RailCoverage } from "@/lib/aave-v4/rail-map";
 import type { AaveV4MapState } from "@/lib/aave-v4/rail-map-page";
 
 // check:prov reads this.
@@ -31,6 +32,17 @@ const AAVE_V4_FIXTURE_BANNER = {
   ethereum: "Fixture data: this account is made up, to show the map before Rails serves Aave V4’s history.",
   base: "Fixture data: this account is made up, to show the map before Rails serves Aave V4’s history on Base.",
 };
+
+/** The map's line on how much of the Mag7 spoke's history Rails holds, from
+ *  the lane's coverage (base_lending_coverage): the history read's block and
+ *  the gap it leaves while it walks; null where the answer could not tell. */
+function coverageLine(c: AaveV4RailCoverage | null): string {
+  if (c === null) return "Rails could not read how complete its record of the spoke is.";
+  if (c.historyComplete) return "Rails holds the spoke’s events from its first block.";
+  const at = (c.backfillNextBlock ?? c.deployBlock).toLocaleString("en-US");
+  const to = c.backfillTo != null ? `, block ${c.backfillTo.toLocaleString("en-US")}` : "";
+  return `Rails is still reading the spoke’s history and has reached block ${at}, so this map may miss events between that block and where the live index takes over${to}.`;
+}
 
 export default function AaveV4MapView({
   address,
@@ -60,7 +72,7 @@ export default function AaveV4MapView({
   return (
     <div className="py-8 space-y-6" data-aave-v4-map-page="">
       <DetailTopRow
-        session={setting.labels.session}
+        session={setting.session}
         wallet={address}
         owner={{ wallet: address, pending: false, chain: setting.chainId, trail: aaveV4Trail(address, chain) }}
         // The recency alone over the map (ui-jobs 961).
@@ -105,20 +117,11 @@ export default function AaveV4MapView({
               <p data-aave-v4-map-served={ok.block ?? ""}>
                 {ok.eventsNote ??
                   (base
-                    ? `The map reads Rails’s Base copy of the Mag7 spoke’s events, newest at block ${Number(ok.block).toLocaleString("en-US")}.`
+                    ? `The map reads the Mag7 spoke’s events on Base through block ${Number(ok.block).toLocaleString("en-US")}.`
                     : `The map reads Aave V4’s events through block ${Number(ok.block).toLocaleString("en-US")}.`)}
               </p>
             )}
-            {ok.coverage !== undefined && (
-              <div data-aave-v4-map-coverage="">
-                <BaseLendingCoverageBanner
-                  c={ok.coverage}
-                  unreadListed={false}
-                  subject="this spoke"
-                  subjectPossessive={"the spoke’s"}
-                />
-              </div>
-            )}
+            {ok.coverage !== undefined && <p data-aave-v4-map-coverage="">{coverageLine(ok.coverage)}</p>}
             {reasons.length > 0 && (
               <>
                 <p>The list below names what this map does not count, each with the reason.</p>

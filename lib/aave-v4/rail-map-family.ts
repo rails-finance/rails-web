@@ -4,7 +4,7 @@
 // (lib/aave-v4/spoke-meta.ts), in the deployment's catalog order. Two
 // deployments take it, each a setting (`AaveV4RailSetting`): Ethereum's
 // thirteen spokes and Base's Mag7 spoke, which differ in chain, api root,
-// spokes, explorer and words. A reserve is its reserveId on its spoke, so the
+// spokes, explorer links (by chainId) and session. A reserve is its reserveId on its spoke, so the
 // route ids are `supply:<spoke>:<reserveId>` and `borrow:<spoke>:<reserveId>`,
 // and a symbol that names two reserves on one spoke carries its id under its
 // name ("reserve 7"). Aave V4's supply is shares that do not move between
@@ -30,20 +30,10 @@ export interface AaveV4RailSetting {
   apiRoot: "/api/aave-v4" | "/api/aave-v4-base";
   /** Its spokes' keys, in the catalog's order. */
   spokes: readonly string[];
-  /** A transaction's page on the chain's explorer, before the hash. */
-  explorerTx: string;
-  /** The map's route, before the address. */
-  mapPath: string;
   /** The explorer's route: its spoke pages are under it. */
   explorerPath: string;
-  labels: {
-    /** The chain's name. */
-    network: string;
-    /** The map in the wallet heading's trail and the page's title. */
-    map: string;
-    /** The family's session on the roster. */
-    session: "aave-v4" | "aave-v4-base";
-  };
+  /** The family's session on the roster. */
+  session: "aave-v4" | "aave-v4-base";
 }
 
 export const AAVE_V4_ETHEREUM_RAIL: AaveV4RailSetting = {
@@ -51,10 +41,8 @@ export const AAVE_V4_ETHEREUM_RAIL: AaveV4RailSetting = {
   chainId: 1,
   apiRoot: "/api/aave-v4",
   spokes: Object.keys(SPOKE_ADDRESS_BY_KEY),
-  explorerTx: "https://etherscan.io/tx/",
-  mapPath: "/ethereum/aave-v4/map",
   explorerPath: "/ethereum/aave-v4",
-  labels: { network: "Ethereum", map: "Aave V4 map", session: "aave-v4" },
+  session: "aave-v4",
 };
 
 export const AAVE_V4_BASE_RAIL: AaveV4RailSetting = {
@@ -62,10 +50,8 @@ export const AAVE_V4_BASE_RAIL: AaveV4RailSetting = {
   chainId: 8453,
   apiRoot: "/api/aave-v4-base",
   spokes: ["mag7"],
-  explorerTx: "https://basescan.org/tx/",
-  mapPath: "/base/aave-v4/map",
   explorerPath: "/base/aave-v4",
-  labels: { network: "Base", map: "Aave V4 map", session: "aave-v4-base" },
+  session: "aave-v4-base",
 };
 
 /** The setting of a chain. */

@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: a hand-made Aave V4 Base rail answer for localhost review and tests of the Aave V4 Base map (ui-jobs 982), built to the contract of GET /api/aave-v4-base/rail/:address (rails-server 42e3cc6b, api/src/routes/baseAaveV4Rail.ts: the Ethereum answer on the Mag7 spoke, with served_thru_block.coverage); never read from the route. The address, the callers and every hash are made up; the spoke key is the server's (mag7) and the reserve ids are the Mag7 spoke's (rails-ops reference/aave-v4-base.md §2: 0 AAPLc, 5 NVDAc, 7 USDC; rails-server's migrations seed none), and so are the Base manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows a borrower against a stock token on Mag7: AAPLc collateral, USDC debt, liquidated once (the signal on the AAPLc collateral and the USDC debt). The lane's coverage is complete.",
+  "_note": "SYNTHETIC: a hand-made Aave V4 Base rail answer for localhost review and tests of the Aave V4 Base map (ui-jobs 982), built to the contract of GET /api/aave-v4-base/rail/:address (rails-server 42e3cc6b and its events-note change, api/src/routes/baseAaveV4Rail.ts: the Ethereum answer on the Mag7 spoke, with served_thru_block.coverage); never read from the route. The address, the callers and every hash are made up; the spoke key is the server's (mag7) and the reserve ids are the Mag7 spoke's (rails-ops reference/aave-v4-base.md §2: 0 AAPLc, 5 NVDAc, 7 USDC; rails-server's migrations seed none), and so are the Base manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows a borrower against a stock token on Mag7: AAPLc collateral, USDC debt, liquidated once (the signal on the AAPLc collateral and the USDC debt). The lane's coverage is complete.",
   "_positions": [
     {
       "spoke": "mag7",
@@ -34,7 +34,7 @@
   "markets": ["mag7"],
   "served_thru_block": {
     "events": "54300500",
-    "events_note": "The map reads Rails's Base copy of the Mag7 spoke's events, newest at block 54300500.",
+    "events_note": "The map reads the Mag7 spoke's events on Base through block 54300500.",
     "settings": {
       "mag7": "54300500"
     },
