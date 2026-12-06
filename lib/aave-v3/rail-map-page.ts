@@ -16,11 +16,14 @@ import type { RailModel } from "@/lib/shared/rail-map/types";
 export type AaveFamilyMapState = { kind: "ok"; model: RailModel; reserves: AaveRailReserve[] } | { kind: "unread" };
 
 /** What a deployment's page reads beside the answer: its catalog's symbols
- *  and the page of the address's position in a market. */
-interface AaveFamilyPage {
+ *  and the page of the address's position in a market; `delegates`, each
+ *  reserve's third parties by name where they are not the credit delegates
+ *  (Aave V4's position managers). */
+export interface AaveFamilyPage {
   deployment: AaveRailDeployment;
   symbolByAddr: Readonly<Record<string, string>>;
   positionHref: (address: string, market: string) => string;
+  delegates?: (read: AaveRailRead) => Record<string, string[]>;
 }
 
 const AAVE_V3_PAGE: AaveFamilyPage = {
@@ -50,7 +53,7 @@ function railContext(address: string, read: AaveRailRead, page: AaveFamilyPage):
     reserves: aaveRailReserves(
       read.roster,
       aaveRailAnswerReserves(read.answer, symbolOf(read.tokens, page.symbolByAddr), dep),
-      delegatesOf(read),
+      (page.delegates ?? delegatesOf)(read),
       dep,
     ),
     tokens: read.tokens,

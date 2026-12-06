@@ -21,7 +21,7 @@ const RAIL_LIMIT = 500;
 export interface AaveRailRead {
   answer: AaveRailAnswer;
   /** Each token the answer names, by lower-cased address. */
-  tokens: Record<string, { symbol: string; decimals: number }>;
+  tokens: Record<string, { symbol: string; decimals: number; address?: string }>;
   /** Each market's reserves, with their bonus and reserve factor, as the
    *  markets page reads them; null where that read failed. */
   roster: AaveRailRoster | null;

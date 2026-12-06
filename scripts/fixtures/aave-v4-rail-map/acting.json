@@ -1,0 +1,217 @@
+{
+  "_note": "SYNTHETIC: a hand-made Aave V4 rail answer for localhost review and tests of the Aave V4 map (ui-jobs 963), built to the contract of GET /api/aave-v4/rail/:address (rails-server api/src/routes/aaveV4Rail.ts: Aave V3's, a zone per spoke, reserves by reserveId); never read from the route. The address, the callers and every hash are made up; the spoke keys and reserve ids are Ethereum's (rails-server sql/migrations/012_create_aave_v4_reserves.sql), and so are the manager addresses (lib/aave-v4/position-managers.ts). `_positions` is the positions list the position page reads, in its shape, listing every reserve the answer names so nothing else is read. It shows accounts acting for the position on Main: the Taker position manager's two USDC borrows (the funds to the account that called it) and the Giver position manager's wstETH supply, each off the owner's routes; and a WETH borrow through the native-token gateway, the owner's own Borrow route.",
+  "_positions": [
+    {
+      "spoke": "main",
+      "spokeName": "Main",
+      "reserveId": "0",
+      "reserveSymbol": "WETH",
+      "reserveAddress": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "reserveDecimals": 18,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 24000000,
+      "lastTxHash": null
+    },
+    {
+      "spoke": "main",
+      "spokeName": "Main",
+      "reserveId": "1",
+      "reserveSymbol": "wstETH",
+      "reserveAddress": "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0",
+      "reserveDecimals": 18,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 24000000,
+      "lastTxHash": null
+    },
+    {
+      "spoke": "main",
+      "spokeName": "Main",
+      "reserveId": "7",
+      "reserveSymbol": "USDC",
+      "reserveAddress": "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "reserveDecimals": 6,
+      "supply": "0",
+      "debt": "0",
+      "lastActivityAt": 1764000000,
+      "lastBlockNumber": 24000000,
+      "lastTxHash": null
+    }
+  ],
+  "status": "ok",
+  "reason": null,
+  "address": "0x9630000000000000000000000000000000000003",
+  "markets": ["main"],
+  "served_thru_block": {
+    "events": "24100500",
+    "events_note": "The map reads Rails's Aave V4 event view as of its last refresh, at block 24100500, so events after that block appear at the next refresh.",
+    "settings": {
+      "main": "24100500"
+    }
+  },
+  "not_counted": ["rewards", "as-liquidator", "position-manager-approvals", "risk-premium", "deficit", "base", "arc"],
+  "not_counted_reason": {
+    "rewards": "Rails stores no Aave V4 incentive claims, so rewards the address collected are not counted.",
+    "as-liquidator": "Rails reads liquidations by the account liquidated, so liquidations the address carried out on other accounts are not counted.",
+    "position-manager-approvals": "Rails stores no Aave V4 position manager approvals, so the managers the address approved or removed are not counted.",
+    "risk-premium": "Rails does not read the risk premium a spoke adds to the address's debt, so it is not counted.",
+    "deficit": "Rails stores no Aave V4 deficit reports, so debt written off the address's positions as a deficit is not counted.",
+    "base": "This map reads Aave V4 on Ethereum, so the address's Aave V4 activity on Base is not counted.",
+    "arc": "Rails reads Aave V4 on Arc from chain state and stores no events there, so the address's activity on Arc is not counted."
+  },
+  "route_totals": {
+    "borrow:main:0": 1,
+    "supply:main:1": 1
+  },
+  "route_ways": {
+    "borrow:main:0": {
+      "to": 0,
+      "from": 1,
+      "none": 0
+    },
+    "supply:main:1": {
+      "to": 1,
+      "from": 0,
+      "none": 0
+    }
+  },
+  "signal_totals": {},
+  "positions": [],
+  "marks": {
+    "collateral": [
+      {
+        "market": "main",
+        "reserve": "1",
+        "enabled_now": true,
+        "switches": 1,
+        "on": 1,
+        "off": 0,
+        "set_block": "24030000",
+        "set_tx": "0x0db949cfaa5e97d5bdf29944f93582d03eb701b8f73e4937ba039c2c8b38e574",
+        "acting": []
+      }
+    ],
+    "emode": []
+  },
+  "footpaths": [
+    {
+      "market": "main",
+      "reserve": "1",
+      "delegate": "0x17a54b8d6d9c68e7fa1c7112ac998ea1ba51d11e",
+      "action": "supply",
+      "manager": "giver",
+      "value_to": null,
+      "events": 1,
+      "borrows": 0,
+      "amount_raw": "5000000000000000000",
+      "tx_hashes": ["0x197b7d4b2c23401726a8af91d75bac4520cb0d238500d08e9e53cc4f675cd2cc"]
+    },
+    {
+      "market": "main",
+      "reserve": "7",
+      "delegate": "0x6c044c0d3801499bcabfad458b70880bc518e9f7",
+      "action": "borrow",
+      "manager": "taker",
+      "value_to": "manager_caller",
+      "events": 2,
+      "borrows": 2,
+      "amount_raw": "9000000000",
+      "tx_hashes": [
+        "0x00a800729d1123d48fe7bdd712861fff858057be074f5ad227e3773eca1981f2",
+        "0x492554bdd4c1bd48dbdc44204e3a8f25fca41d84c6da6d02ab5d90b2a0ffc319"
+      ]
+    }
+  ],
+  "total_rows": 5,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x197b7d4b2c23401726a8af91d75bac4520cb0d238500d08e9e53cc4f675cd2cc",
+      "block_number": "24046000",
+      "block_timestamp": "2026-11-25T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [],
+      "signals": [],
+      "footpath": {
+        "delegate": "0x17a54b8d6d9c68e7fa1c7112ac998ea1ba51d11e",
+        "manager": "giver",
+        "value_to": null
+      }
+    },
+    {
+      "tx_hash": "0x00a800729d1123d48fe7bdd712861fff858057be074f5ad227e3773eca1981f2",
+      "block_number": "24045000",
+      "block_timestamp": "2026-11-25T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [],
+      "signals": [],
+      "footpath": {
+        "delegate": "0x6c044c0d3801499bcabfad458b70880bc518e9f7",
+        "manager": "taker",
+        "value_to": "manager_caller"
+      }
+    },
+    {
+      "tx_hash": "0x492554bdd4c1bd48dbdc44204e3a8f25fca41d84c6da6d02ab5d90b2a0ffc319",
+      "block_number": "24035000",
+      "block_timestamp": "2026-11-24T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [],
+      "signals": [],
+      "footpath": {
+        "delegate": "0x6c044c0d3801499bcabfad458b70880bc518e9f7",
+        "manager": "taker",
+        "value_to": "manager_caller"
+      }
+    },
+    {
+      "tx_hash": "0x85b242451004b3c92604045b949e042ecfde532aee7ec0e10f9f6982a4757799",
+      "block_number": "24031000",
+      "block_timestamp": "2026-11-23T11:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:main:0",
+          "way": "from",
+          "legs": [
+            {
+              "action": "borrow",
+              "reserve": "0",
+              "amount_raw": "2000000000000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
+    {
+      "tx_hash": "0x0db949cfaa5e97d5bdf29944f93582d03eb701b8f73e4937ba039c2c8b38e574",
+      "block_number": "24030000",
+      "block_timestamp": "2026-11-23T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:main:1",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "1",
+              "amount_raw": "20000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    }
+  ]
+}

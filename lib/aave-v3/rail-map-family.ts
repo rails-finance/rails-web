@@ -18,6 +18,9 @@
 //
 // SparkLend runs the same Pool: its family is this one over its deployment
 // (lib/spark/rail-map-family.ts), one market and its words.
+// Aave V4 draws on it too (lib/aave-v4/rail-map-family.ts): a market per
+// spoke, reserves by id, no Other addresses route, and its third party, an
+// account acting for the position, in its words (`AaveRailThird`).
 //
 // Pure, and imports nothing through `@/`.
 
@@ -112,6 +115,10 @@ export const aaveReserveColour = (symbol: string): RailInk => COLOUR[symbol.toLo
 export const aaveRailGroupKey = (market: string, symbol: string): string =>
   `${market}-${symbol.toLowerCase().replace(/[^a-z0-9-]/g, "")}`;
 
+/** A reserve's id in its market, where the deployment names reserves by
+ *  id (the map's reserve "main/4" is 4). */
+export const aaveReserveIdOf = (reserve: string): string => reserve.slice(reserve.indexOf("/") + 1);
+
 /** The map's reserves: the roster's (the markets page's read), market by
  *  market, then each one `extra` names that the roster does not hold (an
  *  answer's reserve, or every reserve where the roster did not load), in
@@ -129,14 +136,23 @@ export function aaveRailReserves(
       ...(roster?.reserves[m.key] ?? []),
       ...extra.filter((x) => x.market === m.key).map((x) => ({ ...x, bonus: null, reserveFactor: null })),
     ];
+    // Reserves by id take the spoke's order, so a twin's key is stable.
+    if (dep.reserveIds === "id")
+      rows.sort((x, y) => Number(aaveReserveIdOf(x.address)) - Number(aaveReserveIdOf(y.address)));
     for (const { symbol, address, bonus, reserveFactor } of rows) {
       const a = address.toLowerCase();
       if (out.some((r) => r.market === m.key && r.address === a)) continue;
       let key = aaveRailGroupKey(m.key, symbol);
-      if (out.some((r) => r.key === key)) key = `${key}-${a.slice(2, 8)}`;
+      if (out.some((r) => r.key === key))
+        key = `${key}-${dep.reserveIds === "id" ? `r${aaveReserveIdOf(a)}` : a.slice(2, 8)}`;
       out.push({ key, market: m.key, address: a, symbol, bonus, reserveFactor });
     }
   }
+  // A market whose one symbol names two reserves tags each with its id.
+  if (dep.reserveIds === "id")
+    for (const r of out)
+      if (out.some((x) => x !== r && x.market === r.market && x.symbol === r.symbol))
+        r.tag = `reserve ${aaveReserveIdOf(r.address)}`;
   for (const r of out) if (delegates[`${r.market}:${r.address}`]) r.delegates = delegates[`${r.market}:${r.address}`];
   return out;
 }
@@ -156,6 +172,8 @@ export function aaveRailFamily(
   dep: AaveRailDeployment = AAVE_V3_RAIL,
 ): RailFamily<RailViewFacts> {
   const marketName = (m: string) => dep.markets.find((x) => x.key === m)?.name ?? m;
+  /** A reserve's name: its market and symbol, and its tag where it has one. */
+  const nameOf = (r: AaveRailReserve) => `${marketName(r.market)} · ${r.symbol}${r.tag ? ` · ${r.tag}` : ""}`;
   return {
     notCounted: AAVE_NOT_COUNTED,
     laneRules: aaveLaneRules(reserves.map((r) => r.key)),
@@ -166,10 +184,10 @@ export function aaveRailFamily(
     groupTrackPrefix: AAVE_RESERVE_TRACK,
     groups: reserves.map((r) => ({
       key: r.key,
-      name: `${marketName(r.market)} · ${r.symbol}`,
+      name: nameOf(r),
       short: r.symbol,
       noun: "reserve",
-      heading: `${marketName(r.market)} · ${r.symbol}`,
+      heading: nameOf(r),
       colour: aaveReserveColour(r.symbol),
     })),
     groupRoutes: AAVE_RESERVE_ROUTES,
@@ -180,7 +198,7 @@ export function aaveRailFamily(
         .filter((r) => group == null || r.key === group)
         .map((r) => ({
           colour: `market:${r.key}`,
-          name: `${marketName(r.market)} · ${r.symbol}: Supply, Borrow`,
+          name: `${nameOf(r)}: Supply, Borrow`,
           stack: AAVE_RESERVE_ROUTES.map((_, i) => railShadeColour(r.key, i)),
         }));
       if (group) return own;
@@ -191,7 +209,7 @@ export function aaveRailFamily(
       mapLabel: `${dep.name} rail map`,
       openGroup: "Open a reserve for its full map.",
       keyOpens: "A reserve’s box opens its map",
-      keyParty: {
+      keyParty: dep.third?.key ?? {
         badge: "Person badge: another party borrowed on this address’s credit",
         where: "the delegate’s line is on the reserve map",
       },

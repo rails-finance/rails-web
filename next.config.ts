@@ -214,8 +214,8 @@ const nextConfig: NextConfig = {
   // The api-host pool (lib/api/api-pool.ts) requires undici from node_modules
   // at runtime instead of a bundled copy.
   serverExternalPackages: ["undici"],
-  // The Morpho and SparkLend maps' fixtures (lib/morpho/rail-map-fixture.ts,
-  // lib/spark/rail-map-fixture.ts) are read from disk at request time: traced
+  // The Morpho, SparkLend and Aave V4 maps' fixtures (lib/morpho/rail-map-fixture.ts,
+  // lib/spark/rail-map-fixture.ts, lib/aave-v4/rail-map-fixture.ts) are read from disk at request time: traced
   // into each map page's function on a preview, and left out of every
   // function when VERCEL_ENV is "production", so the production build holds
   // no fixture file.
@@ -225,6 +225,7 @@ const nextConfig: NextConfig = {
         outputFileTracingIncludes: {
           "/ethereum/morpho/map/[address]": ["./scripts/fixtures/morpho-rail-map/**"],
           "/ethereum/spark/map/[address]": ["./scripts/fixtures/spark-rail-map/**"],
+          "/ethereum/aave-v4/map/[address]": ["./scripts/fixtures/aave-v4-rail-map/**"],
         },
       }),
   experimental: {

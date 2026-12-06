@@ -18,7 +18,8 @@
 // it names no cover of bad debt, the reserve map draws none.
 // Pure, and imports nothing through `@/`.
 
-import type { Pt, RailLane, RailView, RailViewState, RailZone } from "../shared/rail-map/types";
+import type { Pt, RailFootpathModel, RailLane, RailView, RailViewState, RailZone } from "../shared/rail-map/types";
+import type { AaveRailAnswer, AaveRailContext } from "./rail-map";
 import {
   RAIL_ROW_STEP,
   RAIL_VIEW_STATE_NONE,
@@ -61,6 +62,39 @@ export interface AaveRailDeployment {
   cover: string | null;
   /** Whether its swap adapters are drawn (parked, not counted). */
   swapAdapter: boolean;
+  /** How the answer names a reserve: by its id in its market ("id", Aave
+   *  V4's reserveId per spoke, the map's reserve `<market>/<id>`); absent,
+   *  by its underlying token's address. */
+  reserveIds?: "id";
+  /** false: its tokens do not move between addresses (Aave V4's supply
+   *  shares), so the map draws no Other addresses route. */
+  transfers?: false;
+  /** The share of borrowers' interest the Treasury takes, in words;
+   *  absent, "reserve factor". */
+  fee?: string;
+  /** The third party with a say on a position, where it is not Aave V3's
+   *  credit delegate (Aave V4's accounts acting through a position
+   *  manager). */
+  third?: AaveRailThird;
+}
+
+/** A deployment's third party (decision 0075) where it is not the credit
+ *  delegate: its footpaths from the answer, its words in the key, on its
+ *  station, on the debt's flows and on its mark. */
+export interface AaveRailThird {
+  /** Its station's name for the parties on one reserve. */
+  name: (who: readonly string[]) => string;
+  /** Its station's pop-up line. */
+  blurb: (symbol: string) => string;
+  /** The debt flows' line where it acted on these reserves. */
+  lane: (symbols: string) => string;
+  key: { badge: string; where: string };
+  /** Its mark on the overview: name, unit and the line on what the answer
+   *  does not count. */
+  mark: { name: string; unit: { one: string; many: string }; head: string; note: string };
+  /** Its footpaths from the answer, one per reserve; with `tx`, only
+   *  where that transaction is one of the party's. */
+  footpaths: (a: AaveRailAnswer, ctx: AaveRailContext, tx: string | null) => RailFootpathModel[];
 }
 
 export const AAVE_V3_RAIL: AaveRailDeployment = {
@@ -86,6 +120,9 @@ export interface AaveRailReserve {
   bonus?: number | null;
   reserveFactor?: number | null;
   delegates?: string[];
+  /** Words under its name where its symbol names two reserves in one
+   *  market ("reserve 4", Aave V4). */
+  tag?: string;
 }
 
 /** Each market's reserves as the Aave V3 markets page reads them (the
@@ -137,8 +174,18 @@ const TRUNK_OUT = 56;
  *  left of the allowance mark inside that end and its badge. */
 const FOOT_IN = 44;
 
+/** The routes out to the left a deployment draws. */
+const outsideOf = (dep: AaveRailDeployment) =>
+  dep.transfers === false ? AAVE_OUTSIDE.filter((o) => o.route !== "transfers") : AAVE_OUTSIDE;
+
+/** A twin reserve's tag under its overview station: in the gap below the
+ *  group's last capsule. */
+const TAG_BELOW = 24;
+
 function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState, dep: AaveRailDeployment): RailView {
   const sym = (k: string) => reserves.find((r) => r.key === k)?.symbol ?? k;
+  const outside = outsideOf(dep);
+  const fee = dep.fee ?? "reserve factor";
   const base = railOverview({
     groups: reserves.map((r) => ({ key: r.key, short: r.symbol })),
     routes: [
@@ -160,7 +207,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
     loopTop: LOOP_TOP,
     top: 40,
     minStationX: 640,
-    outside: AAVE_OUTSIDE,
+    outside,
     zones: dep.markets.map((m) => ({
       key: m.key,
       name: m.name,
@@ -215,7 +262,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
               [tCentre - TREASURY_W / 2 - 2, ty],
             ] as Pt[],
             way: "one" as const,
-            label: "reserve factor",
+            label: fee,
             labelAt: [tx + 10, ty - 8] as Pt,
           },
         ]
@@ -225,7 +272,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
   // The left column's routes out of Aave stand without a zone: a zone holds
   // a group of stations, and these are no group. Its bottom still sets the
   // map's height.
-  const outs = base.stations.filter((s) => AAVE_OUTSIDE.some((o) => o.route === s.id));
+  const outs = base.stations.filter((s) => outside.some((o) => o.route === s.id));
   const outBottom = Math.max(...outs.map((s) => s.at[1])) + 22;
   const h = Math.max(base.bottom, outBottom) + 76;
   // The Treasury stands without a zone, as the routes out of Aave do.
@@ -241,7 +288,11 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
       label: { text: ["This address"], at: [base.loop.c[0], base.loop.c[1] + 26] },
     },
     stations: [
-      ...base.stations,
+      ...base.stations.map((s) => {
+        // A twin reserve's tag under its debt, the group's last capsule.
+        const r = s.id.startsWith("debt:") ? reserves.find((x) => `debt:${x.key}` === s.id) : undefined;
+        return r?.tag ? { ...s, note: [r.tag], noteAt: [s.at[0], s.at[1] + TAG_BELOW] as Pt } : s;
+      }),
       { id: "treasury", at: [tCentre, ty], shape: "pill", w: TREASURY_W, label: "Treasury", router: true },
     ],
     tracks: base.tracks,
@@ -283,9 +334,17 @@ const LIQ_W = 130;
 const DELEGATE_X = 540;
 const DELEGATE_Y = 524;
 
-function reserveView(r: AaveRailReserve, market: string, state: RailViewState, cover: string | null): RailView {
+/** The credit delegate's station name: "Delegate 0x7a3e…8e1f", "2 delegates". */
+export const aaveDelegateName = (who: readonly string[]): string =>
+  who.length === 1 ? `Delegate ${who[0]}` : `${who.length} delegates`;
+
+function reserveView(r: AaveRailReserve, market: string, state: RailViewState, dep: AaveRailDeployment): RailView {
+  const cover = dep.cover;
+  const fee = dep.fee ?? "reserve factor";
   const delegated = state.footpaths?.includes(r.key) === true && (r.delegates?.length ?? 0) > 0;
-  const delegate = r.delegates?.length === 1 ? `Delegate ${r.delegates[0]}` : `${r.delegates?.length ?? 0} delegates`;
+  const delegate = (dep.third?.name ?? aaveDelegateName)(r.delegates ?? []);
+  // A twin reserve's tag under its supply's name.
+  const tagged = r.tag ? { note: [r.tag], noteAt: [ST_X, SUPPLY_Y + 30] as Pt } : {};
   const under = (p: Pt): { bridges?: Pt[] } => (delegated ? { bridges: [p] } : {});
   const supply = onArc(SUPPLY_Y);
   const borrow = onArc(DEBT_Y);
@@ -299,7 +358,7 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState, c
     zones: [{ id: "reserve", box: { x: at.edge, y: 52, w: 962 - at.edge, h: 436 } }],
     loop: { c: ARC_C, r: ARC_R, label: { text: ["This", "address"], at: [6, 236], anchor: "start" } },
     stations: [
-      { id: "supply", at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W, label: `${r.symbol} supply` },
+      { id: "supply", at: [ST_X, SUPPLY_Y], shape: "pill", w: ST_W, label: `${r.symbol} supply`, ...tagged },
       { id: "debt", at: [ST_X, DEBT_Y], shape: "pill", w: ST_W, label: `${r.symbol} debt` },
       {
         id: "reserve",
@@ -417,7 +476,7 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState, c
           [866, RF_Y],
         ],
         way: "one",
-        label: r.reserveFactor != null ? `reserve factor ${aavePercent(r.reserveFactor)}` : "reserve factor",
+        label: r.reserveFactor != null ? `${fee} ${aavePercent(r.reserveFactor)}` : fee,
         // Right of the fee's join, clear of a delegate's footpath.
         labelAt: [672, RF_Y - 8],
         // A delegate's footpath passes beneath.
@@ -474,5 +533,5 @@ export function aaveRailView(
 ): RailView {
   const r = reserve ? reserves.find((x) => x.key === reserve) : undefined;
   const market = dep.markets.find((m) => m.key === r?.market)?.name ?? "";
-  return r ? reserveView(r, market, state, dep.cover) : overviewView(reserves, state, dep);
+  return r ? reserveView(r, market, state, dep) : overviewView(reserves, state, dep);
 }
