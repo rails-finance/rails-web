@@ -22,7 +22,7 @@ import { DetailBodySkeleton } from "@/components/shared/detail-body-skeleton";
 import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
 import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
-import { MORPHO_ADAPTERS } from "@/lib/morpho/adapters";
+import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import { fetchMorphoPositions } from "@/lib/api/fetch-morpho-positions";
 import { splitMorphoPositionId } from "@/lib/morpho/position-id";
 import type { MorphoPositionSummary } from "@/lib/sources/api/morpho-positions";
@@ -294,9 +294,10 @@ export default function MorphoPositionView({
         morphoEvents.map((e) => ({
           txFrom: e.context.data.txFrom,
           poolCaller: e.context.data.caller,
+          action: e.context.data.eventType,
           wallet: e.wallet,
         })),
-        MORPHO_ADAPTERS,
+        morphoAdapterRule(MAINNET_CHAIN_ID),
       ),
     [morphoEvents],
   );

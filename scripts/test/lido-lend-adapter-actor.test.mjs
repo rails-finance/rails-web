@@ -1,8 +1,8 @@
 // Lido Lend's actor test for a borrow routed through Lido's Bundler3 adapter:
 // the card (lidoLendActor), the Lifetime flows (byOther) and the "who acted"
-// line (summariseExternalActors over lidoLendActorCaller) read a call through
-// one of Lido's bundler contracts as the owner's, and still name a caller that
-// is no such contract. The shape is tx 0x50bcb960…614d on position
+// line (summariseExternalActors with LIDO_LEND_ADAPTER_RULE, as the position
+// page calls it) read a call through one of Lido's bundler contracts as the
+// owner's, and still name a caller that is no such contract. The shape is tx 0x50bcb960…614d on position
 // 0xe4af…de29-0xa90f…d950. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import { registerAppResolver } from "../lib/app-resolver.mjs";
 registerAppResolver();
 
 const { WETH_WSTETH_MARKET: M } = await import("../../lib/lido-lend/deployment.ts");
-const { lidoLendActor, lidoLendActorCaller } = await import("../../lib/lido-lend/view.ts");
+const { lidoLendActor, LIDO_LEND_ADAPTER_RULE } = await import("../../lib/lido-lend/view.ts");
 const { lidoLendFlowEvents } = await import("../../lib/lido-lend/flows.ts");
 const { summariseExternalActors } = await import("../../lib/shared/external-actor.ts");
 
@@ -56,9 +56,10 @@ test("a borrow through Lido's bundler adapter, signed by the owner's signer, is 
   const ext = summariseExternalActors(
     [supply, borrow].map((r) => ({
       txFrom: r.tx_from,
-      poolCaller: lidoLendActorCaller(r.caller, OWNER),
+      poolCaller: r.caller,
       wallet: OWNER,
     })),
+    LIDO_LEND_ADAPTER_RULE,
   );
   assert.deepEqual(ext, { total: 2, external: 0, actors: [] });
 });
@@ -70,9 +71,10 @@ test("a borrow whose caller is no Lido bundler contract is still another account
   const ext = summariseExternalActors(
     [supply, borrow, control].map((r) => ({
       txFrom: r.tx_from,
-      poolCaller: lidoLendActorCaller(r.caller, OWNER),
+      poolCaller: r.caller,
       wallet: OWNER,
     })),
+    LIDO_LEND_ADAPTER_RULE,
   );
   assert.deepEqual(ext, { total: 3, external: 1, actors: [{ address: SIGNER, count: 1 }] });
 });

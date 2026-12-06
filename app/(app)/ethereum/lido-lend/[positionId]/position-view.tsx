@@ -24,7 +24,8 @@ import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { isLidoLendEvent } from "@/lib/shared/types/event-shape";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { LIDO_LEND_ADAPTERS, lidoLendMarketHref } from "@/lib/lido-lend/deployment";
+import { lidoLendMarketHref } from "@/lib/lido-lend/deployment";
+import { LIDO_LEND_ADAPTER_RULE } from "@/lib/lido-lend/view";
 import { lidoLendExplorer } from "@/lib/lido-lend/explorer";
 import { CONTROL_KINDS } from "@/lib/lido-lend/words";
 import { fetchLidoLendHead } from "@/lib/api/fetch-lido-lend-head";
@@ -105,7 +106,7 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
             poolCaller: e.context.data.caller ?? undefined,
             wallet: e.wallet,
           })),
-        LIDO_LEND_ADAPTERS,
+        LIDO_LEND_ADAPTER_RULE,
       ),
     [events],
   );

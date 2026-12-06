@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { BASE_CHAIN_ID } from "@/lib/shared/chains";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { morphoEventPageDescription, morphoEventPageTitle } from "@/lib/morpho/explorer";
 import { loadMorphoBaseTail } from "@/lib/morpho-base/position-page-data";
@@ -54,7 +55,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     subject: wallet,
     market: found?.pair ?? `${(market ?? rawMarket).slice(0, 10)}…`,
     canonicalPath: `/base/morpho/${wallet}/${market ?? rawMarket}/event/${encodeURIComponent(decoded)}`,
-    event: event ? { actionLabel: morphoEventPageTitle(event), timestamp: event.timestamp } : null,
+    event: event ? { actionLabel: morphoEventPageTitle(event, BASE_CHAIN_ID), timestamp: event.timestamp } : null,
     description: event ? morphoEventPageDescription("base", wallet, event.timestamp) : undefined,
   });
 }

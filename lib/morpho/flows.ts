@@ -38,7 +38,7 @@
 // Pure: tested offline in scripts/verify/verify-morpho-flows.ts.
 
 import { actedByOther } from "@/lib/shared/external-actor";
-import { MORPHO_ADAPTERS } from "@/lib/morpho/adapters";
+import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import type { FlowBucket, FlowDayRow, FlowEvent, FlowTimeline } from "@/lib/shared/flows-timeline";
 import { daysFromEvents, unitScaleFor } from "@/lib/shared/flows-timeline";
 import type { FocusEvent } from "@/lib/shared/flow-focus";
@@ -256,9 +256,15 @@ const num = (v: unknown): number | null => {
   return Number.isFinite(n) ? n : null;
 };
 
-/** The page's rows as the replay reads them, oldest first; `prices` each
- *  row's day price, by block (`morphoDayPriceMap`). */
-export function morphoFlowEvents(events: BaseActivityEvent[], prices?: Map<number, number> | null): MorphoFlowEvent[] {
+/** The page's rows as the replay reads them, oldest first; `chainId` the
+ *  page's chain, whose adapter rule judges `byOther`; `prices` each row's day
+ *  price, by block (`morphoDayPriceMap`). */
+export function morphoFlowEvents(
+  events: BaseActivityEvent[],
+  chainId: number,
+  prices?: Map<number, number> | null,
+): MorphoFlowEvent[] {
+  const rule = morphoAdapterRule(chainId);
   // The served order within a block is the chain's (transaction, then log);
   // a newest-first list is turned round first, and the sort is stable.
   const rows = events.filter(isMorphoEvent);
@@ -284,7 +290,7 @@ export function morphoFlowEvents(events: BaseActivityEvent[], prices?: Map<numbe
       assetsDelta: c.side === "loan" ? delta : 0,
       loanRepaid: num(c.loanRepaid) ?? 0,
       price: stored != null && stored > 0 ? stored : read != null && read > 0 ? read : null,
-      byOther: actedByOther({ txFrom: c.txFrom, poolCaller: c.caller }, e.wallet, MORPHO_ADAPTERS),
+      byOther: actedByOther({ txFrom: c.txFrom, poolCaller: c.caller, action: c.eventType }, e.wallet, rule),
     };
   });
 }

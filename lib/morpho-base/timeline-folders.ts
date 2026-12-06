@@ -33,7 +33,7 @@
 
 import type { BaseActivityEvent, MorphoContext } from "@/lib/shared/types/event-shape";
 import { isMorphoEvent } from "@/lib/shared/types/event-shape";
-import { MORPHO_ADAPTERS } from "@/lib/morpho/adapters";
+import { morphoAdapterRule } from "@/lib/morpho/adapters";
 import { viaAdapter } from "@/lib/shared/external-actor";
 import { MORPHO_LIQUIDATION_REPAID_VERB } from "@/lib/morpho/position-legs";
 import type { TimelineRowPlanEntry } from "@/lib/shared/timeline-folder";
@@ -93,7 +93,9 @@ const has = (o: object, k: string) => Object.prototype.hasOwnProperty.call(o, k)
 export function morphoBaseFolderSpecs(
   pos: MorphoSweptPosition,
   rowOf: (e: BaseActivityEvent) => MorphoDecodedRow | undefined,
+  chainId: number,
 ): GroupingSpec<BaseActivityEvent>[] {
+  const rule = morphoAdapterRule(chainId);
   /** A leg on one of the market's two tokens. A token whose decimals did not
    *  load has no figure to state; its pair is dropped. */
   const leg = (verb: string, side: "collateral" | "loan", amount: bigint, provWhat: string): GroupingLegEntry => {
@@ -117,7 +119,7 @@ export function morphoBaseFolderSpecs(
   const actorOf = (e: BaseActivityEvent) => {
     const d = dataOf(e);
     if (!d || d.eventType === "liquidation") return null;
-    return d.txFrom && d.caller && !viaAdapter(d.caller, MORPHO_ADAPTERS) ? d.txFrom : null;
+    return d.txFrom && d.caller && !viaAdapter(d.caller, rule, d.eventType) ? d.txFrom : null;
   };
   const cellOf = (e: BaseActivityEvent) => ({
     kind: getEventActionKey(e),
@@ -229,7 +231,7 @@ function renderOnly(prepared: MorphoIndexPrepared, market: string, from: number)
   return out;
 }
 
-async function replayWhole(prepared: MorphoIndexPrepared, market: string): Promise<Replayed> {
+async function replayWhole(prepared: MorphoIndexPrepared, market: string, chainId: number): Promise<Replayed> {
   const { input } = prepared;
   // Nothing is below a lifted cut, so the anchor has nothing to draw; off, it
   // states no `anchored` count on an answer the trim leaves whole.
@@ -248,7 +250,7 @@ async function replayWhole(prepared: MorphoIndexPrepared, market: string): Promi
     market,
     full,
     pos,
-    specs: pos ? morphoBaseFolderSpecs(pos, (e) => byId.get(e.id)) : [],
+    specs: pos ? morphoBaseFolderSpecs(pos, (e) => byId.get(e.id), chainId) : [],
     eventsBefore: seed?.events ?? 0,
   };
 }
@@ -376,7 +378,7 @@ export async function readGroupedMorphoBase(
   if (!replayed) {
     const prepared = await readMorphoIndex(p, readerIp);
     if (!prepared?.whole) return { kind: "flat" };
-    replayed = await replayWhole(prepared, id);
+    replayed = await replayWhole(prepared, id, p.deployment.chainId);
     replays.set(key, null, replayed);
   }
   const answer = span ? groupMorphoBaseSpan(replayed, span, cap) : await groupMorphoBaseRest(replayed, cap);
