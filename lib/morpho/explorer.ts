@@ -64,9 +64,9 @@ export function morphoEventHeading(event: BaseActivityEvent): string {
 /** The browser title's event words: the Explanation's first sentence, which
  *  the page's h1 states (rails-ops decision 0045, "Ruled since"), read from
  *  the row alone; else the heading. Also read on the server. */
-export function morphoEventPageTitle(event: BaseActivityEvent): string {
+export function morphoEventPageTitle(event: BaseActivityEvent, chainId: number): string {
   if (!isMorphoEvent(event)) return morphoEventHeading(event);
-  const prose = morphoEventProse({ ctx: event.context.data, blockNumber: event.blockNumber });
+  const prose = morphoEventProse({ ctx: event.context.data, blockNumber: event.blockNumber, chainId });
   return morphoExplanationRuns(prose)[0]?.sentences[0]?.text ?? morphoEventHeading(event);
 }
 

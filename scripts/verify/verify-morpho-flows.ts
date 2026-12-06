@@ -69,7 +69,7 @@ const DAY = 86_400;
 
 function rows(f: Fixture): MorphoFlowEvent[] {
   const prices = new Map(Object.entries(f.prices).map(([b, p]) => [Number(b), p.price]));
-  return morphoFlowEvents(f.events, prices);
+  return morphoFlowEvents(f.events, 1, prices);
 }
 function opts(f: Fixture, live: MorphoFlowOptions["live"] = null): MorphoFlowOptions {
   return { loanSymbol: f.loanSymbol, collSymbol: f.collateralSymbol, lltv: f.lltv, now: NOW, live };

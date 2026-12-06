@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ARBITRUM_CHAIN_ID } from "@/lib/shared/chains";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { morphoEventPageDescription, morphoEventPageTitle } from "@/lib/morpho/explorer";
 import { loadMorphoArbitrumTail } from "@/lib/morpho-arbitrum/position-page-data";
@@ -42,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     subject: wallet,
     market: found?.pair ?? `${(market ?? rawMarket).slice(0, 10)}…`,
     canonicalPath: `/arbitrum/morpho/${wallet}/${market ?? rawMarket}/event/${encodeURIComponent(decoded)}`,
-    event: event ? { actionLabel: morphoEventPageTitle(event), timestamp: event.timestamp } : null,
+    event: event ? { actionLabel: morphoEventPageTitle(event, ARBITRUM_CHAIN_ID), timestamp: event.timestamp } : null,
     description: event ? morphoEventPageDescription("arbitrum", wallet, event.timestamp) : undefined,
   });
 }

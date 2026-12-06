@@ -13,23 +13,66 @@
 
 import type { ChainId } from "@/lib/shared/chains";
 
+/** One bundler contract of a family: its name and the row actions on which it
+ *  binds the position to the account that started the bundle ("all" where it
+ *  binds every action). On the other actions it can name any position. */
+export interface BundlerAdapter {
+  name: string;
+  actions: ReadonlySet<string> | "all";
+}
+
+/** A family's adapter rule, lowercase address → contract. A call through one
+ *  on an action it binds is the owner's (rails-server's rail maps clear the
+ *  same callers). */
+export type AdapterRule = Readonly<Record<string, BundlerAdapter>>;
+
+/** Does the rule read this caller, on a row of this action, as the owner? */
+export function viaAdapter(
+  caller: string | null | undefined,
+  rule: AdapterRule | undefined,
+  action?: string | null,
+): boolean {
+  const adapter = caller && rule ? rule[caller.toLowerCase()] : undefined;
+  if (!adapter) return false;
+  return adapter.actions === "all" || (!!action && adapter.actions.has(action));
+}
+
+/** The caller as the actor test reads it: a call the rule covers counts as
+ *  the owner's. */
+export function ownerRoutedCaller(
+  caller: string | null | undefined,
+  owner: string,
+  rule: AdapterRule | undefined,
+  action?: string | null,
+): string | undefined {
+  if (!caller) return undefined;
+  return viaAdapter(caller, rule, action) ? owner.toLowerCase() : caller;
+}
+
+/** The facts `externalActor` judges: the sender, the event's party param and,
+ *  for an adapter rule scoped to some actions, the row's action. */
+export interface ActorFacts {
+  txFrom?: string;
+  poolCaller?: string;
+  action?: string;
+}
+
 /** The display address for a third-party-acted event — the transaction sender
  *  (the party who signed) — or null when the owner acted (or the facts are
- *  absent, e.g. recipient-only rows, liquidations, or a pre-fact payload). */
-export function externalActor(ctx: { txFrom?: string; poolCaller?: string }, wallet: string): string | null {
-  if (!ctx.txFrom || !ctx.poolCaller) return null;
+ *  absent, e.g. recipient-only rows, liquidations, or a pre-fact payload).
+ *  `rule` is the family's adapter rule, whose callers read as the owner. */
+export function externalActor(ctx: ActorFacts, wallet: string, rule?: AdapterRule): string | null {
+  const poolCaller = ownerRoutedCaller(ctx.poolCaller, wallet, rule, ctx.action);
+  if (!ctx.txFrom || !poolCaller) return null;
   const w = wallet.toLowerCase();
-  if (ctx.txFrom === w || ctx.poolCaller === w) return null;
+  if (ctx.txFrom === w || poolCaller === w) return null;
   return ctx.txFrom;
 }
 
 /** `externalActor`'s verdict as a flag, for the Lifetime flows model
  *  (`FlowEvent.byOther`): false where the row names no owner. */
-export function actedByOther(
-  ctx: { txFrom?: string; poolCaller?: string },
-  wallet: string | undefined | null,
-): boolean {
-  return !!wallet && externalActor(ctx, wallet) != null;
+export function actedByOther(ctx: ActorFacts, wallet: string | undefined | null, rule?: AdapterRule): boolean {
+  return !!wallet && externalActor(ctx, wallet, rule) != null;
 }
 
 /** The facts the transaction-sender test reads. */
@@ -76,12 +119,13 @@ export interface ExternalActorSummary {
  *  owner (`wallet`), the same value the event card judges against — a timeline
  *  can include rows where the queried wallet acted on someone else's position. */
 export function summariseExternalActors(
-  rows: { txFrom?: string; poolCaller?: string; wallet: string }[],
+  rows: (ActorFacts & { wallet: string })[],
+  rule?: AdapterRule,
 ): ExternalActorSummary {
   const counts = new Map<string, number>();
   let external = 0;
   for (const row of rows) {
-    const actor = externalActor(row, row.wallet);
+    const actor = externalActor(row, row.wallet, rule);
     if (!actor) continue;
     external++;
     counts.set(actor, (counts.get(actor) ?? 0) + 1);

@@ -21,6 +21,8 @@ import type { MorphoContext } from "@/lib/shared/types/event-shape";
 import type { EventProseCore } from "@/lib/shared/event-prose/types";
 import { morphoHealthMove, morphoLiquidationPrice, type MorphoAtBlock } from "@/lib/morpho/use-market-at-block";
 import { isPendlePt } from "@/lib/morpho/pendle-pt";
+import { morphoAdapterRule } from "@/lib/morpho/adapters";
+import { viaAdapter } from "@/lib/shared/external-actor";
 import { morphoApy } from "@/lib/morpho/terms";
 import { morphoEventKey, morphoEventModal, PROSE, type MorphoL5Key } from "@/lib/morpho/event-templates";
 
@@ -38,6 +40,9 @@ export interface MorphoProseInput {
   /** The kinds earlier in the same transaction. */
   earlierInTx?: MorphoContext["eventType"][];
   blockNumber?: number;
+  /** The page's chain, whose adapter rule reads a bundler caller as the
+   *  owner. */
+  chainId?: number;
 }
 
 /** A magnitude below this is a rounding leftover.
@@ -166,8 +171,10 @@ export function morphoEventProse(input: MorphoProseInput): MorphoEventProse {
   v.amount = Math.abs(delta);
   v.event_type = ctx.eventType;
   const echo = { amount: "amount" } as const;
-  // Both facts ship only on a row another account ran for the owner.
-  const third = !!ctx.txFrom && !!ctx.caller;
+  // Both facts ship only on a row another account ran for the owner; a call
+  // through one of Morpho's bundler contracts is the owner's.
+  const third =
+    !!ctx.txFrom && !!ctx.caller && !viaAdapter(ctx.caller, morphoAdapterRule(input.chainId), ctx.eventType);
 
   // The interest the debt accrued since the previous event, which the card's
   // Debt cell states; a full repay's amount is the previous debt plus it.

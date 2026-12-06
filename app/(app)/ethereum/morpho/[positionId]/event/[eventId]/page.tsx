@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { eventMetadata, decodeEventId } from "@/lib/shared/page-metadata";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { morphoEventPageDescription, morphoEventPageTitle } from "@/lib/morpho/explorer";
@@ -42,7 +43,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     subject: user,
     market: tail?.position?.marketLabel,
     canonicalPath: `/ethereum/morpho/${positionId}/event/${encodeURIComponent(decoded)}`,
-    event: event ? { actionLabel: morphoEventPageTitle(event), timestamp: event.timestamp } : null,
+    event: event ? { actionLabel: morphoEventPageTitle(event, MAINNET_CHAIN_ID), timestamp: event.timestamp } : null,
     description: event ? morphoEventPageDescription("ethereum", user, event.timestamp) : undefined,
   });
 }

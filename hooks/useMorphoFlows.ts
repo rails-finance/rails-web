@@ -142,7 +142,7 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
   }, [needRead, fetchAll]);
 
   const source = p.wholeEvents ?? fetched.events;
-  const bare = useMemo(() => (source ? morphoFlowEvents(source) : []), [source]);
+  const bare = useMemo(() => (source ? morphoFlowEvents(source, p.chainId) : []), [source, p.chainId]);
   // One oracle read per UTC day with rows, where any row holds collateral.
   const blocks = useMemo(() => {
     const borrower = bare.some((e) => Math.abs(e.collDelta) > 0 || (e.collAfter ?? 0) > 0);
@@ -173,7 +173,10 @@ export function useMorphoFlows(p: MorphoFlowsInput): {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [blocksKey, source == null]);
   const priced = prices?.key === blocksKey ? prices.map : null;
-  const rows = useMemo(() => (source && priced ? morphoFlowEvents(source, priced) : null), [source, priced]);
+  const rows = useMemo(
+    () => (source && priced ? morphoFlowEvents(source, p.chainId, priced) : null),
+    [source, priced, p.chainId],
+  );
 
   // Set on mount, so the server's render and the first client render agree.
   const [now, setNow] = useState<number | null>(null);

@@ -113,6 +113,7 @@ function useMorphoProse({ ctx, txHash, blockNumber, eventId }: MorphoEventExplai
     prevEventRead,
     earlierInTx: neighbours?.earlierInTx,
     blockNumber,
+    chainId,
   });
   const echo = (key: MorphoEchoKey) => echoFor(key, ctx, coords, prose.values);
   return { runs: morphoExplanationRuns(prose), echo };

@@ -7,7 +7,7 @@
 
 import type { LidoLendEventType, LidoLendSide, LidoLendTimelineRow } from "../shared/types/event-shape";
 import { LIDO_LEND_ADAPTERS, VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
-import { externalActor } from "../shared/external-actor";
+import { externalActor, type AdapterRule } from "../shared/external-actor";
 
 const ZERO = BigInt(0);
 
@@ -219,19 +219,48 @@ export function lidoLendView(r: LidoLendTimelineRow, m: LidoLendMarket): LidoLen
   return v;
 }
 
-/** The log's caller as the actor test reads it: a call through one of Lido's
- *  bundler contracts counts as the owner's, the rule rails-server's rail map
- *  applies to its delegate marks, so the card, the flows and the "who acted"
- *  line agree with the map. */
-export function lidoLendActorCaller(caller: string | null | undefined, owner: string): string | undefined {
-  if (!caller) return undefined;
-  return caller.toLowerCase() in LIDO_LEND_ADAPTERS ? owner.toLowerCase() : caller;
-}
+/** The row actions each of Lido's bundler contracts binds to the account
+ *  that started the bundle (lib/shared/external-actor.ts `AdapterRule`).
+ *  - EthereumGeneralAdapter1 (lidofinance/lend-markets 9c0ba345, the deploy
+ *    record's commit, src/adapters/EthereumGeneralAdapter1.sol) inherits
+ *    bundler3's GeneralAdapter1 at its pinned 9afc2f4e, the same file as
+ *    https://github.com/morpho-org/bundler3/blob/b4014349e3527f44ceaab697b26e29f2b11457f3/src/adapters/GeneralAdapter1.sol:
+ *    borrow, withdraw and withdraw_collateral are on behalf of initiator()
+ *    (L248, L316, L334). erc4626Withdraw (L105) and erc4626Redeem (L126)
+ *    allow owner only as the adapter or initiator() (L110, L131), so a
+ *    vault_withdraw it calls names the initiator. Supply (L199),
+ *    supply_collateral (L227), repay (L288), erc4626Deposit (L76, L89) and
+ *    erc4626Mint (L52, L62) take a free onBehalf or receiver.
+ *  - Bundler3 forwards each call of a bundle to any address with any calldata
+ *    (L54–63 of src/Bundler3.sol at the same commit), so it binds none.
+ *  - LidoLendVaultAdapter never calls the core. Its one call is the vault's
+ *    fallbackExit with owner = initiator() (L54, L59 of
+ *    https://github.com/lidofinance/lend-markets/blob/9c0ba34580ab5cff4354be8cb701419fb02b65d5/src/adapters/LidoLendVaultAdapter.sol).
+ *    The vault names the adapter as caller on the two rows that call emits:
+ *    the ERC-4626 Withdraw (vault_withdraw, L307 of src/LidoLendERC4626.sol at
+ *    the same commit) and FallbackExit (fallback_exit, L354–355). */
+const LIDO_LEND_ADAPTER_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
+  EthereumGeneralAdapter1: new Set(["borrow", "withdraw", "withdraw_collateral", "vault_withdraw"]),
+  Bundler3: new Set(),
+  LidoLendVaultAdapter: new Set(["vault_withdraw", "fallback_exit"]),
+};
+
+/** Lido Lend's adapter rule: a call through one of Lido's bundler contracts,
+ *  on an action it binds, is the owner's. */
+export const LIDO_LEND_ADAPTER_RULE: AdapterRule = Object.fromEntries(
+  Object.entries(LIDO_LEND_ADAPTERS).map(([address, name]) => [
+    address,
+    { name, actions: LIDO_LEND_ADAPTER_ACTIONS[name] ?? new Set<string>() },
+  ]),
+);
 
 /** Who acted on the position from outside it: Morpho's test
  *  (lib/shared/external-actor.ts) over the row's sender and the log's
  *  caller, so a liquidator, a lender settling and a third party's vault exit
  *  are named, and the owner's own actions are not. */
-export function lidoLendActor(v: Pick<LidoLendEventView, "txFrom" | "caller">, owner: string): string | null {
-  return externalActor({ txFrom: v.txFrom, poolCaller: lidoLendActorCaller(v.caller, owner) }, owner);
+export function lidoLendActor(
+  v: Pick<LidoLendEventView, "txFrom" | "caller" | "eventType">,
+  owner: string,
+): string | null {
+  return externalActor({ txFrom: v.txFrom, poolCaller: v.caller, action: v.eventType }, owner, LIDO_LEND_ADAPTER_RULE);
 }
