@@ -14,16 +14,16 @@ import { loadAaveMarketOverview } from "@/lib/sources/chain/aave-market-overview
 import { ORACLE_BY_MARKET, POOL_BY_MARKET, V3_SYMBOL_BY_ADDR } from "@/lib/aave-v3/asset-catalog";
 import { AAVE_RAIL_MARKETS, type AaveRailRoster } from "@/lib/aave-v3/rail-map-layout";
 
-async function readRoster(): Promise<AaveRailRoster> {
+/** The roster of these markets, each read as its markets page reads it
+ *  (`loadAaveMarketOverview` on the market's source); throws where one
+ *  market did not answer. SparkLend's map reads its one market through it. */
+export async function readAaveFamilyRoster(
+  markets: readonly { key: string; source: Parameters<typeof loadAaveMarketOverview>[0] }[],
+): Promise<AaveRailRoster> {
   const roster: AaveRailRoster = { reserves: {}, emode: {} };
   await Promise.all(
-    AAVE_RAIL_MARKETS.map(async ({ key }) => {
-      const data = await loadAaveMarketOverview({
-        pool: POOL_BY_MARKET[key],
-        oracle: ORACLE_BY_MARKET[key],
-        symbolByAddr: V3_SYMBOL_BY_ADDR,
-        surface: key === "core" ? "aave-v3:ethereum:market" : undefined,
-      });
+    markets.map(async ({ key, source }) => {
+      const data = await loadAaveMarketOverview(source);
       if (data.chainStale || data.reserves.length === 0) throw new Error(`the ${key} market did not answer`);
       roster.reserves[key] = data.reserves.map((r) => ({
         address: r.address.toLowerCase(),
@@ -38,6 +38,19 @@ async function readRoster(): Promise<AaveRailRoster> {
   );
   return roster;
 }
+
+const readRoster = (): Promise<AaveRailRoster> =>
+  readAaveFamilyRoster(
+    AAVE_RAIL_MARKETS.map(({ key }) => ({
+      key,
+      source: {
+        pool: POOL_BY_MARKET[key],
+        oracle: ORACLE_BY_MARKET[key],
+        symbolByAddr: V3_SYMBOL_BY_ADDR,
+        surface: key === "core" ? "aave-v3:ethereum:market" : undefined,
+      },
+    })),
+  );
 
 const cachedRoster = unstable_cache(readRoster, ["aave-v3-rail-roster", "1"], { revalidate: 600 });
 

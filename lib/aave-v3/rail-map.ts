@@ -79,9 +79,14 @@ import {
   aaveRouteColour,
   type AaveRouteKind,
 } from "./rail-map-family";
-import { AAVE_RAIL_MARKETS, aavePercent, type AaveRailMarket, type AaveRailReserve } from "./rail-map-layout";
+import {
+  AAVE_V3_RAIL,
+  aavePercent,
+  type AaveRailDeployment,
+  type AaveRailMarket,
+  type AaveRailReserve,
+} from "./rail-map-layout";
 
-const VIA = "GET /api/aave-v3/rail/<address>";
 const lc = (s: string | null | undefined) => (s ?? "").toLowerCase();
 const ZERO = BigInt(0);
 const big = (raw: unknown): bigint => {
@@ -92,7 +97,10 @@ const obj = (x: unknown): Record<string, unknown> => (x && typeof x === "object"
 const str = (x: unknown): string | null => (typeof x === "string" ? x : typeof x === "number" ? String(x) : null);
 const arr = (x: unknown): unknown[] => (Array.isArray(x) ? x : []);
 const num = (x: unknown): number => (typeof x === "number" && Number.isFinite(x) ? x : 0);
-const isMarket = (x: unknown): x is AaveRailMarket => AAVE_RAIL_MARKETS.some((m) => m.key === x);
+const isMarketOf =
+  (dep: AaveRailDeployment) =>
+  (x: unknown): x is AaveRailMarket =>
+    dep.markets.some((m) => m.key === x);
 
 // ── The adapter: every read of the rail answer ──────────────────────────────
 
@@ -190,25 +198,31 @@ export interface AaveRailAnswer {
 
 /** A route id of the answer ("supply:core:0xc02a…", "transfers"), or null
  *  where the map does not draw it. */
-export function aaveRouteRef(raw: string): AaveRailRouteRef | null {
+export function aaveRouteRef(raw: string, dep: AaveRailDeployment = AAVE_V3_RAIL): AaveRailRouteRef | null {
   if (raw === "transfers") return { kind: "transfers", market: null, reserve: null };
   const [kind, market, reserve] = raw.split(":");
-  if ((kind !== "supply" && kind !== "borrow") || !isMarket(market) || !/^0x[0-9a-f]{40}$/i.test(reserve ?? ""))
+  if ((kind !== "supply" && kind !== "borrow") || !isMarketOf(dep)(market) || !/^0x[0-9a-f]{40}$/i.test(reserve ?? ""))
     return null;
   return { kind, market, reserve: lc(reserve) };
 }
 
 /** A signal id of the answer ("liquidated:core:0x…"), or null. */
-function signalRef(raw: string): AaveRailRow["signals"][number] | null {
+function signalRef(raw: string, dep: AaveRailDeployment): AaveRailRow["signals"][number] | null {
   const [name, market, reserve] = raw.split(":");
-  if ((name !== "liquidated" && name !== "bad_debt") || !isMarket(market) || !/^0x[0-9a-f]{40}$/i.test(reserve ?? ""))
+  if (
+    (name !== "liquidated" && name !== "bad_debt") ||
+    !isMarketOf(dep)(market) ||
+    !/^0x[0-9a-f]{40}$/i.test(reserve ?? "")
+  )
     return null;
   return { name, market, reserve: lc(reserve) };
 }
 
 /** The adapter: the rail answer's JSON (the contract's shape) as the map
- *  reads it. A route the map does not draw is left out. */
-export function aaveRailAnswer(json: unknown): AaveRailAnswer {
+ *  reads it. A route the map does not draw is left out. `dep`: the
+ *  deployment whose markets the answer names (SparkLend's "spark"). */
+export function aaveRailAnswer(json: unknown, dep: AaveRailDeployment = AAVE_V3_RAIL): AaveRailAnswer {
+  const isMarket = isMarketOf(dep);
   const d = obj(json);
   const status: AaveRailAnswer["status"] = d.status === "ok" || d.status === "too_heavy" ? d.status : "reading";
   const rows =
@@ -226,7 +240,7 @@ export function aaveRailAnswer(json: unknown): AaveRailAnswer {
               time: railTimeOf(Date.parse(str(r.block_timestamp) ?? "") / 1000),
               routes: arr(r.routes).flatMap((x): AaveRailHit[] => {
                 const h = obj(x);
-                const ref = aaveRouteRef(str(h.id) ?? "");
+                const ref = aaveRouteRef(str(h.id) ?? "", dep);
                 if (!ref) return [];
                 const way = h.way === "to" || h.way === "from" ? h.way : "none";
                 return [
@@ -246,7 +260,7 @@ export function aaveRailAnswer(json: unknown): AaveRailAnswer {
                 ];
               }),
               signals: arr(r.signals).flatMap((x) => {
-                const s = signalRef(str(obj(x).id) ?? "");
+                const s = signalRef(str(obj(x).id) ?? "", dep);
                 return s && num(obj(x).n) > 0 ? [s] : [];
               }),
               footpath: fp ? { delegate: lc(str(fp.delegate)) } : null,
@@ -364,6 +378,7 @@ export function aaveRailTxJson(json: unknown, tx: string): Record<string, unknow
 export function aaveRailAnswerReserves(
   a: AaveRailAnswer,
   symbolOf: (address: string) => string,
+  dep: AaveRailDeployment = AAVE_V3_RAIL,
 ): { market: AaveRailMarket; address: string; symbol: string }[] {
   const out = [...(a.reserves ?? [])];
   const add = (market: AaveRailMarket | null, address: string | null) => {
@@ -375,7 +390,7 @@ export function aaveRailAnswerReserves(
     for (const s of r.signals) add(s.market, s.reserve);
   }
   for (const k of [...Object.keys(a.routeTotals ?? {}), ...Object.keys(a.signalTotals ?? {})]) {
-    const ref = aaveRouteRef(k) ?? signalRef(k);
+    const ref = aaveRouteRef(k, dep) ?? signalRef(k, dep);
     if (ref) add(ref.market, ref.reserve);
   }
   for (const f of a.footpaths) add(f.market, f.reserve);
@@ -393,6 +408,8 @@ export interface AaveRailContext {
   positionHref: (market: AaveRailMarket) => string;
   /** Each market's E-Mode categories' labels by id, where the roster loaded. */
   emodeLabels?: Partial<Record<AaveRailMarket, Record<string, string>>>;
+  /** The deployment drawn; Aave V3's where unset. */
+  deployment?: AaveRailDeployment;
 }
 
 /** An address short: "0x51d6…b4c5". */
@@ -425,7 +442,10 @@ const BAD_DEBT = /bad|deficit/i;
 
 /** A hit's action on its route (ui-jobs 961), from its way and, with no
  *  way, its legs' action. */
-export function aaveRailAct(h: Pick<AaveRailHit, "kind" | "way" | "legs">): RailAct {
+export function aaveRailAct(
+  h: Pick<AaveRailHit, "kind" | "way" | "legs">,
+  dep: AaveRailDeployment = AAVE_V3_RAIL,
+): RailAct {
   const liquidation = { one: "liquidation", many: "liquidations" };
   switch (h.kind) {
     case "supply":
@@ -438,7 +458,7 @@ export function aaveRailAct(h: Pick<AaveRailHit, "kind" | "way" | "legs">): Rail
           head: "Used to repay",
           way: null,
           rank: 2,
-          words: { one: "repay with aTokens", many: "repays with aTokens" },
+          words: { one: `repay with ${dep.aToken}s`, many: `repays with ${dep.aToken}s` },
         };
       return { key: "seized", head: "Seized in a liquidation", way: null, rank: 3, words: liquidation };
     case "borrow":
@@ -476,7 +496,8 @@ export function buildAaveRailModel(
   opts: { tx?: string | null } = {},
 ): RailModel {
   const { reserves } = ctx;
-  const family = aaveRailFamily(reserves);
+  const dep = ctx.deployment ?? AAVE_V3_RAIL;
+  const family = aaveRailFamily(reserves, dep);
   const gap = gapOf(a);
   const all = gap ? [] : allRows(a);
   const partial =
@@ -500,7 +521,7 @@ export function buildAaveRailModel(
         acts: new Map<string, RailAct>(),
       };
       if (!e.txs.includes(r.hash)) e.txs.push(r.hash);
-      const act = aaveRailAct(h);
+      const act = aaveRailAct(h, dep);
       // A transaction on the route twice counts once, under its first action.
       const had = e.acts!.get(r.hash);
       const use = had && had.rank <= act.rank ? had : act;
@@ -522,7 +543,8 @@ export function buildAaveRailModel(
       }
       if (h.market) {
         const href = ctx.positionHref(h.market);
-        if (!e.places.some((p) => p.href === href)) e.places.push({ label: `${marketName(h.market)} position`, href });
+        if (!e.places.some((p) => p.href === href))
+          e.places.push({ label: `${marketName(h.market, dep)} position`, href });
       }
       perRoute.set(id, e);
     }
@@ -546,6 +568,7 @@ export function buildAaveRailModel(
     signals,
     facts,
     gap,
+    dep,
   );
   for (const s of states.signals) signals.add(s);
   const routes: Record<string, RailRoute> = {};
@@ -554,7 +577,7 @@ export function buildAaveRailModel(
     const kind = kindRaw as AaveRouteKind;
     const key = keyRaw ?? null;
     const e = perRoute.get(id);
-    const place = where(reserves, kind, key);
+    const place = where(reserves, kind, key, dep);
     routes[id] = railRouteOf({
       rules: family,
       id,
@@ -568,13 +591,14 @@ export function buildAaveRailModel(
       gap,
       via: null,
       place,
-      flows: (h) => railFlowsOf(AAVE_ROUTE_NAME[kind], place, h.legs, VIA, a.block, one, amountText),
+      flows: (h) => railFlowsOf(AAVE_ROUTE_NAME[kind], place, h.legs, dep.via, a.block, one, amountText),
       places: e?.places ?? [],
       timelineHref: null,
     });
   }
   const other = routes.transfers;
-  if (other && other.state === "used") other.notes.push("Each is an aToken sent to or received from another address.");
+  if (other && other.state === "used")
+    other.notes.push(`Each is an ${dep.aToken} sent to or received from another address.`);
 
   const footpathTxs = new Set(a.footpaths.flatMap((f) => f.txs));
   return {
@@ -582,14 +606,14 @@ export function buildAaveRailModel(
     partial,
     gap,
     routes,
-    lanes: laneModels(reserves, routes, signals, states.whole, gap, partial, one),
-    stations: stationModels(reserves),
+    lanes: laneModels(reserves, routes, signals, states.whole, gap, partial, one, dep),
+    stations: stationModels(reserves, dep),
     signals: [...signals].sort(),
     holder: [],
     tx: picked ? { hash: picked.hash, time: picked.time, zap: false, eventHref: null } : null,
     txNotice: notice,
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
-    router: swapAdapter(),
+    ...(dep.swapAdapter ? { router: swapAdapter() } : {}),
     // The answer counts settings over the whole history, not by transaction.
     stationMarks: gap || one ? [] : aaveStationMarks(a, ctx, routes),
     footpaths: gap ? [] : aaveFootpaths(a, ctx, picked?.hash ?? null),
@@ -653,7 +677,8 @@ function aaveStationMarks(
     });
   }
   // A market the answer cannot count: the mark on each supply this address used there.
-  for (const m of AAVE_RAIL_MARKETS)
+  const dep = ctx.deployment ?? AAVE_V3_RAIL;
+  for (const m of dep.markets)
     if (blind(m.key))
       for (const r of ctx.reserves.filter((x) => x.market === m.key && routes[`supply:${x.key}`]?.state === "used"))
         out.push({
@@ -669,7 +694,7 @@ function aaveStationMarks(
           sections: [],
           timelineHref: null,
         });
-  for (const m of AAVE_RAIL_MARKETS) {
+  for (const m of dep.markets) {
     const e = a.marks?.emode.find((x) => x.market === m.key);
     const notCounted = a.notCounted.includes(`emode:${m.key}`);
     if (!notCounted && !e) continue;
@@ -762,6 +787,7 @@ export const AAVE_ALLOWANCE_NOT_COUNTED =
  *  badge. On one transaction's map, only where that transaction is one of
  *  the delegate's borrows. */
 function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | null): RailFootpathModel[] {
+  const via = (ctx.deployment ?? AAVE_V3_RAIL).via;
   const out: RailFootpathModel[] = [];
   for (const r of ctx.reserves) {
     const fs = a.footpaths.filter(
@@ -781,7 +807,7 @@ function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | nul
       summary: `Borrowed by the delegate — the ${r.symbol} the delegate borrowed on this address’s debt, summed over ${n} ${n === 1 ? "borrow" : "borrows"}.`,
       kind: "chain-derived",
       pclass: "indexed",
-      via: `${VIA} · footpaths.amount_raw`,
+      via: `${via} · footpaths.amount_raw`,
       formula: "Σ footpaths.amount_raw over the delegate's borrows",
       rows: n,
     };
@@ -837,17 +863,18 @@ const swapAdapter = (): RailRouterModel => ({
 /** The address's whole map under one transaction's sheet: from its rows on
  *  the address's answer, from its totals on one transaction's. */
 function wholeOf(a: AaveRailAnswer, ctx: AaveRailContext): { whole?: RailWholeModel } {
+  const dep = ctx.deployment ?? AAVE_V3_RAIL;
   if (a.totalRows != null) return { whole: railWholeOf(buildAaveRailModel(a, ctx)) };
   if (!a.routeTotals) return {};
   const counts: Record<string, number> = {};
   for (const [raw, n] of Object.entries(a.routeTotals)) {
-    const ref = aaveRouteRef(raw);
+    const ref = aaveRouteRef(raw, dep);
     const id = ref && mapId(ctx.reserves, ref);
     if (id) counts[id] = (counts[id] ?? 0) + n;
   }
   const signals = new Set<string>();
   for (const raw of Object.keys(a.signalTotals ?? {})) {
-    const s = signalRef(raw);
+    const s = signalRef(raw, dep);
     const k = s && keyOf(ctx.reserves, s.market, s.reserve);
     if (s && k) signals.add(`${s.name === "bad_debt" ? "bad-debt" : "liquidated"}:${k}`);
   }
@@ -855,12 +882,15 @@ function wholeOf(a: AaveRailAnswer, ctx: AaveRailContext): { whole?: RailWholeMo
     const k = keyOf(ctx.reserves, f.market, f.reserve);
     if (k) signals.add(`debt:${k}`);
   }
-  return { whole: aaveRailStates(ctx.reserves, counts, signals, { gap: false, one: false }, null).whole };
+  return { whole: aaveRailStates(ctx.reserves, counts, signals, { gap: false, one: false }, null, dep).whole };
 }
 
 /** Every flow the map draws: its key, its rule's id and its reserve. */
-function aaveLaneSpecs(reserves: readonly AaveRailReserve[]): { key: string; id: string; group: string | null }[] {
-  const per = ["lent-out", "borrowed", "interest", "seized", "fee", "to-treasury", "umbrella"];
+function aaveLaneSpecs(
+  reserves: readonly AaveRailReserve[],
+  dep: AaveRailDeployment,
+): { key: string; id: string; group: string | null }[] {
+  const per = ["lent-out", "borrowed", "interest", "seized", "fee", "to-treasury", ...(dep.cover ? ["umbrella"] : [])];
   return [
     { key: "reserve-factor", id: "reserve-factor", group: null },
     ...reserves.map((r) => ({ key: `reserve-factor:${r.key}`, id: `reserve-factor:${r.key}`, group: null })),
@@ -877,8 +907,9 @@ export function aaveRailStates(
   signals: ReadonlySet<string>,
   facts: RailViewFacts,
   gap: RailGap | null,
+  dep: AaveRailDeployment = AAVE_V3_RAIL,
 ): { whole: RailWholeModel; signals: Set<string> } {
-  const family = aaveRailFamily(reserves);
+  const family = aaveRailFamily(reserves, dep);
   const all = new Set(signals);
   const routes: RailWholeModel["routes"] = {};
   for (const id of aaveRailRouteIds(reserves)) {
@@ -891,20 +922,25 @@ export function aaveRailStates(
     if (state === "used") all.add(id);
   }
   const lanes: RailWholeModel["lanes"] = {};
-  for (const l of aaveLaneSpecs(reserves))
+  for (const l of aaveLaneSpecs(reserves, dep))
     lanes[l.key] = { touched: gap ? null : railLaneTouchedBy(family, l.id, all, l.group) };
   return { whole: { routes, lanes, gap, tx: null }, signals: all };
 }
 
-const marketName = (m: string) => AAVE_RAIL_MARKETS.find((x) => x.key === m)?.name ?? m;
+const marketName = (m: string, dep: AaveRailDeployment) => dep.markets.find((x) => x.key === m)?.name ?? m;
 
-const where = (reserves: readonly AaveRailReserve[], kind: AaveRouteKind, key: string | null): string => {
+const where = (
+  reserves: readonly AaveRailReserve[],
+  kind: AaveRouteKind,
+  key: string | null,
+  dep: AaveRailDeployment,
+): string => {
   const r = reserves.find((x) => x.key === key);
   switch (kind) {
     case "supply":
-      return `the ${marketName(r?.market ?? "")} ${r?.symbol ?? ""} supply`;
+      return `the ${marketName(r?.market ?? "", dep)} ${r?.symbol ?? ""} supply`;
     case "borrow":
-      return `the ${marketName(r?.market ?? "")} ${r?.symbol ?? ""} debt`;
+      return `the ${marketName(r?.market ?? "", dep)} ${r?.symbol ?? ""} debt`;
     case "transfers":
       return "other addresses";
     case "rewards":
@@ -924,6 +960,7 @@ function laneModels(
   gap: RailGap | null,
   partial: { read: number } | null,
   one: boolean,
+  dep: AaveRailDeployment,
 ): Record<string, RailLaneModel> {
   const out: Record<string, Omit<RailLaneModel, "faded">> = {};
   const n = (id: string) => routes[id]?.txs.length ?? 0;
@@ -990,13 +1027,14 @@ function laneModels(
       }, goes to the Treasury.`,
       debtWords([r]),
     );
-    g(
-      "umbrella",
-      "Umbrella covers the debt a liquidation leaves once an account has no collateral left.",
-      signals.has(`bad-debt:${k}`)
-        ? `${who} had ${sym} debt written off as bad debt.`
-        : none(`${who} had no ${sym} debt written off.`),
-    );
+    if (dep.cover)
+      g(
+        "umbrella",
+        `${dep.cover} covers the debt a liquidation leaves once an account has no collateral left.`,
+        signals.has(`bad-debt:${k}`)
+          ? `${who} had ${sym} debt written off as bad debt.`
+          : none(`${who} had no ${sym} debt written off.`),
+      );
   }
   for (const l of Object.values(out)) {
     const blind = l.touched === null ? railLaneBlindBy({ laneRules: {}, notCounted: AAVE_NOT_COUNTED }, l.id) : null;
@@ -1008,7 +1046,10 @@ function laneModels(
   );
 }
 
-function stationModels(reserves: readonly AaveRailReserve[]): Record<string, RailStationModel> {
+function stationModels(
+  reserves: readonly AaveRailReserve[],
+  dep: AaveRailDeployment,
+): Record<string, RailStationModel> {
   const s: Record<string, RailStationModel> = {};
   const add = (key: string, id: string, name: string, blurb: string) => {
     s[key] = { id, name, blurb };
@@ -1017,19 +1058,19 @@ function stationModels(reserves: readonly AaveRailReserve[]): Record<string, Rai
     "treasury",
     "treasury",
     "Treasury",
-    "Aave’s Treasury: it takes each reserve’s reserve factor and a share of liquidation bonuses.",
+    `${dep.house}’s Treasury: it takes each reserve’s reserve factor and a share of liquidation bonuses.`,
   );
-  add("transfers", "transfers", "Other addresses", "aTokens sent to and received from other addresses.");
+  add("transfers", "transfers", "Other addresses", `${dep.aToken}s sent to and received from other addresses.`);
   add("rewards", "rewards", "Rewards", "Incentives paid on supplies and borrows, claimed from the rewards controller.");
   add("as-liquidator", "as-liquidator", "As liquidator", "This address liquidating other accounts.");
   add("flash-loans", "flash-loans", "Flash loans", "Loans taken and repaid in one transaction.");
   for (const r of reserves) {
-    const m = marketName(r.market);
+    const m = marketName(r.market, dep);
     add(
       `supply:${r.key}`,
       "supply",
       `${r.symbol} supply`,
-      `Every ${m} account’s ${r.symbol} supplied to Aave. It earns the interest borrowers pay.`,
+      `Every ${m} account’s ${r.symbol} supplied to ${dep.house}. It earns the interest borrowers pay.`,
     );
     add(`debt:${r.key}`, "debt", `${r.symbol} debt`, `Every ${m} account’s ${r.symbol} debt, which pays interest.`);
     add(

@@ -13,6 +13,9 @@
 // reserve factor, Umbrella's cover of bad debt), with the liquidation
 // bonus and the reserve factor where the market's roster carries them, and
 // a delegate's footpath from the debt down to its station below the zone.
+// A deployment (`AaveRailDeployment`) names the markets and the words, so
+// SparkLend (lib/spark/rail-map-family.ts) draws on the same layout; where
+// it names no cover of bad debt, the reserve map draws none.
 // Pure, and imports nothing through `@/`.
 
 import type { Pt, RailLane, RailView, RailViewState, RailZone } from "../shared/rail-map/types";
@@ -26,7 +29,9 @@ import {
   railZoneTitleAnchor,
 } from "../shared/rail-map/layout";
 
-export type AaveRailMarket = "core" | "prime" | "etherfi";
+/** A market's key in its deployment's list: Aave V3's "core", "prime" and
+ *  "etherfi"; SparkLend's "spark". */
+export type AaveRailMarket = string;
 
 /** The markets, in the overview's order, with their names. */
 export const AAVE_RAIL_MARKETS: readonly { key: AaveRailMarket; name: string }[] = [
@@ -34,6 +39,40 @@ export const AAVE_RAIL_MARKETS: readonly { key: AaveRailMarket; name: string }[]
   { key: "prime", name: "Prime" },
   { key: "etherfi", name: "EtherFi" },
 ];
+
+/** A deployment of the Aave V3 Pool the family draws (ui-jobs 963): Aave
+ *  V3's three Ethereum markets, or a fork's (SparkLend, lib/spark/). The
+ *  family, the layout and the model read every name and market from it. */
+export interface AaveRailDeployment {
+  /** The family's id and its protocol icon's. */
+  id: string;
+  /** The protocol's name: "Aave V3", "SparkLend". */
+  name: string;
+  /** Its short name in "Outside Aave", "Aave’s Treasury", "supplied to Aave". */
+  house: string;
+  markets: readonly { key: AaveRailMarket; name: string }[];
+  /** The rail answer's route, in receipts. */
+  via: string;
+  /** Its interest-bearing token's name, read after "an": "aToken", "spToken". */
+  aToken: string;
+  /** Who covers a debt left once an account has no collateral, drawn into
+   *  each debt on a reserve's map; null where nothing does, and the map
+   *  draws no such flow. */
+  cover: string | null;
+  /** Whether its swap adapters are drawn (parked, not counted). */
+  swapAdapter: boolean;
+}
+
+export const AAVE_V3_RAIL: AaveRailDeployment = {
+  id: "aave-v3",
+  name: "Aave V3",
+  house: "Aave",
+  markets: AAVE_RAIL_MARKETS,
+  via: "GET /api/aave-v3/rail/<address>",
+  aToken: "aToken",
+  cover: "Umbrella",
+  swapAdapter: true,
+};
 
 /** One reserve as the map names it: its group key (`?reserve=`), market,
  *  underlying token and symbol; its liquidation bonus and reserve factor
@@ -86,6 +125,10 @@ export const AAVE_GROUP_SIZE = { w: 1000, h: 500 } as const;
 const ROUTER_PARK_X = 16;
 const ROUTER_PARK_UP = 30;
 
+/** The loop's lowest top: its centre at 209 or below with the loop's
+ *  radius, where Aave V3's three stubs alone put it. */
+const LOOP_TOP = 99;
+
 /** The Treasury's pill and the room between the stations' column and the
  *  reserve factor's trunk. */
 const TREASURY_W = 110;
@@ -94,7 +137,7 @@ const TRUNK_OUT = 56;
  *  left of the allowance mark inside that end and its badge. */
 const FOOT_IN = 44;
 
-function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState): RailView {
+function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState, dep: AaveRailDeployment): RailView {
   const sym = (k: string) => reserves.find((r) => r.key === k)?.symbol ?? k;
   const base = railOverview({
     groups: reserves.map((r) => ({ key: r.key, short: r.symbol })),
@@ -110,10 +153,14 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
     state,
     loopX: 330,
     loopR: 110,
+    // The loop's top at least this low, so the four routes out to the left
+    // stay inside the map when it draws one stub alone (a one-market
+    // deployment's gap, SparkLend's).
+    loopTop: LOOP_TOP,
     top: 40,
     minStationX: 640,
     outside: AAVE_OUTSIDE,
-    zones: AAVE_RAIL_MARKETS.map((m) => ({
+    zones: dep.markets.map((m) => ({
       key: m.key,
       name: m.name,
       groups: reserves.filter((r) => r.market === m.key).map((r) => r.key),
@@ -207,7 +254,7 @@ function overviewView(reserves: readonly AaveRailReserve[], state: RailViewState
     markAnchors: Object.fromEntries(
       zones.flatMap((z) => (z.title && z.id.startsWith("zone:") ? [[z.id, railZoneTitleAnchor(z.title)]] : [])),
     ),
-    router: { parked: [ROUTER_PARK_X, h - ROUTER_PARK_UP], entries: {} },
+    ...(dep.swapAdapter ? { router: { parked: [ROUTER_PARK_X, h - ROUTER_PARK_UP] as Pt, entries: {} } } : {}),
   };
 }
 
@@ -235,7 +282,7 @@ const LIQ_W = 130;
 const DELEGATE_X = 540;
 const DELEGATE_Y = 524;
 
-function reserveView(r: AaveRailReserve, market: string, state: RailViewState): RailView {
+function reserveView(r: AaveRailReserve, market: string, state: RailViewState, cover: string | null): RailView {
   const delegated = state.footpaths?.includes(r.key) === true && (r.delegates?.length ?? 0) > 0;
   const delegate = r.delegates?.length === 1 ? `Delegate ${r.delegates[0]}` : `${r.delegates?.length ?? 0} delegates`;
   const under = (p: Pt): { bridges?: Pt[] } => (delegated ? { bridges: [p] } : {});
@@ -375,32 +422,40 @@ function reserveView(r: AaveRailReserve, market: string, state: RailViewState): 
         // A delegate's footpath passes beneath.
         ...under([DELEGATE_X, RF_Y]),
       },
-      {
-        id: "umbrella",
-        points: [
-          [866, UMB_Y],
-          [left + 30, UMB_Y],
-          [left + 30, DEBT_Y + 16],
-        ],
-        way: "one",
-        label: "covers bad debt",
-        labelAt: [700, UMB_Y - 8],
-        anchor: "middle",
-        ...under([DELEGATE_X, UMB_Y]),
-      },
+      ...(cover
+        ? [
+            {
+              id: "umbrella",
+              points: [
+                [866, UMB_Y],
+                [left + 30, UMB_Y],
+                [left + 30, DEBT_Y + 16],
+              ] as Pt[],
+              way: "one" as const,
+              label: "covers bad debt",
+              labelAt: [700, UMB_Y - 8] as Pt,
+              anchor: "middle" as const,
+              ...under([DELEGATE_X, UMB_Y]),
+            },
+          ]
+        : []),
     ],
     bundles: [],
     stub: null,
     tags: [
       { id: "to-treasury", text: "Treasury ▸", at: [868, RF_Y - 11], w: 88 },
-      {
-        id: "from-umbrella",
-        text: "◂ Umbrella",
-        at: [868, UMB_Y - 11],
-        w: 88,
-        href: false,
-        aria: ", outside this map",
-      },
+      ...(cover
+        ? [
+            {
+              id: "from-umbrella",
+              text: `◂ ${cover}`,
+              at: [868, UMB_Y - 11] as Pt,
+              w: 88,
+              href: false as const,
+              aria: ", outside this map",
+            },
+          ]
+        : []),
     ],
     routeStations: {
       [`supply:${r.key}`]: ["supply"],
@@ -414,8 +469,9 @@ export function aaveRailView(
   reserves: readonly AaveRailReserve[],
   reserve: string | null,
   state: RailViewState = RAIL_VIEW_STATE_NONE,
+  dep: AaveRailDeployment = AAVE_V3_RAIL,
 ): RailView {
   const r = reserve ? reserves.find((x) => x.key === reserve) : undefined;
-  const market = AAVE_RAIL_MARKETS.find((m) => m.key === r?.market)?.name ?? "";
-  return r ? reserveView(r, market, state) : overviewView(reserves, state);
+  const market = dep.markets.find((m) => m.key === r?.market)?.name ?? "";
+  return r ? reserveView(r, market, state, dep.cover) : overviewView(reserves, state, dep);
 }
