@@ -54,6 +54,7 @@ export interface HoldingNow {
 
 /** A token's price today. */
 export interface HoldingPrice {
+  /** In the result's unit: dollars, or the family's `unit` token. */
   usd: number;
   /** Whose price and at which read, in a phrase. */
   note: string;
@@ -75,6 +76,16 @@ export interface AgainstHoldingInput {
   blocksPerRow?: boolean;
   /** The position passed to another owner at some point. */
   ownerChanged: boolean;
+  /** The unit the prices and the result are in, where not dollars: a
+   *  family that prices in its loan token (Lido Lend, WETH at its oracle). */
+  unit?: HoldingUnit;
+}
+
+/** A result's unit other than the dollar: the token, and the words for its
+ *  prices ("at today's oracle price"). */
+export interface HoldingUnit {
+  symbol: "WETH";
+  at: string;
 }
 
 /** One token's part. */
@@ -94,6 +105,8 @@ export interface AgainstHolding {
   pricedAt: PricedAt;
   block: number | null;
   blocksPerRow: boolean;
+  /** Absent: dollars. */
+  unit?: HoldingUnit;
 }
 
 /** When the prices were read: a time the read states, or "page" for a read
@@ -136,7 +149,13 @@ export function againstHolding(input: AgainstHoldingInput): AgainstHolding | nul
     const net = t.outOf + t.held - t.owed - t.into;
     tokens.push({ ...t, net: Math.abs(net) < DUST ? 0 : net, price });
   }
-  return { tokens, pricedAt: input.pricedAt, block: input.block ?? null, blocksPerRow: input.blocksPerRow ?? false };
+  return {
+    tokens,
+    pricedAt: input.pricedAt,
+    block: input.block ?? null,
+    blocksPerRow: input.blocksPerRow ?? false,
+    ...(input.unit ? { unit: input.unit } : {}),
+  };
 }
 
 /** "5 Dec 2026, 14:02 UTC". */
@@ -159,8 +178,11 @@ const amountWords = (t: AgainstHoldingToken): string => {
 };
 
 /** The figure, to the cent, and its receipt: each token's net amount × its
- *  price today, summed. Null where every net is nothing. */
-export function againstHoldingReceipt(r: AgainstHolding): { usd: number; dollars: number; prov: Provenance } | null {
+ *  price today, summed. Null where every net is nothing. In a `unit` other
+ *  than dollars the figure is to six decimals, shown to four (`text`). */
+export function againstHoldingReceipt(
+  r: AgainstHolding,
+): { usd: number; dollars: number; prov: Provenance; text: string; at: string } | null {
   const rows = r.tokens.filter((t) => t.net !== 0);
   if (rows.length === 0) return null;
   const legs: UsdLeg[] = rows.map((t) => ({
@@ -187,11 +209,14 @@ export function againstHoldingReceipt(r: AgainstHolding): { usd: number; dollars
     // says which.
     ...(r.blocksPerRow ? { priceAt: ", each price as its row states it" } : {}),
     via: "Rails' index · the position's events and balances now · each token's net amount × its price today · summed",
-    caveat: `Each token's net amount is what the owner took out and what the position still holds, less what it still owes and what the owner put in. A liquidation or a redemption is another party's act, so its tokens count only through the balances.${when} To the cent, shown to the dollar.`,
+    caveat: `Each token's net amount is what the owner took out and what the position still holds, less what it still owes and what the owner put in. A liquidation or a redemption is another party's act, so its tokens count only through the balances.${when} ${r.unit ? "To six decimals, shown to four." : "To the cent, shown to the dollar."}`,
+    ...(r.unit ? { numeraire: r.unit.symbol } : {}),
   });
   return {
     usd,
     dollars: roundAway(usd),
+    text: r.unit ? signedUnits(usd, r.unit.symbol) : signedDollars(roundAway(usd)),
+    at: r.unit ? r.unit.at : "at today's prices",
     prov: {
       ...prov,
       ...(typeof r.pricedAt === "number"
@@ -199,6 +224,13 @@ export function againstHoldingReceipt(r: AgainstHolding): { usd: number; dollars
         : {}),
     },
   };
+}
+
+/** "−0.0312 WETH", "+1.2 WETH", "0 WETH": to four decimals. */
+export function signedUnits(v: number, symbol: string): string {
+  const r = Math.round(v * 1e4) / 1e4;
+  const abs = `${Math.abs(r).toLocaleString("en-US", { maximumFractionDigits: 4 })} ${symbol}`;
+  return r < 0 ? `−${abs}` : r > 0 ? `+${abs}` : abs;
 }
 
 /** "−$312", "+$45", "$0". */

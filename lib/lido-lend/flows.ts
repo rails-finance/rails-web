@@ -1,0 +1,183 @@
+// A Lido Lend position's rows as Morpho's Lifetime flows replay reads them
+// (lib/morpho/flows.ts), in WETH. The borrow side's debt and the lend side's
+// supply are the server's shares at the market's totals stored on each row;
+// a vault depositor's supply is its vault shares at the vault's rate at the
+// end of the row's transaction (lib/lido-lend/vault.ts). A settlement is
+// marked on both sides (`settled`). Collateral is valued at the row's own
+// oracle price where the server stored one (a settlement or a liquidation),
+// else at its UTC day's price (lib/morpho/price-days.ts).
+// Relative imports only, so the unit tests read it.
+
+import type { MorphoFlowEvent } from "../morpho/flows";
+import type { LidoLendTimelineRow } from "../shared/types/event-shape";
+import { externalActor } from "../shared/external-actor";
+import { VAULT_SHARE_DECIMALS, type LidoLendMarket } from "./deployment";
+import { big } from "./view";
+import { vaultAssetsOf } from "./vault";
+
+/** At most this many UTC days' oracle reads for one page's flows; the rest
+ *  take the nearest priced day's price, and the panel's note counts them. */
+export const LIDO_LEND_FLOW_PRICE_DAYS = 12;
+
+const ZERO = BigInt(0);
+
+/** One row of the timeline as the flows read it: the event's id, time, block,
+ *  transaction and owner with the server's row. */
+export interface LidoLendFlowRow {
+  id: string;
+  ts: number;
+  block: number;
+  tx: string;
+  owner: string;
+  row: LidoLendTimelineRow;
+}
+
+const human = (raw: bigint | null, decimals: number): number | null =>
+  raw == null ? null : Number(raw) / 10 ** decimals;
+
+/** The oracle price a row stored (loan per collateral), or null. */
+export function storedPrice(r: LidoLendTimelineRow, m: LidoLendMarket): number | null {
+  const p = big(r.price_raw);
+  return p != null && p > ZERO ? Number(p) / 10 ** (36 + m.loan.decimals - m.collateral.decimals) : null;
+}
+
+/** A vault row's shares at the vault's rate at the end of its transaction,
+ *  in loan units; null where the row carries no rate. */
+function vaultValue(r: LidoLendTimelineRow, shares: bigint, m: LidoLendMarket): number | null {
+  const a = vaultAssetsOf(shares, {
+    tsa: r.tsa_tx_end,
+    tss: r.tss_tx_end,
+    vaultSupply: r.vault_supply_tx_end,
+    coreShares: r.vault_core_shares_tx_end,
+    loanDecimals: m.loan.decimals,
+  });
+  return a == null ? null : Number(a) / 10 ** m.loan.decimals;
+}
+
+/** The rows that move a balance, oldest first, as Morpho's replay events.
+ *  `prices` maps a block to its UTC day's price (`morphoDayPriceMap`). */
+export function lidoLendFlowEvents(
+  rows: readonly LidoLendFlowRow[],
+  m: LidoLendMarket,
+  prices?: ReadonlyMap<number, number> | null,
+): MorphoFlowEvent[] {
+  const L = m.loan.decimals;
+  const C = m.collateral.decimals;
+  const sorted = [...rows].sort((a, b) => a.block - b.block || a.row.log_index - b.row.log_index);
+  // The shares a fallback exit settled, by transaction: they leave in the
+  // transaction's burn, and the replay states them as settled.
+  const settledShares = new Map<string, bigint>();
+  for (const f of sorted)
+    if (f.row.src === "fallback_exit") {
+      const s = big((f.row.detail as Record<string, unknown> | null)?.sharesSettled);
+      if (s != null && s > ZERO) settledShares.set(f.tx, s);
+    }
+  const out: MorphoFlowEvent[] = [];
+  for (const f of sorted) {
+    const r = f.row;
+    const stored = storedPrice(r, m);
+    const price = stored ?? prices?.get(f.block) ?? null;
+    const byOther = externalActor({ txFrom: r.tx_from ?? undefined, poolCaller: r.caller ?? undefined }, f.owner);
+    const base = { id: f.id, ts: f.ts, block: f.block, tx: f.tx, ...(byOther ? { byOther: true } : {}) };
+    if (r.side === "borrow") {
+      if (r.src.startsWith("collateral_")) continue;
+      const kind =
+        r.src === "supply_collateral" ||
+        r.src === "withdraw_collateral" ||
+        r.src === "borrow" ||
+        r.src === "repay" ||
+        r.src === "liquidation"
+          ? r.src
+          : r.src === "settle"
+            ? "repay"
+            : null;
+      if (!kind) continue;
+      const debtBefore = human(big(r.debt_before), L);
+      const debtAfter = human(big(r.debt_after), L) ?? human(big(r.borr_after), L);
+      out.push({
+        ...base,
+        kind,
+        collAfter: human(big(r.coll_after), C),
+        collDelta: human(big(r.coll), C) ?? 0,
+        debtBefore,
+        debtAfter,
+        supplyBefore: null,
+        supplyAfter: null,
+        assetsDelta: 0,
+        loanRepaid:
+          r.src === "liquidation"
+            ? (human(big((r.detail as Record<string, unknown> | null)?.repaidAssets), L) ??
+              -(human(big(r.borr), L) ?? 0))
+            : 0,
+        price,
+        ...(r.src === "settle" ? { settled: "borrower" as const } : {}),
+      });
+      continue;
+    }
+    if (r.side === "lend") {
+      const kind = r.src === "supply" ? "supply" : r.src === "withdraw" || r.src === "settle" ? "withdraw" : null;
+      if (!kind) continue;
+      out.push({
+        ...base,
+        kind,
+        collAfter: null,
+        collDelta: 0,
+        debtBefore: null,
+        debtAfter: null,
+        supplyBefore: human(big(r.supply_value_before), L),
+        supplyAfter: human(big(r.supply_value_after), L),
+        assetsDelta: human(big(r.supply), L) ?? 0,
+        loanRepaid: 0,
+        price: null,
+        ...(r.src === "settle" ? { settled: "lender" as const } : {}),
+      });
+      continue;
+    }
+    if (r.side === "vault") {
+      const after = big(r.vsh_after) ?? ZERO;
+      const moved = big(r.vsh) ?? ZERO;
+      const settled = settledShares.get(f.tx) ?? ZERO;
+      if (r.src === "vault_transfer_in" || r.src === "vault_transfer_out") {
+        if (moved === ZERO) continue;
+        // A burn in a fallback exit's transaction keeps the settled shares
+        // for the exit's own row.
+        const keep = moved < ZERO ? settled : ZERO;
+        out.push({
+          ...base,
+          kind: moved > ZERO ? "supply" : "withdraw",
+          collAfter: null,
+          collDelta: 0,
+          debtBefore: null,
+          debtAfter: null,
+          supplyBefore: vaultValue(r, after - moved, m),
+          supplyAfter: vaultValue(r, after + keep, m),
+          assetsDelta: human(moved, VAULT_SHARE_DECIMALS) ?? 0,
+          loanRepaid: 0,
+          price: null,
+        });
+        continue;
+      }
+      if (r.src === "fallback_exit" && settled > ZERO) {
+        out.push({
+          ...base,
+          kind: "withdraw",
+          collAfter: null,
+          collDelta: 0,
+          debtBefore: null,
+          debtAfter: null,
+          supplyBefore: vaultValue(r, after + settled, m),
+          supplyAfter: vaultValue(r, after, m),
+          assetsDelta: -(human(settled, VAULT_SHARE_DECIMALS) ?? 0),
+          loanRepaid: 0,
+          price: null,
+          settled: "lender",
+        });
+      }
+    }
+  }
+  return out;
+}
+
+/** Whether the rows hold collateral, so the flows need oracle prices. */
+export const lidoLendNeedsPrices = (events: readonly MorphoFlowEvent[]): boolean =>
+  events.some((e) => Math.abs(e.collDelta) > 0 || (e.collAfter ?? 0) > 0);

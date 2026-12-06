@@ -28,7 +28,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     canonicalPath: `${lidoLendPositionHref(market, account)}/event/${encodeURIComponent(decoded)}`,
     event: event ? { actionLabel: lidoLendEventPageTitle(event), timestamp: event.timestamp } : null,
     description: event ? lidoLendEventPageDescription(account, event.timestamp) : undefined,
-    image: "explorer",
   });
 }
 

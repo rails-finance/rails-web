@@ -33,10 +33,10 @@ export function morphoMapState(
     kind: "ok",
     model: buildMorphoRailModel(answer, ctx, { tx: railTxFromParam(tx) }),
     groups: [...ctx.groups],
-    // A vault's page is MetaMorpho V1's alone.
+    // Vault V2 has no page.
     moreVaults: morphoMoreVaults(answer).map((v) => ({
       ...v,
-      href: v.family === "metamorpho" ? ctx.vaultHref(v.address) : null,
+      href: v.family !== "vault-v2" ? ctx.vaultHref(v.address) : null,
     })),
     // Why a vault zone draws no routes, where one does not.
     vaultHistory: ctx.groups.some((g) => g.kind === "vault" && !g.counted)

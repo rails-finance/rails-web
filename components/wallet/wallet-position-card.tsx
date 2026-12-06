@@ -76,6 +76,7 @@ import { AlchemixPositionCard } from "@/components/protocol/alchemix/alchemix-po
 import { AlchemixV2PositionCard } from "@/components/protocol/alchemix/v2-position-card";
 import { ALCHEMIX_BASE, ALCHEMIX_ETHEREUM } from "@/lib/alchemix/lines";
 import { MaplePositionCard, viewFromSummary as mapleView } from "@/components/protocol/maple/maple-position-card";
+import { LidoLendPositionCard } from "@/components/protocol/lido-lend/lido-lend-position-card";
 import { FxPositionCard, viewFromSummary as fxView } from "@/components/protocol/fx/fx-position-card";
 import {
   FrankencoinPositionCard,
@@ -334,6 +335,8 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
       return <FluidBaseWalletCard read={card.read} />;
     case "lido":
       return <LidoWalletCard read={card.read} />;
+    case "lido-lend":
+      return <LidoLendPositionCard p={card.row} surface="listing" />;
   }
 }
 

@@ -26,6 +26,7 @@ import {
   isAaveV4Event,
   isCompoundEvent,
   isCompoundV2Event,
+  isLidoLendEvent,
   isLiquityEvent,
   isMapleEvent,
   isSparkEvent,
@@ -34,6 +35,8 @@ import type { QueuedExportProtocol } from "./queued-export";
 import { compoundV2LiquidationValues } from "@/lib/compound-v2/liquidation-values";
 import { toPlainDecimal } from "@/lib/utils/format";
 import { NOT_LOADED_CELL, unreadToken } from "./decimals-unread";
+import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
+import { lidoLendView, type LidoLendEventView } from "@/lib/lido-lend/view";
 
 type Column = {
   header: string;
@@ -99,6 +102,22 @@ const LIQUITY_COLUMNS: Column[] = [
     get: (e) => (isLiquityEvent(e) ? e.context.data.stateAfter.annualInterestRate : ""),
   },
   { header: "Coll Ratio After", get: (e) => (isLiquityEvent(e) ? e.context.data.stateAfter.collateralRatio : "") },
+];
+
+/** A Lido Lend row's balances after it, in human units (lib/lido-lend/view.ts). */
+const lidoLend =
+  (pick: (v: LidoLendEventView) => string | undefined) =>
+  (e: BaseActivityEvent): string => {
+    if (!isLidoLendEvent(e)) return "";
+    // One market is deployed; its tokens price every row.
+    return pick(lidoLendView(e.context.data, WETH_WSTETH_MARKET)) ?? "";
+  };
+const LIDO_LEND_COLUMNS: Column[] = [
+  { header: "Side", get: lidoLend((v) => v.positionSide) },
+  { header: "Collateral After (wstETH)", get: lidoLend((v) => v.collateralAfter) },
+  { header: "Debt After (WETH)", get: lidoLend((v) => v.debtAfter) },
+  { header: "Supplied After (WETH)", get: lidoLend((v) => v.suppliedAfter) },
+  { header: "Vault Shares After", get: lidoLend((v) => v.vaultSharesAfter) },
 ];
 
 const AAVE_COLUMNS: Column[] = [
@@ -347,6 +366,7 @@ export function eventsToCsv(events: BaseActivityEvent[], family?: CsvFamily): st
     ...CORE_COLUMNS,
     ...(events.some(isLiquityEvent) ? LIQUITY_COLUMNS : []),
     ...(events.some(isAaveV4Event) ? AAVE_COLUMNS : []),
+    ...(events.some(isLidoLendEvent) ? LIDO_LEND_COLUMNS : []),
   ];
   const header = columns.map((c) => escapeCsv(c.header)).join(",");
   const rows = events.map((e) => columns.map((c) => escapeCsv(c.get(e))).join(","));

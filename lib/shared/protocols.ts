@@ -794,7 +794,10 @@ const SPECS: ProtocolSpec[] = [
     tags: ["Lend", "Borrow"],
     desc: "Lido Lend on Ethereum, Lido's fork of Morpho Blue: WETH lent against wstETH, every position replayed from events, with settlement, collateral activation and the market's freeze and pause",
     unlaunched: true,
-    subPages: [{ segment: "markets", label: "Markets overview", tab: "Markets" }],
+    subPages: [
+      { segment: "markets", label: "Markets overview", tab: "Markets" },
+      { segment: "assets", label: "Assets", tab: "Assets" },
+    ],
   },
   {
     id: "liquity-v1",

@@ -772,9 +772,23 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
   // Morpho's pieces at essentials depth. `explainers`: every event card has
   // its explanation, the new kinds (settlement, fallback exit, collateral
   // activation, freeze, pause, bans) included. `views`: the market page reads
-  // the market's totals and its controller's state from the index. No head
-  // overlay, no verifier and no oracle price at the event's block yet.
+  // the market's totals and its controller's state from the index.
+  // ui-jobs 978 (6 Dec 2026): `dashboard`, the position's head read (the
+  // core, the controller's positionOf and the oracle: LTV, liquidation price,
+  // borrow capacity from active collateral, the split, the guardians' strikes
+  // and the settlement queue); `atBlockPrices`, the oracle's price at each
+  // borrower event's block; `llm`, the position's Markdown and CSV;
+  // `verification`, scripts/verify-lido-lend-chain.mjs. Round 2 (6 Dec
+  // 2026) widens `views` with the address map (/ethereum/lido-lend/map/
+  // <address>, Morpho's rail map with the Settle route and the activation,
+  // freeze and ban marks) and the vault depositors' positions on the market
+  // page. `forensics` stays false: the liquidation rows now carry the oracle
+  // price at their block, and the valued two-leg card is not built yet.
   "lido-lend": explorerDepth({
+    atBlockPrices: true,
+    dashboard: true,
+    verification: true,
+    llm: true,
     explainers: true,
     views: true,
     oracleUsd: { why: ORACLE_USD_REASON["lido-lend"] },
@@ -1825,7 +1839,7 @@ export const VIEW_NOTES: Record<string, string> = {
   polaris:
     "The two markets side by side: each one's collateral and debt, the algorithmic rate in force, its mode and reserve ratio, the Earn Pool's depth, and the price legs the protocol values pETH with, beside the position counts the index holds.",
   "lido-lend":
-    "The WETH/wstETH market: its totals, its lender vault, and its controller's supply cap, freeze, pause and settlement setting, with how often each has changed.",
+    "The WETH/wstETH market: its totals, its rates and its oracle's price at the head block, its lender vault, and its controller's supply cap, freeze, pause and settlement setting, with how often each has changed.",
   morpho:
     "Every Blue market grouped by the token it measures in, each with the single immutable loan-to-value that is its whole risk surface.",
   "compound-v3-optimism":
@@ -1901,7 +1915,7 @@ export const COVERAGE_NOTES: Record<string, string> = {
   dolomite:
     "Dolomite is a fork of dYdX's Solo Margin, and its grain is the contract's: a position is an (owner, account number) pair, cross-margined within an account number and isolated across them, so that is what a page is. The core has no borrow action; a negative balance is debt, and every balance is replayed from the emitted after-state, which is why the whole book proves wei-exact against the contract's totals with no exclusions. The margin line is the protocol's arithmetic re-derived: a global 117.65% minimum, per-market premiums applied multiplicatively (WLFI's effective requirement is 150.0%), and an on-chain override that gives ETH-and-LST pair accounts a 111.11% line with premiums skipped. The explorer reads that override per account. On mainnet Dolomite is in practice WLFI Markets (USD1 and WLFI dominate the book), and the pages state what is there without editorialising. Liquidations carry four named legs each, and the two that tell the story are valued at the core's oracle price read back at the block the seizure fired in, beside the liquidation spread the core set for that pair of markets at that block. The engine sizes every seizure from that constant, so the realized premium landing on it is the check that the arithmetic shown is the arithmetic the engine ran.",
   "lido-lend":
-    "Lido Lend is Lido's fork of Morpho Blue, so a market measures everything in its loan token, WETH, as Morpho's markets do, and states no dollar value. Two figures differ from Morpho's. A position's collateral counts collateral that is still activating, which backs no borrowing until its delay ends; the controller holds the split, which the index does not read yet, so the card states the total and the timeline each activation step. And a lender in the lender vault holds vault shares: the vault has one supply position in the market, and each depositor's vault shares are listed as a position.",
+    "Lido Lend is Lido's fork of Morpho Blue, so a market measures everything in its loan token, WETH, as Morpho's markets do, and states no dollar value. Two figures differ from Morpho's. A position's collateral counts collateral that is still activating, which backs no borrowing until its delay ends: the liquidation test counts all of it, and borrowing counts only the active part. The card reads the split from the market's controller at the head block and states both, with the time the activating part can become active. And a lender in the lender vault holds vault shares: the vault has one supply position in the market, and each depositor's vault shares are listed as a position, worth the vault's supply in the market per share.",
   morpho:
     "Each Morpho Blue market measures everything in one token: the loan token it was created with (USDC, for example). Debt is a count of that token, and the market's oracle prices the collateral in it too; the protocol states no dollar value anywhere. So the explorer states none either: showing USD would add an assumption the contracts never make, that the loan token is worth $1. Two more limits are the protocol's. Blue keeps no market-wide collateral total: collateral is per-position state, so a market's loan-to-value is a fact about each borrower, and there is no market figure to plot; what a market can state about its shape is how much of what was supplied is borrowed. And a market's totals are its last-settled balance: Blue accrues interest only when someone touches a market, so a market left alone carries the figures from the block it was last touched, and the explorer shows them as stored with the current rate beside them. Projecting them forward would be the explorer's arithmetic, and on markets untouched for months at rates the adaptive curve has driven into the hundreds of percent, that arithmetic would be the loudest number on the page.",
   fx: "f(x) socializes funding, rebalances and liquidations across whole ticks without emitting per-position events. The explorer reads exact current state from the pool's views, reconciles the socialized share explicitly, and replays tick lineage to place each tick rebalance on the timelines it touched. Those amounts are the whole tick's clear: no log states a single position's slice.",

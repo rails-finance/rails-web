@@ -1,7 +1,7 @@
 // ONE LIDO LEND POSITION — /ethereum/lido-lend/<market id>-<account>.
 // Two reads of rails-server's /api/lido-lend, in parallel: the position's row
-// and its timeline (lib/lido-lend/page-data.ts). The page makes no chain read:
-// every figure is the index's, graded in its receipt.
+// and its timeline (lib/lido-lend/page-data.ts). The head read of the chain
+// runs in the browser after the page draws (position-view.tsx).
 
 import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     session: "lido-lend",
     subject: LIDO_LEND_POSITION_ID.test(id) ? shortAddress(account) : id,
     canonicalPath: lidoLendPositionHref(market, account),
+    image: "dynamic",
   });
 }
 
@@ -45,8 +46,8 @@ export default async function LidoLendPositionPage({ params }: Props) {
       </div>
     );
   if (!data || (!data.position && !data.timeline)) notFound();
-  // Focus gates the position by its market's tokens. The page makes no chain
-  // read, so it names no read block.
+  // Focus gates the position by its market's tokens. The server render makes
+  // no chain read; the head read in the browser reports its block.
   return (
     <PositionReadProvider
       focus={{ source: { loan: data.market.loan, collateral: data.market.collateral } }}

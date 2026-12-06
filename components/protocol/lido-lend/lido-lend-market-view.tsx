@@ -4,8 +4,10 @@
 // head (its totals as the index replays them), then Market controls (the
 // controller's supply cap, freeze and pause now, with how often each changed,
 // and the core's settlement setting), the lender vault, and the parameters
-// Lido set at creation. Every figure is from rails-server's /api/lido-lend
-// reads (lib/sources/api/lido-lend.ts); the page makes no chain read.
+// Lido set at creation. The totals and the controls are rails-server's
+// /api/lido-lend reads (lib/sources/api/lido-lend.ts); the rates and the
+// oracle's price are a head read of the chain (lib/sources/chain/lido-lend-head.ts),
+// stamped with its block.
 
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -30,6 +32,9 @@ import { durationWords, timeWords } from "@/lib/lido-lend/words";
 import {
   bannedCountProv,
   changeCountProv,
+  headOraclePriceProv,
+  headRateProv,
+  vaultValueProv,
   controllerStateProv,
   marketTotalProv,
   settlementProv,
@@ -70,7 +75,7 @@ const docLink = (d: { label: string; href: string }, item: string) => ({
 });
 
 /** One row of a two-column list: the label, then the value. */
-function Row({ label, children, tip }: { label: string; children: ReactNode; tip?: string }) {
+function Row({ label, children, tip }: { label: ReactNode; children: ReactNode; tip?: string }) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-2" title={tip}>
       <dt className="text-sm text-rb-500">{label}</dt>
@@ -80,7 +85,8 @@ function Row({ label, children, tip }: { label: string; children: ReactNode; tip
 }
 
 export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPage; protocol: ProtocolEntry }) {
-  const { view, vault } = data;
+  const { view, vault, head } = data;
+  const hm = head?.market ?? null;
   const m = view.market;
   const s = view.state;
   const k = view.controls;
@@ -205,6 +211,50 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
           <Link className={INLINE_LINK} href={lidoLendPositionHref(m.id, m.vault.address)} prefetch={false}>
             The vault&rsquo;s position and its history
           </Link>
+          {data.depositors && data.depositors.rows.length > 0 && (
+            <div className="pt-2" data-lido-lend-depositors="">
+              <p className="text-rb-500">
+                The list below names the vault&rsquo;s depositors, largest first, each with its shares in {L.symbol} at
+                the vault&rsquo;s rate
+                {data.depositors.total > data.depositors.rows.length
+                  ? ` (the largest ${data.depositors.rows.length} of ${data.depositors.total.toLocaleString("en-US")})`
+                  : ""}
+                .
+              </p>
+              <dl className="divide-y divide-rb-200 dark:divide-rb-800">
+                {data.depositors.rows.map((d) => (
+                  <Row
+                    key={d.account}
+                    label={
+                      <Link className={INLINE_LINK} href={lidoLendPositionHref(m.id, d.account)} prefetch={false}>
+                        {`${d.account.slice(0, 6)}…${d.account.slice(-4)}`}
+                      </Link>
+                    }
+                  >
+                    {d.vault?.value ? (
+                      <Prov
+                        info={vaultValueProv(
+                          m,
+                          { marketId: m.id, account: d.account, blockNumber: d.totalsBlock ?? undefined },
+                          {
+                            shares: d.vault.shares.text,
+                            vaultTotalShares: d.vault.vaultTotalShares,
+                            vaultCoreShares: d.vault.vaultCoreShares,
+                          },
+                        )}
+                      >
+                        <span>
+                          {formatCompact(d.vault.value.n)} {L.symbol}
+                        </span>
+                      </Prov>
+                    ) : (
+                      <span>{formatCompact(d.vault?.shares.n ?? 0)} shares</span>
+                    )}
+                  </Row>
+                ))}
+              </dl>
+            </div>
+          )}
         </div>
       ),
     },
@@ -283,6 +333,50 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                 </span>
               ),
             },
+            ...(hm
+              ? ([
+                  {
+                    slot: "rateIn",
+                    label: "Supply APY",
+                    tip: "What lenders earn at the head block: the borrow rate times the share lent out, less the fee, compounded over a year.",
+                    value: (
+                      <Prov
+                        info={headRateProv("Supply APY", m, hm.blockNumber, hm.ratePerSecond, hm.utilization, hm.fee)}
+                      >
+                        <span data-vital="supply-rate">{pct(hm.supplyApy)}</span>
+                      </Prov>
+                    ),
+                  },
+                  {
+                    slot: "rateOut",
+                    label: "Borrow APY",
+                    tip: `What borrowers pay at the head block, compounded over a year: ${pct(hm.borrowApr)} a year before compounding. The IrmRouter routes the market to the AdaptiveCurveIrm, capped at 4.47% a year.`,
+                    value: (
+                      <Prov
+                        info={headRateProv("Borrow APY", m, hm.blockNumber, hm.ratePerSecond, hm.utilization, hm.fee)}
+                      >
+                        <span data-vital="borrow-rate">{pct(hm.borrowApy)}</span>
+                      </Prov>
+                    ),
+                  },
+                  {
+                    slot: "price",
+                    label: `${m.collateral.symbol} price`,
+                    tip: "The market oracle's price at the head block. It follows stETH's share rate, counts one stETH as one ETH and publishes no timestamp: it moves when Lido's oracle reports.",
+                    value: (
+                      <Prov info={headOraclePriceProv(m, hm.blockNumber, hm.priceRaw)}>
+                        <span data-vital="oracle-price">
+                          {hm.oraclePrice.toLocaleString("en-US", {
+                            minimumFractionDigits: 4,
+                            maximumFractionDigits: 4,
+                          })}{" "}
+                          {L.symbol}
+                        </span>
+                      </Prov>
+                    ),
+                  },
+                ] as const)
+              : []),
             {
               slot: "usage",
               label: "Utilization",
@@ -297,6 +391,9 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
             <span className="text-foreground">{pct(s.fee)}</span>
           </Prov>{" "}
           of the interest borrowers pay.
+          {hm
+            ? ` Rates and the oracle's price at block ${n(hm.blockNumber)}, ${timeWords(hm.timestamp)}.`
+            : " The rates and the oracle's price were not read."}
         </span>
       ) : (
         <span>The index holds no totals for this market yet.</span>

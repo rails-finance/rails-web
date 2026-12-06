@@ -123,7 +123,19 @@ export interface MorphoRailVaultJson {
 /** Lido Lend's settings slots (ahead of the server; the Morpho map draws
  *  none of them). */
 export interface MorphoRailSettingsJson {
-  activation?: { market: string; active: boolean; unlock_at: string | null; changes: number }[];
+  activation?: {
+    market: string;
+    active: boolean;
+    unlock_at: string | null;
+    changes: number;
+    /** The split now (Lido Lend's effective split): a lot past its unlock
+     *  time reads as active unless a ban, a strike or a freeze holds it. */
+    state?: "none" | "activating" | "matured" | null;
+    held_by?: "ban" | "guardian" | "freeze" | "config" | "guardian_cover" | null;
+    unlock_certain_by?: string | null;
+    activating_raw?: string | null;
+    dust_raw?: string | null;
+  }[];
   freeze?: { market: string; frozen: boolean; paused: boolean; changes: number }[];
   ban?: { banned: boolean; changes: number } | null;
 }
@@ -247,7 +259,18 @@ export interface MorphoRailPosition {
 }
 
 export interface MorphoRailSettings {
-  activation: { market: string; active: boolean; unlockAt: string | null; changes: number }[];
+  activation: {
+    market: string;
+    active: boolean;
+    unlockAt: string | null;
+    changes: number;
+    heldBy?: "ban" | "guardian" | "freeze" | "config" | "guardian_cover" | null;
+    unlockCertainBy?: string | null;
+    /** A lot past its unlock time that the controller still holds. */
+    matured?: true;
+    /** Nothing activating and some collateral held as dust. */
+    dustOnly?: true;
+  }[];
   freeze: { market: string; frozen: boolean; paused: boolean; changes: number }[];
   ban: { banned: boolean; changes: number } | null;
 }
@@ -472,6 +495,18 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
               active: a.active === true,
               unlockAt: str(a.unlock_at),
               changes: num(a.changes),
+              ...(a.held_by === "ban" ||
+              a.held_by === "guardian" ||
+              a.held_by === "freeze" ||
+              a.held_by === "config" ||
+              a.held_by === "guardian_cover"
+                ? { heldBy: a.held_by }
+                : {}),
+              ...(str(a.unlock_certain_by) ? { unlockCertainBy: str(a.unlock_certain_by) } : {}),
+              ...(a.state === "matured" ? { matured: true as const } : {}),
+              ...(str(a.activating_raw) === "0" && /^[1-9][0-9]*$/.test(str(a.dust_raw) ?? "")
+                ? { dustOnly: true as const }
+                : {}),
             };
           }),
           freeze: arr(s.freeze).map((x) => {

@@ -451,7 +451,7 @@ test("vault zones: the title names the family, the line under it the holding; a 
   assert.match(h.vault, /data-rail-zone-title="zone:vault-sweth"[^>]*>Sample WETH · Vault V2</);
 });
 
-test("vault routes: stored ones counted; a not-stored one has none, its zone says so; links for MetaMorpho V1 alone", () => {
+test("vault routes: stored ones counted; a not-stored one has none, its zone says so; no link for Vault V2", () => {
   const v = fixture("vault");
   const m = build(v);
   // Stored: the closed vault's routes are counted.
@@ -486,7 +486,7 @@ test("vault routes: stored ones counted; a not-stored one has none, its zone say
     new RegExp(`data-rail-zone-note="zone:vault-sweth"[^>]*>.*<tspan[^>]*>${L.MORPHO_VAULT_NOT_STORED}</tspan>`),
   );
   assert.doesNotMatch(h.borrower, /data-morpho-map-vault-history/);
-  // The link to the vault's page: MetaMorpho V1's alone.
+  // The link to the vault's page: none for Vault V2.
   assert.deepEqual(
     m.routes["deposit:vault-steakusdc"].places.map((p) => p.href),
     [`/ethereum/morpho/vaults/${v.vaults[0].address}/${v.address}`],
@@ -505,7 +505,7 @@ test("vault routes: stored ones counted; a not-stored one has none, its zone say
   assert.deepEqual(m2.routes["withdraw:vault-sweth"].places, [], "Vault V2 has no page");
 });
 
-test("Lido Lend's vault: no family, the name alone as its title, no link", () => {
+test("Lido Lend's vault: no family, the name alone as its title, the context's vault link", () => {
   const v = fixture("vault");
   const lido = { ...v, vaults: [{ ...v.vaults[0], family: undefined }], rows: v.rows.slice(0, 4) };
   const a = MA.morphoRailAnswer(lido);
@@ -519,8 +519,13 @@ test("Lido Lend's vault: no family, the name alone as its title, no link", () =>
   );
   const m = M.buildMorphoRailModel(a, ctxOf(a, lido.address));
   assert.equal(m.routes["deposit:vault-steakusdc"].state, "used");
-  assert.deepEqual(m.routes["deposit:vault-steakusdc"].places, []);
-  assert.match(m.stations["vault:vault-steakusdc"].blurb, /^A vault: /);
+  // No family: the context's vault page (Lido Lend's position page).
+  assert.deepEqual(
+    m.routes["deposit:vault-steakusdc"].places.map((p) => p.href),
+    [`/ethereum/morpho/vaults/${v.vaults[0].address}/${lido.address}`],
+  );
+  // Morpho's words for a vault with no family: an older answer's, MetaMorpho's.
+  assert.match(m.stations["vault:vault-steakusdc"].blurb, /^A MetaMorpho vault: /);
 });
 
 test("bound: 24 vault zones in the server's order, the rest in the N more vaults list under the map", () => {
@@ -839,7 +844,7 @@ test("Lido Lend's slots: a fixture that turns them on draws the Settle route and
         "collateral:usdc-wsteth-86",
         "clock",
         1,
-        "Activating, unlocks 2026-12-08 12:00 UTC",
+        "Activating, can activate from 8 Dec 2026, 12:00 UTC",
         true,
       ],
       ["freeze:usdc-wsteth-86", "zone:usdc-wsteth-86", "pause", 2, "Frozen now", false],

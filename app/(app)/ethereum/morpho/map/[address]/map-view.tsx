@@ -26,7 +26,7 @@ const PROV_EXEMPT =
   "a page shell: its chain figures render inside the rail map's pop-ups (RailMap), which hold their receipts";
 
 /** A vault past the map's bound (`MORPHO_VAULT_ZONES`), in the list under
- *  the map; `href` its holder page, MetaMorpho V1's alone. */
+ *  the map; `href` its holder page, none for Vault V2. */
 export type MorphoMapMoreVault = MorphoMoreVault & { href: string | null };
 
 export type MorphoMapViewState =

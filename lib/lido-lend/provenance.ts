@@ -9,6 +9,7 @@
 //            market's replayed totals, counts of changes
 // Lido Lend has no USD oracle, so no figure here is priced in dollars.
 
+import { LIDO_MATURED_LINE } from "./words";
 import type { Provenance, ProvInput, ProvVerify } from "@/components/shared/provenance";
 import { explorerUrl, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { LIDO_LEND_CONTRACTS, type LidoLendMarket } from "@/lib/lido-lend/deployment";
@@ -101,6 +102,32 @@ export const splitProv = (
   contract: controllerOf(m),
   via: `${VIA} · ${log} log · position.${bucket}`,
   inputs: coordsInputs(c),
+});
+
+/** The collateral split as Rails states it now (the positions route's
+ *  `activation`): the controller's buckets after the borrower's last log,
+ *  with a lot past its unlock time counted as active unless a guardian ban,
+ *  a strike or a market freeze holds it. */
+export const splitNowProv = (
+  bucket: "Active" | "Activating" | "Dust",
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  raw: string,
+  /** The figure includes a lot past its unlock time that the controller
+   *  still holds as activating. */
+  matured = false,
+): Provenance => ({
+  kind: "derived",
+  pclass: "indexed",
+  ...(matured ? { note: LIDO_MATURED_LINE } : {}),
+  verify: recompute(
+    `To check: call positionOf(market id, ${c.account ?? "account"}) on the market's controller, then count an activating lot whose unlock time has passed as active where isBanned, the strikes and the freeze are all clear.`,
+  ),
+  summary: `${bucket} collateral now. The controller's split as of the account's last recorded activity, a lot past its unlock time counted as active unless a guardian ban, a strike or a market freeze holds it.`,
+  contract: controllerOf(m),
+  via: `${VIA} · controller collateral logs, the unlock time against now`,
+  inputs: coordsInputs(c),
+  scaling: { raw, places: m.collateral.decimals, why: "wstETH carries 18 decimals" },
 });
 
 /** Debt from borrow shares at the market's totals (toAssetsUp). */
@@ -241,6 +268,54 @@ export const vaultSharesProv = (m: LidoLendMarket, c: LidoLendCoords): Provenanc
   inputs: coordsInputs(c),
 });
 
+/** A depositor's vault shares in WETH at the index's sealed block
+ *  (lib/lido-lend/vault.ts). */
+export const vaultValueProv = (
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  v: { shares: string; vaultTotalShares: string | null; vaultCoreShares: string | null },
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: call convertToAssets(shares) on ${m.vault.name}${atBlock(c.blockNumber ?? null)}.`),
+  summary: `The vault shares in ${m.loan.symbol}${atBlock(c.blockNumber ?? null)}${c.blockNumber != null ? ", the last block Rails' index sealed" : ""}. The vault's supply in the market (its supply shares at the market's totals) over the vault's share supply, times the account's shares, rounded down as ${m.vault.name} converts them.`,
+  contract: { name: m.vault.name, address: m.vault.address },
+  via: `${VIA} · vault Transfer logs, the market's totals`,
+  formula: "shares × (vault supply in the market + 1) ÷ (vault share supply + 1)",
+  inputs: [
+    { label: "shares", value: v.shares, kind: "chain-derived", pclass: "indexed" },
+    ...(v.vaultTotalShares
+      ? [{ label: "vault share supply", value: v.vaultTotalShares, kind: "chain-derived" as const }]
+      : []),
+    ...(v.vaultCoreShares
+      ? [{ label: "vault supply shares in the market", value: v.vaultCoreShares, kind: "chain-derived" as const }]
+      : []),
+    ...coordsInputs(c),
+  ],
+});
+
+/** What a depositor put into the vault and took out, from its Deposit,
+ *  Withdraw and fallback-exit logs, and what it earned. */
+export const vaultLedgerProv = (
+  what: "Deposited" | "Earned",
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  raw: string,
+): Provenance => ({
+  kind: what === "Earned" ? "derived" : "chain-derived",
+  pclass: "indexed",
+  verify: recompute(`To check: add the assets of the account's ${m.vault.name} Deposit and Withdraw logs.`),
+  summary:
+    what === "Deposited"
+      ? `${m.loan.symbol} deposited into the vault. The sum of the assets on the account's ${m.vault.name} Deposit logs.`
+      : `${m.loan.symbol} earned in the vault. What the shares are worth now, plus what was taken out (Withdraw logs' assets and the debt a fallback exit cancelled), less what was deposited.`,
+  contract: { name: m.vault.name, address: m.vault.address },
+  via: `${VIA} · vault Deposit, Withdraw and fallback-exit logs`,
+  ...(what === "Earned" ? { formula: "worth now + taken out − deposited" } : {}),
+  inputs: coordsInputs(c),
+  ...(what === "Deposited" ? { scaling: { raw, places: m.loan.decimals, why: "WETH carries 18 decimals" } } : {}),
+});
+
 /** Accounts banned in the market: those whose last GuardianSignals
  *  Banned / Unbanned log for the market is Banned, counted by the index. */
 export const bannedCountProv = (m: LidoLendMarket, block: number | null): Provenance => ({
@@ -250,4 +325,134 @@ export const bannedCountProv = (m: LidoLendMarket, block: number | null): Proven
   contract: { name: "GuardianSignals", address: m.guardianSignals },
   via: `${VIA} · GuardianSignals Banned and Unbanned logs`,
   verify: recompute("To check: call isBanned(market id, account) on GuardianSignals for each account."),
+});
+
+// ── At the head block (lib/sources/chain/lido-lend-head.ts) ──────────────────
+
+const LANE = "GET /api/chain/lido-lend/position";
+const oracleOf = (m: LidoLendMarket) => ({ name: m.oracle.name, address: m.oracle.address });
+const headInputs = (m: LidoLendMarket, block: number, account?: string): ProvInput[] => [
+  { label: "market", value: m.id, kind: "chain", note: "Lido Lend market id" },
+  ...(account ? [{ label: "account", value: account, kind: "chain" as const, note: "the position's account" }] : []),
+  { label: "block", value: String(block), kind: "chain", note: "head block of the read" },
+];
+
+/** The oracle's price(): WETH per wstETH, at its 1e36 scale. */
+export const headOraclePriceProv = (m: LidoLendMarket, block: number, raw: string): Provenance => ({
+  kind: "chain",
+  pclass: "oracle",
+  verify: recompute(`To check: call price() on ${m.oracle.name} (${m.oracle.address}) at block ${n(block)}.`),
+  summary: `1 ${m.collateral.symbol} in ${m.loan.symbol} at block ${n(block)}. The market oracle's price(), the price the core's health test and the controller's borrow check use. ${m.oracle.name} returns wstETH's stETH backing at Lido's share rate and counts one stETH as one ETH, so it moves when Lido's oracle reports and states no time.`,
+  contract: oracleOf(m),
+  via: `${LANE} · price()`,
+  scaling: { raw, from: "call", places: 36, why: "the oracle scales by 1e36 for two 18-decimal tokens" },
+  inputs: headInputs(m, block),
+});
+
+/** A figure the core, the oracle and the controller give at the head, with
+ *  the arithmetic that joins them. */
+export const headFigureProv = (
+  what: string,
+  m: LidoLendMarket,
+  block: number,
+  o: {
+    account?: string;
+    formula?: string;
+    source: "core" | "controller" | "both";
+    /** The receipt's body, after its head "<what> at block <n>." */
+    body: string;
+    inputs?: ProvInput[];
+    raw?: string;
+  },
+): Provenance => ({
+  kind: o.formula ? "chain-derived" : "chain",
+  pclass: "state",
+  verify: recompute(
+    o.source === "controller"
+      ? `To check: call positionOf(${o.account ?? "account"}) on the market's controller at block ${n(block)}.`
+      : `To check: read LidoLend.position(id, user) and LidoLend.market(id) at block ${n(block)}, with the oracle's price() there.`,
+  ),
+  summary: `${what} at block ${n(block)}. ${o.body}`,
+  contract: o.source === "controller" ? controllerOf(m) : CORE,
+  via: `${LANE} · ${o.source === "controller" ? "controller positionOf" : o.source === "both" ? "core position and market, oracle price(), controller positionOf" : "core position and market, oracle price()"}`,
+  ...(o.formula ? { formula: o.formula } : {}),
+  inputs: [...(o.inputs ?? []), ...headInputs(m, block, o.account)],
+  ...(o.raw
+    ? { scaling: { raw: o.raw, from: "call" as const, places: 18, why: "WETH and wstETH both carry 18 decimals" } }
+    : {}),
+});
+
+/** The market's rate at the head: the IRM's borrowRateView over its slots. */
+export const headRateProv = (
+  what: "Borrow APY" | "Supply APY",
+  m: LidoLendMarket,
+  block: number,
+  ratePerSecond: string,
+  utilization: number,
+  fee: number,
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "state",
+  verify: recompute(
+    `To check: call borrowRateView(marketParams, market(id)) on the IrmRouter (${LIDO_LEND_CONTRACTS.irmRouter}) at block ${n(block)}.`,
+  ),
+  summary:
+    what === "Borrow APY"
+      ? `The borrow rate at block ${n(block)}. The per-second rate the IrmRouter gives for the market's state there (it routes to the AdaptiveCurveIrm, capped at 4.47% a year), compounded over a year.`
+      : `The supply rate at block ${n(block)}. The borrow rate times the share of the supply that is lent out, less the market's fee, compounded over a year.`,
+  contract: { name: "IrmRouter", address: LIDO_LEND_CONTRACTS.irmRouter },
+  via: `${LANE} · borrowRateView`,
+  formula:
+    what === "Borrow APY"
+      ? "e^(rate per second × 31,536,000) − 1"
+      : "e^(rate per second × 31,536,000 × utilization × (1 − fee)) − 1",
+  inputs: [
+    { label: "borrowRateView", value: ratePerSecond, kind: "chain", pclass: "state", note: "per second, WAD" },
+    ...(what === "Supply APY"
+      ? [
+          { label: "utilization", value: utilization.toFixed(6), kind: "chain-derived" as const },
+          { label: "fee", value: String(fee), kind: "chain" as const },
+        ]
+      : []),
+    ...headInputs(m, block),
+  ],
+});
+
+/** The oracle price one event met: price() at the end of the block before. */
+export const atBlockPriceProv = (
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  priceBlock: number,
+  raw: string,
+): Provenance => ({
+  kind: "chain",
+  pclass: "oracle",
+  verify: recompute(`To check: ask an archive node for price() on ${m.oracle.name} at block ${n(priceBlock)}.`),
+  summary: `1 ${m.collateral.symbol} in ${m.loan.symbol} when this event ran. The market oracle's price() at the end of block ${n(priceBlock)}, the state the event's transaction started from.`,
+  contract: oracleOf(m),
+  via: `GET /api/chain/lido-lend/at-block · price() at block ${n(priceBlock)}`,
+  scaling: { raw, from: "call", places: 36, why: "the oracle scales by 1e36 for two 18-decimal tokens" },
+  inputs: coordsInputs(c),
+});
+
+/** The position's LTV after an event: its debt and collateral after it, the
+ *  collateral at the oracle price the event met. */
+export const ltvAtEventProv = (
+  m: LidoLendMarket,
+  c: LidoLendCoords,
+  v: { debt: string; collateral: string; price: number; priceBlock: number },
+): Provenance => ({
+  kind: "chain-derived",
+  pclass: "oracle",
+  verify: recompute(`To check: ask an archive node for price() on ${m.oracle.name} at block ${n(v.priceBlock)}.`),
+  summary: `The position's LTV after this event. Its ${m.loan.symbol} debt after it over its ${m.collateral.symbol} collateral after it (active, activating and dust, as the core's health test counts it), valued at the oracle's price at the end of block ${n(v.priceBlock)}. Liquidation starts at the market's ${Math.round(m.lltv * 100)}% LLTV.`,
+  contract: CORE,
+  via: `index row · oracle price() at block ${n(v.priceBlock)}`,
+  formula: "debt ÷ (collateral × price)",
+  inputs: [
+    { label: "debt", value: `${v.debt} ${m.loan.symbol}`, kind: "chain-derived", note: "after the event" },
+    { label: "collateral", value: `${v.collateral} ${m.collateral.symbol}`, kind: "chain", note: "after the event" },
+    { label: "price", value: `${v.price} ${m.loan.symbol}`, kind: "chain", note: `oracle, block ${v.priceBlock}` },
+    ...coordsInputs(c),
+  ],
 });
