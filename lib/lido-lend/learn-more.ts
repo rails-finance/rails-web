@@ -46,7 +46,7 @@ const PAUSE: LearnMoreDetail = {
 };
 const BAN: LearnMoreDetail = {
   bold: "Guardian bans",
-  text: "When guardian flags on an account reach the quorum, the account is banned in that market. A borrow reverts when its caller, the debt's owner or the loan's receiver is banned, and the account's activating collateral cannot mature. A ban does not block repayment, liquidation, settlement or collateral withdrawal. An Easy Track motion of the Lend Operational Committee clears it.",
+  text: "When enough guardians flag an account, it is banned in that market. A borrow reverts when its caller, the debt's owner or the loan's receiver is banned, and the account's activating collateral cannot mature. A ban does not block repayment, liquidation, settlement or collateral withdrawal. An Easy Track motion of the Lend Operational Committee clears it.",
   sources: [link(D.committees), link(D.glossary), link(D.governance)],
 };
 const CAP: LearnMoreDetail = {

@@ -15,6 +15,7 @@ import { LidoLendFixtureNote } from "@/components/protocol/lido-lend/lido-lend-f
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
 import { morphoRailFamily } from "@/lib/morpho/rail-map-family";
+import { LIDO_LEND_RAIL_COPY } from "@/lib/lido-lend/rail-copy";
 import type { MorphoMapViewState } from "@/app/(app)/ethereum/morpho/map/[address]/map-view";
 
 // check:prov reads this.
@@ -33,11 +34,11 @@ export default function LidoLendMapView({
   const registry = useReceiptRegistry();
   const groups = state.kind === "ok" ? state.groups : null;
   // One family object per groups list: the map keys its colours by it.
-  // Morpho's family under Lido Lend's name: the centre, the key and the
-  // holder's words name Lido Lend.
+  // Morpho's family under Lido Lend's name: the centre, the key, the
+  // holder's words and the pop-ups name Lido Lend.
   const family = useMemo(() => {
     if (!groups) return null;
-    const f = morphoRailFamily(groups);
+    const f = morphoRailFamily(groups, LIDO_LEND_RAIL_COPY);
     return {
       ...f,
       id: "lido-lend",

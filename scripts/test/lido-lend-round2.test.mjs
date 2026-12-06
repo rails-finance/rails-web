@@ -94,12 +94,35 @@ test("the unlock clause names what holds the lot", () => {
   const t = 1_800_000_000;
   const f = (s) => String(s);
   assert.equal(lidoLendUnlockWords({ heldBy: null, notBefore: t }, f), `can activate from ${t}`);
-  assert.equal(lidoLendUnlockWords({ heldBy: "guardian", notBefore: t }, f), "held until the next controller log");
-  assert.equal(lidoLendUnlockWords({ heldBy: "config", notBefore: t }, f), "held until the next controller log");
+  assert.equal(lidoLendUnlockWords({ heldBy: "guardian", notBefore: t }, f), "held while guardian strikes stand");
+  assert.equal(
+    lidoLendUnlockWords({ heldBy: "config", notBefore: t }, f),
+    "held until Lido Lend records activation settings",
+  );
   assert.equal(
     lidoLendUnlockWords({ heldBy: "guardian_cover", notBefore: t, certainBy: t + 1 }, f),
-    `may unlock from ${t}; certain by ${t + 1}`,
+    `may unlock from ${t} once guardians have reviewed past its end; certain by ${t + 1}`,
   );
+  // Guardian cover with no start indexed.
+  assert.equal(
+    lidoLendUnlockWords({ heldBy: "guardian_cover", notBefore: null, certainBy: t + 1 }, f),
+    `may unlock once guardians have reviewed past its end; certain by ${t + 1}`,
+  );
+  // A not-before time already past, where the caller has a clock.
+  assert.equal(lidoLendUnlockWords({ heldBy: null, notBefore: t, now: t + 60 }, f), `its unlock time passed at ${t}`);
+  assert.equal(lidoLendUnlockWords({ heldBy: null, notBefore: t, now: t - 60 }, f), `can activate from ${t}`);
+  // The default writes the card's time words.
+  assert.equal(
+    lidoLendUnlockWords({ heldBy: null, notBefore: 1_796_460_540 }),
+    "can activate from 5 Dec 2026, 08:49 UTC",
+  );
+  assert.equal(lidoLendUnlockWords({ heldBy: null, notBefore: t, state: "matured" }, f), LIDO_MATURED_LINE);
+  assert.equal(
+    LIDO_MATURED_LINE,
+    "Rails counts it as active now; the controller records it at the borrower's next action.",
+  );
+  assert.equal(LIDO_MATURING_RULE.split(". ").length, 2);
+  assert.match(LIDO_MATURING_RULE, /guardian strike/);
   assert.equal(lidoLendUnlockWords({ heldBy: "ban", notBefore: t }, f), "never while banned");
   assert.equal(lidoLendUnlockWords({ heldBy: "freeze", notBefore: t }, f), "held while the market is frozen");
   assert.ok(!/footpath|fold|honest/i.test(LIDO_MATURING_RULE));
@@ -215,12 +238,38 @@ test("the wallet card's split words match the position card's, by what holds the
   assert.equal(words({}), `can activate from ${t}`);
   assert.equal(
     words({ heldBy: "guardian_cover", unlockCertainBy: String(t + 3600) }),
-    `may unlock from ${t}; certain by ${t + 3600}`,
+    `may unlock from ${t} once guardians have reviewed past its end; certain by ${t + 3600}`,
   );
   assert.equal(words({ heldBy: "ban", unlockAtEarliest: null }), "never while banned");
   assert.equal(words({ heldBy: "freeze" }), "held while the market is frozen");
-  assert.equal(words({ heldBy: "guardian" }), "held until the next controller log");
-  assert.equal(words({ heldBy: "config" }), "held until the next controller log");
+  assert.equal(words({ heldBy: "guardian" }), "held while guardian strikes stand");
+  assert.equal(words({ heldBy: "config" }), "held until Lido Lend records activation settings");
+  // State "none": nothing activating, no clause, the split as stored.
+  const none = { activationState: "none", activatingRaw: "0", unlockAtEarliest: null };
+  assert.equal(words(none), null);
+  assert.equal(lidoLendStoredSummary(row(none)).borrow.split.state, "none");
+  // A past unlockAtEarliest the server still states as activating.
+  const sp0 = lidoLendStoredSummary(row({ unlockAtEarliest: t - 3600 })).borrow.split;
+  assert.equal(
+    lidoLendUnlockWords({ heldBy: sp0.heldBy, notBefore: sp0.notBefore ?? sp0.unlockAt, now: t }, String),
+    `its unlock time passed at ${t - 3600}`,
+  );
+  // A card from before mig 545: none of the split-now keys.
+  const old = row({});
+  for (const k of [
+    "activationState",
+    "heldBy",
+    "unlockAtEarliest",
+    "unlockCertainBy",
+    "splitAt",
+    "activatingRaw",
+    "dustRaw",
+    "activeRaw",
+  ])
+    delete old.card[k];
+  const sOld = lidoLendStoredSummary(old);
+  assert.ok(sOld && sOld.borrow);
+  assert.equal(sOld.borrow.split, null);
   const matured = {
     activationState: "matured",
     activatingRaw: "0",
@@ -232,4 +281,64 @@ test("the wallet card's split words match the position card's, by what holds the
   const sp = lidoLendStoredSummary(row(matured)).borrow.split;
   assert.equal(sp.activating.n, 0);
   assert.equal(sp.active.n, 120);
+});
+
+test("a matured lot: capacity, room and the threshold test count the activating lot as active", async () => {
+  const { lidoLendHead } = await import("../../lib/lido-lend/head.ts");
+  const { fixtureHeadRaw } = await import("../../lib/lido-lend/fixtures.ts");
+  const pos = lidoLendHead(fixtureHeadRaw(A.borrower), M, A.borrower, true).position;
+  assert.ok(pos.split.activating.n > 0, "the fixture borrower has an activating lot");
+  const g = pos.ifMatured;
+  assert.ok(g);
+  assert.equal(BigInt(g.active.raw), BigInt(pos.split.active.raw) + BigInt(pos.split.activating.raw));
+  assert.ok(BigInt(g.capacity.raw) > BigInt(pos.capacity.raw));
+  assert.equal(
+    BigInt(g.roomToBorrow.raw),
+    BigInt(g.capacity.raw) > BigInt(pos.debt.raw) ? BigInt(g.capacity.raw) - BigInt(pos.debt.raw) : BigInt(0),
+  );
+  assert.equal(g.belowActivation, false);
+});
+
+test("the map's pop-ups: Lido Lend's copy on its map, Morpho's unchanged without it", async () => {
+  const { LIDO_LEND_RAIL_COPY } = await import("../../lib/lido-lend/rail-copy.ts");
+  const { morphoRailFamily, MORPHO_NOT_COUNTED, MORPHO_RAIL_COPY } = await import(
+    "../../lib/morpho/rail-map-family.ts"
+  );
+  const a = morphoRailAnswer(fixtureRail(A.depositor));
+  const groups = morphoRailGroups(a);
+  const ctx = { groups, positionHref: (id) => id, vaultHref: (v) => v };
+  const lido = buildMorphoRailModel(a, { ...ctx, copy: LIDO_LEND_RAIL_COPY }, {});
+  const morpho = buildMorphoRailModel(a, ctx, {});
+  const blurbs = (m) => Object.values(m.stations).map((x) => x.blurb);
+  const notes = (m) => Object.values(m.lanes).map((x) => x.note);
+  for (const t of [...blurbs(lido), ...notes(lido)]) assert.doesNotMatch(t, /Morpho|curator/, t);
+  assert.equal(lido.stations["flash-loans"].blurb, LIDO_LEND_RAIL_COPY.flashLoans);
+  assert.equal(morpho.stations["flash-loans"].blurb, "Loans taken from Morpho and repaid in one transaction.");
+  const v = groups.find((g) => g.kind === "vault");
+  assert.match(morpho.stations[`vault:${v.key}`].blurb, /^A MetaMorpho vault/);
+  const fam = morphoRailFamily(groups, LIDO_LEND_RAIL_COPY);
+  assert.match(fam.notCounted["flash-loans"].short, /Lido Lend flash loans/);
+  assert.equal(morphoRailFamily(groups).notCounted, MORPHO_NOT_COUNTED);
+  assert.equal(MORPHO_RAIL_COPY.flashLoansNotCounted, MORPHO_NOT_COUNTED["flash-loans"].short);
+});
+
+test("the activation mark's line follows the state: matured, dust alone, held", () => {
+  const b = fixtureRail(A.borrower);
+  const mark = (x) => {
+    const j = { ...b, settings: { ...b.settings, activation: b.settings.activation.map((y) => ({ ...y, ...x })) } };
+    const a = morphoRailAnswer(j);
+    return morphoSlotMarks(a, { groups: morphoRailGroups(a), positionHref: (x) => x, vaultHref: (x) => x }).find((m) =>
+      m.id.startsWith("activation:"),
+    );
+  };
+  const matured = mark({ active: false, state: "matured", unlock_at: "2026-12-01T00:00:00.000Z" });
+  assert.equal(matured.stateLine, "Active now");
+  assert.ok(!matured.off);
+  assert.match(matured.note, /^Rails counts it as active now/);
+  const dust = mark({ active: false, state: "none", activating_raw: "0", dust_raw: "5" });
+  assert.equal(dust.stateLine, "Held as dust, under the amount that starts activation");
+  const held = mark({ active: false, state: "activating", held_by: "guardian", activating_raw: "5" });
+  assert.equal(held.stateLine, "Activating, held while guardian strikes stand");
+  const bare = mark({ active: false, state: "activating", held_by: null, unlock_at: null, activating_raw: "5" });
+  assert.equal(bare.stateLine, "Activating");
 });

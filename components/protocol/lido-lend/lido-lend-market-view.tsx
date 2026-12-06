@@ -362,7 +362,7 @@ export function LidoLendMarketView({ data, protocol }: { data: LidoLendMarketPag
                   {
                     slot: "price",
                     label: `${m.collateral.symbol} price`,
-                    tip: "The market oracle's price at the head block. It follows stETH's share rate, counts one stETH as one ETH and publishes no time of its own: it moves when Lido's oracle reports.",
+                    tip: "The market oracle's price at the head block. It follows stETH's share rate, counts one stETH as one ETH and publishes no time: it moves when Lido's oracle reports.",
                     value: (
                       <Prov info={headOraclePriceProv(m, hm.blockNumber, hm.priceRaw)}>
                         <span data-vital="oracle-price">

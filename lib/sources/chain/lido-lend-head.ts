@@ -58,6 +58,13 @@ const IRM_ABI = parseAbi([
 const HEAD_TTL_MS = 15_000;
 const heads = new Map<string, { at: number; p: Promise<LidoLendHeadResponse> }>();
 const prices = new Map<string, Promise<LidoLendAtBlockResponse>>();
+/** The price answers kept: the oldest goes first past this many. */
+const PRICES_KEPT = 500;
+/** The highest head block this process has seen, and when it last asked. */
+const lastHead = { block: 0, asked: 0 };
+const noteHead = (n: number) => {
+  if (n > lastHead.block) lastHead.block = n;
+};
 
 /** RPC calls this process has made for Lido Lend, for the development log. */
 let calls = 0;
@@ -99,6 +106,7 @@ async function readHead(m: LidoLendMarket, user: `0x${string}` | null): Promise<
     return r.result as T;
   };
   const blockNumber = ok<bigint>(0);
+  noteHead(Number(blockNumber));
   const timestamp = ok<bigint>(1);
   const mkt = ok<readonly [bigint, bigint, bigint, bigint, bigint, bigint]>(2);
   const price = ok<bigint>(3);
@@ -179,6 +187,16 @@ export function loadLidoLendHead(m: LidoLendMarket, userRaw?: string | null): Pr
 }
 
 /** The oracle price an event met: price() at the end of block `block − 1`. */
+/** Whether a block has been reached: at or under the last head seen, else
+ *  after one head read, made at most once per HEAD_TTL_MS. */
+export async function lidoLendBlockReached(block: number): Promise<boolean> {
+  if (lidoLendFixtures() || block <= lastHead.block) return true;
+  if (Date.now() - lastHead.asked < HEAD_TTL_MS) return false;
+  lastHead.asked = Date.now();
+  noteHead(Number(await counted(chainClient(MAINNET_CHAIN_ID).getBlockNumber())));
+  return block <= lastHead.block;
+}
+
 export function loadLidoLendPriceAtBlock(m: LidoLendMarket, block: number): Promise<LidoLendAtBlockResponse> {
   if (lidoLendFixtures()) return Promise.resolve(fixtureAtBlock(m, block));
   const key = `${m.id}:${block}`;
@@ -200,6 +218,7 @@ export function loadLidoLendPriceAtBlock(m: LidoLendMarket, block: number): Prom
     price: oraclePriceOf(raw.toString(), m),
   }));
   prices.set(key, p);
+  if (prices.size > PRICES_KEPT) prices.delete(prices.keys().next().value!);
   p.catch(() => prices.delete(key));
   return p;
 }

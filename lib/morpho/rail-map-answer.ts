@@ -242,6 +242,8 @@ export interface MorphoRailSettings {
     unlockCertainBy?: string | null;
     /** A lot past its unlock time that the controller still holds. */
     matured?: true;
+    /** Nothing activating and some collateral held as dust. */
+    dustOnly?: true;
   }[];
   freeze: { market: string; frozen: boolean; paused: boolean; changes: number }[];
   ban: { banned: boolean; changes: number } | null;
@@ -464,6 +466,9 @@ export function morphoRailAnswer(json: unknown): MorphoRailAnswer {
                 : {}),
               ...(str(a.unlock_certain_by) ? { unlockCertainBy: str(a.unlock_certain_by) } : {}),
               ...(a.state === "matured" ? { matured: true as const } : {}),
+              ...(str(a.activating_raw) === "0" && /^[1-9][0-9]*$/.test(str(a.dust_raw) ?? "")
+                ? { dustOnly: true as const }
+                : {}),
             };
           }),
           freeze: arr(s.freeze).map((x) => {

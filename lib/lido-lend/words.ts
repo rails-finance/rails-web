@@ -11,17 +11,23 @@ import type { LidoLendEventView as LidoLendContext } from "./view";
 /** How collateral matures, in one line: the closing line wherever the split
  *  is stated now (the card, the wallet, the map's activation mark). */
 export const LIDO_MATURING_RULE =
-  "Collateral turns active once its unlock time passes; a guardian ban, a strike or a market freeze keeps it activating, and then the unlock time is the earliest it can turn.";
+  "Collateral turns active once its unlock time passes. A guardian ban, a guardian strike or a market freeze keeps it activating, and then the unlock time is the earliest it can turn.";
 
 /** A matured lot's line: Rails counts it as active before the controller does. */
-export const LIDO_MATURED_LINE = "Counts as active from the borrower's next action; the controller records it then.";
+export const LIDO_MATURED_LINE =
+  "Rails counts it as active now; the controller records it at the borrower's next action.";
+
+/** What guardian cover waits for, as the activated event's line says it. */
+const GUARDIANS_REVIEWED = "once guardians have reviewed past its end";
 
 /** When an activating lot turns active, by what holds it (the server's
  *  held_by): "can activate from <t>" with nothing holding it, "may unlock
- *  from <t>; certain by <t2>" under guardian cover, "never while banned",
- *  "held while the market is frozen", "held until the next controller log"
- *  under strikes or with no activation config indexed. Times are unix
- *  seconds; `fmt` writes one. The held_by values are read here alone. */
+ *  from <t> once guardians have reviewed past its end; certain by <t2>"
+ *  under guardian cover, "never while banned", "held while the market is
+ *  frozen", "held while guardian strikes stand", "held until Lido Lend
+ *  records activation settings"; a matured lot reads `LIDO_MATURED_LINE`.
+ *  Times are unix seconds; `fmt` writes one. The held_by values are read
+ *  here alone. */
 export function lidoLendUnlockWords(
   s: {
     heldBy: string | null | undefined;
@@ -29,6 +35,9 @@ export function lidoLendUnlockWords(
     certainBy?: number | null;
     /** The server's state: a matured lot reads `LIDO_MATURED_LINE`. */
     state?: string | null;
+    /** Unix seconds now, where the caller has a clock: a not-before time
+     *  already past then reads as passed. */
+    now?: number;
   },
   fmt: (unix: number) => string = timeWords,
 ): string | null {
@@ -40,14 +49,14 @@ export function lidoLendUnlockWords(
     case "freeze":
       return "held while the market is frozen";
     case "guardian_cover":
-      return t != null
-        ? `may unlock from ${fmt(t)}${s.certainBy != null ? `; certain by ${fmt(s.certainBy)}` : ""}`
-        : null;
+      return `may unlock ${t != null ? `from ${fmt(t)} ` : ""}${GUARDIANS_REVIEWED}${s.certainBy != null ? `; certain by ${fmt(s.certainBy)}` : ""}`;
     case "guardian":
+      return "held while guardian strikes stand";
     case "config":
-      return "held until the next controller log";
+      return "held until Lido Lend records activation settings";
     default:
-      return t != null ? `can activate from ${fmt(t)}` : null;
+      if (t == null) return null;
+      return s.now != null && t <= s.now ? `its unlock time passed at ${fmt(t)}` : `can activate from ${fmt(t)}`;
   }
 }
 

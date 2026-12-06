@@ -122,7 +122,11 @@ function useLidoLendOpened(
                 }),
               },
             },
-            sub: [{ content: <>after the event, at the oracle&rsquo;s price then</> }],
+            sub: [
+              {
+                content: <span data-anatomy="T12·lido-lend">after the event, at the oracle&rsquo;s price then</span>,
+              },
+            ],
           },
         ]
       : [];

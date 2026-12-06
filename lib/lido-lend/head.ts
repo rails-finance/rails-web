@@ -132,6 +132,10 @@ export interface LidoLendHeadPosition {
   capacity: HeadAmount | null;
   /** Capacity less debt, never below zero. */
   roomToBorrow: HeadAmount | null;
+  /** Active collateral, capacity, room and the threshold test with the
+   *  activating lot counted as active, for a lot Rails states as matured;
+   *  null without the controller's split. */
+  ifMatured: { active: HeadAmount; capacity: HeadAmount; roomToBorrow: HeadAmount; belowActivation: boolean } | null;
   banned: boolean | null;
   strikes: number | null;
   /** The borrower's own settlement LTV as a fraction; null when unset. */
@@ -264,6 +268,13 @@ export function lidoLendHeadPosition(raw: LidoLendHeadRaw, m: LidoLendMarket): L
   const below = active != null && minActivation != null && active < minActivation;
   const capacity =
     active == null || minActivation == null ? null : below ? ZERO : wMulDown((active * price) / ORACLE_SCALE, lltv);
+  // The same three with the activating lot counted as active: Rails states
+  // a lot past its unlock time that nothing holds as active (the positions
+  // route's activation state "matured") before the controller records it.
+  const grown = b && active != null ? active + big(b.activating) : null;
+  const belowGrown = grown != null && minActivation != null && grown < minActivation;
+  const capGrown =
+    grown == null || minActivation == null ? null : belowGrown ? ZERO : wMulDown((grown * price) / ORACLE_SCALE, lltv);
   const unlock = b ? Number(big(b.unlockTime)) : 0;
   const sltv = b ? big(b.settlementLtv) : ZERO;
   return {
@@ -291,6 +302,15 @@ export function lidoLendHeadPosition(raw: LidoLendHeadRaw, m: LidoLendMarket): L
     minActivation: minActivation != null ? human(minActivation, C) : null,
     capacity: capacity != null ? human(capacity, L) : null,
     roomToBorrow: capacity != null ? human(capacity > debt ? capacity - debt : ZERO, L) : null,
+    ifMatured:
+      capGrown != null && grown != null
+        ? {
+            active: human(grown, C),
+            capacity: human(capGrown, L),
+            roomToBorrow: human(capGrown > debt ? capGrown - debt : ZERO, L),
+            belowActivation: belowGrown && grown > ZERO,
+          }
+        : null,
     banned: b ? b.banned : null,
     strikes: b ? Number(big(b.flagCount)) : null,
     settlementLtv: b && sltv > ZERO ? Number(sltv) / 1e18 : null,

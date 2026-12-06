@@ -10,10 +10,12 @@ import type { MorphoRailAnswer } from "@/lib/morpho/rail-map-answer";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
 import { LIDO_LEND_MARKETS, lidoLendPositionHref } from "@/lib/lido-lend/deployment";
 import type { MorphoMapViewState } from "@/app/(app)/ethereum/morpho/map/[address]/map-view";
+import { LIDO_LEND_RAIL_COPY } from "@/lib/lido-lend/rail-copy";
 
 export function lidoLendRailContext(address: string, answer: MorphoRailAnswer): MorphoRailContext {
   return {
     groups: morphoRailGroups(answer),
+    copy: LIDO_LEND_RAIL_COPY,
     positionHref: (id) => lidoLendPositionHref(id, address),
     vaultHref: (vault) => {
       const m = LIDO_LEND_MARKETS.find((x) => x.vault.address === vault.toLowerCase());

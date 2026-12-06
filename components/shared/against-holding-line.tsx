@@ -25,7 +25,13 @@ export function AgainstHoldingLine({
   if (!fig) return null;
   const text = fig.text;
   return (
-    <p className={`text-xs text-rb-500 ${className}`} data-against-holding={fig.dollars} data-anatomy="F24">
+    <p
+      className={`text-xs text-rb-500 ${className}`}
+      // Whole dollars, or in a token unit the figure to six decimals with its symbol.
+      data-against-holding={result?.unit ? Number(fig.usd.toFixed(6)) : fig.dollars}
+      data-against-holding-unit={result?.unit?.symbol}
+      data-anatomy="F24"
+    >
       Against holding:{" "}
       <Prov info={fig.prov} value={text}>
         <span className="font-medium tabular-nums text-foreground">{text}</span>

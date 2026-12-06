@@ -17,7 +17,7 @@ import type { LidoLendMarket } from "./deployment";
 import type { LidoLendHeadResponse } from "./head";
 import type { LidoLendPositionSummary } from "./rows";
 import { lidoLendView } from "./view";
-import { LIDO_LEND_EVENT_LABEL } from "./words";
+import { LIDO_LEND_EVENT_LABEL, LIDO_MATURED_LINE } from "./words";
 
 export interface LidoLendMarkdownArgs {
   market: LidoLendMarket;
@@ -78,16 +78,25 @@ export function lidoLendPositionToMarkdown(a: LidoLendMarkdownArgs): string {
       );
     if (h.liquidationPrice != null)
       lines.push(`- **Liquidation price (${at}):** 1 ${C} = ${amt(h.liquidationPrice)} ${L}`);
+    // A lot the positions route states as matured counts as active, as on the card.
+    const g =
+      h.split && h.split.activating.n > 0 && p.borrow?.split?.state === "matured" && h.ifMatured ? h.ifMatured : null;
     if (h.split)
       lines.push(
-        `- **Collateral split (${at}):** active ${amt(h.split.active.n)}, activating ${amt(h.split.activating.n)}, dust ${amt(h.split.dust.n)} ${C}` +
-          (h.split.unlockTime ? `; activating can become active from ${utc(h.split.unlockTime)}` : ""),
+        g
+          ? `- **Collateral split (${at}):** active ${amt(g.active.n)}, dust ${amt(h.split.dust.n)} ${C}; ${LIDO_MATURED_LINE}`
+          : `- **Collateral split (${at}):** active ${amt(h.split.active.n)}, activating ${amt(h.split.activating.n)}, dust ${amt(h.split.dust.n)} ${C}` +
+              (h.split.unlockTime ? `; activating can become active from ${utc(h.split.unlockTime)}` : ""),
       );
-    if (h.capacity)
+    const cap = g ? g.capacity : h.capacity;
+    const room = g ? g.roomToBorrow : h.roomToBorrow;
+    if (cap)
       lines.push(
-        `- **Borrow capacity (${at}):** ${amt(h.capacity.n)} ${L}, from active collateral only` +
-          (h.belowActivation ? " (active collateral is under the activation threshold, so it backs nothing)" : "") +
-          (h.roomToBorrow && h.debt.n > 0 ? `; room to borrow ${amt(h.roomToBorrow.n)} ${L}` : ""),
+        `- **Borrow capacity (${at}):** ${amt(cap.n)} ${L}, from active collateral only` +
+          ((g ? g.belowActivation : h.belowActivation)
+            ? " (active collateral is under the activation threshold, so it backs nothing)"
+            : "") +
+          (room && h.debt.n > 0 ? `; room to borrow ${amt(room.n)} ${L}` : ""),
       );
     if (h.banned != null) lines.push(`- **Guardian strikes:** ${h.strikes ?? 0}${h.banned ? ", banned" : ""}`);
     if (h.debt.n > 0 && h.isNextToSettle != null)

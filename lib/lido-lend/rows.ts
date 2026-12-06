@@ -266,9 +266,11 @@ export function lidoLendSummary(rows: LidoLendPositionRow[]): LidoLendPositionSu
           split:
             b.active_raw != null && b.activating_raw != null
               ? {
-                  active: amount(big(b.active_raw) ?? ZERO, C),
-                  activating: amount(big(b.activating_raw) ?? ZERO, C),
-                  dust: amount(big(b.dust_raw) ?? ZERO, C),
+                  // The split now where the server states it (a matured lot
+                  // in active), else the split after the last log.
+                  active: amount(big(b.activation?.active_raw ?? b.active_raw) ?? ZERO, C),
+                  activating: amount(big(b.activation?.activating_raw ?? b.activating_raw) ?? ZERO, C),
+                  dust: amount(big(b.activation?.dust_raw ?? b.dust_raw) ?? ZERO, C),
                   unlockAt: b.unlock_at_earliest != null ? Number(b.unlock_at_earliest) : null,
                   state: b.activation?.state ?? null,
                   // The server's split-now fields are read here alone.

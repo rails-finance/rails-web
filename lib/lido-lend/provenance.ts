@@ -123,7 +123,7 @@ export const splitNowProv = (
   verify: recompute(
     `To check: call positionOf(market id, ${c.account ?? "account"}) on the market's controller, then count an activating lot whose unlock time has passed as active where isBanned, the strikes and the freeze are all clear.`,
   ),
-  summary: `${bucket} collateral now. The controller's split after the account's last log, a lot past its unlock time counted as active unless a guardian ban, a strike or a market freeze holds it.`,
+  summary: `${bucket} collateral now. The controller's split as of the account's last recorded activity, a lot past its unlock time counted as active unless a guardian ban, a strike or a market freeze holds it.`,
   contract: controllerOf(m),
   via: `${VIA} · controller collateral logs, the unlock time against now`,
   inputs: coordsInputs(c),
@@ -278,7 +278,7 @@ export const vaultValueProv = (
   kind: "chain-derived",
   pclass: "indexed",
   verify: recompute(`To check: call convertToAssets(shares) on ${m.vault.name}${atBlock(c.blockNumber ?? null)}.`),
-  summary: `The vault shares in ${m.loan.symbol}${atBlock(c.blockNumber ?? null)}. The vault's supply in the market (its supply shares at the market's totals) over the vault's share supply, times the account's shares, rounded down as ${m.vault.name} converts them.`,
+  summary: `The vault shares in ${m.loan.symbol}${atBlock(c.blockNumber ?? null)}${c.blockNumber != null ? ", the last block Rails' index sealed" : ""}. The vault's supply in the market (its supply shares at the market's totals) over the vault's share supply, times the account's shares, rounded down as ${m.vault.name} converts them.`,
   contract: { name: m.vault.name, address: m.vault.address },
   via: `${VIA} · vault Transfer logs, the market's totals`,
   formula: "shares × (vault supply in the market + 1) ÷ (vault share supply + 1)",

@@ -148,8 +148,20 @@ type Head = { block: number; pos: NonNullable<LidoLendHeadResponse["position"]>;
 
 /** The left column at the head: the rate, and what the active collateral
  *  backs with the room it leaves. */
-function borrowRows(head: Head, m: LidoLendMarket, account: string, hasDebt: boolean): PositionPanelRow[] {
+function borrowRows(
+  head: Head,
+  m: LidoLendMarket,
+  account: string,
+  hasDebt: boolean,
+  matured: boolean,
+): PositionPanelRow[] {
   const L = { symbol: m.loan.symbol, address: m.loan.address };
+  // A matured lot counts as active: capacity, room and the threshold test
+  // take it in, as the split row's Active does.
+  const g = matured && head.pos.ifMatured ? head.pos.ifMatured : null;
+  const grown = g
+    ? " The activating lot is past its unlock time and nothing holds it, so it is counted as active."
+    : "";
   const rows: PositionPanelRow[] = [];
   if (hasDebt)
     rows.push({
@@ -164,8 +176,9 @@ function borrowRows(head: Head, m: LidoLendMarket, account: string, hasDebt: boo
       ),
       tip: "The market's borrow rate at the head block, compounded over a year. It moves with how much of the market's WETH is lent out.",
     });
-  const cap = head.pos.capacity;
-  const room = head.pos.roomToBorrow;
+  const cap = g ? g.capacity : head.pos.capacity;
+  const room = g ? g.roomToBorrow : head.pos.roomToBorrow;
+  const below = g ? g.belowActivation : head.pos.belowActivation;
   if (cap)
     rows.push({
       id: "borrow-capacity",
@@ -175,8 +188,10 @@ function borrowRows(head: Head, m: LidoLendMarket, account: string, hasDebt: boo
           info={headFigureProv("Borrow capacity", m, head.block, {
             account,
             source: "both",
-            formula: "active × price ÷ 1e36 × LLTV, 0 below minActivationAmount",
-            body: `What the position's active collateral backs at the LLTV. The controller's borrow and withdraw checks count active collateral only, and active collateral under ${head.pos.minActivation ? `${formatCompact(head.pos.minActivation.n)} ${m.collateral.symbol}` : "the activation threshold"} backs nothing.`,
+            formula: g
+              ? "(active + activating) × price ÷ 1e36 × LLTV, 0 below minActivationAmount"
+              : "active × price ÷ 1e36 × LLTV, 0 below minActivationAmount",
+            body: `What the position's active collateral backs at the LLTV. The controller's borrow and withdraw checks count active collateral only, and active collateral under ${head.pos.minActivation ? `${formatCompact(head.pos.minActivation.n)} ${m.collateral.symbol}` : "the activation threshold"} backs nothing.${grown}`,
             raw: cap.raw,
           })}
         >
@@ -184,7 +199,7 @@ function borrowRows(head: Head, m: LidoLendMarket, account: string, hasDebt: boo
         </Prov>
       ),
       asset: L,
-      sub: head.pos.belowActivation ? (
+      sub: below ? (
         "active collateral is under the activation threshold"
       ) : room && hasDebt ? (
         <>
@@ -193,7 +208,7 @@ function borrowRows(head: Head, m: LidoLendMarket, account: string, hasDebt: boo
               account,
               source: "both",
               formula: "borrow capacity − debt, not below 0",
-              body: "Borrow capacity less the debt with interest to the block.",
+              body: `Borrow capacity less the debt with interest to the block.${grown}`,
               raw: room.raw,
             })}
           >
@@ -225,11 +240,13 @@ function servedSplitRow(sp: ServedSplit, m: LidoLendMarket, c: LidoLendCoords): 
     heldBy: sp.heldBy,
     notBefore: sp.notBefore ?? sp.unlockAt,
     certainBy: sp.certainBy,
+    state: sp.state,
+    now: Math.floor(Date.now() / 1000),
   });
   return {
     id: "collateral-split",
     label: "Active collateral",
-    value: fig("Active", sp.active),
+    value: <span data-anatomy="C25·lido-lend">{fig("Active", sp.active)}</span>,
     asset: C,
     sub:
       sp.activating.n > 0 || sp.dust.n > 0 ? (
@@ -270,32 +287,37 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string, served: S
   const matured = sp != null && sp.activating.n > 0 && served?.state === "matured";
   const unlock = sp
     ? lidoLendUnlockWords({
-        heldBy: served?.heldBy,
+        heldBy: served ? served.heldBy : head.pos.banned ? "ban" : null,
         notBefore: served?.notBefore ?? sp.unlockTime,
         certainBy: served?.certainBy,
+        now: Math.floor(Date.now() / 1000),
       })
     : null;
   if (sp && head.pos.collateral.n > 0)
     rows.push({
       id: "collateral-split",
       label: "Active collateral",
-      value: matured ? (
-        <Prov
-          info={headFigureProv("Active collateral", m, head.block, {
-            account,
-            source: "controller",
-            body: `The controller's positionOf, its active bucket and its activating lot together: the lot is past its unlock time and nothing holds it, so it counts as active. ${LIDO_MATURED_LINE}`,
-            raw: (BigInt(sp.active.raw) + BigInt(sp.activating.raw)).toString(),
-          })}
-        >
-          {formatCompact(sp.active.n + sp.activating.n)}
-        </Prov>
-      ) : (
-        part(
-          "active",
-          "Active",
-          "The controller's positionOf. The position's collateral outside the activating and dust buckets.",
-        )
+      value: (
+        <span data-anatomy="C25·lido-lend">
+          {matured ? (
+            <Prov
+              info={headFigureProv("Active collateral", m, head.block, {
+                account,
+                source: "controller",
+                body: `Read from the market's controller: its active bucket and its activating lot together, the lot being past its unlock time with nothing holding it. ${LIDO_MATURED_LINE}`,
+                raw: (BigInt(sp.active.raw) + BigInt(sp.activating.raw)).toString(),
+              })}
+            >
+              {formatCompact(sp.active.n + sp.activating.n)}
+            </Prov>
+          ) : (
+            part(
+              "active",
+              "Active",
+              "Read from the market's controller. The position's collateral outside the activating and dust buckets.",
+            )
+          )}
+        </span>
       ),
       asset: C,
       sub:
@@ -306,7 +328,7 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string, served: S
                 {part(
                   "activating",
                   "Activating",
-                  "The controller's positionOf. Collateral inside its activation timer, which protects the position and backs no borrowing yet.",
+                  "Read from the market's controller. Collateral inside its activation timer, which protects the position and backs no borrowing yet.",
                 )}{" "}
                 activating
                 {unlock ? `, ${unlock}` : ""}
@@ -318,7 +340,7 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string, served: S
                 {part(
                   "dust",
                   "Dust",
-                  "The controller's positionOf. Collateral held without a timer, from supplies under the amount that starts activation; it backs no borrowing.",
+                  "Read from the market's controller. Collateral held without a timer, from supplies under the amount that starts activation; it backs no borrowing.",
                 )}{" "}
                 dust
               </>
@@ -336,7 +358,7 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string, served: S
           info={headFigureProv("The settlement LTV and the settlement queue", m, head.block, {
             account,
             source: "controller",
-            body: "The controller's positionOf. The LTV the borrower asked a settlement to bring the position down to (none where unset), and whether the position is the root of the settlement queue, the next a lender's settlement reaches.",
+            body: "Read from the market's controller. The LTV the borrower asked a settlement to bring the position down to (none where unset), and whether the position is the root of the settlement queue, the next a lender's settlement reaches.",
           })}
         >
           {head.pos.settlementLtv != null ? pct(head.pos.settlementLtv) : "None set"}
@@ -345,7 +367,7 @@ function headRightRows(head: Head, m: LidoLendMarket, account: string, served: S
       sub: head.pos.isNextToSettle
         ? `next to settle${head.pos.queueRootSlice && head.pos.queueRootSlice.n > 0 ? `, up to ${formatCompact(head.pos.queueRootSlice.n)} ${m.loan.symbol} of its debt` : ""}`
         : "not next to settle",
-      tip: "A lender can exit by settling against a borrower: the lender's supply cancels part of the borrower's debt and takes collateral at the oracle price, with no incentive. The controller picks the borrower at the root of its queue, or one above its own settlement LTV.",
+      tip: "A lender can exit by settling against a borrower: the lender's supply cancels part of the borrower's debt and takes collateral at the oracle price, with no incentive. The controller picks the borrower at the root of its queue, or a borrower whose LTV is above the settlement LTV it set.",
     });
   return rows;
 }
@@ -426,7 +448,7 @@ export function lidoLendCardSlots({
               account: p.account,
               source: "core",
               formula: "ceil(shares × (totalBorrowAssets + 1) ÷ (totalBorrowShares + 10^6))",
-              body: "Its borrow shares at the market's totals, with interest accrued to the block as the core accrues it on its next action, rounded up as the core rounds a debt. The controller's positionOf gives the same figure.",
+              body: "Its borrow shares at the market's totals, with interest accrued to the block as the core accrues it on its next action, rounded up as the core rounds a debt. The market's controller gives the same figure.",
               raw: headDebt.raw,
             }),
           )
@@ -576,7 +598,13 @@ export function lidoLendCardSlots({
         },
       ]
     : head && b && p.status === "open"
-      ? borrowRows(head, m, p.account, b.debt != null && b.debt.n > 0)
+      ? borrowRows(
+          head,
+          m,
+          p.account,
+          b.debt != null && b.debt.n > 0,
+          (head.pos.split?.activating.n ?? 0) > 0 && b.split?.state === "matured",
+        )
       : !b && !l && p.vault && vaultLedger
         ? vaultRows(vaultLedger, p.vault.value, m, coords)
         : [];
@@ -592,7 +620,7 @@ export function lidoLendCardSlots({
               info={headFigureProv("Guardian strikes and ban", m, head.block, {
                 account: p.account,
                 source: "controller",
-                body: "The controller's positionOf. The guardian flags on the account and whether they ban it, the stored ban or a flag count at the guardians' quorum.",
+                body: "Read from the market's controller. The guardian flags on the account and whether they ban it, the stored ban or a flag count at the guardians' quorum.",
               })}
             >
               {`${head.pos.strikes ?? 0}${head.pos.banned ? " · banned" : ""}`}

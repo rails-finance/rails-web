@@ -40,7 +40,7 @@ export function LidoLendFlowsNote({ facts }: { facts: LidoLendFlowsNoteFacts | n
         </p>
       )}
       {facts && facts.settlements > 0 && (
-        <p>
+        <p data-anatomy="F25·lido-lend">
           {n(facts.settlements, "A settlement", "settlements")} moved this position: a lender&apos;s supply cancels a
           borrower&apos;s debt and takes the same value of collateral at the oracle&apos;s price, with no incentive.
           {borrower

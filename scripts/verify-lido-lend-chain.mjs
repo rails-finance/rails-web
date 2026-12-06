@@ -126,8 +126,11 @@ const check = (name, ok, detail = "") => {
   console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? ` — ${detail}` : ""}`);
   ok ? pass++ : fail++;
 };
+// A failed read in full: viem's short message, its details and its cause.
+const errText = (e) =>
+  [e?.shortMessage, e?.details, e?.cause?.message].filter(Boolean).join(" · ") || String(e?.message ?? e);
 const ok = (r, what) => {
-  if (r.status !== "success") throw new Error(`${what} failed: ${r.error?.shortMessage ?? r.error}`);
+  if (r.status !== "success") throw new Error(`${what} failed: ${errText(r.error)}`, { cause: r.error });
   return r.result;
 };
 const big = (v) => BigInt(String(v ?? "0").split(".")[0] || "0");
@@ -303,7 +306,7 @@ if (!rows) {
       check(`${tag} borrow shares == bsh_raw`, bsh === big(r.bsh_raw));
       const c = ctl.get(o);
       if (c.status !== "success") {
-        check(`${tag} controller positionOf answers`, false, String(c.error?.shortMessage ?? c.error));
+        check(`${tag} controller positionOf answers`, false, errText(c.error));
         continue;
       }
       const b = c.result;
@@ -376,7 +379,7 @@ if (!rows) {
       check(
         `${tag} vault shares == vsh_raw`,
         v.status === "success" && v.result === big(r.vsh_raw),
-        v.status === "success" ? fmt(v.result) : "balanceOf failed",
+        v.status === "success" ? fmt(v.result) : `balanceOf failed: ${errText(v.error)}`,
       );
     }
   }
