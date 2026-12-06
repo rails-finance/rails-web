@@ -13,6 +13,8 @@ import {
 } from "@/lib/sources/api/lido-lend";
 import { lidoLendMarket, splitLidoLendPositionId, type LidoLendMarket } from "@/lib/lido-lend/deployment";
 import { LidoLendHistoryLoading, nullWhileLoading } from "@/lib/lido-lend/loading";
+import { loadLidoLendHead } from "@/lib/sources/chain/lido-lend-head";
+import type { LidoLendHeadResponse } from "@/lib/lido-lend/head";
 import {
   buildLidoLendTimeline,
   lidoLendMarketView,
@@ -64,6 +66,9 @@ export interface LidoLendMarketPage {
   view: LidoLendMarketView;
   /** The market's lender vault as a position: its one supply position. */
   vault: LidoLendPositionSummary | null;
+  /** The market at the head block (rates, the oracle's price); null where
+   *  the read failed. */
+  head: LidoLendHeadResponse | null;
   fixtures: boolean;
   /** rails-server is still seeding the history (503 `incomplete`). */
   loading?: true;
@@ -80,15 +85,20 @@ export const loadLidoLendMarket = cache(async (marketId: string): Promise<LidoLe
     nullWhileLoading(p, () => {
       loading = true;
     });
-  const [state, controls, vault] = await Promise.all([
+  const [state, controls, vault, head] = await Promise.all([
     soft(readLidoLendMarketState(readerIp)),
     soft(readLidoLendMarketControls(market.id, readerIp)),
     soft(readLidoLendPositions({ user: market.vault.address, market: market.id, side: ["lend"], limit: 1 }, readerIp)),
+    loadLidoLendHead(market).catch((err) => {
+      console.error("Lido Lend market head read failed:", err);
+      return null;
+    }),
   ]);
   const vaultRows = vault?.rows.filter((r) => r.owner.toLowerCase() === market.vault.address) ?? [];
   return {
     view: lidoLendMarketView(market, state, controls),
     vault: lidoLendSummary(vaultRows),
+    head,
     fixtures: lidoLendFixtures(),
     ...(loading ? { loading: true as const } : {}),
   };

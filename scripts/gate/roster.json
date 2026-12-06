@@ -1840,6 +1840,46 @@
     "source": "scripts/verify/verify-anatomy-codes.mjs"
   },
   {
+    "page": "/ethereum/lido-lend",
+    "chain": "ethereum",
+    "protocol": "lido-lend",
+    "state": "listing",
+    "picked_for": "the explorer's position listing",
+    "source": "lib/shared/protocols.ts"
+  },
+  {
+    "page": "/ethereum/lido-lend/markets",
+    "chain": "ethereum",
+    "protocol": "lido-lend",
+    "state": "system",
+    "picked_for": "the explorer's markets sub-page",
+    "source": "lib/shared/protocols.ts"
+  },
+  {
+    "page": "/ethereum/lido-lend/markets/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29",
+    "chain": "ethereum",
+    "protocol": "lido-lend",
+    "state": "system",
+    "picked_for": "the WETH / wstETH market page, with its head read",
+    "source": "lib/lido-lend/deployment.ts (WETH_WSTETH_MARKET)"
+  },
+  {
+    "page": "/ethereum/lido-lend/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29-0x0c883bacaf927076c702fd580505275be44fb63e",
+    "chain": "ethereum",
+    "protocol": "lido-lend",
+    "state": "open",
+    "picked_for": "open borrow position, the market's largest (index, 6 Dec 2026)",
+    "source": "rails-ops TO-DO-ui-jobs 978"
+  },
+  {
+    "page": "/ethereum/lido-lend/0xe4af8961b4e5a779b85d8c461be1007e4b78a7933976e0a5f23121682020de29-0xd8765fa896be3d30a49b9a7d95453e34e2c7a056",
+    "chain": "ethereum",
+    "protocol": "lido-lend",
+    "state": "open",
+    "picked_for": "the lender vault's supply position (LidoLendERC4626)",
+    "source": "rails-ops TO-DO-ui-jobs 978"
+  },
+  {
     "page": "/base/morpho",
     "chain": "base",
     "protocol": "morpho",

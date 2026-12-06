@@ -10,7 +10,8 @@
 // fixture's shares are its assets × 1e6, Blue's opening rate, so the share
 // maths gives the assets back without rounding.
 
-import { WETH_WSTETH_MARKET as M, LIDO_LEND_COMMITTEES, LIDO_LEND_CONTRACTS } from "./deployment";
+import { WETH_WSTETH_MARKET as M, LIDO_LEND_COMMITTEES, LIDO_LEND_CONTRACTS, type LidoLendMarket } from "./deployment";
+import { oraclePriceOf, toAssetsUp, type LidoLendAtBlockResponse, type LidoLendHeadRaw } from "./head";
 import type { RawLidoLendMarketControls, RawLidoLendMarketState, RawLidoLendTimelineResponse } from "./wire";
 import type {
   LidoLendEventType,
@@ -534,5 +535,64 @@ export function fixtureMarketControls(): RawLidoLendMarketControls {
     settlement_enabled: true,
     banned_accounts: 0,
     changes,
+  };
+}
+
+// ── Chain reads (lib/sources/chain/lido-lend-head.ts) ───────────────────────
+
+/** The oracle's price in the fixtures: 1.2234 WETH per wstETH, at its 1e36 scale. */
+const PRICE_RAW = w("1.2234") * E18;
+/** A borrow rate of about 3% a year, per second at WAD. */
+const RATE_PER_SECOND = BigInt(951_293_759);
+/** The controller's minActivationAmount: 10 wstETH (docs.lido.fi/lend/markets/weth-wsteth). */
+const MIN_ACTIVATION = w("10");
+/** The borrower's collateral still activating. */
+const ACTIVATING = w("12");
+
+/** A head read: the market at the fixtures' head block, and for an account
+ *  its core position and the controller's view of it. The borrower has 12
+ *  wstETH activating for two more hours; the banned account carries two
+ *  strikes and the ban. */
+export function fixtureHeadRaw(user: string | null): LidoLendHeadRaw {
+  const raw: LidoLendHeadRaw = {
+    blockNumber: HEAD_BLOCK,
+    timestamp: HEAD_TS,
+    market: [s(TSA), s(TSA * SHARE), s(TBA), s(TBA * SHARE), String(HEAD_TS), s(FEE)],
+    price: s(PRICE_RAW),
+    ratePerSecond: s(RATE_PER_SECOND),
+  };
+  if (!user) return raw;
+  const owner = user.toLowerCase();
+  const f = BUILT[owner]?.final;
+  const coll = f?.borrow.coll ?? ZERO;
+  const debt = f?.borrow.debt ?? ZERO;
+  const activating = owner === A.borrower && coll > ACTIVATING ? ACTIVATING : ZERO;
+  raw.position = [s((f?.lend.supply ?? ZERO) * SHARE), s(debt * SHARE), s(coll)];
+  raw.borrower = {
+    active: s(coll - activating),
+    activating: s(activating),
+    dust: "0",
+    unlockTime: activating > ZERO ? String(HEAD_TS + 2 * 3600) : "0",
+    flagCount: owner === A.banned ? "2" : "0",
+    banned: owner === A.banned,
+    debtAssets: s(debt > ZERO ? toAssetsUp(debt * SHARE, TBA, TBA * SHARE) : ZERO),
+    settlementLtv: owner === A.borrower ? s(w("0.9")) : "0",
+    isNextToSettle: owner === A.borrower,
+    personalSliceAssets: "0",
+    queueRootSliceAssets: owner === A.borrower ? s(w("4.5")) : "0",
+  };
+  raw.minActivationAmount = s(MIN_ACTIVATION);
+  return raw;
+}
+
+/** The oracle's price at an event: the fixtures' one price. */
+export function fixtureAtBlock(m: LidoLendMarket, block: number): LidoLendAtBlockResponse {
+  return {
+    marketId: m.id,
+    block,
+    priceBlock: block - 1,
+    priceRaw: s(PRICE_RAW),
+    price: oraclePriceOf(s(PRICE_RAW), m),
+    fixture: true,
   };
 }

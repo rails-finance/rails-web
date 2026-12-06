@@ -7,7 +7,9 @@
 //        amounts.
 //   T2 — the cells: collateral after (the core's slot), debt and supply
 //        after; on an activation step, the activating
-//        and dust balances its log states.
+//        and dust balances its log states. Opened, a borrower's row reads
+//        the oracle's price at the event's block (one read, kept): the price
+//        row's chip, and the LTV after the event.
 //   T3 — the explanation (lib/lido-lend/words.ts).
 //   T4 — the lesson for the kind (lib/lido-lend/learn-more.ts).
 //
@@ -20,7 +22,11 @@
 
 import { useContext } from "react";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
-import type { EventCells } from "@/components/shared/event-cells";
+import type { EventCells, EventCellSpec } from "@/components/shared/event-cells";
+import type { EventCardOpened } from "@/components/shared/event-card";
+import { PendingBar } from "@/components/shared/event-ledger";
+import { useLidoLendAtBlock } from "@/lib/lido-lend/use-at-block";
+import { ltvAt } from "@/lib/lido-lend/head";
 import { EventLedgerContext, ROW_CELLS } from "@/components/shared/event-ledger-context";
 import type { SpineColumnProps, SpineTokenRow } from "@/components/shared/spine-column";
 import type { ChainTruthDelta, ChainTruthRowSpec, ChainTruthStat } from "@/components/shared/chain-truth-event";
@@ -29,8 +35,8 @@ import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { LearnMore } from "@/components/shared/learn-more-modal";
 import { EventPageContext } from "@/components/shared/event-page-aside";
 import type { BaseActivityEvent, LidoLendTimelineRow } from "@/lib/shared/types/event-shape";
-import { WETH_WSTETH_MARKET } from "@/lib/lido-lend/deployment";
-import { lidoLendActor, lidoLendView } from "@/lib/lido-lend/view";
+import { WETH_WSTETH_MARKET, type LidoLendMarket } from "@/lib/lido-lend/deployment";
+import { lidoLendActor, lidoLendView, type LidoLendEventView } from "@/lib/lido-lend/view";
 import {
   ACTIVATION_KINDS,
   CONTROL_KINDS,
@@ -40,6 +46,8 @@ import {
 } from "@/lib/lido-lend/words";
 import { lidoLendEventContent } from "@/lib/lido-lend/learn-more";
 import {
+  atBlockPriceProv,
+  ltvAtEventProv,
   collateralAfterProv,
   debtProv,
   emittedProv,
@@ -69,6 +77,78 @@ const LOG: Partial<Record<LidoLendTimelineRow["src"], { log: string; field: stri
   collateral_dusted: { log: "CollateralDusted", field: "amount" },
   collateral_drained: { log: "CollateralDrained", field: "amount" },
 };
+
+/** The opened card of a borrower's row: the oracle price the event met, as
+ *  the price row's chip, and the LTV after the event at that price. A cell
+ *  holds its place while the read is out; a failed read draws none. */
+function useLidoLendOpened(
+  c: LidoLendEventView,
+  m: LidoLendMarket,
+  coords: LidoLendCoords,
+  cells: EventCells,
+): EventCardOpened {
+  const read = useLidoLendAtBlock(m.id, coords.blockNumber!);
+  const base = Array.isArray(cells) ? cells : [];
+  const debt = num(c.debtAfter);
+  const coll = num(c.collateralAfter);
+  const risk = debt != null && debt > 0 && coll != null && coll > 0;
+  if (read.status === "loading")
+    return risk
+      ? {
+          cells: [
+            ...base,
+            { kind: "stat", key: "ltv", label: "LTV", changed: false, value: { after: { text: <PendingBar /> } } },
+          ],
+        }
+      : {};
+  if (read.status !== "ok") return {};
+  const ltv = ltvAt(debt, coll, read.price);
+  const extra: EventCellSpec[] =
+    risk && ltv != null
+      ? [
+          {
+            kind: "stat",
+            key: "ltv",
+            label: `LTV (liquidation at ${Math.round(m.lltv * 100)}%)`,
+            changed: false,
+            value: {
+              after: {
+                text: `${(ltv * 100).toFixed(1)}%`,
+                info: ltvAtEventProv(m, coords, {
+                  debt: c.debtAfter!,
+                  collateral: c.collateralAfter!,
+                  price: read.price,
+                  priceBlock: read.priceBlock,
+                }),
+              },
+            },
+            sub: [{ content: <>after the event, at the oracle&rsquo;s price then</> }],
+          },
+        ]
+      : [];
+  return {
+    ...(extra.length ? { cells: [...base, ...extra] } : {}),
+    price: {
+      prices: [
+        {
+          symbol: m.collateral.symbol,
+          address: m.collateral.address,
+          usd: read.price,
+          unit: { format: (n) => `${n.toFixed(4)} ${m.loan.symbol}` },
+          named: { note: `market oracle at block ${read.priceBlock.toLocaleString("en-US")}` },
+          info: atBlockPriceProv(m, coords, read.priceBlock, read.priceRaw),
+          value: String(read.price),
+          figure: "lido-lend-oracle",
+        },
+      ],
+    },
+  };
+}
+
+/** The rows whose card reads the oracle when opened: the borrower's, and a
+ *  lender's settlement (paid in collateral at that price). */
+const PRICED = (c: LidoLendEventView) =>
+  c.positionSide === "borrow" || (c.eventType === "settle" && c.settle?.role === "lender");
 
 const num = (v: string | undefined) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
 
@@ -226,6 +306,7 @@ export function LidoLendEventCard({
       first: sentences[0],
     },
     learnMore: <LearnMore inline content={lidoLendEventContent(kind)} />,
+    ...(PRICED(c) && !control && !activation ? { useOpened: () => useLidoLendOpened(c, market, coords, cells) } : {}),
   };
 
   return (
