@@ -8,21 +8,24 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CLOSED_PATHS } from "../../lib/shared/crawl-rules.ts";
+import { CLOSED_PATHS, PREVIEW_AGENTS, PREVIEW_CLOSED_PATHS } from "../../lib/shared/crawl-rules.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** RFC 9309 matching for a Disallow-only list: `*` is any run of characters, a trailing
  *  `$` anchors the end, and a pattern matches from the start of path plus query. */
-const RULES = CLOSED_PATHS.map((p) => {
-  const anchored = p.endsWith("$");
-  const body = (anchored ? p.slice(0, -1) : p)
-    .split("*")
-    .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
-    .join(".*");
-  return { pattern: p, re: new RegExp(`^${body}${anchored ? "$" : ""}`) };
-});
-const closedBy = (url) => RULES.filter((r) => r.re.test(url)).map((r) => r.pattern);
+const compile = (paths) =>
+  paths.map((p) => {
+    const anchored = p.endsWith("$");
+    const body = (anchored ? p.slice(0, -1) : p)
+      .split("*")
+      .map((s) => s.replace(/[.+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".*");
+    return { pattern: p, re: new RegExp(`^${body}${anchored ? "$" : ""}`) };
+  });
+const RULES = compile(CLOSED_PATHS);
+const PREVIEW_RULES = compile(PREVIEW_CLOSED_PATHS);
+const closedBy = (url, rules = RULES) => rules.filter((r) => r.re.test(url)).map((r) => r.pattern);
 
 /** Every page route under app/, route groups removed. */
 function pageRoutes(dir = path.join(REPO, "app"), segs = []) {
@@ -183,4 +186,23 @@ test("router payloads and the api are closed; a listing's query is not", () => {
     "/sepolia/polaris/reserve-loans",
   ])
     assert.deepEqual(closedBy(u), [], u);
+});
+
+test("link-preview fetchers read shared position, map and event links, never the wallet page", () => {
+  const W = "0x" + "ab".repeat(20);
+  const shared = [
+    `/ethereum/liquity-v2/trove/wsteth/98234`,
+    `/ethereum/aave-v3/${W}`,
+    `/ethereum/aave-v3/map/${W}`,
+    `/ethereum/aave-v3/${W}/event/${HASH}-12`,
+    `/ethereum/morpho/vaults/${ADDR}/${W}`,
+  ];
+  assert.equal(PREVIEW_AGENTS.length, 6);
+  for (const agent of PREVIEW_AGENTS) {
+    for (const u of shared) assert.deepEqual(closedBy(u, PREVIEW_RULES), [], `${agent} ${u}`);
+    for (const u of [`/wallet/${W}`, "/api/vaults/positions", "/ethereum/spark?_rsc=1x"])
+      assert.ok(closedBy(u, PREVIEW_RULES).length > 0, `${agent} ${u}`);
+  }
+  // The `*` group keeps them all closed.
+  for (const u of [...shared, `/wallet/${W}`]) assert.ok(closedBy(u).length > 0, `* ${u}`);
 });

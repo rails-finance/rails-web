@@ -1,6 +1,6 @@
 import { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/shared/page-metadata";
-import { CLOSED_PATHS } from "@/lib/shared/crawl-rules";
+import { CLOSED_PATHS, PREVIEW_AGENTS, PREVIEW_CLOSED_PATHS } from "@/lib/shared/crawl-rules";
 
 // Who may read the site (rails-ops ui-jobs 513; Miles, 6 Nov 2026): everyone,
 // named. The search and user-fetch agents put pages in AI answers; the
@@ -8,7 +8,8 @@ import { CLOSED_PATHS } from "@/lib/shared/crawl-rules";
 // 6 Dec 2026): the protocol, market, vault and explainer pages, and none of
 // the pages keyed by one wallet or position (lib/shared/crawl-rules.ts). Each
 // group carries the whole list, because a crawler that matches a named group
-// ignores the `*` group. No group says `Allow: /`: a crawler that takes the
+// ignores the `*` group. The link-preview fetchers get their own, shorter
+// list, so a shared position link still draws its card. No group says `Allow: /`: a crawler that takes the
 // first matching line would read it before any Disallow.
 const SEARCH_AND_USER_AGENTS = [
   "Googlebot",
@@ -28,6 +29,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       { userAgent: SEARCH_AND_USER_AGENTS, disallow: CLOSED_PATHS },
       { userAgent: TRAINING_CRAWLERS, disallow: CLOSED_PATHS },
+      { userAgent: PREVIEW_AGENTS, disallow: PREVIEW_CLOSED_PATHS },
       { userAgent: "*", disallow: CLOSED_PATHS },
     ],
     sitemap: `${SITE_URL}/sitemap.xml`,

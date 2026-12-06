@@ -128,3 +128,17 @@ export const CLOSED_PATHS: string[] = [
   "/ethereum/fx/wsteth-",
   "/ethereum/fx/wbtc-",
 ];
+
+/** The link-preview fetchers (ui-jobs 970; Miles, 6 Dec 2026: "970 with link previews").
+ *  A shared position, map or event link must draw its card, so their group closes only the
+ *  wallet page, exports, the api and router payloads. */
+export const PREVIEW_AGENTS = [
+  "Twitterbot",
+  "facebookexternalhit",
+  "Slackbot",
+  "Discordbot",
+  "LinkedInBot",
+  "TelegramBot",
+];
+
+export const PREVIEW_CLOSED_PATHS: string[] = ["/api/", "/wallet/", "/export/", "/*_rsc=", "/*.rsc"];
