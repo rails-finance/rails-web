@@ -49,7 +49,8 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Info } from "lucide-react";
+import { Info, ZoomIn, ZoomOut } from "lucide-react";
+import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { Icon } from "@/components/icons/icon";
 import { Facehash } from "@/components/shared/facehash";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
@@ -824,6 +825,30 @@ function RailMapView({
     }
   };
   const trapTab = trapIn(card);
+
+  // On a phone the map draws fitted to the screen's width (ui-jobs 996): its
+  // controls rest, a tap or the zoom button shows it at full size in the
+  // sideways strip, and the button fits it again. From the phone width up it
+  // draws at full size only.
+  const phone = useMediaQuery(PHONE_QUERY);
+  const [full, setFull] = useState(false);
+  const fitted = phone && !full;
+  const strip = useRef<HTMLDivElement>(null);
+  // Where a tap fell, as a fraction of the fitted width: the full-size strip
+  // scrolls to centre it.
+  const zoomAt = useRef<number | null>(null);
+  const zoom = (to: boolean, at: number | null = null) => {
+    setOpen(null);
+    zoomAt.current = at;
+    setFull(to);
+  };
+  useLayoutEffect(() => {
+    const s = strip.current;
+    const at = zoomAt.current;
+    if (!full || at == null || !s) return;
+    zoomAt.current = null;
+    s.scrollLeft = at * s.scrollWidth - s.clientWidth / 2;
+  }, [full]);
 
   const openKey = open ? `${open.popup.kind}:${open.popup.id}` : null;
   // A pop-up opened above its control: its top from its height, kept 8
@@ -2121,11 +2146,19 @@ function RailMapView({
         onPointerEnter={() => (pointerIn.current = true)}
         onPointerLeave={() => (pointerIn.current = false)}
       >
-        <div className="overflow-x-auto" onScroll={() => open && close(false)} data-rail-scroll="">
+        <div
+          ref={strip}
+          className="overflow-x-auto"
+          onScroll={() => open && close(false)}
+          data-rail-scroll=""
+          // Fitted, the map's controls rest: out of the tab order and the
+          // accessibility tree, the zoom button standing for them.
+          {...(fitted ? { inert: true, "data-rail-fitted": "" } : {})}
+        >
           <svg
             viewBox={`0 0 ${size.w} ${size.h}`}
             className="block w-full select-none outline-none"
-            style={{ minWidth: size.w * 0.9, fontFamily: "inherit" }}
+            style={{ minWidth: fitted ? undefined : size.w * 0.9, fontFamily: "inherit" }}
             // Focus's last resort when a pop-up closes (focusFor); out of
             // the tab order.
             tabIndex={-1}
@@ -2453,6 +2486,30 @@ function RailMapView({
             )}
           </svg>
         </div>
+        {fitted && (
+          // A tap anywhere on the fitted map zooms to that spot.
+          <div
+            className="absolute inset-0 cursor-zoom-in"
+            onClick={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              zoom(true, r.width > 0 ? (e.clientX - r.left) / r.width : null);
+            }}
+            aria-hidden="true"
+            data-rail-zoom-tap=""
+          />
+        )}
+        {phone && (
+          <button
+            type="button"
+            onClick={() => zoom(!full)}
+            className="absolute right-1.5 top-1.5 z-10 inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-[7px] border border-rb-200 bg-background/90 text-rb-500 outline-none transition-colors hover:text-foreground focus-visible:ring-[1.5px] focus-visible:ring-[var(--focus-ring)] dark:border-rb-700"
+            aria-label={full ? "Fit the map to the screen" : "Show the map at full size"}
+            aria-pressed={full}
+            data-rail-zoom=""
+          >
+            {full ? <ZoomOut size={16} aria-hidden="true" /> : <ZoomIn size={16} aria-hidden="true" />}
+          </button>
+        )}
         {open?.popup.kind === "route" && (
           <RailModal
             cardRef={card}
