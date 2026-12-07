@@ -31,9 +31,9 @@ export function cowTradesSlot(s: {
   return s.loading ? "rows" : "empty";
 }
 
-/** The Kind and Date filters (ui-jobs 988): the route a trade took, and a span of unix seconds, inclusive. They
- *  narrow the trades loaded on the page; the trades route takes neither yet (lib/sources/api/cow.ts
- *  `CowTradesQuery`). */
+/** The Kind and Date filters (ui-jobs 988): the route a trade took, and a span of unix seconds, inclusive. Until the
+ *  trades route serves them (lib/cow/trades-query.ts `COW_TRADES_SERVER_FILTERS`) they narrow the trades loaded
+ *  on the page. */
 export interface CowLoadedFilter {
   kind: "direct" | "aave_adapter" | "ethflow" | null;
   range: readonly [number, number] | null;

@@ -29,8 +29,8 @@ export interface CowTrade {
   validTo: number | null;
   /** The settlement transaction's trades, this one included; null on an ETH sell whose count was not read. */
   settlementTrades: number | null;
-  /** The Aave position swap this trade served; null where it served none. Absent from an
-   *  answer made before rails-server served it, and read as null. */
+  /** The Aave position swap this trade served; null where it served none or its read failed (then
+   *  `orderKind` is null too). Absent from an answer made before rails-server served it, and read as null. */
   aave?: CowTradeAaveSwap | null;
   /** The Trade log's owner, lowercase: the wallet, or on Aave's flash-loan adapter route the
    *  per-order proxy. Absent from an answer made before rails-server served it, and read as null. */
@@ -98,7 +98,9 @@ export interface CowTradesPage {
   chainId: 1;
   wallet: string;
   asOf: CowAsOf;
-  filter: { tokens: string[]; pair: boolean };
+  /** The filter the page was read with; `kinds`, `since` and `until` (null where open) only when sent
+   *  (lib/cow/trades-query.ts `COW_TRADES_SERVER_FILTERS`). */
+  filter: { tokens: string[]; pair: boolean; kinds?: CowRouteKind[]; since?: number | null; until?: number | null };
   /** Trades matching the filter; null on a later page. */
   matched: number | null;
   trades: CowTrade[];

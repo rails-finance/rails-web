@@ -1,10 +1,10 @@
 "use client";
 
 // The CoW trades' Kind and Date filters (ui-jobs 988), beside the token
-// chooser in the Trades box. Both narrow the trades loaded on the page: the
-// trades route takes neither a kind nor a time bound yet (lib/sources/api/
-// cow.ts `CowTradesQuery`). Kind is the shared pill dropdown, its counts the
-// loaded trades'. Date is the timeline's Date control (timeline-toolbar.tsx):
+// chooser in the Trades box. Until the trades route serves kind and time
+// (lib/cow/trades-query.ts `COW_TRADES_SERVER_FILTERS`) both narrow the trades
+// loaded on the page; then the page reads them from the server. Kind is the
+// shared pill dropdown, its counts the loaded trades' (none once served). Date is the timeline's Date control (timeline-toolbar.tsx):
 // the round calendar button at rest, the set pill once a month is chosen, and
 // the month grid (TransactionHeatmap, months, one cell) inline under the row,
 // in a sheet on a phone. The grid's shades count the whole history from the
@@ -85,7 +85,7 @@ export function CowTradesFilters({
   const kindOptions: FilterOption[] = COW_RAIL_ROUTES.map((k) => ({
     key: k,
     label: COW_KIND_WORDS[k],
-    count: kindCounts[k] ?? 0,
+    count: kindCounts[k],
   }));
   const held = useMemo<[number, number] | null>(
     () => (loaded.length ? [Math.min(...loaded), Math.max(...loaded)] : null),

@@ -5,8 +5,9 @@
 // CoW map's read only.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
-import type { CowTradeAaveSwap, CowRouteKind, CowTradesPage, CowWalletEntry, CowWalletTokens } from "@/lib/cow/types";
+import type { CowTradeAaveSwap, CowTradesPage, CowWalletEntry, CowWalletTokens } from "@/lib/cow/types";
 import type { CowRailAnswer } from "@/lib/cow/rail";
+import { COW_ETHFLOW_PARAM, cowTradesSearch, type CowTradesQuery } from "@/lib/cow/trades-query";
 import type { CowSettlement } from "@/lib/cow/settlement";
 import type { CowAaveFamily, CowAaveFigure, CowAaveSort, CowAaveSwapsPage, CowAaveTotals } from "@/lib/cow/aave-totals";
 
@@ -20,7 +21,6 @@ export class CowReadError extends Error {
 }
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const CURSOR = /^\d+-\d+-\d+$/;
 
 async function read<T>(
   path: string,
@@ -38,47 +38,10 @@ async function read<T>(
   return (await res.json()) as T;
 }
 
-export interface CowTradesQuery {
-  tokens: string[];
-  pair: boolean;
-  before?: string;
-  limit?: number;
-  /** NOT SENT YET (`cowTradesServerFilters` below): the trades route takes none of these today. Once
-   *  rails-server serves them, the page's Kind and Date filters pass them here in place of narrowing the loaded
-   *  rows. `kinds` is any subset (`kind=direct,aave_adapter,ethflow`); `since` and `until` are unix seconds,
-   *  inclusive, UTC (`month=YYYY-MM` is the server's shorthand for one month); each combines with token, pair and
-   *  before, and `matched` counts within all of them. `numbered` asks for each row's wallet-wide `n` (only with
-   *  ethflow=1), sent on a filtered view only: the plain list numbers its rows from the count. */
-  kinds?: CowRouteKind[];
-  since?: number;
-  until?: number;
-  numbered?: boolean;
-}
+export { parseCowTradesQuery, type CowTradesQuery } from "@/lib/cow/trades-query";
 
-/** Whether the trades route takes kind, since, until and numbered: false until rails-server deploys them. */
-const cowTradesServerFilters = false;
-
-/** The CoW pages read the wallet's ETH sells too (`?ethflow=1`, rails-server cowRail.ts): the trades route then
- *  lists them, `kind` on every row. */
-const ETHFLOW = "ethflow=1";
-
-/** The query a URL carries: `token` addresses, `pair=1`, `before`, `limit`.
- *  Anything malformed is dropped. */
-export function parseCowTradesQuery(sp: URLSearchParams): CowTradesQuery {
-  const tokens = (sp.get("token") ?? "")
-    .split(",")
-    .map((t) => t.trim().toLowerCase())
-    .filter((t) => ADDRESS.test(t))
-    .slice(0, 20);
-  const before = sp.get("before");
-  const limit = Number(sp.get("limit"));
-  return {
-    tokens: [...new Set(tokens)],
-    pair: sp.get("pair") === "1" && tokens.length === 2,
-    before: before && CURSOR.test(before) ? before : undefined,
-    limit: Number.isFinite(limit) && limit > 0 ? Math.min(limit, 200) : undefined,
-  };
-}
+/** The CoW pages read the wallet's ETH sells too (`?ethflow=1`, rails-server cowRail.ts). */
+const ETHFLOW = COW_ETHFLOW_PARAM;
 
 /** A wallet's trades. Each trade's `aave` is null where the answer has none, so an
  *  answer from before rails-server served the field reads as no swap. Outside
@@ -91,19 +54,7 @@ export async function readCowTrades(
   readerIp?: string,
   signal?: AbortSignal,
 ): Promise<CowTradesPage> {
-  const p = new URLSearchParams();
-  if (q.tokens.length) p.set("token", q.tokens.join(","));
-  if (q.pair) p.set("pair", "1");
-  if (q.before) p.set("before", q.before);
-  if (q.limit) p.set("limit", String(q.limit));
-  if (cowTradesServerFilters) {
-    if (q.kinds?.length) p.set("kind", q.kinds.join(","));
-    if (q.since != null) p.set("since", String(q.since));
-    if (q.until != null) p.set("until", String(q.until));
-    if (q.numbered) p.set("numbered", "1");
-  }
-  const qs = p.toString().replace(/%2C/g, ",");
-  const page = await read<CowTradesPage>(`/${wallet}/trades?${qs ? `${qs}&` : ""}${ETHFLOW}`, readerIp, signal);
+  const page = await read<CowTradesPage>(`/${wallet}/trades?${cowTradesSearch(q)}`, readerIp, signal);
   let fixture: Record<string, CowTradeAaveSwap> | null = null;
   if (process.env.NODE_ENV !== "production" && process.env.COW_AAVE_SWAP_FIXTURES === "1")
     fixture = (await import("@/lib/cow/dev-aave-swap-fixture.json")).default as Record<string, CowTradeAaveSwap>;

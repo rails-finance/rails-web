@@ -47,6 +47,8 @@ import {
   type CowLoadedFilter,
   type CowTradesFailure,
 } from "@/lib/cow/timeline";
+import { COW_TRADES_SERVER_FILTERS, cowProxySearch, cowServerFilters } from "@/lib/cow/trades-query";
+import { COW_RAIL_ROUTES } from "@/lib/cow/rail";
 import { CowTradesFilters } from "@/components/protocol/cow/cow-trades-filters";
 import { cowTradeEventPath, isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
 import { EventShareProvider } from "@/components/shared/event-share-context";
@@ -175,6 +177,9 @@ export function CowWalletView({
   const [failed, setFailed] = useState<CowTradesFailure>(initial == null && readFailed != null ? "first" : null);
   const [adapterUnread, setAdapterUnread] = useState((initial?.adapterTrades ?? tokens?.adapterTrades) === "unread");
   const reqId = useRef(0);
+  // The Kind and Date choice; `serverFilter` holds it for a read (`read` below).
+  const [loadedFilter, setLoadedFilter] = useState<CowLoadedFilter>({ kind: null, range: null });
+  const serverFilter = useRef<CowLoadedFilter>(loadedFilter);
   // The landing holds until a read of the first page drops it.
   const [landing, setLanding] = useState<CowLanding | null>(initialLanding);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -236,8 +241,14 @@ export function CowWalletView({
       setLoading(append ? "more" : "filter");
       setFailed(null);
       try {
-        const qs = queryString(nextTokens, nextPair, before);
-        const res = await fetch(`/api/cow/ethereum/wallet/${wallet}/trades?${qs}${qs ? "&" : ""}limit=${PAGE}`);
+        const qs = cowProxySearch({
+          tokens: nextTokens,
+          pair: nextPair && nextTokens.length === 2,
+          before,
+          limit: PAGE,
+          ...cowServerFilters(serverFilter.current, nextTokens.length > 0),
+        });
+        const res = await fetch(`/api/cow/ethereum/wallet/${wallet}/trades?${qs}`);
         const body = (await res.json()) as CowTradesPage & { success: boolean };
         if (id !== reqId.current) return;
         if (!res.ok || !body.success) throw new Error(String(res.status));
@@ -324,20 +335,35 @@ export function CowWalletView({
     setTimeout(() => setHighlightId(null), 2000);
   }, [landing, listReady, trades]);
 
-  // The Kind and Date filters narrow the loaded trades (lib/cow/timeline.ts `cowFilterLoaded`).
-  const [loadedFilter, setLoadedFilter] = useState<CowLoadedFilter>({ kind: null, range: null });
+  // Until the trades route serves kind and time (`COW_TRADES_SERVER_FILTERS`), the Kind and Date filters
+  // narrow the loaded trades (lib/cow/timeline.ts `cowFilterLoaded`) and say so; once it does, the server pages
+  // and counts within them.
   const narrowing = cowLoadedFilterOn(loadedFilter);
-  const shown = useMemo(() => cowFilterLoaded(trades, loadedFilter, cowRouteKind), [trades, loadedFilter]);
+  const shown = useMemo(
+    () => (COW_TRADES_SERVER_FILTERS ? trades : cowFilterLoaded(trades, loadedFilter, cowRouteKind)),
+    [trades, loadedFilter],
+  );
   const kindCounts = useMemo(() => {
     const c: Record<string, number> = {};
-    for (const t of trades) c[cowRouteKind(t)] = (c[cowRouteKind(t)] ?? 0) + 1;
+    if (COW_TRADES_SERVER_FILTERS) return c;
+    for (const k of COW_RAIL_ROUTES) c[k] = 0;
+    for (const t of trades) c[cowRouteKind(t)] += 1;
     return c;
   }, [trades]);
+  const changeLoadedFilter = (f: CowLoadedFilter) => {
+    setLoadedFilter(f);
+    serverFilter.current = f;
+    if (COW_TRADES_SERVER_FILTERS) {
+      setLanding(null);
+      void read(filterOf(selected), pair);
+    }
+  };
   const slot = cowTradesSlot({ failed, loading: loading != null, rows: trades.length, nothingInFocus });
   // A row's number is the wallet's own, counted from its oldest trade: the first page's match count, unfiltered.
   // Under a token or pair filter, the focus, or a Kind or Date filter, no row is numbered unless it carries the
   // server's wallet-wide `n` (`cowRowNumber`), nor on a page read from a landing's cursor (`cowTradeNumber`).
-  const filtered = selected.length > 0 || focused;
+  // Server-side Kind and Date filters count as a filter: `matched` counts within them.
+  const filtered = selected.length > 0 || focused || (COW_TRADES_SERVER_FILTERS && narrowing);
   const unnumbered = filtered || narrowing;
   const numberedFrom = unnumbered ? null : matched;
 
@@ -370,7 +396,8 @@ export function CowWalletView({
   const ethflowRead = (tokens?.ethflowTrades ?? initial?.ethflowTrades) === "read";
   const ethflowState = tokens?.ethflowTrades ?? initial?.ethflowTrades;
   const unhashed = tokens?.ethflowUnhashed ?? 0;
-  const narrowLine = narrowing ? cowLoadedFilterLine(shown.length, trades.length, next != null) : null;
+  const narrowLine =
+    narrowing && !COW_TRADES_SERVER_FILTERS ? cowLoadedFilterLine(shown.length, trades.length, next != null) : null;
   // A page read from a cursor (a landing's) carries no match count; unfiltered,
   // the wallet's total stands.
   const countLine =
@@ -502,7 +529,7 @@ export function CowWalletView({
                 wallet={wallet}
                 tokens={selected}
                 filter={loadedFilter}
-                onChange={setLoadedFilter}
+                onChange={changeLoadedFilter}
                 loaded={trades.map((t) => t.timestamp)}
                 kindCounts={kindCounts}
                 status={narrowLine ?? countLine}
