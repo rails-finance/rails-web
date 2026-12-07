@@ -19,7 +19,7 @@ export function GET() {
       (p) =>
         `- [${explorerName(p)}](${SITE_URL}${p.href}): ${p.desc}` +
         // The /info page explains the protocol; left out where it redirects or is not drawn.
-        (!p.noInfoPage && !p.redirects?.includes("info") ? ` [How it works](${SITE_URL}${p.infoHref})` : ""),
+        (!p.redirects?.includes("info") ? ` [How it works](${SITE_URL}${p.infoHref})` : ""),
     ),
   ]);
 

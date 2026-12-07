@@ -187,6 +187,7 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/compound-v3/markets/[comet]",
   "/ethereum/cow",
   "/ethereum/cow/[wallet]",
+  "/ethereum/cow/info",
   "/ethereum/dolomite/[owner]/[accountNumber]",
   "/ethereum/dolomite/[owner]/[accountNumber]/event/[eventId]",
   "/ethereum/dolomite/info",

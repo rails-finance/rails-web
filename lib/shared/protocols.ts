@@ -94,8 +94,6 @@ type ProtocolSpec = {
    *  Omitted means neither redirects. Checked against the page files in
    *  scripts/test/explorer-redirects.test.mjs. */
   redirects?: readonly ("route" | "info")[];
-  /** The explorer draws no /info page (CoW), so `infoHref` is not served. */
-  noInfoPage?: true;
   /** The explorer's own route is a front door (a wallet field and links to
    *  its pages), and its position listing is at `<route>/positions`: the
    *  position-first Arbitrum explorers (rails-ops TO-DO-arbitrum-scoping.md
@@ -1150,7 +1148,6 @@ const SPECS: ProtocolSpec[] = [
     tags: ["Trades"],
     desc: "Every trade a wallet settled through CoW Protocol, read from the settlement contract's logs and chosen by token",
     positionListing: false,
-    noInfoPage: true,
     subPages: [],
   },
   {

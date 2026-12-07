@@ -223,8 +223,8 @@ const chainButtons = page.locator(`${CHOOSER} [data-switcher-tabs] [role="tab"]:
 const chainCount = await chainButtons.count();
 check("S the chain row renders multiple chains", chainCount >= 2, `chains: ${chainCount}`);
 // Every chain's count equals its explorers: the rows shown where they are all,
-// else the "View all <n> explorers" link's n (the link opens /protocols on that
-// chain, ui-jobs 781); the most used number eight at most.
+// else the "View all <n> explorers" button's n (it opens the rest in place,
+// ui-jobs 990); the most used number eight at most.
 let badgesMatch = chainCount >= 2;
 for (let i = 0; i < chainCount; i++) {
   const btn = chainButtons.nth(i);
@@ -253,19 +253,34 @@ check(
   "S active explorer row carries aria-current",
   (await currentRow.count()) === 1 && (await currentRow.getAttribute("href")) === "/ethereum/dolomite",
 );
-// "View all" opens /protocols on Ethereum (ui-jobs 781), where the long tail's
-// row navigates to its listing.
-check(
-  "S View all opens /protocols on the chosen chain",
-  (await page.locator(`${CHOOSER} [data-chooser-view-all]`).getAttribute("href")) === "/protocols?chain=1",
-);
-await page.locator(`${CHOOSER} [data-chooser-view-all]`).click();
-await page.waitForURL(/\/protocols\?chain=1$/, { timeout: 30_000 }).catch(() => {});
-await page.locator('[data-protocol-row="llamalend"] a[data-protocol-hub]').click();
-const navigated = await page
-  .waitForURL(/\/ethereum\/llamalend/, { timeout: 8000 })
-  .then(() => true)
-  .catch(() => false);
+// "View all" is an in-place button (ui-jobs 990): it opens the other explorers
+// in [data-chooser-others]; the long tail's row navigates to its listing.
+let navigated = false;
+try {
+  const viewAllBtn = page.locator(`${CHOOSER} [data-chooser-view-all]`);
+  check(
+    "S View all is a button, collapsed, with no href",
+    (await viewAllBtn.getAttribute("aria-expanded", { timeout: 5000 })) === "false" &&
+      (await viewAllBtn.getAttribute("href")) === null,
+  );
+  await viewAllBtn.click({ timeout: 5000 });
+  const otherRows = page.locator(`${CHOOSER} [data-chooser-others] a[data-switcher-explorer]`);
+  await otherRows.first().waitFor({ timeout: 5000 });
+  check(
+    "S View all opens the other explorers in place, reading Hide other explorers",
+    (await viewAllBtn.getAttribute("aria-expanded")) === "true" &&
+      (await otherRows.count()) > 0 &&
+      (await viewAllBtn.textContent())?.trim() === "Hide other explorers" &&
+      page.url().endsWith("/ethereum/dolomite"),
+  );
+  await page.locator(`${CHOOSER} [data-chooser-others] a[href="/ethereum/llamalend"]`).click({ timeout: 5000 });
+  navigated = await page
+    .waitForURL(/\/ethereum\/llamalend/, { timeout: 8000 })
+    .then(() => true)
+    .catch(() => false);
+} catch (e) {
+  check("S View all section ran without throwing", false, String(e).slice(0, 200));
+}
 check("S explorer row navigates to its listing", navigated);
 // On the home page the rail's glyph opens the SAME panel, on Ethereum: the
 // site pages stand in the rail shell (ui-jobs 498).

@@ -1,5 +1,5 @@
-// The roster's `redirects` and `noInfoPage` (lib/shared/protocols.ts), against the page files: the
-// sitemap and llms.txt leave out a route or /info page on these flags, so a flag that drifts from its
+// The roster's `redirects` (lib/shared/protocols.ts), against the page files: the
+// sitemap and llms.txt leave out a route or /info page on this flag, so a flag that drifts from its
 // page lists a redirect for a crawler or drops a page that serves (ui-jobs 578). The roster imports
 // through `@/`, so this file resolves `@/` and extensionless paths as chain-launch.test.mjs does.
 // Run: npm test
@@ -50,10 +50,10 @@ test("every explorer's route serves, and redirects exactly where the roster says
   }
 });
 
-test("every /info page exists unless the roster says none, and redirects exactly where it says", () => {
+test("every /info page exists, and redirects exactly where the roster says", () => {
   for (const p of PROTOCOLS) {
     const f = pageFile(p.infoHref);
-    assert.equal(!f, !!p.noInfoPage, `${p.id}: ${p.infoHref} ${f ? "exists" : "missing"}`);
-    if (f) assert.equal(redirects(f), !!p.redirects?.includes("info"), `${p.id}: ${p.infoHref} redirect flag`);
+    assert.ok(f, `${p.id}: ${p.infoHref} missing`);
+    assert.equal(redirects(f), !!p.redirects?.includes("info"), `${p.id}: ${p.infoHref} redirect flag`);
   }
 });

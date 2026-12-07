@@ -192,7 +192,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     // Each explorer's /info page — the intro prose, derived off `infoHref` the
     // same way, less one that redirects or that the explorer does not draw.
-    ...LAUNCHED_PROTOCOLS.filter((entry) => !entry.noInfoPage && !entry.redirects?.includes("info")).map((entry) => ({
+    ...LAUNCHED_PROTOCOLS.filter((entry) => !entry.redirects?.includes("info")).map((entry) => ({
       url: `${SITE_URL}${entry.infoHref}`,
       lastModified: DEPLOYED_AT,
       changeFrequency: "monthly" as const,
