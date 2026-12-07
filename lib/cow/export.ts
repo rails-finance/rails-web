@@ -44,7 +44,8 @@ export function utcText(ts: number): string {
 }
 
 const tokenName = (address: string, t: CowExportToken) => t.symbol ?? short(address);
-const exact = (raw: string, t: CowExportToken) => (t.decimals == null ? `${raw} (raw)` : shiftDecimal(raw, t.decimals));
+export const exactText = (raw: string, t: CowExportToken) =>
+  t.decimals == null ? `${raw} (raw)` : shiftDecimal(raw, t.decimals);
 
 /** The executed price per unit of the dearer token, to eight significant digits, as the card states it. */
 function priceText(trade: CowTrade, sell: CowExportToken, buy: CowExportToken): string {
@@ -58,11 +59,11 @@ function priceText(trade: CowTrade, sell: CowExportToken, buy: CowExportToken): 
   return `1 ${base} = ${v.toLocaleString("en-US", { maximumSignificantDigits: 8 })} ${quote}`;
 }
 
-/** One trade's fields, shared by the table and the CSV. */
-function tradeFields(t: CowTrade, input: CowExportInput) {
+/** One trade's fields, shared by the table, the CSV and the trade's event page Markdown (lib/cow/event-markdown.ts). */
+export function cowTradeFields(t: CowTrade, input: Pick<CowExportInput, "wallet" | "label" | "origin">) {
   const sell = input.label(t.sellToken);
   const buy = input.label(t.buyToken);
-  const fee = t.feeAmount !== "0" ? `${exact(t.feeAmount, sell)} ${tokenName(t.sellToken, sell)}` : "";
+  const fee = t.feeAmount !== "0" ? `${exactText(t.feeAmount, sell)} ${tokenName(t.sellToken, sell)}` : "";
   const aave = t.aave
     ? {
         words: `${swapKindText(t.aave.kind)} on ${COW_AAVE_FAMILY_NAME[t.aave.family]}`,
@@ -72,8 +73,8 @@ function tradeFields(t: CowTrade, input: CowExportInput) {
   return {
     sell,
     buy,
-    sold: `${exact(t.sellAmount, sell)} ${tokenName(t.sellToken, sell)}`,
-    bought: `${exact(t.buyAmount, buy)} ${tokenName(t.buyToken, buy)}`,
+    sold: `${exactText(t.sellAmount, sell)} ${tokenName(t.sellToken, sell)}`,
+    bought: `${exactText(t.buyAmount, buy)} ${tokenName(t.buyToken, buy)}`,
     price: priceText(t, sell, buy),
     fee,
     aave,
@@ -126,7 +127,7 @@ export function cowWalletMarkdown(input: CowExportInput): string {
     "| Date | Sold | Bought | Executed price | Fee | Settlement | Order | Aave swap |",
     "|---|---:|---:|---|---:|---|---|---|",
     ...input.trades.map((t) => {
-      const f = tradeFields(t, input);
+      const f = cowTradeFields(t, input);
       const aave = f.aave ? `[${f.aave.words}](${f.aave.url})` : f.adapter ? "placed by Aave's adapter" : "";
       return `| [${utcText(t.timestamp)}](${f.eventUrl}) | ${cell(f.sold)} | ${cell(f.bought)} | ${cell(f.price)} | ${cell(f.fee)} | \`${t.txHash}\` | \`${t.orderUid}\` | ${aave} |`;
     }),
@@ -165,7 +166,7 @@ export function cowTradesCsv(input: CowExportInput): string {
     "event_url",
   ];
   const rows = input.trades.map((t) => {
-    const f = tradeFields(t, input);
+    const f = cowTradeFields(t, input);
     return [
       utcText(t.timestamp),
       t.blockNumber,
@@ -174,11 +175,11 @@ export function cowTradesCsv(input: CowExportInput): string {
       t.orderUid,
       t.sellToken,
       f.sell.symbol ?? "",
-      exact(t.sellAmount, f.sell),
+      exactText(t.sellAmount, f.sell),
       t.buyToken,
       f.buy.symbol ?? "",
-      exact(t.buyAmount, f.buy),
-      t.feeAmount !== "0" ? exact(t.feeAmount, f.sell) : "",
+      exactText(t.buyAmount, f.buy),
+      t.feeAmount !== "0" ? exactText(t.feeAmount, f.sell) : "",
       f.price,
       f.aave ? f.aave.words : f.adapter ? "placed by Aave's adapter" : "",
       f.aave?.url ?? "",

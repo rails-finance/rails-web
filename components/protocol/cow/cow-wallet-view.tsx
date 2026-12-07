@@ -30,15 +30,19 @@ import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { formatDate } from "@/lib/date";
 import { COW_CHAIN_ID, checkpointProv, type CowTokenLabel } from "@/lib/cow/trade";
 import {
+  COW_ACCOUNT_WORDS,
   COW_ADAPTER_WORDS,
   COW_EXPORT_WORDS,
   COW_FILLS_SENTENCE,
   COW_LANDING_WORDS,
   COW_TERMS,
-  COW_TRADE_CAPTION,
+  cowTradeCaption,
 } from "@/lib/cow/terms";
 import { cowTradeNumber, cowTradesSlot, type CowTradesFailure } from "@/lib/cow/timeline";
-import { isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
+import { cowTradeEventPath, isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
+import { EventShareProvider } from "@/components/shared/event-share-context";
+import { SectionSidebar, useTimelineEntry } from "@/components/shared/section-sidebar";
+import { cowAaveBarSubject, cowAaveSubjectProv, cowTradeAaveFamily } from "@/lib/cow/bar-subject";
 import type { CowAsOf, CowTrade, CowTradesPage, CowWalletSummary, CowWalletTokens } from "@/lib/cow/types";
 import { cowTradesCsv, cowTradesCsvName, cowWalletMarkdown, type CowExportInput } from "@/lib/cow/export";
 import type { SectionMenuExports } from "@/components/shared/section-menu";
@@ -63,9 +67,10 @@ const TIMELINE_GROUND = {
 } as CSSProperties;
 
 /** One trade's row on the timeline: the phone caption (the kind, the date and the number), the date once a day, the
- *  spine's tip, and the landing's scroll target and ring. The per-trade event page (its ⋮ "Open event page") goes
- *  here later, as an `EventShareProvider` around the row with the trade's event path. */
+ *  spine's tip, the landing's scroll target and ring, and the trade's event page (its ⋮ "Open event page" and Copy
+ *  link, through `EventShareProvider`). */
 function CowTradeRow({
+  wallet,
   trade,
   number,
   datePrefix,
@@ -73,6 +78,7 @@ function CowTradeRow({
   ringed,
   children,
 }: {
+  wallet: string;
   trade: CowTrade;
   number: number | undefined;
   datePrefix: string | null;
@@ -80,22 +86,32 @@ function CowTradeRow({
   ringed: boolean;
   children: ReactNode;
 }) {
+  // A trade that served Aave stands in Aave's hue on the bar (P3.1.1); a plain trade declares nothing.
+  const family = cowTradeAaveFamily(trade);
+  const subjectInfo = useMemo(() => (family ? cowAaveSubjectProv(trade, family) : undefined), [trade, family]);
+  useTimelineEntry(family ? trade.id : undefined, {
+    wallet,
+    ...(family ? { subject: cowAaveBarSubject(family), subjectInfo } : {}),
+  });
+
   return (
     <EventDateContext.Provider value={datePrefix}>
-      <EventCaptionContext.Provider value={{ kind: COW_TRADE_CAPTION, ts: trade.timestamp, n: number }}>
-        <SpineTipContext.Provider value={tip ? "above" : null}>
-          <div
-            id={`event-${trade.id}`}
-            data-event-id={trade.id}
-            data-row-at={trade.timestamp}
-            className={`rounded-xl transition-shadow duration-[2000ms] ${
-              ringed ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
-            }`}
-          >
-            {children}
-          </div>
-        </SpineTipContext.Provider>
-      </EventCaptionContext.Provider>
+      <EventShareProvider href={cowTradeEventPath(wallet, trade.id)}>
+        <EventCaptionContext.Provider value={{ kind: cowTradeCaption(trade.placedBy), ts: trade.timestamp, n: number }}>
+          <SpineTipContext.Provider value={tip ? "above" : null}>
+            <div
+              id={`event-${trade.id}`}
+              data-event-id={trade.id}
+              data-row-at={trade.timestamp}
+              className={`rounded-xl transition-shadow duration-[2000ms] ${
+                ringed ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
+              }`}
+            >
+              {children}
+            </div>
+          </SpineTipContext.Provider>
+        </EventCaptionContext.Provider>
+      </EventShareProvider>
     </EventDateContext.Provider>
   );
 }
@@ -336,10 +352,8 @@ export function CowWalletView({
     summary && summary.trades > 0 && summary.firstTimestamp != null ? (
       <div className="space-y-2 text-sm leading-relaxed">
         <p>
-          Since {formatDate(summary.firstTimestamp)}, {n(summary.trades)} {summary.trades === 1 ? "trade" : "trades"}{" "}
-          through {COW_TERMS.name} on Ethereum {summary.trades === 1 ? "has" : "have"} named this wallet as the
-          order&rsquo;s owner, in {n(tokens?.tokens.length ?? 0)} tokens. Each is a Trade log of the settlement
-          contract. {COW_FILLS_SENTENCE}
+          {COW_ACCOUNT_WORDS.count(formatDate(summary.firstTimestamp), summary.trades, tokens?.tokens.length ?? 0)}{" "}
+          {COW_ACCOUNT_WORDS.logs} {COW_FILLS_SENTENCE}
         </p>
         {/* Read on chain: an Eth-flow sale's Trade log names the Eth-flow
             contract as owner (rails-ops reference/official-docs/cow.md). */}
@@ -388,132 +402,133 @@ export function CowWalletView({
         />
       )}
 
-      {tokens && summary && summary.trades === 0 && (
-        <p className="text-sm text-rb-500">No {COW_TERMS.name} trade names this wallet as the order&rsquo;s owner.</p>
-      )}
+      {tokens && summary && summary.trades === 0 && <p className="text-sm text-rb-500">{COW_ACCOUNT_WORDS.none}</p>}
 
       {tokens && summary && summary.trades > 0 && (
-        <section className={TIMELINE_BOX} style={TIMELINE_GROUND} data-anatomy="P3" aria-label="Trades">
-          <div className={`flex flex-wrap items-baseline justify-between gap-2 ${CARD_INSET_START}`}>
-            <h2 className={SECTION_HEADING}>Trades</h2>
-            {scope.ready && scope.on && !selected.length && total != null ? (
-              <span className="text-xs tabular-nums text-rb-500" aria-live="polite" data-cow-count="">
-                {loading === "filter" || readFor !== want ? (
-                  "Reading…"
-                ) : (
-                  <FocusCountNote
-                    shown={focused ? (matched ?? 0) : total}
-                    total={total}
-                    noun={["trade", "trades"]}
-                    peek={peek}
-                    setPeek={setPeek}
-                  />
-                )}
-              </span>
-            ) : (
-              countLine && (
+        <SectionSidebar section="timeline">
+          <section className={TIMELINE_BOX} style={TIMELINE_GROUND} data-anatomy="P3" aria-label="Trades">
+            <div className={`flex flex-wrap items-baseline justify-between gap-2 ${CARD_INSET_START}`}>
+              <h2 className={SECTION_HEADING}>Trades</h2>
+              {scope.ready && scope.on && !selected.length && total != null ? (
                 <span className="text-xs tabular-nums text-rb-500" aria-live="polite" data-cow-count="">
-                  {loading === "filter" ? "Reading…" : countLine}
+                  {loading === "filter" || readFor !== want ? (
+                    "Reading…"
+                  ) : (
+                    <FocusCountNote
+                      shown={focused ? (matched ?? 0) : total}
+                      total={total}
+                      noun={["trade", "trades"]}
+                      peek={peek}
+                      setPeek={setPeek}
+                    />
+                  )}
                 </span>
-              )
+              ) : (
+                countLine && (
+                  <span className="text-xs tabular-nums text-rb-500" aria-live="polite" data-cow-count="">
+                    {loading === "filter" ? "Reading…" : countLine}
+                  </span>
+                )
+              )}
+            </div>
+            {adapterUnread && (
+              <div className={CARD_INSET_START}>
+                <p className="text-xs text-rb-500" data-cow-adapter-unread="">
+                  {COW_ADAPTER_WORDS.unread}
+                </p>
+              </div>
             )}
-          </div>
-          {adapterUnread && (
             <div className={CARD_INSET_START}>
-              <p className="text-xs text-rb-500" data-cow-adapter-unread="">
-                {COW_ADAPTER_WORDS.unread}
-              </p>
+              <AssetChooser
+                options={options}
+                selected={selected}
+                onChange={(t) => apply(t, pair)}
+                pair={pair}
+                onPairChange={(p) => apply(selected, p)}
+                label="Tokens"
+                countNoun="trades"
+                sheetStatus={countLine}
+                anatomy="L1.11"
+              />
             </div>
-          )}
-          <div className={CARD_INSET_START}>
-            <AssetChooser
-              options={options}
-              selected={selected}
-              onChange={(t) => apply(t, pair)}
-              pair={pair}
-              onPairChange={(p) => apply(selected, p)}
-              label="Tokens"
-              countNoun="trades"
-              sheetStatus={countLine}
-              anatomy="L1.11"
-            />
-          </div>
-          {landing && (
-            <div className={CARD_INSET_START}>
-              <button
-                type="button"
-                onClick={() => apply(selected, pair)}
-                disabled={loading != null}
-                className="inline-flex h-8 items-center rounded-full border border-teal-500/60 px-3 text-xs font-semibold text-teal-600 transition-colors hover:bg-teal-500/10 disabled:opacity-50 dark:text-teal-400"
-                data-cow-newest=""
-              >
-                {COW_LANDING_WORDS.newest}
-              </button>
-            </div>
-          )}
-          {/* The rows' receipts; the toolbar's counts carry none until the
+            {landing && (
+              <div className={CARD_INSET_START}>
+                <button
+                  type="button"
+                  onClick={() => apply(selected, pair)}
+                  disabled={loading != null}
+                  className="inline-flex h-8 items-center rounded-full border border-teal-500/60 px-3 text-xs font-semibold text-teal-600 transition-colors hover:bg-teal-500/10 disabled:opacity-50 dark:text-teal-400"
+                  data-cow-newest=""
+                >
+                  {COW_LANDING_WORDS.newest}
+                </button>
+              </div>
+            )}
+            {/* The rows' receipts; the toolbar's counts carry none until the
                 chooser's receipts land with the stored order reads. The rows
                 stand on the shared spine: under 640px each is its segment with
                 the phone caption, one card open at a time. */}
-          <ProvReceiptsScope registry={registry}>
-            <SpineViewProvider>
-              <div
-                className={`relative flex flex-col gap-2 ${loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}`}
-                data-cow-trades=""
-                // Held hidden until the focus is read and its trades are in, so the
-                // server's unfiltered page does not draw and then vanish.
-                data-scope-list=""
-                {...(scope.ready && readFor === want && loading !== "filter" ? { "data-scope-ready": "" } : {})}
-              >
-                {trades.length > 0 && <SpineLine />}
-                {trades.map((t, i) => (
-                  <CowTradeRow
-                    key={t.id}
-                    trade={t}
-                    number={cowTradeNumber(numberedFrom, i)}
-                    datePrefix={datePrefix(t.timestamp, i > 0 ? trades[i - 1].timestamp : null)}
-                    tip={i === 0 && !filtered && !landing}
-                    ringed={highlightId === t.id}
-                  >
-                    <CowTradeCard
+            <ProvReceiptsScope registry={registry}>
+              <SpineViewProvider>
+                <div
+                  className={`relative flex flex-col gap-2 ${loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}`}
+                  data-cow-trades=""
+                  // Held hidden until the focus is read and its trades are in, so the
+                  // server's unfiltered page does not draw and then vanish.
+                  data-scope-list=""
+                  {...(scope.ready && readFor === want && loading !== "filter" ? { "data-scope-ready": "" } : {})}
+                >
+                  {trades.length > 0 && <SpineLine />}
+                  {trades.map((t, i) => (
+                    <CowTradeRow
+                      key={t.id}
+                      wallet={wallet}
                       trade={t}
-                      sell={labelOf(t.sellToken)}
-                      buy={labelOf(t.buyToken)}
-                      isLast={i === trades.length - 1 && !next}
-                      eventNumber={cowTradeNumber(numberedFrom, i)}
-                    />
-                  </CowTradeRow>
-                ))}
-                {slot === "empty" && (
-                  <p className="py-6 text-sm text-rb-500">No trade of this wallet matches the chosen tokens.</p>
-                )}
+                      number={cowTradeNumber(numberedFrom, i)}
+                      datePrefix={datePrefix(t.timestamp, i > 0 ? trades[i - 1].timestamp : null)}
+                      tip={i === 0 && !filtered && !landing}
+                      ringed={highlightId === t.id}
+                    >
+                      <CowTradeCard
+                        trade={t}
+                        sell={labelOf(t.sellToken)}
+                        buy={labelOf(t.buyToken)}
+                        isLast={i === trades.length - 1 && !next}
+                        eventNumber={cowTradeNumber(numberedFrom, i)}
+                      />
+                    </CowTradeRow>
+                  ))}
+                  {slot === "empty" && (
+                    <p className="py-6 text-sm text-rb-500">No trade of this wallet matches the chosen tokens.</p>
+                  )}
+                </div>
+              </SpineViewProvider>
+            </ProvReceiptsScope>
+            {slot === "failed" && (
+              <div className={CARD_INSET_START} data-cow-trades-failed="first">
+                <IndexNotice onRetry={() => void read(filterOf(selected), pair, landing?.cursor, false)} />
               </div>
-            </SpineViewProvider>
-          </ProvReceiptsScope>
-          {slot === "failed" && (
-            <div className={CARD_INSET_START} data-cow-trades-failed="first">
-              <IndexNotice onRetry={() => void read(filterOf(selected), pair, landing?.cursor, false)} />
-            </div>
-          )}
-          {failed === "more" && next && (
-            <div className={CARD_INSET_START} data-cow-trades-failed="more">
-              <IndexNotice onRetry={() => void read(filterOf(selected), pair, next)} />
-            </div>
-          )}
-          {next && (
-            <div className={CARD_INSET_START}>
-              <button
-                type="button"
-                onClick={() => void read(filterOf(selected), pair, next)}
-                disabled={loading != null}
-                className="inline-flex h-8 items-center rounded-full border border-teal-500/60 px-3 text-xs font-semibold text-teal-600 transition-colors hover:bg-teal-500/10 disabled:opacity-50 dark:text-teal-400"
-                data-cow-more=""
-              >
-                {loading === "more" ? "Reading…" : `Show ${PAGE} more`}
-              </button>
-            </div>
-          )}
-        </section>
+            )}
+            {failed === "more" && next && (
+              <div className={CARD_INSET_START} data-cow-trades-failed="more">
+                <IndexNotice onRetry={() => void read(filterOf(selected), pair, next)} />
+              </div>
+            )}
+            {next && (
+              <div className={CARD_INSET_START}>
+                <button
+                  type="button"
+                  onClick={() => void read(filterOf(selected), pair, next)}
+                  disabled={loading != null}
+                  className="inline-flex h-8 items-center rounded-full border border-teal-500/60 px-3 text-xs font-semibold text-teal-600 transition-colors hover:bg-teal-500/10 disabled:opacity-50 dark:text-teal-400"
+                  data-cow-more=""
+                >
+                  {loading === "more" ? "Reading…" : `Show ${PAGE} more`}
+                </button>
+              </div>
+            )}
+          </section>
+        </SectionSidebar>
       )}
       <ProvInspectorLayer />
     </div>

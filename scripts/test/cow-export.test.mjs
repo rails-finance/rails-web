@@ -83,3 +83,62 @@ test("a trade's event page path and the cursor that reads it", () => {
   assert.equal(isCowTradeId("26494623-86-7"), true);
   assert.equal(isCowTradeId("26494623-86"), false);
 });
+
+const { cowTradeMarkdown } = await import("../../lib/cow/event-markdown.ts");
+const SETTLE = JSON.parse(
+  readFileSync(
+    new URL(
+      "../fixtures/cow-settlement/0x1fc438bb77a22c1d9200f55d52730975812364127ace1e9906af02553c8ac793.json",
+      import.meta.url,
+    ),
+    "utf8",
+  ),
+);
+
+test("a trade's Markdown states its surplus and fee and the settlement's trades", () => {
+  const st = SETTLE.trades.find((t) => t.owner.startsWith("0x854dea"));
+  const trade = {
+    id: `${SETTLE.blockNumber}-0-${st.logIndex}`,
+    blockNumber: SETTLE.blockNumber,
+    timestamp: 1_795_000_000,
+    txHash: SETTLE.txHash,
+    txIndex: 0,
+    logIndex: st.logIndex,
+    txFrom: "0x",
+    sellToken: st.sellToken,
+    buyToken: st.buyToken,
+    sellAmount: st.sellAmount,
+    buyAmount: st.buyAmount,
+    feeAmount: st.feeAmount,
+    orderUid: st.orderUid,
+    validTo: null,
+    settlementTrades: SETTLE.trades.length,
+  };
+  const md = cowTradeMarkdown({
+    wallet: st.owner,
+    trade,
+    label: (a) => SETTLE.tokens[a.toLowerCase()] ?? { symbol: null, decimals: null },
+    block: SETTLE.blockNumber + 10,
+    settlement: SETTLE,
+    origin: "https://rails.example",
+  });
+  assert.match(md, /^# CoW Protocol trade: Sold 49\.050751 USDT for 48\.575837 USDC/);
+  assert.match(md, /- Received 0\.579167 USDC more than the sell order’s limit of 47\.99667 USDC/);
+  assert.match(md, /- Fee 0\.435749 USDC, included in the price · 88\.91 bp/);
+  assert.match(md, /The settlement transaction carried 4 trades; the table below lists each, this trade marked\./);
+  assert.match(md, /\| This trade \| 49\.050751 USDT/);
+  assert.match(md, /\?at=26434894-0-/);
+});
+
+test("a trade whose settlement was not read says so", () => {
+  const md = cowTradeMarkdown({
+    wallet,
+    trade: page.trades[0],
+    label: (a) => page.tokens[a],
+    block: 1,
+    settlement: null,
+    origin: "",
+  });
+  assert.match(md, /The settlement transaction was not read/);
+  assert.match(md, /\| Placed by \| Aave's adapter, for this wallet \|/);
+});

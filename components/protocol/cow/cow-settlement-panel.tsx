@@ -6,7 +6,7 @@
 // was decoded and matched, then, where the settlement carried other trades,
 // the settlement panel (ui-jobs 711): the trades on the card's directed pair
 // with their prices, the settlement's clearing price and each trade's fees in
-// its price, then the settlement's other pairs as a count.
+// its price, then the settlement's other pairs, counted and named.
 
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { LinkedValue } from "@/components/shared/linked-value";
@@ -92,6 +92,7 @@ export function CowSettlementPanel({
   const coords = { block: s.blockNumber, txHash: s.txHash };
   const pricing = pairPricing(view.self, sell, buy);
   const charges = pairFeeCharges(view.pair, s.blockNumber);
+  const name = (a: string) => s.tokens[a]?.symbol ?? shortAddress(a);
   const pairWords = `sold ${tokenText(sell)} for ${tokenText(buy)}`;
   const others =
     view.otherPairs > 0 ? (
@@ -100,7 +101,8 @@ export function CowSettlementPanel({
         <Prov info={otherPairsProv(s, view.otherPairs)} value={String(view.otherPairs)}>
           <span>{plural(view.otherPairs, "other pair", "other pairs")}</span>
         </Prov>{" "}
-        in this settlement.
+        in this settlement:{" "}
+        {view.otherPairTokens.map((p) => `${name(p.sellToken)} \u2192 ${name(p.buyToken)}`).join(", ")}.
       </>
     ) : null;
   const priceTag = (n: number | null) =>

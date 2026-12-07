@@ -80,3 +80,8 @@ export function cowTradeCursor(tradeId: string): string | null {
   const t = TRADE_ID.exec(tradeId);
   return t ? `${t[1]}-${t[2]}-${Number(t[3]) + 1}` : null;
 }
+
+/** The wallet's timeline opened at a trade (`?at=<id>`). */
+export function cowTradeTimelinePath(wallet: string, tradeId: string): string {
+  return `/ethereum/cow/${wallet.toLowerCase()}?at=${tradeId}`;
+}

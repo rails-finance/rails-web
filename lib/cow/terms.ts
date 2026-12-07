@@ -23,6 +23,17 @@ export const COW_TERMS = {
 /** The fee bullet (C2): the Trade log's feeAmount, in the sold token. */
 export const cowFeeSentence = (amount: string) => `The trade's fee amount was ${amount}, paid in the sold token.`;
 
+/** The account explanation's count (C3; ui-jobs 988). A trade is the wallet's own order, or one Aave's adapter placed
+ *  for it, whose Trade log names the adapter's one-order contract as owner; the answer does not split the count, so
+ *  the sentence names both ways. */
+export const COW_ACCOUNT_WORDS = {
+  count: (since: string, trades: number, tokens: number) =>
+    `Since ${since}, ${trades.toLocaleString("en-US")} ${trades === 1 ? "trade" : "trades"} through ${COW_TERMS.name} on Ethereum ${trades === 1 ? "was" : "were"} placed by this wallet, or for it by Aave\u2019s adapter, in ${tokens.toLocaleString("en-US")} ${tokens === 1 ? "token" : "tokens"}.`,
+  logs: "Each is a Trade log of the settlement contract.",
+  /** A wallet with no trade. */
+  none: `No ${COW_TERMS.name} trade was placed by this wallet, or for it by Aave\u2019s adapter.`,
+} as const;
+
 /** The count's one line on fills (C3), where the account explanation states the count. */
 export const COW_FILLS_SENTENCE = "An order filled in parts makes one trade per part.";
 
@@ -60,8 +71,32 @@ export const COW_ADAPTER_WORDS = {
   lead: "It",
 } as const;
 
+/** The trade card's head words (ui-jobs 988): who placed the order, from the row's `placedBy`. The wallet's own
+ *  order reads "Sold USDT for WETH"; an order Aave's adapter placed names it. The order's kind (sell or buy) is in
+ *  the settlement's decoded order, read when the card opens, so the closed head does not state it. EthFlow's orders
+ *  (placedBy "ethflow", once the trades route serves them) take their own case here. */
+export function cowTradeHeadWords(placedBy: string | null | undefined, sell: string, buy: string): string {
+  switch (placedBy) {
+    case "aave-v3-adapter":
+      return `Aave\u2019s adapter sold ${sell} for ${buy}`;
+    default:
+      return `Sold ${sell} for ${buy}`;
+  }
+}
+
 /** A trade's kind on the timeline: the phone caption's word beside the date, and the card's caption. */
 export const COW_TRADE_CAPTION = "Trade";
+
+/** The phone caption's word, where the head line is not drawn: an order Aave's adapter placed names it, as
+ *  `cowTradeHeadWords` does (ui-jobs 988). */
+export function cowTradeCaption(placedBy: string | null | undefined): string {
+  switch (placedBy) {
+    case "aave-v3-adapter":
+      return "Aave adapter trade";
+    default:
+      return COW_TRADE_CAPTION;
+  }
+}
 
 /** The settlement panel's fee sentence, once under its table (ui-jobs 988), in the token the fees are charged in:
  *  one token where the rows it applies to are all sell orders or all buy orders, else each kind's. */
@@ -76,6 +111,22 @@ export const COW_FEE_CHARGE_WORDS = {
 export const COW_EXPORT_WORDS = {
   markdown: "The wallet's counts, tokens and loaded trades as Markdown, for an LLM",
   csv: (loaded: number) => `The ${loaded.toLocaleString("en-US")} trades loaded on this page`,
+} as const;
+
+/** A trade's event page (ui-jobs 988; lib/cow/explorer.ts). */
+export const COW_EVENT_PAGE_WORDS = {
+  /** The title's word where a side's decimals are not read and no amount is stated. */
+  kind: "Trade",
+  sold: "Sold",
+  bought: "Bought",
+  owner: "Owner",
+  copy_owner: "Copy the owner's address",
+  order: "Order",
+  copy_order: "Copy the order UID",
+  description: (owner: string, sell: string, buy: string, day: string) =>
+    `One CoW Protocol trade of ${owner}, ${sell} sold for ${buy}, on ${day}. See every trade of the wallet in its timeline.`,
+  /** The page's line when the trade is not among the wallet's trades. */
+  missing: "No trade of this wallet has this id.",
 } as const;
 
 /** The wallet page opened at one trade (`?at=`, lib/cow/landing.ts): the list starts there. */

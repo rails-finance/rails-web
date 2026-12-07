@@ -68,7 +68,7 @@ import { barSubjectOf, type BarSubject } from "@/lib/shared/known-infrastructure
 import { notTheirs, type TxEntry } from "@/lib/shared/tx-entry";
 import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import type { ChainId } from "@/lib/shared/chains";
-import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
+import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { barSubjectProv, type BarAccountKind, type CowTradeEvidence } from "@/lib/shared/bar-provenance";
 
 type Declared = TimelineEntryDeclaration & { wallet: string };
@@ -85,6 +85,11 @@ export interface TimelineEntryDeclaration {
    *  declares CoW's settlement as its subject, whatever contract the transaction entered, and the receipt names
    *  the Trade log. */
   cowTrade?: CowTradeEvidence;
+  /** The row names its stretch's subject itself, where no contract address does: a CoW trade that served an Aave
+   *  swap stands in Aave's hue (ui-jobs 988). Wins over the address's owner. */
+  subject?: BarSubject;
+  /** The receipt on that subject's mark, where `subject` is set. */
+  subjectInfo?: Provenance;
 }
 
 type DeclareEntry = (eventId: string, d: Declared) => () => void;
@@ -101,10 +106,13 @@ export function useTimelineEntry(eventId: string | undefined, d: TimelineEntryDe
   const txHash = d.txHash;
   const orderUid = d.cowTrade?.orderUid;
   const owner = d.cowTrade?.owner;
+  const { subject, subjectInfo } = d;
   useEffect(() => {
-    if (!declare || !eventId || !wallet || (!address && !from && !txHash)) return;
+    if (!declare || !eventId || !wallet || (!address && !from && !txHash && !subject)) return;
     return declare(eventId, {
       wallet,
+      ...(subject ? { subject } : {}),
+      ...(subjectInfo ? { subjectInfo } : {}),
       ...(orderUid ? { cowTrade: { orderUid, ...(owner ? { owner } : {}) } } : {}),
       ...(address ? { address } : {}),
       ...(txHash ? { txHash } : {}),
@@ -119,7 +127,7 @@ export function useTimelineEntry(eventId: string | undefined, d: TimelineEntryDe
           }
         : {}),
     });
-  }, [declare, eventId, address, to, contract, account, from, wallet, txHash, orderUid, owner]);
+  }, [declare, eventId, address, to, contract, account, from, wallet, txHash, orderUid, owner, subject, subjectInfo]);
 }
 
 /** The bar subject a row's declaration names on a chain, or undefined (the
@@ -335,7 +343,8 @@ function SubjectStretches({
       {stretches.map((s) => {
         const d = entries.get(s.headId);
         const info =
-          d?.address && chainId != null
+          d?.subjectInfo ??
+          (d?.address && chainId != null
             ? barSubjectProv({
                 address: d.address,
                 entry: d.entry,
@@ -345,7 +354,7 @@ function SubjectStretches({
                 accountKind,
                 cowTrade: d.cowTrade,
               })
-            : null;
+            : null);
         if (!info) return null;
         return (
           <ProvReceiptsScope key={`r:${s.headId}`} registry={registry} bounds={false}>
@@ -409,10 +418,10 @@ export function SectionSidebar({
     const byTx = new Map<string, Declared>();
     for (const d of entries.values()) if (d.address && d.txHash) byTx.set(d.txHash.toLowerCase(), d);
     for (const [eventId, d] of entries) {
-      const r = d.address ? d : d.txHash ? byTx.get(d.txHash.toLowerCase()) : undefined;
+      const r = d.address || d.subject ? d : d.txHash ? byTx.get(d.txHash.toLowerCase()) : undefined;
       if (!r) continue;
       resolved.set(eventId, r);
-      const subject = rowBarSubject(r.address, chainId);
+      const subject = r.subject ?? rowBarSubject(r.address, chainId);
       if (subject) subjects.set(eventId, subject);
     }
     return { subjects, resolved };

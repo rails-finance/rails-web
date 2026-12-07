@@ -73,6 +73,7 @@ test("2023: market makers on their own entries carry no fee sentence", () => {
     "a limit price is no fee",
   );
   assert.equal(v.otherPairs, 2);
+  assert.equal(v.otherPairTokens.length, 2);
 });
 
 test("2022: two trades at one price", () => {

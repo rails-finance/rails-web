@@ -99,9 +99,11 @@ test("a lone trade: the two lines and no panel", () => {
   const s = swapSettlement(h);
   const html = render(s, SWAPS[h].trade, 1);
   assert.match(html, /data-cow-surplus="sell"/);
-  assert.match(html, /Received beyond the limit signed/);
+  assert.match(html, /Received <.*more than the sell order(&#x27;|’|')s limit of/);
+  assert.match(html, /data-cow-limit-amount=""/);
   assert.match(html, /data-cow-fee=""/);
-  assert.match(html, /Fees in the trade(&#x27;|')s price/);
+  assert.match(html, /Fee <.*, included in the price/);
+  assert.match(html, /data-cow-fee-amount=""/);
   assert.match(html, /32\.28 bp/, "the server's 32.277 bp");
   assert.doesNotMatch(html, /data-cow-settlement-panel/);
 });
@@ -110,7 +112,7 @@ test("a buy order through an adapter: the plain buy-order words", () => {
   const h = swapHash("0xa3eff66c");
   const html = render(swapSettlement(h), SWAPS[h].trade, 1);
   assert.match(html, /data-cow-surplus="buy"/);
-  assert.match(html, /Paid less than the limit signed/);
+  assert.match(html, /Paid <.*less than the buy order(&#x27;|’|')s limit of/);
   assert.doesNotMatch(html, /Returned to the wallet/);
   assert.match(html, /27\.51 bp/);
 });

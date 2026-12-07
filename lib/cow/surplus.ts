@@ -65,6 +65,21 @@ export function cowSurplusLabel(kind: CowSwapFigures["kind"], route: CowSwapView
 
 export const COW_FEE_LABEL = "Fees in the trade's price";
 
+/** The opened card's surplus and fee lines in words (ui-jobs 988), each figure in tokens: "Received 0.0001 WETH
+ *  more than the sell order's limit of 0.0016 WETH", "Fee 0.14 USDT, included in the price · 478.63 bp". The
+ *  surplus line names the order's kind where it states the limit. Receipts keep `cowSurplusLabel`. */
+export function cowSurplusWords(
+  kind: CowSwapFigures["kind"],
+  route: CowSwapView["route"],
+): { lead: string; tail: string } {
+  if (kind === "sell") return { lead: "Received", tail: "more than the sell order\u2019s limit of" };
+  return route === "cow_adapter"
+    ? { lead: "Returned to the wallet", tail: "unused of the buy order\u2019s limit of" }
+    : { lead: "Paid", tail: "less than the buy order\u2019s limit of" };
+}
+
+export const COW_FEE_WORDS = { lead: "Fee", tail: ", included in the price" } as const;
+
 /** A base-unit integer as a decimal string, exact. */
 export function shiftRaw(raw: string, decimals: number): string {
   const neg = raw.startsWith("-");

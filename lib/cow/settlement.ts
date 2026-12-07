@@ -144,6 +144,8 @@ export interface CowPairView {
   pair: CowSettlementTrade[];
   /** The other directed pairs in the settlement. */
   otherPairs: number;
+  /** Those pairs' tokens, in the order of their first Trade log. */
+  otherPairTokens: { sellToken: string; buyToken: string }[];
   /** Every price on the pair equal within rounding (two trades or more). */
   onePrice: boolean;
   /** The settle() call decoded and matched: clearing price and gaps can be drawn. */
@@ -163,10 +165,17 @@ export function pairView(
     self,
     ...s.trades.filter((x) => x !== self && pairKey(x) === key).sort((a, b) => a.logIndex - b.logIndex),
   ];
-  const otherPairs = new Set(s.trades.map(pairKey).filter((k) => k !== key)).size;
+  const seen = new Map<string, { sellToken: string; buyToken: string }>();
+  for (const x of [...s.trades].sort((a, b) => a.logIndex - b.logIndex)) {
+    const k = pairKey(x);
+    if (k !== key && !seen.has(k))
+      seen.set(k, { sellToken: x.sellToken.toLowerCase(), buyToken: x.buyToken.toLowerCase() });
+  }
+  const otherPairTokens = [...seen.values()];
+  const otherPairs = otherPairTokens.length;
   const decoded = s.settle.status === "decoded" && pair.every((x) => x.settled != null);
   const onePrice = pair.length >= 2 && pair.every((x) => samePrice(self, x));
-  return { self, pair, otherPairs, onePrice, decoded };
+  return { self, pair, otherPairs, otherPairTokens, onePrice, decoded };
 }
 
 /** A trade's surplus beyond its signed limit and the fees in its price, in the surplus token's base units (the

@@ -1,8 +1,8 @@
 "use client";
 
-// A CoW swap's lines under the grid (lib/cow/surplus.ts): the surplus,
-// received beyond the limit signed on a sell order, and the fees in the
-// trade's price. On an Aave V4 buy order the refund sentence of the
+// A CoW swap's lines under the grid (lib/cow/surplus.ts): the surplus against
+// the order's limit, both in tokens, and the fees in the trade's price, in
+// tokens and in bp. On an Aave V4 buy order the refund sentence of the
 // explanation states the surplus with its receipt, so the fee line stands
 // alone (`feeOnly`). Each figure carries its receipt
 // (lib/cow/surplus-provenance.ts). Drawn as the Aave V3 card draws the
@@ -12,7 +12,7 @@ import { Prov } from "@/components/shared/provenance";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ExactTip } from "@/components/shared/amount-text";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import { COW_FEE_LABEL, cowSurplusLabel, feeBpText, shiftRaw, type CowSwapView } from "@/lib/cow/surplus";
+import { COW_FEE_WORDS, cowSurplusWords, feeBpText, shiftRaw, type CowSwapView } from "@/lib/cow/surplus";
 import { cowFeeProv, cowSurplusProv, type CowCoords, type CowTradeRaw } from "@/lib/cow/surplus-provenance";
 
 export function CowSurplusLines({
@@ -34,29 +34,38 @@ export function CowSurplusLines({
   noFee?: boolean;
 }) {
   const sym = symbol ?? view.token.symbol ?? undefined;
-  const exact = view.token.decimals == null ? view.surplus : shiftRaw(view.surplus, view.token.decimals);
-  const text = view.token.decimals == null ? `${view.surplus} (raw)` : fmtPositionAmount(Number(exact));
+  const d = view.token.decimals;
+  const figure = (raw: string) => {
+    const exact = d == null ? raw : shiftRaw(raw, d);
+    return { exact, text: d == null ? `${raw} (raw)` : fmtPositionAmount(Number(exact)) };
+  };
+  const icon = sym ? <TokenChipIcon symbol={sym} address={view.token.address} size={14} /> : undefined;
+  const amount = (raw: string, info: ReturnType<typeof cowFeeProv>, attr: Record<string, string>) => {
+    const f = figure(raw);
+    return (
+      <Prov info={info} value={f.exact} icon={icon}>
+        <span className="font-semibold tabular-nums text-foreground" {...attr}>
+          <ExactTip always text={f.text} exact={f.exact} symbol={sym} />
+        </span>
+      </Prov>
+    );
+  };
+  const words = cowSurplusWords(view.kind, view.route);
+  const surplusInfo = cowSurplusProv(view, trade, coords);
   return (
-    <div className="space-y-1 px-3 pb-2 text-sm sm:px-5" data-event-row-lines="" data-anatomy="T2.3">
+    <div className="space-y-1 px-5 pb-2 text-sm" data-event-row-lines="" data-anatomy="T2.3">
       {!feeOnly && (
         <div className="text-rb-500" data-event-row-line="" data-cow-surplus={view.kind}>
-          {cowSurplusLabel(view.kind, view.route)}{" "}
-          <Prov
-            info={cowSurplusProv(view, trade, coords)}
-            value={exact}
-            icon={sym ? <TokenChipIcon symbol={sym} address={view.token.address} size={14} /> : undefined}
-          >
-            <span className="font-semibold tabular-nums text-foreground">
-              <ExactTip always text={text} exact={exact} symbol={sym} />
-            </span>
-          </Prov>
+          {words.lead} {amount(view.surplus, surplusInfo, { "data-cow-surplus-amount": "" })} {words.tail}{" "}
+          {amount(view.limit.amount, surplusInfo, { "data-cow-limit-amount": "" })}
         </div>
       )}
       {!noFee && (
         <div className="text-rb-500" data-event-row-line="" data-cow-fee="">
-          {COW_FEE_LABEL}{" "}
+          {COW_FEE_WORDS.lead} {amount(view.feeGap, cowFeeProv(view, trade, coords), { "data-cow-fee-amount": "" })}
+          {COW_FEE_WORDS.tail} ·{" "}
           <Prov info={cowFeeProv(view, trade, coords)} value={String(view.feeBp)}>
-            <span className="font-semibold tabular-nums text-foreground">{feeBpText(view.feeBp)}</span>
+            <span className="tabular-nums">{feeBpText(view.feeBp)}</span>
           </Prov>
         </div>
       )}

@@ -6,7 +6,7 @@
 
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
-import { formatNumber, shiftDecimal } from "@/lib/utils/format";
+import { formatNumber, shiftDecimal, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 import type { CowTrade } from "@/lib/cow/types";
 import { executedRatio, soldLessFee } from "@/lib/cow/price";
 import { COW_TERMS } from "@/lib/cow/terms";
@@ -42,10 +42,15 @@ export function amountNumber(raw: string, decimals: number | null): number | nul
 }
 
 /** The amount in the site's number format, or the raw integer with a word
- *  when the token's decimals are not read. */
+ *  when the token's decimals are not read. Below 1 it keeps four significant
+ *  digits, so the opened card states an amount at least as precisely as the
+ *  spine's flank (ui-jobs 988; Liquity V2's redeemer card the same). */
 export function amountText(raw: string, t: CowTokenLabel): string {
   const n = amountNumber(raw, t.decimals);
-  return n == null ? `${raw} (raw)` : formatNumber(n);
+  if (n == null) return `${raw} (raw)`;
+  return Math.abs(n) < 1 && n !== 0 && Math.abs(n) >= TINY_AMOUNT_FLOOR
+    ? n.toLocaleString("en-US", { maximumSignificantDigits: 4 })
+    : formatNumber(n);
 }
 
 /** The executed price, stated per unit of the dearer token: "1 WETH = 2,320.4 USDT".
@@ -193,9 +198,9 @@ export function walletCountProv(asOf: { block: number }, what: string, value: nu
   return {
     kind: "chain-derived",
     pclass: "indexed",
-    summary: `${what} — counted over every Trade log of ${COW_TERMS.settlement} whose owner is this wallet, through block ${asOf.block.toLocaleString("en-US")}: ${value.toLocaleString("en-US")}.`,
+    summary: `${what} — counted over every Trade log of ${COW_TERMS.settlement} whose owner is this wallet, or one of the one-order contracts Aave's adapter made for it, through block ${asOf.block.toLocaleString("en-US")}: ${value.toLocaleString("en-US")}.`,
     contract: SETTLEMENT,
-    via: "Trade logs · owner = this wallet",
+    via: "Trade logs · owner = this wallet or its Aave adapter orders",
     source: { block: asOf.block },
   };
 }
@@ -205,7 +210,7 @@ export function walletTradeAtProv(which: "First" | "Last", block: number): Prove
   return {
     kind: "chain",
     pclass: "emitted",
-    summary: `${which} trade — the ${which === "First" ? "earliest" : "latest"} block holding a Trade log whose owner is this wallet, and that block's time.`,
+    summary: `${which} trade — the ${which === "First" ? "earliest" : "latest"} block holding a Trade log whose owner is this wallet, or one of the one-order contracts Aave's adapter made for it, and that block's time.`,
     contract: SETTLEMENT,
     via: "Trade log · block",
     source: { block },

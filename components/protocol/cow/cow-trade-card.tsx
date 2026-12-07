@@ -34,7 +34,15 @@ import {
   tradeAmountProv,
   type CowTokenLabel,
 } from "@/lib/cow/trade";
-import { COW_AAVE_SWAP_WORDS, COW_ADAPTER_WORDS, COW_TERMS, COW_TRADE_CAPTION, cowFeeSentence } from "@/lib/cow/terms";
+import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
+import {
+  COW_AAVE_SWAP_WORDS,
+  COW_ADAPTER_WORDS,
+  COW_TERMS,
+  cowTradeCaption,
+  cowFeeSentence,
+  cowTradeHeadWords,
+} from "@/lib/cow/terms";
 import { cowSwapEventHref } from "@/lib/cow/aave-totals";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { executedPriceNone } from "@/lib/cow/price";
@@ -189,7 +197,7 @@ export function CowTradeCard({
     // amounts under the spine's words, unsigned: the order's proceeds can go
     // to a receiver other than this wallet.
     head: {
-      label: `Sold ${tokenText(sell)} for ${tokenText(buy)}`,
+      label: cowTradeHeadWords(trade.placedBy, tokenText(sell), tokenText(buy)),
       deltas:
         sold != null && bought != null
           ? [
@@ -198,15 +206,22 @@ export function CowTradeCard({
             ]
           : [],
     },
-    caption: COW_TRADE_CAPTION,
+    caption: cowTradeCaption(trade.placedBy),
     cells,
     ledgers: { none: `A trade holds no balance in ${COW_TERMS.name}.` },
     explainer: {
       body: (
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
           <li>
-            {adapter ? `${COW_ADAPTER_WORDS.placed} ${COW_ADAPTER_WORDS.lead}` : "This wallet\u2019s order"} sold{" "}
-            {soldWords} and bought {boughtWords} through {COW_TERMS.settlement.replace(/'/g, "’")}.
+            {adapter ? (
+              <>
+                <AaveMark family="aave-v3" />
+                {COW_ADAPTER_WORDS.placed} {COW_ADAPTER_WORDS.lead}
+              </>
+            ) : (
+              "This wallet\u2019s order"
+            )}{" "}
+            sold {soldWords} and bought {boughtWords} through {COW_TERMS.settlement.replace(/'/g, "’")}.
             {aave && (
               <>
                 {" "}
@@ -220,7 +235,7 @@ export function CowTradeCard({
                 >
                   {COW_AAVE_SWAP_WORDS.phrase(aave.kind, aave.family)}
                 </LinkedValue>
-                .
+                <AaveMark family={aave.family} after />.
               </>
             )}
           </li>
@@ -247,4 +262,17 @@ export function CowTradeCard({
     useOpened: () => useCowSettlementOpened(trade, sell, buy),
   };
   return <EventCard slots={slots} avatar={null} />;
+}
+
+/** The Aave family's mark beside its name in the explanation (ui-jobs 988): beside the name, never in its place. */
+function AaveMark({ family, after = false }: { family: "aave-v3" | "aave-v4"; after?: boolean }) {
+  return (
+    <span
+      className={`inline-flex align-[-2px] ${after ? "ml-1" : "mr-1"}`}
+      data-cow-aave-mark={family}
+      aria-hidden="true"
+    >
+      <ProtocolIcon id={family} className="h-3.5 w-3.5 text-foreground" />
+    </span>
+  );
 }

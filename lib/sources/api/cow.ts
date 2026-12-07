@@ -1,6 +1,7 @@
 // Server-side reads of rails-server's CoW routes (api/src/routes/cow.ts), with
 // the bearer token. Imported by the CoW wallet page, the trades proxy, the
-// wallet view's page (/wallet/<address>) and the Aave CoW figures' proxies only.
+// wallet view's page (/wallet/<address>), the Aave CoW figures' proxies and the
+// trade page's read (lib/cow/event-page.ts) only.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import type { CowTradeAaveSwap, CowTradesPage, CowWalletEntry, CowWalletTokens } from "@/lib/cow/types";

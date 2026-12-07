@@ -295,6 +295,8 @@ export function EventPageControls({ page }: { page: EventPageShell }) {
 /** The previous and next arrows, under the card at the page's right. */
 export function EventPageSteps({ page }: { page: EventPageShell }) {
   const c = page.contract;
+  // An event whose place is not read has no steps (`unplaced`).
+  if (c.unplaced) return null;
   return (
     <nav aria-label={W.steps} className="flex justify-end gap-1" data-event-page-links="">
       <Step href={c.previousHref} dir="previous" data={{ "data-event-prev": "" }} />
@@ -344,12 +346,14 @@ export function EventPageAside({
           {facts.map((f) => (
             <FactRow key={f.key} fact={f} />
           ))}
-          <tr data-fact="event">
-            <th scope="row" className={TH}>
-              {W.event}
-            </th>
-            <td className={TD}>{W.event_of(c.n, c.total)}</td>
-          </tr>
+          {!c.unplaced && (
+            <tr data-fact="event">
+              <th scope="row" className={TH}>
+                {W.event}
+              </th>
+              <td className={TD}>{W.event_of(c.n, c.total)}</td>
+            </tr>
+          )}
           <tr data-fact="time">
             <th scope="row" className={TH}>
               {W.time}
