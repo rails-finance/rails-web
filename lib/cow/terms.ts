@@ -83,9 +83,10 @@ export const COW_ADAPTER_WORDS = {
 } as const;
 
 /** The trade card's head words (ui-jobs 988): who placed the order, from the row's `placedBy`. The wallet's own
- *  order reads "Sold USDT for WETH"; an order Aave's adapter placed names it; an ETH sell names the Eth-flow
- *  contract, whose Trade log sells WETH, and says the order was placed in ETH. Where the server reads the order's
- *  kind (`orderKind`), the head ends on it; null or absent, it says nothing of it. */
+ *  order reads "Sold USDT for WETH"; an order Aave's adapter placed names it; an ETH sell reads "Sold ETH for USDC
+ *  · settled as WETH", `sell` the log's token (Miles, 7 Dec 2026), and never names its kind: it is always a sell
+ *  order. Elsewhere, where the server reads the order's kind (`orderKind`), the head ends on it; null or absent, it
+ *  says nothing of it. */
 export function cowTradeHeadWords(
   placedBy: string | null | undefined,
   sell: string,
@@ -97,7 +98,7 @@ export function cowTradeHeadWords(
     case "aave-v3-adapter":
       return `Aave\u2019s adapter sold ${sell} for ${buy}${order}`;
     case "ethflow":
-      return `Eth-flow sold ${sell} for ${buy}, placed in ETH${order}`;
+      return `Sold ETH for ${buy} · settled as ${sell}`;
     default:
       return `Sold ${sell} for ${buy}${order}`;
   }
@@ -122,7 +123,9 @@ export function cowTradeCaption(placedBy: string | null | undefined): string {
 /** An ETH sell's explanation (ui-jobs 988): the opening sentence in place of "This wallet's order", and the line
  *  on where the bought tokens went. */
 export const COW_ETHFLOW_WORDS = {
-  placed: `This wallet placed this order in ETH through ${COW_TERMS.name}\u2019s ${COW_TERMS.ethFlow}, which trades it as WETH.`,
+  placed: `This wallet sold ETH through ${COW_TERMS.name}\u2019s ${COW_TERMS.ethFlow}, which settled it as WETH.`,
+  /** The ETH sell's suffix on the trade page's title and its Markdown heading. */
+  settled: (sell: string) => ` \u00b7 settled as ${sell}`,
   lead: "It",
   /** The order named another address as receiver. */
   receiver: "The bought tokens went to",

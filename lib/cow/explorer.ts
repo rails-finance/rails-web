@@ -11,8 +11,8 @@ import { eventTitleWords, type EventTitle } from "@/lib/shared/event-title";
 import { formatDateLong } from "@/lib/date";
 import { amountNumber, shortAddress, tokenText, type CowTokenLabel } from "@/lib/cow/trade";
 import { cowTradeEventPath, cowTradeTimelinePath } from "@/lib/cow/landing";
-import { COW_EVENT_PAGE_WORDS as W } from "@/lib/cow/terms";
-import type { CowTrade } from "@/lib/cow/types";
+import { COW_ETHFLOW_WORDS, COW_EVENT_PAGE_WORDS as W } from "@/lib/cow/terms";
+import { cowRouteKind, type CowTrade } from "@/lib/cow/types";
 
 /** The trade's place among the wallet's trades, from the rail route's `?trade=<id>`. */
 export interface CowTradePlace {
@@ -38,21 +38,29 @@ export function cowTradeTitle(trade: CowTrade, sell: CowTokenLabel, buy: CowToke
   const sold = amountNumber(trade.sellAmount, sell.decimals);
   const bought = amountNumber(trade.buyAmount, buy.decimals);
   if (sold == null || bought == null) return { kind: W.kind, amounts: [] };
+  // An ETH sell's title sells ETH (the head's words); its heading adds that it settled as WETH.
+  const eth = cowRouteKind(trade) === "ethflow";
   return {
     kind: "",
     amounts: [
-      { label: W.sold, value: sold, symbol: tokenText(sell), address: sell.address },
+      eth
+        ? { label: W.sold, value: sold, symbol: "ETH" }
+        : { label: W.sold, value: sold, symbol: tokenText(sell), address: sell.address },
       { label: W.bought, value: bought, symbol: tokenText(buy), address: buy.address },
     ],
   };
 }
 
 export function cowTradeHeading(trade: CowTrade, sell: CowTokenLabel, buy: CowTokenLabel): string {
-  return eventTitleWords(cowTradeTitle(trade, sell, buy));
+  const words = eventTitleWords(cowTradeTitle(trade, sell, buy));
+  return cowRouteKind(trade) === "ethflow" && words !== W.kind
+    ? `${words}${COW_ETHFLOW_WORDS.settled(tokenText(sell))}`
+    : words;
 }
 
 export function cowTradeDescription(wallet: string, trade: CowTrade, sell: CowTokenLabel, buy: CowTokenLabel): string {
-  return W.description(shortAddress(wallet), tokenText(sell), tokenText(buy), formatDateLong(trade.timestamp));
+  const sold = cowRouteKind(trade) === "ethflow" ? "ETH" : tokenText(sell);
+  return W.description(shortAddress(wallet), sold, tokenText(buy), formatDateLong(trade.timestamp));
 }
 
 export const cowExplorer: ExplorerAdapter<CowEventPageInput> = {

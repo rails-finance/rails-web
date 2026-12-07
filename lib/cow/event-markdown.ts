@@ -8,8 +8,8 @@ import { cowReadLine, cowTradeFields, exactText, mdCell as cell, utcText, type C
 import { cowTradeTimelinePath } from "./landing";
 import { cowTradeView, findTrade, type CowSettlement } from "./settlement";
 import { COW_FEE_WORDS, cowSurplusWords, feeBpText, shiftRaw } from "./surplus";
-import { COW_TERMS } from "./terms";
-import type { CowTrade } from "./types";
+import { COW_ETHFLOW_WORDS, COW_TERMS } from "./terms";
+import { cowRouteKind, type CowTrade } from "./types";
 
 export interface CowTradeMarkdownInput {
   wallet: string;
@@ -25,9 +25,11 @@ export interface CowTradeMarkdownInput {
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const n = (v: number) => v.toLocaleString("en-US");
 
-/** The page's heading in words: "Sold 3 USDT for 0.0017 WETH" in exact figures. */
-export function cowTradeHeadingText(f: { sold: string; bought: string }): string {
-  return `Sold ${f.sold} for ${f.bought}`;
+/** The page's heading in words: "Sold 3 USDT for 0.0017 WETH" in exact figures; an ETH sell's "Sold 2.1 ETH for
+ *  3,186.837 USDC · settled as WETH" (the head's words, `cowTradeHeadWords`). */
+export function cowTradeHeadingText(f: { sold: string; bought: string }, ethflow = false): string {
+  if (!ethflow) return `Sold ${f.sold} for ${f.bought}`;
+  return `Sold ${f.sold.replace(/ WETH$/, " ETH")} for ${f.bought}${COW_ETHFLOW_WORDS.settled("WETH")}`;
 }
 
 export function cowTradeMarkdown(input: CowTradeMarkdownInput): string {
@@ -42,9 +44,10 @@ export function cowTradeMarkdown(input: CowTradeMarkdownInput): string {
     ["Order", `\`${t.orderUid}\``],
     ...(f.aave ? [["Aave swap", `[${f.aave.words}](${f.aave.url})`] as [string, string]] : []),
     ...(f.adapter ? [["Placed by", "Aave's adapter, for this wallet"] as [string, string]] : []),
+    ...(cowRouteKind(t) === "ethflow" ? [["Placed by", f.placedBy] as [string, string]] : []),
   ];
   const lines = [
-    `# ${COW_TERMS.name} trade: ${cell(cowTradeHeadingText(f))}`,
+    `# ${COW_TERMS.name} trade: ${cell(cowTradeHeadingText(f, cowRouteKind(t) === "ethflow"))}`,
     "",
     `${COW_TERMS.identity} \`${input.wallet}\` · Ethereum · block ${n(t.blockNumber)} · ${utcText(t.timestamp)}`,
     "",

@@ -221,11 +221,9 @@ test("loaded filters: kind and month narrow the loaded trades and the line says 
   assert.match(cowLoadedFilterLine(1, 3, true), /^1 of the 3 trades loaded/);
 });
 
-test("wording: an ETH sell says it was placed in ETH; the order's kind only where the row has it", () => {
-  assert.equal(
-    cowTradeHeadWords("ethflow", "1 WETH", "3,000 USDC"),
-    "Eth-flow sold 1 WETH for 3,000 USDC, placed in ETH",
-  );
+test("wording: an ETH sell sold ETH and settled as WETH, never a kind; the others' kind only where the row has it", () => {
+  assert.equal(cowTradeHeadWords("ethflow", "WETH", "USDC"), "Sold ETH for USDC · settled as WETH");
+  assert.equal(cowTradeHeadWords("ethflow", "WETH", "USDC", "sell"), "Sold ETH for USDC · settled as WETH");
   assert.equal(cowTradeHeadWords(null, "a", "b", "buy"), "Sold a for b · buy order");
   assert.equal(cowTradeHeadWords(null, "a", "b", null), "Sold a for b");
   assert.equal(cowTradeCaption("ethflow"), "ETH sell");
@@ -369,4 +367,27 @@ test("server filters on: the phone caption names a shared settlement on a plain 
   assert.equal(cowPhoneCaption({ placedBy: null, settlementTrades: 3 }), "One of 3 trades in this settlement");
   assert.equal(cowPhoneCaption({ placedBy: null, settlementTrades: 1 }), "Trade");
   assert.equal(cowPhoneCaption({ placedBy: "ethflow", settlementTrades: 3 }), "ETH sell");
+});
+
+test("ETH-sell head (Miles): the trade page's heading and its Markdown say ETH, settled as WETH", async () => {
+  const { cowTradeHeading, cowTradeDescription } = await import(ROOT + "lib/cow/explorer.ts");
+  const { cowTradeHeadingText } = await import(ROOT + "lib/cow/event-markdown.ts");
+  const t = {
+    id: "16605638-102-2",
+    kind: "ethflow",
+    placedBy: "ethflow",
+    sellToken: ETH,
+    buyToken: USDC,
+    sellAmount: "2100000000000000000",
+    buyAmount: "3186837000",
+    timestamp: 1_676_119_920,
+  };
+  const weth = { address: COW_WETH, symbol: "WETH", decimals: 18 };
+  const usdc = { address: USDC, symbol: "USDC", decimals: 6 };
+  assert.equal(cowTradeHeading(t, weth, usdc), "Sold 2.1 ETH Bought 3.2K USDC · settled as WETH");
+  assert.match(cowTradeDescription(WALLET, t, weth, usdc), /ETH sold for USDC/);
+  assert.equal(
+    cowTradeHeadingText({ sold: "2.1 WETH", bought: "3,186.837 USDC" }, true),
+    "Sold 2.1 ETH for 3,186.837 USDC · settled as WETH",
+  );
 });

@@ -21,7 +21,7 @@ const logSellToken = (t: CowTrade) => (cowRouteKind(t) === "ethflow" ? WETH : t.
 const PLACED_BY = {
   direct: "this wallet",
   aave_adapter: "Aave's adapter",
-  ethflow: "this wallet, in ETH through Eth-flow",
+  ethflow: "this wallet, selling ETH, settled as WETH",
 };
 
 export interface CowExportToken {

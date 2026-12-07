@@ -330,7 +330,7 @@ export function buildCowRailModel(a: CowRailAnswer, ctx: CowRailContext): RailMo
             : kind === "aave_adapter"
               ? `Orders Aave’s adapter placed for this wallet’s Aave position that sold or bought ${g.label}.`
               : g.key === COW_ETH_GROUP
-                ? `ETH this wallet sold through ${NAME}’s Eth-flow contract, which trades it as WETH.`
+                ? `ETH this wallet sold through ${NAME}’s Eth-flow contract, which settles it as WETH.`
                 : `${g.label} this wallet bought with ETH through ${NAME}’s Eth-flow contract.`,
       };
     }
