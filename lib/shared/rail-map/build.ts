@@ -420,6 +420,19 @@ export function railLaneEnds(
   return out;
 }
 
+/** The middle of a flow's longest stretch, where its count of another
+ *  address's actions draws unless the layout places it (`hitAt`). */
+export function railLaneMiddle(points: readonly (readonly [number, number])[]): [number, number] {
+  let best: [number, number] = [points[0]?.[0] ?? 0, points[0]?.[1] ?? 0];
+  let len = -1;
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [[ax, ay], [bx, by]] = [points[i], points[i + 1]];
+    const d = Math.hypot(bx - ax, by - ay);
+    if (d > len) [len, best] = [d, [(ax + bx) / 2, (ay + by) / 2]];
+  }
+  return best;
+}
+
 /** How a station draws (ui-jobs 957): `used` where a route of the
  *  address's it serves was used; `idle` where every route it serves is
  *  untouched, whatever the flows reaching it (Miles, 3 Dec 2026); `plain`

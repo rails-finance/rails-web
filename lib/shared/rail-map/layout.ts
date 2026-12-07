@@ -50,6 +50,27 @@ export const RAIL_IDLE = { light: "#D5DAE1", dark: "#353B47" } as const;
  *  to 4.5:1 on the dark canvas and band. */
 export const RAIL_IDLE_TEXT = { light: "#7B6D71", dark: "#7A89A3" } as const;
 
+/** A count of another address's act on a position (ui-jobs 986), its
+ *  triangle and figures, light then dark (`--rail-hit-caution`,
+ *  `--rail-hit-critical`, set in components/shared/rail-map/rail-map.tsx):
+ *  a redemption caution-700 light, caution-400 dark (the timeline's caution
+ *  text, caution-600, reads 3.4:1 on the light canvas); a liquidation
+ *  `--tone-critical-text`'s red-600 and red-400. Figures 4.5:1 on both
+ *  canvases, and the canvas's colour on them hovered. */
+export const RAIL_HIT_INK = {
+  caution: { light: "#C2410C", dark: "#FB923C" },
+  critical: { light: "#E7000B", dark: "#FF6467" },
+} as const;
+
+/** The dashed flow another address's act reached, light then dark: a
+ *  redemption `--tone-caution-text` (caution-600, caution-400), a
+ *  liquidation the timeline's `--tone-critical` (red-500). 3:1 on both
+ *  canvases. */
+export const RAIL_HIT_LINE = {
+  caution: { light: "#EA580C", dark: "#FB923C" },
+  critical: { light: "#FB2C36", dark: "#FB2C36" },
+} as const;
+
 /** The parked router's fill under the pointer or keyboard focus, light then
  *  dark (`--rail-router-hover`, ui-jobs 958): RAIL_IDLE_TEXT a shade
  *  lighter, its words in the canvas's colour still at 4.5:1 (4.51 light,

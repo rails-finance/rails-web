@@ -9,6 +9,8 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ArrowFromDot } from "@/components/shared/timeline-spine";
 import { Prov, type Provenance } from "@/components/shared/provenance";
 import { mapExact, type MapAmount, type MapReceipt } from "@/lib/shared/protocol-map/types";
+import { RING_GAP, RING_WIDTH, SPINE_COLORS, WARNING_TONE_TEXT } from "@/components/shared/spine-column";
+import type { Tone } from "@/lib/shared/tone";
 
 /** A map receipt is a provenance receipt plus `rows`, which only the map reads. */
 function receiptProv(r: MapReceipt): Provenance {
@@ -60,6 +62,7 @@ export function FlowCells({
   echo,
   label,
   way,
+  tone,
 }: {
   words: string;
   amounts: MapAmount[];
@@ -67,6 +70,10 @@ export function FlowCells({
   echo?: boolean;
   label: boolean;
   way?: MapWay;
+  /** Another address's act on the position (a redemption, a liquidation):
+   *  the timeline's warning leg, its tone's ring round the icon and its
+   *  figure in the tone. */
+  tone?: Tone;
 }) {
   const rows = amounts.map((a, i) => {
     const exact = mapExact(a);
@@ -77,10 +84,28 @@ export function FlowCells({
           <span className="relative -left-[2px] flex w-[9px] justify-end">
             {way === "from" && <ArrowFromDot direction="left" size={20} />}
           </span>
-          <TokenChipIcon symbol={a.asset} address={a.address} size={18} filterable={false} untitled />
+          {tone ? (
+            <span
+              className="flex shrink-0 items-center justify-center rounded-full"
+              style={{
+                width: 18 + 2 * (RING_WIDTH + RING_GAP),
+                height: 18 + 2 * (RING_WIDTH + RING_GAP),
+                border: `${RING_WIDTH}px solid ${SPINE_COLORS[tone]}`,
+              }}
+              data-map-ring={tone}
+            >
+              <TokenChipIcon symbol={a.asset} address={a.address} size={18} filterable={false} untitled />
+            </span>
+          ) : (
+            <TokenChipIcon symbol={a.asset} address={a.address} size={18} filterable={false} untitled />
+          )}
           <span className="flex w-[9px]">{way === "to" && <ArrowFromDot direction="right" size={20} />}</span>
         </span>
-        <span className="whitespace-nowrap tabular-nums" title={`${exact} ${a.asset}`} data-map-amount="">
+        <span
+          className={`whitespace-nowrap tabular-nums${tone ? ` font-semibold ${WARNING_TONE_TEXT[tone]}` : ""}`}
+          title={`${exact} ${a.asset}`}
+          data-map-amount=""
+        >
           {r ? (
             <Prov info={receiptProv(r)} value={exact} symbol={a.asset} echo={echo}>
               {a.text}
