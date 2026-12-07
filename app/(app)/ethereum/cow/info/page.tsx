@@ -34,7 +34,7 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Solver",
     definition:
-      "A solver is an independent, bonded party that competes to settle a batch. Only solvers on CoW Protocol's allow-list can call the settlement contract.",
+      "A solver is an independent party that competes to settle a batch. It must post a bond, a deposit held by the protocol. Only solvers on CoW Protocol's allow-list, its list of approved solvers, can call the settlement contract.",
     sources: [
       { label: "Solvers", href: COW_DOCS.solvers },
       { label: "settle()", href: `${COW_DOCS.settlement}#settle` },
@@ -82,7 +82,7 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Eth-flow",
     definition:
-      "CoW Protocol trades only ERC-20 tokens, so ETH is sold through the Eth-flow contract. It wraps the ETH into WETH and places the order for the seller, who receives what it buys.",
+      "CoW Protocol trades only ERC-20 tokens, so ETH is sold through the Eth-flow contract. It wraps the ETH into WETH, the ERC-20 token form of ETH, and places the order for the seller, who receives what it buys.",
     sources: [{ label: "Eth-flow", href: `${COW_DOCS.ethFlow}#architecture` }],
   },
   {
@@ -124,7 +124,7 @@ const views: readonly [InfoView, ...InfoView[]] = [
       <ul className={UL}>
         <li>
           Each card shows what the order sold and bought, the executed price and the settlement transaction. An order
-          that signed a fee shows it as Fee.
+          that signed a fee shows it as Fee. &ldquo;Settled alone&rdquo; means no other order traded in that settlement.
         </li>
         <li>
           Opening a card reads its settlement. Where the solver&apos;s prices match the Trade logs, the card adds the
@@ -171,7 +171,8 @@ export default function InfoPage() {
           Some orders are placed by a contract for a wallet. ETH is sold through{" "}
           <GlossaryLink term="Eth-flow">Eth-flow</GlossaryLink>, and{" "}
           <GlossaryLink term="Aave's adapter">Aave&apos;s adapter</GlossaryLink> places orders for Aave position swaps.
-          Their Trade logs name that contract as the owner.
+          Their Trade logs name that contract as the owner, so Rails lists the adapter&apos;s orders under the wallet
+          they were placed for and leaves Eth-flow sales out.
         </>,
       ]}
       reads={{

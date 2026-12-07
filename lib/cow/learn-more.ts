@@ -41,7 +41,7 @@ export const COW_ACCOUNT_CONTENT: LearnMoreContent = {
     },
     {
       bold: "Solver",
-      text: "A solver is an independent, bonded party that competes to settle a batch. Only solvers on CoW Protocol's allow-list can send a settlement.",
+      text: "A solver is an independent party that competes to settle a batch, after posting a bond with the protocol. Only approved solvers can send a settlement.",
       sources: [SOLVERS],
     },
     {
