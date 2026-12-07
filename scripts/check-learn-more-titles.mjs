@@ -21,7 +21,7 @@ import { parse } from "yaml";
 
 const ROOTS = ["app", "components", "lib", "content"];
 // Multi-word names, removed before the words are checked.
-const PHRASES = ["Sky Savings Rate", "Sky Savings", "Savings USDS", "Savings GHO", "Rails Explorers"];
+const PHRASES = ["CoW Protocol", "Sky Savings Rate", "Sky Savings", "Savings USDS", "Savings GHO", "Rails Explorers"];
 const PROPER = new Set([
   "Aave",
   "Alchemix",
