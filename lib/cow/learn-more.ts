@@ -73,6 +73,11 @@ export const COW_TRADE_CONTENT: LearnMoreContent = {
   detailsHeading: "Key concepts",
   details: [
     {
+      bold: "Sell or buy order",
+      text: "A sell order fixes the amount sold and sets the least it will receive; a buy order fixes the amount bought and sets the most it will pay.",
+      sources: [{ label: "Order data", url: `${COW_DOCS.settlement}#gpv2orderdata-struct` }],
+    },
+    {
       bold: "Surplus",
       text: "Surplus is the improvement on the order's limit: more of the token bought on a sell order, less of the token sold on a buy order.",
       sources: [{ label: "Surplus", url: `${COW_DOCS.definitions}#surplus` }],

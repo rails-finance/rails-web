@@ -19,11 +19,17 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Order",
     definition:
-      "An order is a signed request to sell one token for another at a limit price. The address that signs it is the order's owner, and each fill of the order is one trade.",
+      "An order is a signed request to sell one token for another at a limit price. A sell order fixes the amount sold, and a buy order fixes the amount bought. The address that signs it is the order's owner.",
     sources: [
       { label: "Definitions", href: COW_DOCS.definitions },
       { label: "Order data", href: `${COW_DOCS.settlement}#gpv2orderdata-struct` },
     ],
+  },
+  {
+    term: "Trade log",
+    definition:
+      "The settlement contract writes a Trade log for each fill of an order: its owner, the tokens, the amounts sold and bought, and any signed fee. An order filled in parts leaves one Trade log for each part.",
+    sources: [{ label: "Settlement contract events", href: `${COW_DOCS.settlement}#indexing` }],
   },
   {
     term: "Batch auction",
@@ -157,8 +163,8 @@ export default function InfoPage() {
         </>,
         <>
           The winning solver sends one transaction, the <GlossaryLink term="Settlement">settlement</GlossaryLink>, to{" "}
-          {COW_TERMS.settlement}. Each fill leaves a Trade log naming the order&apos;s owner, what it sold and what it
-          bought. Orders trading the same tokens normally share one{" "}
+          {COW_TERMS.settlement}. Each fill leaves a <GlossaryLink term="Trade log">Trade log</GlossaryLink> naming the
+          order&apos;s owner, what it sold and what it bought. Orders trading the same tokens normally share one{" "}
           <GlossaryLink term="Clearing price">clearing price</GlossaryLink>.
         </>,
         <>
