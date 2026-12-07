@@ -134,7 +134,7 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
     // Redemptions take collateral from every branch, lowest rate first:
     // the trunk, a stub into each branch's Troves and one to the stub.
     // The trunk in stretches, one per branch it passes, each naming the
-    // branches below it (`leads`), so a stretch can draw on its own.
+    // branches below it (`leads`), so each stretch draws apart.
     ...trunkStretches(
       [...troves.map((r) => ({ y: r.t, groups: [r.key] })), ...(shut ? [{ y: shut.at[1], groups: shut.groups }] : [])],
       lastEnd,

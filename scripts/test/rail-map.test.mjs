@@ -2285,6 +2285,35 @@ for (const F of FAMILIES)
     // The router's trunk pill on a transaction's map, in the loop's ink.
     for (const t of ["light", "dark"])
       for (const bg of S.RAIL_CANVAS[t]) assert.ok(S.railContrast(S.RAIL_LOOP[t], bg) >= 4.5, `trunk pill ${t}`);
+    // Another address's act (ui-jobs 986): its count's figures and triangle
+    // at rest and hovered, and its dashed flow, in both themes.
+    for (const t of ["light", "dark"])
+      for (const tone of ["caution", "critical"]) {
+        const ink = S.RAIL_HIT_INK[tone][t];
+        for (const bg of [...S.RAIL_CANVAS[t], ...POP_SURFACES[t]])
+          assert.ok(S.railContrast(ink, bg) >= 4.5, `hit ${tone} ${t}: figures on ${bg}`);
+        for (const bg of S.RAIL_CANVAS[t]) {
+          assert.ok(S.railContrast(bg, ink) >= 4.5, `hit ${tone} ${t}: hovered figures`);
+          assert.ok(S.railContrast(S.RAIL_HIT_LINE[tone][t], bg) >= 3, `hit ${tone} ${t}: dashed flow on ${bg}`);
+        }
+      }
+    // The values the map sets: its count's inks, and the flow's tokens.
+    const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+    for (const tone of ["caution", "critical"])
+      assert.ok(
+        src.includes(
+          `[--rail-hit-${tone}:${S.RAIL_HIT_INK[tone].light}] dark:[--rail-hit-${tone}:${S.RAIL_HIT_INK[tone].dark}]`,
+        ),
+        `--rail-hit-${tone} is RAIL_HIT_INK`,
+      );
+    assert.match(src, /caution: "var\(--tone-caution-text\)",\n  critical: "var\(--tone-critical\)",/);
+    const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
+    assert.match(
+      css,
+      /--tone-caution-text: var\(--color-caution-600\);[\s\S]*--tone-caution-text: var\(--color-caution-400\);/,
+    );
+    assert.match(css, /--color-caution-600: #ea580c;/i);
+    assert.match(css, /--color-caution-400: #fb923c;/i);
     assert.ok(checked > 40, `${checked} checked`);
   });
 

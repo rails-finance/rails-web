@@ -358,7 +358,7 @@ export interface RailLaneHit {
   n: number;
   words: string;
   /** On a shared trunk: the groups the act reached, and whether the
-   *  address's own transactions light the flow too, when it stays solid. */
+   *  address's transactions light the flow too, when it stays solid. */
   groups?: string[];
   own?: boolean;
   /** Its count's pop-up: its head ("Redeemed against"), the section of
