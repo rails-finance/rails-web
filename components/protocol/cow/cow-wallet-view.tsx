@@ -49,6 +49,7 @@ import {
 } from "@/lib/cow/terms";
 import {
   cowFilterLoaded,
+  cowRangeWords,
   cowLoadedFilterOn,
   cowRowNumber,
   cowTradesSlot,
@@ -57,7 +58,6 @@ import {
 } from "@/lib/cow/timeline";
 import { COW_TRADES_SERVER_FILTERS, cowProxySearch, cowServerFilters } from "@/lib/cow/trades-query";
 import { COW_RAIL_ROUTES } from "@/lib/cow/rail";
-import { dateRangeLabel } from "@/components/shared/timeline-toolbar";
 import { CowTradesFilters } from "@/components/protocol/cow/cow-trades-filters";
 import { cowTradeEventPath, isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
 import { EventShareProvider } from "@/components/shared/event-share-context";
@@ -539,7 +539,9 @@ export function CowWalletView({
             <div className={CARD_INSET_START}>
               <CowTradesFilters
                 wallet={wallet}
-                tokens={selected}
+                // Under Focus the months count the focus's tokens, as the list does; nothing in focus reads none.
+                tokens={filterOf(selected)}
+                monthsOff={nothingInFocus}
                 filter={loadedFilter}
                 onChange={changeLoadedFilter}
                 loaded={trades.map((t) => t.timestamp)}
@@ -614,9 +616,7 @@ export function CowWalletView({
                       {cowEmptyLine({
                         tokens: selected.length > 0 || focused,
                         kind: loadedFilter.kind,
-                        month: loadedFilter.range
-                          ? dateRangeLabel([loadedFilter.range[0], loadedFilter.range[1]])
-                          : null,
+                        when: loadedFilter.range ? cowRangeWords(loadedFilter.range) : null,
                         ethflowHeavy: ethflowState === "too_heavy",
                       })}
                     </p>

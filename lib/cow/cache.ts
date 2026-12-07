@@ -1,7 +1,8 @@
 // The CoW proxies' Cache-Control (ui-jobs 988): a failure is never cached. An
-// answer the server sent no-store (an unread part, a numbered read that is not
-// "ok", a 503) stays no-store through the proxy, and so does an answer whose
-// body says a part was not read, whatever the server's header.
+// answer the server sent no-store stays no-store through the proxy, and so does
+// one whose body carries `adapterTrades`, `ethflowTrades`, `adapter_trades` or
+// `ethflow_trades` "unread", or `numbered` "unread" or "too_heavy". The proxies'
+// error answers are sent no-store on their own.
 // Pure, and imports nothing through `@/`: scripts/test loads it directly.
 
 /** Whether the server's Cache-Control forbids storing. */

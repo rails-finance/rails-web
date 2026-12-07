@@ -40,6 +40,6 @@ export function cowMapState(address: string, a: CowRailAnswer | null): CowMapSta
     block: a.served_thru_block.trades,
     ethflowFrom: ef.reason ? { block: ef.block, reason: ef.reason } : null,
     notCounted: cowNotCountedLines(a),
-    gapLine: a.status === "too_heavy" ? cowGapLine(a) : null,
+    gapLine: a.status === "too_heavy" ? cowGapLine() : null,
   };
 }

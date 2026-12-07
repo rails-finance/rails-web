@@ -183,11 +183,12 @@ export const COW_MAP_WORDS = {
 export const COW_MONTHS_HEAVY =
   "This wallet has too many trades to shade the months; picking a month still lists its trades.";
 
-/** The trades list's empty line, from what is set (ui-jobs 988): the Kind, the tokens and the month. */
+/** The trades list's empty line, from what is set (ui-jobs 988): the Kind, the tokens and the Date span. */
 export function cowEmptyLine(f: {
   tokens: boolean;
   kind: "direct" | "aave_adapter" | "ethflow" | null;
-  month: string | null;
+  /** The Date filter's span in words, with its preposition: "in Feb 2023", "from 3 Feb to 9 Feb" (`cowRangeWords`). */
+  when: string | null;
   ethflowHeavy: boolean;
 }): string {
   if (f.kind === "ethflow" && f.ethflowHeavy)
@@ -200,7 +201,7 @@ export function cowEmptyLine(f: {
         : f.kind === "ethflow"
           ? "No ETH sell of this wallet"
           : "No trade of this wallet";
-  const scope = `${f.tokens ? " with the chosen tokens" : ""}${f.month ? ` in ${f.month}` : ""}`;
+  const scope = `${f.tokens ? " with the chosen tokens" : ""}${f.when ? ` ${f.when}` : ""}`;
   return f.kind || scope ? `${noun}${scope}.` : "No trade of this wallet is listed.";
 }
 
@@ -222,6 +223,8 @@ export const COW_DATE_WORDS = {
   /** Where the month narrows the trades loaded on the page (the trades route reads no window). */
   captionLoaded:
     "Each month\u2019s shade counts all of this wallet\u2019s trades; picking a month narrows the trades loaded below.",
+  /** Under Focus with nothing in focus: no month is counted. */
+  nothingInFocus: "No token in focus was traded by this wallet, so no month is counted.",
   /** Where the trades route reads the month (`COW_TRADES_SERVER_FILTERS`). */
   caption: "Each month\u2019s shade counts this wallet\u2019s trades; picking a month lists that month\u2019s trades.",
 } as const;

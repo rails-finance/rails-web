@@ -412,10 +412,10 @@ test("review: a heavy wallet's Date grid is unshaded and still picks a month", a
 
 test("review: the empty line says what is set", async () => {
   const { cowEmptyLine } = await import(ROOT + "lib/cow/terms.ts");
-  const base = { tokens: false, kind: null, month: null, ethflowHeavy: false };
+  const base = { tokens: false, kind: null, when: null, ethflowHeavy: false };
   assert.equal(cowEmptyLine({ ...base, tokens: true }), "No trade of this wallet with the chosen tokens.");
   assert.equal(
-    cowEmptyLine({ ...base, kind: "ethflow", month: "Feb 2023" }),
+    cowEmptyLine({ ...base, kind: "ethflow", when: "in Feb 2023" }),
     "No ETH sell of this wallet in Feb 2023.",
   );
   assert.equal(
@@ -441,11 +441,34 @@ test("review: the proxies never cache a failure", async () => {
 
 test("review: a heavy wallet's map speaks of trades, the answer's reason first", async () => {
   const { cowGapLine } = await import(ROOT + "lib/cow/rail-map.ts");
-  assert.match(cowGapLine({ reason: null }), /too many CoW Protocol trades/);
-  assert.equal(cowGapLine({ reason: "more than 20,000 trades" }), "More than 20,000 trades.");
+  assert.equal(
+    cowGapLine(),
+    "This wallet has too many CoW Protocol trades for one read, so the map counts none of its routes.",
+  );
   const m = buildCowRailModel(
     answer({ status: "too_heavy", groups: null, route_pairs: null, receivers: null, total_trades: null }),
     ctx,
   );
-  for (const r of Object.values(m.routes)) assert.doesNotMatch(r.notes.join(" "), /transactions/);
+  for (const r of Object.values(m.routes)) assert.doesNotMatch(r.notes.join(" "), /transactions|rail is not stated/);
+  const { cowMapState } = await import(ROOT + "lib/cow/rail-map-page.ts");
+  if (cowMapState) {
+    const st = cowMapState(
+      WALLET,
+      answer({ status: "too_heavy", reason: "rail is not stated", groups: null, route_pairs: null }),
+    );
+    assert.equal(st.gapLine, cowGapLine(), "the server's reason is never shown");
+  }
+});
+
+test("review 2: a Date span in words, a whole month or a partial span", async () => {
+  const { cowRangeWords } = await import(ROOT + "lib/cow/timeline.ts");
+  assert.equal(cowRangeWords([Date.UTC(2023, 1, 1) / 1000, Date.UTC(2023, 2, 1) / 1000 - 1]), "in Feb 2023");
+  assert.equal(
+    cowRangeWords([Date.UTC(2023, 1, 3) / 1000, Date.UTC(2023, 1, 9, 23, 59, 59) / 1000]),
+    "from 3 Feb to 9 Feb",
+  );
+  assert.equal(
+    cowRangeWords([Date.UTC(2022, 11, 30) / 1000, Date.UTC(2023, 0, 2) / 1000]),
+    "from 30 Dec 2022 to 2 Jan 2023",
+  );
 });

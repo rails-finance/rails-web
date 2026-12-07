@@ -221,7 +221,7 @@ export function buildCowRailModel(a: CowRailAnswer, ctx: CowRailContext): RailMo
       flows: [],
       sections: used ? args.sections : [],
       // Past the gate the note is CoW's line about trades, not the shared one about transactions.
-      notes: [...(words.note ? [gap ? cowGapLine(a) : words.note] : []), ...(used ? (args.notes ?? []) : [])],
+      notes: [...(words.note ? [gap ? cowGapLine() : words.note] : []), ...(used ? (args.notes ?? []) : [])],
       places: [],
       timelineHref: used ? (args.timelineHref ?? null) : null,
     };
@@ -359,11 +359,10 @@ export function buildCowRailModel(a: CowRailAnswer, ctx: CowRailContext): RailMo
   };
 }
 
-/** The line a heavy wallet's map stands under, and each route's note: the answer's reason, else CoW's words about
- *  trades. */
-export function cowGapLine(a: Pick<CowRailAnswer, "reason">): string {
-  const r = a.reason?.trim();
-  return r ? `${r[0].toUpperCase()}${r.slice(1)}${/[.!?]$/.test(r) ? "" : "."}` : COW_MAP_HEAVY;
+/** The line a heavy wallet's map stands under, and each route's note: CoW's words about trades. The answer's
+ *  `reason` is the server's wording and is not shown. */
+export function cowGapLine(): string {
+  return COW_MAP_HEAVY;
 }
 
 /** What the answer does not count, with its reasons, for the lines under the map: the ones the drawing does not

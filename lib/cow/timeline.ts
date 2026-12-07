@@ -67,3 +67,18 @@ export function cowRowNumber(
   if (row.n != null) return row.n;
   return narrowed ? undefined : cowTradeNumber(count, index);
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** A Date filter's span as the empty line words it (UTC): a whole month "in Feb 2023", any other span "from 3 Feb
+ *  to 9 Feb" (with the years where they differ: "from 30 Dec 2022 to 2 Jan 2023"). */
+export function cowRangeWords(range: readonly [number, number]): string {
+  const a = new Date(range[0] * 1000);
+  const b = new Date(range[1] * 1000);
+  const monthStart = Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), 1) / 1000;
+  const monthEnd = Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 1) / 1000 - 1;
+  if (range[0] === monthStart && range[1] === monthEnd) return `in ${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()}`;
+  const years = a.getUTCFullYear() !== b.getUTCFullYear();
+  const day = (d: Date) => `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${years ? ` ${d.getUTCFullYear()}` : ""}`;
+  return `from ${day(a)} to ${day(b)}`;
+}

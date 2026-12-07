@@ -36,6 +36,7 @@ const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep
 export function CowTradesFilters({
   wallet,
   tokens,
+  monthsOff = false,
   filter,
   onChange,
   loaded,
@@ -44,8 +45,10 @@ export function CowTradesFilters({
   status,
 }: {
   wallet: string;
-  /** The chosen tokens: the grid's months count their trades. */
+  /** The tokens the list reads (the chosen ones, under Focus the focus's): the grid's months count their trades. */
   tokens: string[];
+  /** Nothing in focus: the list is empty and the months are not read. */
+  monthsOff?: boolean;
   filter: CowLoadedFilter;
   onChange: (next: CowLoadedFilter) => void;
   /** The loaded trades' times: the span the page holds. */
@@ -66,7 +69,7 @@ export function CowTradesFilters({
   // for, so the reading state does not restart the read; a failed read is asked again on the next open.
   const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (!open || asked.current === key) return;
+    if (!open || monthsOff || asked.current === key) return;
     asked.current = key;
     setMonths({ key, state: "reading" });
     fetch(`/api/cow/ethereum/wallet/${wallet}/rail${key ? `?token=${key}` : ""}`)
@@ -80,7 +83,7 @@ export function CowTradesFilters({
         asked.current = null;
         setMonths({ key, state: "failed" });
       });
-  }, [open, key, wallet]);
+  }, [open, key, wallet, monthsOff]);
 
   // Escape and a press outside close the inline panel, as the timeline's.
   useEffect(() => {
@@ -108,81 +111,84 @@ export function CowTradesFilters({
   const clearDate = () => onChange({ ...filter, range: null });
   const label = filter.range ? dateRangeLabel([filter.range[0], filter.range[1]]) : "Dates";
 
-  const grid =
-    months == null || months.state === "reading" ? (
-      <p className="text-xs text-rb-500" role="status">
-        Reading the months…
+  const grid = monthsOff ? (
+    <p className="text-xs text-rb-500" data-cow-months-off="">
+      {COW_DATE_WORDS.nothingInFocus}
+    </p>
+  ) : months == null || months.key !== key || months.state === "reading" ? (
+    <p className="text-xs text-rb-500" role="status">
+      Reading the months…
+    </p>
+  ) : months.state === "heavy" ? (
+    <>
+      {life && (
+        <div
+          className="grid grid-cols-[auto_repeat(12,minmax(0,1fr))] gap-1 text-[11px] text-rb-500"
+          data-cow-months-heavy=""
+        >
+          <div />
+          {MONTH_ABBR.map((m) => (
+            <div key={m} className="text-center">
+              {m}
+            </div>
+          ))}
+          {cowMonthRows(life[0], life[1]).map((row) => (
+            <Fragment key={row.year}>
+              <div className="pr-2 text-right tabular-nums">{row.year}</div>
+              {row.months.map((c) => {
+                const picked = filter.range != null && monthIdxOf(filter.range[0]) === c.idx;
+                const name = `${MONTH_ABBR[c.idx % 12]} ${row.year}`;
+                return (
+                  <button
+                    key={c.idx}
+                    type="button"
+                    disabled={!c.within}
+                    aria-label={name}
+                    aria-pressed={c.within ? picked : undefined}
+                    data-cell-at={monthStart(c.idx)}
+                    onClick={() => pickMonth(c.idx)}
+                    className={`h-5 rounded-sm ${
+                      !c.within
+                        ? "bg-transparent"
+                        : picked
+                          ? "bg-sunken ring-2 ring-rb-500"
+                          : "bg-sunken hover:ring-1 hover:ring-rb-400"
+                    }`}
+                  />
+                );
+              })}
+            </Fragment>
+          ))}
+        </div>
+      )}
+      <p className="mt-2 text-xs text-rb-500" data-cow-date-caption="">
+        {COW_MONTHS_HEAVY}
       </p>
-    ) : months.state === "heavy" ? (
-      <>
-        {life && (
-          <div
-            className="grid grid-cols-[auto_repeat(12,minmax(0,1fr))] gap-1 text-[11px] text-rb-500"
-            data-cow-months-heavy=""
-          >
-            <div />
-            {MONTH_ABBR.map((m) => (
-              <div key={m} className="text-center">
-                {m}
-              </div>
-            ))}
-            {cowMonthRows(life[0], life[1]).map((row) => (
-              <Fragment key={row.year}>
-                <div className="pr-2 text-right tabular-nums">{row.year}</div>
-                {row.months.map((c) => {
-                  const picked = filter.range != null && monthIdxOf(filter.range[0]) === c.idx;
-                  const name = `${MONTH_ABBR[c.idx % 12]} ${row.year}`;
-                  return (
-                    <button
-                      key={c.idx}
-                      type="button"
-                      disabled={!c.within}
-                      aria-label={name}
-                      aria-pressed={c.within ? picked : undefined}
-                      data-cell-at={monthStart(c.idx)}
-                      onClick={() => pickMonth(c.idx)}
-                      className={`h-5 rounded-sm ${
-                        !c.within
-                          ? "bg-transparent"
-                          : picked
-                            ? "bg-sunken ring-2 ring-rb-500"
-                            : "bg-sunken hover:ring-1 hover:ring-rb-400"
-                      }`}
-                    />
-                  );
-                })}
-              </Fragment>
-            ))}
-          </div>
-        )}
-        <p className="mt-2 text-xs text-rb-500" data-cow-date-caption="">
-          {COW_MONTHS_HEAVY}
-        </p>
-      </>
-    ) : months.state === "failed" ? (
-      <p className="text-xs text-rb-500" data-cow-months-failed="">
-        The months did not load. Close and reopen to try again.
+    </>
+  ) : months.state === "failed" ? (
+    <p className="text-xs text-rb-500" data-cow-months-failed="">
+      The months did not load. Close and reopen to try again.
+    </p>
+  ) : (
+    <>
+      <TransactionHeatmap
+        events={loaded.map((timestamp) => ({ timestamp }))}
+        lifeDays={months.days}
+        held={held}
+        reachMonth={pickMonth}
+        currentMonth={filter.range ? monthIdxOf(filter.range[0]) : null}
+        clearPicked={clearDate}
+        value={filter.range ? [filter.range[0], filter.range[1]] : null}
+        onChange={(next) => (next ? pickMonth(monthIdxOf(next[0])) : clearDate())}
+        layout="months"
+        chrome="plain"
+        select="single"
+      />
+      <p className="mt-2 text-xs text-rb-500" data-cow-date-caption="">
+        {COW_TRADES_SERVER_FILTERS ? COW_DATE_WORDS.caption : COW_DATE_WORDS.captionLoaded}
       </p>
-    ) : (
-      <>
-        <TransactionHeatmap
-          events={loaded.map((timestamp) => ({ timestamp }))}
-          lifeDays={months.days}
-          held={held}
-          reachMonth={pickMonth}
-          currentMonth={filter.range ? monthIdxOf(filter.range[0]) : null}
-          clearPicked={clearDate}
-          value={filter.range ? [filter.range[0], filter.range[1]] : null}
-          onChange={(next) => (next ? pickMonth(monthIdxOf(next[0])) : clearDate())}
-          layout="months"
-          chrome="plain"
-          select="single"
-        />
-        <p className="mt-2 text-xs text-rb-500" data-cow-date-caption="">
-          {COW_TRADES_SERVER_FILTERS ? COW_DATE_WORDS.caption : COW_DATE_WORDS.captionLoaded}
-        </p>
-      </>
-    );
+    </>
+  );
 
   return (
     <div className="space-y-2" data-cow-filters="">

@@ -54,7 +54,7 @@ export function cowStation(g: CowRailMapGroup, kind: CowRailRoute): { id: string
       : kind === "aave_adapter"
         ? `${g.label} for Aave`
         : g.key === "eth"
-          ? "ETH sold"
+          ? "ETH sells"
           : `${g.label} for ETH`;
   return { id: `${kind}:${g.key}`, local: kind, label };
 }
