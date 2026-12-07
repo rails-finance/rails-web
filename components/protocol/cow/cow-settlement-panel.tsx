@@ -8,17 +8,18 @@
 // with their prices, the settlement's clearing price and each trade's fees in
 // its price, then the settlement's other pairs as a count.
 
-import { useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { LinkedValue } from "@/components/shared/linked-value";
+import { IndexNotice } from "@/components/shared/index-notice";
 import { Prov } from "@/components/shared/provenance";
 import type { EventCardOpened } from "@/components/shared/event-card";
 import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import type { CowTrade } from "@/lib/cow/types";
+import { COW_FEE_CHARGE_WORDS } from "@/lib/cow/terms";
 import { shortAddress, tokenText, type CowTokenLabel } from "@/lib/cow/trade";
 import {
   cowTradeView,
-  feeExplains,
-  feeToken,
+  pairFeeCharges,
   findTrade,
   isCowSettlement,
   pairView,
@@ -42,10 +43,16 @@ import {
 
 type Read = { key: string; value: CowSettlement | null };
 
-/** The settlement, once read; null while it is read or where the read failed. */
-function useCowSettlement(trade: CowTrade): { value: CowSettlement | null; pending: boolean } {
+/** The settlement, once read; null while it is read or where the read failed (`failed`), with the read again. */
+function useCowSettlement(trade: CowTrade): {
+  value: CowSettlement | null;
+  pending: boolean;
+  failed: boolean;
+  retry: () => void;
+} {
   const key = `${trade.blockNumber}/${trade.txHash}`;
   const [read, setRead] = useState<Read | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     fetch(`/api/cow/ethereum/settlement/${key}`)
@@ -58,9 +65,13 @@ function useCowSettlement(trade: CowTrade): { value: CowSettlement | null; pendi
     return () => {
       live = false;
     };
-  }, [key]);
+  }, [key, attempt]);
+  const retry = useCallback(() => {
+    setRead(null);
+    setAttempt((a) => a + 1);
+  }, []);
   const settled = read?.key === key;
-  return { value: settled ? read.value : null, pending: !settled };
+  return { value: settled ? read.value : null, pending: !settled, failed: settled && read.value == null, retry };
 }
 
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -80,6 +91,7 @@ export function CowSettlementPanel({
   if (!view) return null;
   const coords = { block: s.blockNumber, txHash: s.txHash };
   const pricing = pairPricing(view.self, sell, buy);
+  const charges = pairFeeCharges(view.pair, s.blockNumber);
   const pairWords = `sold ${tokenText(sell)} for ${tokenText(buy)}`;
   const others =
     view.otherPairs > 0 ? (
@@ -96,7 +108,7 @@ export function CowSettlementPanel({
 
   return (
     <div
-      className="px-5 py-3 text-xs text-rb-500 space-y-2"
+      className="px-3 py-3 text-xs text-rb-500 space-y-2 sm:px-5"
       data-anatomy="T2.2"
       data-cow-settlement-panel={view.pair.length >= 2 ? "pair" : "alone"}
     >
@@ -143,83 +155,114 @@ export function CowSettlementPanel({
               </Prov>
             </p>
           )}
-          <table className="w-full text-left tabular-nums">
-            <thead>
-              <tr className="text-rb-400">
-                <th className="font-normal py-0.5">Owner</th>
-                <th className="font-normal py-0.5">Price</th>
-                {view.decoded && (
-                  <th className="font-normal py-0.5 text-right">
-                    <span className="sm:hidden">Fees</span>
-                    <span className="max-sm:hidden">{COW_FEE_LABEL}</span>
-                  </th>
-                )}
-              </tr>
-            </thead>
-            <tbody>
-              {view.pair.map((t) => {
-                const cv = cowTradeView(s, t, sell, buy);
-                const fv = cv?.fee ? cv.view : null;
-                const fee = feeExplains(t, s.blockNumber) ? feeToken(t) : null;
-                const feeTok = fee ? (fee === sell.address.toLowerCase() ? sell : buy) : null;
-                const p = pricing ? tradePrice(t, pricing, sell, buy) : null;
-                return (
-                  <tr
-                    key={t.logIndex}
-                    className="align-top"
-                    data-cow-settlement-trade={t === view.self ? "self" : "other"}
-                  >
-                    <td className="py-0.5 pr-3 whitespace-nowrap">
-                      {t === view.self ? (
-                        <span className="text-foreground">This trade</span>
-                      ) : (
-                        <LinkedValue
-                          href={`/ethereum/cow/${t.owner}`}
-                          tip={`CoW trades of ${shortAddress(t.owner)} →`}
-                          label={shortAddress(t.owner)}
-                          className="link-muted font-mono"
-                        >
-                          {shortAddress(t.owner)}
-                        </LinkedValue>
-                      )}
-                    </td>
-                    <td className="py-0.5 pr-3">
-                      {pricing && p != null ? (
-                        <Prov info={pairTradePriceProv(s, t, pricing, sell)} value={String(p)}>
-                          <span className="text-foreground">{priceTag(p)}</span>
-                        </Prov>
-                      ) : (
-                        "—"
-                      )}
-                      {feeTok && (
-                        <div>
-                          <Prov info={feeChargeProv(s, t, feeTok)} value={tokenText(feeTok)}>
-                            <span>
-                              CoW charges an order&rsquo;s fees through its own price, in {tokenText(feeTok)}.
-                            </span>
-                          </Prov>
-                        </div>
-                      )}
-                    </td>
-                    {view.decoded && (
-                      <td className="py-0.5 text-right">
-                        {fv ? (
-                          <Prov info={cowFeeProv(fv, rawOf(t), coords)} value={String(fv.feeBp)}>
-                            <span className="text-foreground">{feeBpText(fv.feeBp)}</span>
+          {/* The table scrolls inside its box on a narrow screen; the box reaches past the receipts' 4px pills. */}
+          <div className="-mx-1 overflow-x-auto px-1" data-cow-settlement-scroll="">
+            <table className="w-full text-left tabular-nums">
+              <thead>
+                <tr className="text-rb-400">
+                  <th className="font-normal py-0.5">Owner</th>
+                  <th className="font-normal py-0.5">Price</th>
+                  {view.decoded && (
+                    <th className="font-normal py-0.5 text-right">
+                      <span className="sm:hidden">Fees</span>
+                      <span className="max-sm:hidden">{COW_FEE_LABEL}</span>
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {view.pair.map((t) => {
+                  const cv = cowTradeView(s, t, sell, buy);
+                  const fv = cv?.fee ? cv.view : null;
+                  const p = pricing ? tradePrice(t, pricing, sell, buy) : null;
+                  return (
+                    <tr
+                      key={t.logIndex}
+                      className="align-top"
+                      data-cow-settlement-trade={t === view.self ? "self" : "other"}
+                    >
+                      <td className="py-0.5 pr-2 whitespace-nowrap sm:pr-3">
+                        {t === view.self ? (
+                          <span className="text-foreground">This trade</span>
+                        ) : (
+                          <LinkedValue
+                            href={`/ethereum/cow/${t.owner}`}
+                            tip={`CoW trades of ${shortAddress(t.owner)} →`}
+                            label={shortAddress(t.owner)}
+                            className="link-muted font-mono"
+                          >
+                            {shortAddress(t.owner)}
+                          </LinkedValue>
+                        )}
+                      </td>
+                      <td className="py-0.5 pr-2 whitespace-nowrap sm:pr-3">
+                        {pricing && p != null ? (
+                          <Prov info={pairTradePriceProv(s, t, pricing, sell)} value={String(p)}>
+                            <span className="text-foreground">{priceTag(p)}</span>
                           </Prov>
                         ) : (
                           "—"
                         )}
                       </td>
-                    )}
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      {view.decoded && (
+                        <td className="py-0.5 text-right whitespace-nowrap">
+                          {fv ? (
+                            <Prov info={cowFeeProv(fv, rawOf(t), coords)} value={String(fv.feeBp)}>
+                              <span className="text-foreground">{feeBpText(fv.feeBp)}</span>
+                            </Prov>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          {charges.length > 0 && <FeeChargeSentence settlement={s} charges={charges} sell={sell} buy={buy} />}
         </>
       )}
     </div>
+  );
+}
+
+/** The fee sentence, once under the table, with its receipt: one token, or each order kind's. */
+function FeeChargeSentence({
+  settlement: s,
+  charges,
+  sell,
+  buy,
+}: {
+  settlement: CowSettlement;
+  charges: ReturnType<typeof pairFeeCharges>;
+  sell: CowTokenLabel;
+  buy: CowTokenLabel;
+}) {
+  const label = (address: string) => (address === sell.address.toLowerCase() ? sell : buy);
+  const receipt = (c: (typeof charges)[number], text: string) => (
+    <Prov info={feeChargeProv(s, c.trade, label(c.token))} value={tokenText(label(c.token))}>
+      <span>{text}</span>
+    </Prov>
+  );
+  return (
+    <p data-cow-fee-charge="">
+      {charges.length === 1 ? (
+        receipt(charges[0], COW_FEE_CHARGE_WORDS.one(tokenText(label(charges[0].token))))
+      ) : (
+        <>
+          {COW_FEE_CHARGE_WORDS.lead}
+          {charges.map((c, i) => (
+            <Fragment key={c.kind}>
+              {i > 0 && ", "}
+              {receipt(c, COW_FEE_CHARGE_WORDS[c.kind](tokenText(label(c.token))))}
+            </Fragment>
+          ))}
+          .
+        </>
+      )}
+    </p>
   );
 }
 
@@ -229,8 +272,16 @@ const rawOf = (t: CowSettlementTrade) => ({ sell: t.sellAmount, buy: t.buyAmount
  *  and matched (none where it is unread, refused or does not match), then the settlement panel where the settlement
  *  carried other trades. */
 export function useCowSettlementOpened(trade: CowTrade, sell: CowTokenLabel, buy: CowTokenLabel): EventCardOpened {
-  const { value, pending } = useCowSettlement(trade);
-  if (pending) return { notes: <div className="px-5 py-3 text-xs text-rb-500">Reading the settlement…</div> };
+  const { value, pending, failed, retry } = useCowSettlement(trade);
+  if (pending) return { notes: <div className="px-3 py-3 text-xs text-rb-500 sm:px-5">Reading the settlement…</div> };
+  if (failed)
+    return {
+      notes: (
+        <div className="px-3 py-3 sm:px-5" data-cow-settlement-failed="">
+          <IndexNotice onRetry={retry} className="text-xs text-rb-500" />
+        </div>
+      ),
+    };
   if (!value) return {};
   return { notes: <CowTradeNotes settlement={value} trade={trade} sell={sell} buy={buy} /> };
 }

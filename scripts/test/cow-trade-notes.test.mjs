@@ -147,7 +147,7 @@ test("before block 19,815,319: the signed fee alone", () => {
   assert.match(mmHtml, /data-cow-surplus="sell"/);
   assert.doesNotMatch(mmHtml, /data-cow-fee/);
   assert.doesNotMatch(mmHtml, /\d bp/);
-  assert.equal(count(mmHtml, /<td class="py-0.5 text-right">—<\/td>/g), 2, "both rows of the pair");
+  assert.equal(count(mmHtml, /<td class="py-0.5 text-right[^"]*">—<\/td>/g), 2, "both rows of the pair");
 });
 
 test("a trade priced better than the clearing price: no fee line, no minus sign", () => {

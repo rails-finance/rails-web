@@ -10,7 +10,9 @@
 // for byte, the forms with no link and the exempt ones (a Rails place line, a
 // wallet page's Pendle row, the swap card's "Open the swap" line); each linked
 // case reads the text it read before, inside the LinkedValue wrapper, its name
-// holding the tooltip's words. The render runs in tsx. Run: npm test
+// holding the tooltip's words. The render runs in tsx. The CoW settlement
+// panel's fee sentence moved under its table in ui-jobs 988, and the fixture
+// moved it with it. Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";

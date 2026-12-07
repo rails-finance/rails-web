@@ -60,6 +60,18 @@ export const COW_ADAPTER_WORDS = {
   lead: "It",
 } as const;
 
+/** A trade's kind on the timeline: the phone caption's word beside the date, and the card's caption. */
+export const COW_TRADE_CAPTION = "Trade";
+
+/** The settlement panel's fee sentence, once under its table (ui-jobs 988), in the token the fees are charged in:
+ *  one token where the rows it applies to are all sell orders or all buy orders, else each kind's. */
+export const COW_FEE_CHARGE_WORDS = {
+  one: (token: string) => `CoW charges an order’s fees through its own price, in ${token}.`,
+  lead: "CoW charges an order’s fees through its own price: ",
+  sell: (token: string) => `in ${token} on a sell order`,
+  buy: (token: string) => `in ${token} on a buy order`,
+} as const;
+
 /** The wallet page opened at one trade (`?at=`, lib/cow/landing.ts): the list starts there. */
 export const COW_LANDING_WORDS = {
   /** Reads the first page again, the newest trade at the top. */

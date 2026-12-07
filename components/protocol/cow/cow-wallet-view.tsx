@@ -1,7 +1,10 @@
 "use client";
 
 // A wallet's CoW trades: the account card (C1), then the trades, newest first,
-// narrowed by the shared AssetChooser. The chosen tokens and the pair switch
+// on the shared timeline's spine in its raised box (P3, ui-jobs 988: the phone
+// caption, one card open at a time on a phone, each row's number), narrowed by
+// the shared AssetChooser. A read of the trades or of the wallet's tokens that
+// fails draws the index notice (H17) with its retry. The chosen tokens and the pair switch
 // live in the URL (?token=0x…,0x…&pair=1); a change replaces the URL and reads
 // the first page again through the trades proxy, and "Show more" reads the
 // next page below the last row. A `?at=` landing (lib/cow/landing.ts) starts
@@ -9,13 +12,16 @@
 // it as the shared timeline's landing does; "Show the newest trades" reads the
 // first page again.
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { Prov, ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { BlockRef } from "@/components/shared/block-ref";
 import { SpineTipContext } from "@/components/shared/spine-column";
+import { SpineLine } from "@/components/shared/spine-line";
+import { EventCaptionContext, SpineViewProvider } from "@/components/shared/mobile-spine";
+import { IndexNotice } from "@/components/shared/index-notice";
 import { EventDateContext } from "@/components/shared/event-time";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { AssetChooser, type AssetChooserOption } from "@/components/shared/asset-chooser";
@@ -23,7 +29,14 @@ import { CowAccountCard } from "@/components/protocol/cow/cow-account-card";
 import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { formatDate } from "@/lib/date";
 import { COW_CHAIN_ID, checkpointProv, type CowTokenLabel } from "@/lib/cow/trade";
-import { COW_ADAPTER_WORDS, COW_FILLS_SENTENCE, COW_LANDING_WORDS, COW_TERMS } from "@/lib/cow/terms";
+import {
+  COW_ADAPTER_WORDS,
+  COW_FILLS_SENTENCE,
+  COW_LANDING_WORDS,
+  COW_TERMS,
+  COW_TRADE_CAPTION,
+} from "@/lib/cow/terms";
+import { cowTradeNumber, cowTradesSlot, type CowTradesFailure } from "@/lib/cow/timeline";
 import { isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
 import type { CowTrade, CowTradesPage, CowWalletTokens } from "@/lib/cow/types";
 import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
@@ -35,6 +48,54 @@ const PAGE = 50;
 /** The most tokens the trades route filters by at once. */
 const MAX_FILTER = 20;
 const n = (v: number) => v.toLocaleString("en-US");
+
+/** The timeline's raised box and its grounds, as a position page's timeline draws them (chain-truth-timeline.tsx,
+ *  `boxed`). */
+const TIMELINE_BOX = "space-y-3 rounded-2xl bg-raised px-3 py-4 md:px-5";
+const TIMELINE_GROUND = {
+  "--spine-ground": "var(--surface-raised)",
+  "--event-ground": "var(--background)",
+  "--event-cell": "var(--surface-raised)",
+  "--color-note": "var(--background)",
+} as CSSProperties;
+
+/** One trade's row on the timeline: the phone caption (the kind, the date and the number), the date once a day, the
+ *  spine's tip, and the landing's scroll target and ring. The per-trade event page (its ⋮ "Open event page") goes
+ *  here later, as an `EventShareProvider` around the row with the trade's event path. */
+function CowTradeRow({
+  trade,
+  number,
+  datePrefix,
+  tip,
+  ringed,
+  children,
+}: {
+  trade: CowTrade;
+  number: number | undefined;
+  datePrefix: string | null;
+  tip: boolean;
+  ringed: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <EventDateContext.Provider value={datePrefix}>
+      <EventCaptionContext.Provider value={{ kind: COW_TRADE_CAPTION, ts: trade.timestamp, n: number }}>
+        <SpineTipContext.Provider value={tip ? "above" : null}>
+          <div
+            id={`event-${trade.id}`}
+            data-event-id={trade.id}
+            data-row-at={trade.timestamp}
+            className={`rounded-xl transition-shadow duration-[2000ms] ${
+              ringed ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
+            }`}
+          >
+            {children}
+          </div>
+        </SpineTipContext.Provider>
+      </EventCaptionContext.Provider>
+    </EventDateContext.Provider>
+  );
+}
 
 /** The date once a day: a row names it where the row above is another UTC day. */
 const utcDay = (ts: number) => Math.floor(ts / 86_400);
@@ -75,7 +136,8 @@ export function CowWalletView({
   const [matched, setMatched] = useState<number | null>(initial?.matched ?? null);
   const [labels, setLabels] = useState(initial?.tokens ?? {});
   const [loading, setLoading] = useState<"filter" | "more" | null>(null);
-  const [failed, setFailed] = useState(false);
+  // The server's first page failed where it handed no page.
+  const [failed, setFailed] = useState<CowTradesFailure>(initial == null && readFailed != null ? "first" : null);
   const [adapterUnread, setAdapterUnread] = useState((initial?.adapterTrades ?? tokens?.adapterTrades) === "unread");
   const reqId = useRef(0);
   // The landing holds until a read of the first page drops it.
@@ -135,7 +197,7 @@ export function CowWalletView({
     async (nextTokens: string[], nextPair: boolean, before?: string, append = !!before) => {
       const id = ++reqId.current;
       setLoading(append ? "more" : "filter");
-      setFailed(false);
+      setFailed(null);
       try {
         const qs = queryString(nextTokens, nextPair, before);
         const res = await fetch(`/api/cow/ethereum/wallet/${wallet}/trades?${qs}${qs ? "&" : ""}limit=${PAGE}`);
@@ -148,7 +210,14 @@ export function CowWalletView({
         setAdapterUnread(body.adapterTrades === "unread");
         setLabels((prev) => ({ ...prev, ...body.tokens }));
       } catch {
-        if (id === reqId.current) setFailed(true);
+        if (id !== reqId.current) return;
+        setFailed(append ? "more" : "first");
+        // A list read for another choice or from another start does not stand for this one.
+        if (!append) {
+          setTrades([]);
+          setNext(null);
+          setMatched(null);
+        }
       } finally {
         if (id === reqId.current) setLoading(null);
       }
@@ -181,6 +250,7 @@ export function CowWalletView({
       setNext(null);
       setMatched(0);
       setLoading(null);
+      setFailed(null);
       return;
     }
     void read(filterOf(selected), pair, landing?.cursor, false);
@@ -216,6 +286,11 @@ export function CowWalletView({
     setHighlightId(target.id);
     setTimeout(() => setHighlightId(null), 2000);
   }, [landing, listReady, trades]);
+
+  const slot = cowTradesSlot({ failed, loading: loading != null, rows: trades.length, nothingInFocus });
+  // The rows' numbers count the list's set from its oldest trade: the first page's match count. A page read from a
+  // landing's cursor carries none (`cowTradeNumber`).
+  const numberedFrom = matched;
 
   const summary = tokens?.summary ?? null;
   const asOf = tokens?.asOf ?? initial?.asOf ?? null;
@@ -273,9 +348,9 @@ export function CowWalletView({
       )}
 
       {readFailed != null && !tokens && (
-        <p className="text-sm text-rb-500" data-cow-read-failed={readFailed}>
-          The trades could not be read just now. Reload the page to try again.
-        </p>
+        <div data-cow-read-failed={readFailed}>
+          <IndexNotice />
+        </div>
       )}
 
       {tokens && summary && asOf && (
@@ -287,7 +362,7 @@ export function CowWalletView({
       )}
 
       {tokens && summary && summary.trades > 0 && (
-        <section className="space-y-4" data-anatomy="P3" aria-label="Trades">
+        <section className={TIMELINE_BOX} style={TIMELINE_GROUND} data-anatomy="P3" aria-label="Trades">
           <div className={`flex flex-wrap items-baseline justify-between gap-2 ${CARD_INSET_START}`}>
             <h2 className={SECTION_HEADING}>Trades</h2>
             {scope.ready && scope.on && !selected.length && total != null ? (
@@ -346,46 +421,54 @@ export function CowWalletView({
             </div>
           )}
           {/* The rows' receipts; the toolbar's counts carry none until the
-                chooser's receipts land with the stored order reads. */}
+                chooser's receipts land with the stored order reads. The rows
+                stand on the shared spine: under 640px each is its segment with
+                the phone caption, one card open at a time. */}
           <ProvReceiptsScope registry={registry}>
-            <div
-              className={loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}
-              data-cow-trades=""
-              // Held hidden until the focus is read and its trades are in, so the
-              // server's unfiltered page does not draw and then vanish.
-              data-scope-list=""
-              {...(scope.ready && readFor === want && loading !== "filter" ? { "data-scope-ready": "" } : {})}
-            >
-              {trades.map((t, i) => (
-                <EventDateContext.Provider
-                  key={t.id}
-                  value={datePrefix(t.timestamp, i > 0 ? trades[i - 1].timestamp : null)}
-                >
-                  <SpineTipContext.Provider value={i === 0 && !filtered && !landing ? "above" : null}>
-                    <div
-                      id={`event-${t.id}`}
-                      data-event-id={t.id}
-                      data-row-at={t.timestamp}
-                      className={`rounded-xl transition-shadow duration-[2000ms] ${
-                        highlightId === t.id ? "ring-2 ring-teal-500/70" : "ring-0 ring-teal-500/0"
-                      }`}
-                    >
-                      <CowTradeCard
-                        trade={t}
-                        sell={labelOf(t.sellToken)}
-                        buy={labelOf(t.buyToken)}
-                        isLast={i === trades.length - 1 && !next}
-                      />
-                    </div>
-                  </SpineTipContext.Provider>
-                </EventDateContext.Provider>
-              ))}
-              {trades.length === 0 && loading == null && !failed && !nothingInFocus && (
-                <p className="py-6 text-sm text-rb-500">No trade of this wallet matches the chosen tokens.</p>
-              )}
-            </div>
+            <SpineViewProvider>
+              <div
+                className={`relative flex flex-col gap-2 ${loading === "filter" ? "opacity-60 transition-opacity" : "transition-opacity"}`}
+                data-cow-trades=""
+                // Held hidden until the focus is read and its trades are in, so the
+                // server's unfiltered page does not draw and then vanish.
+                data-scope-list=""
+                {...(scope.ready && readFor === want && loading !== "filter" ? { "data-scope-ready": "" } : {})}
+              >
+                {trades.length > 0 && <SpineLine />}
+                {trades.map((t, i) => (
+                  <CowTradeRow
+                    key={t.id}
+                    trade={t}
+                    number={cowTradeNumber(numberedFrom, i)}
+                    datePrefix={datePrefix(t.timestamp, i > 0 ? trades[i - 1].timestamp : null)}
+                    tip={i === 0 && !filtered && !landing}
+                    ringed={highlightId === t.id}
+                  >
+                    <CowTradeCard
+                      trade={t}
+                      sell={labelOf(t.sellToken)}
+                      buy={labelOf(t.buyToken)}
+                      isLast={i === trades.length - 1 && !next}
+                      eventNumber={cowTradeNumber(numberedFrom, i)}
+                    />
+                  </CowTradeRow>
+                ))}
+                {slot === "empty" && (
+                  <p className="py-6 text-sm text-rb-500">No trade of this wallet matches the chosen tokens.</p>
+                )}
+              </div>
+            </SpineViewProvider>
           </ProvReceiptsScope>
-          {failed && <p className="text-sm text-rb-500">The trades could not be read just now.</p>}
+          {slot === "failed" && (
+            <div className={CARD_INSET_START} data-cow-trades-failed="first">
+              <IndexNotice onRetry={() => void read(filterOf(selected), pair, landing?.cursor, false)} />
+            </div>
+          )}
+          {failed === "more" && next && (
+            <div className={CARD_INSET_START} data-cow-trades-failed="more">
+              <IndexNotice onRetry={() => void read(filterOf(selected), pair, next)} />
+            </div>
+          )}
           {next && (
             <div className={CARD_INSET_START}>
               <button

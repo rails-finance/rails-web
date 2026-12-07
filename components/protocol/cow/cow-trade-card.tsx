@@ -34,7 +34,7 @@ import {
   tradeAmountProv,
   type CowTokenLabel,
 } from "@/lib/cow/trade";
-import { COW_AAVE_SWAP_WORDS, COW_ADAPTER_WORDS, COW_TERMS, cowFeeSentence } from "@/lib/cow/terms";
+import { COW_AAVE_SWAP_WORDS, COW_ADAPTER_WORDS, COW_TERMS, COW_TRADE_CAPTION, cowFeeSentence } from "@/lib/cow/terms";
 import { cowSwapEventHref } from "@/lib/cow/aave-totals";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { executedPriceNone } from "@/lib/cow/price";
@@ -198,7 +198,7 @@ export function CowTradeCard({
             ]
           : [],
     },
-    caption: "Trade",
+    caption: COW_TRADE_CAPTION,
     cells,
     ledgers: { none: `A trade holds no balance in ${COW_TERMS.name}.` },
     explainer: {

@@ -121,6 +121,22 @@ export function feeToken(t: CowSettlementTrade): string | null {
   return t.settled.order.kind === "sell" ? t.buyToken.toLowerCase() : t.sellToken.toLowerCase();
 }
 
+/** The panel's fee sentence, stated once under its table (ui-jobs 988): for each order kind among the rows the
+ *  sentence applies to (`feeExplains`), the token its fees are charged in and the first such row, whose receipt the
+ *  sentence carries. Sell orders first. */
+export function pairFeeCharges(
+  pair: CowSettlementTrade[],
+  block: number,
+): { kind: "sell" | "buy"; token: string; trade: CowSettlementTrade }[] {
+  const out: { kind: "sell" | "buy"; token: string; trade: CowSettlementTrade }[] = [];
+  for (const kind of ["sell", "buy"] as const) {
+    const t = pair.find((x) => x.settled?.order.kind === kind && feeExplains(x, block));
+    const token = t ? feeToken(t) : null;
+    if (t && token) out.push({ kind, token, trade: t });
+  }
+  return out;
+}
+
 export interface CowPairView {
   /** The card's own trade in the settlement. */
   self: CowSettlementTrade;
