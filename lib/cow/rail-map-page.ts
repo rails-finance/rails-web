@@ -4,7 +4,7 @@
 // ETH sells starts, and what it does not count, with its reasons).
 // scripts/test builds the model the page builds.
 
-import { buildCowRailModel, cowNotCountedLines, cowRailGroups } from "@/lib/cow/rail-map";
+import { buildCowRailModel, cowGapLine, cowNotCountedLines, cowRailGroups } from "@/lib/cow/rail-map";
 import type { CowRailMapGroup } from "@/lib/cow/rail-map-layout";
 import type { CowRailAnswer } from "@/lib/cow/rail";
 import type { RailModel } from "@/lib/shared/rail-map/types";
@@ -20,6 +20,8 @@ export type CowMapState =
       /** Where the ETH sells start, with why, where the answer says it starts late. */
       ethflowFrom: { block: number | null; reason: string } | null;
       notCounted: { id: string; reason: string }[];
+      /** The line over the map where the wallet is past the rail's gate (`cowGapLine`); null otherwise. */
+      gapLine: string | null;
     }
   | { kind: "unread" };
 
@@ -38,5 +40,6 @@ export function cowMapState(address: string, a: CowRailAnswer | null): CowMapSta
     block: a.served_thru_block.trades,
     ethflowFrom: ef.reason ? { block: ef.block, reason: ef.reason } : null,
     notCounted: cowNotCountedLines(a),
+    gapLine: a.status === "too_heavy" ? cowGapLine(a) : null,
   };
 }

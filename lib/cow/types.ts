@@ -48,10 +48,10 @@ export interface CowTrade {
   /** Where the bought tokens went, where Rails reads it: an ETH sell's placement. Null on the others. */
   receiver?: string | null;
   /** The ORDER's kind (`CowOrderKind`): a sell order or a buy order, where the server reads it (rails-server
-   *  291e3d68, not deployed yet); null or absent, the card says nothing of it. Top-level, never inside `aave`. */
+   *  291e3d68); null or absent, the card says nothing of it. Top-level, never inside `aave`. */
   orderKind?: CowOrderKind | null;
   /** The trade's wallet-wide number, counted from the oldest, where the server serves it (a filtered read with
-   *  `numbered=1`, not deployed yet); null where the numbering was too heavy. Absent today. */
+   *  `numbered=1`); null where the numbering was too heavy or unread. Absent without the flag. */
   n?: number | null;
 }
 
@@ -112,7 +112,7 @@ export interface CowTradesPage {
   ethflowTrades?: CowEthflowRead;
   /** Eth-flow orders whose order did not read or hash, so their trades are not found. */
   ethflowUnhashed?: number;
-  /** A numbered read's state (`numbered=1`, not deployed yet): "ok" where its rows carry `n`; "too_heavy" or
+  /** A numbered read's state (`numbered=1`): "ok" where its rows carry `n`; "too_heavy" or
    *  "unread", no numbers and no warning. Absent without the flag. */
   numbered?: "ok" | "too_heavy" | "unread";
 }

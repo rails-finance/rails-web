@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { publicErrorMessage } from "@/lib/api/public-error";
-import { CowReadError, readCowRail } from "@/lib/sources/api/cow";
+import { CowReadError, cowNoStore, readCowRail } from "@/lib/sources/api/cow";
+import { cowProxyCacheControl } from "@/lib/cow/cache";
 
 // The CoW wallet page's months for its Date control, with the chosen tokens
 // (?token=), and a trade's place (?trade=): rails-server's
@@ -29,11 +30,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       readerIpFromRequest(request),
       request.signal,
     );
-    return NextResponse.json({ success: true, ...rail }, { headers: { "Cache-Control": "private, max-age=60" } });
+    // A failure is never cached: an answer the server sent no-store, or one with a part unread.
+    return NextResponse.json(
+      { success: true, ...rail },
+      {
+        headers: {
+          "Cache-Control": cowProxyCacheControl(cowNoStore(rail), rail as unknown as Record<string, unknown>, 60),
+        },
+      },
+    );
   } catch (error) {
     const status = error instanceof CowReadError ? error.status : 500;
     const message = publicErrorMessage(error, "Failed to fetch the CoW rail");
     console.error("cow rail proxy:", message);
-    return NextResponse.json({ success: false, error: message }, { status });
+    return NextResponse.json({ success: false, error: message }, { status, headers: { "Cache-Control": "no-store" } });
   }
 }

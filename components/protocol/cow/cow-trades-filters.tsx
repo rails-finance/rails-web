@@ -10,7 +10,7 @@
 // in a sheet on a phone. The grid's shades count the whole history from the
 // rail answer's months (with the chosen tokens), read once on first open.
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { FilterDropdown, type FilterOption } from "@/components/shared/filter-dropdown";
 import { FilterPill, PILL_ICON_BUTTON } from "@/components/shared/filter-bar/filter-pill";
@@ -18,8 +18,8 @@ import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile
 import { TransactionHeatmap } from "@/components/shared/transaction-heatmap-lazy";
 import { dateRangeLabel } from "@/components/shared/timeline-toolbar";
 import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
-import { COW_DATE_WORDS, COW_KIND_WORDS } from "@/lib/cow/terms";
-import { cowMonthDays, COW_RAIL_ROUTES, type CowRailAnswer } from "@/lib/cow/rail";
+import { COW_DATE_WORDS, COW_KIND_WORDS, COW_MONTHS_HEAVY } from "@/lib/cow/terms";
+import { cowMonthRows, cowMonthsRead, COW_RAIL_ROUTES, type CowMonthsRead, type CowRailAnswer } from "@/lib/cow/rail";
 import type { CowLoadedFilter } from "@/lib/cow/timeline";
 import { COW_TRADES_SERVER_FILTERS } from "@/lib/cow/trades-query";
 
@@ -30,7 +30,8 @@ const monthIdxOf = (ts: number) => {
   return d.getUTCFullYear() * 12 + d.getUTCMonth();
 };
 
-type Months = { key: string; state: "reading" | "failed" | "ok"; days: Map<number, number> };
+type Months = { key: string } & ({ state: "reading" } | CowMonthsRead);
+const MONTH_ABBR = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 export function CowTradesFilters({
   wallet,
@@ -38,6 +39,7 @@ export function CowTradesFilters({
   filter,
   onChange,
   loaded,
+  life,
   kindCounts,
   status,
 }: {
@@ -48,6 +50,8 @@ export function CowTradesFilters({
   onChange: (next: CowLoadedFilter) => void;
   /** The loaded trades' times: the span the page holds. */
   loaded: number[];
+  /** The wallet's first and last trade (unix seconds): the unshaded grid's span where the months are too heavy. */
+  life: [number, number] | null;
   /** The loaded trades by route. */
   kindCounts: Record<string, number>;
   /** The count line, pinned in the phone sheet. */
@@ -64,17 +68,17 @@ export function CowTradesFilters({
   useEffect(() => {
     if (!open || asked.current === key) return;
     asked.current = key;
-    setMonths({ key, state: "reading", days: new Map() });
+    setMonths({ key, state: "reading" });
     fetch(`/api/cow/ethereum/wallet/${wallet}/rail${key ? `?token=${key}` : ""}`)
       .then(async (res) => {
-        const body = (await res.json()) as CowRailAnswer & { success: boolean };
-        if (!res.ok || !body.success || body.months == null) throw new Error(String(res.status));
-        if (asked.current === key) setMonths({ key, state: "ok", days: cowMonthDays(body.months) });
+        const read = cowMonthsRead(res.ok, (await res.json()) as (CowRailAnswer & { success: boolean }) | null);
+        if (read.state === "failed") throw new Error(String(res.status));
+        if (asked.current === key) setMonths({ key, ...read });
       })
       .catch(() => {
         if (asked.current !== key) return;
         asked.current = null;
-        setMonths({ key, state: "failed", days: new Map() });
+        setMonths({ key, state: "failed" });
       });
   }, [open, key, wallet]);
 
@@ -109,6 +113,52 @@ export function CowTradesFilters({
       <p className="text-xs text-rb-500" role="status">
         Reading the months…
       </p>
+    ) : months.state === "heavy" ? (
+      <>
+        {life && (
+          <div
+            className="grid grid-cols-[auto_repeat(12,minmax(0,1fr))] gap-1 text-[11px] text-rb-500"
+            data-cow-months-heavy=""
+          >
+            <div />
+            {MONTH_ABBR.map((m) => (
+              <div key={m} className="text-center">
+                {m}
+              </div>
+            ))}
+            {cowMonthRows(life[0], life[1]).map((row) => (
+              <Fragment key={row.year}>
+                <div className="pr-2 text-right tabular-nums">{row.year}</div>
+                {row.months.map((c) => {
+                  const picked = filter.range != null && monthIdxOf(filter.range[0]) === c.idx;
+                  const name = `${MONTH_ABBR[c.idx % 12]} ${row.year}`;
+                  return (
+                    <button
+                      key={c.idx}
+                      type="button"
+                      disabled={!c.within}
+                      aria-label={name}
+                      aria-pressed={c.within ? picked : undefined}
+                      data-cell-at={monthStart(c.idx)}
+                      onClick={() => pickMonth(c.idx)}
+                      className={`h-5 rounded-sm ${
+                        !c.within
+                          ? "bg-transparent"
+                          : picked
+                            ? "bg-sunken ring-2 ring-rb-500"
+                            : "bg-sunken hover:ring-1 hover:ring-rb-400"
+                      }`}
+                    />
+                  );
+                })}
+              </Fragment>
+            ))}
+          </div>
+        )}
+        <p className="mt-2 text-xs text-rb-500" data-cow-date-caption="">
+          {COW_MONTHS_HEAVY}
+        </p>
+      </>
     ) : months.state === "failed" ? (
       <p className="text-xs text-rb-500" data-cow-months-failed="">
         The months did not load. Close and reopen to try again.

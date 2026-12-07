@@ -46,7 +46,7 @@ export const COW_ACCOUNT_CONTENT: LearnMoreContent = {
     },
     {
       bold: "Owner",
-      text: "The owner is the address that signed the order. For an ETH sale it is the Eth-flow contract, and for an Aave position swap a contract Aave's adapter made for that order.",
+      text: "The owner is the address that signed the order. For an ETH sell it is the Eth-flow contract, and for an Aave position swap a contract Aave's adapter made for that order.",
       sources: [{ label: "Eth-flow", url: `${COW_DOCS.ethFlow}#architecture` }],
     },
     {

@@ -1,15 +1,15 @@
 // The query the CoW trades route reads (rails-server api/src/routes/cow.ts,
 // GET /api/cow/ethereum/wallet/:address/trades; ui-jobs 988): what a URL
 // carries, parsed, and the query string sent upstream. The route's kind,
-// since, until and numbered params are built (rails-server wt/cow-order-kind)
-// and not deployed: `COW_TRADES_SERVER_FILTERS` gates them, and turning it on
-// is the whole switch. Off, the page's Kind and Date filters narrow the loaded
-// trades; on, they go to the server, which pages and counts within them.
+// since, until and numbered params are served (rails-server c7557822);
+// `COW_TRADES_SERVER_FILTERS` gates them. On, the page's Kind and Date filters
+// go to the server, which pages and counts within them; off, they narrow the
+// loaded trades.
 // Pure, and imports nothing through `@/`: scripts/test loads it directly.
 
 import type { CowRouteKind } from "./types";
 
-/** Whether the trades route takes kind, since, until and numbered: false until rails-server deploys them. */
+/** Whether the page sends kind, since, until and numbered to the trades route (served since rails-server c7557822). */
 export const COW_TRADES_SERVER_FILTERS = true;
 
 /** The route kinds in the server's order. */

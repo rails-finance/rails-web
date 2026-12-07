@@ -29,7 +29,7 @@ interface Props {
 export const dynamic = "force-dynamic";
 
 const COW_MAP_DESCRIPTION =
-  "A Rails map of how this wallet traded through CoW Protocol on Ethereum: a zone per token group, and the wallet’s routes to each, its own orders, those Aave’s adapter placed for it and its ETH sells, each with its trades.";
+  "A Rails map of how this wallet traded through CoW Protocol on Ethereum: a zone per token group, with a route for the wallet\u2019s orders, those Aave\u2019s adapter placed for it and its ETH sells, each with its trades.";
 
 const addressOf = (raw: string): string | null => {
   const a = decodeURIComponent(raw).trim();

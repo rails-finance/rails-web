@@ -35,9 +35,9 @@ export const COW_ACCOUNT_WORDS = {
   /** Where the count holds the ETH sells: how they are found. */
   ethflowRead: `An ETH sell\u2019s Trade log names the ${COW_TERMS.ethFlow} as owner and sells WETH; Rails pairs it to this wallet through the order the wallet placed there.`,
   /** Where the server did not read the ETH sells. */
-  ethflowUnread: `ETH sold through ${COW_TERMS.name}\u2019s ${COW_TERMS.ethFlow} could not be read just now, so those sales are not counted here. Reload to try again.`,
+  ethflowUnread: `The count leaves out this wallet\u2019s ETH sells: the ${COW_TERMS.ethFlow} orders could not be read just now. Reload to try again.`,
   /** Where the wallet placed more Eth-flow orders than one read takes. */
-  ethflowHeavy: `This wallet placed more than 20,000 orders through the ${COW_TERMS.ethFlow}, too many to read on one page, so its ETH sales are not counted here.`,
+  ethflowHeavy: `The count leaves out this wallet\u2019s ETH sells: it placed more than 20,000 orders through the ${COW_TERMS.ethFlow}, too many for one read.`,
   /** Where some of its Eth-flow orders did not read. */
   ethflowUnhashed: (k: number) =>
     `${k.toLocaleString("en-US")} ${k === 1 ? "order" : "orders"} this wallet placed through the ${COW_TERMS.ethFlow} could not be read, so ${k === 1 ? "its trade is" : "their trades are"} not counted here.`,
@@ -174,7 +174,35 @@ export const COW_LANDING_WORDS = {
 export const COW_MAP_WORDS = {
   title: "CoW Protocol map",
   subtitle: "See how this wallet traded through CoW Protocol",
+  /** The map's line, and each route's note, where the wallet is past the rail's gate (the answer's `reason` first). */
+  heavy: "This wallet has too many CoW Protocol trades for one read, so the map counts none of its routes.",
 } as const;
+
+/** The Date grid where the rail answer is too heavy to count months: the grid is unshaded, a month still lists its
+ *  trades. */
+export const COW_MONTHS_HEAVY =
+  "This wallet has too many trades to shade the months; picking a month still lists its trades.";
+
+/** The trades list's empty line, from what is set (ui-jobs 988): the Kind, the tokens and the month. */
+export function cowEmptyLine(f: {
+  tokens: boolean;
+  kind: "direct" | "aave_adapter" | "ethflow" | null;
+  month: string | null;
+  ethflowHeavy: boolean;
+}): string {
+  if (f.kind === "ethflow" && f.ethflowHeavy)
+    return `This wallet\u2019s ETH sells are not listed: it placed more than 20,000 orders through the ${COW_TERMS.ethFlow}, too many for one read.`;
+  const noun =
+    f.kind === "direct"
+      ? "No trade from this wallet\u2019s orders"
+      : f.kind === "aave_adapter"
+        ? "No trade Aave\u2019s adapter placed for this wallet"
+        : f.kind === "ethflow"
+          ? "No ETH sell of this wallet"
+          : "No trade of this wallet";
+  const scope = `${f.tokens ? " with the chosen tokens" : ""}${f.month ? ` in ${f.month}` : ""}`;
+  return f.kind || scope ? `${noun}${scope}.` : "No trade of this wallet is listed.";
+}
 
 /** The trades' Kind filter (ui-jobs 988): each route's name, and the line saying the filter narrows the loaded
  *  trades. */

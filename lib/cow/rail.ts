@@ -90,3 +90,38 @@ export function cowMonthDays(months: Record<string, number> | null | undefined):
   }
   return out;
 }
+
+/** What the Date grid can draw from a rail read: the months' counts; "heavy" where the wallet is past the rail's
+ *  gate (`status` too_heavy, `months` null), whose grid is unshaded and still picks a month; "failed" otherwise. */
+export type CowMonthsRead = { state: "ok"; days: Map<number, number> } | { state: "heavy" } | { state: "failed" };
+
+export function cowMonthsRead(
+  ok: boolean,
+  body: (Partial<Pick<CowRailAnswer, "status" | "months">> & { success?: boolean }) | null,
+): CowMonthsRead {
+  if (!ok || !body || body.success === false) return { state: "failed" };
+  if (body.status === "too_heavy") return { state: "heavy" };
+  if (body.months == null) return { state: "failed" };
+  return { state: "ok", days: cowMonthDays(body.months) };
+}
+
+/** The unshaded grid's rows: each year from the wallet's first trade to its last, its twelve months as
+ *  `year * 12 + month` keys, and whether each lies within the span. */
+export function cowMonthRows(
+  first: number,
+  last: number,
+): { year: number; months: { idx: number; within: boolean }[] }[] {
+  const idx = (ts: number) => {
+    const d = new Date(ts * 1000);
+    return d.getUTCFullYear() * 12 + d.getUTCMonth();
+  };
+  const a = idx(Math.min(first, last));
+  const b = idx(Math.max(first, last));
+  const rows = [];
+  for (let y = Math.floor(a / 12); y <= Math.floor(b / 12); y++)
+    rows.push({
+      year: y,
+      months: Array.from({ length: 12 }, (_, m) => ({ idx: y * 12 + m, within: y * 12 + m >= a && y * 12 + m <= b })),
+    });
+  return rows;
+}

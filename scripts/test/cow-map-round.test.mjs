@@ -391,3 +391,61 @@ test("ETH-sell head (Miles): the trade page's heading and its Markdown say ETH, 
     "Sold 2.1 ETH for 3,186.837 USDC · settled as WETH",
   );
 });
+
+test("review: a heavy wallet's Date grid is unshaded and still picks a month", async () => {
+  const { cowMonthsRead, cowMonthRows } = await import(ROOT + "lib/cow/rail.ts");
+  assert.deepEqual(cowMonthsRead(true, { success: true, status: "too_heavy", months: null }), { state: "heavy" });
+  assert.equal(cowMonthsRead(true, { success: true, status: "ok", months: { "2024-01": 2 } }).state, "ok");
+  assert.equal(cowMonthsRead(true, { success: true, status: "ok", months: null }).state, "failed");
+  assert.equal(cowMonthsRead(false, null).state, "failed");
+  const rows = cowMonthRows(Date.UTC(2024, 10, 5) / 1000, Date.UTC(2025, 1, 2) / 1000);
+  assert.deepEqual(
+    rows.map((r) => [r.year, r.months.filter((m) => m.within).length]),
+    [
+      [2024, 2],
+      [2025, 2],
+    ],
+  );
+  assert.equal(rows[0].months[10].within, true, "Nov 2024 is within");
+  assert.equal(rows[0].months[9].within, false);
+});
+
+test("review: the empty line says what is set", async () => {
+  const { cowEmptyLine } = await import(ROOT + "lib/cow/terms.ts");
+  const base = { tokens: false, kind: null, month: null, ethflowHeavy: false };
+  assert.equal(cowEmptyLine({ ...base, tokens: true }), "No trade of this wallet with the chosen tokens.");
+  assert.equal(
+    cowEmptyLine({ ...base, kind: "ethflow", month: "Feb 2023" }),
+    "No ETH sell of this wallet in Feb 2023.",
+  );
+  assert.equal(
+    cowEmptyLine({ ...base, kind: "aave_adapter", tokens: true }),
+    "No trade Aave’s adapter placed for this wallet with the chosen tokens.",
+  );
+  assert.match(cowEmptyLine({ ...base, kind: "ethflow", ethflowHeavy: true }), /more than 20,000 orders/);
+  assert.equal(cowEmptyLine(base), "No trade of this wallet is listed.");
+});
+
+test("review: the proxies never cache a failure", async () => {
+  const { cowProxyCacheControl, cowUpstreamNoStore } = await import(ROOT + "lib/cow/cache.ts");
+  assert.equal(cowUpstreamNoStore("no-store"), true);
+  assert.equal(cowUpstreamNoStore("public, max-age=60"), false);
+  assert.equal(cowProxyCacheControl(false, { status: "ok", ethflow_trades: "read" }, 60), "private, max-age=60");
+  assert.equal(cowProxyCacheControl(true, { status: "ok" }, 60), "no-store", "the server's no-store passes");
+  assert.equal(cowProxyCacheControl(false, { numbered: "unread" }, 15), "no-store");
+  assert.equal(cowProxyCacheControl(false, { numbered: "too_heavy" }, 15), "no-store");
+  assert.equal(cowProxyCacheControl(false, { ethflowTrades: "unread" }, 15), "no-store");
+  assert.equal(cowProxyCacheControl(false, { adapter_trades: "unread" }, 60), "no-store");
+  assert.equal(cowProxyCacheControl(false, { numbered: "ok", ethflowTrades: "read" }, 15), "private, max-age=15");
+});
+
+test("review: a heavy wallet's map speaks of trades, the answer's reason first", async () => {
+  const { cowGapLine } = await import(ROOT + "lib/cow/rail-map.ts");
+  assert.match(cowGapLine({ reason: null }), /too many CoW Protocol trades/);
+  assert.equal(cowGapLine({ reason: "more than 20,000 trades" }), "More than 20,000 trades.");
+  const m = buildCowRailModel(
+    answer({ status: "too_heavy", groups: null, route_pairs: null, receivers: null, total_trades: null }),
+    ctx,
+  );
+  for (const r of Object.values(m.routes)) assert.doesNotMatch(r.notes.join(" "), /transactions/);
+});

@@ -13,7 +13,6 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { RailMap } from "@/components/shared/rail-map/rail-map";
-import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { cowRailFamily } from "@/lib/cow/rail-map";
 import type { CowMapState } from "@/lib/cow/rail-map-page";
 import { COW_TERMS } from "@/lib/cow/terms";
@@ -47,9 +46,9 @@ export default function CowMapView({ address, state }: { address: string; state:
       {ok && family && (
         <ProvReceiptsScope registry={registry}>
           <section data-cow-map="" data-prov-scope="cow-map" data-anatomy="O12·cow" className="space-y-2">
-            {ok.model.gap != null && (
-              <p className="text-sm leading-relaxed text-rb-500" data-cow-map-gap={ok.model.gap}>
-                {railGapLine(ok.model.gap)}
+            {ok.gapLine && (
+              <p className="text-sm leading-relaxed text-rb-500" data-cow-map-gap={ok.model.gap ?? ""}>
+                {ok.gapLine}
               </p>
             )}
             <Suspense fallback={null}>

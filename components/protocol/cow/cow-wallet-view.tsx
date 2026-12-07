@@ -38,6 +38,7 @@ import {
 } from "@/lib/cow/trade";
 import {
   COW_ACCOUNT_WORDS,
+  cowEmptyLine,
   COW_ADAPTER_WORDS,
   COW_EXPORT_WORDS,
   COW_FILLS_SENTENCE,
@@ -56,6 +57,7 @@ import {
 } from "@/lib/cow/timeline";
 import { COW_TRADES_SERVER_FILTERS, cowProxySearch, cowServerFilters } from "@/lib/cow/trades-query";
 import { COW_RAIL_ROUTES } from "@/lib/cow/rail";
+import { dateRangeLabel } from "@/components/shared/timeline-toolbar";
 import { CowTradesFilters } from "@/components/protocol/cow/cow-trades-filters";
 import { cowTradeEventPath, isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
 import { EventShareProvider } from "@/components/shared/event-share-context";
@@ -360,10 +362,11 @@ export function CowWalletView({
   const changeLoadedFilter = (f: CowLoadedFilter) => {
     setLoadedFilter(f);
     serverFilter.current = f;
-    if (COW_TRADES_SERVER_FILTERS) {
-      setLanding(null);
-      void read(filterOf(selected), pair);
-    }
+    if (!COW_TRADES_SERVER_FILTERS) return;
+    setLanding(null);
+    // Under Focus with nothing in focus the list stays empty: a read with no tokens would list the whole wallet.
+    if (nothingInFocus) return;
+    void read(filterOf(selected), pair);
   };
   const slot = cowTradesSlot({ failed, loading: loading != null, rows: trades.length, nothingInFocus });
   // A row's number is the wallet's own, counted from its oldest trade: the first page's match count, unfiltered.
@@ -540,6 +543,11 @@ export function CowWalletView({
                 filter={loadedFilter}
                 onChange={changeLoadedFilter}
                 loaded={trades.map((t) => t.timestamp)}
+                life={
+                  summary?.firstTimestamp != null && summary.lastTimestamp != null
+                    ? [summary.firstTimestamp, summary.lastTimestamp]
+                    : null
+                }
                 kindCounts={kindCounts}
                 status={narrowLine ?? countLine}
               />
@@ -602,7 +610,16 @@ export function CowWalletView({
                     );
                   })}
                   {slot === "empty" && (
-                    <p className="py-6 text-sm text-rb-500">No trade of this wallet matches the chosen tokens.</p>
+                    <p className="py-6 text-sm text-rb-500" data-cow-empty="">
+                      {cowEmptyLine({
+                        tokens: selected.length > 0 || focused,
+                        kind: loadedFilter.kind,
+                        month: loadedFilter.range
+                          ? dateRangeLabel([loadedFilter.range[0], loadedFilter.range[1]])
+                          : null,
+                        ethflowHeavy: ethflowState === "too_heavy",
+                      })}
+                    </p>
                   )}
                 </div>
               </SpineViewProvider>

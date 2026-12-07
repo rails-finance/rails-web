@@ -24,6 +24,9 @@ import type {
   RailViewFacts,
 } from "../shared/rail-map/types";
 import { aaveReserveColour } from "../aave-v3/rail-map-family";
+import { COW_MAP_WORDS } from "./terms";
+
+const COW_MAP_HEAVY = COW_MAP_WORDS.heavy;
 import { COW_ETH_GROUP, COW_OTHER_GROUP, COW_RAIL_ROUTES, type CowRailAnswer, type CowRailRoute } from "./rail";
 import {
   COW_GROUP_TRACK,
@@ -217,7 +220,8 @@ export function buildCowRailModel(a: CowRailAnswer, ctx: CowRailContext): RailMo
       status: words.status,
       flows: [],
       sections: used ? args.sections : [],
-      notes: [...(words.note ? [words.note] : []), ...(used ? (args.notes ?? []) : [])],
+      // Past the gate the note is CoW's line about trades, not the shared one about transactions.
+      notes: [...(words.note ? [gap ? cowGapLine(a) : words.note] : []), ...(used ? (args.notes ?? []) : [])],
       places: [],
       timelineHref: used ? (args.timelineHref ?? null) : null,
     };
@@ -310,7 +314,7 @@ export function buildCowRailModel(a: CowRailAnswer, ctx: CowRailContext): RailMo
     "to-other-direct": {
       id: "to-other-direct",
       name: "Orders to another address",
-      blurb: "This wallet’s own orders that named another address to receive the bought tokens.",
+      blurb: "This wallet’s orders that named another address to receive the bought tokens.",
     },
     "aave-v4": {
       id: "aave-v4",
@@ -326,7 +330,7 @@ export function buildCowRailModel(a: CowRailAnswer, ctx: CowRailContext): RailMo
         name: s.label,
         blurb:
           kind === "direct"
-            ? `This wallet’s own orders that sold or bought ${g.label}.`
+            ? `This wallet’s orders that sold or bought ${g.label}.`
             : kind === "aave_adapter"
               ? `Orders Aave’s adapter placed for this wallet’s Aave position that sold or bought ${g.label}.`
               : g.key === COW_ETH_GROUP
@@ -353,6 +357,13 @@ export function buildCowRailModel(a: CowRailAnswer, ctx: CowRailContext): RailMo
     stationMarks: [],
     footpaths: [],
   };
+}
+
+/** The line a heavy wallet's map stands under, and each route's note: the answer's reason, else CoW's words about
+ *  trades. */
+export function cowGapLine(a: Pick<CowRailAnswer, "reason">): string {
+  const r = a.reason?.trim();
+  return r ? `${r[0].toUpperCase()}${r.slice(1)}${/[.!?]$/.test(r) ? "" : "."}` : COW_MAP_HEAVY;
 }
 
 /** What the answer does not count, with its reasons, for the lines under the map: the ones the drawing does not

@@ -5,6 +5,7 @@
 // CoW map's read only.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { cowUpstreamNoStore } from "@/lib/cow/cache";
 import type { CowTradeAaveSwap, CowTradesPage, CowWalletEntry, CowWalletTokens } from "@/lib/cow/types";
 import type { CowRailAnswer } from "@/lib/cow/rail";
 import { COW_ETHFLOW_PARAM, cowTradesSearch, type CowTradesQuery } from "@/lib/cow/trades-query";
@@ -35,8 +36,16 @@ async function read<T>(
     cache: "no-store",
   });
   if (!res.ok) throw new CowReadError(res.status, `cow ${path.split("?")[0]}: ${res.status} ${res.statusText}`);
-  return (await res.json()) as T;
+  const body = (await res.json()) as T;
+  if (body && typeof body === "object" && cowUpstreamNoStore(res.headers.get("cache-control"))) NO_STORE.add(body);
+  return body;
 }
+
+/** The answers the server sent no-store: the proxies pass that on (`cowNoStore`). */
+const NO_STORE = new WeakSet<object>();
+
+/** Whether the server sent this answer no-store. */
+export const cowNoStore = (answer: object): boolean => NO_STORE.has(answer);
 
 export { parseCowTradesQuery, type CowTradesQuery } from "@/lib/cow/trades-query";
 
