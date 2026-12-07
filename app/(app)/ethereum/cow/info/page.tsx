@@ -114,7 +114,7 @@ const views: readonly [InfoView, ...InfoView[]] = [
         </li>
         <li>Each trade is one Trade log, so an order filled in parts counts once for each part.</li>
         <li>
-          Trades that Aave V3&apos;s adapter placed for the wallet are listed with its other trades, and each says so.
+          Trades that Aave&apos;s adapter placed for the wallet are listed with its other trades, and each says so.
         </li>
         <li>
           ETH sold through the Eth-flow contract is not listed, because its Trade log names that contract as owner.
