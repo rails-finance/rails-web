@@ -41,17 +41,17 @@ export const COW_ACCOUNT_CONTENT: LearnMoreContent = {
     },
     {
       bold: "Solver",
-      text: "A solver is an independent party that competes to settle a batch, after posting a bond with the protocol. Only approved solvers can send a settlement.",
+      text: "A solver is an independent party that competes to settle a batch, and each is bonded through CoW DAO. Only solvers on CoW Protocol's allow-list can call the settlement contract's settle().",
       sources: [SOLVERS],
     },
     {
       bold: "Owner",
-      text: "The owner is the address that signed the order. ETH sales go through the Eth-flow contract, so their Trade logs name that contract.",
+      text: "The owner is the address that signed the order. For an ETH sale it is the Eth-flow contract, and for an Aave position swap a contract Aave's adapter made for that order.",
       sources: [{ label: "Eth-flow", url: `${COW_DOCS.ethFlow}#architecture` }],
     },
     {
       bold: "Partial fills",
-      text: "An order that allows partial fills can trade in several batches, and each fill is a trade of its own.",
+      text: "An order that allows partial fills can trade in several batches, and each fill is one trade.",
       sources: [{ label: "Order data", url: `${COW_DOCS.settlement}#gpv2orderdata-struct` }],
     },
   ],
@@ -60,14 +60,14 @@ export const COW_ACCOUNT_CONTENT: LearnMoreContent = {
 
 /** A trade card: how one trade settles. */
 export const COW_TRADE_CONTENT: LearnMoreContent = {
-  title: "How a CoW trade settles",
+  title: "How a CoW Protocol trade settles",
   intro:
-    "A solver settles the trade in one transaction with the rest of its batch. The order receives at least its limit, and anything better is its surplus.",
+    "A solver settles the trade on chain. The order receives at least its limit, and anything better is its surplus.",
   stepsHeading: "How it works",
   steps: [
     "The owner signs an order with a limit price: the worst price it accepts.",
-    "CoW Protocol auctions the open orders to solvers in a batch.",
-    "The solver whose bid gives the orders the most sends the settlement transaction.",
+    "CoW Protocol auctions the open orders to solvers in a batch and picks the bids that give the orders the most.",
+    "Each winning solver sends a settlement transaction for the orders it won.",
     "The settlement contract checks each order's limit and moves the tokens.",
   ],
   detailsHeading: "Key concepts",
@@ -83,8 +83,8 @@ export const COW_TRADE_CONTENT: LearnMoreContent = {
       sources: [{ label: "Surplus", url: `${COW_DOCS.definitions}#surplus` }],
     },
     {
-      bold: "Fees in the price",
-      text: "CoW Protocol takes its fees, and the network cost the solver paid, inside the trade's price, so Sold and Bought are after both. Older orders could also sign a fee in the sold token.",
+      bold: "Fees in the trade's price",
+      text: "CoW Protocol takes its fees, and the network cost the solver paid, inside the trade's price, so Sold and Bought are after both. An older order could also sign a fee in the sold token, and Sold includes it.",
       sources: [{ label: "How fees are charged", url: `${COW_DOCS.fees}#how-fees-are-charged` }],
     },
     {

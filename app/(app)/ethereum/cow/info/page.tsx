@@ -40,7 +40,7 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Solver",
     definition:
-      "A solver is an independent party that competes to settle a batch. It must post a bond, a deposit held by the protocol. Only solvers on CoW Protocol's allow-list, its list of approved solvers, can call the settlement contract.",
+      "A solver is an independent party that competes to settle a batch, and each is bonded through CoW DAO. Only solvers on CoW Protocol's allow-list, its list of approved solvers, can call the settlement contract's settle().",
     sources: [
       { label: "Solvers", href: COW_DOCS.solvers },
       { label: "settle()", href: `${COW_DOCS.settlement}#settle` },
@@ -49,7 +49,7 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Settlement",
     definition:
-      "A settlement is the one transaction a solver sends for a batch. It carries the tokens and their prices, the trades, and the calls to other exchanges the trades need.",
+      "A settlement is the transaction a winning solver sends for the orders it won. It carries the tokens and their prices, the trades, and the calls to other exchanges the trades need.",
     sources: [{ label: "Settlement contract", href: `${COW_DOCS.settlement}#architecture` }],
   },
   {
@@ -79,7 +79,7 @@ const glossary: readonly [InfoTerm, ...InfoTerm[]] = [
   {
     term: "Fee",
     definition:
-      "CoW Protocol's fees are not separate transfers: they are taken inside the trade's price, in the bought token on a sell order and the sold token on a buy order. Older orders could also sign a fee amount, paid in the sold token.",
+      "CoW Protocol takes its fees inside the trade's price. An older order could also sign a fee, paid in the sold token and counted in the amount sold.",
     sources: [
       { label: "Fees", href: COW_DOCS.fees },
       { label: "Order data", href: `${COW_DOCS.settlement}#gpv2orderdata-struct` },
@@ -114,8 +114,7 @@ const views: readonly [InfoView, ...InfoView[]] = [
         </li>
         <li>Each trade is one Trade log, so an order filled in parts counts once for each part.</li>
         <li>
-          Trades that Aave V3&apos;s adapter placed for the wallet are listed with the wallet&apos;s own, and each says
-          so.
+          Trades that Aave V3&apos;s adapter placed for the wallet are listed with its other trades, and each says so.
         </li>
         <li>
           ETH sold through the Eth-flow contract is not listed, because its Trade log names that contract as owner.
@@ -130,24 +129,24 @@ const views: readonly [InfoView, ...InfoView[]] = [
       <ul className={UL}>
         <li>
           Each card shows what the order sold and bought, the executed price and the settlement transaction. An order
-          that signed a fee shows it as Fee. &ldquo;Settled alone&rdquo; means no other order traded in that settlement.
+          that signed a fee shows it as Fee. &ldquo;Settled alone&rdquo; means no other trade was in that settlement.
         </li>
         <li>
-          Opening a card reads its settlement, shown as &ldquo;Reading the settlement&hellip;&rdquo; for a moment. Where
-          the solver&apos;s prices match the Trade logs, the card adds the surplus and the fees in the trade&apos;s
-          price.
+          Opening a card reads its settlement, shown as &ldquo;Reading the settlement&hellip;&rdquo; until it arrives.
+          Where the solver&apos;s prices match the Trade logs, the card adds the surplus line and the fee line.
         </li>
         <li>
-          A sell order&apos;s surplus reads &ldquo;Received beyond the limit signed&rdquo;, in the token bought. A buy
-          order&apos;s reads &ldquo;Paid less than the limit signed&rdquo;, in the token sold.
+          On a sell order the surplus line reads &ldquo;Received &hellip; more than the sell order&apos;s limit of
+          &hellip;&rdquo;, in the token bought. On a buy order it reads &ldquo;Paid &hellip; less than the buy
+          order&apos;s limit of &hellip;&rdquo;, in the token sold.
         </li>
         <li>
-          The fees are in basis points (hundredths of a percent) of the trade. That figure also holds the network cost
-          the solver paid, so it is largest on small trades.
+          The fee line gives the fee in the trade&apos;s price, in tokens and in basis points (hundredths of a percent)
+          of the trade. It includes the network cost the solver paid, so small trades show the most.
         </li>
         <li>
-          The settlement panel lists the other trades in that settlement that sold and bought the same tokens, and
-          whether they cleared at one price.
+          The settlement panel lists the other trades in that settlement that sold and bought the same tokens. It says
+          whether they cleared at one price, and its &ldquo;Also settled&rdquo; line names the other pairs.
         </li>
         <li>
           A trade that served an Aave V3 or V4 position swap links to that swap on the Aave position&apos;s timeline.
@@ -166,11 +165,11 @@ export default function InfoPage() {
         <>
           A wallet signs an <GlossaryLink term="Order">order</GlossaryLink>, and CoW Protocol gathers open orders into a{" "}
           <GlossaryLink term="Batch auction">batch auction</GlossaryLink>.{" "}
-          <GlossaryLink term="Solver">Solvers</GlossaryLink> compete to settle the batch, and the one whose bid gives
-          the orders the most wins.
+          <GlossaryLink term="Solver">Solvers</GlossaryLink> bid to settle its orders, and CoW Protocol picks the bids
+          that give the orders the most. One batch can have several winners.
         </>,
         <>
-          The winning solver sends one transaction, the <GlossaryLink term="Settlement">settlement</GlossaryLink>, to{" "}
+          Each winning solver sends one transaction, a <GlossaryLink term="Settlement">settlement</GlossaryLink>, to{" "}
           {COW_TERMS.settlement}. Each fill leaves a <GlossaryLink term="Trade log">Trade log</GlossaryLink> naming the
           order&apos;s owner, what it sold and what it bought. Orders trading the same tokens normally share one{" "}
           <GlossaryLink term="Clearing price">clearing price</GlossaryLink>.
@@ -178,8 +177,8 @@ export default function InfoPage() {
         <>
           Each order has a <GlossaryLink term="Limit price">limit price</GlossaryLink>, and anything it gets beyond that
           limit is its <GlossaryLink term="Surplus">surplus</GlossaryLink>. The{" "}
-          <GlossaryLink term="Fee">fee</GlossaryLink> is taken inside the price, so the amounts traded are already net
-          of it.
+          <GlossaryLink term="Fee">fee</GlossaryLink> is taken inside the price, so the amounts traded are after it. An
+          older order that signed a fee counts that fee in its amount sold.
         </>,
         <>
           Some orders are placed by a contract for a wallet. ETH is sold through{" "}
@@ -203,7 +202,7 @@ export default function InfoPage() {
       views={views}
       search="The front door takes a wallet address or an ENS name. On a wallet's page, choosing tokens shows the trades that sold or bought them, and with two chosen a switch keeps the trades between them."
       guide="The (i) under a card says what its figures mean for that wallet or trade, and the ? beside it explains how CoW Protocol trades work. Press a figure to see where Rails read it."
-      notCovered="CoW Protocol on Base and Arbitrum, and orders that never traded, aren't covered here."
+      notCovered="CoW Protocol on chains other than Ethereum, and orders that never traded, aren't covered here."
       docs={{ label: "CoW Protocol documentation", href: COW_DOCS.home }}
     />
   );
