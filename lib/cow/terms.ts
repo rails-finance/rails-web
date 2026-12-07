@@ -72,6 +72,12 @@ export const COW_FEE_CHARGE_WORDS = {
   buy: (token: string) => `in ${token} on a buy order`,
 } as const;
 
+/** The account card's ⋮ exports (ui-jobs 988): the rows' subtitles. */
+export const COW_EXPORT_WORDS = {
+  markdown: "The wallet's counts, tokens and loaded trades as Markdown, for an LLM",
+  csv: (loaded: number) => `The ${loaded.toLocaleString("en-US")} trades loaded on this page`,
+} as const;
+
 /** The wallet page opened at one trade (`?at=`, lib/cow/landing.ts): the list starts there. */
 export const COW_LANDING_WORDS = {
   /** Reads the first page again, the newest trade at the top. */

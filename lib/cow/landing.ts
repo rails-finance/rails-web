@@ -65,3 +65,18 @@ export function aaveSwapCowTradeHref(
     (swap.route === "cow_permit" && swap.tradeOwner?.toLowerCase() === wallet.toLowerCase());
   return placedForWallet ? cowTradeHref(wallet, block, swap.orderUid) : undefined;
 }
+
+/** A trade's event page (ui-jobs 988): `/ethereum/cow/<wallet>/event/<block>-<txIndex>-<logIndex>`. */
+export function cowTradeEventPath(wallet: string, tradeId: string): string {
+  return `/ethereum/cow/${wallet.toLowerCase()}/event/${tradeId}`;
+}
+
+/** A trade id's shape, `<block>-<txIndex>-<logIndex>`; the event page reads nothing for any other. */
+export const isCowTradeId = (id: string): boolean => TRADE_ID.test(id);
+
+/** The trades route's `before` cursor that reads the trade itself as the page's first row: the route's cursor is
+ *  exclusive, so one past the trade's log. */
+export function cowTradeCursor(tradeId: string): string | null {
+  const t = TRADE_ID.exec(tradeId);
+  return t ? `${t[1]}-${t[2]}-${Number(t[3]) + 1}` : null;
+}

@@ -967,6 +967,23 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
       why: "nobody in the savings module holds a loan, so there is no threshold to breach and no liquidation to trace",
     },
   }),
+  // CoW Protocol on Ethereum (ui-jobs 988). A wallet's trades from the
+  // settlement contract's Trade logs, at the checkpoint block the page names.
+  // `llm`: the account card's ⋮ (Copy for an LLM, View as Markdown, Download
+  // CSV) and each trade's event page and its `.md`. `explainers`: every trade
+  // card's Explanation. No dashboard, no views and no verifier yet. USD is
+  // ruled out: a trade's price is the one its settlement cleared, and CoW runs
+  // no price feed. No loan, so no forensics.
+  cow: explorerDepth({
+    llm: true,
+    explainers: true,
+    oracleUsd: {
+      why: "CoW Protocol runs no price feed: a trade's price is the one its settlement cleared, between the two tokens",
+    },
+    forensics: {
+      why: "a trade holds no loan, so there is no threshold to breach and no liquidation to trace",
+    },
+  }),
   // Uniswap V3 and V4 on Ethereum (ui-jobs 556). `dashboard`: a position's
   // page reads the pool and the position at the head and 30 days back from
   // rails-server's at-block routes. USD is ruled out: the pool prices itself,

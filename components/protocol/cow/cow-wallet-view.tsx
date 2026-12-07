@@ -31,6 +31,7 @@ import { formatDate } from "@/lib/date";
 import { COW_CHAIN_ID, checkpointProv, type CowTokenLabel } from "@/lib/cow/trade";
 import {
   COW_ADAPTER_WORDS,
+  COW_EXPORT_WORDS,
   COW_FILLS_SENTENCE,
   COW_LANDING_WORDS,
   COW_TERMS,
@@ -38,7 +39,9 @@ import {
 } from "@/lib/cow/terms";
 import { cowTradeNumber, cowTradesSlot, type CowTradesFailure } from "@/lib/cow/timeline";
 import { isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
-import type { CowTrade, CowTradesPage, CowWalletTokens } from "@/lib/cow/types";
+import type { CowAsOf, CowTrade, CowTradesPage, CowWalletSummary, CowWalletTokens } from "@/lib/cow/types";
+import { cowTradesCsv, cowTradesCsvName, cowWalletMarkdown, type CowExportInput } from "@/lib/cow/export";
+import type { SectionMenuExports } from "@/components/shared/section-menu";
 import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
 import { useAssetScope } from "@/lib/shared/asset-scope";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -293,6 +296,28 @@ export function CowWalletView({
   const numberedFrom = matched;
 
   const summary = tokens?.summary ?? null;
+  // The account card's ⋮ exports: the counts and tokens at the checkpoint, and the trades loaded here.
+  const exportsFor = (t: CowWalletTokens, s: CowWalletSummary, at: CowAsOf): SectionMenuExports => {
+    const input = (): CowExportInput => ({
+      wallet,
+      summary: s,
+      tokens: t.tokens,
+      asOf: at,
+      trades,
+      label: labelOf,
+      matched,
+      narrowed: selected.map((a) => labelOf(a).symbol ?? a),
+      origin: window.location.origin,
+    });
+    return {
+      markdown: { build: () => cowWalletMarkdown(input()), copySubtitle: COW_EXPORT_WORDS.markdown },
+      csv: {
+        filename: cowTradesCsvName(wallet, trades.length, at.block),
+        build: () => cowTradesCsv(input()),
+        subtitle: COW_EXPORT_WORDS.csv(trades.length),
+      },
+    };
+  };
   const asOf = tokens?.asOf ?? initial?.asOf ?? null;
   const total = summary?.trades ?? null;
   const filtered = selected.length > 0 || focused;
@@ -354,7 +379,13 @@ export function CowWalletView({
       )}
 
       {tokens && summary && asOf && (
-        <CowAccountCard summary={summary} tokenCount={tokens.tokens.length} asOf={asOf} explanation={explanation} />
+        <CowAccountCard
+          summary={summary}
+          tokenCount={tokens.tokens.length}
+          asOf={asOf}
+          explanation={explanation}
+          exports={exportsFor(tokens, summary, asOf)}
+        />
       )}
 
       {tokens && summary && summary.trades === 0 && (

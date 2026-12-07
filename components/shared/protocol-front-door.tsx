@@ -30,9 +30,14 @@ export function ProtocolFrontDoor({ session }: { session: SessionProtocol }) {
   const links = [
     markets && { href: markets.href, label: "Markets" },
     // The listing on a chain without an index holds only the wallets Rails
-    // has read (Arbitrum item 31).
-    { href: entry.listingHref, label: entry.listingLinkLabel ?? "Positions Rails has read" },
-    { href: entry.infoHref, label: `About ${entry.label} on Rails` },
+    // has read (Arbitrum item 31). An explorer with no position listing
+    // (CoW) draws no such pill.
+    entry.positionListing !== false && {
+      href: entry.listingHref,
+      label: entry.listingLinkLabel ?? "Positions Rails has read",
+    },
+    // No About pill while the explorer serves no /info page (CoW's `noInfoPage`).
+    !entry.noInfoPage && { href: entry.infoHref, label: `About ${entry.label} on Rails` },
   ].filter((l): l is { href: string; label: string } => !!l);
 
   return (
@@ -52,13 +57,15 @@ export function ProtocolFrontDoor({ session }: { session: SessionProtocol }) {
         <div className="w-full max-w-xl">
           <FrontDoorSearch href={(wallet) => `${entry.href}/${wallet}`} />
         </div>
-        <nav aria-label="Explorer sections" className="mt-6 flex flex-wrap justify-center gap-2">
-          {links.map((l) => (
-            <Link key={l.href} href={l.href} className={NAV_PILL}>
-              {l.label}
-            </Link>
-          ))}
-        </nav>
+        {links.length > 0 && (
+          <nav aria-label="Explorer sections" className="mt-6 flex flex-wrap justify-center gap-2">
+            {links.map((l) => (
+              <Link key={l.href} href={l.href} className={NAV_PILL}>
+                {l.label}
+              </Link>
+            ))}
+          </nav>
+        )}
       </div>
       <ProvInspectorLayer />
     </>
