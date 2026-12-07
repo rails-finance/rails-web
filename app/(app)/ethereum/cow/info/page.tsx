@@ -129,7 +129,7 @@ const views: readonly [InfoView, ...InfoView[]] = [
         <li>
           Opening a card reads its settlement. Where the solver&apos;s prices match the Trade logs, the card adds the
           surplus beyond the limit signed and the fees in the trade&apos;s price, in basis points (hundredths of a
-          percent).
+          percent). That fee figure also holds the network cost the solver paid, so it is largest on small trades.
         </li>
         <li>
           The settlement panel lists the other trades in that settlement that sold and bought the same tokens, and

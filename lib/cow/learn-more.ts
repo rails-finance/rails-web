@@ -79,7 +79,7 @@ export const COW_TRADE_CONTENT: LearnMoreContent = {
     },
     {
       bold: "Fees in the price",
-      text: "CoW Protocol takes its fees inside the trade's price, so Sold and Bought are after fees. Older orders could also sign a fee in the sold token.",
+      text: "CoW Protocol takes its fees, and the network cost the solver paid, inside the trade's price, so Sold and Bought are after both. Older orders could also sign a fee in the sold token.",
       sources: [{ label: "How fees are charged", url: `${COW_DOCS.fees}#how-fees-are-charged` }],
     },
     {
