@@ -50,6 +50,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
+import { Icon } from "@/components/icons/icon";
 import { Facehash } from "@/components/shared/facehash";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { protocolIconSrc } from "@/lib/shared/protocols";
@@ -115,6 +116,7 @@ import {
   railAboveSheet,
   railGatheredGroups,
   railLaneEnds,
+  railLaneMiddle,
   railRouteOpener,
   railStationLook,
   railTrackStateOf,
@@ -127,6 +129,7 @@ import { railColourCss, railGroupFromParam, railGroupOf, type RailFamily } from 
 import type {
   RailColour,
   RailLane,
+  RailLaneHit,
   RailLaneModel,
   RailMark,
   RailMarkKind,
@@ -161,6 +164,13 @@ const VARS = [
   // A third party's footpath and station (decision 0075): the timeline's
   // party pink, as its party chips' text takes it.
   "[--rail-party:var(--color-pink-700)] dark:[--rail-party:var(--color-pink-400)]",
+].join(" ");
+
+/** Another address's act on a position (ui-jobs 986): its count's ink,
+ *  RAIL_HIT_INK. Set on a map that draws one, and on the map's modals. */
+const HIT_VARS = [
+  "[--rail-hit-caution:#C2410C] dark:[--rail-hit-caution:#FB923C]",
+  "[--rail-hit-critical:#E7000B] dark:[--rail-hit-critical:#FF6467]",
 ].join(" ");
 
 /** Each family's colour properties, built once. */
@@ -205,6 +215,7 @@ type Popup =
   | { kind: "footpath"; id: string }
   | { kind: "station"; id: string }
   | { kind: "lane"; id: string }
+  | { kind: "hit"; id: string }
   | { kind: "holder"; id: "holder" }
   | { kind: "router"; id: "router" };
 
@@ -291,11 +302,34 @@ function trackStroke(state: RailRouteState, colour: RailColour) {
   return { stroke: "var(--rail-idle)", strokeWidth: 4, strokeLinecap: "round" as const };
 }
 
+/** A flow another address acted along (`RailLaneModel.hit`), in its
+ *  event's tone at 3:1 on both canvases (RAIL_HIT_LINE): a redemption the
+ *  timeline's caution text, a liquidation the timeline's critical tone. */
+const HIT_INK: Record<RailLaneHit["tone"], string> = {
+  caution: "var(--tone-caution-text)",
+  critical: "var(--tone-critical)",
+};
+/** The count's triangle and figures, at 4.5:1 on both canvases
+ *  (RAIL_HIT_INK): a redemption's caution, a liquidation's red. */
+const HIT_MARK_INK: Record<RailLaneHit["tone"], string> = {
+  caution: "var(--rail-hit-caution)",
+  critical: "var(--rail-hit-critical)",
+};
+/** A flow head's fill but an idle one's: the touched flow's ink, or the
+ *  hit tone's. */
+const headFill = (k: "lane" | "faded" | RailLaneHit["tone"]) =>
+  k === "lane" || k === "faded" ? "var(--rail-lane)" : HIT_INK[k];
+/** The timeline's dashed spine stretch, 3 on and 3 off on its 1px line
+ *  (spine-line.tsx), at twice the length on a 2.5px flow, where 3 reads
+ *  as the not-counted dots. */
+const HIT_DASH = "6 6";
+
 /** A flow's stroke: touched, not touched (the solid neutral), or not
  *  counted in the neutral's dots (`touched` null: its rule names a route Rails can't see and
  *  nothing counted touched it, or the ledger is not served). */
-function laneStroke(touched: boolean | null, faded: boolean) {
+function laneStroke(touched: boolean | null, faded: boolean, hit?: RailLaneHit) {
   if (faded) return { stroke: "var(--rail-lane)", strokeOpacity: FADED, strokeWidth: 2 };
+  if (hit) return { stroke: HIT_INK[hit.tone], strokeWidth: 2.5, strokeDasharray: HIT_DASH };
   if (touched === true) return { stroke: "var(--rail-lane)", strokeWidth: 2.5 };
   if (touched === null) return { stroke: "var(--rail-idle)", strokeWidth: 2, strokeDasharray: "0.1 5" };
   return { stroke: "var(--rail-idle)", strokeWidth: 2 };
@@ -818,7 +852,7 @@ function RailMapView({
     // pop-up opened does not. The modal's backdrop closes the modal.
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
-      if (!open || open.popup.kind === "route" || open.popup.kind === "mark" || !t) return;
+      if (!open || open.popup.kind === "route" || open.popup.kind === "mark" || open.popup.kind === "hit" || !t) return;
       if (outer.current?.contains(t) || t.closest?.("[data-prov-chrome]")) return;
       close(false);
     };
@@ -854,6 +888,16 @@ function RailMapView({
       : (routeOf(routeIdOf(trackRoute))?.colour ?? "outside");
   const laneKey = (id: string) => (market ? `${id}:${market}` : id);
   const laneOf = (id: string): RailLaneModel | undefined => model.lanes[laneKey(id)];
+  /** The tones of the flows drawn dashed for another address's act, each
+   *  once (`RailLaneModel.hit`). */
+  const hitTones = [
+    ...new Set(
+      view.lanes.flatMap((l) => {
+        const lm = laneOf(l.id);
+        return lm?.hit && !lm.faded ? [lm.hit.tone] : [];
+      }),
+    ),
+  ];
   /** A flow's touch on the whole map under the sheet. */
   const wholeLaneOf = (id: string, w: RailWholeModel) => w.lanes[laneKey(id)];
   const stationUsed = (id: string, m: RailStateSource = model) =>
@@ -1062,9 +1106,16 @@ function RailMapView({
     const drawn = whole && !over && lm?.touched !== null ? wholeLaneOf(l.id, whole) : lm;
     const touched = drawn ? drawn.touched : false;
     const faded = whole ? false : lm ? lm.faded : model.tx != null;
-    const on = touched === true;
-    const marker = `url(#rail-head-${on ? "lane" : faded ? "faded" : "idle"}${sfx})`;
-    const said = railLaneWords(lm, model.tx != null);
+    const lit = faded ? undefined : lm?.hit;
+    // A stretch of a shared trunk lit only by another address's act draws
+    // dashed where it leads to a group the act reached, and idle elsewhere;
+    // lit by the address's transactions too, it draws as touched.
+    const trunk = lit != null && l.leads != null;
+    const hit = lit && (!trunk || (!lit.own && l.leads!.some((g) => lit.groups?.includes(g)))) ? lit : undefined;
+    const idle = trunk && !lit.own && !hit;
+    const on = touched === true && !idle;
+    const marker = `url(#rail-head-${hit ? hit.tone : on ? "lane" : faded ? "faded" : "idle"}${sfx})`;
+    const said = railLaneWords(lm, model.tx != null) + (hit && l.label !== "" ? `, ${lowerFirst(hit.words)}` : "");
     return (
       <g
         key={`lane-${l.id}-${i}`}
@@ -1073,6 +1124,7 @@ function RailMapView({
           : {
               "data-rail-lane": l.id,
               "data-rail-touched": lm?.touched === true ? "" : undefined,
+              "data-rail-hit": hit ? hit.tone : undefined,
               "data-rail-faded": (lm ? lm.faded : model.tx != null) ? "" : undefined,
               "data-rail-drawn": whole
                 ? touched === true
@@ -1106,8 +1158,8 @@ function RailMapView({
         <path
           d={railPathD(l.points, 10)}
           fill="none"
-          {...laneStroke(touched, faded)}
-          strokeLinecap="round"
+          {...laneStroke(idle ? false : touched, faded, hit)}
+          strokeLinecap={hit ? "butt" : "round"}
           markerEnd={l.way === "one" ? marker : undefined}
         />
         {/* A lane with no words (a stub of a flow whose words sit on its trunk) answers no control. */}
@@ -1142,6 +1194,63 @@ function RailMapView({
             </text>
           </g>
         )}
+      </g>
+    );
+  };
+
+  /** A flow's count of another address's actions (`RailLaneModel.hit`),
+   *  in a route marker's layout (ui-jobs 986): on the line, a marker in the
+   *  canvas's colour with the listing card's triangle in the act's shade,
+   *  its count's pill above; the two are one control that opens the flow's
+   *  pop-up. It draws with its flow: faded where the flow is, and then no
+   *  control. A stretch of a shared trunk draws none. */
+  const hitEl = (l: RailLane, i: number) => {
+    const lm = laneOf(l.id);
+    const hit = lm && !l.leads ? lm.hit : undefined;
+    if (!hit?.popup) return null;
+    const faded = lm!.faded;
+    const [x, y] = l.hitAt ?? railLaneMiddle(l.points);
+    const ink = HIT_MARK_INK[hit.tone];
+    const text = railMarkCount(hit.n);
+    const w = Math.max(railPillWidth(text), 2 * RAIL_MARK.r) + 8;
+    const top = railPillTop(y) - 2;
+    const g = railGroupOf(family, laneKey(l.id).split(":")[1] ?? null);
+    const read = model.partial && !model.tx ? `, in the newest ${railTxWords(model.partial.read)} read` : "";
+    const control =
+      faded || inGroupZone([x, y])
+        ? INERT
+        : {
+            ...trigger({ kind: "hit", id: l.id }),
+            "aria-label": `open ${lowerFirst(hit.popup.head)}${g ? `, ${g.name}` : ""}: ${hit.n.toLocaleString("en-US")} ${hit.n === 1 ? "transaction" : "transactions"} by another address${read}`,
+          };
+    return (
+      <g
+        key={`hit-${l.id}-${i}`}
+        {...control}
+        opacity={faded ? FADED : undefined}
+        data-rail-hit-count={l.id}
+        data-rail-hit-tone={hit.tone}
+        data-rail-faded={faded ? "" : undefined}
+      >
+        <rect x={x - w / 2} y={top} width={w} height={y + RAIL_MARK.r + 2 - top} fill="transparent" />
+        <rect
+          x={x - w / 2 + 2}
+          y={top + 1}
+          width={w - 4}
+          height={y + RAIL_MARK.r + 1 - top - 1}
+          rx={6}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={2}
+          data-rail-count-ring=""
+        />
+        <g transform={`translate(${x} ${y})`} aria-hidden="true" data-rail-lane-hit={l.id}>
+          <circle r={RAIL_MARK.r} fill={SURFACE} stroke={ink} strokeWidth={1.5} />
+          <g transform="translate(-5.5 -6.2)" style={{ color: ink }}>
+            <Icon name="triangle" size={11} />
+          </g>
+        </g>
+        <CountPill cx={x} top={railPillTop(y)} text={text} ink={ink} />
       </g>
     );
   };
@@ -1965,7 +2074,12 @@ function RailMapView({
   );
 
   return (
-    <div className={`${VARS} space-y-3`} data-rail-map="" data-rail-view={market ?? "overview"} data-anatomy="O13">
+    <div
+      className={`${VARS}${hitTones.length > 0 ? ` ${HIT_VARS}` : ""} space-y-3`}
+      data-rail-map=""
+      data-rail-view={market ?? "overview"}
+      data-anatomy="O13"
+    >
       <style>{colourCssOf(family)}</style>
       {/* Embedded, the event page names the group; in the panel, its head. */}
       {group && embed && (
@@ -2019,7 +2133,7 @@ function RailMapView({
             data-rail-svg=""
           >
             <defs>
-              {(["lane", "idle", "faded"] as const).map((k) => (
+              {(["lane", "idle", "faded", ...hitTones] as const).map((k) => (
                 <marker
                   key={k}
                   id={`rail-head-${k}${sfx}`}
@@ -2035,7 +2149,7 @@ function RailMapView({
                     d="M0 0 L10 5 L0 10 Z"
                     // An idle flow's head says its way, so it takes the idle
                     // text's shade (3:1); the line stays decoration.
-                    fill={k === "idle" ? "var(--rail-idle-text)" : "var(--rail-lane)"}
+                    fill={k === "idle" ? "var(--rail-idle-text)" : headFill(k)}
                     fillOpacity={k === "faded" ? FADED : undefined}
                   />
                 </marker>
@@ -2103,6 +2217,7 @@ function RailMapView({
             {footpathsEl()}
             {view.lanes.map((l, i) => laneEl(l, i))}
             {view.tracks.map((t, i) => trackEl(t, i))}
+            {view.lanes.map((l, i) => hitEl(l, i))}
             {stubs.map(stubEl)}
             <circle
               cx={view.loop.c[0]}
@@ -2357,6 +2472,19 @@ function RailMapView({
             {model.routes[open.popup.id] ? <RouteBody r={model.routes[open.popup.id]} /> : null}
           </RailModal>
         )}
+        {open?.popup.kind === "hit" && laneOf(open.popup.id)?.hit?.popup && (
+          <RailModal
+            cardRef={card}
+            id={POPUP_ID + sfx}
+            title={popupTitle(family, view, open.popup, model, market)}
+            popup={`hit:${open.popup.id}`}
+            anatomy="O13.11"
+            onClose={() => close(true)}
+            trap={trapTab}
+          >
+            <HitBody hit={laneOf(open.popup.id)!.hit!} />
+          </RailModal>
+        )}
         {open?.popup.kind === "mark" && markOf(open.popup.id) && (
           <RailModal
             cardRef={card}
@@ -2374,7 +2502,7 @@ function RailMapView({
             />
           </RailModal>
         )}
-        {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
+        {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && open.popup.kind !== "hit" && (
           <div
             ref={card}
             id={POPUP_ID + sfx}
@@ -2469,6 +2597,7 @@ function RailMapView({
               (model.footpaths ?? []).some((f) => !carried.has(f.id) && view.stations.some((s) => s.id === f.station))
             }
             party={drawnMarks.find((m) => partyOf(m) != null)?.glyph ?? null}
+            hits={hitTones}
           />
         </RailModal>
       )}
@@ -2514,7 +2643,7 @@ function RailModal({
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
-      className={`${VARS} fixed inset-0 z-[var(--z-modal)] overflow-y-auto dark:[--rb-500:var(--rail-idle-text)]`}
+      className={`${VARS} ${HIT_VARS} fixed inset-0 z-[var(--z-modal)] overflow-y-auto dark:[--rb-500:var(--rail-idle-text)]`}
       onPointerDownCapture={() => {
         receiptOpen.current = provInspector.getPin() != null;
       }}
@@ -2767,6 +2896,14 @@ function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailMod
     return r ? `${r.name}${rm ? ` · ${rm.name}` : ""}` : p.id;
   }
   if (p.kind === "station") return model.stations[m ? `${p.id}:${m.key}` : p.id]?.name ?? p.id;
+  // Another address's act on a flow: its head and the group ("Redeemed
+  // against · wstETH branch").
+  if (p.kind === "hit") {
+    const key = m ? `${p.id}:${m.key}` : p.id;
+    const hm = railGroupOf(family, key.split(":")[1] ?? null);
+    const head = model.lanes[key]?.hit?.popup?.head ?? p.id;
+    return `${head}${hm ? ` · ${hm.name}` : ""}`;
+  }
   return view.lanes.find((l) => l.id === p.id)?.label ?? p.id;
 }
 
@@ -2904,7 +3041,15 @@ function PopupBody({
  *  plain line naming the router's share; its notes, then its timeline link
  *  (the route's one place, filtered to the route), or where it has none its
  *  pages in the app. Only its count opens it. */
-function RouteBody({ r }: { r: RailRoute }): ReactNode {
+function RouteBody({
+  r,
+  ink,
+}: {
+  r: Pick<RailRoute, "state" | "marks" | "sections" | "notes" | "places" | "timelineHref"> & { colour?: RailColour };
+  /** Its sections' pills' ink: the route's, or another address's act's. */
+  ink?: string;
+}): ReactNode {
+  const pill = ink ?? (r.colour ? inkVar(r.colour) : FG);
   const places = r.places;
   const router = r.marks.find((m) => m.kind === "router");
   // Its parts apart by dotted lines: the router's share, each section,
@@ -2924,20 +3069,30 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
             // "Sent" and "Received" only where the section holds both ways.
             const bare = x.kind !== "dot" && x.flows.every((g) => g.way === x.kind);
             return (
-              <div key={x.head} className="contents" data-rail-popup-section={x.kind}>
+              <div key={x.head || x.kind} className="contents" data-rail-popup-section={x.kind}>
                 {k > 0 && <div className="col-span-full my-2 border-t border-dotted border-[var(--rail-idle)]" />}
-                <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
-                  <span>{x.head}</span>
-                  <Pill n={x.n} ink={inkVar(r.colour)} />
-                </p>
+                {/* A section with no head (a pop-up whose title names it) opens on its note. */}
+                {x.head && (
+                  <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
+                    <span>{x.head}</span>
+                    <Pill n={x.n} ink={pill} />
+                  </p>
+                )}
+                {x.note && (
+                  <p className="col-span-full mb-1 text-rb-500" data-rail-popup-section-note="">
+                    {x.note}
+                  </p>
+                )}
                 {x.flows.map((f) => (
-                  // A leg with no way takes its section's head as its words.
+                  // A leg with no way takes its section's head as its words,
+                  // or its label where it has one.
                   <FlowCells
                     key={f.words}
-                    words={f.way === "to" ? "sent" : f.way === "from" ? "received" : ""}
+                    words={f.label ?? (f.way === "to" ? "sent" : f.way === "from" ? "received" : "")}
                     amounts={f.amounts}
-                    label={!bare && (f.way === "to" || f.way === "from")}
+                    label={f.label != null || (!bare && (f.way === "to" || f.way === "from"))}
                     way={f.way}
+                    tone={x.tone}
                   />
                 ))}
               </div>
@@ -2965,6 +3120,20 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
         </a>
       )}
     </div>
+  );
+}
+
+/** Another address's act on a flow, its count's modal body (ui-jobs 986):
+ *  the line saying what it did, its figures in the timeline's warning
+ *  styling, then the Trove's timeline filtered to those transactions, or
+ *  the Troves where there are several. */
+function HitBody({ hit }: { hit: RailLaneHit }): ReactNode {
+  const p = hit.popup!;
+  return (
+    <RouteBody
+      r={{ state: "used", marks: [], sections: [p.section], notes: [], places: p.places, timelineHref: p.timelineHref }}
+      ink={HIT_MARK_INK[hit.tone]}
+    />
   );
 }
 
@@ -3220,6 +3389,7 @@ function RailKey({
   offGlyphs = [],
   footpath = false,
   party = null,
+  hits = [],
 }: {
   family: RailFamily;
   view: RailView;
@@ -3240,6 +3410,9 @@ function RailKey({
   footpath?: boolean;
   /** A drawn mark's glyph where it carries the party badge (ui-jobs 965). */
   party?: RailStationGlyph | null;
+  /** The tones of the flows drawn dashed for another address's actions
+   *  (`RailLaneModel.hit`), each once. */
+  hits?: readonly RailLaneHit["tone"][];
 }) {
   // A gathered group has no line drawn: its swatch waits for it to open.
   const shut = railStubsOf(view).flatMap((st) => (st.open ? [] : st.groups));
@@ -3326,6 +3499,37 @@ function RailKey({
           ? "Flow not counted: Rails can’t see whether this transaction touched it"
           : "Flow not counted: Rails can’t see whether this address touched it"}
       </li>
+      {hits.length > 0 && (
+        <li className={item} data-rail-key-hit="">
+          <Sample>
+            {hits.map((t, i) => {
+              const step = 24 / hits.length;
+              return (
+                <path
+                  key={t}
+                  d={`M${1 + i * step} 6 H${1 + (i + 1) * step}`}
+                  stroke={HIT_INK[t]}
+                  strokeWidth={2.5}
+                  strokeDasharray={HIT_DASH}
+                />
+              );
+            })}
+          </Sample>
+          Another address acted on this position
+        </li>
+      )}
+      {hits.length > 0 && (
+        <li className={item} data-rail-key-hit-count="">
+          <span className="flex w-[26px] shrink-0 items-center justify-center" aria-hidden="true">
+            {hits.map((t) => (
+              <span key={t} style={{ color: HIT_MARK_INK[t] }} className="inline-flex">
+                <Icon name="triangle" size={12} />
+              </span>
+            ))}
+          </span>
+          How many times another address acted on it
+        </li>
+      )}
       <li className={item}>
         <Sample>
           <path d="M1 6 H17" stroke="var(--rail-lane)" strokeWidth={2.5} />

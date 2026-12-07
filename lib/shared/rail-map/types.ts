@@ -95,6 +95,13 @@ export interface RailLane {
    *  gap in the canvas colour under it, so the trunk reads as passing
    *  beneath. */
   bridges?: Pt[];
+  /** Where its count of another address's actions (`RailLaneModel.hit`)
+   *  draws; else the middle of its longest stretch. */
+  hitAt?: Pt;
+  /** A stretch of a trunk shared by several groups: the groups it leads
+   *  to. Lit only by another address's act, it draws dashed where it leads
+   *  to a group that act reached and idle elsewhere; it carries no count. */
+  leads?: string[];
 }
 
 /** A tag at the frame's edge where a flow leaves the view (a group map).
@@ -267,6 +274,9 @@ export interface RailFlow {
   words: string;
   amounts: MapAmount[];
   way?: RailWay;
+  /** The words beside its amounts in a pop-up section, where its way names
+   *  none ("collateral taken"). */
+  label?: string;
 }
 
 /** The part of a route's pop-up under one of its markers (ui-jobs 960):
@@ -278,6 +288,12 @@ export interface RailSection {
   n: number;
   head: string;
   flows: RailFlow[];
+  /** A line under its head, where its transactions are another address's
+   *  (a redemption against a Trove of the address). */
+  note?: string;
+  /** The timeline's tone for another address's act on the position (a
+   *  redemption caution, a liquidation critical): its figures take it. */
+  tone?: "caution" | "critical";
 }
 
 export interface RailRoute {
@@ -328,6 +344,33 @@ export interface RailLaneModel {
   /** Which part of it this address touched, or why it did not. */
   part: string;
   amounts: RailFlow[];
+  /** Another address's transactions that reached a position of this
+   *  address along it (a redemption against its Trove, a liquidation): the
+   *  flow draws dashed in the timeline's tone for them, with their count. */
+  hit?: RailLaneHit;
+}
+
+/** A flow's count of another address's actions on a position of this
+ *  address: the timeline's tone for them (caution for a redemption,
+ *  critical for a liquidation), how many, and the count in words. */
+export interface RailLaneHit {
+  tone: "caution" | "critical";
+  n: number;
+  words: string;
+  /** On a shared trunk: the groups the act reached, and whether the
+   *  address's transactions light the flow too, when it stays solid. */
+  groups?: string[];
+  own?: boolean;
+  /** Its count's pop-up: its head ("Redeemed against"), the section of
+   *  figures, the positions it reached and their timeline filtered to it. */
+  popup?: RailHitPopup;
+}
+
+export interface RailHitPopup {
+  head: string;
+  section: RailSection;
+  places: RailLink[];
+  timelineHref: string | null;
 }
 
 export interface RailStationModel {

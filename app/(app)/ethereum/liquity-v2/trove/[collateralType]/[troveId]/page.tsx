@@ -6,7 +6,7 @@ import { indexReadAt } from "@/lib/shared/position-read-server";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
-import { liquityBoxFromParam, liquityRouteName } from "@/lib/liquity-v2/rail-map";
+import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
 import TroveView from "./trove-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 
@@ -65,6 +65,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // 200. The body comes from `not-found.tsx` alongside this file.
   if (tail.missing) notFound();
 
+  const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
     <PositionReadProvider
       focus={{ source: tail.trove }}
@@ -84,7 +85,8 @@ export default async function TrovePage({ params, searchParams }: Props) {
         initialPrices={tail.prices}
         renderedAt={Date.now() / 1000}
         routeTxs={routeTxs}
-        routeName={liquityRouteName(liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box))}
+        routeName={liquityRouteName(box)}
+        routeOnWords={liquityBoxOnWords(box) ?? null}
       />
     </PositionReadProvider>
   );

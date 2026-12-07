@@ -35,10 +35,13 @@
 import type {
   RailFlow,
   RailGap,
+  RailHitPopup,
+  RailLaneHit,
   RailLaneModel,
   RailLink,
   RailModel,
   RailRoute,
+  RailSection,
   RailFootpathModel,
   RailStationMarkModel,
   RailStationModel,
@@ -170,7 +173,19 @@ export interface LiquityRailRow {
   time: number | null;
   index: number;
   routes: LiquityRailHit[];
-  signals: { signal: string; branch: string | null; troveId: string | null }[];
+  signals: LiquityRailSignal[];
+}
+
+/** A flow that reached a Trove of the address in this transaction
+ *  (`redeemed_against`, `liquidated`, `in_batch`). A redemption's or a
+ *  liquidation's row is another address's transaction; it carries the
+ *  Trove's debt and collateral changes, negative raw amounts. */
+export interface LiquityRailSignal {
+  signal: string;
+  branch: string | null;
+  troveId: string | null;
+  debtChangeRaw: string | null;
+  collChangeRaw: string | null;
 }
 
 /** The rail answer as the map reads it. `incomplete`: a Trove NFT left the
@@ -429,7 +444,14 @@ export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
               routes: liquityRateRouted(routes),
               signals: arr(r.signals).map((x) => {
                 const s = obj(x);
-                return { signal: str(s.signal) ?? "", branch: branchKey(s.branch), troveId: str(s.trove_id) };
+                const signed = (x: unknown) => (/^-?\d+$/.test(str(x) ?? "") ? str(x) : null);
+                return {
+                  signal: str(s.signal) ?? "",
+                  branch: branchKey(s.branch),
+                  troveId: str(s.trove_id),
+                  debtChangeRaw: signed(s.debt_change_raw),
+                  collChangeRaw: signed(s.coll_change_raw),
+                };
               }),
             },
           ];
@@ -1096,6 +1118,20 @@ export function buildLiquityRailModel(
   const other = routes["other-addresses"];
   if (other && other.state === "used")
     other.notes.push("Each is a Trove’s NFT sent to or received from another address.");
+  // A Trove of the address redeemed against or liquidated by another
+  // address's transaction: a pop-up on the flow that reached it
+  // (`laneModels`), and a line in its branch's Borrow pop-up pointing there.
+  const troveHits = new Map<string, LiquityTroveHit>();
+  if (!gap)
+    for (const b of LIQUITY_V2_RAIL_CONFIG.branches)
+      for (const signal of Object.keys(TROVE_HIT)) {
+        const hit = liquityTroveHit(rows, b.key, signal, a.block, ctx, one, partial && !one ? partial.read : null);
+        if (!hit) continue;
+        troveHits.set(`${signal}:${b.key}`, hit);
+        const r = routes[`borrow:${b.key}`];
+        if (r && r.state === "used")
+          r.notes.push(readScope(partial && !one ? partial.read : null)(TROVE_HIT[signal].pointer(hit.n, hit.troves)));
+      }
 
   return {
     // A row with no route (a Trove of the address redeemed against by
@@ -1104,7 +1140,7 @@ export function buildLiquityRailModel(
     partial,
     gap,
     routes,
-    lanes: laneModels(routes, signals, states.whole, gap, partial, one),
+    lanes: laneModels(routes, signals, states.whole, gap, partial, one, troveHits),
     stations: stationModels(footpaths),
     signals: [...signals].sort(),
     holder: [],
@@ -1121,6 +1157,137 @@ export function buildLiquityRailModel(
     footpaths,
     times: Object.fromEntries(all.map((r) => [r.hash, r.time])),
     ...(one ? wholeOf(a, ctx) : {}),
+  };
+}
+
+/** The signals of another address's transaction on a Trove of the address:
+ *  the head of its pop-up, the line in it, the line in Borrow's pop-up that
+ *  points to it, and the map's id of its timeline filter's box. */
+const TROVE_HIT: Record<
+  string,
+  { head: string; box: string; note: (n: number) => string; pointer: (n: number, troves: number) => string }
+> = {
+  redeemed_against: {
+    head: "Redeemed against",
+    box: "redeemed",
+    note: (n) =>
+      n === 1
+        ? `Another address’s redemption of ${LIQUITY_V2_RAIL_CONFIG.stable} took this collateral from the Trove and cleared this debt.`
+        : `Other addresses’ redemptions of ${LIQUITY_V2_RAIL_CONFIG.stable} took this collateral from the Troves and cleared this debt.`,
+    pointer: (n, troves) =>
+      `${n === 1 ? "A redemption by another address" : "Redemptions by other addresses"} reached ${troves === 1 ? "this Trove" : "these Troves"}.`,
+  },
+  liquidated: {
+    head: "Liquidated",
+    box: "liquidated",
+    note: (n) =>
+      n === 1
+        ? "Another address’s liquidation took this collateral from the Trove and cleared this debt."
+        : "Other addresses’ liquidations took this collateral from the Troves and cleared this debt.",
+    pointer: (n, troves) =>
+      `${n === 1 ? "A liquidation by another address" : "Liquidations by other addresses"} closed ${troves === 1 ? "this Trove" : "these Troves"}.`,
+  },
+};
+
+/** Another address's transactions of one kind on a branch's Troves of the
+ *  address: how many, how many Troves, and the pop-up of the flow that
+ *  reached them. */
+export interface LiquityTroveHit {
+  n: number;
+  /** Its transactions, lower-cased. */
+  txs: string[];
+  troves: number;
+  popup: RailHitPopup;
+}
+
+/** A redemption the address sent, which the server also signals where it
+ *  reached a Trove of the address: no other address's act. */
+const ownRedemption = (r: LiquityRailRow, signal: string): boolean =>
+  signal === "redeemed_against" && r.routes.some((h) => h.kind === "redeem");
+
+/** Words scoped to the rows read where they are the newest of more ("In
+ *  the newest 50 transactions read, …"); as they are otherwise. */
+const readScope = (read: number | null) => (line: string) =>
+  read == null ? line : `In the newest ${railTxWords(read)} read, ${line.charAt(0).toLowerCase()}${line.slice(1)}`;
+
+/** The Troves of the address on `branch` that other addresses'
+ *  transactions redeemed against or liquidated (`signal`, the rows'
+ *  `redeemed_against` or `liquidated`; a redemption the address sent is
+ *  left out): their transactions, the collateral taken and the debt
+ *  cleared summed from the signals' changes, the Troves, and their timeline
+ *  filtered to those transactions where one Trove holds them all. `read`:
+ *  the rows read where they are the newest of more, which its words then
+ *  name. Null where there are none. */
+export function liquityTroveHit(
+  rows: readonly LiquityRailRow[],
+  branch: string,
+  signal: string,
+  block: string | null,
+  ctx: LiquityRailContext,
+  one: boolean,
+  read: number | null = null,
+): LiquityTroveHit | null {
+  const words = TROVE_HIT[signal];
+  const sym = symbolOf(branch);
+  if (!words || !sym) return null;
+  const txs = new Set<string>();
+  const troves = new Set<string>();
+  let coll = ZERO;
+  let debt = ZERO;
+  for (const r of rows)
+    for (const s of r.signals) {
+      if (s.signal !== signal || s.branch !== branch || ownRedemption(r, signal)) continue;
+      txs.add(r.hash);
+      if (s.troveId) troves.add(s.troveId);
+      coll -= big(s.collChangeRaw);
+      debt -= big(s.debtChangeRaw);
+    }
+  const n = txs.size;
+  if (n === 0) return null;
+  const amount = (raw: bigint, asset: string, field: "coll_change_raw" | "debt_change_raw", what: string) => {
+    const kind = field === "coll_change_raw" ? "collateral" : "debt";
+    return {
+      asset,
+      raw: raw.toString(),
+      decimals: 18,
+      text: amountText(raw, { symbol: asset, decimals: 18 }, [kind]),
+      receipt: {
+        summary: `${words.head}, ${what} — the ${asset} ${kind === "collateral" ? "taken from" : "of debt cleared on"} the address’s ${sym} Trove by ${n === 1 ? "another address’s transaction" : `other addresses’ transactions, summed over ${n}`}${read != null ? `, in the newest ${railTxWords(read)} read` : ""}.`,
+        kind: "chain-derived",
+        pclass: "indexed",
+        via: `${VIA} · signals · ${field}`,
+        formula: `−Σ signals.${field} over these transactions`,
+        rows: n,
+        ...(block ? { source: { block } } : {}),
+      } satisfies MapReceipt,
+    };
+  };
+  const flows: RailFlow[] = [];
+  if (coll > ZERO)
+    flows.push({
+      words: "collateral taken",
+      label: "collateral taken",
+      amounts: [amount(coll, sym, "coll_change_raw", "collateral taken")],
+    });
+  if (debt > ZERO)
+    flows.push({
+      words: "debt cleared",
+      label: "debt cleared",
+      amounts: [amount(debt, LIQUITY_V2_RAIL_CONFIG.stable, "debt_change_raw", "debt cleared")],
+    });
+  const places = [...troves].map((id) => ({ label: `${sym} Trove ${id.slice(0, 6)}…`, href: ctx.troveHref(sym, id) }));
+  return {
+    n,
+    txs: [...txs],
+    troves: troves.size,
+    popup: {
+      head: words.head,
+      // Its head is the pop-up's title; the section states the figures.
+      section: { kind: "dot", n, head: "", flows, note: readScope(read)(words.note(n)), tone: HIT_LANES[signal].tone },
+      places,
+      timelineHref:
+        places.length === 1 && ctx.timelineHref && !one ? ctx.timelineHref(`${words.box}:${branch}`, places[0]) : null,
+    },
   };
 }
 
@@ -1199,9 +1366,20 @@ export const RAIL_BY_PARAM = "by";
 export function liquityBoxFromParam(raw: string | null | undefined): string | null {
   if (!raw?.startsWith("route:")) return null;
   const id = raw.slice(6);
-  // A route, or a branch's rate mark (ui-jobs 964).
-  const rate = LIQUITY_V2_RAIL_CONFIG.branches.some((b) => id === `rate:${b.key}`);
-  return liquityRailRouteIds().includes(id) || rate ? id : null;
+  // A route, a branch's rate mark (ui-jobs 964), or another address's
+  // redemptions or liquidations of a branch's Troves (ui-jobs 986).
+  const marks = ["rate", ...Object.values(TROVE_HIT).map((h) => h.box)];
+  const mark = LIQUITY_V2_RAIL_CONFIG.branches.some((b) => marks.some((k) => id === `${k}:${b.key}`));
+  return liquityRailRouteIds().includes(id) || mark ? id : null;
+}
+
+/** The timeline filter's words for a box that is not a route's: another
+ *  address's redemptions or liquidations of the Trove ("redeemed:wsteth"). */
+export function liquityBoxOnWords(routeId: string | null | undefined): string | undefined {
+  const box = routeId?.split(":")[0];
+  if (box === TROVE_HIT.redeemed_against.box) return "where another address redeemed against this Trove";
+  if (box === TROVE_HIT.liquidated.box) return "where another address liquidated this Trove";
+  return undefined;
 }
 
 /** A route id's display name ("borrow:weth" → "Borrow"), or null. */
@@ -1237,12 +1415,40 @@ export function liquityRouteTxs(a: LiquityRailAnswer | null, routeId: string, tr
           (!troveId || r.routes.some((h) => h.branch === rate && h.troveId != null && sameTrove(h.troveId, troveId))),
       )
       .map((r) => r.hash);
+  const ofTrove = (id: string | null) => !troveId || (id != null && sameTrove(id, troveId));
+  // A redemption or a liquidation of a Trove of the address by another
+  // address's transaction ("redeemed:wsteth"), as its flow's pop-up counts them.
+  const [box, branch] = routeId.split(":");
+  const signal = Object.keys(TROVE_HIT).find((k) => TROVE_HIT[k].box === box);
+  if (signal && branch)
+    return allRows(a)
+      .filter(
+        (r) =>
+          !ownRedemption(r, signal) &&
+          r.signals.some((s) => s.signal === signal && s.branch === branch && ofTrove(s.troveId)),
+      )
+      .map((r) => r.hash);
   return allRows(a)
-    .filter((r) =>
-      r.routes.some((h) => h.id === routeId && (!troveId || (h.troveId != null && sameTrove(h.troveId, troveId)))),
-    )
+    .filter((r) => r.routes.some((h) => h.id === routeId && ofTrove(h.troveId)))
     .map((r) => r.hash);
 }
+
+/** The flows a Trove hit reaches its Troves along, and its count's words
+ *  (the listing card's): a redemption the branch's "lowest rate first", on
+ *  the overview and the branch map; a liquidation the branch's
+ *  liquidations. */
+const HIT_LANES: Record<string, { tone: RailLaneHit["tone"]; lanes: string[]; words: (n: number) => string }> = {
+  redeemed_against: {
+    tone: "caution",
+    lanes: ["lowest-rate", "from-redemptions"],
+    words: (n) => `Redeemed against ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`,
+  },
+  liquidated: {
+    tone: "critical",
+    lanes: ["liquidations"],
+    words: (n) => `Liquidated ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`,
+  },
+};
 
 function laneModels(
   routes: Record<string, RailRoute>,
@@ -1251,6 +1457,7 @@ function laneModels(
   gap: RailGap | null,
   partial: { read: number } | null,
   one: boolean,
+  hits: ReadonlyMap<string, LiquityTroveHit>,
 ): Record<string, RailLaneModel> {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const out: Record<string, Omit<RailLaneModel, "faded">> = {};
@@ -1369,6 +1576,33 @@ function laneModels(
     if (line) l.part = one ? line.replace("this address", "this transaction") : line;
   }
   if (gap) for (const l of Object.values(out)) Object.assign(l, { part: railGapLine(gap), amounts: [] });
+  // Each flow that reached a hit Trove: its count, its pop-up, and on the
+  // Redemptions trunk the branches it reached and whether the address's
+  // redemptions light it too.
+  const trunk = { txs: new Set<string>(), groups: [] as string[] };
+  const scope = partial && !one ? ` in the newest ${tx(partial.read)} read` : "";
+  for (const [k, hit] of hits) {
+    const [signal, branch] = k.split(":");
+    const h = HIT_LANES[signal];
+    if (!h) continue;
+    for (const id of h.lanes) {
+      const l = out[`${id}:${branch}`];
+      if (l) l.hit = { tone: h.tone, n: hit.n, words: h.words(hit.n) + scope, popup: hit.popup };
+    }
+    if (signal === "redeemed_against") {
+      // One redemption can reach Troves on several branches: it counts once.
+      for (const t of hit.txs) trunk.txs.add(t);
+      trunk.groups.push(branch);
+    }
+  }
+  if (trunk.txs.size > 0 && out["lowest-rate"])
+    out["lowest-rate"].hit = {
+      tone: "caution",
+      n: trunk.txs.size,
+      words: HIT_LANES.redeemed_against.words(trunk.txs.size) + scope,
+      groups: trunk.groups,
+      own: n("redeem") > 0,
+    };
   return Object.fromEntries(
     Object.entries(out).map(([k, l]) => [k, { ...l, faded: one ? l.touched === false : false }]),
   );

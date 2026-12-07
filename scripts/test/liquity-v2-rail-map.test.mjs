@@ -215,7 +215,8 @@ test("Multiply served: Borrow says how many came through it; Earn and Surplus cl
   assert.equal(mm.routes["borrow:weth"].count, "5 transactions, 4 via Multiply");
   assert.deepEqual(mm.routes["borrow:weth"].marks.at(-1), { kind: "router", n: 4, via: "Multiply" });
   // Its pop-up's sections (ui-jobs 961): one per action, each transaction
-  // under one, so the counts add up to the route's.
+  // under one, so the counts add up to the route's. The redemption against
+  // its Trove, another address's transaction, has no section here.
   const sec = mm.routes["borrow:weth"].sections;
   assert.deepEqual(
     sec.map((x) => [x.head, x.kind, x.n]),
@@ -320,6 +321,58 @@ const RAW = JSON.parse(
 // it (ui-jobs 965); SSR reads the panel's map there (rail-map-panel.mjs).
 const SSR = railOneMapEach(RAW);
 
+test("another address's act on a Trove (ui-jobs 986): its whole path dashed in the timeline's tone, its count a control", () => {
+  const tap = m.lanes["lowest-rate:weth"].hit;
+  assert.deepEqual(
+    [tap.tone, tap.n, tap.words, tap.popup.head],
+    ["caution", 1, "Redeemed against 1 time", "Redeemed against"],
+  );
+  assert.deepEqual(m.lanes["from-redemptions:weth"].hit.n, 1);
+  // The trunk: the branches reached, and no redemption by the address.
+  const trunk = m.lanes["lowest-rate"].hit;
+  assert.deepEqual([trunk.groups, trunk.own, trunk.popup], [["weth"], false, undefined]);
+  for (const id of ["lowest-rate:wsteth", "from-redemptions:wsteth", "liquidations:weth"])
+    assert.equal(m.lanes[id].hit, undefined, id);
+  const lanes = (html, id) =>
+    [...html.matchAll(new RegExp(`<g data-rail-lane="${id}"[^>]*>[\\s\\S]*?</g>`, "g"))].map((x) => x[0]);
+  const dashed = /stroke="var\(--tone-caution-text\)" stroke-width="2.5" stroke-dasharray="6 6"/;
+  const over = railOverviewOf(RAW.sample);
+  // The overview: the trunk's stretch from Redemptions down to the WETH
+  // branch dashed, the stretches below it idle, the WETH tap dashed.
+  const trunkGs = lanes(over, "lowest-rate");
+  assert.ok(trunkGs.length > 1, "the trunk in stretches");
+  assert.match(trunkGs[0], dashed);
+  assert.match(trunkGs[0], />lowest rate first</);
+  for (const g of trunkGs.slice(1)) {
+    assert.doesNotMatch(g, /data-rail-hit/);
+    assert.match(g, /stroke="var\(--rail-idle\)"/);
+  }
+  assert.match(lanes(over, "lowest-rate:weth")[0], dashed);
+  assert.doesNotMatch(lanes(over, "lowest-rate:wsteth")[0], /data-rail-hit/);
+  // The branch map: the flow from Redemptions dashed.
+  assert.match(lanes(SSR.branchWeth, "from-redemptions")[0], dashed);
+  // The count: one control in a route marker's layout, the triangle on the
+  // line in a marker's circle, its count's pill above.
+  for (const [html, id] of [
+    [over, "lowest-rate:weth"],
+    [SSR.branchWeth, "from-redemptions"],
+  ]) {
+    const g = html.match(
+      new RegExp(
+        `<g role="button" tabindex="0"[^>]*data-rail-hit-count="${id}"[\\s\\S]*?data-rail-pill-text[^>]*>1</text>`,
+      ),
+    )?.[0];
+    assert.ok(g, `${id}: its count is a control`);
+    assert.match(g, /aria-haspopup="dialog"/);
+    assert.match(g, /aria-label="open redeemed against, WETH branch: 1 transaction by another address"/);
+    assert.match(g, /data-rail-count-ring=""/);
+    assert.match(g, /data-rail-lane-hit=[^>]*><circle r="8"/);
+    assert.match(g, /<use href="#icon-triangle"/);
+  }
+  // No count on a trunk's stretch.
+  assert.doesNotMatch(over, /data-rail-hit-count="lowest-rate"/);
+});
+
 test("the timeline filter (ui-jobs 947): a route with one place links its timeline filtered to the route", () => {
   const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
   const mm = Q.buildLiquityRailModel(sample, ctx);
@@ -345,9 +398,20 @@ test("the timeline filter: ?box= names a drawn route, and resolves to the route'
     assert.equal(Q.liquityBoxFromParam(bad), null, String(bad));
   for (const r of Object.values(m.routes))
     assert.deepEqual(Q.liquityRouteTxs(sample, r.id), r.txs, `${r.id}: the pop-up's count`);
+  // Another address's redemptions of a branch's Troves: a box apart.
+  assert.equal(Q.liquityBoxFromParam("route:redeemed:weth"), "redeemed:weth");
+  assert.equal(Q.liquityBoxFromParam("route:liquidated:reth"), "liquidated:reth");
+  assert.equal(Q.liquityBoxFromParam("route:redeemed:dai"), null);
+  const redeemedTx = json.rows.find((x) => x.signals.some((s) => s.signal === "redeemed_against")).tx_hash;
+  assert.deepEqual(Q.liquityRouteTxs(sample, "redeemed:weth"), [redeemedTx]);
+  assert.deepEqual(Q.liquityRouteTxs(sample, "redeemed:wsteth"), []);
+  assert.equal(Q.liquityBoxOnWords("redeemed:weth"), "where another address redeemed against this Trove");
+  assert.equal(Q.liquityBoxOnWords("liquidated:weth"), "where another address liquidated this Trove");
+  assert.equal(Q.liquityBoxOnWords("borrow:weth"), undefined);
   const trove = json.rows.flatMap((r) => r.routes).find((x) => x.route === "borrow:WETH" && x.trove_id).trove_id;
   const onTrove = Q.liquityRouteTxs(sample, "borrow:weth", trove);
-  assert.ok(onTrove.length > 0 && onTrove.every((t) => m.routes["borrow:weth"].txs.includes(t)), "a Trove's share");
+  const all = Q.liquityRouteTxs(sample, "borrow:weth");
+  assert.ok(onTrove.length > 0 && onTrove.every((t) => all.includes(t)), "a Trove's share");
   assert.deepEqual(Q.liquityRouteTxs(sample, "borrow:weth", "999999999"), [], "another Trove's: none");
   assert.deepEqual(Q.liquityRouteTxs(Q.LIQUITY_RAIL_UNSERVED, "borrow:weth"), [], "none on a gap");
   assert.deepEqual(Q.liquityRouteTxs(null, "borrow:weth"), [], "none unread");
@@ -733,6 +797,153 @@ test("sections by action (ui-jobs 961): Borrow's open, adjustment and close each
   // The adjustment counts in the marker's total and leaves its arrow.
   assert.deepEqual(D.railMarksOf(r), [{ kind: "both", n: 3 }]);
   assert.deepEqual(D.railRouteMarkWords(r.marks, r.place), ["2 to and from the WETH Troves", "1 Trove adjustment"]);
+});
+
+test("another address's redemption and liquidation of a Trove (ui-jobs 986): their own pop-ups; Borrow keeps its own and points there", () => {
+  const h = (k) => "0x" + k.repeat(64);
+  const hit = (k, signal, troveId, debt, coll) => ({
+    ...hitRow(h(k), []),
+    signals: [{ signal, branch: "WETH", trove_id: troveId, debt_change_raw: debt, coll_change_raw: coll }],
+  });
+  const a = answerOf([
+    hitRow(h("1"), [
+      trove("openTrove", [
+        ["WETH", "collateral", "in", "4136400000000000000"],
+        ["BOLD", "debt", "out", "5000000000000000000000"],
+      ]),
+    ]),
+    hit("4", "redeemed_against", "7", "-5000000000000000000000", "-940000000000000000"),
+    hit("5", "liquidated", "7", "-1200000000000000000000", "-500000000000000000"),
+    hitRow(h("3"), [trove("closeTrove", [["WETH", "collateral", "out", "3196400000000000000"]])]),
+  ]);
+  const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
+  const mm = Q.buildLiquityRailModel(a, ctx);
+  // Borrow: the address's transactions, and a line for each act.
+  const r = mm.routes["borrow:weth"];
+  assert.deepEqual(
+    r.sections.map((s) => [s.head, s.kind, s.n]),
+    [
+      ["Trove opens", "to", 1],
+      ["Trove closes", "from", 1],
+    ],
+  );
+  assert.deepEqual(r.notes, [
+    "A redemption by another address reached this Trove.",
+    "A liquidation by another address closed this Trove.",
+  ]);
+  assert.deepEqual(r.txs, [h("1"), h("3")]);
+  assert.equal(r.count, "2 transactions");
+  assert.equal(mm.total, 2);
+  assert.deepEqual(r.places, [{ label: "WETH Trove 7…", href: "/t/WETH/7" }]);
+  assert.deepEqual(Q.liquityRouteTxs(a, "borrow:weth", "7"), [h("1"), h("3")], "Borrow's filter: its own");
+  // The redemption's pop-up, on its flow: head, figures in the caution tone,
+  // the line, the Trove and its timeline filtered to the redemption.
+  const red = mm.lanes["lowest-rate:weth"].hit;
+  assert.deepEqual([red.tone, red.n, red.words], ["caution", 1, "Redeemed against 1 time"]);
+  assert.deepEqual(mm.lanes["from-redemptions:weth"].hit, red);
+  const sec = red.popup.section;
+  assert.deepEqual(
+    [red.popup.head, sec.head, sec.kind, sec.n, sec.tone],
+    ["Redeemed against", "", "dot", 1, "caution"],
+  );
+  assert.deepEqual(
+    sec.flows.map((f) => [f.label, f.way, f.amounts.map((x) => [x.text, x.asset, x.raw])]),
+    [
+      ["collateral taken", undefined, [["0.9400", "WETH", "940000000000000000"]]],
+      ["debt cleared", undefined, [["5,000", "BOLD", "5000000000000000000000"]]],
+    ],
+  );
+  assert.equal(
+    sec.note,
+    "Another address’s redemption of BOLD took this collateral from the Trove and cleared this debt.",
+  );
+  assert.match(sec.flows[0].amounts[0].receipt.via, /signals · coll_change_raw$/);
+  assert.deepEqual(red.popup.places, [{ label: "WETH Trove 7…", href: "/t/WETH/7" }]);
+  assert.equal(red.popup.timelineHref, `/t/WETH/7?box=${encodeURIComponent("route:redeemed:weth")}&by=${ADDRESS}`);
+  assert.deepEqual(Q.liquityRouteTxs(a, "redeemed:weth", "7"), [h("4")]);
+  // The liquidation's, on the branch's liquidations flow, critical.
+  const liq = mm.lanes["liquidations:weth"].hit;
+  assert.deepEqual(
+    [liq.tone, liq.words, liq.popup.head, liq.popup.section.tone],
+    ["critical", "Liquidated 1 time", "Liquidated", "critical"],
+  );
+  assert.equal(
+    liq.popup.section.note,
+    "Another address’s liquidation took this collateral from the Trove and cleared this debt.",
+  );
+  assert.equal(liq.popup.timelineHref, `/t/WETH/7?box=${encodeURIComponent("route:liquidated:weth")}&by=${ADDRESS}`);
+  assert.deepEqual(Q.liquityRouteTxs(a, "liquidated:weth"), [h("5")]);
+  // Several: plural words; a redemption the address sent keeps the
+  // trunk solid (`own`); no timeline link on one transaction's map.
+  const two = answerOf([
+    hitRow(h("1"), [trove("openTrove", [])]),
+    hit("4", "redeemed_against", "7", "-1", "-1"),
+    hit("6", "redeemed_against", "8", "-1", "-1"),
+    hitRow(h("9"), [{ route: "redeem", legs: [] }]),
+  ]);
+  const m2 = Q.buildLiquityRailModel(two, ctx);
+  assert.deepEqual(m2.routes["borrow:weth"].notes, ["Redemptions by other addresses reached these Troves."]);
+  assert.equal(m2.lanes["lowest-rate:weth"].hit.popup.section.note.startsWith("Other addresses’ redemptions"), true);
+  assert.equal(m2.lanes["lowest-rate:weth"].hit.popup.timelineHref, null, "two Troves: their links, no one timeline");
+  assert.equal(m2.lanes["lowest-rate"].hit.own, true);
+  assert.equal(Q.buildLiquityRailModel(a, ctx, { tx: h("4") }).lanes["lowest-rate:weth"].hit.popup.timelineHref, null);
+});
+
+test("another address's act (ui-jobs 986): the address's own redemption is none, one redemption counts once on the trunk, a partial read says so", () => {
+  const h = (k) => "0x" + k.repeat(64);
+  const sig = (signal, branch, troveId) => ({
+    signal,
+    branch,
+    trove_id: troveId,
+    debt_change_raw: "-100",
+    coll_change_raw: "-1",
+  });
+  const row = (k, routes, signals, block = "1") => ({ ...hitRow(h(k), routes), block_number: block, signals });
+  const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, ADDRESS) };
+  // The address's redemption reached its Trove: the server signals
+  // it, and the map counts no other address's act.
+  const ownA = answerOf([
+    row("1", [trove("openTrove", [])], []),
+    row("2", [{ route: "redeem", legs: [] }], [sig("redeemed_against", "WETH", "7")]),
+  ]);
+  const own = Q.buildLiquityRailModel(ownA, ctx);
+  assert.equal(own.lanes["lowest-rate:weth"].hit, undefined);
+  assert.equal(own.lanes["lowest-rate"].hit, undefined);
+  assert.deepEqual(own.routes["borrow:weth"].notes, []);
+  assert.deepEqual(Q.liquityRouteTxs(ownA, "redeemed:weth"), []);
+  assert.equal(own.routes.redeem.txs.length, 1, "its Redeem route counts it");
+  // One redemption reaching Troves on two branches: once on each tap, once
+  // on the trunk.
+  const two = Q.buildLiquityRailModel(
+    answerOf([
+      row("1", [trove("openTrove", [])], []),
+      row("3", [], [sig("redeemed_against", "WETH", "7"), sig("redeemed_against", "wstETH", "9")]),
+    ]),
+    ctx,
+  );
+  assert.equal(two.lanes["lowest-rate:weth"].hit.n, 1);
+  assert.equal(two.lanes["lowest-rate:wsteth"].hit.n, 1);
+  assert.deepEqual([two.lanes["lowest-rate"].hit.n, two.lanes["lowest-rate"].hit.groups], [1, ["weth", "wsteth"]]);
+  assert.equal(two.lanes["lowest-rate"].hit.words, "Redeemed against 1 time");
+  // The newest of more rows read: the count's words, the line and the
+  // receipt say so; the Borrow line too.
+  const part = Q.buildLiquityRailModel(
+    {
+      ...answerOf([row("1", [trove("openTrove", [])], []), row("4", [], [sig("redeemed_against", "WETH", "7")])]),
+      totalRows: 50,
+    },
+    ctx,
+  );
+  const hit = part.lanes["lowest-rate:weth"].hit;
+  assert.equal(hit.words, "Redeemed against 1 time in the newest 2 transactions read");
+  assert.equal(
+    hit.popup.section.note,
+    "In the newest 2 transactions read, another address’s redemption of BOLD took this collateral from the Trove and cleared this debt.",
+  );
+  assert.match(hit.popup.section.flows[0].amounts[0].receipt.summary, /, in the newest 2 transactions read\.$/);
+  assert.deepEqual(part.routes["borrow:weth"].notes, [
+    "In the newest 2 transactions read, a redemption by another address reached this Trove.",
+  ]);
 });
 
 test("sections by action (ui-jobs 961): Earn's deposit and withdrawal under Deposits and Withdrawals, a claim alone under Claims", () => {

@@ -2606,18 +2606,22 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
    parked router's fill lightens a shade, a group's zone's border turns teal.
    Nothing moves and nothing else on the map changes. Touch screens take no
    hover. */
-[data-rail-svg] [data-rail-count] {
+[data-rail-svg] [data-rail-count],
+[data-rail-svg] [data-rail-hit-count] {
   outline: none;
 }
-[data-rail-svg] [data-rail-count]:focus-visible [data-rail-pill-shape] {
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-pill-shape],
+[data-rail-svg] [data-rail-hit-count]:focus-visible [data-rail-pill-shape] {
   fill: var(--rail-pill-ink);
 }
-[data-rail-svg] [data-rail-count]:focus-visible [data-rail-pill-text] {
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-pill-text],
+[data-rail-svg] [data-rail-hit-count]:focus-visible [data-rail-pill-text] {
   fill: var(--background);
 }
 /* A count's keyboard focus draws a ring about it and its marker (ui-jobs
    960), as a map button's does. */
-[data-rail-svg] [data-rail-count]:focus-visible [data-rail-count-ring] {
+[data-rail-svg] [data-rail-count]:focus-visible [data-rail-count-ring],
+[data-rail-svg] [data-rail-hit-count]:focus-visible [data-rail-count-ring] {
   stroke: var(--focus-ring);
 }
 /* A setting's mark on a station (decision 0075, ui-jobs 964): keyboard
@@ -2674,10 +2678,12 @@ html[data-chain-focus] [data-chain-gate]:not([data-scope-ready]) {
   .dark [data-rail-svg] [data-rail-open-market]:hover [data-rail-zone] {
     stroke: var(--color-teal-400);
   }
-  [data-rail-svg] [data-rail-count]:hover [data-rail-pill-shape] {
+  [data-rail-svg] [data-rail-count]:hover [data-rail-pill-shape],
+  [data-rail-svg] [data-rail-hit-count]:hover [data-rail-pill-shape] {
     fill: var(--rail-pill-ink);
   }
-  [data-rail-svg] [data-rail-count]:hover [data-rail-pill-text] {
+  [data-rail-svg] [data-rail-count]:hover [data-rail-pill-text],
+  [data-rail-svg] [data-rail-hit-count]:hover [data-rail-pill-text] {
     fill: var(--background);
   }
   [data-rail-svg] [data-rail-station]:hover [data-rail-ring] {
