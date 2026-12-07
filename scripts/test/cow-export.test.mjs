@@ -172,3 +172,16 @@ test("a narrowed list names its tokens; one trade reads in the singular", () => 
   const alone = { ...input, trades: input.trades.slice(0, 1), matched: 1, narrowed: [] };
   assert.match(cowWalletMarkdown(alone), /^The trade loaded on the page\.$/m);
 });
+
+test("Focus is named where it narrows, and a pair it halves reads 'in'", () => {
+  const base = { ...input, trades: input.trades.slice(0, 1), matched: 9 };
+  assert.match(
+    cowWalletMarkdown({ ...base, narrowed: ["USDC", "WETH"], focus: true, chosen: false }),
+    /The newest of this wallet's 9 trades under Focus: USDC, WETH loaded on the page\./,
+  );
+  assert.match(
+    cowWalletMarkdown({ ...base, narrowed: ["USDC"], pair: true, focus: true, chosen: true }),
+    /9 trades in USDC under Focus loaded/,
+  );
+  assert.match(cowWalletMarkdown({ ...base, narrowed: ["A|B"] }), /trades in A\\\|B loaded/);
+});

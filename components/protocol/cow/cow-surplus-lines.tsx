@@ -56,6 +56,10 @@ export function CowSurplusLines({
       </Prov>
     );
   };
+  // A gap below zero states no fee: the trade executed above its settlement's clearing price (as the swap
+  // listings' card). With the surplus stated elsewhere (`feeOnly`), nothing is drawn.
+  const fee = !noFee && !view.feeGap.startsWith("-");
+  if (feeOnly && !fee) return null;
   const words = cowSurplusWords(view.kind, view.route);
   return (
     <div className="space-y-1 px-5 pb-2 text-sm" data-event-row-lines="" data-anatomy="T2.3">
@@ -65,8 +69,7 @@ export function CowSurplusLines({
           {words.tail} {amount(view.limit.amount, cowLimitProv(view, trade, coords), { "data-cow-limit-amount": "" })}
         </div>
       )}
-      {/* A gap below zero states no fee: the trade executed above its settlement's clearing price (as the swap listings' card). */}
-      {!noFee && !view.feeGap.startsWith("-") && (
+      {fee && (
         <div className="text-rb-500" data-event-row-line="" data-cow-fee="">
           {COW_FEE_WORDS.lead} {amount(view.feeGap, cowFeeProv(view, trade, coords), { "data-cow-fee-amount": "" })}
           {COW_FEE_WORDS.tail} ·{" "}

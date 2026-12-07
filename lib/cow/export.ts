@@ -44,6 +44,10 @@ export interface CowExportInput {
   narrowed: string[];
   /** The list holds trades between the chosen tokens only. */
   pair?: boolean;
+  /** Focus narrows the list (`narrowed` is then the chosen tokens in focus, or the focus's tokens). */
+  focus?: boolean;
+  /** Tokens are chosen in the filter (as against Focus alone). */
+  chosen?: boolean;
   /** The site's origin, for absolute links. */
   origin: string;
 }
@@ -114,10 +118,16 @@ export const cowReadLine = (block: number) =>
 function loadedLine(input: CowExportInput): string {
   const k = input.trades.length;
   const of = input.matched != null ? input.matched : null;
-  const t = input.narrowed;
+  const t = input.narrowed.map(mdCell);
+  // A pair reads "between" only while both its sides stand; Focus can drop one.
+  const between = input.pair && t.length === 2;
   const joined =
-    t.length > 1 ? `${t.slice(0, -1).join(", ")} ${input.pair ? "and" : "or"} ${t[t.length - 1]}` : (t[0] ?? "");
-  const among = t.length ? ` ${input.pair ? "between" : "in"} ${joined}` : "";
+    t.length > 1 ? `${t.slice(0, -1).join(", ")} ${between ? "and" : "or"} ${t[t.length - 1]}` : (t[0] ?? "");
+  const among = !t.length
+    ? ""
+    : input.focus && !input.chosen
+      ? ` under Focus: ${t.join(", ")}`
+      : ` ${between ? "between" : "in"} ${joined}${input.focus ? " under Focus" : ""}`;
   if (of != null && of > k)
     return `The ${k === 1 ? "" : `${n(k)} `}newest of this wallet's ${n(of)} trades${among} loaded on the page.`;
   return k === 1
