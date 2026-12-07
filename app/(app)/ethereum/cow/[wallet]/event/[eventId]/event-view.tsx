@@ -38,7 +38,10 @@ export default function CowTradeEventView({
 }) {
   const found = read.kind === "found" ? read : null;
   const contract = useMemo(
-    () => (found ? cowExplorer.eventPage({ wallet, trade: found.trade, sell: found.sell, buy: found.buy }) : null),
+    () =>
+      found
+        ? cowExplorer.eventPage({ wallet, trade: found.trade, sell: found.sell, buy: found.buy, place: found.place })
+        : null,
     [found, wallet],
   );
   return (
@@ -62,7 +65,7 @@ export default function CowTradeEventView({
                   cowTradeMarkdown({
                     wallet,
                     trade: found.trade,
-                    label: (a) => (a === found.trade.sellToken ? found.sell : found.buy),
+                    label: (a) => (a === found.buy.address ? found.buy : found.sell),
                     block: found.asOf.block,
                     settlement: null,
                     origin: window.location.origin,

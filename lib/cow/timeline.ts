@@ -30,3 +30,40 @@ export function cowTradesSlot(s: {
   if (s.nothingInFocus) return "none";
   return s.loading ? "rows" : "empty";
 }
+
+/** The Kind and Date filters (ui-jobs 988): the route a trade took, and a span of unix seconds, inclusive. They
+ *  narrow the trades loaded on the page; the trades route takes neither yet (lib/sources/api/cow.ts
+ *  `CowTradesQuery`). */
+export interface CowLoadedFilter {
+  kind: "direct" | "aave_adapter" | "ethflow" | null;
+  range: readonly [number, number] | null;
+}
+
+/** Whether a filter is set. */
+export const cowLoadedFilterOn = (f: CowLoadedFilter): boolean => f.kind != null || f.range != null;
+
+/** The loaded trades the filter keeps, in their order. `kindOf` reads a trade's route. */
+export function cowFilterLoaded<T extends { timestamp: number }>(
+  trades: readonly T[],
+  f: CowLoadedFilter,
+  kindOf: (t: T) => string,
+): T[] {
+  return trades.filter(
+    (t) =>
+      (f.kind == null || kindOf(t) === f.kind) &&
+      (f.range == null || (t.timestamp >= f.range[0] && t.timestamp <= f.range[1])),
+  );
+}
+
+/** A row's number (ui-jobs 988): the server's wallet-wide `n` where the row carries it (a numbered read), else on
+ *  the plain list its place counted from the list's match count (`cowTradeNumber`); under a Kind or Date filter,
+ *  which narrows the loaded rows, none. */
+export function cowRowNumber(
+  row: { n?: number | null },
+  count: number | null,
+  index: number,
+  narrowed: boolean,
+): number | undefined {
+  if (row.n != null) return row.n;
+  return narrowed ? undefined : cowTradeNumber(count, index);
+}

@@ -23,13 +23,23 @@ export const COW_TERMS = {
 /** The fee bullet (C2): the Trade log's feeAmount, in the sold token. */
 export const cowFeeSentence = (amount: string) => `The trade's fee amount was ${amount}, paid in the sold token.`;
 
-/** The account explanation's count (C3; ui-jobs 988). A trade is the wallet's own order, or one Aave's adapter placed
- *  for it, whose Trade log names the adapter's one-order contract as owner; the answer does not split the count, so
- *  the sentence names both ways. */
+/** The account explanation's count (C3; ui-jobs 988). A trade is the wallet's own order, one Aave's adapter placed
+ *  for it, whose Trade log names the adapter's one-order contract as owner, or an ETH sell it placed through the
+ *  Eth-flow contract, whose Trade log names that contract as owner. `ethflow`: the count holds the ETH sells (the
+ *  server read them); else the sentence names the two other ways only. */
 export const COW_ACCOUNT_WORDS = {
-  count: (since: string, trades: number, tokens: number) =>
-    `Since ${since}, ${trades.toLocaleString("en-US")} ${trades === 1 ? "trade" : "trades"} through ${COW_TERMS.name} on Ethereum ${trades === 1 ? "was" : "were"} placed by this wallet, or for it by Aave\u2019s adapter, in ${tokens.toLocaleString("en-US")} ${tokens === 1 ? "token" : "tokens"}.`,
+  count: (since: string, trades: number, tokens: number, ethflow: boolean) =>
+    `Since ${since}, ${trades.toLocaleString("en-US")} ${trades === 1 ? "trade" : "trades"} through ${COW_TERMS.name} on Ethereum ${trades === 1 ? "was" : "were"} placed by this wallet${ethflow ? `, directly or as an ETH sell through the ${COW_TERMS.ethFlow},` : ""} or for it by Aave\u2019s adapter, in ${tokens.toLocaleString("en-US")} ${tokens === 1 ? "token" : "tokens"}.`,
   logs: "Each is a Trade log of the settlement contract.",
+  /** Where the count holds the ETH sells: how they are found. */
+  ethflowRead: `An ETH sell\u2019s Trade log names the ${COW_TERMS.ethFlow} as owner and sells WETH; Rails pairs it to this wallet through the order the wallet placed there.`,
+  /** Where the server did not read the ETH sells. */
+  ethflowUnread: `ETH sold through ${COW_TERMS.name}\u2019s ${COW_TERMS.ethFlow} could not be read just now, so those sales are not counted here. Reload to try again.`,
+  /** Where the wallet placed more Eth-flow orders than one read takes. */
+  ethflowHeavy: `This wallet placed more than 20,000 orders through the ${COW_TERMS.ethFlow}, too many to read on one page, so its ETH sales are not counted here.`,
+  /** Where some of its Eth-flow orders did not read. */
+  ethflowUnhashed: (k: number) =>
+    `${k.toLocaleString("en-US")} ${k === 1 ? "order" : "orders"} this wallet placed through the ${COW_TERMS.ethFlow} could not be read, so ${k === 1 ? "its trade is" : "their trades are"} not counted here.`,
   /** A wallet with no trade. */
   none: `No ${COW_TERMS.name} trade was placed by this wallet, or for it by Aave\u2019s adapter.`,
 } as const;
@@ -72,31 +82,50 @@ export const COW_ADAPTER_WORDS = {
 } as const;
 
 /** The trade card's head words (ui-jobs 988): who placed the order, from the row's `placedBy`. The wallet's own
- *  order reads "Sold USDT for WETH"; an order Aave's adapter placed names it. The order's kind (sell or buy) is in
- *  the settlement's decoded order, read when the card opens, so the closed head does not state it. EthFlow's orders
- *  (placedBy "ethflow", once the trades route serves them) take their own case here. */
-export function cowTradeHeadWords(placedBy: string | null | undefined, sell: string, buy: string): string {
+ *  order reads "Sold USDT for WETH"; an order Aave's adapter placed names it; an ETH sell names the Eth-flow
+ *  contract, whose Trade log sells WETH, and says the order was placed in ETH. Where the server reads the order's
+ *  kind (`orderKind`), the head ends on it; null or absent, it says nothing of it. */
+export function cowTradeHeadWords(
+  placedBy: string | null | undefined,
+  sell: string,
+  buy: string,
+  orderKind?: "sell" | "buy" | null,
+): string {
+  const order = orderKind === "sell" ? " · sell order" : orderKind === "buy" ? " · buy order" : "";
   switch (placedBy) {
     case "aave-v3-adapter":
-      return `Aave\u2019s adapter sold ${sell} for ${buy}`;
+      return `Aave\u2019s adapter sold ${sell} for ${buy}${order}`;
+    case "ethflow":
+      return `Eth-flow sold ${sell} for ${buy}, placed in ETH${order}`;
     default:
-      return `Sold ${sell} for ${buy}`;
+      return `Sold ${sell} for ${buy}${order}`;
   }
 }
 
 /** A trade's kind on the timeline: the phone caption's word beside the date, and the card's caption. */
 export const COW_TRADE_CAPTION = "Trade";
 
-/** The phone caption's word, where the head line is not drawn: an order Aave's adapter placed names it, as
- *  `cowTradeHeadWords` does (ui-jobs 988). */
+/** The phone caption's word, where the head line is not drawn: an order Aave's adapter placed names it, and an ETH
+ *  sell says so, as `cowTradeHeadWords` does (ui-jobs 988). */
 export function cowTradeCaption(placedBy: string | null | undefined): string {
   switch (placedBy) {
     case "aave-v3-adapter":
       return "Aave adapter trade";
+    case "ethflow":
+      return "ETH sell";
     default:
       return COW_TRADE_CAPTION;
   }
 }
+
+/** An ETH sell's explanation (ui-jobs 988): the opening sentence in place of "This wallet's order", and the line
+ *  on where the bought tokens went. */
+export const COW_ETHFLOW_WORDS = {
+  placed: `This wallet placed this order in ETH through ${COW_TERMS.name}\u2019s ${COW_TERMS.ethFlow}, which trades it as WETH.`,
+  lead: "It",
+  /** The order named another address as receiver. */
+  receiver: "The bought tokens went to",
+} as const;
 
 /** The settlement panel's fee sentence, once under its table (ui-jobs 988), in the token the fees are charged in:
  *  one token where the rows it applies to are all sell orders or all buy orders, else each kind's. */
@@ -133,4 +162,29 @@ export const COW_EVENT_PAGE_WORDS = {
 export const COW_LANDING_WORDS = {
   /** Reads the first page again, the newest trade at the top. */
   newest: "Show the newest trades",
+} as const;
+
+/** The CoW Protocol map (ui-jobs 988): the account card ⋮'s row, and the page. */
+export const COW_MAP_WORDS = {
+  title: "CoW Protocol map",
+  subtitle: "See how this wallet traded through CoW Protocol",
+} as const;
+
+/** The trades' Kind filter (ui-jobs 988): each route's name, and the line saying the filter narrows the loaded
+ *  trades. */
+export const COW_KIND_WORDS = {
+  label: "Kind",
+  direct: "This wallet\u2019s orders",
+  aave_adapter: "Aave\u2019s adapter",
+  ethflow: "ETH sells",
+} as const;
+
+/** The line under a Kind or Date filter: what it narrows. */
+export const cowLoadedFilterLine = (shown: number, loaded: number, more: boolean) =>
+  `${shown.toLocaleString("en-US")} of the ${loaded.toLocaleString("en-US")} ${loaded === 1 ? "trade" : "trades"} loaded${more ? "; Show more reads older trades" : ""}.`;
+
+/** The Date panel's caption: the grid counts the whole history, and a month narrows the loaded trades. */
+export const COW_DATE_WORDS = {
+  caption:
+    "Each month\u2019s shade counts all of this wallet\u2019s trades; picking a month narrows the trades loaded below.",
 } as const;

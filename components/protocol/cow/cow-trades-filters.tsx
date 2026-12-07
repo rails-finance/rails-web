@@ -1,0 +1,200 @@
+"use client";
+
+// The CoW trades' Kind and Date filters (ui-jobs 988), beside the token
+// chooser in the Trades box. Both narrow the trades loaded on the page: the
+// trades route takes neither a kind nor a time bound yet (lib/sources/api/
+// cow.ts `CowTradesQuery`). Kind is the shared pill dropdown, its counts the
+// loaded trades'. Date is the timeline's Date control (timeline-toolbar.tsx):
+// the round calendar button at rest, the set pill once a month is chosen, and
+// the month grid (TransactionHeatmap, months, one cell) inline under the row,
+// in a sheet on a phone. The grid's shades count the whole history from the
+// rail answer's months (with the chosen tokens), read once on first open.
+
+import { useEffect, useMemo, useState } from "react";
+import { CalendarDays } from "lucide-react";
+import { FilterDropdown, type FilterOption } from "@/components/shared/filter-dropdown";
+import { FilterPill, PILL_ICON_BUTTON } from "@/components/shared/filter-bar/filter-pill";
+import { MobileSheet, MobileSheetFilterHeader } from "@/components/shared/mobile-sheet";
+import { TransactionHeatmap } from "@/components/shared/transaction-heatmap-lazy";
+import { dateRangeLabel } from "@/components/shared/timeline-toolbar";
+import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
+import { COW_DATE_WORDS, COW_KIND_WORDS } from "@/lib/cow/terms";
+import { cowMonthDays, COW_RAIL_ROUTES, type CowRailAnswer } from "@/lib/cow/rail";
+import type { CowLoadedFilter } from "@/lib/cow/timeline";
+
+const monthStart = (idx: number) => Date.UTC(Math.floor(idx / 12), idx % 12, 1) / 1000;
+const monthEnd = (idx: number) => Date.UTC(Math.floor(idx / 12), (idx % 12) + 1, 1) / 1000 - 1;
+const monthIdxOf = (ts: number) => {
+  const d = new Date(ts * 1000);
+  return d.getUTCFullYear() * 12 + d.getUTCMonth();
+};
+
+type Months = { key: string; state: "reading" | "failed" | "ok"; days: Map<number, number> };
+
+export function CowTradesFilters({
+  wallet,
+  tokens,
+  filter,
+  onChange,
+  loaded,
+  kindCounts,
+  status,
+}: {
+  wallet: string;
+  /** The chosen tokens: the grid's months count their trades. */
+  tokens: string[];
+  filter: CowLoadedFilter;
+  onChange: (next: CowLoadedFilter) => void;
+  /** The loaded trades' times: the span the page holds. */
+  loaded: number[];
+  /** The loaded trades by route. */
+  kindCounts: Record<string, number>;
+  /** The count line, pinned in the phone sheet. */
+  status: string | null;
+}) {
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  const [open, setOpen] = useState(false);
+  const key = tokens.join(",");
+  const [months, setMonths] = useState<Months | null>(null);
+
+  // The months, read on the panel's first open and again for other tokens.
+  useEffect(() => {
+    if (!open || months?.key === key) return;
+    let live = true;
+    setMonths({ key, state: "reading", days: new Map() });
+    fetch(`/api/cow/ethereum/wallet/${wallet}/rail${key ? `?token=${key}` : ""}`)
+      .then(async (res) => {
+        const body = (await res.json()) as CowRailAnswer & { success: boolean };
+        if (!res.ok || !body.success || body.months == null) throw new Error(String(res.status));
+        if (live) setMonths({ key, state: "ok", days: cowMonthDays(body.months) });
+      })
+      .catch(() => live && setMonths({ key, state: "failed", days: new Map() }));
+    return () => {
+      live = false;
+    };
+  }, [open, key, wallet, months?.key]);
+
+  // Escape and a press outside close the inline panel, as the timeline's.
+  useEffect(() => {
+    if (!open || isPhone) return;
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [open, isPhone]);
+
+  const kindOptions: FilterOption[] = COW_RAIL_ROUTES.map((k) => ({
+    key: k,
+    label: COW_KIND_WORDS[k],
+    count: kindCounts[k] ?? 0,
+  }));
+  const held = useMemo<[number, number] | null>(
+    () => (loaded.length ? [Math.min(...loaded), Math.max(...loaded)] : null),
+    [loaded],
+  );
+  const pickMonth = (idx: number) => {
+    const r: [number, number] = [monthStart(idx), monthEnd(idx)];
+    const same = filter.range && filter.range[0] === r[0] && filter.range[1] === r[1];
+    onChange({ ...filter, range: same ? null : r });
+    if (isPhone) setOpen(false);
+  };
+  const clearDate = () => onChange({ ...filter, range: null });
+  const label = filter.range ? dateRangeLabel([filter.range[0], filter.range[1]]) : "Dates";
+
+  const grid =
+    months == null || months.state === "reading" ? (
+      <p className="text-xs text-rb-500" role="status">
+        Reading the months…
+      </p>
+    ) : months.state === "failed" ? (
+      <p className="text-xs text-rb-500" data-cow-months-failed="">
+        The months did not load. Close and reopen to try again.
+      </p>
+    ) : (
+      <>
+        <TransactionHeatmap
+          events={loaded.map((timestamp) => ({ timestamp }))}
+          lifeDays={months.days}
+          held={held}
+          reachMonth={pickMonth}
+          currentMonth={filter.range ? monthIdxOf(filter.range[0]) : null}
+          clearPicked={clearDate}
+          value={filter.range ? [filter.range[0], filter.range[1]] : null}
+          onChange={(next) => (next ? pickMonth(monthIdxOf(next[0])) : clearDate())}
+          layout="months"
+          chrome="plain"
+          select="single"
+        />
+        <p className="mt-2 text-xs text-rb-500" data-cow-date-caption="">
+          {COW_DATE_WORDS.caption}
+        </p>
+      </>
+    );
+
+  return (
+    <div className="space-y-2" data-cow-filters="">
+      <div className="flex flex-wrap items-center gap-2">
+        <FilterDropdown
+          label={COW_KIND_WORDS.label}
+          variant="pill"
+          options={kindOptions}
+          selected={filter.kind ?? undefined}
+          onSelect={(k) => onChange({ ...filter, kind: (k as CowLoadedFilter["kind"]) ?? null })}
+          verbatimLabels
+          sheetStatus={status}
+          anatomy="L1.3"
+        />
+        {filter.range == null ? (
+          <div className="relative shrink-0" data-filter-pill="Date" data-pill-state="unset" data-anatomy="L1.7">
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              className={PILL_ICON_BUTTON}
+              aria-haspopup="dialog"
+              aria-expanded={open}
+              aria-label="Add Date filter"
+              title="Date"
+              data-date-control=""
+            >
+              <CalendarDays className="h-[18px] w-[18px]" aria-hidden="true" />
+            </button>
+          </div>
+        ) : (
+          <FilterPill
+            name="Date"
+            anatomy="L1.7"
+            openData={{ "data-date-control": "" }}
+            state="set"
+            locked={false}
+            label="Date"
+            value={label}
+            spoken={`Date ${label}`}
+            expanded={open}
+            onOpen={() => setOpen((o) => !o)}
+            onRemove={clearDate}
+          />
+        )}
+      </div>
+      {open &&
+        (isPhone ? (
+          <MobileSheet
+            label="Date range"
+            mode="live"
+            onClose={() => setOpen(false)}
+            header={
+              <MobileSheetFilterHeader
+                label="Date range"
+                status={status}
+                onReset={filter.range ? clearDate : undefined}
+              />
+            }
+          >
+            <div className="px-4 pb-3">{grid}</div>
+          </MobileSheet>
+        ) : (
+          <div data-nav-dropdown="" data-anatomy="L1.8" className="rounded-xl bg-background p-3">
+            {grid}
+          </div>
+        ))}
+    </div>
+  );
+}

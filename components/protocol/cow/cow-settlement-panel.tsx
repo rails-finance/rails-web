@@ -303,7 +303,7 @@ export function CowTradeNotes({
   const self = findTrade(s, trade);
   const cv = self ? cowTradeView(s, self, sell, buy) : null;
   const view = cv?.view ?? null;
-  const panel = trade.settlementTrades > 1;
+  const panel = trade.settlementTrades == null ? s.trades.length > 1 : trade.settlementTrades > 1;
   if (!view && !panel) return null;
   return (
     <>

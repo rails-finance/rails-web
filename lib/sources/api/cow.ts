@@ -1,10 +1,12 @@
-// Server-side reads of rails-server's CoW routes (api/src/routes/cow.ts), with
-// the bearer token. Imported by the CoW wallet page, the trades proxy, the
-// wallet view's page (/wallet/<address>), the Aave CoW figures' proxies and the
-// trade page's read (lib/cow/event-page.ts) only.
+// Server-side reads of rails-server's CoW routes (api/src/routes/cow.ts and
+// cowRail.ts), with the bearer token. Imported by the CoW wallet page, the
+// trades and rail proxies, the wallet view's page (/wallet/<address>), the Aave
+// CoW figures' proxies, the trade page's read (lib/cow/event-page.ts) and the
+// CoW map's read only.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
-import type { CowTradeAaveSwap, CowTradesPage, CowWalletEntry, CowWalletTokens } from "@/lib/cow/types";
+import type { CowTradeAaveSwap, CowRouteKind, CowTradesPage, CowWalletEntry, CowWalletTokens } from "@/lib/cow/types";
+import type { CowRailAnswer } from "@/lib/cow/rail";
 import type { CowSettlement } from "@/lib/cow/settlement";
 import type { CowAaveFamily, CowAaveFigure, CowAaveSort, CowAaveSwapsPage, CowAaveTotals } from "@/lib/cow/aave-totals";
 
@@ -41,7 +43,24 @@ export interface CowTradesQuery {
   pair: boolean;
   before?: string;
   limit?: number;
+  /** NOT SENT YET (`cowTradesServerFilters` below): the trades route takes none of these today. Once
+   *  rails-server serves them, the page's Kind and Date filters pass them here in place of narrowing the loaded
+   *  rows. `kinds` is any subset (`kind=direct,aave_adapter,ethflow`); `since` and `until` are unix seconds,
+   *  inclusive, UTC (`month=YYYY-MM` is the server's shorthand for one month); each combines with token, pair and
+   *  before, and `matched` counts within all of them. `numbered` asks for each row's wallet-wide `n` (only with
+   *  ethflow=1), sent on a filtered view only: the plain list numbers its rows from the count. */
+  kinds?: CowRouteKind[];
+  since?: number;
+  until?: number;
+  numbered?: boolean;
 }
+
+/** Whether the trades route takes kind, since, until and numbered: false until rails-server deploys them. */
+const cowTradesServerFilters = false;
+
+/** The CoW pages read the wallet's ETH sells too (`?ethflow=1`, rails-server cowRail.ts): the trades route then
+ *  lists them, `kind` on every row. */
+const ETHFLOW = "ethflow=1";
 
 /** The query a URL carries: `token` addresses, `pair=1`, `before`, `limit`.
  *  Anything malformed is dropped. */
@@ -77,8 +96,14 @@ export async function readCowTrades(
   if (q.pair) p.set("pair", "1");
   if (q.before) p.set("before", q.before);
   if (q.limit) p.set("limit", String(q.limit));
-  const qs = p.toString();
-  const page = await read<CowTradesPage>(`/${wallet}/trades${qs ? `?${qs}` : ""}`, readerIp, signal);
+  if (cowTradesServerFilters) {
+    if (q.kinds?.length) p.set("kind", q.kinds.join(","));
+    if (q.since != null) p.set("since", String(q.since));
+    if (q.until != null) p.set("until", String(q.until));
+    if (q.numbered) p.set("numbered", "1");
+  }
+  const qs = p.toString().replace(/%2C/g, ",");
+  const page = await read<CowTradesPage>(`/${wallet}/trades?${qs ? `${qs}&` : ""}${ETHFLOW}`, readerIp, signal);
   let fixture: Record<string, CowTradeAaveSwap> | null = null;
   if (process.env.NODE_ENV !== "production" && process.env.COW_AAVE_SWAP_FIXTURES === "1")
     fixture = (await import("@/lib/cow/dev-aave-swap-fixture.json")).default as Record<string, CowTradeAaveSwap>;
@@ -119,8 +144,38 @@ async function mergeAdapterTradeFixture(page: CowTradesPage, wallet: string, q: 
   if (page.matched != null) page.matched += add.length;
 }
 
-export function readCowTokens(wallet: string, readerIp?: string, signal?: AbortSignal): Promise<CowWalletTokens> {
-  return read<CowWalletTokens>(`/${wallet}/tokens`, readerIp, signal);
+/** The wallet's tokens and counts. The CoW pages read its ETH sells too (`ethflow`); the wallet view's row (W7)
+ *  reads without them, as before. */
+export function readCowTokens(
+  wallet: string,
+  readerIp?: string,
+  signal?: AbortSignal,
+  ethflow = true,
+): Promise<CowWalletTokens> {
+  return read<CowWalletTokens>(`/${wallet}/tokens${ethflow ? `?${ETHFLOW}` : ""}`, readerIp, signal);
+}
+
+const TRADE_ID = /^\d{1,10}-\d{1,6}-\d{1,6}$/;
+
+/** The wallet's CoW trades as rail-map figures (rails-server GET /api/cow/rail/:address): routes, token groups,
+ *  receivers, a count a month. `token` narrows the months; `trade` adds one trade's place among the wallet's
+ *  trades (the event page's one read). */
+export function readCowRail(
+  wallet: string,
+  q: { tokens?: string[]; trade?: string; groups?: number } = {},
+  readerIp?: string,
+  signal?: AbortSignal,
+): Promise<CowRailAnswer> {
+  const p = new URLSearchParams();
+  const tokens = (q.tokens ?? []).filter((t) => ADDRESS.test(t)).slice(0, 20);
+  if (tokens.length) p.set("token", tokens.join(","));
+  if (q.trade) {
+    if (!TRADE_ID.test(q.trade)) throw new CowReadError(400, "malformed trade id");
+    p.set("trade", q.trade);
+  }
+  if (q.groups && Number.isInteger(q.groups) && q.groups >= 1 && q.groups <= 8) p.set("groups", String(q.groups));
+  const qs = p.toString().replace(/%2C/g, ",");
+  return read<CowRailAnswer>(`/${wallet}${qs ? `?${qs}` : ""}`, readerIp, signal, "/api/cow/rail");
 }
 
 /** The wallet view's budget for the CoW read (W7). */
@@ -132,7 +187,7 @@ const WALLET_VIEW_COW_MS = 3000;
  *  no CoW row. */
 export async function readCowWalletEntry(wallet: string, readerIp?: string): Promise<CowWalletEntry | null> {
   try {
-    const { summary, asOf } = await readCowTokens(wallet, readerIp, AbortSignal.timeout(WALLET_VIEW_COW_MS));
+    const { summary, asOf } = await readCowTokens(wallet, readerIp, AbortSignal.timeout(WALLET_VIEW_COW_MS), false);
     return summary.trades > 0 ? { summary, asOf } : null;
   } catch {
     return null;

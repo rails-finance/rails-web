@@ -1,10 +1,10 @@
 // CoW Protocol's explorer adapter (rails-ops TO-DO-ui-jobs 307): the event
 // page's contract for one trade (ui-jobs 988), at
-// `/ethereum/cow/<wallet>/event/<block>-<txIndex>-<logIndex>`. The trade's
-// place among the wallet's trades is not read yet: the page states no
-// "Event n of N" and draws no previous and next arrows (`unplaced`). The coming
-// server read `?trade=<id>` answers { id, n, of, older, newer, row }; its place
-// fills `CowTradePlace` and the contract then states it.
+// `/ethereum/cow/<wallet>/event/<block>-<txIndex>-<logIndex>`. Its place among
+// the wallet's trades is the rail route's `?trade=<id>` (lib/cow/event-page.ts):
+// "Trade n of m" and the previous and next arrows. Past the server's heavy gate
+// n and m are not read and the arrows stay (`unnumbered`); with no place read
+// the page states none (`unplaced`).
 
 import type { EventPageContract, ExplorerAdapter } from "@/lib/shared/explorer-adapter";
 import { eventTitleWords, type EventTitle } from "@/lib/shared/event-title";
@@ -14,11 +14,11 @@ import { cowTradeEventPath, cowTradeTimelinePath } from "@/lib/cow/landing";
 import { COW_EVENT_PAGE_WORDS as W } from "@/lib/cow/terms";
 import type { CowTrade } from "@/lib/cow/types";
 
-/** The trade's place among the wallet's trades, from the server's `?trade=<id>` read (not served yet). */
+/** The trade's place among the wallet's trades, from the rail route's `?trade=<id>`. */
 export interface CowTradePlace {
-  /** 1-based, oldest first, as the timeline numbers. */
-  n: number;
-  of: number;
+  /** 1-based, oldest first, as the timeline numbers; null past the server's heavy gate. */
+  n: number | null;
+  of: number | null;
   /** The neighbouring trades' ids; null at either end. */
   older: string | null;
   newer: string | null;
@@ -29,8 +29,8 @@ export interface CowEventPageInput {
   trade: CowTrade;
   sell: CowTokenLabel;
   buy: CowTokenLabel;
-  /** Absent until the server reads it: the page states no place. */
-  place?: CowTradePlace;
+  /** Null or absent where the place read failed: the page states no place. */
+  place?: CowTradePlace | null;
 }
 
 /** The page's title: the two amounts with their tokens, labelled Sold and Bought. Also read on the server. */
@@ -68,12 +68,14 @@ export const cowExplorer: ExplorerAdapter<CowEventPageInput> = {
     eventId: trade.id,
     timelineHref: cowTradeTimelinePath(wallet, trade.id),
     description: cowTradeDescription(wallet, trade, sell, buy),
+    eventWord: W.kind,
     ...(place
       ? {
-          n: place.n,
-          total: place.of,
+          n: place.n ?? 0,
+          total: place.of ?? 0,
           previousHref: place.older ? cowTradeEventPath(wallet, place.older) : null,
           nextHref: place.newer ? cowTradeEventPath(wallet, place.newer) : null,
+          ...(place.n == null || place.of == null ? { unnumbered: true as const } : {}),
         }
       : { n: 0, total: 0, previousHref: null, nextHref: null, unplaced: true as const }),
   }),

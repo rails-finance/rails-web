@@ -9,7 +9,20 @@ import { executedRatio } from "./price";
 import { cowSwapEventHref, COW_AAVE_FAMILY_NAME, swapKindText } from "./aave-totals";
 import { cowTradeEventPath } from "./landing";
 import { COW_TERMS } from "./terms";
-import type { CowAsOf, CowTrade, CowWalletSummary, CowWalletToken } from "./types";
+import { cowRouteKind, type CowAsOf, type CowTrade, type CowWalletSummary, type CowWalletToken } from "./types";
+
+const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+
+/** The sell token the trade's log names: WETH on an ETH sell, whose row carries 0xeeee… (lib/cow/trade.ts
+ *  `cowLogSellToken`). */
+const logSellToken = (t: CowTrade) => (cowRouteKind(t) === "ethflow" ? WETH : t.sellToken);
+
+/** Who placed each order, in the exports' words. */
+const PLACED_BY = {
+  direct: "this wallet",
+  aave_adapter: "Aave's adapter",
+  ethflow: "this wallet, in ETH through Eth-flow",
+};
 
 export interface CowExportToken {
   symbol: string | null;
@@ -61,9 +74,10 @@ function priceText(trade: CowTrade, sell: CowExportToken, buy: CowExportToken): 
 
 /** One trade's fields, shared by the table, the CSV and the trade's event page Markdown (lib/cow/event-markdown.ts). */
 export function cowTradeFields(t: CowTrade, input: Pick<CowExportInput, "wallet" | "label" | "origin">) {
-  const sell = input.label(t.sellToken);
+  const sellToken = logSellToken(t);
+  const sell = input.label(sellToken);
   const buy = input.label(t.buyToken);
-  const fee = t.feeAmount !== "0" ? `${exactText(t.feeAmount, sell)} ${tokenName(t.sellToken, sell)}` : "";
+  const fee = t.feeAmount !== "0" ? `${exactText(t.feeAmount, sell)} ${tokenName(sellToken, sell)}` : "";
   const aave = t.aave
     ? {
         words: `${swapKindText(t.aave.kind)} on ${COW_AAVE_FAMILY_NAME[t.aave.family]}`,
@@ -73,9 +87,11 @@ export function cowTradeFields(t: CowTrade, input: Pick<CowExportInput, "wallet"
   return {
     sell,
     buy,
-    sold: `${exactText(t.sellAmount, sell)} ${tokenName(t.sellToken, sell)}`,
+    sellToken,
+    placedBy: PLACED_BY[cowRouteKind(t)],
+    sold: `${exactText(t.sellAmount, sell)} ${tokenName(sellToken, sell)}`,
     bought: `${exactText(t.buyAmount, buy)} ${tokenName(t.buyToken, buy)}`,
-    price: priceText(t, sell, buy),
+    price: priceText({ ...t, sellToken }, sell, buy),
     fee,
     aave,
     adapter: t.placedBy === "aave-v3-adapter",
@@ -124,12 +140,12 @@ export function cowWalletMarkdown(input: CowExportInput): string {
     "",
     loadedLine(input),
     "",
-    "| Date | Sold | Bought | Executed price | Fee | Settlement | Order | Aave swap |",
-    "|---|---:|---:|---|---:|---|---|---|",
+    "| Date | Placed by | Sold | Bought | Executed price | Fee | Settlement | Order | Aave swap |",
+    "|---|---|---:|---:|---|---:|---|---|---|",
     ...input.trades.map((t) => {
       const f = cowTradeFields(t, input);
       const aave = f.aave ? `[${f.aave.words}](${f.aave.url})` : f.adapter ? "placed by Aave's adapter" : "";
-      return `| [${utcText(t.timestamp)}](${f.eventUrl}) | ${cell(f.sold)} | ${cell(f.bought)} | ${cell(f.price)} | ${cell(f.fee)} | \`${t.txHash}\` | \`${t.orderUid}\` | ${aave} |`;
+      return `| [${utcText(t.timestamp)}](${f.eventUrl}) | ${cell(f.placedBy)} | ${cell(f.sold)} | ${cell(f.bought)} | ${cell(f.price)} | ${cell(f.fee)} | \`${t.txHash}\` | \`${t.orderUid}\` | ${aave} |`;
     }),
     "",
     cowReadLine(asOf.block),
@@ -153,6 +169,7 @@ export function cowTradesCsv(input: CowExportInput): string {
     "tx_hash",
     "log_index",
     "order_uid",
+    "placed_by",
     "sell_token",
     "sell_symbol",
     "sold",
@@ -173,7 +190,8 @@ export function cowTradesCsv(input: CowExportInput): string {
       t.txHash,
       t.logIndex,
       t.orderUid,
-      t.sellToken,
+      cowRouteKind(t),
+      f.sellToken,
       f.sell.symbol ?? "",
       exactText(t.sellAmount, f.sell),
       t.buyToken,

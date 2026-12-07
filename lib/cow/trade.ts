@@ -7,7 +7,7 @@
 import type { Provenance } from "@/components/shared/provenance";
 import { explorerUrl } from "@/lib/shared/chains";
 import { formatNumber, shiftDecimal, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
-import type { CowTrade } from "@/lib/cow/types";
+import { cowRouteKind, type CowTrade } from "@/lib/cow/types";
 import { executedRatio, soldLessFee } from "@/lib/cow/price";
 import { COW_TERMS } from "@/lib/cow/terms";
 
@@ -17,6 +17,25 @@ const SETTLEMENT = {
   name: `${COW_TERMS.settlement} (${COW_TERMS.settlementContract})`,
   address: GPV2_SETTLEMENT,
 };
+
+/** WETH on Ethereum: the token an ETH sell's Trade log sells. */
+export const COW_WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
+const WETH_LABEL = { address: COW_WETH, symbol: "WETH", decimals: 18 } as const;
+
+/** The sell token the trade's Trade log names: an ETH sell's row carries 0xeeee… (the order was placed in ETH),
+ *  and its log sells WETH, which the cards and the event page show. */
+export const cowLogSellToken = (t: Pick<CowTrade, "sellToken" | "kind" | "placedBy">): string =>
+  cowRouteKind(t) === "ethflow" ? COW_WETH : t.sellToken;
+
+/** A token's label from the answer's token table, WETH's where the table has no entry for it. */
+export function cowTokenLabel(
+  address: string,
+  table: Readonly<Record<string, { symbol: string | null; decimals: number | null }>>,
+): CowTokenLabel {
+  const t = table[address];
+  if (address === COW_WETH && (t?.symbol == null || t?.decimals == null)) return { ...WETH_LABEL };
+  return { address, symbol: t?.symbol ?? null, decimals: t?.decimals ?? null };
+}
 
 /** A token as the page names it: the symbol token_meta holds, else none. */
 export interface CowTokenLabel {
@@ -186,6 +205,7 @@ export function checkpointProv(asOf: { block: number }): Provenance {
 
 /** The settlement's size, in words: the count matches the settlement panel's. */
 export function settlementWords(t: CowTrade): string {
+  if (t.settlementTrades == null) return "Settlement size not read";
   return t.settlementTrades < 2
     ? "Settled alone"
     : `One of ${t.settlementTrades.toLocaleString("en-US")} trades in this settlement`;
@@ -193,24 +213,30 @@ export function settlementWords(t: CowTrade): string {
 
 /** A count over the wallet's `Trade` logs at the checkpoint block: its trades,
  *  or the tokens it sold or bought. The account card (C1) and the wallet
- *  view's CoW row (W7) draw it. */
-export function walletCountProv(asOf: { block: number }, what: string, value: number): Provenance {
+ *  view's CoW row (W7) draw it. `ethflow`: the count holds the wallet's ETH
+ *  sells (the CoW pages' read, where the server read them). */
+export function walletCountProv(asOf: { block: number }, what: string, value: number, ethflow = false): Provenance {
+  const owners = `whose owner is this wallet or one of the one-order contracts Aave's adapter made for it`;
   return {
     kind: "chain-derived",
     pclass: "indexed",
-    summary: `${what} — counted over every Trade log of ${COW_TERMS.settlement} whose owner is this wallet, or one of the one-order contracts Aave's adapter made for it, through block ${asOf.block.toLocaleString("en-US")}: ${value.toLocaleString("en-US")}.`,
+    summary: ethflow
+      ? `${what} — counted over every Trade log of ${COW_TERMS.settlement} ${owners}, and every Trade log filling an order this wallet placed through the ${COW_TERMS.ethFlow}, through block ${asOf.block.toLocaleString("en-US")}: ${value.toLocaleString("en-US")}.`
+      : `${what} — counted over every Trade log of ${COW_TERMS.settlement} ${owners}, through block ${asOf.block.toLocaleString("en-US")}: ${value.toLocaleString("en-US")}.`,
     contract: SETTLEMENT,
-    via: "Trade logs · owner = this wallet or its Aave adapter orders",
+    via: ethflow
+      ? "Trade logs · owner = this wallet, its Aave adapter orders, or the Eth-flow contract on its orders"
+      : "Trade logs · owner = this wallet or its Aave adapter orders",
     source: { block: asOf.block },
   };
 }
 
 /** The wallet's first or last trade: the block and its time. */
-export function walletTradeAtProv(which: "First" | "Last", block: number): Provenance {
+export function walletTradeAtProv(which: "First" | "Last", block: number, ethflow = false): Provenance {
   return {
     kind: "chain",
     pclass: "emitted",
-    summary: `${which} trade — the ${which === "First" ? "earliest" : "latest"} block holding a Trade log whose owner is this wallet, or one of the one-order contracts Aave's adapter made for it, and that block's time.`,
+    summary: `${which} trade — the ${which === "First" ? "earliest" : "latest"} block holding a Trade log whose owner is this wallet or one of the one-order contracts Aave's adapter made for it${ethflow ? `, or that fills an order this wallet placed through the ${COW_TERMS.ethFlow}` : ""}, and that block's time.`,
     contract: SETTLEMENT,
     via: "Trade log · block",
     source: { block },
