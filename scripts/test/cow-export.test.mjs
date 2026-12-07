@@ -52,7 +52,7 @@ test("the Markdown states the counts, the tokens, the loaded trades and ends on 
   assert.match(md, /\| Trades \| 3 \|/);
   assert.match(md, /\| Tokens traded \| 2 \|/);
   assert.match(md, /\| USDT \| `0xdac17f958d2ee523a2206206994597c13d831ec7` \| 3 \|/);
-  assert.match(md, /The 1 newest of this wallet's 3 trades loaded on the page\./);
+  assert.match(md, /The newest of this wallet's 3 trades loaded on the page\./);
   assert.match(md, /\| 3 USDT \| 0\.001697559038511389 WETH \|/, "exact amounts");
   assert.match(md, /\[Collateral swap on Aave V3\]\(https:\/\/rails\.example\/ethereum\/aave-v3\/0xbcdd/);
   assert.match(
@@ -141,4 +141,34 @@ test("a trade whose settlement was not read says so", () => {
   });
   assert.match(md, /The settlement transaction was not read/);
   assert.match(md, /\| Placed by \| Aave's adapter, for this wallet \|/);
+});
+
+const { csvCell, mdCell } = await import("../../lib/cow/export.ts");
+
+test("a CSV cell that opens like a formula is read as text", () => {
+  for (const v of ["=HYPERLINK(1)", "+1", "-1", "@SUM(A1)", "\tx", "\rx"])
+    assert.ok(csvCell(v).replace(/^"/, "").startsWith("'"), v);
+  assert.equal(csvCell("a\rb"), '"a\rb"');
+  assert.equal(csvCell("USDC"), "USDC");
+  assert.equal(csvCell(12), "12");
+  const evil = { ...input, label: (a) => ({ ...page.tokens[a], symbol: "=cmd|' /C calc'!A0" }) };
+  assert.match(cowTradesCsv(evil), /,'=cmd\|' \/C calc'!A0,/);
+});
+
+test("a token symbol cannot break a Markdown table", () => {
+  assert.equal(mdCell("A|B\nC"), "A\\|B C");
+  const evil = { ...input, label: (a) => ({ ...page.tokens[a], symbol: "X|Y\nZ" }) };
+  const md = cowWalletMarkdown(evil);
+  assert.doesNotMatch(md, /X\|Y/);
+  assert.match(md, /X\\\|Y Z/);
+});
+
+test("a narrowed list names its tokens; one trade reads in the singular", () => {
+  const one = { ...input, trades: input.trades.slice(0, 1), matched: 7, narrowed: ["USDC", "WETH"], pair: true };
+  assert.match(
+    cowWalletMarkdown(one),
+    /The newest of this wallet's 7 trades between USDC and WETH loaded on the page\./,
+  );
+  const alone = { ...input, trades: input.trades.slice(0, 1), matched: 1, narrowed: [] };
+  assert.match(cowWalletMarkdown(alone), /^The trade loaded on the page\.$/m);
 });

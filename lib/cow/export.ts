@@ -40,13 +40,20 @@ export interface CowExportInput {
   label: (address: string) => CowExportToken;
   /** The match count of the list the trades come from; null on a page read from a cursor. */
   matched: number | null;
-  /** The chosen tokens' symbols, where the list is narrowed. */
+  /** The tokens' symbols the list is narrowed to (a chosen token or the focus); empty on the wallet's whole list. */
   narrowed: string[];
+  /** The list holds trades between the chosen tokens only. */
+  pair?: boolean;
   /** The site's origin, for absolute links. */
   origin: string;
 }
 
 const n = (v: number) => v.toLocaleString("en-US");
+
+/** Text for a Markdown table cell or line: a pipe escaped, a line break a space, so a token's symbol cannot break the
+ *  table. */
+export const mdCell = (v: string) => v.replace(/\|/g, "\\|").replace(/\r\n|\r|\n/g, " ");
+const cell = mdCell;
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** "2026-06-21 06:53 UTC". */
@@ -107,17 +114,21 @@ export const cowReadLine = (block: number) =>
 function loadedLine(input: CowExportInput): string {
   const k = input.trades.length;
   const of = input.matched != null ? input.matched : null;
-  const among = input.narrowed.length ? ` with ${input.narrowed.join(" or ")}` : "";
-  return of != null && of > k
-    ? `The ${n(k)} newest of this wallet's ${n(of)} trades${among} loaded on the page.`
-    : `The ${n(k)} ${k === 1 ? "trade" : "trades"}${among} loaded on the page, newest first.`;
+  const t = input.narrowed;
+  const joined =
+    t.length > 1 ? `${t.slice(0, -1).join(", ")} ${input.pair ? "and" : "or"} ${t[t.length - 1]}` : (t[0] ?? "");
+  const among = t.length ? ` ${input.pair ? "between" : "in"} ${joined}` : "";
+  if (of != null && of > k)
+    return `The ${k === 1 ? "" : `${n(k)} `}newest of this wallet's ${n(of)} trades${among} loaded on the page.`;
+  return k === 1
+    ? `The trade${among} loaded on the page.`
+    : `The ${n(k)} trades${among} loaded on the page, newest first.`;
 }
 
 export function cowWalletMarkdown(input: CowExportInput): string {
   const { summary: s, asOf } = input;
   const at = (ts: number | null, block: number | null) =>
     ts != null && block != null ? `${utcText(ts)} (block ${n(block)})` : "none";
-  const cell = (v: string) => v.replace(/\|/g, "\\|");
   const lines = [
     `# ${COW_TERMS.name} trades of ${input.wallet}`,
     "",
@@ -144,8 +155,8 @@ export function cowWalletMarkdown(input: CowExportInput): string {
     "|---|---|---:|---:|---|---:|---|---|---|",
     ...input.trades.map((t) => {
       const f = cowTradeFields(t, input);
-      const aave = f.aave ? `[${f.aave.words}](${f.aave.url})` : f.adapter ? "placed by Aave's adapter" : "";
-      return `| [${utcText(t.timestamp)}](${f.eventUrl}) | ${cell(f.placedBy)} | ${cell(f.sold)} | ${cell(f.bought)} | ${cell(f.price)} | ${cell(f.fee)} | \`${t.txHash}\` | \`${t.orderUid}\` | ${aave} |`;
+      const aave = f.aave ? `[${cell(f.aave.words)}](${f.aave.url})` : f.adapter ? "placed by Aave's adapter" : "";
+      return `| [${cell(utcText(t.timestamp))}](${f.eventUrl}) | ${cell(f.placedBy)} | ${cell(f.sold)} | ${cell(f.bought)} | ${cell(f.price)} | ${cell(f.fee)} | \`${t.txHash}\` | \`${t.orderUid}\` | ${aave} |`;
     }),
     "",
     cowReadLine(asOf.block),
@@ -153,9 +164,11 @@ export function cowWalletMarkdown(input: CowExportInput): string {
   return lines.join("\n");
 }
 
-const csvCell = (v: string | number) => {
-  const t = String(v);
-  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+/** A CSV cell: a text opening like a formula (= + - @, a tab or a carriage return) takes a leading ' so a
+ *  spreadsheet reads it as text; a cell holding a quote, comma or line break is quoted. Numbers pass as they are. */
+export const csvCell = (v: string | number) => {
+  const t = typeof v === "number" ? String(v) : /^[=+\-@\t\r]/.test(v) ? `'${v}` : v;
+  return /[",\n\r]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
 };
 
 /** The CSV's file name: it names the loaded trades and the block. */

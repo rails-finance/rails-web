@@ -106,8 +106,8 @@ import {
 import { AmountText, ExactTip } from "@/components/shared/amount-text";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { fmt2 } from "@/lib/aave-v3/liquidation-fee";
-import { COW_FEE_LABEL, cowSurplusLabel, feeBpText, shiftRaw } from "@/lib/cow/surplus";
-import { cowFeeProv, cowSurplusProv, type CowCoords } from "@/lib/cow/surplus-provenance";
+import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
+import type { CowCoords } from "@/lib/cow/surplus-provenance";
 import { formatCompact } from "@/lib/shared/format-compact";
 
 export interface AaveV3CtEventDetailProps {
@@ -448,7 +448,7 @@ export function useAaveV3EventBody({
   // The rows behind a swap, and the netted leg: lines under the grid.
   const extras: ChainTruthStat[] = [];
   // A CoW swap's surplus and fee lines: their own block under the grid (T2.3).
-  const cowLines: ChainTruthStat[] = [];
+  let cowLines: CowLinesProps | null = null;
   const sym = ctx.reserveSymbol ?? "—";
 
   if (ctx.eventType === "liquidation") {
@@ -569,7 +569,7 @@ export function useAaveV3EventBody({
     // A supply from a swap lists what it sold before the balance it supplied (D2).
     for (const leg of s.kind === "supply_from_swap" ? [received, given] : [given, received]) push(leg);
     // A CoW settlement's surplus and fees (server mig 481): two lines, never added together.
-    if (blockNumber != null && txHash) cowLines.push(...cowSwapLines(s, { block: blockNumber, txHash }));
+    if (blockNumber != null && txHash) cowLines = cowSwapLines(s, { block: blockNumber, txHash });
     // Where a leftover nets into a leg (§15 D4), every row behind the figures
     // above is listed with its own amount.
     // A collateral leg netted by a leftover states the net beside its rows:
@@ -914,7 +914,7 @@ export function useAaveV3EventBody({
   const notes = (
     <>
       {shownLines.length > 0 && <EventRowLines rows={shownLines} />}
-      {cowLines.length > 0 && <EventRowLines rows={cowLines} anatomy="T2.3" />}
+      {cowLines && <CowSurplusLines {...cowLines} />}
       {state?.status === "unavailable" && (
         <div
           className="px-5 pb-2 text-sm text-rb-500"
@@ -972,33 +972,18 @@ export function useAaveV3EventBody({
   };
 }
 
-/** A CoW swap's surplus line (received beyond the limit signed on a sell order,
- *  returned to the wallet from the unused limit on a buy order) and its fee
- *  line, each with its receipt; none until the settlement is read. */
-function cowSwapLines(s: AaveV3SwapDetail, coords: CowCoords): ChainTruthStat[] {
+type CowLinesProps = Parameters<typeof CowSurplusLines>[0];
+
+/** A CoW swap's surplus and fee lines, in the words the CoW trade card and Aave V4 use (`CowSurplusLines`, ui-jobs
+ *  988); none until the settlement is read. */
+function cowSwapLines(s: AaveV3SwapDetail, coords: CowCoords): CowLinesProps | null {
   const c = s.cow;
-  if (!c || !s.raw.tradeSellAmount || !s.raw.tradeBuyAmount) return [];
-  const trade = { sell: s.raw.tradeSellAmount, buy: s.raw.tradeBuyAmount, fee: s.raw.tradeFeeAmount ?? "0" };
-  const exact = c.token.decimals == null ? c.surplus : shiftRaw(c.surplus, c.token.decimals);
-  return [
-    {
-      label: cowSurplusLabel(c.kind, c.route),
-      value: exact,
-      display: c.token.decimals == null ? `${c.surplus} (raw)` : fmtPositionAmount(Number(exact)),
-      symbol: c.token.symbol ?? "",
-      address: c.token.address,
-      prov: cowSurplusProv(c, trade, coords),
-      rowData: { "data-cow-surplus": c.kind },
-    },
-    {
-      label: COW_FEE_LABEL,
-      value: String(c.feeBp),
-      display: feeBpText(c.feeBp),
-      symbol: "",
-      prov: cowFeeProv(c, trade, coords),
-      rowData: { "data-cow-fee": "" },
-    },
-  ];
+  if (!c || !s.raw.tradeSellAmount || !s.raw.tradeBuyAmount) return null;
+  return {
+    view: c,
+    trade: { sell: s.raw.tradeSellAmount, buy: s.raw.tradeBuyAmount, fee: s.raw.tradeFeeAmount ?? "0" },
+    coords,
+  };
 }
 
 /** The amounts behind an event that are not a balance (a swap's bought token,

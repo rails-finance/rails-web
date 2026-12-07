@@ -4,7 +4,7 @@
 // settlement's trades, the timeline link, and the read line. Pure: the unit
 // tests import it.
 
-import { cowReadLine, cowTradeFields, exactText, utcText, type CowExportToken } from "./export";
+import { cowReadLine, cowTradeFields, exactText, mdCell as cell, utcText, type CowExportToken } from "./export";
 import { cowTradeTimelinePath } from "./landing";
 import { cowTradeView, findTrade, type CowSettlement } from "./settlement";
 import { COW_FEE_WORDS, cowSurplusWords, feeBpText, shiftRaw } from "./surplus";
@@ -44,13 +44,13 @@ export function cowTradeMarkdown(input: CowTradeMarkdownInput): string {
     ...(f.adapter ? [["Placed by", "Aave's adapter, for this wallet"] as [string, string]] : []),
   ];
   const lines = [
-    `# ${COW_TERMS.name} trade: ${cowTradeHeadingText(f)}`,
+    `# ${COW_TERMS.name} trade: ${cell(cowTradeHeadingText(f))}`,
     "",
     `${COW_TERMS.identity} \`${input.wallet}\` · Ethereum · block ${n(t.blockNumber)} · ${utcText(t.timestamp)}`,
     "",
     "| Figure | Value |",
     "|---|---|",
-    ...rows.map(([l, v]) => `| ${l} | ${v} |`),
+    ...rows.map(([l, v]) => `| ${l} | ${cell(v)} |`),
     "",
   ];
   if (s) {
@@ -60,7 +60,7 @@ export function cowTradeMarkdown(input: CowTradeMarkdownInput): string {
       : null;
     if (cv) {
       const v = cv.view;
-      const sym = v.token.symbol ?? short(v.token.address);
+      const sym = cell(v.token.symbol ?? short(v.token.address));
       const tok = (raw: string) =>
         `${v.token.decimals == null ? `${raw} (raw)` : shiftRaw(raw, v.token.decimals)} ${sym}`;
       const w = cowSurplusWords(v.kind, v.route);
@@ -73,12 +73,12 @@ export function cowTradeMarkdown(input: CowTradeMarkdownInput): string {
       );
     }
     const scale = (a: string): CowExportToken => s.tokens[a.toLowerCase()] ?? input.label(a);
-    const name = (a: string) => scale(a).symbol ?? short(a);
+    const name = (a: string) => cell(scale(a).symbol ?? short(a));
     lines.push(
       "## Settlement",
       "",
       s.trades.length === 1
-        ? "The settlement transaction carried this trade alone, as the table below shows."
+        ? "The settlement transaction carried this trade alone."
         : `The settlement transaction carried ${n(s.trades.length)} trades; the table below lists each, this trade marked.`,
       "",
       "| Owner | Sold | Bought |",

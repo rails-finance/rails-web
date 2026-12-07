@@ -334,10 +334,12 @@ export function CowWalletView({
     return c;
   }, [trades]);
   const slot = cowTradesSlot({ failed, loading: loading != null, rows: trades.length, nothingInFocus });
-  // The rows' numbers: on the plain list each row's place counted from the first page's match count; a page read
-  // from a landing's cursor carries none. A token, Focus, Kind or Date view draws none, unless the row carries the
-  // server's wallet-wide `n` (`cowRowNumber`).
-  const numberedFrom = matched;
+  // A row's number is the wallet's own, counted from its oldest trade: the first page's match count, unfiltered.
+  // Under a token or pair filter, the focus, or a Kind or Date filter, no row is numbered unless it carries the
+  // server's wallet-wide `n` (`cowRowNumber`), nor on a page read from a landing's cursor (`cowTradeNumber`).
+  const filtered = selected.length > 0 || focused;
+  const unnumbered = filtered || narrowing;
+  const numberedFrom = unnumbered ? null : matched;
 
   const summary = tokens?.summary ?? null;
   // The account card's ⋮ exports: the counts and tokens at the checkpoint, and the trades loaded here.
@@ -350,7 +352,8 @@ export function CowWalletView({
       trades,
       label: labelOf,
       matched,
-      narrowed: selected.map((a) => labelOf(a).symbol ?? a),
+      narrowed: filtered ? filterOf(selected).map((a) => labelOf(a).symbol ?? a) : [],
+      pair,
       origin: window.location.origin,
     });
     return {
@@ -364,8 +367,6 @@ export function CowWalletView({
   };
   const asOf = tokens?.asOf ?? initial?.asOf ?? null;
   const total = summary?.trades ?? null;
-  const filtered = selected.length > 0 || focused;
-  const unnumbered = filtered || narrowing;
   const ethflowRead = (tokens?.ethflowTrades ?? initial?.ethflowTrades) === "read";
   const ethflowState = tokens?.ethflowTrades ?? initial?.ethflowTrades;
   const unhashed = tokens?.ethflowUnhashed ?? 0;

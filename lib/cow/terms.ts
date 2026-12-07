@@ -110,7 +110,7 @@ export const COW_TRADE_CAPTION = "Trade";
 export function cowTradeCaption(placedBy: string | null | undefined): string {
   switch (placedBy) {
     case "aave-v3-adapter":
-      return "Aave adapter trade";
+      return "Aave\u2019s adapter trade";
     case "ethflow":
       return "ETH sell";
     default:
@@ -130,8 +130,8 @@ export const COW_ETHFLOW_WORDS = {
 /** The settlement panel's fee sentence, once under its table (ui-jobs 988), in the token the fees are charged in:
  *  one token where the rows it applies to are all sell orders or all buy orders, else each kind's. */
 export const COW_FEE_CHARGE_WORDS = {
-  one: (token: string) => `CoW charges an order’s fees through its own price, in ${token}.`,
-  lead: "CoW charges an order’s fees through its own price: ",
+  one: (token: string) => `CoW charges an order’s fees through its price, in ${token}.`,
+  lead: "CoW charges an order’s fees through its price: ",
   sell: (token: string) => `in ${token} on a sell order`,
   buy: (token: string) => `in ${token} on a buy order`,
 } as const;
@@ -139,7 +139,8 @@ export const COW_FEE_CHARGE_WORDS = {
 /** The account card's ⋮ exports (ui-jobs 988): the rows' subtitles. */
 export const COW_EXPORT_WORDS = {
   markdown: "The wallet's counts, tokens and loaded trades as Markdown, for an LLM",
-  csv: (loaded: number) => `The ${loaded.toLocaleString("en-US")} trades loaded on this page`,
+  csv: (loaded: number) =>
+    loaded === 1 ? "The trade loaded on this page" : `The ${loaded.toLocaleString("en-US")} trades loaded on this page`,
 } as const;
 
 /** A trade's event page (ui-jobs 988; lib/cow/explorer.ts). */

@@ -129,7 +129,7 @@ test("the shared-pair settlement: the lines, then the panel, its fee column the 
   assert.equal(count(html, /88\.91 bp/g), 2);
   assert.match(html, /0\.09 bp/);
   assert.equal(
-    count(html, /CoW charges an order(&#x27;|’|')s fees through its own price/g),
+    count(html, /CoW charges an order(&#x27;|’|')s fees through its price/g),
     1,
     "the sentence on the 88.9 bp row",
   );
