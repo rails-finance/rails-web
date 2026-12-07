@@ -79,6 +79,11 @@ export interface EventPageContract {
    *  column draws no "Event n of N" row and the card no previous and next
    *  arrows. `n`, `total` and the two hrefs are then not drawn. */
   unplaced?: true;
+  /** The event's neighbours are read and its number is not (CoW's trade page past the heavy gate, ui-jobs 988):
+   *  the card keeps its previous and next arrows and the column draws no "Event n of N" row. */
+  unnumbered?: true;
+  /** The "Event n of N" row's word where the family names its events its own way ("Trade", ui-jobs 988). */
+  eventWord?: string;
 }
 
 /** A family's contracts, one per shared unit. `I` is what the family's

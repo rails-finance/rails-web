@@ -1,10 +1,14 @@
-// Server-side reads of rails-server's CoW routes (api/src/routes/cow.ts), with
-// the bearer token. Imported by the CoW wallet page, the trades proxy, the
-// wallet view's page (/wallet/<address>), the Aave CoW figures' proxies and the
-// trade page's read (lib/cow/event-page.ts) only.
+// Server-side reads of rails-server's CoW routes (api/src/routes/cow.ts and
+// cowRail.ts), with the bearer token. Imported by the CoW wallet page, the
+// trades and rail proxies, the wallet view's page (/wallet/<address>), the Aave
+// CoW figures' proxies, the trade page's read (lib/cow/event-page.ts) and the
+// CoW map's read only.
 
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
+import { cowUpstreamNoStore } from "@/lib/cow/cache";
 import type { CowTradeAaveSwap, CowTradesPage, CowWalletEntry, CowWalletTokens } from "@/lib/cow/types";
+import type { CowRailAnswer } from "@/lib/cow/rail";
+import { COW_ETHFLOW_PARAM, cowTradesSearch, type CowTradesQuery } from "@/lib/cow/trades-query";
 import type { CowSettlement } from "@/lib/cow/settlement";
 import type { CowAaveFamily, CowAaveFigure, CowAaveSort, CowAaveSwapsPage, CowAaveTotals } from "@/lib/cow/aave-totals";
 
@@ -18,7 +22,6 @@ export class CowReadError extends Error {
 }
 
 const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
-const CURSOR = /^\d+-\d+-\d+$/;
 
 async function read<T>(
   path: string,
@@ -33,33 +36,21 @@ async function read<T>(
     cache: "no-store",
   });
   if (!res.ok) throw new CowReadError(res.status, `cow ${path.split("?")[0]}: ${res.status} ${res.statusText}`);
-  return (await res.json()) as T;
+  const body = (await res.json()) as T;
+  if (body && typeof body === "object" && cowUpstreamNoStore(res.headers.get("cache-control"))) NO_STORE.add(body);
+  return body;
 }
 
-export interface CowTradesQuery {
-  tokens: string[];
-  pair: boolean;
-  before?: string;
-  limit?: number;
-}
+/** The answers the server sent no-store: the proxies pass that on (`cowNoStore`). */
+const NO_STORE = new WeakSet<object>();
 
-/** The query a URL carries: `token` addresses, `pair=1`, `before`, `limit`.
- *  Anything malformed is dropped. */
-export function parseCowTradesQuery(sp: URLSearchParams): CowTradesQuery {
-  const tokens = (sp.get("token") ?? "")
-    .split(",")
-    .map((t) => t.trim().toLowerCase())
-    .filter((t) => ADDRESS.test(t))
-    .slice(0, 20);
-  const before = sp.get("before");
-  const limit = Number(sp.get("limit"));
-  return {
-    tokens: [...new Set(tokens)],
-    pair: sp.get("pair") === "1" && tokens.length === 2,
-    before: before && CURSOR.test(before) ? before : undefined,
-    limit: Number.isFinite(limit) && limit > 0 ? Math.min(limit, 200) : undefined,
-  };
-}
+/** Whether the server sent this answer no-store. */
+export const cowNoStore = (answer: object): boolean => NO_STORE.has(answer);
+
+export { parseCowTradesQuery, type CowTradesQuery } from "@/lib/cow/trades-query";
+
+/** The CoW pages read the wallet's ETH sells too (`?ethflow=1`, rails-server cowRail.ts). */
+const ETHFLOW = COW_ETHFLOW_PARAM;
 
 /** A wallet's trades. Each trade's `aave` is null where the answer has none, so an
  *  answer from before rails-server served the field reads as no swap. Outside
@@ -72,13 +63,7 @@ export async function readCowTrades(
   readerIp?: string,
   signal?: AbortSignal,
 ): Promise<CowTradesPage> {
-  const p = new URLSearchParams();
-  if (q.tokens.length) p.set("token", q.tokens.join(","));
-  if (q.pair) p.set("pair", "1");
-  if (q.before) p.set("before", q.before);
-  if (q.limit) p.set("limit", String(q.limit));
-  const qs = p.toString();
-  const page = await read<CowTradesPage>(`/${wallet}/trades${qs ? `?${qs}` : ""}`, readerIp, signal);
+  const page = await read<CowTradesPage>(`/${wallet}/trades?${cowTradesSearch(q)}`, readerIp, signal);
   let fixture: Record<string, CowTradeAaveSwap> | null = null;
   if (process.env.NODE_ENV !== "production" && process.env.COW_AAVE_SWAP_FIXTURES === "1")
     fixture = (await import("@/lib/cow/dev-aave-swap-fixture.json")).default as Record<string, CowTradeAaveSwap>;
@@ -119,8 +104,38 @@ async function mergeAdapterTradeFixture(page: CowTradesPage, wallet: string, q: 
   if (page.matched != null) page.matched += add.length;
 }
 
-export function readCowTokens(wallet: string, readerIp?: string, signal?: AbortSignal): Promise<CowWalletTokens> {
-  return read<CowWalletTokens>(`/${wallet}/tokens`, readerIp, signal);
+/** The wallet's tokens and counts. The CoW pages read its ETH sells too (`ethflow`); the wallet view's row (W7)
+ *  reads without them, as before. */
+export function readCowTokens(
+  wallet: string,
+  readerIp?: string,
+  signal?: AbortSignal,
+  ethflow = true,
+): Promise<CowWalletTokens> {
+  return read<CowWalletTokens>(`/${wallet}/tokens${ethflow ? `?${ETHFLOW}` : ""}`, readerIp, signal);
+}
+
+const TRADE_ID = /^\d{1,10}-\d{1,6}-\d{1,6}$/;
+
+/** The wallet's CoW trades as rail-map figures (rails-server GET /api/cow/rail/:address): routes, token groups,
+ *  receivers, a count a month. `token` narrows the months; `trade` adds one trade's place among the wallet's
+ *  trades (the event page's one read). */
+export function readCowRail(
+  wallet: string,
+  q: { tokens?: string[]; trade?: string; groups?: number } = {},
+  readerIp?: string,
+  signal?: AbortSignal,
+): Promise<CowRailAnswer> {
+  const p = new URLSearchParams();
+  const tokens = (q.tokens ?? []).filter((t) => ADDRESS.test(t)).slice(0, 20);
+  if (tokens.length) p.set("token", tokens.join(","));
+  if (q.trade) {
+    if (!TRADE_ID.test(q.trade)) throw new CowReadError(400, "malformed trade id");
+    p.set("trade", q.trade);
+  }
+  if (q.groups && Number.isInteger(q.groups) && q.groups >= 1 && q.groups <= 8) p.set("groups", String(q.groups));
+  const qs = p.toString().replace(/%2C/g, ",");
+  return read<CowRailAnswer>(`/${wallet}${qs ? `?${qs}` : ""}`, readerIp, signal, "/api/cow/rail");
 }
 
 /** The wallet view's budget for the CoW read (W7). */
@@ -132,7 +147,7 @@ const WALLET_VIEW_COW_MS = 3000;
  *  no CoW row. */
 export async function readCowWalletEntry(wallet: string, readerIp?: string): Promise<CowWalletEntry | null> {
   try {
-    const { summary, asOf } = await readCowTokens(wallet, readerIp, AbortSignal.timeout(WALLET_VIEW_COW_MS));
+    const { summary, asOf } = await readCowTokens(wallet, readerIp, AbortSignal.timeout(WALLET_VIEW_COW_MS), false);
     return summary.trades > 0 ? { summary, asOf } : null;
   } catch {
     return null;

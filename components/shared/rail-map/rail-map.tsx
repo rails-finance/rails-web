@@ -1055,9 +1055,11 @@ function RailMapView({
       : `${
           model.gap != null
             ? ""
-            : model.total === 1
-              ? "1 transaction. "
-              : `${model.total.toLocaleString("en-US")} transactions; one can travel several routes. `
+            : family.words.total
+              ? family.words.total(model.total)
+              : model.total === 1
+                ? "1 transaction. "
+                : `${model.total.toLocaleString("en-US")} transactions; one can travel several routes. `
         }${family.words.openGroup}`;
   const group = railGroupOf(family, market);
 

@@ -100,6 +100,11 @@ export interface RailFamily<V extends RailViewFacts = RailViewFacts> extends Rai
     holderEmpty: string;
     /** The partial-read line's noun: "ledger transactions". */
     partialNoun: string;
+    /** The subtitle's count where the family counts something other than
+     *  transactions (CoW's trades, ui-jobs 988): its words before
+     *  `openGroup`, with their closing space. Absent, "N transactions; one
+     *  can travel several routes. " */
+    total?: (n: number) => string;
     /** The strip's line for a transaction through the second way in. */
     txZapLine?: string;
     /** The family's router, drawn where its views place one (ui-jobs 955):

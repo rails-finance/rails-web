@@ -29,7 +29,10 @@ import {
   executedPriceProv,
   exactAmount,
   settlementBlockProv,
+  cowPhoneCaption,
+  settlementTag,
   settlementWords,
+  shortAddress,
   tokenText,
   tradeAmountProv,
   type CowTokenLabel,
@@ -38,6 +41,7 @@ import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import {
   COW_AAVE_SWAP_WORDS,
   COW_ADAPTER_WORDS,
+  COW_ETHFLOW_WORDS,
   COW_TERMS,
   cowTradeCaption,
   cowFeeSentence,
@@ -179,9 +183,11 @@ export function CowTradeCard({
 
   const soldWords = `${amountText(trade.sellAmount, sell)} ${tokenText(sell)}`;
   const boughtWords = `${amountText(trade.buyAmount, buy)} ${tokenText(buy)}`;
-  const others = trade.settlementTrades - 1;
+  const others = (trade.settlementTrades ?? 1) - 1;
   const aave = trade.aave ?? null;
   const adapter = trade.placedBy === "aave-v3-adapter";
+  const ethflow = trade.placedBy === "ethflow";
+  const receiver = ethflow && trade.receiver && trade.receiver !== trade.owner ? trade.receiver : null;
 
   const slots: EventCardSlots = {
     event: {
@@ -199,7 +205,9 @@ export function CowTradeCard({
     // amounts under the spine's words, unsigned: the order's proceeds can go
     // to a receiver other than this wallet.
     head: {
-      label: cowTradeHeadWords(trade.placedBy, tokenText(sell), tokenText(buy)),
+      label: cowTradeHeadWords(trade.placedBy, tokenText(sell), tokenText(buy), trade.orderKind),
+      // A settlement that carried other trades says so on the closed card, from the row's count.
+      ...(settlementTag(trade) ? { tag: { text: settlementTag(trade)!, hook: "cow-settlement" } } : {}),
       deltas:
         sold != null && bought != null
           ? [
@@ -208,7 +216,7 @@ export function CowTradeCard({
             ]
           : [],
     },
-    caption: cowTradeCaption(trade.placedBy),
+    caption: cowPhoneCaption(trade),
     cells,
     ledgers: { none: `A trade holds no balance in ${COW_TERMS.name}.` },
     explainer: {
@@ -219,6 +227,10 @@ export function CowTradeCard({
               <>
                 <AaveMark family="aave-v3" />
                 {COW_ADAPTER_WORDS.placed} {COW_ADAPTER_WORDS.lead}
+              </>
+            ) : ethflow ? (
+              <>
+                {COW_ETHFLOW_WORDS.placed} {COW_ETHFLOW_WORDS.lead}
               </>
             ) : (
               "This wallet\u2019s order"
@@ -241,6 +253,15 @@ export function CowTradeCard({
               </>
             )}
           </li>
+          {receiver && (
+            <li>
+              {COW_ETHFLOW_WORDS.receiver}{" "}
+              <span className="font-mono text-xs" title={receiver} data-cow-receiver="">
+                {shortAddress(receiver)}
+              </span>
+              .
+            </li>
+          )}
           {price && (
             <li>
               One {tokenText(price.base)} cost {price.text.split(" = ")[1]} in this trade
@@ -252,7 +273,7 @@ export function CowTradeCard({
           <li>
             A solver sent the settlement transaction
             {others > 0
-              ? `; this trade is one of ${trade.settlementTrades.toLocaleString("en-US")} trades in this settlement`
+              ? `; this trade is ${settlementWords(trade).charAt(0).toLowerCase()}${settlementWords(trade).slice(1)}`
               : ""}
             .
           </li>

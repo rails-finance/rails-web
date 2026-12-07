@@ -104,7 +104,7 @@ test("a lone trade: the two lines and no panel", () => {
   assert.match(html, /data-cow-fee=""/);
   assert.match(html, /Fee <.*, included in the price/);
   assert.match(html, /data-cow-fee-amount=""/);
-  assert.match(html, /32\.28 bp/, "the server's 32.277 bp");
+  assert.match(html, /32\.28 basis points/, "the server's 32.277 bp, the unit in words");
   assert.doesNotMatch(html, /data-cow-settlement-panel/);
 });
 
@@ -114,7 +114,7 @@ test("a buy order through an adapter: the plain buy-order words", () => {
   assert.match(html, /data-cow-surplus="buy"/);
   assert.match(html, /Paid <.*less than the buy order(&#x27;|’|')s limit of/);
   assert.doesNotMatch(html, /Returned to the wallet/);
-  assert.match(html, /27\.51 bp/);
+  assert.match(html, /27\.51 basis points/);
 });
 
 test("the shared-pair settlement: the lines, then the panel, its fee column the card's figure", () => {
@@ -125,8 +125,9 @@ test("the shared-pair settlement: the lines, then the panel, its fee column the 
   assert.match(html, /data-cow-settlement-panel="pair"/);
   assert.ok(html.indexOf("data-cow-fee") < html.indexOf("data-cow-settlement-panel"), "lines above the panel");
   assert.doesNotMatch(html, /From clearing price|bp worse|bp better/);
-  // The card's line and its own row: one figure, 88.907 bp.
-  assert.equal(count(html, /88\.91 bp/g), 2);
+  // The card's line and its own row: one figure, 88.907 bp (the line in words, the table's cell "bp").
+  assert.equal(count(html, /88\.91 basis points/g), 1);
+  assert.equal(count(html, /88\.91 bp/g), 1);
   assert.match(html, /0\.09 bp/);
   assert.equal(
     count(html, /CoW charges an order(&#x27;|’|')s fees through its price/g),

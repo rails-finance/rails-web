@@ -117,7 +117,8 @@ const views: readonly [InfoView, ...InfoView[]] = [
           Trades that Aave&apos;s adapter placed for the wallet are listed with its other trades, and each says so.
         </li>
         <li>
-          ETH sold through the Eth-flow contract is not listed, because its Trade log names that contract as owner.
+          ETH sells placed through the Eth-flow contract are listed with the wallet&apos;s other trades, and each says
+          it settled as WETH.
         </li>
       </ul>
     ),
@@ -184,8 +185,8 @@ export default function InfoPage() {
           Some orders are placed by a contract for a wallet. ETH is sold through{" "}
           <GlossaryLink term="Eth-flow">Eth-flow</GlossaryLink>, and{" "}
           <GlossaryLink term="Aave's adapter">Aave&apos;s adapter</GlossaryLink> places orders for Aave position swaps.
-          Their Trade logs name that contract as the owner, so Rails lists the adapter&apos;s orders under the wallet
-          they were placed for and leaves Eth-flow sales out.
+          Their Trade logs name that contract as the owner, so Rails lists each of these orders under the wallet it was
+          placed for.
         </>,
       ]}
       reads={{

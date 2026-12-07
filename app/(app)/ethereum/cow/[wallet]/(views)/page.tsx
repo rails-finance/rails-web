@@ -4,6 +4,7 @@ import { readerIpFromRequest } from "@/lib/api/reader-ip";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { CowReadError, parseCowTradesQuery, readCowTokens, readCowTrades } from "@/lib/sources/api/cow";
+import { cowServerFilters } from "@/lib/cow/trades-query";
 import { CowWalletView } from "@/components/protocol/cow/cow-wallet-view";
 import { parseCowLanding } from "@/lib/cow/landing";
 
@@ -41,7 +42,17 @@ export default async function CowWalletPage({ params, searchParams }: Props) {
   const ip = readerIpFromRequest({ headers: await headers() });
   const [tokens, trades] = await Promise.allSettled([
     readCowTokens(wallet, ip),
-    readCowTrades(wallet, { ...query, before: landing?.cursor, limit: 50 }, ip),
+    // A token view asks for the wallet's numbers (`numbered=1`); the plain list numbers its rows from the count.
+    readCowTrades(
+      wallet,
+      {
+        ...query,
+        ...cowServerFilters({ kind: null, range: null }, query.tokens.length > 0),
+        before: landing?.cursor,
+        limit: 50,
+      },
+      ip,
+    ),
   ]);
   const failed = (r: PromiseSettledResult<unknown>) =>
     r.status === "rejected" ? (r.reason instanceof CowReadError ? r.reason.status : 500) : null;

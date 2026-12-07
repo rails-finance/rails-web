@@ -6,13 +6,16 @@
 // explanation states the surplus with its receipt, so the fee line stands
 // alone (`feeOnly`). Each figure carries its receipt
 // (lib/cow/surplus-provenance.ts). Drawn as the Aave V3 card draws the
-// amounts behind a swap (`data-event-row-lines`).
+// amounts behind a swap (`data-event-row-lines`). In these sentences each
+// amount is followed by its icon and its symbol in words; item 248's
+// icon-only rule covers figure cells. The fee's unit is written out, "basis
+// points", its title explaining it.
 
 import { Prov } from "@/components/shared/provenance";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ExactTip } from "@/components/shared/amount-text";
 import { fmtPositionAmount } from "@/components/shared/position-row";
-import { COW_FEE_WORDS, cowSurplusWords, feeBpText, shiftRaw, type CowSwapView } from "@/lib/cow/surplus";
+import { BP_TITLE, COW_FEE_WORDS, cowSurplusWords, feeBpWords, shiftRaw, type CowSwapView } from "@/lib/cow/surplus";
 import {
   cowFeeProv,
   cowLimitProv,
@@ -49,11 +52,19 @@ export function CowSurplusLines({
   const amount = (raw: string, info: ReturnType<typeof cowFeeProv>, attr: Record<string, string>) => {
     const f = figure(raw);
     return (
-      <Prov info={info} value={f.exact} icon={icon}>
-        <span className="font-semibold tabular-nums text-foreground" {...attr}>
-          <ExactTip always text={f.text} exact={f.exact} symbol={sym} />
-        </span>
-      </Prov>
+      <>
+        <Prov info={info} value={f.exact} icon={icon}>
+          <span className="font-semibold tabular-nums text-foreground" {...attr}>
+            <ExactTip always text={f.text} exact={f.exact} symbol={sym} />
+          </span>
+        </Prov>
+        {sym && (
+          <span aria-hidden="true" data-cow-line-symbol="">
+            {" "}
+            {sym}
+          </span>
+        )}
+      </>
     );
   };
   // A gap below zero states no fee: the trade executed above its settlement's clearing price (as the swap
@@ -74,7 +85,9 @@ export function CowSurplusLines({
           {COW_FEE_WORDS.lead} {amount(view.feeGap, cowFeeProv(view, trade, coords), { "data-cow-fee-amount": "" })}
           {COW_FEE_WORDS.tail} ·{" "}
           <Prov info={cowFeeProv(view, trade, coords)} value={String(view.feeBp)}>
-            <span className="tabular-nums">{feeBpText(view.feeBp)}</span>
+            <span className="tabular-nums" title={BP_TITLE} data-cow-fee-bp="">
+              {feeBpWords(view.feeBp)}
+            </span>
           </Prov>
         </div>
       )}

@@ -44,7 +44,7 @@ export async function GET(request: NextRequest, { params }: Ctx) {
   const markdown = cowTradeMarkdown({
     wallet,
     trade: read.trade,
-    label: (a) => (a === read.trade.sellToken ? read.sell : read.buy),
+    label: (a) => (a === read.buy.address ? read.buy : read.sell),
     block: read.asOf.block,
     settlement,
     origin,

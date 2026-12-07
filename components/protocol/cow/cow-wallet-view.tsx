@@ -28,22 +28,49 @@ import { AssetChooser, type AssetChooserOption } from "@/components/shared/asset
 import { CowAccountCard } from "@/components/protocol/cow/cow-account-card";
 import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { formatDate } from "@/lib/date";
-import { COW_CHAIN_ID, checkpointProv, type CowTokenLabel } from "@/lib/cow/trade";
+import {
+  COW_CHAIN_ID,
+  checkpointProv,
+  cowLogSellToken,
+  cowPhoneCaption,
+  cowTokenLabel,
+  type CowTokenLabel,
+} from "@/lib/cow/trade";
 import {
   COW_ACCOUNT_WORDS,
+  cowEmptyLine,
   COW_ADAPTER_WORDS,
   COW_EXPORT_WORDS,
   COW_FILLS_SENTENCE,
   COW_LANDING_WORDS,
   COW_TERMS,
+  cowLoadedFilterLine,
   cowTradeCaption,
 } from "@/lib/cow/terms";
-import { cowTradeNumber, cowTradesSlot, type CowTradesFailure } from "@/lib/cow/timeline";
+import {
+  cowFilterLoaded,
+  cowRangeWords,
+  cowLoadedFilterOn,
+  cowRowNumber,
+  cowTradesSlot,
+  type CowLoadedFilter,
+  type CowTradesFailure,
+} from "@/lib/cow/timeline";
+import { COW_TRADES_SERVER_FILTERS, cowProxySearch, cowServerFilters } from "@/lib/cow/trades-query";
+import { COW_RAIL_ROUTES } from "@/lib/cow/rail";
+import { CowTradesFilters } from "@/components/protocol/cow/cow-trades-filters";
 import { cowTradeEventPath, isCowLandingTrade, type CowLanding } from "@/lib/cow/landing";
 import { EventShareProvider } from "@/components/shared/event-share-context";
 import { SectionSidebar, useTimelineEntry } from "@/components/shared/section-sidebar";
 import { cowAaveBarSubject, cowAaveSubjectProv, cowTradeAaveFamily } from "@/lib/cow/bar-subject";
-import type { CowAsOf, CowTrade, CowTradesPage, CowWalletSummary, CowWalletTokens } from "@/lib/cow/types";
+import {
+  cowRouteKind,
+  type CowAsOf,
+  type CowTrade,
+  type CowTradesPage,
+  type CowWalletSummary,
+  type CowWalletTokens,
+} from "@/lib/cow/types";
 import { cowTradesCsv, cowTradesCsvName, cowWalletMarkdown, type CowExportInput } from "@/lib/cow/export";
 import type { SectionMenuExports } from "@/components/shared/section-menu";
 import { SECTION_HEADING, CARD_INSET_START } from "@/lib/shared/ui-grammar";
@@ -97,7 +124,7 @@ function CowTradeRow({
   return (
     <EventDateContext.Provider value={datePrefix}>
       <EventShareProvider href={cowTradeEventPath(wallet, trade.id)}>
-        <EventCaptionContext.Provider value={{ kind: cowTradeCaption(trade.placedBy), ts: trade.timestamp, n: number }}>
+        <EventCaptionContext.Provider value={{ kind: cowPhoneCaption(trade), ts: trade.timestamp, n: number }}>
           <SpineTipContext.Provider value={tip ? "above" : null}>
             <div
               id={`event-${trade.id}`}
@@ -159,6 +186,9 @@ export function CowWalletView({
   const [failed, setFailed] = useState<CowTradesFailure>(initial == null && readFailed != null ? "first" : null);
   const [adapterUnread, setAdapterUnread] = useState((initial?.adapterTrades ?? tokens?.adapterTrades) === "unread");
   const reqId = useRef(0);
+  // The Kind and Date choice; `serverFilter` holds it for a read (`read` below).
+  const [loadedFilter, setLoadedFilter] = useState<CowLoadedFilter>({ kind: null, range: null });
+  const serverFilter = useRef<CowLoadedFilter>(loadedFilter);
   // The landing holds until a read of the first page drops it.
   const [landing, setLanding] = useState<CowLanding | null>(initialLanding);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -205,7 +235,9 @@ export function CowWalletView({
     (address: string): CowTokenLabel => {
       const t = tokens?.tokens.find((x) => x.address === address);
       const l = labels[address];
-      return { address, symbol: t?.symbol ?? l?.symbol ?? null, decimals: t?.decimals ?? l?.decimals ?? null };
+      return cowTokenLabel(address, {
+        [address]: { symbol: t?.symbol ?? l?.symbol ?? null, decimals: t?.decimals ?? l?.decimals ?? null },
+      });
     },
     [tokens, labels],
   );
@@ -218,8 +250,14 @@ export function CowWalletView({
       setLoading(append ? "more" : "filter");
       setFailed(null);
       try {
-        const qs = queryString(nextTokens, nextPair, before);
-        const res = await fetch(`/api/cow/ethereum/wallet/${wallet}/trades?${qs}${qs ? "&" : ""}limit=${PAGE}`);
+        const qs = cowProxySearch({
+          tokens: nextTokens,
+          pair: nextPair && nextTokens.length === 2,
+          before,
+          limit: PAGE,
+          ...cowServerFilters(serverFilter.current, nextTokens.length > 0),
+        });
+        const res = await fetch(`/api/cow/ethereum/wallet/${wallet}/trades?${qs}`);
         const body = (await res.json()) as CowTradesPage & { success: boolean };
         if (id !== reqId.current) return;
         if (!res.ok || !body.success) throw new Error(String(res.status));
@@ -306,12 +344,38 @@ export function CowWalletView({
     setTimeout(() => setHighlightId(null), 2000);
   }, [landing, listReady, trades]);
 
+  // Until the trades route serves kind and time (`COW_TRADES_SERVER_FILTERS`), the Kind and Date filters
+  // narrow the loaded trades (lib/cow/timeline.ts `cowFilterLoaded`) and say so; once it does, the server pages
+  // and counts within them.
+  const narrowing = cowLoadedFilterOn(loadedFilter);
+  const shown = useMemo(
+    () => (COW_TRADES_SERVER_FILTERS ? trades : cowFilterLoaded(trades, loadedFilter, cowRouteKind)),
+    [trades, loadedFilter],
+  );
+  const kindCounts = useMemo(() => {
+    const c: Record<string, number> = {};
+    if (COW_TRADES_SERVER_FILTERS) return c;
+    for (const k of COW_RAIL_ROUTES) c[k] = 0;
+    for (const t of trades) c[cowRouteKind(t)] += 1;
+    return c;
+  }, [trades]);
+  const changeLoadedFilter = (f: CowLoadedFilter) => {
+    setLoadedFilter(f);
+    serverFilter.current = f;
+    if (!COW_TRADES_SERVER_FILTERS) return;
+    setLanding(null);
+    // Under Focus with nothing in focus the list stays empty: a read with no tokens would list the whole wallet.
+    if (nothingInFocus) return;
+    void read(filterOf(selected), pair);
+  };
   const slot = cowTradesSlot({ failed, loading: loading != null, rows: trades.length, nothingInFocus });
   // A row's number is the wallet's own, counted from its oldest trade: the first page's match count, unfiltered.
-  // Under a token or pair filter, or the focus, no row is numbered (the wallet's numbers come with `?trade=`), nor
-  // on a page read from a landing's cursor (`cowTradeNumber`).
-  const filtered = selected.length > 0 || focused;
-  const numberedFrom = filtered ? null : matched;
+  // Under a token or pair filter, the focus, or a Kind or Date filter, no row is numbered unless it carries the
+  // server's wallet-wide `n` (`cowRowNumber`), nor on a page read from a landing's cursor (`cowTradeNumber`).
+  // Server-side Kind and Date filters count as a filter: `matched` counts within them.
+  const filtered = selected.length > 0 || focused || (COW_TRADES_SERVER_FILTERS && narrowing);
+  const unnumbered = filtered || narrowing;
+  const numberedFrom = unnumbered ? null : matched;
 
   const summary = tokens?.summary ?? null;
   // The account card's ⋮ exports: the counts and tokens at the checkpoint, and the trades loaded here.
@@ -341,6 +405,11 @@ export function CowWalletView({
   };
   const asOf = tokens?.asOf ?? initial?.asOf ?? null;
   const total = summary?.trades ?? null;
+  const ethflowRead = (tokens?.ethflowTrades ?? initial?.ethflowTrades) === "read";
+  const ethflowState = tokens?.ethflowTrades ?? initial?.ethflowTrades;
+  const unhashed = tokens?.ethflowUnhashed ?? 0;
+  const narrowLine =
+    narrowing && !COW_TRADES_SERVER_FILTERS ? cowLoadedFilterLine(shown.length, trades.length, next != null) : null;
   // A page read from a cursor (a landing's) carries no match count; unfiltered,
   // the wallet's total stands.
   const countLine =
@@ -356,14 +425,24 @@ export function CowWalletView({
     summary && summary.trades > 0 && summary.firstTimestamp != null ? (
       <div className="space-y-2 text-sm leading-relaxed">
         <p>
-          {COW_ACCOUNT_WORDS.count(formatDate(summary.firstTimestamp), summary.trades, tokens?.tokens.length ?? 0)}{" "}
+          {COW_ACCOUNT_WORDS.count(
+            formatDate(summary.firstTimestamp),
+            summary.trades,
+            tokens?.tokens.length ?? 0,
+            ethflowRead,
+          )}{" "}
           {COW_ACCOUNT_WORDS.logs} {COW_FILLS_SENTENCE}
         </p>
         {/* Read on chain: an Eth-flow sale's Trade log names the Eth-flow
-            contract as owner (rails-ops reference/official-docs/cow.md). */}
-        <p>
-          ETH sold through {COW_TERMS.name}&rsquo;s {COW_TERMS.ethFlow} is recorded under that contract, so those sales
-          are not counted here.
+            contract as owner (rails-ops reference/official-docs/cow.md); the
+            server pairs it to the wallet through the order it placed. */}
+        <p data-cow-ethflow={ethflowState ?? "absent"}>
+          {ethflowRead
+            ? COW_ACCOUNT_WORDS.ethflowRead
+            : ethflowState === "too_heavy"
+              ? COW_ACCOUNT_WORDS.ethflowHeavy
+              : COW_ACCOUNT_WORDS.ethflowUnread}
+          {ethflowRead && unhashed > 0 ? ` ${COW_ACCOUNT_WORDS.ethflowUnhashed(unhashed)}` : ""}
         </p>
       </div>
     ) : null;
@@ -403,6 +482,8 @@ export function CowWalletView({
           asOf={asOf}
           explanation={explanation}
           exports={exportsFor(tokens, summary, asOf)}
+          ethflow={ethflowRead}
+          wallet={wallet}
         />
       )}
 
@@ -455,6 +536,31 @@ export function CowWalletView({
                 anatomy="L1.11"
               />
             </div>
+            <div className={CARD_INSET_START}>
+              <CowTradesFilters
+                wallet={wallet}
+                // Under Focus the months count the focus's tokens, as the list does; nothing in focus reads none.
+                tokens={filterOf(selected)}
+                monthsOff={nothingInFocus}
+                filter={loadedFilter}
+                onChange={changeLoadedFilter}
+                loaded={trades.map((t) => t.timestamp)}
+                life={
+                  summary?.firstTimestamp != null && summary.lastTimestamp != null
+                    ? [summary.firstTimestamp, summary.lastTimestamp]
+                    : null
+                }
+                kindCounts={kindCounts}
+                status={narrowLine ?? countLine}
+              />
+            </div>
+            {narrowLine && (
+              <div className={CARD_INSET_START}>
+                <p className="text-xs text-rb-500" aria-live="polite" data-cow-narrowed={shown.length}>
+                  {narrowLine}
+                </p>
+              </div>
+            )}
             {landing && (
               <div className={CARD_INSET_START}>
                 <button
@@ -482,28 +588,38 @@ export function CowWalletView({
                   data-scope-list=""
                   {...(scope.ready && readFor === want && loading !== "filter" ? { "data-scope-ready": "" } : {})}
                 >
-                  {trades.length > 0 && <SpineLine />}
-                  {trades.map((t, i) => (
-                    <CowTradeRow
-                      key={t.id}
-                      wallet={wallet}
-                      trade={t}
-                      number={cowTradeNumber(numberedFrom, i)}
-                      datePrefix={datePrefix(t.timestamp, i > 0 ? trades[i - 1].timestamp : null)}
-                      tip={i === 0 && !filtered && !landing}
-                      ringed={highlightId === t.id}
-                    >
-                      <CowTradeCard
+                  {shown.length > 0 && <SpineLine />}
+                  {shown.map((t, i) => {
+                    const number = cowRowNumber(t, numberedFrom, i, unnumbered);
+                    return (
+                      <CowTradeRow
+                        key={t.id}
+                        wallet={wallet}
                         trade={t}
-                        sell={labelOf(t.sellToken)}
-                        buy={labelOf(t.buyToken)}
-                        isLast={i === trades.length - 1 && !next}
-                        eventNumber={cowTradeNumber(numberedFrom, i)}
-                      />
-                    </CowTradeRow>
-                  ))}
+                        number={number}
+                        datePrefix={datePrefix(t.timestamp, i > 0 ? shown[i - 1].timestamp : null)}
+                        tip={i === 0 && !filtered && !narrowing && !landing}
+                        ringed={highlightId === t.id}
+                      >
+                        <CowTradeCard
+                          trade={t}
+                          sell={labelOf(cowLogSellToken(t))}
+                          buy={labelOf(t.buyToken)}
+                          isLast={i === shown.length - 1 && !next}
+                          eventNumber={number}
+                        />
+                      </CowTradeRow>
+                    );
+                  })}
                   {slot === "empty" && (
-                    <p className="py-6 text-sm text-rb-500">No trade of this wallet matches the chosen tokens.</p>
+                    <p className="py-6 text-sm text-rb-500" data-cow-empty="">
+                      {cowEmptyLine({
+                        tokens: selected.length > 0 || focused,
+                        kind: loadedFilter.kind,
+                        when: loadedFilter.range ? cowRangeWords(loadedFilter.range) : null,
+                        ethflowHeavy: ethflowState === "too_heavy",
+                      })}
+                    </p>
                   )}
                 </div>
               </SpineViewProvider>

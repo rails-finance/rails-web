@@ -346,10 +346,10 @@ export function EventPageAside({
           {facts.map((f) => (
             <FactRow key={f.key} fact={f} />
           ))}
-          {!c.unplaced && (
+          {!c.unplaced && !c.unnumbered && (
             <tr data-fact="event">
               <th scope="row" className={TH}>
-                {W.event}
+                {c.eventWord ?? W.event}
               </th>
               <td className={TD}>{W.event_of(c.n, c.total)}</td>
             </tr>

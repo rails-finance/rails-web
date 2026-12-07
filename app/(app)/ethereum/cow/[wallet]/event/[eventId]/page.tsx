@@ -11,7 +11,8 @@ import CowTradeEventView from "./event-view";
 // One CoW trade's page (ui-jobs 988): the trade card in its page mode with the
 // shared side column, the settlement read when the card opens, a link back to
 // the wallet's timeline at the trade, and Copy for an LLM (the `.md` route
-// beside it). The trade is read from the trades route just past it
+// beside it). The trade is read from the trades route just past it, and its
+// place, "Trade n of m" with the arrows, from the rail route's ?trade=
 // (lib/cow/event-page.ts).
 
 interface Props {
@@ -29,7 +30,7 @@ async function read(params: Props["params"]) {
   if (!ADDRESS.test(raw) || !isCowTradeId(id)) return null;
   const wallet = raw.toLowerCase();
   const ip = readerIpFromRequest({ headers: await headers() });
-  return { wallet, id, read: await loadCowTrade(wallet, id, ip) };
+  return { wallet, id, read: await loadCowTrade(wallet, id, ip, true) };
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
