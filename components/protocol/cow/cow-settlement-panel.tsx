@@ -26,7 +26,7 @@ import {
   type CowSettlement,
   type CowSettlementTrade,
 } from "@/lib/cow/settlement";
-import { COW_FEE_LABEL, feeBpText } from "@/lib/cow/surplus";
+import { COW_FEE_WORDS, feeBpText } from "@/lib/cow/surplus";
 import { cowFeeProv } from "@/lib/cow/surplus-provenance";
 import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
 import {
@@ -98,11 +98,11 @@ export function CowSettlementPanel({
     view.otherPairs > 0 ? (
       <>
         {" "}
+        Also settled:{" "}
         <Prov info={otherPairsProv(s, view.otherPairs)} value={String(view.otherPairs)}>
           <span>{plural(view.otherPairs, "other pair", "other pairs")}</span>
-        </Prov>{" "}
-        in this settlement:{" "}
-        {view.otherPairTokens.map((p) => `${name(p.sellToken)} \u2192 ${name(p.buyToken)}`).join(", ")}.
+        </Prov>
+        , {view.otherPairTokens.map((p) => `${name(p.sellToken)} \u2192 ${name(p.buyToken)}`).join(", ")}.
       </>
     ) : null;
   const priceTag = (n: number | null) =>
@@ -110,7 +110,7 @@ export function CowSettlementPanel({
 
   return (
     <div
-      className="px-3 py-3 text-xs text-rb-500 space-y-2 sm:px-5"
+      className="px-5 py-3 text-xs text-rb-500 space-y-2"
       data-anatomy="T2.2"
       data-cow-settlement-panel={view.pair.length >= 2 ? "pair" : "alone"}
     >
@@ -166,8 +166,11 @@ export function CowSettlementPanel({
                   <th className="font-normal py-0.5">Price</th>
                   {view.decoded && (
                     <th className="font-normal py-0.5 text-right">
-                      <span className="sm:hidden">Fees</span>
-                      <span className="max-sm:hidden">{COW_FEE_LABEL}</span>
+                      <span className="sm:hidden">{COW_FEE_WORDS.lead}</span>
+                      <span className="max-sm:hidden">
+                        {COW_FEE_WORDS.lead}
+                        {COW_FEE_WORDS.tail}
+                      </span>
                     </th>
                   )}
                 </tr>

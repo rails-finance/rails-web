@@ -132,6 +132,43 @@ export function cowSurplusProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCo
   };
 }
 
+/** The limit the surplus line measures from (ui-jobs 988): a sell order's least it would accept, in the bought
+ *  token, or a buy order's most it would pay, in the sold token, from the order's signed amounts, pro rata on the
+ *  executed part. Its own receipt beside the surplus's. */
+export function cowLimitProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords): Provenance {
+  const sym = tokenName(c);
+  const sell = c.kind === "sell";
+  const fee = c.limit.fee !== "0" || trade.fee !== "0";
+  const part = c.partiallyFillable ? ", pro rata to the part filled in this transaction" : "";
+  return {
+    kind: "derived",
+    pclass: "input",
+    summary: sell
+      ? `The sell order's limit — the least ${sym} it would accept for what it sold: the buy amount the order signed, scaled by the share of its signed sell amount this trade sold${part}.`
+      : `The buy order's limit — the most ${sym} it would pay for what it bought: the sell amount the order signed${fee ? " with its signed fee" : ""}, scaled by the share of its signed buy amount this trade bought${part}.`,
+    formula: sell
+      ? `⌈limit buy × (sold${fee ? " − fee" : ""}) ÷ limit sell⌉`
+      : `⌊limit sell × bought ÷ limit buy⌋${fee ? " + ⌊limit fee × bought ÷ limit buy⌋" : ""}`,
+    inputs: [
+      inputLeaf(c, "limit sell (the order's sellAmount)", c.limit.sell),
+      inputLeaf(c, "limit buy (the order's buyAmount)", c.limit.buy),
+      ...(!sell && c.limit.fee !== "0" ? [inputLeaf(c, "limit fee (the order's feeAmount)", c.limit.fee)] : []),
+      ...(c.partiallyFillable ? [inputLeaf(c, "executedAmount (partially fillable order)", c.executedAmount)] : []),
+      ...(sell
+        ? [
+            logLeaf("sold (Trade log sellAmount)", trade.sell),
+            ...(trade.fee !== "0" ? [logLeaf("fee (Trade log feeAmount)", trade.fee)] : []),
+          ]
+        : [logLeaf("bought (Trade log buyAmount)", trade.buy)]),
+      { label: `the limit, in ${sym}`, value: c.limit.amount, kind: "derived", step: true },
+    ],
+    contract: SETTLEMENT,
+    via: via(c),
+    source: source(coords),
+    verify: txVerify(coords),
+  };
+}
+
 /** The fee line on a CoW trade card before block 19,815,319 (`signedFeeOnly`): the order's signed fee alone, in bp
  *  of the amount at the clearing price. */
 function signedFeeProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords): Provenance {

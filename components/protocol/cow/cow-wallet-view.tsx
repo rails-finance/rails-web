@@ -307,9 +307,11 @@ export function CowWalletView({
   }, [landing, listReady, trades]);
 
   const slot = cowTradesSlot({ failed, loading: loading != null, rows: trades.length, nothingInFocus });
-  // The rows' numbers count the list's set from its oldest trade: the first page's match count. A page read from a
-  // landing's cursor carries none (`cowTradeNumber`).
-  const numberedFrom = matched;
+  // A row's number is the wallet's own, counted from its oldest trade: the first page's match count, unfiltered.
+  // Under a token or pair filter, or the focus, no row is numbered (the wallet's numbers come with `?trade=`), nor
+  // on a page read from a landing's cursor (`cowTradeNumber`).
+  const filtered = selected.length > 0 || focused;
+  const numberedFrom = filtered ? null : matched;
 
   const summary = tokens?.summary ?? null;
   // The account card's ⋮ exports: the counts and tokens at the checkpoint, and the trades loaded here.
@@ -322,7 +324,8 @@ export function CowWalletView({
       trades,
       label: labelOf,
       matched,
-      narrowed: selected.map((a) => labelOf(a).symbol ?? a),
+      narrowed: filtered ? filterOf(selected).map((a) => labelOf(a).symbol ?? a) : [],
+      pair,
       origin: window.location.origin,
     });
     return {
@@ -336,7 +339,6 @@ export function CowWalletView({
   };
   const asOf = tokens?.asOf ?? initial?.asOf ?? null;
   const total = summary?.trades ?? null;
-  const filtered = selected.length > 0 || focused;
   // A page read from a cursor (a landing's) carries no match count; unfiltered,
   // the wallet's total stands.
   const countLine =

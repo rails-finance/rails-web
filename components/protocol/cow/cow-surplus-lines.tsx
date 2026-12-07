@@ -13,7 +13,13 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ExactTip } from "@/components/shared/amount-text";
 import { fmtPositionAmount } from "@/components/shared/position-row";
 import { COW_FEE_WORDS, cowSurplusWords, feeBpText, shiftRaw, type CowSwapView } from "@/lib/cow/surplus";
-import { cowFeeProv, cowSurplusProv, type CowCoords, type CowTradeRaw } from "@/lib/cow/surplus-provenance";
+import {
+  cowFeeProv,
+  cowLimitProv,
+  cowSurplusProv,
+  type CowCoords,
+  type CowTradeRaw,
+} from "@/lib/cow/surplus-provenance";
 
 export function CowSurplusLines({
   view,
@@ -51,16 +57,16 @@ export function CowSurplusLines({
     );
   };
   const words = cowSurplusWords(view.kind, view.route);
-  const surplusInfo = cowSurplusProv(view, trade, coords);
   return (
     <div className="space-y-1 px-5 pb-2 text-sm" data-event-row-lines="" data-anatomy="T2.3">
       {!feeOnly && (
         <div className="text-rb-500" data-event-row-line="" data-cow-surplus={view.kind}>
-          {words.lead} {amount(view.surplus, surplusInfo, { "data-cow-surplus-amount": "" })} {words.tail}{" "}
-          {amount(view.limit.amount, surplusInfo, { "data-cow-limit-amount": "" })}
+          {words.lead} {amount(view.surplus, cowSurplusProv(view, trade, coords), { "data-cow-surplus-amount": "" })}{" "}
+          {words.tail} {amount(view.limit.amount, cowLimitProv(view, trade, coords), { "data-cow-limit-amount": "" })}
         </div>
       )}
-      {!noFee && (
+      {/* A gap below zero states no fee: the trade executed above its settlement's clearing price (as the swap listings' card). */}
+      {!noFee && !view.feeGap.startsWith("-") && (
         <div className="text-rb-500" data-event-row-line="" data-cow-fee="">
           {COW_FEE_WORDS.lead} {amount(view.feeGap, cowFeeProv(view, trade, coords), { "data-cow-fee-amount": "" })}
           {COW_FEE_WORDS.tail} ·{" "}

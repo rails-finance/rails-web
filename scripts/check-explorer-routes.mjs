@@ -172,6 +172,25 @@ for (const dir of [APP_DIR, ...routeDirs(APP_DIR)]) {
   );
 }
 
+// 2c. A loading.tsx beside a page inside a dynamic segment is the same
+//     boundary over that page: it passes only where the `[param]` segment's
+//     own layout.tsx checks the param and calls notFound(), which runs before
+//     any boundary under it (CoW's `[wallet]/layout.tsx`, ui-jobs 988).
+for (const dir of routeDirs(APP_DIR)) {
+  if (!fs.existsSync(path.join(dir, "loading.tsx")) || !fs.existsSync(path.join(dir, "page.tsx"))) continue;
+  const segs = path.relative(APP_DIR, dir).split(path.sep);
+  const at = segs.findLastIndex((seg) => seg.startsWith("["));
+  if (at < 0) continue;
+  const paramDir = path.join(APP_DIR, ...segs.slice(0, at + 1));
+  const layout = path.join(paramDir, "layout.tsx");
+  if (fs.existsSync(layout) && /\bnotFound\(\)/.test(fs.readFileSync(layout, "utf8"))) continue;
+  fail(
+    `${path.relative(ROOT, path.join(dir, "loading.tsx"))} is a Suspense boundary over a page inside ` +
+      `${path.relative(ROOT, paramDir)} — its shell flushes first, so the page's notFound() answers 200. Check the ` +
+      `param in ${path.relative(ROOT, layout)} with notFound(), or drop the loading.tsx.`,
+  );
+}
+
 // 3. No orphan route directories: every explorer directory under a chain
 //    segment belongs to a roster entry. This is the half that catches a MOVED
 //    explorer whose roster entry was left behind.

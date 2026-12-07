@@ -74,7 +74,7 @@ export function cowSurplusWords(
 ): { lead: string; tail: string } {
   if (kind === "sell") return { lead: "Received", tail: "more than the sell order\u2019s limit of" };
   return route === "cow_adapter"
-    ? { lead: "Returned to the wallet", tail: "unused of the buy order\u2019s limit of" }
+    ? { lead: "Returned to the wallet", tail: "left of the buy order\u2019s limit of" }
     : { lead: "Paid", tail: "less than the buy order\u2019s limit of" };
 }
 
