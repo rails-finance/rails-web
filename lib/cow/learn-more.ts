@@ -79,7 +79,7 @@ export const COW_TRADE_CONTENT: LearnMoreContent = {
     },
     {
       bold: "Surplus",
-      text: "Surplus is the improvement on the order's limit: more of the token bought on a sell order, less of the token sold on a buy order.",
+      text: "Surplus is the improvement on the order's limit: a sell order receives more than its limit, and a buy order pays less than its limit.",
       sources: [{ label: "Surplus", url: `${COW_DOCS.definitions}#surplus` }],
     },
     {

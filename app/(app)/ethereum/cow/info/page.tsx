@@ -133,9 +133,17 @@ const views: readonly [InfoView, ...InfoView[]] = [
           that signed a fee shows it as Fee. &ldquo;Settled alone&rdquo; means no other order traded in that settlement.
         </li>
         <li>
-          Opening a card reads its settlement. Where the solver&apos;s prices match the Trade logs, the card adds the
-          surplus beyond the limit signed and the fees in the trade&apos;s price, in basis points (hundredths of a
-          percent). That fee figure also holds the network cost the solver paid, so it is largest on small trades.
+          Opening a card reads its settlement, shown as &ldquo;Reading the settlement&hellip;&rdquo; for a moment. Where
+          the solver&apos;s prices match the Trade logs, the card adds the surplus and the fees in the trade&apos;s
+          price.
+        </li>
+        <li>
+          A sell order&apos;s surplus reads &ldquo;Received beyond the limit signed&rdquo;, in the token bought. A buy
+          order&apos;s reads &ldquo;Paid less than the limit signed&rdquo;, in the token sold.
+        </li>
+        <li>
+          The fees are in basis points (hundredths of a percent) of the trade. That figure also holds the network cost
+          the solver paid, so it is largest on small trades.
         </li>
         <li>
           The settlement panel lists the other trades in that settlement that sold and bought the same tokens, and
