@@ -16,7 +16,7 @@
 //
 // Under the asset preference (ui-jobs 557) only the explorers that list one of
 // the reader's assets stand here, every one of them on its chain, and only the
-// chains that have one; Robinhood and the "View all" button step aside, and
+// chains that have one; the "View all" button steps aside, and
 // the note under the roster says what was hidden.
 //
 // Rows are roster-derived (`protocolsForChain`), never hardcoded: a new
@@ -26,12 +26,11 @@ import { CHROME_HOVER } from "@/components/nav/chrome-hover";
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CHAINS, MAINNET_CHAIN_ID, ROBINHOOD_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
+import { CHAINS, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { launchedChains, protocolForPathname, protocolsForChain, type ProtocolEntry } from "@/lib/shared/protocols";
 import { chainExplorers } from "@/lib/shared/explorer-rank";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { ChainGlyph } from "@/components/shared/chain-toggle";
-import { ROBINHOOD_LABEL, RobinhoodSoon } from "@/components/shared/robinhood-soon";
 import { ScopeNote } from "@/components/shared/asset-scope-note";
 import { useScopedRoster } from "@/lib/shared/explorer-scope";
 import { INPLACE_TEXT } from "@/lib/shared/ui-grammar";
@@ -87,14 +86,10 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
   const chains = launchedChains().filter((c) => roster.chainListed(c.id));
 
   const [selectedId, setSelectedId] = useState<ChainId>(MAINNET_CHAIN_ID);
-  // Robinhood: a chain with no explorers yet; selecting it shows the
-  // coming-soon line in place of the roster.
-  const [robinhood, setRobinhood] = useState(false);
   // The chain whose other explorers are open, if any; a chain change resets it.
   const [openFor, setOpenFor] = useState<ChainId | null>(null);
   const selectChain = (id: ChainId) => {
     setSelectedId(id);
-    setRobinhood(false);
     setOpenFor(null);
   };
 
@@ -103,8 +98,7 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
   const rows = filtering ? all.filter((p) => roster.shows(p.id)) : featured;
   const others = filtering ? [] : all.filter((p) => !featured.some((f) => f.id === p.id));
   const showOthers = openFor === chain.id && others.length > 0;
-  const onRobinhood = robinhood && !filtering;
-  const name = onRobinhood ? ROBINHOOD_LABEL : chain.name;
+  const name = chain.name;
   const none = filtering && chains.length === 0;
 
   return (
@@ -118,7 +112,7 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
       <div className="flex items-center gap-1">
         <div role="tablist" aria-label="Blockchain" className="-ml-2 flex items-center gap-1" data-switcher-tabs="">
           {chains.map((c) => {
-            const selected = !onRobinhood && c.id === chain.id;
+            const selected = c.id === chain.id;
             const count = protocolsForChain(c.id).filter((p) => roster.shows(p.id)).length;
             return (
               <button
@@ -137,20 +131,6 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
               </button>
             );
           })}
-          {!filtering && (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={robinhood}
-              aria-label={ROBINHOOD_LABEL}
-              title={ROBINHOOD_LABEL}
-              onClick={() => setRobinhood(true)}
-              data-switcher-robinhood=""
-              className={`${TAB} ${robinhood ? TAB_ON : TAB_OFF}`}
-            >
-              <ChainGlyph chainId={ROBINHOOD_CHAIN_ID} className="h-5 w-5" />
-            </button>
-          )}
         </div>
       </div>
       {/* The selected chain's name, a muted heading over its explorers
@@ -161,11 +141,7 @@ export function ExplorerChooser({ onNavigate }: { onNavigate: () => void }) {
         </p>
       )}
 
-      {none ? null : onRobinhood ? (
-        <p role="tabpanel" aria-label={ROBINHOOD_LABEL} className="pt-3 text-sm leading-relaxed text-rb-500">
-          <RobinhoodSoon />
-        </p>
-      ) : (
+      {none ? null : (
         <nav role="tabpanel" aria-label={chain.name} className="pt-2" {...roster.listProps}>
           <div className="-mx-2 grid grid-cols-2 gap-x-2">
             {rows.map((entry) => (

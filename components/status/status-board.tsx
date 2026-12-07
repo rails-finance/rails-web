@@ -29,7 +29,7 @@ import { DOT, STATUS_WORDS } from "@/components/status/status-grammar";
 import { PricesView } from "@/components/status/prices-view";
 import { LaneText } from "@/components/status/lane-text";
 import { NEXT_STAGE_WORDS, nextItems, type NextItem } from "@/lib/status/next";
-import { CHAINS, explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { CHAINS, explorerUrl, isChainOffSite, type ChainId } from "@/lib/shared/chains";
 import { formatDate } from "@/lib/date";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import {
@@ -745,8 +745,9 @@ function PipelineDetail({ e, now, asOf }: { e: StatusEntry; now: number; asOf: n
 /** The chains the toggle offers, in the site's order. */
 const CHAIN_ORDER = [1, 8453, 42161, 10, 5042, 4663, 11155111];
 function chainsOf(cells: StatusCell[], next: NextItem[]): ChainId[] {
+  // A chain off the site (lib/shared/chains.ts `CHAINS_OFF_SITE`) gets no segment.
   const present = [...new Set([...cells.map((c) => c.chain), ...next.flatMap((i) => i.chains)])].filter(
-    (c): c is ChainId => c in CHAINS,
+    (c): c is ChainId => c in CHAINS && !isChainOffSite(c),
   );
   const rank = (c: number) => (CHAIN_ORDER.includes(c) ? CHAIN_ORDER.indexOf(c) : CHAIN_ORDER.length);
   return present.sort((x, y) => rank(x) - rank(y));

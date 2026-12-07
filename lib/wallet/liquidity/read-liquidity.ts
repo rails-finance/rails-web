@@ -1,7 +1,7 @@
 import "server-only";
 
 // The wallet page's Liquidity section (W9; rails-ops decisions/0071): read at visit, after the
-// page's main read, with no store behind it. The eleven owner routes in LIQUIDITY_SOURCES at once,
+// page's main read, with no store behind it. The owner routes in LIQUIDITY_SOURCES at once,
 // through liquidityHop, and nothing else: each route answers the head-only fields its listing card
 // draws for the first `headRows` rows of its answer (lib/wallet/liquidity/cards.ts builds the card's
 // read from them).

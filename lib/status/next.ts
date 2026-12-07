@@ -6,7 +6,7 @@
 // Each line states one fact from rails-ops reference documents or the
 // protocol's official docs, and `source` names where a reader can check it.
 
-import { ROBINHOOD_CHAIN_ID as ROBINHOOD } from "../shared/chains";
+import { isChainOffSite } from "@/lib/shared/chains";
 
 export type NextStage = "indexing" | "building" | "built" | "surveyed" | "planned" | "considering";
 
@@ -81,30 +81,12 @@ export const NEXT: NextItem[] = [
     indexes: [{ protocol: "lido", chain: 1 }],
   },
   {
-    key: "morpho-robinhood",
-    name: "Morpho Blue",
-    mark: "morpho",
-    chains: [ROBINHOOD],
-    stage: "surveyed",
-    why: "The chain's largest lending venue: about $510M supplied across 532 markets, plus 53 Vault V2s (2 Nov 2026).",
-    source: { label: "docs.robinhood.com/chain", href: "https://docs.robinhood.com/chain" },
-  },
-  {
-    key: "uniswap-robinhood",
-    name: "Uniswap V3 and V4",
-    mark: "uniswap",
-    chains: [ROBINHOOD],
-    stage: "planned",
-    why: "After Morpho Blue, on the same chain.",
-    source: { label: "docs.uniswap.org", href: "https://docs.uniswap.org" },
-  },
-  {
     key: "morpho-vaults-arc-op",
     name: "Morpho vaults",
     mark: "morpho",
     chains: [5042, 10],
     stage: "planned",
-    why: "Morpho's vault factories are deployed on both chains.",
+    why: "Morpho's vault factories are deployed on this chain.",
     source: { label: "docs.morpho.org", href: "https://docs.morpho.org" },
   },
   {
@@ -119,7 +101,11 @@ export const NEXT: NextItem[] = [
 ];
 
 /** The items still to show: an item with indexes leaves once all of them
- *  are at the head. `atHead` answers for one (protocol, chain). */
+ *  are at the head, and a chain off the site (lib/shared/chains.ts
+ *  `CHAINS_OFF_SITE`) leaves each item's chains. `atHead` answers for one
+ *  (protocol, chain). */
 export function nextItems(atHead: (protocol: string, chain: number) => boolean): NextItem[] {
-  return NEXT.filter((i) => !i.indexes || !i.indexes.every((x) => atHead(x.protocol, x.chain)));
+  return NEXT.filter((i) => !i.indexes || !i.indexes.every((x) => atHead(x.protocol, x.chain)))
+    .map((i) => ({ ...i, chains: i.chains.filter((c) => !isChainOffSite(c)) }))
+    .filter((i) => i.chains.length > 0);
 }

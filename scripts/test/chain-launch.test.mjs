@@ -1,7 +1,7 @@
 // The chain launch flag (lib/shared/protocols.ts `isLaunchedChain`): a chain is
 // launched when it has at least one launched explorer. A chain with no
-// explorers (Optimism, Arc) and one whose every explorer is unlaunched appear
-// on no listing surface. The modules import through `@/`, so this file resolves
+// launched explorer (Arc) and a chain off the site (Optimism, in
+// lib/shared/chains.ts `CHAINS_OFF_SITE`) appear on no listing surface. The modules import through `@/`, so this file resolves
 // `@/` and extensionless paths as erc20-meta.test.mjs does.
 // Run: npm test
 import test from "node:test";
@@ -34,12 +34,19 @@ export async function resolve(spec, ctx, next) {
 `;
 register("data:text/javascript," + encodeURIComponent(hook));
 
-const { CHAINS, OPTIMISM_CHAIN_ID, ARC_CHAIN_ID, nativeCurrency, explorerUrl, ARC_USDC_ERC20 } = await import(
-  "../../lib/shared/chains.ts"
-);
+const {
+  CHAINS,
+  CHAINS_OFF_SITE,
+  OPTIMISM_CHAIN_ID,
+  ARC_CHAIN_ID,
+  isChainOffSite,
+  nativeCurrency,
+  explorerUrl,
+  ARC_USDC_ERC20,
+} = await import("../../lib/shared/chains.ts");
 const P = await import("../../lib/shared/protocols.ts");
 
-// Arc is unlaunched; Optimism launched with its explorers (ui-jobs 578).
+// Arc is unlaunched; Optimism is off the site for now (ui-jobs 994).
 const NEW = [ARC_CHAIN_ID];
 
 test("the rule: no explorers, or only unlaunched ones, is an unlaunched chain", () => {
@@ -58,10 +65,11 @@ test("the rule: no explorers, or only unlaunched ones, is an unlaunched chain", 
   assert.equal(P.chainLaunchedIn([{ chainId: 10, unlaunched: true }, { chainId: 10 }], 10), true);
 });
 
-test("Arc is registered and unlaunched; Optimism is registered and launched", () => {
+test("Arc is registered and unlaunched; Optimism is registered and off the site", () => {
   assert.ok(CHAINS[OPTIMISM_CHAIN_ID], "CHAINS has Optimism");
-  assert.equal(P.isLaunchedChain(OPTIMISM_CHAIN_ID), true);
-  assert.ok(P.protocolsForChain(OPTIMISM_CHAIN_ID).length > 0);
+  assert.equal(isChainOffSite(OPTIMISM_CHAIN_ID), true);
+  assert.equal(P.isLaunchedChain(OPTIMISM_CHAIN_ID), false);
+  assert.equal(P.protocolsForChain(OPTIMISM_CHAIN_ID).length, 0);
   for (const id of NEW) {
     assert.ok(CHAINS[id], `CHAINS has ${id}`);
     assert.equal(P.isLaunchedChain(id), false);
@@ -81,10 +89,41 @@ test("an unlaunched chain is on no roster-derived listing", () => {
   );
   const names = P.launchedProductionChainNames();
   assert.doesNotMatch(names, /Arc\b/);
-  assert.match(names, /Optimism/);
-  assert.ok(ids.includes(OPTIMISM_CHAIN_ID), "launchedChains() has Optimism");
+  assert.doesNotMatch(names, /Optimism/);
+  assert.equal(names, "Ethereum, Base, and Arbitrum");
+  assert.ok(!ids.includes(OPTIMISM_CHAIN_ID), "launchedChains() leaves out Optimism");
   for (const e of [...P.LAUNCHED_PROTOCOLS, ...P.LAUNCHED_PROTOCOL_VERSIONS])
     assert.ok(!NEW.includes(e.chainId), `${e.id} is a launched entry on a new chain`);
+});
+
+// The off-site switch: every roster entry on the chain stays in the roster, unlaunched, and
+// every URL under the chain is rewritten to the "isn't covered" 404 (proxy.ts).
+test("a chain off the site keeps its roster entries, each unlaunched", () => {
+  const op = P.PROTOCOLS.filter((p) => p.chainId === OPTIMISM_CHAIN_ID).map((p) => p.id);
+  assert.deepEqual(op.toSorted(), [
+    "aave-v3-optimism",
+    "compound-v3-optimism",
+    "morpho-optimism",
+    "uniswap-v3-optimism",
+    "uniswap-v4-optimism",
+    "velodrome",
+  ]);
+  for (const p of P.PROTOCOLS) if (CHAINS_OFF_SITE.has(p.chainId)) assert.equal(p.unlaunched, true, p.id);
+  for (const p of P.LAUNCHED_PROTOCOLS) assert.ok(!CHAINS_OFF_SITE.has(p.chainId), `${p.id} is listed`);
+});
+
+test("the proxy's matcher closes each chain off the site, and the rewrite names it", () => {
+  const src = readFileSync(path.join(REPO, "proxy.ts"), "utf8");
+  for (const id of CHAINS_OFF_SITE) {
+    const slug = CHAINS[id].slug;
+    for (const m of [`"/${slug}/:path*"`, `"/coverage/${slug}"`, `"/status/${slug}"`]) assert.ok(src.includes(m), m);
+  }
+  assert.match(src, /NextResponse\.rewrite\(new URL\(`\/off-site\/\$\{off\}`/);
+  assert.ok(
+    readFileSync(path.join(REPO, "app/(app)/off-site/[chain]/layout.tsx"), "utf8").includes(
+      "isn't covered on Rails for now",
+    ),
+  );
 });
 
 // The surfaces a reader finds a chain on: each reads the flag, never CHAINS.

@@ -3,7 +3,9 @@
 // liquidity with the head-only fields its listing card draws (rails-server api/src/routes/uniswap.ts,
 // aerodrome.ts, balancer.ts). Paths only; lib/wallet/liquidity/read-liquidity.ts reads them.
 //
-// Pure, with no imports: scripts/test/wallet-liquidity.test.mjs reads it.
+// Pure, importing only the chain registry: scripts/test/wallet-liquidity.test.mjs reads it.
+
+import { isChainOffSite } from "@/lib/shared/chains";
 
 export type LiquidityKind = "uniswap" | "slipstream" | "balancer";
 
@@ -34,8 +36,10 @@ const src = (
   explorers: readonly string[],
 ): LiquiditySource => ({ key: `${protocol}:${chainId}`, kind, protocol, chainId, chainName, name, route, explorers });
 
-/** In the page's order: Uniswap's chains, PancakeSwap's, the two Slipstream sites, Balancer's. */
-export const LIQUIDITY_SOURCES: readonly LiquiditySource[] = [
+/** In the page's order: Uniswap's chains, PancakeSwap's, the two Slipstream sites, Balancer's. A
+ *  source on a chain off the site (lib/shared/chains.ts `CHAINS_OFF_SITE`) is left out of
+ *  `LIQUIDITY_SOURCES`, so the page makes no read there and its empty state does not name it. */
+const ALL_SOURCES: readonly LiquiditySource[] = [
   src("uniswap", "uniswap", 1, "Ethereum", "Uniswap V3 and V4", "/ethereum/uniswap-v3", ["uniswap-v3", "uniswap-v4"]),
   src("uniswap", "uniswap", 8453, "Base", "Uniswap V3", "/base/uniswap-v3", ["uniswap-v3-base"]),
   src("uniswap", "uniswap", 42161, "Arbitrum", "Uniswap V3 and V4", "/arbitrum/uniswap-v3", [
@@ -56,6 +60,9 @@ export const LIQUIDITY_SOURCES: readonly LiquiditySource[] = [
   src("balancer", "balancer", 1, "Ethereum", "Balancer V3", "/ethereum/balancer-v3", ["balancer-v3"]),
   src("balancer", "balancer", 42161, "Arbitrum", "Balancer V3", "/arbitrum/balancer-v3", ["balancer-v3-arbitrum"]),
 ];
+
+/** The sources the wallet page reads. */
+export const LIQUIDITY_SOURCES: readonly LiquiditySource[] = ALL_SOURCES.filter((s) => !isChainOffSite(s.chainId));
 
 /** How many of an answer's rows the Uniswap-family and Slipstream routes read at the head (the
  *  server's HEAD_ROWS): the rows past it carry no head fields, and the section draws none of them. */
@@ -79,8 +86,8 @@ export function ownerPath(s: LiquiditySource, owner: string): string {
 const andList = (xs: string[]) =>
   xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-/** The explorers read at visit, for the empty state: "Uniswap V3 and V4 on Ethereum, Arbitrum,
- *  Optimism and Arc; Uniswap V3 on Base; …". */
+/** The explorers read at visit, for the empty state: "Uniswap V3 and V4 on Ethereum, Arbitrum
+ *  and Arc; Uniswap V3 on Base; …". */
 export function walletLiquidityLine(): string {
   const byName = new Map<string, string[]>();
   for (const s of LIQUIDITY_SOURCES) byName.set(s.name, [...(byName.get(s.name) ?? []), s.chainName]);
