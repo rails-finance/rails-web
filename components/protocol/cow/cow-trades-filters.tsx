@@ -10,7 +10,7 @@
 // in a sheet on a phone. The grid's shades count the whole history from the
 // rail answer's months (with the chosen tokens), read once on first open.
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { FilterDropdown, type FilterOption } from "@/components/shared/filter-dropdown";
 import { FilterPill, PILL_ICON_BUTTON } from "@/components/shared/filter-bar/filter-pill";
@@ -57,22 +57,25 @@ export function CowTradesFilters({
   const key = tokens.join(",");
   const [months, setMonths] = useState<Months | null>(null);
 
-  // The months, read on the panel's first open and again for other tokens.
+  // The months, read on the panel's first open and again for other tokens. `asked` names the tokens last read
+  // for, so the reading state does not restart the read; a failed read is asked again on the next open.
+  const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (!open || months?.key === key) return;
-    let live = true;
+    if (!open || asked.current === key) return;
+    asked.current = key;
     setMonths({ key, state: "reading", days: new Map() });
     fetch(`/api/cow/ethereum/wallet/${wallet}/rail${key ? `?token=${key}` : ""}`)
       .then(async (res) => {
         const body = (await res.json()) as CowRailAnswer & { success: boolean };
         if (!res.ok || !body.success || body.months == null) throw new Error(String(res.status));
-        if (live) setMonths({ key, state: "ok", days: cowMonthDays(body.months) });
+        if (asked.current === key) setMonths({ key, state: "ok", days: cowMonthDays(body.months) });
       })
-      .catch(() => live && setMonths({ key, state: "failed", days: new Map() }));
-    return () => {
-      live = false;
-    };
-  }, [open, key, wallet, months?.key]);
+      .catch(() => {
+        if (asked.current !== key) return;
+        asked.current = null;
+        setMonths({ key, state: "failed", days: new Map() });
+      });
+  }, [open, key, wallet]);
 
   // Escape and a press outside close the inline panel, as the timeline's.
   useEffect(() => {
