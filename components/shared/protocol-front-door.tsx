@@ -36,8 +36,7 @@ export function ProtocolFrontDoor({ session }: { session: SessionProtocol }) {
       href: entry.listingHref,
       label: entry.listingLinkLabel ?? "Positions Rails has read",
     },
-    // No About pill while the explorer serves no /info page (CoW's `noInfoPage`).
-    !entry.noInfoPage && { href: entry.infoHref, label: `About ${entry.label} on Rails` },
+    { href: entry.infoHref, label: `About ${entry.label} on Rails` },
   ].filter((l): l is { href: string; label: string } => !!l);
 
   return (

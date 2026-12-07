@@ -13,6 +13,7 @@ import { COW_CHAIN_ID, walletCountProv, walletTradeAtProv } from "@/lib/cow/trad
 import type { CowAsOf, CowWalletSummary } from "@/lib/cow/types";
 import { COW_TERMS } from "@/lib/cow/terms";
 import { SectionMenuRows, type SectionMenuExports } from "@/components/shared/section-menu";
+import { COW_ACCOUNT_CONTENT } from "@/lib/cow/learn-more";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
@@ -87,7 +88,7 @@ export function CowAccountCard({
     counters: null,
     heading: "account explanation",
     explainer: { body: explanation },
-    learnMore: null,
+    learnMore: COW_ACCOUNT_CONTENT,
     menu: exports
       ? { noun: "wallet", leading: (close) => <SectionMenuRows close={close} exports={exports} />, exports: null }
       : null,

@@ -47,6 +47,8 @@ import { cowSwapEventHref } from "@/lib/cow/aave-totals";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { executedPriceNone } from "@/lib/cow/price";
 import { useCowSettlementOpened } from "@/components/protocol/cow/cow-settlement-panel";
+import { LearnMore } from "@/components/shared/learn-more-modal";
+import { COW_TRADE_CONTENT } from "@/lib/cow/learn-more";
 
 /** A token's icon that opens its panel (AssetPopover): the contract, and the
  *  asset page's row and link where Rails has a page for it. */
@@ -257,7 +259,7 @@ export function CowTradeCard({
         </ul>
       ),
     },
-    learnMore: null,
+    learnMore: <LearnMore inline content={COW_TRADE_CONTENT} />,
     // The surplus and fee lines (ui-jobs 712) and the settlement panel (ui-jobs 711): read when the card opens.
     useOpened: () => useCowSettlementOpened(trade, sell, buy),
   };

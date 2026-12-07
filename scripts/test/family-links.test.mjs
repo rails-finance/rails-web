@@ -63,6 +63,8 @@ const external = (a, href) => {
 };
 /** The text a reader sees: the markup without its tags. */
 const text = (html) => html.replace(/<[^>]*>/g, "");
+/** The CoW trade card gained its "?" (ui-jobs 988) after the fixture was rendered: its trigger's title is the one text it adds. */
+const withoutLearnMore = (t) => t.replace("How a CoW trade settles", "");
 const short = (a) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const TROVE_SHORT = `${TROVE.slice(0, 6)}…${TROVE.slice(-4)}`;
 
@@ -80,7 +82,7 @@ for (const name of Object.keys(before).filter(pinned)) {
 for (const name of Object.keys(before).filter((n) => !pinned(n) && n !== "dolomiteAccountLink")) {
   test(`a linked form reads the text it read before: ${name}`, () => {
     assert.notEqual(after[name], before[name]);
-    assert.equal(text(after[name]), text(before[name]));
+    assert.equal(withoutLearnMore(text(after[name])), text(before[name]));
   });
 }
 
