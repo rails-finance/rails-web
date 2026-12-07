@@ -6,6 +6,8 @@
 // Each line states one fact from rails-ops reference documents or the
 // protocol's official docs, and `source` names where a reader can check it.
 
+import { isChainOffSite } from "@/lib/shared/chains";
+
 export type NextStage = "indexing" | "building" | "built" | "surveyed" | "planned" | "considering";
 
 export const NEXT_STAGE_WORDS: Record<NextStage, string> = {
@@ -84,7 +86,7 @@ export const NEXT: NextItem[] = [
     mark: "morpho",
     chains: [5042, 10],
     stage: "planned",
-    why: "Morpho's vault factories are deployed on both chains.",
+    why: "Morpho's vault factories are deployed on this chain.",
     source: { label: "docs.morpho.org", href: "https://docs.morpho.org" },
   },
   {
@@ -99,7 +101,11 @@ export const NEXT: NextItem[] = [
 ];
 
 /** The items still to show: an item with indexes leaves once all of them
- *  are at the head. `atHead` answers for one (protocol, chain). */
+ *  are at the head, and a chain off the site (lib/shared/chains.ts
+ *  `CHAINS_OFF_SITE`) leaves each item's chains. `atHead` answers for one
+ *  (protocol, chain). */
 export function nextItems(atHead: (protocol: string, chain: number) => boolean): NextItem[] {
-  return NEXT.filter((i) => !i.indexes || !i.indexes.every((x) => atHead(x.protocol, x.chain)));
+  return NEXT.filter((i) => !i.indexes || !i.indexes.every((x) => atHead(x.protocol, x.chain)))
+    .map((i) => ({ ...i, chains: i.chains.filter((c) => !isChainOffSite(c)) }))
+    .filter((i) => i.chains.length > 0);
 }

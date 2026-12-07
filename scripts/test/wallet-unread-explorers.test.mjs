@@ -41,17 +41,21 @@ const { walletUnreadExplorers, WALLET_VISIT_FAMILIES } = await import("../../lib
 const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
 const { ARC_ON_WALLET } = await import("../../lib/wallet/families/aave-v4.ts");
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
+const { isChainOffSite } = await import("../../lib/shared/chains.ts");
 const HELD = [...VISIT_HELD_OFF];
 
 const W = "0xC2aee730530AE26571d868743c4e1ad401F30f22";
 const UNINDEXED = PROTOCOLS.filter((p) => p.history === "none").map((p) => p.id);
 const FLAGS = Object.fromEntries(UNINDEXED.map((id) => [id, protocolForSession(id)?.unlaunched === true]));
-/** Every unindexed entry launched and no module held off, or restore the roster's flags and
- *  visit.ts's held-off set. */
+/** The entries on a chain off the site (lib/shared/chains.ts `CHAINS_OFF_SITE`): a launch here
+ *  leaves them unlaunched, as the switch does. */
+const OFF = new Set(PROTOCOLS.filter((p) => isChainOffSite(p.chainId)).map((p) => p.id));
+/** Every unindexed entry off the off-site chains launched and no module held off, or restore the
+ *  roster's flags and visit.ts's held-off set. */
 function launchAll(on) {
   for (const id of UNINDEXED) {
     const e = protocolForSession(id);
-    if (on || !FLAGS[id]) delete e.unlaunched;
+    if ((on && !OFF.has(id)) || !FLAGS[id]) delete e.unlaunched;
     else e.unlaunched = true;
   }
   VISIT_HELD_OFF.clear();
@@ -115,6 +119,8 @@ test("an unlaunched explorer is not named", () => {
 
 test("a launched explorer whose visit module is switched off is named", () => {
   launchAll(true);
+  // Morpho Blue on Optimism, launched in memory as it would be back on the site.
+  delete protocolForSession("morpho-optimism").unlaunched;
   const morpho = WALLET_VISIT_FAMILIES.find((m) => m.id === "morpho-optimism");
   assert.ok(morpho.on);
   assert.ok(!walletUnreadExplorers(W).some((e) => e.id === "morpho-optimism"));
@@ -131,10 +137,12 @@ test("a launched explorer whose visit module is switched off is named", () => {
   }
 });
 
-test("today: Morpho Blue on Optimism, launched and held off, is named", () => {
+test("today: Optimism is off the site, so none of its explorers is named", () => {
   launchAll(false);
   assert.ok(HELD.includes("morpho-optimism"));
-  assert.ok(walletUnreadExplorers(W).some((e) => e.id === "morpho-optimism"));
+  const named = walletUnreadExplorers(W).map((e) => e.id);
+  for (const id of OFF) assert.ok(!named.includes(id), id);
+  assert.ok(OFF.has("morpho-optimism"));
 });
 
 test("every liquidity source names roster entries on its chain", () => {

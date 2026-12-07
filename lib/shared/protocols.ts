@@ -16,7 +16,7 @@
  */
 
 import type { ProtocolType } from "@/lib/shared/protocol-types";
-import { CHAINS, MAINNET_CHAIN_ID, type ChainId, type ChainMeta } from "@/lib/shared/chains";
+import { CHAINS, MAINNET_CHAIN_ID, isChainOffSite, type ChainId, type ChainMeta } from "@/lib/shared/chains";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import type { ProtocolLifecycle } from "@/lib/shared/lifecycle";
 import { POLARIS_TESTNET_CLOSED } from "@/lib/polaris/asset-catalog";
@@ -116,10 +116,12 @@ type ProtocolSpec = {
    *
    *  Per entry rather than per chain because an unlaunched explorer
    *  (the two vault layers until 20 Oct 2026, Sky Savings until 5 Nov 2026) is
-   *  a chain-1 row sitting beside twenty launched ones — a chain-level flag could not reach it. No chain carries a flag:
+   *  a chain-1 row sitting beside twenty launched ones — a chain-level flag could not reach it.
    *  `launchedChains()` below derives the offered chains from the entries, so
    *  a chain is offered exactly while one of its explorers is launched, with
-   *  nothing to keep in step. The six Base explorers launched with phase one
+   *  nothing to keep in step. The one chain-level switch is `CHAINS_OFF_SITE`
+   *  (lib/shared/chains.ts), which sets this flag on every entry of a chain
+   *  taken off the site and also closes its routes. The six Base explorers launched with phase one
    *  (rails-ops decision 0030, 2026-09-23); their open matrix cells show as
    *  dashes.
    *
@@ -1381,7 +1383,9 @@ export const PROTOCOLS: ProtocolEntry[] = SPECS.map((spec) => {
   const [first, ...rest] = spec.subPages;
   const subPages: ProtocolEntry["subPages"] = first ? [sub(first), ...rest.map(sub)] : [];
   const listingHref = spec.frontDoor ? `${href}/positions` : href;
-  return { ...spec, href, listingHref, subPages, infoHref: `${href}/info` };
+  // An entry on a chain off the site counts as unlaunched (chains.ts `CHAINS_OFF_SITE`).
+  const unlaunched = spec.unlaunched ?? (isChainOffSite(spec.chainId) ? (true as const) : undefined);
+  return { ...spec, unlaunched, href, listingHref, subPages, infoHref: `${href}/info` };
 });
 
 /** The roster a LISTING surface shows — the nav switcher, the home tile strip,

@@ -479,7 +479,8 @@ test("a many-family wallet read with the Liquidity section beside it holds the a
     "/api/at-block/morpho-arc/wallet",
   ])
     assert.ok(seen.has(p), `${p} was asked`);
-  assert.equal(liquidity.sources.length, 11);
+  // Nine owner routes: the two on Optimism are left out while it is off the site (ui-jobs 994).
+  assert.equal(liquidity.sources.length, 9);
   for (const s of liquidity.sources) assert.equal(s.state, "failed", `${s.key} answered 404 and still completed`);
 });
 

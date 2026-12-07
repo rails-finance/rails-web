@@ -470,34 +470,29 @@ test("a wallet holding nothing on a family draws no section and names no failure
 
 // ── Each module behind its explorer's launch flag ────────────────────────
 
-test("today: Aave V3 and Compound V3 on Optimism are on behind their presence check, Morpho Blue on Optimism held off", async () => {
-  for (const s of OPTIMISM) assert.equal(FLAGS[s], false, `${s} is launched in protocols.ts`);
+test("today: Optimism is off the site, so no Optimism module is on and a wallet read calls no Optimism route", async () => {
+  // lib/shared/chains.ts CHAINS_OFF_SITE flags every Optimism entry unlaunched (ui-jobs 994).
+  for (const s of OPTIMISM) assert.equal(FLAGS[s], true, `${s} is unlaunched while Optimism is off the site`);
   assert.equal(FLAGS["morpho-arc"], true, "morpho-arc is unlaunched in protocols.ts");
   // Fluid on Base's and Lido's modules (decision 0073), off with their explorers.
   for (const s of ["fluid-base", "lido"]) assert.equal(protocolForSession(s)?.unlaunched, true, s);
   // Miles, 25 Nov 2026: Morpho Blue on Optimism held off until it has a presence check.
   assert.deepEqual(HELD, ["morpho-optimism"]);
-  reset({ held: HELD });
+  reset({ launched: SESSIONS.filter((s) => !FLAGS[s]), held: HELD });
   assert.deepEqual(
     WALLET_VISIT_FAMILIES.map((m) => [m.id, m.on]),
-    [...SESSIONS, "fluid-base", "lido"].map((s) => [s, s === "aave-v3-optimism" || s === "compound-v3-optimism"]),
+    [...SESSIONS, "fluid-base", "lido"].map((s) => [s, false]),
   );
-  // A wallet the presence check finds empty makes no read at visit.
   const prior = presenceDeps.multicall;
-  presenceDeps.multicall = async (_chain, contracts) =>
-    contracts.map((c) => ({
-      status: "success",
-      result:
-        c.functionName === "getUserReservesData"
-          ? [[], 0]
-          : c.functionName === "userBasic"
-            ? [BigInt(0), BigInt(0), BigInt(0), 0, 0]
-            : BigInt(0),
-    }));
+  presenceDeps.multicall = async (_chain, contracts) => contracts.map(() => ({ status: "success", result: BigInt(0) }));
   try {
     urls = [];
     const read = await readWalletUncached(EMPTY);
     assert.deepEqual(atBlockCalls(), []);
+    assert.deepEqual(
+      urls.map((u) => u.pathname + u.search).filter((p) => /optimism|chain=10\b/.test(p)),
+      [],
+    );
     assert.deepEqual(read.positions, []);
   } finally {
     presenceDeps.multicall = prior;

@@ -20,8 +20,8 @@ export const BASE_CHAIN_ID = 8453 satisfies ChainId;
 /** Arbitrum One. Its first roster entry is Aave V3 (`aave-v3-arbitrum`), which
  *  puts the chain on the nav, the sitemap and /coverage/arbitrum. */
 export const ARBITRUM_CHAIN_ID = 42161 satisfies ChainId;
-/** OP Mainnet. Registered ahead of any launched explorer on it: until one
- *  launches, `isLaunchedChain` keeps it off every listing surface. */
+/** OP Mainnet. Its six explorers are built and off the site for now
+ *  (`CHAINS_OFF_SITE` below). */
 export const OPTIMISM_CHAIN_ID = 10 satisfies ChainId;
 /** Arc, Circle's chain, whose native coin is USDC. Registered ahead of any
  *  launched explorer on it, as Optimism is. */
@@ -33,6 +33,18 @@ export const ROBINHOOD_CHAIN_ID = 4663 satisfies ChainId;
  *  testnet's numbers are test numbers; `testnet: true` on its entry is what
  *  lets copy say so where it matters. */
 export const SEPOLIA_CHAIN_ID = 11155111 satisfies ChainId;
+
+/** THE OFF-SITE SWITCH: chains taken off the site for now (rails-ops ui-jobs 994; Miles,
+ *  7 Dec 2026: "take optimism off the site"). A chain here keeps its registry entry, its
+ *  roster entries, its read routes and its page code, and the reader meets none of them:
+ *  every roster entry on it counts as unlaunched (lib/shared/protocols.ts), so no listing,
+ *  chooser, sitemap or wallet read names it, and each of its URLs answers the "isn't
+ *  covered" 404 (proxy.ts, app/(app)/off-site/). Taking a chain out of this set brings
+ *  it all back. */
+export const CHAINS_OFF_SITE: ReadonlySet<ChainId> = new Set<ChainId>([OPTIMISM_CHAIN_ID]);
+
+/** Whether a chain is off the site for now (`CHAINS_OFF_SITE`). */
+export const isChainOffSite = (chainId: number): boolean => CHAINS_OFF_SITE.has(chainId as ChainId);
 
 export interface NativeCurrency {
   symbol: string;

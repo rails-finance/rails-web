@@ -4,14 +4,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { register } from "node:module";
-import { LIQUIDITY_SOURCES, ownerPath, walletLiquidityLine } from "../../lib/wallet/liquidity/sources.ts";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// The modules import `@/` and sibling modules extensionless: resolve them to their .ts files.
+const ROOT = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..") + "/").href;
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+const ROOT = ${JSON.stringify(ROOT)};
+export async function resolve(specifier, context, next) {
+  const rel = specifier.startsWith("@/") ? ROOT + specifier.slice(2) : specifier.startsWith(".") && context.parentURL ? new URL(specifier, context.parentURL).href : null;
+  if (rel && !/\\.[cm]?[jt]sx?$/.test(rel)) {
+    const url = rel + ".ts";
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  if (rel && specifier.startsWith("@/")) return next(rel, context);
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+const { LIQUIDITY_SOURCES, ownerPath, walletLiquidityLine } = await import("../../lib/wallet/liquidity/sources.ts");
+const { CHAINS_OFF_SITE } = await import("../../lib/shared/chains.ts");
+const { uniCardRead, slipstreamCardRead, balancerCardRead } = await import("../../lib/wallet/liquidity/cards.ts");
+const { isFullRange } = await import("../../lib/uniswap/position.ts");
 
 const W = "0xAbC0000000000000000000000000000000000001";
 const src = (key) => LIQUIDITY_SOURCES.find((s) => s.key === key);
 
-test("eleven owner routes, one per explorer and chain", () => {
-  assert.equal(LIQUIDITY_SOURCES.length, 11);
-  assert.equal(new Set(LIQUIDITY_SOURCES.map((s) => s.key)).size, 11);
+test("nine owner routes, one per explorer and chain, none on a chain off the site", () => {
+  assert.equal(LIQUIDITY_SOURCES.length, 9);
+  assert.equal(new Set(LIQUIDITY_SOURCES.map((s) => s.key)).size, 9);
+  for (const s of LIQUIDITY_SOURCES) assert.ok(!CHAINS_OFF_SITE.has(s.chainId), `${s.key} is on a chain off the site`);
+  assert.equal(src("uniswap:10"), undefined);
+  assert.equal(src("velodrome:10"), undefined);
 });
 
 test("Ethereum's Uniswap and Base's Aerodrome take no chain; the rest name theirs", () => {
@@ -22,8 +47,8 @@ test("Ethereum's Uniswap and Base's Aerodrome take no chain; the rest name their
     `/api/at-block/pancakeswap/positions?chain=42161&owner=${W.toLowerCase()}`,
   );
   assert.equal(
-    ownerPath(src("velodrome:10"), W),
-    `/api/at-block/velodrome/positions?chain=10&owner=${W.toLowerCase()}`,
+    ownerPath(src("uniswap:5042"), W),
+    `/api/at-block/uniswap/positions?chain=5042&owner=${W.toLowerCase()}`,
   );
   assert.equal(
     ownerPath(src("balancer:42161"), W),
@@ -34,24 +59,9 @@ test("Ethereum's Uniswap and Base's Aerodrome take no chain; the rest name their
 test("the empty state names each explorer once with its chains", () => {
   assert.equal(
     walletLiquidityLine(),
-    "Uniswap V3 and V4 on Ethereum, Arbitrum, Optimism and Arc; Uniswap V3 on Base; PancakeSwap V3 on Base and Arbitrum; Aerodrome on Base; Velodrome on Optimism; Balancer V3 on Ethereum and Arbitrum",
+    "Uniswap V3 and V4 on Ethereum, Arbitrum and Arc; Uniswap V3 on Base; PancakeSwap V3 on Base and Arbitrum; Aerodrome on Base; Balancer V3 on Ethereum and Arbitrum",
   );
 });
-
-// The card builders import sibling modules extensionless: resolve them to their .ts files.
-const hooks = `
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-export async function resolve(specifier, context, next) {
-  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
-    const url = new URL(specifier + ".ts", context.parentURL).href;
-    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
-  }
-  return next(specifier, context);
-}`;
-register(`data:text/javascript,${encodeURIComponent(hooks)}`);
-const { uniCardRead, slipstreamCardRead, balancerCardRead } = await import("../../lib/wallet/liquidity/cards.ts");
-const { isFullRange } = await import("../../lib/uniswap/position.ts");
 
 const HEAD = { block: 100, time: 1_794_000_000 };
 const T0 = { address: "0x0000000000000000000000000000000000000001", symbol: "A", decimals: 18 };
