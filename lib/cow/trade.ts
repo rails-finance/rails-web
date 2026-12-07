@@ -211,6 +211,12 @@ export function settlementWords(t: CowTrade): string {
     : `One of ${t.settlementTrades.toLocaleString("en-US")} trades in this settlement`;
 }
 
+/** The closed card's tag where the settlement carried other trades, in `settlementWords`' words; null where it
+ *  settled alone or its size is not read. */
+export function settlementTag(t: CowTrade): string | null {
+  return t.settlementTrades != null && t.settlementTrades >= 2 ? settlementWords(t) : null;
+}
+
 /** A count over the wallet's `Trade` logs at the checkpoint block: its trades,
  *  or the tokens it sold or bought. The account card (C1) and the wallet
  *  view's CoW row (W7) draw it. `ethflow`: the count holds the wallet's ETH

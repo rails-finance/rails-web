@@ -15,7 +15,7 @@ import { Prov } from "@/components/shared/provenance";
 import type { EventCardOpened } from "@/components/shared/event-card";
 import { SECTION_HEADING } from "@/lib/shared/ui-grammar";
 import type { CowTrade } from "@/lib/cow/types";
-import { COW_FEE_CHARGE_WORDS } from "@/lib/cow/terms";
+import { COW_FEE_CHARGE_WORDS, COW_ORDER_KIND_WORDS } from "@/lib/cow/terms";
 import { shortAddress, tokenText, type CowTokenLabel } from "@/lib/cow/trade";
 import {
   cowTradeView,
@@ -26,7 +26,7 @@ import {
   type CowSettlement,
   type CowSettlementTrade,
 } from "@/lib/cow/settlement";
-import { COW_FEE_WORDS, feeBpText } from "@/lib/cow/surplus";
+import { BP_TITLE, COW_FEE_WORDS, feeBpText } from "@/lib/cow/surplus";
 import { cowFeeProv } from "@/lib/cow/surplus-provenance";
 import { CowSurplusLines } from "@/components/protocol/cow/cow-surplus-lines";
 import {
@@ -213,7 +213,9 @@ export function CowSettlementPanel({
                         <td className="py-0.5 text-right whitespace-nowrap">
                           {fv ? (
                             <Prov info={cowFeeProv(fv, rawOf(t), coords)} value={String(fv.feeBp)}>
-                              <span className="text-foreground">{feeBpText(fv.feeBp)}</span>
+                              <span className="text-foreground" title={BP_TITLE}>
+                                {feeBpText(fv.feeBp)}
+                              </span>
                             </Prov>
                           ) : (
                             "—"
@@ -310,6 +312,11 @@ export function CowTradeNotes({
   if (!view && !panel) return null;
   return (
     <>
+      {view && (
+        <div className="px-5 pt-1 text-sm text-rb-500" data-cow-order-kind={view.kind}>
+          {COW_ORDER_KIND_WORDS[view.kind]}
+        </div>
+      )}
       {view && self && (
         <CowSurplusLines
           view={view}

@@ -6,8 +6,9 @@
 export const COW_TERMS = {
   /** The protocol's name (C11). */
   name: "CoW Protocol",
-  /** The account card's identity (C5): the docs' contract-page word. */
-  identity: "Owner",
+  /** The account card's identity (C5). Not the docs' "owner": a trade's Trade-log owner is Aave's adapter proxy
+   *  or the Eth-flow contract where they placed the order, and "Placed by" says so; the card names the wallet. */
+  identity: "Wallet",
   /** What the shared Prices control is for on a CoW page (C9). */
   pricesSubject: "wallet",
   /** The settlement contract, on CoW's own pages (receipts' contract leaf,
@@ -149,8 +150,9 @@ export const COW_EVENT_PAGE_WORDS = {
   kind: "Trade",
   sold: "Sold",
   bought: "Bought",
-  owner: "Owner",
-  copy_owner: "Copy the owner's address",
+  /** The wallet the trade is listed under: not always its Trade log's owner (see `COW_TERMS.identity`). */
+  owner: "Wallet",
+  copy_owner: "Copy the wallet's address",
   order: "Order",
   copy_order: "Copy the order UID",
   description: (owner: string, sell: string, buy: string, day: string) =>
@@ -188,4 +190,10 @@ export const cowLoadedFilterLine = (shown: number, loaded: number, more: boolean
 export const COW_DATE_WORDS = {
   caption:
     "Each month\u2019s shade counts all of this wallet\u2019s trades; picking a month narrows the trades loaded below.",
+} as const;
+
+/** The order's kind on the opened card, from the settlement's decoded order (ui-jobs 988). */
+export const COW_ORDER_KIND_WORDS = {
+  sell: "A sell order: the amount to sell was set.",
+  buy: "A buy order: the amount to receive was set.",
 } as const;

@@ -346,3 +346,18 @@ test("trade page: n of m where read; past the gate the arrows stay and the numbe
   const heavy = contract({ id: "24000000-1-2", n: null, of: null, older: "1-1-1", newer: "2-2-2" });
   assert.equal(heavy.unnumbered, true);
 });
+
+test("newcomer r4: the closed card's settlement tag, the fee's unit in words, the order's kind", async () => {
+  const { settlementTag, settlementWords } = await import(ROOT + "lib/cow/trade.ts");
+  const { feeBpWords, feeBpText, BP_TITLE } = await import(ROOT + "lib/cow/surplus.ts");
+  const { COW_ORDER_KIND_WORDS, COW_TERMS } = await import(ROOT + "lib/cow/terms.ts");
+  assert.equal(settlementTag({ settlementTrades: 4 }), "One of 4 trades in this settlement");
+  assert.equal(settlementTag({ settlementTrades: 1 }), null, "settled alone: no tag");
+  assert.equal(settlementTag({ settlementTrades: null }), null);
+  assert.equal(settlementWords({ settlementTrades: 1 }), "Settled alone");
+  assert.equal(feeBpWords(9.4234), "9.42 basis points");
+  assert.equal(feeBpText(9.4234), "9.42 bp");
+  assert.match(BP_TITLE, /hundredths of a percent/);
+  assert.equal(COW_ORDER_KIND_WORDS.buy, "A buy order: the amount to receive was set.");
+  assert.equal(COW_TERMS.identity, "Wallet");
+});

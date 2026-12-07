@@ -29,6 +29,7 @@ import {
   executedPriceProv,
   exactAmount,
   settlementBlockProv,
+  settlementTag,
   settlementWords,
   shortAddress,
   tokenText,
@@ -202,6 +203,8 @@ export function CowTradeCard({
     // to a receiver other than this wallet.
     head: {
       label: cowTradeHeadWords(trade.placedBy, tokenText(sell), tokenText(buy), trade.orderKind),
+      // A settlement that carried other trades says so on the closed card, from the row's count.
+      ...(settlementTag(trade) ? { tag: { text: settlementTag(trade)!, hook: "cow-settlement" } } : {}),
       deltas:
         sold != null && bought != null
           ? [
@@ -267,7 +270,7 @@ export function CowTradeCard({
           <li>
             A solver sent the settlement transaction
             {others > 0
-              ? `; this trade is one of ${(trade.settlementTrades ?? 0).toLocaleString("en-US")} trades in this settlement`
+              ? `; this trade is ${settlementWords(trade).charAt(0).toLowerCase()}${settlementWords(trade).slice(1)}`
               : ""}
             .
           </li>
