@@ -208,6 +208,7 @@ type Popup =
   | { kind: "footpath"; id: string }
   | { kind: "station"; id: string }
   | { kind: "lane"; id: string }
+  | { kind: "hit"; id: string }
   | { kind: "holder"; id: "holder" }
   | { kind: "router"; id: "router" };
 
@@ -843,7 +844,7 @@ function RailMapView({
     // pop-up opened does not. The modal's backdrop closes the modal.
     const onDown = (e: PointerEvent) => {
       const t = e.target as Element | null;
-      if (!open || open.popup.kind === "route" || open.popup.kind === "mark" || !t) return;
+      if (!open || open.popup.kind === "route" || open.popup.kind === "mark" || open.popup.kind === "hit" || !t) return;
       if (outer.current?.contains(t) || t.closest?.("[data-prov-chrome]")) return;
       close(false);
     };
@@ -1097,8 +1098,14 @@ function RailMapView({
     const drawn = whole && !over && lm?.touched !== null ? wholeLaneOf(l.id, whole) : lm;
     const touched = drawn ? drawn.touched : false;
     const faded = whole ? false : lm ? lm.faded : model.tx != null;
-    const on = touched === true;
-    const hit = faded ? undefined : lm?.hit;
+    const lit = faded ? undefined : lm?.hit;
+    // A stretch of a shared trunk lit only by another address's act draws
+    // dashed where it leads to a group the act reached, and idle elsewhere;
+    // lit by the address's own transactions too, it draws as touched.
+    const trunk = lit != null && l.leads != null;
+    const hit = lit && (!trunk || (!lit.own && l.leads!.some((g) => lit.groups?.includes(g)))) ? lit : undefined;
+    const idle = trunk && !lit.own && !hit;
+    const on = touched === true && !idle;
     const marker = `url(#rail-head-${hit ? hit.tone : on ? "lane" : faded ? "faded" : "idle"}${sfx})`;
     const said = railLaneWords(lm, model.tx != null) + (hit && l.label !== "" ? `, ${lowerFirst(hit.words)}` : "");
     return (
@@ -1143,7 +1150,7 @@ function RailMapView({
         <path
           d={railPathD(l.points, 10)}
           fill="none"
-          {...laneStroke(touched, faded, hit)}
+          {...laneStroke(idle ? false : touched, faded, hit)}
           strokeLinecap={hit ? "butt" : "round"}
           markerEnd={l.way === "one" ? marker : undefined}
         />
@@ -1183,34 +1190,48 @@ function RailMapView({
     );
   };
 
-  /** A flow's count of another address's actions (`RailLaneModel.hit`):
-   *  the listing card's triangle and number on a pill in the canvas's
-   *  colour, at `hitAt` or the middle of its longest stretch. */
+  /** A flow's count of another address's actions (`RailLaneModel.hit`),
+   *  in a route marker's layout (ui-jobs 986): on the line, a marker in the
+   *  canvas's colour with the listing card's triangle in the act's shade,
+   *  its count's pill above; the two are one control that opens the flow's
+   *  pop-up. A stretch of a shared trunk draws none. */
   const hitEl = (l: RailLane, i: number) => {
     const lm = laneOf(l.id);
-    const hit = lm && !lm.faded ? lm.hit : undefined;
-    if (!hit) return null;
+    const hit = lm && !lm.faded && !l.leads ? lm.hit : undefined;
+    if (!hit?.popup) return null;
     const [x, y] = l.hitAt ?? railLaneMiddle(l.points);
-    const digits = hit.n.toLocaleString("en-US");
-    const w = 4 + 12 + 3 + digits.length * 7.5 + 5;
     const ink = HIT_MARK_INK[hit.tone];
+    const text = railMarkCount(hit.n);
+    const w = Math.max(railPillWidth(text), 2 * RAIL_MARK.r) + 8;
+    const top = railPillTop(y) - 2;
+    const g = railGroupOf(family, laneKey(l.id).split(":")[1] ?? null);
+    const control = inGroupZone([x, y])
+      ? INERT
+      : {
+          ...trigger({ kind: "hit", id: l.id }),
+          "aria-label": `open ${lowerFirst(hit.popup.head)}${g ? `, ${g.name}` : ""}: ${hit.n.toLocaleString("en-US")} ${hit.n === 1 ? "transaction" : "transactions"} by another address`,
+        };
     return (
-      <g
-        key={`hit-${l.id}-${i}`}
-        transform={`translate(${x} ${y})`}
-        role="img"
-        aria-label={hit.words}
-        pointerEvents="none"
-        data-rail-lane-hit={l.id}
-        data-rail-hit-tone={hit.tone}
-      >
-        <rect x={-w / 2} y={-9} width={w} height={18} rx={9} fill={SURFACE} />
-        <g transform={`translate(${-w / 2 + 4} -6)`} style={{ color: ink }}>
-          <Icon name="triangle" size={12} />
+      <g key={`hit-${l.id}-${i}`} {...control} data-rail-hit-count={l.id} data-rail-hit-tone={hit.tone}>
+        <rect x={x - w / 2} y={top} width={w} height={y + RAIL_MARK.r + 2 - top} fill="transparent" />
+        <rect
+          x={x - w / 2 + 2}
+          y={top + 1}
+          width={w - 4}
+          height={y + RAIL_MARK.r + 1 - top - 1}
+          rx={6}
+          fill="none"
+          stroke="transparent"
+          strokeWidth={2}
+          data-rail-count-ring=""
+        />
+        <g transform={`translate(${x} ${y})`} aria-hidden="true" data-rail-lane-hit={l.id}>
+          <circle r={RAIL_MARK.r} fill={SURFACE} stroke={ink} strokeWidth={1.5} />
+          <g transform="translate(-5.5 -6.2)" style={{ color: ink }}>
+            <Icon name="triangle" size={11} />
+          </g>
         </g>
-        <text x={-w / 2 + 19} y={4.5} fontSize={12} fontWeight={600} fill={ink}>
-          {digits}
-        </text>
+        <CountPill cx={x} top={railPillTop(y)} text={text} ink={ink} />
       </g>
     );
   };
@@ -2427,6 +2448,19 @@ function RailMapView({
             {model.routes[open.popup.id] ? <RouteBody r={model.routes[open.popup.id]} /> : null}
           </RailModal>
         )}
+        {open?.popup.kind === "hit" && laneOf(open.popup.id)?.hit?.popup && (
+          <RailModal
+            cardRef={card}
+            id={POPUP_ID + sfx}
+            title={popupTitle(family, view, open.popup, model, market)}
+            popup={`hit:${open.popup.id}`}
+            anatomy="O13.11"
+            onClose={() => close(true)}
+            trap={trapTab}
+          >
+            <HitBody hit={laneOf(open.popup.id)!.hit!} />
+          </RailModal>
+        )}
         {open?.popup.kind === "mark" && markOf(open.popup.id) && (
           <RailModal
             cardRef={card}
@@ -2444,7 +2478,7 @@ function RailMapView({
             />
           </RailModal>
         )}
-        {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && (
+        {open && open.popup.kind !== "route" && open.popup.kind !== "mark" && open.popup.kind !== "hit" && (
           <div
             ref={card}
             id={POPUP_ID + sfx}
@@ -2838,6 +2872,14 @@ function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailMod
     return r ? `${r.name}${rm ? ` · ${rm.name}` : ""}` : p.id;
   }
   if (p.kind === "station") return model.stations[m ? `${p.id}:${m.key}` : p.id]?.name ?? p.id;
+  // Another address's act on a flow: its head and the group ("Redeemed
+  // against · wstETH branch").
+  if (p.kind === "hit") {
+    const key = m ? `${p.id}:${m.key}` : p.id;
+    const hm = railGroupOf(family, key.split(":")[1] ?? null);
+    const head = model.lanes[key]?.hit?.popup?.head ?? p.id;
+    return `${head}${hm ? ` · ${hm.name}` : ""}`;
+  }
   return view.lanes.find((l) => l.id === p.id)?.label ?? p.id;
 }
 
@@ -2975,7 +3017,15 @@ function PopupBody({
  *  plain line naming the router's share; its notes, then its timeline link
  *  (the route's one place, filtered to the route), or where it has none its
  *  pages in the app. Only its count opens it. */
-function RouteBody({ r }: { r: RailRoute }): ReactNode {
+function RouteBody({
+  r,
+  ink,
+}: {
+  r: Pick<RailRoute, "state" | "marks" | "sections" | "notes" | "places" | "timelineHref"> & { colour?: RailColour };
+  /** Its sections' pills' ink: the route's, or another address's act's. */
+  ink?: string;
+}): ReactNode {
+  const pill = ink ?? (r.colour ? inkVar(r.colour) : FG);
   const places = r.places;
   const router = r.marks.find((m) => m.kind === "router");
   // Its parts apart by dotted lines: the router's share, each section,
@@ -2995,12 +3045,15 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
             // "Sent" and "Received" only where the section holds both ways.
             const bare = x.kind !== "dot" && x.flows.every((g) => g.way === x.kind);
             return (
-              <div key={x.head} className="contents" data-rail-popup-section={x.kind}>
+              <div key={x.head || x.kind} className="contents" data-rail-popup-section={x.kind}>
                 {k > 0 && <div className="col-span-full my-2 border-t border-dotted border-[var(--rail-idle)]" />}
-                <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
-                  <span>{x.head}</span>
-                  <Pill n={x.n} ink={inkVar(r.colour)} />
-                </p>
+                {/* A section with no head (a pop-up whose title names it) opens on its note. */}
+                {x.head && (
+                  <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
+                    <span>{x.head}</span>
+                    <Pill n={x.n} ink={pill} />
+                  </p>
+                )}
                 {x.note && (
                   <p className="col-span-full mb-1 text-rb-500" data-rail-popup-section-note="">
                     {x.note}
@@ -3043,6 +3096,20 @@ function RouteBody({ r }: { r: RailRoute }): ReactNode {
         </a>
       )}
     </div>
+  );
+}
+
+/** Another address's act on a flow, its count's modal body (ui-jobs 986):
+ *  the line saying what it did, its figures in the timeline's warning
+ *  styling, then the Trove's timeline filtered to those transactions, or
+ *  the Troves where there are several. */
+function HitBody({ hit }: { hit: RailLaneHit }): ReactNode {
+  const p = hit.popup!;
+  return (
+    <RouteBody
+      r={{ state: "used", marks: [], sections: [p.section], notes: [], places: p.places, timelineHref: p.timelineHref }}
+      ink={HIT_MARK_INK[hit.tone]}
+    />
   );
 }
 

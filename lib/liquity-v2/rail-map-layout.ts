@@ -67,6 +67,24 @@ export const LIQUITY_BRANCH_TRACK = "branches:";
 /** The Redemptions row, and the room between a column and its trunks. */
 const TOP_Y = 60;
 
+/** The Redemptions trunk's stretches down its column: from the top to the
+ *  first stop, then from each stop to the next, each with the groups at
+ *  the stops below its top, and a last one to `end` past the last stop. */
+function trunkStretches(
+  stops: { y: number; groups: string[] }[],
+  end: number,
+): { from: number; to: number; leads: string[] }[] {
+  const ys = [...stops].sort((a, b) => a.y - b.y);
+  const out: { from: number; to: number; leads: string[] }[] = [];
+  let from = TOP_Y;
+  ys.forEach((s, i) => {
+    out.push({ from, to: s.y, leads: ys.slice(i).flatMap((x) => x.groups) });
+    from = s.y;
+  });
+  if (end > from || out.length === 0) out.push({ from, to: end, leads: [] });
+  return out;
+}
+
 function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
   const names = { borrow: "Borrow", earn: "Earn", surplus: "Surplus claim" } as const;
   const sym = (k: string) => cfg.branches.find((b) => b.key === k)?.symbol ?? k;
@@ -115,17 +133,31 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
   const lanes: RailLane[] = [
     // Redemptions take collateral from every branch, lowest rate first:
     // the trunk, a stub into each branch's Troves and one to the stub.
-    {
-      id: "lowest-rate",
-      points: [
-        [E + 2, TOP_Y],
-        [txr, TOP_Y],
-        [txr, lastEnd],
-      ],
-      way: "two",
-      label: "lowest rate first",
-      labelAt: [txr + 10, TOP_Y + 28],
-    },
+    // The trunk in stretches, one per branch it passes, each naming the
+    // branches below it (`leads`), so a stretch can draw on its own.
+    ...trunkStretches(
+      [...troves.map((r) => ({ y: r.t, groups: [r.key] })), ...(shut ? [{ y: shut.at[1], groups: shut.groups }] : [])],
+      lastEnd,
+    ).map(
+      (st, i): RailLane => ({
+        id: "lowest-rate",
+        points:
+          i === 0
+            ? [
+                [E + 2, TOP_Y],
+                [txr, TOP_Y],
+                [txr, st.to],
+              ]
+            : [
+                [txr, st.from],
+                [txr, st.to],
+              ],
+        way: "two",
+        label: i === 0 ? "lowest rate first" : "",
+        labelAt: [txr + 10, TOP_Y + 28],
+        leads: st.leads,
+      }),
+    ),
     ...troves.map(
       (r): RailLane => ({
         id: `lowest-rate:${r.key}`,
@@ -136,8 +168,7 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
         way: "two",
         label: "",
         labelAt: [txr, r.t],
-        // Above the short tap, which keeps its dashes in view.
-        hitAt: [(txr + E + 2) / 2, r.t - 13],
+        hitAt: [(txr + E + 2) / 2, r.t],
       }),
     ),
     ...(shut && S0 + shut.w + 2 < txr
@@ -151,6 +182,7 @@ function overviewView(cfg: LiquityRailConfig, state: RailViewState): RailView {
             way: "two" as const,
             label: "",
             labelAt: [txr, shut.at[1]] as Pt,
+            leads: shut.groups,
           },
         ]
       : []),

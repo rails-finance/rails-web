@@ -98,6 +98,10 @@ export interface RailLane {
   /** Where its count of another address's actions (`RailLaneModel.hit`)
    *  draws; else the middle of its longest stretch. */
   hitAt?: Pt;
+  /** A stretch of a trunk shared by several groups: the groups it leads
+   *  to. Lit only by another address's act, it draws dashed where it leads
+   *  to a group that act reached and idle elsewhere; it carries no count. */
+  leads?: string[];
 }
 
 /** A tag at the frame's edge where a flow leaves the view (a group map).
@@ -353,6 +357,20 @@ export interface RailLaneHit {
   tone: "caution" | "critical";
   n: number;
   words: string;
+  /** On a shared trunk: the groups the act reached, and whether the
+   *  address's own transactions light the flow too, when it stays solid. */
+  groups?: string[];
+  own?: boolean;
+  /** Its count's pop-up: its head ("Redeemed against"), the section of
+   *  figures, the positions it reached and their timeline filtered to it. */
+  popup?: RailHitPopup;
+}
+
+export interface RailHitPopup {
+  head: string;
+  section: RailSection;
+  places: RailLink[];
+  timelineHref: string | null;
 }
 
 export interface RailStationModel {

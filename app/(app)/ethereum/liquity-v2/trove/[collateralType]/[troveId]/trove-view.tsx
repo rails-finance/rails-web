@@ -90,6 +90,9 @@ export interface TroveViewProps {
   routeTxs?: string[] | null;
   /** The filtering route's display name ("Borrow"). */
   routeName?: string | null;
+  /** The filter's words where it is not a route's (another address's
+   *  redemptions of this Trove, ui-jobs 986). */
+  routeOnWords?: string | null;
 }
 
 /** The whole-history read's page cap: 11 pages of 1,000 rows, above the
@@ -106,6 +109,7 @@ export default function TroveView({
   renderedAt,
   routeTxs = null,
   routeName = null,
+  routeOnWords = null,
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
   // The page keys this component on the trove, so a client-side navigation to a
@@ -614,6 +618,7 @@ export default function TroveView({
               shown={route.shown}
               total={route.total}
               route={routeName}
+              onWords={routeOnWords ?? undefined}
               mapName={LIQUITY_V2_MAP_TITLE}
               anatomy="L13·liquity-v2"
               onLoadOlder={loadOlder?.state === "idle" ? loadOlder.load : undefined}
