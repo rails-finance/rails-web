@@ -75,6 +75,10 @@ export interface EventPageContract {
   timelineHref: string;
   /** The page's metadata description. */
   description: string;
+  /** The event's place is not read yet (CoW's trade page, ui-jobs 988): the
+   *  column draws no "Event n of N" row and the card no previous and next
+   *  arrows. `n`, `total` and the two hrefs are then not drawn. */
+  unplaced?: true;
 }
 
 /** A family's contracts, one per shared unit. `I` is what the family's

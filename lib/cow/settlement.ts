@@ -121,6 +121,22 @@ export function feeToken(t: CowSettlementTrade): string | null {
   return t.settled.order.kind === "sell" ? t.buyToken.toLowerCase() : t.sellToken.toLowerCase();
 }
 
+/** The panel's fee sentence, stated once under its table (ui-jobs 988): for each order kind among the rows the
+ *  sentence applies to (`feeExplains`), the token its fees are charged in and the first such row, whose receipt the
+ *  sentence carries. Sell orders first. */
+export function pairFeeCharges(
+  pair: CowSettlementTrade[],
+  block: number,
+): { kind: "sell" | "buy"; token: string; trade: CowSettlementTrade }[] {
+  const out: { kind: "sell" | "buy"; token: string; trade: CowSettlementTrade }[] = [];
+  for (const kind of ["sell", "buy"] as const) {
+    const t = pair.find((x) => x.settled?.order.kind === kind && feeExplains(x, block));
+    const token = t ? feeToken(t) : null;
+    if (t && token) out.push({ kind, token, trade: t });
+  }
+  return out;
+}
+
 export interface CowPairView {
   /** The card's own trade in the settlement. */
   self: CowSettlementTrade;
@@ -128,6 +144,8 @@ export interface CowPairView {
   pair: CowSettlementTrade[];
   /** The other directed pairs in the settlement. */
   otherPairs: number;
+  /** Those pairs' tokens, in the order of their first Trade log. */
+  otherPairTokens: { sellToken: string; buyToken: string }[];
   /** Every price on the pair equal within rounding (two trades or more). */
   onePrice: boolean;
   /** The settle() call decoded and matched: clearing price and gaps can be drawn. */
@@ -147,10 +165,17 @@ export function pairView(
     self,
     ...s.trades.filter((x) => x !== self && pairKey(x) === key).sort((a, b) => a.logIndex - b.logIndex),
   ];
-  const otherPairs = new Set(s.trades.map(pairKey).filter((k) => k !== key)).size;
+  const seen = new Map<string, { sellToken: string; buyToken: string }>();
+  for (const x of [...s.trades].sort((a, b) => a.logIndex - b.logIndex)) {
+    const k = pairKey(x);
+    if (k !== key && !seen.has(k))
+      seen.set(k, { sellToken: x.sellToken.toLowerCase(), buyToken: x.buyToken.toLowerCase() });
+  }
+  const otherPairTokens = [...seen.values()];
+  const otherPairs = otherPairTokens.length;
   const decoded = s.settle.status === "decoded" && pair.every((x) => x.settled != null);
   const onePrice = pair.length >= 2 && pair.every((x) => samePrice(self, x));
-  return { self, pair, otherPairs, onePrice, decoded };
+  return { self, pair, otherPairs, otherPairTokens, onePrice, decoded };
 }
 
 /** A trade's surplus beyond its signed limit and the fees in its price, in the surplus token's base units (the

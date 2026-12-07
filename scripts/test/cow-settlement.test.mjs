@@ -25,9 +25,8 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
-const { COW_OWN_PRICE_FEES_FROM, feeExplains, feeToken, isCowSettlement, pairView, tradeSurplus } = await import(
-  "../../lib/cow/settlement.ts"
-);
+const { COW_OWN_PRICE_FEES_FROM, feeExplains, feeToken, isCowSettlement, pairFeeCharges, pairView, tradeSurplus } =
+  await import("../../lib/cow/settlement.ts");
 
 const DIR = new URL("../fixtures/cow-settlement/", import.meta.url);
 const FIX = Object.fromEntries(
@@ -74,6 +73,7 @@ test("2023: market makers on their own entries carry no fee sentence", () => {
     "a limit price is no fee",
   );
   assert.equal(v.otherPairs, 2);
+  assert.equal(v.otherPairTokens.length, 2);
 });
 
 test("2022: two trades at one price", () => {
@@ -123,4 +123,17 @@ test("the fees grow with what the owner gave up, on both order kinds", () => {
     assert.ok(feeBp(dearer) > base, `${kind} order paying 1% more`);
     assert.ok(feeBp(cheaper) < base, `${kind} order receiving 1% more`);
   }
+});
+
+test("the panel's fee sentence is stated once, for the rows it applies to", () => {
+  const s = FIX["0x1fc4"];
+  const v = pairView(s, byOwner(s, "0x854dea"));
+  const charges = pairFeeCharges(v.pair, s.blockNumber);
+  assert.equal(charges.length, 1, "one order kind among the rows the sentence applies to");
+  assert.equal(charges[0].kind, "sell");
+  assert.equal(charges[0].token, USDC);
+  assert.equal(charges[0].trade, v.pair[0], "the receipt is the first such row's");
+  const old = FIX["0x9da9"];
+  const ov = pairView(old, byOwner(old, "0xdec40d"));
+  assert.deepEqual(pairFeeCharges(ov.pair, old.blockNumber), [], "before the fee era, no sentence");
 });

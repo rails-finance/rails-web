@@ -282,6 +282,11 @@ const nextConfig: NextConfig = {
           source: "/ethereum/liquity-v2/trove/:collateralType/:troveId/event/:eventId([^/]+)\\.md",
           destination: "/ethereum/liquity-v2/trove/:collateralType/:troveId/event/:eventId/markdown",
         },
+        // A CoW trade's raw Markdown (ui-jobs 988), the same way.
+        {
+          source: "/ethereum/cow/:wallet/event/:eventId([^/]+)\\.md",
+          destination: "/ethereum/cow/:wallet/event/:eventId/markdown",
+        },
       ],
       afterFiles: [],
       fallback: [],

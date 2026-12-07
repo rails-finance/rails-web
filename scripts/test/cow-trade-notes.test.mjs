@@ -99,9 +99,11 @@ test("a lone trade: the two lines and no panel", () => {
   const s = swapSettlement(h);
   const html = render(s, SWAPS[h].trade, 1);
   assert.match(html, /data-cow-surplus="sell"/);
-  assert.match(html, /Received beyond the limit signed/);
+  assert.match(html, /Received <.*more than the sell order(&#x27;|’|')s limit of/);
+  assert.match(html, /data-cow-limit-amount=""/);
   assert.match(html, /data-cow-fee=""/);
-  assert.match(html, /Fees in the trade(&#x27;|')s price/);
+  assert.match(html, /Fee <.*, included in the price/);
+  assert.match(html, /data-cow-fee-amount=""/);
   assert.match(html, /32\.28 bp/, "the server's 32.277 bp");
   assert.doesNotMatch(html, /data-cow-settlement-panel/);
 });
@@ -110,7 +112,7 @@ test("a buy order through an adapter: the plain buy-order words", () => {
   const h = swapHash("0xa3eff66c");
   const html = render(swapSettlement(h), SWAPS[h].trade, 1);
   assert.match(html, /data-cow-surplus="buy"/);
-  assert.match(html, /Paid less than the limit signed/);
+  assert.match(html, /Paid <.*less than the buy order(&#x27;|’|')s limit of/);
   assert.doesNotMatch(html, /Returned to the wallet/);
   assert.match(html, /27\.51 bp/);
 });
@@ -127,7 +129,7 @@ test("the shared-pair settlement: the lines, then the panel, its fee column the 
   assert.equal(count(html, /88\.91 bp/g), 2);
   assert.match(html, /0\.09 bp/);
   assert.equal(
-    count(html, /CoW charges an order(&#x27;|’|')s fees through its own price/g),
+    count(html, /CoW charges an order(&#x27;|’|')s fees through its price/g),
     1,
     "the sentence on the 88.9 bp row",
   );
@@ -147,7 +149,7 @@ test("before block 19,815,319: the signed fee alone", () => {
   assert.match(mmHtml, /data-cow-surplus="sell"/);
   assert.doesNotMatch(mmHtml, /data-cow-fee/);
   assert.doesNotMatch(mmHtml, /\d bp/);
-  assert.equal(count(mmHtml, /<td class="py-0.5 text-right">—<\/td>/g), 2, "both rows of the pair");
+  assert.equal(count(mmHtml, /<td class="py-0.5 text-right[^"]*">—<\/td>/g), 2, "both rows of the pair");
 });
 
 test("a trade priced better than the clearing price: no fee line, no minus sign", () => {

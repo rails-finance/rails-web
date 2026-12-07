@@ -20,10 +20,16 @@ import { useScopedRoster } from "@/lib/shared/explorer-scope";
 /** The query that puts the cursor in a listing's or front door's search. */
 export const FIND_PARAM = "find";
 
+/** Explorers with no position listing whose route is a front door with the
+ *  wallet search (N5): CoW, whose wallet page lists its trades. */
+const WALLET_DOORS: ReadonlySet<string> = new Set(["cow"]);
+
 function hrefFor(entry: ProtocolEntry, mode: RosterKey): string {
   if (mode === "browse") return entry.href;
-  // A vault-native explorer opens on its roster, which has no wallet search.
-  if (entry.positionListing === false) return entry.href;
+  // An explorer with no position listing opens on its own route, which has no
+  // wallet search (a vault-native roster, a pool listing), unless that route is
+  // a wallet front door.
+  if (entry.positionListing === false && !WALLET_DOORS.has(entry.id)) return entry.href;
   return `${entry.href}?${FIND_PARAM}=1`;
 }
 

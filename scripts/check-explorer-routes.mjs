@@ -172,6 +172,30 @@ for (const dir of [APP_DIR, ...routeDirs(APP_DIR)]) {
   );
 }
 
+// 2c. A loading.tsx under a dynamic segment is a boundary over every page
+//     beneath it, its own included: a param that names nothing must be turned
+//     away before it. It passes only where each `[param]` segment above it
+//     (any dynamic form: `[x]`, `[...x]`, `[[...x]]`) has a layout.tsx that
+//     calls notFound(), which runs before any boundary under it (CoW's
+//     `[wallet]/layout.tsx`, ui-jobs 988). Comments are not code: a
+//     notFound() named only in a comment does not count.
+const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
+for (const dir of routeDirs(APP_DIR)) {
+  if (!fs.existsSync(path.join(dir, "loading.tsx")) || !servesAnyPage(dir)) continue;
+  const segs = path.relative(APP_DIR, dir).split(path.sep);
+  segs.forEach((seg, at) => {
+    if (!seg.startsWith("[")) return;
+    const paramDir = path.join(APP_DIR, ...segs.slice(0, at + 1));
+    const layout = path.join(paramDir, "layout.tsx");
+    if (fs.existsSync(layout) && /\bnotFound\s*\(\s*\)/.test(stripComments(fs.readFileSync(layout, "utf8")))) return;
+    fail(
+      `${path.relative(ROOT, path.join(dir, "loading.tsx"))} is a Suspense boundary under ` +
+        `${path.relative(ROOT, paramDir)} — its shell flushes first, so a page's notFound() answers 200. Check the ` +
+        `param in ${path.relative(ROOT, layout)} with notFound(), or drop the loading.tsx.`,
+    );
+  });
+}
+
 // 3. No orphan route directories: every explorer directory under a chain
 //    segment belongs to a roster entry. This is the half that catches a MOVED
 //    explorer whose roster entry was left behind.
