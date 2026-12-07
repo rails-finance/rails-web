@@ -6,8 +6,6 @@
 // Each line states one fact from rails-ops reference documents or the
 // protocol's official docs, and `source` names where a reader can check it.
 
-import { ROBINHOOD_CHAIN_ID as ROBINHOOD } from "../shared/chains";
-
 export type NextStage = "indexing" | "building" | "built" | "surveyed" | "planned" | "considering";
 
 export const NEXT_STAGE_WORDS: Record<NextStage, string> = {
@@ -79,24 +77,6 @@ export const NEXT: NextItem[] = [
     why: "stETH, wstETH and the withdrawal queue, each from deployment.",
     source: { label: "docs.lido.fi", href: "https://docs.lido.fi" },
     indexes: [{ protocol: "lido", chain: 1 }],
-  },
-  {
-    key: "morpho-robinhood",
-    name: "Morpho Blue",
-    mark: "morpho",
-    chains: [ROBINHOOD],
-    stage: "surveyed",
-    why: "The chain's largest lending venue: about $510M supplied across 532 markets, plus 53 Vault V2s (2 Nov 2026).",
-    source: { label: "docs.robinhood.com/chain", href: "https://docs.robinhood.com/chain" },
-  },
-  {
-    key: "uniswap-robinhood",
-    name: "Uniswap V3 and V4",
-    mark: "uniswap",
-    chains: [ROBINHOOD],
-    stage: "planned",
-    why: "After Morpho Blue, on the same chain.",
-    source: { label: "docs.uniswap.org", href: "https://docs.uniswap.org" },
   },
   {
     key: "morpho-vaults-arc-op",

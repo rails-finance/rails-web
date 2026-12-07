@@ -12,13 +12,11 @@ import {
   chainShownUnder,
   MAINNET_CHAIN_ID,
   BASE_CHAIN_ID,
-  ROBINHOOD_CHAIN_ID,
   SEPOLIA_CHAIN_ID,
   type ChainId,
 } from "@/lib/shared/chains";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
 import { ChainGlyph, ChainToggleButtons } from "@/components/shared/chain-toggle";
-import { ROBINHOOD_LABEL, RobinhoodSoon } from "@/components/shared/robinhood-soon";
 import { ScopeNote } from "@/components/shared/asset-scope-note";
 import { launchedChains } from "@/lib/shared/protocols";
 import { useIncludeTestnets } from "@/lib/shared/testnet-preference";
@@ -41,12 +39,6 @@ const TILE_WIDTH = "w-[calc((100%-0.5rem)/2)] sm:w-[calc((100%-1rem)/3)] xl:w-[c
 const HOME_FEATURED = 12;
 
 const STORAGE_KEY = "home-chain-toggle";
-
-/** Stored value for the Robinhood choice. Robinhood Chain is registered
- *  (ROBINHOOD_CHAIN_ID) but has no explorers, so `launchedChains()` leaves it
- *  out of the toggle's chains and this choice is added by hand; selecting it
- *  swaps the tiles for a coming-soon message. */
-const ROBINHOOD_STORED = "robinhood";
 
 // Ethereum is the default — both the server render and the client's first
 // render show it, so there is nothing for hydration to disagree about; a
@@ -77,16 +69,11 @@ export function ProtocolRow() {
   // private window, cleared site data, or a browser that blocks storage
   // access must fall back to the Ethereum default, not throw.
   const [chainId, setChainId] = useState<ChainId>(MAINNET_CHAIN_ID);
-  const [robinhood, setRobinhood] = useState(false);
   const [showAll, setShowAll] = useState(false);
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw === ROBINHOOD_STORED) {
-        setRobinhood(true);
-        return;
-      }
       const stored = Number(raw);
       if (isChainId(stored)) setChainId(stored);
     } catch {
@@ -103,15 +90,9 @@ export function ProtocolRow() {
   }
 
   function handleChange(id: ChainId) {
-    setRobinhood(false);
     setShowAll(false);
     setChainId(id);
     store(String(id));
-  }
-
-  function handleRobinhood() {
-    setRobinhood(true);
-    store(ROBINHOOD_STORED);
   }
 
   // The chain's most used explorers and "View all", as the drawer's chooser
@@ -120,7 +101,7 @@ export function ProtocolRow() {
   //
   // Under the asset preference (ui-jobs 557; Miles, 9 Nov 2026) the toggle
   // offers only the chains with an explorer that lists one of the reader's
-  // assets, Robinhood steps aside, and the tiles are every such explorer on
+  // assets, and the tiles are every such explorer on
   // the chain; the note under them says what was hidden. A stored chain the
   // preference hides gives way to the first it keeps.
   const roster = useScopedRoster();
@@ -132,7 +113,6 @@ export function ProtocolRow() {
   // A stored chain the preference or "Include testnets" hides gives way to the first kept.
   const hidden = !chains.includes(chainId) && (filtering || !chainShownUnder(testnets, chainId));
   const shownChain = hidden ? (chains[0] ?? chainId) : chainId;
-  const onRobinhood = robinhood && !filtering;
   const none = filtering && chains.length === 0;
   const { featured, all } = chainExplorers(shownChain, HOME_FEATURED);
   const protocols = filtering ? all.filter((p) => roster.shows(p.id)) : showAll ? all : featured;
@@ -140,33 +120,10 @@ export function ProtocolRow() {
   return (
     <div className="w-full max-w-7xl mx-auto px-4">
       <div className="mb-6" data-home-chains="" {...roster.listProps}>
-        {!none && (
-          <ChainToggleButtons
-            chainId={shownChain}
-            onChange={handleChange}
-            chains={chains}
-            extra={
-              filtering
-                ? undefined
-                : {
-                    label: ROBINHOOD_LABEL,
-                    active: robinhood,
-                    onSelect: handleRobinhood,
-                    glyph: <ChainGlyph chainId={ROBINHOOD_CHAIN_ID} className="h-3.5 w-3.5 max-[380px]:hidden" />,
-                  }
-            }
-          />
-        )}
+        {!none && <ChainToggleButtons chainId={shownChain} onChange={handleChange} chains={chains} />}
       </div>
 
-      {none ? null : onRobinhood ? (
-        // Starts where the tiles start and holds their height (a tile row,
-        // py-3 + 2rem mark, and the View all row), so the page holds still on
-        // a switch.
-        <p data-testid="home-robinhood-soon" className="body-text min-h-[8.5rem] max-w-xl">
-          <RobinhoodSoon />
-        </p>
-      ) : (
+      {none ? null : (
         <>
           <div
             className="flex flex-wrap gap-2"

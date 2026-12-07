@@ -219,7 +219,7 @@ check(
   "S the field has the focus as the panel opens",
   await page.evaluate(() => document.activeElement?.matches("[data-search-launcher-panel] input") ?? false),
 );
-const chainButtons = page.locator(`${CHOOSER} [data-switcher-tabs] [role="tab"]:not([data-switcher-robinhood])`);
+const chainButtons = page.locator(`${CHOOSER} [data-switcher-tabs] [role="tab"]`);
 const chainCount = await chainButtons.count();
 check("S the chain row renders multiple chains", chainCount >= 2, `chains: ${chainCount}`);
 // Every chain's count equals its explorers: the rows shown where they are all,
