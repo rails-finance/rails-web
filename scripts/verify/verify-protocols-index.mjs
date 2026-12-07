@@ -20,7 +20,8 @@
 //      last tab, marked; the Category heading's menu by keyboard (Enter opens,
 //      Escape closes and hands focus back), a choice reading "Lending" with a
 //      one-click clear and ?type= in the URL (decision 0070)
-//   5  the wallet panel: "View all <n> explorers" opens /protocols?chain=1;
+//   5  the wallet panel: "View all <n> explorers" is an in-place button
+//      (aria-expanded, no href) that opens the rest under the most used;
 //      no Assets link under the chooser
 //   6  /assets and /assets/<chain>/<token> are gone (404, no forwarding);
 //      the resolver /api/asset-page/<chain>/<token> opens a token's page under
@@ -30,7 +31,7 @@
 //      scroll at 375 or 1280; no page errors
 //   8  with Focus on Ethereum alone: one tab, Ethereum's; ?chain=8453 shows
 //      Ethereum with the URL kept; the chooser shows Ethereum alone and no
-//      "View all" link
+//      "View all" button
 
 import { chromium } from "playwright";
 import fs from "node:fs";
@@ -437,15 +438,27 @@ for (let attempt = 0; attempt < 6 && !opened; attempt++) {
     .then(() => true)
     .catch(() => false);
 }
-const viewAll = await page
-  .locator(`${CHOOSER} [data-chooser-view-all]`)
-  .getAttribute("href")
-  .catch(() => null);
+const viewAllEl = page.locator(`${CHOOSER} [data-chooser-view-all]`);
+const viewAllHref = await viewAllEl.getAttribute("href").catch(() => "error");
+const viewAllExpanded = await viewAllEl.getAttribute("aria-expanded").catch(() => null);
+const viewAllText = (await viewAllEl.textContent().catch(() => ""))?.trim() ?? "";
+let viewAllOpens = false;
+try {
+  await viewAllEl.click({ timeout: 5000 });
+  viewAllOpens =
+    (await viewAllEl.getAttribute("aria-expanded")) === "true" &&
+    (await page.locator(`${CHOOSER} [data-chooser-others] a[data-switcher-explorer]`).count()) > 0;
+} catch {}
 const indexes = await page.locator(`${CHOOSER} [data-chooser-indexes], ${CHOOSER} [data-chooser-index]`).count();
 check(
-  "5 the chooser: View all opens /protocols?chain=1; no Assets link",
-  opened && viewAll === "/protocols?chain=1" && indexes === 0,
-  `${opened ? "opened" : "not opened"}; ${viewAll}; ${indexes} index links`,
+  "5 the chooser: View all is a collapsed button that expands in place; no Assets link",
+  opened &&
+    viewAllHref === null &&
+    viewAllExpanded === "false" &&
+    /^View all \d+ explorers$/.test(viewAllText) &&
+    viewAllOpens &&
+    indexes === 0,
+  `${opened ? "opened" : "not opened"}; href ${viewAllHref}; ${viewAllExpanded}; "${viewAllText}"; opens ${viewAllOpens}; ${indexes} index links`,
 );
 
 // 6 /assets retired, the resolver
@@ -566,7 +579,7 @@ check(
   `${fLines.length} lines; ${fp.url()}`,
 );
 // The chooser under the same Focus: its tabs are the focused chains, and it
-// draws no "View all" link while it filters, so none leads off the Focus.
+// draws no "View all" button while it filters, so none leads off the Focus.
 await fp.goto(`${BASE}/ethereum/aave-v3`, { waitUntil: "networkidle", timeout: 300_000 });
 let fOpen = false;
 for (let attempt = 0; attempt < 6 && !fOpen; attempt++) {
@@ -580,12 +593,12 @@ const fChooser = await fp.evaluate((sel) => {
   const c = document.querySelector(sel);
   return {
     tabs: [...(c?.querySelectorAll("[data-chain-tab]") ?? [])].map((t) => t.getAttribute("data-chain-tab")),
-    viewAll: c?.querySelector("[data-chooser-view-all]")?.getAttribute("href") ?? null,
+    viewAll: c?.querySelector("[data-chooser-view-all]") != null,
   };
 }, CHOOSER);
 check(
-  "8c the chooser under that Focus: Ethereum's tab alone, no View all link",
-  fOpen && fChooser.tabs.join() === "ethereum" && fChooser.viewAll === null,
+  "8c the chooser under that Focus: Ethereum's tab alone, no View all button",
+  fOpen && fChooser.tabs.join() === "ethereum" && fChooser.viewAll === false,
   JSON.stringify(fChooser),
 );
 await focused.close();

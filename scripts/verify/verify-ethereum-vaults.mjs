@@ -751,12 +751,13 @@ check(
   JSON.stringify(vaultsRowAny),
 );
 await page.locator(`${CHOOSER} [role='tab'][aria-label='Ethereum']`).click();
-// "View all" opens /protocols on Ethereum (ui-jobs 781). Aave's vaults are Aave
+// The /protocols index on Ethereum (the chooser's View all opens the rest in
+// place since ui-jobs 990, so the check goes to the page). Aave's vaults are Aave
 // V3's Vaults section (ui-jobs 789): no row opens /ethereum/aave, and Aave V3's
 // row links its Vaults section. The row draws its sections twice (the phone
 // card and the desktop cell), so the count takes the visible copy, as
 // verify-protocols-index.mjs does.
-await page.locator(`${CHOOSER} [data-chooser-view-all]`).click();
+await page.goto(`${BASE}/protocols?chain=1`, { waitUntil: "domcontentloaded" });
 await page.waitForSelector("[data-protocol-row]", { timeout: 60_000 }).catch(() => {});
 const retiredRows = await page.locator("[data-protocol-row] a[data-protocol-hub][href='/ethereum/aave']").count();
 const aaveV3VaultsLinks = await page

@@ -6,7 +6,7 @@
 // heading under them; the chain's explorers stand in two columns below, the most
 // used first. "View all <n> explorers" is an in-place button that opens the
 // chain's other explorers in a block under the most used, in the same rows,
-// alphabetical and never merged into the top list; it then reads "Hide other
+// alphabetical; it then reads "Hide other
 // explorers" (lib/shared/explorer-rank.ts; ui-jobs 990, replacing the link to
 // /protocols of decision 0068 point 7). The block closes on a chain change. Under
 // the chooser, a Vaults row (ui-jobs 775) in the explorer rows' shape, one
