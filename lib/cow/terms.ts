@@ -74,7 +74,7 @@ export const COW_ADAPTER_WORDS = {
 /** The trade card's head words (ui-jobs 988): who placed the order, from the row's `placedBy`. The wallet's own
  *  order reads "Sold USDT for WETH"; an order Aave's adapter placed names it. The order's kind (sell or buy) is in
  *  the settlement's decoded order, read when the card opens, so the closed head does not state it. EthFlow's orders
- *  (placedBy "ethflow", once the trades route serves them) take their own case here. */
+ *  (placedBy "ethflow", once the trades route serves them) take a case here. */
 export function cowTradeHeadWords(placedBy: string | null | undefined, sell: string, buy: string): string {
   switch (placedBy) {
     case "aave-v3-adapter":

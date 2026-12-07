@@ -134,11 +134,13 @@ export function cowSurplusProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCo
 
 /** The limit the surplus line measures from (ui-jobs 988): a sell order's least it would accept, in the bought
  *  token, or a buy order's most it would pay, in the sold token, from the order's signed amounts, pro rata on the
- *  executed part. Its own receipt beside the surplus's. */
+ *  executed part, with a receipt apart from the surplus's. */
 export function cowLimitProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoords): Provenance {
   const sym = tokenName(c);
   const sell = c.kind === "sell";
-  const fee = c.limit.fee !== "0" || trade.fee !== "0";
+  // Each fee term stands in the formula only with its input listed: the Trade log's fee on a sell order, the
+  // order's signed fee on a buy order.
+  const fee = sell ? trade.fee !== "0" : c.limit.fee !== "0";
   const part = c.partiallyFillable ? ", pro rata to the part filled in this transaction" : "";
   return {
     kind: "derived",
@@ -152,12 +154,12 @@ export function cowLimitProv(c: CowSwapView, trade: CowTradeRaw, coords: CowCoor
     inputs: [
       inputLeaf(c, "limit sell (the order's sellAmount)", c.limit.sell),
       inputLeaf(c, "limit buy (the order's buyAmount)", c.limit.buy),
-      ...(!sell && c.limit.fee !== "0" ? [inputLeaf(c, "limit fee (the order's feeAmount)", c.limit.fee)] : []),
+      ...(!sell && fee ? [inputLeaf(c, "limit fee (the order's feeAmount)", c.limit.fee)] : []),
       ...(c.partiallyFillable ? [inputLeaf(c, "executedAmount (partially fillable order)", c.executedAmount)] : []),
       ...(sell
         ? [
             logLeaf("sold (Trade log sellAmount)", trade.sell),
-            ...(trade.fee !== "0" ? [logLeaf("fee (Trade log feeAmount)", trade.fee)] : []),
+            ...(fee ? [logLeaf("fee (Trade log feeAmount)", trade.fee)] : []),
           ]
         : [logLeaf("bought (Trade log buyAmount)", trade.buy)]),
       { label: `the limit, in ${sym}`, value: c.limit.amount, kind: "derived", step: true },

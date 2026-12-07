@@ -326,6 +326,8 @@ export function CowWalletView({
       matched,
       narrowed: filtered ? filterOf(selected).map((a) => labelOf(a).symbol ?? a) : [],
       pair,
+      focus: focused,
+      chosen: selected.length > 0,
       origin: window.location.origin,
     });
     return {
