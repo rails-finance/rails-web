@@ -173,6 +173,10 @@ const HIT_VARS = [
   "[--rail-hit-critical:#E7000B] dark:[--rail-hit-critical:#FF6467]",
 ].join(" ");
 
+/** Both sets, for a surface that draws the map's pop-up bodies outside it
+ *  (the Liquity V2 one map's sheets, ui-jobs 997). */
+export const RAIL_MAP_VARS = `${VARS} ${HIT_VARS}`;
+
 /** Each family's colour properties, built once. */
 const COLOUR_CSS = new WeakMap<object, string>();
 const colourCssOf = (f: RailFamily) => {
@@ -208,7 +212,7 @@ const TEXT_HALO = {
   paintOrder: "stroke" as const,
 };
 
-type Popup =
+export type Popup =
   | { kind: "stub"; id: string }
   | { kind: "route"; id: string }
   | { kind: "mark"; id: string }
@@ -2874,7 +2878,13 @@ function TxStrip({
   );
 }
 
-function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailModel, market: string | null): string {
+export function popupTitle(
+  family: RailFamily,
+  view: RailView,
+  p: Popup,
+  model: RailModel,
+  market: string | null,
+): string {
   const m = railGroupOf(family, market);
   if (p.kind === "holder") return "This address";
   if (p.kind === "router") return family.words.router?.name ?? "";
@@ -2909,7 +2919,7 @@ function popupTitle(family: RailFamily, view: RailView, p: Popup, model: RailMod
   return view.lanes.find((l) => l.id === p.id)?.label ?? p.id;
 }
 
-function PopupBody({
+export function PopupBody({
   family,
   view,
   popup,
@@ -3043,7 +3053,7 @@ function PopupBody({
  *  plain line naming the router's share; its notes, then its timeline link
  *  (the route's one place, filtered to the route), or where it has none its
  *  pages in the app. Only its count opens it. */
-function RouteBody({
+export function RouteBody({
   r,
   ink,
 }: {
@@ -3129,7 +3139,7 @@ function RouteBody({
  *  the line saying what it did, its figures in the timeline's warning
  *  styling, then the Trove's timeline filtered to those transactions, or
  *  the Troves where there are several. */
-function HitBody({ hit }: { hit: RailLaneHit }): ReactNode {
+export function HitBody({ hit }: { hit: RailLaneHit }): ReactNode {
   const p = hit.popup!;
   return (
     <RouteBody
@@ -3144,7 +3154,7 @@ function HitBody({ hit }: { hit: RailLaneHit }): ReactNode {
  *  amounts: a setting moves no value), dotted rules between, then its note
  *  where it has one, then its timeline link where one place holds its
  *  transactions. */
-function MarkBody({
+export function MarkBody({
   m,
   party = null,
   read = null,

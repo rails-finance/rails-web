@@ -75,6 +75,20 @@ export interface RailTrack {
   /** A head at the stretch's last point, toward the address: value on
    *  this route moves one way, to the address (a surplus claim). */
   head?: true;
+  /** One strand per position side the route moves (ui-jobs 997, the one
+   *  map), each `offset` user units right of the line's direction; the
+   *  stretch keeps one polyline (`railStrandPoints`). Unset, one line. */
+  strands?: RailStrand[];
+}
+
+/** A position side a route moves (standards/color-grammar.md, position
+ *  axes): the collateral or the deposit, the debt, or collateral paid in to
+ *  a deposit. */
+export type RailStrandSide = "collateral" | "debt" | "paid-in";
+
+export interface RailStrand {
+  side: RailStrandSide;
+  offset: number;
 }
 
 /** One protocol flow. `way`: "one", value moves one way only, a head at

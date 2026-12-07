@@ -16,6 +16,8 @@ import type {
   RailStation,
   RailStationMarkPlace,
   RailStationShape,
+  RailStrand,
+  RailStrandSide,
   RailStub,
   RailTrack,
   RailViewState,
@@ -123,6 +125,49 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
   x,
   Math.round((c[1] + side * Math.sqrt(r ** 2 - (x - c[0]) ** 2)) * 10) / 10,
 ];
+
+// ── Strands (ui-jobs 997) ───────────────────────────────────────────────────
+
+/** A strand's width and the step between two strands' centres. */
+export const RAIL_STRAND = { w: 4, step: 6 } as const;
+
+/** The strands' colours by side, light then dark (standards/color-grammar.md,
+ *  position axes): blue-500, green-600 and violet-500 on the light canvas;
+ *  blue-400, green-500 and violet-400 on the dark one. Each 3:1 on its canvas. */
+export const RAIL_STRAND_INK = {
+  collateral: { light: "#3B82F6", dark: "#60A5FA" },
+  debt: { light: "#16A34A", dark: "#22C55E" },
+  "paid-in": { light: "#8B5CF6", dark: "#A78BFA" },
+} as const;
+
+/** One strand per side, their centres `RAIL_STRAND.step` apart around the
+ *  line's centre. */
+export const railStrands = (sides: readonly RailStrandSide[]): RailStrand[] =>
+  sides.map((side, i) => ({ side, offset: (i - (sides.length - 1) / 2) * RAIL_STRAND.step }));
+
+/** A polyline moved `offset` units to the right of its direction, each
+ *  corner on the mitre of its two stretches' offsets (exact on the right
+ *  angles the maps draw). */
+export function railStrandPoints(points: readonly Pt[], offset: number): Pt[] {
+  if (offset === 0 || points.length < 2) return points.map((p) => [p[0], p[1]] as Pt);
+  const normal = (a: Pt, b: Pt): Pt => {
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    // Right of the direction in SVG's y-down frame.
+    return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l];
+  };
+  const r = (n: number) => Math.round(n * 10) / 10;
+  return points.map((p, i): Pt => {
+    const before = i > 0 ? normal(points[i - 1], p) : null;
+    const after = i < points.length - 1 ? normal(p, points[i + 1]) : null;
+    if (!before || !after) {
+      const n = (before ?? after)!;
+      return [r(p[0] + n[0] * offset), r(p[1] + n[1] * offset)];
+    }
+    const m: Pt = [before[0] + after[0], before[1] + after[1]];
+    const dot = m[0] * before[0] + m[1] * before[1] || 1;
+    return [r(p[0] + (m[0] / dot) * offset), r(p[1] + (m[1] / dot) * offset)];
+  });
+}
 // ── Markers (ui-jobs 960) ───────────────────────────────────────────────────
 
 /** A marker's circle radius, a plain dot's radius, and the gap between two
