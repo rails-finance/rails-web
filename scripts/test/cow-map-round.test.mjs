@@ -361,3 +361,12 @@ test("newcomer r4: the closed card's settlement tag, the fee's unit in words, th
   assert.equal(COW_ORDER_KIND_WORDS.buy, "A buy order: the amount to receive was set.");
   assert.equal(COW_TERMS.identity, "Wallet");
 });
+
+test("server filters on: the phone caption names a shared settlement on a plain trade only", async () => {
+  const { cowPhoneCaption } = await import(ROOT + "lib/cow/trade.ts");
+  const { COW_TRADES_SERVER_FILTERS } = await import(ROOT + "lib/cow/trades-query.ts");
+  assert.equal(COW_TRADES_SERVER_FILTERS, true);
+  assert.equal(cowPhoneCaption({ placedBy: null, settlementTrades: 3 }), "One of 3 trades in this settlement");
+  assert.equal(cowPhoneCaption({ placedBy: null, settlementTrades: 1 }), "Trade");
+  assert.equal(cowPhoneCaption({ placedBy: "ethflow", settlementTrades: 3 }), "ETH sell");
+});

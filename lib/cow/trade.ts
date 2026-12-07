@@ -9,7 +9,7 @@ import { explorerUrl } from "@/lib/shared/chains";
 import { formatNumber, shiftDecimal, TINY_AMOUNT_FLOOR } from "@/lib/utils/format";
 import { cowRouteKind, type CowTrade } from "@/lib/cow/types";
 import { executedRatio, soldLessFee } from "@/lib/cow/price";
-import { COW_TERMS } from "@/lib/cow/terms";
+import { COW_TERMS, cowTradeCaption } from "@/lib/cow/terms";
 
 export const COW_CHAIN_ID = 1 as const;
 export const GPV2_SETTLEMENT = "0x9008d19f58aabd9ed0d60971565aa8510560ab41";
@@ -209,6 +209,12 @@ export function settlementWords(t: CowTrade): string {
   return t.settlementTrades < 2
     ? "Settled alone"
     : `One of ${t.settlementTrades.toLocaleString("en-US")} trades in this settlement`;
+}
+
+/** The phone caption's kind: below sm the head (and its settlement tag) is not drawn, so a plain trade whose
+ *  settlement carried others names that in place of "Trade"; an Aave adapter trade or an ETH sell keeps its word. */
+export function cowPhoneCaption(t: CowTrade): string {
+  return (!t.placedBy && settlementTag(t)) || cowTradeCaption(t.placedBy);
 }
 
 /** The closed card's tag where the settlement carried other trades, in `settlementWords`' words; null where it

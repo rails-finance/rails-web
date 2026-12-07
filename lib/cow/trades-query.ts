@@ -10,7 +10,7 @@
 import type { CowRouteKind } from "./types";
 
 /** Whether the trades route takes kind, since, until and numbered: false until rails-server deploys them. */
-export const COW_TRADES_SERVER_FILTERS = false;
+export const COW_TRADES_SERVER_FILTERS = true;
 
 /** The route kinds in the server's order. */
 export const COW_TRADE_KINDS: readonly CowRouteKind[] = ["direct", "aave_adapter", "ethflow"];

@@ -29,6 +29,7 @@ import {
   executedPriceProv,
   exactAmount,
   settlementBlockProv,
+  cowPhoneCaption,
   settlementTag,
   settlementWords,
   shortAddress,
@@ -213,7 +214,7 @@ export function CowTradeCard({
             ]
           : [],
     },
-    caption: cowTradeCaption(trade.placedBy),
+    caption: cowPhoneCaption(trade),
     cells,
     ledgers: { none: `A trade holds no balance in ${COW_TERMS.name}.` },
     explainer: {

@@ -188,8 +188,11 @@ export const cowLoadedFilterLine = (shown: number, loaded: number, more: boolean
 
 /** The Date panel's caption: the grid counts the whole history, and a month narrows the loaded trades. */
 export const COW_DATE_WORDS = {
-  caption:
+  /** Where the month narrows the trades loaded on the page (the trades route reads no window). */
+  captionLoaded:
     "Each month\u2019s shade counts all of this wallet\u2019s trades; picking a month narrows the trades loaded below.",
+  /** Where the trades route reads the month (`COW_TRADES_SERVER_FILTERS`). */
+  caption: "Each month\u2019s shade counts this wallet\u2019s trades; picking a month lists that month\u2019s trades.",
 } as const;
 
 /** The order's kind on the opened card, from the settlement's decoded order (ui-jobs 988). */

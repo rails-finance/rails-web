@@ -21,6 +21,7 @@ import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { COW_DATE_WORDS, COW_KIND_WORDS } from "@/lib/cow/terms";
 import { cowMonthDays, COW_RAIL_ROUTES, type CowRailAnswer } from "@/lib/cow/rail";
 import type { CowLoadedFilter } from "@/lib/cow/timeline";
+import { COW_TRADES_SERVER_FILTERS } from "@/lib/cow/trades-query";
 
 const monthStart = (idx: number) => Date.UTC(Math.floor(idx / 12), idx % 12, 1) / 1000;
 const monthEnd = (idx: number) => Date.UTC(Math.floor(idx / 12), (idx % 12) + 1, 1) / 1000 - 1;
@@ -128,7 +129,7 @@ export function CowTradesFilters({
           select="single"
         />
         <p className="mt-2 text-xs text-rb-500" data-cow-date-caption="">
-          {COW_DATE_WORDS.caption}
+          {COW_TRADES_SERVER_FILTERS ? COW_DATE_WORDS.caption : COW_DATE_WORDS.captionLoaded}
         </p>
       </>
     );

@@ -28,7 +28,14 @@ import { AssetChooser, type AssetChooserOption } from "@/components/shared/asset
 import { CowAccountCard } from "@/components/protocol/cow/cow-account-card";
 import { CowTradeCard } from "@/components/protocol/cow/cow-trade-card";
 import { formatDate } from "@/lib/date";
-import { COW_CHAIN_ID, checkpointProv, cowLogSellToken, cowTokenLabel, type CowTokenLabel } from "@/lib/cow/trade";
+import {
+  COW_CHAIN_ID,
+  checkpointProv,
+  cowLogSellToken,
+  cowPhoneCaption,
+  cowTokenLabel,
+  type CowTokenLabel,
+} from "@/lib/cow/trade";
 import {
   COW_ACCOUNT_WORDS,
   COW_ADAPTER_WORDS,
@@ -115,7 +122,7 @@ function CowTradeRow({
   return (
     <EventDateContext.Provider value={datePrefix}>
       <EventShareProvider href={cowTradeEventPath(wallet, trade.id)}>
-        <EventCaptionContext.Provider value={{ kind: cowTradeCaption(trade.placedBy), ts: trade.timestamp, n: number }}>
+        <EventCaptionContext.Provider value={{ kind: cowPhoneCaption(trade), ts: trade.timestamp, n: number }}>
           <SpineTipContext.Provider value={tip ? "above" : null}>
             <div
               id={`event-${trade.id}`}
