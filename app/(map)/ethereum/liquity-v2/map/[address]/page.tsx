@@ -1,6 +1,6 @@
 // How one address used Liquity V2: /ethereum/liquity-v2/map/<address>
-// (ui-jobs 875), under the wallet heading with "Liquity V2 map" its
-// protocol menu's first row, drawn as the one map (ui-jobs 997) from the
+// (ui-jobs 875), taking the whole page (app/(map), ui-jobs 1000), drawn as
+// the one map (ui-jobs 997) from the
 // rail answer (GET /api/liquity-v2/rail/:address, `loadLiquityRail`), its
 // model built here on the server (lib/liquity-v2/rail-map.ts). `?tx=<hash>`
 // lights the routes the transaction travelled under its strip and centres

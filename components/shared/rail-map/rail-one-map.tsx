@@ -24,6 +24,7 @@
 
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -37,6 +38,10 @@ import {
 import Link from "next/link";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/components/shared/rail-map/rail-map";
+import { UserGlyph } from "@/components/shared/rate-pill";
+import { Facehash } from "@/components/shared/facehash";
+import { facehashInk } from "@/lib/shared/facehash-colour";
+import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
 import {
   momentumAxisStep,
@@ -48,13 +53,18 @@ import {
   type MomentumSample,
 } from "@/lib/shared/rail-map/momentum";
 import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
+import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import {
+  RAIL_ONE_STATION,
   railOneBandCentre,
+  railOneGround,
+  RAIL_ONE_LANE_BEND,
   railOnePointOf,
   railOneRange,
   railOneZoomBounds,
   type RailOneBand,
-  type RailOneHead,
+  type RailOneCount,
+  type RailOneChevron,
   type RailOneLook,
   type RailOneMapView,
 } from "@/lib/shared/rail-map/one-map";
@@ -70,8 +80,22 @@ const ONE_VARS = [
   "[--one-caution:#EA580C] dark:[--one-caution:#FB923C]",
   "[--one-critical:#FB2C36] dark:[--one-critical:#FB2C36]",
   "[--one-band:#F3F4F6] dark:[--one-band:#1F2430]",
-  "[--one-band-edge:#E2E5EA] dark:[--one-band-edge:#2A303C]",
+  // The address's Facehash colour at 3:1 on each canvas (`--one-holder-l`
+  // and `-d`, set from the address).
+  "[--one-holder:var(--one-holder-l,var(--rail-loop))] dark:[--one-holder:var(--one-holder-d,var(--rail-loop))]",
+  // An unused route's name in its line's grey, as dark as reads at 3:1 on
+  // the band and the canvas (ui-jobs 1000).
+  "[--one-idle-name:#7F8EA4] dark:[--one-idle-name:#636E85]",
   "[--one-band-dim:#FAFAF9] dark:[--one-band-dim:#1A1E27]",
+  // A station: white, ringed dark, on either canvas, as on the Tube map;
+  // an unused one ringed in the idle grey.
+  "[--one-fill:#FFFFFF] dark:[--one-fill:#FFFFFF]",
+  "[--one-ring:#2B303B] dark:[--one-ring:#0B0D12]",
+  "[--one-fill-idle:#FFFFFF] dark:[--one-fill-idle:#2A2F3A]",
+  // Out of focus while something is chosen (ui-jobs 1000): one solid
+  // neutral, rb-300 on the light canvas; on the dark, rb-500 sunk toward
+  // rb-600, as rb-600 alone is too near the canvas to read.
+  "[--one-mute:var(--color-rb-300)] dark:[--one-mute:color-mix(in_oklab,var(--color-rb-500)_42%,var(--color-rb-600))]",
 ].join(" ");
 
 export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
@@ -79,6 +103,10 @@ export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
   debt: "var(--one-debt)",
   "paid-in": "var(--one-paid)",
 };
+
+/** The canvases the address's ink is held to 3:1 on: `--background`,
+ *  light and dark. */
+const CANVAS_RGB = { light: [250, 250, 250], dark: [20, 22, 30] } as const;
 
 const LOOK_INK: Record<RailOneLook, string> = {
   own: "var(--rail-loop)",
@@ -92,6 +120,10 @@ const LOOK_INK: Record<RailOneLook, string> = {
 /** The zoom's bounds: the smallest keeps the map this much wider than a
  *  phone's screen; from md up the map fits the frame's width. */
 const PHONE_SPREAD = 1.6;
+/** The zoom from which a strand route's names show: where a 12 px label
+ *  stops sitting on its 10 px floor and scales with the map, so it keeps
+ *  clear of the stations' names (ui-jobs 1000). */
+const NEAR_Z = 0.85;
 const MAX_ZOOM = 2.4;
 /** The pause before route names fade in, and the fade (app/globals.css
  *  has no transition token this long). */
@@ -100,6 +132,37 @@ const FADE_MS = 500;
 
 /** A stroke `w` wide at zoom 1, following the zoom's square root. */
 const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` });
+
+/** Out of focus while something is chosen (ui-jobs 1000): every shape and
+ *  word not in focus recoloured to one solid neutral (`--one-mute`), no
+ *  opacity, as a watermark under what is chosen. A station's white core
+ *  goes to the canvas; a band's icon to a flat shape of the same neutral. */
+const OFF = [
+  "[data-one-map][data-selecting] [data-one-part]:not([data-on])",
+  "[data-one-map][data-selecting] [data-one-dim]",
+];
+const offAll = (tail: string) => OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
+const INKED =
+  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"])';
+const FILLED =
+  ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"])';
+const MUTE_CSS = [
+  `${offAll(`:is([stroke]${INKED})`)} { stroke: var(--one-mute); }`,
+  `${offAll(`:is([fill]${FILLED})`)} { fill: var(--one-mute); }`,
+  `${offAll(':is([fill^="var(--one-fill"])')} { fill: var(--background); }`,
+  `${offAll(':is([stroke^="var(--one-fill"])')} { stroke: var(--background); }`,
+  `${OFF.flatMap((o) => [o, `${o} *`]).join(", ")} { color: var(--one-mute) !important; border-color: var(--one-mute) !important; }`,
+  `${OFF.map((o) => `${o} [data-one-icon]`).join(", ")} { background: var(--one-mute); border-radius: 9999px; opacity: 1; filter: none; }`,
+  `${OFF.map((o) => `${o} [data-one-icon] > *`).join(", ")} { visibility: hidden; }`,
+  `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
+].join("\n        ");
+
+/** The stations' and strands' scale (ui-jobs 1000): the stroke rule when
+ *  zoomed out, never under their size at zoom 1, a station as wide as a
+ *  strand pair at any zoom. Below zoom 1 a pair's strands overlap, as each
+ *  widens and their offsets keep their drawn spacing. */
+const KM = "max(1, var(--one-k))";
+const swm = (w: number) => ({ strokeWidth: `calc(${w}px * ${KM})` });
 
 /** A label's size: `base` at zoom 1, between `floor` and `cap`. */
 const fs = (base: number, floor = 10, cap = 15) => `clamp(${floor}px, calc(${base}px * var(--one-z)), ${cap}px)`;
@@ -195,19 +258,32 @@ export interface RailOneMapProps {
   marked?: readonly string[];
   /** Over the map's top left (a transaction's strip). */
   strip?: ReactNode;
+  /** Over its top left from md up, above the strip: the page's own controls
+   *  (the wallet and the way back), where the map takes the whole page. */
+  corner?: ReactNode;
+  /** By the Key from md up, in small type: how recent the reading is. */
+  recency?: ReactNode;
   /** The map's name for a screen reader ("Liquity V2 rail map"). */
   label: string;
   /** The family's anatomy code. */
   anatomy: string;
+  /** The address the map is drawn for, and the protocol's icon id: beside
+   *  "This address", its facehash, and under it the icon and the address,
+   *  shortened, muted. */
+  /** The address the map is drawn for, its protocol's icon id and name. */
+  holder?: { address: string; protocol: string; protocolName: string };
 }
 
 export function RailOneMap({
   view,
+  holder,
   lights,
   chosen,
   keyBody,
   cardLine,
   closeHref,
+  corner,
+  recency,
   focus = null,
   marked = [],
   strip,
@@ -277,6 +353,9 @@ export function RailOneMap({
     if (r) {
       r.style.setProperty("--one-z", String(t.z));
       r.style.setProperty("--one-k", String(1 / Math.sqrt(t.z)));
+      // Below the near zoom its near-only names take no presses (keyboard
+      // focus still reveals them).
+      r.toggleAttribute("data-one-far", t.z < NEAR_Z);
     }
   }, []);
 
@@ -515,7 +594,15 @@ export function RailOneMap({
     const el = surface.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      // A plain wheel (a trackpad's two-finger scroll) pans the map, which
+      // takes the whole page; the first shows how to zoom.
       if (!e.ctrlKey) {
+        e.preventDefault();
+        stopCoast();
+        const t = xf.current;
+        apply(clamp({ x: t.x - e.deltaX, y: t.y - e.deltaY, z: t.z }));
+        moving();
+        settle();
         if (!hinted.current) {
           hinted.current = true;
           setHint(true);
@@ -552,7 +639,8 @@ export function RailOneMap({
       opener.current = from;
       const p = railOnePointOf(view, s);
       if (!p) return;
-      // Centre it in the top half the map keeps while the sheet is up.
+      // Centre it in what the map keeps while the sheet is up: the top half
+      // on a phone, left of the panel from md up.
       frame(() => glide(centred(p, Math.max(xf.current.z, Math.min(1, bounds.current.max)))));
     },
     [centred, frame, glide, view],
@@ -595,15 +683,8 @@ export function RailOneMap({
     return () => window.removeEventListener("keydown", onKey);
   }, [sel, key, close]);
 
-  // The page does not scroll under a sheet, nor under the map on a phone.
-  useEffect(() => {
-    if (!sel && !key) return;
-    return railScrollLock(document.body);
-  }, [sel, key]);
-  useEffect(() => {
-    if (window.matchMedia("(min-width: 768px)").matches) return;
-    return railScrollLock(document.body);
-  }, []);
+  // The page does not scroll under the map, which takes it whole.
+  useEffect(() => railScrollLock(document.body), []);
 
   const open = sel != null || key;
   const lights1 = (on: string, s: string) => on === s || (lights?.(on, s) ?? false);
@@ -626,9 +707,21 @@ export function RailOneMap({
   return (
     <div
       ref={root}
-      className={`${RAIL_MAP_VARS} ${ONE_VARS} fixed inset-0 z-[var(--z-modal)] overflow-hidden bg-background md:relative md:inset-auto md:z-auto md:h-[78vh] md:rounded-xl md:border md:border-rb-200 dark:md:border-rb-800`}
-      style={{ ["--one-z" as string]: String(first.xf.z), ["--one-k" as string]: String(1 / Math.sqrt(first.xf.z)) }}
+      className={`${RAIL_MAP_VARS} ${ONE_VARS} fixed inset-0 z-[var(--z-modal)] overflow-hidden bg-background`}
+      style={{
+        ["--one-z" as string]: String(first.xf.z),
+        ["--one-k" as string]: String(1 / Math.sqrt(first.xf.z)),
+        ...(holder
+          ? {
+              ["--one-holder-l" as string]: facehashInk(holder.address, CANVAS_RGB.light),
+              ["--one-holder-d" as string]: facehashInk(holder.address, CANVAS_RGB.dark),
+            }
+          : {}),
+      }}
       data-one-map=""
+      // The first view's zoom on the server too: near-only names take no
+      // presses from the first paint (`apply` keeps it after).
+      {...(first.xf.z < NEAR_Z ? { "data-one-far": "" } : {})}
       data-one-map-id={mapId}
       data-anatomy={anatomy}
       {...(greyed ? { "data-selecting": "" } : {})}
@@ -636,8 +729,10 @@ export function RailOneMap({
       <style>{`
         [data-one-map] [data-one-name] { opacity: 1; transition: opacity ${FADE_MS}ms ease ${REST_MS}ms; }
         [data-one-map][data-moving] [data-one-name] { opacity: 0; transition: opacity 120ms ease 0ms; }
-        [data-one-map][data-selecting] [data-one-part]:not([data-on]) { opacity: 0.22; filter: grayscale(1); }
-        [data-one-map][data-selecting] [data-one-dim] { opacity: 0.22; filter: grayscale(1); }
+        [data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }
+        [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
+        [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }
+        ${MUTE_CSS}
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
         @keyframes one-hint { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
@@ -648,17 +743,28 @@ export function RailOneMap({
       `}</style>
       <div
         ref={surface}
-        className="absolute inset-x-0 top-0 touch-none select-none overflow-hidden"
+        className={`absolute left-0 top-0 touch-none select-none overflow-hidden ${
+          open ? "right-0 h-1/2 md:right-[380px] md:h-full" : "right-0 h-full"
+        }`}
         data-one-surface=""
-        style={{ height: open ? "50%" : "100%", cursor: "grab" }}
+        style={{ cursor: "grab" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <Drawing view={view} drawing={drawing} part={part} press={press} transform={xfAttr(first.xf)} label={label} />
+        <Drawing
+          view={view}
+          drawing={drawing}
+          part={part}
+          press={press}
+          transform={xfAttr(first.xf)}
+          label={label}
+          sel={sel}
+        />
         <Labels
           view={view}
+          holder={holder}
           layer={layer}
           part={part}
           press={press}
@@ -667,12 +773,24 @@ export function RailOneMap({
       </div>
       <MovingFlag root={root} rest={rest} />
 
-      {strip && (
-        <div
-          className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 max-w-[calc(100%-10rem)] rounded-xl border border-rb-200 bg-[var(--surface-overlay)] px-3 py-2 text-xs shadow-md md:text-sm dark:border-rb-800"
-          data-one-strip=""
-        >
-          {strip}
+      {(strip || corner) && (
+        <div className="pointer-events-none absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex max-w-[calc(100%-10rem)] flex-col items-start gap-2 md:left-4 md:top-4 md:max-w-sm">
+          {corner && (
+            <div
+              className="pointer-events-auto hidden rounded-xl border border-rb-200 bg-[var(--surface-overlay)] px-3 py-2 text-sm shadow-md md:block dark:border-rb-800"
+              data-one-corner=""
+            >
+              {corner}
+            </div>
+          )}
+          {strip && (
+            <div
+              className="pointer-events-auto rounded-xl border border-rb-200 bg-[var(--surface-overlay)] px-3 py-2 text-xs shadow-md md:text-sm dark:border-rb-800"
+              data-one-strip=""
+            >
+              {strip}
+            </div>
+          )}
         </div>
       )}
 
@@ -687,7 +805,16 @@ export function RailOneMap({
       )}
 
       {/* The pill of controls, top right. */}
-      <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--surface-overlay)] p-1 shadow-md dark:border-rb-800">
+      <div
+        className={`absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--surface-overlay)] p-1 shadow-md md:right-4 md:top-4 dark:border-rb-800 ${
+          open ? "md:right-[396px]" : ""
+        }`}
+      >
+        {recency && (
+          <span className="hidden pl-2 text-xs text-rb-500 md:inline-flex" data-one-recency="">
+            {recency}
+          </span>
+        )}
         <button
           type="button"
           className="cursor-pointer rounded-full px-3 py-1 text-sm font-semibold text-foreground hover:bg-[var(--rail-idle)]"
@@ -772,14 +899,180 @@ type PressFn = (s: string) => {
   onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
 };
 
-function Head({ at: [x, y], dir, ink }: { at: Pt; dir: RailOneHead; ink: string }) {
-  const rot = { right: 0, down: 90, left: 180, up: 270 }[dir];
+/** An arrowhead's length and half its width: a route's, and a flow's in
+ *  proportion to its line (ui-jobs 1000). */
+const HEAD = { route: [10, 6], flow: [8, 5] } as const;
+
+/** A line's points, ended under its arrowhead's base so none shows past
+ *  the head. */
+function underHead(points: Pt[], len: number): Pt[] {
+  const [[ax, ay], [x, y]] = points.slice(-2);
+  const d = Math.hypot(x - ax, y - ay);
+  const k = Math.min(len, d - 0.5) / d;
+  return [...points.slice(0, -1), [x - (x - ax) * k, y - (y - ay) * k]];
+}
+
+function Head({ points, ink, size = HEAD.route }: { points: Pt[]; ink: string; size?: readonly [number, number] }) {
+  // Along the line's last stretch, a 45° one included.
+  const [[ax, ay], [x, y]] = points.slice(-2);
+  const rot = Math.round((Math.atan2(y - ay, x - ax) * 180) / Math.PI);
+  const [l, h] = size;
   return (
     <polygon
-      points="0,0 -10,-6 -10,6"
+      points={`0,0 ${-l},${-h} ${-l},${h}`}
       fill={ink}
-      style={{ transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(var(--one-k))` }}
+      style={{
+        transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${KM})`,
+      }}
     />
+  );
+}
+
+/** A one-way line's chevrons (`railOneChevrons`, ui-jobs 1000): a V notch
+ *  cut across the line, a strand pair or one line, in the colour of the
+ *  ground under it, its point the way of travel; scaled as the line is. */
+const CHEVRON_GROUND = {
+  canvas: "var(--background)",
+  band: "var(--one-band)",
+  "band-dim": "var(--one-band-dim)",
+} as const;
+function Chevrons({ marks, pair }: { marks?: readonly RailOneChevron[]; pair: boolean }) {
+  if (!marks?.length) return null;
+  // Half its height (past the line's edge, unseen on its ground), the
+  // arms' depth at 45°, and the notch's width.
+  const [h, g] = pair ? [6, 2.5] : [4.5, 2.5];
+  const pts = `${-h},${-h} 0,0 ${-h},${h} ${-h - g},${h} ${-g},0 ${-h - g},${-h}`;
+  return (
+    <>
+      {marks.map((c) => (
+        <polygon
+          key={c.at.join(",")}
+          points={pts}
+          fill={CHEVRON_GROUND[c.ground]}
+          style={{
+            transform: `translate(${c.at[0]}px, ${c.at[1]}px) rotate(${c.angle}deg) scale(${pair ? KM : "var(--one-k)"}) translate(${(h + g) / 2}px, 0)`,
+          }}
+          data-one-chevron=""
+          aria-hidden="true"
+        />
+      ))}
+    </>
+  );
+}
+
+/** A route's count as a Tube stop's tick (ui-jobs 1000): a short tick out of
+ *  its line on its side (over it unless the count says otherwise), in the ink of the strand on that side;
+ *  chosen, a ringed circle with a dot. Its number sits on the label layer;
+ *  the two are pressed as one, the hit here a circle 28 px across. */
+function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chosen: boolean }) {
+  const t = view.tracks.find((x) => x.select === c.select);
+  const [x, y] = c.at;
+  // The tick's way out of the line, and the stretch it sits on: a strand's
+  // offset moves it to the right of the line's way, so the strand on the
+  // tick's side is the one whose offset leans that way most.
+  const [tx, ty] = { above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0] }[c.side ?? "above"];
+  const seg = t?.points.slice(1).findIndex((b, i) => {
+    const a = t.points[i];
+    const inX = Math.min(a[0], b[0]) - 0.5 <= x && x <= Math.max(a[0], b[0]) + 0.5;
+    const inY = Math.min(a[1], b[1]) - 0.5 <= y && y <= Math.max(a[1], b[1]) + 0.5;
+    return inX && inY;
+  });
+  const [dx, dy] =
+    t && seg != null && seg >= 0
+      ? [Math.sign(t.points[seg + 1][0] - t.points[seg][0]), Math.sign(t.points[seg + 1][1] - t.points[seg][1])]
+      : [1, 0];
+  const lean = -dy * tx + dx * ty;
+  const under = t?.strands ? [...t.strands].sort((a, b) => b.offset * lean - a.offset * lean)[0] : undefined;
+  const ink =
+    c.tone === "caution" || c.tone === "critical"
+      ? LOOK_INK[c.tone]
+      : t?.look === "idle"
+        ? "var(--rail-idle)"
+        : under
+          ? RAIL_ONE_SIDE_INK[under.side]
+          : t?.holderInk
+            ? "var(--one-holder)"
+            : LOOK_INK.own;
+  // The strand on the far side, where a route has two: its tick starts
+  // at its centre, `from` along the tick's way (negative: behind it).
+  const far =
+    t?.strands && t.strands.length > 1 && t.look !== "idle" && c.tone === "own"
+      ? [...t.strands].sort((a, b) => a.offset * lean - b.offset * lean)[0]
+      : undefined;
+  const pair = far && far !== under ? { ink: RAIL_ONE_SIDE_INK[far.side], from: -Math.abs(far.offset) } : undefined;
+  // Another address's act sits on a cased line.
+  const cased = c.tone === "caution" || c.tone === "critical";
+  const { r, ring } = RAIL_ONE_STATION;
+  return (
+    <g
+      style={{ transform: `translate(${x}px, ${y}px)` }}
+      data-one-select={c.select}
+      {...(pair ? { "data-one-pip-pair": "" } : {})}
+      data-one-pip={chosen ? "chosen" : ""}
+    >
+      {chosen ? (
+        <g style={{ transform: `scale(${KM})` }}>
+          <circle r={r} fill="var(--one-fill)" stroke="var(--one-ring)" strokeWidth={ring} />
+          <circle r={1.6} fill="var(--one-ring)" />
+        </g>
+      ) : pair ? (
+        // A stop on both strands (ui-jobs 1000): a tick in each strand's
+        // ink side by side, the far strand's rising from it through the
+        // near one to the number.
+        <g style={{ transform: `scale(${KM})` }}>
+          <line
+            x1={-1.75 * ty}
+            y1={1.75 * tx}
+            x2={-1.75 * ty + 9 * tx}
+            y2={1.75 * tx + 9 * ty}
+            stroke={ink}
+            strokeWidth={3.5}
+          />
+          <line
+            x1={1.75 * ty + pair.from * tx}
+            y1={-1.75 * tx + pair.from * ty}
+            x2={1.75 * ty + 9 * tx}
+            y2={-1.75 * tx + 9 * ty}
+            stroke={pair.ink}
+            strokeWidth={3.5}
+          />
+        </g>
+      ) : cased ? (
+        // On a cased line, from its casing's edge out, so its dashes run
+        // on unbroken under it (ui-jobs 1000).
+        <g
+          style={{
+            transform: `translate(calc(${(tx * CASED.w) / 2}px * var(--one-k)), calc(${(ty * CASED.w) / 2}px * var(--one-k)))`,
+          }}
+        >
+          <line
+            x1={0}
+            y1={0}
+            x2={(9 - CASED.w / 2) * tx}
+            y2={(9 - CASED.w / 2) * ty}
+            stroke={ink}
+            strokeWidth={4}
+            style={{ transform: `scale(${KM})` }}
+          />
+        </g>
+      ) : (
+        <line
+          x1={0}
+          y1={0}
+          x2={9 * tx}
+          y2={9 * ty}
+          stroke={ink}
+          strokeWidth={4}
+          style={{ transform: `scale(${KM})` }}
+        />
+      )}
+      <circle
+        r={1}
+        fill="transparent"
+        style={{ r: "calc(14px / var(--one-z))" } as React.CSSProperties}
+        aria-hidden="true"
+      />
+    </g>
   );
 }
 
@@ -791,6 +1084,7 @@ function Drawing({
   press,
   transform,
   label,
+  sel,
 }: {
   view: RailOneMapView;
   drawing: React.RefObject<SVGGElement | null>;
@@ -799,6 +1093,8 @@ function Drawing({
   /** The first view's, drawn on the server. */
   transform: string;
   label: string;
+  /** The chosen part: its pip draws ringed. */
+  sel: string | null;
 }) {
   // A part with no label to press is reached by Tab once, through its
   // first shape: a line's hit path, a router's ring, a settings mark,
@@ -815,6 +1111,8 @@ function Drawing({
     labelled.add(s);
     return reach ? { ...press(s), "aria-label": nameOf(view, s, title) } : { "data-one-select": s };
   };
+  // The ground under a point: a band's, or the canvas.
+  const groundAt = (p: Pt) => CHEVRON_GROUND[railOneGround(view.zones, p)];
   const hit = (points: Pt[], s: string) => (
     <path
       d={railPathD(points)}
@@ -828,102 +1126,82 @@ function Drawing({
   return (
     <svg className="absolute inset-0 h-full w-full" aria-label={label}>
       <g ref={drawing} transform={transform} data-one-g="">
-        {view.zones.map((z) =>
-          z.id === "once" ? (
-            <rect
-              key={z.id}
-              x={z.box.x}
-              y={z.box.y}
-              width={z.box.w}
-              height={z.box.h}
-              rx={16}
-              fill="none"
-              stroke="var(--rail-idle-station)"
-              strokeDasharray="6 6"
-              style={sw(1.5)}
-            />
-          ) : (
-            <rect
-              key={z.id}
-              x={z.box.x}
-              y={z.box.y}
-              width={z.box.w}
-              height={z.box.h}
-              rx={16}
-              fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
-              stroke="var(--one-band-edge)"
-              style={sw(1.5)}
-              data-one-dim=""
-            />
-          ),
-        )}
+        {view.zones.map((z) => (
+          <rect
+            key={z.id}
+            x={z.box.x}
+            y={z.box.y}
+            width={z.box.w}
+            height={z.box.h}
+            rx={16}
+            fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
+            data-one-dim=""
+          />
+        ))}
 
         {/* The flows, trunks first so what crosses them bridges over. */}
         {view.lanes.map((l) => {
           const ink = LOOK_INK[l.look];
-          const hitLook = l.look === "caution" || l.look === "critical";
+          // A press area over a line another lane draws.
+          if (l.hitOnly)
+            return (
+              <g key={l.id} {...part(l.select)}>
+                {hit(l.points, l.select)}
+              </g>
+            );
           return (
             <g key={l.id} {...part(l.select)}>
               {(l.bridges ?? []).map(([x, y]) => (
-                <line key={`${x}:${y}`} x1={x - 9} y1={y} x2={x + 9} y2={y} stroke="var(--background)" style={sw(11)} />
+                <line
+                  key={`${x}:${y}`}
+                  x1={x - 9}
+                  y1={y}
+                  x2={x + 9}
+                  y2={y}
+                  stroke={groundAt([x, y])}
+                  style={sw(LANE_W + 8)}
+                />
               ))}
-              <path
-                d={railPathD(l.points, 10)}
-                fill="none"
-                stroke={ink}
-                strokeDasharray={l.dashed ? "8 6" : undefined}
-                style={sw(hitLook ? 4 : 3)}
-              />
-              {l.head && <Head at={l.points[l.points.length - 1]} dir={l.head} ink={ink} />}
+              {(() => {
+                const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
+                return l.dashed ? (
+                  // Another address's act, cased as the Tube draws a line
+                  // under works: a solid border in its tone either side,
+                  // canvas dashes inside (ui-jobs 1000).
+                  <>
+                    <path d={d} fill="none" stroke={ink} style={sw(CASED.w)} data-one-cased="" />
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="var(--background)"
+                      strokeDasharray={CASED.dash}
+                      style={sw(CASED.w - 2 * CASED.edge)}
+                    />
+                  </>
+                ) : (
+                  <path d={d} fill="none" stroke={ink} style={sw(LANE_W)} />
+                );
+              })()}
+              <Chevrons marks={l.chevrons} pair={false} />
+              {l.head && <Head points={l.points} ink={ink} size={HEAD.flow} />}
               {hit(l.points, l.select)}
             </g>
           );
         })}
 
-        {/* Third parties above their station. */}
-        {view.parties.map((p) => (
-          <g key={p.id} {...part(`party:${p.id}`)}>
-            <line
-              x1={p.points[0][0]}
-              y1={p.points[0][1]}
-              x2={p.points[1][0]}
-              y2={p.points[1][1]}
-              stroke="var(--rail-party)"
-              strokeDasharray={p.counted ? undefined : "2 5"}
-              strokeLinecap={p.counted ? "butt" : "round"}
-              style={sw(2.5)}
-            />
-            <circle
-              cx={p.at[0]}
-              cy={p.at[1]}
-              r={6}
-              fill={p.counted ? "var(--rail-party)" : "var(--background)"}
-              stroke="var(--rail-party)"
-              style={sw(2.5)}
-            />
+        {/* The address, under its routes: the stem to its circle for the
+            routes out in a station's connector style, and the dotted link
+            to the small station beside it. */}
+        <g {...part("holder")} data-one-hub="">
+          {view.hub.annex && (
             <path
-              d={railPathD(p.points)}
+              d={railPathD([view.hub.stem, view.hub.annex])}
               fill="none"
-              stroke="transparent"
-              style={{ strokeWidth: "calc(22px / var(--one-z))" }}
-              data-one-select={`party:${p.id}`}
+              stroke="var(--foreground)"
+              strokeDasharray="3 3"
+              style={swm(RAIL_ONE_STATION.ring * 2)}
             />
-          </g>
-        ))}
-
-        {/* The address. */}
-        <g {...part("holder")}>
-          <rect
-            x={view.capsule.x}
-            y={view.capsule.y}
-            width={view.capsule.w}
-            height={view.capsule.h}
-            rx={view.capsule.w / 2}
-            fill="var(--background)"
-            stroke="var(--rail-loop)"
-            style={sw(8)}
-            data-one-select="holder"
-          />
+          )}
         </g>
 
         {/* The address's routes: strands by side, or one line. */}
@@ -931,92 +1209,156 @@ function Drawing({
           const idle = t.look === "idle";
           const dash = t.dotted ? "0.1 9" : undefined;
           const cap = t.dotted ? "round" : "butt";
-          const last = t.points[t.points.length - 1];
-          const headInk = idle ? "var(--rail-idle)" : t.strands ? RAIL_ONE_SIDE_INK[t.strands[0].side] : LOOK_INK.own;
+          const headInk = idle
+            ? "var(--rail-idle)"
+            : t.strands
+              ? RAIL_ONE_SIDE_INK[t.strands[0].side]
+              : t.holderInk
+                ? "var(--one-holder)"
+                : LOOK_INK.own;
+          const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0]) : t.points;
           return (
             <g key={t.route} {...part(t.select)} data-one-route={t.route}>
               {t.strands ? (
                 t.strands.map((s) => (
                   <path
                     key={s.side}
-                    d={railPathD(railStrandPoints(t.points, s.offset))}
+                    d={railPathD(railStrandPoints(ended, s.offset))}
                     fill="none"
                     stroke={idle ? "var(--rail-idle)" : RAIL_ONE_SIDE_INK[s.side]}
                     strokeDasharray={dash}
                     strokeLinecap={cap}
-                    style={sw(RAIL_STRAND.w)}
+                    style={{ strokeWidth: `max(${RAIL_STRAND.w}px, calc(${RAIL_STRAND.w}px * var(--one-k)))` }}
                     data-one-strand={s.side}
                   />
                 ))
               ) : (
                 <path
-                  d={railPathD(t.points)}
+                  d={railPathD(ended)}
                   fill="none"
-                  stroke={LOOK_INK[t.look]}
+                  stroke={t.holderInk && t.look === "own" ? "var(--one-holder)" : LOOK_INK[t.look]}
                   strokeDasharray={dash}
                   strokeLinecap={cap}
-                  style={sw(t.look === "own" ? 6 : 4)}
+                  style={swm(RAIL_STRAND.w)}
                 />
               )}
-              {(t.head || t.leaves) && (
-                <Head at={last} dir={last[0] < t.points[0][0] ? "left" : "right"} ink={headInk} />
-              )}
+              <Chevrons marks={t.chevrons} pair={!!t.strands} />
+              {(t.head || t.leaves) && <Head points={t.points} ink={headInk} />}
               {hit(t.points, t.select)}
             </g>
           );
         })}
 
-        {/* The stations. */}
+        {/* The stations, as on the Tube map (ui-jobs 1000): a circle on each
+            line a station serves, an interchange's circles joined by a
+            connector, ink with a canvas core. An unseen wider stroke along
+            them is its press area, at least 32 px across at any zoom. */}
         {view.stations.map((s) => {
-          const ink = s.idle ? "var(--rail-idle-station)" : "var(--rail-loop)";
           if (s.shape === "arrow") return null;
-          if (s.ring)
-            return (
-              <g key={s.id} {...part(s.select)}>
-                <circle
-                  cx={s.at[0]}
-                  cy={s.at[1]}
-                  r={s.ring}
-                  fill="var(--background)"
-                  stroke={s.idle ? "var(--rail-idle)" : "var(--one-lane)"}
-                  style={sw(3)}
-                  data-one-hit=""
-                  {...tab(s.select, s.title)}
-                />
-              </g>
-            );
-          const w = s.w ?? 120;
+          const ink = s.idle ? "var(--rail-idle-station)" : "var(--one-ring)";
+          const fill = s.idle ? "var(--one-fill-idle)" : "var(--one-fill)";
+          const pts = s.stops ?? [s.at];
+          const { r, ring, link } = RAIL_ONE_STATION;
+          const d =
+            pts.length > 1 ? railPathD(pts) : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
           return (
-            <g key={s.id} {...part(s.select)}>
-              <rect
-                x={s.at[0] - w / 2}
-                y={s.at[1] - 14}
-                width={w}
-                height={28}
-                rx={14}
-                fill="var(--background)"
-                stroke={ink}
-                style={sw(3)}
+            <g key={s.id} {...part(s.select)} data-one-stops={pts.length}>
+              {/* One shape, as the Tube draws an interchange: every circle and
+                  the connector in ink, then every white over them, so one
+                  border runs round the whole (ui-jobs 1000). */}
+              {pts.length > 1 && (
+                <path d={d} fill="none" stroke={ink} strokeLinecap="round" style={swm(link)} aria-hidden="true" />
+              )}
+              {pts.map((p) => (
+                <Disc key={`ink:${p}`} at={p} r={r + ring / 2} fill={ink} />
+              ))}
+              {pts.length > 1 && (
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={fill}
+                  strokeLinecap="round"
+                  style={swm(link - 2 * ring)}
+                  aria-hidden="true"
+                />
+              )}
+              {pts.map((p) => (
+                <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={fill} stop />
+              ))}
+              <path
+                d={d}
+                fill="none"
+                stroke="transparent"
+                strokeLinecap="round"
+                style={{ strokeWidth: "calc(32px / var(--one-z))" }}
                 data-one-hit=""
-                {...tab(s.select, s.title)}
+                {...tab(s.select, s.label || s.title)}
               />
             </g>
           );
         })}
 
-        {/* Settings marks on a station. */}
-        {view.marks.map((r) => (
-          <g
-            key={r.select}
-            {...part(r.select)}
-            style={{ transform: `translate(${r.at[0]}px, ${r.at[1]}px) scale(var(--one-k))` }}
+        {/* The address's circles, over the routes leaving them: every ring
+            first, then every white, so touching rings merge as Glasgow
+            Central's do; one press area over the row, the stem and the
+            link. */}
+        <g {...part("holder")}>
+          {(() => {
+            // The row, its stem and the stem's circle one beaded shape
+            // (ui-jobs 1000): the circles touching, a connector's neck
+            // through them,
+            // the connector to the stem; all in ink, then all the white.
+            // The small station past the dotted link stands apart.
+            const { r, ring, link } = RAIL_ONE_STATION;
+            const beads = [...view.hub.circles.map((c) => c.at), view.hub.stem];
+            const row =
+              view.hub.circles.length > 1 ? railPathD([view.hub.circles[0].at, view.hub.circles.at(-1)!.at]) : null;
+            const stem = railPathD([view.hub.at, view.hub.stem]);
+            const ink = "var(--one-ring)";
+            const white = "var(--one-fill)";
+            return (
+              <>
+                {row && <path d={row} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />}
+                <path d={stem} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />
+                {beads.map((p) => (
+                  <Disc key={`ink:${p}`} at={p} r={r + ring / 2} fill={ink} />
+                ))}
+                {row && <path d={row} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />}
+                <path d={stem} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />
+                {beads.map((p) => (
+                  <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={white} />
+                ))}
+                {view.hub.annex && (
+                  <>
+                    <Disc at={view.hub.annex} r={r + ring / 2} fill={ink} />
+                    <Disc at={view.hub.annex} r={r - ring / 2} fill={white} />
+                  </>
+                )}
+              </>
+            );
+          })()}
+          <path
+            d={[
+              railPathD([view.hub.circles[0]?.at ?? view.hub.at, view.hub.circles.at(-1)?.at ?? view.hub.at]),
+              railPathD([view.hub.at, view.hub.stem, ...(view.hub.annex ? [view.hub.annex] : [])]),
+            ].join(" ")}
+            fill="none"
+            stroke="transparent"
+            strokeLinecap="round"
+            style={{ strokeWidth: "calc(32px / var(--one-z))" }}
             data-one-hit=""
-            {...tab(r.select, r.title)}
-          >
-            <circle r={7} fill="var(--background)" stroke="var(--rail-loop)" strokeWidth={2} />
-            <path d="M 0 -7 A 7 7 0 0 1 0 7 Z" fill="var(--rail-loop)" />
-          </g>
-        ))}
+            data-one-select="holder"
+          />
+        </g>
+
+        {/* Route counts as pips. */}
+        {view.counts
+          .filter((c) => c.tone !== "mark")
+          .map((c) => (
+            <g key={c.select} {...part(c.select)}>
+              <Pip c={c} view={view} chosen={sel === c.select} />
+            </g>
+          ))}
       </g>
     </svg>
   );
@@ -1026,12 +1368,14 @@ function Drawing({
  *  its point under the zoom, sized between a floor and a cap. */
 function Labels({
   view,
+  holder,
   layer,
   part,
   press,
   transform,
 }: {
   view: RailOneMapView;
+  holder?: RailOneMapProps["holder"];
   layer: React.RefObject<HTMLDivElement | null>;
   part: PartFn;
   press: PressFn;
@@ -1039,6 +1383,9 @@ function Labels({
   transform: string;
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
+  // The routes Rails does not count, dotted: their names say so to a
+  // screen reader, as the dots do on the map.
+  const uncounted = new Set(view.tracks.filter((t) => t.dotted).map((t) => t.select));
   const place = (p: Pt, anchor: "start" | "middle" | "end" = "middle"): React.CSSProperties => ({
     position: "absolute",
     ...at(p),
@@ -1046,6 +1393,44 @@ function Labels({
     whiteSpace: "nowrap",
   });
   const halo = { textShadow: "0 0 2px var(--background), 0 0 2px var(--background), 0 0 3px var(--background)" };
+  // A name beside its bar, 3 px off its edge at any zoom.
+  const beside = ({ side, at: [x, y], align = "middle" }: NonNullable<RailOneMapView["stations"][number]["name"]>) => {
+    const along = ANCHOR[align];
+    // Clear of the circle at any zoom: its edge follows the zoom's square
+    // root, so on the label layer it is `edge` × k × z.
+    const off = (px: number) =>
+      `calc(${px < 0 ? -1 : 1} * (${RAIL_ONE_STATION.edge}px * ${KM} * var(--one-z) + ${Math.abs(px)}px))`;
+    const [dx, dy, tx, ty] =
+      side === "below"
+        ? ["0px", off(3), along, "0%"]
+        : side === "above"
+          ? ["0px", off(-3), along, "-100%"]
+          : side === "right"
+            ? [off(4), "0px", "0%", "-50%"]
+            : [off(-4), "0px", "-100%", "-50%"];
+    return {
+      position: "absolute" as const,
+      left: `calc(${x}px * var(--one-z) + ${dx})`,
+      top: `calc(${y}px * var(--one-z) + ${dy})`,
+      transform: `translate(${tx}, ${ty})`,
+      whiteSpace: "nowrap" as const,
+    };
+  };
+  // A route's name over its line, 2 px off the line's edge, strands
+  // included, at any zoom.
+  const nameStyle = (t: RailOneMapView["tracks"][number]): React.CSSProperties => ({
+    position: "absolute",
+    left: `calc(${t.name!.at[0]}px * var(--one-z))`,
+    top: `calc(${t.name!.at[1]}px * var(--one-z) - ${
+      t.strands ? `${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM}` : `${RAIL_STRAND.w / 2}px * ${KM}`
+    } * var(--one-z) - 2px)`,
+    // Centred on its point where the name says so (a band's column).
+    transform: `translate(${t.name!.anchor === "middle" ? "-50%" : "0"}, -100%)`,
+    whiteSpace: "nowrap",
+    fontSize: fs(12),
+    lineHeight: 1.1,
+    ...halo,
+  });
   return (
     <div
       ref={layer}
@@ -1054,14 +1439,47 @@ function Labels({
       style={{ transformOrigin: "0 0", transform }}
       data-prov-exempt="the map's labels and transaction counts"
     >
-      {/* The address's name. */}
+      {/* The address's name: its facehash and "This address", under them
+          the address shortened, then the protocol's icon and name, muted
+          (ui-jobs 1000). */}
       <div
-        style={{ ...place(view.capsule.label), fontSize: fs(13, 11, 16), ...halo }}
-        className="pointer-events-auto cursor-pointer font-bold text-foreground"
+        style={{
+          ...beside({ side: "left", at: view.hub.label }),
+          // Its last line level with the top circle, the rest above it, so
+          // the words clear "Outside Liquity" under them at any zoom.
+          transform: "translate(-100%, calc(-100% + 0.75em))",
+          fontSize: fs(13, 11, 16),
+          ...halo,
+        }}
+        className="pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
         {...part("holder")}
         {...press("holder")}
+        {...(holder ? { "aria-label": `This address, ${holder.address.slice(0, 6)}…${holder.address.slice(-4)}` } : {})}
+        data-one-holder=""
       >
-        This address
+        <span className="flex items-center gap-1.5">
+          {holder && (
+            <span className="flex shrink-0" data-one-icon="">
+              <Facehash address={holder.address} size={20} />
+            </span>
+          )}
+          This address
+        </span>
+        {holder && (
+          <>
+            <span className="font-normal text-rb-500" style={{ fontSize: fs(11, 10, 13) }}>
+              {`${holder.address.slice(0, 6)}…${holder.address.slice(-4)}`}
+            </span>
+            <span
+              className="flex items-center gap-1 font-normal text-rb-500"
+              style={{ fontSize: fs(11, 10, 13) }}
+              data-one-protocol=""
+            >
+              <ProtocolIcon id={holder.protocol} className="size-3.5 shrink-0" />
+              {holder.protocolName}
+            </span>
+          </>
+        )}
       </div>
 
       {/* Band heads: the asset's icon and symbol. */}
@@ -1073,19 +1491,16 @@ function Labels({
           data-one-band={b.key}
           data-one-dim=""
         >
-          <span className={`inline-flex h-5 w-5 shrink-0 ${b.used ? "" : "opacity-50 grayscale"}`}>
+          <span className={`inline-flex h-5 w-5 shrink-0 ${b.used ? "" : "opacity-50 grayscale"}`} data-one-icon="">
             <TokenChipIcon symbol={b.symbol} size={20} filterable={false} />
           </span>
           {b.symbol}
-          {!b.used && (
-            <span className="font-normal" style={{ fontSize: fs(11, 10, 13) }}>
-              not used by this address
-            </span>
-          )}
+          {/* Unused: the grey icon and muted name say it on the map. */}
+          {!b.used && <span className="sr-only">, not used by this address</span>}
         </div>
       ))}
 
-      {/* Station names. */}
+      {/* Station names, outside their bars. */}
       {view.stations
         .filter((s) => s.label)
         .map((s) => {
@@ -1095,14 +1510,15 @@ function Labels({
             <div
               key={s.id}
               style={{
-                ...place(s.labelAt ?? s.at, s.anchor ?? "middle"),
+                ...(s.name ? beside(s.name) : place(s.labelAt ?? s.at, s.anchor ?? "middle")),
                 fontSize: fs(12),
-                ...(arrow ? halo : {}),
+                ...(arrow || s.name ? halo : {}),
                 ...(arrow ? { textAlign: "right" } : {}),
               }}
               className={`pointer-events-auto cursor-pointer leading-tight ${arrow ? "font-semibold" : "font-bold"} ${idle ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
               {...part(s.select)}
               {...press(s.select)}
+              {...(uncounted.has(s.select) ? { "aria-label": `${s.label}, not counted` } : {})}
               data-one-station={s.id}
             >
               {s.label}
@@ -1115,21 +1531,144 @@ function Labels({
           );
         })}
 
-      {/* Route names, in at rest. */}
-      {view.tracks
-        .filter((t) => t.name)
-        .map((t) => (
+      {/* A setting and who sets it as one group under its station's name,
+          then other third parties as symbols, as a National Rail symbol
+          follows a Tube station's (ui-jobs 1000): each its own press and
+          Tab stop. */}
+      {view.stations
+        .filter(
+          (s) =>
+            s.name?.align === "end" &&
+            (view.parties.some((p) => p.station === s.select) || view.rates.some((r) => r.station === s.select)),
+        )
+        .map((s) => (
           <div
-            key={t.route}
-            style={{ ...place(t.name!.at, "start"), fontSize: fs(12), ...halo }}
-            className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
-            data-one-name={t.route}
-            {...part(t.select)}
-            {...press(t.select)}
+            key={`parties:${s.id}`}
+            style={(() => {
+              // Under the name, ending where it ends: clear of the lines
+              // leaving the station's east node (ui-jobs 1000).
+              const b = beside({ ...s.name!, align: "end" });
+              return { ...b, top: `calc(${b.top} + 1.3em)`, fontSize: fs(12) };
+            })()}
+            className="leading-tight"
+            data-one-symbols={s.id}
           >
-            {t.name!.text}
+            {"\u200b"}
+            {view.rates
+              .filter((r) => r.station === s.select)
+              .map((r) => (
+                <span
+                  key={r.select}
+                  className="pointer-events-auto ml-[4px] inline-flex cursor-pointer items-center gap-[0.25em] whitespace-nowrap rounded-full border border-rb-300 px-[0.3em] py-[0.1em] align-middle dark:border-rb-700"
+                  aria-label={r.label}
+                  {...part(r.select)}
+                  {...press(r.select)}
+                  data-one-rate={r.group}
+                >
+                  <RateSymbol />
+                  {r.own > 0 && (
+                    <span className="font-bold tabular-nums text-foreground" aria-hidden="true">
+                      {r.own.toLocaleString("en-US")}
+                    </span>
+                  )}
+                  {r.delegates.map((d, i) => (
+                    <Fragment key={i}>
+                      <span className="inline-block h-[0.25em] w-[0.25em] rounded-full bg-rb-400" aria-hidden="true" />
+                      <span
+                        className="inline-flex items-center gap-[0.2em] text-[var(--rail-party)]"
+                        data-one-symbol={d.n != null ? "counted" : "not-counted"}
+                        aria-hidden="true"
+                      >
+                        <PartySymbol counted={d.n != null} size="1.1em" />
+                        {d.n != null && d.n > 0 && (
+                          <span className="font-bold tabular-nums text-foreground">{d.n.toLocaleString("en-US")}</span>
+                        )}
+                      </span>
+                    </Fragment>
+                  ))}
+                </span>
+              ))}
+            {view.parties
+              .filter((p) => p.station === s.select)
+              .map((p) => (
+                <span
+                  key={p.id}
+                  className="pointer-events-auto ml-[3px] inline-flex cursor-pointer items-baseline whitespace-nowrap text-[var(--rail-party)]"
+                  aria-label={`${p.role}${p.counted && p.sub ? ` ${p.sub}` : ""}, ${p.does}${
+                    p.n ? `, ${p.n.toLocaleString("en-US")} transaction${p.n === 1 ? "" : "s"}` : ""
+                  }${p.counted ? "" : ", not counted"}`}
+                  {...part(`party:${p.id}`)}
+                  {...press(`party:${p.id}`)}
+                  data-one-party={p.id}
+                  data-one-symbol={p.counted ? "counted" : "not-counted"}
+                >
+                  <PartySymbol counted={p.counted} />
+                  {p.n != null && (
+                    <span className="ml-[2px] font-bold tabular-nums text-foreground" aria-hidden="true">
+                      {p.n.toLocaleString("en-US")}
+                    </span>
+                  )}
+                </span>
+              ))}
           </div>
         ))}
+
+      {/* Route names along their lines, above them (ui-jobs 1000): a few
+          pixels off the line's edge, strands included, at any zoom; a
+          route's pip ticks under it. */}
+      {view.tracks
+        .filter((t) => t.name)
+        .map((t) => {
+          const ink = (side: RailStrandSide) => (t.look === "idle" ? "var(--one-idle-name)" : RAIL_ONE_SIDE_INK[side]);
+          const [over, under] = t.strandNames ?? [];
+          // A strand route's names only where the labels scale with the
+          // map (ui-jobs 1000): at the overview they would crowd the
+          // stations' names.
+          const near = t.strands ? { "data-one-near": "" } : {};
+          // Heard as the route's name, then the words it shows: "Borrow:
+          // Collateral and Debt".
+          const spoken = over ? `${t.name!.text}: ${t.strandNames!.map((x) => x.text).join(" and ")}` : t.name!.text;
+          return (
+            <Fragment key={t.route}>
+              <div
+                style={over ? { ...nameStyle(t), color: ink(over.side) } : nameStyle(t)}
+                {...(t.dotted ? { "aria-label": `${spoken}, not counted` } : over ? { "aria-label": spoken } : {})}
+                className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--one-idle-name)]" : "text-foreground"}`}
+                data-one-name={t.route}
+                {...near}
+                {...part(t.select)}
+                {...press(t.select)}
+              >
+                {over ? over.text : t.name!.text}
+              </div>
+              {under?.at && (
+                // The second strand's word under its strand, past the pip:
+                // the same press, heard once.
+                <div
+                  style={{
+                    position: "absolute",
+                    left: `calc(${under.at[0]}px * var(--one-z))`,
+                    top: `calc(${under.at[1]}px * var(--one-z) + ${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM} * var(--one-z) + 2px)`,
+                    transform: "translate(-50%, 0)",
+                    whiteSpace: "nowrap",
+                    fontSize: fs(12),
+                    lineHeight: 1.1,
+                    color: ink(under.side),
+                    ...halo,
+                  }}
+                  className="pointer-events-auto cursor-pointer font-semibold"
+                  aria-hidden="true"
+                  data-one-name={`${t.route}:under`}
+                  {...near}
+                  {...part(t.select)}
+                  data-one-select={t.select}
+                >
+                  {under.text}
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
 
       {/* Flow captions and notes. */}
       {view.lanes
@@ -1138,6 +1677,7 @@ function Labels({
           <div
             key={l.id}
             style={{ ...place(l.labelAt, l.anchor ?? "start"), fontSize: fs(11, 9, 13), ...halo }}
+            {...(l.labelNear ? { "data-one-near": "" } : {})}
             className={`pointer-events-auto cursor-pointer ${
               l.look === "critical"
                 ? "text-[var(--rail-hit-critical)]"
@@ -1154,7 +1694,21 @@ function Labels({
       {view.texts.map((t) => (
         <div
           key={`${t.text}:${t.at.join(",")}`}
-          style={{ ...place(t.at, t.anchor), fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13), ...halo }}
+          style={{
+            ...(t.along === "up"
+              ? {
+                  position: "absolute",
+                  // Beside the line's edge, 3 px off it at any zoom.
+                  left: `calc(${t.at[0]}px * var(--one-z) + ${LANE_W / 2}px * ${KM} * var(--one-z) + 3px)`,
+                  top: `calc(${t.at[1]}px * var(--one-z))`,
+                  writingMode: "vertical-rl",
+                  transform: "translate(0, -50%) rotate(180deg)",
+                  whiteSpace: "nowrap",
+                }
+              : place(t.at, t.anchor)),
+            fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13),
+            ...halo,
+          }}
           className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}`}
           data-one-dim=""
         >
@@ -1162,31 +1716,64 @@ function Labels({
         </div>
       ))}
 
-      {/* Third parties' names, left of their dot. */}
-      {view.parties.map((p) => (
-        <div
-          key={p.id}
-          style={{ ...place([p.at[0] - 12, p.at[1]], "end"), fontSize: fs(11, 10, 13), textAlign: "right" }}
-          className="pointer-events-auto cursor-pointer leading-tight"
-          {...part(`party:${p.id}`)}
-          {...press(`party:${p.id}`)}
-          data-one-party={p.id}
-        >
-          <b className="text-[var(--rail-party)]">{p.role}</b>
-          {p.sub && <span className="block text-rb-500">{p.sub}</span>}
-        </div>
-      ))}
-
-      {/* Counts: a route's transactions, another address's acts (△). */}
+      {/* Counts: a route's transactions as its marker, another address's
+          acts (△), a settings mark's changes. */}
       {view.counts.map((c) => {
+        const hit = c.tone === "caution" || c.tone === "critical";
+        if (c.tone === "own" || hit)
+          return (
+            <div
+              key={c.select}
+              style={{
+                position: "absolute",
+                ...(c.side === "left" || c.side === "right"
+                  ? {
+                      left: `calc(${c.at[0]}px * var(--one-z) ${c.side === "left" ? "-" : "+"} 9px * ${KM} * var(--one-z))`,
+                      top: `calc(${c.at[1]}px * var(--one-z))`,
+                      transform: `translate(${c.side === "left" ? "-100%" : "0"}, -50%)`,
+                    }
+                  : c.side === "below"
+                    ? {
+                        left: `calc(${c.at[0]}px * var(--one-z))`,
+                        top: `calc(${c.at[1]}px * var(--one-z) + 9px * ${KM} * var(--one-z))`,
+                        transform: "translate(-50%, 0)",
+                      }
+                    : {
+                        // Over its line by default, as a stop's tick is
+                        // (ui-jobs 1000).
+                        left: `calc(${c.at[0]}px * var(--one-z))`,
+                        top: `calc(${c.at[1]}px * var(--one-z) - 9px * ${KM} * var(--one-z))`,
+                        transform: "translate(-50%, -100%)",
+                      }),
+                fontSize: fs(11, 10, 13),
+                ...halo,
+              }}
+              className={`pointer-events-auto cursor-pointer whitespace-nowrap px-1.5 pb-1 font-bold leading-tight tabular-nums ${
+                c.tone === "caution"
+                  ? "text-[var(--rail-hit-caution)]"
+                  : c.tone === "critical"
+                    ? "text-[var(--rail-hit-critical)]"
+                    : "text-foreground"
+              }`}
+              {...part(c.select)}
+              {...press(c.select)}
+              {...(hit
+                ? {}
+                : { "aria-label": c.words || `${c.n.toLocaleString("en-US")} transaction${c.n === 1 ? "" : "s"}` })}
+              data-one-count={c.select}
+              data-one-pip-count=""
+            >
+              {hit ? `△\u2009${c.n.toLocaleString("en-US")}` : c.n.toLocaleString("en-US")}
+            </div>
+          );
         const ink =
           c.tone === "caution"
             ? "var(--rail-hit-caution)"
             : c.tone === "critical"
               ? "var(--rail-hit-critical)"
               : "var(--rail-loop)";
-        const label = `${c.tone === "caution" || c.tone === "critical" ? "△" : ""}${c.n.toLocaleString("en-US")}`;
-        const d = c.tone === "mark" ? fs(18, 14, 20) : fs(22, 16, 24);
+        const label = c.n.toLocaleString("en-US");
+        const d = fs(18, 14, 20);
         return (
           <div
             key={c.select}
@@ -1194,7 +1781,7 @@ function Labels({
               ...place(c.at),
               height: d,
               minWidth: d,
-              fontSize: c.tone === "mark" ? fs(10, 9, 11) : fs(11, 9.5, 13),
+              fontSize: fs(10, 9, 11),
               borderColor: ink,
               color: ink,
             }}
@@ -1236,7 +1823,7 @@ function Sheet({
       role="dialog"
       aria-modal="false"
       {...(titled ? { "aria-labelledby": id } : { "aria-label": label })}
-      className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-y-auto rounded-t-2xl border-t border-rb-200 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] outline-none dark:border-rb-800"
+      className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-y-auto rounded-t-2xl border-t border-rb-200 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] outline-none md:inset-x-auto md:right-0 md:top-0 md:h-full md:w-[380px] md:rounded-none md:border-t-0 md:border-l md:shadow-[-8px_0_24px_rgba(0,0,0,0.10)] dark:border-rb-800"
       style={{ background: white ? "var(--surface-overlay)" : "var(--background)" }}
       data-one-sheet=""
       // Its figures carry their receipts; its counts are transactions.
@@ -1292,13 +1879,22 @@ export function RailOneSheetHead({
   );
 }
 
-export function RailOneTiles({ tiles }: { tiles: { label: string; value: string }[] }) {
+/** A sheet's figures as tiles: each its label, its value (in `ink` where
+ *  given, the third party's pink) and a line under it. */
+export function RailOneTiles({
+  tiles,
+}: {
+  tiles: { label: string; value: ReactNode; sub?: ReactNode; ink?: string }[];
+}) {
   return (
     <div className="grid grid-cols-2 gap-2" data-one-tiles="">
       {tiles.map((t) => (
         <div key={t.label} className="rounded-xl border border-rb-200 px-3 py-2 dark:border-rb-800">
           <p className="text-xs text-rb-500">{t.label}</p>
-          <p className="text-base font-semibold text-foreground">{t.value}</p>
+          <p className="text-base font-semibold text-foreground" style={t.ink ? { color: t.ink } : undefined}>
+            {t.value}
+          </p>
+          {t.sub && <p className="text-xs text-rb-500">{t.sub}</p>}
         </div>
       ))}
     </div>
@@ -1325,6 +1921,94 @@ export function railOneStrandSwatch(...inks: string[]) {
 }
 
 /** A key's swatch: one line. */
+/** A third party's symbol: the timeline's pink user glyph on a disc; one
+ *  Rails does not count in outline. Its size follows the label's. */
+function PartySymbol({ counted, size = "0.9em" }: { counted: boolean; size?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" style={{ height: size, width: size }} aria-hidden="true">
+      <circle
+        cx={12}
+        cy={12}
+        r={counted ? 12 : 10.75}
+        fill={counted ? "currentColor" : "var(--background)"}
+        stroke={counted ? "none" : "currentColor"}
+        strokeWidth={2.5}
+      />
+      <g transform="translate(5 5.5)" {...(counted ? { "data-one-glyph": "", style: { color: "#fff" } } : {})}>
+        <UserGlyph size={14} />
+      </g>
+    </svg>
+  );
+}
+
+/** A setting's symbol in its group: the rate's % on a dark disc. */
+function RateSymbol() {
+  return (
+    <svg viewBox="0 0 24 24" style={{ height: "1.1em", width: "1.1em" }} aria-hidden="true">
+      <circle cx={12} cy={12} r={12} fill="var(--rail-loop)" />
+      <text
+        x={12}
+        y={16.5}
+        textAnchor="middle"
+        fontSize={13}
+        fontWeight={700}
+        fill="var(--background)"
+        data-one-glyph=""
+      >
+        %
+      </text>
+    </svg>
+  );
+}
+
+/** A disc at a point, scaled as a station is. */
+function Disc({ at, r, fill, stop }: { at: Pt; r: number; fill: string; stop?: boolean }) {
+  return (
+    <circle
+      r={r}
+      fill={fill}
+      style={{ transform: `translate(${at[0]}px, ${at[1]}px) scale(${KM})` }}
+      aria-hidden="true"
+      {...(stop ? { "data-one-stop": "" } : {})}
+    />
+  );
+}
+
+/** The rate's swatch for the key. */
+export function railOneRateSwatch() {
+  return (
+    <span className="inline-flex w-[28px] justify-center text-[16px]" aria-hidden="true">
+      <RateSymbol />
+    </span>
+  );
+}
+
+/** A flow's width, a route line's: as wide as another address's cased act
+ *  (ui-jobs 1000). */
+const LANE_W = 5;
+
+/** A dashed act's casing: its width, its border either side at zoom 1,
+ *  and the canvas dashes inside. */
+const CASED = { w: 5, edge: 1.5, dash: "6 5" } as const;
+
+/** A cased act's swatch, as the map draws one. */
+export function railOneCasedSwatch(ink: string) {
+  return (
+    <svg width="28" height="12" aria-hidden="true">
+      <line x1="2" x2="28" y1="6" y2="6" stroke={ink} strokeWidth={CASED.w} />
+      <line
+        x1="2"
+        x2="28"
+        y1="6"
+        y2="6"
+        stroke="var(--background)"
+        strokeWidth={CASED.w - 2 * CASED.edge}
+        strokeDasharray={CASED.dash}
+      />
+    </svg>
+  );
+}
+
 export function railOneLineSwatch(ink: string, w: number, dash?: string, cap: "butt" | "round" = "butt") {
   return (
     <svg width="28" height="12" aria-hidden="true">

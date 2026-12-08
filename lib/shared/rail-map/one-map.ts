@@ -1,15 +1,25 @@
 // The one map's drawing (ui-jobs 997, 998), the same for every family that
 // draws one: what a family's band model hands the shared drawing
 // (components/shared/rail-map/rail-one-map.tsx). Each group is a band of one
-// template, stacked, with the address a tall capsule down the left and the
-// parts shared by every band drawn once, their trunks bridged where a flow
+// template, stacked, with the address a row of touching circles down the
+// left, one per route it sends, and the parts shared by every band drawn once, their trunks bridged where a flow
 // crosses them. A part's press selects it by a string: "route:<id>",
 // "station:<id>[:<group>]", "lane:<id>[:<group>]", "hit:<lane>:<group>",
 // "mark:<id>", "party:<id>" or "holder". Also: where the map may sit at a
 // zoom, the zoom's bounds, and the point a selection centres on. Pure, and
 // imports nothing through `@/`.
 
-import type { Pt, RailLane, RailStation, RailTrack, RailZone } from "./types";
+import type { Pt, RailLane, RailStation, RailStrandSide, RailTrack, RailZone } from "./types";
+
+/** A station as on the Tube map (ui-jobs 1000): a circle on each line it
+ *  serves, its white as wide as a strand pair (8 at zoom 1) and a ring half
+ *  a line (`ring` 2) outside it, the ring's stroke centred at `r` 5, so 12
+ *  across; growing with the zoom's stroke rule when zoomed out. An
+ *  interchange's circles joined by a narrower connector `link` wide, its
+ *  white core one strand wide (4) in the same ring, so the circles stand
+ *  proud of it (ui-jobs 1000). `edge` is how far a name or an arrowhead
+ *  stands off a circle's centre. Its name sits outside it. */
+export const RAIL_ONE_STATION = { r: 5, ring: 2, link: 8, edge: 7 } as const;
 
 /** How a line or a station looks: this address's (`own`, the loop's ink),
  *  a group's mechanics (`lane`), not used (`idle`), another address's act
@@ -25,8 +35,18 @@ export interface RailOneTrack extends RailTrack {
   look: RailOneLook;
   /** Not counted: dotted. */
   dotted?: true;
+  /** On the map its name splits by strand (ui-jobs 1000): each side's word
+   *  in its ink beside its strand, the first over the line at the name's
+   *  point, the second under it centred on `at`. The sheet and key keep the
+   *  name. */
+  strandNames?: { side: RailStrandSide; text: string; at?: Pt }[];
   /** Its far end is outside the protocol: an arrowhead pointing away. */
   leaves?: true;
+  /** Drawn in the address's Facehash colour (`--one-holder`), as a route
+   *  to other addresses is (ui-jobs 1000). */
+  holderInk?: true;
+  /** Its way as cut-outs on the line (`railOneChevrons`). */
+  chevrons?: RailOneChevron[];
 }
 
 export interface RailOneLane extends RailLane {
@@ -35,16 +55,166 @@ export interface RailOneLane extends RailLane {
   look: RailOneLook;
   head?: RailOneHead;
   dashed?: true;
+  /** Its way as cut-outs on the line (`railOneChevrons`). */
+  chevrons?: RailOneChevron[];
+  /** A station it serves through a trunk it merges into: choosing that
+   *  station lights it and its far end (`railOneLit`). */
+  via?: string;
+  /** Drawn as a press area alone, over a line drawn by another lane. */
+  hitOnly?: true;
+}
+
+/** A one-way line's way, as the Tube map shows it (ui-jobs 1000): a notch
+ *  cut across the line in the colour of what lies under it, its point the
+ *  way of travel; `angle` in degrees, 0 pointing right. */
+export interface RailOneChevron {
+  at: Pt;
+  angle: number;
+  /** What the notch shows: the canvas, a band, or an unused band. */
+  ground: "canvas" | "band" | "band-dim";
+}
+
+/** How far a flow runs along the line it joins, past the joint: twice the
+ *  corner's radius, so the turn draws a full curve (ui-jobs 1000). */
+export const RAIL_ONE_JOIN = 20;
+
+/** The radius a flow's corner turns on (`railPathD`). */
+export const RAIL_ONE_LANE_BEND = 10;
+
+/** Where a flow ends or starts on another at a right angle, away from any
+ *  station, it turns along that line for `RAIL_ONE_JOIN` so the joint draws
+ *  as a curve, as a line's corner does: a one-way flow ending there merges
+ *  the way the other runs, a two-way one toward where it comes from; one
+ *  starting there leaves from upstream (each the other way where that line
+ *  does not reach). Where two flows meet end to end at
+ *  a corner, both turn, and their curves coincide. In place. */
+export function railOneJoinCurves(lanes: { points: Pt[]; head?: unknown; way?: string }[], stops: readonly Pt[]): void {
+  const R = RAIL_ONE_JOIN;
+  const at = new Set(stops.map((p) => p.join(",")));
+  const on = (p: Pt, a: Pt, b: Pt) =>
+    Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) < 0.01 &&
+    Math.min(a[0], b[0]) - 0.01 <= p[0] &&
+    p[0] <= Math.max(a[0], b[0]) + 0.01 &&
+    Math.min(a[1], b[1]) - 0.01 <= p[1] &&
+    p[1] <= Math.max(a[1], b[1]) + 0.01;
+  const segs = lanes.map((l) => l.points.slice(1).map((b, i) => [l.points[i], b] as [Pt, Pt]));
+  const unit = (a: Pt, b: Pt): Pt => {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+  };
+  // The point R along the line through `p` that runs `u`, if a flow other
+  // than `self` carries both.
+  const along = (self: number, p: Pt, u: Pt): Pt | null => {
+    const q: Pt = [p[0] + u[0] * R, p[1] + u[1] * R];
+    return segs.some((ss, k) => k !== self && ss.some(([a, b]) => on(p, a, b) && on(q, a, b))) ? q : null;
+  };
+  // The directions of the lines through `p` other than `self`, at right
+  // angles to `d`.
+  const across = (self: number, p: Pt, d: Pt): Pt[] =>
+    segs.flatMap((ss, k) =>
+      k === self
+        ? []
+        : ss
+            .filter(([a, b]) => on(p, a, b))
+            .flatMap(([a, b]) => {
+              const u = unit(a, b);
+              return Math.abs(u[0] * d[0] + u[1] * d[1]) < 0.01 ? [u] : [];
+            }),
+    );
+  lanes.forEach((l, i) => {
+    const pts = l.points;
+    if (pts.length < 2) return;
+    const [s0, s1] = [pts[0], pts[1]];
+    const [e0, e1] = [pts[pts.length - 2], pts[pts.length - 1]];
+    // An end another flow carries straight on from is no joint.
+    const fwd = unit(e0, e1);
+    const back = unit(s1, s0);
+    let end: Pt | null = null;
+    if (!l.head && !at.has(e1.join(",")) && !along(i, e1, fwd)) {
+      for (const u of across(i, e1, unit(e0, e1))) {
+        const [a, b]: Pt[] = l.way === "one" ? [u, [-u[0], -u[1]]] : [[-u[0], -u[1]], u];
+        end = along(i, e1, a) ?? along(i, e1, b);
+        if (end) break;
+      }
+    }
+    let start: Pt | null = null;
+    if (!at.has(s0.join(",")) && !along(i, s0, back)) {
+      for (const u of across(i, s0, unit(s0, s1))) {
+        start = along(i, s0, [-u[0], -u[1]]) ?? along(i, s0, u);
+        if (start) break;
+      }
+    }
+    if (start) pts.unshift(start);
+    if (end) pts.push(end);
+  });
+}
+
+/** The ground under a point: a band's, or the canvas. */
+export function railOneGround(zones: readonly RailZone[], [x, y]: Pt): RailOneChevron["ground"] {
+  const inside = (z: RailZone) => x >= z.box.x && x <= z.box.x + z.box.w && y >= z.box.y && y <= z.box.y + z.box.h;
+  const band = zones.find(inside);
+  return band ? (band.dim ? "band-dim" : "band") : "canvas";
+}
+
+/** Where a line's chevrons go: mid-run on its longest straight stretch,
+ *  pointing the line's way, slid clear of `clear` (stations, pips,
+ *  bridges) by `gap` and of the stretch's ends (its bends), two where the
+ *  stretch is longer than `long`. None where no stretch has room. */
+export function railOneChevrons(
+  points: readonly Pt[],
+  clear: readonly Pt[],
+  zones: readonly RailZone[] = [],
+  gap = 18,
+  long = 420,
+): RailOneChevron[] {
+  let best: [Pt, Pt] | null = null;
+  let len = 0;
+  for (let i = 1; i < points.length; i++) {
+    const d = Math.hypot(points[i][0] - points[i - 1][0], points[i][1] - points[i - 1][1]);
+    if (d > len) {
+      len = d;
+      best = [points[i - 1], points[i]];
+    }
+  }
+  if (!best || len < 2 * gap) return [];
+  const [a, b] = best;
+  const ux = (b[0] - a[0]) / len;
+  const uy = (b[1] - a[1]) / len;
+  const angle = Math.round((Math.atan2(uy, ux) * 180) / Math.PI);
+  const pt = (t: number): Pt => [Math.round(a[0] + ux * t), Math.round(a[1] + uy * t)];
+  const room = (t: number) => Math.min(...clear.map((c) => Math.hypot(c[0] - pt(t)[0], c[1] - pt(t)[1])), Infinity);
+  // Each wanted spot, slid to the nearest place with room within its share.
+  const wants = len > long ? [len / 3, (2 * len) / 3] : [len / 2];
+  const out: RailOneChevron[] = [];
+  for (const w of wants) {
+    let pick: number | null = null;
+    for (let d = 0; d <= len / 2; d += 2) {
+      const t = [w + d, w - d].find((x) => x >= gap && x <= len - gap && room(x) >= gap);
+      if (t != null) {
+        pick = t;
+        break;
+      }
+    }
+    if (pick == null) continue;
+    const at = pt(pick);
+    out.push({ at, angle: ((angle % 360) + 360) % 360, ground: railOneGround(zones, at) });
+  }
+  return out;
 }
 
 export interface RailOneStation extends RailStation {
   select: string;
   group: string | null;
   idle?: true;
-  /** A router: a ring, its name left out. */
-  ring?: number;
+  /** Its circles, one on each line it serves, joined in this order by the
+   *  connector, straight and level or upright; unset, one circle at `at`. */
+  stops?: Pt[];
   /** Its name for a screen reader where it draws no label. */
   title?: string;
+  /** Where its name sits outside it, as on the Tube map: the side of the
+   *  circle (or connector point) `at` it hangs from, clear of the circle at
+   *  any zoom, and how it lines up there (`middle` by default). */
+  name?: { side: "below" | "above" | "left" | "right"; at: Pt; align?: "start" | "middle" | "end" };
 }
 
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
@@ -55,6 +225,9 @@ export interface RailOneText {
   group: string | null;
   kind?: "muted" | "caps" | "critical";
   select?: string;
+  /** Written along an upright line, reading bottom to top, beside it on
+   *  its right, its middle at `at` (ui-jobs 1000). */
+  along?: "up";
 }
 
 /** A count on the map: a route's transactions, another address's act (△,
@@ -65,6 +238,12 @@ export interface RailOneCount {
   n: number;
   tone: "own" | "caution" | "critical" | "mark";
   group: string | null;
+  /** A route's count (`own`): a pip on its line, as a Tube stop's tick;
+   *  its accessible words. */
+  words?: string;
+  /** The side its tick and number stand: over a level line (the default,
+   *  ui-jobs 1000), or left or right of an upright one. */
+  side?: "above" | "below" | "left" | "right";
 }
 
 /** A group's band: its asset's icon and symbol at its head. */
@@ -84,31 +263,60 @@ export interface RailOneParty {
   group: string;
   /** "Batch manager". */
   role: string;
-  /** Under the role: its address, or "not counted". */
+  /** Its address, or "not counted". */
   sub: string;
   counted: boolean;
   /** Its sheet's words. */
   words: string;
-  points: Pt[];
+  /** What it can do, for its symbol's name: "sets this Trove's interest
+   *  rate". */
+  does: string;
+  /** Its transactions on the address's positions, its count beside its
+   *  symbol. */
+  n?: number;
+  /** The station whose name its symbol follows. */
+  station: string;
+  /** That station's point, to centre on. */
   at: Pt;
+}
+
+/** A setting as one group after its station's name, in a faint pill
+ *  (ui-jobs 1000): its glyph on a dark disc with the address's own changes,
+ *  then each third party that sets it for the address in pink, with the
+ *  changes it made (`n`), or as a ring where Rails does not count them. One
+ *  press and one Tab stop; `label` says both counts in words. */
+export interface RailOneRate {
+  select: string;
+  group: string;
+  /** The station whose name it follows, and that station's point. */
+  station: string;
+  at: Pt;
+  own: number;
+  delegates: { role: string; n?: number }[];
+  label: string;
 }
 
 export interface RailOneMapView {
   size: { w: number; h: number };
-  /** The bands' boxes (`dim` where not used) and the drawn-once frame
-   *  (`once`, dashed). */
+  /** The bands' boxes, `dim` where not used. */
   zones: RailZone[];
   bands: RailOneBand[];
-  /** The address: a tall capsule. */
-  capsule: { x: number; y: number; w: number; h: number; label: Pt };
+  /** The address's station (ui-jobs 1000), as Glasgow Central is drawn: an
+   *  upright row of touching circles, one per route it sends (`idle` where
+   *  the route is), a circle stemmed off the row's left (`stem`) for the
+   *  routes out, and a small station joined to that by a dotted link
+   *  (`annex`) for the routes out Rails does not count; its name left of
+   *  the row's top circle (`label`); drawn and pressed as one station,
+   *  centred on `at`. */
+  hub: { at: Pt; circles: { at: Pt; idle?: true }[]; stem: Pt; annex?: Pt; label: Pt };
   stations: RailOneStation[];
   tracks: RailOneTrack[];
   /** The flows; a trunk carries `bridges` where a flow crosses it. */
   lanes: RailOneLane[];
   parties: RailOneParty[];
-  /** Settings marks on a station: the half-filled circle, `title` its
-   *  name for a screen reader. */
-  marks: { select: string; group: string; at: Pt; title: string }[];
+  /** A setting and who sets it, one group after a station's name
+   *  (ui-jobs 1000). */
+  rates: RailOneRate[];
   counts: RailOneCount[];
   texts: RailOneText[];
 }
@@ -142,7 +350,7 @@ export function railOneZoomBounds(
 }
 
 /** The point a selection centres on: a station's, a route's name pill or
- *  first point, a count's, a flow's middle, a party's dot, the capsule. */
+ *  first point, a count's, a flow's middle, a party's dot, the hub. */
 export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   const st = view.stations.find((x) => x.select === sel);
   if (st) return st.at;
@@ -154,8 +362,65 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (l) return l.points[Math.floor(l.points.length / 2)];
   const p = view.parties.find((x) => `party:${x.id}` === sel);
   if (p) return p.at;
-  if (sel === "holder") return [view.capsule.x + view.capsule.w / 2, view.capsule.y + 200];
+  const r = view.rates.find((x) => x.select === sel);
+  if (r) return r.at;
+  if (sel === "holder") return view.hub.at;
   return null;
+}
+
+/** What a chosen station or the address lights besides itself, as the Tube
+ *  app does (ui-jobs 1000): every route and flow ending on one of its
+ *  circles or serving it through a trunk (`via`), a route's pip and number
+ *  with it, the third parties' symbols after its name, and the stations, or
+ *  the address's hub, at those lines' far ends. A chosen third party lights its station. Empty for any other
+ *  selection. */
+export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
+  const lit = new Set<string>();
+  const party = view.parties.find((p) => `party:${p.id}` === sel);
+  if (party) return new Set([party.station]);
+  const rate = view.rates.find((r) => r.select === sel);
+  if (rate) return new Set([rate.station]);
+  for (const p of view.parties) if (p.station === sel) lit.add(`party:${p.id}`);
+  for (const r of view.rates) if (r.station === sel) lit.add(r.select);
+  const key = (p: Pt) => p.join(",");
+  const hub = [
+    view.hub.at,
+    ...view.hub.circles.map((c) => c.at),
+    view.hub.stem,
+    ...(view.hub.annex ? [view.hub.annex] : []),
+  ].map(key);
+  const own =
+    sel === "holder"
+      ? new Set(hub)
+      : new Set(
+          view.stations
+            .filter((x) => x.select === sel && x.shape !== "arrow")
+            .flatMap((x) => (x.stops ?? [x.at]).map(key)),
+        );
+  if (own.size === 0) return lit;
+  const ends = new Map<string, string[]>();
+  for (const x of view.stations)
+    if (x.shape !== "arrow")
+      for (const p of x.stops ?? [x.at]) ends.set(key(p), [...(ends.get(key(p)) ?? []), x.select]);
+  for (const h of hub) ends.set(h, [...(ends.get(h) ?? []), "holder"]);
+  const lines = [
+    ...view.tracks.map((t) => ({ select: t.select, points: t.points })),
+    ...view.lanes.map((l) => ({ select: l.select, points: l.points })),
+  ];
+  for (const l of lines) {
+    const a = key(l.points[0]);
+    const b = key(l.points[l.points.length - 1]);
+    if (!own.has(a) && !own.has(b)) continue;
+    lit.add(l.select);
+    for (const far of [a, b]) if (!own.has(far)) for (const s of ends.get(far) ?? []) lit.add(s);
+  }
+  for (const l of view.lanes) {
+    if (l.via !== sel) continue;
+    lit.add(l.select);
+    for (const p of [l.points[0], l.points[l.points.length - 1]]) for (const s of ends.get(key(p)) ?? []) lit.add(s);
+  }
+  lit.delete(sel);
+  return lit;
 }
 
 /** A band's centre, where its card moves the map. */

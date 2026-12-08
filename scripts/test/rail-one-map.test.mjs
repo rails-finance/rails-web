@@ -27,12 +27,12 @@ test("zoom bounds: from md up the whole map fits; on a phone it stays wider than
   assert.equal(O.railOneZoomBounds(map, { w: 3025, h: 5000 }, false, 1.6, 2.4).max, 8);
 });
 
-test("a selection's point: a station, a route's pill, a count, a flow's middle, a party, the capsule", () => {
+test("a selection's point: a station, a route's pill, a count, a flow's middle, a party, the address's hub", () => {
   const view = {
     size: { w: 100, h: 100 },
     zones: [],
     bands: [{ key: "a", symbol: "A", used: true, box: { x: 10, y: 20, w: 40, h: 60 }, head: [10, 20] }],
-    capsule: { x: 0, y: 0, w: 10, h: 300, label: [5, 5] },
+    hub: { at: [5, 150], circles: [], stem: [0, 150], label: [5, 150] },
     stations: [{ id: "s", select: "station:s", group: null, at: [1, 2] }],
     tracks: [{ route: "r", select: "route:r", group: null, look: "own", points: [[3, 4]], pill: [5, 6] }],
     lanes: [
@@ -49,7 +49,7 @@ test("a selection's point: a station, a route's pill, a count, a flow's middle, 
       },
     ],
     parties: [{ id: "p", group: "a", role: "R", sub: "", counted: true, words: "", points: [], at: [11, 12] }],
-    marks: [],
+    rates: [],
     counts: [{ select: "count:c", at: [13, 14], n: 1, tone: "own", group: null }],
     texts: [],
   };
@@ -58,7 +58,22 @@ test("a selection's point: a station, a route's pill, a count, a flow's middle, 
   assert.deepEqual(O.railOnePointOf(view, "count:c"), [13, 14]);
   assert.deepEqual(O.railOnePointOf(view, "lane:l"), [7, 8]);
   assert.deepEqual(O.railOnePointOf(view, "party:p"), [11, 12]);
-  assert.deepEqual(O.railOnePointOf(view, "holder"), [5, 200]);
+  assert.deepEqual(O.railOnePointOf(view, "holder"), [5, 150]);
   assert.equal(O.railOnePointOf(view, "nothing"), null);
   assert.deepEqual(O.railOneBandCentre(view.bands[0]), [30, 50]);
+});
+
+test("the address's ink: its Facehash colour, stepped to 3:1 on each canvas (ui-jobs 1000)", async () => {
+  const F = await import("../../lib/shared/facehash-colour.ts");
+  const a = "0xdc481bf016b6f2ecd64c950abc06329c34f6be84";
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const light = [250, 250, 250];
+  const dark = [20, 22, 30];
+  assert.equal(F.facehashInk(a, light), "#799C19");
+  assert.equal(F.facehashInk(a, dark), "#AFDE30");
+  assert.ok(F.contrastRatio(rgb(F.facehashInk(a, light)), light) >= 3);
+  assert.ok(F.contrastRatio(rgb(F.facehashInk(a, dark)), dark) >= 3);
+  // The face's own colour where it already reads.
+  const { hue, sat, lum } = F.facehashHsl(a);
+  assert.deepEqual([Math.round(hue), sat, lum], [76, 72.5, 53]);
 });

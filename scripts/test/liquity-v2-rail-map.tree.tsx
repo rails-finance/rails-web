@@ -8,11 +8,34 @@
 import type { ReactNode } from "react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import MapView from "@/app/(app)/ethereum/liquity-v2/map/[address]/map-view";
+import MapView from "@/app/(map)/ethereum/liquity-v2/map/[address]/map-view";
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { liquityMapState, type LiquityMapMark } from "@/lib/liquity-v2/rail-map-page";
-import { LIQUITY_V2_RAIL, type LiquityRailAnswer } from "@/lib/liquity-v2/rail-map";
+import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG, type LiquityRailAnswer } from "@/lib/liquity-v2/rail-map";
+import { Chosen } from "@/components/protocol/liquity/liquity-one-map";
+import { liquityOneMapState, liquityOneMapView } from "@/lib/liquity-v2/rail-one-map";
+
+/** One selection's sheet on the one map, as pressing it opens it. */
+export function LiquityOneSheetTree({
+  address,
+  answer,
+  sel,
+}: {
+  address: string;
+  answer: LiquityRailAnswer;
+  sel: string;
+}) {
+  const s = liquityMapState(address, answer);
+  if (s.kind !== "ok") return null;
+  const cfg = LIQUITY_V2_RAIL_CONFIG;
+  const view = liquityOneMapView(cfg, liquityOneMapState(cfg, s.model));
+  return (
+    <Contexts address={address} search={new URLSearchParams()}>
+      <Chosen sel={sel} model={s.model} view={view} />
+    </Contexts>
+  );
+}
 
 function Contexts({ address, search, children }: { address: string; search: URLSearchParams; children: ReactNode }) {
   // The wallet heading's address menu reads the app router.

@@ -12,7 +12,7 @@ import {
 import { RAIL_TX_HASH, railEmbedGroup, railTxFromParam } from "@/lib/shared/rail-map/tx";
 import type { RailTx } from "@/lib/shared/rail-map/types";
 import { liquityV2DepositHref, LIQUITY_V2_BASE_PATH, normalizeSpBranch } from "@/lib/liquity-v2/sp-routes";
-import type { LiquityMapViewState } from "@/app/(app)/ethereum/liquity-v2/map/[address]/map-view";
+import type { LiquityMapViewState } from "@/app/(map)/ethereum/liquity-v2/map/[address]/map-view";
 
 /** The pop-ups' links for an address: its Troves, its deposits, and a
  *  route's one place's timeline filtered to the route (ui-jobs 947). */
