@@ -933,7 +933,7 @@ function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chose
     >
       {chosen ? (
         <g style={{ transform: `scale(${KM})` }}>
-          <circle r={r + 1} fill="var(--one-fill)" stroke="var(--one-ring)" strokeWidth={ring + 0.5} />
+          <circle r={r} fill="var(--one-fill)" stroke="var(--one-ring)" strokeWidth={ring} />
           <circle r={1.6} fill="var(--one-ring)" />
         </g>
       ) : (

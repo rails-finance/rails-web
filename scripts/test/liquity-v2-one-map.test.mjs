@@ -154,8 +154,10 @@ test("one map: stations as on the Tube map, a circle on each line, interchanges 
   assert.equal(st("troves:weth").name.at[1], T);
   // The parties' taps land on the west node.
   for (const p of one.parties.filter((x) => x.group === "weth")) assert.deepEqual(p.points[0], [at(380)[0], T]);
-  // A station as wide as a strand pair, its ring half a line.
-  assert.equal(M.RAIL_ONE_STATION.r * 2, L.RAIL_STRAND.w + L.RAIL_STRAND.step);
+  // A station's white as wide as the strand pair, its ring half a line
+  // outside it.
+  assert.equal((M.RAIL_ONE_STATION.r - M.RAIL_ONE_STATION.ring / 2) * 2, L.RAIL_STRAND.w + L.RAIL_STRAND.step);
+  assert.equal(M.RAIL_ONE_STATION.link - 2 * M.RAIL_ONE_STATION.ring, L.RAIL_STRAND.w + L.RAIL_STRAND.step);
   assert.equal(M.RAIL_ONE_STATION.ring, L.RAIL_STRAND.w / 2);
 });
 

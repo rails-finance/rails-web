@@ -12,12 +12,13 @@
 import type { Pt, RailLane, RailStation, RailTrack, RailZone } from "./types";
 
 /** A station as on the Tube map (ui-jobs 1000): a circle on each line it
- *  serves, as wide as a strand pair (`r` 4) with a ring half a line (`ring`
- *  2), at zoom 1 and growing with the zoom's stroke rule when zoomed out;
- *  an interchange's circles joined by a connector `link` wide. `edge` is
- *  how far a name or an arrowhead stands off a circle's centre. Its name
- *  sits outside it. */
-export const RAIL_ONE_STATION = { r: 4, ring: 2, link: 6, edge: 5 } as const;
+ *  serves, its white as wide as a strand pair (8 at zoom 1) and a ring half
+ *  a line (`ring` 2) outside it, the ring's stroke centred at `r` 5, so 12
+ *  across; growing with the zoom's stroke rule when zoomed out. An
+ *  interchange's circles joined by a connector `link` wide, its white core
+ *  as wide as the circles' white. `edge` is how far a name or an arrowhead
+ *  stands off a circle's centre. Its name sits outside it. */
+export const RAIL_ONE_STATION = { r: 5, ring: 2, link: 12, edge: 7 } as const;
 
 /** How a line or a station looks: this address's (`own`, the loop's ink),
  *  a group's mechanics (`lane`), not used (`idle`), another address's act
