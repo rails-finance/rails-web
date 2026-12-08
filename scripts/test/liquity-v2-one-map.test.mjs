@@ -33,7 +33,7 @@ const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
 const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
-test("one map: a band per branch, stacked 270 tall and 32 apart, every branch drawn", () => {
+test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1012 × 1089", () => {
   assert.deepEqual(
     one.bands.map((b) => b.key),
     cfg.branches.map((b) => b.key),
@@ -42,6 +42,8 @@ test("one map: a band per branch, stacked 270 tall and 32 apart, every branch dr
     assert.equal(b.box.h, O.ONE_BAND.h);
     if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
   });
+  assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [239, 24]);
+  assert.deepEqual(one.size, { w: 1012, h: 1089 });
   // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
   assert.deepEqual(
     one.bands.map((b) => b.used),
