@@ -909,6 +909,21 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // A flow meeting another at a right angle curves into it, as a line
   // turns its corners.
   railOneJoinCurves(lanes, [...stations.flatMap((x) => x.stops ?? [x.at]), hub.at, hub.stem]);
+  // Where the trunk turns idle under the lowest tap redeemed through, its
+  // idle stretch's head again over the tap's curve, so the colour changes
+  // at the tap's centreline (ui-jobs 1000).
+  if (redLow != null && redLow < Math.max(...taps))
+    lanes.push({
+      id: "red-trunk-join",
+      select: "lane:lowest-rate",
+      group: null,
+      look: "idle",
+      dashed: true,
+      points: [sx([RED_X, redLow]), sx([RED_X, redLow + 8])],
+      way: "two",
+      label: "",
+      labelAt: sx([RED_X, redLow]),
+    });
 
   return {
     size: { w: FRAME_X + 305 + DX, h: GY + 50 },

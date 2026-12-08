@@ -1002,6 +1002,8 @@ function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chose
       ? [...t.strands].sort((a, b) => a.offset * lean - b.offset * lean)[0]
       : undefined;
   const pair = far && far !== under ? { ink: RAIL_ONE_SIDE_INK[far.side], from: -Math.abs(far.offset) } : undefined;
+  // Another address's act sits on a cased line.
+  const cased = c.tone === "caution" || c.tone === "critical";
   const { r, ring } = RAIL_ONE_STATION;
   return (
     <g
@@ -1035,6 +1037,24 @@ function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chose
             y2={-1.75 * tx + 9 * ty}
             stroke={pair.ink}
             strokeWidth={3.5}
+          />
+        </g>
+      ) : cased ? (
+        // On a cased line, from its casing's edge out, so its dashes run
+        // on unbroken under it (ui-jobs 1000).
+        <g
+          style={{
+            transform: `translate(calc(${(tx * CASED.w) / 2}px * var(--one-k)), calc(${(ty * CASED.w) / 2}px * var(--one-k)))`,
+          }}
+        >
+          <line
+            x1={0}
+            y1={0}
+            x2={(9 - CASED.w / 2) * tx}
+            y2={(9 - CASED.w / 2) * ty}
+            stroke={ink}
+            strokeWidth={4}
+            style={{ transform: `scale(${KM})` }}
           />
         </g>
       ) : (

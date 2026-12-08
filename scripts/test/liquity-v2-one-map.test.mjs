@@ -243,6 +243,12 @@ test("one map: another address's acts dashed on their band", () => {
       ["idle", true, undefined, undefined],
     ],
   );
+  // The idle stretch's head drawn again over the WETH tap's curve, so
+  // the colour changes at the tap's centreline.
+  const join = one.lanes.find((x) => x.id === "red-trunk-join");
+  assert.equal(one.lanes.at(-1), join);
+  assert.deepEqual([join.look, join.dashed], ["idle", true]);
+  assert.deepEqual(join.points[0], trunk[0].points.at(-1));
   // No shared zone or caption: the bands are the only zones.
   assert.ok(one.zones.every((z) => z.id.startsWith("band:")));
   assert.ok(!one.texts.some((t) => /EVERY BRANCH/.test(t.text)));
