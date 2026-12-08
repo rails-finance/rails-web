@@ -147,6 +147,13 @@ function firstView(
   };
 }
 
+/** A line's head's direction, along its last stretch. */
+const headDir = (points: Pt[]): RailOneHead => {
+  const [a, b] = points.slice(-2);
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  return Math.abs(dx) >= Math.abs(dy) ? (dx < 0 ? "left" : "right") : dy < 0 ? "up" : "down";
+};
+
 const xfAttr = (t: Xf) => `translate(${t.x} ${t.y}) scale(${t.z})`;
 
 /** The script that draws the first view on the real surface before the
@@ -976,9 +983,7 @@ function Drawing({
                   style={sw(t.look === "own" ? 6 : 4)}
                 />
               )}
-              {(t.head || t.leaves) && (
-                <Head at={last} dir={last[0] < t.points[0][0] ? "left" : "right"} ink={headInk} inset={inset(last)} />
-              )}
+              {(t.head || t.leaves) && <Head at={last} dir={headDir(t.points)} ink={headInk} inset={inset(last)} />}
               {hit(t.points, t.select)}
             </g>
           );
@@ -1275,7 +1280,7 @@ function Labels({
  *  sit over their lines. Pressed as one; named in words. */
 function RouteMarker({ c, part, press }: { c: RailOneCount; part: PartFn; press: PressFn }) {
   const d = c.way === "dot" ? fs(12, 9, 13) : fs(17, 13, 19);
-  const turn = (c.toward === "left") !== (c.way === "from") ? 180 : 0;
+  const turn = ({ right: 0, down: 90, left: 180 }[c.toward ?? "right"] + (c.way === "from" ? 180 : 0)) % 360;
   return (
     <div
       style={{
@@ -1313,7 +1318,11 @@ function RouteMarker({ c, part, press }: { c: RailOneCount; part: PartFn; press:
                 ))}
               </g>
             ) : (
-              <path d="M -7 0 H 7 M 1 -6 L 7 0 L 1 6" strokeWidth={3} transform={turn ? "rotate(180)" : undefined} />
+              <path
+                d="M -7 0 H 7 M 1 -6 L 7 0 L 1 6"
+                strokeWidth={3}
+                transform={turn ? `rotate(${turn})` : undefined}
+              />
             )}
           </svg>
         )}

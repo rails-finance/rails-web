@@ -23,7 +23,12 @@ import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailModel, RailView } from "@/lib/shared/rail-map/types";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
-import { liquityOneMapState, liquityOneMapView, type LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
+import {
+  liquityOneMapState,
+  liquityOneMapView,
+  type LiquityOneHolder,
+  type LiquityUnservedParty,
+} from "@/lib/liquity-v2/rail-one-map";
 
 /** What a selection lights besides itself: a route its station. */
 function lights(sel: string, part: string): boolean {
@@ -40,6 +45,7 @@ function lights(sel: string, part: string): boolean {
 export function LiquityOneMap({
   model,
   unserved = [],
+  holder = "oblong",
   closeHref,
   focus = null,
   marked,
@@ -48,6 +54,8 @@ export function LiquityOneMap({
   model: RailModel;
   /** Third parties the answer does not serve yet, from a fixture. */
   unserved?: readonly LiquityUnservedParty[];
+  /** The address's station's shape. */
+  holder?: LiquityOneHolder;
   /** Where Close leads on a phone: the address's Liquity V2 positions. */
   closeHref: string;
   /** The branch to centre first: the one the page's `?tx=` touched, or
@@ -59,7 +67,10 @@ export function LiquityOneMap({
   strip?: ReactNode;
 }) {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
-  const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
+  const view = useMemo(
+    () => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved), holder),
+    [cfg, model, unserved, holder],
+  );
   const cardLine = (b: RailOneBand) => {
     if (!b.used) return "not used";
     const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);

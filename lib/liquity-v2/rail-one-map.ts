@@ -131,8 +131,15 @@ export function liquityOneMapState(
 export const ONE_BAND = { gas: 10, tap: 44, troves: 80, pool: 170, surplus: 240, h: 270, gap: 32 } as const;
 
 /** The columns: the capsule, the band, the trunks. */
-const CAP_X = 180;
-const CAP_W = 60;
+/** The address's station: its centre's x, the circle's radius, the
+ *  oblong's half-width; its routes land 15 apart, their lanes 16 apart.
+ *  The bands sit DX right of where they were drawn by the capsule. */
+const HOLDER_X = 180;
+const HOLDER_R = 95;
+const OBLONG_R = 26;
+const FAN_STEP = 15;
+const FAN_LANE = 16;
+const DX = 112;
 const BAND_X = 256;
 const BAND_W = 624;
 const PIL_X = 930;
@@ -160,7 +167,16 @@ const SIDES: Record<string, RailStrandSide[]> = {
   surplus: ["collateral"],
 };
 
-export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapState): RailOneMapView {
+/** The address's station (ui-jobs 1000): a short upright oblong, the routes
+ *  meeting its straight side square, or a large circle (`?holder=circle` on
+ *  a preview or in local dev). */
+export type LiquityOneHolder = "circle" | "oblong";
+
+export function liquityOneMapView(
+  cfg: LiquityRailConfig,
+  state: LiquityOneMapState,
+  holder: LiquityOneHolder = "oblong",
+): RailOneMapView {
   const n = cfg.branches.length;
   const Zs = cfg.branches.map((_, i) => TOP + i * (ONE_BAND.h + ONE_BAND.gap));
   const lastZ = Zs[n - 1] ?? TOP;
@@ -175,7 +191,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     select: string,
     at: Pt,
     r: ReturnType<typeof route>,
-    toward: "left" | "right",
+    toward: "left" | "right" | "down",
     group: string | null,
   ): RailOneCount => ({
     select,
@@ -293,8 +309,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     { text: "DRAWN ONCE FOR EVERY BRANCH", at: [917, 46], anchor: "start", group: null, kind: "caps" },
   );
 
-  // ── The address and its routes out of Liquity ──
-  const capsule = { x: CAP_X, y: 60, w: CAP_W, h: GY + 30 - 60, label: [CAP_X + CAP_W / 2, 40] as Pt };
+  // ── The address's routes ──
   const redeem = route("redeem");
   tracks.push({
     route: "redeem",
@@ -302,48 +317,13 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     group: null,
     look: redeem.state === "used" ? "own" : "idle",
     points: [
-      [CAP_X + CAP_W + 4, RED_Y],
+      [HOLDER_X, RED_Y],
       [RED_X, RED_Y],
     ],
     name: { text: "Redeem", at: [BAND_X, RED_Y - 12] },
     pill: [336, RED_Y],
   });
   if (redeem.state === "used") counts.push(own("route:redeem", [336, RED_Y], redeem, "right", null));
-  texts.push({ text: "OUTSIDE LIQUITY", at: [8, 556], anchor: "start", group: null, kind: "caps" });
-  (
-    [
-      ["other-addresses", "Other addresses"],
-      ["pools", "Liquidity pools"],
-      ["dex-swaps", "DEX swaps"],
-    ] as const
-  ).forEach(([id, name], i) => {
-    const y = 600 + i * 72;
-    const r = route(id);
-    tracks.push({
-      route: id,
-      select: `route:${id}`,
-      group: null,
-      look: r.state === "used" ? "own" : "idle",
-      ...(r.state === "not-counted" ? { dotted: true as const } : {}),
-      leaves: true,
-      points: [
-        [CAP_X - 4, y],
-        [24, y],
-      ],
-    });
-    stations.push({
-      id,
-      select: `route:${id}`,
-      group: null,
-      at: [12, y],
-      shape: "arrow",
-      label: name,
-      labelAt: [8, y - 18],
-      anchor: "start",
-    });
-    if (r.state === "not-counted") texts.push({ text: "not counted", at: [8, y + 16], anchor: "start", group: null });
-    if (r.state === "used") counts.push(own(`route:${id}`, [CAP_X - 30, y], r, "left", null));
-  });
 
   // ── The bands ──
   cfg.branches.forEach((b, i) => {
@@ -413,7 +393,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     strandTrack(
       "borrow",
       [
-        [CAP_X + CAP_W + 4, T],
+        [HOLDER_X, T],
         [TROVE_IN, T],
       ],
       "Borrow",
@@ -423,7 +403,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     strandTrack(
       "earn",
       [
-        [CAP_X + CAP_W + 4, SP],
+        [HOLDER_X, SP],
         [POOL_IN, SP],
       ],
       "Earn",
@@ -615,7 +595,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     look: stake.state === "used" ? "own" : "idle",
     ...(stake.state === "not-counted" ? { dotted: true as const } : {}),
     points: [
-      [CAP_X + CAP_W + 4, GY],
+      [HOLDER_X, GY],
       [360, GY],
     ],
     name: { text: "Stake & vote", at: [BAND_X, GY - 24] },
@@ -667,8 +647,149 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   });
   texts.push({ text: `${cfg.interest.gov}% of interest`, at: [PIL_X + 10, GY - 40], anchor: "start", group: null });
 
+  // ── The address: one station the routes fan into ──
+  // Everything above is drawn from x 0; the bands move right by DX to give
+  // the fan room left of them.
+  const sx = (p: Pt): Pt => [p[0] + DX, p[1]];
+  for (const z of zones) z.box = { ...z.box, x: z.box.x + DX };
+  for (const b of bands) {
+    b.box = { ...b.box, x: b.box.x + DX };
+    b.head = sx(b.head);
+  }
+  for (const st of stations) {
+    st.at = sx(st.at);
+    if (st.stops) st.stops = st.stops.map(sx);
+    if (st.name) st.name = { ...st.name, at: sx(st.name.at) };
+    if (st.labelAt) st.labelAt = sx(st.labelAt);
+  }
+  for (const t of tracks) {
+    t.points = t.points.map(sx);
+    if (t.name) t.name = { ...t.name, at: sx(t.name.at) };
+    if (t.pill) t.pill = sx(t.pill);
+  }
+  for (const l of lanes) {
+    l.points = l.points.map(sx);
+    l.labelAt = sx(l.labelAt);
+    if (l.bridges) l.bridges = l.bridges.map(sx);
+  }
+  for (const p of parties) {
+    p.at = sx(p.at);
+    p.points = p.points.map(sx);
+  }
+  for (const m of marks) m.at = sx(m.at);
+  for (const c of counts) c.at = sx(c.at);
+  for (const t of texts) t.at = sx(t.at);
+
+  // The routes in, top to bottom: the middle one runs straight in, those
+  // above land on the station's right side 15 apart, the top one highest,
+  // each turning at 45° up its own upright lane, the top one's nearest
+  // the station so none crosses another; those below the same, mirrored.
+  const fan = tracks
+    .filter((t) => t.route === "redeem" || t.route === "stake-vote" || /^(borrow|earn|surplus):/.test(t.route))
+    .sort((a, b) => a.points[0][1] - b.points[0][1]);
+  const mid = Math.floor((fan.length - 1) / 2);
+  const cy = fan[mid]?.points[0][1] ?? GY / 2;
+  const reach = Math.max(mid, fan.length - 1 - mid) * FAN_STEP;
+  const capsule =
+    holder === "oblong"
+      ? {
+          x: HOLDER_X - OBLONG_R,
+          y: cy - reach - 4 - OBLONG_R,
+          w: 2 * OBLONG_R,
+          h: 2 * (reach + 4 + OBLONG_R),
+          label: [HOLDER_X, cy - reach - 4 - OBLONG_R - 16] as Pt,
+        }
+      : {
+          x: HOLDER_X - HOLDER_R,
+          y: cy - HOLDER_R,
+          w: 2 * HOLDER_R,
+          h: 2 * HOLDER_R,
+          label: [HOLDER_X, cy - HOLDER_R - 16] as Pt,
+        };
+  // Where a line at height y meets the station's ring, on its right (1) or
+  // left (-1), 2 outside the ring's middle.
+  const edge = (y: number, side: 1 | -1): number => {
+    const r = capsule.w / 2;
+    const yy = Math.min(capsule.y + capsule.h - r, Math.max(capsule.y + r, y));
+    return HOLDER_X + side * (Math.sqrt(Math.max(0, r * r - (y - yy) ** 2)) + 2);
+  };
+  const laneX = (k: number) => HOLDER_X + HOLDER_R + 14 + k * FAN_LANE;
+  const C = 10;
+  fan.forEach((t, i) => {
+    const y = t.points[0][1];
+    const ly = cy + (i - mid) * FAN_STEP;
+    const lx = edge(ly, 1);
+    const out = t.route.startsWith("surplus:");
+    const far = out ? t.points[0][0] : t.points[t.points.length - 1][0];
+    let path: Pt[];
+    if (i === mid)
+      path = [
+        [lx, y],
+        [far, y],
+      ];
+    else {
+      const k = i < mid ? i : fan.length - 1 - i;
+      const x = laneX(k);
+      const sgn = y > ly ? 1 : -1;
+      path = [
+        [lx, ly],
+        [x - C, ly],
+        [x, ly + sgn * C],
+        [x, y - sgn * C],
+        [x + C, y],
+        [far, y],
+      ];
+    }
+    t.points = out ? path.reverse() : path;
+  });
+
+  // The routes out of Liquity leave its far side: left, then down in
+  // their own lanes past its foot, the outermost leaving highest, each
+  // ending in an arrow with its name right of it.
+  const outY = capsule.y + capsule.h;
+  texts.push({ text: "OUTSIDE LIQUITY", at: [74, outY + 32], anchor: "start", group: null, kind: "caps" });
+  (
+    [
+      ["other-addresses", "Other addresses"],
+      ["pools", "Liquidity pools"],
+      ["dex-swaps", "DEX swaps"],
+    ] as const
+  ).forEach(([id, name], j) => {
+    const sy = cy + 20 + j * 20;
+    const x = 24 + j * 20;
+    const end = outY + 66 + (2 - j) * 56;
+    const r = route(id);
+    tracks.push({
+      route: id,
+      select: `route:${id}`,
+      group: null,
+      look: r.state === "used" ? "own" : "idle",
+      ...(r.state === "not-counted" ? { dotted: true as const } : {}),
+      leaves: true,
+      points: [
+        [edge(sy, -1), sy],
+        [x + C, sy],
+        [x, sy + C],
+        [x, end],
+      ],
+    });
+    stations.push({
+      id,
+      select: `route:${id}`,
+      group: null,
+      at: [x, end],
+      shape: "arrow",
+      label: name,
+      labelAt: [x + 10, end - 4],
+      anchor: "start",
+    });
+    if (r.state === "not-counted")
+      texts.push({ text: "not counted", at: [x + 10, end + 14], anchor: "start", group: null });
+    if (r.state === "used") counts.push(own(`route:${id}`, [x, (outY + end) / 2 - 20], r, "down", null));
+  });
+
   return {
-    size: { w: 1210, h: GY + 50 },
+    size: { w: 1210 + DX, h: GY + 50 },
     zones,
     bands,
     capsule,

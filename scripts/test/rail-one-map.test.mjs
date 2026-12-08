@@ -27,7 +27,7 @@ test("zoom bounds: from md up the whole map fits; on a phone it stays wider than
   assert.equal(O.railOneZoomBounds(map, { w: 3025, h: 5000 }, false, 1.6, 2.4).max, 8);
 });
 
-test("a selection's point: a station, a route's pill, a count, a flow's middle, a party, the capsule", () => {
+test("a selection's point: a station, a route's pill, a count, a flow's middle, a party, the address's middle", () => {
   const view = {
     size: { w: 100, h: 100 },
     zones: [],
@@ -58,7 +58,7 @@ test("a selection's point: a station, a route's pill, a count, a flow's middle, 
   assert.deepEqual(O.railOnePointOf(view, "count:c"), [13, 14]);
   assert.deepEqual(O.railOnePointOf(view, "lane:l"), [7, 8]);
   assert.deepEqual(O.railOnePointOf(view, "party:p"), [11, 12]);
-  assert.deepEqual(O.railOnePointOf(view, "holder"), [5, 200]);
+  assert.deepEqual(O.railOnePointOf(view, "holder"), [5, 150]);
   assert.equal(O.railOnePointOf(view, "nothing"), null);
   assert.deepEqual(O.railOneBandCentre(view.bands[0]), [30, 50]);
 });

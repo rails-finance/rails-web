@@ -80,7 +80,7 @@ export interface RailOneCount {
   /** A route's count (`own`): its marker's glyph, the way toward its
    *  station along the line, and its accessible words. */
   way?: RailMarkKind;
-  toward?: "left" | "right";
+  toward?: "left" | "right" | "down";
   words?: string;
 }
 
@@ -116,7 +116,7 @@ export interface RailOneMapView {
    *  (`once`, dashed). */
   zones: RailZone[];
   bands: RailOneBand[];
-  /** The address: a tall capsule. */
+  /** The address's station: a circle, or an upright oblong (ui-jobs 1000). */
   capsule: { x: number; y: number; w: number; h: number; label: Pt };
   stations: RailOneStation[];
   tracks: RailOneTrack[];
@@ -171,7 +171,7 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (l) return l.points[Math.floor(l.points.length / 2)];
   const p = view.parties.find((x) => `party:${x.id}` === sel);
   if (p) return p.at;
-  if (sel === "holder") return [view.capsule.x + view.capsule.w / 2, view.capsule.y + 200];
+  if (sel === "holder") return [view.capsule.x + view.capsule.w / 2, view.capsule.y + view.capsule.h / 2];
   return null;
 }
 

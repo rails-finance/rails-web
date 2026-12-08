@@ -9,7 +9,8 @@
 // keeping `?tx=` and `?fixture=`; the one map's old flag (`?one=1`) does
 // too. A mixed-case address redirects to the
 // lower-cased address. `?fixture=<name>` reads a fixture in place of the
-// route on a preview or in local dev (lib/liquity-v2/rail-one-map-fixture.ts).
+// route on a preview or in local dev (lib/liquity-v2/rail-one-map-fixture.ts),
+// and `?holder=circle` draws the address's station as a circle there.
 
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
@@ -17,6 +18,7 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { loadLiquityRail, loadLiquityRailTx } from "@/lib/liquity-v2/rail-map-load";
 import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
+import { railFixturesAllowed } from "@/lib/shared/rail-map/fixture";
 import { liquityMapMark, liquityMapState } from "@/lib/liquity-v2/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -39,6 +41,7 @@ interface Props {
     one?: string | string[];
     focus?: string | string[];
     fixture?: string | string[];
+    holder?: string | string[];
   }>;
 }
 
@@ -99,6 +102,7 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
         mark={await liquityMapMark(address, answer, tx, focus, fixture ? async () => null : loadLiquityRailTx)}
         unserved={fixture?.unserved ?? []}
         fixture={fixture ? (fixtureName ?? null) : null}
+        holder={first(sp.holder) === "circle" && railFixturesAllowed(process.env) ? "circle" : "oblong"}
       />
     </AimGate>
   );

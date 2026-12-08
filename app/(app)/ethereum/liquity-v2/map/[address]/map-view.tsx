@@ -16,7 +16,7 @@ import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import type { RailModel } from "@/lib/shared/rail-map/types";
 import type { LiquityMapMark } from "@/lib/liquity-v2/rail-map-page";
-import type { LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
+import type { LiquityOneHolder, LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
 import { walletHref } from "@/lib/wallet/wallet-filters";
 
 // check:prov reads this.
@@ -31,6 +31,7 @@ export default function LiquityMapView({
   mark = { focus: null, marked: [], tx: null, notice: null },
   unserved = [],
   fixture = null,
+  holder = "oblong",
 }: {
   address: string;
   state: LiquityMapViewState;
@@ -40,6 +41,8 @@ export default function LiquityMapView({
   unserved?: LiquityUnservedParty[];
   /** The fixture's name, where the page reads one. */
   fixture?: string | null;
+  /** The address's station's shape (`?holder=`, a preview or local dev). */
+  holder?: LiquityOneHolder;
 }) {
   const registry = useReceiptRegistry();
   return (
@@ -76,6 +79,7 @@ export default function LiquityMapView({
             <LiquityOneMap
               model={state.model}
               unserved={unserved}
+              holder={holder}
               focus={mark.focus}
               marked={mark.marked}
               strip={
