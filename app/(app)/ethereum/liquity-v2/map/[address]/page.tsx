@@ -1,18 +1,23 @@
 // How one address used Liquity V2: /ethereum/liquity-v2/map/<address>
 // (ui-jobs 875), under the wallet heading with "Liquity V2 map" its
-// protocol menu's first row, drawn as a rail map read from the rail answer
-// (GET /api/liquity-v2/rail/:address, `loadLiquityRail`), its model built
-// here on the server (lib/liquity-v2/rail-map.ts). `?branch=<key>` opens one
-// branch's map in a panel over the overview (ui-jobs 965); `?tx=<hash>`
-// draws one transaction's, so the model is built per request with it. A
-// mixed-case address redirects to the lower-cased address, keeping both.
+// protocol menu's first row, drawn as the one map (ui-jobs 997) from the
+// rail answer (GET /api/liquity-v2/rail/:address, `loadLiquityRail`), its
+// model built here on the server (lib/liquity-v2/rail-map.ts). `?tx=<hash>`
+// lights the routes the transaction travelled under its strip and centres
+// their branch; `?focus=<key>` centres a branch. A branch map's old URL
+// (`?branch=<key>`) redirects for good to the map with `?focus=<key>`,
+// keeping `?tx=` and `?fixture=`; the one map's old flag (`?one=1`) does
+// too. A mixed-case address redirects to the
+// lower-cased address. `?fixture=<name>` reads a fixture in place of the
+// route on a preview or in local dev (lib/liquity-v2/rail-one-map-fixture.ts).
 
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
-import { loadLiquityRail } from "@/lib/liquity-v2/rail-map-load";
-import { liquityMapState } from "@/lib/liquity-v2/rail-map-page";
+import { loadLiquityRail, loadLiquityRailTx } from "@/lib/liquity-v2/rail-map-load";
+import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
+import { liquityMapMark, liquityMapState } from "@/lib/liquity-v2/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -28,7 +33,13 @@ const KEYS = [
 
 interface Props {
   params: Promise<{ address: string }>;
-  searchParams?: Promise<{ tx?: string | string[]; branch?: string | string[] }>;
+  searchParams?: Promise<{
+    tx?: string | string[];
+    branch?: string | string[];
+    one?: string | string[];
+    focus?: string | string[];
+    fixture?: string | string[];
+  }>;
 }
 
 export const dynamic = "force-dynamic";
@@ -55,26 +66,40 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function LiquityMapPage({ params, searchParams }: Props) {
   const { address: raw } = await params;
-  const { tx, branch } = (await searchParams) ?? {};
+  const sp = (await searchParams) ?? {};
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const tx = first(sp.tx);
+  const fixtureName = first(sp.fixture);
   const found = addressOf(raw);
   if (!found) notFound();
   const address = found.toLowerCase();
-  if (address !== decodeURIComponent(raw)) {
-    // A redirect keeps the branch and the transaction.
+  // The address lower-cased, and the branch maps' and the flag's old URLs:
+  // each to the map, the branch its focus, keeping the transaction and the
+  // fixture.
+  const branch = first(sp.branch)?.toLowerCase();
+  const focus = branch ?? first(sp.focus)?.toLowerCase() ?? null;
+  const old = branch != null || first(sp.one) != null;
+  if (address !== decodeURIComponent(raw) || old) {
     const keep = new URLSearchParams();
-    for (const [k, v] of [
-      ["branch", branch],
-      ["tx", tx],
-    ] as const) {
-      const one = Array.isArray(v) ? v[0] : v;
-      if (one) keep.set(k, one);
-    }
-    redirect(`${liquityV2MapHref(address)}${keep.size ? `?${keep}` : ""}`);
+    if (focus) keep.set("focus", focus);
+    if (tx) keep.set("tx", tx);
+    if (fixtureName) keep.set("fixture", fixtureName);
+    const to = `${liquityV2MapHref(address)}${keep.size ? `?${keep}` : ""}`;
+    if (old) permanentRedirect(to);
+    redirect(to);
   }
-  const answer = await loadLiquityRail(address);
+  const fixtureFile = liquityOneFixturePath(fixtureName, process.env, process.cwd());
+  const fixture = fixtureFile ? await readLiquityOneFixture(fixtureFile) : null;
+  const answer = fixture ? fixture.answer : await loadLiquityRail(address);
   return (
     <AimGate keys={KEYS} chain={MAINNET_CHAIN_ID} what="This Liquity V2 map">
-      <MapView address={address} state={liquityMapState(address, answer, tx)} />
+      <MapView
+        address={address}
+        state={liquityMapState(address, answer)}
+        mark={await liquityMapMark(address, answer, tx, focus, fixture ? async () => null : loadLiquityRailTx)}
+        unserved={fixture?.unserved ?? []}
+        fixture={fixture ? (fixtureName ?? null) : null}
+      />
     </AimGate>
   );
 }

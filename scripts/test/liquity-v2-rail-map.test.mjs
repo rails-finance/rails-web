@@ -303,7 +303,7 @@ test("?tx: a Borrow transaction colours its route alone; the rest fade; an unkno
   assert.match(u.txNotice, /not in what Rails read for this address/);
 });
 
-// ── The page rendered on the server ─────────────────────────────────────────
+// ── The family's map and the page, rendered on the server ─────────────────
 
 const RAW = JSON.parse(
   execFileSync(
@@ -512,18 +512,115 @@ test("rendered: the WETH branch map's tags", () => {
 });
 
 test("rendered: the route not served draws the gap, counts nothing and never says did not use", () => {
-  // The gap line heads the page, over the overview and under a panel.
   for (const k of ["unserved", "gapBranchWeth"]) {
     const html = RAW[k];
-    assert.match(html, /data-liquity-map-gap="unserved"/);
-    assert.match(html, /Rails does not serve this map’s history yet/);
     assert.doesNotMatch(html, /did not use|not touched|data-rail-state="untouched"/);
     assert.doesNotMatch(html, /data-rail-touched=""/);
   }
-  assert.match(SSR.ownership, /data-liquity-map-gap="ownership"/);
-  assert.match(SSR.ownership, /A Trove left this address with no record of how it arrived/);
-  assert.doesNotMatch(SSR.ownership, /still being read/);
-  assert.match(SSR.unread, /The index did not answer for this address/);
+  // The gap line heads the page, over the one map.
+  assert.match(RAW.pageUnserved, /data-liquity-map-gap="unserved"/);
+  assert.match(RAW.pageUnserved, /Rails does not serve this map’s history yet/);
+  assert.match(RAW.pageUnserved, /data-one-map=""/);
+  assert.doesNotMatch(RAW.pageUnserved, /did not use/);
+  assert.match(RAW.pageOwnership, /data-liquity-map-gap="ownership"/);
+  assert.match(RAW.pageOwnership, /A Trove left this address with no record of how it arrived/);
+  assert.doesNotMatch(RAW.pageOwnership, /still being read/);
+  assert.match(RAW.pageUnread, /The index did not answer for this address/);
+  assert.doesNotMatch(RAW.pageUnread, /data-one-map/);
+});
+
+test("the map page (ui-jobs 997): the one map, a band per branch, no overview, no branch panel", () => {
+  const html = RAW.page;
+  assert.match(html, /data-liquity-map-page=""/);
+  assert.match(
+    html,
+    /data-one-map=""[^>]*data-anatomy="O13\.19"|data-anatomy="O13\.19"[^>]*data-one-map=""|data-one-map="" data-anatomy="O13\.19"/,
+  );
+  for (const b of ["weth", "wsteth", "reth"]) assert.match(html, new RegExp(`data-one-band="${b}"`), b);
+  assert.doesNotMatch(html, /data-rail-view=|data-rail-panel|data-rail-stub/);
+  assert.doesNotMatch(html, /\?branch=/);
+  // Close, on a phone, goes to the address's Liquity V2 positions.
+  const close = html.match(/<a [^>]*data-one-close=""[^>]*>/)[0];
+  assert.ok(close.includes(`href="/wallet/${ADDRESS}?protocol=liquity-v2"`), close);
+  assert.doesNotMatch(html, /\bmock\b/i);
+});
+
+test("the map page: ?tx= lights its routes under the strip and centres their branch; ?focus= a branch", () => {
+  const M = RAW.mark;
+  assert.equal(M.txBorrow.focus, "weth");
+  assert.deepEqual(M.txBorrow.marked, ["route:borrow:weth"]);
+  assert.equal(M.txBorrow.tx.hash, borrowTx);
+  // An unknown hash marks nothing and falls back to ?focus=.
+  assert.deepEqual({ ...M.unknown }, { focus: "wsteth", marked: [], tx: null });
+  assert.deepEqual(M.none, { focus: null, marked: [], tx: null });
+  assert.deepEqual(M.unread, { focus: null, marked: [], tx: null });
+  assert.equal(M.badFocus.focus, null, "a key no branch has");
+  // Rendered: greyed but for the lit route, with the strip over the map.
+  const html = RAW.pageTxBorrow;
+  assert.match(html, /data-one-map=""[^>]*data-selecting=""/);
+  assert.match(html, /data-one-part="route:borrow:weth" data-on=""/);
+  assert.match(html, new RegExp(`data-one-strip=""[^]*data-rail-tx="${borrowTx}"`));
+  assert.match(html, /data-rail-tx-clear=""[^>]*>◂ all transactions/);
+  assert.doesNotMatch(RAW.page, /data-one-map=""[^>]*data-selecting=""|data-one-strip=""/);
+  assert.match(RAW.pageFocusReth, /data-one-map=""/);
+});
+
+test("the map page: a ?tx= in the rows read makes no second read; one outside them is read alone and lit; else the notice", () => {
+  const { hit, outside, nowhere } = RAW.second;
+  assert.equal(hit.reads, 0, "a hit makes no second read");
+  assert.equal(outside.reads, 1);
+  assert.deepEqual(outside.m.marked, ["route:borrow:weth"]);
+  assert.equal(outside.m.tx.hash, borrowTx);
+  assert.equal(outside.m.notice, null);
+  assert.match(RAW.pageTxOutside, new RegExp(`data-one-strip=""[^]*data-rail-tx="${borrowTx}"`));
+  assert.match(RAW.pageTxOutside, /data-one-part="route:borrow:weth" data-on=""/);
+  // Read alone and still not placed: the rows' notice where the strip goes,
+  // the map centred on ?focus=.
+  assert.equal(nowhere.reads, 1);
+  assert.deepEqual(nowhere.m.marked, []);
+  assert.equal(nowhere.m.focus, "weth");
+  assert.match(nowhere.m.notice, /^This transaction is not in the newest \d+ transactions Rails read for this address/);
+  assert.match(RAW.pageTxNowhere, /data-one-strip=""[^]*data-rail-tx-notice="">This transaction is not in the newest/);
+});
+
+test("the map page: the server draws the first view, the drawing and the labels at one zoom", () => {
+  const html = RAW.page;
+  // A script draws the first view on the real surface before the first
+  // paint; the client removes its style once it has drawn the same view.
+  assert.match(html, /<script>\(function\(\)\{var S="\[data-one-map-id=/);
+  assert.match(html, /data-one-surface=""/);
+  assert.match(html, /<g [^>]*data-one-g=""/);
+  const z = Number(html.match(/--one-z:([0-9.]+)/)[1]);
+  assert.ok(z > 0.4 && z < 0.7, `a phone's smallest zoom (${z})`);
+  const g = html.match(/<g transform="translate\(([-0-9.]+) ([-0-9.]+)\) scale\(([0-9.]+)\)"/);
+  assert.ok(g, "the drawing's transform is on the server's render");
+  assert.equal(Number(g[3]), z);
+  assert.match(html, new RegExp(`transform:translate\\(${g[1]}px, ${g[2]}px\\)`));
+});
+
+test("the map page: the parts with no label of their own are reached by Tab; the sheet is named by its title", () => {
+  const html = RAW.page;
+  assert.match(html, /data-one-select="holder" role="button" tabindex="0"/);
+  // A route's name and a flow's caption open their part.
+  assert.match(html, /data-one-name="borrow:weth"[^>]*data-one-select="route:borrow:weth" role="button" tabindex="0"/);
+  // One hit path per unlabelled part, named, the rest not focusable.
+  const tabbed = [...html.matchAll(/<path [^>]*data-one-hit=""[^>]*>/g)]
+    .map((m) => m[0])
+    .filter((t) => /tabindex="0"/.test(t));
+  const names = tabbed.map((t) => t.match(/aria-label="([^"]+)"/)[1]);
+  assert.ok(names.includes("Lowest rate"), names.join(" | "));
+  assert.equal(new Set(names).size, names.length, "no part twice");
+  // A router's ring and a settings mark with no count are reached too.
+  assert.match(
+    html,
+    /data-one-select="station:interest-router:weth" role="button" tabindex="0"[^>]*aria-label="Interest router, WETH"/,
+  );
+  assert.match(
+    RAW.pageRateNow,
+    /data-one-select="mark:rate:[a-z]+" role="button" tabindex="0"[^>]*aria-label="Interest rate, [A-Za-z]+"/,
+  );
+  // The drawing is named as the family names its map.
+  assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);
 });
 
 test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?branch on its clear link", () => {

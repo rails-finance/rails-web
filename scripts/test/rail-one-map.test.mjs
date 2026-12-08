@@ -1,0 +1,64 @@
+// The shared one map's placing rules (ui-jobs 997, 998;
+// lib/shared/rail-map/one-map.ts): where the map may sit at a zoom, the
+// zoom's bounds on a phone and from md up, and the point a selection centres.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+
+// one-map.ts imports types alone, so it needs no resolve hook.
+const O = await import("../../lib/shared/rail-map/one-map.ts");
+
+test("range: a map wider than the surface keeps its edges within the margin; a smaller one centres", () => {
+  const r = O.railOneRange({ w: 1200, h: 2000 }, { w: 400, h: 800 }, 1);
+  assert.deepEqual(r, { minX: 400 - 1200 - 24, maxX: 24, minY: 800 - 2000 - 24, maxY: 24 });
+  const small = O.railOneRange({ w: 1200, h: 2000 }, { w: 400, h: 800 }, 0.1);
+  assert.deepEqual(small, { minX: 140, maxX: 140, minY: 300, maxY: 300 });
+});
+
+test("zoom bounds: from md up the whole map fits; on a phone it stays wider than the screen", () => {
+  const map = { w: 1210, h: 2000 };
+  const wide = O.railOneZoomBounds(map, { w: 1000, h: 600 }, true, 1.6, 2.4);
+  assert.equal(wide.min, 0.3);
+  assert.equal(wide.max, 2.4);
+  const phone = O.railOneZoomBounds(map, { w: 390, h: 844 }, false, 1.6, 2.4);
+  assert.equal(phone.min, (1.6 * 390) / 1210);
+  assert.ok(map.w * phone.min > 390);
+  // The largest zoom is at least twice the smallest.
+  assert.equal(O.railOneZoomBounds(map, { w: 3025, h: 5000 }, false, 1.6, 2.4).max, 8);
+});
+
+test("a selection's point: a station, a route's pill, a count, a flow's middle, a party, the capsule", () => {
+  const view = {
+    size: { w: 100, h: 100 },
+    zones: [],
+    bands: [{ key: "a", symbol: "A", used: true, box: { x: 10, y: 20, w: 40, h: 60 }, head: [10, 20] }],
+    capsule: { x: 0, y: 0, w: 10, h: 300, label: [5, 5] },
+    stations: [{ id: "s", select: "station:s", group: null, at: [1, 2] }],
+    tracks: [{ route: "r", select: "route:r", group: null, look: "own", points: [[3, 4]], pill: [5, 6] }],
+    lanes: [
+      {
+        id: "l",
+        select: "lane:l",
+        group: null,
+        look: "lane",
+        points: [
+          [0, 0],
+          [7, 8],
+          [9, 9],
+        ],
+      },
+    ],
+    parties: [{ id: "p", group: "a", role: "R", sub: "", counted: true, words: "", points: [], at: [11, 12] }],
+    marks: [],
+    counts: [{ select: "count:c", at: [13, 14], n: 1, tone: "own", group: null }],
+    texts: [],
+  };
+  assert.deepEqual(O.railOnePointOf(view, "station:s"), [1, 2]);
+  assert.deepEqual(O.railOnePointOf(view, "route:r"), [5, 6]);
+  assert.deepEqual(O.railOnePointOf(view, "count:c"), [13, 14]);
+  assert.deepEqual(O.railOnePointOf(view, "lane:l"), [7, 8]);
+  assert.deepEqual(O.railOnePointOf(view, "party:p"), [11, 12]);
+  assert.deepEqual(O.railOnePointOf(view, "holder"), [5, 200]);
+  assert.equal(O.railOnePointOf(view, "nothing"), null);
+  assert.deepEqual(O.railOneBandCentre(view.bands[0]), [30, 50]);
+});

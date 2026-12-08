@@ -1,0 +1,191 @@
+// The Liquity V2 one map (ui-jobs 997): its layout from the fixtures
+// (lib/liquity-v2/rail-one-map.ts) and the strands on the shared track
+// (lib/shared/rail-map/layout.ts `railStrands`, `railStrandPoints`).
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const Q = await import("../../lib/liquity-v2/rail-map.ts");
+const O = await import("../../lib/liquity-v2/rail-one-map.ts");
+const L = await import("../../lib/shared/rail-map/layout.ts");
+
+const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}` };
+const read = (name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/liquity-v2-rail-map/${name}.json`, import.meta.url), "utf8"));
+const cfg = Q.LIQUITY_V2_RAIL_CONFIG;
+const oneJson = read("one-map");
+const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
+const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
+const one = O.liquityOneMapView(cfg, oneState);
+
+test("one map: a band per branch, stacked 270 tall and 32 apart, every branch drawn", () => {
+  assert.deepEqual(
+    one.bands.map((b) => b.key),
+    cfg.branches.map((b) => b.key),
+  );
+  one.bands.forEach((b, i) => {
+    assert.equal(b.box.h, O.ONE_BAND.h);
+    if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
+  });
+  // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
+  assert.deepEqual(
+    one.bands.map((b) => b.used),
+    [true, true, false],
+  );
+  assert.equal(one.zones.find((z) => z.id === "band:reth")?.dim, true);
+  assert.ok(one.stations.filter((s) => s.group === "reth" && s.shape === "pill").every((s) => s.idle));
+  // Each band carries its three stations, named without the symbol.
+  for (const b of cfg.branches)
+    assert.deepEqual(
+      one.stations.filter((s) => s.group === b.key && s.shape === "pill").map((s) => s.label),
+      ["Troves", "Stability Pool", "Collateral surplus"],
+    );
+});
+
+test("one map: drawn once, Redemptions, the Gas pool, staking and the initiatives", () => {
+  for (const id of ["redemptions", "gas-pool", "staking", "initiatives"])
+    assert.equal(one.stations.filter((s) => s.id === id).length, 1, id);
+  // Each band's tap and gas deposit; a line crossing a trunk takes a bridge.
+  for (const b of cfg.branches) {
+    assert.ok(one.lanes.some((l) => l.id === `from-redemptions:${b.key}`));
+    const gas = one.lanes.find((l) => l.id === `gas-deposit:${b.key}`);
+    assert.ok(gas.bridges?.length >= 1, `${b.key} gas deposit bridges a trunk`);
+  }
+  // The liquidator's arrow leaves the protocol.
+  assert.equal(one.lanes.find((l) => l.id === "gas-comp")?.head, "right");
+});
+
+test("one map: strands by side, idle where the route is untouched, one count per used route", () => {
+  const t = (id) => one.tracks.find((x) => x.route === id);
+  assert.deepEqual(
+    t("borrow:weth").strands.map((s) => s.side),
+    ["collateral", "debt"],
+  );
+  assert.deepEqual(
+    t("earn:wsteth").strands.map((s) => s.side),
+    ["collateral", "paid-in"],
+  );
+  assert.deepEqual(
+    t("surplus:weth").strands.map((s) => s.side),
+    ["collateral"],
+  );
+  assert.equal(t("surplus:weth").dotted, true);
+  assert.equal(t("borrow:weth").look, "own");
+  assert.equal(t("earn:weth").look, "idle");
+  assert.equal(t("borrow:reth").look, "idle");
+  const counts = one.counts.filter((c) => c.tone === "own").map((c) => [c.select, c.n]);
+  assert.deepEqual(counts.sort(), [
+    ["route:borrow:weth", 5],
+    ["route:borrow:wsteth", 1],
+    ["route:earn:wsteth", 3],
+    ["route:other-addresses", 1],
+  ]);
+  // Routes out of Liquity leave the capsule's left side.
+  for (const id of ["other-addresses", "pools", "dex-swaps"]) {
+    assert.equal(t(id).leaves, true);
+    assert.ok(t(id).points[1][0] < one.capsule.x);
+  }
+});
+
+test("one map: another address's acts dashed on their band, third parties above the Troves", () => {
+  const l = (id) => one.lanes.find((x) => x.id === id);
+  assert.equal(l("from-redemptions:weth").look, "caution");
+  assert.equal(l("from-redemptions:weth").dashed, true);
+  assert.equal(l("from-redemptions:wsteth").look, "lane");
+  assert.equal(l("liquidations:wsteth").look, "critical");
+  assert.equal(l("liquidations:weth").look, "lane");
+  assert.deepEqual(
+    one.counts.filter((c) => c.tone !== "own" && c.tone !== "mark").map((c) => [c.select, c.tone, c.n]),
+    [
+      ["hit:from-redemptions:weth", "caution", 1],
+      ["hit:liquidations:wsteth", "critical", 1],
+    ],
+  );
+  // The trunk dashes down to the lowest band redeemed against, then not.
+  const trunk = one.lanes.filter((x) => x.id.startsWith("red-trunk:"));
+  assert.deepEqual(
+    trunk.map((x) => x.look),
+    ["caution", "lane", "lane"],
+  );
+  // The batch manager counted and solid; the two not served dotted.
+  assert.deepEqual(
+    one.parties.map((p) => [p.role, p.counted]),
+    [
+      ["Batch manager", true],
+      ["Interest delegate", false],
+      ["Add/remove manager", false],
+    ],
+  );
+  const weth = one.bands.find((b) => b.key === "weth");
+  for (const p of one.parties) assert.ok(p.at[1] < weth.box.y, `${p.role} above the band`);
+});
+
+test("one map: the sample answer without parties draws none dotted", () => {
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(read("sample")), CTX);
+  const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m));
+  assert.ok(v.parties.every((p) => p.counted));
+  // rETH holds a Trove in the sample: its band is used.
+  assert.equal(v.bands.find((b) => b.key === "reth").used, true);
+});
+
+test("strands: offsets 6 apart about the centre, and a polyline moved to its right", () => {
+  assert.deepEqual(
+    L.railStrands(["collateral", "debt"]).map((s) => s.offset),
+    [-3, 3],
+  );
+  assert.deepEqual(
+    L.railStrands(["collateral"]).map((s) => s.offset),
+    [0],
+  );
+  // Rightwards: the right side is down in SVG.
+  assert.deepEqual(
+    L.railStrandPoints(
+      [
+        [0, 0],
+        [10, 0],
+      ],
+      3,
+    ),
+    [
+      [0, 3],
+      [10, 3],
+    ],
+  );
+  // A right-angle corner sits on the mitre.
+  assert.deepEqual(
+    L.railStrandPoints(
+      [
+        [0, 0],
+        [10, 0],
+        [10, 10],
+      ],
+      2,
+    ),
+    [
+      [0, 2],
+      [8, 2],
+      [8, 10],
+    ],
+  );
+});
+
+test("strands: each side's ink reaches 3:1 on its canvas", () => {
+  for (const [side, ink] of Object.entries(L.RAIL_STRAND_INK)) {
+    assert.ok(L.railContrast(ink.light, L.RAIL_CANVAS.light[0]) >= 3, `${side} light`);
+    assert.ok(L.railContrast(ink.dark, L.RAIL_CANVAS.dark[0]) >= 3, `${side} dark`);
+  }
+});

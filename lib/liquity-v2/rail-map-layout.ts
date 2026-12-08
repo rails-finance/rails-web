@@ -11,7 +11,10 @@
 // branch map: a template every branch fills with its names, its routes and
 // the branch's flows (gas deposit and compensation, redemptions, interest
 // and its split, liquidations, surplus). A branch is a row of the config, so
-// a fork's map is a config. Pure, and imports nothing through `@/`.
+// a fork's map is a config. Since ui-jobs 997 the map page draws the one map
+// (lib/liquity-v2/rail-one-map.ts); these two views draw only an event
+// page's map (components/protocol/liquity/liquity-event-map.tsx). Pure, and
+// imports nothing through `@/`.
 
 import type { RailInk, RailLane, RailView, RailViewState, Pt } from "../shared/rail-map/types";
 import {

@@ -2,28 +2,45 @@
 
 // How one address used Liquity V2 (ui-jobs 875): the wallet heading and its
 // trail (H13; "Liquity V2 map" the protocol menu's first row, ticked here),
-// then the rail map (components/shared/rail-map/rail-map.tsx, the Liquity V2
-// family) in the family panel's frame, on the model the server built
-// (lib/liquity-v2/rail-map.ts). `?branch=<key>` opens a branch's map in a panel over it (ui-jobs 965);
-// `?tx=<hash>` draws one transaction's.
+// then the one map (components/protocol/liquity/liquity-one-map.tsx, ui-jobs
+// 997) on the model the server built (lib/liquity-v2/rail-map.ts), with
+// `?tx=`'s routes lit under the transaction's strip (O13.5).
 
-import { Suspense } from "react";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
-import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
+import { TxStrip } from "@/components/shared/rail-map/rail-map";
+import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
+import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import type { RailModel } from "@/lib/shared/rail-map/types";
-import { LIQUITY_V2_RAIL } from "@/lib/liquity-v2/rail-map";
+import type { LiquityMapMark } from "@/lib/liquity-v2/rail-map-page";
+import type { LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
+import { walletHref } from "@/lib/wallet/wallet-filters";
 
 // check:prov reads this.
 const PROV_EXEMPT =
-  "a page shell: its chain figures render inside the rail map's pop-ups (RailMap), which hold their receipts";
+  "a page shell: its chain figures render inside the one map's sheets (RailOneMap), which hold their receipts";
 
 export type LiquityMapViewState = { kind: "ok"; model: RailModel } | { kind: "unread" };
 
-export default function LiquityMapView({ address, state }: { address: string; state: LiquityMapViewState }) {
+export default function LiquityMapView({
+  address,
+  state,
+  mark = { focus: null, marked: [], tx: null, notice: null },
+  unserved = [],
+  fixture = null,
+}: {
+  address: string;
+  state: LiquityMapViewState;
+  /** What `?tx=` and `?focus=` mark (`liquityMapMark`). */
+  mark?: LiquityMapMark;
+  /** A fixture's third parties the answer does not serve yet. */
+  unserved?: LiquityUnservedParty[];
+  /** The fixture's name, where the page reads one. */
+  fixture?: string | null;
+}) {
   const registry = useReceiptRegistry();
   return (
     <div className="py-8 space-y-6" data-liquity-map-page="">
@@ -51,15 +68,32 @@ export default function LiquityMapView({ address, state }: { address: string; st
                 {railGapLine(state.model.gap)}
               </p>
             )}
-            <Suspense fallback={null}>
-              {/* A new transaction is a new map: its pop-up closes. */}
-              <RailMap
-                key={state.model.tx?.hash ?? "all"}
-                family={LIQUITY_V2_RAIL}
-                model={state.model}
-                address={address}
-              />
-            </Suspense>
+            {fixture && (
+              <p className="text-sm text-rb-500" data-one-fixture={fixture}>
+                Fixture data ({fixture}); the rows are made up.
+              </p>
+            )}
+            <LiquityOneMap
+              model={state.model}
+              unserved={unserved}
+              focus={mark.focus}
+              marked={mark.marked}
+              strip={
+                mark.tx ? (
+                  <TxStrip
+                    tx={mark.tx}
+                    clearHref={`${liquityV2MapHref(address)}${fixture ? `?fixture=${fixture}` : ""}`}
+                    chainId={1}
+                    zapLine={null}
+                  />
+                ) : mark.notice ? (
+                  <p className="text-rb-500" data-rail-tx-notice="">
+                    {mark.notice}
+                  </p>
+                ) : undefined
+              }
+              closeHref={walletHref(address, "liquity-v2")}
+            />
           </section>
         </ProvReceiptsScope>
       )}

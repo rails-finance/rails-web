@@ -1530,13 +1530,13 @@ test("event map: its transaction's view, its route lit with its count, the rest 
       E.liquity.embedBorrowBranchWeth,
       "weth",
       "borrow:weth",
-      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?branch=weth&amp;tx=",
+      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?tx=",
     ],
     [
       E.liquity.embedEarnBranchWsteth,
       "wsteth",
       "earn:wsteth",
-      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?branch=wsteth&amp;tx=",
+      "/ethereum/liquity-v2/map/0xaf87a69642e9c66cae994e2a85f26498a76aa30e?tx=",
     ],
     [
       E.polaris.embedBoot,
@@ -1574,8 +1574,14 @@ test("event map: a failed read, a gap answer and a hash the answer does not hold
     assert.doesNotMatch(html, /data-rail-svg/, `${kind}: no map`);
     assert.match(html, /data-rail-event-map-open/, `${kind}: the map page's link stays`);
   }
-  // A hash the answer does not hold keeps the page's branch on its link.
-  assert.match(E.liquity.embedUnknown, /map\/0xaf87a69642e9c66cae994e2a85f26498a76aa30e\?branch=weth&amp;tx=0xabab/);
+  // Liquity V2's link opens the one map on the transaction with the page's
+  // branch its focus (ui-jobs 997), which the map keeps where it cannot
+  // place the transaction.
+  assert.match(
+    E.liquity.embedUnknown,
+    /map\/0xaf87a69642e9c66cae994e2a85f26498a76aa30e\?tx=0xabab[0-9a-f]*&amp;focus=weth"/,
+  );
+  assert.doesNotMatch(E.liquity.embedBorrowBranchWeth, /\?branch=/);
 });
 
 test("event map: the view is the one group its used routes sit in, else the overview", () => {

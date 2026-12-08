@@ -1,0 +1,269 @@
+"use client";
+
+// The Liquity V2 map (ui-jobs 997): the shared one map
+// (components/shared/rail-map/rail-one-map.tsx) on Liquity V2's band model
+// (lib/liquity-v2/rail-one-map.ts), every branch a band. Liquity V2
+// supplies what a route lights (its station), each part's sheet (the rail
+// map's pop-up content, components/shared/rail-map/rail-map.tsx), the key
+// and the cards' lines.
+
+import { useMemo, type ReactNode } from "react";
+import { HitBody, MarkBody, PopupBody, RouteBody, popupTitle, type Popup } from "@/components/shared/rail-map/rail-map";
+import {
+  RailOneKey,
+  RailOneMap,
+  RailOneSheetHead,
+  RailOneTiles,
+  RAIL_ONE_SIDE_INK,
+  railOneLineSwatch,
+  railOneStrandSwatch,
+} from "@/components/shared/rail-map/rail-one-map";
+import { railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
+import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import type { RailModel, RailView } from "@/lib/shared/rail-map/types";
+import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
+import { liquityOneMapState, liquityOneMapView, type LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
+
+/** What a selection lights besides itself: a route its station. */
+function lights(sel: string, part: string): boolean {
+  const r = /^route:(borrow|earn|surplus):(.+)$/.exec(sel);
+  if (r) {
+    const st = { borrow: "troves", earn: "stability-pool", surplus: "coll-surplus" }[r[1]];
+    return part === `station:${st}:${r[2]}`;
+  }
+  const red = /^route:redeem$/.test(sel) && part === "station:redemptions";
+  const stake = sel === "route:stake-vote" && part === "station:staking";
+  return red || stake;
+}
+
+export function LiquityOneMap({
+  model,
+  unserved = [],
+  closeHref,
+  focus = null,
+  marked,
+  strip,
+}: {
+  model: RailModel;
+  /** Third parties the answer does not serve yet, from a fixture. */
+  unserved?: readonly LiquityUnservedParty[];
+  /** Where Close leads on a phone: the address's Liquity V2 positions. */
+  closeHref: string;
+  /** The branch to centre first: the one the page's `?tx=` touched, or
+   *  its `?focus=`. */
+  focus?: string | null;
+  /** The routes the page's `?tx=` travelled, lit. */
+  marked?: readonly string[];
+  /** Over the map's top left: the transaction's strip. */
+  strip?: ReactNode;
+}) {
+  const cfg = LIQUITY_V2_RAIL_CONFIG;
+  const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
+  const cardLine = (b: RailOneBand) => {
+    if (!b.used) return "not used";
+    const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);
+    return n > 0 ? `${n.toLocaleString("en-US")} transaction${n === 1 ? "" : "s"}` : "held";
+  };
+  return (
+    <RailOneMap
+      view={view}
+      lights={lights}
+      chosen={(sel) => <Chosen sel={sel} model={model} view={view} />}
+      keyBody={<LiquityOneKey />}
+      cardLine={cardLine}
+      closeHref={closeHref}
+      focus={focus}
+      marked={marked}
+      strip={strip}
+      label={LIQUITY_V2_RAIL.words.mapLabel}
+      anatomy="O13.19"
+    />
+  );
+}
+
+const EMPTY_VIEW: RailView = {
+  size: { w: 0, h: 0 },
+  zones: [],
+  loop: { c: [0, 0], r: 0, label: { text: [], at: [0, 0] } },
+  stations: [],
+  tracks: [],
+  lanes: [],
+  bundles: [],
+  stub: null,
+  tags: [],
+  routeStations: {},
+};
+
+/** What a selection says: the map's pop-up content for it. */
+function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: RailOneMapView }) {
+  const family = LIQUITY_V2_RAIL as unknown as RailFamily;
+  const [kind, ...rest] = sel.split(":");
+  const id = rest.join(":");
+  const branchOf = (k: string | null | undefined) => railGroupOf(family, k);
+  const symbolOf = (k: string | null | undefined) => LIQUITY_V2_RAIL_CONFIG.branches.find((b) => b.key === k)?.symbol;
+
+  if (kind === "route") {
+    const r = model.routes[id];
+    if (!r) return null;
+    const t = view.tracks.find((x) => x.route === id);
+    const words = r.state === "used" ? railRouteMarkWords(r.marks, r.place).join(", ") : r.status;
+    return (
+      <>
+        <RailOneSheetHead
+          symbol={symbolOf(r.market)}
+          title={popupTitle(family, EMPTY_VIEW, { kind: "route", id }, model, r.market)}
+        >
+          {t?.strands && (
+            <div className="mt-2 flex gap-1" aria-hidden="true">
+              {t.strands.map((s) => (
+                <span key={s.side} className="h-1 w-8 rounded-full" style={{ background: RAIL_ONE_SIDE_INK[s.side] }} />
+              ))}
+            </div>
+          )}
+        </RailOneSheetHead>
+        <p className="mb-3 text-base text-foreground" data-one-statement="">
+          {words.charAt(0).toUpperCase() + words.slice(1)}.
+        </p>
+        <RouteBody r={r} ink="var(--foreground)" />
+      </>
+    );
+  }
+  if (kind === "hit") {
+    // "hit:<lane>:<branch>"
+    const [lane, branch] = rest;
+    const hit = model.lanes[`${lane}:${branch}`]?.hit;
+    if (!hit?.popup) return null;
+    return (
+      <>
+        <RailOneSheetHead symbol={symbolOf(branch)} title={`${hit.popup.head} · ${branchOf(branch)?.name ?? branch}`} />
+        <p className="mb-3 text-base text-foreground">{hit.words}.</p>
+        <HitBody hit={hit} />
+      </>
+    );
+  }
+  if (kind === "mark") {
+    const m = model.stationMarks?.find((x) => x.id === id);
+    if (!m) return null;
+    const setter = m.party ? (model.footpaths?.find((f) => f.id === m.party) ?? null) : null;
+    return (
+      <>
+        <RailOneSheetHead
+          symbol={symbolOf(m.market)}
+          title={popupTitle(family, EMPTY_VIEW, { kind: "mark", id }, model, m.market)}
+        />
+        <MarkBody m={m} party={setter} read={model.partial?.read ?? null} />
+      </>
+    );
+  }
+  if (kind === "party") {
+    const p = view.parties.find((x) => x.id === id);
+    if (!p) return null;
+    if (p.counted) {
+      const popup: Popup = { kind: "footpath", id };
+      return (
+        <>
+          <RailOneSheetHead symbol={symbolOf(p.group)} title={popupTitle(family, EMPTY_VIEW, popup, model, p.group)} />
+          <div className="space-y-2">
+            <PopupBody
+              family={family}
+              view={EMPTY_VIEW}
+              popup={popup}
+              model={model}
+              market={p.group}
+              openGroup={null}
+              groupHref={() => ""}
+              states={[]}
+            />
+          </div>
+        </>
+      );
+    }
+    return (
+      <>
+        <RailOneSheetHead symbol={symbolOf(p.group)} title={p.role} />
+        <RailOneTiles tiles={[{ label: "Counted", value: "No" }]} />
+        {p.words && <p className="mt-3 text-sm leading-6 text-rb-500">{p.words}</p>}
+      </>
+    );
+  }
+  if (kind === "station") {
+    // "station:<id>" or "station:<id>:<branch>"
+    const [sid, branch = null] = rest;
+    const s = model.stations[branch ? `${sid}:${branch}` : sid];
+    const routes = Object.values(model.routes).filter((r) => {
+      const t = view.tracks.find((x) => x.route === r.id);
+      return t && (t.select === sel || lights(t.select, sel));
+    });
+    const tiles: { label: string; value: string }[] = routes.map((r) => ({
+      label: r.name,
+      value: r.count ?? r.status,
+    }));
+    if (sid === "troves" && branch) {
+      const m = model.stationMarks?.find((x) => x.id === `rate:${branch}`);
+      if (m?.state) tiles.push({ label: "Interest rate", value: m.state });
+      for (const [lane, head] of [
+        ["from-redemptions", "Redeemed against"],
+        ["liquidations", "Liquidated"],
+      ] as const) {
+        const h = model.lanes[`${lane}:${branch}`]?.hit;
+        if (h) tiles.push({ label: head, value: `${h.n.toLocaleString("en-US")}` });
+      }
+    }
+    return (
+      <>
+        <RailOneSheetHead symbol={symbolOf(branch)} title={s?.name ?? sid} />
+        {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
+        {s && <p className="mt-3 text-sm leading-6 text-rb-500">{s.blurb}</p>}
+      </>
+    );
+  }
+  if (kind === "lane" || kind === "holder") {
+    // "lane:<id>" or "lane:<id>:<branch>"
+    const [lid, branch = null] = rest;
+    const popup: Popup = kind === "holder" ? { kind: "holder", id: "holder" } : { kind: "lane", id: lid };
+    const title =
+      kind === "holder"
+        ? "This address"
+        : `${(view.lanes.find((l) => l.select === sel)?.label || lid).replace(/^./, (c) => c.toUpperCase())}${branch ? ` · ${branchOf(branch)?.name ?? branch}` : ""}`;
+    return (
+      <>
+        <RailOneSheetHead symbol={symbolOf(branch)} title={title} />
+        <div className="space-y-2">
+          <PopupBody
+            family={family}
+            view={EMPTY_VIEW}
+            popup={popup}
+            model={model}
+            market={branch}
+            openGroup={null}
+            groupHref={() => ""}
+            states={[]}
+          />
+        </div>
+      </>
+    );
+  }
+  return null;
+}
+
+/** The key: what each line says, and the note every branch repeats, once. */
+const sw2 = railOneStrandSwatch;
+const one = railOneLineSwatch;
+const SIDE_INK = RAIL_ONE_SIDE_INK;
+
+function LiquityOneKey() {
+  const rows: [ReactNode, string][] = [
+    [sw2(SIDE_INK.collateral), "Collateral, or the deposit"],
+    [sw2(SIDE_INK.debt), "Debt"],
+    [sw2(SIDE_INK["paid-in"]), "Collateral paid in to a deposit"],
+    [sw2(SIDE_INK.collateral, SIDE_INK.debt), "A route that moves both sides"],
+    [one("var(--one-lane)", 3), "How a branch works"],
+    [one("var(--one-caution)", 4, "8 6"), "Another address redeemed against a Trove"],
+    [one("var(--one-critical)", 4, "8 6"), "Another address liquidated a Trove"],
+    [one("var(--rail-party)", 2.5), "Third party with a say on the Trove"],
+    [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
+    [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],
+  ];
+  return <RailOneKey rows={rows} note="On every branch, if the Stability Pool is empty, other Troves take the debt." />;
+}
