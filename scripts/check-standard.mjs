@@ -5,7 +5,7 @@
 // It fails when an explorer on the site has no entries, when an explorer lacks
 // an entry for an S row, when an `na` or `gap` has an empty reason, when the S
 // rows of the manifest and of the reference differ, and when an explorer's code
-// switches off a feature its manifest marks `true` (ADAPTERS and SITES below).
+// switches off a feature its manifest marks `true` (below).
 //
 // Run it as:
 //
@@ -15,24 +15,26 @@
 // REFERENCE sets the path of the reference doc the S rows are read from; it
 // defaults to ../rails-ops/reference/liquity-v2-standard.md.
 //
-// Opt-outs the check reads: an adapter's `eventMarkdown: { missing }` (S140,
-// S155, S156), and on the files in SITES `exports: null` (S57), `learnMore: null`
-// (S52) and `ledgers: { none }` (S129). Not yet checkable, because the
-// family switches them off by leaving a prop unset and nothing here ties a call
-// site to an explorer: `walletSearch` (S11), `size` (S95), `spineKey` (S114,
-// S219), `loadOlder` (S108, S109), `sameBlock` (S104), `againstHolding` (S86),
-// `closing` (S68), `readStatus` (S53) and `liveWindow` (S106); also the
-// `exports`, `learnMore` and `ledgers` opt-outs on files outside SITES (shared
-// run, boundary and moment cards, market and product pages, the Polaris,
-// Liquity V1 pool and off-site cards). CoW's account card is read for `learnMore` and `ledgers` only: it
-// sets `exports: null` and draws its exports in its menu's leading rows. ui-jobs 1006 makes each opt-out a
-// typed `{ off, standard }`, which this check can then read wherever it stands.
+// It reads every `{ off, standard }` opt-out (lib/shared/feature-off.ts,
+// ui-jobs 1006) in app/, components/, hooks/ and lib/, ties the file to the
+// explorers it serves (ADAPTERS below, PLACES in scripts/lib/standard-places.mjs,
+// or the roster's routes), and fails where the cited S row does not exist,
+// where the reason is empty, or where the manifest marks the row `true` for
+// one of those explorers. CONFLICTS lists the last kind as standing findings.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { checkStandard, countEntries, parseReferenceRows, rowsModule } from "./lib/standard-check.mjs";
+import {
+  checkStandard,
+  checkOptOuts,
+  countEntries,
+  parseReferenceRows,
+  readOptOuts,
+  rowsModule,
+} from "./lib/standard-check.mjs";
+import { PLACES, idsForFile } from "./lib/standard-places.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE = resolve(
@@ -57,18 +59,7 @@ const { STANDARD } = await import("../lib/shared/standard.ts");
 const { STANDARD_ROWS } = await import("../lib/shared/standard-rows.ts");
 const { PROTOCOLS } = await import("../lib/shared/protocols.ts");
 
-const UNISWAP_CARD = [
-  "uniswap-v3",
-  "uniswap-v4",
-  "uniswap-v3-base",
-  "uniswap-v3-arbitrum",
-  "uniswap-v4-arbitrum",
-  "pancakeswap-v3-base",
-  "pancakeswap-v3-arbitrum",
-];
 const ALCHEMIX = ["alchemix", "alchemix-base"];
-const EULER = ["euler-v2-arbitrum", "euler-v2-base"];
-const BALANCER = ["balancer-v3", "balancer-v3-arbitrum"];
 
 // Each family adapter (lib/<family>/explorer.ts) and the explorers whose pages it serves.
 const ADAPTERS = {
@@ -98,41 +89,59 @@ const ADAPTERS = {
   "lib/vaults/explorer.ts": ["yearn", "aave-v3", "morpho", "morpho-base"],
 };
 
-// A family's position card or event card and the explorers that draw it.
-const SITES = {
-  "components/protocol/uniswap/uniswap-position-card.tsx": UNISWAP_CARD,
-  "components/protocol/aerodrome/aerodrome-position-card.tsx": ["aerodrome"],
-  "components/protocol/lido/lido-stake-card.tsx": ["lido"],
-  "components/protocol/pendle/pendle-position-card.tsx": ["pendle"],
-  "components/protocol/pendle/pendle-event-card.tsx": ["pendle"],
-  "components/protocol/sky-savings/sky-savings-position-card.tsx": ["sky-savings"],
-  "components/protocol/sky-savings/sky-savings-event-card.tsx": ["sky-savings"],
-  "components/protocol/euler/euler-position-card.tsx": EULER,
-  "components/protocol/balancer/balancer-position-card.tsx": BALANCER,
-  "components/protocol/fluid-base/fluid-base-position-card.tsx": ["fluid-base"],
-  "components/protocol/alchemix/alchemist-position-view.tsx": ALCHEMIX,
-  "components/protocol/alchemix/v2-position-view.tsx": ALCHEMIX,
-  "components/protocol/alchemix/transmuter-position-view.tsx": ALCHEMIX,
-  "components/protocol/alchemix/alchemix-event-card.tsx": ALCHEMIX,
-  "components/protocol/alchemix/v2-event-card.tsx": ALCHEMIX,
-  "components/protocol/alchemix/transmuter-event-card.tsx": ALCHEMIX,
-  "components/protocol/lido-lend/lido-lend-event-card.tsx": ["lido-lend"],
-  "components/protocol/aave-v4/aave-v4-event-card.tsx": ["aave-v4", "aave-v4-base"],
-  "components/protocol/cow/cow-account-card.tsx": { ids: ["cow"], props: ["learnMore: null", "ledgers: { none }"] },
-  "components/protocol/cow/cow-trade-card.tsx": ["cow"],
-  // Liquity V2's deposit and redeemer cards: their exports only (row 4.1); the
-  // learn-more "?" S52 names is the Trove card's.
-  "components/protocol/liquity/sp-deposit-card.tsx": { ids: ["liquity"], props: ["exports: null"] },
-  "components/protocol/liquity/redeemer-card.tsx": { ids: ["liquity"], props: ["exports: null"] },
-  "components/vaults/vault-holding-plain-card.tsx": ["yearn", "aave-v3", "morpho", "morpho-base"],
-  "components/vaults/vault-timeline-row.tsx": ["yearn", "aave-v3", "morpho", "morpho-base"],
-};
-// pendle-event-card's `learnMore: null` is the event card's (row 11.7), so S52
-// is read on position cards only.
-const PROPS = [
-  { prop: "exports: null", re: /\bexports:\s*null\b/, rows: ["S57"] },
-  { prop: "learnMore: null", re: /\blearnMore:\s*null\b/, rows: ["S52"], skip: /-event-card\.tsx$/ },
-  { prop: "ledgers: { none }", re: /\bledgers:\s*\{\s*none\b/, rows: ["S129"] },
+// Opt-outs of a row the manifest marks true for an explorer the file serves
+// (ui-jobs 1006's findings): each stands until the feature is turned on there
+// or the entry is ruled, and the check fails once one no longer occurs.
+const CONFLICTS = [
+  { id: "liquity-v1", row: "S68", where: "app/(app)/ethereum/liquity-v1/stability-pool/[wallet]/deposit-view.tsx" },
+  { id: "liquity-v1", row: "S68", where: "app/(app)/ethereum/liquity-v1/staking/[wallet]/stake-view.tsx" },
+  { id: "liquity", row: "S106", where: "app/(app)/ethereum/liquity-v2/redeemer/[address]/redeemer-view.tsx" },
+  { id: "liquity", row: "S86", where: "app/(app)/ethereum/liquity-v2/redeemer/[address]/redeemer-view.tsx" },
+  { id: "liquity", row: "S95", where: "app/(app)/ethereum/liquity-v2/redeemer/[address]/redeemer-view.tsx" },
+  { id: "sky-savings", row: "S106", where: "app/(app)/ethereum/sky-savings/[holder]/position-view.tsx" },
+  { id: "aave-v3-arbitrum", row: "S129", where: "components/protocol/aave-v3/aave-family-emode-switch-card.tsx" },
+  { id: "aave-v3-base", row: "S129", where: "components/protocol/aave-v3/aave-family-emode-switch-card.tsx" },
+  { id: "seamless", row: "S129", where: "components/protocol/aave-v3/aave-family-emode-switch-card.tsx" },
+  { id: "spark", row: "S129", where: "components/protocol/aave-v3/aave-family-emode-switch-card.tsx" },
+  { id: "aave-v3-arbitrum", row: "S129", where: "components/protocol/aave-v3/aave-v3-ct-event-card.tsx" },
+  { id: "aave-v3-base", row: "S129", where: "components/protocol/aave-v3/aave-v3-ct-event-card.tsx" },
+  { id: "seamless", row: "S129", where: "components/protocol/aave-v3/aave-v3-ct-event-card.tsx" },
+  { id: "cow", row: "S132", where: "components/protocol/cow/cow-aave-swap-card.tsx" },
+  { id: "cow", row: "S57", where: "components/protocol/cow/cow-account-card.tsx" },
+  { id: "dolomite", row: "S129", where: "components/protocol/dolomite/dolomite-event-detail.tsx" },
+  { id: "fluid", row: "S129", where: "components/protocol/fluid/fluid-round-trip-card.tsx" },
+  { id: "liquity", row: "S104", where: "components/protocol/liquity-family/coll-surplus-claim-card.tsx" },
+  { id: "asymmetry", row: "S129", where: "components/protocol/liquity-family/coll-surplus-claim-card.tsx" },
+  { id: "basedollar", row: "S129", where: "components/protocol/liquity-family/coll-surplus-claim-card.tsx" },
+  { id: "ebisu", row: "S129", where: "components/protocol/liquity-family/coll-surplus-claim-card.tsx" },
+  { id: "liquity", row: "S129", where: "components/protocol/liquity-family/coll-surplus-claim-card.tsx" },
+  { id: "liquity", row: "S129", where: "components/protocol/liquity/delegate-adjust-run-card.tsx" },
+  { id: "liquity", row: "S132", where: "components/protocol/liquity/delegate-adjust-run-card.tsx" },
+  { id: "liquity", row: "S52", where: "components/protocol/liquity/redeemer-card.tsx" },
+  { id: "liquity", row: "S53", where: "components/protocol/liquity/redeemer-card.tsx" },
+  { id: "liquity", row: "S104", where: "components/protocol/liquity/redeemer-event-card.tsx" },
+  { id: "liquity", row: "S129", where: "components/protocol/liquity/redeemer-event-card.tsx" },
+  { id: "liquity", row: "S132", where: "components/protocol/liquity/redeemer-event-card.tsx" },
+  { id: "liquity", row: "S52", where: "components/protocol/liquity/sp-deposit-card.tsx" },
+  { id: "liquity", row: "S53", where: "components/protocol/liquity/sp-deposit-card.tsx" },
+  { id: "liquity", row: "S68", where: "components/protocol/liquity/sp-deposit-page.tsx" },
+  { id: "liquity-v1", row: "S68", where: "components/protocol/liquity/sp-deposit-page.tsx" },
+  { id: "liquity", row: "S86", where: "components/protocol/liquity/sp-deposit-page.tsx" },
+  { id: "liquity", row: "S104", where: "components/protocol/liquity/sp-event-card.tsx" },
+  { id: "liquity", row: "S129", where: "components/protocol/liquity/sp-event-card.tsx" },
+  { id: "liquity", row: "S132", where: "components/protocol/liquity/sp-event-card.tsx" },
+  { id: "liquity-v1", row: "S52", where: "components/protocol/liquity/v1-sp-deposit-card.tsx" },
+  { id: "liquity-v1", row: "S57", where: "components/protocol/liquity/v1-sp-deposit-card.tsx" },
+  { id: "liquity-v1", row: "S129", where: "components/protocol/liquity/v1-sp-event-card.tsx" },
+  { id: "liquity-v1", row: "S132", where: "components/protocol/liquity/v1-sp-event-card.tsx" },
+  { id: "liquity-v1", row: "S52", where: "components/protocol/liquity/v1-staking-card.tsx" },
+  { id: "liquity-v1", row: "S57", where: "components/protocol/liquity/v1-staking-card.tsx" },
+  { id: "liquity-v1", row: "S129", where: "components/protocol/liquity/v1-staking-event-card.tsx" },
+  { id: "liquity-v1", row: "S132", where: "components/protocol/liquity/v1-staking-event-card.tsx" },
+  { id: "maple", row: "S52", where: "components/protocol/maple/maple-custody-card.tsx" },
+  { id: "maple", row: "S57", where: "components/protocol/maple/maple-custody-card.tsx" },
+  { id: "morpho-base", row: "S52", where: "components/protocol/morpho-base/position-section.tsx" },
+  { id: "spark", row: "S129", where: "components/protocol/spark/spark-event-card.tsx" },
 ];
 
 const errors = [];
@@ -143,34 +152,46 @@ const adapterFiles = readdirSync(join(ROOT, "lib"), { withFileTypes: true })
   .map((d) => `lib/${d.name}/explorer.ts`);
 for (const f of adapterFiles) {
   const src = readFileSync(join(ROOT, f), "utf8");
-  if (!/\beventMarkdown:/.test(src)) continue;
-  if (!ADAPTERS[f]) {
+  if (/\beventMarkdown:/.test(src) && !ADAPTERS[f])
     errors.push(
       `${f} is an adapter with no explorers in ADAPTERS (scripts/check-standard.mjs): name the roster ids it serves.`,
     );
-    continue;
-  }
-  if (/\beventMarkdown:\s*\{\s*missing\b/.test(src)) {
-    optOuts.push({ where: f, prop: "eventMarkdown: { missing }", ids: ADAPTERS[f], rows: ["S140", "S155", "S156"] });
-  }
 }
 for (const f of Object.keys(ADAPTERS))
   if (!adapterFiles.includes(f))
     errors.push(`ADAPTERS names ${f}, which is gone: remove it from ADAPTERS in scripts/check-standard.mjs.`);
 
-for (const [f, site] of Object.entries(SITES)) {
-  const ids = Array.isArray(site) ? site : site.ids;
-  const path = join(ROOT, f);
-  if (!existsSync(path)) {
-    errors.push(`SITES names ${f}, which is gone: remove it from SITES in scripts/check-standard.mjs.`);
+// Each roster entry's route directory, and the opt-outs in every source file.
+const ROUTES = Object.fromEntries(PROTOCOLS.map((p) => [`app/(app)${p.href}/`, p.id]));
+const sourceFiles = (dir) =>
+  readdirSync(join(ROOT, dir), { recursive: true, withFileTypes: true })
+    .filter((d) => d.isFile() && /\.tsx?$/.test(d.name))
+    .map((d) => relative(ROOT, join(d.parentPath, d.name)));
+for (const f of ["app", "components", "hooks", "lib"].flatMap(sourceFiles)) {
+  const src = readFileSync(join(ROOT, f), "utf8");
+  if (!src.includes("standard:")) continue;
+  const { found, unread } = readOptOuts(src);
+  for (const line of unread)
+    errors.push(
+      `${f}:${line}: a standard: "S<n>" outside a { off: "<reason>", standard: "S<n>" } literal: write the opt-out as one object literal, off first, both string literals.`,
+    );
+  if (!found.length) continue;
+  const ids = idsForFile(f, { ...PLACES, ...ADAPTERS }, ROUTES);
+  if (ids == null) {
+    errors.push(
+      `${f} switches a feature off and serves no explorer the check knows: add it to PLACES (scripts/lib/standard-places.mjs).`,
+    );
     continue;
   }
-  const src = readFileSync(path, "utf8");
-  for (const p of PROPS) {
-    if (p.skip?.test(f) || (site.props && !site.props.includes(p.prop))) continue;
-    if (p.re.test(src)) optOuts.push({ where: f, prop: p.prop, ids, rows: p.rows });
-  }
+  for (const o of found) optOuts.push({ where: `${f}:${o.line}`, ids, row: o.row, reason: o.reason });
 }
+
+const { standing } = checkOptOuts({
+  optOuts,
+  manifest: STANDARD,
+  rowIds: Object.keys(STANDARD_ROWS),
+  conflicts: CONFLICTS,
+});
 
 errors.push(
   ...checkStandard({
@@ -180,6 +201,7 @@ errors.push(
     rosterIds: PROTOCOLS.map((p) => p.id),
     onSiteIds: PROTOCOLS.filter((p) => !p.unlaunched).map((p) => p.id),
     optOuts,
+    conflicts: CONFLICTS,
   }),
 );
 
@@ -187,6 +209,10 @@ const counts = countEntries(STANDARD);
 console.log(
   `standard: ${Object.keys(STANDARD).length} explorers × ${docRows.length} rows; ${counts.true} true, ${counts.na} na, ${counts.gap} gap, ${counts.unchecked} unchecked; ${optOuts.length} opt-outs read`,
 );
+if (standing.length) {
+  console.log(`standard: ${standing.length} opt-outs of a row marked true stand as findings (CONFLICTS):`);
+  for (const c of standing) console.log(`  - ${c}`);
+}
 if (errors.length) {
   for (const e of errors) console.error(`  ✗ ${e}`);
   console.error(`check:standard: ${errors.length} failure${errors.length === 1 ? "" : "s"}.`);

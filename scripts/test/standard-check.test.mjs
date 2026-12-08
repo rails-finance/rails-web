@@ -1,10 +1,11 @@
-// check:standard's rules (rails-ops ui-jobs 1005), on fixtures: the manifest
-// of the Liquity V2 standard per explorer against the reference's S rows, the
-// roster and the explorers' opt-outs.
+// check:standard's rules (rails-ops ui-jobs 1005 and 1006), on fixtures: the
+// manifest of the Liquity V2 standard per explorer against the reference's S
+// rows, the roster, and the `{ off, standard }` opt-outs read from source.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkStandard, countEntries, parseReferenceRows } from "../lib/standard-check.mjs";
+import { checkOptOuts, checkStandard, countEntries, parseReferenceRows, readOptOuts } from "../lib/standard-check.mjs";
+import { idsForFile } from "../lib/standard-places.mjs";
 
 const REFERENCE = `# The Liquity V2 standard
 
@@ -115,18 +116,87 @@ test("a manifest id off the roster fails", () => {
   ]);
 });
 
-test("an opt-out of a feature the manifest marks true fails", () => {
-  const f = base();
-  f.optOuts = [
-    { where: "lib/liquity/explorer.ts", prop: "eventMarkdown: { missing }", ids: ["liquity"], rows: ["S2"] },
-  ];
-  const errors = checkStandard(f);
-  assert.equal(errors.length, 1);
-  assert.match(errors[0], /^liquity S2 is true in the manifest, and lib\/liquity\/explorer\.ts switches it off/);
+const off = (row, reason = "Not built here yet (standard 3.2).") => ({
+  where: "components/x.tsx:12",
+  ids: ["liquity", "morpho"],
+  row,
+  reason,
 });
 
-test("an opt-out of a feature marked gap or na passes", () => {
+test("an opt-out of a row the manifest marks true for an explorer the file serves fails", () => {
   const f = base();
-  f.optOuts = [{ where: "components/x.tsx", prop: "exports: null", ids: ["morpho"], rows: ["S1", "S2"] }];
+  f.manifest.morpho.S2 = true;
+  f.optOuts = [off("S2")];
+  assert.deepEqual(checkStandard(f), [
+    "liquity S2 is true in the manifest, and components/x.tsx:12 switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.",
+    "morpho S2 is true in the manifest, and components/x.tsx:12 switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.",
+  ]);
+});
+
+test("an opt-out of a row marked gap or na passes, and a file serving no explorer ties none", () => {
+  const f = base();
+  f.optOuts = [
+    { ...off("S1"), ids: ["morpho"] },
+    { ...off("S2"), ids: ["morpho"] },
+    { ...off("S2"), ids: [] },
+  ];
   assert.deepEqual(checkStandard(f), []);
+});
+
+test("an opt-out citing a row the reference does not define fails", () => {
+  const f = base();
+  f.optOuts = [{ ...off("S9"), ids: ["morpho"] }];
+  assert.deepEqual(checkStandard(f), [
+    "components/x.tsx:12: { off } cites S9, which is not an S row of the reference: name the row the feature serves.",
+  ]);
+});
+
+test("an opt-out with an empty reason fails", () => {
+  const f = base();
+  f.optOuts = [{ ...off("S1", "  "), ids: ["morpho"] }];
+  assert.deepEqual(checkStandard(f), [
+    "components/x.tsx:12: { off } for S1 has an empty reason: write why the feature is off.",
+  ]);
+});
+
+test("a listed conflict stands as a finding, and one that no longer occurs fails", () => {
+  const f = base();
+  f.optOuts = [{ ...off("S2"), ids: ["liquity"] }];
+  const conflicts = [{ id: "liquity", row: "S2", where: "components/x.tsx" }];
+  assert.deepEqual(checkStandard({ ...f, conflicts }), []);
+  assert.deepEqual(checkOptOuts({ ...f, conflicts }).standing, ["liquity S2 at components/x.tsx:12"]);
+  assert.deepEqual(checkStandard({ ...f, optOuts: [], conflicts }), [
+    "CONFLICTS lists liquity S2 at components/x.tsx, and no opt-out there cites it now: remove it from CONFLICTS in scripts/check-standard.mjs.",
+  ]);
+});
+
+test("opt-outs are read from source, on one line or across lines, and a stray standard key is named", () => {
+  const src = [
+    'const a = { walletSearch: { off: "Searches its own rows (standard 3.2).", standard: "S11" } };',
+    "const b = {",
+    "  ledgers: {",
+    "    off: `A trade holds no balance in ${NAME}.`,",
+    '    standard: "S129",',
+    "  },",
+    "};",
+    'const c = { off: reasonOf(x), standard: "S57" };',
+    'const d = { off: "", standard: "S52" };',
+  ].join("\n");
+  assert.deepEqual(readOptOuts(src), {
+    found: [
+      { line: 1, row: "S11", reason: "Searches its own rows (standard 3.2)." },
+      { line: 3, row: "S129", reason: "A trade holds no balance in ." },
+      { line: 9, row: "S52", reason: "" },
+    ],
+    unread: [8],
+  });
+});
+
+test("a file resolves to the explorers of its longest prefix, or of the roster route it sits under", () => {
+  const places = { "components/protocol/liquity/": ["liquity"], "components/protocol/liquity/v1-": ["liquity-v1"] };
+  const routes = { "app/(app)/ethereum/morpho/": "morpho" };
+  assert.deepEqual(idsForFile("components/protocol/liquity/sp-event-card.tsx", places, routes), ["liquity"]);
+  assert.deepEqual(idsForFile("components/protocol/liquity/v1-sp-event-card.tsx", places, routes), ["liquity-v1"]);
+  assert.deepEqual(idsForFile("app/(app)/ethereum/morpho/[positionId]/position-view.tsx", places, routes), ["morpho"]);
+  assert.equal(idsForFile("components/protocol/pendle/pendle-event-card.tsx", places, routes), null);
 });

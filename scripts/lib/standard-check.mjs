@@ -1,5 +1,5 @@
-// The rules behind `check:standard` (rails-ops ui-jobs 1005), kept free of the
-// repo's modules so the unit tests can run them on fixtures.
+// The rules behind `check:standard` (rails-ops ui-jobs 1005 and 1006), kept
+// free of the repo's modules so the unit tests can run them on fixtures.
 
 /** The S rows of rails-ops `reference/liquity-v2-standard.md`: each is a
  *  `### S<n>. <title>  <anatomy codes>` heading with an "Applies to" line. */
@@ -40,10 +40,13 @@ const isReason = (v) => typeof v === "string" && v.trim() !== "";
  *   manifest     { [rosterId]: { [S]: true | { na } | { gap } } }
  *   rosterIds    every id in lib/shared/protocols.ts
  *   onSiteIds    the ids on the site (not `unlaunched`)
- *   optOuts      [{ where, prop, ids, rows }]: a feature an explorer's code
- *                switches off, found in `where`, with the S rows it costs
+ *   optOuts      [{ where, ids, row, reason }]: a `{ off, standard }` found
+ *                at `where` (file:line), in a file serving `ids`
+ *   conflicts    [{ id, row, where }]: opt-outs of a row the manifest marks
+ *                true, standing as findings until the feature is turned on or
+ *                the entry ruled (`where` is the file); each must still occur
  */
-export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds, optOuts = [] }) {
+export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds, optOuts = [], conflicts = [] }) {
   const errors = [];
   const doc = new Set(docRows);
   const known = new Set(rowIds);
@@ -101,18 +104,76 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
     }
   }
 
+  errors.push(...checkOptOuts({ optOuts, manifest, rowIds, conflicts }).errors);
+  return errors;
+}
+
+/**
+ * The opt-outs against the manifest: a row that does not exist, an empty
+ * reason, and a row the manifest marks true for an explorer the file serves.
+ * A listed conflict is returned in `standing` instead of failing; one that no
+ * longer occurs fails, so the list stays current.
+ */
+export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
+  const errors = [];
+  const standing = [];
+  const known = new Set(rowIds);
+  const seen = new Set();
+  const fileOf = (where) => where.replace(/:\d+$/, "");
   for (const o of optOuts) {
+    if (!known.has(o.row)) {
+      errors.push(
+        `${o.where}: { off } cites ${o.row}, which is not an S row of the reference: name the row the feature serves.`,
+      );
+      continue;
+    }
+    if (!isReason(o.reason))
+      errors.push(`${o.where}: { off } for ${o.row} has an empty reason: write why the feature is off.`);
     for (const id of o.ids) {
-      for (const s of o.rows) {
-        if (manifest[id]?.[s] === true) {
-          errors.push(
-            `${id} ${s} is true in the manifest, and ${o.where} switches it off (${o.prop}). Turn the feature on, or make the entry a { gap } or { na } with its reason.`,
-          );
-        }
+      if (manifest[id]?.[o.row] !== true) continue;
+      const listed = conflicts.find((c) => c.id === id && c.row === o.row && c.where === fileOf(o.where));
+      if (listed) {
+        seen.add(listed);
+        standing.push(`${id} ${o.row} at ${o.where}`);
+        continue;
       }
+      errors.push(
+        `${id} ${o.row} is true in the manifest, and ${o.where} switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.`,
+      );
     }
   }
-  return errors;
+  for (const c of conflicts)
+    if (!seen.has(c))
+      errors.push(
+        `CONFLICTS lists ${c.id} ${c.row} at ${c.where}, and no opt-out there cites it now: remove it from CONFLICTS in scripts/check-standard.mjs.`,
+      );
+  return { errors, standing };
+}
+
+const OFF_LITERAL =
+  /\{\s*off:\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)\s*,\s*standard:\s*"(S\d+)"\s*,?\s*\}/g;
+const STANDARD_KEY = /\bstandard:\s*"S\d+"/g;
+
+/** The `{ off, standard }` literals in a source file: the line, the row and
+ *  the reason (a template literal's text outside its `${}`). `unread` holds the
+ *  lines of a `standard: "S<n>"` no literal accounts for, an opt-out written
+ *  in a shape the check cannot read. */
+export function readOptOuts(src) {
+  const lineAt = (i) => src.slice(0, i).split("\n").length;
+  const found = [];
+  const covered = [];
+  for (const m of src.matchAll(OFF_LITERAL)) {
+    const quote = m[1][0];
+    let reason = m[1].slice(1, -1);
+    if (quote === "`") reason = reason.replace(/\$\{[^}]*\}/g, "");
+    found.push({ line: lineAt(m.index), row: m[2], reason });
+    covered.push([m.index, m.index + m[0].length]);
+  }
+  const unread = [];
+  for (const m of src.matchAll(STANDARD_KEY)) {
+    if (!covered.some(([a, b]) => m.index >= a && m.index < b)) unread.push(lineAt(m.index));
+  }
+  return { found, unread };
 }
 
 /** Entries by kind. An entry of another shape is left out: `checkStandard`
