@@ -97,13 +97,18 @@ export interface UniPositionRead {
   opened: BlockRef | null;
   /** Up to 30 reads from `opened` on: the head first, then the multiples of the chain's blocks a day below it. */
   daily: { block: number; time: number; tick: number }[];
-  /** V3 only: the position manager's logs for this token id; null where the chain serves no
-   *  whole-life logs (Base). */
+  /** V3 only: the position manager's events for this token id; null on V4, and on Base when Rails's
+   *  index of Base did not answer (behind, slow, or without the position) and the read went to the
+   *  chain alone. */
   history: null | {
     increase: (UniLogAmount & { liquidity: string })[];
     decrease: (UniLogAmount & { liquidity: string })[];
     collect: UniLogAmount[];
   };
+  /** Present where `opened` and `history` came from Rails's index of Base (bromley's Sieve), with
+   *  the block the index was read through. */
+  source?: "sieve";
+  checkpoint?: { block: number; updatedAt: string; ageSeconds: number };
   /** PancakeSwap only: the stake where MasterChefV3 holds the NFT, else null. */
   staked?: UniStake | null;
 }

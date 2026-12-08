@@ -496,9 +496,9 @@ test("a staked PancakeSwap position belongs to its staker and states its CAKE", 
   assert.equal(yours.earned.label, "Trading fees");
   assert.equal(yours.withdrawals.note, "by the staker, through the farm");
   assert.equal(pool.protocolFee.now, "32%");
-  // Base reads no history: the deposits row says so.
+  // Base's index did not answer (history null): the deposits row says so.
   assert.equal(yours.deposits.now, "—");
-  assert.equal(yours.deposits.note, "deposits not read on Base");
+  assert.equal(yours.deposits.note, "deposits not read on this visit");
   assertContract(readoutTable(p));
   const ex = flat(readoutExplainer(p));
   assert.ok(ex.includes("A staked position keeps earning the pool's swap fees, and earns CAKE while it is in range."));
@@ -506,6 +506,26 @@ test("a staked PancakeSwap position belongs to its staker and states its CAKE", 
   const holdings = flat(cardExplainer(p).filter((g) => g.title === "Holdings"));
   assert.ok(holdings.includes("The position is staked in PancakeSwap's farm, with 0.1128 Cake not yet harvested."));
   assert.ok(holdings.some((b) => b.startsWith("Unclaimed fees come to ")));
+});
+
+test("a Base position read from Rails's index of Base shows its history as Ethereum's does", () => {
+  const r = {
+    ...v3OutOfRange(),
+    chainId: 8453,
+    source: "sieve",
+    checkpoint: { block: HEAD.block - 10, updatedAt: "2026-12-08T11:00:00Z", ageSeconds: 20 },
+  };
+  for (const protocol of ["uniswap", "pancakeswap"]) {
+    const p = poolPosition(r, protocol);
+    assert.equal(p.historyRead, true);
+    assert.ok(p.sinceDeposit, protocol);
+    const { yours } = rows(p);
+    assert.notEqual(yours.deposits.now, "—");
+    assert.equal(yours.deposits.note, "fees and payouts counted, since first deposit");
+    assert.ok(yours.minted, protocol);
+    assertContract(readoutTable(p));
+    assert.ok(flat(cardExplainer(p).filter((g) => g.title === "History")).length === 1);
+  }
 });
 
 test("an unstaked PancakeSwap position earns no CAKE; a Uniswap one says nothing of CAKE", () => {

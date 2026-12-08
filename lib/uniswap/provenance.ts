@@ -52,6 +52,19 @@ const insideCall = (c: UniReceiptContext) =>
 const via = (c: UniReceiptContext, blocks: string) => `rails-server · eth_call @ ${blocks}`;
 const both = (c: UniReceiptContext) => `${at(c.r.head)} and ${at(c.r.then)}`;
 
+/** Where a V3 position's events were read: Rails's index of Base through its checkpoint
+ *  (rails-server `base-archive-uniswap.ts`), or the chain's logs by token id. */
+const historyThrough = (c: UniReceiptContext) =>
+  c.r.source === "sieve" && c.r.checkpoint ? Math.min(c.r.checkpoint.block, c.r.head.block) : null;
+const historyVia = (c: UniReceiptContext) => {
+  const through = historyThrough(c);
+  return through !== null
+    ? `rails-server · Rails's index of ${dep(c).chainName} (Sieve), through block ${n(through)}`
+    : "rails-server · getLogs by token id";
+};
+const historyWhere = (c: UniReceiptContext) =>
+  c.r.source === "sieve" ? `in Rails's index of ${dep(c).chainName}` : "on the NonfungiblePositionManager";
+
 const chain = (label: string, value: string): ProvInput => ({ label, value, kind: "chain", pclass: "state" });
 const derived = (label: string, value: string): ProvInput => ({ label, value, kind: "derived" });
 
@@ -149,10 +162,10 @@ export function cardProv(
         source: { block: r.opened?.block ?? r.head.block },
         summary:
           p.version === "v3"
-            ? `Minted — the position's first IncreaseLiquidity log on the NonfungiblePositionManager, filtered by token id ${p.id}, is at ${r.opened ? at(r.opened) : "no block"}.`
+            ? `Minted — the position's first IncreaseLiquidity log ${historyWhere(c)}, filtered by token id ${p.id}, is at ${r.opened ? at(r.opened) : "no block"}.`
             : `Minted — the PositionManager's Transfer log from the zero address for token id ${p.id}, its mint, is at ${r.opened ? at(r.opened) : "no block"}.`,
         contract: positionContract(c),
-        via: "rails-server · getLogs by token id",
+        via: p.version === "v3" ? historyVia(c) : "rails-server · getLogs by token id",
       };
     case "cake": {
       const st = p.staked;
@@ -347,13 +360,14 @@ function partProv(key: string, part: "yours" | "pool", c: UniReceiptContext): Pr
     case "against:pool": {
       const sd = p.sinceDeposit;
       if (!sd) return null;
+      const through = historyThrough(c);
       return {
         kind: "derived",
         pclass: "emitted",
         source: head,
-        summary: `Against deposits — ${sd.events.increase} IncreaseLiquidity, ${sd.events.decrease} DecreaseLiquidity and ${sd.events.collect} Collect logs on the NonfungiblePositionManager for token id ${p.id}, up to ${at(r.head)}. What was put in is valued at the pool's price now; Collect pays out withdrawn tokens and fees together.`,
+        summary: `Against deposits — ${sd.events.increase} IncreaseLiquidity, ${sd.events.decrease} DecreaseLiquidity and ${sd.events.collect} Collect logs ${historyWhere(c)} for token id ${p.id}, up to ${through !== null ? `block ${n(through)}` : at(r.head)}. What was put in is valued at the pool's price now; Collect pays out withdrawn tokens and fees together.`,
         contract: positionContract(c),
-        via: "rails-server · getLogs by token id",
+        via: historyVia(c),
         formula: "(worth now + uncollected + every Collect) ÷ deposits valued now − 1",
         inputs: [
           derived(`put in, ${p.base.symbol} and ${Q}`, `${fig(sd.deposited.base)}, ${fig(sd.deposited.quote)}`),

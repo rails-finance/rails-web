@@ -188,9 +188,9 @@ function views(version: UniswapVersion, d: UniDeployment): readonly [InfoView, .
       body: (
         <p>
           The position page shows the two tokens the position holds now, their worth in the quote token, its fees not
-          yet collected{d.masterChef ? ", its CAKE not yet harvested where it is staked" : ""}
-          {d.history ? " and the day it opened" : ""}, with its range drawn against the price. Under it, a table sets
-          the position and its pool now beside 30 days back.
+          yet collected{d.masterChef ? ", its CAKE not yet harvested where it is staked" : ""} and the day it opened,
+          with its range drawn against the price. Under it, a table sets the position and its pool now beside 30 days
+          back.
         </p>
       ),
     },
@@ -200,16 +200,26 @@ function views(version: UniswapVersion, d: UniDeployment): readonly [InfoView, .
 function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
   const how =
     "Rails's server reads these contracts at the block current when you open a page, and at a block 30 days back. A past block's answers are stored once that block is final, so a later visit reads only the newest block again.";
-  // Base's keyless gateway answers no log filter over its whole life, so there Rails reads no
-  // position's events: no deposits, no "since its first deposit" and no opening day.
-  const notes = d.history
-    ? undefined
-    : ([
-        <>
-          On {d.chainName}, Rails does not read a position&apos;s events yet, so a position page shows no opening day
-          and no figure since its first deposit.
-        </>,
-      ] as const);
+  // Base's keyless gateway answers no log filter over its whole life, so there a position's events come
+  // from Rails's index of Base (rails-server base-archive-uniswap.ts), and the chain answers alone when
+  // the index does not.
+  const notes =
+    d.history === "index"
+      ? ([
+          <>
+            On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened, come
+            from Rails&apos;s index of {d.chainName}, which holds every {d.protocolName} V3 position event since the
+            protocol launched there. The history runs through the block the index has reached, so a position&apos;s last
+            few minutes of events may not be in it yet. When the index is more than five minutes behind the chain, or
+            slow to answer, the page shows the position without them.
+          </>,
+          <>
+            Rails does not list every {d.protocolName} V3 position on {d.chainName} or count their holders yet; a
+            wallet&apos;s positions are read from the chain when its page opens. So the explorer has no listing page,
+            and Rails&apos;s position count and value held leave it out.
+          </>,
+        ] as const)
+      : undefined;
   // Optimism's regenesis (November 2021) kept its state and dropped its logs: a V3 position minted
   // before it has no event before that date.
   const regenesis =
@@ -227,9 +237,10 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
         {
           name: "NonfungiblePositionManager",
           address: d.v3Npm,
-          reads: d.history
-            ? "each position's owner, pool, range, liquidity and fees owed; a wallet's positions, by its balance and their index; and a position's deposits, withdrawals and fee collections, from its events."
-            : "each position's owner, pool, range, liquidity and fees owed; and a wallet's positions, by its balance and their index.",
+          reads:
+            d.history === "index"
+              ? `each position's owner, pool, range, liquidity and fees owed; and a wallet's positions, by its balance and their index. A position's deposits, withdrawals and fee collections are read from Rails's index of ${d.chainName}.`
+              : "each position's owner, pool, range, liquidity and fees owed; a wallet's positions, by its balance and their index; and a position's deposits, withdrawals and fee collections, from its events.",
         },
         ...(d.masterChef
           ? [

@@ -141,14 +141,16 @@ export function CoveragePage({ chainId }: { chainId: ChainId }) {
   // the caveat under the foundation names them, so it must not name an
   // explorer the matrix above doesn't show.
   const listingExceptions = coverageExplorers(chainId).filter((p) => EXPLORERS_WITHOUT_LISTING.has(p.id));
-  // Three kinds of exception, each with its own sentence: a listing of the
+  // Four kinds of exception, each with its own sentence: a listing of the
   // positions read (the Arbitrum three), an explorer not yet indexed (decision
-  // 0061), and one indexed with no listing page yet (`listing: false`). The
+  // 0061), one indexed with no listing page yet (`listing: false`), and one
+  // whose wallets are read from the chain (`listing: "live"`). The
   // history legend (decisions 0061 and 0063) shows under the matrix, one line
   // per kind of tag on this chain.
   const tieredExceptions = listingExceptions.filter((p) => p.history === "none");
   const unlistedExceptions = listingExceptions.filter((p) => p.history !== "none" && p.listing === false);
-  const listedExceptions = listingExceptions.filter((p) => p.history !== "none" && p.listing !== false);
+  const liveExceptions = listingExceptions.filter((p) => p.history !== "none" && p.listing === "live");
+  const listedExceptions = listingExceptions.filter((p) => p.history !== "none" && p.listing === undefined);
   const kinds = new Set(coverageExplorers(chainId).map((p) => p.history));
   // A vault is still never a row in the matrix — but the PROTOCOL whose factory
   // deployed it is, and that is where the vaults live now (rails-ops decision
@@ -317,6 +319,14 @@ export function CoveragePage({ chainId }: { chainId: ChainId }) {
                   <ExplorerNames explorers={tieredExceptions} />{" "}
                   {tieredExceptions.length === 1 ? "answers" : "answer"} one wallet or one position at a time and{" "}
                   {tieredExceptions.length === 1 ? "keeps" : "keep"} no list of positions.
+                </>
+              )}
+              {liveExceptions.length > 0 && (
+                <>
+                  {" "}
+                  <ExplorerNames explorers={liveExceptions} />{" "}
+                  {liveExceptions.length === 1 ? "answers" : "answer"} one wallet or one position at a time: Rails reads
+                  a wallet&rsquo;s positions from the chain when its page opens.
                 </>
               )}
               {unlistedExceptions.map((p) => (
