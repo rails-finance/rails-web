@@ -1133,18 +1133,6 @@ function Drawing({
             routes out in a station's connector style, and the dotted link
             to the small station beside it. */}
         <g {...part("holder")} data-one-hub="">
-          <path
-            d={railPathD([view.hub.at, view.hub.stem])}
-            fill="none"
-            stroke="var(--one-ring)"
-            style={swm(RAIL_ONE_STATION.link)}
-          />
-          <path
-            d={railPathD([view.hub.at, view.hub.stem])}
-            fill="none"
-            stroke="var(--one-fill)"
-            style={swm(RAIL_ONE_STATION.link - 2 * RAIL_ONE_STATION.ring)}
-          />
           {view.hub.annex && (
             <path
               d={railPathD([view.hub.stem, view.hub.annex])}
@@ -1210,30 +1198,27 @@ function Drawing({
             pts.length > 1 ? railPathD(pts) : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
           return (
             <g key={s.id} {...part(s.select)} data-one-stops={pts.length}>
+              {/* One shape, as the Tube draws an interchange: every circle and
+                  the connector in ink, then every white over them, so one
+                  border runs round the whole (ui-jobs 1000). */}
               {pts.length > 1 && (
-                <>
-                  <path d={d} fill="none" stroke={ink} strokeLinecap="round" style={swm(link)} aria-hidden="true" />
-                  <path
-                    d={d}
-                    fill="none"
-                    stroke={fill}
-                    strokeLinecap="round"
-                    style={swm(link - 2 * ring)}
-                    aria-hidden="true"
-                  />
-                </>
+                <path d={d} fill="none" stroke={ink} strokeLinecap="round" style={swm(link)} aria-hidden="true" />
               )}
-              {pts.map(([x, y]) => (
-                <circle
-                  key={`${x},${y}`}
-                  r={r}
-                  fill={fill}
-                  stroke={ink}
-                  strokeWidth={ring}
-                  style={{ transform: `translate(${x}px, ${y}px) scale(${KM})` }}
-                  data-one-stop=""
+              {pts.map((p) => (
+                <Disc key={`ink:${p}`} at={p} r={r + ring / 2} fill={ink} />
+              ))}
+              {pts.length > 1 && (
+                <path
+                  d={d}
+                  fill="none"
+                  stroke={fill}
+                  strokeLinecap="round"
+                  style={swm(link - 2 * ring)}
                   aria-hidden="true"
                 />
+              )}
+              {pts.map((p) => (
+                <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={fill} stop />
               ))}
               <path
                 d={d}
@@ -1254,28 +1239,34 @@ function Drawing({
             link. */}
         <g {...part("holder")}>
           {(() => {
-            const all = [
-              ...view.hub.circles,
-              { at: view.hub.stem },
-              ...(view.hub.annex ? [{ at: view.hub.annex }] : []),
-            ] as { at: Pt; idle?: true }[];
-            const { r, ring } = RAIL_ONE_STATION;
-            const disc = (c: { at: Pt }, rr: number, fill: string, k: string) => (
-              <circle
-                key={k}
-                r={rr}
-                fill={fill}
-                style={{ transform: `translate(${c.at[0]}px, ${c.at[1]}px) scale(${KM})` }}
-                aria-hidden="true"
-              />
-            );
+            // The row, its stem and the stem's circle one beaded shape
+            // (ui-jobs 1000): the circles touching, a neck through them,
+            // the connector to the stem; all in ink, then all the white.
+            // The small station past the dotted link stands apart.
+            const { r, ring, link } = RAIL_ONE_STATION;
+            const beads = [...view.hub.circles.map((c) => c.at), view.hub.stem];
+            const row =
+              view.hub.circles.length > 1 ? railPathD([view.hub.circles[0].at, view.hub.circles.at(-1)!.at]) : null;
+            const stem = railPathD([view.hub.at, view.hub.stem]);
+            const ink = "var(--one-ring)";
+            const white = "var(--one-fill)";
             return (
               <>
-                {all.map((c) =>
-                  disc(c, r + ring / 2, c.idle ? "var(--rail-idle-station)" : "var(--one-ring)", `ring:${c.at}`),
-                )}
-                {all.map((c) =>
-                  disc(c, r - ring / 2, c.idle ? "var(--one-fill-idle)" : "var(--one-fill)", `fill:${c.at}`),
+                {row && <path d={row} fill="none" stroke={ink} style={swm(NECK)} aria-hidden="true" />}
+                <path d={stem} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />
+                {beads.map((p) => (
+                  <Disc key={`ink:${p}`} at={p} r={r + ring / 2} fill={ink} />
+                ))}
+                {row && <path d={row} fill="none" stroke={white} style={swm(NECK - 2 * ring)} aria-hidden="true" />}
+                <path d={stem} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />
+                {beads.map((p) => (
+                  <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={white} />
+                ))}
+                {view.hub.annex && (
+                  <>
+                    <Disc at={view.hub.annex} r={r + ring / 2} fill={ink} />
+                    <Disc at={view.hub.annex} r={r - ring / 2} fill={white} />
+                  </>
                 )}
               </>
             );
@@ -1777,6 +1768,23 @@ function PartySymbol({ counted }: { counted: boolean }) {
         <UserGlyph size={14} />
       </g>
     </svg>
+  );
+}
+
+/** The address's row's neck through its touching circles: narrower than a
+ *  circle, so the row reads as beads. */
+const NECK = 8;
+
+/** A disc at a point, scaled as a station is. */
+function Disc({ at, r, fill, stop }: { at: Pt; r: number; fill: string; stop?: boolean }) {
+  return (
+    <circle
+      r={r}
+      fill={fill}
+      style={{ transform: `translate(${at[0]}px, ${at[1]}px) scale(${KM})` }}
+      aria-hidden="true"
+      {...(stop ? { "data-one-stop": "" } : {})}
+    />
   );
 }
 
