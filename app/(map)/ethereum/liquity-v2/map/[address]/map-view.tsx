@@ -1,22 +1,25 @@
 "use client";
 
-// How one address used Liquity V2 (ui-jobs 875): the wallet heading and its
-// trail (H13; "Liquity V2 map" the protocol menu's first row, ticked here),
-// then the one map (components/protocol/liquity/liquity-one-map.tsx, ui-jobs
-// 997) on the model the server built (lib/liquity-v2/rail-map.ts), with
-// `?tx=`'s routes lit under the transaction's strip (O13.5).
+// How one address used Liquity V2 (ui-jobs 875): the one map
+// (components/protocol/liquity/liquity-one-map.tsx, ui-jobs 997) on the model
+// the server built (lib/liquity-v2/rail-map.ts), taking the whole page
+// (app/(map), ui-jobs 1000) with its controls floating over it: the wallet's
+// name and the way back to it top left, the recency by the Key; `?tx=`'s
+// routes lit under the transaction's strip (O13.5).
 
-import { DetailTopRow } from "@/components/shared/detail-back-row";
+import Link from "next/link";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
-import { liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
+import { RecencyStamp } from "@/components/shared/recency-stamp";
+import { useEnsName } from "@/lib/ens/use-ens-names";
+import { shortAddress } from "@/lib/shared/asset-roster";
 import { TxStrip } from "@/components/shared/rail-map/rail-map";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import type { RailModel } from "@/lib/shared/rail-map/types";
 import type { LiquityMapMark } from "@/lib/liquity-v2/rail-map-page";
-import type { LiquityOneHolder, LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
+import type { LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
 import { walletHref } from "@/lib/wallet/wallet-filters";
 
 // check:prov reads this.
@@ -31,7 +34,6 @@ export default function LiquityMapView({
   mark = { focus: null, marked: [], tx: null, notice: null },
   unserved = [],
   fixture = null,
-  holder = "oblong",
 }: {
   address: string;
   state: LiquityMapViewState;
@@ -41,47 +43,50 @@ export default function LiquityMapView({
   unserved?: LiquityUnservedParty[];
   /** The fixture's name, where the page reads one. */
   fixture?: string | null;
-  /** The address's station's shape (`?holder=`, a preview or local dev). */
-  holder?: LiquityOneHolder;
 }) {
   const registry = useReceiptRegistry();
+  const ens = useEnsName(address);
+  const back = walletHref(address, "liquity-v2");
+  // Top left from md up: the wallet, the way back to it, and what the map
+  // says about its reading.
+  const corner = (
+    <div className="space-y-1" data-liquity-map-corner="">
+      <p className="font-semibold text-foreground" data-liquity-map-wallet={address}>
+        {ens ?? shortAddress(address)}
+      </p>
+      <Link href={back} className="text-rb-500 hover:text-foreground" data-liquity-map-back="">
+        ← back to the wallet
+      </Link>
+      {state.kind === "ok" && state.model.gap != null && (
+        <p className="max-w-xs leading-relaxed text-rb-500" data-liquity-map-gap={state.model.gap}>
+          {railGapLine(state.model.gap)}
+        </p>
+      )}
+      {fixture && (
+        <p className="text-rb-500" data-one-fixture={fixture}>
+          Fixture data ({fixture}); the rows are made up.
+        </p>
+      )}
+    </div>
+  );
   return (
-    <div className="py-8 space-y-6" data-liquity-map-page="">
-      <DetailTopRow
-        session="liquity-v2"
-        wallet={address}
-        owner={{ wallet: address, pending: false, trail: liquityV2Trail(address) }}
-        // The recency alone over the map (ui-jobs 961).
-        showPrices={false}
-        tools={false}
-      />
+    <div data-liquity-map-page="">
       {state.kind === "unread" && (
-        <p className="text-sm text-rb-500">The index did not answer for this address. Reload to try again.</p>
+        <div className="space-y-3 px-4 py-8 md:px-8">
+          {corner}
+          <p className="text-sm text-rb-500">The index did not answer for this address. Reload to try again.</p>
+        </div>
       )}
       {state.kind === "ok" && (
         <ProvReceiptsScope registry={registry}>
-          <section
-            data-liquity-map=""
-            data-prov-scope="liquity-map"
-            data-anatomy="O12·liquity-v2"
-            className="space-y-2"
-          >
-            {state.model.gap != null && (
-              <p className="text-sm leading-relaxed text-rb-500" data-liquity-map-gap={state.model.gap}>
-                {railGapLine(state.model.gap)}
-              </p>
-            )}
-            {fixture && (
-              <p className="text-sm text-rb-500" data-one-fixture={fixture}>
-                Fixture data ({fixture}); the rows are made up.
-              </p>
-            )}
+          <section data-liquity-map="" data-prov-scope="liquity-map" data-anatomy="O12·liquity-v2">
             <LiquityOneMap
               model={state.model}
               unserved={unserved}
-              holder={holder}
               focus={mark.focus}
               marked={mark.marked}
+              corner={corner}
+              recency={<RecencyStamp compact />}
               strip={
                 mark.tx ? (
                   <TxStrip
@@ -96,7 +101,7 @@ export default function LiquityMapView({
                   </p>
                 ) : undefined
               }
-              closeHref={walletHref(address, "liquity-v2")}
+              closeHref={back}
             />
           </section>
         </ProvReceiptsScope>

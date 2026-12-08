@@ -128,8 +128,9 @@ export const railOnCircleX = (c: Pt, r: number, x: number, side: -1 | 1): Pt => 
 
 // ── Strands (ui-jobs 997) ───────────────────────────────────────────────────
 
-/** A strand's width and the step between two strands' centres. */
-export const RAIL_STRAND = { w: 4, step: 6 } as const;
+/** A strand's width and the step between two strands' centres: touching,
+ *  edge to edge, as the Circle and District lines run (ui-jobs 1000). */
+export const RAIL_STRAND = { w: 4, step: 4 } as const;
 
 /** The strands' colours by side, light then dark (standards/color-grammar.md,
  *  position axes): blue-500, green-600 and violet-500 on the light canvas;

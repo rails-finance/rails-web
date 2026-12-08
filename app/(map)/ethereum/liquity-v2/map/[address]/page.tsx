@@ -1,6 +1,6 @@
 // How one address used Liquity V2: /ethereum/liquity-v2/map/<address>
-// (ui-jobs 875), under the wallet heading with "Liquity V2 map" its
-// protocol menu's first row, drawn as the one map (ui-jobs 997) from the
+// (ui-jobs 875), taking the whole page (app/(map), ui-jobs 1000), drawn as
+// the one map (ui-jobs 997) from the
 // rail answer (GET /api/liquity-v2/rail/:address, `loadLiquityRail`), its
 // model built here on the server (lib/liquity-v2/rail-map.ts). `?tx=<hash>`
 // lights the routes the transaction travelled under its strip and centres
@@ -9,8 +9,7 @@
 // keeping `?tx=` and `?fixture=`; the one map's old flag (`?one=1`) does
 // too. A mixed-case address redirects to the
 // lower-cased address. `?fixture=<name>` reads a fixture in place of the
-// route on a preview or in local dev (lib/liquity-v2/rail-one-map-fixture.ts),
-// and `?holder=circle` draws the address's station as a circle there.
+// route on a preview or in local dev (lib/liquity-v2/rail-one-map-fixture.ts).
 
 import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
@@ -18,7 +17,6 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { loadLiquityRail, loadLiquityRailTx } from "@/lib/liquity-v2/rail-map-load";
 import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
-import { railFixturesAllowed } from "@/lib/shared/rail-map/fixture";
 import { liquityMapMark, liquityMapState } from "@/lib/liquity-v2/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -41,7 +39,6 @@ interface Props {
     one?: string | string[];
     focus?: string | string[];
     fixture?: string | string[];
-    holder?: string | string[];
   }>;
 }
 
@@ -102,7 +99,6 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
         mark={await liquityMapMark(address, answer, tx, focus, fixture ? async () => null : loadLiquityRailTx)}
         unserved={fixture?.unserved ?? []}
         fixture={fixture ? (fixtureName ?? null) : null}
-        holder={first(sp.holder) === "circle" && railFixturesAllowed(process.env) ? "circle" : "oblong"}
       />
     </AimGate>
   );

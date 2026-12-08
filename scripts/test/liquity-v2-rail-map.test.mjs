@@ -619,11 +619,15 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     RAW.pageRateNow,
     /data-one-select="mark:rate:[a-z]+" role="button" tabindex="0"[^>]*aria-label="Interest rate, [A-Za-z]+"/,
   );
-  // A route's count is its marker, pressed as one and named in words.
+  // A route's count is a pip and its number, pressed as one through the
+  // number and named in words; the pip under it in the drawing.
   assert.match(
     html,
-    /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-marker="to"/,
+    /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
+  assert.match(html, /data-one-select="route:borrow:weth" data-one-pip=""/);
+  // Its way a chevron cut into the line.
+  assert.match(html, /data-one-route="borrow:weth"[\s\S]*?data-one-chevron=""/);
   // A station's name is outside its bar, the bar still reached by its name.
   assert.match(html, /data-one-station="troves:weth"/);
   // The drawing is named as the family names its map.

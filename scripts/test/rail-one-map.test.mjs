@@ -27,12 +27,12 @@ test("zoom bounds: from md up the whole map fits; on a phone it stays wider than
   assert.equal(O.railOneZoomBounds(map, { w: 3025, h: 5000 }, false, 1.6, 2.4).max, 8);
 });
 
-test("a selection's point: a station, a route's pill, a count, a flow's middle, a party, the address's middle", () => {
+test("a selection's point: a station, a route's pill, a count, a flow's middle, a party, the address's hub", () => {
   const view = {
     size: { w: 100, h: 100 },
     zones: [],
     bands: [{ key: "a", symbol: "A", used: true, box: { x: 10, y: 20, w: 40, h: 60 }, head: [10, 20] }],
-    capsule: { x: 0, y: 0, w: 10, h: 300, label: [5, 5] },
+    hub: { at: [5, 150], nodes: [], legs: [], label: [5, 150] },
     stations: [{ id: "s", select: "station:s", group: null, at: [1, 2] }],
     tracks: [{ route: "r", select: "route:r", group: null, look: "own", points: [[3, 4]], pill: [5, 6] }],
     lanes: [

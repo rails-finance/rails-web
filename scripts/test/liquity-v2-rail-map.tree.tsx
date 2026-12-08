@@ -8,7 +8,7 @@
 import type { ReactNode } from "react";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import MapView from "@/app/(app)/ethereum/liquity-v2/map/[address]/map-view";
+import MapView from "@/app/(map)/ethereum/liquity-v2/map/[address]/map-view";
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { liquityMapState, type LiquityMapMark } from "@/lib/liquity-v2/rail-map-page";

@@ -95,27 +95,36 @@ test("one map: strands by side, idle where the route is untouched, one count per
     ["route:earn:wsteth", 3],
     ["route:other-addresses", 1],
   ]);
-  // Routes out of Liquity leave the capsule's left side.
+  // Routes out of Liquity leave their node left of the hub.
   for (const id of ["other-addresses", "pools", "dex-swaps"]) {
     assert.equal(t(id).leaves, true);
-    assert.ok(t(id).points[1][0] < one.capsule.x);
+    assert.ok(t(id).points[0][0] < one.hub.at[0]);
   }
 });
 
 test("one map: stations as on the Tube map, a circle on each line, interchanges joined, names outside (ui-jobs 1000)", () => {
   const st = (id) => one.stations.find((s) => s.id === id);
   const xs = (id) => (st(id).stops ?? [st(id).at]).map((p) => p[0]);
-  // The Troves an interchange: Borrow in, liquidations, the gas deposit,
-  // the redemption tap, interest out and surplus down.
-  // (The bands sit 112 right of where they are drawn, for the fan.)
-  const at = (...x) => x.map((v) => v + 112);
-  assert.deepEqual(xs("troves:weth"), at(360, 440, 500, 540, 600));
-  assert.deepEqual(xs("stability-pool:weth"), at(390, 440, 570));
-  assert.deepEqual(xs("coll-surplus:weth"), at(360, 600));
-  assert.deepEqual(xs("staking"), at(360, 420));
-  // One line, or lines through one point: one circle.
-  for (const id of ["redemptions", "gas-pool", "initiatives", "interest-router:weth"])
+  // The Troves and the Stability Pool two nodes each, west and east, the
+  // rest one circle. (The bands sit 72 right of where they are drawn, for
+  // the hub.)
+  const at = (...x) => x.map((v) => v + 72);
+  assert.deepEqual(xs("troves:weth"), at(380, 440));
+  assert.deepEqual(xs("stability-pool:weth"), at(380, 440));
+  for (const id of ["coll-surplus:weth", "staking", "redemptions", "gas-pool", "initiatives", "interest-router:weth"])
     assert.equal(st(id).stops, undefined, id);
+  // Borrow and Earn end on the west node; liquidations, the gas deposit,
+  // the redemption tap, interest and surplus meet the east.
+  const tr = (id) => one.tracks.find((x) => x.route === id).points;
+  const ln = (id) => one.lanes.find((x) => x.id === id).points;
+  assert.deepEqual(tr("borrow:weth").at(-1)[0], at(380)[0]);
+  assert.deepEqual(tr("earn:weth").at(-1)[0], at(380)[0]);
+  for (const id of ["liquidations:weth", "gas-deposit:weth", "interest:weth", "surplus:weth"])
+    assert.equal(ln(id)[0][0], at(440)[0], id);
+  assert.equal(ln("from-redemptions:weth").at(-1)[0], at(440)[0]);
+  // Surplus leaves at 45° before turning down.
+  const [a, b] = ln("surplus:weth");
+  assert.equal(b[0] - a[0], b[1] - a[1]);
   // Every line meeting a station ends on one of its circles.
   const circle = new Set(
     one.stations.filter((s) => s.shape !== "arrow").flatMap((s) => (s.stops ?? [s.at]).map((p) => p.join(","))),
@@ -143,29 +152,30 @@ test("one map: stations as on the Tube map, a circle on each line, interchanges 
   // Names outside, hung from a circle's or connector's point.
   for (const s of one.stations.filter((x) => x.shape === "pill")) assert.ok(s.name, s.id);
   assert.equal(st("troves:weth").name.at[1], T);
-  // The parties' taps land on the connector, between Borrow's circle and the liquidations'.
-  for (const p of one.parties.filter((x) => x.group === "weth")) {
-    assert.equal(p.points[0][1], T);
-    assert.ok(p.points[0][0] > 472 && p.points[0][0] < 552);
-  }
-  assert.ok(M.RAIL_ONE_STATION.r > 0);
+  // The parties' taps land on the west node.
+  for (const p of one.parties.filter((x) => x.group === "weth")) assert.deepEqual(p.points[0], [at(380)[0], T]);
+  // A station as wide as a strand pair, its ring half a line.
+  assert.equal(M.RAIL_ONE_STATION.r * 2, L.RAIL_STRAND.w + L.RAIL_STRAND.step);
+  assert.equal(M.RAIL_ONE_STATION.ring, L.RAIL_STRAND.w / 2);
 });
 
-test("one map: a route's count is its marker, the arrow's way from the route's marks, named in words (ui-jobs 1000)", () => {
+test("one map: a route's count is a pip on a straight stretch of its line, named in words (ui-jobs 1000)", () => {
   const c = (sel) => one.counts.find((x) => x.select === sel);
   for (const x of one.counts.filter((x) => x.tone === "own")) {
-    assert.ok(["to", "from", "both", "dot"].includes(x.way), x.select);
-    assert.ok(["right", "down"].includes(x.toward));
-    assert.ok(x.words.length > 0);
+    assert.ok(x.words.length > 0, x.select);
+    // On its line, on a level stretch (its tick below) or an upright one
+    // (its tick to a side).
+    const t = one.tracks.find((r) => r.select === x.select);
+    const up = x.side === "left" || x.side === "right";
+    const on = t.points.slice(1).some((b, i) => {
+      const a = t.points[i];
+      return up
+        ? a[0] === x.at[0] && b[0] === x.at[0] && Math.min(a[1], b[1]) <= x.at[1] && x.at[1] <= Math.max(a[1], b[1])
+        : a[1] === x.at[1] && b[1] === x.at[1] && Math.min(a[0], b[0]) <= x.at[0] && x.at[0] <= Math.max(a[0], b[0]);
+    });
+    assert.ok(on, `${x.select} on its line`);
   }
-  // Out of Liquity, the way toward its station is left; into it, right.
-  assert.equal(c("route:other-addresses").toward, "down");
-  assert.equal(c("route:borrow:weth").toward, "right");
-  // Borrow on WETH: an open and adjustments, so the arrow toward the Troves.
-  assert.equal(c("route:borrow:weth").way, "to");
   assert.match(c("route:borrow:weth").words, /^1 to the WETH Troves, 4 Trove adjustments$/);
-  // Earn on wstETH both ways: the two-arrow mark.
-  assert.equal(c("route:earn:wsteth").way, "both");
 });
 
 test("one map: another address's acts dashed on their band, third parties above the Troves", () => {
@@ -209,40 +219,110 @@ test("one map: the sample answer without parties draws none dotted", () => {
   assert.equal(v.bands.find((b) => b.key === "reth").used, true);
 });
 
-test("one map: the address one station, its routes fanned in without crossing, the routes out leaving its far side (ui-jobs 1000)", () => {
-  for (const shape of ["oblong", "circle"]) {
-    const v = O.liquityOneMapView(cfg, oneState, shape);
-    const c = v.capsule;
-    if (shape === "circle") assert.equal(c.w, c.h);
-    else assert.ok(c.h > c.w && c.h < 300, "a short upright oblong");
-    const fan = v.tracks.filter((t) => /^(redeem|stake-vote|borrow:|earn:|surplus:)/.test(t.route));
-    assert.equal(fan.length, 3 * cfg.branches.length + 2);
-    // Each lands on its right side at a height of its own, 15 apart.
-    const land = fan.map((t) => (t.route.startsWith("surplus:") ? t.points[t.points.length - 1] : t.points[0]));
-    const ys = land.map((p) => p[1]).sort((a, b) => a - b);
-    ys.slice(1).forEach((y, i) => assert.equal(y - ys[i], 15));
-    for (const p of land) assert.ok(p[0] > c.x + c.w / 2 && p[0] <= c.x + c.w + 3, `${shape} lands on its right side`);
-    // No two routes' stretches cross.
-    const segs = fan.flatMap((t) => t.points.slice(1).map((b, i) => [t.route, t.points[i], b]));
-    const cross = ([, a, b], [, p, q]) => {
-      const d = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
-      return d(a, b, p) * d(a, b, q) < 0 && d(p, q, a) * d(p, q, b) < 0;
-    };
-    for (const s of segs)
-      for (const t of segs) if (s[0] < t[0]) assert.ok(!cross(s, t), `${shape}: ${s[0]} crosses ${t[0]}`);
-    // The routes out leave its left side and end below it, arrows down.
-    for (const id of ["other-addresses", "pools", "dex-swaps"]) {
-      const t = v.tracks.find((x) => x.route === id);
-      assert.ok(t.points[0][0] < c.x + c.w / 2);
-      assert.ok(t.points[t.points.length - 1][1] > c.y + c.h);
-    }
-  }
+test("one map: the address a hub, its legs to a node on each band's routes and one on the routes out, nothing crossing (ui-jobs 1000)", () => {
+  const h = one.hub;
+  const n = cfg.branches.length;
+  assert.equal(h.nodes.length, n + 1);
+  assert.equal(h.legs.length, n + 1);
+  // Each leg from the hub to its node, each stretch level, upright or 45°.
+  h.legs.forEach((l, i) => {
+    assert.deepEqual(l[0], h.at);
+    assert.deepEqual(l.at(-1), h.nodes[i]);
+    l.slice(1).forEach((b, k) => {
+      const [dx, dy] = [Math.abs(b[0] - l[k][0]), Math.abs(b[1] - l[k][1])];
+      assert.ok(dx === 0 || dy === 0 || dx === dy, `leg ${i} stretch ${k}`);
+    });
+  });
+  // The hub level with the middle band's node, legs short beside the map.
+  assert.equal(h.at[1], h.nodes[Math.floor((n - 1) / 2)][1]);
+  assert.ok(h.nodes[0][0] - h.at[0] <= 60);
+  // A band's routes start at, or end on, its node.
+  cfg.branches.forEach((b, i) => {
+    const node = h.nodes[i].join(",");
+    for (const r of ["borrow", "earn"])
+      assert.equal(one.tracks.find((t) => t.route === `${r}:${b.key}`).points[0].join(","), node);
+    assert.equal(
+      one.tracks
+        .find((t) => t.route === `surplus:${b.key}`)
+        .points.at(-1)
+        .join(","),
+      node,
+    );
+  });
+  const out = h.nodes[n].join(",");
+  for (const id of ["other-addresses", "pools", "dex-swaps"])
+    assert.equal(one.tracks.find((t) => t.route === id).points[0].join(","), out);
+  // No two routes' or legs' stretches cross.
+  const lines = [...one.tracks.map((t) => [t.route, t.points]), ...h.legs.map((l, i) => [`leg ${i}`, l])];
+  const segs = lines.flatMap(([id, p]) => p.slice(1).map((b, i) => [id, p[i], b]));
+  const cross = ([, a, b], [, p, q]) => {
+    const d = (u, v, w) => (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0]);
+    return d(a, b, p) * d(a, b, q) < 0 && d(p, q, a) * d(p, q, b) < 0;
+  };
+  for (const s of segs) for (const t of segs) if (s[0] < t[0]) assert.ok(!cross(s, t), `${s[0]} crosses ${t[0]}`);
 });
 
-test("strands: offsets 6 apart about the centre, and a polyline moved to its right", () => {
+test("one map: a way as chevrons mid-run, clear of stations and pips; none both ways; value leaving keeps its arrowhead (ui-jobs 1000)", () => {
+  const t = (id) => one.tracks.find((x) => x.route === id);
+  const l = (id) => one.lanes.find((x) => x.id === id);
+  // Borrow on WETH toward the Troves: one chevron pointing right.
+  assert.equal(t("borrow:weth").chevrons.length, 1);
+  assert.equal(t("borrow:weth").chevrons[0].angle, 0);
+  // Earn on wstETH both ways: none.
+  assert.equal(t("earn:wsteth").chevrons, undefined);
+  // A one-way flow's chevron in place of its head; the PIL and the
+  // liquidator's share keep theirs; a dashed act keeps its own.
+  assert.ok(l("interest:weth").chevrons.length >= 1);
+  assert.equal(l("interest:weth").head, undefined);
+  assert.equal(l("pil-trunk").head, "down");
+  assert.equal(l("gas-comp").head, "right");
+  assert.equal(l("liquidations:wsteth").dashed, true);
+  assert.ok(l("liquidations:wsteth").head);
+  // Clear of a station and of a pip.
+  const keep = [...one.stations.flatMap((s) => s.stops ?? [s.at]), ...one.counts.map((c) => c.at)];
+  for (const x of [...one.tracks, ...one.lanes])
+    for (const c of x.chevrons ?? [])
+      for (const k of keep) assert.ok(Math.hypot(c.at[0] - k[0], c.at[1] - k[1]) >= 18, `${x.select} chevron clear`);
+  // The geometry: a long stretch takes two, a short one none.
+  assert.equal(
+    M.railOneChevrons(
+      [
+        [0, 0],
+        [1000, 0],
+      ],
+      false,
+      [],
+    ).length,
+    2,
+  );
+  assert.equal(
+    M.railOneChevrons(
+      [
+        [0, 0],
+        [20, 0],
+      ],
+      false,
+      [],
+    ).length,
+    0,
+  );
+  assert.equal(
+    M.railOneChevrons(
+      [
+        [0, 0],
+        [0, 100],
+      ],
+      true,
+      [],
+    )[0].angle,
+    270,
+  );
+});
+
+test("strands: touching, offsets one width apart about the centre, and a polyline moved to its right", () => {
   assert.deepEqual(
     L.railStrands(["collateral", "debt"]).map((s) => s.offset),
-    [-3, 3],
+    [-2, 2],
   );
   assert.deepEqual(
     L.railStrands(["collateral"]).map((s) => s.offset),
