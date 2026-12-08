@@ -563,7 +563,7 @@ export function useMoonwellCardSlots({
     leading: () => (
       <MoonwellMenuRows wallet={v.wallet} pagePath={`${protocolForSession(session)?.href ?? ""}/${v.wallet}`} />
     ),
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const detailCommon = {
     ...common,
@@ -573,7 +573,12 @@ export function useMoonwellCardSlots({
     learnMore: ended ? moonwellPositionModal(v.status) : moonwellPositionModal(v.status, v.borrows.length > 0),
     menu,
   };
-  if (outcome) return { ...detailCommon, outcome };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
 
   const collateralFactors = factorsRow(
     v,
@@ -746,7 +751,13 @@ export function useMoonwellCardSlots({
           ? { ...h, breakdown: debtBreakdown }
           : h,
     );
-  return { ...detailCommon, heads: headsWithRows, outcome: undefined, panel: [left, right] };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    ...detailCommon,
+    heads: headsWithRows,
+    outcome: undefined,
+    panel: [left, right],
+  };
 }
 
 /** The Moonwell position card: its slots, drawn by the shared card. */

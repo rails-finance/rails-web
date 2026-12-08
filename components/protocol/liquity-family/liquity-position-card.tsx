@@ -1057,7 +1057,7 @@ export function useLiquityCardSlots({
           leading: () => (
             <TroveMenuRows troveId={v.id} nftUrl={v.nftUrl ?? null} pagePath={`${cfg.trovePath}/${ct}/${v.id}`} />
           ),
-          exports,
+          exports: exports ?? undefined,
         };
   const detailCommon = {
     ...common,
@@ -1070,7 +1070,7 @@ export function useLiquityCardSlots({
     learnMore,
     menu,
     foot,
-    readStatus,
+    readStatus: readStatus ?? undefined,
   };
   if (outcome) return { ...detailCommon, outcome };
 

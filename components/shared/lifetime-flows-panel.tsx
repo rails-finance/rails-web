@@ -55,6 +55,7 @@ import { flowsCollapseKeyForPathname, isFlowsCollapsed } from "@/lib/shared/flow
 import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
 import { AgainstHoldingBullet, AgainstHoldingLine } from "@/components/shared/against-holding-line";
 import type { AgainstHolding } from "@/lib/shared/against-holding";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 /** Where the scrubber's timeline read stands. `withheld`: the page made no
  *  read, because the history it holds is not whole (a capped sweep, a horizon,
@@ -93,8 +94,9 @@ export interface LifetimeFlowsPanelProps {
   skeleton?: FlowsSkeletonShape;
   /** The position against keeping its tokens, at today's prices
    *  (lib/shared/against-holding.ts): a line under the body and a bullet
-   *  of the Lifetime totals. Null or absent: neither. */
-  againstHolding?: AgainstHolding | null;
+   *  of the Lifetime totals (S86). `undefined` while it cannot be stated,
+   *  `{ off }` where the family states none: neither draws. */
+  againstHolding: Feature<AgainstHolding | undefined>;
 }
 
 const FLOWS_ANATOMY = { explanation: "F8", learnMore: "F9" };
@@ -130,8 +132,9 @@ export function LifetimeFlowsPanel({
   collapseKey: collapseKeyProp,
   outcome,
   skeleton,
-  againstHolding,
+  againstHolding: againstHoldingFeature,
 }: LifetimeFlowsPanelProps) {
+  const againstHolding = featureOn(againstHoldingFeature);
   const pathname = usePathname();
   const collapseKey = collapseKeyProp !== undefined ? collapseKeyProp : flowsCollapseKeyForPathname(pathname);
   // The scrubber's Key, drawn inside the Explanation.

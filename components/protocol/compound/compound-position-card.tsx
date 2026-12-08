@@ -739,7 +739,7 @@ export function useCompoundCardSlots({
 
   const menu: PositionCardMenu = {
     leading: pagePath ? () => <CompoundMenuRows pagePath={pagePath} /> : undefined,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
     noun: POSITION_NOUN[deployment].toLowerCase(),
   };
   const detailCommon = {
@@ -749,8 +749,18 @@ export function useCompoundCardSlots({
     learnMore: compoundPositionModal({ status: v.status, deployment, side: ended ? undefined : eff.side }),
     menu,
   };
-  if (outcome) return { ...detailCommon, outcome };
-  return { ...detailCommon, outcome: undefined, panel };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    ...detailCommon,
+    outcome: undefined,
+    panel,
+  };
 }
 
 /** The Compound V3 position card: its slots, drawn by the shared card. */

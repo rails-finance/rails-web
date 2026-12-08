@@ -32,6 +32,10 @@ export interface LlamalendListingProps {
 export function LlamalendListing({ initialItems, initialTotal, initialKey, initialSearch }: LlamalendListingProps) {
   return (
     <ChainTruthListingPage<LlamalendPositionSummary, LlamalendListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="LlamaLend Positions"
       noun="positions"
       countLine={llamalendCountLine}

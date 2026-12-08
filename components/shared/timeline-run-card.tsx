@@ -654,10 +654,10 @@ export function TimelineRunCard({
             cells: { none: "A run's figures are its members' sums, stated in the summary." },
             sheet: merged ? (sheetLead ? { ...merged.sheet, lead: sheetLead } : merged.sheet) : undefined,
             price: merged?.price,
-            ledgers: { none: "A run's ledgers are its members'." },
+            ledgers: { off: "A run's ledgers are its members'.", standard: "S129" },
             notes: hasSums ? summary : undefined,
             explainer,
-            learnMore: null,
+            learnMore: { off: "A run's card has no learn-more modal.", standard: "S132" },
           }}
           phoneCaption={
             <>

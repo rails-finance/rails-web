@@ -994,6 +994,9 @@ function noProseIn(file, home) {
     // PROV_EXEMPT is the reason check:prov reads (scripts/check-prov-scope.mjs), never
     // shown: its line, or the next one when Prettier wraps the string there.
     if (/\bconst PROV_EXEMPT =/.test(line) || /\bconst PROV_EXEMPT =\s*$/.test(lines[i - 1] ?? "")) return;
+    // An opt-out's reason (`{ off: "<reason>", standard: "S<n>" }`, lib/shared/feature-off.ts) is what
+    // check:standard reads, never shown: its line, or the next one when Prettier wraps the string there.
+    if (/\boff:\s*["'`]/.test(line) || /\boff:\s*$/.test(lines[i - 1] ?? "")) return;
     for (const m of line.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) {
       const text = (m[1] ?? m[2] ?? m[3] ?? "").replace(/\$\{[^}]*\}/g, " ");
       if (PROSE.some((re) => re.test(text)))

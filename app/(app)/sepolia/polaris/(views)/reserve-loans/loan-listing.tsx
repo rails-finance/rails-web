@@ -69,6 +69,10 @@ export function LoanListing(props: {
 
   return (
     <ChainTruthListingPage<PolarisLoanRow, PolarisLoanFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Polaris Floor Loans"
       noun="Loans"
       basePath={POLARIS_LOANS_PATH}

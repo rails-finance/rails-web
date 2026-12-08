@@ -28,6 +28,7 @@ import {
   type PositionCardSlots,
   type PositionCardStatus,
   type PositionPanelRow,
+  type PositionCardMenu,
 } from "@/components/shared/position-card";
 import { Icon } from "@/components/icons/icon";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -364,10 +365,10 @@ export function useAaveV4SpokeCardSlots({
   // Past the line on Base, the "?" carries the liquidation rules the pane
   // leaves out (ui-jobs 908).
   const pastLine = !isClosed && session === "aave-v4-base" && liquidationBuffer(spoke).liquidatable;
-  const learnMore = showInfo ? aaveV4PositionModal(spoke.name, spoke.wasLiquidated, pastLine) : null;
-  const menu = {
+  const learnMore = showInfo ? aaveV4PositionModal(spoke.name, spoke.wasLiquidated, pastLine) : undefined;
+  const menu: PositionCardMenu = {
     leading: pagePath ? () => <AaveV4MenuRows pagePath={pagePath} /> : undefined,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
 
   if (isClosed) {
@@ -395,6 +396,7 @@ export function useAaveV4SpokeCardSlots({
           ]),
     ];
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       surface: "detail",
       status,
       heads,
@@ -570,6 +572,7 @@ export function useAaveV4SpokeCardSlots({
         }
       : null;
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status: null,
     heads,

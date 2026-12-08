@@ -499,7 +499,7 @@ export function useFrankencoinCardSlots({
 
   const menu: PositionCardMenu = {
     leading: () => <FrankencoinMenuRows position={v.position} />,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const detailCommon = {
     ...common,
@@ -512,7 +512,12 @@ export function useFrankencoinCardSlots({
     }),
     menu,
   };
-  if (outcome) return { ...detailCommon, outcome };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
 
   // The panel: the collateral side's risk on the left (the declared price,
   // the room it leaves, the challenges), the debt's terms on the right.
@@ -632,7 +637,12 @@ export function useFrankencoinCardSlots({
       tip: "When the position expires, from its expiration() at the latest block. It is fixed for the life of the position.",
     });
   }
-  return { ...detailCommon, outcome: undefined, panel: [left, right] };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...detailCommon,
+    outcome: undefined,
+    panel: [left, right],
+  };
 }
 
 /** The Frankencoin position card: its slots, drawn by the shared card. */

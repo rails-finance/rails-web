@@ -63,6 +63,10 @@ export function SpListing(props: {
 
   return (
     <ChainTruthListingPage<LiquityV1DepositRow, SpListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="Liquity V1 Stability Pool deposits"
       noun="Deposits"
       basePath={LIQUITY_V1_SP_PATH}

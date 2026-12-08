@@ -190,6 +190,7 @@ function slots(r: EulerPositionRead): PositionCardSlots {
   }
   const words = cardExplainer(p);
   return {
+    readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: null,
@@ -203,7 +204,7 @@ function slots(r: EulerPositionRead): PositionCardSlots {
       noun: POSITION_NOUN[EULER_SESSION[r.chainId]],
       id: p.account.toLowerCase(),
     }),
-    menu: { exports: null },
+    menu: { exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" } },
     stamp: <EulerReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (
@@ -220,7 +221,7 @@ function slots(r: EulerPositionRead): PositionCardSlots {
         </div>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
     band: p.kind === "loan" && p.collaterals.length ? <CollateralBand c={c} /> : null,
     foot: <p className="mt-3 text-xs text-rb-500">{CARD_WORDS.foot(p)}</p>,
     panel: [[], []],

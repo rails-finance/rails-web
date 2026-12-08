@@ -24,6 +24,7 @@ import { ensLookupFailedName, memoryDraftCount, memoryOwnerGate, type EnsOwner }
 import { EnsLookupNotice } from "@/components/shared/index-notice";
 import { useRouter } from "next/navigation";
 import { walletSearchHref } from "@/lib/wallet/wallet-filters";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { startNavigationProgress } from "@/components/nav/navigation-progress";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ChainTruthListing, ListingUnavailable } from "@/components/shared/chain-truth-listing";
@@ -146,8 +147,9 @@ export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = 
   /** The wallet page's protocol slug, on a family whose listings send a
    *  search by a whole address or an ENS name to /wallet/<wallet>?protocol=
    *  (`WALLET_SEARCH_FAMILIES`, ui-jobs 738); the box keeps searching the
-   *  family's identifiers. */
-  walletSearch?: string;
+   *  family's identifiers (S11). `{ off }` where the family's listing
+   *  searches its own rows only, and why. */
+  walletSearch: Feature<string>;
   renderCard: (item: T) => ReactNode;
   hrefFor: (item: T) => string;
   keyFor: (item: T) => string;
@@ -249,7 +251,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   sortOptions,
   searchPlaceholder,
   search,
-  walletSearch,
+  walletSearch: walletSearchFeature,
   renderCard,
   hrefFor,
   keyFor,
@@ -274,6 +276,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   countNode,
   focus,
 }: ChainTruthListingPageProps<T, F, Ext>) {
+  const walletSearch = featureOn(walletSearchFeature);
   const searchParams = useUrlSearchParams(initialSearch ?? "");
 
   // The strategy object is rebuilt each render at the call site; keep a ref so the

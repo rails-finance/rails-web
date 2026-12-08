@@ -300,6 +300,7 @@ export default function FrankencoinPositionView({
   // flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const tl = useTimelineEvents(frankEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `frankencoin-${position}`,
     protocolKey: "frankencoin",
     window: historyWindow,
@@ -401,6 +402,7 @@ export default function FrankencoinPositionView({
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
           session="frankencoin"
           owner={{ wallet: view?.owner, pending: loading }}
           assets={stripAssets}
@@ -454,6 +456,10 @@ export default function FrankencoinPositionView({
               replay (lib/frankencoin/flows.ts), the collateral in its token
               and the debt in ZCHF, in place of the tower (TO-DO-ui-jobs 206). */}
                   <LifetimeFlowsPanel
+                    againstHolding={{
+                      off: "No against-holding line is stated for this position yet.",
+                      standard: "S86",
+                    }}
                     scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                     read={flows.read}
                     explanation={
@@ -494,6 +500,9 @@ export default function FrankencoinPositionView({
                 </SectionSidebar>
               ) : (
                 <ChainTruthTimeline
+                  liveWindow={{ off: "No live window row stands in this timeline's head slot yet.", standard: "S106" }}
+                  loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
+                  spineKey={{ off: "No phone spine key words are written for this timeline yet.", standard: "S114" }}
                   csvExportCeiling={DRAINED_ROW_CEILING}
                   // Matches `FrankencoinEventCard`'s own `persistKey={`frankencoin:${event.id}`}` —
                   // lets pinned mode (the per-event share route) force a landed

@@ -12,7 +12,12 @@ import { positionName } from "@/lib/shared/position-name";
 import { POSITION_NOUN } from "@/lib/shared/protocols";
 import Link from "next/link";
 import { Store } from "lucide-react";
-import { PositionCard, type PositionCardHead, type PositionCardSlots } from "@/components/shared/position-card";
+import {
+  PositionCard,
+  type PositionCardHead,
+  type PositionCardMenu,
+  type PositionCardSlots,
+} from "@/components/shared/position-card";
 import { ListingTag } from "@/components/shared/listing-tag";
 import type { PositionPanelRow } from "@/components/shared/position-card-panel";
 import { PanelFigure } from "@/components/shared/position-card-panel";
@@ -379,7 +384,7 @@ export function PendlePositionCard({
     </div>
   );
 
-  const menu = {
+  const menu: PositionCardMenu = {
     leading: () => (
       <ToolsMenuItem
         icon={<Store size={16} />}
@@ -389,7 +394,7 @@ export function PendlePositionCard({
         item="pendle-market"
       />
     ),
-    exports: null,
+    exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" },
   };
 
   // The market as the tag, linked to its page; the underlying's label after it.
@@ -431,8 +436,9 @@ export function PendlePositionCard({
         name,
         heading: "position explanation",
         explainer: { body: explanation },
-        learnMore: null,
+        learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
         menu,
+        readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
       }
     : {
         surface: "detail",
@@ -450,8 +456,9 @@ export function PendlePositionCard({
         name,
         heading: "position explanation",
         explainer: { body: explanation },
-        learnMore: null,
+        learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
         menu,
+        readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
         panel: [left, right],
       };
   return (

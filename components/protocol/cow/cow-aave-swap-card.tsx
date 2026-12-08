@@ -146,6 +146,10 @@ export function CowAaveSwapCard({
     spine,
     // The closed row states both figures, apart, each with its receipt.
     head: {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 12.1).",
+        standard: "S104",
+      },
       label: `${kind} via CoW`,
       deltas: [],
       clauses: !t
@@ -177,7 +181,7 @@ export function CowAaveSwapCard({
     },
     caption: kind,
     cells,
-    ledgers: { none: `A swap holds no balance in ${COW_TERMS.name}.` },
+    ledgers: { off: `A swap holds no balance in ${COW_TERMS.name}.`, standard: "S129" },
     explainer: {
       body: (
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
@@ -204,7 +208,7 @@ export function CowAaveSwapCard({
         </ul>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for a swap on an Aave page yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

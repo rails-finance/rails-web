@@ -286,6 +286,7 @@ export default function LlamalendPositionView({
   );
 
   const tl = useTimelineEvents(llamalendEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     storageKey: `llamalend-${controller}-${user}`,
     protocolKey: "llamalend",
     window: historyWindow,
@@ -422,6 +423,7 @@ export default function LlamalendPositionView({
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
           session="llamalend"
           wallet={user}
           owner={{ wallet: user }}
@@ -491,6 +493,10 @@ export default function LlamalendPositionView({
           the tower (TO-DO-ui-jobs 206). */}
             {!onEventPage && liveView && (
               <LifetimeFlowsPanel
+                againstHolding={{
+                  off: "No against-holding line is stated for this position yet (standard 3.7).",
+                  standard: "S86",
+                }}
                 scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                 read={flows.read}
                 explanation={
@@ -506,6 +512,18 @@ export default function LlamalendPositionView({
               />
             )}
             <ChainTruthTimeline
+              liveWindow={{
+                off: "No live window row stands in this timeline's head slot yet (standard 3.38).",
+                standard: "S106",
+              }}
+              loadOlder={{
+                off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                standard: "S109",
+              }}
+              spineKey={{
+                off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                standard: "S114",
+              }}
               emptyLabel={
                 tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
               }

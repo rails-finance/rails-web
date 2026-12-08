@@ -57,6 +57,10 @@ function useAaveV4BaseAssetUniverse(): AaveV4AssetUniverseEntry[] {
 export function AaveV4BaseListing({ initialItems, initialTotal, initialKey, initialSearch }: AaveV4BaseListingProps) {
   return (
     <ChainTruthListingPage<AaveV4SpokePositionRow, AaveV4ListFilters, AaveV4AssetUniverseEntry[]>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="Aave V4 Positions"
       noun="positions"
       countLine={aaveV4CountLine}

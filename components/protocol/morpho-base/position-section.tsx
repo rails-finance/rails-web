@@ -202,6 +202,7 @@ export function MorphoBasePositionSection({
   });
 
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     events,
     groupedTail,
     servedRows,
@@ -335,6 +336,10 @@ export function MorphoBasePositionSection({
             (TO-DO-ui-jobs 206). */}
         {!onEventPage && flowsOn && (
           <LifetimeFlowsPanel
+            againstHolding={{
+              off: "No against-holding line is stated for this position yet (standard 3.7).",
+              standard: "S86",
+            }}
             scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
             read={flows.read}
             explanation={
@@ -352,6 +357,15 @@ export function MorphoBasePositionSection({
         )}
 
         <ChainTruthTimeline
+          liveWindow={{ off: "No rate-change cooldown.", standard: "S106" }}
+          loadOlder={{
+            off: "No read of the events past the cut is offered here yet (standard 3.5).",
+            standard: "S109",
+          }}
+          spineKey={{
+            off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+            standard: "S114",
+          }}
           tl={tl}
           // Both grouping paths: the spec groups a flat answer in the browser,
           // the register draws the folders the route served.
@@ -440,6 +454,10 @@ export function MorphoLenderOpenCard({
   const slots: PositionCardSlots =
     surface === "detail"
       ? {
+          readStatus: {
+            off: "No read status line stands in this card's (i) row yet (standard 3.13).",
+            standard: "S53",
+          },
           surface: "detail",
           status: null,
           heads,
@@ -452,12 +470,12 @@ export function MorphoLenderOpenCard({
           }),
           counters: null,
           explainer: { body: null },
-          learnMore: null,
+          learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
           menu: {
             leading: () => (
               <MorphoMenuRows marketId={p.marketId} pagePath={deployment.positionHref(p.user, p.marketId)} />
             ),
-            exports: exports ?? null,
+            exports: exports ?? undefined,
           },
           panel: [
             [
@@ -526,15 +544,16 @@ export function LenderClosedCard({
   };
   const slots: PositionCardSlots = detail
     ? {
+        readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
         ...common,
         surface: "detail",
         explainer: { body: null },
-        learnMore: null,
+        learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
         menu: {
           leading: () => (
             <MorphoMenuRows marketId={pos.marketId} pagePath={deployment.positionHref(wallet, pos.marketId)} />
           ),
-          exports: exports ?? null,
+          exports: exports ?? undefined,
         },
       }
     : { ...common, surface: "listing", menu: null };

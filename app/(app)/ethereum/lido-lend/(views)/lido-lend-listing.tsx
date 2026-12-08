@@ -39,6 +39,10 @@ export function LidoLendListing({
 }: LidoLendListingProps) {
   return (
     <ChainTruthListingPage<LidoLendPositionSummary, LidoLendListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="Lido Lend positions on Ethereum"
       noun="positions"
       countLine={lidoLendCountLine}

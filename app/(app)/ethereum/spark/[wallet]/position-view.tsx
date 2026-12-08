@@ -519,6 +519,7 @@ export default function SparkPositionDetail({
   );
   const focusRoot = useFlowFocusRoot(focusEvents);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     events: timelineEvents,
     extraRows: allEmodeRows,
     groupedTail,
@@ -831,6 +832,7 @@ export default function SparkPositionDetail({
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
           session="spark"
           wallet={wallet}
           owner={{ wallet, trail: sparkTrail(wallet) }}
@@ -880,6 +882,10 @@ export default function SparkPositionDetail({
             )}
             {!onEventPage && towerData && (
               <LifetimeFlowsPanel
+                againstHolding={{
+                  off: "No against-holding line is stated for this position yet (standard 3.7).",
+                  standard: "S86",
+                }}
                 read={flowSeries ? "done" : flowSeriesFailed ? "failed" : "reading"}
                 explanation={sparkEconomicsExplanation(
                   towerData,
@@ -894,6 +900,15 @@ export default function SparkPositionDetail({
               />
             )}
             <ChainTruthTimeline
+              liveWindow={{ off: "No owner-side live window.", standard: "S106" }}
+              loadOlder={{
+                off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                standard: "S109",
+              }}
+              spineKey={{
+                off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                standard: "S114",
+              }}
               // The queued export (rails-ops decision 0029) has no row cap: the
               // card offers the CSV whenever the total is known.
               csvExportCeiling={null}

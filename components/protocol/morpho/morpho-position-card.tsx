@@ -658,7 +658,7 @@ export function useMorphoCardSlots({
         pagePath={morphoPagePath(session, v)}
       />
     ),
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const detailCommon = {
     ...common,
@@ -667,8 +667,14 @@ export function useMorphoCardSlots({
     learnMore,
     menu,
   };
-  if (outcome) return { ...detailCommon, outcome };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
     ...detailCommon,
     outcome: undefined,
     panel: [left, right],

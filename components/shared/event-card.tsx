@@ -70,6 +70,7 @@ import { ExplainerLeadOnTitleContext } from "@/components/shared/explainer-lead-
 import { splitFirstSentence } from "@/lib/shared/explainer-prose";
 import { fetchAddressKind } from "@/lib/api/fetch-address-kind";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 /** The Explanation of an event naming a token whose decimals did not load: its
  *  prose states amounts, so it waits for the chain in full. */
@@ -127,8 +128,8 @@ export interface EventCardActor {
 }
 
 /** The family's ledgers (T2.1): the provider the opened cells read, or the
- *  reason the family has none. */
-export type EventCardLedgers = { provider: (children: ReactNode) => ReactNode } | { none: string };
+ *  reason the family has none (S129). */
+export type EventCardLedgers = Feature<{ provider: (children: ReactNode) => ReactNode }>;
 
 /** T3: the explanation's body, and its first bullet, which the shell draws as
  *  the teaser at the top of the open pane; a grouped explanation has none. */
@@ -179,8 +180,8 @@ interface EventCardSlotsCommon {
   notes?: ReactNode;
   explainer: EventCardExplainer;
   /** T4: the Learn-More "?" (a `<LearnMore inline …/>`), at the right end of
-   *  the footer (T6). */
-  learnMore: ReactNode;
+   *  the footer (T6, S132), or why the card has none. */
+  learnMore: Feature<ReactElement>;
   /** A full-width strip under T1 (Morpho Base vaults' allocation). */
   band?: ReactNode;
   /** Run on pointer-over or focus of the row (a prefetch). */
@@ -358,7 +359,7 @@ function drawnOf(slots: EventCardSlots, pageMode: boolean, breakdown: boolean): 
     explainer: explainer.body,
     explainerTeaser: explainer.grouped ? undefined : explainer.first,
     txHash: event?.txHash,
-    learnMore: slots.learnMore,
+    learnMore: featureOn(slots.learnMore),
     persistKey: event ? `${event.family}:${event.id}` : undefined,
     // An empty kind leaves the timeline's word for the event.
     caption: slots.caption || undefined,

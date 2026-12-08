@@ -408,12 +408,18 @@ export function useLlamalendCardSlots({
       leading: () => (
         <LlamalendMenuRows controller={v.controller} pagePath={`/ethereum/llamalend/${v.controller}/${v.user}`} />
       ),
-      exports: exports ?? null,
+      exports: exports ?? undefined,
     },
     foot: foot ? <div className="mt-3 border-t border-rb-300/40 pt-3 dark:border-rb-700/40">{foot}</div> : undefined,
   };
-  if (outcome) return { ...detailCommon, outcome };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
     ...detailCommon,
     outcome: undefined,
     panel: chain && open ? llamalendRiskRows(chain, { lost, sold }) : [[], []],

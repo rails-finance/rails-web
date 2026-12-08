@@ -304,6 +304,7 @@ export function fluidCardSlots({
     };
     if (!detail) return { ...common, surface: "listing", menu: null, heads, outcome };
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
       ...common,
       surface: "detail",
       heads,
@@ -441,6 +442,7 @@ export function fluidCardSlots({
   }
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
     ...common,
     surface: "detail",
     heads,
@@ -455,7 +457,7 @@ export function fluidCardSlots({
 function fluidMenu(v: FluidPositionView, exports?: PositionCardExports | null) {
   return {
     leading: () => <FluidMenuRows nftId={v.nftId} pagePath={`/ethereum/fluid/${v.nftId}`} />,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
 }
 

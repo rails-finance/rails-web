@@ -168,6 +168,10 @@ export function useMapleHeadSpec({
       name: mapleT1PartyName(party.address),
     };
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
       label: mapleT1Kind(ctx),
       deltas: [],
       clauses: clause ? [<PartyChip key="party" party={clause} />] : undefined,
@@ -176,6 +180,7 @@ export function useMapleHeadSpec({
   }
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
     label: isTransfer ? TRANSFER_LABEL[ctx.eventType as keyof typeof TRANSFER_LABEL] : actionLabel,
     // A transfer is a custody row: `Shares received 400 ◎ from 0x…`, the
     // verb kept before the amount.

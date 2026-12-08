@@ -374,6 +374,7 @@ export function SpDepositPage({
         <FlowHuesContext.Provider value={PAID_IN_HUES}>
           <div className="py-8 space-y-6" style={PAID_IN_VARS}>
             <DetailTopRow
+              closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session={dep.session as SessionProtocol}
               wallet={depositor}
               owner={{
@@ -418,6 +419,10 @@ export function SpDepositPage({
                   }
                 />
                 <LifetimeFlowsPanel
+                  againstHolding={{
+                    off: "No against-holding line is stated for this position yet (standard 3.7).",
+                    standard: "S86",
+                  }}
                   scrubber={flows ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flowsRead}
                   explanation={
@@ -436,6 +441,10 @@ export function SpDepositPage({
               <DetailBodySkeleton />
             ) : pinnedUnread ? null : (
               <ChainTruthTimeline
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  standard: "S114",
+                }}
                 persistKeyPrefix={`${dep.id}-sp`}
                 closed={!open}
                 tl={tl}

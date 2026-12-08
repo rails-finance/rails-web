@@ -93,5 +93,5 @@ export const vaultExplorer: ExplorerAdapter<VaultEventPageInput> = {
     eventId: event.id,
     description: vaultEventPageDescription(family, deployment, vaultName, vault, holder, event.timestamp),
   }),
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
 };

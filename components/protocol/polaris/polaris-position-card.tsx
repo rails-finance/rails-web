@@ -749,7 +749,10 @@ export function polarisCardSlots({
   const common = { status, heads, identity, tag: <CdpIdentity v={v} />, notice, counters, name };
   if (!detail) return { ...common, notice: undefined, surface: "listing", menu: null, outcome };
 
-  const menu: PositionCardMenu = { leading: (close) => <CdpMenuRows v={v} close={close} />, exports: exports ?? null };
+  const menu: PositionCardMenu = {
+    leading: (close) => <CdpMenuRows v={v} close={close} />,
+    exports: exports ?? undefined,
+  };
   const detailCommon = {
     ...common,
     surface: "detail" as const,
@@ -762,7 +765,13 @@ export function polarisCardSlots({
     menu,
   };
   const holding = againstHolding ? againstHoldingRow(againstHolding, v.market, stable) : null;
-  if (outcome) return { ...detailCommon, outcome, ...(holding ? { panel: [[holding], []] } : {}) };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...detailCommon,
+      outcome,
+      ...(holding ? { panel: [[holding], []] } : {}),
+    };
 
   // The panel: the CDP's valuation and the market's mode on the left, what
   // the debt costs and what is pending on the right.
@@ -860,7 +869,12 @@ export function polarisCardSlots({
       ),
     });
 
-  return { ...detailCommon, outcome: undefined, panel: [left, right] };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...detailCommon,
+    outcome: undefined,
+    panel: [left, right],
+  };
 }
 
 /** The Polaris CDP card: its slots, drawn by the shared card. */

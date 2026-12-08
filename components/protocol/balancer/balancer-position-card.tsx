@@ -148,13 +148,14 @@ function slots(r: BalPositionRead, surface: "detail" | "listing"): PositionCardS
     },
   );
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status,
     heads,
     counters: null,
     name,
-    menu: { exports: null },
+    menu: { exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" } },
     stamp: <BalancerReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (
@@ -174,7 +175,7 @@ function slots(r: BalPositionRead, surface: "detail" | "listing"): PositionCardS
         </div>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
     panel: [[], []],
   };
 }

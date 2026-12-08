@@ -258,6 +258,7 @@ function MarketSection({
     [TIMELINE_ROUTE, wallet, market.key],
   );
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     events: compoundEvents,
     groupedTail,
     servedRows,
@@ -408,6 +409,10 @@ function MarketSection({
           footer's confirmation line says the flows wait for it. */}
           {!onEventPage && timelineState === "ready" && (!d.askUntilWhole || sweptClean) && (
             <LifetimeFlowsPanel
+              againstHolding={{
+                off: "No against-holding line is stated for this position yet (standard 3.7).",
+                standard: "S86",
+              }}
               scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
               read={flows.read}
               explanation={
@@ -426,6 +431,15 @@ function MarketSection({
 
           {timelineState === "ready" && timeline ? (
             <ChainTruthTimeline
+              liveWindow={{ off: "Cooldown is Liquity's.", standard: "S106" }}
+              loadOlder={{
+                off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                standard: "S109",
+              }}
+              spineKey={{
+                off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                standard: "S114",
+              }}
               // Matches `CompoundEventCard`'s own `persistKey={`compound:${event.id}`}`
               // — lets pinned mode (the per-event share route) force a landed
               // card's detail panel open on its first mount. Only ONE
@@ -923,6 +937,7 @@ export function CompoundWalletView({
         <CometDeploymentProvider deployment={d.deployment}>
           <div className="py-8 space-y-6">
             <DetailTopRow
+              closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
               walletPage
               session={d.session}
               wallet={wallet}

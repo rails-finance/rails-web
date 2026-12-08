@@ -16,19 +16,20 @@ import { createFlowFocusStore, type FlowFocusStore } from "@/lib/shared/flow-foc
 const chart = <div data-test-chart="">chart</div>;
 
 export const CASES: Record<string, LifetimeFlowsPanelProps> = {
-  "chart, keyed": { scrubber: chart, read: "done", collapseKey: "liquity-v2" },
+  "chart, keyed": { againstHolding: undefined, scrubber: chart, read: "done", collapseKey: "liquity-v2" },
   "chart, keyed, explanation": {
+    againstHolding: undefined,
     scrubber: chart,
     read: "done",
     collapseKey: "aave-v3",
     title: "Lifetime flows",
     explanation: <p>Words.</p>,
   },
-  "no chart, reading, keyed": { scrubber: null, read: "reading", collapseKey: "liquity-v2" },
-  "no chart, failed, keyed": { scrubber: null, read: "failed", collapseKey: "liquity-v2" },
-  "no chart, done": { scrubber: null, read: "done", collapseKey: "liquity-v2" },
-  "chart, no key": { scrubber: chart, read: "done", collapseKey: null },
-  "chart, key from the route": { scrubber: chart, read: "done" },
+  "no chart, reading, keyed": { againstHolding: undefined, scrubber: null, read: "reading", collapseKey: "liquity-v2" },
+  "no chart, failed, keyed": { againstHolding: undefined, scrubber: null, read: "failed", collapseKey: "liquity-v2" },
+  "no chart, done": { againstHolding: undefined, scrubber: null, read: "done", collapseKey: "liquity-v2" },
+  "chart, no key": { againstHolding: undefined, scrubber: chart, read: "done", collapseKey: null },
+  "chart, key from the route": { againstHolding: undefined, scrubber: chart, read: "done" },
 };
 
 /** The pathname a case renders under (none: `usePathname()` answers null).

@@ -32,6 +32,10 @@ export interface AaveV3BaseListingProps {
 export function AaveV3BaseListing({ initialItems, initialTotal, initialKey, initialSearch }: AaveV3BaseListingProps) {
   return (
     <ChainTruthListingPage<AaveV3PositionRow, AaveV3ListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="Aave V3 Positions"
       noun="positions"
       countLine={aaveV3CountLine}

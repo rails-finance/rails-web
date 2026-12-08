@@ -63,6 +63,7 @@ export function usePwnHeadSpec({ ctx, txHash, blockNumber }: PwnEventHeaderProps
       : undefined;
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: words.kind,
     critical: isSeizure,
     deltas: [],

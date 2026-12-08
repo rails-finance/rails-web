@@ -316,7 +316,7 @@ export function makerVaultCardSlots({
   const common = { status, identity, tag, counters, name };
   const menu: PositionCardMenu = {
     leading: () => <MakerMenuRows v={v} />,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const detailCommon = {
     surface: "detail" as const,
@@ -366,7 +366,13 @@ export function makerVaultCardSlots({
       tip: endTip,
     };
     if (!detail) return { ...common, heads, outcome, surface: "listing", menu: null };
-    return { ...common, ...detailCommon, heads, outcome };
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      ...common,
+      ...detailCommon,
+      heads,
+      outcome,
+    };
   }
 
   const heads: PositionCardHead[] = [
@@ -438,7 +444,14 @@ export function makerVaultCardSlots({
   ];
 
   if (!detail) return { ...common, heads, surface: "listing", menu: null };
-  return { ...common, ...detailCommon, heads, outcome: undefined, panel: makerdaoPanelColumns(v) };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    ...common,
+    ...detailCommon,
+    heads,
+    outcome: undefined,
+    panel: makerdaoPanelColumns(v),
+  };
 }
 
 /** The Maker vault card: its slots, drawn by the shared card. */

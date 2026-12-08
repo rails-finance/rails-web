@@ -625,6 +625,7 @@ function AaveV4SpokePageInner({
   const [focusTimeline, setFocusTimeline] = useState<FlowTimeline | null>(null);
   const flowFocus = useFlowFocusValue(focusRoot, focusTimeline);
   const tl = useTimelineEvents(spokeDisplayEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     storageKey: `aave-v4-${rawSpoke}-${wallet}`,
     protocolKey: "aave-v4",
     olderCount,
@@ -722,6 +723,7 @@ function AaveV4SpokePageInner({
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
           session={session}
           wallet={wallet}
           // The trail's protocol menu leads with the Aave V4 map of the page's chain.
@@ -782,6 +784,15 @@ function AaveV4SpokePageInner({
         ) : null}
 
         <ChainTruthTimeline
+          liveWindow={{ off: "No owner-side live window.", standard: "S106" }}
+          loadOlder={{
+            off: "No read of the events past the cut is offered here yet (standard 3.5).",
+            standard: "S109",
+          }}
+          spineKey={{
+            off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+            standard: "S114",
+          }}
           // Matches `AaveV4EventCard`'s own `persistKey={`aave-v4:${event.id}`}`
           // — lets pinned mode (the per-event share route) force a landed
           // card's detail panel open on its first mount.

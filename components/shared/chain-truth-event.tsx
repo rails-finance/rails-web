@@ -64,6 +64,7 @@ import { EventLedgerContext, ledgerFigure } from "@/components/shared/event-ledg
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import { formatCompact } from "@/lib/shared/format-compact";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 /** Compact a full grouped number string ("10,967,283.723" → "10.97M") for the
  *  snapshot grid; the full string rides the tooltip + provenance trace. Passes
@@ -178,6 +179,15 @@ function readableExact(exact: string, symbol: string): string | undefined {
   const n = m ? Number(m[2].replace(/,/g, "")) : NaN;
   if (!m || !Number.isFinite(n)) return undefined;
   return `${m[1] === "-" ? "−" : m[1]}${formatNumber(n)}${symbol ? ` ${symbol}` : ""}`;
+}
+
+/** An event's place among the position's events in one block. */
+export interface ChainTruthSameBlock {
+  index: number;
+  count: number;
+  title?: string;
+  lead?: boolean;
+  sameTransaction?: boolean;
 }
 
 export interface ChainTruthRowSpec {
@@ -319,8 +329,10 @@ export interface ChainTruthRowSpec {
   /** "2 of 3": the event's place among the position's events in one block.
    *  `title` replaces the chip's tip; `lead` draws it first, before the label
    *  (Aave V4's operations in one transaction). `sameTransaction`: every one
-   *  of them is in one transaction, and the tip says so. */
-  sameBlock?: { index: number; count: number; title?: string; lead?: boolean; sameTransaction?: boolean };
+   *  of them is in one transaction, and the tip says so (S104). `undefined`
+   *  on an event alone in its block; `{ off }` where the family does not
+   *  place its events within a block, and why. */
+  sameBlock: Feature<ChainTruthSameBlock | undefined>;
   /** A token the event names without moving any (a collateral toggle's
    *  reserve): its icon, then `text`, after the amounts. */
   asset?: { symbol: string; address?: string; text: string };
@@ -688,17 +700,18 @@ export function ChainTruthRow({
   const headChevron = useEventHeadChevron();
   const counter = eventNumber != null ? <EventNumberPill number={eventNumber} last={eventNumberLast} /> : null;
 
-  const sameBlockChip = spec.sameBlock && (
+  const sameBlock = featureOn(spec.sameBlock);
+  const sameBlockChip = sameBlock && (
     <span
       className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wide bg-sunken text-rb-500"
       title={
-        spec.sameBlock.title ??
-        (spec.sameBlock.sameTransaction
-          ? `This trove had ${spec.sameBlock.count} events in the same transaction; this is event ${spec.sameBlock.index} of ${spec.sameBlock.count}, in the order the transaction recorded them`
-          : `This trove had ${spec.sameBlock.count} events in the same block; this is event ${spec.sameBlock.index} of ${spec.sameBlock.count}, in the order the block recorded them`)
+        sameBlock.title ??
+        (sameBlock.sameTransaction
+          ? `This trove had ${sameBlock.count} events in the same transaction; this is event ${sameBlock.index} of ${sameBlock.count}, in the order the transaction recorded them`
+          : `This trove had ${sameBlock.count} events in the same block; this is event ${sameBlock.index} of ${sameBlock.count}, in the order the block recorded them`)
       }
     >
-      {spec.sameBlock.index} of {spec.sameBlock.count}
+      {sameBlock.index} of {sameBlock.count}
     </span>
   );
 
@@ -717,7 +730,7 @@ export function ChainTruthRow({
           <span className="hidden md:inline">{spec.zombie.word}</span>
         </span>
       )}
-      {spec.sameBlock && !spec.sameBlock.lead && sameBlockChip}
+      {sameBlock && !sameBlock.lead && sameBlockChip}
       {spec.tag && (
         <span
           className="inline-flex items-center rounded-full bg-sunken px-2 py-0.5 text-[11px] font-medium leading-4 text-rb-500"
@@ -935,7 +948,7 @@ export function ChainTruthRow({
 
   const cluster = (
     <>
-      {spec.sameBlock?.lead && sameBlockChip}
+      {sameBlock?.lead && sameBlockChip}
       {labelNode}
       {spec.ratePill?.lead && rateNode}
       {spec.ratePill?.lead && managerNode}

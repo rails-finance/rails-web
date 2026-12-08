@@ -22,6 +22,7 @@ import {
   type PositionCardHead,
   type PositionCardSlots,
   type PositionPanelRow,
+  type PositionCardMenu,
 } from "@/components/shared/position-card";
 import { Prov } from "@/components/shared/provenance";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -188,16 +189,17 @@ export function polarisDepositSlots({
 
   // The vault-held tag stays beside the market and ID.
   const identity = vault ?? undefined;
-  const menu = {
+  const menu: PositionCardMenu = {
     leading: (close: () => void) => <DepositMenuRows row={row} wallet={wallet} close={close} />,
     noun: "deposit",
-    exports: null,
+    exports: { off: "No exports on this card yet.", standard: "S57" },
   };
   const explainer = { body: explanation ?? null };
 
   if (closed) {
     const l = lifetime;
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       surface: "detail",
       status,
       heads: [
@@ -231,7 +233,7 @@ export function polarisDepositSlots({
       counters,
       name,
       explainer,
-      learnMore: null,
+      learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
       menu,
       outcome: { word: "Closed", dates: [{ at: Number(row.last_timestamp) }] },
     };
@@ -317,6 +319,7 @@ export function polarisDepositSlots({
     });
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status,
     heads,
@@ -325,7 +328,7 @@ export function polarisDepositSlots({
     counters,
     name,
     explainer,
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu,
     panel: [left, right],
   };

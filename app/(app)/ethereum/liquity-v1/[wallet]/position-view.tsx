@@ -311,6 +311,7 @@ export default function LiquityV1TroveView({
   // flows panel.
   const onEventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const tl = useTimelineEvents(timelineEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     storageKey: `liquity-v1-${wallet}-${selectedEpoch ?? "all"}`,
     protocolKey: "liquity-v1",
     window: historyWindow,
@@ -626,6 +627,10 @@ export default function LiquityV1TroveView({
               (lib/liquity-v1/flows.ts), in place of the tower (TO-DO-ui-jobs 206). */}
             {!onEventPage && view && (
               <LifetimeFlowsPanel
+                againstHolding={{
+                  off: "No against-holding line is stated for this position yet (standard 3.7).",
+                  standard: "S86",
+                }}
                 scrubber={flowTimeline ? <LifetimeFlowsScrubber timeline={flowTimeline} /> : null}
                 read={flowsRead}
                 explanation={
@@ -649,6 +654,15 @@ export default function LiquityV1TroveView({
               value={surplus && closingTx ? { creditTx: closingTx, claimed: surplus.claimed } : null}
             >
               <ChainTruthTimeline
+                liveWindow={{ off: "No rate, no cooldown.", standard: "S106" }}
+                loadOlder={{
+                  off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                  standard: "S109",
+                }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  standard: "S114",
+                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }

@@ -66,6 +66,10 @@ function useFrankencoinRoster(): FrankencoinRosterState {
 export function FrankencoinListing({ initialItems, initialTotal, initialKey, initialSearch }: FrankencoinListingProps) {
   return (
     <ChainTruthListingPage<FrankencoinPositionSummary, FrankencoinListFilters, FrankencoinRosterState>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Frankencoin Positions"
       noun="positions"
       countLine={frankencoinCountLine}

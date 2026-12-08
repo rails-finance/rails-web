@@ -102,6 +102,7 @@ export function CompoundArbitrumWalletOverview({
         what="This wallet"
       >
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
           walletPage
           session="compound-v3-arbitrum"
           wallet={wallet}

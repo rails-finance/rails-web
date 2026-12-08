@@ -95,6 +95,10 @@ export function BaseVaultPositionsListing({
 
   return (
     <ChainTruthListingPage<VaultPositionRow, BaseVaultPositionListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title={`Vault positions on ${chainId === 1 ? "Ethereum" : "Base"}`}
       identity={<RailHeader session={chainId === 1 ? "morpho" : "morpho-base"} venue="subPage" stamp />}
       titleHidden

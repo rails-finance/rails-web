@@ -141,6 +141,7 @@ function slots(r: MorphoAtBlockPositionRead, dep: MorphoAtBlockDeployment): Posi
       value: <Prov info={morphoAtBlockProv("drop", c)}>{pctText(f.liquidationDrop, 1)}</Prov>,
     });
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: null,
@@ -231,7 +232,7 @@ function slots(r: MorphoAtBlockPositionRead, dep: MorphoAtBlockDeployment): Posi
           },
     ],
     counters: null,
-    menu: { exports: null },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: (
       <PoolReadStamp
         chainId={dep.chainId}
@@ -254,7 +255,7 @@ function slots(r: MorphoAtBlockPositionRead, dep: MorphoAtBlockDeployment): Posi
         </div>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     foot: <p className="mt-3 text-xs text-rb-500">{dollarFoot(f, dep)}</p>,
     panel: [left, right],
   };

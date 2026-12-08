@@ -313,6 +313,7 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
   );
   const segmentReads = useMemo(() => replaySegmentReads(TIMELINE_ROUTE, wallet), [wallet]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     events: moonwellEvents,
     groupedTail,
     servedRows,
@@ -482,6 +483,7 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
           <CTokenLedgerContext.Provider value={ledgerData}>
             <div className="py-8 space-y-6">
               <DetailTopRow
+                closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
                 session="moonwell-base"
                 wallet={wallet}
                 owner={{ wallet, chain: 8453 }}
@@ -555,6 +557,10 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
                   (TO-DO-ui-jobs 206). */}
                   {!pinnedRoute && view && (
                     <LifetimeFlowsPanel
+                      againstHolding={{
+                        off: "No against-holding line is stated for this position yet (standard 3.7).",
+                        standard: "S86",
+                      }}
                       scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                       read={flows.read}
                       explanation={
@@ -570,6 +576,15 @@ export default function MoonwellBaseView({ wallet, initialPosition, initialCover
                     <>
                       {!pinnedRoute && <TimelineFillWell fill={timeline.coverage.fill} />}
                       <ChainTruthTimeline
+                        liveWindow={{ off: "Cooldown is Liquity's.", standard: "S106" }}
+                        loadOlder={{
+                          off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                          standard: "S109",
+                        }}
+                        spineKey={{
+                          off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                          standard: "S114",
+                        }}
                         tl={tl}
                         runs={MOONWELL_ACTIVITY_RUNS}
                         // Both grouping paths: the spec groups a flat answer in the

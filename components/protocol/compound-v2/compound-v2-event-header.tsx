@@ -198,6 +198,10 @@ export function compoundV2HeadSpec({
   if (mode === "row") {
     const transfer = isTransferKind(ctx.eventType);
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
       label: cTokenT1Kind(ctx.eventType, COMPOUND_V2_HEAD_WORDS, actionLabel),
       critical,
       deltas: [],
@@ -217,6 +221,7 @@ export function compoundV2HeadSpec({
   }
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
     label: actionLabel,
     critical,
     // A transfer is a custody row: `400 ◎ to 0x…` — the spine's paper

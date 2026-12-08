@@ -584,6 +584,10 @@ export function ArbitrumPositionsListing({
   return (
     <>
       <ChainTruthListingPage<Card, ArbitrumPositionsFilters>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
         title={`${entry.label} ${cfg.noun ?? "positions"} read`}
         noun={cfg.noun ?? "positions"}
         basePath={`${entry.href}/positions`}

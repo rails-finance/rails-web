@@ -553,7 +553,7 @@ export function useDolomiteCells({
   );
   return {
     cells: [...ledgerCells, ...statCells],
-    ledgers: ledgerCells.length > 0 ? account.ledgers : { none: "A protocol call moves no balance." },
+    ledgers: ledgerCells.length > 0 ? account.ledgers : { off: "A protocol call moves no balance.", standard: "S129" },
     notes,
     prices,
   };

@@ -455,7 +455,7 @@ export function useAaveV3CardSlots({
   const learnMore = aaveV3PositionModal(v.status, positionDeployment, v.borrows.length > 0);
   const menuSlot = {
     leading: () => <AaveV3MenuRows pagePath={pagePathOf(dep.session, v)} />,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const explainer = { body: explanation ?? null };
   const isOther = (r: AaveV3ReserveAmount) => notCollateral?.has(r.address.toLowerCase()) === true;
@@ -581,6 +581,7 @@ export function useAaveV3CardSlots({
     };
     if (!detail) return { ...common, surface: "listing", menu: null };
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
       ...common,
       surface: "detail",
       explainer,
@@ -1089,6 +1090,7 @@ export function useAaveV3CardSlots({
         : h,
   );
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
     ...common,
     identity: emodeIdentity,
     heads: withRows,

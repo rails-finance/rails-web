@@ -134,7 +134,11 @@ function legSpec(
     prov: emittedAmountProv("amount", symbol, raw.amount, coords),
   });
 
-  let spec: ChainTruthRowSpec = { label: leg.actionLabel, deltas };
+  let spec: ChainTruthRowSpec = {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    label: leg.actionLabel,
+    deltas,
+  };
 
   switch (ctx.eventType) {
     case "deposit":
@@ -265,11 +269,36 @@ function legSpec(
       // the bare custody row below.
       const opening = openingInTx(siblings, ctx.tokenId);
       if (t?.transferType === "mint") {
-        spec = { label: "Mint position", deltas: [], party };
+        spec = {
+          sameBlock: {
+            off: "No same-block place is stated for this family's events yet (standard 3.6).",
+            standard: "S104",
+          },
+          label: "Mint position",
+          deltas: [],
+          party,
+        };
       } else if (opening?.forwardingMoves.includes(leg)) {
-        spec = { label: "Forward position", deltas: [], party };
+        spec = {
+          sameBlock: {
+            off: "No same-block place is stated for this family's events yet (standard 3.6).",
+            standard: "S104",
+          },
+          label: "Forward position",
+          deltas: [],
+          party,
+        };
       } else {
-        spec = { label: leg.actionLabel, deltas: [], custody: true, party };
+        spec = {
+          sameBlock: {
+            off: "No same-block place is stated for this family's events yet (standard 3.6).",
+            standard: "S104",
+          },
+          label: leg.actionLabel,
+          deltas: [],
+          custody: true,
+          party,
+        };
       }
       break;
     }
@@ -408,9 +437,34 @@ export function combineLegSpecs(
   if (onSpine) return { ...onSpine, deltas, party: onSpine.party ?? party };
   // The pill is only the card's to give where the card DRAWS the mint: a filter
   // that left the deposit standing alone has not left an opening behind.
-  if (opening && mintLeg) return { label: "Open", status: "open", deltas, party };
-  if (specs.every((s) => s.custody)) return { label: specs[0].label, deltas, custody: true, party };
-  return { label: "", deltas, party };
+  if (opening && mintLeg)
+    return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
+      label: "Open",
+      status: "open",
+      deltas,
+      party,
+    };
+  if (specs.every((s) => s.custody))
+    return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
+      label: specs[0].label,
+      deltas,
+      custody: true,
+      party,
+    };
+  return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    label: "",
+    deltas,
+    party,
+  };
 }
 
 /** The token id these legs belong to, from the first leg that names one. */
@@ -460,6 +514,7 @@ export function alchemixHeaderSpec(
     : [];
   const label = alchemixLegsLabel(legs, siblings);
   const head: ChainTruthRowSpec = {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
     label,
     deltas: [],
     critical: fig.critical,

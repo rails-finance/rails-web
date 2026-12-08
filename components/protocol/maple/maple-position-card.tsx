@@ -376,13 +376,14 @@ export function mapleCardSlots({
     const outcome = { word: "Closed", dates: v.lastActivityAt ? [{ at: v.lastActivityAt }] : undefined };
     if (!detail) return { ...common, heads, outcome, surface: "listing", menu: null };
     return {
+      readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
       ...common,
       heads,
       outcome,
       surface: "detail",
       explainer: { body: explanation ?? null },
       learnMore: maplePositionContent({ status: "closed" }),
-      menu: { leading: menuLeading, exports: exports ?? null },
+      menu: { leading: menuLeading, exports: exports ?? undefined },
     };
   }
 
@@ -472,12 +473,13 @@ export function mapleCardSlots({
   // default risk socializes through the pool's exit rate (unrealizedLosses),
   // and the pool band carries that live.
   return {
+    readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     ...common,
     heads,
     surface: "detail",
     explainer: { body: explanation ?? null },
     learnMore: maplePositionContent({ status: "open", inQueue: v.inQueue }),
-    menu: { leading: menuLeading, exports: exports ?? null },
+    menu: { leading: menuLeading, exports: exports ?? undefined },
     panel: [[...shareRows, ...interestRows(captions, it0 ? poolReadBy(v, it0) : undefined)], queueRows],
   };
 }

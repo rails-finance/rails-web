@@ -81,6 +81,10 @@ export function LiquityV1Listing({ initialItems, initialTotal, initialKey, initi
 
   return (
     <ChainTruthListingPage<LiquityV1PositionSummary, LiquityV1ListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="Liquity V1 Troves"
       noun="Troves"
       countLine={liquityV1CountLine}

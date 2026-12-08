@@ -125,11 +125,18 @@ export function LiquityV1StakeEventCard({
       number: eventNumber,
     },
     spine: { tokens, isLast },
-    head: { label, deltas: [] },
+    head: {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
+      label,
+      deltas: [],
+    },
     caption: label,
     cells,
     sheet: stStakeSheet(row),
-    ledgers: { none: "A stake's balance is the Stake side's total." },
+    ledgers: { off: "A stake's balance is the Stake side's total.", standard: "S129" },
     price: { prices: [] },
     explainer: {
       body: (
@@ -140,7 +147,7 @@ export function LiquityV1StakeEventCard({
         </ul>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for a LQTY stake's events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

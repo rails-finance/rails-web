@@ -468,7 +468,7 @@ export function useCompoundV2CardSlots({
   const common = { status, identity, counters, name };
   const menu: PositionCardMenu = {
     leading: () => <CompoundV2MenuRows wallet={v.wallet} />,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const detailCommon = {
     surface: "detail" as const,
@@ -544,7 +544,13 @@ export function useCompoundV2CardSlots({
       dates: outcomeDates(v) ?? [{ at: v.lastActivityAt }],
     };
     if (!detail) return { ...common, heads, outcome, surface: "listing", menu: null };
-    return { ...common, ...detailCommon, heads, outcome };
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      ...common,
+      ...detailCommon,
+      heads,
+      outcome,
+    };
   }
 
   const supplyUnit = (r: CompoundV2SupplyAmount) => (
@@ -759,6 +765,7 @@ export function useCompoundV2CardSlots({
       ]
     : [];
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
     ...withNotice,
     ...detailCommon,
     // Each side's markets open under its headline (the chevron by the icons);

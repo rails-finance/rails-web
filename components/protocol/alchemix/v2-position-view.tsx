@@ -83,6 +83,7 @@ export function AlchemixV2PositionView({
   const events = useMemo(() => p.events.filter(isAlchemixV2Event) as AlchemixV2Event[], [p.events]);
   const olderCount = p.eventsTruncated ? Math.max(0, p.eventCount - events.length) : 0;
   const tl = useTimelineEvents(events, {
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     storageKey: `alchemix-v2-${p.lineKey}-${p.account}`,
     protocolKey: "alchemix-v2",
     olderCount,
@@ -215,6 +216,7 @@ export function AlchemixV2PositionView({
     id: p.account,
   });
   const cardSlots: PositionCardSlots = {
+    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
     surface: "detail",
     status: V2_STATUS,
     tag: <AlchemixTag market={p.syntheticSymbol} id={alchemixV2AccountLabel(p.account)} />,
@@ -224,7 +226,7 @@ export function AlchemixV2PositionView({
     outcome: v2Outcome(p, v3SuccessorLinks(p, successorHref)),
     counters: null,
     explainer: { body: explanation },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
     menu: {
       leading: () => (
         <AlchemixMenuRows
@@ -237,7 +239,7 @@ export function AlchemixV2PositionView({
           pagePath={v2PositionPath(deployment, p.lineKey, p.account)}
         />
       ),
-      exports: null,
+      exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" },
     },
   };
 
@@ -245,6 +247,7 @@ export function AlchemixV2PositionView({
     <ProvReceiptsScope registry={registry}>
       <div className="space-y-6 py-8">
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
           session={deployment.session}
           wallet={p.account}
           owner={{ wallet: p.account }}
@@ -267,6 +270,18 @@ export function AlchemixV2PositionView({
 
         {/* ── The timeline ───────────────────────────────────────────────── */}
         <ChainTruthTimeline
+          liveWindow={{
+            off: "No live window row stands in this timeline's head slot yet (standard 3.38).",
+            standard: "S106",
+          }}
+          loadOlder={{
+            off: "No read of the events past the cut is offered here yet (standard 3.5).",
+            standard: "S109",
+          }}
+          spineKey={{
+            off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+            standard: "S114",
+          }}
           persistKeyPrefix="alchemix-v2"
           eventPage={(slot) =>
             alchemixExplorer.eventPage({

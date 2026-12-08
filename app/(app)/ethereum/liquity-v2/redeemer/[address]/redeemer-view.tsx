@@ -194,6 +194,7 @@ export default function RedeemerView({
   const flowFocus = useFlowFocusValue(useFlowFocusRoot(timeline ? focusEvents : NO_FOCUS), timeline);
 
   const tl = useTimelineEvents(events, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `liquity-v2-redeemer-${address}`,
     protocolKey: "liquity-v2-redeemer",
     olderCount,
@@ -258,6 +259,7 @@ export default function RedeemerView({
           />
           <div data-anatomy="Q3·liquity">
             <LifetimeFlowsPanel
+              againstHolding={{ off: "No against-holding line is stated for this position yet.", standard: "S86" }}
               scrubber={timeline ? <LifetimeFlowsScrubber timeline={timeline} /> : null}
               read={flowsRead}
               explanation={
@@ -278,6 +280,11 @@ export default function RedeemerView({
             <DetailBodySkeleton />
           ) : (
             <ChainTruthTimeline
+              liveWindow={{ off: "No live window row stands in this timeline's head slot yet.", standard: "S106" }}
+              spineKey={{
+                off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                standard: "S114",
+              }}
               persistKeyPrefix="liquity-v2-redeemer"
               closed={false}
               tl={tl}

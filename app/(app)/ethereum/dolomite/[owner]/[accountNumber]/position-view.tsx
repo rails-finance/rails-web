@@ -286,6 +286,7 @@ export default function DolomitePositionView({
   );
 
   const tl = useTimelineEvents(dolomiteEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     storageKey: `dolomite-${owner}-${accountNumber}`,
     protocolKey: "dolomite",
     window: historyWindow,
@@ -407,6 +408,7 @@ export default function DolomitePositionView({
       <CTokenLedgerContext.Provider value={ledgerData}>
         <div className="py-8 space-y-6">
           <DetailTopRow
+            closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
             session="dolomite"
             wallet={owner}
             owner={{ wallet: owner }}
@@ -458,6 +460,10 @@ export default function DolomitePositionView({
           (lib/dolomite/flows.ts), in place of the tower (TO-DO-ui-jobs 206). */}
               {!onEventPage && liveView && (
                 <LifetimeFlowsPanel
+                  againstHolding={{
+                    off: "No against-holding line is stated for this position yet (standard 3.7).",
+                    standard: "S86",
+                  }}
                   scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flows.read}
                   explanation={
@@ -469,6 +475,18 @@ export default function DolomitePositionView({
                 />
               )}
               <ChainTruthTimeline
+                liveWindow={{
+                  off: "No live window row stands in this timeline's head slot yet (standard 3.38).",
+                  standard: "S106",
+                }}
+                loadOlder={{
+                  off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                  standard: "S109",
+                }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  standard: "S114",
+                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }

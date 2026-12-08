@@ -303,6 +303,7 @@ export default function MaplePositionView({
   // (hooks/useTimelineSegment.ts). The preload stays the page's whole-history
   // record; the timeline alone swaps.
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     events: mapleEvents,
     groupedTail,
     servedRows,
@@ -565,6 +566,7 @@ export default function MaplePositionView({
       <MapleFlowsPoolContext.Provider value={flowFocus ? flows.pool : null}>
         <div className="py-8 space-y-6">
           <DetailTopRow
+            closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
             session="maple"
             wallet={wallet}
             owner={{ wallet }}
@@ -625,6 +627,10 @@ export default function MaplePositionView({
             (TO-DO-ui-jobs 206). */}
               {!onEventPage && view && (
                 <LifetimeFlowsPanel
+                  againstHolding={{
+                    off: "No against-holding line is stated for this position yet (standard 3.7).",
+                    standard: "S86",
+                  }}
                   scrubber={
                     flows.timeline ? (
                       <>
@@ -644,6 +650,14 @@ export default function MaplePositionView({
                 />
               )}
               <ChainTruthTimeline
+                loadOlder={{
+                  off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                  standard: "S109",
+                }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  standard: "S114",
+                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }

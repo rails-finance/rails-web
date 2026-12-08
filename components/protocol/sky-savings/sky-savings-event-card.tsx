@@ -208,6 +208,10 @@ export function SkySavingsEventCard({
   const t1Party = skyT1Party(c);
   const spec: ChainTruthRowSpec = page
     ? {
+        sameBlock: {
+          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          standard: "S104",
+        },
         label: SKY_EVENT_LABEL[kind],
         custody: isTransfer,
         custodyLabel: isTransfer,
@@ -216,6 +220,10 @@ export function SkySavingsEventCard({
         ratioChip,
       }
     : {
+        sameBlock: {
+          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          standard: "S104",
+        },
         label: SKY_T1.kind[kind],
         deltas: [],
         clauses: t1Party && party ? [<PartyChip key="party" party={{ ...party, prefix: t1Party.lead }} />] : undefined,
@@ -371,7 +379,7 @@ export function SkySavingsEventCard({
     cells,
     // T2 as a balance sheet (ui-jobs 330); undefined leaves the cells.
     sheet: skySavingsSheet({ c, coords, previous, sinceRaw }),
-    ledgers: { none: "no flows panel on Sky Savings" },
+    ledgers: { off: "No flows panel on Sky Savings.", standard: "S129" },
     notes,
     price,
     explainer: {

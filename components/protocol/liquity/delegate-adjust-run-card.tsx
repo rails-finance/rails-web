@@ -419,7 +419,7 @@ export function DelegateAdjustRunCard({
               ? { ...merged.sheet, lead: <DelegateRunRatePill rates={rates} prov={rateProv} echoLast plain /> }
               : undefined,
             price: merged?.price,
-            ledgers: { none: troveWords("run_ledgers_none") },
+            ledgers: { off: "A rate adjustment moves no asset.", standard: "S129" },
             notes: (
               <div data-group-summary="" data-group-sheet={merged ? "" : undefined}>
                 {collector}
@@ -427,7 +427,7 @@ export function DelegateAdjustRunCard({
               </div>
             ),
             explainer,
-            learnMore: null,
+            learnMore: { off: "No learn-more modal is written for a run of rate adjustments yet.", standard: "S132" },
           }}
           // On a phone the caption carries the word, the count's chip and the
           // range.

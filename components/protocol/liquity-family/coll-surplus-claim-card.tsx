@@ -201,10 +201,17 @@ export function CollSurplusClaimCard({
       number: eventNumber,
     },
     spine: { tokens: [{ symbol: d.symbol, direction: "left", value: d.amount, verb: "claimed" }], isLast: !!isLast },
-    head: { label: V1_WORDS.claim_head, deltas: [] },
+    head: {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
+      label: V1_WORDS.claim_head,
+      deltas: [],
+    },
     caption: V1_WORDS.claim_head,
     cells,
-    ledgers: { none: "the claim pays out of the surplus pool, outside the Trove's flows" },
+    ledgers: { off: "The claim pays out of the surplus pool, outside the Trove's flows.", standard: "S129" },
     // The collateral's price at the claim's block, from the branch's feed
     // (Liquity V1: Liquity's feed, read with the receipt).
     price: showPrice

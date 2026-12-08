@@ -196,6 +196,7 @@ export function MorphoBaseVaultTimeline({
   // the resting order is newest first — the head row at the top, with its dot,
   // the way every Rails timeline reads.
   const tl = useTimelineEvents(activity, {
+    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
     // The rows the loader's draw window left on the server, so numbering
     // runs over the whole life and the count line states the real total —
     // "at least" where the count is only a floor (rails-ops decision 0019).
@@ -292,6 +293,15 @@ export function MorphoBaseVaultTimeline({
           {...(window ? { "data-vault-timeline-of": window.of } : {})}
         >
           <ChainTruthTimeline
+            liveWindow={{ off: "No rate-change cooldown.", standard: "S106" }}
+            loadOlder={{
+              off: "No read of the events past the cut is offered here yet (standard 3.5).",
+              standard: "S109",
+            }}
+            spineKey={{
+              off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+              standard: "S114",
+            }}
             notes={notes}
             tl={tl}
             runs={runs}

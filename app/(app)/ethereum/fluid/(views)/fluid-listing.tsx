@@ -28,6 +28,10 @@ export interface FluidListingProps {
 export function FluidListing({ initialItems, initialTotal, initialKey, initialSearch }: FluidListingProps) {
   return (
     <ChainTruthListingPage<FluidPositionSummary, FluidListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="Fluid Positions"
       noun="positions"
       countLine={fluidCountLine}

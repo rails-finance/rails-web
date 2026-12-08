@@ -173,6 +173,7 @@ export function skySavingsCardSlots({
   }
   const shares = units(p.shares.raw);
   return {
+    readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     surface: "detail",
     status,
     heads,
@@ -221,7 +222,10 @@ export function skySavingsCardSlots({
     foot,
     explainer: { body: explanation ?? null },
     learnMore: skyPositionContent(),
-    menu: { leading: () => <SkyMenuRows holder={p.holder} />, exports: null },
+    menu: {
+      leading: () => <SkyMenuRows holder={p.holder} />,
+      exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" },
+    },
   };
 }
 

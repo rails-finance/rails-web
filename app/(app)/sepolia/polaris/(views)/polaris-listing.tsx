@@ -179,6 +179,10 @@ export function PolarisListing({
 
   return (
     <ChainTruthListingPage<PolarisPositionSummary, PolarisListFilters, PolarisSizeSource>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Polaris positions"
       noun="Positions"
       countLine={polarisCountLine}

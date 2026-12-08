@@ -98,5 +98,5 @@ export const makerdaoExplorer: ExplorerAdapter<MakerdaoEventPageInput> = {
     eventId: event.id,
     description: makerdaoEventPageDescription(ilk, vault, event.timestamp),
   }),
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
 };

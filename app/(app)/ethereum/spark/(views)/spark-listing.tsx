@@ -28,6 +28,10 @@ export interface SparkListingProps {
 export function SparkListing({ initialItems, initialTotal, initialKey, initialSearch }: SparkListingProps) {
   return (
     <ChainTruthListingPage<SparkPositionSummary, SparkListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        standard: "S11",
+      }}
       title="SparkLend Positions"
       noun="positions"
       countLine={sparkCountLine}

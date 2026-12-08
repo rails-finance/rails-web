@@ -198,6 +198,7 @@ export function VaultTimelineRow({
 
   const kind = vaultT1Kind(event.kind);
   const spec: ChainTruthRowSpec = {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
     label: kind,
     deltas: [],
     clauses: party ? [<PartyChip key="party" party={party} />] : undefined,
@@ -229,7 +230,7 @@ export function VaultTimelineRow({
       extraRows: extraRows?.(rowCoords),
       withheld,
     }),
-    ledgers: { none: "a vault row states one share token, with no flows panel" },
+    ledgers: { off: "A vault row states one share token, with no flows panel.", standard: "S129" },
     notes: (
       <RowNotes
         event={event}

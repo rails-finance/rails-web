@@ -144,6 +144,10 @@ export function useMakerHeadSpec({
 
   if (mode === "row")
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
       label: makerT1Kind(ctx),
       status: isOpen ? "open" : undefined,
       critical: ctx.eventType === "grab" || ctx.eventType.startsWith("lse-"),
@@ -154,6 +158,7 @@ export function useMakerHeadSpec({
     };
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
     label: isOpen ? "Open" : isAdjust && deltas.length > 0 ? "" : actionLabel,
     status: isOpen ? "open" : undefined,
     critical: ctx.eventType === "grab" || ctx.eventType.startsWith("lse-"),

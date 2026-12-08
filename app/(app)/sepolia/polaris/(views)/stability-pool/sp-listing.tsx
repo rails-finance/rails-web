@@ -87,6 +87,10 @@ export function SpListing(props: {
 
   return (
     <ChainTruthListingPage<PolarisDepositRow, PolarisDepositFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Polaris Earn Pool deposits"
       noun="Deposits"
       basePath={POLARIS_SP_PATH}

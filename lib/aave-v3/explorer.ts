@@ -111,5 +111,5 @@ export const aaveV3Explorer: ExplorerAdapter<AaveV3EventPageInput> = {
     eventId: event.id,
     description: aaveV3EventPageDescription(market, wallet, event.timestamp, deployment),
   }),
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
 };

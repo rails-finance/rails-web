@@ -133,6 +133,10 @@ export function useCompoundHeadSpec({
     const words = compoundT1Words(ctx, actionLabel, m.baseDecimals);
     const transfer = transferOut || transferIn;
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        standard: "S104",
+      },
       label: words.kind,
       critical,
       deltas: [],
@@ -146,6 +150,7 @@ export function useCompoundHeadSpec({
   }
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
     label: actionLabel,
     critical,
     // A transfer is a custody row: `400 ◎ to 0x…` — the spine's paper

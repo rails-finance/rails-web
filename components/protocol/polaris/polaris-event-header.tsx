@@ -59,6 +59,7 @@ export function polarisHeadSpec(
   const surplus = mode === "title" ? words.clauses.find((c) => "surplus" in c) : undefined;
   const clauses = surplus ? words.clauses.filter((c) => c !== surplus) : words.clauses;
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: words.kind,
     status: ctx.eventType === "open" ? "open" : ctx.eventType === "close" ? "close" : undefined,
     critical: ctx.eventType === "liquidate",
