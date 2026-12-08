@@ -69,7 +69,7 @@ export interface RailTrack {
   junction?: Pt;
   /** A route's name over its track: from its point (a group map's), or
    *  ending there, left of its station (the overview's). */
-  name?: { text: string; at: Pt; anchor?: "start" | "end" };
+  name?: { text: string; at: Pt; anchor?: "start" | "middle" | "end" };
   /** Muted words under a stretch ("direct to the Earn Pool"). */
   caption?: { text: string; at: Pt };
   /** A head at the stretch's last point, toward the address: value on

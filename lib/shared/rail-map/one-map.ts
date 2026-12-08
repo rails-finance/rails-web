@@ -36,9 +36,9 @@ export interface RailOneTrack extends RailTrack {
   /** Not counted: dotted. */
   dotted?: true;
   /** On the map its name splits by strand (ui-jobs 1000): each side's word
-   *  in its ink beside its strand, the first over the line from the name's
-   *  point, the second under it from `at`, past the pip. The sheet and key
-   *  keep the name. */
+   *  in its ink beside its strand, the first over the line at the name's
+   *  point, the second under it centred on `at`. The sheet and key keep the
+   *  name. */
   strandNames?: { side: RailStrandSide; text: string; at?: Pt }[];
   /** Its far end is outside the protocol: an arrowhead pointing away. */
   leaves?: true;

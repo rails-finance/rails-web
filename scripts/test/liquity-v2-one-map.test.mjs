@@ -33,7 +33,7 @@ const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
 const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
-test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1012 × 1034", () => {
+test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1052 × 1000", () => {
   assert.deepEqual(
     one.bands.map((b) => b.key),
     cfg.branches.map((b) => b.key),
@@ -43,7 +43,7 @@ test("one map: a band per branch, stacked 239 tall and 24 apart, every branch dr
     if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
   });
   assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [239, 24]);
-  assert.deepEqual(one.size, { w: 1012, h: 1034 });
+  assert.deepEqual(one.size, { w: 1052, h: 1000 });
   // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
   assert.deepEqual(
     one.bands.map((b) => b.used),
@@ -111,19 +111,19 @@ test("one map: stations as on the Tube map, a circle on each line, interchanges 
   // rest one circle. (The bands sit 72 right of where they are drawn, for
   // the hub.)
   const at = (...x) => x.map((v) => v + 72);
-  assert.deepEqual(xs("troves:weth"), at(380, 440));
-  assert.deepEqual(xs("stability-pool:weth"), at(380, 440));
+  assert.deepEqual(xs("troves:weth"), at(420, 480));
+  assert.deepEqual(xs("stability-pool:weth"), at(420, 480));
   for (const id of ["coll-surplus:weth", "staking", "redemptions", "gas-pool", "initiatives", "interest-router:weth"])
     assert.equal(st(id).stops, undefined, id);
   // Borrow and Earn end on the west node; liquidations, the gas deposit,
   // the redemption tap, interest and surplus meet the east.
   const tr = (id) => one.tracks.find((x) => x.route === id).points;
   const ln = (id) => one.lanes.find((x) => x.id === id).points;
-  assert.deepEqual(tr("borrow:weth").at(-1)[0], at(380)[0]);
-  assert.deepEqual(tr("earn:weth").at(-1)[0], at(380)[0]);
+  assert.deepEqual(tr("borrow:weth").at(-1)[0], at(420)[0]);
+  assert.deepEqual(tr("earn:weth").at(-1)[0], at(420)[0]);
   for (const id of ["liquidations:weth", "gas-deposit:weth", "interest:weth", "surplus:weth"])
-    assert.equal(ln(id)[0][0], at(440)[0], id);
-  assert.equal(ln("from-redemptions:weth").at(-1)[0], at(440)[0]);
+    assert.equal(ln(id)[0][0], at(480)[0], id);
+  assert.equal(ln("from-redemptions:weth").at(-1)[0], at(480)[0]);
   // Surplus leaves at 45° before turning down.
   const [a, b] = ln("surplus:weth");
   assert.equal(b[0] - a[0], b[1] - a[1]);
@@ -508,6 +508,19 @@ test("one map: names only on the surface; the gas trunk named along it, the fact
   // No explainer under Redemptions, none on the gas deposit's lane.
   assert.ok(!one.texts.some((t) => /lowest rate first|for collateral at/.test(t.text)));
   assert.ok(one.lanes.filter((l) => l.id.startsWith("gas-deposit:")).every((l) => l.label === ""));
+  // A band's strand names on one centre column, each word by its strand.
+  for (const r of ["borrow:weth", "earn:weth", "surplus:weth"]) {
+    const t = one.tracks.find((x) => x.route === r);
+    assert.equal(t.name.anchor, "middle");
+    for (const n of (t.strandNames ?? []).slice(1)) assert.deepEqual(n.at, t.name.at);
+  }
+  assert.deepEqual(
+    one.tracks.find((x) => x.route === "earn:weth").strandNames.map((n) => n.text),
+    ["Deposit", "Collateral gains"],
+  );
+  // The pip's number clear of the column: left of the widest word.
+  const earn = one.tracks.find((x) => x.route === "earn:weth");
+  assert.ok(earn.pill[0] + 10 < earn.name.at[0] - 48);
   // None on the stakers' votes either: the line's sheet says what they do.
   assert.equal(one.lanes.find((l) => l.id === "votes").label, "");
   assert.ok(!one.texts.some((t) => /votes direct/.test(t.text)));

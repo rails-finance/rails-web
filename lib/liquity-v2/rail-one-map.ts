@@ -150,27 +150,31 @@ const LANE = 14;
 const CH = 10;
 const BAND_X = 256;
 /** A band ends just past its interest router. */
-const BAND_W = 334;
+const BAND_W = 374;
 /** The drawn-once trunks, in a frame just right of the bands. */
-const PIL_X = 660;
-const RED_X = 710;
-const GAS_X = 760;
+const PIL_X = 700;
+const RED_X = 750;
+const GAS_X = 800;
 const FRAME_X = PIL_X - 25;
-const TOP = 175;
-const RED_Y = 80;
-const GAS_Y = 140;
+const TOP = 141;
+const RED_Y = 90;
+const GAS_Y = 118;
 /** Where the lines meet the bands' stations: the Troves' and the Stability
  *  Pool's west and east nodes, the Collateral surplus, the interest router,
  *  LQTY staking; and where a route's pip sits on its level run. */
-const TROVE_W = 380;
-const TROVE_E = 440;
-const SURPLUS_X = 490;
-const ROUTER_X = 560;
+const TROVE_W = 420;
+const TROVE_E = 480;
+const SURPLUS_X = 530;
+const ROUTER_X = 600;
 const STAKE_X = 360;
 const PIP_X = 270;
 /** Where a route's name starts along its line, above it (its pip ticks
  *  under it). */
 const NAME_X = BAND_X + 8;
+/** A band's strand names, centred on one column (ui-jobs 1000): clear of
+ *  the pip's number on its left and the Troves name on its right at the
+ *  zoom the names show from. */
+const NAME_C = BAND_X + 82;
 
 /** The third parties that set a Trove's rate: in the rate's group. */
 const RATE_SETTER = /batch manager|interest delegate/i;
@@ -298,7 +302,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       at: [RED_X, RED_Y],
       shape: "pill",
       label: "Redemptions",
-      name: { side: "right", at: [RED_X, RED_Y] },
+      // Above its circle, clear of the Gas pool's name (ui-jobs 1000).
+      name: { side: "above", at: [RED_X, RED_Y] },
     },
     {
       id: "gas-pool",
@@ -414,6 +419,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     ) => {
       const id = `${kind}:${k}`;
       const r = route(id);
+      // Every strand name on the band's centre column.
+      const y = nameAt[1];
       tracks.push({
         route: id,
         select: `route:${id}`,
@@ -421,8 +428,10 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         look: r.state === "used" ? "own" : "idle",
         points,
         strands: railStrands(SIDES[kind]),
-        name: { text: name, at: nameAt },
-        ...(strandNames ? { strandNames } : {}),
+        name: { text: name, at: [NAME_C, y], anchor: "middle" },
+        ...(strandNames
+          ? { strandNames: strandNames.map((n, i) => (i > 0 ? { ...n, at: [NAME_C, y] as Pt } : n)) }
+          : {}),
         pill: pip,
         ...(r.state === "not-counted" ? { dotted: true as const } : {}),
       });
@@ -440,7 +449,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       // Its strands named on the map (ui-jobs 1000).
       [
         { side: "collateral", text: "Collateral" },
-        { side: "debt", text: "Debt", at: [PIP_X + 12, T] },
+        { side: "debt", text: "Debt" },
       ],
     );
     strandTrack(
@@ -454,7 +463,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       [PIP_X, SP],
       [
         { side: "collateral", text: "Deposit" },
-        { side: "paid-in", text: "Collateral gains", at: [PIP_X + 12, SP] },
+        { side: "paid-in", text: "Collateral gains" },
       ],
     );
     strandTrack(

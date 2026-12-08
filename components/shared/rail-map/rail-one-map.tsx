@@ -1370,7 +1370,8 @@ function Labels({
     top: `calc(${t.name!.at[1]}px * var(--one-z) - ${
       t.strands ? `${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM}` : `${t.look === "own" ? 3 : 2}px * var(--one-k)`
     } * var(--one-z) - 2px)`,
-    transform: "translate(0, -100%)",
+    // Centred on its point where the name says so (a band's column).
+    transform: `translate(${t.name!.anchor === "middle" ? "-50%" : "0"}, -100%)`,
     whiteSpace: "nowrap",
     fontSize: fs(12),
     lineHeight: 1.1,
@@ -1577,6 +1578,7 @@ function Labels({
                     position: "absolute",
                     left: `calc(${under.at[0]}px * var(--one-z))`,
                     top: `calc(${under.at[1]}px * var(--one-z) + ${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM} * var(--one-z) + 2px)`,
+                    transform: "translate(-50%, 0)",
                     whiteSpace: "nowrap",
                     fontSize: fs(12),
                     lineHeight: 1.1,
