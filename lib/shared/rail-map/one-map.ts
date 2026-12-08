@@ -1,8 +1,8 @@
 // The one map's drawing (ui-jobs 997, 998), the same for every family that
 // draws one: what a family's band model hands the shared drawing
 // (components/shared/rail-map/rail-one-map.tsx). Each group is a band of one
-// template, stacked, with the address a hub down the left whose legs reach a
-// node on each band's routes, and the parts shared by every band drawn once, their trunks bridged where a flow
+// template, stacked, with the address a row of touching circles down the
+// left, one per route it sends, and the parts shared by every band drawn once, their trunks bridged where a flow
 // crosses them. A part's press selects it by a string: "route:<id>",
 // "station:<id>[:<group>]", "lane:<id>[:<group>]", "hit:<lane>:<group>",
 // "mark:<id>", "party:<id>" or "holder". Also: where the map may sit at a
@@ -189,10 +189,14 @@ export interface RailOneMapView {
    *  (`once`, dashed). */
   zones: RailZone[];
   bands: RailOneBand[];
-  /** The address's station (ui-jobs 1000): a hub, its name left of it,
-   *  and its legs to a node on each group's routes and one on the routes
-   *  out, drawn and pressed as one station. */
-  hub: { at: Pt; nodes: Pt[]; legs: Pt[][]; label: Pt };
+  /** The address's station (ui-jobs 1000), as Glasgow Central is drawn: an
+   *  upright row of touching circles, one per route it sends (`idle` where
+   *  the route is), a circle stemmed off the row's left (`stem`) for the
+   *  routes out, and a small station joined to that by a dotted link
+   *  (`annex`) for the routes out Rails does not count; its name left of
+   *  the row's top circle (`label`); drawn and pressed as one station,
+   *  centred on `at`. */
+  hub: { at: Pt; circles: { at: Pt; idle?: true }[]; stem: Pt; annex?: Pt; label: Pt };
   stations: RailOneStation[];
   tracks: RailOneTrack[];
   /** The flows; a trunk carries `bridges` where a flow crosses it. */
@@ -258,7 +262,12 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
 export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
   const key = (p: Pt) => p.join(",");
-  const hub = [view.hub.at, ...view.hub.nodes].map(key);
+  const hub = [
+    view.hub.at,
+    ...view.hub.circles.map((c) => c.at),
+    view.hub.stem,
+    ...(view.hub.annex ? [view.hub.annex] : []),
+  ].map(key);
   const own =
     sel === "holder"
       ? new Set(hub)

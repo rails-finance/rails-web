@@ -1092,20 +1092,31 @@ function Drawing({
           </g>
         ))}
 
-        {/* The address: the hub's legs, in a station's connector style,
-            under its routes; its circles over them, below. */}
+        {/* The address, under its routes: the stem to its circle for the
+            routes out in a station's connector style, and the dotted link
+            to the small station beside it. */}
         <g {...part("holder")} data-one-hub="">
-          {view.hub.legs.map((l) => (
-            <g key={l.map((p) => p.join(",")).join(" ")}>
-              <path d={railPathD(l, 8)} fill="none" stroke="var(--one-ring)" style={swm(RAIL_ONE_STATION.link)} />
-              <path
-                d={railPathD(l, 8)}
-                fill="none"
-                stroke="var(--one-fill)"
-                style={swm(RAIL_ONE_STATION.link - 2 * RAIL_ONE_STATION.ring)}
-              />
-            </g>
-          ))}
+          <path
+            d={railPathD([view.hub.at, view.hub.stem])}
+            fill="none"
+            stroke="var(--one-ring)"
+            style={swm(RAIL_ONE_STATION.link)}
+          />
+          <path
+            d={railPathD([view.hub.at, view.hub.stem])}
+            fill="none"
+            stroke="var(--one-fill)"
+            style={swm(RAIL_ONE_STATION.link - 2 * RAIL_ONE_STATION.ring)}
+          />
+          {view.hub.annex && (
+            <path
+              d={railPathD([view.hub.stem, view.hub.annex])}
+              fill="none"
+              stroke="var(--one-ring)"
+              strokeDasharray="3 3"
+              style={swm(RAIL_ONE_STATION.ring * 2)}
+            />
+          )}
         </g>
 
         {/* The address's routes: strands by side, or one line. */}
@@ -1199,23 +1210,43 @@ function Drawing({
           );
         })}
 
-        {/* The hub's and its nodes' circles, over the routes leaving them, and
-            one press area over the hub, its legs and its nodes. */}
+        {/* The address's circles, over the routes leaving them: every ring
+            first, then every white, so touching rings merge as Glasgow
+            Central's do; one press area over the row, the stem and the
+            link. */}
         <g {...part("holder")}>
-          {[view.hub.at, ...view.hub.nodes].map(([x, y]) => (
-            <circle
-              key={`${x},${y}`}
-              r={RAIL_ONE_STATION.r}
-              fill="var(--one-fill)"
-              stroke="var(--one-ring)"
-              strokeWidth={RAIL_ONE_STATION.ring}
-              style={{ transform: `translate(${x}px, ${y}px) scale(${KM})` }}
-              data-one-stop=""
-              aria-hidden="true"
-            />
-          ))}
+          {(() => {
+            const all = [
+              ...view.hub.circles,
+              { at: view.hub.stem },
+              ...(view.hub.annex ? [{ at: view.hub.annex }] : []),
+            ] as { at: Pt; idle?: true }[];
+            const { r, ring } = RAIL_ONE_STATION;
+            const disc = (c: { at: Pt }, rr: number, fill: string, k: string) => (
+              <circle
+                key={k}
+                r={rr}
+                fill={fill}
+                style={{ transform: `translate(${c.at[0]}px, ${c.at[1]}px) scale(${KM})` }}
+                aria-hidden="true"
+              />
+            );
+            return (
+              <>
+                {all.map((c) =>
+                  disc(c, r + ring / 2, c.idle ? "var(--rail-idle-station)" : "var(--one-ring)", `ring:${c.at}`),
+                )}
+                {all.map((c) =>
+                  disc(c, r - ring / 2, c.idle ? "var(--one-fill-idle)" : "var(--one-fill)", `fill:${c.at}`),
+                )}
+              </>
+            );
+          })()}
           <path
-            d={view.hub.legs.map((l) => railPathD(l)).join(" ")}
+            d={[
+              railPathD([view.hub.circles[0]?.at ?? view.hub.at, view.hub.circles.at(-1)?.at ?? view.hub.at]),
+              railPathD([view.hub.at, view.hub.stem, ...(view.hub.annex ? [view.hub.annex] : [])]),
+            ].join(" ")}
             fill="none"
             stroke="transparent"
             strokeLinecap="round"
