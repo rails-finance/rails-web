@@ -366,3 +366,19 @@ test("strands: each side's ink reaches 3:1 on its canvas", () => {
     assert.ok(L.railContrast(ink.dark, L.RAIL_CANVAS.dark[0]) >= 3, `${side} dark`);
   }
 });
+
+test("one map: a chosen station lights the lines ending on it and the stations at their far ends; the address its routes (ui-jobs 1000)", () => {
+  assert.deepEqual([...M.railOneLit(one, "station:stability-pool:weth")].sort(), [
+    "holder",
+    "lane:interest-pool:weth",
+    "lane:liquidations:weth",
+    "route:earn:weth",
+    "station:interest-router:weth",
+    "station:troves:weth",
+  ]);
+  // The address: every route it has.
+  const all = M.railOneLit(one, "holder");
+  for (const t of one.tracks) assert.ok(all.has(t.select), t.select);
+  // Anything else lights nothing here.
+  assert.equal(M.railOneLit(one, "route:borrow:weth").size, 0);
+});

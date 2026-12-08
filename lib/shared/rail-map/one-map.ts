@@ -249,5 +249,44 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   return null;
 }
 
+/** What a chosen station or the address lights besides itself, as the Tube
+ *  app does (ui-jobs 1000): every route and flow ending on one of its
+ *  circles (a route's pip and number with it), the third parties' taps
+ *  landing there, and the stations, or the address's hub, at those lines'
+ *  far ends. Empty for any other selection. */
+export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
+  const lit = new Set<string>();
+  const key = (p: Pt) => p.join(",");
+  const hub = [view.hub.at, ...view.hub.nodes].map(key);
+  const own =
+    sel === "holder"
+      ? new Set(hub)
+      : new Set(
+          view.stations
+            .filter((x) => x.select === sel && x.shape !== "arrow")
+            .flatMap((x) => (x.stops ?? [x.at]).map(key)),
+        );
+  if (own.size === 0) return lit;
+  const ends = new Map<string, string[]>();
+  for (const x of view.stations)
+    if (x.shape !== "arrow")
+      for (const p of x.stops ?? [x.at]) ends.set(key(p), [...(ends.get(key(p)) ?? []), x.select]);
+  for (const h of hub) ends.set(h, [...(ends.get(h) ?? []), "holder"]);
+  const lines = [
+    ...view.tracks.map((t) => ({ select: t.select, points: t.points })),
+    ...view.lanes.map((l) => ({ select: l.select, points: l.points })),
+    ...view.parties.map((p) => ({ select: `party:${p.id}`, points: p.points })),
+  ];
+  for (const l of lines) {
+    const a = key(l.points[0]);
+    const b = key(l.points[l.points.length - 1]);
+    if (!own.has(a) && !own.has(b)) continue;
+    lit.add(l.select);
+    for (const far of [a, b]) if (!own.has(far)) for (const s of ends.get(far) ?? []) lit.add(s);
+  }
+  lit.delete(sel);
+  return lit;
+}
+
 /** A band's centre, where its card moves the map. */
 export const railOneBandCentre = (b: RailOneBand): Pt => [b.box.x + b.box.w / 2, b.box.y + b.box.h / 2];

@@ -20,13 +20,14 @@ import {
 } from "@/components/shared/rail-map/rail-one-map";
 import { railRouteMarkWords } from "@/lib/shared/rail-map/decision";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
-import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailModel, RailView } from "@/lib/shared/rail-map/types";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import { liquityOneMapState, liquityOneMapView, type LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
 
-/** What a selection lights besides itself: a route its station. */
-function lights(sel: string, part: string): boolean {
+/** What a route lights besides itself: its station. A station or the
+ *  address lights what touches it (`railOneLit`). */
+function routeLights(sel: string, part: string): boolean {
   const r = /^route:(borrow|earn|surplus):(.+)$/.exec(sel);
   if (r) {
     const st = { borrow: "troves", earn: "stability-pool", surplus: "coll-surplus" }[r[1]];
@@ -66,6 +67,14 @@ export function LiquityOneMap({
 }) {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
+  // Each selection's lit set, read once.
+  const lights = useMemo(() => {
+    const sets = new Map<string, Set<string>>();
+    return (sel: string, part: string) => {
+      if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
+      return routeLights(sel, part) || sets.get(sel)!.has(part);
+    };
+  }, [view]);
   const cardLine = (b: RailOneBand) => {
     if (!b.used) return "not used";
     const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);
@@ -201,7 +210,7 @@ function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: Rai
     const s = model.stations[branch ? `${sid}:${branch}` : sid];
     const routes = Object.values(model.routes).filter((r) => {
       const t = view.tracks.find((x) => x.route === r.id);
-      return t && (t.select === sel || lights(t.select, sel));
+      return t && (t.select === sel || routeLights(t.select, sel));
     });
     const tiles: { label: string; value: string }[] = routes.map((r) => ({
       label: r.name,
