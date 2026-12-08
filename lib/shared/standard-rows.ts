@@ -261,6 +261,10 @@ export const STANDARD_ROWS = {
   S257: "Saver headline: Value now",
   S258: "Saver headline: Earned",
   S259: "Saver headline: Current rate",
+  S260: "Alchemix headline: Deposit",
+  S261: "Alchemix headline: Debt",
+  S262: "Alchemix headline: LTV against the protocol's limit",
+  S263: "Alchemix headline: Repaying itself",
 } as const;
 
 export type StandardRow = keyof typeof STANDARD_ROWS;
