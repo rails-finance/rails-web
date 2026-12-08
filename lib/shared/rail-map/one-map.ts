@@ -11,8 +11,12 @@
 
 import type { Pt, RailLane, RailMarkKind, RailStation, RailTrack, RailZone } from "./types";
 
-/** A station's bar: its height. Its name sits outside it (ui-jobs 1000). */
-export const RAIL_ONE_STATION_H = 14;
+/** A station as on the Tube map (ui-jobs 1000): a circle on each line it
+ *  serves, `r` its radius and `ring` its ring's width at zoom 1, both
+ *  following the zoom's square root as the lines do; an interchange's
+ *  circles joined by a connector `link` wide. `edge` is how far a name or
+ *  an arrowhead stands off a circle's centre. Its name sits outside it. */
+export const RAIL_ONE_STATION = { r: 8, ring: 3.5, link: 11, edge: 9.75 } as const;
 
 /** How a line or a station looks: this address's (`own`, the loop's ink),
  *  a group's mechanics (`lane`), not used (`idle`), another address's act
@@ -44,13 +48,14 @@ export interface RailOneStation extends RailStation {
   select: string;
   group: string | null;
   idle?: true;
-  /** A router: a ring, its name left out. */
-  ring?: number;
+  /** Its circles, one on each line it serves, joined in this order by the
+   *  connector, straight and level or upright; unset, one circle at `at`. */
+  stops?: Pt[];
   /** Its name for a screen reader where it draws no label. */
   title?: string;
-  /** Where its name sits outside its bar, as on the Tube map: the side, the
-   *  point on the bar's edge it hangs from, and how it lines up there along
-   *  the bar (`middle` by default). */
+  /** Where its name sits outside it, as on the Tube map: the side of the
+   *  circle (or connector point) `at` it hangs from, clear of the circle at
+   *  any zoom, and how it lines up there (`middle` by default). */
   name?: { side: "below" | "above" | "left" | "right"; at: Pt; align?: "start" | "middle" | "end" };
 }
 

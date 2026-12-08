@@ -22,7 +22,6 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
-import { RAIL_ONE_STATION_H } from "../shared/rail-map/one-map";
 import { railRouteMark, railRouteMarkWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
@@ -143,8 +142,17 @@ const TOP = 250;
 const RED_Y = 80;
 const GAS_Y = 190;
 const ST_X = 480;
-/** A station bar's half-height: the lines meeting it end here. */
-const SH = RAIL_ONE_STATION_H / 2;
+/** Where the lines meet the bands' stations: the Troves' and the surplus's
+ *  ends, the liquidations line, the gas deposit, the redemption tap, the
+ *  pool's ends, the interest router. */
+const TROVE_IN = 360;
+const TROVE_OUT = 600;
+const LIQ_X = 440;
+const GAS_TAP_X = 500;
+const RED_TAP_X = 540;
+const POOL_IN = 390;
+const POOL_OUT = 570;
+const ROUTER_X = 700;
 
 const SIDES: Record<string, RailStrandSide[]> = {
   borrow: ["collateral", "debt"],
@@ -198,7 +206,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // The Redemptions trunk in stretches, one per tap: dashed down to the
   // lowest band another address's redemption reached.
   const taps = Zs.map((z) => z + ONE_BAND.tap);
-  let from = RED_Y + SH;
+  let from = RED_Y;
   for (const y of taps) {
     const hit = redLow != null && y <= redLow;
     lanes.push({
@@ -223,7 +231,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     group: null,
     look: "lane",
     points: [
-      [GAS_X, GAS_Y + SH],
+      [GAS_X, GAS_Y],
       [GAS_X, lastZ + ONE_BAND.gas],
     ],
     way: "two",
@@ -238,7 +246,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     head: "down",
     points: [
       [PIL_X, firstT],
-      [PIL_X, GY - SH - 2],
+      [PIL_X, GY],
     ],
     way: "one",
     label: "",
@@ -251,14 +259,14 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     look: "lane",
     head: "right",
     points: [
+      [GAS_X, GAS_Y],
       [1110, GAS_Y],
-      [1158, GAS_Y],
     ],
     way: "one",
     label: "",
     labelAt: [1114, GAS_Y + 18],
   });
-  texts.push({ text: "to the liquidator", at: [1114, GAS_Y - 14], anchor: "start", group: null });
+  texts.push({ text: "to the liquidator", at: [GAS_X + 16, GAS_Y + 20], anchor: "start", group: null });
   stations.push(
     {
       id: "redemptions",
@@ -266,24 +274,22 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       group: null,
       at: [RED_X, RED_Y],
       shape: "pill",
-      w: 160,
       label: "Redemptions",
-      name: { side: "below", at: [RED_X + 10, RED_Y + SH], align: "start" },
+      name: { side: "right", at: [RED_X, RED_Y] },
     },
     {
       id: "gas-pool",
       select: "station:gas-pool",
       group: null,
-      at: [1050, GAS_Y],
+      at: [GAS_X, GAS_Y],
       shape: "pill",
-      w: 120,
       label: "Gas pool",
-      name: { side: "below", at: [GAS_X + 10, GAS_Y + SH], align: "start" },
+      name: { side: "above", at: [GAS_X, GAS_Y] },
     },
   );
   texts.push(
-    { text: `${cfg.stable} for collateral at $1`, at: [RED_X + 10, RED_Y + 50], anchor: "start", group: null },
-    { text: "lowest rate first", at: [RED_X + 10, RED_Y + 66], anchor: "start", group: null },
+    { text: `${cfg.stable} for collateral at $1`, at: [RED_X + 10, RED_Y + 28], anchor: "start", group: null },
+    { text: "lowest rate first", at: [RED_X + 10, RED_Y + 44], anchor: "start", group: null },
     { text: "DRAWN ONCE FOR EVERY BRANCH", at: [917, 46], anchor: "start", group: null, kind: "caps" },
   );
 
@@ -297,7 +303,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     look: redeem.state === "used" ? "own" : "idle",
     points: [
       [CAP_X + CAP_W + 4, RED_Y],
-      [RED_X - 80, RED_Y],
+      [RED_X, RED_Y],
     ],
     name: { text: "Redeem", at: [BAND_X, RED_Y - 12] },
     pill: [336, RED_Y],
@@ -359,12 +365,16 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h }, ...(used ? {} : { dim: true }) });
 
     // Third parties above the Troves, outside the band.
+    const shown = Math.min(3, state.parties.filter((p) => p.branch === k).length);
     state.parties
       .filter((p) => p.branch === k)
       .slice(0, 3)
       .forEach((p, j) => {
-        const x = 400 + j * 36;
-        const y = Z - 28 - j * 46;
+        // Their taps land on the Troves' connector between Borrow's circle
+        // and the liquidations', the leftmost highest, each name right of
+        // its dot, over the taps to its right.
+        const x = 384 + j * 18;
+        const y = Z - 28 - (shown - 1 - j) * 46;
         parties.push({
           id: p.id,
           group: k,
@@ -374,7 +384,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           words: p.words,
           at: [x, y],
           points: [
-            [x, T - SH],
+            [x, T],
             [x, y + 6],
           ],
         });
@@ -404,17 +414,17 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       "borrow",
       [
         [CAP_X + CAP_W + 4, T],
-        [360, T],
+        [TROVE_IN, T],
       ],
       "Borrow",
       [BAND_X, T - 24],
-      [336, T],
+      [318, T],
     );
     strandTrack(
       "earn",
       [
         [CAP_X + CAP_W + 4, SP],
-        [390, SP],
+        [POOL_IN, SP],
       ],
       "Earn",
       [BAND_X, SP - 24],
@@ -423,7 +433,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     strandTrack(
       "surplus",
       [
-        [360, CS],
+        [TROVE_IN, CS],
         [262, CS],
       ],
       "Surplus claim",
@@ -431,40 +441,44 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       [320, CS],
     );
 
-    // The stations.
-    // Each name under its bar, clear of the lines leaving it: the Troves'
-    // between the liquidations and the surplus lines.
-    const st = (id: string, y: number, w: number, label: string, nameX = ST_X): RailOneStation => ({
+    // The stations, interchanges as on the Tube map (ui-jobs 1000): a
+    // circle where each line meets one, joined along its row. The Troves:
+    // Borrow in, liquidations down, the gas deposit up, the redemption tap
+    // in, interest out and surplus down; the parties' taps land on its
+    // connector. The Stability Pool: Earn, liquidations in, the pool's
+    // share in. The Collateral surplus: its claim out, surplus in. Each
+    // name under its row, the Troves' between the gas deposit and the tap.
+    const st = (id: string, y: number, xs: number[], label: string, nameX = ST_X): RailOneStation => ({
       id: `${id}:${k}`,
       select: `station:${id}:${k}`,
       group: g,
       at: [ST_X, y],
       shape: "pill",
-      w,
+      stops: xs.map((x): Pt => [x, y]),
       label,
-      name: { side: "below", at: [nameX, y + SH] },
+      name: { side: "below", at: [nameX, y] },
       ...(used ? {} : { idle: true as const }),
     });
     stations.push(
-      st("troves", T, 240, "Troves", 516),
-      st("stability-pool", SP, 180, "Stability Pool"),
-      st("coll-surplus", CS, 240, "Collateral surplus"),
+      st("troves", T, [TROVE_IN, LIQ_X, GAS_TAP_X, RED_TAP_X, TROVE_OUT], "Troves", 520),
+      st("stability-pool", SP, [POOL_IN, LIQ_X, POOL_OUT], "Stability Pool"),
+      st("coll-surplus", CS, [TROVE_IN, TROVE_OUT], "Collateral surplus"),
       {
         id: `interest-router:${k}`,
         select: `station:interest-router:${k}`,
         group: g,
-        at: [700, T],
+        at: [ROUTER_X, T],
         shape: "dot",
-        ring: 12,
         label: "",
         title: "Interest router",
         ...(used ? {} : { idle: true as const }),
       },
     );
+    // The rate's mark on the Troves' connector, by its interest-out circle.
     if (state.rates[k]) {
-      marks.push({ select: `mark:rate:${k}`, group: k, at: [578, T], title: "Interest rate" });
+      marks.push({ select: `mark:rate:${k}`, group: k, at: [570, T], title: "Interest rate" });
       if (state.rates[k].n > 0)
-        counts.push({ select: `mark:rate:${k}`, at: [588, T - 24], n: state.rates[k].n, tone: "mark", group: g });
+        counts.push({ select: `mark:rate:${k}`, at: [580, T - 24], n: state.rates[k].n, tone: "mark", group: g });
     }
 
     // The branch's mechanics.
@@ -477,8 +491,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       ...(liq ? { dashed: true as const } : {}),
       head: "down",
       points: [
-        [440, T + SH],
-        [440, SP - SH],
+        [LIQ_X, T],
+        [LIQ_X, SP],
       ],
       way: "one",
       label: "liquidations",
@@ -494,12 +508,12 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         look: lane,
         head: "down",
         points: [
-          [592, T + SH],
-          [592, CS - SH],
+          [TROVE_OUT, T],
+          [TROVE_OUT, CS],
         ],
         way: "one",
         label: "surplus",
-        labelAt: [600, (SP + CS) / 2 + 4],
+        labelAt: [TROVE_OUT + 8, (SP + CS) / 2 + 4],
         anchor: "start",
       },
       {
@@ -509,8 +523,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         look: lane,
         head: "right",
         points: [
-          [600, T],
-          [686, T],
+          [TROVE_OUT, T],
+          [ROUTER_X, T],
         ],
         way: "one",
         label: "interest",
@@ -524,9 +538,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         look: lane,
         head: "left",
         points: [
-          [700, T + 12],
-          [700, SP],
-          [572, SP],
+          [ROUTER_X, T],
+          [ROUTER_X, SP],
+          [POOL_OUT, SP],
         ],
         way: "one",
         label: `${cfg.interest.pool}%`,
@@ -539,7 +553,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         group: g,
         look: lane,
         points: [
-          [712, T],
+          [ROUTER_X, T],
           [PIL_X, T],
         ],
         way: "one",
@@ -559,8 +573,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       group: g,
       look: lane,
       points: [
-        [500, T - SH],
-        [500, gy],
+        [GAS_TAP_X, T],
+        [GAS_TAP_X, gy],
         [GAS_X, gy],
       ],
       way: "two",
@@ -581,8 +595,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       head: "down",
       points: [
         [RED_X, ty],
-        [540, ty],
-        [540, T - SH],
+        [RED_TAP_X, ty],
+        [RED_TAP_X, T],
       ],
       way: "two",
       label: "",
@@ -605,21 +619,26 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       [360, GY],
     ],
     name: { text: "Stake & vote", at: [BAND_X, GY - 24] },
-    pill: [336, GY],
+    pill: [318, GY],
   });
   if (stake.state === "not-counted")
     texts.push({ text: "not counted", at: [BAND_X, GY + 22], anchor: "start", group: null });
-  if (stake.state === "used") counts.push(own("route:stake-vote", [336, GY], stake, "right", null));
+  if (stake.state === "used") counts.push(own("route:stake-vote", [318, GY], stake, "right", null));
   stations.push(
     {
       id: "staking",
       select: "station:staking",
       group: null,
-      at: [440, GY],
+      at: [390, GY],
       shape: "pill",
-      w: 160,
+      // Stake in, votes out: two circles; its name under them from the
+      // first, clear of "not counted".
+      stops: [
+        [TROVE_IN, GY],
+        [420, GY],
+      ],
       label: cfg.staking,
-      name: { side: "below", at: [440, GY + SH] },
+      name: { side: "below", at: [TROVE_IN, GY], align: "start" },
     },
     {
       id: "initiatives",
@@ -627,9 +646,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       group: null,
       at: [PIL_X, GY],
       shape: "pill",
-      w: 130,
       label: cfg.initiatives,
-      name: { side: "below", at: [PIL_X, GY + SH] },
+      name: { side: "below", at: [PIL_X, GY] },
     },
   );
   lanes.push({
@@ -639,8 +657,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     look: "lane",
     head: "right",
     points: [
-      [520, GY],
-      [PIL_X - 67, GY],
+      [420, GY],
+      [PIL_X, GY],
     ],
     way: "one",
     label: "votes direct it",

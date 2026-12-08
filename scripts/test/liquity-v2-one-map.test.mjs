@@ -102,22 +102,51 @@ test("one map: strands by side, idle where the route is untouched, one count per
   }
 });
 
-test("one map: each station's name outside its slim bar, the lines meeting the bar's edge (ui-jobs 1000)", () => {
-  const S = one.stations.filter((s) => s.shape === "pill");
-  const H = M.RAIL_ONE_STATION_H;
-  for (const s of S) {
-    assert.ok(s.name, `${s.id} names itself outside its bar`);
-    const edge = s.name.side === "below" ? s.at[1] + H / 2 : s.name.side === "above" ? s.at[1] - H / 2 : s.at[1];
-    assert.equal(s.name.at[1], edge, `${s.id} hangs its name from its bar's edge`);
+test("one map: stations as on the Tube map, a circle on each line, interchanges joined, names outside (ui-jobs 1000)", () => {
+  const st = (id) => one.stations.find((s) => s.id === id);
+  const xs = (id) => (st(id).stops ?? [st(id).at]).map((p) => p[0]);
+  // The Troves an interchange: Borrow in, liquidations, the gas deposit,
+  // the redemption tap, interest out and surplus down.
+  assert.deepEqual(xs("troves:weth"), [360, 440, 500, 540, 600]);
+  assert.deepEqual(xs("stability-pool:weth"), [390, 440, 570]);
+  assert.deepEqual(xs("coll-surplus:weth"), [360, 600]);
+  assert.deepEqual(xs("staking"), [360, 420]);
+  // One line, or lines through one point: one circle.
+  for (const id of ["redemptions", "gas-pool", "initiatives", "interest-router:weth"])
+    assert.equal(st(id).stops, undefined, id);
+  // Every line meeting a station ends on one of its circles.
+  const circle = new Set(
+    one.stations.filter((s) => s.shape !== "arrow").flatMap((s) => (s.stops ?? [s.at]).map((p) => p.join(","))),
+  );
+  const T = st("troves:weth").at[1];
+  for (const id of [
+    "liquidations:weth",
+    "surplus:weth",
+    "gas-deposit:weth",
+    "from-redemptions:weth",
+    "interest:weth",
+  ]) {
+    const l = one.lanes.find((x) => x.id === id);
+    assert.ok(
+      circle.has(l.points[0].join(",")) || circle.has(l.points[l.points.length - 1].join(",")),
+      `${id} meets a circle`,
+    );
   }
-  // The Troves' name sits between the liquidations and the surplus lines.
-  const troves = one.stations.find((s) => s.id === "troves:weth");
-  const x = (id) => one.lanes.find((l) => l.id === id).points[0][0];
-  assert.ok(troves.name.at[0] > x("liquidations:weth") && troves.name.at[0] < x("surplus:weth"));
-  // A line into a bar ends at its edge.
-  const T = troves.at[1];
-  assert.equal(one.lanes.find((l) => l.id === "liquidations:weth").points[0][1], T + H / 2);
-  assert.equal(one.lanes.find((l) => l.id === "gas-deposit:weth").points[0][1], T - H / 2);
+  // Connectors level: an interchange's circles share a row.
+  for (const s of one.stations.filter((x) => x.stops))
+    assert.ok(
+      s.stops.every((p) => p[1] === s.stops[0][1]),
+      s.id,
+    );
+  // Names outside, hung from a circle's or connector's point.
+  for (const s of one.stations.filter((x) => x.shape === "pill")) assert.ok(s.name, s.id);
+  assert.equal(st("troves:weth").name.at[1], T);
+  // The parties' taps land on the connector, between Borrow's circle and the liquidations'.
+  for (const p of one.parties.filter((x) => x.group === "weth")) {
+    assert.equal(p.points[0][1], T);
+    assert.ok(p.points[0][0] > 360 && p.points[0][0] < 440);
+  }
+  assert.ok(M.RAIL_ONE_STATION.r > 0);
 });
 
 test("one map: a route's count is its marker, the arrow's way from the route's marks, named in words (ui-jobs 1000)", () => {

@@ -50,7 +50,7 @@ import {
 import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import {
-  RAIL_ONE_STATION_H,
+  RAIL_ONE_STATION,
   railOneBandCentre,
   railOnePointOf,
   railOneRange,
@@ -775,13 +775,16 @@ type PressFn = (s: string) => {
   onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
 };
 
-function Head({ at: [x, y], dir, ink }: { at: Pt; dir: RailOneHead; ink: string }) {
+function Head({ at: [x, y], dir, ink, inset = 0 }: { at: Pt; dir: RailOneHead; ink: string; inset?: number }) {
   const rot = { right: 0, down: 90, left: 180, up: 270 }[dir];
+  // `inset`: the line ends on a station's circle, the head's tip at its ring.
   return (
     <polygon
       points="0,0 -10,-6 -10,6"
       fill={ink}
-      style={{ transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(var(--one-k))` }}
+      style={{
+        transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(var(--one-k))${inset ? ` translate(${-inset}px, 0)` : ""}`,
+      }}
     />
   );
 }
@@ -818,6 +821,11 @@ function Drawing({
     labelled.add(s);
     return reach ? { ...press(s), "aria-label": nameOf(view, s, title) } : { "data-one-select": s };
   };
+  // Where a line ends on a station's circle, its head stops at the ring.
+  const stops = new Set(
+    view.stations.filter((x) => x.shape !== "arrow").flatMap((x) => (x.stops ?? [x.at]).map((p) => p.join(","))),
+  );
+  const inset = (p: Pt) => (stops.has(p.join(",")) ? RAIL_ONE_STATION.edge : 0);
   const hit = (points: Pt[], s: string) => (
     <path
       d={railPathD(points)}
@@ -877,7 +885,14 @@ function Drawing({
                 strokeDasharray={l.dashed ? "8 6" : undefined}
                 style={sw(hitLook ? 4 : 3)}
               />
-              {l.head && <Head at={l.points[l.points.length - 1]} dir={l.head} ink={ink} />}
+              {l.head && (
+                <Head
+                  at={l.points[l.points.length - 1]}
+                  dir={l.head}
+                  ink={ink}
+                  inset={inset(l.points[l.points.length - 1])}
+                />
+              )}
               {hit(l.points, l.select)}
             </g>
           );
@@ -962,52 +977,57 @@ function Drawing({
                 />
               )}
               {(t.head || t.leaves) && (
-                <Head at={last} dir={last[0] < t.points[0][0] ? "left" : "right"} ink={headInk} />
+                <Head at={last} dir={last[0] < t.points[0][0] ? "left" : "right"} ink={headInk} inset={inset(last)} />
               )}
               {hit(t.points, t.select)}
             </g>
           );
         })}
 
-        {/* The stations. */}
+        {/* The stations, as on the Tube map (ui-jobs 1000): a circle on each
+            line a station serves, an interchange's circles joined by a
+            connector, ink with a canvas core. An unseen wider stroke along
+            them is its press area, at least 32 px across at any zoom. */}
         {view.stations.map((s) => {
-          const ink = s.idle ? "var(--rail-idle-station)" : "var(--rail-loop)";
           if (s.shape === "arrow") return null;
-          if (s.ring)
-            return (
-              <g key={s.id} {...part(s.select)}>
-                <circle
-                  cx={s.at[0]}
-                  cy={s.at[1]}
-                  r={s.ring}
-                  fill="var(--background)"
-                  stroke={s.idle ? "var(--rail-idle)" : "var(--one-lane)"}
-                  style={sw(3)}
-                  data-one-hit=""
-                  {...tab(s.select, s.title)}
-                />
-              </g>
-            );
-          // A slim bar, its name outside it (ui-jobs 1000); a wider stroke,
-          // unseen, keeps its press area at least 32 px tall at any zoom.
-          const w = s.w ?? 120;
-          const h = RAIL_ONE_STATION_H;
-          const bar = { x: s.at[0] - w / 2, y: s.at[1] - h / 2, width: w, height: h, rx: h / 2 };
+          const ink = s.idle ? "var(--rail-idle-station)" : "var(--rail-loop)";
+          const pts = s.stops ?? [s.at];
+          const { r, ring, link } = RAIL_ONE_STATION;
+          const d =
+            pts.length > 1 ? railPathD(pts) : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
           return (
-            <g key={s.id} {...part(s.select)}>
-              <rect
-                {...bar}
-                fill="transparent"
+            <g key={s.id} {...part(s.select)} data-one-stops={pts.length}>
+              {pts.length > 1 && (
+                <>
+                  <path d={d} fill="none" stroke={ink} strokeLinecap="round" style={sw(link)} aria-hidden="true" />
+                  <path
+                    d={d}
+                    fill="none"
+                    stroke="var(--background)"
+                    strokeLinecap="round"
+                    style={sw(link - 2 * ring)}
+                    aria-hidden="true"
+                  />
+                </>
+              )}
+              {pts.map(([x, y]) => (
+                <circle
+                  key={`${x},${y}`}
+                  r={r}
+                  fill="var(--background)"
+                  stroke={ink}
+                  strokeWidth={ring}
+                  style={{ transform: `translate(${x}px, ${y}px) scale(var(--one-k))` }}
+                  data-one-stop=""
+                  aria-hidden="true"
+                />
+              ))}
+              <path
+                d={d}
+                fill="none"
                 stroke="transparent"
-                style={{ strokeWidth: `max(0px, calc(32px / var(--one-z) - ${h}px))` }}
-                data-one-select={s.select}
-                aria-hidden="true"
-              />
-              <rect
-                {...bar}
-                fill="var(--background)"
-                stroke={ink}
-                style={sw(3)}
+                strokeLinecap="round"
+                style={{ strokeWidth: "calc(32px / var(--one-z))" }}
                 data-one-hit=""
                 {...tab(s.select, s.label || s.title)}
               />
@@ -1060,14 +1080,18 @@ function Labels({
   // A name beside its bar, 3 px off its edge at any zoom.
   const beside = ({ side, at: [x, y], align = "middle" }: NonNullable<RailOneMapView["stations"][number]["name"]>) => {
     const along = ANCHOR[align];
+    // Clear of the circle at any zoom: its edge follows the zoom's square
+    // root, so on the label layer it is `edge` × k × z.
+    const off = (px: number) =>
+      `calc(${px < 0 ? -1 : 1} * (${RAIL_ONE_STATION.edge}px * var(--one-k) * var(--one-z) + ${Math.abs(px)}px))`;
     const [dx, dy, tx, ty] =
       side === "below"
-        ? ["0px", "3px", along, "0%"]
+        ? ["0px", off(3), along, "0%"]
         : side === "above"
-          ? ["0px", "-3px", along, "-100%"]
+          ? ["0px", off(-3), along, "-100%"]
           : side === "right"
-            ? ["4px", "0px", "0%", "-50%"]
-            : ["-4px", "0px", "-100%", "-50%"];
+            ? [off(4), "0px", "0%", "-50%"]
+            : [off(-4), "0px", "-100%", "-50%"];
     return {
       position: "absolute" as const,
       left: `calc(${x}px * var(--one-z) + ${dx})`,
@@ -1192,11 +1216,11 @@ function Labels({
         </div>
       ))}
 
-      {/* Third parties' names, left of their dot. */}
+      {/* Third parties' names, right of their dot. */}
       {view.parties.map((p) => (
         <div
           key={p.id}
-          style={{ ...place([p.at[0] - 12, p.at[1]], "end"), fontSize: fs(11, 10, 13), textAlign: "right" }}
+          style={{ ...place([p.at[0] + 12, p.at[1]], "start"), fontSize: fs(11, 10, 13) }}
           className="pointer-events-auto cursor-pointer leading-tight"
           {...part(`party:${p.id}`)}
           {...press(`party:${p.id}`)}
