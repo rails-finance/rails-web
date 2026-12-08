@@ -14,14 +14,15 @@
 //
 // Opt-outs the check reads: an adapter's `eventMarkdown: { missing }` (S140,
 // S155, S156), and on the files in SITES `exports: null` (S57), `learnMore: null`
-// (S52) and `ledgers: { none }` (S129, S143). Not yet checkable, because the
+// (S52) and `ledgers: { none }` (S129). Not yet checkable, because the
 // family switches them off by leaving a prop unset and nothing here ties a call
 // site to an explorer: `walletSearch` (S11), `size` (S95), `spineKey` (S114,
 // S219), `loadOlder` (S108, S109), `sameBlock` (S104), `againstHolding` (S86),
 // `closing` (S68), `readStatus` (S53) and `liveWindow` (S106); also the
 // `exports`, `learnMore` and `ledgers` opt-outs on files outside SITES (shared
 // run, boundary and moment cards, market and product pages, the Polaris,
-// Liquity V1 pool and off-site cards). ui-jobs 1006 makes each opt-out a typed
+// Liquity V1 pool and off-site cards). CoW's account card sets `exports: null`
+// and draws its exports in the leading rows, so it is left out. ui-jobs 1006 makes each opt-out a typed
 // `{ off, standard }`, which this check can then read wherever it stands.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
@@ -114,7 +115,6 @@ const SITES = {
   "components/protocol/alchemix/transmuter-event-card.tsx": ALCHEMIX,
   "components/protocol/lido-lend/lido-lend-event-card.tsx": ["lido-lend"],
   "components/protocol/aave-v4/aave-v4-event-card.tsx": ["aave-v4", "aave-v4-base"],
-  "components/protocol/cow/cow-account-card.tsx": ["cow"],
   "components/protocol/cow/cow-trade-card.tsx": ["cow"],
   // Liquity V2's deposit and redeemer cards: their exports only (row 4.1); the
   // learn-more "?" S52 names is the Trove card's.
@@ -128,7 +128,7 @@ const SITES = {
 const PROPS = [
   { prop: "exports: null", re: /\bexports:\s*null\b/, rows: ["S57"] },
   { prop: "learnMore: null", re: /\blearnMore:\s*null\b/, rows: ["S52"], skip: /-event-card\.tsx$/ },
-  { prop: "ledgers: { none }", re: /\bledgers:\s*\{\s*none\b/, rows: ["S129", "S143"] },
+  { prop: "ledgers: { none }", re: /\bledgers:\s*\{\s*none\b/, rows: ["S129"] },
 ];
 
 const errors = [];

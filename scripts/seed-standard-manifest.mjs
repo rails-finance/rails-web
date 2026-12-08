@@ -5,8 +5,11 @@
 // It reads rails-ops `TO-DO-liquity-v2-standard.md` (the checklist) and
 // `reference/liquity-v2-standard.md` (the S rows) as of commit 564b8888 and
 // writes one entry per explorer per S row. It refuses to overwrite an existing
-// manifest: after the seed the manifest is edited by hand, an entry flipped in
-// the change that builds or rules on its feature, and `check:standard` guards it.
+// manifest unless run with --reseed-from-readings, which also reads the
+// per-explorer readings (rails-ops a95abef8, reference/liquity-v2-standard-readings/)
+// as set out at "readings" below. After the seed the manifest is edited by hand,
+// an entry flipped in the change that builds or rules on its feature, and
+// `check:standard` guards it.
 //
 // Where the entries come from, in order of precedence:
 //   gap        a checklist row names the explorer as missing the feature:
@@ -31,7 +34,8 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OPS = resolve(process.env.OPS ?? join(ROOT, "..", "rails-ops"));
 const OUT = join(ROOT, "lib", "shared", "standard.ts");
 
-if (existsSync(OUT)) {
+const RESEED = process.argv.includes("--reseed-from-readings");
+if (existsSync(OUT) && !RESEED) {
   console.error(`${OUT} exists; the seed runs once. Edit the manifest by hand.`);
   process.exit(1);
 }
@@ -98,11 +102,15 @@ function sList(text) {
 // ── the manifest under construction ──────────────────────────────────────────
 const RANK = { unchecked: 0, true: 1, na: 2, gap: 3 };
 const m = Object.fromEntries(IDS.map((id) => [id, Object.fromEntries(ALL_S.map((s) => [s, { k: "unchecked" }]))]));
+// Every source that set an entry, for the readings pass's conflict list.
+const src = Object.fromEntries(IDS.map((id) => [id, Object.fromEntries(ALL_S.map((s) => [s, []]))]));
+let origin = "";
 function set(ids, ss, k, reason) {
   for (const id of ids) {
     if (!m[id]) continue;
     for (const s of ss) {
       if (!m[id][s]) throw new Error(`${s} is not an S row`);
+      src[id][s].push({ k, reason, origin });
       const cur = m[id][s];
       if (RANK[k] > RANK[cur.k]) m[id][s] = { k, reason };
     }
@@ -113,6 +121,7 @@ const others = (keep) => IDS.filter((id) => !keep.includes(id));
 
 // ── true ─────────────────────────────────────────────────────────────────────
 // Liquity V2: S1 to S226 are drawn from it.
+origin = "Liquity V2 benchmark";
 set(["liquity"], range(1, 226), "true");
 // Adopted features a checklist row names an explorer as building, whole.
 const TRUE = {
@@ -215,11 +224,14 @@ const TRUE = {
   S254: ["liquity", ...FORKS],
   S255: ["liquity-v1"],
 };
+origin = "checklist names it built";
 for (const [s, ids] of Object.entries(TRUE)) set(ids, [s], "true");
 
 // ── na ───────────────────────────────────────────────────────────────────────
 const lendingRows = rows.filter((r) => /^`lending`/.test(r.applies)).map((r) => r.id);
+origin = "tier D";
 set(TIER_D, lendingRows, "na", "The position holds no loan, so it has no health or liquidation rows.");
+origin = "Euler history";
 set(EULER, range(70, 135), "na", "Euler draws no per-account history.");
 const NA = [
   [
@@ -251,6 +263,7 @@ const NA = [
   [["S252"], others([...IPOR, "yearn", "morpho", "morpho-base", "aave-v3"]), "The explorer has no vault pages."],
   [["S255"], others(["liquity", "liquity-v1"]), "Redemption outcomes of this kind are Liquity V2's and V1's only."],
 ];
+origin = "reference Applies to";
 for (const [ss, ids, why] of NA) set(ids, ss, "na", why);
 
 // ── gaps from the checklist rows ─────────────────────────────────────────────
@@ -356,6 +369,7 @@ function resolveTargets(section, text) {
   return [...out];
 }
 
+origin = "checklist row";
 let section = 0;
 const usedTargets = new Set();
 for (const line of checklist) {
@@ -406,6 +420,260 @@ const LIQUITY_SHARED = {
 };
 for (const [r, ss] of Object.entries(LIQUITY_SHARED)) set(["liquity"], ss, "gap", `standard ${r}`);
 
+// ── readings (--reseed-from-readings) ────────────────────────────────────────
+// rails-ops reference/liquity-v2-standard-readings/*.md (a95abef8): one table
+// per explorer, `| S<n> … | status | evidence |`, over S1 to S226. Precedence:
+// the checklist's corrections (S114 and S219: the shell draws no key row, row
+// 3.4), then the reading (present → true, n/a → na with its evidence,
+// missing or deviates → the checklist row found above, else unchecked;
+// unsure → unchecked). S227 to S255 and the explorers no reading covers keep
+// the entries above.
+const overrides = [];
+const conflicts = [];
+const unknownIds = new Set();
+if (RESEED) {
+  const STATUS = /^(present|missing|deviates|n\/a|unsure)$/;
+  const SECTION_IDS = {
+    "aave.md": [
+      [/^Aave V3 on Ethereum/, { all: ["aave-v3"] }],
+      [
+        /^Aave V3 on Base/,
+        {
+          all: ["aave-v3-base", "aave-v3-arbitrum"],
+          names: { Base: ["aave-v3-base"], Arbitrum: ["aave-v3-arbitrum"] },
+        },
+      ],
+      [/^Seamless/, { all: ["seamless"] }],
+      [/^SparkLend/, { all: ["spark"] }],
+      [/^Aave V4/, { all: ["aave-v4", "aave-v4-base"], names: { Ethereum: ["aave-v4"], Base: ["aave-v4-base"] } }],
+    ],
+    "cdp.md": [
+      [/^MakerDAO/, { all: ["makerdao"] }],
+      [/^LlamaLend/, { all: ["llamalend"] }],
+      [/^f\(x\)/, { all: ["fx"] }],
+      [/^Fluid on Ethereum/, { all: ["fluid"] }],
+      [/^Fluid on Base/, { all: ["fluid-base"] }],
+    ],
+    "compound.md": [
+      [
+        /^Standard features/,
+        {
+          all: [...COMPOUND_V3, "compound-v2", "moonwell-base", "moonwell"],
+          codes: {
+            V3E: "compound",
+            V3B: "compound-base",
+            V3A: "compound-v3-arbitrum",
+            V2: "compound-v2",
+            MWB: "moonwell-base",
+            MWE: "moonwell",
+          },
+        },
+      ],
+    ],
+    "dex.md": [
+      [/^CoW Protocol/, { all: ["cow"] }],
+      [
+        /^Uniswap family/,
+        {
+          all: UNISWAP,
+          split: [
+            ["uniswap-v3-base", "pancakeswap-v3-base"],
+            UNISWAP.filter((id) => !["uniswap-v3-base", "pancakeswap-v3-base"].includes(id)),
+          ],
+        },
+      ],
+      [/^Balancer V3/, { all: BALANCER, names: { Ethereum: ["balancer-v3"], Arbitrum: ["balancer-v3-arbitrum"] } }],
+      [/^Lido/, { all: ["lido"] }],
+    ],
+    "lending.md": [
+      [/^Dolomite/, { all: ["dolomite"] }],
+      [/^Maple/, { all: ["maple"] }],
+      [/^Alchemix/, { all: ALCHEMIX, names: { Base: ["alchemix-base"] } }],
+      [/^Euler V2/, { all: EULER, names: { Arbitrum: ["euler-v2-arbitrum"], Base: ["euler-v2-base"] } }],
+    ],
+    "liquity.md": [
+      [/^Table 1/, { all: FORKS, names: { Ebisu: ["ebisu"], Asymmetry: ["asymmetry"], Basedollar: ["basedollar"] } }],
+      [/^Table 2/, { all: ["liquity-v1"] }],
+    ],
+    "morpho.md": [
+      [/^Morpho Blue on Ethereum/, { all: ["morpho"] }],
+      [/^Morpho Blue on Base/, { all: ["morpho-base"] }],
+      [/^Morpho Blue on Arbitrum/, { all: ["morpho-arbitrum"] }],
+      [/^Lido Lend/, { all: ["lido-lend"] }],
+    ],
+    "yield.md": [
+      [/^Sky Savings/, { all: ["sky-savings"] }],
+      [/^Yearn V3/, { all: ["yearn"] }],
+      [/^Pendle/, { all: ["pendle"] }],
+      [
+        /^IPOR Fusion/,
+        {
+          all: IPOR,
+          names: { Ethereum: ["ipor-fusion"], Base: ["ipor-fusion-base"], Arbitrum: ["ipor-fusion-arbitrum"] },
+        },
+      ],
+    ],
+  };
+  const reading = {}; // id → S → { status, evidence }
+  const evidenceOverrides = [];
+  const dir = join(OPS, "reference", "liquity-v2-standard-readings");
+  const rosterIds = new Set(PROTOCOLS.map((p) => p.id));
+  for (const [file, sections] of Object.entries(SECTION_IDS)) {
+    const text = readFileSync(join(dir, file), "utf8");
+    for (const idm of text.matchAll(/\(`([a-z0-9-]+)`/g))
+      if (!rosterIds.has(idm[1])) unknownIds.add(`${idm[1]} (${file})`);
+    let cur = null;
+    for (const line of text.split("\n")) {
+      const h = line.match(/^## (.*)$/);
+      if (h) {
+        cur = sections.find(([re]) => re.test(h[1]))?.[1] ?? null;
+        continue;
+      }
+      if (!cur) continue;
+      const row = line.match(/^\| (S\d+)\b/);
+      if (!row) continue;
+      const cells = line
+        .split("|")
+        .slice(2, -1)
+        .map((c) => c.trim());
+      // The S cell can hold a "|" of its own (S124's title): the status is the
+      // first cell that reads as one.
+      const at = cells.findIndex((c) =>
+        STATUS.test(c.split(/\s[·/]\s|\s\(/)[0].replace(/^(Ethereum|Base|Arbitrum) /, "")),
+      );
+      if (at < 0) throw new Error(`${file}: no status in ${line.slice(0, 80)}`);
+      const status = cells[at];
+      const evidence = cells.slice(at + 1).join(" | ");
+      const per = Object.fromEntries(cur.all.map((id) => [id, null]));
+      if (cur.codes && status.includes(" · ")) {
+        const [baseStatus, rest] = status.split(" · ");
+        for (const id of cur.all) per[id] = baseStatus;
+        const mm = rest.match(/^([A-Z0-9/]+) (present|missing|deviates|n\/a|unsure)$/);
+        if (!mm) throw new Error(`compound status ${status}`);
+        for (const code of mm[1].split("/")) per[cur.codes[code]] = mm[2];
+      } else if (cur.split && status.includes(" / ")) {
+        const [a, b] = status.split(" / ").map((x) => x.replace(/\s*\(.*\)$/, ""));
+        for (const id of cur.split[0]) per[id] = a;
+        for (const id of cur.split[1]) per[id] = b;
+      } else if (cur.names && status.includes(" / ")) {
+        for (const part of status.split(" / ")) {
+          const [name, st] = part.split(" ");
+          for (const id of cur.names[name]) per[id] = st;
+        }
+      } else {
+        for (const id of cur.all) per[id] = status;
+      }
+      // Per-explorer statuses the evidence names: "Ebisu: deviates", "Base: n/a".
+      if (cur.names) {
+        for (const [name, ids] of Object.entries(cur.names)) {
+          const em = evidence.match(new RegExp(`\\b${name}: (present|missing|deviates|n/a|unsure)\\b`));
+          if (em) {
+            for (const id of ids) per[id] = em[1];
+            evidenceOverrides.push(`${ids.join(", ")} ${row[1]}: ${em[1]} (${file})`);
+          }
+        }
+      }
+      for (const [id, st] of Object.entries(per)) {
+        if (!STATUS.test(st)) throw new Error(`${file} ${row[1]} ${id}: status "${st}"`);
+        (reading[id] ??= {})[row[1]] = { status: st, evidence };
+      }
+    }
+  }
+  for (const [id, r] of Object.entries(reading)) {
+    const n = Object.keys(r).length;
+    if (n !== 226) throw new Error(`${id}: the reading has ${n} rows`);
+  }
+
+  /** The evidence cell as a short sentence for an `na` reason: the part
+   *  labelled for this explorer where the cell splits ("Base: …", "V2/MWB/MWE:
+   *  …", "read on visit: …"), with file references dropped. */
+  const LABELS = {};
+  for (const [file, sections] of Object.entries(SECTION_IDS)) {
+    for (const [, sec] of sections) {
+      for (const [name, ids] of Object.entries(sec.names ?? {})) for (const id of ids) (LABELS[id] ??= []).push(name);
+      for (const [code, id] of Object.entries(sec.codes ?? {})) (LABELS[id] ??= []).push(code);
+      if (sec.split) {
+        for (const id of sec.split[0]) (LABELS[id] ??= []).push("indexed");
+        for (const id of sec.split[1]) (LABELS[id] ??= []).push("read on visit");
+      }
+      void file;
+    }
+  }
+  const PATH = /\S*(?:\/|\.tsx?\b|\.mjs\b|\.md\b)\S*|\b[A-Z0-9]{2,5}:\d[\d,:\- ]*/g;
+  // Evidence cells that read badly as a reason once cut.
+  const REASON_FIX = {
+    "V2 delegate wind-donly": "Liquity V2's delegate wind-down only.",
+    "counters: null": "The vault card draws no activity counters.",
+    "subPages: []": "The explorer has no sections.",
+    same: "Liquity-only feature.",
+    "not redeemable (mrisk header comment, lines 9-10)": "Not redeemable.",
+  };
+  const naReason = (id, s, ev) => {
+    let t = ev.replace(/`/g, "");
+    for (const label of LABELS[id] ?? []) {
+      const re = new RegExp(
+        `(?:^|[;/] |\\b)[A-Z0-9/]*\\b${label.replace("/", "\\/")}\\b[A-Z0-9/]*: ([^;]*?)(?: / |;|$)`,
+      );
+      const hit = t.match(re);
+      if (hit) {
+        t = hit[1];
+        break;
+      }
+    }
+    t = t
+      .split(";")[0]
+      .replace(/\s*\([^)]*(?:\/|\.tsx?|:\d)[^)]*\)/g, "")
+      .replace(/:\s*\S*(?:\/|\.tsx?|\.mjs)\S*.*$/, "")
+      .replace(PATH, "")
+      .replace(/\s+/g, " ")
+      .replace(/[\s,:]+$/, "")
+      .trim();
+    if (!/[a-z]{3}/i.test(t)) {
+      const row = rows.find((r) => r.id === s);
+      if (/^`liquity-only`/.test(row.applies)) return "Liquity-only feature.";
+      return "Marked n/a in the family reading.";
+    }
+    if (REASON_FIX[t]) return REASON_FIX[t];
+    if (t.length > 110) t = `${t.slice(0, 110).replace(/\s+\S*$/, "")}…`;
+    t = t[0].toUpperCase() + t.slice(1);
+    return /[.…]$/.test(t) ? t : `${t}.`;
+  };
+  const label = (e) => (e.k === "true" ? "true" : e.k === "unchecked" ? "unchecked" : `${e.k} "${e.reason}"`);
+
+  for (const [id, r] of Object.entries(reading)) {
+    if (!m[id]) continue;
+    for (const [s, { status, evidence }] of Object.entries(r)) {
+      const before = m[id][s];
+      const checklistGap = src[id][s].find((x) => x.k === "gap");
+      let next;
+      if ((s === "S114" || s === "S219") && status !== "n/a") {
+        next = { k: "gap", reason: "standard 3.4" };
+        if (status === "present")
+          overrides.push(`${id} ${s}: reading present, checklist 3.4 (the shell draws no key row) makes it a gap`);
+      } else if (status === "present") next = { k: "true" };
+      else if (status === "n/a") next = { k: "na", reason: naReason(id, s, evidence) };
+      else if (status === "missing" || status === "deviates")
+        next = checklistGap ? { ...checklistGap } : { k: "unchecked" };
+      else next = { k: "unchecked" };
+      for (const x of src[id][s]) {
+        const agrees =
+          (x.k === "gap" && (status === "missing" || status === "deviates")) ||
+          (x.k === "na" && status === "n/a") ||
+          (x.k === "true" && status === "present");
+        if (!agrees && !((s === "S114" || s === "S219") && x.k === "gap")) {
+          conflicts.push(`${id} ${s}: ${x.origin} said ${label(x)}, the reading says ${status}; now ${label(next)}`);
+        }
+      }
+      m[id][s] = next;
+      void before;
+    }
+  }
+  console.log(
+    `readings: ${Object.keys(reading).length} explorers; ${evidenceOverrides.length} per-explorer statuses from evidence cells`,
+  );
+  for (const e of evidenceOverrides) console.log(`  evidence: ${e}`);
+}
+
 // ── write ────────────────────────────────────────────────────────────────────
 const counts = { true: 0, na: 0, gap: 0, unchecked: 0 };
 const lit = (e) => {
@@ -446,3 +714,18 @@ ${body}
 writeFileSync(OUT, header);
 spawnSync("npx", ["prettier", "--write", OUT], { stdio: "inherit", cwd: ROOT });
 console.log(`seeded ${IDS.length} explorers × ${ALL_S.length} rows`, counts);
+if (RESEED) {
+  const SP = process.env.REPORT;
+  const lines = [
+    `overrides (${overrides.length})`,
+    ...overrides,
+    `conflicts (${conflicts.length})`,
+    ...conflicts,
+    `ids the readings name off the roster (${unknownIds.size})`,
+    ...unknownIds,
+  ];
+  if (SP) writeFileSync(SP, lines.join("\n") + "\n");
+  console.log(
+    `${overrides.length} overrides, ${conflicts.length} conflicts, ${unknownIds.size} unknown ids${SP ? ` (listed in ${SP})` : ""}`,
+  );
+}
