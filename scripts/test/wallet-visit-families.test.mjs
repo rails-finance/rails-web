@@ -712,6 +712,10 @@ test("the empty state names the launched families read at visit by chain, and no
   assert.doesNotMatch(line, /Ebisu|Asymmetry|Basedollar|Frankencoin|PWN|Seamless/);
   assert.match(line, /Moonwell and [^;]* on Base/);
   assert.match(line, /Alchemix[^;]* on Ethereum/);
+  const ethereum = line.split("; ").find((g) => g.endsWith(" on Ethereum"));
+  const base = line.split("; ").find((g) => g.endsWith(" on Base"));
+  assert.doesNotMatch(ethereum, /Moonwell/);
+  assert.doesNotMatch(base, /Alchemix/);
 });
 
 // ── Euler V2 on Arbitrum ─────────────────────────────────────────────────

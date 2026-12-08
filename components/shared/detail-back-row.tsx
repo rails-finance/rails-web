@@ -255,6 +255,7 @@ export function DetailTopRow({
     page === "position" &&
     entry != null &&
     walletProtocol(entry.slug) != null &&
+    !entry.unlaunched &&
     (fallbackHref == null || (ownerWallet != null && fallbackHref.toLowerCase().includes(ownerWallet)));
   const unowned = owner != null && !owner.wallet && !owner.pending;
   // A wallet page whose trail draws its protocol crumb has no Back; where

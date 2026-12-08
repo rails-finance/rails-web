@@ -14,7 +14,7 @@
 import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { fetchWithRetry } from "@/lib/api/resilient-fetch";
 import { CHAINS } from "@/lib/shared/chains";
-import { LAUNCHED_PROTOCOLS } from "@/lib/shared/protocols";
+import { LAUNCHED_PROTOCOLS, PROTOCOLS } from "@/lib/shared/protocols";
 import { settleValueHeld, type ValueHeld, type ValueHeldData } from "./value-held";
 
 const RAILS_API_URL = process.env.RAILS_API_URL;
@@ -61,7 +61,11 @@ export async function getValueHeld(): Promise<ValueHeld | null> {
       console.error("value-held: /api/stats/value-held -> success=false");
       return null;
     }
-    return settleValueHeld(json.data, ROSTER);
+    return settleValueHeld(
+      json.data,
+      ROSTER,
+      PROTOCOLS.filter((p) => p.unlaunched),
+    );
   } catch (err) {
     console.error("value-held: /api/stats/value-held failed", err);
     return null;

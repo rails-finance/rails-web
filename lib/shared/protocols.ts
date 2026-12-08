@@ -1765,7 +1765,9 @@ export function subPageForPathname(entry: ProtocolEntry, pathname: string | null
 export function listingHrefForWallet(session: SessionProtocol, wallet: string, takenOn?: string): string | null {
   // A family whose listings send a wallet search to the wallet page links
   // there directly (ui-jobs 738).
-  if (WALLET_SEARCH_FAMILIES.has(session)) return walletProtocolHref(wallet, session);
+  // An unlaunched fork's rows are off the wallet page, so its links search its own listing.
+  if (WALLET_SEARCH_FAMILIES.has(session) && !protocolForSession(session)?.unlaunched)
+    return walletProtocolHref(wallet, session);
   const entry = protocolForSession(session);
   if (!entry) return null;
   let listing = entry.listingHref;

@@ -155,21 +155,41 @@ export const WALLET_FAMILIES: FamilyModule[] = [
   vaultsBase,
 ];
 
-/** The roster entry a stored-row module reads: its id, less the `-sp` a fork's
- *  Stability Pool module adds to its explorer's. */
-const explorerOf = (f: FamilyModule) => PROTOCOLS.find((p) => p.id === f.id.replace(/-sp$/, ""));
+/** The roster entry of each stored-row module whose id is not its entry's: Compound V3 and
+ *  Liquity are `compound` and `liquity` on the roster, and a Stability Pool or staking module
+ *  belongs to its explorer. The vault-share modules read several explorers and have none. */
+const EXPLORER_OF_MODULE: Record<string, string | null> = {
+  "compound-v3": "compound",
+  "compound-v3-base": "compound-base",
+  "liquity-v2": "liquity",
+  "liquity-v2-sp": "liquity",
+  "liquity-v1-sp": "liquity-v1",
+  "liquity-v1-staking": "liquity-v1",
+  vaults: null,
+  "vaults-base": null,
+};
+const ROSTER_BY_ID = new Map(PROTOCOLS.map((p) => [p.id, p]));
 
-/** Whether a module's explorer is launched. The wallet page shows and counts
- *  the stored rows of launched explorers only, so no launched page links to an
- *  explorer that has left the site (decision 0076); the roster's `unlaunched`
- *  is the one switch, Arc's included. Read at each call. */
+/** The roster entry a stored-row module reads: its id, less the `-sp` a fork's Stability Pool
+ *  module adds, or the one `EXPLORER_OF_MODULE` names. */
+export const explorerOf = (f: FamilyModule) => {
+  const id = f.id in EXPLORER_OF_MODULE ? EXPLORER_OF_MODULE[f.id] : f.id.replace(/-sp$/, "");
+  return id ? ROSTER_BY_ID.get(id) : undefined;
+};
+
+/** Whether a module's explorer is launched. The roster's `unlaunched` is the one switch, Arc's
+ *  included, read at each call, so the wallet page shows and counts the stored rows of launched
+ *  explorers only (decision 0076). */
 export const moduleOnWallet = (f: FamilyModule): boolean =>
   f.summaryChain === "arc" ? ARC_ON_WALLET : !explorerOf(f)?.unlaunched;
 
+/** The modules whose explorer is unlaunched, worked out once for a read. */
+export const hiddenModules = (): FamilyModule[] => WALLET_FAMILIES.filter((f) => !moduleOnWallet(f));
+
 /** Whether the page shows a stored row: Arc's while `ARC_ON_WALLET`, and any
  *  row a module of an unlaunched explorer takes (its chain and family). */
-export const rowOnWallet = (r: WalletSummaryRow): boolean =>
-  !(r.chain === "arc" && !ARC_ON_WALLET) && !WALLET_FAMILIES.some((f) => !moduleOnWallet(f) && takesRow(f, r));
+export const rowOnWallet = (r: WalletSummaryRow, hidden: FamilyModule[] = hiddenModules()): boolean =>
+  !(r.chain === "arc" && !ARC_ON_WALLET) && !hidden.some((f) => takesRow(f, r));
 
 /** The families read at visit, with no store (lib/wallet/families/visit.ts),
  *  in the decision's order. Each makes no call while its explorer is
@@ -184,7 +204,7 @@ export const WALLET_VISIT_FAMILIES: VisitModule[] = [
 ];
 
 /** The families the page reads, by chain, in one sentence for the empty
- *  state: "Aave V3, … and Asymmetry on Ethereum; … on Base; …". A module whose
+ *  state: "Aave V3, … and Lido Lend on Ethereum; … on Base; …". A module whose
  *  rows are written when Rails reads the wallet there (`storedOnVisit`) is
  *  named apart, which the sentence says. */
 export function walletFamiliesLine(): string {
@@ -577,7 +597,8 @@ async function summaryWithListing(
   // unlaunched explorer (Arc's, the eight of decision 0076) leave the rows and
   // the totals.
   const testnet = rows.filter((r) => !countedRow(r));
-  const hidden = rows.filter((r) => !rowOnWallet(r));
+  const off = hiddenModules();
+  const hidden = rows.filter((r) => !rowOnWallet(r, off));
   const left = [...testnet, ...hidden];
   const leftOpen = left.filter((r) => r.status === "open").length;
   return {
