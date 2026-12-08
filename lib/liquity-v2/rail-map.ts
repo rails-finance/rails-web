@@ -213,6 +213,11 @@ export interface LiquityRailAnswer {
   /** The rate mark's transactions per branch key over the whole history
    *  (`rate_totals`), or null where the answer carries none. */
   rateTotals: Record<string, number> | null;
+  /** Whether the answer serves a batch manager's rate changes on the
+   *  address's Troves: some row carries one and `not_counted` does not list
+   *  "rate-delegate:batch". Rails stores no BatchUpdated per Trove, so
+   *  rails-server serves none yet. */
+  batchRateServed: boolean;
   /** Each Trove held now and open, its rate and who sets it (`marks.rate`,
    *  ui-jobs 956), or null where the answer carries none. */
   rateNow: LiquityRateNow[] | null;
@@ -475,6 +480,12 @@ export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
       Object.entries(obj(d.not_counted_reason)).flatMap(([k, v]) => (str(v) ? [[k, str(v)!]] : [])),
     ),
     rateTotals: status === "ok" && d.rate_totals && typeof d.rate_totals === "object" ? rateTotalsOf(d) : null,
+    // Inferred from the rows until rails-server sends an explicit flag. It
+    // serves no batch rate change yet, so this is false on every real page
+    // today; only a fixture's row makes it true.
+    batchRateServed:
+      !notCounted.includes("rate-delegate:batch") &&
+      (rows ?? []).some((r) => r.routes.some((h) => h.operations.includes("setBatchManagerAnnualInterestRate"))),
     rateNow: status === "ok" && d.marks && Array.isArray(obj(d.marks).rate) ? rateNowOf(arr(obj(d.marks).rate)) : null,
     footpaths: status === "ok" && Array.isArray(d.footpaths) ? footpathsOf(d.footpaths) : null,
   };
@@ -543,6 +554,7 @@ export const LIQUITY_RAIL_UNSERVED: LiquityRailAnswer = {
   summary: null,
   notCountedReason: {},
   rateTotals: null,
+  batchRateServed: false,
   rateNow: null,
   footpaths: null,
 };
@@ -784,10 +796,13 @@ function rateLine(
   line: string;
   links: { text: string; address: string }[];
   receipts: { text: string; value: string; receipt: MapReceipt }[];
+  party: { line: string; receipts: { text: string; value: string; receipt: MapReceipt }[] } | null;
 } | null {
   if (rates.length === 0) return null;
   const links: { text: string; address: string }[] = [];
   const receipts: { text: string; value: string; receipt: MapReceipt }[] = [];
+  // The fee again for the batch manager's sheet, the same figure and receipt.
+  const fees = new Map<string, { text: string; value: string; receipt: MapReceipt }>();
   const clauses = rates.map((r) => {
     const rate = r.rateRaw != null ? fmtRate(pctOf(r.rateRaw, r.decimals)) : null;
     if (rate)
@@ -801,19 +816,28 @@ function rateLine(
       const short = liquityShort(r.delegate);
       links.push({ text: short, address: r.delegate });
       const fee = r.feeRaw != null && big(r.feeRaw) > ZERO ? fmtRate(pctOf(r.feeRaw, r.decimals)) : null;
-      if (fee)
-        receipts.push({
+      if (fee) {
+        const said = {
           text: fee,
           value: pctExact(r.feeRaw!, r.decimals),
           receipt: rateReceipt(r, r.feeRaw!, "fee", sym),
-        });
+        };
+        receipts.push(said);
+        if (!fees.has(r.delegate)) fees.set(r.delegate, said);
+      }
       who = `set by batch manager ${short}${fee ? ` with a ${fee} management fee` : ""}`;
     } else if (r.setBy === "batch_manager") who = "set by a batch manager";
-    const said = rate ? `now ${rate}, ${who}` : `${who}; Rails stores no rate for it`;
+    const said = rate ? `now ${rate}, ${who}` : `${who}; its rate isn’t recorded yet`;
     return rates.length === 1 ? said : `Trove ${r.troveId.slice(0, 6)}… ${said}`;
   });
   const line = clauses.join("; ");
-  return { line: line.charAt(0).toUpperCase() + line.slice(1), links, receipts };
+  const party = fees.size
+    ? {
+        line: [...fees.values()].map((f) => `Management fee ${f.text}`).join("; "),
+        receipts: [...fees.values()],
+      }
+    : null;
+  return { line: line.charAt(0).toUpperCase() + line.slice(1), links, receipts, party };
 }
 
 /** `streamVia()` (lib/liquity/event-provenance.ts), which this pure module
@@ -870,16 +894,25 @@ export function liquityRateMarks(
   partial: boolean,
 ): RailStationMarkModel[] {
   if (gap) return [];
+  // In the reader's words, not the answer's: what it misses, not why.
   const reason = a.notCounted.includes("rate-delegate:individual")
-    ? `Not counted: ${(a.notCountedReason["rate-delegate"] ?? "Rails stores no BorrowerOperations events, so an individual interest delegate’s Trove shows its rate as owner-set.").replace(/\.$/, "")}.`
+    ? "An individual interest delegate isn’t counted yet: a rate it sets shows here as this address’s."
     : null;
   return LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b): RailStationMarkModel[] => {
     const acts = new Map<string, RailAct>();
+    const log: NonNullable<RailStationMarkModel["log"]> = [];
     const places: RailLink[] = [];
     for (const r of rows) {
       const ops = rateOpsOn(r, b.key);
       if (ops.length === 0 || acts.has(r.hash)) continue;
-      acts.set(r.hash, liquityRailAct({ kind: "rate", operations: ops, legs: [], nft: null }));
+      const act = liquityRailAct({ kind: "rate", operations: ops, legs: [], nft: null });
+      acts.set(r.hash, act);
+      log.push({
+        tx: r.hash,
+        time: r.time,
+        by: act.key === "batch-rate" ? "delegate" : "own",
+        what: RATE_WHAT[act.key] ?? act.head,
+      });
       for (const h of r.routes) {
         if (h.branch !== b.key || !h.troveId || (h.kind !== "borrow" && h.kind !== "rate")) continue;
         const href = ctx.troveHref(b.symbol, h.troveId);
@@ -893,6 +926,15 @@ export function liquityRateMarks(
     if (changes === 0 && rates.length === 0) return [];
     const id = `rate:${b.key}`;
     const said = rateLine(rates, b.symbol);
+    // A batch manager's rate change is its own act on the batch; the rest
+    // are the address's, the whole history's count less the manager's read.
+    // Where the answer serves the manager's changes and the rows read are
+    // the newest of more, the unread changes are not told apart: both
+    // counts are the rows read.
+    const byDelegate = log.filter((x) => x.by === "delegate").length;
+    const served = a.batchRateServed;
+    const batched = rates.filter((r) => r.setBy === "batch_manager").length;
+    log.sort((x, y) => (y.time ?? 0) - (x.time ?? 0));
     return [
       {
         id,
@@ -914,15 +956,29 @@ export function liquityRateMarks(
               stateLine: said.line,
               ...(said.links.length ? { stateLinks: said.links } : {}),
               ...(said.receipts.length ? { stateReceipts: said.receipts } : {}),
+              ...(said.party ? { partyLine: said.party.line, partyReceipts: said.party.receipts } : {}),
             }
           : {}),
         ...(reason ? { note: reason } : {}),
         sections: railSections({ txs, zapTxs: new Set(), legs: [], acts }, `the ${b.symbol} Troves`, () => []),
+        byOwn: served && total != null ? txs.length - byDelegate : Math.max(0, changes - byDelegate),
+        byDelegate,
+        ...(served ? { delegateServed: true as const } : {}),
+        ...(rates.length ? { setBy: batched === 0 ? "own" : batched === rates.length ? "delegate" : "both" } : {}),
+        log,
         timelineHref: !one && places.length === 1 && ctx.timelineHref ? ctx.timelineHref(id, places[0]) : null,
       },
     ];
   });
 }
+
+/** What each rate act did, for the rate sheet's list of changes. */
+const RATE_WHAT: Record<string, string> = {
+  rate: "Changed the rate",
+  delegate: "Joined a batch",
+  undelegate: "Left the batch",
+  "batch-rate": "Changed the batch’s rate",
+};
 
 /** What a batch manager's footpath says it does. */
 const BATCH_WORDS = "A batch manager sets the rate of these Troves until their owner leaves the batch.";
@@ -1516,7 +1572,12 @@ function laneModels(
     `Every branch sends ${cfg.interest.gov}% of its Troves’ interest to the ${cfg.initiatives}.`,
     interestWords(keys),
   );
-  add("votes", "votes", `${cfg.staking} votes direct where the ${cfg.initiatives}’ share of interest goes.`, "");
+  add(
+    "votes",
+    "votes",
+    `${cfg.staking} votes direct where the ${cfg.initiatives}’ ${cfg.interest.gov}% of interest goes.`,
+    "",
+  );
   for (const b of cfg.branches) {
     const k = b.key;
     const sym = b.symbol;
@@ -1608,6 +1669,8 @@ function laneModels(
   );
 }
 
+const GAS_POOL_BLURB = "Holds each open Trove’s gas deposit, paid back on close or to a liquidator.";
+
 function stationModels(footpaths: readonly RailFootpathModel[]): Record<string, RailStationModel> {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const s: Record<string, RailStationModel> = {};
@@ -1640,14 +1703,11 @@ function stationModels(footpaths: readonly RailFootpathModel[]): Record<string, 
   );
   add("pools", "pools", "Liquidity pools", `Pools that hold ${cfg.stable}.`);
   add("dex-swaps", "dex-swaps", "DEX swaps", "Swaps on those pools.");
+  // The one map's Gas pool, drawn once for every branch.
+  add("gas-pool", "gas-pool", "Gas pool", GAS_POOL_BLURB);
   for (const b of cfg.branches) {
     const k = b.key;
-    add(
-      `gas-pool:${k}`,
-      "gas-pool",
-      "Gas pool",
-      "Holds each open Trove’s gas deposit, paid back on close or to a liquidator.",
-    );
+    add(`gas-pool:${k}`, "gas-pool", "Gas pool", GAS_POOL_BLURB);
     add(
       `delegate:${k}`,
       "delegate",

@@ -3238,7 +3238,7 @@ export function MarkBody({
 /** A state line with each address it names linked as the app links an
  *  address (`LinkedAddress`; ui-jobs 956) and each figure carrying its
  *  receipt (`Prov`; ui-jobs 969). */
-function stateLineOf(
+export function stateLineOf(
   line: string,
   links: RailStationMarkModel["stateLinks"],
   receipts: RailStationMarkModel["stateReceipts"],

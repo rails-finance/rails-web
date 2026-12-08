@@ -8,25 +8,42 @@
 // and the cards' lines.
 
 import { useMemo, type ReactNode } from "react";
-import { HitBody, MarkBody, PopupBody, RouteBody, popupTitle, type Popup } from "@/components/shared/rail-map/rail-map";
+import {
+  HitBody,
+  PopupBody,
+  RouteBody,
+  popupTitle,
+  stateLineOf,
+  type Popup,
+} from "@/components/shared/rail-map/rail-map";
 import {
   RailOneKey,
   RailOneMap,
   RailOneSheetHead,
   RailOneTiles,
   RAIL_ONE_SIDE_INK,
+  railOneCasedSwatch,
+  railOneRateSwatch,
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
-import { railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import { railListWords, railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
-import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailModel, RailView } from "@/lib/shared/rail-map/types";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
-import { liquityOneMapState, liquityOneMapView, type LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
+import {
+  liquityOneMapState,
+  liquityOneMapView,
+  liquityRoleWords,
+  liquityUncountedWhose,
+  type LiquityUnservedParty,
+} from "@/lib/liquity-v2/rail-one-map";
 
-/** What a selection lights besides itself: a route its station. */
-function lights(sel: string, part: string): boolean {
+/** What a route lights besides itself: its station. A station or the
+ *  address lights what touches it (`railOneLit`). */
+function routeLights(sel: string, part: string): boolean {
   const r = /^route:(borrow|earn|surplus):(.+)$/.exec(sel);
   if (r) {
     const st = { borrow: "troves", earn: "stability-pool", surplus: "coll-surplus" }[r[1]];
@@ -39,13 +56,18 @@ function lights(sel: string, part: string): boolean {
 
 export function LiquityOneMap({
   model,
+  address,
   unserved = [],
   closeHref,
   focus = null,
   marked,
   strip,
+  corner,
+  recency,
 }: {
   model: RailModel;
+  /** The address the map is drawn for. */
+  address?: string;
   /** Third parties the answer does not serve yet, from a fixture. */
   unserved?: readonly LiquityUnservedParty[];
   /** Where Close leads on a phone: the address's Liquity V2 positions. */
@@ -57,9 +79,21 @@ export function LiquityOneMap({
   marked?: readonly string[];
   /** Over the map's top left: the transaction's strip. */
   strip?: ReactNode;
+  /** Over its top left from md up: the wallet and the way back. */
+  corner?: ReactNode;
+  /** By the Key from md up: how recent the reading is. */
+  recency?: ReactNode;
 }) {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
+  // Each selection's lit set, read once.
+  const lights = useMemo(() => {
+    const sets = new Map<string, Set<string>>();
+    return (sel: string, part: string) => {
+      if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
+      return routeLights(sel, part) || sets.get(sel)!.has(part);
+    };
+  }, [view]);
   const cardLine = (b: RailOneBand) => {
     if (!b.used) return "not used";
     const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);
@@ -68,6 +102,7 @@ export function LiquityOneMap({
   return (
     <RailOneMap
       view={view}
+      {...(address ? { holder: { address, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol } } : {})}
       lights={lights}
       chosen={(sel) => <Chosen sel={sel} model={model} view={view} />}
       keyBody={<LiquityOneKey />}
@@ -76,6 +111,8 @@ export function LiquityOneMap({
       focus={focus}
       marked={marked}
       strip={strip}
+      corner={corner}
+      recency={recency}
       label={LIQUITY_V2_RAIL.words.mapLabel}
       anatomy="O13.19"
     />
@@ -96,7 +133,8 @@ const EMPTY_VIEW: RailView = {
 };
 
 /** What a selection says: the map's pop-up content for it. */
-function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: RailOneMapView }) {
+/** A selection's sheet; exported for the render test. */
+export function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: RailOneMapView }) {
   const family = LIQUITY_V2_RAIL as unknown as RailFamily;
   const [kind, ...rest] = sel.split(":");
   const id = rest.join(":");
@@ -143,47 +181,117 @@ function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: Rai
     );
   }
   if (kind === "mark") {
+    // The rate and who sets it (ui-jobs 1000): its figures, then each
+    // change read, who made it and what it did.
     const m = model.stationMarks?.find((x) => x.id === id);
     if (!m) return null;
     const setter = m.party ? (model.footpaths?.find((f) => f.id === m.party) ?? null) : null;
+    const group = view.rates.find((r) => r.select === sel);
+    const role = group?.delegates[0]?.role ?? "Batch manager";
+    const roleWords = liquityRoleWords(role);
+    const short = setter?.name.match(/0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}$/)?.[0] ?? null;
+    const fee = m.partyReceipts?.[0];
+    const tiles: Parameters<typeof RailOneTiles>[0]["tiles"] = [];
+    if (m.state) tiles.push({ label: "Rate now", value: stateLineOf(m.state, [], m.stateReceipts) });
+    if (m.setBy)
+      tiles.push(
+        m.setBy === "own"
+          ? { label: "Set by", value: "This address" }
+          : m.setBy === "delegate"
+            ? {
+                label: "Set by",
+                value: role,
+                ink: "var(--rail-party)",
+                ...(short ? { sub: stateLineOf(short, m.stateLinks, []) } : {}),
+              }
+            : { label: "Set by", value: `This address and ${roleWords.who}` },
+      );
+    if (fee)
+      tiles.push({
+        label: "Management fee",
+        value: stateLineOf(fee.text, [], m.partyReceipts),
+        sub: `a year, to ${roleWords.the}`,
+      });
+    // Whose changes are not counted, grouped by role, said once.
+    const uncounted = railListWords(liquityUncountedWhose(group?.delegates ?? []));
+    const readLine = railMarkReadLine(m, model.partial?.read ?? null);
+    const day = (t: number | null) =>
+      t == null
+        ? ""
+        : new Date(t * 1000).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          });
     return (
       <>
-        <RailOneSheetHead
-          symbol={symbolOf(m.market)}
-          title={popupTitle(family, EMPTY_VIEW, { kind: "mark", id }, model, m.market)}
-        />
-        <MarkBody m={m} party={setter} read={model.partial?.read ?? null} />
+        <RailOneSheetHead symbol={symbolOf(m.market)} title={m.name} />
+        {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
+        {(m.log?.length ?? 0) > 0 && (
+          <div className="mt-4" data-one-rate-log="">
+            <p className="mb-1 text-xs font-semibold tracking-wider text-rb-500">CHANGES</p>
+            <ul className="divide-y divide-dotted divide-[var(--rail-idle)]">
+              {m.log!.map((x) => (
+                <li key={x.tx} className="flex items-baseline gap-2 py-2 text-sm leading-6" data-one-rate-change={x.by}>
+                  <span className="w-[5.5rem] shrink-0 tabular-nums text-rb-500">{day(x.time)}</span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 text-xs font-semibold leading-5 ${
+                      x.by === "own"
+                        ? "bg-rb-100 text-foreground dark:bg-rb-800"
+                        : "bg-pink-50 text-[var(--rail-party)] dark:bg-pink-950"
+                    }`}
+                  >
+                    {x.by === "own" ? "This address" : role}
+                  </span>
+                  <span className="min-w-0 text-foreground">{x.what}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {readLine && (
+          <p className="mt-3 text-sm leading-6 text-foreground" data-rail-popup-read="">
+            {readLine}
+          </p>
+        )}
+        {uncounted && (
+          <p className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-note="delegate">
+            {`${uncounted.charAt(0).toUpperCase()}${uncounted.slice(1)} rate changes aren’t counted yet; the changes here are this address’s.`}
+          </p>
+        )}
+        {m.note && (
+          <p className="mt-3 text-sm leading-6 text-rb-500" data-rail-popup-note="">
+            {m.note}
+          </p>
+        )}
+        {m.timelineHref && (
+          <a href={m.timelineHref} className={`mt-3 block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
+            Open in the timeline →
+          </a>
+        )}
       </>
     );
   }
   if (kind === "party") {
     const p = view.parties.find((x) => x.id === id);
     if (!p) return null;
-    if (p.counted) {
-      const popup: Popup = { kind: "footpath", id };
-      return (
-        <>
-          <RailOneSheetHead symbol={symbolOf(p.group)} title={popupTitle(family, EMPTY_VIEW, popup, model, p.group)} />
-          <div className="space-y-2">
-            <PopupBody
-              family={family}
-              view={EMPTY_VIEW}
-              popup={popup}
-              model={model}
-              market={p.group}
-              openGroup={null}
-              groupHref={() => ""}
-              states={[]}
-            />
-          </div>
-        </>
-      );
-    }
+    const popup: Popup = { kind: "footpath", id };
     return (
       <>
-        <RailOneSheetHead symbol={symbolOf(p.group)} title={p.role} />
-        <RailOneTiles tiles={[{ label: "Counted", value: "No" }]} />
-        {p.words && <p className="mt-3 text-sm leading-6 text-rb-500">{p.words}</p>}
+        <RailOneSheetHead symbol={symbolOf(p.group)} title={popupTitle(family, EMPTY_VIEW, popup, model, p.group)} />
+        <div className="space-y-2">
+          <PopupBody
+            family={family}
+            view={EMPTY_VIEW}
+            popup={popup}
+            model={model}
+            market={p.group}
+            openGroup={null}
+            groupHref={() => ""}
+            states={[]}
+          />
+        </div>
       </>
     );
   }
@@ -193,7 +301,7 @@ function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: Rai
     const s = model.stations[branch ? `${sid}:${branch}` : sid];
     const routes = Object.values(model.routes).filter((r) => {
       const t = view.tracks.find((x) => x.route === r.id);
-      return t && (t.select === sel || lights(t.select, sel));
+      return t && (t.select === sel || routeLights(t.select, sel));
     });
     const tiles: { label: string; value: string }[] = routes.map((r) => ({
       label: r.name,
@@ -258,10 +366,10 @@ function LiquityOneKey() {
     [sw2(SIDE_INK.debt), "Debt"],
     [sw2(SIDE_INK["paid-in"]), "Collateral paid in to a deposit"],
     [sw2(SIDE_INK.collateral, SIDE_INK.debt), "A route that moves both sides"],
-    [one("var(--one-lane)", 3), "How a branch works"],
-    [one("var(--one-caution)", 4, "8 6"), "Another address redeemed against a Trove"],
-    [one("var(--one-critical)", 4, "8 6"), "Another address liquidated a Trove"],
-    [one("var(--rail-party)", 2.5), "Third party with a say on the Trove"],
+    [one("var(--one-lane)", 5), "How a branch works"],
+    [railOneCasedSwatch("var(--one-caution)"), "Another address redeemed against a Trove"],
+    [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated a Trove"],
+    [railOneRateSwatch(), "The rate: this address’s changes, then a delegate’s in pink"],
     [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
     [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],
   ];

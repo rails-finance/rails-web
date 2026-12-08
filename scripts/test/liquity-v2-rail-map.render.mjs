@@ -9,7 +9,7 @@
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { LiquityRailFamilyTree, LiquityRailPageTree } from "./liquity-v2-rail-map.tree.tsx";
+import { LiquityOneSheetTree, LiquityRailFamilyTree, LiquityRailPageTree } from "./liquity-v2-rail-map.tree.tsx";
 import { LIQUITY_RAIL_UNSERVED, liquityRailAnswer, liquityRailTxJson } from "../../lib/liquity-v2/rail-map.ts";
 import { liquityMapMark, liquityMapTx } from "../../lib/liquity-v2/rail-map-page.ts";
 
@@ -89,6 +89,12 @@ const rateTwo = liquityRailAnswer({
     ],
   },
 });
+// The batch manager with no BatchUpdated on file: no fee.
+const rateNoFee = liquityRailAnswer({
+  ...rateJson,
+  marks: { rate: rateJson.marks.rate.map((m) => ({ ...m, management_fee_raw: null })) },
+});
+const sheet = (answer, sel) => renderToString(h(LiquityOneSheetTree, { address: ADDRESS, answer, sel }));
 const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
 const render = (answer, tx, branch) =>
   renderToString(h(LiquityRailFamilyTree, { address: ADDRESS, answer, tx, branch }));
@@ -132,6 +138,9 @@ process.stdout.write(
     pageOwnership: page(ownership),
     pageUnread: page(null),
     pageRateNow: page(rateNow),
+    sheetRate: sheet(rateNow, "mark:rate:weth"),
+    sheetRateNoFee: sheet(rateNoFee, "mark:rate:weth"),
+    sheetVotes: sheet(sample, "lane:votes"),
     pageFocusReth: page(sample, undefined, { focus: "reth", marked: [], tx: null, notice: null }),
     mark: {
       txBorrow: liquityMapTx(ADDRESS, sample, borrowTx),

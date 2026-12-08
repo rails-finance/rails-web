@@ -12,6 +12,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { facehashNibbles as hashAddress } from "@/lib/shared/facehash-colour";
 
 interface FacehashProps {
   address: string;
@@ -19,35 +20,6 @@ interface FacehashProps {
   isBot?: boolean;
   /** The square in `currentColor`, the eyes in `--background`. */
   mono?: boolean;
-}
-
-// Hash the full address so every character contributes to the visual.
-// Uses FNV-1a to produce a 32-bit hash, then extracts pseudo-nibbles.
-function hashAddress(addr: string): number[] {
-  let h = 0x811c9dc5; // FNV offset basis
-  for (let i = 2; i < addr.length; i++) {
-    h ^= addr.charCodeAt(i);
-    h = Math.imul(h, 0x01000193); // FNV prime
-  }
-  h = h >>> 0; // unsigned
-  // Run a second round with reversed input for more bits
-  let h2 = 0x811c9dc5;
-  for (let i = addr.length - 1; i >= 2; i--) {
-    h2 ^= addr.charCodeAt(i);
-    h2 = Math.imul(h2, 0x01000193);
-  }
-  h2 = h2 >>> 0;
-  // Extract 8 nibbles (4 from each hash)
-  return [
-    (h >>> 28) & 0xf,
-    (h >>> 24) & 0xf,
-    (h >>> 20) & 0xf,
-    (h >>> 16) & 0xf,
-    (h2 >>> 28) & 0xf,
-    (h2 >>> 24) & 0xf,
-    (h2 >>> 20) & 0xf,
-    (h2 >>> 16) & 0xf,
-  ];
 }
 
 export function Facehash({ address, size = 20, isBot, mono = false }: FacehashProps) {

@@ -69,7 +69,7 @@ export interface RailTrack {
   junction?: Pt;
   /** A route's name over its track: from its point (a group map's), or
    *  ending there, left of its station (the overview's). */
-  name?: { text: string; at: Pt; anchor?: "start" | "end" };
+  name?: { text: string; at: Pt; anchor?: "start" | "middle" | "end" };
   /** Muted words under a stretch ("direct to the Earn Pool"). */
   caption?: { text: string; at: Pt };
   /** A head at the stretch's last point, toward the address: value on
@@ -101,6 +101,9 @@ export interface RailLane {
   label: string;
   labelAt: Pt;
   anchor?: "start" | "middle" | "end";
+  /** Its label shows only from the near zoom, as a strand's names do
+   *  (`data-one-near`, ui-jobs 1000). */
+  labelNear?: true;
   /** The label drawn on these lines, 14 apart from `labelAt`, where one
    *  line has no room; `label` still names it to a screen reader and its
    *  pop-up. */
@@ -519,6 +522,23 @@ export interface RailStationMarkModel {
    *  read from (ui-jobs 969), and its exact value where the words round
    *  it. */
   stateReceipts?: { text: string; receipt: MapReceipt; value?: string }[];
+  /** What the state line says of the third party holding the mark, for
+   *  that party's own sheet (Liquity V2's management fee, ui-jobs 1000),
+   *  its figures with the state line's receipts. */
+  partyLine?: string;
+  partyReceipts?: { text: string; receipt: MapReceipt; value?: string }[];
+  /** Its changes told apart by who made them (Liquity V2's rate, ui-jobs
+   *  1000): the address's own, and a delegate's for it, which the answer
+   *  carries only where it serves the delegate's act on the Trove. */
+  byOwn?: number;
+  byDelegate?: number;
+  /** True where the answer serves the delegate's acts, so a `byDelegate`
+   *  of 0 is a counted zero. */
+  delegateServed?: true;
+  /** Who sets it now: the address, a delegate, or each on some holdings. */
+  setBy?: "own" | "delegate" | "both";
+  /** Each change read, newest first: its time, who made it, what it did. */
+  log?: { tx: string; time: number | null; by: "own" | "delegate"; what: string }[];
   /** True where the setting is off now (Aave V3's collateral switched
    *  off): the mark draws as an empty ring in the station's ink, with no
    *  glyph. */

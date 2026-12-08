@@ -305,6 +305,10 @@ test("?tx: a Borrow transaction colours its route alone; the rest fade; an unkno
 
 // ── The family's map and the page, rendered on the server ─────────────────
 
+/** The opening tag carrying `attr`, whatever the order of its other
+ *  attributes. */
+const tagWith = (html, attr) => html.match(new RegExp(`<[a-z]+ [^>]*${attr}[^>]*>`))?.[0] ?? "";
+
 const RAW = JSON.parse(
   execFileSync(
     process.execPath,
@@ -602,7 +606,8 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   const html = RAW.page;
   assert.match(html, /data-one-select="holder" role="button" tabindex="0"/);
   // A route's name and a flow's caption open their part.
-  assert.match(html, /data-one-name="borrow:weth"[^>]*data-one-select="route:borrow:weth" role="button" tabindex="0"/);
+  const borrowName = tagWith(html, 'data-one-name="borrow:weth"');
+  for (const a of [/data-one-select="route:borrow:weth"/, /role="button"/, /tabindex="0"/]) assert.match(borrowName, a);
   // One hit path per unlabelled part, named, the rest not focusable.
   const tabbed = [...html.matchAll(/<path [^>]*data-one-hit=""[^>]*>/g)]
     .map((m) => m[0])
@@ -610,14 +615,81 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   const names = tabbed.map((t) => t.match(/aria-label="([^"]+)"/)[1]);
   assert.ok(names.includes("Lowest rate"), names.join(" | "));
   assert.equal(new Set(names).size, names.length, "no part twice");
-  // A router's ring and a settings mark with no count are reached too.
+  // A router's ring is reached too; the rate's group after the Troves
+  // name is one press, named by both its counts.
+  const router = tagWith(html, 'data-one-select="station:interest-router:weth" role="button"');
+  for (const a of [/tabindex="0"/, /aria-label="Interest router, WETH"/]) assert.match(router, a);
+  const rateGroup = tagWith(RAW.pageRateNow, 'data-one-rate="weth"');
+  for (const a of [
+    /aria-label="Interest rate[^"]*"/,
+    /data-one-select="mark:rate:weth"/,
+    /role="button"/,
+    /tabindex="0"/,
+  ])
+    assert.match(rateGroup, a);
+  // A route's count is a pip and its number, pressed as one through the
+  // number and named in words; the pip under it in the drawing.
   assert.match(
     html,
-    /data-one-select="station:interest-router:weth" role="button" tabindex="0"[^>]*aria-label="Interest router, WETH"/,
+    /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
+  // A stop on both strands: a tick in each strand's ink.
+  assert.match(html, /data-one-select="route:borrow:weth" data-one-pip-pair="" data-one-pip=""/);
+  // The address's name: its facehash and "This address", then the
+  // address shortened, then the protocol's icon and name, muted.
   assert.match(
-    RAW.pageRateNow,
-    /data-one-select="mark:rate:[a-z]+" role="button" tabindex="0"[^>]*aria-label="Interest rate, [A-Za-z]+"/,
+    html,
+    /aria-label="This address, 0xaf87…a30e" data-one-holder=""><span[^>]*><span[^>]*data-one-icon=""><svg[^]*?<\/span>This address<\/span><span class="[^"]*text-rb-500"[^>]*>0xaf87…a30e<\/span><span class="[^"]*text-rb-500"[^>]*data-one-protocol=""><svg viewBox="0 0 40 40"[^]*?<\/svg>Liquity V2<\/span>/,
+  );
+  // Borrow's and Earn's names split by strand on the map, each word by
+  // its strand in its ink: one over the line, one under it past the pip;
+  // the press keeps the route's name. A strand route's names show only
+  // from the near zoom.
+  // Its press is named by the words it shows.
+  for (const a of [/color:var\(--one-coll\)/, /aria-label="Borrow: Collateral and Debt"/, /data-one-near=""/])
+    assert.match(borrowName, a);
+  assert.match(html, /data-one-name="borrow:weth"[^>]*>Collateral</);
+  const debt = tagWith(html, 'data-one-name="borrow:weth:under"');
+  for (const a of [/color:var\(--one-debt\)/, /aria-hidden="true"/, /data-one-near=""/]) assert.match(debt, a);
+  assert.match(html, /data-one-name="borrow:weth:under"[^>]*>Debt</);
+  // Earn unused on this branch: its words in its line's grey, as dark as
+  // reads at 3:1; so is Surplus claim's.
+  const earnName = tagWith(html, 'data-one-name="earn:weth"');
+  for (const a of [/color:var\(--one-idle-name\)/, /aria-label="Earn: Deposit and Collateral gains"/])
+    assert.match(earnName, a);
+  assert.match(html, /data-one-name="earn:weth"[^>]*>Deposit</);
+  assert.match(html, /color:var\(--one-idle-name\)[^>]*data-one-name="earn:weth:under"[^>]*>Collateral gains</);
+  assert.match(
+    html,
+    /text-\[var\(--one-idle-name\)\]"[^>]*data-one-name="surplus:weth" data-one-near=""[^>]*>Surplus claim</,
+  );
+  assert.match(html, /\[--one-idle-name:#7F8EA4\] dark:\[--one-idle-name:#636E85\]/);
+  assert.match(html, /data-one-name="redeem"(?! data-one-near)/);
+  assert.match(html, /\[data-one-near\] \{ opacity: clamp\(0, calc\(\(var\(--one-z\) - 0\.85\) \* 1000\), 1\); \}/);
+  // Below the near zoom they take no presses; Tab still reveals them.
+  // The server's first view, a phone's, is below it: marked from the first paint.
+  assert.match(tagWith(html, 'data-one-map=""'), /data-one-far=""/);
+  assert.match(html, /\[data-one-map\]\[data-one-far\] \[data-one-near\] \{ pointer-events: none; \}/);
+  assert.match(html, /\[data-one-near\]:focus-visible \{ opacity: 1; \}/);
+  // No chevron on a route; a one-way flow's cut into its line.
+  assert.doesNotMatch(html, /data-one-route="borrow:weth"[^]*?data-one-chevron=""[^]*?data-one-route="earn:weth"/);
+  assert.match(html, /data-one-chevron=""/);
+  // A station's name is outside its bar, the bar still reached by its name.
+  assert.match(html, /data-one-station="troves:weth"/);
+  // No "not counted" caption on the map: the dots say it, and a dotted
+  // route's name says it to a screen reader.
+  assert.doesNotMatch(html, />not counted</);
+  assert.match(html, /aria-label="[^"]+, not counted"/);
+  // The rate's group after its Troves name: the % and the address's own
+  // count, then the batch manager, a ring where its changes are not served.
+  assert.match(
+    rateGroup,
+    /aria-label="Interest rate: set 2 times by this address; a batch manager’s changes aren’t counted yet"/,
+  );
+  const group = RAW.pageRateNow.slice(RAW.pageRateNow.indexOf('data-one-symbols="troves:weth"'));
+  assert.match(
+    group,
+    /data-one-rate="weth"[^]*?data-one-glyph="">%<\/text>[^]*?aria-hidden="true">2<\/span>[^]*?data-one-symbol="not-counted"/,
   );
   // The drawing is named as the family names its map.
   assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);
@@ -1372,7 +1444,11 @@ test("rate mark: the rate now as its state, who sets it on the state line, the b
       ["Batch joins", 1],
     ],
   );
-  assert.equal(weth.note, `Not counted: ${RATE_JSON.not_counted_reason["rate-delegate"].replace(/\.$/, "")}.`);
+  // In the reader's words, whatever the answer's reason says.
+  assert.equal(
+    weth.note,
+    "An individual interest delegate isn’t counted yet: a rate it sets shows here as this address’s.",
+  );
   // The rETH Trove, received and never changed: its mark states the rate
   // with no change counted.
   const reth = markOf(mm, "rate:reth");
@@ -1442,7 +1518,7 @@ test("rate mark: several Troves on a branch give the range and each Trove; a sto
   assert.equal(missing.state, null);
   assert.equal(
     missing.stateLine,
-    "Set by batch manager 0x0000…73ba with a 0.30% management fee; Rails stores no rate for it",
+    "Set by batch manager 0x0000…73ba with a 0.30% management fee; its rate isn’t recorded yet",
   );
 });
 
@@ -1600,7 +1676,7 @@ test("rendered: the rate now after the Troves' name and in the mark's label; the
   // mark, its label saying why.
   assert.match(
     SSR.rateUnstoredBranchReth,
-    /aria-label="open interest rate, rETH branch: no changes, set by batch manager 0xcdcd…cdcd; Rails stores no rate for it"/,
+    /aria-label="open interest rate, rETH branch: no changes, set by batch manager 0xcdcd…cdcd; its rate isn’t recorded yet"/,
   );
   // Two Troves on the branch: each named, "Trove" kept a name.
   assert.match(
@@ -1626,4 +1702,33 @@ test("routes out of the map (ui-jobs 967): Other addresses ends in a solid arrow
   // A branch's map, in its panel, draws none.
   assert.match(SSR.branchWeth, /^<div[^>]*data-rail-panel-backdrop/);
   assert.doesNotMatch(SSR.branchWeth, /data-rail-arrow=""/);
+});
+
+test("the rate's sheet: rate now, who sets it, the management fee with its receipt, then each change and who made it (ui-jobs 1000)", () => {
+  // The fee and its receipt, the same the rate's state line carries: the
+  // batch manager's last BatchUpdated, its _annualManagementFee.
+  const m = Q.buildLiquityRailModel(rateNow, CTX).stationMarks.find((x) => x.id === "rate:weth");
+  assert.equal(m.partyLine, "Management fee 0.30%");
+  const [fee] = m.partyReceipts;
+  assert.ok(m.stateReceipts.includes(fee), "the state line's own receipt");
+  assert.match(fee.receipt.via, /BatchUpdated log · _annualManagementFee/);
+  assert.ok(fee.receipt.source?.block);
+  const html = RAW.sheetRate;
+  assert.match(html, /<span class="min-w-0">Interest rate<\/span>/);
+  assert.match(html, /Rate now<\/p>/);
+  assert.match(html, /Set by<\/p><p[^>]*style="color:var\(--rail-party\)">Batch manager<\/p>/);
+  assert.match(html, /Management fee<\/p><p[^>]*>[^]*?0\.30%[^]*?a year, to the batch manager/);
+  // Each change read: who made it and what it did.
+  assert.match(html, /data-one-rate-change="own"[^]*?This address<\/span>/);
+  // The answer serves no batch manager's own change here: said, not guessed.
+  assert.match(
+    html,
+    /data-one-sheet-note="delegate">A batch manager’s rate changes aren’t counted yet; the changes here are this address’s\./,
+  );
+  // With no BatchUpdated on file, no fee tile.
+  assert.doesNotMatch(RAW.sheetRateNoFee, /Management fee<\/p>/);
+});
+
+test("the votes line's sheet says what the stakers' votes do, with no caption on the map", () => {
+  assert.match(RAW.sheetVotes, /LQTY staking votes direct where the PIL initiatives’ 25% of interest goes\./);
 });
