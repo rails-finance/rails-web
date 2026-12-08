@@ -159,9 +159,9 @@ const PIL_X = 660;
 const RED_X = 710;
 const GAS_X = 760;
 const FRAME_X = PIL_X - 25;
-const TOP = 230;
+const TOP = 175;
 const RED_Y = 80;
-const GAS_Y = 190;
+const GAS_Y = 140;
 /** Where the lines meet the bands' stations: the Troves' and the Stability
  *  Pool's west and east nodes, the Collateral surplus, the interest router,
  *  LQTY staking; and where a route's pip sits on its level run. */
@@ -311,9 +311,11 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     },
   );
   texts.push(
-    { text: `${cfg.stable} for collateral at $1`, at: [RED_X + 10, RED_Y + 28], anchor: "start", group: null },
-    { text: "lowest rate first", at: [RED_X + 10, RED_Y + 44], anchor: "start", group: null },
     { text: "DRAWN ONCE FOR EVERY BRANCH", at: [FRAME_X + 12, 46], anchor: "start", group: null, kind: "caps" },
+    // The gas trunk named along it, in the clear run under the first
+    // band's gas deposit (ui-jobs 1000); the sheets say it comes back on
+    // close.
+    { text: "Gas deposit", at: [GAS_X, TOP + ONE_BAND.gas + 70], anchor: "middle", group: null, along: "up" },
   );
 
   // ── The address's routes ──
@@ -606,7 +608,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         [GAS_X, gy],
       ],
       way: "two",
-      label: i === 0 ? "gas deposit, back on close" : "",
+      label: "",
       labelAt: [TROVE_E + 68, gy - 8],
       anchor: "start",
       ...(crosses.length ? { bridges: crosses } : {}),

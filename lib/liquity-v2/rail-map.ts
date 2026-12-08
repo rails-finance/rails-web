@@ -1621,6 +1621,8 @@ function laneModels(
   );
 }
 
+const GAS_POOL_BLURB = "Holds each open Trove’s gas deposit, paid back on close or to a liquidator.";
+
 function stationModels(footpaths: readonly RailFootpathModel[]): Record<string, RailStationModel> {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const s: Record<string, RailStationModel> = {};
@@ -1653,14 +1655,11 @@ function stationModels(footpaths: readonly RailFootpathModel[]): Record<string, 
   );
   add("pools", "pools", "Liquidity pools", `Pools that hold ${cfg.stable}.`);
   add("dex-swaps", "dex-swaps", "DEX swaps", "Swaps on those pools.");
+  // The one map's Gas pool, drawn once for every branch.
+  add("gas-pool", "gas-pool", "Gas pool", GAS_POOL_BLURB);
   for (const b of cfg.branches) {
     const k = b.key;
-    add(
-      `gas-pool:${k}`,
-      "gas-pool",
-      "Gas pool",
-      "Holds each open Trove’s gas deposit, paid back on close or to a liquidator.",
-    );
+    add(`gas-pool:${k}`, "gas-pool", "Gas pool", GAS_POOL_BLURB);
     add(
       `delegate:${k}`,
       "delegate",

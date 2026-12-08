@@ -1598,7 +1598,21 @@ function Labels({
       {view.texts.map((t) => (
         <div
           key={`${t.text}:${t.at.join(",")}`}
-          style={{ ...place(t.at, t.anchor), fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13), ...halo }}
+          style={{
+            ...(t.along === "up"
+              ? {
+                  position: "absolute",
+                  // Beside the line's edge, 3 px off it at any zoom.
+                  left: `calc(${t.at[0]}px * var(--one-z) + ${LANE_W / 2}px * ${KM} * var(--one-z) + 3px)`,
+                  top: `calc(${t.at[1]}px * var(--one-z))`,
+                  writingMode: "vertical-rl",
+                  transform: "translate(0, -50%) rotate(180deg)",
+                  whiteSpace: "nowrap",
+                }
+              : place(t.at, t.anchor)),
+            fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13),
+            ...halo,
+          }}
           className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}`}
           data-one-dim=""
         >

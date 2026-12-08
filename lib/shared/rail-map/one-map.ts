@@ -217,6 +217,9 @@ export interface RailOneText {
   group: string | null;
   kind?: "muted" | "caps" | "critical";
   select?: string;
+  /** Written along an upright line, reading bottom to top, beside it on
+   *  its right, its middle at `at` (ui-jobs 1000). */
+  along?: "up";
 }
 
 /** A count on the map: a route's transactions, another address's act (△,

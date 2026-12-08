@@ -33,7 +33,7 @@ const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
 const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
-test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1012 × 1089", () => {
+test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1012 × 1034", () => {
   assert.deepEqual(
     one.bands.map((b) => b.key),
     cfg.branches.map((b) => b.key),
@@ -43,7 +43,7 @@ test("one map: a band per branch, stacked 239 tall and 24 apart, every branch dr
     if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
   });
   assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [239, 24]);
-  assert.deepEqual(one.size, { w: 1012, h: 1089 });
+  assert.deepEqual(one.size, { w: 1012, h: 1034 });
   // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
   assert.deepEqual(
     one.bands.map((b) => b.used),
@@ -475,4 +475,15 @@ test("one map: the redemption tap one curve from level to 45°; a flow meeting a
     [0, 180],
     [-50, 180],
   ]);
+});
+
+test("one map: names only on the surface; the gas trunk named along it, the facts in the sheets", () => {
+  // No explainer under Redemptions, none on the gas deposit's lane.
+  assert.ok(!one.texts.some((t) => /lowest rate first|for collateral at/.test(t.text)));
+  assert.ok(one.lanes.filter((l) => l.id.startsWith("gas-deposit:")).every((l) => l.label === ""));
+  const gas = one.texts.find((t) => t.text === "Gas deposit");
+  assert.equal(gas?.along, "up");
+  assert.equal(gas.at[0], one.stations.find((s) => s.id === "gas-pool").at[0]);
+  assert.match(oneModel.stations["gas-pool"].blurb, /paid back on close/);
+  assert.match(oneModel.stations.redemptions.blurb, /collateral at \$1.*lowest interest rate first/);
 });
