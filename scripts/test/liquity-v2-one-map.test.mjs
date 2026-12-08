@@ -270,13 +270,18 @@ test("one map: a way as chevrons mid-run, clear of stations and pips; none both 
   // Earn on wstETH both ways: none.
   assert.equal(t("earn:wsteth").chevrons, undefined);
   // A one-way flow's chevron in place of its head; the PIL and the
-  // liquidator's share keep theirs; a dashed act keeps its own.
+  // liquidator's share keep theirs.
   assert.ok(l("interest:weth").chevrons.length >= 1);
   assert.equal(l("interest:weth").head, undefined);
   assert.equal(l("pil-trunk").head, "down");
   assert.equal(l("gas-comp").head, "right");
-  assert.equal(l("liquidations:wsteth").dashed, true);
-  assert.ok(l("liquidations:wsteth").head);
+  // A dashed act ending on a station has no arrowhead, a chevron where a
+  // straight run has room.
+  for (const id of ["liquidations:wsteth", "from-redemptions:weth"]) {
+    assert.equal(l(id).dashed, true);
+    assert.equal(l(id).head, undefined, id);
+  }
+  assert.equal(l("from-redemptions:weth").chevrons.length, 1);
   // Clear of a station and of a pip.
   const keep = [...one.stations.flatMap((s) => s.stops ?? [s.at]), ...one.counts.map((c) => c.at)];
   for (const x of [...one.tracks, ...one.lanes])
@@ -357,6 +362,23 @@ test("strands: touching, offsets one width apart about the centre, and a polylin
       [8, 10],
     ],
   );
+});
+
+test("cased acts: the border's tone reaches 3:1 on the canvas and on a band, light and dark (ui-jobs 1000)", () => {
+  const src = readFileSync(new URL("../../components/shared/rail-map/rail-one-map.tsx", import.meta.url), "utf8");
+  const ink = (v) => {
+    const m = src.match(new RegExp(`\\[--${v}:(#[0-9A-Fa-f]{6})\\] dark:\\[--${v}:(#[0-9A-Fa-f]{6})\\]`));
+    assert.ok(m, v);
+    return { light: m[1], dark: m[2] };
+  };
+  const band = ink("one-band");
+  for (const tone of ["one-caution", "one-critical"]) {
+    const t = ink(tone);
+    for (const c of [...L.RAIL_CANVAS.light, band.light]) assert.ok(L.railContrast(t.light, c) >= 3, `${tone} on ${c}`);
+    for (const c of [...L.RAIL_CANVAS.dark, band.dark]) assert.ok(L.railContrast(t.dark, c) >= 3, `${tone} on ${c}`);
+  }
+  // A border at least 1.5 at zoom 1, the whole about a line.
+  assert.match(src, /const CASED = \{ w: 5, edge: 1\.5, dash: "6 5" \}/);
 });
 
 test("strands: each side's ink reaches 3:1 on its canvas", () => {

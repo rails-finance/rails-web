@@ -168,6 +168,9 @@ const SURPLUS_X = 490;
 const ROUTER_X = 560;
 const STAKE_X = 360;
 const PIP_X = 290;
+/** Where a route's name starts along its line, above it (its pip ticks
+ *  under it). */
+const NAME_X = BAND_X + 8;
 
 const SIDES: Record<string, RailStrandSide[]> = {
   borrow: ["collateral", "debt"],
@@ -318,7 +321,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       [BAND_X, RED_Y],
       [RED_X, RED_Y],
     ],
-    name: { text: "Redeem", at: [BAND_X, RED_Y - 12] },
+    name: { text: "Redeem", at: [NAME_X, RED_Y] },
     pill: [336, RED_Y],
   });
   if (redeem.state === "used") counts.push(own("route:redeem", [336, RED_Y], redeem, null));
@@ -391,8 +394,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         ...(r.state === "not-counted" ? { dotted: true as const } : {}),
       });
       if (r.state === "used") counts.push(own(`route:${id}`, pip, r, g));
-      if (r.state === "not-counted")
-        texts.push({ text: "not counted", at: [BAND_X + 20, points[0][1] + 22], anchor: "start", group: g });
     };
     strandTrack(
       "borrow",
@@ -401,7 +402,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         [TROVE_W, T],
       ],
       "Borrow",
-      [BAND_X, T - 24],
+      [NAME_X, T],
       [PIP_X, T],
     );
     strandTrack(
@@ -411,7 +412,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         [TROVE_W, SP],
       ],
       "Earn",
-      [BAND_X, SP - 24],
+      [NAME_X, SP],
       [PIP_X, SP],
     );
     strandTrack(
@@ -422,7 +423,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         [BAND_X, CS],
       ],
       "Surplus claim",
-      [BAND_X, CS - 20],
+      [NAME_X, CS],
       [PIP_X, CS],
     );
 
@@ -633,11 +634,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       [BAND_X, GY],
       [STAKE_X, GY],
     ],
-    name: { text: "Stake & vote", at: [BAND_X, GY - 24] },
+    name: { text: "Stake & vote", at: [NAME_X, GY] },
     pill: [PIP_X, GY],
   });
-  if (stake.state === "not-counted")
-    texts.push({ text: "not counted", at: [BAND_X, GY + 22], anchor: "start", group: null });
   if (stake.state === "used") counts.push(own("route:stake-vote", [PIP_X, GY], stake, null));
   stations.push(
     {
@@ -798,8 +797,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       labelAt: [x - 10, end - 4],
       anchor: "end",
     });
-    if (r.state === "not-counted")
-      texts.push({ text: "not counted", at: [x - 10, end + 14], anchor: "end", group: null });
     if (r.state === "used") counts.push({ ...own(`route:${id}`, [pip[0], pip[1]], r, null), side });
   });
 
@@ -807,7 +804,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // toward its station or back from its marks, none both ways or with none
   // recorded; a one-way flow's in place of its arrowhead. Value leaving
   // Liquity keeps its arrowhead pointing out (the routes out, the
-  // liquidator's share, the PIL); a dashed act keeps its own.
+  // liquidator's share, the PIL).
   const clear: Pt[] = [
     ...stations.flatMap((x) => x.stops ?? [x.at]),
     ...hub.circles.map((c) => c.at),
@@ -826,8 +823,15 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     t.chevrons = railOneChevrons(t.points, (way === "to") !== toStation, clear, zones);
   }
   for (const l of lanes) {
-    if (l.dashed || OUTWARD.has(l.id)) continue;
-    if (!(l.head || l.way === "one")) continue;
+    // A dashed act ending on a station loses its arrowhead too (decision
+    // 0075 point 4), a chevron in its place where a straight run has room.
+    if (OUTWARD.has(l.id)) continue;
+    if (l.dashed && l.head) {
+      l.chevrons = railOneChevrons(l.points, false, clear, zones);
+      delete l.head;
+      continue;
+    }
+    if (l.dashed || !(l.head || l.way === "one")) continue;
     l.chevrons = railOneChevrons(l.points, false, clear, zones);
     if (l.chevrons.length) delete l.head;
   }

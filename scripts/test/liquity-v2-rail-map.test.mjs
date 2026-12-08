@@ -630,6 +630,10 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   assert.match(html, /data-one-route="borrow:weth"[\s\S]*?data-one-chevron=""/);
   // A station's name is outside its bar, the bar still reached by its name.
   assert.match(html, /data-one-station="troves:weth"/);
+  // No "not counted" caption on the map: the dots say it, and a dotted
+  // route's name says it to a screen reader.
+  assert.doesNotMatch(html, />not counted</);
+  assert.match(html, /aria-label="[^"]+, not counted"/);
   // The drawing is named as the family names its map.
   assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);
 });

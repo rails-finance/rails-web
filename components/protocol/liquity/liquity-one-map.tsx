@@ -15,6 +15,7 @@ import {
   RailOneSheetHead,
   RailOneTiles,
   RAIL_ONE_SIDE_INK,
+  railOneCasedSwatch,
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
@@ -276,8 +277,8 @@ function LiquityOneKey() {
     [sw2(SIDE_INK["paid-in"]), "Collateral paid in to a deposit"],
     [sw2(SIDE_INK.collateral, SIDE_INK.debt), "A route that moves both sides"],
     [one("var(--one-lane)", 3), "How a branch works"],
-    [one("var(--one-caution)", 4, "8 6"), "Another address redeemed against a Trove"],
-    [one("var(--one-critical)", 4, "8 6"), "Another address liquidated a Trove"],
+    [railOneCasedSwatch("var(--one-caution)"), "Another address redeemed against a Trove"],
+    [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated a Trove"],
     [one("var(--rail-party)", 2.5), "Third party with a say on the Trove"],
     [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
     [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],

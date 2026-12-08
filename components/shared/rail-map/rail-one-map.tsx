@@ -1049,13 +1049,23 @@ function Drawing({
               {(l.bridges ?? []).map(([x, y]) => (
                 <line key={`${x}:${y}`} x1={x - 9} y1={y} x2={x + 9} y2={y} stroke="var(--background)" style={sw(11)} />
               ))}
-              <path
-                d={railPathD(l.points, 10)}
-                fill="none"
-                stroke={ink}
-                strokeDasharray={l.dashed ? "8 6" : undefined}
-                style={sw(hitLook ? 4 : 3)}
-              />
+              {l.dashed ? (
+                // Another address's act, cased as the Tube draws a line
+                // under works: a solid border in its tone either side,
+                // canvas dashes inside (ui-jobs 1000).
+                <>
+                  <path d={railPathD(l.points, 10)} fill="none" stroke={ink} style={sw(CASED.w)} data-one-cased="" />
+                  <path
+                    d={railPathD(l.points, 10)}
+                    fill="none"
+                    stroke="var(--background)"
+                    strokeDasharray={CASED.dash}
+                    style={sw(CASED.w - 2 * CASED.edge)}
+                  />
+                </>
+              ) : (
+                <path d={railPathD(l.points, 10)} fill="none" stroke={ink} style={sw(hitLook ? 4 : 3)} />
+              )}
               <Chevrons marks={l.chevrons} pair={false} />
               {l.head && <Head points={l.points} ink={ink} inset={inset(l.points[l.points.length - 1])} />}
               {hit(l.points, l.select)}
@@ -1300,6 +1310,9 @@ function Labels({
   transform: string;
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
+  // The routes Rails does not count, dotted: their names say so to a
+  // screen reader, as the dots do on the map.
+  const uncounted = new Set(view.tracks.filter((t) => t.dotted).map((t) => t.select));
   const place = (p: Pt, anchor: "start" | "middle" | "end" = "middle"): React.CSSProperties => ({
     position: "absolute",
     ...at(p),
@@ -1387,6 +1400,7 @@ function Labels({
               className={`pointer-events-auto cursor-pointer leading-tight ${arrow ? "font-semibold" : "font-bold"} ${idle ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
               {...part(s.select)}
               {...press(s.select)}
+              {...(uncounted.has(s.select) ? { "aria-label": `${s.label}, not counted` } : {})}
               data-one-station={s.id}
             >
               {s.label}
@@ -1399,13 +1413,29 @@ function Labels({
           );
         })}
 
-      {/* Route names, in at rest. */}
+      {/* Route names along their lines, above them (ui-jobs 1000): a few
+          pixels off the line's edge, strands included, at any zoom; a
+          route's pip ticks under it. */}
       {view.tracks
         .filter((t) => t.name)
         .map((t) => (
           <div
             key={t.route}
-            style={{ ...place(t.name!.at, "start"), fontSize: fs(12), ...halo }}
+            style={{
+              position: "absolute",
+              left: `calc(${t.name!.at[0]}px * var(--one-z))`,
+              top: `calc(${t.name!.at[1]}px * var(--one-z) - ${
+                t.strands
+                  ? `${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM}`
+                  : `${t.look === "own" ? 3 : 2}px * var(--one-k)`
+              } * var(--one-z) - 2px)`,
+              transform: "translate(0, -100%)",
+              whiteSpace: "nowrap",
+              fontSize: fs(12),
+              lineHeight: 1.1,
+              ...halo,
+            }}
+            {...(t.dotted ? { "aria-label": `${t.name!.text}, not counted` } : {})}
             className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
             data-one-name={t.route}
             {...part(t.select)}
@@ -1454,10 +1484,13 @@ function Labels({
           className="pointer-events-auto cursor-pointer leading-tight"
           {...part(`party:${p.id}`)}
           {...press(`party:${p.id}`)}
+          {...(p.counted ? {} : { "aria-label": `${p.role}, not counted` })}
           data-one-party={p.id}
         >
           <b className="text-[var(--rail-party)]">{p.role}</b>
-          {p.sub && <span className="block text-rb-500">{p.sub}</span>}
+          {/* An uncounted party's dotted tap says it; its words stay in the
+              sheet and its name. */}
+          {p.sub && p.counted && <span className="block text-rb-500">{p.sub}</span>}
         </div>
       ))}
 
@@ -1640,6 +1673,28 @@ export function railOneStrandSwatch(...inks: string[]) {
 }
 
 /** A key's swatch: one line. */
+/** A dashed act's casing: its width, its border either side at zoom 1,
+ *  and the canvas dashes inside. */
+const CASED = { w: 5, edge: 1.5, dash: "6 5" } as const;
+
+/** A cased act's swatch, as the map draws one. */
+export function railOneCasedSwatch(ink: string) {
+  return (
+    <svg width="28" height="12" aria-hidden="true">
+      <line x1="2" x2="28" y1="6" y2="6" stroke={ink} strokeWidth={CASED.w} />
+      <line
+        x1="2"
+        x2="28"
+        y1="6"
+        y2="6"
+        stroke="var(--background)"
+        strokeWidth={CASED.w - 2 * CASED.edge}
+        strokeDasharray={CASED.dash}
+      />
+    </svg>
+  );
+}
+
 export function railOneLineSwatch(ink: string, w: number, dash?: string, cap: "butt" | "round" = "butt") {
   return (
     <svg width="28" height="12" aria-hidden="true">
