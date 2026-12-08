@@ -1,0 +1,131 @@
+// The rules behind `check:standard` (rails-ops ui-jobs 1005), kept free of the
+// repo's modules so the unit tests can run them on fixtures.
+
+/** The S rows of rails-ops `reference/liquity-v2-standard.md`: each is a
+ *  `### S<n>. <title>  <anatomy codes>` heading with an "Applies to" line. */
+export function parseReferenceRows(text) {
+  const rows = [];
+  for (const line of text.split("\n")) {
+    const h = line.match(/^### (S\d+)\. (.*)$/);
+    if (h) {
+      rows.push({ id: h[1], title: h[2].split(/\s{2,}/)[0].trim(), applies: "" });
+      continue;
+    }
+    const a = line.match(/^- Applies to: (.*)$/);
+    if (a && rows.length && !rows[rows.length - 1].applies) rows[rows.length - 1].applies = a[1];
+  }
+  return rows;
+}
+
+/** The text of lib/shared/standard-rows.ts for the reference's rows. */
+export function rowsModule(rows) {
+  const lines = rows.map((r) => `  ${r.id}: ${JSON.stringify(r.title)},`);
+  return `// Generated from rails-ops reference/liquity-v2-standard.md by
+// \`npm run check:standard -- --write-rows\`. Do not edit by hand.
+
+export const STANDARD_ROWS = {
+${lines.join("\n")}
+} as const;
+
+export type StandardRow = keyof typeof STANDARD_ROWS;
+`;
+}
+
+const isReason = (v) => typeof v === "string" && v.trim() !== "";
+
+/**
+ * Every failure of the manifest, as messages.
+ *   docRows      S ids in the reference, in order
+ *   rowIds       S ids in lib/shared/standard-rows.ts
+ *   manifest     { [rosterId]: { [S]: true | { na } | { gap } } }
+ *   rosterIds    every id in lib/shared/protocols.ts
+ *   onSiteIds    the ids on the site (not `unlaunched`)
+ *   optOuts      [{ where, prop, ids, rows }]: a feature an explorer's code
+ *                switches off, found in `where`, with the S rows it costs
+ */
+export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds, optOuts = [] }) {
+  const errors = [];
+  const doc = new Set(docRows);
+  const known = new Set(rowIds);
+  const roster = new Set(rosterIds);
+
+  for (const s of docRows) {
+    if (!known.has(s)) {
+      errors.push(
+        `${s} is in the reference and not in lib/shared/standard-rows.ts: run \`npm run check:standard -- --write-rows\`, then add a { gap: "<checklist row>" } entry for ${s} to every explorer in lib/shared/standard.ts.`,
+      );
+    }
+  }
+  for (const s of rowIds) {
+    if (!doc.has(s)) {
+      errors.push(
+        `${s} is in lib/shared/standard-rows.ts and not in the reference: run \`npm run check:standard -- --write-rows\` and remove ${s} from lib/shared/standard.ts.`,
+      );
+    }
+  }
+
+  for (const id of onSiteIds) {
+    if (!manifest[id])
+      errors.push(
+        `${id} is on the site and has no entries: add one per S row, { gap: "unchecked" } where no row has read it.`,
+      );
+  }
+
+  for (const [id, entries] of Object.entries(manifest)) {
+    if (!roster.has(id))
+      errors.push(
+        `${id} is in the manifest and not on the roster (lib/shared/protocols.ts): remove it from the manifest, or add it to the roster.`,
+      );
+    const missing = docRows.filter((s) => !(s in entries));
+    if (missing.length) {
+      const shown =
+        missing.length > 8 ? `${missing.slice(0, 8).join(", ")} and ${missing.length - 8} more` : missing.join(", ");
+      errors.push(
+        `${id} has no entry for ${shown}: add { gap: "<checklist row>" } for each; a new S row starts as a gap on every explorer.`,
+      );
+    }
+    for (const [s, v] of Object.entries(entries)) {
+      if (!doc.has(s)) {
+        errors.push(
+          `${id} has an entry for ${s}, which the reference does not define: remove it from lib/shared/standard.ts.`,
+        );
+        continue;
+      }
+      if (v === true) continue;
+      if (v && typeof v === "object" && Object.keys(v).length === 1 && ("na" in v || "gap" in v)) {
+        if (!isReason("na" in v ? v.na : v.gap))
+          errors.push(`${id} ${s}: ${"na" in v ? "na" : "gap"} has an empty reason: write one.`);
+        continue;
+      }
+      errors.push(`${id} ${s}: the entry must be true, { na: "<reason>" } or { gap: "<row>" }.`);
+    }
+  }
+
+  for (const o of optOuts) {
+    for (const id of o.ids) {
+      for (const s of o.rows) {
+        if (manifest[id]?.[s] === true) {
+          errors.push(
+            `${id} ${s} is true in the manifest, and ${o.where} switches it off (${o.prop}). Turn the feature on, or make the entry a { gap } or { na } with its reason.`,
+          );
+        }
+      }
+    }
+  }
+  return errors;
+}
+
+/** Entries by kind. An entry of another shape is left out: `checkStandard`
+ *  names it. */
+export function countEntries(manifest) {
+  const counts = { true: 0, na: 0, gap: 0, unchecked: 0 };
+  for (const entries of Object.values(manifest)) {
+    for (const v of Object.values(entries ?? {})) {
+      if (v === true) counts.true++;
+      else if (!v || typeof v !== "object") continue;
+      else if ("na" in v) counts.na++;
+      else if ("gap" in v) counts[v.gap === "unchecked" ? "unchecked" : "gap"]++;
+    }
+  }
+  return counts;
+}
