@@ -8,7 +8,15 @@
 // and the cards' lines.
 
 import { useMemo, type ReactNode } from "react";
-import { HitBody, MarkBody, PopupBody, RouteBody, popupTitle, type Popup } from "@/components/shared/rail-map/rail-map";
+import {
+  HitBody,
+  MarkBody,
+  PopupBody,
+  RouteBody,
+  popupTitle,
+  stateLineOf,
+  type Popup,
+} from "@/components/shared/rail-map/rail-map";
 import {
   RailOneKey,
   RailOneMap,
@@ -115,7 +123,8 @@ const EMPTY_VIEW: RailView = {
 };
 
 /** What a selection says: the map's pop-up content for it. */
-function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: RailOneMapView }) {
+/** A selection's sheet; exported for the render test. */
+export function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: RailOneMapView }) {
   const family = LIQUITY_V2_RAIL as unknown as RailFamily;
   const [kind, ...rest] = sel.split(":");
   const id = rest.join(":");
@@ -172,6 +181,11 @@ function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: Rai
           title={popupTitle(family, EMPTY_VIEW, { kind: "mark", id }, model, m.market)}
         />
         <MarkBody m={m} party={setter} read={model.partial?.read ?? null} />
+        {view.parties.some((p) => p.batch && p.counted && p.group === m.market) && (
+          <p className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-pointer="party">
+            The batch manager&rsquo;s symbol after the Troves name opens its details.
+          </p>
+        )}
       </>
     );
   }
@@ -194,6 +208,25 @@ function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: Rai
               groupHref={() => ""}
               states={[]}
             />
+            {p.batch &&
+              (() => {
+                // The fee and its receipt as the rate mark's sheet gives them.
+                const m = model.stationMarks?.find((x) => x.id === `rate:${p.group}`);
+                return (
+                  <>
+                    <p className="text-sm leading-6 text-foreground" data-one-sheet-fee="">
+                      {m?.partyLine
+                        ? stateLineOf(m.partyLine, [], m.partyReceipts)
+                        : "Its management fee isn’t recorded yet: Rails has no BatchUpdated for it on file."}
+                    </p>
+                    {m && (
+                      <p className="text-sm leading-6 text-rb-500" data-one-sheet-pointer="mark">
+                        The rate it sets is on the rate mark beside the Troves.
+                      </p>
+                    )}
+                  </>
+                );
+              })()}
           </div>
         </>
       );

@@ -1648,3 +1648,28 @@ test("routes out of the map (ui-jobs 967): Other addresses ends in a solid arrow
   assert.match(SSR.branchWeth, /^<div[^>]*data-rail-panel-backdrop/);
   assert.doesNotMatch(SSR.branchWeth, /data-rail-arrow=""/);
 });
+
+test("the batch manager's symbol: its sheet gives the management fee with the rate mark's receipt, and each sheet points to the other (ui-jobs 1000)", () => {
+  // The fee and its receipt, the same the rate mark's state line carries:
+  // the batch manager's last BatchUpdated, its _annualManagementFee.
+  const m = Q.buildLiquityRailModel(rateNow, CTX).stationMarks.find((x) => x.id === "rate:weth");
+  assert.equal(m.partyLine, "Management fee 0.30%");
+  const [fee] = m.partyReceipts;
+  assert.ok(m.stateReceipts.includes(fee), "the state line's own receipt");
+  assert.match(fee.receipt.via, /BatchUpdated log · _annualManagementFee/);
+  assert.ok(fee.receipt.source?.block);
+  // The symbol's sheet on the fixture: the fee, and the way to the rate.
+  assert.match(RAW.sheetBatch, /data-one-sheet-fee="">Management fee <!-- -->0\.30%<\/p>/);
+  assert.match(
+    RAW.sheetBatch,
+    /data-one-sheet-pointer="mark">The rate it sets is on the rate mark beside the Troves\./,
+  );
+  // With no BatchUpdated on file, the fee is not recorded yet.
+  assert.match(RAW.sheetBatchNoFee, /data-one-sheet-fee="">Its management fee isn’t recorded yet/);
+  // The rate mark's sheet keeps the fee and points to the symbol.
+  assert.match(RAW.sheetRate, /with a <!-- -->0\.30%<!-- --> management fee/);
+  assert.match(
+    RAW.sheetRate,
+    /data-one-sheet-pointer="party">The batch manager’s symbol after the Troves name opens its details\./,
+  );
+});

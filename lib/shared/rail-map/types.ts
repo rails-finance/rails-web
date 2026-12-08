@@ -519,6 +519,11 @@ export interface RailStationMarkModel {
    *  read from (ui-jobs 969), and its exact value where the words round
    *  it. */
   stateReceipts?: { text: string; receipt: MapReceipt; value?: string }[];
+  /** What the state line says of the third party holding the mark, for
+   *  that party's own sheet (Liquity V2's management fee, ui-jobs 1000),
+   *  its figures with the state line's receipts. */
+  partyLine?: string;
+  partyReceipts?: { text: string; receipt: MapReceipt; value?: string }[];
   /** True where the setting is off now (Aave V3's collateral switched
    *  off): the mark draws as an empty ring in the station's ink, with no
    *  glyph. */

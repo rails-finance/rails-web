@@ -784,10 +784,13 @@ function rateLine(
   line: string;
   links: { text: string; address: string }[];
   receipts: { text: string; value: string; receipt: MapReceipt }[];
+  party: { line: string; receipts: { text: string; value: string; receipt: MapReceipt }[] } | null;
 } | null {
   if (rates.length === 0) return null;
   const links: { text: string; address: string }[] = [];
   const receipts: { text: string; value: string; receipt: MapReceipt }[] = [];
+  // The fee again for the batch manager's sheet, the same figure and receipt.
+  const fees = new Map<string, { text: string; value: string; receipt: MapReceipt }>();
   const clauses = rates.map((r) => {
     const rate = r.rateRaw != null ? fmtRate(pctOf(r.rateRaw, r.decimals)) : null;
     if (rate)
@@ -801,19 +804,28 @@ function rateLine(
       const short = liquityShort(r.delegate);
       links.push({ text: short, address: r.delegate });
       const fee = r.feeRaw != null && big(r.feeRaw) > ZERO ? fmtRate(pctOf(r.feeRaw, r.decimals)) : null;
-      if (fee)
-        receipts.push({
+      if (fee) {
+        const said = {
           text: fee,
           value: pctExact(r.feeRaw!, r.decimals),
           receipt: rateReceipt(r, r.feeRaw!, "fee", sym),
-        });
+        };
+        receipts.push(said);
+        if (!fees.has(r.delegate)) fees.set(r.delegate, said);
+      }
       who = `set by batch manager ${short}${fee ? ` with a ${fee} management fee` : ""}`;
     } else if (r.setBy === "batch_manager") who = "set by a batch manager";
     const said = rate ? `now ${rate}, ${who}` : `${who}; Rails stores no rate for it`;
     return rates.length === 1 ? said : `Trove ${r.troveId.slice(0, 6)}… ${said}`;
   });
   const line = clauses.join("; ");
-  return { line: line.charAt(0).toUpperCase() + line.slice(1), links, receipts };
+  const party = fees.size
+    ? {
+        line: [...fees.values()].map((f) => `Management fee ${f.text}`).join("; "),
+        receipts: [...fees.values()],
+      }
+    : null;
+  return { line: line.charAt(0).toUpperCase() + line.slice(1), links, receipts, party };
 }
 
 /** `streamVia()` (lib/liquity/event-provenance.ts), which this pure module
@@ -914,6 +926,7 @@ export function liquityRateMarks(
               stateLine: said.line,
               ...(said.links.length ? { stateLinks: said.links } : {}),
               ...(said.receipts.length ? { stateReceipts: said.receipts } : {}),
+              ...(said.party ? { partyLine: said.party.line, partyReceipts: said.party.receipts } : {}),
             }
           : {}),
         ...(reason ? { note: reason } : {}),
