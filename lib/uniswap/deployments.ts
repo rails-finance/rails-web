@@ -3,8 +3,7 @@
 // and Optimism (578), and PancakeSwap V3 on Base and Arbitrum. One table per (protocol, chain): the
 // contracts a receipt names, the chain's native coin and its wrapped token,
 // and where rails-server reads a position's history: from the chain's logs, or
-// on Base, whose keyless gateway serves no whole-life logs, from Rails's index
-// of Base. The addresses match rails-server's `uniswap-at-block.ts` deployments.
+// from Rails's index of the chain (Base, Ethereum's V3). The addresses match rails-server's `uniswap-at-block.ts` deployments.
 //
 // The native coin is per chain: the pages make no assumption that a pool's
 // address(0) side is ETH.
@@ -41,6 +40,9 @@ export interface UniDeployment {
   /** A version whose history is read differently from the chain's `history` (Ethereum's V3,
    *  indexed from 8 Dec 2026 while its V4 reads logs). Read it through `historyFor`. */
   historyByVersion?: Partial<Record<UniswapVersion, "logs" | "index">>;
+  /** Where the index is read, the events newer than it are read from the chain's logs and added, and
+   *  a whole-life logs read answers when the index is more than 64 blocks behind (Ethereum). */
+  indexTailFromLogs?: boolean;
 }
 
 const ETH = { symbol: "ETH", decimals: 18 };
@@ -61,6 +63,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     masterChef: null,
     history: "logs",
     historyByVersion: { v3: "index" },
+    indexTailFromLogs: true,
   },
   {
     protocol: "uniswap",

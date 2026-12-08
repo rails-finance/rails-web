@@ -206,19 +206,28 @@ function views(version: UniswapVersion, d: UniDeployment): readonly [InfoView, .
 function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
   const how =
     "Rails's server reads these contracts at the block current when you open a page, and at a block 30 days back. A past block's answers are stored once that block is final, so a later visit reads only the newest block again.";
-  // Base's keyless gateway answers no log filter over its whole life, so there a position's events come
-  // from Rails's index of Base (rails-server base-archive-uniswap.ts), and the chain answers alone when
-  // the index does not.
+  // Where history is indexed, a position's events come from Rails's index of the chain, and the chain's
+  // logs fill the tail or answer alone when the index lags, as `indexTailFromLogs` says.
   const notes =
     historyFor(d, version) === "index"
       ? ([
-          <>
-            On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened, come
-            from Rails&apos;s index of {d.chainName}, which holds every {d.protocolName} V3 position event since the
-            protocol launched there. The history runs through the block the index has reached, so a position&apos;s last
-            few minutes of events may not be in it yet. When the index is more than five minutes behind the chain, or
-            slow to answer, the page shows the position without them.
-          </>,
+          d.indexTailFromLogs ? (
+            <>
+              On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened, come
+              from Rails&apos;s index of {d.chainName}, which holds every {d.protocolName} V3 position event since the
+              protocol launched there. Events newer than the index are read from the chain&apos;s logs and added, so the
+              history runs to the latest block. When the index is more than 64 blocks (about 13 minutes) behind the
+              chain, the page reads the position&apos;s whole history from the chain&apos;s logs instead.
+            </>
+          ) : (
+            <>
+              On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened, come
+              from Rails&apos;s index of {d.chainName}, which holds every {d.protocolName} V3 position event since the
+              protocol launched there. The history runs through the block the index has reached, so a position&apos;s
+              last few minutes of events may not be in it yet. When the index is more than five minutes behind the
+              chain, or slow to answer, the page shows the position without them.
+            </>
+          ),
           <>
             Rails does not list every {d.protocolName} V3 position on {d.chainName} or count their holders yet; a
             wallet&apos;s positions are read from the chain when its page opens. So the explorer has no listing page,
