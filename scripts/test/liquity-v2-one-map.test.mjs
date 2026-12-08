@@ -157,7 +157,8 @@ test("one map: stations as on the Tube map, a circle on each line, interchanges 
   // A station's white as wide as the strand pair, its ring half a line
   // outside it.
   assert.equal((M.RAIL_ONE_STATION.r - M.RAIL_ONE_STATION.ring / 2) * 2, L.RAIL_STRAND.w + L.RAIL_STRAND.step);
-  assert.equal(M.RAIL_ONE_STATION.link - 2 * M.RAIL_ONE_STATION.ring, L.RAIL_STRAND.w + L.RAIL_STRAND.step);
+  // Its connector narrower: a white core one strand wide in the same ring.
+  assert.equal(M.RAIL_ONE_STATION.link - 2 * M.RAIL_ONE_STATION.ring, L.RAIL_STRAND.w);
   assert.equal(M.RAIL_ONE_STATION.ring, L.RAIL_STRAND.w / 2);
 });
 

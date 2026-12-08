@@ -15,10 +15,11 @@ import type { Pt, RailLane, RailStation, RailStrandSide, RailTrack, RailZone } f
  *  serves, its white as wide as a strand pair (8 at zoom 1) and a ring half
  *  a line (`ring` 2) outside it, the ring's stroke centred at `r` 5, so 12
  *  across; growing with the zoom's stroke rule when zoomed out. An
- *  interchange's circles joined by a connector `link` wide, its white core
- *  as wide as the circles' white. `edge` is how far a name or an arrowhead
+ *  interchange's circles joined by a narrower connector `link` wide, its
+ *  white core one strand wide (4) in the same ring, so the circles stand
+ *  proud of it (ui-jobs 1000). `edge` is how far a name or an arrowhead
  *  stands off a circle's centre. Its name sits outside it. */
-export const RAIL_ONE_STATION = { r: 5, ring: 2, link: 12, edge: 7 } as const;
+export const RAIL_ONE_STATION = { r: 5, ring: 2, link: 8, edge: 7 } as const;
 
 /** How a line or a station looks: this address's (`own`, the loop's ink),
  *  a group's mechanics (`lane`), not used (`idle`), another address's act
@@ -35,9 +36,10 @@ export interface RailOneTrack extends RailTrack {
   /** Not counted: dotted. */
   dotted?: true;
   /** On the map its name splits by strand (ui-jobs 1000): each side's word
-   *  in its ink, stacked over the line as the strands lie. The sheet and
-   *  key keep the name. */
-  strandNames?: { side: RailStrandSide; text: string }[];
+   *  in its ink beside its strand, the first over the line from the name's
+   *  point, the second under it from `at`, past the pip. The sheet and key
+   *  keep the name. */
+  strandNames?: { side: RailStrandSide; text: string; at?: Pt }[];
   /** Its far end is outside the protocol: an arrowhead pointing away. */
   leaves?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */

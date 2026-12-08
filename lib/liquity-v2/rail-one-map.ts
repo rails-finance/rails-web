@@ -170,7 +170,7 @@ const TROVE_E = 440;
 const SURPLUS_X = 490;
 const ROUTER_X = 560;
 const STAKE_X = 360;
-const PIP_X = 290;
+const PIP_X = 270;
 /** Where a route's name starts along its line, above it (its pip ticks
  *  under it). */
 const NAME_X = BAND_X + 8;
@@ -411,7 +411,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       // Its strands named on the map (ui-jobs 1000).
       [
         { side: "collateral", text: "Collateral" },
-        { side: "debt", text: "Debt" },
+        { side: "debt", text: "Debt", at: [PIP_X + 12, T] },
       ],
     );
     strandTrack(
@@ -425,7 +425,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       [PIP_X, SP],
       [
         { side: "collateral", text: "Deposit" },
-        { side: "paid-in", text: "Collateral gains" },
+        { side: "paid-in", text: "Collateral gains", at: [PIP_X + 12, SP] },
       ],
     );
     strandTrack(
@@ -467,9 +467,11 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     });
     stations.push(
       st("troves", T, [TROVE_W, TROVE_E], "Troves", { side: "below", at: [TROVE_W, T], align: "end" }),
+      // From the west node, clear of the word under Earn's paid-in strand.
       st("stability-pool", SP, [TROVE_W, TROVE_E], "Stability Pool", {
         side: "below",
-        at: [(TROVE_W + TROVE_E) / 2, SP],
+        at: [TROVE_W + 10, SP],
+        align: "start",
       }),
       st("coll-surplus", CS, [SURPLUS_X], "Collateral surplus", { side: "below", at: [SURPLUS_X, CS] }),
       {
@@ -716,6 +718,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     t.points = t.points.map(sx);
     if (t.name) t.name = { ...t.name, at: sx(t.name.at) };
     if (t.pill) t.pill = sx(t.pill);
+    if (t.strandNames) t.strandNames = t.strandNames.map((n) => (n.at ? { ...n, at: sx(n.at) } : n));
   }
   for (const l of lanes) {
     l.points = l.points.map(sx);

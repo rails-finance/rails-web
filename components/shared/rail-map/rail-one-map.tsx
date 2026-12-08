@@ -24,6 +24,7 @@
 
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -107,6 +108,10 @@ const LOOK_INK: Record<RailOneLook, string> = {
 /** The zoom's bounds: the smallest keeps the map this much wider than a
  *  phone's screen; from md up the map fits the frame's width. */
 const PHONE_SPREAD = 1.6;
+/** The zoom from which a strand route's names show: where a 12 px label
+ *  stops sitting on its 10 px floor and scales with the map, so it keeps
+ *  clear of the stations' names (ui-jobs 1000). */
+const NEAR_Z = 0.85;
 const MAX_ZOOM = 2.4;
 /** The pause before route names fade in, and the fade (app/globals.css
  *  has no transition token this long). */
@@ -695,6 +700,8 @@ export function RailOneMap({
       <style>{`
         [data-one-map] [data-one-name] { opacity: 1; transition: opacity ${FADE_MS}ms ease ${REST_MS}ms; }
         [data-one-map][data-moving] [data-one-name] { opacity: 0; transition: opacity 120ms ease 0ms; }
+        [data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }
+        [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
         ${MUTE_CSS}
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
@@ -1247,7 +1254,8 @@ function Drawing({
         <g {...part("holder")}>
           {(() => {
             // The row, its stem and the stem's circle one beaded shape
-            // (ui-jobs 1000): the circles touching, a neck through them,
+            // (ui-jobs 1000): the circles touching, a connector's neck
+            // through them,
             // the connector to the stem; all in ink, then all the white.
             // The small station past the dotted link stands apart.
             const { r, ring, link } = RAIL_ONE_STATION;
@@ -1259,12 +1267,12 @@ function Drawing({
             const white = "var(--one-fill)";
             return (
               <>
-                {row && <path d={row} fill="none" stroke={ink} style={swm(NECK)} aria-hidden="true" />}
+                {row && <path d={row} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />}
                 <path d={stem} fill="none" stroke={ink} style={swm(link)} aria-hidden="true" />
                 {beads.map((p) => (
                   <Disc key={`ink:${p}`} at={p} r={r + ring / 2} fill={ink} />
                 ))}
-                {row && <path d={row} fill="none" stroke={white} style={swm(NECK - 2 * ring)} aria-hidden="true" />}
+                {row && <path d={row} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />}
                 <path d={stem} fill="none" stroke={white} style={swm(link - 2 * ring)} aria-hidden="true" />
                 {beads.map((p) => (
                   <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={white} />
@@ -1517,30 +1525,53 @@ function Labels({
         .filter((t) => t.name)
         .map((t) => {
           const ink = (side: RailStrandSide) => (t.look === "idle" ? "var(--rail-idle-text)" : RAIL_ONE_SIDE_INK[side]);
+          const [over, under] = t.strandNames ?? [];
+          // A strand route's names only where the labels scale with the
+          // map (ui-jobs 1000): at the overview they would crowd the
+          // stations' names.
+          const near = t.strands ? { "data-one-near": "" } : {};
           return (
-            <div
-              key={t.route}
-              style={nameStyle(t)}
-              {...(t.dotted
-                ? { "aria-label": `${t.name!.text}, not counted` }
-                : t.strandNames
-                  ? { "aria-label": t.name!.text }
-                  : {})}
-              className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
-              data-one-name={t.route}
-              {...part(t.select)}
-              {...press(t.select)}
-            >
-              {/* Split by strand, the words stacked as the strands are, each
-                  in its strand's ink. */}
-              {t.strandNames
-                ? t.strandNames.map((n) => (
-                    <span key={n.side} className="block" style={{ color: ink(n.side) }} data-one-strand-name={n.side}>
-                      {n.text}
-                    </span>
-                  ))
-                : t.name!.text}
-            </div>
+            <Fragment key={t.route}>
+              <div
+                style={over ? { ...nameStyle(t), color: ink(over.side) } : nameStyle(t)}
+                {...(t.dotted
+                  ? { "aria-label": `${t.name!.text}, not counted` }
+                  : over
+                    ? { "aria-label": t.name!.text }
+                    : {})}
+                className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+                data-one-name={t.route}
+                {...near}
+                {...part(t.select)}
+                {...press(t.select)}
+              >
+                {over ? over.text : t.name!.text}
+              </div>
+              {under?.at && (
+                // The second strand's word under its strand, past the pip:
+                // the same press, heard once.
+                <div
+                  style={{
+                    position: "absolute",
+                    left: `calc(${under.at[0]}px * var(--one-z))`,
+                    top: `calc(${under.at[1]}px * var(--one-z) + ${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM} * var(--one-z) + 2px)`,
+                    whiteSpace: "nowrap",
+                    fontSize: fs(12),
+                    lineHeight: 1.1,
+                    color: ink(under.side),
+                    ...halo,
+                  }}
+                  className="pointer-events-auto cursor-pointer font-semibold"
+                  aria-hidden="true"
+                  data-one-name={`${t.route}:under`}
+                  {...near}
+                  {...part(t.select)}
+                  data-one-select={t.select}
+                >
+                  {under.text}
+                </div>
+              )}
+            </Fragment>
           );
         })}
 
@@ -1782,10 +1813,6 @@ function PartySymbol({ counted }: { counted: boolean }) {
     </svg>
   );
 }
-
-/** The address's row's neck through its touching circles: narrower than a
- *  circle, so the row reads as beads. */
-const NECK = 8;
 
 /** A disc at a point, scaled as a station is. */
 function Disc({ at, r, fill, stop }: { at: Pt; r: number; fill: string; stop?: boolean }) {
