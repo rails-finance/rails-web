@@ -6,7 +6,8 @@
 // to the pool and 25% out). Drawn once for the whole map: Redemptions and its
 // trunk tapping each band's Troves, the Gas pool and its trunk, the PIL trunk
 // collecting each band's 25%, LQTY staking at the foot. A branch the address
-// never used is drawn greyed. Third parties sit above a band's Troves.
+// never used is drawn greyed. Third parties are symbols after a band's
+// Troves name.
 // Settled with Miles on 7 Dec 2026 (rails-ops briefs/map-one-level.md);
 // decision 0075 for the line patterns. Pure, and imports nothing through `@/`.
 
@@ -30,7 +31,7 @@ import type { LiquityRailConfig } from "./rail-map-layout";
 
 /** A third party with a say on a branch's Troves: the batch manager the
  *  answer serves, or one it does not serve yet (the interest delegate, the
- *  add/remove manager), read from a fixture and drawn dotted. */
+ *  add/remove manager), read from a fixture and drawn in outline. */
 export interface LiquityOneParty {
   id: string;
   branch: string;
@@ -131,11 +132,8 @@ export function liquityOneMapState(
 /** The band template's rows below a band's top: the gas lane, the
  *  redemption tap, Troves, the Stability Pool, the Collateral surplus, its
  *  foot. Bands 239 tall, 24 apart, the rows as close as their names, pips
- *  and captions allow (ui-jobs 1000; 270 and 32 from 7 Dec 2026). A band
- *  whose third parties stand above it takes the room their stack needs. */
+ *  and captions allow (ui-jobs 1000; 270 and 32 from 7 Dec 2026). */
 export const ONE_BAND = { gas: 10, tap: 38, troves: 70, pool: 140, surplus: 205, h: 239, gap: 24 } as const;
-/** A third party's step up its stack above a band. */
-const PARTY_STEP = 42;
 
 /** The columns: the address's row, the band, the trunks. The address is an
  *  upright row of touching circles as Glasgow Central is drawn (ui-jobs
@@ -172,6 +170,16 @@ const PIP_X = 290;
  *  under it). */
 const NAME_X = BAND_X + 8;
 
+/** What a third party can do, for its symbol's name. */
+const PARTY_DOES = (role: string) =>
+  /batch managers$/i.test(role)
+    ? "set these Troves' interest rates"
+    : /batch manager|interest delegate/i.test(role)
+      ? "sets this Trove's interest rate"
+      : /add\/remove manager/i.test(role)
+        ? "adds to or takes from this Trove"
+        : "has a say on this Trove";
+
 const SIDES: Record<string, RailStrandSide[]> = {
   borrow: ["collateral", "debt"],
   earn: ["collateral", "paid-in"],
@@ -180,13 +188,7 @@ const SIDES: Record<string, RailStrandSide[]> = {
 
 export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapState): RailOneMapView {
   const n = cfg.branches.length;
-  // Each band's top: the gap, or the room its third parties' stack needs.
-  const stack = (k: string) => Math.min(3, state.parties.filter((p) => p.branch === k).length);
-  const Zs: number[] = [];
-  cfg.branches.forEach((b, i) => {
-    const need = stack(b.key) ? 28 + (stack(b.key) - 1) * PARTY_STEP + 20 : 0;
-    Zs.push(i === 0 ? TOP : Zs[i - 1] + ONE_BAND.h + Math.max(ONE_BAND.gap, need));
-  });
+  const Zs = cfg.branches.map((_, i) => TOP + i * (ONE_BAND.h + ONE_BAND.gap));
   const lastZ = Zs[n - 1] ?? TOP;
   const firstT = TOP + ONE_BAND.troves;
   const lastTap = lastZ + ONE_BAND.tap;
@@ -345,17 +347,12 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     });
     zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h }, ...(used ? {} : { dim: true }) });
 
-    // Third parties above the Troves, outside the band: their taps land on
-    // the Troves' west node, the rightmost straight down, the others at 45°
-    // into it; the leftmost highest, each name right of its dot.
-    const shown = Math.min(3, state.parties.filter((p) => p.branch === k).length);
+    // Third parties as symbols after the Troves name, as a National Rail
+    // symbol follows a Tube station's (ui-jobs 1000): who holds a say on
+    // the Trove, apart from the rate's mark, which is a setting.
     state.parties
       .filter((p) => p.branch === k)
-      .slice(0, 3)
-      .forEach((p, j) => {
-        const d = (shown - 1 - j) * 18;
-        const x = TROVE_W - d;
-        const y = Z - 28 - (shown - 1 - j) * PARTY_STEP;
+      .forEach((p) =>
         parties.push({
           id: p.id,
           group: k,
@@ -363,19 +360,12 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           sub: p.sub,
           counted: p.counted,
           words: p.words,
-          at: [x, y],
-          points: d
-            ? [
-                [TROVE_W, T],
-                [x, T - d],
-                [x, y + 6],
-              ]
-            : [
-                [x, T],
-                [x, y + 6],
-              ],
-        });
-      });
+          does: PARTY_DOES(p.role),
+          batch: /batch manager/i.test(p.role),
+          station: `station:troves:${k}`,
+          at: [TROVE_W, T],
+        }),
+      );
 
     // The address's routes, one strand per side each moves, each count a
     // pip under its line.
@@ -702,10 +692,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     l.labelAt = sx(l.labelAt);
     if (l.bridges) l.bridges = l.bridges.map(sx);
   }
-  for (const p of parties) {
-    p.at = sx(p.at);
-    p.points = p.points.map(sx);
-  }
+  for (const p of parties) p.at = sx(p.at);
   for (const m of marks) m.at = sx(m.at);
   for (const c of counts) c.at = sx(c.at);
   for (const t of texts) t.at = sx(t.at);
@@ -810,7 +797,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     ...hub.circles.map((c) => c.at),
     ...counts.map((c) => c.at),
     ...lanes.flatMap((l) => l.bridges ?? []),
-    ...parties.map((p) => p.points[0]),
     ...marks.map((m) => m.at),
   ];
   const OUTWARD = new Set(["pil-trunk", "gas-comp"]);

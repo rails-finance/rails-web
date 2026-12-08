@@ -174,12 +174,19 @@ export interface RailOneParty {
   group: string;
   /** "Batch manager". */
   role: string;
-  /** Under the role: its address, or "not counted". */
+  /** Its address, or "not counted". */
   sub: string;
   counted: boolean;
   /** Its sheet's words. */
   words: string;
-  points: Pt[];
+  /** What it can do, for its symbol's name: "sets this Trove's interest
+   *  rate". */
+  does: string;
+  /** A batch manager: the user symbol with a stack mark. */
+  batch: boolean;
+  /** The station whose name its symbol follows. */
+  station: string;
+  /** That station's point, to centre on. */
   at: Pt;
 }
 
@@ -256,11 +263,15 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
 
 /** What a chosen station or the address lights besides itself, as the Tube
  *  app does (ui-jobs 1000): every route and flow ending on one of its
- *  circles (a route's pip and number with it), the third parties' taps
- *  landing there, and the stations, or the address's hub, at those lines'
- *  far ends. Empty for any other selection. */
+ *  circles (a route's pip and number with it), the third parties' symbols
+ *  after its name, and the stations, or the address's hub, at those lines'
+ *  far ends. A chosen third party lights its station. Empty for any other
+ *  selection. */
 export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
+  const party = view.parties.find((p) => `party:${p.id}` === sel);
+  if (party) return new Set([party.station]);
+  for (const p of view.parties) if (p.station === sel) lit.add(`party:${p.id}`);
   const key = (p: Pt) => p.join(",");
   const hub = [
     view.hub.at,
@@ -285,7 +296,6 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lines = [
     ...view.tracks.map((t) => ({ select: t.select, points: t.points })),
     ...view.lanes.map((l) => ({ select: l.select, points: l.points })),
-    ...view.parties.map((p) => ({ select: `party:${p.id}`, points: p.points })),
   ];
   for (const l of lines) {
     const a = key(l.points[0]);

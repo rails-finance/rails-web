@@ -37,6 +37,7 @@ import {
 import Link from "next/link";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/components/shared/rail-map/rail-map";
+import { UserGlyph } from "@/components/shared/rate-pill";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
 import {
   momentumAxisStep,
@@ -134,6 +135,7 @@ const MUTE_CSS = [
   `${OFF.flatMap((o) => [o, `${o} *`]).join(", ")} { color: var(--one-mute) !important; border-color: var(--one-mute) !important; }`,
   `${OFF.map((o) => `${o} [data-one-icon]`).join(", ")} { background: var(--one-mute); border-radius: 9999px; opacity: 1; filter: none; }`,
   `${OFF.map((o) => `${o} [data-one-icon] > *`).join(", ")} { visibility: hidden; }`,
+  `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
 ].join("\n        ");
 
 /** The stations' and strands' scale (ui-jobs 1000): the stroke rule when
@@ -1073,35 +1075,6 @@ function Drawing({
           );
         })}
 
-        {/* Third parties above their station. */}
-        {view.parties.map((p) => (
-          <g key={p.id} {...part(`party:${p.id}`)}>
-            <path
-              d={railPathD(p.points, 6)}
-              fill="none"
-              stroke="var(--rail-party)"
-              strokeDasharray={p.counted ? undefined : "2 5"}
-              strokeLinecap={p.counted ? "butt" : "round"}
-              style={sw(2.5)}
-            />
-            <circle
-              cx={p.at[0]}
-              cy={p.at[1]}
-              r={6}
-              fill={p.counted ? "var(--rail-party)" : "var(--background)"}
-              stroke="var(--rail-party)"
-              style={sw(2.5)}
-            />
-            <path
-              d={railPathD(p.points)}
-              fill="none"
-              stroke="transparent"
-              style={{ strokeWidth: "calc(22px / var(--one-z))" }}
-              data-one-select={`party:${p.id}`}
-            />
-          </g>
-        ))}
-
         {/* The address, under its routes: the stem to its circle for the
             routes out in a station's connector style, and the dotted link
             to the small station beside it. */}
@@ -1413,6 +1386,37 @@ function Labels({
           );
         })}
 
+      {/* Third parties as symbols after their station's name, on its
+          baseline, as a National Rail symbol follows a Tube station's
+          (ui-jobs 1000): each its own press and Tab stop. */}
+      {view.stations
+        .filter((s) => s.name?.align === "end" && view.parties.some((p) => p.station === s.select))
+        .map((s) => (
+          <div
+            key={`parties:${s.id}`}
+            style={{ ...beside({ ...s.name!, align: "start" }), fontSize: fs(12) }}
+            className="leading-tight"
+            data-one-symbols={s.id}
+          >
+            {"\u200b"}
+            {view.parties
+              .filter((p) => p.station === s.select)
+              .map((p) => (
+                <span
+                  key={p.id}
+                  className="pointer-events-auto ml-[3px] inline-block cursor-pointer text-[var(--rail-party)]"
+                  aria-label={`${p.role}${p.counted && p.sub ? ` ${p.sub}` : ""}, ${p.does}${p.counted ? "" : ", not counted"}`}
+                  {...part(`party:${p.id}`)}
+                  {...press(`party:${p.id}`)}
+                  data-one-party={p.id}
+                  data-one-symbol={p.counted ? "counted" : "not-counted"}
+                >
+                  <PartySymbol counted={p.counted} batch={p.batch} />
+                </span>
+              ))}
+          </div>
+        ))}
+
       {/* Route names along their lines, above them (ui-jobs 1000): a few
           pixels off the line's edge, strands included, at any zoom; a
           route's pip ticks under it. */}
@@ -1473,24 +1477,6 @@ function Labels({
           data-one-dim=""
         >
           {t.text}
-        </div>
-      ))}
-
-      {/* Third parties' names, right of their dot. */}
-      {view.parties.map((p) => (
-        <div
-          key={p.id}
-          style={{ ...place([p.at[0] + 12, p.at[1]], "start"), fontSize: fs(11, 10, 13) }}
-          className="pointer-events-auto cursor-pointer leading-tight"
-          {...part(`party:${p.id}`)}
-          {...press(`party:${p.id}`)}
-          {...(p.counted ? {} : { "aria-label": `${p.role}, not counted` })}
-          data-one-party={p.id}
-        >
-          <b className="text-[var(--rail-party)]">{p.role}</b>
-          {/* An uncounted party's dotted tap says it; its words stay in the
-              sheet and its name. */}
-          {p.sub && p.counted && <span className="block text-rb-500">{p.sub}</span>}
         </div>
       ))}
 
@@ -1673,6 +1659,40 @@ export function railOneStrandSwatch(...inks: string[]) {
 }
 
 /** A key's swatch: one line. */
+/** A third party's symbol: the timeline's pink user glyph on a disc, the
+ *  batch manager's with a stack mark beside it; one Rails does not count
+ *  in outline. Its size follows the label's. */
+function PartySymbol({ counted, batch }: { counted: boolean; batch: boolean }) {
+  const w = batch ? 30 : 24;
+  return (
+    <svg viewBox={`0 0 ${w} 24`} style={{ height: "0.9em", width: `${(0.9 * w) / 24}em` }} aria-hidden="true">
+      <circle
+        cx={12}
+        cy={12}
+        r={counted ? 12 : 10.75}
+        fill={counted ? "currentColor" : "var(--background)"}
+        stroke={counted ? "none" : "currentColor"}
+        strokeWidth={2.5}
+      />
+      <g transform="translate(5 5.5)" {...(counted ? { "data-one-glyph": "", style: { color: "#fff" } } : {})}>
+        <UserGlyph size={14} />
+      </g>
+      {batch && (
+        <path d="M25.5 9h4M25.5 13.5h4M25.5 18h4" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" />
+      )}
+    </svg>
+  );
+}
+
+/** A third party's swatch for the key. */
+export function railOnePartySwatch() {
+  return (
+    <span className="inline-flex w-[28px] justify-center text-[16px] text-[var(--rail-party)]" aria-hidden="true">
+      <PartySymbol counted batch={false} />
+    </span>
+  );
+}
+
 /** A dashed act's casing: its width, its border either side at zoom 1,
  *  and the canvas dashes inside. */
 const CASED = { w: 5, edge: 1.5, dash: "6 5" } as const;

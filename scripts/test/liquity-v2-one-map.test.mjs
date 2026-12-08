@@ -154,8 +154,6 @@ test("one map: stations as on the Tube map, a circle on each line, interchanges 
   // Names outside, hung from a circle's or connector's point.
   for (const s of one.stations.filter((x) => x.shape === "pill")) assert.ok(s.name, s.id);
   assert.equal(st("troves:weth").name.at[1], T);
-  // The parties' taps land on the west node.
-  for (const p of one.parties.filter((x) => x.group === "weth")) assert.deepEqual(p.points[0], [at(380)[0], T]);
   // A station's white as wide as the strand pair, its ring half a line
   // outside it.
   assert.equal((M.RAIL_ONE_STATION.r - M.RAIL_ONE_STATION.ring / 2) * 2, L.RAIL_STRAND.w + L.RAIL_STRAND.step);
@@ -182,7 +180,7 @@ test("one map: a route's count is a pip on a straight stretch of its line, named
   assert.match(c("route:borrow:weth").words, /^1 to the WETH Troves, 4 Trove adjustments$/);
 });
 
-test("one map: another address's acts dashed on their band, third parties above the Troves", () => {
+test("one map: another address's acts dashed on their band", () => {
   const l = (id) => one.lanes.find((x) => x.id === id);
   assert.equal(l("from-redemptions:weth").look, "caution");
   assert.equal(l("from-redemptions:weth").dashed, true);
@@ -202,17 +200,32 @@ test("one map: another address's acts dashed on their band, third parties above 
     trunk.map((x) => x.look),
     ["caution", "lane", "lane"],
   );
-  // The batch manager counted and solid; the two not served dotted.
+});
+
+test("one map: third parties as symbols after the Troves name, in order, taking no band gap (ui-jobs 1000)", () => {
+  // The batch manager counted, with its stack mark; the two not served in
+  // outline; each after the WETH Troves name, in the answer's order.
   assert.deepEqual(
-    one.parties.map((p) => [p.role, p.counted]),
+    one.parties.map((p) => [p.role, p.counted, p.batch, p.station]),
     [
-      ["Batch manager", true],
-      ["Interest delegate", false],
-      ["Add/remove manager", false],
+      ["Batch manager", true, true, "station:troves:weth"],
+      ["Interest delegate", false, false, "station:troves:weth"],
+      ["Add/remove manager", false, false, "station:troves:weth"],
     ],
   );
-  const weth = one.bands.find((b) => b.key === "weth");
-  for (const p of one.parties) assert.ok(p.at[1] < weth.box.y, `${p.role} above the band`);
+  const troves = one.stations.find((s) => s.select === "station:troves:weth");
+  assert.equal(troves.name.align, "end");
+  for (const p of one.parties) assert.deepEqual(p.at, troves.name.at);
+  assert.equal(one.parties[0].does, "sets this Trove's interest rate");
+  // No band gap for them: every band 24 below the last.
+  const ys = one.bands.map((b) => b.box.y);
+  for (let i = 1; i < ys.length; i++) assert.equal(ys[i] - ys[i - 1], O.ONE_BAND.h + O.ONE_BAND.gap);
+  // A chosen symbol lights its Troves; chosen Troves light its symbols.
+  assert.deepEqual([...M.railOneLit(one, "party:unserved:weth:0")], ["station:troves:weth"]);
+  const lit = M.railOneLit(one, "station:troves:weth");
+  for (const p of one.parties) assert.ok(lit.has(`party:${p.id}`), p.id);
+  // The rate mark stays apart, beside the west node.
+  assert.ok(one.marks.some((m) => m.select === "mark:rate:weth"));
 });
 
 test("one map: the sample answer without parties draws none dotted", () => {

@@ -634,6 +634,12 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   // route's name says it to a screen reader.
   assert.doesNotMatch(html, />not counted</);
   assert.match(html, /aria-label="[^"]+, not counted"/);
+  // A third party as a symbol after its Troves name, its own Tab stop,
+  // named with what it can do.
+  assert.match(
+    RAW.pageRateNow,
+    /data-one-symbols="troves:[a-z]+"[^]*?aria-label="Batch manager 0x[0-9a-f]{4}…[0-9a-f]{4}, sets this Trove&#x27;s interest rate"[^>]*role="button" tabindex="0"/,
+  );
   // The drawing is named as the family names its map.
   assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);
 });

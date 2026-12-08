@@ -16,6 +16,7 @@ import {
   RailOneTiles,
   RAIL_ONE_SIDE_INK,
   railOneCasedSwatch,
+  railOnePartySwatch,
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
@@ -201,6 +202,7 @@ function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: Rai
       <>
         <RailOneSheetHead symbol={symbolOf(p.group)} title={p.role} />
         <RailOneTiles tiles={[{ label: "Counted", value: "No" }]} />
+        <p className="mt-3 text-sm leading-6 text-foreground">{"Not counted: Rails can't see it."}</p>
         {p.words && <p className="mt-3 text-sm leading-6 text-rb-500">{p.words}</p>}
       </>
     );
@@ -279,7 +281,7 @@ function LiquityOneKey() {
     [one("var(--one-lane)", 3), "How a branch works"],
     [railOneCasedSwatch("var(--one-caution)"), "Another address redeemed against a Trove"],
     [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated a Trove"],
-    [one("var(--rail-party)", 2.5), "Third party with a say on the Trove"],
+    [railOnePartySwatch(), "Third party with a say on the Trove, after its name"],
     [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
     [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],
   ];
