@@ -104,3 +104,12 @@ test("the counts take every chain's rows but a testnet's", async () => {
   assert.equal(countedRow({ chain: "sepolia" }), false);
   for (const chain of ["ethereum", "base", "arbitrum", "arc"]) assert.equal(countedRow({ chain }), true, chain);
 });
+
+test("an unlaunched explorer's search and page link are left to its own listing (decision 0076)", async () => {
+  const { walletPageHref } = await import("../../lib/wallet/wallet-filters.ts");
+  const addr = "0x2291f52bddc937b5b840d15e551e1da8c80c2b3c";
+  assert.match(walletSearchHref("ebisu", addr), /^\/wallet\//);
+  assert.equal(walletSearchHref("ebisu", addr, false), null);
+  assert.match(walletPageHref("aave-v3", addr), /^\/wallet\//);
+  assert.equal(walletPageHref("aave-v3", addr, false), null);
+});

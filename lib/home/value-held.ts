@@ -160,7 +160,11 @@ export function groupLeftOut(
  * Settle the server's rows into the figure, or return null (with the reason
  * logged) when the response cannot back the claim.
  */
-export function settleValueHeld(data: ValueHeldData | null | undefined, roster: ValueHeldRoster): ValueHeld | null {
+export function settleValueHeld(
+  data: ValueHeldData | null | undefined,
+  roster: ValueHeldRoster,
+  off: readonly { slug: string; chainId: number }[] = [],
+): ValueHeld | null {
   if (!data || !Array.isArray(data.explorers) || !isFiniteNumber(data.totalUsd)) {
     console.error("value-held: incomplete data");
     return null;
@@ -232,7 +236,9 @@ export function settleValueHeld(data: ValueHeldData | null | undefined, roster: 
     console.error(`value-held: counted rows sum to ${sentUsd}, server states ${data.totalUsd}`);
     return null;
   }
-  const unlaunched = sentCounted.filter((e) => !inRoster(e));
+  // An explorer the roster has taken off the site (decision 0076) is still counted by the server, and is not named.
+  const offSite = (e: ValueHeldExplorer) => off.some((p) => p.slug === e.protocol && p.chainId === e.chainId);
+  const unlaunched = sentCounted.filter((e) => !inRoster(e) && !offSite(e));
   if (unlaunched.length > 0) {
     console.error(
       `value-held: counted rows outside the roster, not stated: ${unlaunched.map((e) => `${e.protocol}@${e.chainId}`).join(", ")}`,

@@ -443,7 +443,7 @@ export function ChainTruthListingPage<T, F extends BaseListFilters, Ext = undefi
   const pushFilters = useCallback(
     (next: F, nextPage: number) => {
       // A wallet named in the search opens the wallet page.
-      const wallet = walletSearchHref(walletSearch, next.q);
+      const wallet = walletSearchHref(walletSearch, next.q, !protocolForHref(basePath)?.unlaunched);
       if (wallet) {
         // The wallet page reads for up to its 8 s budget: the bar says so.
         startNavigationProgress(wallet);

@@ -485,6 +485,7 @@ const SPECS: ProtocolSpec[] = [
     tags: ["CDP", "Yield"],
     desc: "Alchemix V3 on Base: every position on the alUSDb market, its debt and collateral rebuilt from its events and dated by block",
     subPages: [{ segment: "markets", label: "Markets overview", tab: "Markets" }],
+    unlaunched: true,
   },
   {
     id: "asymmetry",
@@ -501,6 +502,7 @@ const SPECS: ProtocolSpec[] = [
       { segment: "stability-pool", label: "Stability Pool deposits", tab: "Stability Pool" },
       { segment: "assets", label: "Assets", tab: "Assets" },
     ],
+    unlaunched: true,
   },
   {
     id: "compound-v2",
@@ -640,6 +642,7 @@ const SPECS: ProtocolSpec[] = [
       { segment: "stability-pool", label: "Stability Pool deposits", tab: "Stability Pool" },
       { segment: "assets", label: "Assets", tab: "Assets" },
     ],
+    unlaunched: true,
   },
   {
     id: "ebisu",
@@ -658,6 +661,7 @@ const SPECS: ProtocolSpec[] = [
       { segment: "stability-pool", label: "Stability Pool deposits", tab: "Stability Pool" },
       { segment: "assets", label: "Assets", tab: "Assets" },
     ],
+    unlaunched: true,
   },
   {
     // Euler V2 on Base and Arbitrum (rails-ops reference/read-on-visit-candidates-572.md,
@@ -743,6 +747,7 @@ const SPECS: ProtocolSpec[] = [
       { segment: "system", label: "System overview", tab: "System" },
       { segment: "assets", label: "Assets", tab: "Assets" },
     ],
+    unlaunched: true,
   },
   {
     id: "fx",
@@ -894,6 +899,7 @@ const SPECS: ProtocolSpec[] = [
       { segment: "markets", label: "Markets overview", tab: "Markets" },
       { segment: "assets", label: "Assets", tab: "Assets" },
     ],
+    unlaunched: true,
   },
   {
     // Moonwell's Base deployment — the protocol's real home, and a separate
@@ -1102,6 +1108,7 @@ const SPECS: ProtocolSpec[] = [
     tags: ["P2P", "Fixed-term"],
     desc: "Peer-to-peer fixed-term loans read from events: each loan's collateral, credit and terms traceable",
     subPages: [{ segment: "book", label: "Loan book", tab: "Loan book" }],
+    unlaunched: true,
   },
   {
     id: "seamless",
@@ -1117,6 +1124,7 @@ const SPECS: ProtocolSpec[] = [
       { segment: "markets", label: "Market overview", tab: "Markets" },
       { segment: "assets", label: "Assets", tab: "Assets" },
     ],
+    unlaunched: true,
   },
   {
     // Sky Savings (sUSDS on Ethereum). Sky rebranded MakerDAO, and a saver is
@@ -1757,7 +1765,9 @@ export function subPageForPathname(entry: ProtocolEntry, pathname: string | null
 export function listingHrefForWallet(session: SessionProtocol, wallet: string, takenOn?: string): string | null {
   // A family whose listings send a wallet search to the wallet page links
   // there directly (ui-jobs 738).
-  if (WALLET_SEARCH_FAMILIES.has(session)) return walletProtocolHref(wallet, session);
+  // An unlaunched fork's rows are off the wallet page, so its links search its own listing.
+  if (WALLET_SEARCH_FAMILIES.has(session) && !protocolForSession(session)?.unlaunched)
+    return walletProtocolHref(wallet, session);
   const entry = protocolForSession(session);
   if (!entry) return null;
   let listing = entry.listingHref;

@@ -155,6 +155,42 @@ export const WALLET_FAMILIES: FamilyModule[] = [
   vaultsBase,
 ];
 
+/** The roster entry of each stored-row module whose id is not its entry's: Compound V3 and
+ *  Liquity are `compound` and `liquity` on the roster, and a Stability Pool or staking module
+ *  belongs to its explorer. The vault-share modules read several explorers and have none. */
+const EXPLORER_OF_MODULE: Record<string, string | null> = {
+  "compound-v3": "compound",
+  "compound-v3-base": "compound-base",
+  "liquity-v2": "liquity",
+  "liquity-v2-sp": "liquity",
+  "liquity-v1-sp": "liquity-v1",
+  "liquity-v1-staking": "liquity-v1",
+  vaults: null,
+  "vaults-base": null,
+};
+const ROSTER_BY_ID = new Map(PROTOCOLS.map((p) => [p.id, p]));
+
+/** The roster entry a stored-row module reads: its id, less the `-sp` a fork's Stability Pool
+ *  module adds, or the one `EXPLORER_OF_MODULE` names. */
+export const explorerOf = (f: FamilyModule) => {
+  const id = f.id in EXPLORER_OF_MODULE ? EXPLORER_OF_MODULE[f.id] : f.id.replace(/-sp$/, "");
+  return id ? ROSTER_BY_ID.get(id) : undefined;
+};
+
+/** Whether a module's explorer is launched. The roster's `unlaunched` is the one switch, Arc's
+ *  included, read at each call, so the wallet page shows and counts the stored rows of launched
+ *  explorers only (decision 0076). */
+export const moduleOnWallet = (f: FamilyModule): boolean =>
+  f.summaryChain === "arc" ? ARC_ON_WALLET : !explorerOf(f)?.unlaunched;
+
+/** The modules whose explorer is unlaunched, worked out once for a read. */
+export const hiddenModules = (): FamilyModule[] => WALLET_FAMILIES.filter((f) => !moduleOnWallet(f));
+
+/** Whether the page shows a stored row: Arc's while `ARC_ON_WALLET`, and any
+ *  row a module of an unlaunched explorer takes (its chain and family). */
+export const rowOnWallet = (r: WalletSummaryRow, hidden: FamilyModule[] = hiddenModules()): boolean =>
+  !(r.chain === "arc" && !ARC_ON_WALLET) && !hidden.some((f) => takesRow(f, r));
+
 /** The families read at visit, with no store (lib/wallet/families/visit.ts),
  *  in the decision's order. Each makes no call while its explorer is
  *  unlaunched. */
@@ -168,13 +204,13 @@ export const WALLET_VISIT_FAMILIES: VisitModule[] = [
 ];
 
 /** The families the page reads, by chain, in one sentence for the empty
- *  state: "Aave V3, … and Asymmetry on Ethereum; … on Base; …". A module whose
+ *  state: "Aave V3, … and Lido Lend on Ethereum; … on Base; …". A module whose
  *  rows are written when Rails reads the wallet there (`storedOnVisit`) is
  *  named apart, which the sentence says. */
 export function walletFamiliesLine(): string {
   const byChain = new Map<string, { chain: WalletSummaryRow["chain"]; onVisit: boolean; names: string[] }>();
   for (const f of WALLET_FAMILIES) {
-    if (f.summaryChain === "arc" && !ARC_ON_WALLET) continue;
+    if (!moduleOnWallet(f)) continue;
     const key = `${f.summaryChain}:${f.storedOnVisit === true}`;
     const g = byChain.get(key) ?? { chain: f.summaryChain, onVisit: f.storedOnVisit === true, names: [] };
     for (const n of f.lineNames ?? [f.name]) if (!g.names.includes(n)) g.names.push(n);
@@ -259,7 +295,7 @@ export interface UnreadExplorer {
  *  entry joins at its launch and leaves with the change that reads it. */
 export function walletUnreadExplorers(address: string): UnreadExplorer[] {
   const read = new Set<string>([
-    ...WALLET_FAMILIES.filter((f) => f.summaryChain !== "arc" || ARC_ON_WALLET).map((f) => f.id),
+    ...WALLET_FAMILIES.filter(moduleOnWallet).map((f) => f.id),
     // A switched-off module reads nothing, so its explorer is named.
     ...WALLET_VISIT_FAMILIES.filter((m) => m.on).map((m) => m.id),
     ...LIQUIDITY_SOURCES.flatMap((s) => s.explorers),
@@ -308,7 +344,7 @@ function listingReads(address: string, readerIp?: string): ListingRead[] {
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "") ?? "";
   const hop = routeBoxHop(base, readerIp);
   const list = { wallet: address, sortBy: "recent", sortOrder: "desc", limit: String(LISTING_LIMIT), offset: "0" };
-  return [
+  const reads: ListingRead[] = [
     {
       module: liquityV1,
       what: "Liquity V1 Troves",
@@ -362,6 +398,8 @@ function listingReads(address: string, readerIp?: string): ListingRead[] {
       };
     }),
   ];
+  // An unlaunched explorer's deposits are not read (decision 0076).
+  return reads.filter((r) => moduleOnWallet(r.module));
 }
 
 /** `p`, or a rejection with `signal`'s reason the moment it aborts: a read
@@ -555,10 +593,12 @@ async function summaryWithListing(
   timing.summaryMs = Date.now() - t0;
   const extra = await listing;
   const open = extra.rows.filter((r) => r.status === "open").length;
-  // Testnet rows stay in `rows` and leave the totals. Arc's rows, while its
-  // explorer is unlaunched, leave the rows and the totals.
+  // Testnet rows stay in `rows` and leave the totals. The rows of an
+  // unlaunched explorer (Arc's, the eight of decision 0076) leave the rows and
+  // the totals.
   const testnet = rows.filter((r) => !countedRow(r));
-  const hidden = rows.filter((r) => !ARC_ON_WALLET && r.chain === "arc");
+  const off = hiddenModules();
+  const hidden = rows.filter((r) => !rowOnWallet(r, off));
   const left = [...testnet, ...hidden];
   const leftOpen = left.filter((r) => r.status === "open").length;
   return {

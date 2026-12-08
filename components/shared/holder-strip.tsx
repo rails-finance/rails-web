@@ -45,6 +45,8 @@ import { formatUsdValue } from "@/lib/utils/format";
 import { FOOT_LINK } from "@/lib/shared/ui-grammar";
 import Link from "next/link";
 import { walletPageHref } from "@/lib/wallet/wallet-filters";
+import { protocolForSession } from "@/lib/shared/protocols";
+import type { SessionProtocol } from "@/lib/shared/sessions";
 import { Fragment } from "react";
 
 /** One summed unit the wallet holds — a collateral, a debt. */
@@ -264,7 +266,7 @@ export function HolderStrip({
   const Scope = scoped ? Fragment : ProvUnscoped;
   const open = counts.open + (kinds ?? []).reduce((n, k) => n + k.open, 0);
   const totals = !truncated && legs.length > 0 && (positions == null || open >= 2);
-  const walletHref = walletPageHref(protocol, wallet);
+  const walletHref = walletPageHref(protocol, wallet, !protocolForSession(protocol as SessionProtocol)?.unlaunched);
   // The wallet page's sections pass no counts sentence: their cards are under it.
   if (!countsLine && !totals && !note && !walletHref && !accountLink) return null;
   return (

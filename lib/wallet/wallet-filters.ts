@@ -68,8 +68,12 @@ export const walletProtocol = (slug: string | null | undefined): WalletProtocol 
 /** The /wallet page for a wallet a listing search names, where that page
  *  reads the protocol (`WALLET_PROTOCOLS`); null where it does not, so a
  *  protocol it leaves out draws no link to an empty page. */
-export const walletPageHref = (protocol: string | undefined, wallet: string | undefined): string | null =>
-  wallet && walletProtocol(protocol) ? `/wallet/${encodeURIComponent(wallet)}` : null;
+export const walletPageHref = (
+  protocol: string | undefined,
+  wallet: string | undefined,
+  /** False while the explorer is unlaunched: the wallet page hides its rows (decision 0076). */
+  shown = true,
+): string | null => (wallet && shown && walletProtocol(protocol) ? `/wallet/${encodeURIComponent(wallet)}` : null);
 
 /** A wallet address, as the wallet page takes it. */
 export const WALLET_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
@@ -97,8 +101,13 @@ export const walletVaultHref = (wallet: string, root: string): string =>
  *  where the search names a whole address or an ENS name and the family's
  *  listings send a wallet there; null for anything else, which the listing
  *  searches itself. */
-export function walletSearchHref(protocol: string | undefined, q: string | null | undefined): string | null {
-  if (!protocol || !WALLET_SEARCH_FAMILIES.has(protocol)) return null;
+export function walletSearchHref(
+  protocol: string | undefined,
+  q: string | null | undefined,
+  /** False while the explorer is unlaunched: the wallet page hides its rows (decision 0076). */
+  shown = true,
+): string | null {
+  if (!protocol || !shown || !WALLET_SEARCH_FAMILIES.has(protocol)) return null;
   const v = (q ?? "").trim();
   return WALLET_ADDRESS.test(v) || isWalletEnsName(v) ? walletProtocolHref(v, protocol) : null;
 }
