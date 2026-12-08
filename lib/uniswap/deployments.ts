@@ -38,6 +38,9 @@ export interface UniDeployment {
    *  opened: "logs", whole-life logs on this chain; "index", Rails's index of the chain (Base,
    *  rails-server `base-archive-uniswap.ts`), with the chain alone when the index does not answer. */
   history: "logs" | "index";
+  /** A version whose history is read differently from the chain's `history` (Ethereum's V3,
+   *  indexed from 8 Dec 2026 while its V4 reads logs). Read it through `historyFor`. */
+  historyByVersion?: Partial<Record<UniswapVersion, "logs" | "index">>;
 }
 
 const ETH = { symbol: "ETH", decimals: 18 };
@@ -57,6 +60,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4StateView: "0x7fFE42C4a5DEeA5b0feC41C94C136Cf115597227",
     masterChef: null,
     history: "logs",
+    historyByVersion: { v3: "index" },
   },
   {
     protocol: "uniswap",
@@ -154,6 +158,9 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
 ];
 
 /** "Uniswap", "PancakeSwap". */
+export const historyFor = (d: UniDeployment, version: UniswapVersion): "logs" | "index" =>
+  d.historyByVersion?.[version] ?? d.history;
+
 export const protocolName = (protocol: UniProtocol): string => (protocol === "pancakeswap" ? "PancakeSwap" : "Uniswap");
 
 /** The deployment of a protocol on a chain; Ethereum's Uniswap where none matches. */

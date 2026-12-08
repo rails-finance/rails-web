@@ -19,7 +19,13 @@ import {
 } from "@/components/shared/protocol-info-page";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
-import { uniExplorer, type UniChainId, type UniDeployment, type UniProtocol } from "@/lib/uniswap/deployments";
+import {
+  historyFor,
+  uniExplorer,
+  type UniChainId,
+  type UniDeployment,
+  type UniProtocol,
+} from "@/lib/uniswap/deployments";
 import type { UniswapVersion } from "@/lib/uniswap/types";
 import { versionLabel } from "@/lib/uniswap/words";
 
@@ -204,7 +210,7 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
   // from Rails's index of Base (rails-server base-archive-uniswap.ts), and the chain answers alone when
   // the index does not.
   const notes =
-    d.history === "index"
+    historyFor(d, version) === "index"
       ? ([
           <>
             On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened, come
@@ -238,7 +244,7 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
           name: "NonfungiblePositionManager",
           address: d.v3Npm,
           reads:
-            d.history === "index"
+            historyFor(d, version) === "index"
               ? `each position's owner, pool, range, liquidity and fees owed; and a wallet's positions, by its balance and their index. A position's deposits, withdrawals and fee collections are read from Rails's index of ${d.chainName}.`
               : "each position's owner, pool, range, liquidity and fees owed; a wallet's positions, by its balance and their index; and a position's deposits, withdrawals and fee collections, from its events.",
         },
