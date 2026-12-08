@@ -10,8 +10,8 @@ import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { LiquityRailFamilyTree, LiquityRailPageTree } from "./liquity-v2-rail-map.tree.tsx";
-import { LIQUITY_RAIL_UNSERVED, liquityRailAnswer } from "../../lib/liquity-v2/rail-map.ts";
-import { liquityMapTx } from "../../lib/liquity-v2/rail-map-page.ts";
+import { LIQUITY_RAIL_UNSERVED, liquityRailAnswer, liquityRailTxJson } from "../../lib/liquity-v2/rail-map.ts";
+import { liquityMapMark, liquityMapTx } from "../../lib/liquity-v2/rail-map-page.ts";
 
 const ADDRESS = "0xaf87a69642e9c66cae994e2a85f26498a76aa30e";
 const json = JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/sample.json", import.meta.url), "utf8"));
@@ -92,7 +92,28 @@ const rateTwo = liquityRailAnswer({
 const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
 const render = (answer, tx, branch) =>
   renderToString(h(LiquityRailFamilyTree, { address: ADDRESS, answer, tx, branch }));
-const page = (answer, tx, focus) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx, focus }));
+const page = (answer, tx, mark) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx, mark }));
+// The map page's second read for a `?tx=` outside its rows: counted, and
+// answered as the route answers `?tx=` from the whole sample.
+let reads = 0;
+const readTx = async (_a, t) => {
+  reads++;
+  return liquityRailAnswer(liquityRailTxJson(json, t));
+};
+const markOf = async (answer, tx, focus) => {
+  reads = 0;
+  const m = await liquityMapMark(ADDRESS, answer, tx, focus, readTx);
+  return { m, reads };
+};
+// A busy address's rows: the newest of more, without the Borrow transaction.
+const older = liquityRailAnswer({
+  ...json,
+  total_rows: json.rows.length + 400,
+  rows: json.rows.filter((r) => r.tx_hash !== borrowTx),
+});
+const hit = await markOf(sample, borrowTx, null);
+const outside = await markOf(older, borrowTx, "weth");
+const nowhere = await markOf(older, `0x${"ab".repeat(32)}`, "weth");
 process.stdout.write(
   JSON.stringify({
     sample: render(sample),
@@ -103,11 +124,15 @@ process.stdout.write(
     txBorrow: render(sample, borrowTx),
     txBranchWeth: render(sample, borrowTx, "weth"),
     page: page(sample),
-    pageTxBorrow: page(sample, borrowTx),
+    pageTxBorrow: page(sample, borrowTx, hit.m),
+    pageTxOutside: page(older, borrowTx, outside.m),
+    pageTxNowhere: page(older, `0x${"ab".repeat(32)}`, nowhere.m),
+    second: { hit, outside, nowhere },
     pageUnserved: page(LIQUITY_RAIL_UNSERVED),
     pageOwnership: page(ownership),
     pageUnread: page(null),
-    pageFocusReth: page(sample, undefined, "reth"),
+    pageRateNow: page(rateNow),
+    pageFocusReth: page(sample, undefined, { focus: "reth", marked: [], tx: null, notice: null }),
     mark: {
       txBorrow: liquityMapTx(ADDRESS, sample, borrowTx),
       unknown: liquityMapTx(ADDRESS, sample, `0x${"ab".repeat(32)}`, "wsteth"),

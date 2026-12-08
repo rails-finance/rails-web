@@ -15,9 +15,9 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
-import { loadLiquityRail } from "@/lib/liquity-v2/rail-map-load";
+import { loadLiquityRail, loadLiquityRailTx } from "@/lib/liquity-v2/rail-map-load";
 import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
-import { liquityMapState, liquityMapTx } from "@/lib/liquity-v2/rail-map-page";
+import { liquityMapMark, liquityMapState } from "@/lib/liquity-v2/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -96,7 +96,7 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
       <MapView
         address={address}
         state={liquityMapState(address, answer)}
-        mark={liquityMapTx(address, answer, tx, focus)}
+        mark={await liquityMapMark(address, answer, tx, focus, fixture ? async () => null : loadLiquityRailTx)}
         unserved={fixture?.unserved ?? []}
         fixture={fixture ? (fixtureName ?? null) : null}
       />

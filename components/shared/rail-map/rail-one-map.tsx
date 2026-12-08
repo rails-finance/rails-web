@@ -146,8 +146,35 @@ function firstView(
 
 const xfAttr = (t: Xf) => `translate(${t.x} ${t.y}) scale(${t.z})`;
 
-/** The sheet's title id, for its head's h2. */
-const SheetTitle = createContext<string | undefined>(undefined);
+/** The script that draws the first view on the real surface before the
+ *  first paint, by `firstView`'s rule: a style over the map's root, the
+ *  drawing and the labels, written as the parser reaches it and again
+ *  whenever the surface's size changes before the client takes over, which
+ *  removes it once it has applied the same view.
+ *  Without it (no script) the server's phone view stays. */
+function firstViewScript(id: string, view: RailOneMapView, focus: string | null): string {
+  const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
+  const f = band ? JSON.stringify(railOneBandCentre(band)) : "null";
+  const sel = JSON.stringify(`[data-one-map-id="${id}"]`);
+  return `(function(){var S=${sel},r=document.querySelector(S);if(!r)return;var t=document.createElement("style");t.id="one-first-${id}";document.head.appendChild(t);var s=r.querySelector("[data-one-surface]");function v(){var w=s&&s.clientWidth,h=s&&s.clientHeight;if(!w||!h)return;var W=${view.size.w},H=${view.size.h},F=${f},M=24;var min=matchMedia("(min-width: 768px)").matches?Math.min(w/W,h/H):${PHONE_SPREAD}*w/W,max=Math.max(${MAX_ZOOM},min*2);var z=F?Math.min(max,Math.max(min,0.8)):min;var x=F?w/2-F[0]*z:0,y=F?h/2-F[1]*z:0;function a(m,n){return m+2*M<=n?[(n-m)/2,(n-m)/2]:[n-m-M,M]}var A=a(W*z,w),B=a(H*z,h);x=Math.min(A[1],Math.max(A[0],x));y=Math.min(B[1],Math.max(B[0],y));t.textContent=S+"{--one-z:"+z+"!important;--one-k:"+1/Math.sqrt(z)+"!important}"+S+" [data-one-g]{transform:translate("+x+"px,"+y+"px) scale("+z+")!important}"+S+" [data-one-layer]{transform:translate("+x+"px,"+y+"px)!important}"}v();if(s&&window.ResizeObserver){var o=new ResizeObserver(function(){if(!t.isConnected)return o.disconnect();v()});o.observe(s)}})();`;
+}
+
+/** A part's name from its selection where it draws none:
+ *  "hit:from-redemptions:weth" → "From redemptions, WETH". */
+function nameOf(view: RailOneMapView, sel: string, title?: string): string {
+  const parts = sel.split(":").slice(1);
+  const symbol = (w: string) => view.bands.find((b) => b.key === w)?.symbol;
+  if (title) {
+    const g = parts.map(symbol).find(Boolean);
+    return g ? `${title}, ${g}` : title;
+  }
+  const words = parts.map((w) => symbol(w) ?? w.replace(/-/g, " ")).join(", ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** The sheet's title id, for its head's h2, and the head's word that it
+ *  has mounted. */
+const SheetTitle = createContext<{ id: string; mounted: () => void } | undefined>(undefined);
 
 export interface RailOneMapProps {
   view: RailOneMapView;
@@ -168,6 +195,8 @@ export interface RailOneMapProps {
   marked?: readonly string[];
   /** Over the map's top left (a transaction's strip). */
   strip?: ReactNode;
+  /** The map's name for a screen reader ("Liquity V2 rail map"). */
+  label: string;
   /** The family's anatomy code. */
   anatomy: string;
 }
@@ -182,6 +211,7 @@ export function RailOneMap({
   focus = null,
   marked = [],
   strip,
+  label,
   anatomy,
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -192,6 +222,7 @@ export function RailOneMap({
   // it on the real surface before its first paint.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const first = useMemo(() => firstView(view, PHONE, false, focus), [view]);
+  const mapId = useId().replace(/[^a-zA-Z0-9]/g, "");
   const xf = useRef<Xf>(first.xf);
   const bounds = useRef(first.bounds);
   const [sel, setSel] = useState<string | null>(null);
@@ -300,6 +331,7 @@ export function RailOneMap({
     const f = firstView(view, size(), wide(), focus);
     bounds.current = f.bounds;
     apply(f.xf);
+    document.getElementById(`one-first-${mapId}`)?.remove();
     const onResize = () => {
       bounds.current = railOneZoomBounds(view.size, size(), wide(), PHONE_SPREAD, MAX_ZOOM);
       apply(clamp(xf.current));
@@ -597,6 +629,7 @@ export function RailOneMap({
       className={`${RAIL_MAP_VARS} ${ONE_VARS} fixed inset-0 z-[var(--z-modal)] overflow-hidden bg-background md:relative md:inset-auto md:z-auto md:h-[78vh] md:rounded-xl md:border md:border-rb-200 dark:md:border-rb-800`}
       style={{ ["--one-z" as string]: String(first.xf.z), ["--one-k" as string]: String(1 / Math.sqrt(first.xf.z)) }}
       data-one-map=""
+      data-one-map-id={mapId}
       data-anatomy={anatomy}
       {...(greyed ? { "data-selecting": "" } : {})}
     >
@@ -616,13 +649,14 @@ export function RailOneMap({
       <div
         ref={surface}
         className="absolute inset-x-0 top-0 touch-none select-none overflow-hidden"
+        data-one-surface=""
         style={{ height: open ? "50%" : "100%", cursor: "grab" }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <Drawing view={view} drawing={drawing} part={part} press={press} transform={xfAttr(first.xf)} />
+        <Drawing view={view} drawing={drawing} part={part} press={press} transform={xfAttr(first.xf)} label={label} />
         <Labels
           view={view}
           layer={layer}
@@ -704,10 +738,15 @@ export function RailOneMap({
       )}
 
       {open && (
-        <Sheet onClose={close} white={!key && !(sel ?? "").startsWith("route:") && !(sel ?? "").startsWith("hit:")}>
+        <Sheet
+          onClose={close}
+          white={!key && !(sel ?? "").startsWith("route:") && !(sel ?? "").startsWith("hit:")}
+          label={key ? "Key" : nameOf(view, sel ?? "")}
+        >
           {key ? keyBody : sel ? <div data-one-chosen={sel}>{chosen(sel)}</div> : null}
         </Sheet>
       )}
+      <script dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus) }} suppressHydrationWarning />
     </div>
   );
 }
@@ -751,6 +790,7 @@ function Drawing({
   part,
   press,
   transform,
+  label,
 }: {
   view: RailOneMapView;
   drawing: React.RefObject<SVGGElement | null>;
@@ -758,9 +798,11 @@ function Drawing({
   press: PressFn;
   /** The first view's, drawn on the server. */
   transform: string;
+  label: string;
 }) {
-  // A part with no label to press is reached by Tab through its first hit
-  // path, named from its selection ("From redemptions, WETH").
+  // A part with no label to press is reached by Tab once, through its
+  // first shape: a line's hit path, a router's ring, a settings mark,
+  // named by its title or from its selection ("From redemptions, WETH").
   const labelled = new Set<string>([
     "holder",
     ...view.stations.filter((x) => x.label).map((x) => x.select),
@@ -768,32 +810,24 @@ function Drawing({
     ...view.lanes.filter((x) => x.label).map((x) => x.select),
     ...view.counts.map((x) => x.select),
   ]);
-  const symbolOf = new Map(view.bands.map((b) => [b.key, b.symbol]));
-  const nameOf = (sel: string) => {
-    const words = sel
-      .split(":")
-      .slice(1)
-      .map((w) => symbolOf.get(w) ?? w.replace(/-/g, " "))
-      .join(", ");
-    return words.charAt(0).toUpperCase() + words.slice(1);
-  };
-  const hit = (points: Pt[], s: string) => {
-    const tab = !labelled.has(s);
+  const tab = (s: string, title?: string) => {
+    const reach = !labelled.has(s);
     labelled.add(s);
-    return (
-      <path
-        d={railPathD(points)}
-        fill="none"
-        stroke="transparent"
-        style={{ strokeWidth: "calc(22px / var(--one-z))" }}
-        data-one-hit=""
-        {...(tab ? { ...press(s), "aria-label": nameOf(s) } : { "data-one-select": s })}
-      />
-    );
+    return reach ? { ...press(s), "aria-label": nameOf(view, s, title) } : { "data-one-select": s };
   };
+  const hit = (points: Pt[], s: string) => (
+    <path
+      d={railPathD(points)}
+      fill="none"
+      stroke="transparent"
+      style={{ strokeWidth: "calc(22px / var(--one-z))" }}
+      data-one-hit=""
+      {...tab(s)}
+    />
+  );
   return (
-    <svg className="absolute inset-0 h-full w-full" aria-label="The map's drawing">
-      <g ref={drawing} transform={transform}>
+    <svg className="absolute inset-0 h-full w-full" aria-label={label}>
+      <g ref={drawing} transform={transform} data-one-g="">
         {view.zones.map((z) =>
           z.id === "once" ? (
             <rect
@@ -946,7 +980,8 @@ function Drawing({
                   fill="var(--background)"
                   stroke={s.idle ? "var(--rail-idle)" : "var(--one-lane)"}
                   style={sw(3)}
-                  data-one-select={s.select}
+                  data-one-hit=""
+                  {...tab(s.select, s.title)}
                 />
               </g>
             );
@@ -962,7 +997,8 @@ function Drawing({
                 fill="var(--background)"
                 stroke={ink}
                 style={sw(3)}
-                data-one-select={s.select}
+                data-one-hit=""
+                {...tab(s.select, s.title)}
               />
             </g>
           );
@@ -974,7 +1010,8 @@ function Drawing({
             key={r.select}
             {...part(r.select)}
             style={{ transform: `translate(${r.at[0]}px, ${r.at[1]}px) scale(var(--one-k))` }}
-            data-one-select={r.select}
+            data-one-hit=""
+            {...tab(r.select, r.title)}
           >
             <circle r={7} fill="var(--background)" stroke="var(--rail-loop)" strokeWidth={2} />
             <path d="M 0 -7 A 7 7 0 0 1 0 7 Z" fill="var(--rail-loop)" />
@@ -1012,6 +1049,7 @@ function Labels({
   return (
     <div
       ref={layer}
+      data-one-layer=""
       className="pointer-events-none absolute left-0 top-0"
       style={{ transformOrigin: "0 0", transform }}
       data-prov-exempt="the map's labels and transaction counts"
@@ -1174,9 +1212,22 @@ function Labels({
 }
 
 /** The sheet under the map's top half: the chosen part, or the key. */
-function Sheet({ onClose, white, children }: { onClose: () => void; white: boolean; children: ReactNode }) {
+function Sheet({
+  onClose,
+  white,
+  label,
+  children,
+}: {
+  onClose: () => void;
+  white: boolean;
+  /** Its name until its head mounts. */
+  label: string;
+  children: ReactNode;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const title = useId();
+  const id = useId();
+  const [titled, setTitled] = useState(false);
+  const title = useMemo(() => ({ id, mounted: () => setTitled(true) }), [id]);
   useEffect(() => ref.current?.focus(), []);
   return (
     <div
@@ -1184,7 +1235,7 @@ function Sheet({ onClose, white, children }: { onClose: () => void; white: boole
       tabIndex={-1}
       role="dialog"
       aria-modal="false"
-      aria-labelledby={title}
+      {...(titled ? { "aria-labelledby": id } : { "aria-label": label })}
       className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-y-auto rounded-t-2xl border-t border-rb-200 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] outline-none dark:border-rb-800"
       style={{ background: white ? "var(--surface-overlay)" : "var(--background)" }}
       data-one-sheet=""
@@ -1228,10 +1279,11 @@ export function RailOneSheetHead({
   title: string;
   children?: ReactNode;
 }) {
-  const id = useContext(SheetTitle);
+  const t = useContext(SheetTitle);
+  useEffect(() => t?.mounted(), [t]);
   return (
     <div className="mb-3 pr-10">
-      <h2 id={id} className="flex items-center gap-2 text-lg font-semibold text-foreground">
+      <h2 id={t?.id} className="flex items-center gap-2 text-lg font-semibold text-foreground">
         {symbol && <TokenChipIcon symbol={symbol} size={22} filterable={false} />}
         <span className="min-w-0">{title}</span>
       </h2>

@@ -14,7 +14,8 @@ import { TxStrip } from "@/components/shared/rail-map/rail-map";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
-import type { RailModel, RailTx } from "@/lib/shared/rail-map/types";
+import type { RailModel } from "@/lib/shared/rail-map/types";
+import type { LiquityMapMark } from "@/lib/liquity-v2/rail-map-page";
 import type { LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
 import { walletHref } from "@/lib/wallet/wallet-filters";
 
@@ -27,14 +28,14 @@ export type LiquityMapViewState = { kind: "ok"; model: RailModel } | { kind: "un
 export default function LiquityMapView({
   address,
   state,
-  mark = { focus: null, marked: [], tx: null },
+  mark = { focus: null, marked: [], tx: null, notice: null },
   unserved = [],
   fixture = null,
 }: {
   address: string;
   state: LiquityMapViewState;
-  /** What `?tx=` and `?focus=` mark (`liquityMapTx`). */
-  mark?: { focus: string | null; marked: string[]; tx: RailTx | null };
+  /** What `?tx=` and `?focus=` mark (`liquityMapMark`). */
+  mark?: LiquityMapMark;
   /** A fixture's third parties the answer does not serve yet. */
   unserved?: LiquityUnservedParty[];
   /** The fixture's name, where the page reads one. */
@@ -85,6 +86,10 @@ export default function LiquityMapView({
                     chainId={1}
                     zapLine={null}
                   />
+                ) : mark.notice ? (
+                  <p className="text-rb-500" data-rail-tx-notice="">
+                    {mark.notice}
+                  </p>
                 ) : undefined
               }
               closeHref={walletHref(address, "liquity-v2")}

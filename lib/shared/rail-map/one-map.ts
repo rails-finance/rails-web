@@ -43,6 +43,8 @@ export interface RailOneStation extends RailStation {
   idle?: true;
   /** A router: a ring, its name left out. */
   ring?: number;
+  /** Its name for a screen reader where it draws no label. */
+  title?: string;
 }
 
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
@@ -104,8 +106,9 @@ export interface RailOneMapView {
   /** The flows; a trunk carries `bridges` where a flow crosses it. */
   lanes: RailOneLane[];
   parties: RailOneParty[];
-  /** Settings marks on a station: the half-filled circle. */
-  marks: { select: string; group: string; at: Pt }[];
+  /** Settings marks on a station: the half-filled circle, `title` its
+   *  name for a screen reader. */
+  marks: { select: string; group: string; at: Pt; title: string }[];
   counts: RailOneCount[];
   texts: RailOneText[];
 }

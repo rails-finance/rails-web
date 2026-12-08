@@ -76,6 +76,7 @@ export function LiquityOneMap({
       focus={focus}
       marked={marked}
       strip={strip}
+      label={LIQUITY_V2_RAIL.words.mapLabel}
       anatomy="O13.19"
     />
   );

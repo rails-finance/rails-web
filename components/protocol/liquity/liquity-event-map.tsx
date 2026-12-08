@@ -4,8 +4,7 @@
 // (components/shared/rail-map/rail-event-map.tsx) in the Liquity V2 family,
 // on the model the server built from the rail answer's one transaction
 // (`liquity-event-map-load.tsx`). Its links open the one map with the
-// transaction marked (ui-jobs 997); where the rows read do not hold it, on
-// the page's branch.
+// transaction marked and the page's branch as its focus (ui-jobs 997).
 
 import { RailEventMap, type RailEventMapState } from "@/components/shared/rail-map/rail-event-map";
 import { LIQUITY_V2_RAIL } from "@/lib/liquity-v2/rail-map";
@@ -33,11 +32,7 @@ export function LiquityEventMap({
       mapPath={liquityV2MapHref(address)}
       title={LIQUITY_V2_MAP_TITLE}
       preferred={branch}
-      openHref={
-        state.kind === "ok" && state.model.tx
-          ? `${liquityV2MapHref(address)}?tx=${tx}`
-          : `${liquityV2MapHref(address)}${branch ? `?focus=${branch}` : ""}`
-      }
+      openHref={`${liquityV2MapHref(address)}?tx=${tx}${branch ? `&focus=${branch}` : ""}`}
     />
   );
 }

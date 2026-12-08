@@ -425,11 +425,12 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         shape: "dot",
         ring: 12,
         label: "",
+        title: "Interest router",
         ...(used ? {} : { idle: true as const }),
       },
     );
     if (state.rates[k]) {
-      marks.push({ select: `mark:rate:${k}`, group: k, at: [578, T] });
+      marks.push({ select: `mark:rate:${k}`, group: k, at: [578, T], title: "Interest rate" });
       if (state.rates[k].n > 0)
         counts.push({ select: `mark:rate:${k}`, at: [588, T - 24], n: state.rates[k].n, tone: "mark", group: g });
     }

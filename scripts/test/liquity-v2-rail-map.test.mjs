@@ -565,8 +565,31 @@ test("the map page: ?tx= lights its routes under the strip and centres their bra
   assert.match(RAW.pageFocusReth, /data-one-map=""/);
 });
 
+test("the map page: a ?tx= in the rows read makes no second read; one outside them is read alone and lit; else the notice", () => {
+  const { hit, outside, nowhere } = RAW.second;
+  assert.equal(hit.reads, 0, "a hit makes no second read");
+  assert.equal(outside.reads, 1);
+  assert.deepEqual(outside.m.marked, ["route:borrow:weth"]);
+  assert.equal(outside.m.tx.hash, borrowTx);
+  assert.equal(outside.m.notice, null);
+  assert.match(RAW.pageTxOutside, new RegExp(`data-one-strip=""[^]*data-rail-tx="${borrowTx}"`));
+  assert.match(RAW.pageTxOutside, /data-one-part="route:borrow:weth" data-on=""/);
+  // Read alone and still not placed: the rows' notice where the strip goes,
+  // the map centred on ?focus=.
+  assert.equal(nowhere.reads, 1);
+  assert.deepEqual(nowhere.m.marked, []);
+  assert.equal(nowhere.m.focus, "weth");
+  assert.match(nowhere.m.notice, /^This transaction is not in the newest \d+ transactions Rails read for this address/);
+  assert.match(RAW.pageTxNowhere, /data-one-strip=""[^]*data-rail-tx-notice="">This transaction is not in the newest/);
+});
+
 test("the map page: the server draws the first view, the drawing and the labels at one zoom", () => {
   const html = RAW.page;
+  // A script draws the first view on the real surface before the first
+  // paint; the client removes its style once it has drawn the same view.
+  assert.match(html, /<script>\(function\(\)\{var S="\[data-one-map-id=/);
+  assert.match(html, /data-one-surface=""/);
+  assert.match(html, /<g [^>]*data-one-g=""/);
   const z = Number(html.match(/--one-z:([0-9.]+)/)[1]);
   assert.ok(z > 0.4 && z < 0.7, `a phone's smallest zoom (${z})`);
   const g = html.match(/<g transform="translate\(([-0-9.]+) ([-0-9.]+)\) scale\(([0-9.]+)\)"/);
@@ -587,6 +610,17 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   const names = tabbed.map((t) => t.match(/aria-label="([^"]+)"/)[1]);
   assert.ok(names.includes("Lowest rate"), names.join(" | "));
   assert.equal(new Set(names).size, names.length, "no part twice");
+  // A router's ring and a settings mark with no count are reached too.
+  assert.match(
+    html,
+    /data-one-select="station:interest-router:weth" role="button" tabindex="0"[^>]*aria-label="Interest router, WETH"/,
+  );
+  assert.match(
+    RAW.pageRateNow,
+    /data-one-select="mark:rate:[a-z]+" role="button" tabindex="0"[^>]*aria-label="Interest rate, [A-Za-z]+"/,
+  );
+  // The drawing is named as the family names its map.
+  assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);
 });
 
 test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?branch on its clear link", () => {
