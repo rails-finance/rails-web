@@ -332,7 +332,136 @@ test("one map: a batch manager whose rate changes the answer does not serve is a
   const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, model, json._unserved_parties));
   const r = v.rates.find((x) => x.group === "weth");
   assert.deepEqual([r.own, r.delegates], [2, [{ role: "Batch manager" }]]);
-  assert.equal(r.label, "Interest rate: set 2 times by this address, by a batch manager, not counted");
+  assert.equal(r.label, "Interest rate: set 2 times by this address; a batch manager’s changes aren’t counted yet");
+});
+
+test("one map: a counted zero is a disc with no ring; a manager's changes not served, or listed not counted, a ring (ui-jobs 1000)", () => {
+  const viewOf = (json) =>
+    O.liquityOneMapView(
+      cfg,
+      O.liquityOneMapState(cfg, Q.buildLiquityRailModel(Q.liquityRailAnswer(json), CTX), json._unserved_parties),
+    );
+  // The answer serves a batch manager's rate changes (WETH's 0x6c6c…), so
+  // wstETH's manager, with none, is a counted zero.
+  const zero = structuredClone(oneJson);
+  zero.footpaths.push({ kind: "batch_manager", branch: "wstETH", delegate: `0x${"ab".repeat(20)}`, trove_ids: ["1"] });
+  const w = viewOf(zero).rates.find((x) => x.group === "wsteth");
+  assert.deepEqual(w.delegates, [{ role: "Batch manager", n: 0 }]);
+  assert.equal(w.label, "Interest rate: set 1 time by this address");
+  // Listed in not_counted: not served, whatever the rows carry.
+  const listed = structuredClone(oneJson);
+  listed.not_counted.push("rate-delegate:batch");
+  const r = viewOf(listed).rates.find((x) => x.group === "weth");
+  assert.deepEqual(r.delegates, [{ role: "Batch manager" }]);
+  assert.match(r.label, /; a batch manager’s changes aren’t counted yet$/);
+  // Two managers, not served: counted from a role noun and a count.
+  const two = structuredClone(oneJson);
+  two.rows = two.rows.filter((x) => !x.tx_hash.startsWith("0x6c6c"));
+  two.total_rows = two.rows.length;
+  two.rate_totals["rate:WETH"] = 2;
+  two.footpaths.push({ kind: "batch_manager", branch: "WETH", delegate: `0x${"cd".repeat(20)}`, trove_ids: ["2"] });
+  assert.equal(
+    viewOf(two).rates.find((x) => x.group === "weth").label,
+    "Interest rate: set 2 times by this address; 2 batch managers’ changes aren’t counted yet",
+  );
+  // The address never set it: the uncounted clause alone.
+  const none = structuredClone(two);
+  // Without its two rate rows (the batch join, the rate change).
+  none.rows = none.rows.filter((x) => !/^0x(9a9a|1715)/.test(x.tx_hash));
+  none.rate_totals["rate:WETH"] = 0;
+  none.total_rows = none.rows.length;
+  const n = viewOf(none).rates.find((x) => x.group === "weth");
+  assert.equal(n.label, "Interest rate: 2 batch managers’ changes aren’t counted yet");
+  assert.deepEqual(
+    [
+      O.liquityRoleWords("Batch manager"),
+      O.liquityRoleWords("2 batch managers"),
+      O.liquityRoleWords("Interest delegate"),
+    ],
+    [
+      { who: "a batch manager", whose: "a batch manager’s", the: "the batch manager" },
+      { who: "2 batch managers", whose: "2 batch managers’", the: "the batch managers" },
+      { who: "an interest delegate", whose: "an interest delegate’s", the: "the interest delegate" },
+    ],
+  );
+});
+
+test("one map: on a partial read with the manager's changes served, the address's count is the rows read (ui-jobs 1000)", () => {
+  const json = structuredClone(oneJson);
+  json.total_rows = 40;
+  json.rate_totals["rate:WETH"] = 10;
+  const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(json), CTX).stationMarks.find((x) => x.id === "rate:weth");
+  assert.deepEqual([m.changes, m.byOwn, m.byDelegate, m.delegateServed], [10, 2, 1, true]);
+  // Not served: every change counted is the address's.
+  json.rows = json.rows.filter((x) => !x.tx_hash.startsWith("0x6c6c"));
+  const n = Q.buildLiquityRailModel(Q.liquityRailAnswer(json), CTX).stationMarks.find((x) => x.id === "rate:weth");
+  assert.deepEqual([n.byOwn, n.byDelegate, n.delegateServed], [10, 0, undefined]);
+});
+
+test("one map: the trunks for other answers: two bands redeemed, the lowest redeemed or used the last band, none used (ui-jobs 1000)", () => {
+  const variant = (edit) => {
+    const st = structuredClone(oneState);
+    edit(st);
+    return O.liquityOneMapView(cfg, st);
+  };
+  const lane = (v, id) => v.lanes.find((x) => x.id === id);
+  const at = (v, id) => v.stations.find((s) => s.id === id).at;
+  const press = (v) => v.lanes.filter((x) => x.select === "lane:lowest-rate");
+  // Two bands redeemed: one line to wstETH, the lower; WETH's tap a fork
+  // off it. The trunk keeps its press over that line, and Redemptions
+  // lights both taps and both Troves.
+  const two = variant((st) => (st.hits["redeemed:wsteth"] = 2));
+  const low = lane(two, "from-redemptions:wsteth");
+  assert.deepEqual(low.points[0], at(two, "redemptions"));
+  assert.notDeepEqual(lane(two, "from-redemptions:weth").points[0], at(two, "redemptions"));
+  const hit = lane(two, "red-trunk-press");
+  assert.deepEqual([hit.select, hit.hitOnly, hit.points[0]], ["lane:lowest-rate", true, at(two, "redemptions")]);
+  assert.ok(two.lanes.indexOf(low) < two.lanes.indexOf(hit));
+  const lit = M.railOneLit(two, "station:redemptions");
+  for (const s of [
+    "hit:from-redemptions:weth",
+    "hit:from-redemptions:wsteth",
+    "lane:lowest-rate",
+    "station:troves:weth",
+    "station:troves:wsteth",
+  ])
+    assert.ok(lit.has(s), s);
+  assert.ok(!lit.has("lane:from-redemptions:reth"));
+  // The lowest redeemed band the last: no idle stretch left, the press
+  // still on the trunk.
+  const last = variant((st) => (st.hits["redeemed:reth"] = 1));
+  assert.deepEqual(
+    last.lanes.filter((x) => x.id.startsWith("red-trunk:")),
+    [],
+  );
+  assert.deepEqual(
+    press(last).map((x) => x.id),
+    ["red-trunk-press"],
+  );
+  assert.deepEqual(lane(last, "from-redemptions:reth").points[0], at(last, "redemptions"));
+  // The lowest used band the last: the gas trunk whole in the service
+  // grey, each deposit its own branch; the Gas pool lights every used
+  // band's deposit and Troves.
+  const used = variant((st) => (st.used.reth = true));
+  const trunk = lane(used, "gas-trunk");
+  assert.deepEqual([trunk.look, trunk.points[0]], ["lane", at(used, "gas-pool")]);
+  for (const k of ["weth", "wsteth", "reth"])
+    assert.notDeepEqual(lane(used, `gas-deposit:${k}`).points[0], at(used, "gas-pool"), k);
+  const gas = M.railOneLit(used, "station:gas-pool");
+  for (const k of ["weth", "wsteth", "reth"]) {
+    assert.ok(gas.has(`lane:gas-deposit:${k}`), k);
+    assert.ok(gas.has(`station:troves:${k}`), k);
+  }
+  // On the fixture, wstETH the lowest used, WETH's deposit lit too.
+  assert.ok(M.railOneLit(one, "station:gas-pool").has("lane:gas-deposit:weth"));
+  assert.ok(!M.railOneLit(one, "station:gas-pool").has("lane:gas-deposit:reth"));
+  // No band used: the gas trunk idle and whole, no deposit lit.
+  const idle = variant((st) => {
+    for (const k of Object.keys(st.used)) st.used[k] = false;
+  });
+  const it = lane(idle, "gas-trunk");
+  assert.deepEqual([it.look, it.points[0]], ["idle", at(idle, "gas-pool")]);
+  assert.ok(![...M.railOneLit(idle, "station:gas-pool")].some((s) => s.startsWith("lane:gas-deposit:")));
 });
 
 test("one map: the sample answer without parties draws none dotted", () => {
@@ -415,7 +544,6 @@ test("one map: chevrons only on one-way flows, mid-run, clear of stations and pi
         [0, 0],
         [1000, 0],
       ],
-      false,
       [],
     ).length,
     2,
@@ -426,7 +554,6 @@ test("one map: chevrons only on one-way flows, mid-run, clear of stations and pi
         [0, 0],
         [20, 0],
       ],
-      false,
       [],
     ).length,
     0,
@@ -437,10 +564,9 @@ test("one map: chevrons only on one-way flows, mid-run, clear of stations and pi
         [0, 0],
         [0, 100],
       ],
-      true,
       [],
     )[0].angle,
-    270,
+    90,
   );
 });
 
@@ -613,7 +739,7 @@ test("one map: names only on the surface; the gas trunk named along it, the fact
   // None on the stakers' votes either: the line's sheet says what they do.
   assert.equal(one.lanes.find((l) => l.id === "votes").label, "");
   assert.ok(!one.texts.some((t) => /votes direct/.test(t.text)));
-  assert.match(oneModel.lanes.votes.note, /LQTY stakers vote on where the PIL initiatives’ 25% of interest goes/);
+  assert.match(oneModel.lanes.votes.note, /LQTY staking votes direct where the PIL initiatives’ 25% of interest goes/);
   const gas = one.texts.find((t) => t.text === "Gas deposit");
   assert.equal(gas?.along, "up");
   assert.equal(gas.at[0], one.stations.find((s) => s.id === "gas-pool").at[0]);

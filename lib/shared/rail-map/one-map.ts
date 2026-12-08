@@ -57,6 +57,11 @@ export interface RailOneLane extends RailLane {
   dashed?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
+  /** A station it serves through a trunk it merges into: choosing that
+   *  station lights it and its far end (`railOneLit`). */
+  via?: string;
+  /** Drawn as a press area alone, over a line drawn by another lane. */
+  hitOnly?: true;
 }
 
 /** A one-way line's way, as the Tube map shows it (ui-jobs 1000): a notch
@@ -144,11 +149,6 @@ export function railOneJoinCurves(lanes: { points: Pt[]; head?: unknown; way?: s
   });
 }
 
-/** Where a line's chevrons go: mid-run on its longest straight stretch,
- *  slid clear of `clear` (stations, pips, bridges) by `gap` and of the
- *  stretch's ends (its bends), two where the stretch is longer than `long`.
- *  `back` points them against the line's order. None where no stretch has
- *  room. */
 /** The ground under a point: a band's, or the canvas. */
 export function railOneGround(zones: readonly RailZone[], [x, y]: Pt): RailOneChevron["ground"] {
   const inside = (z: RailZone) => x >= z.box.x && x <= z.box.x + z.box.w && y >= z.box.y && y <= z.box.y + z.box.h;
@@ -156,9 +156,12 @@ export function railOneGround(zones: readonly RailZone[], [x, y]: Pt): RailOneCh
   return band ? (band.dim ? "band-dim" : "band") : "canvas";
 }
 
+/** Where a line's chevrons go: mid-run on its longest straight stretch,
+ *  pointing the line's way, slid clear of `clear` (stations, pips,
+ *  bridges) by `gap` and of the stretch's ends (its bends), two where the
+ *  stretch is longer than `long`. None where no stretch has room. */
 export function railOneChevrons(
   points: readonly Pt[],
-  back: boolean,
   clear: readonly Pt[],
   zones: readonly RailZone[] = [],
   gap = 18,
@@ -177,7 +180,7 @@ export function railOneChevrons(
   const [a, b] = best;
   const ux = (b[0] - a[0]) / len;
   const uy = (b[1] - a[1]) / len;
-  const angle = Math.round((Math.atan2(uy, ux) * 180) / Math.PI) + (back ? 180 : 0);
+  const angle = Math.round((Math.atan2(uy, ux) * 180) / Math.PI);
   const pt = (t: number): Pt => [Math.round(a[0] + ux * t), Math.round(a[1] + uy * t)];
   const room = (t: number) => Math.min(...clear.map((c) => Math.hypot(c[0] - pt(t)[0], c[1] - pt(t)[1])), Infinity);
   // Each wanted spot, slid to the nearest place with room within its share.
@@ -268,8 +271,6 @@ export interface RailOneParty {
   /** What it can do, for its symbol's name: "sets this Trove's interest
    *  rate". */
   does: string;
-  /** A batch manager: its sheet gives its management fee. */
-  batch: boolean;
   /** Its transactions on the address's positions, its count beside its
    *  symbol. */
   n?: number;
@@ -297,8 +298,7 @@ export interface RailOneRate {
 
 export interface RailOneMapView {
   size: { w: number; h: number };
-  /** The bands' boxes (`dim` where not used) and the drawn-once frame
-   *  (`once`, dashed). */
+  /** The bands' boxes, `dim` where not used. */
   zones: RailZone[];
   bands: RailOneBand[];
   /** The address's station (ui-jobs 1000), as Glasgow Central is drawn: an
@@ -370,9 +370,9 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
 
 /** What a chosen station or the address lights besides itself, as the Tube
  *  app does (ui-jobs 1000): every route and flow ending on one of its
- *  circles (a route's pip and number with it), the third parties' symbols
- *  after its name, and the stations, or the address's hub, at those lines'
- *  far ends. A chosen third party lights its station. Empty for any other
+ *  circles or serving it through a trunk (`via`), a route's pip and number
+ *  with it, the third parties' symbols after its name, and the stations, or
+ *  the address's hub, at those lines' far ends. A chosen third party lights its station. Empty for any other
  *  selection. */
 export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
@@ -413,6 +413,11 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
     if (!own.has(a) && !own.has(b)) continue;
     lit.add(l.select);
     for (const far of [a, b]) if (!own.has(far)) for (const s of ends.get(far) ?? []) lit.add(s);
+  }
+  for (const l of view.lanes) {
+    if (l.via !== sel) continue;
+    lit.add(l.select);
+    for (const p of [l.points[0], l.points[l.points.length - 1]]) for (const s of ends.get(key(p)) ?? []) lit.add(s);
   }
   lit.delete(sel);
   return lit;

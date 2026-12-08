@@ -158,8 +158,9 @@ const MUTE_CSS = [
 ].join("\n        ");
 
 /** The stations' and strands' scale (ui-jobs 1000): the stroke rule when
- *  zoomed out, never under their size at zoom 1, so a pair of strands stays
- *  touching and a station as wide as the pair at any zoom. */
+ *  zoomed out, never under their size at zoom 1, a station as wide as a
+ *  strand pair at any zoom. Below zoom 1 a pair's strands overlap, as each
+ *  widens and their offsets keep their drawn spacing. */
 const KM = "max(1, var(--one-k))";
 const swm = (w: number) => ({ strokeWidth: `calc(${w}px * ${KM})` });
 
@@ -352,6 +353,9 @@ export function RailOneMap({
     if (r) {
       r.style.setProperty("--one-z", String(t.z));
       r.style.setProperty("--one-k", String(1 / Math.sqrt(t.z)));
+      // Below the near zoom its near-only names take no presses (keyboard
+      // focus still reveals them).
+      r.toggleAttribute("data-one-far", t.z < NEAR_Z);
     }
   }, []);
 
@@ -724,6 +728,7 @@ export function RailOneMap({
         [data-one-map][data-moving] [data-one-name] { opacity: 0; transition: opacity 120ms ease 0ms; }
         [data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }
         [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
+        [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }
         ${MUTE_CSS}
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
@@ -897,35 +902,24 @@ const HEAD = { route: [10, 6], flow: [8, 5] } as const;
 
 /** A line's points, ended under its arrowhead's base so none shows past
  *  the head. */
-function underHead(points: Pt[], len: number, inset = 0): Pt[] {
+function underHead(points: Pt[], len: number): Pt[] {
   const [[ax, ay], [x, y]] = points.slice(-2);
   const d = Math.hypot(x - ax, y - ay);
-  const k = Math.min(len + inset, d - 0.5) / d;
+  const k = Math.min(len, d - 0.5) / d;
   return [...points.slice(0, -1), [x - (x - ax) * k, y - (y - ay) * k]];
 }
 
-function Head({
-  points,
-  ink,
-  inset = 0,
-  size = HEAD.route,
-}: {
-  points: Pt[];
-  ink: string;
-  inset?: number;
-  size?: readonly [number, number];
-}) {
+function Head({ points, ink, size = HEAD.route }: { points: Pt[]; ink: string; size?: readonly [number, number] }) {
   // Along the line's last stretch, a 45° one included.
   const [[ax, ay], [x, y]] = points.slice(-2);
   const rot = Math.round((Math.atan2(y - ay, x - ax) * 180) / Math.PI);
   const [l, h] = size;
-  // `inset`: the line ends on a station's circle, the head's tip at its ring.
   return (
     <polygon
       points={`0,0 ${-l},${-h} ${-l},${h}`}
       fill={ink}
       style={{
-        transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${KM})${inset ? ` translate(${-inset}px, 0)` : ""}`,
+        transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${KM})`,
       }}
     />
   );
@@ -1114,11 +1108,6 @@ function Drawing({
     labelled.add(s);
     return reach ? { ...press(s), "aria-label": nameOf(view, s, title) } : { "data-one-select": s };
   };
-  // Where a line ends on a station's circle, its head stops at the ring.
-  const stops = new Set(
-    view.stations.filter((x) => x.shape !== "arrow").flatMap((x) => (x.stops ?? [x.at]).map((p) => p.join(","))),
-  );
-  const inset = (p: Pt) => (stops.has(p.join(",")) ? RAIL_ONE_STATION.edge + 1 : 0);
   // The ground under a point: a band's, or the canvas.
   const groundAt = (p: Pt) => CHEVRON_GROUND[railOneGround(view.zones, p)];
   const hit = (points: Pt[], s: string) => (
@@ -1150,6 +1139,13 @@ function Drawing({
         {/* The flows, trunks first so what crosses them bridges over. */}
         {view.lanes.map((l) => {
           const ink = LOOK_INK[l.look];
+          // A press area over a line another lane draws.
+          if (l.hitOnly)
+            return (
+              <g key={l.id} {...part(l.select)}>
+                {hit(l.points, l.select)}
+              </g>
+            );
           return (
             <g key={l.id} {...part(l.select)}>
               {(l.bridges ?? []).map(([x, y]) => (
@@ -1164,10 +1160,7 @@ function Drawing({
                 />
               ))}
               {(() => {
-                const d = railPathD(
-                  l.head ? underHead(l.points, HEAD.flow[0], inset(l.points[l.points.length - 1])) : l.points,
-                  RAIL_ONE_LANE_BEND,
-                );
+                const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
                 return l.dashed ? (
                   // Another address's act, cased as the Tube draws a line
                   // under works: a solid border in its tone either side,
@@ -1187,9 +1180,7 @@ function Drawing({
                 );
               })()}
               <Chevrons marks={l.chevrons} pair={false} />
-              {l.head && (
-                <Head points={l.points} ink={ink} inset={inset(l.points[l.points.length - 1])} size={HEAD.flow} />
-              )}
+              {l.head && <Head points={l.points} ink={ink} size={HEAD.flow} />}
               {hit(l.points, l.select)}
             </g>
           );
@@ -1215,7 +1206,6 @@ function Drawing({
           const idle = t.look === "idle";
           const dash = t.dotted ? "0.1 9" : undefined;
           const cap = t.dotted ? "round" : "butt";
-          const last = t.points[t.points.length - 1];
           const headInk = idle
             ? "var(--rail-idle)"
             : t.strands
@@ -1223,7 +1213,7 @@ function Drawing({
               : t.holderInk
                 ? "var(--one-holder)"
                 : LOOK_INK.own;
-          const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0], inset(last)) : t.points;
+          const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0]) : t.points;
           return (
             <g key={t.route} {...part(t.select)} data-one-route={t.route}>
               {t.strands ? (
@@ -1250,7 +1240,7 @@ function Drawing({
                 />
               )}
               <Chevrons marks={t.chevrons} pair={!!t.strands} />
-              {(t.head || t.leaves) && <Head points={t.points} ink={headInk} inset={inset(last)} />}
+              {(t.head || t.leaves) && <Head points={t.points} ink={headInk} />}
               {hit(t.points, t.select)}
             </g>
           );
@@ -1587,7 +1577,7 @@ function Labels({
                         aria-hidden="true"
                       >
                         <PartySymbol counted={d.n != null} size="1.1em" />
-                        {d.n != null && (
+                        {d.n != null && d.n > 0 && (
                           <span className="font-bold tabular-nums text-foreground">{d.n.toLocaleString("en-US")}</span>
                         )}
                       </span>
@@ -1632,15 +1622,14 @@ function Labels({
           // map (ui-jobs 1000): at the overview they would crowd the
           // stations' names.
           const near = t.strands ? { "data-one-near": "" } : {};
+          // Heard as the route's name, then the words it shows: "Borrow:
+          // Collateral and Debt".
+          const spoken = over ? `${t.name!.text}: ${t.strandNames!.map((x) => x.text).join(" and ")}` : t.name!.text;
           return (
             <Fragment key={t.route}>
               <div
                 style={over ? { ...nameStyle(t), color: ink(over.side) } : nameStyle(t)}
-                {...(t.dotted
-                  ? { "aria-label": `${t.name!.text}, not counted` }
-                  : over
-                    ? { "aria-label": t.name!.text }
-                    : {})}
+                {...(t.dotted ? { "aria-label": `${spoken}, not counted` } : over ? { "aria-label": spoken } : {})}
                 className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--one-idle-name)]" : "text-foreground"}`}
                 data-one-name={t.route}
                 {...near}
@@ -1987,15 +1976,6 @@ export function railOneRateSwatch() {
   return (
     <span className="inline-flex w-[28px] justify-center text-[16px]" aria-hidden="true">
       <RateSymbol />
-    </span>
-  );
-}
-
-/** A third party's swatch for the key. */
-export function railOnePartySwatch() {
-  return (
-    <span className="inline-flex w-[28px] justify-center text-[16px] text-[var(--rail-party)]" aria-hidden="true">
-      <PartySymbol counted />
     </span>
   );
 }

@@ -532,6 +532,9 @@ export interface RailStationMarkModel {
    *  carries only where it serves the delegate's act on the Trove. */
   byOwn?: number;
   byDelegate?: number;
+  /** True where the answer serves the delegate's acts, so a `byDelegate`
+   *  of 0 is a counted zero. */
+  delegateServed?: true;
   /** Who sets it now: the address, a delegate, or each on some holdings. */
   setBy?: "own" | "delegate" | "both";
   /** Each change read, newest first: its time, who made it, what it did. */

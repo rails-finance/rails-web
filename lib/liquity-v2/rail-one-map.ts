@@ -11,7 +11,7 @@
 // Settled with Miles on 7 Dec 2026 (rails-ops briefs/map-one-level.md);
 // decision 0075 for the line patterns. Pure, and imports nothing through `@/`.
 
-import type { Pt, RailMarkKind, RailModel, RailRouteState, RailStrandSide, RailZone } from "../shared/rail-map/types";
+import type { Pt, RailModel, RailRouteState, RailStrandSide, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
 import type {
   RailOneBand,
@@ -25,14 +25,15 @@ import type {
   RailOneTrack,
 } from "../shared/rail-map/one-map";
 import { railOneChevrons, railOneJoinCurves, RAIL_ONE_LANE_BEND, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
-import { railRouteMark, railRouteMarkWords } from "../shared/rail-map/decision";
+import { railRouteMarkWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
 // ── What the map is drawn for ───────────────────────────────────────────────
 
-/** A third party with a say on a branch's Troves: the batch manager the
- *  answer serves, or one it does not serve yet (the interest delegate, the
- *  add/remove manager), read from a fixture and drawn in outline. */
+/** A third party with a say on a branch's Troves: a batch manager the
+ *  answer serves, or one a fixture names that it does not serve yet
+ *  (`_unserved_parties`), which the map draws only as a rate setter's ring
+ *  in the rate group. */
 export interface LiquityOneParty {
   id: string;
   branch: string;
@@ -49,16 +50,15 @@ export interface LiquityOneMapState {
   /** Branch keys the address used: a route, a Trove held, another
    *  address's act on its Trove, a rate change or a third party. */
   used: Record<string, boolean>;
-  /** Each route's state and its transactions. */
-  /** Each route's count, its words, and its way from its marks (an arrow's
-   *  kind, `railRouteMark`), null with none recorded. */
-  routes: Record<string, { state: RailRouteState; n: number; words: string; way: RailMarkKind | null }>;
+  /** Each route's state, its count and its words. */
+  routes: Record<string, { state: RailRouteState; n: number; words: string }>;
   /** Another address's acts on the branch's Troves: "redeemed:<key>",
    *  "liquidated:<key>". */
   hits: Record<string, number>;
-  /** Each branch's rate: the address's own changes, and the rate changes
-   *  a batch manager made for it where the answer serves them. */
-  rates: Record<string, { own: number; byDelegate: number }>;
+  /** Each branch's rate: the address's changes, the rate changes a batch
+   *  manager made for it, and whether the answer serves those (`served`),
+   *  so a counted zero is told from one not counted. */
+  rates: Record<string, { own: number; byDelegate: number; served: boolean }>;
   parties: LiquityOneParty[];
 }
 
@@ -81,7 +81,6 @@ export function liquityOneMapState(
       state: r.state,
       n: r.txs.length,
       words: railRouteMarkWords(r.marks, r.place).join(", "),
-      way: railRouteMark(r.marks)?.kind ?? null,
     };
   const hits: Record<string, number> = {};
   const rates: LiquityOneMapState["rates"] = {};
@@ -95,7 +94,11 @@ export function liquityOneMapState(
     if (liq) hits[`liquidated:${k}`] = liq.n;
     const mark = model.stationMarks?.find((m) => m.id === `rate:${k}`);
     if (mark && (mark.state != null || mark.stateLine || (mark.changes ?? mark.txs.length) > 0))
-      rates[k] = { own: mark.byOwn ?? mark.changes ?? mark.txs.length, byDelegate: mark.byDelegate ?? 0 };
+      rates[k] = {
+        own: mark.byOwn ?? mark.changes ?? mark.txs.length,
+        byDelegate: mark.byDelegate ?? 0,
+        served: mark.delegateServed === true,
+      };
     for (const f of model.footpaths ?? []) {
       if (f.market !== k) continue;
       const m = /^(.*?)\s+(0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4})$/.exec(f.name);
@@ -151,7 +154,7 @@ const CH = 10;
 const BAND_X = 256;
 /** A band ends just past its interest router. */
 const BAND_W = 364;
-/** The drawn-once trunks, in a frame just right of the bands. */
+/** The trunks every band shares, just right of the bands. */
 const PIL_X = 660;
 const RED_X = 710;
 const GAS_X = 760;
@@ -199,9 +202,17 @@ const PARTY_DOES = (role: string) =>
     ? "set these Troves' interest rates"
     : /batch manager|interest delegate/i.test(role)
       ? "sets this Trove's interest rate"
-      : /add\/remove manager/i.test(role)
-        ? "adds to or takes from this Trove"
-        : "has a say on this Trove";
+      : "has a say on this Trove";
+
+/** A rate setter's role in words, from a role noun and a count ("Batch
+ *  manager", "2 batch managers"): who it is, whose changes, and "the" one
+ *  or ones (ui-jobs 1000). */
+export function liquityRoleWords(role: string): { who: string; whose: string; the: string } {
+  const m = /^(\d+)\s+(.+)$/.exec(role);
+  const noun = (m ? m[2] : role).toLowerCase();
+  const who = m ? `${m[1]} ${noun}` : `${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun}`;
+  return { who, whose: m ? `${who}’` : `${who}’s`, the: `the ${noun}` };
+}
 
 const SIDES: Record<string, RailStrandSide[]> = {
   borrow: ["collateral", "debt"],
@@ -216,8 +227,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   const firstT = TOP + ONE_BAND.troves;
   const lastTap = lastZ + ONE_BAND.tap;
   const GY = lastZ + ONE_BAND.h + 44;
-  const route = (id: string) =>
-    state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0, words: "", way: null as RailMarkKind | null };
+  const route = (id: string) => state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0, words: "" };
   // A route's count: a pip under its line, as a Tube stop's tick, named in
   // words.
   const own = (select: string, at: Pt, r: ReturnType<typeof route>, group: string | null): RailOneCount => ({
@@ -374,21 +384,25 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h }, ...(used ? {} : { dim: true }) });
 
     // The rate and who sets it, one group after the Troves name (ui-jobs
-    // 1000): the address's own changes, then a delegate's in pink, a ring
-    // where Rails does not count its changes.
+    // 1000): the address's changes, then a delegate's in pink, a ring where
+    // the answer does not serve its changes. A counted zero has no ring.
     const setters = state.parties.filter((p) => p.branch === k && RATE_SETTER.test(p.role));
     const rate = state.rates[k];
     if (rate || setters.some((p) => p.counted)) {
       const own = rate?.own ?? 0;
       const delegates = setters.map((p) => ({
         role: p.role,
-        ...(p.counted && rate && rate.byDelegate > 0 ? { n: rate.byDelegate } : {}),
+        ...(p.counted && rate?.served ? { n: rate.byDelegate } : {}),
       }));
       const times = (n: number) => `${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`;
-      const by = [
+      const counted = [
         ...(own > 0 ? [`${times(own)} by this address`] : []),
-        ...delegates.map((d) =>
-          d.n != null ? `${times(d.n)} by a ${d.role.toLowerCase()}` : `by a ${d.role.toLowerCase()}, not counted`,
+        ...delegates.flatMap((d) => (d.n ? [`${times(d.n)} by ${liquityRoleWords(d.role).who}`] : [])),
+      ];
+      const said = [
+        ...(counted.length ? [`set ${counted.join(", ")}`] : []),
+        ...delegates.flatMap((d) =>
+          d.n == null ? [`${liquityRoleWords(d.role).whose} changes aren’t counted yet`] : [],
         ),
       ];
       rateGroups.push({
@@ -398,7 +412,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         at: [TROVE_NAME, T],
         own,
         delegates,
-        label: `Interest rate${by.length ? `: set ${by.join(", ")}` : ""}`,
+        label: `Interest rate${said.length ? `: ${said.join("; ")}` : ""}`,
       });
     }
 
@@ -416,7 +430,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           counted: p.counted,
           words: p.words,
           does: PARTY_DOES(p.role),
-          batch: /batch manager/i.test(p.role),
           station: `station:troves:${k}`,
           at: [TROVE_NAME, T],
         }),
@@ -659,6 +672,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       labelAt: [TROVE_E + 68, gy - 8],
       anchor: "start",
       ...(crosses.length ? { bridges: crosses } : {}),
+      // Lit with the Gas pool where the address used the band.
+      ...(used ? { via: "station:gas-pool" } : {}),
     });
     // The redemption tap from the trunk into the Troves' east node, its
     // last stretch at 45° from the level one, one curve between.
@@ -682,6 +697,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       label: "",
       labelAt: [RED_X, ty - 8],
       ...(ty > firstT ? { bridges: [[PIL_X, ty] as Pt] } : {}),
+      // Lit with Redemptions where another address redeemed through it.
+      ...(red ? { via: "station:redemptions" } : {}),
     });
     if (red)
       counts.push({
@@ -893,7 +910,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       continue;
     }
     if (!(l.head || l.way === "one")) continue;
-    l.chevrons = railOneChevrons(l.points, false, clear, zones);
+    l.chevrons = railOneChevrons(l.points, clear, zones);
     if (l.chevrons.length) delete l.head;
   }
   // A line ending on a station joins it with no arrowhead; one keeps its
@@ -924,6 +941,24 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     lanes.splice(0, lanes.length, ...lanes.filter((l) => !out.has(l)));
     const below = lanes.find((l) => l.id.startsWith("red-trunk:") && l.points[0][1] === redLow);
     if (below) below.points[0] = [below.points[0][0], redLow - RAIL_ONE_LANE_BEND];
+    // The trunk keeps its press and Tab stop, "lowest rate first", where
+    // the redemption's line runs down it: a press area alone over that
+    // stretch, the tap's level run left to the redemption.
+    const [x, y] = hot[0].points[0];
+    lanes.push({
+      id: "red-trunk-press",
+      select: "lane:lowest-rate",
+      group: null,
+      look: "caution",
+      hitOnly: true,
+      points: [
+        [x, y],
+        [x, redLow - RAIL_ONE_LANE_BEND],
+      ],
+      way: "two",
+      label: "",
+      labelAt: [x, y],
+    });
   }
 
   // The gas trunk the same way: the service grey from the Gas pool down
@@ -947,8 +982,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // flow crossing a trunk over it, through its bridge; a used line over
   // the idle one it forks from. In order: the 25% branches, the PIL
   // trunk, the taps (bridging the PIL trunk), the Redemptions trunk, the
-  // redemption's one line, the gas deposits (bridging both trunks), the
-  // gas trunk, the used gas line. The rest keep their order, first.
+  // redemption's one line, the trunk's press over it, the gas deposits
+  // (bridging both trunks), the gas trunk, the used gas line. The rest keep
+  // their order, first.
   const usedGas = lowUsed != null && lowUsed !== bands.at(-1)?.key ? `gas-deposit:${lowUsed}` : null;
   const usedRed = lowKey != null && redLow != null ? `from-redemptions:${lowKey}` : null;
   const layer = (l: RailOneLane) =>
@@ -958,17 +994,19 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         ? 2
         : l.id === usedRed
           ? 5
-          : l.id.startsWith("from-redemptions:")
-            ? 3
-            : l.id.startsWith("red-trunk:")
-              ? 4
-              : l.id === usedGas
-                ? 8
-                : l.id.startsWith("gas-deposit:")
-                  ? 6
-                  : l.id === "gas-trunk"
-                    ? 7
-                    : 0;
+          : l.hitOnly
+            ? 5.5
+            : l.id.startsWith("from-redemptions:")
+              ? 3
+              : l.id.startsWith("red-trunk:")
+                ? 4
+                : l.id === usedGas
+                  ? 8
+                  : l.id.startsWith("gas-deposit:")
+                    ? 6
+                    : l.id === "gas-trunk"
+                      ? 7
+                      : 0;
   lanes.sort((a, b) => layer(a) - layer(b));
 
   return {
