@@ -639,7 +639,7 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   // named with what it can do.
   assert.match(
     RAW.pageRateNow,
-    /data-one-symbols="troves:[a-z]+"[^]*?aria-label="Batch manager 0x[0-9a-f]{4}…[0-9a-f]{4}, sets this Trove&#x27;s interest rate"[^>]*role="button" tabindex="0"/,
+    /data-one-symbols="troves:[a-z]+"[^]*?aria-label="Batch manager 0x[0-9a-f]{4}…[0-9a-f]{4}, sets this Trove&#x27;s interest rate, 1 transaction"[^>]*role="button" tabindex="0"[^>]*>(?:(?!<\/span>[^<]*<\/div>).)*?<svg viewBox="0 0 24 24"[^]*?aria-hidden="true">1<\/span>/,
   );
   // The drawing is named as the family names its map.
   assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);

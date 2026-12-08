@@ -203,14 +203,15 @@ test("one map: another address's acts dashed on their band", () => {
 });
 
 test("one map: third parties as symbols after the Troves name, in order, taking no band gap (ui-jobs 1000)", () => {
-  // The batch manager counted, with its stack mark; the two not served in
-  // outline; each after the WETH Troves name, in the answer's order.
+  // The batch manager counted, its batch transactions its count; the two
+  // not served in outline; each after the WETH Troves name, in the
+  // answer's order.
   assert.deepEqual(
-    one.parties.map((p) => [p.role, p.counted, p.batch, p.station]),
+    one.parties.map((p) => [p.role, p.counted, p.batch, p.n, p.station]),
     [
-      ["Batch manager", true, true, "station:troves:weth"],
-      ["Interest delegate", false, false, "station:troves:weth"],
-      ["Add/remove manager", false, false, "station:troves:weth"],
+      ["Batch manager", true, true, 1, "station:troves:weth"],
+      ["Interest delegate", false, false, undefined, "station:troves:weth"],
+      ["Add/remove manager", false, false, undefined, "station:troves:weth"],
     ],
   );
   const troves = one.stations.find((s) => s.select === "station:troves:weth");

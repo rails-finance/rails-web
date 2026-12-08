@@ -254,8 +254,11 @@ export interface RailOneParty {
   /** What it can do, for its symbol's name: "sets this Trove's interest
    *  rate". */
   does: string;
-  /** A batch manager: the user symbol with a stack mark. */
+  /** A batch manager: its sheet gives its management fee. */
   batch: boolean;
+  /** Its transactions on the address's positions, its count beside its
+   *  symbol. */
+  n?: number;
   /** The station whose name its symbol follows. */
   station: string;
   /** That station's point, to centre on. */

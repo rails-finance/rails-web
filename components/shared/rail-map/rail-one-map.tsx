@@ -1458,14 +1458,21 @@ function Labels({
               .map((p) => (
                 <span
                   key={p.id}
-                  className="pointer-events-auto ml-[3px] inline-block cursor-pointer text-[var(--rail-party)]"
-                  aria-label={`${p.role}${p.counted && p.sub ? ` ${p.sub}` : ""}, ${p.does}${p.counted ? "" : ", not counted"}`}
+                  className="pointer-events-auto ml-[3px] inline-flex cursor-pointer items-baseline whitespace-nowrap text-[var(--rail-party)]"
+                  aria-label={`${p.role}${p.counted && p.sub ? ` ${p.sub}` : ""}, ${p.does}${
+                    p.n ? `, ${p.n.toLocaleString("en-US")} transaction${p.n === 1 ? "" : "s"}` : ""
+                  }${p.counted ? "" : ", not counted"}`}
                   {...part(`party:${p.id}`)}
                   {...press(`party:${p.id}`)}
                   data-one-party={p.id}
                   data-one-symbol={p.counted ? "counted" : "not-counted"}
                 >
-                  <PartySymbol counted={p.counted} batch={p.batch} />
+                  <PartySymbol counted={p.counted} />
+                  {p.n != null && (
+                    <span className="ml-[2px] font-bold tabular-nums text-foreground" aria-hidden="true">
+                      {p.n.toLocaleString("en-US")}
+                    </span>
+                  )}
                 </span>
               ))}
           </div>
@@ -1722,13 +1729,11 @@ export function railOneStrandSwatch(...inks: string[]) {
 }
 
 /** A key's swatch: one line. */
-/** A third party's symbol: the timeline's pink user glyph on a disc, the
- *  batch manager's with a stack mark beside it; one Rails does not count
- *  in outline. Its size follows the label's. */
-function PartySymbol({ counted, batch }: { counted: boolean; batch: boolean }) {
-  const w = batch ? 30 : 24;
+/** A third party's symbol: the timeline's pink user glyph on a disc; one
+ *  Rails does not count in outline. Its size follows the label's. */
+function PartySymbol({ counted }: { counted: boolean }) {
   return (
-    <svg viewBox={`0 0 ${w} 24`} style={{ height: "0.9em", width: `${(0.9 * w) / 24}em` }} aria-hidden="true">
+    <svg viewBox="0 0 24 24" style={{ height: "0.9em", width: "0.9em" }} aria-hidden="true">
       <circle
         cx={12}
         cy={12}
@@ -1740,9 +1745,6 @@ function PartySymbol({ counted, batch }: { counted: boolean; batch: boolean }) {
       <g transform="translate(5 5.5)" {...(counted ? { "data-one-glyph": "", style: { color: "#fff" } } : {})}>
         <UserGlyph size={14} />
       </g>
-      {batch && (
-        <path d="M25.5 9h4M25.5 13.5h4M25.5 18h4" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" />
-      )}
     </svg>
   );
 }
@@ -1751,7 +1753,7 @@ function PartySymbol({ counted, batch }: { counted: boolean; batch: boolean }) {
 export function railOnePartySwatch() {
   return (
     <span className="inline-flex w-[28px] justify-center text-[16px] text-[var(--rail-party)]" aria-hidden="true">
-      <PartySymbol counted batch={false} />
+      <PartySymbol counted />
     </span>
   );
 }

@@ -42,6 +42,9 @@ export interface LiquityOneParty {
   counted: boolean;
   /** Its sheet's words. */
   words: string;
+  /** The batch manager's transactions on the address's Troves: its
+   *  rate mark's batch joins, exits and rate changes. */
+  n?: number;
 }
 
 export interface LiquityOneMapState {
@@ -97,6 +100,7 @@ export function liquityOneMapState(
     for (const f of model.footpaths ?? []) {
       if (f.market !== k) continue;
       const m = /^(.*?)\s+(0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4})$/.exec(f.name);
+      const acts = (mark?.sections ?? []).filter((x) => x.head.startsWith("Batch ")).reduce((t, x) => t + x.n, 0);
       parties.push({
         id: f.id,
         branch: k,
@@ -104,6 +108,7 @@ export function liquityOneMapState(
         sub: m ? m[2] : "",
         counted: true,
         words: f.words,
+        ...(acts ? { n: acts } : {}),
       });
     }
     unserved
@@ -362,6 +367,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           words: p.words,
           does: PARTY_DOES(p.role),
           batch: /batch manager/i.test(p.role),
+          ...(p.n ? { n: p.n } : {}),
           station: `station:troves:${k}`,
           at: [TROVE_W, T],
         }),
