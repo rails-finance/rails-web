@@ -2,8 +2,8 @@
 // (rails-ops ui-jobs 574; the read is lib/fluid-base/types.ts): amounts in each
 // side's unit, the ratio and limits in the vault oracle's debt-per-collateral
 // space (the engine's own, as on Ethereum: lib/sources/chain/fluid-position.ts),
-// 30-day interest from the vault's exchange prices at the two reads, and dollar
-// values at Aave V3 Base's oracle price at the head.
+// and 30-day interest from the vault's exchange prices at the two reads. No
+// figure is in dollars, as on Ethereum.
 //
 // Interest: a position's raw amounts are fixed between operations and become
 // token amounts through the vault's exchange prices (raw × price ÷ 1e12), so
@@ -13,7 +13,6 @@
 // figure is stated.
 
 import type { FluidBaseLeg, FluidBasePositionRead, FluidBaseRead } from "./types";
-import { FLUID_BASE_DOLLARS } from "./dollars";
 
 const PRECISION = BigInt(10) ** BigInt(12);
 
@@ -101,19 +100,9 @@ export interface FluidBasePosition {
     | { state: "ok"; supply: number; supplyExact: string; borrow: number; borrowExact: string }
     | { state: "opened" }
     | { state: "changed" };
-  /** Dollars at Aave V3 Base's oracle at the head; null where the side is unpriced. */
-  usd: {
-    supplyPrice: number | null;
-    borrowPrice: number | null;
-    supply: number | null;
-    borrow: number | null;
-    supplyInterest: number | null;
-    borrowInterest: number | null;
-  };
 }
 
-/** `dollars` is FLUID_BASE_DOLLARS (lib/fluid-base/dollars.ts); off, every dollar figure is null. */
-export function fluidBasePosition(r: FluidBasePositionRead, dollars: boolean = FLUID_BASE_DOLLARS): FluidBasePosition {
+export function fluidBasePosition(r: FluidBasePositionRead): FluidBasePosition {
   const cd = legDecimals(r.supplyLeg);
   const dd = legDecimals(r.borrowLeg);
   const n = r.now;
@@ -146,11 +135,6 @@ export function fluidBasePosition(r: FluidBasePositionRead, dollars: boolean = F
           borrowExact: exact(w.borrow, dd),
         }
       : w;
-  const unit = Number(r.usd.baseUnit) || 1e8;
-  const usdPrice = (raw: string | null) => (!dollars || raw == null ? null : Number(raw) / unit);
-  const supplyPrice = usdPrice(r.usd.supply);
-  const borrowPrice = usdPrice(r.usd.borrow);
-  const times = (a: number, p: number | null) => (p == null ? null : a * p);
   return {
     id: r.id,
     vault: r.vault,
@@ -178,13 +162,5 @@ export function fluidBasePosition(r: FluidBasePositionRead, dollars: boolean = F
     supplyRate: rate(n.supplyRateVault, r.supplyLeg),
     borrowRate: rate(n.borrowRateVault, r.borrowLeg),
     interest,
-    usd: {
-      supplyPrice,
-      borrowPrice,
-      supply: times(supply, supplyPrice),
-      borrow: times(borrow, borrowPrice),
-      supplyInterest: interest.state === "ok" ? times(interest.supply, supplyPrice) : null,
-      borrowInterest: interest.state === "ok" ? times(interest.borrow, borrowPrice) : null,
-    },
   };
 }

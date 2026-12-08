@@ -7,7 +7,6 @@
 import type { Provenance, ProvInput } from "@/components/shared/provenance";
 import { exact, legDecimals, legUnit, type FluidBasePosition } from "@/lib/fluid-base/position";
 import { FLUID_BASE_CONTRACTS, type FluidBasePositionRead, type FluidBasePositionsRead } from "@/lib/fluid-base/types";
-import { FLUID_BASE_DOLLARS } from "@/lib/fluid-base/dollars";
 
 const n = (v: number) => v.toLocaleString("en-US");
 const date = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
@@ -20,7 +19,6 @@ export interface FluidBaseReceiptContext {
 }
 
 const resolver = { name: "Fluid VaultResolver (Base)", address: FLUID_BASE_CONTRACTS.vaultResolver };
-const oracleC = { name: "Aave V3 Base AaveOracle", address: FLUID_BASE_CONTRACTS.aaveOracle };
 const via = (blocks: string) => `rails-server · eth_call @ ${blocks}`;
 const headVia = (c: FluidBaseReceiptContext) => via(`block ${n(c.r.head.block)}`);
 const bothVia = (c: FluidBaseReceiptContext) => via(`blocks ${n(c.r.then.block)} and ${n(c.r.head.block)}`);
@@ -36,15 +34,6 @@ export function readContracts(c: FluidBaseReceiptContext) {
       address: FLUID_BASE_CONTRACTS.vaultResolver,
       reads: `the position and its vault at both blocks (positionByNftId(${c.r.id}))`,
     },
-    ...(FLUID_BASE_DOLLARS
-      ? [
-          {
-            name: "Aave V3 Base AaveOracle",
-            address: FLUID_BASE_CONTRACTS.aaveOracle,
-            reads: "each side's USD price at the head",
-          },
-        ]
-      : []),
   ];
 }
 
@@ -57,10 +46,6 @@ export type FluidBaseFigure =
   | "threshold"
   | "interest-collateral"
   | "interest-debt"
-  | "usd-collateral"
-  | "usd-debt"
-  | "usd-interest-collateral"
-  | "usd-interest-debt"
   | "collateral-factor";
 
 export function fluidBaseProv(key: FluidBaseFigure, c: FluidBaseReceiptContext): Provenance {
@@ -178,48 +163,6 @@ export function fluidBaseProv(key: FluidBaseFigure, c: FluidBaseReceiptContext):
             `${byId(c)} · ${supply ? "supply" : "borrow"} (30 days back)`,
             past ? (supply ? past.supply : past.borrow) : "—",
           ),
-        ],
-      };
-    }
-    case "usd-collateral":
-    case "usd-debt": {
-      const supply = key === "usd-collateral";
-      const leg = supply ? r.supplyLeg : r.borrowLeg;
-      const priceRaw = supply ? r.usd.supply : r.usd.borrow;
-      const usd = supply ? p.usd.supply : p.usd.borrow;
-      return {
-        kind: "derived",
-        pclass: "state",
-        source: head,
-        summary: `In dollars — the ${supply ? "collateral" : "debt"} at Aave V3 Base's oracle price for ${leg.priceAsset === "0x4200000000000000000000000000000000000006" ? "WETH" : leg.token.symbol} at ${at(r.head)}: $${usd == null ? "—" : fig(usd)}. Fluid runs no USD feed.`,
-        contract: oracleC,
-        via: headVia(c),
-        formula: "amount × getAssetPrice ÷ BASE_CURRENCY_UNIT",
-        inputs: [
-          derived(supply ? C : D, supply ? p.supplyExact : p.borrowExact),
-          chain(`getAssetPrice(${leg.priceAsset ?? "—"})`, priceRaw ?? "—"),
-          chain("BASE_CURRENCY_UNIT", r.usd.baseUnit),
-        ],
-      };
-    }
-    case "usd-interest-collateral":
-    case "usd-interest-debt": {
-      const supply = key === "usd-interest-collateral";
-      const x = p.interest.state === "ok" ? (supply ? p.interest.supply : p.interest.borrow) : null;
-      const v = supply ? p.usd.supplyInterest : p.usd.borrowInterest;
-      const leg = supply ? r.supplyLeg : r.borrowLeg;
-      return {
-        kind: "derived",
-        pclass: "state",
-        source: head,
-        summary: `Interest in dollars — the 30 days' interest on the ${supply ? "collateral" : "debt"} at Aave V3 Base's oracle price at ${at(r.head)}: $${v == null ? "—" : fig(v)}.`,
-        contract: oracleC,
-        via: headVia(c),
-        formula: "interest × getAssetPrice ÷ BASE_CURRENCY_UNIT",
-        inputs: [
-          derived(supply ? C : D, x == null ? "—" : fig(x)),
-          chain(`getAssetPrice(${leg.priceAsset ?? "—"})`, (supply ? r.usd.supply : r.usd.borrow) ?? "—"),
-          chain("BASE_CURRENCY_UNIT", r.usd.baseUnit),
         ],
       };
     }

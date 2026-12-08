@@ -4,9 +4,7 @@
 // position card. The headlines are the Ethereum card's (fluidCardSlots in
 // components/protocol/fluid/fluid-position-card.tsx): Collateral, Debt and the
 // Position ratio, with Borrow rate, Room to the borrow limit and Liquidates
-// above in the panel. New here: each side's interest over the last 30 days,
-// and, while FLUID_BASE_DOLLARS (lib/fluid-base/dollars.ts) is on, each side's
-// dollar value at Aave V3 Base's oracle where Aave prices it.
+// above in the panel. New here: each side's interest over the last 30 days.
 // Every figure is read when the page opens; the read stamp names the blocks.
 
 import { Prov } from "@/components/shared/provenance";
@@ -27,22 +25,11 @@ import { POSITION_NOUN } from "@/lib/shared/protocols";
 import { fluidBasePosition, type FluidBasePosition } from "@/lib/fluid-base/position";
 import { fluidBaseProv, readContracts, type FluidBaseReceiptContext } from "@/lib/fluid-base/provenance";
 import type { FluidBasePositionRead } from "@/lib/fluid-base/types";
-import { amount, CARD_WORDS, cardExplainer, usd } from "@/lib/fluid-base/words";
-import { FLUID_BASE_DOLLARS } from "@/lib/fluid-base/dollars";
+import { amount, CARD_WORDS, cardExplainer } from "@/lib/fluid-base/words";
 
 /** Every figure's read stamp on a Fluid Base page. */
 export function FluidBaseReadStamp({ c, what }: { c: FluidBaseReceiptContext; what: string }) {
   return <PoolReadStamp chainId={8453} head={c.r.head} then={c.r.then} contracts={readContracts(c)} what={what} />;
-}
-
-function usdLine(c: FluidBaseReceiptContext, side: "collateral" | "debt") {
-  const v = side === "collateral" ? c.p.usd.supply : c.p.usd.borrow;
-  if (v == null) return <span className="text-rb-500">{CARD_WORDS.unpriced}</span>;
-  return (
-    <span className="text-tone-positive" data-figure={`usd-${side}`}>
-      <Prov info={fluidBaseProv(side === "collateral" ? "usd-collateral" : "usd-debt", c)}>{usd(v)}</Prov>
-    </span>
-  );
 }
 
 function interestRow(c: FluidBaseReceiptContext, side: "collateral" | "debt"): PositionPanelRow {
@@ -62,7 +49,6 @@ function interestRow(c: FluidBaseReceiptContext, side: "collateral" | "debt"): P
       ),
     };
   const x = col ? p.interest.supply : p.interest.borrow;
-  const dollars = col ? p.usd.supplyInterest : p.usd.borrowInterest;
   return {
     id,
     label,
@@ -72,12 +58,6 @@ function interestRow(c: FluidBaseReceiptContext, side: "collateral" | "debt"): P
         <Prov info={fluidBaseProv(col ? "interest-collateral" : "interest-debt", c)}>
           {amount(x, col ? p.colUnit : p.debtUnit)}
         </Prov>
-        {dollars != null && (
-          <span className="text-rb-500">
-            {" · "}
-            <Prov info={fluidBaseProv(col ? "usd-interest-collateral" : "usd-interest-debt", c)}>{usd(dollars)}</Prov>
-          </span>
-        )}
       </span>
     ),
   };
@@ -96,7 +76,6 @@ function slots(r: FluidBasePositionRead): PositionCardSlots {
             <AssetAmount value={p.supply} symbol={p.colUnit} exact={p.supplyExact} />
           </Prov>
         ) : null,
-      usd: FLUID_BASE_DOLLARS && p.supply > 0 ? usdLine(c, "collateral") : undefined,
     },
     {
       id: "debt",
@@ -106,7 +85,6 @@ function slots(r: FluidBasePositionRead): PositionCardSlots {
           <AssetAmount value={p.borrow} symbol={p.debtUnit} exact={p.borrowExact} />
         </Prov>
       ) : null,
-      usd: FLUID_BASE_DOLLARS && p.hasDebt ? usdLine(c, "debt") : undefined,
     },
   ];
   if (p.ratio != null)
@@ -170,7 +148,6 @@ function slots(r: FluidBasePositionRead): PositionCardSlots {
       ),
     },
     learnMore: null,
-    foot: FLUID_BASE_DOLLARS ? <p className="mt-3 text-xs text-rb-500">{CARD_WORDS.foot}</p> : undefined,
     panel: [left, right],
   };
 }
