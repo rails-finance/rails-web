@@ -74,7 +74,7 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
   for (const [id, entries] of Object.entries(manifest)) {
     if (!roster.has(id))
       errors.push(
-        `${id} is in the manifest and not on the roster (lib/shared/protocols.ts): remove it, or add it to the roster.`,
+        `${id} is in the manifest and not on the roster (lib/shared/protocols.ts): remove it from the manifest, or add it to the roster.`,
       );
     const missing = docRows.filter((s) => !(s in entries));
     if (missing.length) {

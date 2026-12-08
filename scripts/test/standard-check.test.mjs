@@ -111,7 +111,7 @@ test("a manifest id off the roster fails", () => {
   const f = base();
   f.manifest.velodrome = { S1: { gap: "unchecked" }, S2: { gap: "unchecked" } };
   assert.deepEqual(checkStandard(f), [
-    "velodrome is in the manifest and not on the roster (lib/shared/protocols.ts): remove it, or add it to the roster.",
+    "velodrome is in the manifest and not on the roster (lib/shared/protocols.ts): remove it from the manifest, or add it to the roster.",
   ]);
 });
 

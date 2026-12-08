@@ -24,9 +24,9 @@
 // `closing` (S68), `readStatus` (S53) and `liveWindow` (S106); also the
 // `exports`, `learnMore` and `ledgers` opt-outs on files outside SITES (shared
 // run, boundary and moment cards, market and product pages, the Polaris,
-// Liquity V1 pool and off-site cards). CoW's account card sets `exports: null`
-// and draws its exports in the leading rows, so it is left out. ui-jobs 1006 makes each opt-out a typed
-// `{ off, standard }`, which this check can then read wherever it stands.
+// Liquity V1 pool and off-site cards). CoW's account card is read for `learnMore` and `ledgers` only: it
+// sets `exports: null` and draws its exports in its menu's leading rows. ui-jobs 1006 makes each opt-out a
+// typed `{ off, standard }`, which this check can then read wherever it stands.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -118,6 +118,7 @@ const SITES = {
   "components/protocol/alchemix/transmuter-event-card.tsx": ALCHEMIX,
   "components/protocol/lido-lend/lido-lend-event-card.tsx": ["lido-lend"],
   "components/protocol/aave-v4/aave-v4-event-card.tsx": ["aave-v4", "aave-v4-base"],
+  "components/protocol/cow/cow-account-card.tsx": { ids: ["cow"], props: ["learnMore: null", "ledgers: { none }"] },
   "components/protocol/cow/cow-trade-card.tsx": ["cow"],
   // Liquity V2's deposit and redeemer cards: their exports only (row 4.1); the
   // learn-more "?" S52 names is the Trove card's.
