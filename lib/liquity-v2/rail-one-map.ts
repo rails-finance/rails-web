@@ -1,5 +1,5 @@
-// The Liquity V2 one map (ui-jobs 997, a mock behind `?one=1`): every branch
-// as a band of one template, stacked, with the address a tall capsule down
+// The Liquity V2 one map's band model (ui-jobs 997), drawn by the shared one
+// map (lib/shared/rail-map/one-map.ts): every branch as a band of one template, stacked, with the address a tall capsule down
 // the left. Each band holds its Troves, Stability Pool and Collateral surplus,
 // the address's routes to them drawn as strands by position side, and the
 // branch's mechanics (liquidations, surplus, interest through its router, 75%
@@ -10,17 +10,18 @@
 // Settled with Miles on 7 Dec 2026 (rails-ops briefs/map-one-level.md);
 // decision 0075 for the line patterns. Pure, and imports nothing through `@/`.
 
-import type {
-  Pt,
-  RailLane,
-  RailModel,
-  RailRouteState,
-  RailStation,
-  RailStrandSide,
-  RailTrack,
-  RailZone,
-} from "../shared/rail-map/types";
+import type { Pt, RailModel, RailRouteState, RailStrandSide, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
+import type {
+  RailOneBand,
+  RailOneCount,
+  RailOneLane,
+  RailOneLook,
+  RailOneMapView,
+  RailOneStation,
+  RailOneText,
+  RailOneTrack,
+} from "../shared/rail-map/one-map";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
 // ── What the map is drawn for ───────────────────────────────────────────────
@@ -54,8 +55,8 @@ export interface LiquityOneMapState {
   parties: LiquityOneParty[];
 }
 
-/** A party not served yet, as a fixture names it (`_mock_parties`). */
-export interface LiquityMockParty {
+/** A party not served yet, as a fixture names it (`_unserved_parties`). */
+export interface LiquityUnservedParty {
   branch: string;
   role: string;
   words?: string | null;
@@ -65,7 +66,7 @@ export interface LiquityMockParty {
 export function liquityOneMapState(
   cfg: LiquityRailConfig,
   model: Pick<RailModel, "routes" | "lanes" | "signals" | "stationMarks" | "footpaths">,
-  mock: readonly LiquityMockParty[] = [],
+  unserved: readonly LiquityUnservedParty[] = [],
 ): LiquityOneMapState {
   const routes: LiquityOneMapState["routes"] = {};
   for (const [id, r] of Object.entries(model.routes)) routes[id] = { state: r.state, n: r.txs.length };
@@ -94,11 +95,11 @@ export function liquityOneMapState(
         words: f.words,
       });
     }
-    mock
+    unserved
       .filter((p) => p.branch.toLowerCase() === k)
       .forEach((p, i) =>
         parties.push({
-          id: `mock:${k}:${i}`,
+          id: `unserved:${k}:${i}`,
           branch: k,
           role: p.role,
           sub: "not counted",
@@ -116,93 +117,6 @@ export function liquityOneMapState(
 }
 
 // ── The drawing ─────────────────────────────────────────────────────────────
-
-/** How a line or a station looks: this address's (`own`, the loop's ink),
- *  a branch's mechanics (`lane`), not used (`idle`), another address's act
- *  (`caution`, `critical`), a third party (`party`). */
-export type LiquityOneLook = "own" | "lane" | "idle" | "caution" | "critical" | "party";
-
-/** A head's direction at a line's last point. */
-export type LiquityOneHead = "left" | "right" | "down" | "up";
-
-/** What a press on a part selects: "route:<id>", "station:<id>",
- *  "lane:<key>", "hit:<lane key>", "mark:<id>", "party:<id>", "holder". */
-export type LiquityOneSelect = string;
-
-export interface LiquityOneTrack extends RailTrack {
-  select: LiquityOneSelect;
-  group: string | null;
-  look: LiquityOneLook;
-  /** Not counted: dotted. */
-  dotted?: true;
-  /** Its far end is outside Liquity: an arrowhead pointing away. */
-  leaves?: true;
-}
-
-export interface LiquityOneLane extends RailLane {
-  select: LiquityOneSelect;
-  group: string | null;
-  look: LiquityOneLook;
-  head?: LiquityOneHead;
-  dashed?: true;
-}
-
-export interface LiquityOneStation extends RailStation {
-  select: LiquityOneSelect;
-  group: string | null;
-  idle?: true;
-  /** A router: a ring, its name left out (the interest router). */
-  ring?: number;
-}
-
-/** A text on the map: a flow's caption, a note, a route's "not counted". */
-export interface LiquityOneText {
-  text: string;
-  at: Pt;
-  anchor: "start" | "middle" | "end";
-  group: string | null;
-  /** `muted` the default; `caps` a zone's title. */
-  kind?: "muted" | "caps" | "critical";
-  select?: LiquityOneSelect;
-}
-
-/** A count on the map: a route's (its transactions), another address's act
- *  (△, its tone) or a rate mark's changes. */
-export interface LiquityOneCount {
-  select: LiquityOneSelect;
-  at: Pt;
-  n: number;
-  tone: "own" | "caution" | "critical" | "mark";
-  group: string | null;
-}
-
-export interface LiquityOneBand {
-  key: string;
-  symbol: string;
-  used: boolean;
-  box: { x: number; y: number; w: number; h: number };
-  /** The header's top-left: the asset icon and symbol. */
-  head: Pt;
-  /** Its Troves' row, for centring the map on it. */
-  troves: Pt;
-}
-
-export interface LiquityOneMapView {
-  size: { w: number; h: number };
-  zones: RailZone[];
-  bands: LiquityOneBand[];
-  /** The address: a tall capsule. */
-  capsule: { x: number; y: number; w: number; h: number; label: Pt };
-  stations: LiquityOneStation[];
-  tracks: LiquityOneTrack[];
-  lanes: LiquityOneLane[];
-  /** Third parties: a footpath from the Troves' top to their dot. */
-  parties: (LiquityOneParty & { points: Pt[]; at: Pt })[];
-  /** Rate marks on the Troves: the half-filled circle. */
-  rates: { select: LiquityOneSelect; group: string; at: Pt }[];
-  counts: LiquityOneCount[];
-  texts: LiquityOneText[];
-}
 
 /** The band template's rows below a band's top: the gas lane, the
  *  redemption tap, Troves, the Stability Pool, the Collateral surplus, its
@@ -228,7 +142,7 @@ const SIDES: Record<string, RailStrandSide[]> = {
   surplus: ["collateral"],
 };
 
-export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapState): LiquityOneMapView {
+export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapState): RailOneMapView {
   const n = cfg.branches.length;
   const Zs = cfg.branches.map((_, i) => TOP + i * (ONE_BAND.h + ONE_BAND.gap));
   const lastZ = Zs[n - 1] ?? TOP;
@@ -238,14 +152,14 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   const route = (id: string) => state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0 };
 
   const zones: RailZone[] = [{ id: "once", box: { x: 905, y: 28, w: 290, h: lastZ + ONE_BAND.h + 100 - 28 } }];
-  const bands: LiquityOneBand[] = [];
-  const stations: LiquityOneStation[] = [];
-  const tracks: LiquityOneTrack[] = [];
-  const lanes: LiquityOneLane[] = [];
-  const parties: LiquityOneMapView["parties"] = [];
-  const rates: LiquityOneMapView["rates"] = [];
-  const counts: LiquityOneCount[] = [];
-  const texts: LiquityOneText[] = [];
+  const bands: RailOneBand[] = [];
+  const stations: RailOneStation[] = [];
+  const tracks: RailOneTrack[] = [];
+  const lanes: RailOneLane[] = [];
+  const parties: RailOneMapView["parties"] = [];
+  const marks: RailOneMapView["marks"] = [];
+  const counts: RailOneCount[] = [];
+  const texts: RailOneText[] = [];
 
   // ── Drawn once: Redemptions, the Gas pool, their trunks ──
   const redeemedAt = cfg.branches
@@ -404,7 +318,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     const T = Z + ONE_BAND.troves;
     const SP = Z + ONE_BAND.pool;
     const CS = Z + ONE_BAND.surplus;
-    const lane: LiquityOneLook = used ? "lane" : "idle";
+    const lane: RailOneLook = used ? "lane" : "idle";
     const g = k;
     bands.push({
       key: k,
@@ -412,7 +326,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       used,
       box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h },
       head: [BAND_X + 10, Z + 10],
-      troves: [ST_X, T],
     });
     zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h }, ...(used ? {} : { dim: true }) });
 
@@ -424,7 +337,12 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         const x = 400 + j * 36;
         const y = Z - 28 - j * 46;
         parties.push({
-          ...p,
+          id: p.id,
+          group: k,
+          role: p.role,
+          sub: p.sub,
+          counted: p.counted,
+          words: p.words,
           at: [x, y],
           points: [
             [x, T - 14],
@@ -485,7 +403,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     );
 
     // The stations.
-    const st = (id: string, y: number, w: number, label: string): LiquityOneStation => ({
+    const st = (id: string, y: number, w: number, label: string): RailOneStation => ({
       id: `${id}:${k}`,
       select: `station:${id}:${k}`,
       group: g,
@@ -511,7 +429,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       },
     );
     if (state.rates[k]) {
-      rates.push({ select: `mark:rate:${k}`, group: k, at: [578, T] });
+      marks.push({ select: `mark:rate:${k}`, group: k, at: [578, T] });
       if (state.rates[k].n > 0)
         counts.push({ select: `mark:rate:${k}`, at: [588, T - 24], n: state.rates[k].n, tone: "mark", group: g });
     }
@@ -698,7 +616,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     tracks,
     lanes,
     parties,
-    rates,
+    marks,
     counts,
     texts,
   };

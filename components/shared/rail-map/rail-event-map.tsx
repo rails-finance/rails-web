@@ -73,6 +73,7 @@ function EventMap<F extends RailFamily<never>>({
   mapPath,
   title,
   preferred = null,
+  openHref,
 }: {
   family: F;
   state: RailEventMapState;
@@ -86,12 +87,15 @@ function EventMap<F extends RailFamily<never>>({
   /** The page's group (a Liquity branch), where the transaction's routes
    *  leave the choice open. */
   preferred?: string | null;
+  /** Where the map's links lead, for a family whose map page has no group
+   *  maps (Liquity V2's one map, ui-jobs 997); else the page's group map. */
+  openHref?: string;
 }) {
   const family = f as unknown as RailFamily;
   const registry = useReceiptRegistry();
   const model = state.kind === "ok" ? state.model : null;
   const group = model?.tx ? railEmbedGroup(model.routes, preferred) : preferred;
-  const href = (g: string | null) => railMapQueryHref(mapPath, g, tx, family.groupParam);
+  const href = (g: string | null) => openHref ?? railMapQueryHref(mapPath, g, tx, family.groupParam);
   const body =
     state.kind === "unread" || !model ? (
       <Line text={RAIL_EVENT_MAP_UNREAD} kind="unread" />

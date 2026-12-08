@@ -9,7 +9,7 @@
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { RailPageTree } from "./polaris-rail-map.tree";
-import { LiquityRailPageTree } from "./liquity-v2-rail-map.tree";
+import { LiquityRailFamilyTree } from "./liquity-v2-rail-map.tree";
 import { LiquityEventMapTree } from "./rail-event-map.tree";
 import { composeHubAnswer } from "./polaris-map-hub.fixture.mjs";
 import { liquityRailAnswer, liquityRailTxJson } from "@/lib/liquity-v2/rail-map";
@@ -38,8 +38,8 @@ const earnTx = rows.find((r) => r.routes.some((x) => x.route === "earn:wstETH"))
 const cases: [string, React.ReactNode][] = [
   ["c513", h(RailPageTree, { address: C513, answer: c513 })],
   ["txZap", h(RailPageTree, { address: C513, answer: c513, tx: ZAP_TX })],
-  ["sample", h(LiquityRailPageTree, { address: LQ, answer: liquityRailAnswer(json) })],
-  ["delegated", h(LiquityRailPageTree, { address: LQ, answer: delegated })],
+  ["sample", h(LiquityRailFamilyTree, { address: LQ, answer: liquityRailAnswer(json) })],
+  ["delegated", h(LiquityRailFamilyTree, { address: LQ, answer: delegated })],
   [
     "earnSheet",
     h(LiquityEventMapTree, {

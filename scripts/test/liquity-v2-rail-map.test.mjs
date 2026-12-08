@@ -303,7 +303,7 @@ test("?tx: a Borrow transaction colours its route alone; the rest fade; an unkno
   assert.match(u.txNotice, /not in what Rails read for this address/);
 });
 
-// ── The page rendered on the server ─────────────────────────────────────────
+// ── The family's map and the page, rendered on the server ─────────────────
 
 const RAW = JSON.parse(
   execFileSync(
@@ -512,18 +512,42 @@ test("rendered: the WETH branch map's tags", () => {
 });
 
 test("rendered: the route not served draws the gap, counts nothing and never says did not use", () => {
-  // The gap line heads the page, over the overview and under a panel.
   for (const k of ["unserved", "gapBranchWeth"]) {
     const html = RAW[k];
-    assert.match(html, /data-liquity-map-gap="unserved"/);
-    assert.match(html, /Rails does not serve this map’s history yet/);
     assert.doesNotMatch(html, /did not use|not touched|data-rail-state="untouched"/);
     assert.doesNotMatch(html, /data-rail-touched=""/);
   }
-  assert.match(SSR.ownership, /data-liquity-map-gap="ownership"/);
-  assert.match(SSR.ownership, /A Trove left this address with no record of how it arrived/);
-  assert.doesNotMatch(SSR.ownership, /still being read/);
-  assert.match(SSR.unread, /The index did not answer for this address/);
+  // The gap line heads the page, over the one map.
+  assert.match(RAW.pageUnserved, /data-liquity-map-gap="unserved"/);
+  assert.match(RAW.pageUnserved, /Rails does not serve this map’s history yet/);
+  assert.match(RAW.pageUnserved, /data-one-map=""/);
+  assert.doesNotMatch(RAW.pageUnserved, /did not use/);
+  assert.match(RAW.pageOwnership, /data-liquity-map-gap="ownership"/);
+  assert.match(RAW.pageOwnership, /A Trove left this address with no record of how it arrived/);
+  assert.doesNotMatch(RAW.pageOwnership, /still being read/);
+  assert.match(RAW.pageUnread, /The index did not answer for this address/);
+  assert.doesNotMatch(RAW.pageUnread, /data-one-map/);
+});
+
+test("the map page (ui-jobs 997): the one map, a band per branch, no overview, no branch panel", () => {
+  const html = RAW.page;
+  assert.match(html, /data-liquity-map-page=""/);
+  assert.match(
+    html,
+    /data-one-map=""[^>]*data-anatomy="O13\.19"|data-anatomy="O13\.19"[^>]*data-one-map=""|data-one-map="" data-anatomy="O13\.19"/,
+  );
+  for (const b of ["weth", "wsteth", "reth"]) assert.match(html, new RegExp(`data-one-band="${b}"`), b);
+  assert.doesNotMatch(html, /data-rail-view=|data-rail-panel|data-rail-stub/);
+  assert.doesNotMatch(html, /\?branch=/);
+  // Close, on a phone, goes to the address's Liquity V2 positions.
+  const close = html.match(/<a [^>]*data-one-close=""[^>]*>/)[0];
+  assert.ok(close.includes(`href="/wallet/${ADDRESS}?protocol=liquity-v2"`), close);
+  assert.doesNotMatch(html, /\bmock\b/i);
+});
+
+test("the map page: ?tx= centres the branch the transaction touched; an unknown one, nothing", () => {
+  assert.deepEqual(RAW.focus, { txBorrow: "weth", unknown: null, none: null, unread: null });
+  assert.match(RAW.pageTxBorrow, /data-one-map=""/);
 });
 
 test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?branch on its clear link", () => {

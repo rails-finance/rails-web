@@ -232,7 +232,7 @@ const nextConfig: NextConfig = {
           "/ethereum/compound-v3/map/[address]": ["./scripts/fixtures/compound-v3-rail-map/**"],
           "/base/compound-v3/map/[address]": ["./scripts/fixtures/compound-v3-base-rail-map/**"],
           "/arbitrum/compound-v3/map/[address]": ["./scripts/fixtures/compound-v3-arbitrum-rail-map/**"],
-          // The Liquity V2 one map mock's `?fixture=` (ui-jobs 997).
+          // The Liquity V2 map's `?fixture=`, a dev aid (ui-jobs 997).
           "/ethereum/liquity-v2/map/[address]": ["./scripts/fixtures/liquity-v2-rail-map/**"],
         },
       }),

@@ -8,7 +8,7 @@ import {
   type LiquityRailAnswer,
   type LiquityRailContext,
 } from "@/lib/liquity-v2/rail-map";
-import { railTxFromParam } from "@/lib/shared/rail-map/tx";
+import { railEmbedGroup, railTxFromParam } from "@/lib/shared/rail-map/tx";
 import { liquityV2DepositHref, LIQUITY_V2_BASE_PATH, normalizeSpBranch } from "@/lib/liquity-v2/sp-routes";
 import type { LiquityMapViewState } from "@/app/(app)/ethereum/liquity-v2/map/[address]/map-view";
 
@@ -29,4 +29,16 @@ export function liquityMapState(
 ): LiquityMapViewState {
   if (answer == null) return { kind: "unread" };
   return { kind: "ok", model: buildLiquityRailModel(answer, liquityRailContext(address), { tx: railTxFromParam(tx) }) };
+}
+
+/** The branch the page's `?tx=` touched, where it touched one: the map
+ *  centres it (ui-jobs 997). */
+export function liquityMapFocus(
+  address: string,
+  answer: LiquityRailAnswer | null,
+  tx: string | string[] | null | undefined,
+): string | null {
+  if (!tx || answer == null) return null;
+  const s = liquityMapState(address, answer, tx);
+  return s.kind === "ok" && s.model.tx ? railEmbedGroup(s.model.routes, null) : null;
 }

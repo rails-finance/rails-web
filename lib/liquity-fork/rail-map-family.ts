@@ -4,7 +4,8 @@
 // groups (`?branch=`), each route of a branch a shade of its colour; the
 // lines are Redeem (Central red), Stake & vote (Metropolitan magenta) and
 // Outside (Jubilee grey); the loop is the shared neutral ink; the views are
-// lib/liquity-v2/rail-map-layout.ts's.
+// lib/liquity-v2/rail-map-layout.ts's, drawn on an event page's map; the map
+// page draws the one map (ui-jobs 997).
 //
 // NOT COUNTED. Rails' rail answer does not record a surplus claim, staking
 // and voting, or pool and DEX activity, so those routes are not counted in

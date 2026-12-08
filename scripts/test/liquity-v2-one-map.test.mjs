@@ -1,4 +1,4 @@
-// The Liquity V2 one map mock (ui-jobs 997): its layout from the fixtures
+// The Liquity V2 one map (ui-jobs 997): its layout from the fixtures
 // (lib/liquity-v2/rail-one-map.ts) and the strands on the shared track
 // (lib/shared/rail-map/layout.ts `railStrands`, `railStrandPoints`).
 
@@ -29,7 +29,7 @@ const read = (name) =>
 const cfg = Q.LIQUITY_V2_RAIL_CONFIG;
 const oneJson = read("one-map");
 const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
-const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._mock_parties);
+const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
 test("one map: a band per branch, stacked 270 tall and 32 apart, every branch drawn", () => {
