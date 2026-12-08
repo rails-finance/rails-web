@@ -232,23 +232,43 @@ test("one map: another address's acts dashed on their band", () => {
       ["hit:liquidations:wsteth", "critical", 1],
     ],
   );
-  // The trunk cased and dashed all the way: in the act's tone down to the
-  // lowest band redeemed against, idle below, no way marked.
+  // The redemption as one cased, dashed line: down the trunk from
+  // Redemptions, round the bend and along the WETH tap, the lowest
+  // redeemed through. The trunk below it idle in stretches, no way marked,
+  // the first starting where the bend leaves the trunk, drawn under it.
+  const red = l("from-redemptions:weth");
   const trunk = one.lanes.filter((x) => x.id.startsWith("red-trunk:"));
+  const rx = red.points[0][0];
+  const redemptions = one.stations.find((s) => s.id === "redemptions").at;
+  assert.deepEqual(red.points[0], redemptions);
+  const bend = red.points.findIndex((p, i) => i > 0 && p[0] !== rx) - 1;
+  const ty = red.points[bend][1];
+  assert.ok(bend > 0 && red.points.slice(0, bend + 1).every((p) => p[0] === rx));
   assert.deepEqual(
     trunk.map((x) => [x.look, x.dashed, x.chevrons, x.head]),
     [
-      ["caution", true, undefined, undefined],
       ["idle", true, undefined, undefined],
       ["idle", true, undefined, undefined],
     ],
   );
-  // The idle stretch's head drawn again over the WETH tap's curve, so
-  // the colour changes at the tap's centreline.
-  const join = one.lanes.find((x) => x.id === "red-trunk-join");
-  assert.equal(one.lanes.at(-1), join);
-  assert.deepEqual([join.look, join.dashed], ["idle", true]);
-  assert.deepEqual(join.points[0], trunk[0].points.at(-1));
+  assert.deepEqual(trunk[0].points[0], [rx, ty - M.RAIL_ONE_LANE_BEND]);
+  assert.ok(one.lanes.indexOf(trunk[0]) < one.lanes.indexOf(red));
+  // Before every band's own lanes, so they bridge over it.
+  assert.ok(one.lanes.slice(0, one.lanes.indexOf(red)).every((x) => x.group == null));
+  // The gas trunk the same way, solid: the service grey from the Gas pool
+  // round wstETH's bend, the lowest band used; idle below it, starting
+  // where the bend leaves the trunk, drawn under it.
+  const gasTrunk = l("gas-trunk");
+  const dep = l("gas-deposit:wsteth");
+  const gx = gasTrunk.points[0][0];
+  assert.deepEqual(dep.points[0], one.stations.find((s) => s.id === "gas-pool").at);
+  const gbend = dep.points.findIndex((p, i) => i > 0 && p[0] !== gx) - 1;
+  assert.ok(gbend > 0 && dep.points.slice(0, gbend + 1).every((p) => p[0] === gx));
+  assert.deepEqual([dep.look, dep.dashed], ["lane", undefined]);
+  assert.deepEqual([gasTrunk.look, gasTrunk.dashed, gasTrunk.chevrons], ["idle", undefined, undefined]);
+  assert.deepEqual(gasTrunk.points[0], [gx, dep.points[gbend][1] - M.RAIL_ONE_LANE_BEND]);
+  assert.ok(one.lanes.indexOf(gasTrunk) < one.lanes.indexOf(dep));
+  assert.equal(l("gas-deposit:reth").look, "idle");
   // No shared zone or caption: the bands are the only zones.
   assert.ok(one.zones.every((z) => z.id.startsWith("band:")));
   assert.ok(!one.texts.some((t) => /EVERY BRANCH/.test(t.text)));
@@ -501,9 +521,11 @@ test("one map: the redemption tap one curve from level to 45°; a flow meeting a
   const [b, c] = tap.slice(-2);
   assert.equal(Math.abs(c[0] - b[0]), Math.abs(c[1] - b[1]));
   assert.equal(tap[tap.length - 3][1], b[1]);
-  // It leaves the trunk from upstream, along it for one join.
-  assert.equal(tap[0][0], tap[1][0]);
-  assert.equal(tap[1][1] - tap[0][1], M.RAIL_ONE_JOIN);
+  // A tap not redeemed through leaves the trunk from upstream, along it
+  // for one join.
+  const idle = l("from-redemptions:wsteth").points;
+  assert.equal(idle[0][0], idle[1][0]);
+  assert.equal(idle[1][1] - idle[0][1], M.RAIL_ONE_JOIN);
   // The geometry: a one-way flow ending on a trunk's middle merges down
   // it; a trunk carried straight on is no joint; a flow from a station
   // stays as drawn.

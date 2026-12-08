@@ -73,6 +73,9 @@ export interface RailOneChevron {
  *  corner's radius, so the turn draws a full curve (ui-jobs 1000). */
 export const RAIL_ONE_JOIN = 20;
 
+/** The radius a flow's corner turns on (`railPathD`). */
+export const RAIL_ONE_LANE_BEND = 10;
+
 /** Where a flow ends or starts on another at a right angle, away from any
  *  station, it turns along that line for `RAIL_ONE_JOIN` so the joint draws
  *  as a curve, as a line's corner does: a one-way flow ending there merges

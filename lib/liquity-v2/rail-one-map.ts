@@ -24,7 +24,7 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
-import { railOneChevrons, railOneJoinCurves, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
+import { railOneChevrons, railOneJoinCurves, RAIL_ONE_LANE_BEND, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
 import { railRouteMark, railRouteMarkWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
@@ -909,21 +909,40 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // A flow meeting another at a right angle curves into it, as a line
   // turns its corners.
   railOneJoinCurves(lanes, [...stations.flatMap((x) => x.stops ?? [x.at]), hub.at, hub.stem]);
-  // Where the trunk turns idle under the lowest tap redeemed through, its
-  // idle stretch's head again over the tap's curve, so the colour changes
-  // at the tap's centreline (ui-jobs 1000).
-  if (redLow != null && redLow < Math.max(...taps))
-    lanes.push({
-      id: "red-trunk-join",
-      select: "lane:lowest-rate",
-      group: null,
-      look: "idle",
-      dashed: true,
-      points: [sx([RED_X, redLow]), sx([RED_X, redLow + 8])],
-      way: "two",
-      label: "",
-      labelAt: sx([RED_X, redLow]),
-    });
+  // The redemption as one line (ui-jobs 1000): down the trunk from
+  // Redemptions, round the bend and along the lowest tap redeemed
+  // through, one dash pattern with no seam; a tap redeemed through above
+  // it forks off it. The idle stretch below starts where the bend leaves
+  // the trunk and is drawn under it, so it reads as a straight branch on.
+  // Drawn before every band's lanes, so their flows bridge over it.
+  const lowKey = cfg.branches.filter((b) => state.hits[`redeemed:${b.key}`]).at(-1)?.key;
+  if (lowKey != null && redLow != null) {
+    const hot = lanes.filter((l) => l.id.startsWith("red-trunk:") && l.look === "caution");
+    const tap = lanes.find((l) => l.id === `from-redemptions:${lowKey}`)!;
+    tap.points = [hot[0].points[0], ...tap.points];
+    const out = new Set<RailOneLane>([...hot, tap]);
+    const rest = lanes.filter((l) => !out.has(l));
+    const at = rest.findIndex((l) => l.group != null);
+    lanes.splice(0, lanes.length, ...rest.slice(0, at), tap, ...rest.slice(at));
+    const below = lanes.find((l) => l.id.startsWith("red-trunk:") && l.points[0][1] === redLow);
+    if (below) below.points[0] = [below.points[0][0], redLow - RAIL_ONE_LANE_BEND];
+  }
+
+  // The gas trunk the same way: the service grey from the Gas pool down
+  // to the lowest band this address used, one line round that band's bend;
+  // idle below it, solid as a flow is, starting where the bend leaves the
+  // trunk and drawn under it (ui-jobs 1000).
+  const trunk = lanes.find((l) => l.id === "gas-trunk")!;
+  const lowUsed = bands.filter((b) => b.used).at(-1)?.key;
+  if (lowUsed == null) trunk.look = "idle";
+  else if (lowUsed !== bands.at(-1)?.key) {
+    const dep = lanes.find((l) => l.id === `gas-deposit:${lowUsed}`)!;
+    const top = trunk.points[0];
+    const gy = dep.points.find((p, i) => i > 0 && p[0] === top[0] && dep.points[i - 1][0] !== top[0])?.[1] ?? top[1];
+    dep.points = [top, ...dep.points.slice().reverse()];
+    trunk.points = [[top[0], gy - RAIL_ONE_LANE_BEND], ...trunk.points.slice(1)];
+    trunk.look = "idle";
+  }
 
   return {
     size: { w: FRAME_X + 305 + DX, h: GY + 50 },

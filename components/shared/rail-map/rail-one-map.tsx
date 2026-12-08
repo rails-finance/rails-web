@@ -58,6 +58,7 @@ import {
   RAIL_ONE_STATION,
   railOneBandCentre,
   railOneGround,
+  RAIL_ONE_LANE_BEND,
   railOnePointOf,
   railOneRange,
   railOneZoomBounds,
@@ -1165,7 +1166,7 @@ function Drawing({
               {(() => {
                 const d = railPathD(
                   l.head ? underHead(l.points, HEAD.flow[0], inset(l.points[l.points.length - 1])) : l.points,
-                  10,
+                  RAIL_ONE_LANE_BEND,
                 );
                 return l.dashed ? (
                   // Another address's act, cased as the Tube draws a line
