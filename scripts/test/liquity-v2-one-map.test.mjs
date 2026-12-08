@@ -33,7 +33,7 @@ const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
 const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
-test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1012 × 1000", () => {
+test("one map: a band per branch, stacked 264 tall and 24 apart, every branch drawn; the map 1012 × 1075", () => {
   assert.deepEqual(
     one.bands.map((b) => b.key),
     cfg.branches.map((b) => b.key),
@@ -42,8 +42,16 @@ test("one map: a band per branch, stacked 239 tall and 24 apart, every branch dr
     assert.equal(b.box.h, O.ONE_BAND.h);
     if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
   });
-  assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [239, 24]);
-  assert.deepEqual(one.size, { w: 1012, h: 1000 });
+  assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [264, 24]);
+  assert.deepEqual(one.size, { w: 1012, h: 1075 });
+  // "liquidations" up its line in every band, left of it, away from a
+  // liquidation's count on its right.
+  for (const b of one.bands) {
+    const l = one.lanes.find((x) => x.id === `liquidations:${b.key}`);
+    assert.equal(l.labelAlong, "up");
+    assert.equal(l.labelAt[0], l.points[0][0]);
+  }
+  assert.equal(one.counts.find((c) => c.select === "hit:liquidations:wsteth").side, "right");
   // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
   assert.deepEqual(
     one.bands.map((b) => b.used),

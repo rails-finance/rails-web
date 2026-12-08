@@ -101,6 +101,9 @@ export interface RailLane {
   label: string;
   labelAt: Pt;
   anchor?: "start" | "middle" | "end";
+  /** Written up its upright line, reading bottom to top, left of it and
+   *  centred on `labelAt` (ui-jobs 1000). */
+  labelAlong?: "up";
   /** The label drawn on these lines, 14 apart from `labelAt`, where one
    *  line has no room; `label` still names it to a screen reader and its
    *  pop-up. */

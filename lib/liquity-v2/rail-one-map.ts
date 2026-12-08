@@ -135,7 +135,7 @@ export function liquityOneMapState(
  *  redemption tap, Troves, the Stability Pool, the Collateral surplus, its
  *  foot. Bands 239 tall, 24 apart, the rows as close as their names, pips
  *  and captions allow (ui-jobs 1000; 270 and 32 from 7 Dec 2026). */
-export const ONE_BAND = { gas: 10, tap: 38, troves: 70, pool: 140, surplus: 205, h: 239, gap: 24 } as const;
+export const ONE_BAND = { gas: 10, tap: 38, troves: 76, pool: 170, surplus: 230, h: 264, gap: 24 } as const;
 
 /** The columns: the address's row, the band, the trunks. The address is an
  *  upright row of touching circles as Glasgow Central is drawn (ui-jobs
@@ -169,6 +169,9 @@ const TROVE_W = 420;
 const NODE_STEP =
   2 * (RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2) + 2 * (RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2);
 const TROVE_E = TROVE_W + NODE_STEP;
+/** Where the Troves name ends, its rate group under it: short of the west
+ *  node, clear of "liquidations" up the east node's line (ui-jobs 1000). */
+const TROVE_NAME = TROVE_W - 14;
 const SURPLUS_X = 490;
 const ROUTER_X = 560;
 const STAKE_X = 360;
@@ -386,7 +389,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         select: `mark:rate:${k}`,
         group: k,
         station: `station:troves:${k}`,
-        at: [TROVE_W, T],
+        at: [TROVE_NAME, T],
         own,
         delegates,
         label: `Interest rate${by.length ? `: set ${by.join(", ")}` : ""}`,
@@ -408,7 +411,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           does: PARTY_DOES(p.role),
           batch: /batch manager/i.test(p.role),
           station: `station:troves:${k}`,
-          at: [TROVE_W, T],
+          at: [TROVE_NAME, T],
         }),
       );
 
@@ -509,7 +512,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       ...(used ? {} : { idle: true as const }),
     });
     stations.push(
-      st("troves", T, [TROVE_W, TROVE_E], "Troves", { side: "below", at: [TROVE_W, T], align: "end" }),
+      st("troves", T, [TROVE_W, TROVE_E], "Troves", { side: "below", at: [TROVE_NAME, T], align: "end" }),
       // Centred under its two nodes, clear of the word under Earn's
       // paid-in strand and of surplus going down.
       st("stability-pool", SP, [TROVE_W, TROVE_E], "Stability Pool", {
@@ -543,9 +546,10 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         [TROVE_E, SP],
       ],
       way: "one",
+      // Up its line, on the side away from a liquidation's count.
       label: "liquidations",
-      labelAt: [TROVE_E - 8, T + 56],
-      anchor: "end",
+      labelAt: [TROVE_E, (T + SP) / 2],
+      labelAlong: "up",
     });
     if (liq)
       counts.push({

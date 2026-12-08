@@ -1393,7 +1393,14 @@ function Labels({
           the address shortened, then the protocol's icon and name, muted
           (ui-jobs 1000). */}
       <div
-        style={{ ...beside({ side: "left", at: view.hub.label }), fontSize: fs(13, 11, 16), ...halo }}
+        style={{
+          ...beside({ side: "left", at: view.hub.label }),
+          // Its last line level with the top circle, the rest above it, so
+          // the words clear "Outside Liquity" under them at any zoom.
+          transform: "translate(-100%, calc(-100% + 0.75em))",
+          fontSize: fs(13, 11, 16),
+          ...halo,
+        }}
         className="pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
         {...part("holder")}
         {...press("holder")}
@@ -1623,7 +1630,21 @@ function Labels({
         .map((l) => (
           <div
             key={l.id}
-            style={{ ...place(l.labelAt, l.anchor ?? "start"), fontSize: fs(11, 9, 13), ...halo }}
+            style={{
+              ...(l.labelAlong === "up"
+                ? {
+                    position: "absolute",
+                    // Left of the line's edge, 3 px off it at any zoom.
+                    left: `calc(${l.labelAt[0]}px * var(--one-z) - ${LANE_W / 2}px * ${KM} * var(--one-z) - 3px)`,
+                    top: `calc(${l.labelAt[1]}px * var(--one-z))`,
+                    writingMode: "vertical-rl",
+                    transform: "translate(-100%, -50%) rotate(180deg)",
+                    whiteSpace: "nowrap",
+                  }
+                : place(l.labelAt, l.anchor ?? "start")),
+              fontSize: fs(11, 9, 13),
+              ...halo,
+            }}
             className={`pointer-events-auto cursor-pointer ${
               l.look === "critical"
                 ? "text-[var(--rail-hit-critical)]"
