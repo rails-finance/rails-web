@@ -50,6 +50,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Info } from "lucide-react";
+import { PHONE_QUERY, useMediaQuery } from "@/hooks/useMediaQuery";
 import { Icon } from "@/components/icons/icon";
 import { Facehash } from "@/components/shared/facehash";
 import { ProtocolGlyph, hasProtocolGlyph } from "@/components/icons/protocol-glyphs";
@@ -828,6 +829,12 @@ function RailMapView({
     }
   };
   const trapTab = trapIn(card);
+
+  // Below the phone width the map draws fitted to the screen's width at its
+  // proportions (ui-jobs 996), its controls live; the reader pinches the page
+  // to enlarge it. From the phone width up it keeps its sideways strip. The
+  // svg's `max-sm:!min-w-0` fits it from the first paint; this marks it.
+  const fitted = useMediaQuery(PHONE_QUERY);
 
   const openKey = open ? `${open.popup.kind}:${open.popup.id}` : null;
   // A pop-up opened above its control: its top from its height, kept 8
@@ -2125,10 +2132,16 @@ function RailMapView({
         onPointerEnter={() => (pointerIn.current = true)}
         onPointerLeave={() => (pointerIn.current = false)}
       >
-        <div className="overflow-x-auto" onScroll={() => open && close(false)} data-rail-scroll="">
+        <div
+          className="overflow-x-auto"
+          onScroll={() => open && close(false)}
+          data-rail-scroll=""
+          data-rail-fitted={fitted ? "" : undefined}
+          data-anatomy={fitted ? "O13.18" : undefined}
+        >
           <svg
             viewBox={`0 0 ${size.w} ${size.h}`}
-            className="block w-full select-none outline-none"
+            className="block w-full select-none outline-none max-sm:!min-w-0"
             style={{ minWidth: size.w * 0.9, fontFamily: "inherit" }}
             // Focus's last resort when a pop-up closes (focusFor); out of
             // the tab order.
