@@ -33,7 +33,7 @@ const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
 const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
-test("one map: a band per branch, stacked 284 tall and 24 apart, every branch drawn; the map 1012 × 1135", () => {
+test("one map: a band per branch, stacked 248 tall and 24 apart, every branch drawn; the map 1012 × 1027", () => {
   assert.deepEqual(
     one.bands.map((b) => b.key),
     cfg.branches.map((b) => b.key),
@@ -42,16 +42,33 @@ test("one map: a band per branch, stacked 284 tall and 24 apart, every branch dr
     assert.equal(b.box.h, O.ONE_BAND.h);
     if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
   });
-  assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [284, 24]);
-  assert.deepEqual(one.size, { w: 1012, h: 1135 });
-  // "liquidations" up its line in every band, right of it, a
-  // liquidation's count on its left.
+  assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [248, 24]);
+  assert.deepEqual(one.size, { w: 1012, h: 1027 });
+  // Every band to the one mock: "liquidations" left of its line (from the
+  // near zoom), "surplus" right of its own and the pool's share left of
+  // its own, all on one row; a liquidation's count right of its line;
+  // Collateral surplus under the pool's east node, named on its right,
+  // surplus bending 45° into it; the Surplus claim ending there.
+  const lane = (id) => one.lanes.find((x) => x.id === id);
   for (const b of one.bands) {
-    const l = one.lanes.find((x) => x.id === `liquidations:${b.key}`);
-    assert.equal(l.labelAlong, "up");
-    assert.equal(l.labelAt[0], l.points[0][0]);
+    const liq = lane(`liquidations:${b.key}`);
+    const sur = lane(`surplus:${b.key}`);
+    const pool = lane(`interest-pool:${b.key}`);
+    const [ex, T] = liq.points[0];
+    assert.equal(liq.labelNear, true);
+    assert.deepEqual([liq.anchor, sur.anchor, pool.anchor], ["end", "start", "end"]);
+    assert.ok(liq.labelAt[0] < ex && sur.labelAt[0] > sur.points[1][0] && pool.labelAt[0] < pool.points[0][0]);
+    assert.equal(new Set([liq.labelAt[1], sur.labelAt[1], pool.labelAt[1]]).size, 1);
+    const cs = one.stations.find((s) => s.select === `station:coll-surplus:${b.key}`);
+    assert.equal(cs.at[0], ex);
+    assert.equal(cs.name.side, "right");
+    const [p, q] = sur.points.slice(-2);
+    assert.equal(q[0] - p[0], -(q[1] - p[1]));
+    assert.deepEqual(q, cs.at);
+    assert.deepEqual(one.tracks.find((t) => t.route === `surplus:${b.key}`).points[0], cs.at);
+    assert.ok(T < liq.labelAt[1] && liq.labelAt[1] < liq.points[1][1]);
   }
-  assert.equal(one.counts.find((c) => c.select === "hit:liquidations:wsteth").side, "left");
+  assert.equal(one.counts.find((c) => c.select === "hit:liquidations:wsteth").side, "right");
   // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
   assert.deepEqual(
     one.bands.map((b) => b.used),

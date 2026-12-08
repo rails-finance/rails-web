@@ -1680,21 +1680,8 @@ function Labels({
         .map((l) => (
           <div
             key={l.id}
-            style={{
-              ...(l.labelAlong === "up"
-                ? {
-                    position: "absolute",
-                    // Right of the line's edge, 3 px off it at any zoom.
-                    left: `calc(${l.labelAt[0]}px * var(--one-z) + ${LANE_W / 2}px * ${KM} * var(--one-z) + 3px)`,
-                    top: `calc(${l.labelAt[1]}px * var(--one-z))`,
-                    writingMode: "vertical-rl",
-                    transform: "translate(0, -50%) rotate(180deg)",
-                    whiteSpace: "nowrap",
-                  }
-                : place(l.labelAt, l.anchor ?? "start")),
-              fontSize: fs(11, 9, 13),
-              ...halo,
-            }}
+            style={{ ...place(l.labelAt, l.anchor ?? "start"), fontSize: fs(11, 9, 13), ...halo }}
+            {...(l.labelNear ? { "data-one-near": "" } : {})}
             className={`pointer-events-auto cursor-pointer ${
               l.look === "critical"
                 ? "text-[var(--rail-hit-critical)]"

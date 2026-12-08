@@ -135,7 +135,7 @@ export function liquityOneMapState(
  *  redemption tap, Troves, the Stability Pool, the Collateral surplus, its
  *  foot. Bands 239 tall, 24 apart, the rows as close as their names, pips
  *  and captions allow (ui-jobs 1000; 270 and 32 from 7 Dec 2026). */
-export const ONE_BAND = { gas: 10, tap: 38, troves: 76, pool: 190, surplus: 250, h: 284, gap: 24 } as const;
+export const ONE_BAND = { gas: 10, tap: 38, troves: 76, pool: 160, surplus: 224, h: 248, gap: 24 } as const;
 
 /** The columns: the address's row, the band, the trunks. The address is an
  *  upright row of touching circles as Glasgow Central is drawn (ui-jobs
@@ -150,7 +150,7 @@ const LANE = 14;
 const CH = 10;
 const BAND_X = 256;
 /** A band ends just past its interest router. */
-const BAND_W = 334;
+const BAND_W = 364;
 /** The drawn-once trunks, in a frame just right of the bands. */
 const PIL_X = 660;
 const RED_X = 710;
@@ -172,8 +172,14 @@ const TROVE_E = TROVE_W + NODE_STEP;
 /** Where the Troves name ends, its rate group under it: short of the west
  *  node, clear of "liquidations" up the east node's line (ui-jobs 1000). */
 const TROVE_NAME = TROVE_W - 14;
-const SURPLUS_X = 468;
-const ROUTER_X = 560;
+const SURPLUS_X = 490;
+/** The Collateral surplus circle: under the Stability Pool's east node,
+ *  surplus bending 45° down-left into it (ui-jobs 1000). */
+const CS_X = TROVE_E;
+/** The row between Troves and the Stability Pool that "liquidations",
+ *  "surplus" and the pool's share share, below the rate group. */
+const MID = 54;
+const ROUTER_X = 600;
 const STAKE_X = 360;
 const PIP_X = 270;
 /** Where a route's name starts along its line, above it (its pip ticks
@@ -479,7 +485,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       "surplus",
       // From the station along its row to the address's row.
       [
-        [SURPLUS_X, CS],
+        [CS_X, CS],
         [BAND_X, CS],
       ],
       "Surplus claim",
@@ -520,7 +526,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         side: "below",
         at: [(TROVE_W + TROVE_E) / 2, SP],
       }),
-      st("coll-surplus", CS, [SURPLUS_X], "Collateral surplus", { side: "below", at: [SURPLUS_X, CS] }),
+      st("coll-surplus", CS, [CS_X], "Collateral surplus", { side: "right", at: [CS_X, CS] }),
       {
         id: `interest-router:${k}`,
         select: `station:interest-router:${k}`,
@@ -549,21 +555,22 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         [TROVE_E, SP],
       ],
       way: "one",
-      // Up its line on the right, a liquidation's count on the left.
+      // Left of its line, ending short of it, under the rate group, from
+      // the near zoom (the group fills the room below it); a liquidation's
+      // count right of the line, under surplus's 45° run.
       label: "liquidations",
-      // Under where surplus turns down, clear of its 45° run.
-      labelAt: [TROVE_E, (T + (SURPLUS_X - TROVE_E) + 4 + SP - 8) / 2],
-      labelAlong: "up",
+      labelAt: [TROVE_E - 8, T + MID],
+      anchor: "end",
+      labelNear: true,
     });
     if (liq)
       counts.push({
         select: `hit:liquidations:${k}`,
-        // Low on its line, under the Troves name and the rate group.
-        at: [TROVE_E, SP - 16],
+        at: [TROVE_E, T + MID + 12],
         n: liq,
         tone: "critical",
         group: g,
-        side: "left",
+        side: "right",
       });
     const step = SURPLUS_X - TROVE_E;
     lanes.push(
@@ -576,12 +583,13 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         points: [
           [TROVE_E, T],
           [SURPLUS_X, T + step],
-          [SURPLUS_X, CS],
+          // Across the pool's line, then 45° down-left into its circle.
+          [SURPLUS_X, CS - (SURPLUS_X - CS_X)],
+          [CS_X, CS],
         ],
         way: "one",
         label: "surplus",
-        // Over the Stability Pool line, clear of its name under it.
-        labelAt: [SURPLUS_X + 8, (T + (SURPLUS_X - TROVE_E) + SP) / 2],
+        labelAt: [SURPLUS_X + 8, T + MID],
         anchor: "start",
       },
       {
@@ -612,8 +620,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         ],
         way: "one",
         label: `${cfg.interest.pool}%`,
-        labelAt: [ROUTER_X + 8, (T + SP) / 2 + 4],
-        anchor: "start",
+        labelAt: [ROUTER_X - 8, T + MID],
+        anchor: "end",
         bridges: [[SURPLUS_X, SP]],
       },
       {

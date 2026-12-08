@@ -101,9 +101,9 @@ export interface RailLane {
   label: string;
   labelAt: Pt;
   anchor?: "start" | "middle" | "end";
-  /** Written up its upright line, reading bottom to top, right of it and
-   *  centred on `labelAt` (ui-jobs 1000). */
-  labelAlong?: "up";
+  /** Its label shows only from the near zoom, as a strand's names do
+   *  (`data-one-near`, ui-jobs 1000). */
+  labelNear?: true;
   /** The label drawn on these lines, 14 apart from `labelAt`, where one
    *  line has no room; `label` still names it to a screen reader and its
    *  pop-up. */
