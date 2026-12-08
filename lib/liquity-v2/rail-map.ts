@@ -882,8 +882,9 @@ export function liquityRateMarks(
   partial: boolean,
 ): RailStationMarkModel[] {
   if (gap) return [];
+  // In the reader's words, not the answer's: what it misses, not why.
   const reason = a.notCounted.includes("rate-delegate:individual")
-    ? `Not counted: ${(a.notCountedReason["rate-delegate"] ?? "Rails stores no BorrowerOperations events, so an individual interest delegate’s Trove shows its rate as owner-set.").replace(/\.$/, "")}.`
+    ? "An individual interest delegate isn’t counted yet: a rate it sets shows here as this address’s."
     : null;
   return LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b): RailStationMarkModel[] => {
     const acts = new Map<string, RailAct>();

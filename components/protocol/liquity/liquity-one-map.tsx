@@ -250,7 +250,7 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
         )}
         {uncounted && (
           <p className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-note="delegate">
-            {`Not counted: the ${uncounted.role.toLowerCase()}’s own rate changes. Rails reads this address’s Trove operations, and a ${uncounted.role.toLowerCase()} changes the rate on its batch, which the map’s rows don’t carry yet.`}
+            {`A ${uncounted.role.toLowerCase()}’s own rate changes aren’t counted yet: the changes here are this address’s.`}
           </p>
         )}
         {m.note && (

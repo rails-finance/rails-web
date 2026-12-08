@@ -77,7 +77,6 @@ const ONE_VARS = [
   "[--one-caution:#EA580C] dark:[--one-caution:#FB923C]",
   "[--one-critical:#FB2C36] dark:[--one-critical:#FB2C36]",
   "[--one-band:#F3F4F6] dark:[--one-band:#1F2430]",
-  "[--one-band-edge:#E2E5EA] dark:[--one-band-edge:#2A303C]",
   "[--one-band-dim:#FAFAF9] dark:[--one-band-dim:#1A1E27]",
   // A station: white, ringed dark, on either canvas, as on the Tube map;
   // an unused one ringed in the idle grey.
@@ -1088,8 +1087,6 @@ function Drawing({
               height={z.box.h}
               rx={16}
               fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
-              stroke="var(--one-band-edge)"
-              style={sw(1.5)}
               data-one-dim=""
             />
           ),

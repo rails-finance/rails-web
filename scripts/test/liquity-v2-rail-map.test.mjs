@@ -1422,7 +1422,11 @@ test("rate mark: the rate now as its state, who sets it on the state line, the b
       ["Batch joins", 1],
     ],
   );
-  assert.equal(weth.note, `Not counted: ${RATE_JSON.not_counted_reason["rate-delegate"].replace(/\.$/, "")}.`);
+  // In the reader's words, whatever the answer's reason says.
+  assert.equal(
+    weth.note,
+    "An individual interest delegate isn’t counted yet: a rate it sets shows here as this address’s.",
+  );
   // The rETH Trove, received and never changed: its mark states the rate
   // with no change counted.
   const reth = markOf(mm, "rate:reth");
@@ -1695,7 +1699,10 @@ test("the rate's sheet: rate now, who sets it, the management fee with its recei
   // Each change read: who made it and what it did.
   assert.match(html, /data-one-rate-change="own"[^]*?This address<\/span>/);
   // The answer serves no batch manager's own change here: said, not guessed.
-  assert.match(html, /data-one-sheet-note="delegate">Not counted: the batch manager’s own rate changes\./);
+  assert.match(
+    html,
+    /data-one-sheet-note="delegate">A batch manager’s own rate changes aren’t counted yet: the changes here are this address’s\./,
+  );
   // With no BatchUpdated on file, no fee tile.
   assert.doesNotMatch(RAW.sheetRateNoFee, /Management fee<\/p>/);
 });
