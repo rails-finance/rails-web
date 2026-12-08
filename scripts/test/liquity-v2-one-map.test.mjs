@@ -253,8 +253,19 @@ test("one map: another address's acts dashed on their band", () => {
   );
   assert.deepEqual(trunk[0].points[0], [rx, ty - M.RAIL_ONE_LANE_BEND]);
   assert.ok(one.lanes.indexOf(trunk[0]) < one.lanes.indexOf(red));
-  // Before every band's own lanes, so they bridge over it.
-  assert.ok(one.lanes.slice(0, one.lanes.indexOf(red)).every((x) => x.group == null));
+  // The drawing order at the trunks: each branch under the trunk it
+  // merges into, each crossing flow over the trunk it bridges, a used line
+  // over the idle one it forks from.
+  const ix = (id) => one.lanes.findIndex((x) => x.id === id);
+  const all = (re) => one.lanes.filter((x) => re.test(x.id)).map((x) => one.lanes.indexOf(x));
+  const before = (a, b) => assert.ok(Math.max(...a) < Math.min(...b), `${a} before ${b}`);
+  before(all(/^interest-gov:/), [ix("pil-trunk")]);
+  before([ix("pil-trunk")], all(/^from-redemptions:/));
+  before(all(/^from-redemptions:(wsteth|reth)$/), all(/^red-trunk:/));
+  before(all(/^red-trunk:/), [ix("from-redemptions:weth")]);
+  before([ix("from-redemptions:weth")], all(/^gas-deposit:/));
+  before(all(/^gas-deposit:(weth|reth)$/), [ix("gas-trunk")]);
+  before([ix("gas-trunk")], [ix("gas-deposit:wsteth")]);
   // The gas trunk the same way, solid: the service grey from the Gas pool
   // round wstETH's bend, the lowest band used; idle below it, starting
   // where the bend leaves the trunk, drawn under it.

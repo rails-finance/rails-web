@@ -913,17 +913,15 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // Redemptions, round the bend and along the lowest tap redeemed
   // through, one dash pattern with no seam; a tap redeemed through above
   // it forks off it. The idle stretch below starts where the bend leaves
-  // the trunk and is drawn under it, so it reads as a straight branch on.
-  // Drawn before every band's lanes, so their flows bridge over it.
+  // the trunk and is drawn under it, so it reads as a straight branch on
+  // (the drawing order below).
   const lowKey = cfg.branches.filter((b) => state.hits[`redeemed:${b.key}`]).at(-1)?.key;
   if (lowKey != null && redLow != null) {
     const hot = lanes.filter((l) => l.id.startsWith("red-trunk:") && l.look === "caution");
     const tap = lanes.find((l) => l.id === `from-redemptions:${lowKey}`)!;
     tap.points = [hot[0].points[0], ...tap.points];
-    const out = new Set<RailOneLane>([...hot, tap]);
-    const rest = lanes.filter((l) => !out.has(l));
-    const at = rest.findIndex((l) => l.group != null);
-    lanes.splice(0, lanes.length, ...rest.slice(0, at), tap, ...rest.slice(at));
+    const out = new Set<RailOneLane>(hot);
+    lanes.splice(0, lanes.length, ...lanes.filter((l) => !out.has(l)));
     const below = lanes.find((l) => l.id.startsWith("red-trunk:") && l.points[0][1] === redLow);
     if (below) below.points[0] = [below.points[0][0], redLow - RAIL_ONE_LANE_BEND];
   }
@@ -943,6 +941,35 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     trunk.points = [[top[0], gy - RAIL_ONE_LANE_BEND], ...trunk.points.slice(1)];
     trunk.look = "idle";
   }
+
+  // The drawing order at the trunks (ui-jobs 1000): a branch under the
+  // trunk it merges into, so the trunk runs on unbroken over its end; a
+  // flow crossing a trunk over it, through its bridge; a used line over
+  // the idle one it forks from. In order: the 25% branches, the PIL
+  // trunk, the taps (bridging the PIL trunk), the Redemptions trunk, the
+  // redemption's one line, the gas deposits (bridging both trunks), the
+  // gas trunk, the used gas line. The rest keep their order, first.
+  const usedGas = lowUsed != null && lowUsed !== bands.at(-1)?.key ? `gas-deposit:${lowUsed}` : null;
+  const usedRed = lowKey != null && redLow != null ? `from-redemptions:${lowKey}` : null;
+  const layer = (l: RailOneLane) =>
+    l.id.startsWith("interest-gov:")
+      ? 1
+      : l.id === "pil-trunk"
+        ? 2
+        : l.id === usedRed
+          ? 5
+          : l.id.startsWith("from-redemptions:")
+            ? 3
+            : l.id.startsWith("red-trunk:")
+              ? 4
+              : l.id === usedGas
+                ? 8
+                : l.id.startsWith("gas-deposit:")
+                  ? 6
+                  : l.id === "gas-trunk"
+                    ? 7
+                    : 0;
+  lanes.sort((a, b) => layer(a) - layer(b));
 
   return {
     size: { w: FRAME_X + 305 + DX, h: GY + 50 },
