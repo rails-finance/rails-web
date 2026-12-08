@@ -7,8 +7,9 @@
 // a drag from md up) move the map inside its surface, never the page. The
 // labels sit on a layer of their own over the drawing, each at its point's
 // place under the zoom, their size following the zoom between a floor and a
-// cap; strokes follow the zoom's square root. Route names fade in once a
-// gesture comes to rest. Pressing a route, a station, a count or a flow
+// cap; strokes follow the zoom's square root. A flick coasts and slows, and
+// a drag past an edge stretches and springs back (lib/shared/rail-map/momentum.ts);
+// route names fade in once the map comes to rest. Pressing a route, a station, a count or a flow
 // greys the rest, draws the chosen part in full, moves the map to the top
 // half and raises a sheet with the map's pop-up content
 // (components/shared/rail-map/rail-map.tsx); its X and Escape close it.
@@ -26,6 +27,15 @@ import {
   type Popup,
 } from "@/components/shared/rail-map/rail-map";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
+import {
+  momentumAxisStep,
+  momentumBand,
+  momentumCoasts,
+  momentumPush,
+  momentumVelocity,
+  type MomentumAxis,
+  type MomentumSample,
+} from "@/lib/shared/rail-map/momentum";
 import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import { railRouteMarkWords } from "@/lib/shared/rail-map/decision";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
@@ -137,19 +147,29 @@ export function LiquityOneMap({
     return el ? { w: el.clientWidth, h: el.clientHeight } : { w: 390, h: 844 };
   };
 
-  /** Keep some of the map in view: its edges no further in than a margin. */
-  const clamp = useCallback(
-    (t: Xf): Xf => {
+  /** Where the map may sit at zoom `z`: its edges no further in than a
+   *  margin, or centred where it is smaller than the surface. */
+  const rangeOf = useCallback(
+    (z: number) => {
       const { w, h } = size();
-      const z = Math.min(bounds.current.max, Math.max(bounds.current.min, t.z));
       const mw = view.size.w * z;
       const mh = view.size.h * z;
       const m = 24;
-      const x = mw + 2 * m <= w ? (w - mw) / 2 : Math.min(m, Math.max(w - mw - m, t.x));
-      const y = mh + 2 * m <= h ? (h - mh) / 2 : Math.min(m, Math.max(h - mh - m, t.y));
-      return { x, y, z };
+      const [minX, maxX] = mw + 2 * m <= w ? [(w - mw) / 2, (w - mw) / 2] : [w - mw - m, m];
+      const [minY, maxY] = mh + 2 * m <= h ? [(h - mh) / 2, (h - mh) / 2] : [h - mh - m, m];
+      return { minX, maxX, minY, maxY, w, h };
     },
     [view.size.w, view.size.h],
+  );
+
+  /** Keep some of the map in view. */
+  const clamp = useCallback(
+    (t: Xf): Xf => {
+      const z = Math.min(bounds.current.max, Math.max(bounds.current.min, t.z));
+      const r = rangeOf(z);
+      return { x: Math.min(r.maxX, Math.max(r.minX, t.x)), y: Math.min(r.maxY, Math.max(r.minY, t.y)), z };
+    },
+    [rangeOf],
   );
 
   const apply = useCallback((t: Xf) => {
@@ -165,10 +185,19 @@ export function LiquityOneMap({
 
   /** Move to `to` over a short tween. */
   const anim = useRef<number | null>(null);
+  /** A flick's coast, and its spring back from an edge. */
+  const coast = useRef<number | null>(null);
+  const stopCoast = useCallback((): boolean => {
+    if (coast.current == null) return false;
+    cancelAnimationFrame(coast.current);
+    coast.current = null;
+    return true;
+  }, []);
   const glide = useCallback(
     (to: Xf) => {
       const from = xf.current;
       const end = clamp(to);
+      stopCoast();
       if (anim.current) cancelAnimationFrame(anim.current);
       const t0 = performance.now();
       const step = (now: number) => {
@@ -183,7 +212,7 @@ export function LiquityOneMap({
       };
       anim.current = requestAnimationFrame(step);
     },
-    [apply, clamp],
+    [apply, clamp, stopCoast],
   );
 
   // The zoom's bounds from the surface's width, and the first view: on a
@@ -217,6 +246,36 @@ export function LiquityOneMap({
     restTimer.current = setTimeout(() => setRest(true), 120);
   }, []);
 
+  /** Coast from the release velocity (px/ms), springing back from an edge
+   *  the drag pulled past; the route names' rest starts once it stops. */
+  const fling = useCallback(
+    (vx: number, vy: number) => {
+      stopCoast();
+      const z = xf.current.z;
+      let ax: MomentumAxis = { x: xf.current.x, v: vx };
+      let ay: MomentumAxis = { x: xf.current.y, v: vy };
+      let last = performance.now();
+      const step = (now: number) => {
+        const r = rangeOf(z);
+        const dt = now - last;
+        last = now;
+        const nx = momentumAxisStep(ax, dt, r.minX, r.maxX);
+        const ny = momentumAxisStep(ay, dt, r.minY, r.maxY);
+        ax = nx;
+        ay = ny;
+        apply({ x: nx.x, y: ny.x, z });
+        if (nx.done && ny.done) {
+          coast.current = null;
+          settle();
+          return;
+        }
+        coast.current = requestAnimationFrame(step);
+      };
+      coast.current = requestAnimationFrame(step);
+    },
+    [apply, rangeOf, settle, stopCoast],
+  );
+
   // Pointers: one drags, two pinch; a press that does not move selects.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{
@@ -227,7 +286,11 @@ export function LiquityOneMap({
     moved: boolean;
     target: string | null;
     two: boolean;
+    /** It began by stopping a coast: never a tap. */
+    stopped: boolean;
   } | null>(null);
+  /** The single finger's recent positions, for the release velocity. */
+  const samples = useRef<MomentumSample[]>([]);
 
   const local = (e: { clientX: number; clientY: number }) => {
     const r = surface.current!.getBoundingClientRect();
@@ -241,13 +304,18 @@ export function LiquityOneMap({
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     if (anim.current) cancelAnimationFrame(anim.current);
+    const stopped = stopCoast();
     const p = local(e);
     pointers.current.set(e.pointerId, p);
     if (e.pointerType === "mouse") e.currentTarget.setPointerCapture(e.pointerId);
     if (pointers.current.size === 1) {
       const t = (e.target as Element).closest("[data-one-select]")?.getAttribute("data-one-select") ?? null;
-      gesture.current = { t0: xf.current, p0: p, d0: 1, m0: p, moved: false, target: t, two: false };
+      gesture.current = { t0: xf.current, p0: p, d0: 1, m0: p, moved: false, target: t, two: false, stopped };
+      samples.current = [{ t: performance.now(), ...p }];
+      if (stopped) moving();
     } else if (pointers.current.size === 2 && gesture.current) {
+      // A pinch starts from the map held to its bounds.
+      apply(clamp(xf.current));
       const { d, m } = pinchOf();
       Object.assign(gesture.current, { t0: xf.current, d0: d, m0: m, two: true, moved: true });
       moving();
@@ -267,6 +335,7 @@ export function LiquityOneMap({
       apply(clamp({ x: m.x - mx * z, y: m.y - my * z, z }));
       return;
     }
+    samples.current = momentumPush(samples.current, { t: performance.now(), ...p });
     const dx = p.x - g.p0.x;
     const dy = p.y - g.p0.y;
     if (!g.moved && Math.hypot(dx, dy) < 6) return;
@@ -274,7 +343,13 @@ export function LiquityOneMap({
       g.moved = true;
       moving();
     }
-    apply(clamp({ x: g.t0.x + dx, y: g.t0.y + dy, z: g.t0.z }));
+    // Past an edge the map follows with resistance.
+    const r = rangeOf(g.t0.z);
+    apply({
+      x: momentumBand(g.t0.x + dx, r.minX, r.maxX, r.w),
+      y: momentumBand(g.t0.y + dy, r.minY, r.maxY, r.h),
+      z: g.t0.z,
+    });
   };
   const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
     pointers.current.delete(e.pointerId);
@@ -283,12 +358,32 @@ export function LiquityOneMap({
       // A pinch lifted to one finger drags on from there.
       const [p] = [...pointers.current.values()];
       Object.assign(g, { t0: xf.current, p0: p });
+      samples.current = [{ t: performance.now(), ...p }];
       return;
     }
     if (pointers.current.size > 0) return;
     gesture.current = null;
     if (!g) return;
-    if (!g.moved && !g.two && e.type === "pointerup") choose(g.target);
+    if (!g.moved && !g.two && !g.stopped && e.type === "pointerup") {
+      choose(g.target);
+      return;
+    }
+    // A flick coasts; a pinch's end never does. Under reduced motion
+    // nothing coasts and the map goes straight back inside its bounds.
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const v =
+      g.two || reduced || e.type !== "pointerup"
+        ? { vx: 0, vy: 0 }
+        : momentumVelocity(samples.current, performance.now());
+    samples.current = [];
+    const t = xf.current;
+    const held = clamp(t);
+    const outside = held.x !== t.x || held.y !== t.y;
+    if (reduced) {
+      if (outside) apply(held);
+      settle();
+    } else if (momentumCoasts(v.vx, v.vy)) fling(v.vx, v.vy);
+    else if (outside) fling(0, 0);
     else settle();
   };
 
@@ -298,6 +393,7 @@ export function LiquityOneMap({
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
       e.preventDefault();
+      stopCoast();
       const r = el.getBoundingClientRect();
       const px = e.clientX - r.left;
       const py = e.clientY - r.top;
@@ -313,7 +409,7 @@ export function LiquityOneMap({
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
-  }, [apply, clamp, moving, settle]);
+  }, [apply, clamp, moving, settle, stopCoast]);
 
   /** A part's point to centre on when it is chosen. */
   const pointOf = useCallback(
