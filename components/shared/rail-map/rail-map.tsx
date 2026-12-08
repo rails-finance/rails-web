@@ -2845,7 +2845,7 @@ function RailGroupPanel({ title, onClose, children }: { title: string; onClose: 
 /** One transaction's strip above the map: its hash on the explorer, its
  *  time, its event page and "◂ all transactions", which clears `?tx` and
  *  keeps the market. */
-function TxStrip({
+export function TxStrip({
   tx,
   clearHref,
   chainId,

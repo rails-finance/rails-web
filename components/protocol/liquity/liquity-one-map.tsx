@@ -42,14 +42,21 @@ export function LiquityOneMap({
   unserved = [],
   closeHref,
   focus = null,
+  marked,
+  strip,
 }: {
   model: RailModel;
   /** Third parties the answer does not serve yet, from a fixture. */
   unserved?: readonly LiquityUnservedParty[];
   /** Where Close leads on a phone: the address's Liquity V2 positions. */
   closeHref: string;
-  /** The branch the page's `?tx=` touched. */
+  /** The branch to centre first: the one the page's `?tx=` touched, or
+   *  its `?focus=`. */
   focus?: string | null;
+  /** The routes the page's `?tx=` travelled, lit. */
+  marked?: readonly string[];
+  /** Over the map's top left: the transaction's strip. */
+  strip?: ReactNode;
 }) {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
@@ -67,6 +74,8 @@ export function LiquityOneMap({
       cardLine={cardLine}
       closeHref={closeHref}
       focus={focus}
+      marked={marked}
+      strip={strip}
       anatomy="O13.19"
     />
   );
@@ -172,7 +181,7 @@ function Chosen({ sel, model, view }: { sel: string; model: RailModel; view: Rai
     return (
       <>
         <RailOneSheetHead symbol={symbolOf(p.group)} title={p.role} />
-        <RailOneTiles tiles={[{ label: "Counted", value: "not counted" }]} />
+        <RailOneTiles tiles={[{ label: "Counted", value: "No" }]} />
         {p.words && <p className="mt-3 text-sm leading-6 text-rb-500">{p.words}</p>}
       </>
     );
@@ -248,17 +257,12 @@ function LiquityOneKey() {
     [sw2(SIDE_INK.debt), "Debt"],
     [sw2(SIDE_INK["paid-in"]), "Collateral paid in to a deposit"],
     [sw2(SIDE_INK.collateral, SIDE_INK.debt), "A route that moves both sides"],
-    [one("var(--one-lane)", 3), "How a branch works, the same on every band"],
+    [one("var(--one-lane)", 3), "How a branch works"],
     [one("var(--one-caution)", 4, "8 6"), "Another address redeemed against a Trove"],
     [one("var(--one-critical)", 4, "8 6"), "Another address liquidated a Trove"],
     [one("var(--rail-party)", 2.5), "Third party with a say on the Trove"],
-    [one("var(--one-lane)", 4, "0.1 7", "round"), "Rails does not count it"],
+    [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
     [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],
   ];
-  return (
-    <RailOneKey
-      rows={rows}
-      note="Said once for every branch: if the Stability Pool is empty, other Troves take the debt."
-    />
-  );
+  return <RailOneKey rows={rows} note="On every branch, if the Stability Pool is empty, other Troves take the debt." />;
 }

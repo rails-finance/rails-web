@@ -3,9 +3,11 @@
 // protocol menu's first row, drawn as the one map (ui-jobs 997) from the
 // rail answer (GET /api/liquity-v2/rail/:address, `loadLiquityRail`), its
 // model built here on the server (lib/liquity-v2/rail-map.ts). `?tx=<hash>`
-// centres the branch the transaction touched. A branch map's old URL
-// (`?branch=<key>`) redirects for good to the map, keeping `?tx=`; so does
-// the one map's old flag (`?one=1`). A mixed-case address redirects to the
+// lights the routes the transaction travelled under its strip and centres
+// their branch; `?focus=<key>` centres a branch. A branch map's old URL
+// (`?branch=<key>`) redirects for good to the map with `?focus=<key>`,
+// keeping `?tx=` and `?fixture=`; the one map's old flag (`?one=1`) does
+// too. A mixed-case address redirects to the
 // lower-cased address. `?fixture=<name>` reads a fixture in place of the
 // route on a preview or in local dev (lib/liquity-v2/rail-one-map-fixture.ts).
 
@@ -15,7 +17,7 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { loadLiquityRail } from "@/lib/liquity-v2/rail-map-load";
 import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
-import { liquityMapFocus, liquityMapState } from "@/lib/liquity-v2/rail-map-page";
+import { liquityMapState, liquityMapTx } from "@/lib/liquity-v2/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -35,6 +37,7 @@ interface Props {
     tx?: string | string[];
     branch?: string | string[];
     one?: string | string[];
+    focus?: string | string[];
     fixture?: string | string[];
   }>;
 }
@@ -71,10 +74,14 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
   if (!found) notFound();
   const address = found.toLowerCase();
   // The address lower-cased, and the branch maps' and the flag's old URLs:
-  // each to the map, keeping the transaction and the fixture.
-  const old = first(sp.branch) != null || first(sp.one) != null;
+  // each to the map, the branch its focus, keeping the transaction and the
+  // fixture.
+  const branch = first(sp.branch)?.toLowerCase();
+  const focus = branch ?? first(sp.focus)?.toLowerCase() ?? null;
+  const old = branch != null || first(sp.one) != null;
   if (address !== decodeURIComponent(raw) || old) {
     const keep = new URLSearchParams();
+    if (focus) keep.set("focus", focus);
     if (tx) keep.set("tx", tx);
     if (fixtureName) keep.set("fixture", fixtureName);
     const to = `${liquityV2MapHref(address)}${keep.size ? `?${keep}` : ""}`;
@@ -89,7 +96,7 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
       <MapView
         address={address}
         state={liquityMapState(address, answer)}
-        focus={liquityMapFocus(address, answer, tx)}
+        mark={liquityMapTx(address, answer, tx, focus)}
         unserved={fixture?.unserved ?? []}
         fixture={fixture ? (fixtureName ?? null) : null}
       />

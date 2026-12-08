@@ -3,12 +3,14 @@
 // test builds the model the page builds. `tx` is the page's `?tx=`.
 
 import {
+  LIQUITY_V2_RAIL_CONFIG,
   buildLiquityRailModel,
   liquityRouteTimelineHref,
   type LiquityRailAnswer,
   type LiquityRailContext,
 } from "@/lib/liquity-v2/rail-map";
 import { railEmbedGroup, railTxFromParam } from "@/lib/shared/rail-map/tx";
+import type { RailTx } from "@/lib/shared/rail-map/types";
 import { liquityV2DepositHref, LIQUITY_V2_BASE_PATH, normalizeSpBranch } from "@/lib/liquity-v2/sp-routes";
 import type { LiquityMapViewState } from "@/app/(app)/ethereum/liquity-v2/map/[address]/map-view";
 
@@ -31,14 +33,23 @@ export function liquityMapState(
   return { kind: "ok", model: buildLiquityRailModel(answer, liquityRailContext(address), { tx: railTxFromParam(tx) }) };
 }
 
-/** The branch the page's `?tx=` touched, where it touched one: the map
- *  centres it (ui-jobs 997). */
-export function liquityMapFocus(
+/** What the page's `?tx=` marks on the one map (ui-jobs 997): the routes
+ *  the transaction travelled, lit, the branch they sit in, centred, and the
+ *  transaction for the strip; none where the rows read do not hold it. A
+ *  `?focus=<branch>` centres that branch where the transaction names none. */
+export function liquityMapTx(
   address: string,
   answer: LiquityRailAnswer | null,
   tx: string | string[] | null | undefined,
-): string | null {
-  if (!tx || answer == null) return null;
-  const s = liquityMapState(address, answer, tx);
-  return s.kind === "ok" && s.model.tx ? railEmbedGroup(s.model.routes, null) : null;
+  focus?: string | null,
+): { focus: string | null; marked: string[]; tx: RailTx | null } {
+  const branch = focus && LIQUITY_V2_RAIL_CONFIG.branches.some((b) => b.key === focus) ? focus : null;
+  const s = tx && answer != null ? liquityMapState(address, answer, tx) : null;
+  if (s?.kind !== "ok" || !s.model.tx) return { focus: branch, marked: [], tx: null };
+  const used = Object.values(s.model.routes).filter((r) => r.state === "used");
+  return {
+    focus: railEmbedGroup(s.model.routes, null) ?? branch,
+    marked: used.map((r) => `route:${r.id}`),
+    tx: s.model.tx,
+  };
 }

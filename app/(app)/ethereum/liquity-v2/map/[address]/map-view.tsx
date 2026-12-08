@@ -3,15 +3,18 @@
 // How one address used Liquity V2 (ui-jobs 875): the wallet heading and its
 // trail (H13; "Liquity V2 map" the protocol menu's first row, ticked here),
 // then the one map (components/protocol/liquity/liquity-one-map.tsx, ui-jobs
-// 997) on the model the server built (lib/liquity-v2/rail-map.ts).
+// 997) on the model the server built (lib/liquity-v2/rail-map.ts), with
+// `?tx=`'s routes lit under the transaction's strip (O13.5).
 
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { liquityV2Trail } from "@/components/protocol/liquity/liquity-v2-trail";
+import { TxStrip } from "@/components/shared/rail-map/rail-map";
+import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { LiquityOneMap } from "@/components/protocol/liquity/liquity-one-map";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
-import type { RailModel } from "@/lib/shared/rail-map/types";
+import type { RailModel, RailTx } from "@/lib/shared/rail-map/types";
 import type { LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
 import { walletHref } from "@/lib/wallet/wallet-filters";
 
@@ -24,14 +27,14 @@ export type LiquityMapViewState = { kind: "ok"; model: RailModel } | { kind: "un
 export default function LiquityMapView({
   address,
   state,
-  focus = null,
+  mark = { focus: null, marked: [], tx: null },
   unserved = [],
   fixture = null,
 }: {
   address: string;
   state: LiquityMapViewState;
-  /** The branch the page's `?tx=` touched. */
-  focus?: string | null;
+  /** What `?tx=` and `?focus=` mark (`liquityMapTx`). */
+  mark?: { focus: string | null; marked: string[]; tx: RailTx | null };
   /** A fixture's third parties the answer does not serve yet. */
   unserved?: LiquityUnservedParty[];
   /** The fixture's name, where the page reads one. */
@@ -66,13 +69,24 @@ export default function LiquityMapView({
             )}
             {fixture && (
               <p className="text-sm text-rb-500" data-one-fixture={fixture}>
-                Fixture data ({fixture}): made-up rows.
+                Fixture data ({fixture}); the rows are made up.
               </p>
             )}
             <LiquityOneMap
               model={state.model}
               unserved={unserved}
-              focus={focus}
+              focus={mark.focus}
+              marked={mark.marked}
+              strip={
+                mark.tx ? (
+                  <TxStrip
+                    tx={mark.tx}
+                    clearHref={`${liquityV2MapHref(address)}${fixture ? `?fixture=${fixture}` : ""}`}
+                    chainId={1}
+                    zapLine={null}
+                  />
+                ) : undefined
+              }
               closeHref={walletHref(address, "liquity-v2")}
             />
           </section>

@@ -11,7 +11,7 @@ import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks
 import MapView from "@/app/(app)/ethereum/liquity-v2/map/[address]/map-view";
 import { RailMap } from "@/components/shared/rail-map/rail-map";
 import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
-import { liquityMapFocus, liquityMapState } from "@/lib/liquity-v2/rail-map-page";
+import { liquityMapState, liquityMapTx } from "@/lib/liquity-v2/rail-map-page";
 import { LIQUITY_V2_RAIL, type LiquityRailAnswer } from "@/lib/liquity-v2/rail-map";
 
 function Contexts({ address, search, children }: { address: string; search: URLSearchParams; children: ReactNode }) {
@@ -30,18 +30,21 @@ export function LiquityRailPageTree({
   address,
   answer,
   tx,
+  focus,
 }: {
   address: string;
   answer: LiquityRailAnswer | null;
   /** The page's `?tx=`. */
   tx?: string;
+  /** The page's `?focus=`. */
+  focus?: string;
 }) {
   return (
     <Contexts address={address} search={new URLSearchParams(tx ? { tx } : {})}>
       <MapView
         address={address}
         state={liquityMapState(address, answer)}
-        focus={liquityMapFocus(address, answer, tx)}
+        mark={liquityMapTx(address, answer, tx, focus)}
       />
     </Contexts>
   );

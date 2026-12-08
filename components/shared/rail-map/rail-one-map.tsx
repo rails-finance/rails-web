@@ -3,20 +3,37 @@
 // The one map (ui-jobs 997, 998), the same for every family that draws one:
 // a family's band model (lib/shared/rail-map/one-map.ts) drawn and zoomed
 // like the Tube app. On a phone it fills the screen; from md up it sits in
-// the page's frame, fitted to it. Pinch and drag (a wheel and a drag from md
-// up) move the map inside its surface, never the page. A flick coasts and
-// slows, and a drag past an edge stretches and springs back
-// (lib/shared/rail-map/momentum.ts). The labels sit on a layer of their own
-// over the drawing, each at its point's place under the zoom, their size
+// the page's frame, fitted to it. Pinch and drag move the map inside its
+// surface, never the page; from md up a plain wheel scrolls the page, and
+// ctrl + wheel (a trackpad's pinch) zooms, the first plain wheel showing how.
+// A flick coasts and slows, and a drag past an edge stretches and springs
+// back (lib/shared/rail-map/momentum.ts); under reduced motion nothing
+// coasts, glides or fades. The server draws the first view, so the map
+// reads without JS. The labels sit on a layer over the drawing, each at its
+// point's place under the zoom, their size
 // following the zoom between a floor and a cap; strokes follow the zoom's
 // square root. Route names fade in once the map comes to rest. Pressing a
-// part greys the rest, draws the chosen part in full, moves the map to the
-// top half and raises a sheet with the family's content for it; its X and
-// Escape close it. The family supplies its view, which parts a selection
-// lights besides itself, each selection's sheet, its key and its cards'
-// lines.
+// part, or Enter on it from the keyboard, greys the rest, draws the chosen
+// part in full, moves the map to the top half and raises a sheet with the
+// family's content for it; its X and Escape close it and focus returns to
+// the part. A part reached by Tab is moved into view. Parts the family marks
+// (a transaction's routes) are lit the same way while nothing is chosen.
+// The family supplies its view, which parts a selection lights besides
+// itself, each selection's sheet, its key, its cards' lines, the parts it
+// marks and a strip over the map's top left.
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import Link from "next/link";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/components/shared/rail-map/rail-map";
@@ -98,6 +115,40 @@ interface Xf {
   z: number;
 }
 
+/** A phone's screen, the surface the server draws the first view for. */
+const PHONE = { w: 390, h: 844 };
+
+/** How long the zoom hint shows. */
+const HINT_MS = 3000;
+
+const reducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** The first view on a surface: the band `focus` names centred, else the
+ *  map's top left, at the smallest zoom (fitted from md up), kept in view. */
+function firstView(
+  view: RailOneMapView,
+  s: { w: number; h: number },
+  wide: boolean,
+  focus: string | null,
+): { xf: Xf; bounds: { min: number; max: number } } {
+  const bounds = railOneZoomBounds(view.size, s, wide, PHONE_SPREAD, MAX_ZOOM);
+  const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
+  const z = band ? Math.min(bounds.max, Math.max(bounds.min, 0.8)) : bounds.min;
+  const [px, py] = band ? railOneBandCentre(band) : [0, 0];
+  const t = band ? { x: s.w / 2 - px * z, y: s.h / 2 - py * z } : { x: 0, y: 0 };
+  const r = railOneRange(view.size, s, z);
+  return {
+    xf: { x: Math.min(r.maxX, Math.max(r.minX, t.x)), y: Math.min(r.maxY, Math.max(r.minY, t.y)), z },
+    bounds,
+  };
+}
+
+const xfAttr = (t: Xf) => `translate(${t.x} ${t.y}) scale(${t.z})`;
+
+/** The sheet's title id, for its head's h2. */
+const SheetTitle = createContext<string | undefined>(undefined);
+
 export interface RailOneMapProps {
   view: RailOneMapView;
   /** Whether selection `sel` lights part `part` besides itself (a route
@@ -113,6 +164,10 @@ export interface RailOneMapProps {
   closeHref: string;
   /** A band to centre on first. */
   focus?: string | null;
+  /** Parts lit while nothing is chosen (a transaction's routes). */
+  marked?: readonly string[];
+  /** Over the map's top left (a transaction's strip). */
+  strip?: ReactNode;
   /** The family's anatomy code. */
   anatomy: string;
 }
@@ -125,18 +180,38 @@ export function RailOneMap({
   cardLine,
   closeHref,
   focus = null,
+  marked = [],
+  strip,
   anatomy,
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
   const drawing = useRef<SVGGElement>(null);
   const layer = useRef<HTMLDivElement>(null);
-  const xf = useRef<Xf>({ x: 0, y: 0, z: 0.5 });
-  const bounds = useRef({ min: 0.4, max: MAX_ZOOM });
+  // The server draws the first view on a phone's screen; the client draws
+  // it on the real surface before its first paint.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const first = useMemo(() => firstView(view, PHONE, false, focus), [view]);
+  const xf = useRef<Xf>(first.xf);
+  const bounds = useRef(first.bounds);
   const [sel, setSel] = useState<string | null>(null);
   const [key, setKey] = useState(false);
   const [rest, setRest] = useState(true);
   const restTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [hint, setHint] = useState(false);
+  const hinted = useRef(false);
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** The frames choose and close wait for. */
+  const later = useRef(new Set<number>());
+  const frame = useCallback((f: () => void) => {
+    const id = requestAnimationFrame(() => {
+      later.current.delete(id);
+      f();
+    });
+    later.current.add(id);
+  }, []);
+  /** What opened the sheet, for focus to return to. */
+  const opener = useRef<HTMLElement | SVGElement | null>(null);
 
   const size = () => {
     const el = surface.current;
@@ -190,9 +265,14 @@ export function RailOneMap({
       const end = clamp(to);
       stopCoast();
       if (anim.current) cancelAnimationFrame(anim.current);
+      anim.current = null;
+      if (reducedMotion()) {
+        apply(end);
+        return;
+      }
       const t0 = performance.now();
       const step = (now: number) => {
-        const k = Math.min(1, (now - t0) / 260);
+        const k = Math.min(1, Math.max(0, (now - t0) / 260));
         const e = 1 - (1 - k) ** 3;
         apply({
           x: from.x + (end.x - from.x) * e,
@@ -216,23 +296,19 @@ export function RailOneMap({
   // phone the map's top left at the smallest zoom, from md up fitted; the
   // band `focus` names centred.
   useLayoutEffect(() => {
-    const fit = () => {
-      const wide = window.matchMedia("(min-width: 768px)").matches;
-      bounds.current = railOneZoomBounds(view.size, size(), wide, PHONE_SPREAD, MAX_ZOOM);
-      return bounds.current.min;
-    };
-    const min = fit();
-    const band = focus ? view.bands.find((b) => b.key === focus) : undefined;
-    apply(clamp(band ? centred(railOneBandCentre(band), Math.max(min, 0.8)) : { x: 0, y: 0, z: min }));
+    const wide = () => window.matchMedia("(min-width: 768px)").matches;
+    const f = firstView(view, size(), wide(), focus);
+    bounds.current = f.bounds;
+    apply(f.xf);
     const onResize = () => {
-      fit();
+      bounds.current = railOneZoomBounds(view.size, size(), wide(), PHONE_SPREAD, MAX_ZOOM);
       apply(clamp(xf.current));
     };
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
     // The first view only: a later `focus` does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apply, clamp, centred, view.size]);
+  }, [apply, clamp, view]);
 
   const moving = useCallback(() => {
     if (restTimer.current) clearTimeout(restTimer.current);
@@ -255,7 +331,7 @@ export function RailOneMap({
       let last = performance.now();
       const step = (now: number) => {
         const r = rangeOf(z);
-        const dt = now - last;
+        const dt = Math.max(0, now - last);
         last = now;
         const nx = momentumAxisStep(ax, dt, r.minX, r.maxX);
         const ny = momentumAxisStep(ay, dt, r.minY, r.maxY);
@@ -274,6 +350,19 @@ export function RailOneMap({
     [apply, rangeOf, settle, stopCoast],
   );
 
+  // Leaving the page stops every frame and timer the map started.
+  useEffect(
+    () => () => {
+      if (coast.current != null) cancelAnimationFrame(coast.current);
+      if (anim.current != null) cancelAnimationFrame(anim.current);
+      for (const id of later.current) cancelAnimationFrame(id);
+      later.current.clear();
+      if (restTimer.current) clearTimeout(restTimer.current);
+      if (hintTimer.current) clearTimeout(hintTimer.current);
+    },
+    [],
+  );
+
   // Pointers: one drags, two pinch; a press that does not move selects.
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const gesture = useRef<{
@@ -283,6 +372,8 @@ export function RailOneMap({
     m0: { x: number; y: number };
     moved: boolean;
     target: string | null;
+    /** The pressed part's element, for focus to return to. */
+    el: HTMLElement | SVGElement | null;
     two: boolean;
     /** It began by stopping a coast: never a tap. */
     stopped: boolean;
@@ -307,8 +398,9 @@ export function RailOneMap({
     pointers.current.set(e.pointerId, p);
     if (e.pointerType === "mouse") e.currentTarget.setPointerCapture(e.pointerId);
     if (pointers.current.size === 1) {
-      const t = (e.target as Element).closest("[data-one-select]")?.getAttribute("data-one-select") ?? null;
-      gesture.current = { t0: xf.current, p0: p, d0: 1, m0: p, moved: false, target: t, two: false, stopped };
+      const el = (e.target as Element).closest<HTMLElement | SVGElement>("[data-one-select]");
+      const t = el?.getAttribute("data-one-select") ?? null;
+      gesture.current = { t0: xf.current, p0: p, d0: 1, m0: p, moved: false, target: t, el, two: false, stopped };
       samples.current = [{ t: performance.now(), ...p }];
       if (stopped) moving();
     } else if (pointers.current.size === 2 && gesture.current) {
@@ -363,12 +455,12 @@ export function RailOneMap({
     gesture.current = null;
     if (!g) return;
     if (!g.moved && !g.two && !g.stopped && e.type === "pointerup") {
-      choose(g.target);
+      choose(g.target, g.el);
       return;
     }
     // A flick coasts; a pinch's end never does. Under reduced motion
     // nothing coasts and the map goes straight back inside its bounds.
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reduced = reducedMotion();
     const v =
       g.two || reduced || e.type !== "pointerup"
         ? { vx: 0, vy: 0 }
@@ -385,23 +477,34 @@ export function RailOneMap({
     else settle();
   };
 
-  // A wheel zooms about the pointer (md up), never the page.
+  // ctrl + wheel (a trackpad's pinch) zooms about the pointer; a plain
+  // wheel scrolls the page, the first one showing the hint.
   useEffect(() => {
     const el = surface.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      if (!e.ctrlKey) {
+        if (!hinted.current) {
+          hinted.current = true;
+          setHint(true);
+          hintTimer.current = setTimeout(() => setHint(false), HINT_MS);
+        }
+        return;
+      }
       e.preventDefault();
       stopCoast();
       const r = el.getBoundingClientRect();
       const px = e.clientX - r.left;
       const py = e.clientY - r.top;
       const t = xf.current;
-      if (e.ctrlKey || !e.shiftKey) {
-        const z = Math.min(bounds.current.max, Math.max(bounds.current.min, t.z * Math.exp(-e.deltaY * 0.0022)));
-        const mx = (px - t.x) / t.z;
-        const my = (py - t.y) / t.z;
-        apply(clamp({ x: px - mx * z, y: py - my * z, z }));
-      }
+      // A pinch's deltas are small; a mouse wheel's notch is held to 1.65×.
+      const z = Math.min(
+        bounds.current.max,
+        Math.max(bounds.current.min, t.z * Math.exp(-Math.max(-50, Math.min(50, e.deltaY)) * 0.01)),
+      );
+      const mx = (px - t.x) / t.z;
+      const my = (py - t.y) / t.z;
+      apply(clamp({ x: px - mx * z, y: py - my * z, z }));
       moving();
       settle();
     };
@@ -410,23 +513,45 @@ export function RailOneMap({
   }, [apply, clamp, moving, settle, stopCoast]);
 
   const choose = useCallback(
-    (s: string | null) => {
+    (s: string | null, from: HTMLElement | SVGElement | null = null) => {
       setSel(s);
       setKey(false);
       if (!s) return;
+      opener.current = from;
       const p = railOnePointOf(view, s);
       if (!p) return;
       // Centre it in the top half the map keeps while the sheet is up.
-      requestAnimationFrame(() => glide(centred(p, Math.max(xf.current.z, Math.min(1, bounds.current.max)))));
+      frame(() => glide(centred(p, Math.max(xf.current.z, Math.min(1, bounds.current.max)))));
     },
-    [centred, glide, view],
+    [centred, frame, glide, view],
   );
 
   const close = useCallback(() => {
     setSel(null);
     setKey(false);
-    requestAnimationFrame(() => apply(clamp(xf.current)));
-  }, [apply, clamp]);
+    const o = opener.current;
+    opener.current = null;
+    frame(() => {
+      apply(clamp(xf.current));
+      if (o && o.isConnected && o.tabIndex >= 0) o.focus({ preventScroll: true });
+    });
+  }, [apply, clamp, frame]);
+
+  /** A part reached by Tab: the surface back at its origin (a browser
+   *  scrolls it to the focused part) and the map moved to the part. */
+  const reveal = useCallback(
+    (s: string, el: Element) => {
+      const sf = surface.current;
+      if (sf) {
+        sf.scrollLeft = 0;
+        sf.scrollTop = 0;
+      }
+      if (!el.matches(":focus-visible")) return;
+      const p = railOnePointOf(view, s);
+      if (p) glide(centred(p, xf.current.z));
+    },
+    [centred, glide, view],
+  );
 
   // Escape closes the sheet.
   useEffect(() => {
@@ -449,34 +574,44 @@ export function RailOneMap({
   }, []);
 
   const open = sel != null || key;
-  const lit = (s: string) => sel != null && (sel === s || (lights?.(sel, s) ?? false));
+  const lights1 = (on: string, s: string) => on === s || (lights?.(on, s) ?? false);
+  const lit = (s: string) => (sel != null ? lights1(sel, s) : marked.some((m) => lights1(m, s)));
+  const greyed = sel != null || marked.length > 0;
   const part = (s: string) => ({ "data-one-part": s, ...(lit(s) ? { "data-on": "" } : {}) });
-  const press = (s: string) => ({
+  const press: PressFn = (s) => ({
     "data-one-select": s,
     role: "button" as const,
     tabIndex: 0,
-    onKeyDown: (e: React.KeyboardEvent) => {
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        choose(s);
+        choose(s, e.currentTarget);
       }
     },
+    onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => reveal(s, e.currentTarget),
   });
 
   return (
     <div
       ref={root}
       className={`${RAIL_MAP_VARS} ${ONE_VARS} fixed inset-0 z-[var(--z-modal)] overflow-hidden bg-background md:relative md:inset-auto md:z-auto md:h-[78vh] md:rounded-xl md:border md:border-rb-200 dark:md:border-rb-800`}
-      style={{ ["--one-z" as string]: "0.5", ["--one-k" as string]: String(Math.SQRT2) }}
+      style={{ ["--one-z" as string]: String(first.xf.z), ["--one-k" as string]: String(1 / Math.sqrt(first.xf.z)) }}
       data-one-map=""
       data-anatomy={anatomy}
-      {...(sel ? { "data-selecting": "" } : {})}
+      {...(greyed ? { "data-selecting": "" } : {})}
     >
       <style>{`
         [data-one-map] [data-one-name] { opacity: 1; transition: opacity ${FADE_MS}ms ease ${REST_MS}ms; }
         [data-one-map][data-moving] [data-one-name] { opacity: 0; transition: opacity 120ms ease 0ms; }
         [data-one-map][data-selecting] [data-one-part]:not([data-on]) { opacity: 0.22; filter: grayscale(1); }
         [data-one-map][data-selecting] [data-one-dim] { opacity: 0.22; filter: grayscale(1); }
+        [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
+        [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
+        @keyframes one-hint { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }
+        @media (prefers-reduced-motion: reduce) {
+          [data-one-map] [data-one-name], [data-one-map][data-moving] [data-one-name] { transition: none; }
+          [data-one-map] [data-one-hint] { animation: none; }
+        }
       `}</style>
       <div
         ref={surface}
@@ -487,18 +622,44 @@ export function RailOneMap({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       >
-        <Drawing view={view} drawing={drawing} part={part} />
-        <Labels view={view} layer={layer} part={part} press={press} />
+        <Drawing view={view} drawing={drawing} part={part} press={press} transform={xfAttr(first.xf)} />
+        <Labels
+          view={view}
+          layer={layer}
+          part={part}
+          press={press}
+          transform={`translate(${first.xf.x}px, ${first.xf.y}px)`}
+        />
       </div>
       <MovingFlag root={root} rest={rest} />
+
+      {strip && (
+        <div
+          className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 max-w-[calc(100%-10rem)] rounded-xl border border-rb-200 bg-[var(--surface-overlay)] px-3 py-2 text-xs shadow-md md:text-sm dark:border-rb-800"
+          data-one-strip=""
+        >
+          {strip}
+        </div>
+      )}
+
+      {hint && (
+        <p
+          role="status"
+          className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border border-rb-200 bg-[var(--surface-overlay)] px-3 py-1 text-xs text-rb-500 shadow-md dark:border-rb-800"
+          data-one-hint=""
+        >
+          Pinch or ctrl + scroll to zoom
+        </p>
+      )}
 
       {/* The pill of controls, top right. */}
       <div className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--surface-overlay)] p-1 shadow-md dark:border-rb-800">
         <button
           type="button"
           className="cursor-pointer rounded-full px-3 py-1 text-sm font-semibold text-foreground hover:bg-[var(--rail-idle)]"
-          onClick={() => {
+          onClick={(e) => {
             setSel(null);
+            opener.current = key ? null : e.currentTarget;
             setKey((k) => !k);
           }}
           aria-pressed={key}
@@ -564,6 +725,13 @@ function MovingFlag({ root, rest }: { root: React.RefObject<HTMLDivElement | nul
 }
 
 type PartFn = (s: string) => Record<string, string>;
+type PressFn = (s: string) => {
+  "data-one-select": string;
+  role: "button";
+  tabIndex: number;
+  onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => void;
+  onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
+};
 
 function Head({ at: [x, y], dir, ink }: { at: Pt; dir: RailOneHead; ink: string }) {
   const rot = { right: 0, down: 90, left: 180, up: 270 }[dir];
@@ -581,23 +749,51 @@ function Drawing({
   view,
   drawing,
   part,
+  press,
+  transform,
 }: {
   view: RailOneMapView;
   drawing: React.RefObject<SVGGElement | null>;
   part: PartFn;
+  press: PressFn;
+  /** The first view's, drawn on the server. */
+  transform: string;
 }) {
-  const hit = (points: Pt[], s: string) => (
-    <path
-      d={railPathD(points)}
-      fill="none"
-      stroke="transparent"
-      style={{ strokeWidth: "calc(22px / var(--one-z))" }}
-      data-one-select={s}
-    />
-  );
+  // A part with no label to press is reached by Tab through its first hit
+  // path, named from its selection ("From redemptions, WETH").
+  const labelled = new Set<string>([
+    "holder",
+    ...view.stations.filter((x) => x.label).map((x) => x.select),
+    ...view.tracks.filter((x) => x.name).map((x) => x.select),
+    ...view.lanes.filter((x) => x.label).map((x) => x.select),
+    ...view.counts.map((x) => x.select),
+  ]);
+  const symbolOf = new Map(view.bands.map((b) => [b.key, b.symbol]));
+  const nameOf = (sel: string) => {
+    const words = sel
+      .split(":")
+      .slice(1)
+      .map((w) => symbolOf.get(w) ?? w.replace(/-/g, " "))
+      .join(", ");
+    return words.charAt(0).toUpperCase() + words.slice(1);
+  };
+  const hit = (points: Pt[], s: string) => {
+    const tab = !labelled.has(s);
+    labelled.add(s);
+    return (
+      <path
+        d={railPathD(points)}
+        fill="none"
+        stroke="transparent"
+        style={{ strokeWidth: "calc(22px / var(--one-z))" }}
+        data-one-hit=""
+        {...(tab ? { ...press(s), "aria-label": nameOf(s) } : { "data-one-select": s })}
+      />
+    );
+  };
   return (
-    <svg className="absolute inset-0 h-full w-full" aria-hidden="true">
-      <g ref={drawing}>
+    <svg className="absolute inset-0 h-full w-full" aria-label="The map's drawing">
+      <g ref={drawing} transform={transform}>
         {view.zones.map((z) =>
           z.id === "once" ? (
             <rect
@@ -671,7 +867,13 @@ function Drawing({
               stroke="var(--rail-party)"
               style={sw(2.5)}
             />
-            {hit(p.points, `party:${p.id}`)}
+            <path
+              d={railPathD(p.points)}
+              fill="none"
+              stroke="transparent"
+              style={{ strokeWidth: "calc(22px / var(--one-z))" }}
+              data-one-select={`party:${p.id}`}
+            />
           </g>
         ))}
 
@@ -790,11 +992,14 @@ function Labels({
   layer,
   part,
   press,
+  transform,
 }: {
   view: RailOneMapView;
   layer: React.RefObject<HTMLDivElement | null>;
   part: PartFn;
-  press: (s: string) => Record<string, unknown>;
+  press: PressFn;
+  /** The first view's, drawn on the server. */
+  transform: string;
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
   const place = (p: Pt, anchor: "start" | "middle" | "end" = "middle"): React.CSSProperties => ({
@@ -808,14 +1013,15 @@ function Labels({
     <div
       ref={layer}
       className="pointer-events-none absolute left-0 top-0"
-      style={{ transformOrigin: "0 0" }}
+      style={{ transformOrigin: "0 0", transform }}
       data-prov-exempt="the map's labels and transaction counts"
     >
       {/* The address's name. */}
       <div
         style={{ ...place(view.capsule.label), fontSize: fs(13, 11, 16), ...halo }}
-        className="font-bold text-foreground"
+        className="pointer-events-auto cursor-pointer font-bold text-foreground"
         {...part("holder")}
+        {...press("holder")}
       >
         This address
       </div>
@@ -878,9 +1084,10 @@ function Labels({
           <div
             key={t.route}
             style={{ ...place(t.name!.at, "start"), fontSize: fs(12), ...halo }}
-            className={`font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+            className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
             data-one-name={t.route}
             {...part(t.select)}
+            {...press(t.select)}
           >
             {t.name!.text}
           </div>
@@ -893,14 +1100,15 @@ function Labels({
           <div
             key={l.id}
             style={{ ...place(l.labelAt, l.anchor ?? "start"), fontSize: fs(11, 9, 13), ...halo }}
-            className={
+            className={`pointer-events-auto cursor-pointer ${
               l.look === "critical"
                 ? "text-[var(--rail-hit-critical)]"
                 : idleText(l.group)
                   ? "text-[var(--rail-idle-text)]"
                   : "text-rb-500"
-            }
+            }`}
             {...part(l.select)}
+            {...press(l.select)}
           >
             {l.label}
           </div>
@@ -916,7 +1124,7 @@ function Labels({
         </div>
       ))}
 
-      {/* Third parties' names, right of nothing: left of their dot. */}
+      {/* Third parties' names, left of their dot. */}
       {view.parties.map((p) => (
         <div
           key={p.id}
@@ -968,6 +1176,7 @@ function Labels({
 /** The sheet under the map's top half: the chosen part, or the key. */
 function Sheet({ onClose, white, children }: { onClose: () => void; white: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
+  const title = useId();
   useEffect(() => ref.current?.focus(), []);
   return (
     <div
@@ -975,6 +1184,7 @@ function Sheet({ onClose, white, children }: { onClose: () => void; white: boole
       tabIndex={-1}
       role="dialog"
       aria-modal="false"
+      aria-labelledby={title}
       className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-y-auto rounded-t-2xl border-t border-rb-200 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] outline-none dark:border-rb-800"
       style={{ background: white ? "var(--surface-overlay)" : "var(--background)" }}
       data-one-sheet=""
@@ -1001,7 +1211,9 @@ function Sheet({ onClose, white, children }: { onClose: () => void; white: boole
           <path d="m6 6 12 12" />
         </svg>
       </button>
-      <div className="px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">{children}</div>
+      <div className="px-5 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <SheetTitle.Provider value={title}>{children}</SheetTitle.Provider>
+      </div>
     </div>
   );
 }
@@ -1016,9 +1228,10 @@ export function RailOneSheetHead({
   title: string;
   children?: ReactNode;
 }) {
+  const id = useContext(SheetTitle);
   return (
     <div className="mb-3 pr-10">
-      <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
+      <h2 id={id} className="flex items-center gap-2 text-lg font-semibold text-foreground">
         {symbol && <TokenChipIcon symbol={symbol} size={22} filterable={false} />}
         <span className="min-w-0">{title}</span>
       </h2>

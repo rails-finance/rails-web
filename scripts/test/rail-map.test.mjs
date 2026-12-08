@@ -1574,9 +1574,9 @@ test("event map: a failed read, a gap answer and a hash the answer does not hold
     assert.doesNotMatch(html, /data-rail-svg/, `${kind}: no map`);
     assert.match(html, /data-rail-event-map-open/, `${kind}: the map page's link stays`);
   }
-  // Liquity V2's link opens the one map on the transaction (ui-jobs 997),
-  // with no branch: the map page has no branch maps.
-  assert.match(E.liquity.embedUnknown, /map\/0xaf87a69642e9c66cae994e2a85f26498a76aa30e\?tx=0xabab/);
+  // Liquity V2's link opens the one map (ui-jobs 997): on a hash the rows
+  // read do not hold, on the page's branch.
+  assert.match(E.liquity.embedUnknown, /map\/0xaf87a69642e9c66cae994e2a85f26498a76aa30e\?focus=weth"/);
   assert.doesNotMatch(E.liquity.embedBorrowBranchWeth, /\?branch=/);
 });
 

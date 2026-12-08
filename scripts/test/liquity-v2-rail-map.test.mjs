@@ -545,9 +545,48 @@ test("the map page (ui-jobs 997): the one map, a band per branch, no overview, n
   assert.doesNotMatch(html, /\bmock\b/i);
 });
 
-test("the map page: ?tx= centres the branch the transaction touched; an unknown one, nothing", () => {
-  assert.deepEqual(RAW.focus, { txBorrow: "weth", unknown: null, none: null, unread: null });
-  assert.match(RAW.pageTxBorrow, /data-one-map=""/);
+test("the map page: ?tx= lights its routes under the strip and centres their branch; ?focus= a branch", () => {
+  const M = RAW.mark;
+  assert.equal(M.txBorrow.focus, "weth");
+  assert.deepEqual(M.txBorrow.marked, ["route:borrow:weth"]);
+  assert.equal(M.txBorrow.tx.hash, borrowTx);
+  // An unknown hash marks nothing and falls back to ?focus=.
+  assert.deepEqual({ ...M.unknown }, { focus: "wsteth", marked: [], tx: null });
+  assert.deepEqual(M.none, { focus: null, marked: [], tx: null });
+  assert.deepEqual(M.unread, { focus: null, marked: [], tx: null });
+  assert.equal(M.badFocus.focus, null, "a key no branch has");
+  // Rendered: greyed but for the lit route, with the strip over the map.
+  const html = RAW.pageTxBorrow;
+  assert.match(html, /data-one-map=""[^>]*data-selecting=""/);
+  assert.match(html, /data-one-part="route:borrow:weth" data-on=""/);
+  assert.match(html, new RegExp(`data-one-strip=""[^]*data-rail-tx="${borrowTx}"`));
+  assert.match(html, /data-rail-tx-clear=""[^>]*>◂ all transactions/);
+  assert.doesNotMatch(RAW.page, /data-one-map=""[^>]*data-selecting=""|data-one-strip=""/);
+  assert.match(RAW.pageFocusReth, /data-one-map=""/);
+});
+
+test("the map page: the server draws the first view, the drawing and the labels at one zoom", () => {
+  const html = RAW.page;
+  const z = Number(html.match(/--one-z:([0-9.]+)/)[1]);
+  assert.ok(z > 0.4 && z < 0.7, `a phone's smallest zoom (${z})`);
+  const g = html.match(/<g transform="translate\(([-0-9.]+) ([-0-9.]+)\) scale\(([0-9.]+)\)"/);
+  assert.ok(g, "the drawing's transform is on the server's render");
+  assert.equal(Number(g[3]), z);
+  assert.match(html, new RegExp(`transform:translate\\(${g[1]}px, ${g[2]}px\\)`));
+});
+
+test("the map page: the parts with no label of their own are reached by Tab; the sheet is named by its title", () => {
+  const html = RAW.page;
+  assert.match(html, /data-one-select="holder" role="button" tabindex="0"/);
+  // A route's name and a flow's caption open their part.
+  assert.match(html, /data-one-name="borrow:weth"[^>]*data-one-select="route:borrow:weth" role="button" tabindex="0"/);
+  // One hit path per unlabelled part, named, the rest not focusable.
+  const tabbed = [...html.matchAll(/<path [^>]*data-one-hit=""[^>]*>/g)]
+    .map((m) => m[0])
+    .filter((t) => /tabindex="0"/.test(t));
+  const names = tabbed.map((t) => t.match(/aria-label="([^"]+)"/)[1]);
+  assert.ok(names.includes("Lowest rate"), names.join(" | "));
+  assert.equal(new Set(names).size, names.length, "no part twice");
 });
 
 test("rendered: ?tx draws the strip with an Ethereum explorer link and keeps ?branch on its clear link", () => {

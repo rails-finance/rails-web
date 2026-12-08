@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
 import { LiquityRailFamilyTree, LiquityRailPageTree } from "./liquity-v2-rail-map.tree.tsx";
 import { LIQUITY_RAIL_UNSERVED, liquityRailAnswer } from "../../lib/liquity-v2/rail-map.ts";
-import { liquityMapFocus } from "../../lib/liquity-v2/rail-map-page.ts";
+import { liquityMapTx } from "../../lib/liquity-v2/rail-map-page.ts";
 
 const ADDRESS = "0xaf87a69642e9c66cae994e2a85f26498a76aa30e";
 const json = JSON.parse(readFileSync(new URL("../fixtures/liquity-v2-rail-map/sample.json", import.meta.url), "utf8"));
@@ -92,7 +92,7 @@ const rateTwo = liquityRailAnswer({
 const borrowTx = json.rows.find((r) => r.routes.some((x) => x.route === "borrow:WETH")).tx_hash;
 const render = (answer, tx, branch) =>
   renderToString(h(LiquityRailFamilyTree, { address: ADDRESS, answer, tx, branch }));
-const page = (answer, tx) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx }));
+const page = (answer, tx, focus) => renderToString(h(LiquityRailPageTree, { address: ADDRESS, answer, tx, focus }));
 process.stdout.write(
   JSON.stringify({
     sample: render(sample),
@@ -107,11 +107,13 @@ process.stdout.write(
     pageUnserved: page(LIQUITY_RAIL_UNSERVED),
     pageOwnership: page(ownership),
     pageUnread: page(null),
-    focus: {
-      txBorrow: liquityMapFocus(ADDRESS, sample, borrowTx),
-      unknown: liquityMapFocus(ADDRESS, sample, `0x${"ab".repeat(32)}`),
-      none: liquityMapFocus(ADDRESS, sample, null),
-      unread: liquityMapFocus(ADDRESS, null, borrowTx),
+    pageFocusReth: page(sample, undefined, "reth"),
+    mark: {
+      txBorrow: liquityMapTx(ADDRESS, sample, borrowTx),
+      unknown: liquityMapTx(ADDRESS, sample, `0x${"ab".repeat(32)}`, "wsteth"),
+      none: liquityMapTx(ADDRESS, sample, null),
+      unread: liquityMapTx(ADDRESS, null, borrowTx),
+      badFocus: liquityMapTx(ADDRESS, sample, null, "nope"),
     },
     delegated: render(delegated),
     delegatedBranchWeth: render(delegated, undefined, "weth"),
