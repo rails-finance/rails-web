@@ -150,11 +150,11 @@ const LANE = 14;
 const CH = 10;
 const BAND_X = 256;
 /** A band ends just past its interest router. */
-const BAND_W = 374;
+const BAND_W = 334;
 /** The drawn-once trunks, in a frame just right of the bands. */
-const PIL_X = 700;
-const RED_X = 750;
-const GAS_X = 800;
+const PIL_X = 660;
+const RED_X = 710;
+const GAS_X = 760;
 const FRAME_X = PIL_X - 25;
 const TOP = 141;
 const RED_Y = 90;
@@ -163,9 +163,14 @@ const GAS_Y = 118;
  *  Pool's west and east nodes, the Collateral surplus, the interest router,
  *  LQTY staking; and where a route's pip sits on its level run. */
 const TROVE_W = 420;
-const TROVE_E = 480;
-const SURPLUS_X = 530;
-const ROUTER_X = 600;
+/** An interchange's two nodes with one inner circle's width of link
+ *  showing between their rings, so the station is three circles long
+ *  (ui-jobs 1000). */
+const NODE_STEP =
+  2 * (RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2) + 2 * (RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2);
+const TROVE_E = TROVE_W + NODE_STEP;
+const SURPLUS_X = 490;
+const ROUTER_X = 560;
 const STAKE_X = 360;
 const PIP_X = 270;
 /** Where a route's name starts along its line, above it (its pip ticks
@@ -174,7 +179,7 @@ const NAME_X = BAND_X + 8;
 /** A band's strand names, centred on one column (ui-jobs 1000): clear of
  *  the pip's number on its left and the Troves name on its right at the
  *  zoom the names show from. */
-const NAME_C = BAND_X + 82;
+const NAME_C = BAND_X + 64;
 
 /** The third parties that set a Trove's rate: in the rate's group. */
 const RATE_SETTER = /batch manager|interest delegate/i;
@@ -505,11 +510,11 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     });
     stations.push(
       st("troves", T, [TROVE_W, TROVE_E], "Troves", { side: "below", at: [TROVE_W, T], align: "end" }),
-      // From the west node, clear of the word under Earn's paid-in strand.
+      // Centred under its two nodes, clear of the word under Earn's
+      // paid-in strand and of surplus going down.
       st("stability-pool", SP, [TROVE_W, TROVE_E], "Stability Pool", {
         side: "below",
-        at: [TROVE_W + 10, SP],
-        align: "start",
+        at: [(TROVE_W + TROVE_E) / 2, SP],
       }),
       st("coll-surplus", CS, [SURPLUS_X], "Collateral surplus", { side: "below", at: [SURPLUS_X, CS] }),
       {
@@ -539,7 +544,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       ],
       way: "one",
       label: "liquidations",
-      labelAt: [TROVE_E - 8, T + 50],
+      labelAt: [TROVE_E - 8, T + 56],
       anchor: "end",
     });
     if (liq)
@@ -645,8 +650,10 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       id: `from-redemptions:${k}`,
       select: red ? `hit:from-redemptions:${k}` : `lane:from-redemptions:${k}`,
       group: g,
-      look: red ? "caution" : lane,
-      ...(red ? { dashed: true as const } : {}),
+      // Not redeemed against: cased and dashed as a redemption is, in the
+      // neutral idle ink, with no way marked (ui-jobs 1000).
+      look: red ? "caution" : "idle",
+      dashed: true as const,
       head: "down",
       points: [
         [RED_X, ty],
@@ -665,7 +672,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         n: red,
         tone: "caution",
         group: g,
-        side: "below",
       });
   });
 
@@ -798,7 +804,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // The routes out on a circle stemmed off the row's left at its middle;
   // the two Rails does not count on a small station of their own, joined
   // to it by a dotted link as St Enoch is to Glasgow Central.
-  const SX = RX - 24;
+  // The stem's circle one inner circle's width off the row's, as an
+  // interchange's two are (ui-jobs 1000).
+  const SX = RX - NODE_STEP;
   const SY = RY;
   const EX = SX - 40;
   const hub = {

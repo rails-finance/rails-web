@@ -627,11 +627,11 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
   assert.match(html, /data-one-select="route:borrow:weth" data-one-pip=""/);
-  // The address's name: its facehash, then the protocol's icon and the
-  // address shortened, muted.
+  // The address's name: its facehash and "This address", then the
+  // address shortened, then the protocol's icon and name, muted.
   assert.match(
     html,
-    /aria-label="This address, 0xaf87…a30e" data-one-holder=""><span[^>]*><span[^>]*data-one-icon=""><svg[^]*?<\/span>This address<\/span><span class="[^"]*text-rb-500"[^>]*><svg viewBox="0 0 40 40"[^]*?<\/svg>0xaf87…a30e<\/span>/,
+    /aria-label="This address, 0xaf87…a30e" data-one-holder=""><span[^>]*><span[^>]*data-one-icon=""><svg[^]*?<\/span>This address<\/span><span class="[^"]*text-rb-500"[^>]*>0xaf87…a30e<\/span><span class="[^"]*text-rb-500"[^>]*data-one-protocol=""><svg viewBox="0 0 40 40"[^]*?<\/svg>Liquity V2<\/span>/,
   );
   // Borrow's and Earn's names split by strand on the map, each word by
   // its strand in its ink: one over the line, one under it past the pip;
@@ -645,13 +645,15 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     html,
     /color:var\(--one-debt\)[^>]*aria-hidden="true" data-one-name="borrow:weth:under" data-one-near=""[^>]*>Debt</,
   );
-  // Earn unused on this branch: its words in the idle ink.
+  // Earn unused on this branch: its words in its line's grey, as dark as
+  // reads at 3:1; so is Surplus claim's.
+  assert.match(html, /color:var\(--one-idle-name\)"[^>]*aria-label="Earn"[^>]*data-one-name="earn:weth"[^>]*>Deposit</);
+  assert.match(html, /color:var\(--one-idle-name\)[^>]*data-one-name="earn:weth:under"[^>]*>Collateral gains</);
   assert.match(
     html,
-    /color:var\(--rail-idle-text\)"[^>]*aria-label="Earn"[^>]*data-one-name="earn:weth"[^>]*>Deposit</,
+    /text-\[var\(--one-idle-name\)\]"[^>]*data-one-name="surplus:weth" data-one-near=""[^>]*>Surplus claim</,
   );
-  assert.match(html, /data-one-name="earn:weth:under"[^>]*>Collateral gains</);
-  assert.match(html, /data-one-name="surplus:weth" data-one-near=""[^>]*>Surplus claim</);
+  assert.match(html, /\[--one-idle-name:#7F8EA4\] dark:\[--one-idle-name:#636E85\]/);
   assert.match(html, /data-one-name="redeem"(?! data-one-near)/);
   assert.match(html, /\[data-one-near\] \{ opacity: clamp\(0, calc\(\(var\(--one-z\) - 0\.85\) \* 1000\), 1\); \}/);
   // No chevron on a route; a one-way flow's cut into its line.

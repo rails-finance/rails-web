@@ -97,7 +97,7 @@ export function LiquityOneMap({
   return (
     <RailOneMap
       view={view}
-      {...(address ? { holder: { address, protocol: "liquity" } } : {})}
+      {...(address ? { holder: { address, protocol: "liquity", protocolName: LIQUITY_V2_RAIL_CONFIG.protocol } } : {})}
       lights={lights}
       chosen={(sel) => <Chosen sel={sel} model={model} view={view} />}
       keyBody={<LiquityOneKey />}

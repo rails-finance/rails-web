@@ -233,9 +233,9 @@ export interface RailOneCount {
   /** A route's count (`own`): a pip on its line, as a Tube stop's tick;
    *  its accessible words. */
   words?: string;
-  /** The side its tick and number stand: under a level line (the default),
-   *  or left or right of an upright one. */
-  side?: "below" | "left" | "right";
+  /** The side its tick and number stand: over a level line (the default,
+   *  ui-jobs 1000), or left or right of an upright one. */
+  side?: "above" | "below" | "left" | "right";
 }
 
 /** A group's band: its asset's icon and symbol at its head. */

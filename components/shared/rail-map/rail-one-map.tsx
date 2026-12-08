@@ -77,6 +77,9 @@ const ONE_VARS = [
   "[--one-caution:#EA580C] dark:[--one-caution:#FB923C]",
   "[--one-critical:#FB2C36] dark:[--one-critical:#FB2C36]",
   "[--one-band:#F3F4F6] dark:[--one-band:#1F2430]",
+  // An unused route's name in its line's grey, as dark as reads at 3:1 on
+  // the band and the canvas (ui-jobs 1000).
+  "[--one-idle-name:#7F8EA4] dark:[--one-idle-name:#636E85]",
   "[--one-band-dim:#FAFAF9] dark:[--one-band-dim:#1A1E27]",
   // A station: white, ringed dark, on either canvas, as on the Tube map;
   // an unused one ringed in the idle grey.
@@ -256,7 +259,8 @@ export interface RailOneMapProps {
   /** The address the map is drawn for, and the protocol's icon id: beside
    *  "This address", its facehash, and under it the icon and the address,
    *  shortened, muted. */
-  holder?: { address: string; protocol: string };
+  /** The address the map is drawn for, its protocol's icon id and name. */
+  holder?: { address: string; protocol: string; protocolName: string };
 }
 
 export function RailOneMap({
@@ -941,7 +945,7 @@ function Chevrons({ marks, pair }: { marks?: readonly RailOneChevron[]; pair: bo
 }
 
 /** A route's count as a Tube stop's tick (ui-jobs 1000): a short tick out of
- *  its line on the side under it, in the ink of the strand on that side;
+ *  its line on its side (over it unless the count says otherwise), in the ink of the strand on that side;
  *  chosen, a ringed circle with a dot. Its number sits on the label layer;
  *  the two are pressed as one, the hit here a circle 28 px across. */
 function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chosen: boolean }) {
@@ -950,7 +954,7 @@ function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chose
   // The tick's way out of the line, and the stretch it sits on: a strand's
   // offset moves it to the right of the line's way, so the strand on the
   // tick's side is the one whose offset leans that way most.
-  const [tx, ty] = { below: [0, 1], left: [-1, 0], right: [1, 0] }[c.side ?? "below"];
+  const [tx, ty] = { above: [0, -1], below: [0, 1], left: [-1, 0], right: [1, 0] }[c.side ?? "above"];
   const seg = t?.points.slice(1).findIndex((b, i) => {
     const a = t.points[i];
     const inX = Math.min(a[0], b[0]) - 0.5 <= x && x <= Math.max(a[0], b[0]) + 0.5;
@@ -1185,7 +1189,7 @@ function Drawing({
                   stroke={LOOK_INK[t.look]}
                   strokeDasharray={dash}
                   strokeLinecap={cap}
-                  style={sw(t.look === "own" ? 6 : 4)}
+                  style={swm(t.look === "own" ? 6 : 4)}
                 />
               )}
               <Chevrons marks={t.chevrons} pair={!!t.strands} />
@@ -1385,9 +1389,9 @@ function Labels({
       style={{ transformOrigin: "0 0", transform }}
       data-prov-exempt="the map's labels and transaction counts"
     >
-      {/* The address's name: its facehash, "This address", and under them
-          the protocol's icon and the address, shortened, muted, as the
-          wallet heading gives them. */}
+      {/* The address's name: its facehash and "This address", under them
+          the address shortened, then the protocol's icon and name, muted
+          (ui-jobs 1000). */}
       <div
         style={{ ...beside({ side: "left", at: view.hub.label }), fontSize: fs(13, 11, 16), ...halo }}
         className="pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
@@ -1405,10 +1409,19 @@ function Labels({
           This address
         </span>
         {holder && (
-          <span className="flex items-center gap-1 font-normal text-rb-500" style={{ fontSize: fs(11, 10, 13) }}>
-            <ProtocolIcon id={holder.protocol} className="size-3.5 shrink-0" />
-            {`${holder.address.slice(0, 6)}…${holder.address.slice(-4)}`}
-          </span>
+          <>
+            <span className="font-normal text-rb-500" style={{ fontSize: fs(11, 10, 13) }}>
+              {`${holder.address.slice(0, 6)}…${holder.address.slice(-4)}`}
+            </span>
+            <span
+              className="flex items-center gap-1 font-normal text-rb-500"
+              style={{ fontSize: fs(11, 10, 13) }}
+              data-one-protocol=""
+            >
+              <ProtocolIcon id={holder.protocol} className="size-3.5 shrink-0" />
+              {holder.protocolName}
+            </span>
+          </>
         )}
       </div>
 
@@ -1464,10 +1477,10 @@ function Labels({
           );
         })}
 
-      {/* A setting and who sets it as one group after their station's
-          name, then other third parties as symbols, on its baseline, as a
-          National Rail symbol follows a Tube station's (ui-jobs 1000):
-          each its own press and Tab stop. */}
+      {/* A setting and who sets it as one group under its station's name,
+          then other third parties as symbols, as a National Rail symbol
+          follows a Tube station's (ui-jobs 1000): each its own press and
+          Tab stop. */}
       {view.stations
         .filter(
           (s) =>
@@ -1477,7 +1490,12 @@ function Labels({
         .map((s) => (
           <div
             key={`parties:${s.id}`}
-            style={{ ...beside({ ...s.name!, align: "start" }), fontSize: fs(12) }}
+            style={(() => {
+              // Under the name, ending where it ends: clear of the lines
+              // leaving the station's east node (ui-jobs 1000).
+              const b = beside({ ...s.name!, align: "end" });
+              return { ...b, top: `calc(${b.top} + 1.3em)`, fontSize: fs(12) };
+            })()}
             className="leading-tight"
             data-one-symbols={s.id}
           >
@@ -1547,7 +1565,7 @@ function Labels({
       {view.tracks
         .filter((t) => t.name)
         .map((t) => {
-          const ink = (side: RailStrandSide) => (t.look === "idle" ? "var(--rail-idle-text)" : RAIL_ONE_SIDE_INK[side]);
+          const ink = (side: RailStrandSide) => (t.look === "idle" ? "var(--one-idle-name)" : RAIL_ONE_SIDE_INK[side]);
           const [over, under] = t.strandNames ?? [];
           // A strand route's names only where the labels scale with the
           // map (ui-jobs 1000): at the overview they would crowd the
@@ -1562,7 +1580,7 @@ function Labels({
                   : over
                     ? { "aria-label": t.name!.text }
                     : {})}
-                className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+                className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--one-idle-name)]" : "text-foreground"}`}
                 data-one-name={t.route}
                 {...near}
                 {...part(t.select)}
@@ -1660,11 +1678,19 @@ function Labels({
                       top: `calc(${c.at[1]}px * var(--one-z))`,
                       transform: `translate(${c.side === "left" ? "-100%" : "0"}, -50%)`,
                     }
-                  : {
-                      left: `calc(${c.at[0]}px * var(--one-z))`,
-                      top: `calc(${c.at[1]}px * var(--one-z) + 9px * ${KM} * var(--one-z))`,
-                      transform: "translate(-50%, 0)",
-                    }),
+                  : c.side === "below"
+                    ? {
+                        left: `calc(${c.at[0]}px * var(--one-z))`,
+                        top: `calc(${c.at[1]}px * var(--one-z) + 9px * ${KM} * var(--one-z))`,
+                        transform: "translate(-50%, 0)",
+                      }
+                    : {
+                        // Over its line by default, as a stop's tick is
+                        // (ui-jobs 1000).
+                        left: `calc(${c.at[0]}px * var(--one-z))`,
+                        top: `calc(${c.at[1]}px * var(--one-z) - 9px * ${KM} * var(--one-z))`,
+                        transform: "translate(-50%, -100%)",
+                      }),
                 fontSize: fs(11, 10, 13),
                 ...halo,
               }}

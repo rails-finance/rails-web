@@ -33,7 +33,7 @@ const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
 const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
-test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1052 × 1000", () => {
+test("one map: a band per branch, stacked 239 tall and 24 apart, every branch drawn; the map 1012 × 1000", () => {
   assert.deepEqual(
     one.bands.map((b) => b.key),
     cfg.branches.map((b) => b.key),
@@ -43,7 +43,7 @@ test("one map: a band per branch, stacked 239 tall and 24 apart, every branch dr
     if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
   });
   assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [239, 24]);
-  assert.deepEqual(one.size, { w: 1052, h: 1000 });
+  assert.deepEqual(one.size, { w: 1012, h: 1000 });
   // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
   assert.deepEqual(
     one.bands.map((b) => b.used),
@@ -111,8 +111,8 @@ test("one map: stations as on the Tube map, a circle on each line, interchanges 
   // rest one circle. (The bands sit 72 right of where they are drawn, for
   // the hub.)
   const at = (...x) => x.map((v) => v + 72);
-  assert.deepEqual(xs("troves:weth"), at(420, 480));
-  assert.deepEqual(xs("stability-pool:weth"), at(420, 480));
+  assert.deepEqual(xs("troves:weth"), at(420, 440));
+  assert.deepEqual(xs("stability-pool:weth"), at(420, 440));
   for (const id of ["coll-surplus:weth", "staking", "redemptions", "gas-pool", "initiatives", "interest-router:weth"])
     assert.equal(st(id).stops, undefined, id);
   // Borrow and Earn end on the west node; liquidations, the gas deposit,
@@ -122,8 +122,12 @@ test("one map: stations as on the Tube map, a circle on each line, interchanges 
   assert.deepEqual(tr("borrow:weth").at(-1)[0], at(420)[0]);
   assert.deepEqual(tr("earn:weth").at(-1)[0], at(420)[0]);
   for (const id of ["liquidations:weth", "gas-deposit:weth", "interest:weth", "surplus:weth"])
-    assert.equal(ln(id)[0][0], at(480)[0], id);
-  assert.equal(ln("from-redemptions:weth").at(-1)[0], at(480)[0]);
+    assert.equal(ln(id)[0][0], at(440)[0], id);
+  assert.equal(ln("from-redemptions:weth").at(-1)[0], at(440)[0]);
+  // Two nodes one inner circle apart, ring to ring: three circles long.
+  const { r, ring } = M.RAIL_ONE_STATION;
+  assert.equal(xs("troves:weth")[1] - xs("troves:weth")[0] - 2 * (r + ring / 2), 2 * (r - ring / 2));
+  assert.equal(one.hub.circles[0].at[0] - one.hub.stem[0], xs("troves:weth")[1] - xs("troves:weth")[0]);
   // Surplus leaves at 45° before turning down.
   const [a, b] = ln("surplus:weth");
   assert.equal(b[0] - a[0], b[1] - a[1]);
@@ -185,7 +189,10 @@ test("one map: another address's acts dashed on their band", () => {
   const l = (id) => one.lanes.find((x) => x.id === id);
   assert.equal(l("from-redemptions:weth").look, "caution");
   assert.equal(l("from-redemptions:weth").dashed, true);
-  assert.equal(l("from-redemptions:wsteth").look, "lane");
+  // Not redeemed against: cased and dashed in the idle ink, no way marked.
+  assert.equal(l("from-redemptions:wsteth").look, "idle");
+  assert.equal(l("from-redemptions:wsteth").dashed, true);
+  assert.equal(l("from-redemptions:wsteth").chevrons, undefined);
   assert.equal(l("liquidations:wsteth").look, "critical");
   assert.equal(l("liquidations:weth").look, "lane");
   assert.deepEqual(
@@ -518,9 +525,12 @@ test("one map: names only on the surface; the gas trunk named along it, the fact
     one.tracks.find((x) => x.route === "earn:weth").strandNames.map((n) => n.text),
     ["Deposit", "Collateral gains"],
   );
-  // The pip's number clear of the column: left of the widest word.
+  // The pip's number, over the line, clear of the column's widest word
+  // there.
   const earn = one.tracks.find((x) => x.route === "earn:weth");
-  assert.ok(earn.pill[0] + 10 < earn.name.at[0] - 48);
+  assert.ok(earn.pill[0] + 10 < earn.name.at[0] - 31);
+  // Counts stand over their line unless on an upright one.
+  assert.ok(one.counts.every((c) => c.side == null || c.side === "left" || c.side === "right"));
   // None on the stakers' votes either: the line's sheet says what they do.
   assert.equal(one.lanes.find((l) => l.id === "votes").label, "");
   assert.ok(!one.texts.some((t) => /votes direct/.test(t.text)));
