@@ -209,13 +209,14 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
           <>
             On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened, come
             from Rails&apos;s index of {d.chainName}, which holds every {d.protocolName} V3 position event since the
-            protocol launched there. When the index is more than five minutes behind the chain, or slow to answer, the
-            page shows the position without them.
+            protocol launched there. The history runs through the block the index has reached, so a position&apos;s last
+            few minutes of events may not be in it yet. When the index is more than five minutes behind the chain, or
+            slow to answer, the page shows the position without them.
           </>,
           <>
-            Rails keeps no list of every {d.protocolName} V3 position on {d.chainName} and no count of their holders: a
-            wallet&apos;s positions are read from the chain when you open it. So the explorer has no listing page, and
-            Rails&apos;s position count and value held leave it out.
+            Rails does not list every {d.protocolName} V3 position on {d.chainName} or count their holders yet; a
+            wallet&apos;s positions are read from the chain when its page opens. So the explorer has no listing page,
+            and Rails&apos;s position count and value held leave it out.
           </>,
         ] as const)
       : undefined;
@@ -238,7 +239,7 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
           address: d.v3Npm,
           reads:
             d.history === "index"
-              ? `each position's owner, pool, range, liquidity and fees owed; and a wallet's positions, by its balance and their index. A position's deposits, withdrawals and fee collections are its events, read from Rails's index of ${d.chainName}.`
+              ? `each position's owner, pool, range, liquidity and fees owed; and a wallet's positions, by its balance and their index. A position's deposits, withdrawals and fee collections are read from Rails's index of ${d.chainName}.`
               : "each position's owner, pool, range, liquidity and fees owed; a wallet's positions, by its balance and their index; and a position's deposits, withdrawals and fee collections, from its events.",
         },
         ...(d.masterChef

@@ -1953,7 +1953,7 @@ export const COVERAGE_NOTES: Record<string, string> = {
   "uniswap-v4":
     "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v3-base":
-    "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails keeps no list of every Uniswap V3 position on Base and no count of their holders: a wallet's positions are read from the chain when its page opens.",
+    "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails does not list every Uniswap V3 position on Base or count their holders yet.",
   "uniswap-v3-arbitrum":
     "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v4-arbitrum":
@@ -1963,7 +1963,7 @@ export const COVERAGE_NOTES: Record<string, string> = {
   "uniswap-v4-optimism":
     "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "pancakeswap-v3-base":
-    "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails keeps no list of every PancakeSwap V3 position on Base and no count of their holders: a wallet's positions are read from the chain when its page opens.",
+    "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails does not list every PancakeSwap V3 position on Base or count their holders yet.",
   "pancakeswap-v3-arbitrum":
     "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v3-arc":

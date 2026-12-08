@@ -141,12 +141,16 @@ type ProtocolSpec = {
    *  Omitted means indexed from deployment, with no tag; the field goes in the
    *  commit where the index's start block reaches the deployment block. */
   history?: "none" | "from-date";
-  /** `false`: indexed, but no listing page draws the index yet, so the
-   *  explorer answers one wallet or one position at a time (/coverage's "In
-   *  every explorer" caveat names it). The field goes in the change that adds
-   *  the listing. Omitted means it has one, or it is not indexed (`history:
-   *  "none"`), which the caveat words on its own. */
-  listing?: false;
+  /** The explorer answers one wallet or one position at a time, and
+   *  /coverage's "In every explorer" caveat names it:
+   *  - `false`: indexed, but no listing page draws the index yet.
+   *  - "live": a position's history is indexed, but a wallet's positions are
+   *    read from the chain when its page opens (Uniswap V3 and PancakeSwap V3
+   *    on Base), so there is no index of holders to list.
+   *  The field goes in the change that adds the listing. Omitted means it has
+   *  one, or it is not indexed (`history: "none"`), which the caveat words on
+   *  its own. */
+  listing?: false | "live";
   /** Closing or closed on this chain (rails-ops TO-DO-ui-jobs 612), with its
    *  date and receipt (lib/shared/lifecycle.ts). The explorer stays where it
    *  is; its header, its position heads and its home tile state the state.
@@ -979,7 +983,7 @@ const SPECS: ProtocolSpec[] = [
     // `<route>/position/<id>`. Base launched 8 Dec 2026 (Miles), a position's
     // history read from Rails's index of Base from deployment (decision 0061
     // point 6), so no tag; a wallet's positions are still read from the chain,
-    // so no listing page draws the index (`listing: false`).
+    // so no listing page (`listing: "live"`).
     id: "pancakeswap-v3-base",
     session: "pancakeswap-v3-base",
     label: "PancakeSwap V3",
@@ -989,9 +993,9 @@ const SPECS: ProtocolSpec[] = [
     brand: 61.5,
     type: "dex",
     tags: ["Liquidity"],
-    desc: "PancakeSwap V3 on Base, staked in its farm or not: a position's range, fees, CAKE and pool over the last 30 days, and every deposit and collection since it was minted",
+    desc: "PancakeSwap V3 on Base, staked in its farm or not: a position's range, fees, CAKE and pool over the last 30 days, and its deposits, withdrawals and collections since it was minted",
     positionListing: false,
-    listing: false,
+    listing: "live",
     subPages: [],
   },
   {
@@ -1208,7 +1212,7 @@ const SPECS: ProtocolSpec[] = [
     // (573), each its own entry on the Ethereum explorers' pages
     // (components/protocol/uniswap, with a chain). Base launched 8 Dec 2026
     // (Miles), as PancakeSwap V3 on Base did: a position's history from
-    // Rails's index of Base, no tag, `listing: false`.
+    // Rails's index of Base, no tag, and no listing page (`listing: "live"`).
     id: "uniswap-v3-base",
     session: "uniswap-v3-base",
     label: "Uniswap V3",
@@ -1217,9 +1221,9 @@ const SPECS: ProtocolSpec[] = [
     protocolKey: "uniswap-v3",
     type: "dex",
     tags: ["Liquidity"],
-    desc: "Uniswap V3 on Base: a position's range, fees and pool over the last 30 days, and every deposit and collection since it was minted",
+    desc: "Uniswap V3 on Base: a position's range, fees and pool over the last 30 days, and its deposits, withdrawals and collections since it was minted",
     positionListing: false,
-    listing: false,
+    listing: "live",
     subPages: [],
   },
   {

@@ -56,7 +56,7 @@ export const NEXT: NextItem[] = [
     mark: "uniswap",
     chains: [8453],
     stage: "planned",
-    why: "Full history. Base's free gateway serves 1,000 blocks a request, so it takes weeks.",
+    why: "A position's history is read from Rails's index of Base. Next, a listing of every position and its holder from the same index.",
     source: { label: "docs.uniswap.org", href: "https://docs.uniswap.org" },
     indexes: [{ protocol: "uniswap-v3", chain: 8453 }],
   },
