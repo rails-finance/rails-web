@@ -167,6 +167,15 @@ const { readListingRows, readSummary, readWalletCounts, readWalletUncached } = a
 
 const signal = () => new AbortController().signal;
 
+// The three forks are off the site (decision 0076): their deposits are read only while launched,
+// so these tests launch them in memory, and the test after them checks the read while they are off.
+const { protocolForSession } = await import("../../lib/shared/protocols.ts");
+const FORKS = ["ebisu", "asymmetry", "basedollar"];
+for (const f of FORKS) delete protocolForSession(f).unlaunched;
+test.after(() => {
+  for (const f of FORKS) protocolForSession(f).unlaunched = true;
+});
+
 test("every listing answers: the rows of each kind, nothing failed", async () => {
   v2sp = "ok";
   const r = await readListingRows(W, signal());
@@ -198,6 +207,54 @@ test("a fork's deposits read from its deposit listing, under the fork's slug", a
   assert.equal(fork.positionId, `WBTC:${W}`);
   assert.equal(fork.href, `/ethereum/ebisu/stability-pool/WBTC/${W}`);
   assert.equal(fork.collateral.symbol, "ebUSD");
+});
+
+test("an unlaunched fork's deposits are not read", async () => {
+  v2sp = "ok";
+  ebisuSp = "fail";
+  for (const f of FORKS) protocolForSession(f).unlaunched = true;
+  try {
+    const r = await readListingRows(W, signal());
+    assert.deepEqual(r.failed, []);
+    assert.ok(r.rows.every((x) => !FORKS.includes(x.family)));
+  } finally {
+    ebisuSp = [];
+    for (const f of FORKS) delete protocolForSession(f).unlaunched;
+  }
+});
+
+test("the page hides the stored rows of the eight explorers off the site, by chain and family", async () => {
+  const { rowOnWallet } = await import("../../lib/wallet/read-wallet.ts");
+  const row = (chain, family, kind) => ({ ...noPageRow(family), chain, ...(kind ? { kind } : {}) });
+  const off = [
+    ["ethereum", "pwn"],
+    ["ethereum", "frankencoin"],
+    ["ethereum", "ebisu"],
+    ["ethereum", "ebisu", "deposits"],
+    ["ethereum", "asymmetry"],
+    ["ethereum", "moonwell"],
+    ["base", "basedollar"],
+    ["base", "alchemix"],
+    ["base", "seamless"],
+  ];
+  const on = [
+    ["base", "moonwell"],
+    ["ethereum", "alchemix"],
+    ["ethereum", "lido-lend"],
+    ["ethereum", "aave-v3"],
+  ];
+  const saved = FORKS.map((f) => [f, protocolForSession(f).unlaunched]);
+  for (const f of FORKS) protocolForSession(f).unlaunched = true;
+  try {
+    for (const [c, f, k] of off) assert.equal(rowOnWallet(row(c, f, k)), false, `${c} ${f}`);
+    for (const [c, f, k] of on) assert.equal(rowOnWallet(row(c, f, k)), true, `${c} ${f}`);
+    assert.equal(rowOnWallet(row("arc", "aave-v4")), false);
+  } finally {
+    for (const [f, u] of saved) {
+      if (u) protocolForSession(f).unlaunched = u;
+      else delete protocolForSession(f).unlaunched;
+    }
+  }
 });
 
 test("a fork's failed deposit read is marked to stop only a wallet holding on that fork", async () => {

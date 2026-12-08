@@ -707,7 +707,11 @@ test("the empty state names the launched families read at visit by chain, and no
   const line = walletFamiliesLine();
   assert.match(line, /Aave V3, Compound V3 and Morpho Blue on Arbitrum once the wallet has been opened there/);
   assert.match(line, /; Euler V2 on Arbitrum(;|$)/);
-  assert.match(line, /Euler V2[^;]* on Base/);
+  // An unlaunched explorer is left out (Euler V2 on Base; the eight of decision 0076).
+  assert.doesNotMatch(line, /Euler V2[^;]* on Base/);
+  assert.doesNotMatch(line, /Ebisu|Asymmetry|Basedollar|Frankencoin|PWN|Seamless/);
+  assert.match(line, /Moonwell and [^;]* on Base/);
+  assert.match(line, /Alchemix[^;]* on Ethereum/);
 });
 
 // ── Euler V2 on Arbitrum ─────────────────────────────────────────────────

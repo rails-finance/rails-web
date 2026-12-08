@@ -413,7 +413,10 @@ const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
 const VISIT = ["aave-v3-optimism", "compound-v3-optimism", "morpho-optimism", "morpho-arc"];
 const FLAGS = Object.fromEntries(VISIT.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
 const HELD = [...VISIT_HELD_OFF];
+// The eight explorers off the site (decision 0076): their wallet reads are made only while they are launched.
+const OFF_SITE = ["pwn", "frankencoin", "ebisu", "asymmetry", "moonwell", "basedollar", "alchemix-base", "seamless"];
 test.after(() => {
+  for (const s of OFF_SITE) protocolForSession(s).unlaunched = true;
   for (const s of VISIT) {
     if (FLAGS[s]) protocolForSession(s).unlaunched = true;
     else delete protocolForSession(s).unlaunched;
@@ -431,7 +434,7 @@ test("a many-family wallet read with the Liquidity section beside it holds the a
   reset();
   assert.equal(API_CONCURRENCY, 4);
   // Every module on, held-off ones included, so each kind of request is asked.
-  for (const s of VISIT) delete protocolForSession(s).unlaunched;
+  for (const s of [...VISIT, ...OFF_SITE]) delete protocolForSession(s).unlaunched;
   VISIT_HELD_OFF.clear();
   summaryRows = WALLET_FAMILIES.flatMap(rowsOf);
   const [read, other, liquidity] = await Promise.all([
