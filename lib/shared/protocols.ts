@@ -1198,7 +1198,6 @@ const SPECS: ProtocolSpec[] = [
     tags: ["Liquidity"],
     desc: "Concentrated liquidity on Ethereum: a position's range, fees and pool over the last 30 days, read from the pool at two blocks",
     positionListing: false,
-    history: "none",
     subPages: [],
   },
   {
