@@ -626,6 +626,14 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
   assert.match(html, /data-one-select="route:borrow:weth" data-one-pip=""/);
+  // Borrow's and Earn's names split by strand on the map in their inks,
+  // the press keeping the route's name: one word over the line, one under.
+  assert.match(html, /color:var\(--one-coll\)"[^>]*data-one-name="borrow:weth"[^>]*aria-label="Borrow">Collateral</);
+  assert.match(html, /color:var\(--one-debt\)[^>]*aria-hidden="true" data-one-name-under="borrow:weth"[^>]*>Debt</);
+  // Earn unused on this branch: its words in the idle ink.
+  assert.match(html, /color:var\(--rail-idle-text\)"[^>]*data-one-name="earn:weth"[^>]*aria-label="Earn">Deposit</);
+  assert.match(html, /data-one-name-under="earn:weth"[^>]*>Collateral gains</);
+  assert.match(html, /data-one-name="surplus:weth"[^>]*>Surplus claim</);
   // No chevron on a route; a one-way flow's cut into its line.
   assert.doesNotMatch(html, /data-one-route="borrow:weth"[^]*?data-one-chevron=""[^]*?data-one-route="earn:weth"/);
   assert.match(html, /data-one-chevron=""/);

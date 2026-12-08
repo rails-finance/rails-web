@@ -9,7 +9,7 @@
 // zoom, the zoom's bounds, and the point a selection centres on. Pure, and
 // imports nothing through `@/`.
 
-import type { Pt, RailLane, RailStation, RailTrack, RailZone } from "./types";
+import type { Pt, RailLane, RailStation, RailStrandSide, RailTrack, RailZone } from "./types";
 
 /** A station as on the Tube map (ui-jobs 1000): a circle on each line it
  *  serves, its white as wide as a strand pair (8 at zoom 1) and a ring half
@@ -34,6 +34,11 @@ export interface RailOneTrack extends RailTrack {
   look: RailOneLook;
   /** Not counted: dotted. */
   dotted?: true;
+  /** On the map its name splits by strand (ui-jobs 1000): each side's word
+   *  in its ink, the first above the line from the name's point, the
+   *  second under it from `at`, past the pip. The sheet and key keep the
+   *  name. */
+  strandNames?: { side: RailStrandSide; text: string; at?: Pt }[];
   /** Its far end is outside the protocol: an arrowhead pointing away. */
   leaves?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */

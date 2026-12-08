@@ -24,6 +24,7 @@
 
 import {
   createContext,
+  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -1370,6 +1371,20 @@ function Labels({
       whiteSpace: "nowrap" as const,
     };
   };
+  // A route's name over its line, 2 px off the line's edge, strands
+  // included, at any zoom.
+  const nameStyle = (t: RailOneMapView["tracks"][number]): React.CSSProperties => ({
+    position: "absolute",
+    left: `calc(${t.name!.at[0]}px * var(--one-z))`,
+    top: `calc(${t.name!.at[1]}px * var(--one-z) - ${
+      t.strands ? `${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM}` : `${t.look === "own" ? 3 : 2}px * var(--one-k)`
+    } * var(--one-z) - 2px)`,
+    transform: "translate(0, -100%)",
+    whiteSpace: "nowrap",
+    fontSize: fs(12),
+    lineHeight: 1.1,
+    ...halo,
+  });
   return (
     <div
       ref={layer}
@@ -1483,32 +1498,48 @@ function Labels({
           route's pip ticks under it. */}
       {view.tracks
         .filter((t) => t.name)
-        .map((t) => (
-          <div
-            key={t.route}
-            style={{
-              position: "absolute",
-              left: `calc(${t.name!.at[0]}px * var(--one-z))`,
-              top: `calc(${t.name!.at[1]}px * var(--one-z) - ${
-                t.strands
-                  ? `${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM}`
-                  : `${t.look === "own" ? 3 : 2}px * var(--one-k)`
-              } * var(--one-z) - 2px)`,
-              transform: "translate(0, -100%)",
-              whiteSpace: "nowrap",
-              fontSize: fs(12),
-              lineHeight: 1.1,
-              ...halo,
-            }}
-            {...(t.dotted ? { "aria-label": `${t.name!.text}, not counted` } : {})}
-            className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
-            data-one-name={t.route}
-            {...part(t.select)}
-            {...press(t.select)}
-          >
-            {t.name!.text}
-          </div>
-        ))}
+        .map((t) => {
+          const [over, under] = t.strandNames ?? [];
+          const ink = (side: RailStrandSide) => (t.look === "idle" ? "var(--rail-idle-text)" : RAIL_ONE_SIDE_INK[side]);
+          return (
+            <Fragment key={t.route}>
+              <div
+                style={over ? { ...nameStyle(t), color: ink(over.side) } : nameStyle(t)}
+                {...(t.dotted ? { "aria-label": `${t.name!.text}, not counted` } : {})}
+                className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+                data-one-name={t.route}
+                {...part(t.select)}
+                {...press(t.select)}
+                {...(over ? { "aria-label": t.name!.text } : {})}
+              >
+                {over ? over.text : t.name!.text}
+              </div>
+              {under?.at && (
+                // The second strand's word, under the line past the pip: the
+                // same press as the first, heard once.
+                <div
+                  style={{
+                    position: "absolute",
+                    left: `calc(${under.at[0]}px * var(--one-z))`,
+                    top: `calc(${under.at[1]}px * var(--one-z) + ${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM} * var(--one-z) + 2px)`,
+                    whiteSpace: "nowrap",
+                    fontSize: fs(12),
+                    lineHeight: 1.1,
+                    color: ink(under.side),
+                    ...halo,
+                  }}
+                  className="pointer-events-auto cursor-pointer font-semibold"
+                  aria-hidden="true"
+                  data-one-name-under={t.route}
+                  {...part(t.select)}
+                  data-one-select={t.select}
+                >
+                  {under.text}
+                </div>
+              )}
+            </Fragment>
+          );
+        })}
 
       {/* Flow captions and notes. */}
       {view.lanes
