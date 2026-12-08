@@ -273,28 +273,23 @@ test("one map: the address a row of touching circles, one per route it sends, in
   for (const s of segs) for (const t of segs) if (s[0] < t[0]) assert.ok(!cross(s, t), `${s[0]} crosses ${t[0]}`);
 });
 
-test("one map: a way as chevrons mid-run, clear of stations and pips; none both ways; value leaving keeps its arrowhead (ui-jobs 1000)", () => {
+test("one map: chevrons only on one-way flows, mid-run, clear of stations and pips; value leaving keeps its arrowhead (ui-jobs 1000)", () => {
   const t = (id) => one.tracks.find((x) => x.route === id);
   const l = (id) => one.lanes.find((x) => x.id === id);
-  // Borrow on WETH toward the Troves: one chevron, pointing up its longest
-  // stretch, its lane up from the address's row.
-  assert.equal(t("borrow:weth").chevrons.length, 1);
-  assert.equal(t("borrow:weth").chevrons[0].angle, 270);
-  // Earn on wstETH both ways: none.
-  assert.equal(t("earn:wsteth").chevrons, undefined);
+  // A route moves value both ways: none on any.
+  for (const x of one.tracks) assert.equal(x.chevrons, undefined, x.route);
   // A one-way flow's chevron in place of its head; the PIL and the
   // liquidator's share keep theirs.
   assert.ok(l("interest:weth").chevrons.length >= 1);
   assert.equal(l("interest:weth").head, undefined);
   assert.equal(l("pil-trunk").head, "down");
   assert.equal(l("gas-comp").head, "right");
-  // A dashed act ending on a station has no arrowhead, a chevron where a
-  // straight run has room.
+  // A cased act has neither arrowhead nor chevron.
   for (const id of ["liquidations:wsteth", "from-redemptions:weth"]) {
     assert.equal(l(id).dashed, true);
     assert.equal(l(id).head, undefined, id);
+    assert.equal(l(id).chevrons, undefined, id);
   }
-  assert.equal(l("from-redemptions:weth").chevrons.length, 1);
   // Clear of a station and of a pip.
   const keep = [...one.stations.flatMap((s) => s.stops ?? [s.at]), ...one.counts.map((c) => c.at)];
   for (const x of [...one.tracks, ...one.lanes])
@@ -415,4 +410,67 @@ test("one map: a chosen station lights the lines ending on it and the stations a
   for (const t of one.tracks) assert.ok(all.has(t.select), t.select);
   // Anything else lights nothing here.
   assert.equal(M.railOneLit(one, "route:borrow:weth").size, 0);
+});
+
+test("one map: the redemption tap one curve from level to 45°; a flow meeting another at a right angle curves into it (ui-jobs 1000)", () => {
+  const l = (id) => one.lanes.find((x) => x.id === id);
+  // Level, then 45° straight into the Troves' east node: no upright stub.
+  const tap = l("from-redemptions:weth").points;
+  const [b, c] = tap.slice(-2);
+  assert.equal(Math.abs(c[0] - b[0]), Math.abs(c[1] - b[1]));
+  assert.equal(tap[tap.length - 3][1], b[1]);
+  // It leaves the trunk from upstream, along it for one join.
+  assert.equal(tap[0][0], tap[1][0]);
+  assert.equal(tap[1][1] - tap[0][1], M.RAIL_ONE_JOIN);
+  // The geometry: a one-way flow ending on a trunk's middle merges down
+  // it; a trunk carried straight on is no joint; a flow from a station
+  // stays as drawn.
+  const lanes = [
+    {
+      points: [
+        [0, 0],
+        [0, 100],
+      ],
+      way: "one",
+    },
+    {
+      points: [
+        [-50, 50],
+        [0, 50],
+      ],
+      way: "one",
+    },
+    {
+      points: [
+        [0, 100],
+        [0, 200],
+      ],
+      way: "one",
+    },
+    {
+      points: [
+        [50, 150],
+        [0, 150],
+      ],
+      way: "two",
+    },
+    {
+      points: [
+        [0, 180],
+        [-50, 180],
+      ],
+      way: "one",
+    },
+  ];
+  M.railOneJoinCurves(lanes, [[0, 180]]);
+  assert.deepEqual(lanes[1].points.at(-1), [0, 50 + M.RAIL_ONE_JOIN]);
+  assert.deepEqual(lanes[0].points, [
+    [0, 0],
+    [0, 100],
+  ]);
+  assert.deepEqual(lanes[3].points.at(-1), [0, 150 - M.RAIL_ONE_JOIN]);
+  assert.deepEqual(lanes[4].points, [
+    [0, 180],
+    [-50, 180],
+  ]);
 });

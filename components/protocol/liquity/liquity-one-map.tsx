@@ -311,7 +311,7 @@ function LiquityOneKey() {
     [sw2(SIDE_INK.debt), "Debt"],
     [sw2(SIDE_INK["paid-in"]), "Collateral paid in to a deposit"],
     [sw2(SIDE_INK.collateral, SIDE_INK.debt), "A route that moves both sides"],
-    [one("var(--one-lane)", 3), "How a branch works"],
+    [one("var(--one-lane)", 5), "How a branch works"],
     [railOneCasedSwatch("var(--one-caution)"), "Another address redeemed against a Trove"],
     [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated a Trove"],
     [railOnePartySwatch(), "Third party with a say on the Trove, after its name"],

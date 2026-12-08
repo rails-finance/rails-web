@@ -124,7 +124,7 @@ const OFF = [
 ];
 const offAll = (tail: string) => OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
 const INKED =
-  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"])';
+  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"])';
 const FILLED =
   ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"])';
 const MUTE_CSS = [
@@ -854,14 +854,38 @@ type PressFn = (s: string) => {
   onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
 };
 
-function Head({ points, ink, inset = 0 }: { points: Pt[]; ink: string; inset?: number }) {
+/** An arrowhead's length and half its width: a route's, and a flow's in
+ *  proportion to its line (ui-jobs 1000). */
+const HEAD = { route: [10, 6], flow: [8, 5] } as const;
+
+/** A line's points, ended under its arrowhead's base so none shows past
+ *  the head. */
+function underHead(points: Pt[], len: number, inset = 0): Pt[] {
+  const [[ax, ay], [x, y]] = points.slice(-2);
+  const d = Math.hypot(x - ax, y - ay);
+  const k = Math.min(len + inset, d - 0.5) / d;
+  return [...points.slice(0, -1), [x - (x - ax) * k, y - (y - ay) * k]];
+}
+
+function Head({
+  points,
+  ink,
+  inset = 0,
+  size = HEAD.route,
+}: {
+  points: Pt[];
+  ink: string;
+  inset?: number;
+  size?: readonly [number, number];
+}) {
   // Along the line's last stretch, a 45° one included.
   const [[ax, ay], [x, y]] = points.slice(-2);
   const rot = Math.round((Math.atan2(y - ay, x - ax) * 180) / Math.PI);
+  const [l, h] = size;
   // `inset`: the line ends on a station's circle, the head's tip at its ring.
   return (
     <polygon
-      points="0,0 -10,-6 -10,6"
+      points={`0,0 ${-l},${-h} ${-l},${h}`}
       fill={ink}
       style={{
         transform: `translate(${x}px, ${y}px) rotate(${rot}deg) scale(${KM})${inset ? ` translate(${-inset}px, 0)` : ""}`,
@@ -882,7 +906,7 @@ function Chevrons({ marks, pair }: { marks?: readonly RailOneChevron[]; pair: bo
   if (!marks?.length) return null;
   // Half its height (past the line's edge, unseen on its ground), the
   // arms' depth at 45°, and the notch's width.
-  const [h, g] = pair ? [6, 2.5] : [3.5, 2];
+  const [h, g] = pair ? [6, 2.5] : [4.5, 2.5];
   const pts = `${-h},${-h} 0,0 ${-h},${h} ${-h - g},${h} ${-g},0 ${-h - g},${-h}`;
   return (
     <>
@@ -925,7 +949,14 @@ function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chose
       : [1, 0];
   const lean = -dy * tx + dx * ty;
   const under = t?.strands ? [...t.strands].sort((a, b) => b.offset * lean - a.offset * lean)[0] : undefined;
-  const ink = t?.look === "idle" ? "var(--rail-idle)" : under ? RAIL_ONE_SIDE_INK[under.side] : LOOK_INK.own;
+  const ink =
+    c.tone === "caution" || c.tone === "critical"
+      ? LOOK_INK[c.tone]
+      : t?.look === "idle"
+        ? "var(--rail-idle)"
+        : under
+          ? RAIL_ONE_SIDE_INK[under.side]
+          : LOOK_INK.own;
   const { r, ring } = RAIL_ONE_STATION;
   return (
     <g
@@ -999,6 +1030,13 @@ function Drawing({
     view.stations.filter((x) => x.shape !== "arrow").flatMap((x) => (x.stops ?? [x.at]).map((p) => p.join(","))),
   );
   const inset = (p: Pt) => (stops.has(p.join(",")) ? RAIL_ONE_STATION.edge + 1 : 0);
+  // The ground under a point: a band's, or the canvas.
+  const groundAt = ([x, y]: Pt) => {
+    const z = view.zones.find(
+      (b) => b.id !== "once" && x >= b.box.x && x <= b.box.x + b.box.w && y >= b.box.y && y <= b.box.y + b.box.h,
+    );
+    return CHEVRON_GROUND[z ? (z.dim ? "band-dim" : "band") : "canvas"];
+  };
   const hit = (points: Pt[], s: string) => (
     <path
       d={railPathD(points)}
@@ -1045,31 +1083,46 @@ function Drawing({
         {/* The flows, trunks first so what crosses them bridges over. */}
         {view.lanes.map((l) => {
           const ink = LOOK_INK[l.look];
-          const hitLook = l.look === "caution" || l.look === "critical";
           return (
             <g key={l.id} {...part(l.select)}>
               {(l.bridges ?? []).map(([x, y]) => (
-                <line key={`${x}:${y}`} x1={x - 9} y1={y} x2={x + 9} y2={y} stroke="var(--background)" style={sw(11)} />
+                <line
+                  key={`${x}:${y}`}
+                  x1={x - 9}
+                  y1={y}
+                  x2={x + 9}
+                  y2={y}
+                  stroke={groundAt([x, y])}
+                  style={sw(LANE_W + 8)}
+                />
               ))}
-              {l.dashed ? (
-                // Another address's act, cased as the Tube draws a line
-                // under works: a solid border in its tone either side,
-                // canvas dashes inside (ui-jobs 1000).
-                <>
-                  <path d={railPathD(l.points, 10)} fill="none" stroke={ink} style={sw(CASED.w)} data-one-cased="" />
-                  <path
-                    d={railPathD(l.points, 10)}
-                    fill="none"
-                    stroke="var(--background)"
-                    strokeDasharray={CASED.dash}
-                    style={sw(CASED.w - 2 * CASED.edge)}
-                  />
-                </>
-              ) : (
-                <path d={railPathD(l.points, 10)} fill="none" stroke={ink} style={sw(hitLook ? 4 : 3)} />
-              )}
+              {(() => {
+                const d = railPathD(
+                  l.head ? underHead(l.points, HEAD.flow[0], inset(l.points[l.points.length - 1])) : l.points,
+                  10,
+                );
+                return l.dashed ? (
+                  // Another address's act, cased as the Tube draws a line
+                  // under works: a solid border in its tone either side,
+                  // canvas dashes inside (ui-jobs 1000).
+                  <>
+                    <path d={d} fill="none" stroke={ink} style={sw(CASED.w)} data-one-cased="" />
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke="var(--background)"
+                      strokeDasharray={CASED.dash}
+                      style={sw(CASED.w - 2 * CASED.edge)}
+                    />
+                  </>
+                ) : (
+                  <path d={d} fill="none" stroke={ink} style={sw(LANE_W)} />
+                );
+              })()}
               <Chevrons marks={l.chevrons} pair={false} />
-              {l.head && <Head points={l.points} ink={ink} inset={inset(l.points[l.points.length - 1])} />}
+              {l.head && (
+                <Head points={l.points} ink={ink} inset={inset(l.points[l.points.length - 1])} size={HEAD.flow} />
+              )}
               {hit(l.points, l.select)}
             </g>
           );
@@ -1109,13 +1162,14 @@ function Drawing({
           const cap = t.dotted ? "round" : "butt";
           const last = t.points[t.points.length - 1];
           const headInk = idle ? "var(--rail-idle)" : t.strands ? RAIL_ONE_SIDE_INK[t.strands[0].side] : LOOK_INK.own;
+          const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0], inset(last)) : t.points;
           return (
             <g key={t.route} {...part(t.select)} data-one-route={t.route}>
               {t.strands ? (
                 t.strands.map((s) => (
                   <path
                     key={s.side}
-                    d={railPathD(railStrandPoints(t.points, s.offset))}
+                    d={railPathD(railStrandPoints(ended, s.offset))}
                     fill="none"
                     stroke={idle ? "var(--rail-idle)" : RAIL_ONE_SIDE_INK[s.side]}
                     strokeDasharray={dash}
@@ -1126,7 +1180,7 @@ function Drawing({
                 ))
               ) : (
                 <path
-                  d={railPathD(t.points)}
+                  d={railPathD(ended)}
                   fill="none"
                   stroke={LOOK_INK[t.look]}
                   strokeDasharray={dash}
@@ -1241,7 +1295,7 @@ function Drawing({
 
         {/* Route counts as pips. */}
         {view.counts
-          .filter((c) => c.tone === "own")
+          .filter((c) => c.tone !== "mark")
           .map((c) => (
             <g key={c.select} {...part(c.select)}>
               <Pip c={c} view={view} chosen={sel === c.select} />
@@ -1483,7 +1537,8 @@ function Labels({
       {/* Counts: a route's transactions as its marker, another address's
           acts (△), a settings mark's changes. */}
       {view.counts.map((c) => {
-        if (c.tone === "own")
+        const hit = c.tone === "caution" || c.tone === "critical";
+        if (c.tone === "own" || hit)
           return (
             <div
               key={c.select}
@@ -1503,14 +1558,22 @@ function Labels({
                 fontSize: fs(11, 10, 13),
                 ...halo,
               }}
-              className="pointer-events-auto cursor-pointer px-1.5 pb-1 font-bold leading-tight tabular-nums text-foreground"
+              className={`pointer-events-auto cursor-pointer whitespace-nowrap px-1.5 pb-1 font-bold leading-tight tabular-nums ${
+                c.tone === "caution"
+                  ? "text-[var(--rail-hit-caution)]"
+                  : c.tone === "critical"
+                    ? "text-[var(--rail-hit-critical)]"
+                    : "text-foreground"
+              }`}
               {...part(c.select)}
               {...press(c.select)}
-              aria-label={c.words || `${c.n.toLocaleString("en-US")} transaction${c.n === 1 ? "" : "s"}`}
+              {...(hit
+                ? {}
+                : { "aria-label": c.words || `${c.n.toLocaleString("en-US")} transaction${c.n === 1 ? "" : "s"}` })}
               data-one-count={c.select}
               data-one-pip-count=""
             >
-              {c.n.toLocaleString("en-US")}
+              {hit ? `△\u2009${c.n.toLocaleString("en-US")}` : c.n.toLocaleString("en-US")}
             </div>
           );
         const ink =
@@ -1519,8 +1582,8 @@ function Labels({
             : c.tone === "critical"
               ? "var(--rail-hit-critical)"
               : "var(--rail-loop)";
-        const label = `${c.tone === "caution" || c.tone === "critical" ? "△" : ""}${c.n.toLocaleString("en-US")}`;
-        const d = c.tone === "mark" ? fs(18, 14, 20) : fs(22, 16, 24);
+        const label = c.n.toLocaleString("en-US");
+        const d = fs(18, 14, 20);
         return (
           <div
             key={c.select}
@@ -1528,7 +1591,7 @@ function Labels({
               ...place(c.at),
               height: d,
               minWidth: d,
-              fontSize: c.tone === "mark" ? fs(10, 9, 11) : fs(11, 9.5, 13),
+              fontSize: fs(10, 9, 11),
               borderColor: ink,
               color: ink,
             }}
@@ -1692,6 +1755,10 @@ export function railOnePartySwatch() {
     </span>
   );
 }
+
+/** A flow's width, a route line's: as wide as another address's cased act
+ *  (ui-jobs 1000). */
+const LANE_W = 5;
 
 /** A dashed act's casing: its width, its border either side at zoom 1,
  *  and the canvas dashes inside. */

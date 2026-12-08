@@ -23,7 +23,7 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
-import { railOneChevrons, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
+import { railOneChevrons, railOneJoinCurves, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
 import { railRouteMark, railRouteMarkWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
@@ -492,7 +492,14 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       anchor: "end",
     });
     if (liq)
-      counts.push({ select: `hit:liquidations:${k}`, at: [TROVE_E, T + 28], n: liq, tone: "critical", group: g });
+      counts.push({
+        select: `hit:liquidations:${k}`,
+        at: [TROVE_E, T + 28],
+        n: liq,
+        tone: "critical",
+        group: g,
+        side: "right",
+      });
     const step = SURPLUS_X - TROVE_E;
     lanes.push(
       {
@@ -579,8 +586,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       anchor: "start",
       ...(crosses.length ? { bridges: crosses } : {}),
     });
-    // The redemption tap from the trunk down into the Troves' east node,
-    // its last stretch at 45°.
+    // The redemption tap from the trunk into the Troves' east node, its
+    // last stretch at 45° from the level one, one curve between.
     const ty = Z + ONE_BAND.tap;
     const red = state.hits[`redeemed:${k}`];
     lanes.push({
@@ -592,8 +599,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       head: "down",
       points: [
         [RED_X, ty],
-        [TROVE_E + 24, ty],
-        [TROVE_E + 24, T - 24],
+        [TROVE_E + (T - ty), ty],
         [TROVE_E, T],
       ],
       way: "two",
@@ -604,10 +610,11 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     if (red)
       counts.push({
         select: `hit:from-redemptions:${k}`,
-        at: [(TROVE_E + 24 + PIL_X) / 2, ty],
+        at: [(TROVE_E + (T - ty) + PIL_X) / 2, ty],
         n: red,
         tone: "caution",
         group: g,
+        side: "below",
       });
   });
 
@@ -787,11 +794,11 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     if (r.state === "used") counts.push({ ...own(`route:${id}`, [pip[0], pip[1]], r, null), side });
   });
 
-  // The ways as chevrons cut into the lines (ui-jobs 1000): a route's
-  // toward its station or back from its marks, none both ways or with none
-  // recorded; a one-way flow's in place of its arrowhead. Value leaving
-  // Liquity keeps its arrowhead pointing out (the routes out, the
-  // liquidator's share, the PIL).
+  // The ways as chevrons cut into the lines (ui-jobs 1000): a one-way
+  // flow's in place of its arrowhead. A route moves value both ways, and
+  // another address's cased act has neither. Value leaving Liquity keeps
+  // its arrowhead pointing out (the routes out, the liquidator's share,
+  // the PIL).
   const clear: Pt[] = [
     ...stations.flatMap((x) => x.stops ?? [x.at]),
     ...hub.circles.map((c) => c.at),
@@ -800,27 +807,21 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     ...marks.map((m) => m.at),
   ];
   const OUTWARD = new Set(["pil-trunk", "gas-comp"]);
-  for (const t of tracks) {
-    if (t.leaves) continue;
-    const way = route(t.route).way;
-    if (way !== "to" && way !== "from") continue;
-    // The surplus claim runs from its station to the address; the rest in.
-    const toStation = !t.route.startsWith("surplus:");
-    t.chevrons = railOneChevrons(t.points, (way === "to") !== toStation, clear, zones);
-  }
   for (const l of lanes) {
-    // A dashed act ending on a station loses its arrowhead too (decision
-    // 0075 point 4), a chevron in its place where a straight run has room.
     if (OUTWARD.has(l.id)) continue;
-    if (l.dashed && l.head) {
-      l.chevrons = railOneChevrons(l.points, false, clear, zones);
+    // A dashed act ending on a station has no arrowhead (decision 0075
+    // point 4).
+    if (l.dashed) {
       delete l.head;
       continue;
     }
-    if (l.dashed || !(l.head || l.way === "one")) continue;
+    if (!(l.head || l.way === "one")) continue;
     l.chevrons = railOneChevrons(l.points, false, clear, zones);
     if (l.chevrons.length) delete l.head;
   }
+  // A flow meeting another at a right angle curves into it, as a line
+  // turns its corners.
+  railOneJoinCurves(lanes, [...stations.flatMap((x) => x.stops ?? [x.at]), hub.at, hub.stem]);
 
   return {
     size: { w: FRAME_X + 305 + DX, h: GY + 50 },

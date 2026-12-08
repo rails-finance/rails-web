@@ -60,6 +60,78 @@ export interface RailOneChevron {
   ground: "canvas" | "band" | "band-dim";
 }
 
+/** How far a flow runs along the line it joins, past the joint: twice the
+ *  corner's radius, so the turn draws a full curve (ui-jobs 1000). */
+export const RAIL_ONE_JOIN = 20;
+
+/** Where a flow ends or starts on another at a right angle, away from any
+ *  station, it turns along that line for `RAIL_ONE_JOIN` so the joint draws
+ *  as a curve, as a line's corner does: a one-way flow ending there merges
+ *  the way the other runs, a two-way one toward where it comes from; one
+ *  starting there leaves from upstream (each the other way where that line
+ *  does not reach). Where two flows meet end to end at
+ *  a corner, both turn, and their curves coincide. In place. */
+export function railOneJoinCurves(lanes: { points: Pt[]; head?: unknown; way?: string }[], stops: readonly Pt[]): void {
+  const R = RAIL_ONE_JOIN;
+  const at = new Set(stops.map((p) => p.join(",")));
+  const on = (p: Pt, a: Pt, b: Pt) =>
+    Math.abs((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])) < 0.01 &&
+    Math.min(a[0], b[0]) - 0.01 <= p[0] &&
+    p[0] <= Math.max(a[0], b[0]) + 0.01 &&
+    Math.min(a[1], b[1]) - 0.01 <= p[1] &&
+    p[1] <= Math.max(a[1], b[1]) + 0.01;
+  const segs = lanes.map((l) => l.points.slice(1).map((b, i) => [l.points[i], b] as [Pt, Pt]));
+  const unit = (a: Pt, b: Pt): Pt => {
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    return [(b[0] - a[0]) / d, (b[1] - a[1]) / d];
+  };
+  // The point R along the line through `p` that runs `u`, if a flow other
+  // than `self` carries both.
+  const along = (self: number, p: Pt, u: Pt): Pt | null => {
+    const q: Pt = [p[0] + u[0] * R, p[1] + u[1] * R];
+    return segs.some((ss, k) => k !== self && ss.some(([a, b]) => on(p, a, b) && on(q, a, b))) ? q : null;
+  };
+  // The directions of the lines through `p` other than `self`, at right
+  // angles to `d`.
+  const across = (self: number, p: Pt, d: Pt): Pt[] =>
+    segs.flatMap((ss, k) =>
+      k === self
+        ? []
+        : ss
+            .filter(([a, b]) => on(p, a, b))
+            .flatMap(([a, b]) => {
+              const u = unit(a, b);
+              return Math.abs(u[0] * d[0] + u[1] * d[1]) < 0.01 ? [u] : [];
+            }),
+    );
+  lanes.forEach((l, i) => {
+    const pts = l.points;
+    if (pts.length < 2) return;
+    const [s0, s1] = [pts[0], pts[1]];
+    const [e0, e1] = [pts[pts.length - 2], pts[pts.length - 1]];
+    // An end another flow carries straight on from is no joint.
+    const fwd = unit(e0, e1);
+    const back = unit(s1, s0);
+    let end: Pt | null = null;
+    if (!l.head && !at.has(e1.join(",")) && !along(i, e1, fwd)) {
+      for (const u of across(i, e1, unit(e0, e1))) {
+        const [a, b]: Pt[] = l.way === "one" ? [u, [-u[0], -u[1]]] : [[-u[0], -u[1]], u];
+        end = along(i, e1, a) ?? along(i, e1, b);
+        if (end) break;
+      }
+    }
+    let start: Pt | null = null;
+    if (!at.has(s0.join(",")) && !along(i, s0, back)) {
+      for (const u of across(i, s0, unit(s0, s1))) {
+        start = along(i, s0, [-u[0], -u[1]]) ?? along(i, s0, u);
+        if (start) break;
+      }
+    }
+    if (start) pts.unshift(start);
+    if (end) pts.push(end);
+  });
+}
+
 /** Where a line's chevrons go: mid-run on its longest straight stretch,
  *  slid clear of `clear` (stations, pips, bridges) by `gap` and of the
  *  stretch's ends (its bends), two where the stretch is longer than `long`.

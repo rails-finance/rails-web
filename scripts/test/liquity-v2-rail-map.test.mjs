@@ -626,8 +626,9 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
   assert.match(html, /data-one-select="route:borrow:weth" data-one-pip=""/);
-  // Its way a chevron cut into the line.
-  assert.match(html, /data-one-route="borrow:weth"[\s\S]*?data-one-chevron=""/);
+  // No chevron on a route; a one-way flow's cut into its line.
+  assert.doesNotMatch(html, /data-one-route="borrow:weth"[^]*?data-one-chevron=""[^]*?data-one-route="earn:weth"/);
+  assert.match(html, /data-one-chevron=""/);
   // A station's name is outside its bar, the bar still reached by its name.
   assert.match(html, /data-one-station="troves:weth"/);
   // No "not counted" caption on the map: the dots say it, and a dotted
