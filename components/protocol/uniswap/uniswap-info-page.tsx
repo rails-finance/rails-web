@@ -215,9 +215,9 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
             <>
               On {d.chainName}, a position&apos;s deposits, withdrawals and fee collections, and the day it opened, come
               from Rails&apos;s index of {d.chainName}, which holds every {d.protocolName} V3 position event since the
-              protocol launched there. Events newer than the index are read from the chain&apos;s logs and added, so the
-              history runs to the latest block. When the index is more than 64 blocks (about 13 minutes) behind the
-              chain, the page reads the position&apos;s whole history from the chain&apos;s logs instead.
+              protocol launched there. Events newer than the index are read from the chain&apos;s logs and added. When
+              the index is more than 64 blocks (about 13 minutes) behind the chain, the page reads the position&apos;s
+              whole history from the chain&apos;s logs.
             </>
           ) : (
             <>

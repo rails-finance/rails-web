@@ -1185,7 +1185,9 @@ const SPECS: ProtocolSpec[] = [
     // two entries. The route is a front door taking a wallet; its positions
     // are at `<route>/<wallet>`, each opening `<route>/position/<id>`. A pool
     // has no page yet, so there is no sub-page and no position listing. Reads
-    // come from rails-server's at-block routes (lib/api/fetch-uniswap.ts).
+    // come from rails-server's at-block routes (lib/api/fetch-uniswap.ts). V3's
+    // history comes from Rails's index of Ethereum from 8 Dec 2026, so it wears
+    // no tag and, as on Base, has no listing page (`listing: "live"`).
     id: "uniswap-v3",
     session: "uniswap-v3",
     label: "Uniswap V3",
@@ -1198,6 +1200,7 @@ const SPECS: ProtocolSpec[] = [
     tags: ["Liquidity"],
     desc: "Concentrated liquidity on Ethereum: a position's range, fees and pool over the last 30 days, read from the pool at two blocks",
     positionListing: false,
+    listing: "live",
     subPages: [],
   },
   {
