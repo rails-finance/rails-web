@@ -24,7 +24,6 @@
 
 import {
   createContext,
-  Fragment,
   useCallback,
   useContext,
   useEffect,
@@ -1517,45 +1516,31 @@ function Labels({
       {view.tracks
         .filter((t) => t.name)
         .map((t) => {
-          const [over, under] = t.strandNames ?? [];
           const ink = (side: RailStrandSide) => (t.look === "idle" ? "var(--rail-idle-text)" : RAIL_ONE_SIDE_INK[side]);
           return (
-            <Fragment key={t.route}>
-              <div
-                style={over ? { ...nameStyle(t), color: ink(over.side) } : nameStyle(t)}
-                {...(t.dotted ? { "aria-label": `${t.name!.text}, not counted` } : {})}
-                className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
-                data-one-name={t.route}
-                {...part(t.select)}
-                {...press(t.select)}
-                {...(over ? { "aria-label": t.name!.text } : {})}
-              >
-                {over ? over.text : t.name!.text}
-              </div>
-              {under?.at && (
-                // The second strand's word, under the line past the pip: the
-                // same press as the first, heard once.
-                <div
-                  style={{
-                    position: "absolute",
-                    left: `calc(${under.at[0]}px * var(--one-z))`,
-                    top: `calc(${under.at[1]}px * var(--one-z) + ${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM} * var(--one-z) + 2px)`,
-                    whiteSpace: "nowrap",
-                    fontSize: fs(12),
-                    lineHeight: 1.1,
-                    color: ink(under.side),
-                    ...halo,
-                  }}
-                  className="pointer-events-auto cursor-pointer font-semibold"
-                  aria-hidden="true"
-                  data-one-name-under={t.route}
-                  {...part(t.select)}
-                  data-one-select={t.select}
-                >
-                  {under.text}
-                </div>
-              )}
-            </Fragment>
+            <div
+              key={t.route}
+              style={nameStyle(t)}
+              {...(t.dotted
+                ? { "aria-label": `${t.name!.text}, not counted` }
+                : t.strandNames
+                  ? { "aria-label": t.name!.text }
+                  : {})}
+              className={`pointer-events-auto cursor-pointer font-semibold ${t.look === "idle" ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+              data-one-name={t.route}
+              {...part(t.select)}
+              {...press(t.select)}
+            >
+              {/* Split by strand, the words stacked as the strands are, each
+                  in its strand's ink. */}
+              {t.strandNames
+                ? t.strandNames.map((n) => (
+                    <span key={n.side} className="block" style={{ color: ink(n.side) }} data-one-strand-name={n.side}>
+                      {n.text}
+                    </span>
+                  ))
+                : t.name!.text}
+            </div>
           );
         })}
 

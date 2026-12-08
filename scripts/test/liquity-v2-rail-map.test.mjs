@@ -632,13 +632,17 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     html,
     /aria-label="This address, 0xaf87…a30e" data-one-holder=""><span[^>]*><span[^>]*data-one-icon=""><svg[^]*?<\/span>This address<\/span><span class="[^"]*text-rb-500"[^>]*><svg viewBox="0 0 40 40"[^]*?<\/svg>0xaf87…a30e<\/span>/,
   );
-  // Borrow's and Earn's names split by strand on the map in their inks,
-  // the press keeping the route's name: one word over the line, one under.
-  assert.match(html, /color:var\(--one-coll\)"[^>]*data-one-name="borrow:weth"[^>]*aria-label="Borrow">Collateral</);
-  assert.match(html, /color:var\(--one-debt\)[^>]*aria-hidden="true" data-one-name-under="borrow:weth"[^>]*>Debt</);
+  // Borrow's and Earn's names split by strand on the map, stacked as the
+  // strands lie, each in its ink; the press keeps the route's name.
+  assert.match(
+    html,
+    /aria-label="Borrow"[^>]*data-one-name="borrow:weth"[^>]*><span class="block" style="color:var\(--one-coll\)"[^>]*>Collateral<\/span><span class="block" style="color:var\(--one-debt\)"[^>]*>Debt<\/span>/,
+  );
   // Earn unused on this branch: its words in the idle ink.
-  assert.match(html, /color:var\(--rail-idle-text\)"[^>]*data-one-name="earn:weth"[^>]*aria-label="Earn">Deposit</);
-  assert.match(html, /data-one-name-under="earn:weth"[^>]*>Collateral gains</);
+  assert.match(
+    html,
+    /aria-label="Earn"[^>]*data-one-name="earn:weth"[^>]*><span class="block" style="color:var\(--rail-idle-text\)"[^>]*>Deposit<\/span><span[^>]*>Collateral gains<\/span>/,
+  );
   assert.match(html, /data-one-name="surplus:weth"[^>]*>Surplus claim</);
   // No chevron on a route; a one-way flow's cut into its line.
   assert.doesNotMatch(html, /data-one-route="borrow:weth"[^]*?data-one-chevron=""[^]*?data-one-route="earn:weth"/);
