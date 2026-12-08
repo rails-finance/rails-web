@@ -8,10 +8,10 @@
  *                      ("standard 3.60") or build item ("ui-jobs 1006") that
  *                      carries it, or "unchecked" where no row has read it yet.
  *
- * Data only. Seeded once from the rails-ops checklist `TO-DO-liquity-v2-standard.md`
- * (scripts/seed-standard-manifest.mjs); edited by hand since. The change that
- * builds a feature, or rules it out, flips its entries here. A new S row in the
- * reference starts as a `{ gap }` on every explorer. `npm run check:standard`
+ * Data only. Seeded at rails-web 66582ab1c from rails-ops a95abef8 (the
+ * checklist and reference/liquity-v2-standard-readings/). Edited by hand since:
+ * the change that builds or rules out a feature flips its entries. A new S row
+ * in the reference starts as a `{ gap }` on every explorer. `npm run check:standard`
  * holds the manifest to the reference, to the roster and to the adapters' opt-outs.
  */
 
