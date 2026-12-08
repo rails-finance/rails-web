@@ -257,6 +257,10 @@ export const STANDARD_ROWS = {
   S253: '"How Rails reads it" and "Where the docs and the chain differ" on the info page',
   S254: "A table of the protocol's documented terms",
   S255: "Redeemed status, Fully redeemed outcome, queue share and a liquidated owner's outcome",
+  S256: "Saver headline: Put in",
+  S257: "Saver headline: Value now",
+  S258: "Saver headline: Earned",
+  S259: "Saver headline: Current rate",
 } as const;
 
 export type StandardRow = keyof typeof STANDARD_ROWS;
