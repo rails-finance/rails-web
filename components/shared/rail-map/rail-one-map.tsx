@@ -48,12 +48,15 @@ import {
   type MomentumSample,
 } from "@/lib/shared/rail-map/momentum";
 import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
+import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import {
+  RAIL_ONE_STATION_H,
   railOneBandCentre,
   railOnePointOf,
   railOneRange,
   railOneZoomBounds,
   type RailOneBand,
+  type RailOneCount,
   type RailOneHead,
   type RailOneLook,
   type RailOneMapView,
@@ -985,20 +988,28 @@ function Drawing({
                 />
               </g>
             );
+          // A slim bar, its name outside it (ui-jobs 1000); a wider stroke,
+          // unseen, keeps its press area at least 32 px tall at any zoom.
           const w = s.w ?? 120;
+          const h = RAIL_ONE_STATION_H;
+          const bar = { x: s.at[0] - w / 2, y: s.at[1] - h / 2, width: w, height: h, rx: h / 2 };
           return (
             <g key={s.id} {...part(s.select)}>
               <rect
-                x={s.at[0] - w / 2}
-                y={s.at[1] - 14}
-                width={w}
-                height={28}
-                rx={14}
+                {...bar}
+                fill="transparent"
+                stroke="transparent"
+                style={{ strokeWidth: `max(0px, calc(32px / var(--one-z) - ${h}px))` }}
+                data-one-select={s.select}
+                aria-hidden="true"
+              />
+              <rect
+                {...bar}
                 fill="var(--background)"
                 stroke={ink}
                 style={sw(3)}
                 data-one-hit=""
-                {...tab(s.select, s.title)}
+                {...tab(s.select, s.label || s.title)}
               />
             </g>
           );
@@ -1046,6 +1057,25 @@ function Labels({
     whiteSpace: "nowrap",
   });
   const halo = { textShadow: "0 0 2px var(--background), 0 0 2px var(--background), 0 0 3px var(--background)" };
+  // A name beside its bar, 3 px off its edge at any zoom.
+  const beside = ({ side, at: [x, y], align = "middle" }: NonNullable<RailOneMapView["stations"][number]["name"]>) => {
+    const along = ANCHOR[align];
+    const [dx, dy, tx, ty] =
+      side === "below"
+        ? ["0px", "3px", along, "0%"]
+        : side === "above"
+          ? ["0px", "-3px", along, "-100%"]
+          : side === "right"
+            ? ["4px", "0px", "0%", "-50%"]
+            : ["-4px", "0px", "-100%", "-50%"];
+    return {
+      position: "absolute" as const,
+      left: `calc(${x}px * var(--one-z) + ${dx})`,
+      top: `calc(${y}px * var(--one-z) + ${dy})`,
+      transform: `translate(${tx}, ${ty})`,
+      whiteSpace: "nowrap" as const,
+    };
+  };
   return (
     <div
       ref={layer}
@@ -1085,7 +1115,7 @@ function Labels({
         </div>
       ))}
 
-      {/* Station names. */}
+      {/* Station names, outside their bars. */}
       {view.stations
         .filter((s) => s.label)
         .map((s) => {
@@ -1095,9 +1125,9 @@ function Labels({
             <div
               key={s.id}
               style={{
-                ...place(s.labelAt ?? s.at, s.anchor ?? "middle"),
+                ...(s.name ? beside(s.name) : place(s.labelAt ?? s.at, s.anchor ?? "middle")),
                 fontSize: fs(12),
-                ...(arrow ? halo : {}),
+                ...(arrow || s.name ? halo : {}),
                 ...(arrow ? { textAlign: "right" } : {}),
               }}
               className={`pointer-events-auto cursor-pointer leading-tight ${arrow ? "font-semibold" : "font-bold"} ${idle ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
@@ -1177,8 +1207,10 @@ function Labels({
         </div>
       ))}
 
-      {/* Counts: a route's transactions, another address's acts (△). */}
+      {/* Counts: a route's transactions as its marker, another address's
+          acts (△), a settings mark's changes. */}
       {view.counts.map((c) => {
+        if (c.tone === "own" && c.way) return <RouteMarker key={c.select} c={c} part={part} press={press} />;
         const ink =
           c.tone === "caution"
             ? "var(--rail-hit-caution)"
@@ -1207,6 +1239,69 @@ function Labels({
           </div>
         );
       })}
+    </div>
+  );
+}
+
+/** A route's marker (O13.1's, ui-jobs 1000): on the line a filled circle in
+ *  the loop's ink holding the arrow toward the station (`to`), back to the
+ *  address (`from`), both ways (`both`) or none (`dot`, a plain smaller
+ *  circle), and under it the count as a pill in the same ink on a canvas
+ *  halo, filled under the pointer or focus; under, since the routes' names
+ *  sit over their lines. Pressed as one; named in words. */
+function RouteMarker({ c, part, press }: { c: RailOneCount; part: PartFn; press: PressFn }) {
+  const d = c.way === "dot" ? fs(12, 9, 13) : fs(17, 13, 19);
+  const turn = (c.toward === "left") !== (c.way === "from") ? 180 : 0;
+  return (
+    <div
+      style={{
+        position: "absolute",
+        ...at(c.at),
+        transform: `translate(-50%, calc(${d} / -2))`,
+        ["--one-ink" as string]: "var(--rail-loop)",
+      }}
+      className="group pointer-events-auto flex cursor-pointer flex-col items-center gap-[2px] outline-none"
+      {...part(c.select)}
+      {...press(c.select)}
+      aria-label={c.words || `${c.n.toLocaleString("en-US")} transaction${c.n === 1 ? "" : "s"}`}
+      data-one-count={c.select}
+      data-one-marker={c.way}
+    >
+      <span
+        className="flex shrink-0 items-center justify-center rounded-full bg-[var(--one-ink)]"
+        style={{ width: d, height: d, boxShadow: "0 0 0 1.5px var(--background)" }}
+        aria-hidden="true"
+      >
+        {c.way !== "dot" && (
+          <svg
+            viewBox="-12 -12 24 24"
+            width="72%"
+            height="72%"
+            fill="none"
+            stroke="var(--background)"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            {c.way === "both" ? (
+              <g transform="rotate(90) translate(-12 -12)" strokeWidth={2.4}>
+                {[...SWAP_MARK_PATHS.down, ...SWAP_MARK_PATHS.up].map((p) => (
+                  <path key={p} d={p} />
+                ))}
+              </g>
+            ) : (
+              <path d="M -7 0 H 7 M 1 -6 L 7 0 L 1 6" strokeWidth={3} transform={turn ? "rotate(180)" : undefined} />
+            )}
+          </svg>
+        )}
+      </span>
+      <span
+        className="rounded-full bg-[var(--background)] px-[3px] font-bold leading-none tabular-nums text-[var(--one-ink)] group-hover:bg-[var(--one-ink)] group-hover:text-[var(--background)] group-focus-visible:bg-[var(--one-ink)] group-focus-visible:text-[var(--background)]"
+        style={{ fontSize: fs(11, 10, 13), padding: "2px 4px", boxShadow: "0 0 0 1.5px var(--background)" }}
+        data-one-pill=""
+        aria-hidden="true"
+      >
+        {c.n.toLocaleString("en-US")}
+      </span>
     </div>
   );
 }

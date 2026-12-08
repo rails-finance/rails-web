@@ -22,6 +22,7 @@ register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const Q = await import("../../lib/liquity-v2/rail-map.ts");
 const O = await import("../../lib/liquity-v2/rail-one-map.ts");
 const L = await import("../../lib/shared/rail-map/layout.ts");
+const M = await import("../../lib/shared/rail-map/one-map.ts");
 
 const CTX = { troveHref: (s, id) => `/t/${s}/${id}`, depositHref: (s) => `/sp/${s}` };
 const read = (name) =>
@@ -99,6 +100,41 @@ test("one map: strands by side, idle where the route is untouched, one count per
     assert.equal(t(id).leaves, true);
     assert.ok(t(id).points[1][0] < one.capsule.x);
   }
+});
+
+test("one map: each station's name outside its slim bar, the lines meeting the bar's edge (ui-jobs 1000)", () => {
+  const S = one.stations.filter((s) => s.shape === "pill");
+  const H = M.RAIL_ONE_STATION_H;
+  for (const s of S) {
+    assert.ok(s.name, `${s.id} names itself outside its bar`);
+    const edge = s.name.side === "below" ? s.at[1] + H / 2 : s.name.side === "above" ? s.at[1] - H / 2 : s.at[1];
+    assert.equal(s.name.at[1], edge, `${s.id} hangs its name from its bar's edge`);
+  }
+  // The Troves' name sits between the liquidations and the surplus lines.
+  const troves = one.stations.find((s) => s.id === "troves:weth");
+  const x = (id) => one.lanes.find((l) => l.id === id).points[0][0];
+  assert.ok(troves.name.at[0] > x("liquidations:weth") && troves.name.at[0] < x("surplus:weth"));
+  // A line into a bar ends at its edge.
+  const T = troves.at[1];
+  assert.equal(one.lanes.find((l) => l.id === "liquidations:weth").points[0][1], T + H / 2);
+  assert.equal(one.lanes.find((l) => l.id === "gas-deposit:weth").points[0][1], T - H / 2);
+});
+
+test("one map: a route's count is its marker, the arrow's way from the route's marks, named in words (ui-jobs 1000)", () => {
+  const c = (sel) => one.counts.find((x) => x.select === sel);
+  for (const x of one.counts.filter((x) => x.tone === "own")) {
+    assert.ok(["to", "from", "both", "dot"].includes(x.way), x.select);
+    assert.ok(x.toward === "left" || x.toward === "right");
+    assert.ok(x.words.length > 0);
+  }
+  // Out of Liquity, the way toward its station is left; into it, right.
+  assert.equal(c("route:other-addresses").toward, "left");
+  assert.equal(c("route:borrow:weth").toward, "right");
+  // Borrow on WETH: an open and adjustments, so the arrow toward the Troves.
+  assert.equal(c("route:borrow:weth").way, "to");
+  assert.match(c("route:borrow:weth").words, /^1 to the WETH Troves, 4 Trove adjustments$/);
+  // Earn on wstETH both ways: the two-arrow mark.
+  assert.equal(c("route:earn:wsteth").way, "both");
 });
 
 test("one map: another address's acts dashed on their band, third parties above the Troves", () => {

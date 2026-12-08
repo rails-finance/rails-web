@@ -619,6 +619,13 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     RAW.pageRateNow,
     /data-one-select="mark:rate:[a-z]+" role="button" tabindex="0"[^>]*aria-label="Interest rate, [A-Za-z]+"/,
   );
+  // A route's count is its marker, pressed as one and named in words.
+  assert.match(
+    html,
+    /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-marker="to"/,
+  );
+  // A station's name is outside its bar, the bar still reached by its name.
+  assert.match(html, /data-one-station="troves:weth"/);
   // The drawing is named as the family names its map.
   assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);
 });

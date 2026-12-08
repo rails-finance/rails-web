@@ -9,7 +9,10 @@
 // zoom, the zoom's bounds, and the point a selection centres on. Pure, and
 // imports nothing through `@/`.
 
-import type { Pt, RailLane, RailStation, RailTrack, RailZone } from "./types";
+import type { Pt, RailLane, RailMarkKind, RailStation, RailTrack, RailZone } from "./types";
+
+/** A station's bar: its height. Its name sits outside it (ui-jobs 1000). */
+export const RAIL_ONE_STATION_H = 14;
 
 /** How a line or a station looks: this address's (`own`, the loop's ink),
  *  a group's mechanics (`lane`), not used (`idle`), another address's act
@@ -45,6 +48,10 @@ export interface RailOneStation extends RailStation {
   ring?: number;
   /** Its name for a screen reader where it draws no label. */
   title?: string;
+  /** Where its name sits outside its bar, as on the Tube map: the side, the
+   *  point on the bar's edge it hangs from, and how it lines up there along
+   *  the bar (`middle` by default). */
+  name?: { side: "below" | "above" | "left" | "right"; at: Pt; align?: "start" | "middle" | "end" };
 }
 
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
@@ -65,6 +72,11 @@ export interface RailOneCount {
   n: number;
   tone: "own" | "caution" | "critical" | "mark";
   group: string | null;
+  /** A route's count (`own`): its marker's glyph, the way toward its
+   *  station along the line, and its accessible words. */
+  way?: RailMarkKind;
+  toward?: "left" | "right";
+  words?: string;
 }
 
 /** A group's band: its asset's icon and symbol at its head. */

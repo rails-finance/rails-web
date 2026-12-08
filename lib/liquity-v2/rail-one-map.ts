@@ -10,7 +10,7 @@
 // Settled with Miles on 7 Dec 2026 (rails-ops briefs/map-one-level.md);
 // decision 0075 for the line patterns. Pure, and imports nothing through `@/`.
 
-import type { Pt, RailModel, RailRouteState, RailStrandSide, RailZone } from "../shared/rail-map/types";
+import type { Pt, RailMarkKind, RailModel, RailRouteState, RailStrandSide, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
 import type {
   RailOneBand,
@@ -22,6 +22,8 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
+import { RAIL_ONE_STATION_H } from "../shared/rail-map/one-map";
+import { railRouteMark, railRouteMarkWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
 // ── What the map is drawn for ───────────────────────────────────────────────
@@ -46,7 +48,7 @@ export interface LiquityOneMapState {
    *  address's act on its Trove, a rate change or a third party. */
   used: Record<string, boolean>;
   /** Each route's state and its transactions. */
-  routes: Record<string, { state: RailRouteState; n: number }>;
+  routes: Record<string, { state: RailRouteState; n: number; way: RailMarkKind; words: string }>;
   /** Another address's acts on the branch's Troves: "redeemed:<key>",
    *  "liquidated:<key>". */
   hits: Record<string, number>;
@@ -69,7 +71,13 @@ export function liquityOneMapState(
   unserved: readonly LiquityUnservedParty[] = [],
 ): LiquityOneMapState {
   const routes: LiquityOneMapState["routes"] = {};
-  for (const [id, r] of Object.entries(model.routes)) routes[id] = { state: r.state, n: r.txs.length };
+  for (const [id, r] of Object.entries(model.routes))
+    routes[id] = {
+      state: r.state,
+      n: r.txs.length,
+      way: railRouteMark(r.marks)?.kind ?? "dot",
+      words: railRouteMarkWords(r.marks, r.place).join(", "),
+    };
   const hits: Record<string, number> = {};
   const rates: Record<string, { n: number }> = {};
   const parties: LiquityOneParty[] = [];
@@ -133,8 +141,10 @@ const RED_X = 980;
 const GAS_X = 1030;
 const TOP = 250;
 const RED_Y = 80;
-const GAS_Y = 160;
+const GAS_Y = 190;
 const ST_X = 480;
+/** A station bar's half-height: the lines meeting it end here. */
+const SH = RAIL_ONE_STATION_H / 2;
 
 const SIDES: Record<string, RailStrandSide[]> = {
   borrow: ["collateral", "debt"],
@@ -149,7 +159,26 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   const firstT = TOP + ONE_BAND.troves;
   const lastTap = lastZ + ONE_BAND.tap;
   const GY = lastZ + ONE_BAND.h + 60;
-  const route = (id: string) => state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0 };
+  const route = (id: string) =>
+    state.routes[id] ?? { state: "untouched" as RailRouteState, n: 0, way: "dot" as RailMarkKind, words: "" };
+  // A route's count: its marker on the line, the arrow toward its station
+  // (`toward`) or back, its count in a pill above.
+  const own = (
+    select: string,
+    at: Pt,
+    r: ReturnType<typeof route>,
+    toward: "left" | "right",
+    group: string | null,
+  ): RailOneCount => ({
+    select,
+    at,
+    n: r.n,
+    tone: "own",
+    group,
+    way: r.way,
+    toward,
+    words: r.words,
+  });
 
   const zones: RailZone[] = [{ id: "once", box: { x: 905, y: 28, w: 290, h: lastZ + ONE_BAND.h + 100 - 28 } }];
   const bands: RailOneBand[] = [];
@@ -169,7 +198,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // The Redemptions trunk in stretches, one per tap: dashed down to the
   // lowest band another address's redemption reached.
   const taps = Zs.map((z) => z + ONE_BAND.tap);
-  let from = RED_Y + 14;
+  let from = RED_Y + SH;
   for (const y of taps) {
     const hit = redLow != null && y <= redLow;
     lanes.push({
@@ -194,7 +223,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     group: null,
     look: "lane",
     points: [
-      [GAS_X, GAS_Y + 14],
+      [GAS_X, GAS_Y + SH],
       [GAS_X, lastZ + ONE_BAND.gas],
     ],
     way: "two",
@@ -209,7 +238,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     head: "down",
     points: [
       [PIL_X, firstT],
-      [PIL_X, GY - 16],
+      [PIL_X, GY - SH - 2],
     ],
     way: "one",
     label: "",
@@ -229,7 +258,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     label: "",
     labelAt: [1114, GAS_Y + 18],
   });
-  texts.push({ text: "to the liquidator", at: [1114, GAS_Y + 24], anchor: "start", group: null });
+  texts.push({ text: "to the liquidator", at: [1114, GAS_Y - 14], anchor: "start", group: null });
   stations.push(
     {
       id: "redemptions",
@@ -239,6 +268,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       shape: "pill",
       w: 160,
       label: "Redemptions",
+      name: { side: "below", at: [RED_X + 10, RED_Y + SH], align: "start" },
     },
     {
       id: "gas-pool",
@@ -248,11 +278,12 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       shape: "pill",
       w: 120,
       label: "Gas pool",
+      name: { side: "below", at: [GAS_X + 10, GAS_Y + SH], align: "start" },
     },
   );
   texts.push(
-    { text: `${cfg.stable} for collateral at $1`, at: [RED_X + 10, RED_Y + 28], anchor: "start", group: null },
-    { text: "lowest rate first", at: [RED_X + 10, RED_Y + 44], anchor: "start", group: null },
+    { text: `${cfg.stable} for collateral at $1`, at: [RED_X + 10, RED_Y + 50], anchor: "start", group: null },
+    { text: "lowest rate first", at: [RED_X + 10, RED_Y + 66], anchor: "start", group: null },
     { text: "DRAWN ONCE FOR EVERY BRANCH", at: [917, 46], anchor: "start", group: null, kind: "caps" },
   );
 
@@ -271,8 +302,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     name: { text: "Redeem", at: [BAND_X, RED_Y - 12] },
     pill: [336, RED_Y],
   });
-  if (redeem.state === "used")
-    counts.push({ select: "route:redeem", at: [336, RED_Y], n: redeem.n, tone: "own", group: null });
+  if (redeem.state === "used") counts.push(own("route:redeem", [336, RED_Y], redeem, "right", null));
   texts.push({ text: "OUTSIDE LIQUITY", at: [8, 556], anchor: "start", group: null, kind: "caps" });
   (
     [
@@ -306,8 +336,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       anchor: "start",
     });
     if (r.state === "not-counted") texts.push({ text: "not counted", at: [8, y + 16], anchor: "start", group: null });
-    if (r.state === "used")
-      counts.push({ select: `route:${id}`, at: [CAP_X - 30, y], n: r.n, tone: "own", group: null });
+    if (r.state === "used") counts.push(own(`route:${id}`, [CAP_X - 30, y], r, "left", null));
   });
 
   // ── The bands ──
@@ -345,7 +374,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           words: p.words,
           at: [x, y],
           points: [
-            [x, T - 14],
+            [x, T - SH],
             [x, y + 6],
           ],
         });
@@ -367,9 +396,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         ...(r.state === "not-counted" ? { dotted: true as const } : {}),
         ...(kind === "surplus" ? { head: true as const } : {}),
       });
-      if (r.state === "used") counts.push({ select: `route:${id}`, at: pill, n: r.n, tone: "own", group: g });
+      if (r.state === "used") counts.push(own(`route:${id}`, pill, r, "right", g));
       if (r.state === "not-counted")
-        texts.push({ text: "not counted", at: [BAND_X + 20, nameAt[1] + 46], anchor: "start", group: g });
+        texts.push({ text: "not counted", at: [BAND_X + 20, points[0][1] + 22], anchor: "start", group: g });
     };
     strandTrack(
       "borrow",
@@ -398,12 +427,14 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         [262, CS],
       ],
       "Surplus claim",
-      [BAND_X, CS - 24],
+      [BAND_X, CS - 20],
       [320, CS],
     );
 
     // The stations.
-    const st = (id: string, y: number, w: number, label: string): RailOneStation => ({
+    // Each name under its bar, clear of the lines leaving it: the Troves'
+    // between the liquidations and the surplus lines.
+    const st = (id: string, y: number, w: number, label: string, nameX = ST_X): RailOneStation => ({
       id: `${id}:${k}`,
       select: `station:${id}:${k}`,
       group: g,
@@ -411,10 +442,11 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       shape: "pill",
       w,
       label,
+      name: { side: "below", at: [nameX, y + SH] },
       ...(used ? {} : { idle: true as const }),
     });
     stations.push(
-      st("troves", T, 240, "Troves"),
+      st("troves", T, 240, "Troves", 516),
       st("stability-pool", SP, 180, "Stability Pool"),
       st("coll-surplus", CS, 240, "Collateral surplus"),
       {
@@ -445,13 +477,13 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       ...(liq ? { dashed: true as const } : {}),
       head: "down",
       points: [
-        [440, T + 14],
-        [440, SP - 14],
+        [440, T + SH],
+        [440, SP - SH],
       ],
       way: "one",
       label: "liquidations",
-      labelAt: [432, T + 57],
-      anchor: "end",
+      labelAt: [448, T + 62],
+      anchor: "start",
     });
     if (liq) counts.push({ select: `hit:liquidations:${k}`, at: [440, T + 36], n: liq, tone: "critical", group: g });
     lanes.push(
@@ -462,8 +494,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         look: lane,
         head: "down",
         points: [
-          [592, T + 14],
-          [592, CS - 14],
+          [592, T + SH],
+          [592, CS - SH],
         ],
         way: "one",
         label: "surplus",
@@ -527,7 +559,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       group: g,
       look: lane,
       points: [
-        [500, T - 14],
+        [500, T - SH],
         [500, gy],
         [GAS_X, gy],
       ],
@@ -550,7 +582,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       points: [
         [RED_X, ty],
         [540, ty],
-        [540, T - 14],
+        [540, T - SH],
       ],
       way: "two",
       label: "",
@@ -577,10 +609,18 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   });
   if (stake.state === "not-counted")
     texts.push({ text: "not counted", at: [BAND_X, GY + 22], anchor: "start", group: null });
-  if (stake.state === "used")
-    counts.push({ select: "route:stake-vote", at: [336, GY], n: stake.n, tone: "own", group: null });
+  if (stake.state === "used") counts.push(own("route:stake-vote", [336, GY], stake, "right", null));
   stations.push(
-    { id: "staking", select: "station:staking", group: null, at: [440, GY], shape: "pill", w: 160, label: cfg.staking },
+    {
+      id: "staking",
+      select: "station:staking",
+      group: null,
+      at: [440, GY],
+      shape: "pill",
+      w: 160,
+      label: cfg.staking,
+      name: { side: "below", at: [440, GY + SH] },
+    },
     {
       id: "initiatives",
       select: "station:initiatives",
@@ -589,6 +629,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       shape: "pill",
       w: 130,
       label: cfg.initiatives,
+      name: { side: "below", at: [PIL_X, GY + SH] },
     },
   );
   lanes.push({
