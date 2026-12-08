@@ -39,6 +39,8 @@ import Link from "next/link";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/components/shared/rail-map/rail-map";
 import { UserGlyph } from "@/components/shared/rate-pill";
+import { Facehash } from "@/components/shared/facehash";
+import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
 import {
   momentumAxisStep,
@@ -248,10 +250,15 @@ export interface RailOneMapProps {
   label: string;
   /** The family's anatomy code. */
   anatomy: string;
+  /** The address the map is drawn for, and the protocol's icon id: beside
+   *  "This address", its facehash, and under it the icon and the address,
+   *  shortened, muted. */
+  holder?: { address: string; protocol: string };
 }
 
 export function RailOneMap({
   view,
+  holder,
   lights,
   chosen,
   keyBody,
@@ -721,6 +728,7 @@ export function RailOneMap({
         />
         <Labels
           view={view}
+          holder={holder}
           layer={layer}
           part={part}
           press={press}
@@ -1316,12 +1324,14 @@ function Drawing({
  *  its point under the zoom, sized between a floor and a cap. */
 function Labels({
   view,
+  holder,
   layer,
   part,
   press,
   transform,
 }: {
   view: RailOneMapView;
+  holder?: RailOneMapProps["holder"];
   layer: React.RefObject<HTMLDivElement | null>;
   part: PartFn;
   press: PressFn;
@@ -1384,14 +1394,31 @@ function Labels({
       style={{ transformOrigin: "0 0", transform }}
       data-prov-exempt="the map's labels and transaction counts"
     >
-      {/* The address's name. */}
+      {/* The address's name: its facehash, "This address", and under them
+          the protocol's icon and the address, shortened, muted, as the
+          wallet heading gives them. */}
       <div
         style={{ ...beside({ side: "left", at: view.hub.label }), fontSize: fs(13, 11, 16), ...halo }}
-        className="pointer-events-auto cursor-pointer font-bold text-foreground"
+        className="pointer-events-auto flex cursor-pointer flex-col items-end font-bold text-foreground"
         {...part("holder")}
         {...press("holder")}
+        {...(holder ? { "aria-label": `This address, ${holder.address.slice(0, 6)}…${holder.address.slice(-4)}` } : {})}
+        data-one-holder=""
       >
-        This address
+        <span className="flex items-center gap-1.5">
+          {holder && (
+            <span className="flex shrink-0" data-one-icon="">
+              <Facehash address={holder.address} size={20} />
+            </span>
+          )}
+          This address
+        </span>
+        {holder && (
+          <span className="flex items-center gap-1 font-normal text-rb-500" style={{ fontSize: fs(11, 10, 13) }}>
+            <ProtocolIcon id={holder.protocol} className="size-3.5 shrink-0" />
+            {`${holder.address.slice(0, 6)}…${holder.address.slice(-4)}`}
+          </span>
+        )}
       </div>
 
       {/* Band heads: the asset's icon and symbol. */}

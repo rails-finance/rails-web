@@ -50,6 +50,7 @@ function routeLights(sel: string, part: string): boolean {
 
 export function LiquityOneMap({
   model,
+  address,
   unserved = [],
   closeHref,
   focus = null,
@@ -59,6 +60,8 @@ export function LiquityOneMap({
   recency,
 }: {
   model: RailModel;
+  /** The address the map is drawn for. */
+  address?: string;
   /** Third parties the answer does not serve yet, from a fixture. */
   unserved?: readonly LiquityUnservedParty[];
   /** Where Close leads on a phone: the address's Liquity V2 positions. */
@@ -93,6 +96,7 @@ export function LiquityOneMap({
   return (
     <RailOneMap
       view={view}
+      {...(address ? { holder: { address, protocol: "liquity" } } : {})}
       lights={lights}
       chosen={(sel) => <Chosen sel={sel} model={model} view={view} />}
       keyBody={<LiquityOneKey />}

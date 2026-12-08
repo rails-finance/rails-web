@@ -626,6 +626,12 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
   assert.match(html, /data-one-select="route:borrow:weth" data-one-pip=""/);
+  // The address's name: its facehash, then the protocol's icon and the
+  // address shortened, muted.
+  assert.match(
+    html,
+    /aria-label="This address, 0xaf87…a30e" data-one-holder=""><span[^>]*><span[^>]*data-one-icon=""><svg[^]*?<\/span>This address<\/span><span class="[^"]*text-rb-500"[^>]*><svg viewBox="0 0 40 40"[^]*?<\/svg>0xaf87…a30e<\/span>/,
+  );
   // Borrow's and Earn's names split by strand on the map in their inks,
   // the press keeping the route's name: one word over the line, one under.
   assert.match(html, /color:var\(--one-coll\)"[^>]*data-one-name="borrow:weth"[^>]*aria-label="Borrow">Collateral</);

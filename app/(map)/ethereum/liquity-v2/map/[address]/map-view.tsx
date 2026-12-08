@@ -82,6 +82,7 @@ export default function LiquityMapView({
           <section data-liquity-map="" data-prov-scope="liquity-map" data-anatomy="O12·liquity-v2">
             <LiquityOneMap
               model={state.model}
+              address={address}
               unserved={unserved}
               focus={mark.focus}
               marked={mark.marked}
