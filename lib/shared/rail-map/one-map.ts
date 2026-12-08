@@ -42,6 +42,9 @@ export interface RailOneTrack extends RailTrack {
   strandNames?: { side: RailStrandSide; text: string; at?: Pt }[];
   /** Its far end is outside the protocol: an arrowhead pointing away. */
   leaves?: true;
+  /** Drawn in the address's Facehash colour (`--one-holder`), as a route
+   *  to other addresses is (ui-jobs 1000). */
+  holderInk?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
 }
@@ -63,7 +66,7 @@ export interface RailOneChevron {
   at: Pt;
   angle: number;
   /** What the notch shows: the canvas, a band, or an unused band. */
-  ground: "canvas" | "band" | "band-dim";
+  ground: "canvas" | "band" | "band-dim" | "shared";
 }
 
 /** How far a flow runs along the line it joins, past the joint: twice the
@@ -143,6 +146,15 @@ export function railOneJoinCurves(lanes: { points: Pt[]; head?: unknown; way?: s
  *  stretch's ends (its bends), two where the stretch is longer than `long`.
  *  `back` points them against the line's order. None where no stretch has
  *  room. */
+/** The ground under a point: a band's, the zone every group shares
+ *  (`once`, ui-jobs 1000), or the canvas. */
+export function railOneGround(zones: readonly RailZone[], [x, y]: Pt): RailOneChevron["ground"] {
+  const inside = (z: RailZone) => x >= z.box.x && x <= z.box.x + z.box.w && y >= z.box.y && y <= z.box.y + z.box.h;
+  const band = zones.find((z) => z.id !== "once" && inside(z));
+  if (band) return band.dim ? "band-dim" : "band";
+  return zones.some((z) => z.id === "once" && inside(z)) ? "shared" : "canvas";
+}
+
 export function railOneChevrons(
   points: readonly Pt[],
   back: boolean,
@@ -181,15 +193,7 @@ export function railOneChevrons(
     }
     if (pick == null) continue;
     const at = pt(pick);
-    const z = zones.find(
-      (x) =>
-        x.id !== "once" &&
-        at[0] >= x.box.x &&
-        at[0] <= x.box.x + x.box.w &&
-        at[1] >= x.box.y &&
-        at[1] <= x.box.y + x.box.h,
-    );
-    out.push({ at, angle: ((angle % 360) + 360) % 360, ground: z ? (z.dim ? "band-dim" : "band") : "canvas" });
+    out.push({ at, angle: ((angle % 360) + 360) % 360, ground: railOneGround(zones, at) });
   }
   return out;
 }

@@ -135,7 +135,7 @@ export function liquityOneMapState(
  *  redemption tap, Troves, the Stability Pool, the Collateral surplus, its
  *  foot. Bands 239 tall, 24 apart, the rows as close as their names, pips
  *  and captions allow (ui-jobs 1000; 270 and 32 from 7 Dec 2026). */
-export const ONE_BAND = { gas: 10, tap: 38, troves: 76, pool: 170, surplus: 230, h: 264, gap: 24 } as const;
+export const ONE_BAND = { gas: 10, tap: 38, troves: 76, pool: 190, surplus: 250, h: 284, gap: 24 } as const;
 
 /** The columns: the address's row, the band, the trunks. The address is an
  *  upright row of touching circles as Glasgow Central is drawn (ui-jobs
@@ -172,7 +172,7 @@ const TROVE_E = TROVE_W + NODE_STEP;
 /** Where the Troves name ends, its rate group under it: short of the west
  *  node, clear of "liquidations" up the east node's line (ui-jobs 1000). */
 const TROVE_NAME = TROVE_W - 14;
-const SURPLUS_X = 490;
+const SURPLUS_X = 468;
 const ROUTER_X = 560;
 const STAKE_X = 360;
 const PIP_X = 270;
@@ -301,7 +301,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     label: "",
     labelAt: [GAS_X + 84, GAS_Y + 18],
   });
-  texts.push({ text: "to the liquidator", at: [GAS_X + 16, GAS_Y + 20], anchor: "start", group: null });
+  texts.push({ text: "to liquidator", at: [GAS_X + 16, GAS_Y + 20], anchor: "start", group: null });
   stations.push(
     {
       id: "redemptions",
@@ -324,7 +324,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     },
   );
   texts.push(
-    { text: "DRAWN ONCE FOR EVERY BRANCH", at: [FRAME_X + 12, 46], anchor: "start", group: null, kind: "caps" },
+    { text: "SHARED BY EVERY BRANCH", at: [FRAME_X + 12, 46], anchor: "start", group: null, kind: "caps" },
     // The gas trunk named along it, in the clear run under the first
     // band's gas deposit (ui-jobs 1000); the sheets say it comes back on
     // close.
@@ -398,8 +398,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
 
     // Other third parties as symbols after the group, as a National Rail
     // symbol follows a Tube station's (ui-jobs 1000).
+    // One Rails does not count yet stays off the map (ui-jobs 1000).
     state.parties
-      .filter((p) => p.branch === k && !RATE_SETTER.test(p.role))
+      .filter((p) => p.branch === k && p.counted && !RATE_SETTER.test(p.role))
       .forEach((p) =>
         parties.push({
           id: p.id,
@@ -538,27 +539,31 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       id: `liquidations:${k}`,
       select: liq ? `hit:liquidations:${k}` : `lane:liquidations:${k}`,
       group: g,
-      look: liq ? "critical" : lane,
-      ...(liq ? { dashed: true as const } : {}),
+      // Not liquidated: cased and dashed in the idle ink, as an unused
+      // redemption tap is (ui-jobs 1000).
+      look: liq ? "critical" : "idle",
+      dashed: true as const,
       head: "down",
       points: [
         [TROVE_E, T],
         [TROVE_E, SP],
       ],
       way: "one",
-      // Up its line, on the side away from a liquidation's count.
+      // Up its line on the right, a liquidation's count on the left.
       label: "liquidations",
-      labelAt: [TROVE_E, (T + SP) / 2],
+      // Under where surplus turns down, clear of its 45° run.
+      labelAt: [TROVE_E, (T + (SURPLUS_X - TROVE_E) + 4 + SP - 8) / 2],
       labelAlong: "up",
     });
     if (liq)
       counts.push({
         select: `hit:liquidations:${k}`,
-        at: [TROVE_E, T + 28],
+        // Low on its line, under the Troves name and the rate group.
+        at: [TROVE_E, SP - 16],
         n: liq,
         tone: "critical",
         group: g,
-        side: "right",
+        side: "left",
       });
     const step = SURPLUS_X - TROVE_E;
     lanes.push(
@@ -575,7 +580,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         ],
         way: "one",
         label: "surplus",
-        labelAt: [SURPLUS_X + 8, (SP + CS) / 2 + 4],
+        // Over the Stability Pool line, clear of its name under it.
+        labelAt: [SURPLUS_X + 8, (T + (SURPLUS_X - TROVE_E) + SP) / 2],
         anchor: "start",
       },
       {
@@ -842,6 +848,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       group: null,
       look: r.state === "used" ? "own" : "idle",
       ...(r.state === "not-counted" ? { dotted: true as const } : {}),
+      ...(id === "other-addresses" ? { holderInk: true as const } : {}),
       leaves: true,
       points,
     });
@@ -861,15 +868,14 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // The ways as chevrons cut into the lines (ui-jobs 1000): a one-way
   // flow's in place of its arrowhead. A route moves value both ways, and
   // another address's cased act has neither. Value leaving Liquity keeps
-  // its arrowhead pointing out (the routes out, the liquidator's share,
-  // the PIL).
+  // its arrowhead pointing out (the routes out, the liquidator's share).
   const clear: Pt[] = [
     ...stations.flatMap((x) => x.stops ?? [x.at]),
     ...hub.circles.map((c) => c.at),
     ...counts.map((c) => c.at),
     ...lanes.flatMap((l) => l.bridges ?? []),
   ];
-  const OUTWARD = new Set(["pil-trunk", "gas-comp"]);
+  const OUTWARD = new Set(["gas-comp"]);
   for (const l of lanes) {
     if (OUTWARD.has(l.id)) continue;
     // A dashed act ending on a station has no arrowhead (decision 0075
@@ -882,6 +888,16 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     l.chevrons = railOneChevrons(l.points, false, clear, zones);
     if (l.chevrons.length) delete l.head;
   }
+  // A line ending on a station joins it with no arrowhead; one keeps its
+  // head only where it leaves the map to no station (ui-jobs 1000).
+  const stops = new Set(
+    [
+      ...stations.filter((x) => x.shape !== "arrow").flatMap((x) => x.stops ?? [x.at]),
+      ...hub.circles.map((c) => c.at),
+    ].map((p) => p.join(",")),
+  );
+  for (const l of [...lanes, ...tracks])
+    if (l.head && stops.has(l.points[l.points.length - 1].join(","))) delete l.head;
   // A flow meeting another at a right angle curves into it, as a line
   // turns its corners.
   railOneJoinCurves(lanes, [...stations.flatMap((x) => x.stops ?? [x.at]), hub.at, hub.stem]);

@@ -62,3 +62,18 @@ test("a selection's point: a station, a route's pill, a count, a flow's middle, 
   assert.equal(O.railOnePointOf(view, "nothing"), null);
   assert.deepEqual(O.railOneBandCentre(view.bands[0]), [30, 50]);
 });
+
+test("the address's ink: its Facehash colour, stepped to 3:1 on each canvas (ui-jobs 1000)", async () => {
+  const F = await import("../../lib/shared/facehash-colour.ts");
+  const a = "0xdc481bf016b6f2ecd64c950abc06329c34f6be84";
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const light = [250, 250, 250];
+  const dark = [20, 22, 30];
+  assert.equal(F.facehashInk(a, light), "#799C19");
+  assert.equal(F.facehashInk(a, dark), "#AFDE30");
+  assert.ok(F.contrastRatio(rgb(F.facehashInk(a, light)), light) >= 3);
+  assert.ok(F.contrastRatio(rgb(F.facehashInk(a, dark)), dark) >= 3);
+  // The face's own colour where it already reads.
+  const { hue, sat, lum } = F.facehashHsl(a);
+  assert.deepEqual([Math.round(hue), sat, lum], [76, 72.5, 53]);
+});

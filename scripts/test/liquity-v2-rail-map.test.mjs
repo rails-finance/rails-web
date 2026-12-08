@@ -626,7 +626,8 @@ test("the map page: the parts with no label of their own are reached by Tab; the
     html,
     /data-one-select="route:borrow:weth" role="button" tabindex="0"[^>]*aria-label="1 to the WETH Troves, 4 Trove adjustments"[^>]*data-one-count="route:borrow:weth"/,
   );
-  assert.match(html, /data-one-select="route:borrow:weth" data-one-pip=""/);
+  // A stop on both strands: a tick in each strand's ink.
+  assert.match(html, /data-one-select="route:borrow:weth" data-one-pip-pair="" data-one-pip=""/);
   // The address's name: its facehash and "This address", then the
   // address shortened, then the protocol's icon and name, muted.
   assert.match(

@@ -33,7 +33,7 @@ const oneModel = Q.buildLiquityRailModel(Q.liquityRailAnswer(oneJson), CTX);
 const oneState = O.liquityOneMapState(cfg, oneModel, oneJson._unserved_parties);
 const one = O.liquityOneMapView(cfg, oneState);
 
-test("one map: a band per branch, stacked 264 tall and 24 apart, every branch drawn; the map 1012 × 1075", () => {
+test("one map: a band per branch, stacked 284 tall and 24 apart, every branch drawn; the map 1012 × 1135", () => {
   assert.deepEqual(
     one.bands.map((b) => b.key),
     cfg.branches.map((b) => b.key),
@@ -42,16 +42,16 @@ test("one map: a band per branch, stacked 264 tall and 24 apart, every branch dr
     assert.equal(b.box.h, O.ONE_BAND.h);
     if (i > 0) assert.equal(b.box.y - one.bands[i - 1].box.y, O.ONE_BAND.h + O.ONE_BAND.gap);
   });
-  assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [264, 24]);
-  assert.deepEqual(one.size, { w: 1012, h: 1075 });
-  // "liquidations" up its line in every band, left of it, away from a
-  // liquidation's count on its right.
+  assert.deepEqual([O.ONE_BAND.h, O.ONE_BAND.gap], [284, 24]);
+  assert.deepEqual(one.size, { w: 1012, h: 1135 });
+  // "liquidations" up its line in every band, right of it, a
+  // liquidation's count on its left.
   for (const b of one.bands) {
     const l = one.lanes.find((x) => x.id === `liquidations:${b.key}`);
     assert.equal(l.labelAlong, "up");
     assert.equal(l.labelAt[0], l.points[0][0]);
   }
-  assert.equal(one.counts.find((c) => c.select === "hit:liquidations:wsteth").side, "right");
+  assert.equal(one.counts.find((c) => c.select === "hit:liquidations:wsteth").side, "left");
   // The fixture leaves rETH unused: greyed, its zone dimmed, its stations idle.
   assert.deepEqual(
     one.bands.map((b) => b.used),
@@ -202,7 +202,12 @@ test("one map: another address's acts dashed on their band", () => {
   assert.equal(l("from-redemptions:wsteth").dashed, true);
   assert.equal(l("from-redemptions:wsteth").chevrons, undefined);
   assert.equal(l("liquidations:wsteth").look, "critical");
-  assert.equal(l("liquidations:weth").look, "lane");
+  // Not liquidated: cased and dashed in the idle ink, no way marked.
+  for (const id of ["liquidations:weth", "liquidations:reth"]) {
+    assert.equal(l(id).look, "idle");
+    assert.equal(l(id).dashed, true);
+    assert.equal(l(id).chevrons, undefined);
+  }
   assert.deepEqual(
     one.counts.filter((c) => c.tone !== "own" && c.tone !== "mark").map((c) => [c.select, c.tone, c.n]),
     [
@@ -230,22 +235,18 @@ test("one map: the rate and who sets it as one group after the Troves name; othe
   );
   assert.equal(one.rates[0].label, "Interest rate: set 2 times by this address, 1 time by a batch manager");
   assert.equal(one.rates[1].label, "Interest rate: set 1 time by this address");
-  // The add/remove manager stays its own symbol, not counted.
-  assert.deepEqual(
-    one.parties.map((p) => [p.role, p.counted, p.station]),
-    [["Add/remove manager", false, "station:troves:weth"]],
-  );
+  // A party Rails does not count (the add/remove manager) stays off the
+  // map.
+  assert.deepEqual(one.parties, []);
   const troves = one.stations.find((s) => s.select === "station:troves:weth");
   assert.equal(troves.name.align, "end");
-  assert.deepEqual(one.parties[0].at, troves.name.at);
+  assert.deepEqual(one.rates[0].at, troves.name.at);
   // No band gap for them: every band 24 below the last.
   const ys = one.bands.map((b) => b.box.y);
   for (let i = 1; i < ys.length; i++) assert.equal(ys[i] - ys[i - 1], O.ONE_BAND.h + O.ONE_BAND.gap);
   // The group and a symbol light their Troves; chosen Troves light both.
   assert.deepEqual([...M.railOneLit(one, "mark:rate:weth")], ["station:troves:weth"]);
-  assert.deepEqual([...M.railOneLit(one, "party:unserved:weth:0")], ["station:troves:weth"]);
-  const lit = M.railOneLit(one, "station:troves:weth");
-  assert.ok(lit.has("mark:rate:weth") && lit.has(`party:${one.parties[0].id}`));
+  assert.ok(M.railOneLit(one, "station:troves:weth").has("mark:rate:weth"));
   assert.deepEqual(M.railOnePointOf(one, "mark:rate:weth"), one.rates[0].at);
   // The sheet's list: newest first, who made each.
   const m = oneModel.stationMarks.find((x) => x.id === "rate:weth");
@@ -322,11 +323,17 @@ test("one map: chevrons only on one-way flows, mid-run, clear of stations and pi
   const l = (id) => one.lanes.find((x) => x.id === id);
   // A route moves value both ways: none on any.
   for (const x of one.tracks) assert.equal(x.chevrons, undefined, x.route);
-  // A one-way flow's chevron in place of its head; the PIL and the
-  // liquidator's share keep theirs.
+  // A one-way flow's chevron in place of its head; a line ending on a
+  // station joins it with none (the PIL), and the liquidator's share,
+  // ending on no station, keeps its head.
   assert.ok(l("interest:weth").chevrons.length >= 1);
   assert.equal(l("interest:weth").head, undefined);
-  assert.equal(l("pil-trunk").head, "down");
+  assert.equal(l("pil-trunk").head, undefined);
+  const ends = new Set(one.stations.filter((s) => s.shape !== "arrow").flatMap((s) => (s.stops ?? [s.at]).map(String)));
+  for (const x of [...one.lanes, ...one.tracks])
+    if (x.head) assert.ok(!ends.has(String(x.points.at(-1))), x.id ?? x.route);
+  // Other addresses in the address's Facehash colour.
+  assert.equal(t("other-addresses").holderInk, true);
   assert.equal(l("gas-comp").head, "right");
   // A cased act has neither arrowhead nor chevron.
   for (const id of ["liquidations:wsteth", "from-redemptions:weth"]) {

@@ -40,6 +40,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { RAIL_MAP_VARS } from "@/components/shared/rail-map/rail-map";
 import { UserGlyph } from "@/components/shared/rate-pill";
 import { Facehash } from "@/components/shared/facehash";
+import { facehashInk } from "@/lib/shared/facehash-colour";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
 import { railScrollLock } from "@/lib/shared/rail-map/scroll-lock";
 import {
@@ -56,6 +57,7 @@ import { SWAP_MARK_PATHS } from "@/lib/shared/swap-mark";
 import {
   RAIL_ONE_STATION,
   railOneBandCentre,
+  railOneGround,
   railOnePointOf,
   railOneRange,
   railOneZoomBounds,
@@ -77,6 +79,12 @@ const ONE_VARS = [
   "[--one-caution:#EA580C] dark:[--one-caution:#FB923C]",
   "[--one-critical:#FB2C36] dark:[--one-critical:#FB2C36]",
   "[--one-band:#F3F4F6] dark:[--one-band:#1F2430]",
+  // The zone of what every branch shares: a warm neutral, apart from the
+  // bands' cool one (ui-jobs 1000).
+  "[--one-shared:#EFEEEA] dark:[--one-shared:#25262B]",
+  // The address's Facehash colour at 3:1 on each canvas (`--one-holder-l`
+  // and `-d`, set from the address).
+  "[--one-holder:var(--one-holder-l,var(--rail-loop))] dark:[--one-holder:var(--one-holder-d,var(--rail-loop))]",
   // An unused route's name in its line's grey, as dark as reads at 3:1 on
   // the band and the canvas (ui-jobs 1000).
   "[--one-idle-name:#7F8EA4] dark:[--one-idle-name:#636E85]",
@@ -97,6 +105,10 @@ export const RAIL_ONE_SIDE_INK: Record<RailStrandSide, string> = {
   debt: "var(--one-debt)",
   "paid-in": "var(--one-paid)",
 };
+
+/** The canvases the address's ink is held to 3:1 on: `--background`,
+ *  light and dark. */
+const CANVAS_RGB = { light: [250, 250, 250], dark: [20, 22, 30] } as const;
 
 const LOOK_INK: Record<RailOneLook, string> = {
   own: "var(--rail-loop)",
@@ -133,9 +145,9 @@ const OFF = [
 ];
 const offAll = (tail: string) => OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
 const INKED =
-  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"])';
+  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"]):not([stroke^="var(--one-shared"])';
 const FILLED =
-  ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"])';
+  ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"]):not([fill^="var(--one-shared"])';
 const MUTE_CSS = [
   `${offAll(`:is([stroke]${INKED})`)} { stroke: var(--one-mute); }`,
   `${offAll(`:is([fill]${FILLED})`)} { fill: var(--one-mute); }`,
@@ -694,7 +706,16 @@ export function RailOneMap({
     <div
       ref={root}
       className={`${RAIL_MAP_VARS} ${ONE_VARS} fixed inset-0 z-[var(--z-modal)] overflow-hidden bg-background`}
-      style={{ ["--one-z" as string]: String(first.xf.z), ["--one-k" as string]: String(1 / Math.sqrt(first.xf.z)) }}
+      style={{
+        ["--one-z" as string]: String(first.xf.z),
+        ["--one-k" as string]: String(1 / Math.sqrt(first.xf.z)),
+        ...(holder
+          ? {
+              ["--one-holder-l" as string]: facehashInk(holder.address, CANVAS_RGB.light),
+              ["--one-holder-d" as string]: facehashInk(holder.address, CANVAS_RGB.dark),
+            }
+          : {}),
+      }}
       data-one-map=""
       data-one-map-id={mapId}
       data-anatomy={anatomy}
@@ -919,6 +940,7 @@ const CHEVRON_GROUND = {
   canvas: "var(--background)",
   band: "var(--one-band)",
   "band-dim": "var(--one-band-dim)",
+  shared: "var(--one-shared)",
 } as const;
 function Chevrons({ marks, pair }: { marks?: readonly RailOneChevron[]; pair: boolean }) {
   if (!marks?.length) return null;
@@ -974,18 +996,50 @@ function Pip({ c, view, chosen }: { c: RailOneCount; view: RailOneMapView; chose
         ? "var(--rail-idle)"
         : under
           ? RAIL_ONE_SIDE_INK[under.side]
-          : LOOK_INK.own;
+          : t?.holderInk
+            ? "var(--one-holder)"
+            : LOOK_INK.own;
+  // The strand on the far side, where a route has two: its tick starts
+  // at its centre, `from` along the tick's way (negative: behind it).
+  const far =
+    t?.strands && t.strands.length > 1 && t.look !== "idle" && c.tone === "own"
+      ? [...t.strands].sort((a, b) => a.offset * lean - b.offset * lean)[0]
+      : undefined;
+  const pair = far && far !== under ? { ink: RAIL_ONE_SIDE_INK[far.side], from: -Math.abs(far.offset) } : undefined;
   const { r, ring } = RAIL_ONE_STATION;
   return (
     <g
       style={{ transform: `translate(${x}px, ${y}px)` }}
       data-one-select={c.select}
+      {...(pair ? { "data-one-pip-pair": "" } : {})}
       data-one-pip={chosen ? "chosen" : ""}
     >
       {chosen ? (
         <g style={{ transform: `scale(${KM})` }}>
           <circle r={r} fill="var(--one-fill)" stroke="var(--one-ring)" strokeWidth={ring} />
           <circle r={1.6} fill="var(--one-ring)" />
+        </g>
+      ) : pair ? (
+        // A stop on both strands (ui-jobs 1000): a tick in each strand's
+        // ink side by side, the far strand's rising from it through the
+        // near one to the number.
+        <g style={{ transform: `scale(${KM})` }}>
+          <line
+            x1={-1.75 * ty}
+            y1={1.75 * tx}
+            x2={-1.75 * ty + 9 * tx}
+            y2={1.75 * tx + 9 * ty}
+            stroke={ink}
+            strokeWidth={3.5}
+          />
+          <line
+            x1={1.75 * ty + pair.from * tx}
+            y1={-1.75 * tx + pair.from * ty}
+            x2={1.75 * ty + 9 * tx}
+            y2={-1.75 * tx + 9 * ty}
+            stroke={pair.ink}
+            strokeWidth={3.5}
+          />
         </g>
       ) : (
         <line
@@ -1049,12 +1103,7 @@ function Drawing({
   );
   const inset = (p: Pt) => (stops.has(p.join(",")) ? RAIL_ONE_STATION.edge + 1 : 0);
   // The ground under a point: a band's, or the canvas.
-  const groundAt = ([x, y]: Pt) => {
-    const z = view.zones.find(
-      (b) => b.id !== "once" && x >= b.box.x && x <= b.box.x + b.box.w && y >= b.box.y && y <= b.box.y + b.box.h,
-    );
-    return CHEVRON_GROUND[z ? (z.dim ? "band-dim" : "band") : "canvas"];
-  };
+  const groundAt = (p: Pt) => CHEVRON_GROUND[railOneGround(view.zones, p)];
   const hit = (points: Pt[], s: string) => (
     <path
       d={railPathD(points)}
@@ -1077,10 +1126,8 @@ function Drawing({
               width={z.box.w}
               height={z.box.h}
               rx={16}
-              fill="none"
-              stroke="var(--rail-idle-station)"
-              strokeDasharray="6 6"
-              style={sw(1.5)}
+              fill="var(--one-shared)"
+              data-one-shared=""
             />
           ) : (
             <rect
@@ -1165,7 +1212,13 @@ function Drawing({
           const dash = t.dotted ? "0.1 9" : undefined;
           const cap = t.dotted ? "round" : "butt";
           const last = t.points[t.points.length - 1];
-          const headInk = idle ? "var(--rail-idle)" : t.strands ? RAIL_ONE_SIDE_INK[t.strands[0].side] : LOOK_INK.own;
+          const headInk = idle
+            ? "var(--rail-idle)"
+            : t.strands
+              ? RAIL_ONE_SIDE_INK[t.strands[0].side]
+              : t.holderInk
+                ? "var(--one-holder)"
+                : LOOK_INK.own;
           const ended = t.head || t.leaves ? underHead(t.points, HEAD.route[0], inset(last)) : t.points;
           return (
             <g key={t.route} {...part(t.select)} data-one-route={t.route}>
@@ -1186,10 +1239,10 @@ function Drawing({
                 <path
                   d={railPathD(ended)}
                   fill="none"
-                  stroke={LOOK_INK[t.look]}
+                  stroke={t.holderInk && t.look === "own" ? "var(--one-holder)" : LOOK_INK[t.look]}
                   strokeDasharray={dash}
                   strokeLinecap={cap}
-                  style={swm(t.look === "own" ? 6 : 4)}
+                  style={swm(RAIL_STRAND.w)}
                 />
               )}
               <Chevrons marks={t.chevrons} pair={!!t.strands} />
@@ -1372,7 +1425,7 @@ function Labels({
     position: "absolute",
     left: `calc(${t.name!.at[0]}px * var(--one-z))`,
     top: `calc(${t.name!.at[1]}px * var(--one-z) - ${
-      t.strands ? `${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM}` : `${t.look === "own" ? 3 : 2}px * var(--one-k)`
+      t.strands ? `${(RAIL_STRAND.w + RAIL_STRAND.step) / 2}px * ${KM}` : `${RAIL_STRAND.w / 2}px * ${KM}`
     } * var(--one-z) - 2px)`,
     // Centred on its point where the name says so (a band's column).
     transform: `translate(${t.name!.anchor === "middle" ? "-50%" : "0"}, -100%)`,
@@ -1445,11 +1498,8 @@ function Labels({
             <TokenChipIcon symbol={b.symbol} size={20} filterable={false} />
           </span>
           {b.symbol}
-          {!b.used && (
-            <span className="font-normal" style={{ fontSize: fs(11, 10, 13) }}>
-              not used by this address
-            </span>
-          )}
+          {/* Unused: the grey icon and muted name say it on the map. */}
+          {!b.used && <span className="sr-only">, not used by this address</span>}
         </div>
       ))}
 
@@ -1634,11 +1684,11 @@ function Labels({
               ...(l.labelAlong === "up"
                 ? {
                     position: "absolute",
-                    // Left of the line's edge, 3 px off it at any zoom.
-                    left: `calc(${l.labelAt[0]}px * var(--one-z) - ${LANE_W / 2}px * ${KM} * var(--one-z) - 3px)`,
+                    // Right of the line's edge, 3 px off it at any zoom.
+                    left: `calc(${l.labelAt[0]}px * var(--one-z) + ${LANE_W / 2}px * ${KM} * var(--one-z) + 3px)`,
                     top: `calc(${l.labelAt[1]}px * var(--one-z))`,
                     writingMode: "vertical-rl",
-                    transform: "translate(-100%, -50%) rotate(180deg)",
+                    transform: "translate(0, -50%) rotate(180deg)",
                     whiteSpace: "nowrap",
                   }
                 : place(l.labelAt, l.anchor ?? "start")),
