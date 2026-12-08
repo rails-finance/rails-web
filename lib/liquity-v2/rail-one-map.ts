@@ -25,7 +25,7 @@ import type {
   RailOneTrack,
 } from "../shared/rail-map/one-map";
 import { railOneChevrons, railOneJoinCurves, RAIL_ONE_LANE_BEND, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
-import { railRouteMarkWords } from "../shared/rail-map/decision";
+import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
 // ── What the map is drawn for ───────────────────────────────────────────────
@@ -56,9 +56,10 @@ export interface LiquityOneMapState {
    *  "liquidated:<key>". */
   hits: Record<string, number>;
   /** Each branch's rate: the address's changes, the rate changes a batch
-   *  manager made for it, and whether the answer serves those (`served`),
-   *  so a counted zero is told from one not counted. */
-  rates: Record<string, { own: number; byDelegate: number; served: boolean }>;
+   *  manager made for it, whether the answer serves those (`served`), so a
+   *  counted zero is told from one not counted, and the rows read where
+   *  both counts are those rows' (`read`, a partial read). */
+  rates: Record<string, { own: number; byDelegate: number; served: boolean; read: number | null }>;
   parties: LiquityOneParty[];
 }
 
@@ -72,7 +73,7 @@ export interface LiquityUnservedParty {
 /** The one map's state from the address's model and the fixture's parties. */
 export function liquityOneMapState(
   cfg: LiquityRailConfig,
-  model: Pick<RailModel, "routes" | "lanes" | "signals" | "stationMarks" | "footpaths">,
+  model: Pick<RailModel, "routes" | "lanes" | "signals" | "stationMarks" | "footpaths" | "partial">,
   unserved: readonly LiquityUnservedParty[] = [],
 ): LiquityOneMapState {
   const routes: LiquityOneMapState["routes"] = {};
@@ -98,6 +99,7 @@ export function liquityOneMapState(
         own: mark.byOwn ?? mark.changes ?? mark.txs.length,
         byDelegate: mark.byDelegate ?? 0,
         served: mark.delegateServed === true,
+        read: mark.delegateServed && mark.readScoped ? (model.partial?.read ?? null) : null,
       };
     for (const f of model.footpaths ?? []) {
       if (f.market !== k) continue;
@@ -205,13 +207,24 @@ const PARTY_DOES = (role: string) =>
       : "has a say on this Trove";
 
 /** A rate setter's role in words, from a role noun and a count ("Batch
- *  manager", "2 batch managers"): who it is, whose changes, and "the" one
- *  or ones (ui-jobs 1000). */
+ *  manager", "2 batch managers"): who it is, whose changes, and the noun
+ *  with “the” (ui-jobs 1000). */
 export function liquityRoleWords(role: string): { who: string; whose: string; the: string } {
   const m = /^(\d+)\s+(.+)$/.exec(role);
   const noun = (m ? m[2] : role).toLowerCase();
   const who = m ? `${m[1]} ${noun}` : `${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun}`;
   return { who, whose: m ? `${who}’` : `${who}’s`, the: `the ${noun}` };
+}
+
+/** Whose rate changes are not counted, one phrase per role with its count
+ *  ("a batch manager’s", "2 interest delegates’"), from the rate group's
+ *  setters with no count. */
+export function liquityUncountedWhose(delegates: readonly { role: string; n?: number }[]): string[] {
+  const roles = new Map<string, number>();
+  for (const d of delegates) if (d.n == null) roles.set(d.role, (roles.get(d.role) ?? 0) + 1);
+  return [...roles].map(
+    ([role, n]) => liquityRoleWords(n > 1 && !/^\d/.test(role) ? `${n} ${role.toLowerCase()}s` : role).whose,
+  );
 }
 
 const SIDES: Record<string, RailStrandSide[]> = {
@@ -399,11 +412,14 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         ...(own > 0 ? [`${times(own)} by this address`] : []),
         ...delegates.flatMap((d) => (d.n ? [`${times(d.n)} by ${liquityRoleWords(d.role).who}`] : [])),
       ];
+      // On a partial read with the manager's changes served, both counts
+      // are the rows read, and the name says so.
+      const scope = rate?.read != null ? ` in the newest ${railTxWords(rate.read)} read` : "";
       const said = [
-        ...(counted.length ? [`set ${counted.join(", ")}`] : []),
-        ...delegates.flatMap((d) =>
-          d.n == null ? [`${liquityRoleWords(d.role).whose} changes aren’t counted yet`] : [],
-        ),
+        ...(counted.length ? [`set ${counted.join(", ")}${scope}`] : []),
+        // A counted zero names its manager.
+        ...delegates.flatMap((d) => (d.n === 0 ? [`none by ${liquityRoleWords(d.role).who}${scope}`] : [])),
+        ...liquityUncountedWhose(delegates).map((w) => `${w} changes aren’t counted yet`),
       ];
       rateGroups.push({
         select: `mark:rate:${k}`,

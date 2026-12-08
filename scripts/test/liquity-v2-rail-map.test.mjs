@@ -667,6 +667,8 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   assert.match(html, /data-one-name="redeem"(?! data-one-near)/);
   assert.match(html, /\[data-one-near\] \{ opacity: clamp\(0, calc\(\(var\(--one-z\) - 0\.85\) \* 1000\), 1\); \}/);
   // Below the near zoom they take no presses; Tab still reveals them.
+  // The server's first view, a phone's, is below it: marked from the first paint.
+  assert.match(tagWith(html, 'data-one-map=""'), /data-one-far=""/);
   assert.match(html, /\[data-one-map\]\[data-one-far\] \[data-one-near\] \{ pointer-events: none; \}/);
   assert.match(html, /\[data-one-near\]:focus-visible \{ opacity: 1; \}/);
   // No chevron on a route; a one-way flow's cut into its line.

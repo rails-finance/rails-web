@@ -719,6 +719,9 @@ export function RailOneMap({
           : {}),
       }}
       data-one-map=""
+      // The first view's zoom on the server too: near-only names take no
+      // presses from the first paint (`apply` keeps it after).
+      {...(first.xf.z < NEAR_Z ? { "data-one-far": "" } : {})}
       data-one-map-id={mapId}
       data-anatomy={anatomy}
       {...(greyed ? { "data-selecting": "" } : {})}
@@ -1568,8 +1571,8 @@ function Labels({
                       {r.own.toLocaleString("en-US")}
                     </span>
                   )}
-                  {r.delegates.map((d) => (
-                    <Fragment key={d.role}>
+                  {r.delegates.map((d, i) => (
+                    <Fragment key={i}>
                       <span className="inline-block h-[0.25em] w-[0.25em] rounded-full bg-rb-400" aria-hidden="true" />
                       <span
                         className="inline-flex items-center gap-[0.2em] text-[var(--rail-party)]"

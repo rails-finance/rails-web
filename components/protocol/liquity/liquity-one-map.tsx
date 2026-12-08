@@ -27,7 +27,7 @@ import {
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
-import { railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import { railListWords, railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
@@ -37,6 +37,7 @@ import {
   liquityOneMapState,
   liquityOneMapView,
   liquityRoleWords,
+  liquityUncountedWhose,
   type LiquityUnservedParty,
 } from "@/lib/liquity-v2/rail-one-map";
 
@@ -211,7 +212,8 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
         value: stateLineOf(fee.text, [], m.partyReceipts),
         sub: `a year, to ${roleWords.the}`,
       });
-    const uncounted = group?.delegates.filter((d) => d.n == null) ?? [];
+    // Whose changes are not counted, grouped by role, said once.
+    const uncounted = railListWords(liquityUncountedWhose(group?.delegates ?? []));
     const readLine = railMarkReadLine(m, model.partial?.read ?? null);
     const day = (t: number | null) =>
       t == null
@@ -253,14 +255,11 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
             {readLine}
           </p>
         )}
-        {uncounted.map((d) => {
-          const whose = liquityRoleWords(d.role).whose;
-          return (
-            <p key={d.role} className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-note="delegate">
-              {`${whose.charAt(0).toUpperCase()}${whose.slice(1)} rate changes aren’t counted yet; the changes here are this address’s.`}
-            </p>
-          );
-        })}
+        {uncounted && (
+          <p className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-note="delegate">
+            {`${uncounted.charAt(0).toUpperCase()}${uncounted.slice(1)} rate changes aren’t counted yet; the changes here are this address’s.`}
+          </p>
+        )}
         {m.note && (
           <p className="mt-3 text-sm leading-6 text-rb-500" data-rail-popup-note="">
             {m.note}

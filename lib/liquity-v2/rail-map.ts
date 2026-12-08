@@ -480,6 +480,9 @@ export function liquityRailAnswer(json: unknown): LiquityRailAnswer {
       Object.entries(obj(d.not_counted_reason)).flatMap(([k, v]) => (str(v) ? [[k, str(v)!]] : [])),
     ),
     rateTotals: status === "ok" && d.rate_totals && typeof d.rate_totals === "object" ? rateTotalsOf(d) : null,
+    // Inferred from the rows until rails-server sends an explicit flag. It
+    // serves no batch rate change yet, so this is false on every real page
+    // today; only a fixture's row makes it true.
     batchRateServed:
       !notCounted.includes("rate-delegate:batch") &&
       (rows ?? []).some((r) => r.routes.some((h) => h.operations.includes("setBatchManagerAnnualInterestRate"))),
