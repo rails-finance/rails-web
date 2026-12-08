@@ -16,10 +16,11 @@
 // debt token, the market's loan token, the vault's own asset — or with no
 // figure at all.
 
-import { FLUID_BASE_DOLLARS } from "@/lib/fluid-base/dollars";
-
 /** Keyed by `ProtocolEntry.id`; absent means the explorer prices in USD or has
  *  not been ruled out. */
+/** Fluid on Ethereum and on Base state the same reason. */
+const FLUID_REASON =
+  "debt-token units by design: each vault's oracle prices the collateral in the vault's debt token (the space its liquidation engine judges in); Fluid runs no USD feed";
 const UNISWAP_REASON =
   "a pool prices itself: every figure is in the pool's quote token at the pool's price, and Uniswap runs no USD feed";
 const PANCAKESWAP_REASON =
@@ -31,8 +32,7 @@ export const AAVE_VAULT_USD_REASON =
   "a vault share has no protocol oracle to value it. The one priced figure is the census's: the balance through the vault's convertToAssets and the chain's Aave V3 oracle on the asset at that block";
 
 export const ORACLE_USD_REASON: Record<string, string> = {
-  fluid:
-    "debt-token units by design: each vault's oracle prices the collateral in the vault's debt token (the space its liquidation engine judges in); Fluid runs no USD feed",
+  fluid: FLUID_REASON,
   frankencoin:
     "oracle-free by design: the liquidation price is owner-declared and enforced by challenge auctions; no USD feed exists anywhere in the protocol",
   maple:
@@ -82,7 +82,5 @@ export const ORACLE_USD_REASON: Record<string, string> = {
     "the Pool's oracle prices every reserve in USD, so a balance's dollar value is its amount at that oracle's price at the block the page reads",
   "aave-v4-arc":
     "each spoke's oracle prices every reserve in USD, so a balance's dollar value is its amount at that oracle's price at the block the page reads",
-  "fluid-base": FLUID_BASE_DOLLARS
-    ? "each vault's oracle prices the collateral in the vault's debt token and Fluid runs no USD feed, so a side's dollar value is its amount at the Aave V3 Base oracle's price at the head; a side Aave does not list, or a DEX-share side, stays in its own unit"
-    : "debt-token units by design: each vault's oracle prices the collateral in the vault's debt token (the space its liquidation engine judges in); Fluid runs no USD feed",
+  "fluid-base": FLUID_REASON,
 };

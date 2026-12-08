@@ -56,8 +56,6 @@ export const CARD_WORDS = {
     "What the vault's rates added to this side over the last 30 days, from the vault's exchange prices at the two dates.",
   interestOpened: "Opened inside the 30 days, so Rails does not state its interest yet.",
   interestChanged: "Its collateral or debt changed inside the 30 days, so Rails does not state its interest yet.",
-  unpriced: "no dollar price",
-  foot: "Dollar values use Aave V3's price on Base. Fluid prices collateral in the debt token.",
   /** The panel cell where no interest is stated; the (i) says why. */
   interestOpenedShort: "Opened inside the 30 days",
   interestChangedShort: "Changed inside the 30 days",
@@ -95,8 +93,6 @@ export function fluidPastLineWords(
 
 /** One amount in its unit. */
 export const amount = (x: number, unit: string) => `${num(x)} ${unit}`;
-export const usd = (x: number) =>
-  `$${x.toLocaleString("en-US", { maximumFractionDigits: x >= 100 ? 0 : 2, minimumFractionDigits: x >= 100 ? 0 : 2 })}`;
 
 /** The card's (i): what the position is, in plain words. */
 export function cardExplainer(p: FluidBasePosition): { title: string; bullets: string[] }[] {

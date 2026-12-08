@@ -16,7 +16,6 @@ import {
   GUIDE_NO_LEARN_MORE,
 } from "@/components/shared/protocol-info-page";
 import { FLUID_BASE_CONTRACTS } from "@/lib/fluid-base/types";
-import { FLUID_BASE_DOLLARS } from "@/lib/fluid-base/dollars";
 import { infoMetadata } from "@/lib/shared/page-metadata";
 import { protocolForSession } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
@@ -115,12 +114,9 @@ const views: readonly [InfoView, ...InfoView[]] = [
     section: "intro",
     body: (
       <p>
-        The position page shows the position&apos;s collateral and debt
-        {FLUID_BASE_DOLLARS
-          ? ", each with its dollar value where Aave prices the token,"
-          : " in the vault's tokens,"}{" "}
-        its ratio against the vault&apos;s limits, its borrow rate and the room left to borrow, and the interest each
-        side gathered over the last 30 days.
+        The position page shows the position&apos;s collateral and debt in the vault&apos;s tokens, its ratio against
+        the vault&apos;s limits, its borrow rate and the room left to borrow, and the interest each side gathered over
+        the last 30 days.
       </p>
     ),
   },
@@ -134,15 +130,6 @@ const reads: InfoReads = {
       reads:
         "a wallet's positions, and for one position its collateral and debt with interest and liquidations applied, and its vault's tokens, limits, oracle price, exchange prices and rates.",
     },
-    ...(FLUID_BASE_DOLLARS
-      ? [
-          {
-            name: "Aave V3 Base AaveOracle",
-            address: FLUID_BASE_CONTRACTS.aaveOracle,
-            reads: "the dollar price of each side's token, where Aave lists it.",
-          },
-        ]
-      : []),
     { name: "Each token", reads: "its symbol and decimals, so amounts read in whole tokens." },
   ],
   how: "Rails's server reads these contracts at the block current when you open a page, and the position again at the UTC midnight 30 days back. A past block's answers are stored once that block is final, so a later visit reads only the newest block again.",
@@ -184,10 +171,8 @@ export default function InfoPage() {
         </>,
         <>
           Interest accrues through the vault&apos;s <GlossaryLink term="Exchange price">exchange prices</GlossaryLink>:
-          collateral grows at the supply rate and debt at the borrow rate.{" "}
-          {FLUID_BASE_DOLLARS
-            ? "The vault's oracle prices collateral in the debt token. Rails values each side in dollars at Aave V3's price on Base."
-            : "The vault's oracle prices collateral in the debt token, so every figure is in the vault's tokens."}
+          collateral grows at the supply rate and debt at the borrow rate. The vault&apos;s oracle prices collateral in
+          the debt token, so every figure is in the vault&apos;s tokens.
         </>,
       ]}
       reads={reads}

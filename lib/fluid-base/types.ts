@@ -10,8 +10,6 @@ export type FluidBaseLeg = {
   kind: "token" | "shares";
   token: FluidBaseToken;
   token1: FluidBaseToken | null;
-  /** What Aave V3 Base's oracle priced: the token, WETH for native ETH; null for shares. */
-  priceAsset: string | null;
 };
 
 /** The position and its vault at one block. */
@@ -56,7 +54,6 @@ export type FluidBasePositionRead = {
   borrowLeg: FluidBaseLeg;
   now: FluidBaseRead;
   past: FluidBaseRead | null;
-  usd: { oracle: string; baseUnit: string; supply: string | null; borrow: string | null };
 };
 
 export type FluidBasePositionsRead = {
@@ -82,7 +79,6 @@ export type FluidBasePositionsRead = {
 export const FLUID_BASE_CONTRACTS = {
   vaultResolver: "0xA5C3E16523eeeDDcC34706b0E6bE88b4c6EA95cC",
   vaultFactory: "0x324c5Dc1fC42c7a4D43d92df1eBA58a54d13Bf2d",
-  aaveOracle: "0x2Cc0Fc26eD4563A5ce5e8bdcfe1A2878676Ae156",
 } as const;
 
 /** A position id as the route takes it: a decimal NFT id. */

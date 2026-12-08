@@ -1,28 +1,13 @@
 // lib/fluid-base/position.ts against NFT 10600's read on Base (cbBTC/GHO, read
 // through rails-server's /api/at-block/fluid-base/position on 10 Nov 2026,
 // rails-ops ui-jobs 574): the amounts, the ratio in the vault oracle's space,
-// 30-day interest from the exchange prices, dollars at Aave V3 Base's oracle,
-// the two cases where no interest is stated, and the dollar switch off.
+// 30-day interest from the exchange prices, the two cases where no interest is
+// stated, and no dollar figure anywhere in the position.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { register } from "node:module";
-
-// position.ts imports its switch by extensionless relative specifier; this resolver adds the `.ts`.
-const hooks = `
-import { existsSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-export async function resolve(specifier, context, next) {
-  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
-    const url = new URL(specifier + ".ts", context.parentURL).href;
-    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
-  }
-  return next(specifier, context);
-}`;
-register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 const { fluidBasePosition, interestWindow, rawOf, exact } = await import("../../lib/fluid-base/position.ts");
-const { FLUID_BASE_DOLLARS } = await import("../../lib/fluid-base/dollars.ts");
 
 const READ = {
   chainId: 8453,
@@ -49,7 +34,6 @@ const READ = {
       decimals: 8,
     },
     token1: null,
-    priceAsset: "0xcbB7C0000aB88B473b1f5aFd9ef808440eed33Bf",
   },
   borrowLeg: {
     kind: "token",
@@ -59,7 +43,6 @@ const READ = {
       decimals: 18,
     },
     token1: null,
-    priceAsset: "0x6Bb7a212910682DCFdbd5BCBb3e28FB4E8da10Ee",
   },
   now: {
     owner: "0x33b40352AE34d56041d048Dc60B1670821A89308",
@@ -107,12 +90,6 @@ const READ = {
     totalSupplyVault: "532937901",
     totalBorrowVault: "215287500742168463033758",
   },
-  usd: {
-    oracle: "0x2Cc0Fc26eD4563A5ce5e8bdcfe1A2878676Ae156",
-    baseUnit: "100000000",
-    supply: "7367139999995",
-    borrow: "100000000",
-  },
 };
 
 const close = (a, b, tol) => assert.ok(Math.abs(a - b) <= tol, `${a} vs ${b}`);
@@ -142,50 +119,25 @@ test("NFT 10600: raw amounts match 30 days back, so the interest is stated", () 
   assert.ok(p.interest.supply > 0 && p.interest.supply < 1e-6);
 });
 
-test("NFT 10600: dollars at Aave V3 Base's oracle", () => {
+test("the position states no dollar figure", () => {
   const p = fluidBasePosition(READ);
-  close(p.usd.supplyPrice, 73671.4, 0.01);
-  close(p.usd.supply, 1.13389539 * 73671.39999995, 1e-6);
-  close(p.usd.borrow, 44124.30058, 1e-4);
-  close(p.usd.borrowInterest, p.interest.borrow, 1e-9);
+  assert.equal("usd" in p, false);
 });
 
 test("no interest where the NFT is newer than the window or its raw amount moved", () => {
   assert.equal(interestWindow({ ...READ, past: null }).state, "opened");
   const moved = { ...READ, past: { ...READ.past, borrow: String(BigInt(READ.past.borrow) / BigInt(2)) } };
   assert.equal(interestWindow(moved).state, "changed");
-  assert.equal(fluidBasePosition(moved).usd.borrowInterest, null);
 });
 
-test("a DEX-share side has no rate and no dollar price", () => {
+test("a DEX-share side has no rate", () => {
   const shares = {
     ...READ,
-    supplyLeg: { kind: "shares", token: READ.supplyLeg.token, token1: READ.borrowLeg.token, priceAsset: null },
-    usd: { ...READ.usd, supply: null },
+    supplyLeg: { kind: "shares", token: READ.supplyLeg.token, token1: READ.borrowLeg.token },
   };
   const p = fluidBasePosition(shares);
   assert.equal(p.colUnit, "cbBTC·GHO shares");
   assert.equal(p.supplyRate, null);
-  assert.equal(p.usd.supply, null);
-});
-
-test("the dollar switch off: every dollar figure is null, the token figures unchanged", () => {
-  const on = fluidBasePosition(READ, true);
-  const off = fluidBasePosition(READ, false);
-  assert.deepEqual(off.usd, {
-    supplyPrice: null,
-    borrowPrice: null,
-    supply: null,
-    borrow: null,
-    supplyInterest: null,
-    borrowInterest: null,
-  });
-  assert.equal(off.supplyExact, on.supplyExact);
-  assert.equal(off.borrowExact, on.borrowExact);
-  assert.equal(off.ratio, on.ratio);
-  assert.deepEqual(off.interest, on.interest);
-  // The default follows the switch.
-  assert.equal(fluidBasePosition(READ).usd.supply === null, !FLUID_BASE_DOLLARS);
 });
 
 test("Fluid Base's explorer path is its roster slug's, with a page behind it", async () => {
