@@ -2,12 +2,13 @@
 // through rails-server's /api/at-block/fluid-base/position on 10 Nov 2026,
 // rails-ops ui-jobs 574): the amounts, the ratio in the vault oracle's space,
 // 30-day interest from the exchange prices, the two cases where no interest is
-// stated, and no dollar figure anywhere in the position.
+// stated, and Fluid on Ethereum's reason for stating no dollars.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
 
 const { fluidBasePosition, interestWindow, rawOf, exact } = await import("../../lib/fluid-base/position.ts");
+const { ORACLE_USD_REASON } = await import("../../lib/shared/oracle-usd-reasons.ts");
 
 const READ = {
   chainId: 8453,
@@ -119,9 +120,9 @@ test("NFT 10600: raw amounts match 30 days back, so the interest is stated", () 
   assert.ok(p.interest.supply > 0 && p.interest.supply < 1e-6);
 });
 
-test("the position states no dollar figure", () => {
-  const p = fluidBasePosition(READ);
-  assert.equal("usd" in p, false);
+test("Fluid on Base gives Fluid on Ethereum's reason for no dollar figure", () => {
+  assert.ok(ORACLE_USD_REASON["fluid-base"]);
+  assert.equal(ORACLE_USD_REASON["fluid-base"], ORACLE_USD_REASON.fluid);
 });
 
 test("no interest where the NFT is newer than the window or its raw amount moved", () => {

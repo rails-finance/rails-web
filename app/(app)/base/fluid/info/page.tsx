@@ -171,8 +171,7 @@ export default function InfoPage() {
         </>,
         <>
           Interest accrues through the vault&apos;s <GlossaryLink term="Exchange price">exchange prices</GlossaryLink>:
-          collateral grows at the supply rate and debt at the borrow rate. The vault&apos;s oracle prices collateral in
-          the debt token, so every figure is in the vault&apos;s tokens.
+          collateral grows at the supply rate and debt at the borrow rate. Every figure is in the vault&apos;s tokens.
         </>,
       ]}
       reads={reads}

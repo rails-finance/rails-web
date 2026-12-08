@@ -5,7 +5,6 @@
 // components/protocol/fluid/fluid-position-card.tsx): Collateral, Debt and the
 // Position ratio, with Borrow rate, Room to the borrow limit and Liquidates
 // above in the panel. New here: each side's interest over the last 30 days.
-// No figure is in dollars, as on Ethereum.
 // Every figure is read when the page opens; the read stamp names the blocks.
 
 import { Prov } from "@/components/shared/provenance";

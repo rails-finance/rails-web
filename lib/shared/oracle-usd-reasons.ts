@@ -16,8 +16,6 @@
 // debt token, the market's loan token, the vault's own asset — or with no
 // figure at all.
 
-/** Keyed by `ProtocolEntry.id`; absent means the explorer prices in USD or has
- *  not been ruled out. */
 /** Fluid on Ethereum and on Base state the same reason. */
 const FLUID_REASON =
   "debt-token units by design: each vault's oracle prices the collateral in the vault's debt token (the space its liquidation engine judges in); Fluid runs no USD feed";
@@ -31,6 +29,8 @@ const PANCAKESWAP_REASON =
 export const AAVE_VAULT_USD_REASON =
   "a vault share has no protocol oracle to value it. The one priced figure is the census's: the balance through the vault's convertToAssets and the chain's Aave V3 oracle on the asset at that block";
 
+/** Keyed by `ProtocolEntry.id`; absent means the explorer prices in USD or has
+ *  not been ruled out. */
 export const ORACLE_USD_REASON: Record<string, string> = {
   fluid: FLUID_REASON,
   frankencoin:
