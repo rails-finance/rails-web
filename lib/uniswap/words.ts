@@ -444,8 +444,8 @@ export function readoutTable(p: PoolPosition): PoolTable {
   const B = p.base.symbol;
   const Q = p.quote.symbol;
   const opened = p.openedInWindow && p.opened ? p.opened.time : null;
-  // Without the chain's history (Base) a position opened inside the window has no opening day, and
-  // the daily reads before it opened are not its own.
+  // Without the position's history (Base, when Rails's index did not answer) a position opened inside
+  // the window has no opening day, and the daily reads before it opened are not its own.
   const newInWindow = !opened && p.openedInWindow;
   const why = opened
     ? WINDOW_NOTE.firstOn(opened + 30 * 86400)
@@ -506,7 +506,7 @@ export function readoutTable(p: PoolPosition): PoolTable {
             then: null,
             now: "—",
             single: true,
-            note: p.version === "v4" ? "deposits not read for V4" : `deposits not read on ${chainName(p)}`,
+            note: p.version === "v4" ? "deposits not read for V4" : "deposits not read on this visit",
           },
         ]
       : [];

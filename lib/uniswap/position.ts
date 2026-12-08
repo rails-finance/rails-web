@@ -197,7 +197,8 @@ export interface PoolPosition {
   holder: string;
   /** PancakeSwap: the stake, or null where it is not staked; undefined elsewhere. */
   staked?: PoolStake | null;
-  /** Whether the chain's reads include the position's history (its deposits and the day it opened). */
+  /** Whether this read includes the position's history (its deposits and the day it opened): always
+   *  on V3, except on Base when Rails's index did not answer and the chain answered alone. */
   historyRead: boolean;
   /** The pool's contract (V3) or its id in the PoolManager (V4). */
   pool: string;
@@ -376,7 +377,7 @@ export function poolPosition(r: UniPositionRead, protocol: UniProtocol = "uniswa
               }
             : null,
         }),
-    historyRead: d.history,
+    historyRead: r.history !== null,
     pool: r.pool,
     base: quoteIs0 ? r.token1 : r.token0,
     quote: quoteIs0 ? r.token0 : r.token1,

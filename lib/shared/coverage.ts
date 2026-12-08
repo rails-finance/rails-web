@@ -1006,7 +1006,8 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
   // Uniswap V3 on Base, V3 and V4 on Arbitrum (ui-jobs 568, 573) and
   // PancakeSwap V3 on Base and Arbitrum (575), on Ethereum's Uniswap rows: the
   // position page reads the pool and the position at the head and 30 days
-  // back. Unlaunched, so the matrix does not draw them yet.
+  // back. Base's two launched 8 Dec 2026; the matrix does not draw the
+  // unlaunched ones yet.
   "uniswap-v3-base": UNISWAP_FAMILY_DEPTH("uniswap-v3-base"),
   "uniswap-v3-arbitrum": UNISWAP_FAMILY_DEPTH("uniswap-v3-arbitrum"),
   "uniswap-v4-arbitrum": UNISWAP_FAMILY_DEPTH("uniswap-v4-arbitrum"),
@@ -1952,7 +1953,7 @@ export const COVERAGE_NOTES: Record<string, string> = {
   "uniswap-v4":
     "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v3-base":
-    "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace. On Base, Rails reads no position's events, so a position shows no opening day and no figure since its first deposit.",
+    "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails keeps no list of every Uniswap V3 position on Base and no count of their holders: a wallet's positions are read from the chain when its page opens.",
   "uniswap-v3-arbitrum":
     "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v4-arbitrum":
@@ -1962,7 +1963,7 @@ export const COVERAGE_NOTES: Record<string, string> = {
   "uniswap-v4-optimism":
     "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "pancakeswap-v3-base":
-    "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace. On Base, Rails reads no position's events, so a position shows no opening day and no figure since its first deposit.",
+    "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails keeps no list of every PancakeSwap V3 position on Base and no count of their holders: a wallet's positions are read from the chain when its page opens.",
   "pancakeswap-v3-arbitrum":
     "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v3-arc":

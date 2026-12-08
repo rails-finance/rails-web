@@ -2,9 +2,9 @@
 // and 575): Uniswap V3 and V4 on Ethereum, V3 on Base, V3 and V4 on Arbitrum
 // and Optimism (578), and PancakeSwap V3 on Base and Arbitrum. One table per (protocol, chain): the
 // contracts a receipt names, the chain's native coin and its wrapped token,
-// and whether rails-server reads a position's history there (Base's keyless
-// gateway serves no whole-life logs). The addresses match rails-server's
-// `uniswap-at-block.ts` deployments.
+// and where rails-server reads a position's history: from the chain's logs, or
+// on Base, whose keyless gateway serves no whole-life logs, from Rails's index
+// of Base. The addresses match rails-server's `uniswap-at-block.ts` deployments.
 //
 // The native coin is per chain: the pages make no assumption that a pool's
 // address(0) side is ETH.
@@ -34,9 +34,10 @@ export interface UniDeployment {
   v4StateView: string | null;
   /** PancakeSwap's farm, which holds a staked position's NFT. */
   masterChef: string | null;
-  /** Whether rails-server reads a position's deposits, withdrawals and collections, and the day it
-   *  opened, from whole-life logs on this chain. */
-  history: boolean;
+  /** Where rails-server reads a position's deposits, withdrawals and collections, and the day it
+   *  opened: "logs", whole-life logs on this chain; "index", Rails's index of the chain (Base,
+   *  rails-server `base-archive-uniswap.ts`), with the chain alone when the index does not answer. */
+  history: "logs" | "index";
 }
 
 const ETH = { symbol: "ETH", decimals: 18 };
@@ -55,7 +56,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: "0xbD216513d74C8cf14cf4747E6AaA6420FF64ee9e",
     v4StateView: "0x7fFE42C4a5DEeA5b0feC41C94C136Cf115597227",
     masterChef: null,
-    history: true,
+    history: "logs",
   },
   {
     protocol: "uniswap",
@@ -70,7 +71,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: null,
     v4StateView: null,
     masterChef: null,
-    history: false,
+    history: "index",
   },
   {
     protocol: "uniswap",
@@ -85,7 +86,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: "0xd88F38F930b7952f2DB2432Cb002E7abbF3dD869",
     v4StateView: "0x76Fd297e2D437cd7f76d50F01AfE6160f86e9990",
     masterChef: null,
-    history: true,
+    history: "logs",
   },
   // Arc (ui-jobs 577): USDC is the gas coin, 18 decimals as a pool's address(0) side. Arc has no
   // wrapped USDC; the ERC-20 at 0x3600…0000 is an interface over the same balance at 6 decimals, and
@@ -103,7 +104,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: "0x6049c9a0e26405C0985f9E3685C87d0aE917f82B",
     v4StateView: "0xF3334192D15450CdD385c8B70e03f9A6bD9E673b",
     masterChef: null,
-    history: true,
+    history: "logs",
   },
   {
     protocol: "uniswap",
@@ -118,7 +119,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: "0x3C3Ea4B57a46241e54610e5f022E5c45859A1017",
     v4StateView: "0xc18a3169788F4F75A170290584ECA6395C75Ecdb",
     masterChef: null,
-    history: true,
+    history: "logs",
   },
   {
     protocol: "pancakeswap",
@@ -133,7 +134,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: null,
     v4StateView: null,
     masterChef: "0xC6A2Db661D5a5690172d8eB0a7DEA2d3008665A3",
-    history: false,
+    history: "index",
   },
   {
     protocol: "pancakeswap",
@@ -148,7 +149,7 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     v4PositionManager: null,
     v4StateView: null,
     masterChef: "0x5e09ACf80C0296740eC5d6F643005a4ef8DaA694",
-    history: true,
+    history: "logs",
   },
 ];
 

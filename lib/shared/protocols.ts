@@ -976,8 +976,10 @@ const SPECS: ProtocolSpec[] = [
     // V3 fork read by Uniswap's pages (components/protocol/uniswap, with
     // `protocol: "pancakeswap"`): a front door taking a wallet, its positions
     // at `<route>/<wallet>` (staked in the farm or not), each opening
-    // `<route>/position/<id>`. Unlaunched until decision 0061's launch list
-    // holds.
+    // `<route>/position/<id>`. Base launched 8 Dec 2026 (Miles), a position's
+    // history read from Rails's index of Base from deployment (decision 0061
+    // point 6), so no tag; a wallet's positions are still read from the chain,
+    // so no listing page draws the index (`listing: false`).
     id: "pancakeswap-v3-base",
     session: "pancakeswap-v3-base",
     label: "PancakeSwap V3",
@@ -987,10 +989,9 @@ const SPECS: ProtocolSpec[] = [
     brand: 61.5,
     type: "dex",
     tags: ["Liquidity"],
-    desc: "PancakeSwap V3 on Base, staked in its farm or not: a position's range, fees, CAKE and pool over the last 30 days",
+    desc: "PancakeSwap V3 on Base, staked in its farm or not: a position's range, fees, CAKE and pool over the last 30 days, and every deposit and collection since it was minted",
     positionListing: false,
-    unlaunched: true,
-    history: "none",
+    listing: false,
     subPages: [],
   },
   {
@@ -1205,8 +1206,9 @@ const SPECS: ProtocolSpec[] = [
   {
     // Uniswap V3 on Base (rails-ops ui-jobs 568) and V3 and V4 on Arbitrum
     // (573), each its own entry on the Ethereum explorers' pages
-    // (components/protocol/uniswap, with a chain): Base reads no position's
-    // history. Unlaunched until decision 0061's launch list holds.
+    // (components/protocol/uniswap, with a chain). Base launched 8 Dec 2026
+    // (Miles), as PancakeSwap V3 on Base did: a position's history from
+    // Rails's index of Base, no tag, `listing: false`.
     id: "uniswap-v3-base",
     session: "uniswap-v3-base",
     label: "Uniswap V3",
@@ -1215,10 +1217,9 @@ const SPECS: ProtocolSpec[] = [
     protocolKey: "uniswap-v3",
     type: "dex",
     tags: ["Liquidity"],
-    desc: "Uniswap V3 on Base: a position's range, fees and pool over the last 30 days",
+    desc: "Uniswap V3 on Base: a position's range, fees and pool over the last 30 days, and every deposit and collection since it was minted",
     positionListing: false,
-    unlaunched: true,
-    history: "none",
+    listing: false,
     subPages: [],
   },
   {
