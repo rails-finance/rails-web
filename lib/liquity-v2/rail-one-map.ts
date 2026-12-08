@@ -229,7 +229,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     words: r.words,
   });
 
-  const zones: RailZone[] = [{ id: "once", box: { x: FRAME_X, y: 28, w: 290, h: lastZ + ONE_BAND.h + 84 - 28 } }];
+  const zones: RailZone[] = [];
   const bands: RailOneBand[] = [];
   const stations: RailOneStation[] = [];
   const tracks: RailOneTrack[] = [];
@@ -244,8 +244,9 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     .map((b, i) => (state.hits[`redeemed:${b.key}`] ? Zs[i] + ONE_BAND.tap : null))
     .filter((y): y is number => y != null);
   const redLow = redeemedAt.length ? Math.max(...redeemedAt) : null;
-  // The Redemptions trunk in stretches, one per tap: dashed down to the
-  // lowest band another address's redemption reached.
+  // The Redemptions trunk in stretches, one per tap, cased and dashed as
+  // the taps are: in the act's tone down to the lowest band another
+  // address's redemption reached, idle below it, no way marked.
   const taps = Zs.map((z) => z + ONE_BAND.tap);
   let from = RED_Y;
   for (const y of taps) {
@@ -254,8 +255,8 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       id: `red-trunk:${y}`,
       select: "lane:lowest-rate",
       group: null,
-      look: hit ? "caution" : "lane",
-      ...(hit ? { dashed: true as const } : {}),
+      look: hit ? "caution" : "idle",
+      dashed: true as const,
       points: [
         [RED_X, from],
         [RED_X, y],
@@ -330,7 +331,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     },
   );
   texts.push(
-    { text: "SHARED BY EVERY BRANCH", at: [FRAME_X + 12, 46], anchor: "start", group: null, kind: "caps" },
     // The gas trunk named along it, in the clear run under the first
     // band's gas deposit (ui-jobs 1000); the sheets say it comes back on
     // close.

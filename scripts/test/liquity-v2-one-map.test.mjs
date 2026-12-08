@@ -232,12 +232,20 @@ test("one map: another address's acts dashed on their band", () => {
       ["hit:liquidations:wsteth", "critical", 1],
     ],
   );
-  // The trunk dashes down to the lowest band redeemed against, then not.
+  // The trunk cased and dashed all the way: in the act's tone down to the
+  // lowest band redeemed against, idle below, no way marked.
   const trunk = one.lanes.filter((x) => x.id.startsWith("red-trunk:"));
   assert.deepEqual(
-    trunk.map((x) => x.look),
-    ["caution", "lane", "lane"],
+    trunk.map((x) => [x.look, x.dashed, x.chevrons, x.head]),
+    [
+      ["caution", true, undefined, undefined],
+      ["idle", true, undefined, undefined],
+      ["idle", true, undefined, undefined],
+    ],
   );
+  // No shared zone or caption: the bands are the only zones.
+  assert.ok(one.zones.every((z) => z.id.startsWith("band:")));
+  assert.ok(!one.texts.some((t) => /EVERY BRANCH/.test(t.text)));
 });
 
 test("one map: the rate and who sets it as one group after the Troves name; other third parties after it (ui-jobs 1000)", () => {

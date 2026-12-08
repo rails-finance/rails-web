@@ -79,9 +79,6 @@ const ONE_VARS = [
   "[--one-caution:#EA580C] dark:[--one-caution:#FB923C]",
   "[--one-critical:#FB2C36] dark:[--one-critical:#FB2C36]",
   "[--one-band:#F3F4F6] dark:[--one-band:#1F2430]",
-  // The zone of what every branch shares: a warm neutral, apart from the
-  // bands' cool one (ui-jobs 1000).
-  "[--one-shared:#EFEEEA] dark:[--one-shared:#25262B]",
   // The address's Facehash colour at 3:1 on each canvas (`--one-holder-l`
   // and `-d`, set from the address).
   "[--one-holder:var(--one-holder-l,var(--rail-loop))] dark:[--one-holder:var(--one-holder-d,var(--rail-loop))]",
@@ -145,9 +142,9 @@ const OFF = [
 ];
 const offAll = (tail: string) => OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
 const INKED =
-  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"]):not([stroke^="var(--one-shared"])';
+  ':not([stroke="none"]):not([stroke="transparent"]):not([stroke="var(--background)"]):not([stroke^="var(--one-fill"]):not([stroke^="var(--one-band"])';
 const FILLED =
-  ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"]):not([fill^="var(--one-shared"])';
+  ':not([fill="none"]):not([fill="transparent"]):not([fill="var(--background)"]):not([fill^="var(--one-fill"]):not([fill^="var(--one-band"])';
 const MUTE_CSS = [
   `${offAll(`:is([stroke]${INKED})`)} { stroke: var(--one-mute); }`,
   `${offAll(`:is([fill]${FILLED})`)} { fill: var(--one-mute); }`,
@@ -940,7 +937,6 @@ const CHEVRON_GROUND = {
   canvas: "var(--background)",
   band: "var(--one-band)",
   "band-dim": "var(--one-band-dim)",
-  shared: "var(--one-shared)",
 } as const;
 function Chevrons({ marks, pair }: { marks?: readonly RailOneChevron[]; pair: boolean }) {
   if (!marks?.length) return null;
@@ -1117,31 +1113,18 @@ function Drawing({
   return (
     <svg className="absolute inset-0 h-full w-full" aria-label={label}>
       <g ref={drawing} transform={transform} data-one-g="">
-        {view.zones.map((z) =>
-          z.id === "once" ? (
-            <rect
-              key={z.id}
-              x={z.box.x}
-              y={z.box.y}
-              width={z.box.w}
-              height={z.box.h}
-              rx={16}
-              fill="var(--one-shared)"
-              data-one-shared=""
-            />
-          ) : (
-            <rect
-              key={z.id}
-              x={z.box.x}
-              y={z.box.y}
-              width={z.box.w}
-              height={z.box.h}
-              rx={16}
-              fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
-              data-one-dim=""
-            />
-          ),
-        )}
+        {view.zones.map((z) => (
+          <rect
+            key={z.id}
+            x={z.box.x}
+            y={z.box.y}
+            width={z.box.w}
+            height={z.box.h}
+            rx={16}
+            fill={z.dim ? "var(--one-band-dim)" : "var(--one-band)"}
+            data-one-dim=""
+          />
+        ))}
 
         {/* The flows, trunks first so what crosses them bridges over. */}
         {view.lanes.map((l) => {
@@ -1199,7 +1182,7 @@ function Drawing({
             <path
               d={railPathD([view.hub.stem, view.hub.annex])}
               fill="none"
-              stroke="var(--one-ring)"
+              stroke="var(--foreground)"
               strokeDasharray="3 3"
               style={swm(RAIL_ONE_STATION.ring * 2)}
             />

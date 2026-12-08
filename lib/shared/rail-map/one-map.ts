@@ -66,7 +66,7 @@ export interface RailOneChevron {
   at: Pt;
   angle: number;
   /** What the notch shows: the canvas, a band, or an unused band. */
-  ground: "canvas" | "band" | "band-dim" | "shared";
+  ground: "canvas" | "band" | "band-dim";
 }
 
 /** How far a flow runs along the line it joins, past the joint: twice the
@@ -146,13 +146,11 @@ export function railOneJoinCurves(lanes: { points: Pt[]; head?: unknown; way?: s
  *  stretch's ends (its bends), two where the stretch is longer than `long`.
  *  `back` points them against the line's order. None where no stretch has
  *  room. */
-/** The ground under a point: a band's, the zone every group shares
- *  (`once`, ui-jobs 1000), or the canvas. */
+/** The ground under a point: a band's, or the canvas. */
 export function railOneGround(zones: readonly RailZone[], [x, y]: Pt): RailOneChevron["ground"] {
   const inside = (z: RailZone) => x >= z.box.x && x <= z.box.x + z.box.w && y >= z.box.y && y <= z.box.y + z.box.h;
-  const band = zones.find((z) => z.id !== "once" && inside(z));
-  if (band) return band.dim ? "band-dim" : "band";
-  return zones.some((z) => z.id === "once" && inside(z)) ? "shared" : "canvas";
+  const band = zones.find(inside);
+  return band ? (band.dim ? "band-dim" : "band") : "canvas";
 }
 
 export function railOneChevrons(
