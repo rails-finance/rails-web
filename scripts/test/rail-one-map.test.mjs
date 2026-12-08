@@ -49,7 +49,7 @@ test("a selection's point: a station, a route's pill, a count, a flow's middle, 
       },
     ],
     parties: [{ id: "p", group: "a", role: "R", sub: "", counted: true, words: "", points: [], at: [11, 12] }],
-    marks: [],
+    rates: [],
     counts: [{ select: "count:c", at: [13, 14], n: 1, tone: "own", group: null }],
     texts: [],
   };

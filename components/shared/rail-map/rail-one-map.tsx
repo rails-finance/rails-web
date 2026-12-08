@@ -1308,20 +1308,6 @@ function Drawing({
               <Pip c={c} view={view} chosen={sel === c.select} />
             </g>
           ))}
-
-        {/* Settings marks on a station. */}
-        {view.marks.map((r) => (
-          <g
-            key={r.select}
-            {...part(r.select)}
-            style={{ transform: `translate(${r.at[0]}px, ${r.at[1]}px) scale(var(--one-k))` }}
-            data-one-hit=""
-            {...tab(r.select, r.title)}
-          >
-            <circle r={7} fill="var(--background)" stroke="var(--rail-loop)" strokeWidth={2} />
-            <path d="M 0 -7 A 7 7 0 0 1 0 7 Z" fill="var(--rail-loop)" />
-          </g>
-        ))}
       </g>
     </svg>
   );
@@ -1480,11 +1466,16 @@ function Labels({
           );
         })}
 
-      {/* Third parties as symbols after their station's name, on its
-          baseline, as a National Rail symbol follows a Tube station's
-          (ui-jobs 1000): each its own press and Tab stop. */}
+      {/* A setting and who sets it as one group after their station's
+          name, then other third parties as symbols, on its baseline, as a
+          National Rail symbol follows a Tube station's (ui-jobs 1000):
+          each its own press and Tab stop. */}
       {view.stations
-        .filter((s) => s.name?.align === "end" && view.parties.some((p) => p.station === s.select))
+        .filter(
+          (s) =>
+            s.name?.align === "end" &&
+            (view.parties.some((p) => p.station === s.select) || view.rates.some((r) => r.station === s.select)),
+        )
         .map((s) => (
           <div
             key={`parties:${s.id}`}
@@ -1493,6 +1484,40 @@ function Labels({
             data-one-symbols={s.id}
           >
             {"\u200b"}
+            {view.rates
+              .filter((r) => r.station === s.select)
+              .map((r) => (
+                <span
+                  key={r.select}
+                  className="pointer-events-auto ml-[4px] inline-flex cursor-pointer items-center gap-[0.25em] whitespace-nowrap rounded-full border border-rb-300 px-[0.3em] py-[0.1em] align-middle dark:border-rb-700"
+                  aria-label={r.label}
+                  {...part(r.select)}
+                  {...press(r.select)}
+                  data-one-rate={r.group}
+                >
+                  <RateSymbol />
+                  {r.own > 0 && (
+                    <span className="font-bold tabular-nums text-foreground" aria-hidden="true">
+                      {r.own.toLocaleString("en-US")}
+                    </span>
+                  )}
+                  {r.delegates.map((d) => (
+                    <Fragment key={d.role}>
+                      <span className="inline-block h-[0.25em] w-[0.25em] rounded-full bg-rb-400" aria-hidden="true" />
+                      <span
+                        className="inline-flex items-center gap-[0.2em] text-[var(--rail-party)]"
+                        data-one-symbol={d.n != null ? "counted" : "not-counted"}
+                        aria-hidden="true"
+                      >
+                        <PartySymbol counted={d.n != null} size="1.1em" />
+                        {d.n != null && (
+                          <span className="font-bold tabular-nums text-foreground">{d.n.toLocaleString("en-US")}</span>
+                        )}
+                      </span>
+                    </Fragment>
+                  ))}
+                </span>
+              ))}
             {view.parties
               .filter((p) => p.station === s.select)
               .map((p) => (
@@ -1775,13 +1800,22 @@ export function RailOneSheetHead({
   );
 }
 
-export function RailOneTiles({ tiles }: { tiles: { label: string; value: string }[] }) {
+/** A sheet's figures as tiles: each its label, its value (in `ink` where
+ *  given, the third party's pink) and a line under it. */
+export function RailOneTiles({
+  tiles,
+}: {
+  tiles: { label: string; value: ReactNode; sub?: ReactNode; ink?: string }[];
+}) {
   return (
     <div className="grid grid-cols-2 gap-2" data-one-tiles="">
       {tiles.map((t) => (
         <div key={t.label} className="rounded-xl border border-rb-200 px-3 py-2 dark:border-rb-800">
           <p className="text-xs text-rb-500">{t.label}</p>
-          <p className="text-base font-semibold text-foreground">{t.value}</p>
+          <p className="text-base font-semibold text-foreground" style={t.ink ? { color: t.ink } : undefined}>
+            {t.value}
+          </p>
+          {t.sub && <p className="text-xs text-rb-500">{t.sub}</p>}
         </div>
       ))}
     </div>
@@ -1810,9 +1844,9 @@ export function railOneStrandSwatch(...inks: string[]) {
 /** A key's swatch: one line. */
 /** A third party's symbol: the timeline's pink user glyph on a disc; one
  *  Rails does not count in outline. Its size follows the label's. */
-function PartySymbol({ counted }: { counted: boolean }) {
+function PartySymbol({ counted, size = "0.9em" }: { counted: boolean; size?: string }) {
   return (
-    <svg viewBox="0 0 24 24" style={{ height: "0.9em", width: "0.9em" }} aria-hidden="true">
+    <svg viewBox="0 0 24 24" style={{ height: size, width: size }} aria-hidden="true">
       <circle
         cx={12}
         cy={12}
@@ -1828,6 +1862,26 @@ function PartySymbol({ counted }: { counted: boolean }) {
   );
 }
 
+/** A setting's symbol in its group: the rate's % on a dark disc. */
+function RateSymbol() {
+  return (
+    <svg viewBox="0 0 24 24" style={{ height: "1.1em", width: "1.1em" }} aria-hidden="true">
+      <circle cx={12} cy={12} r={12} fill="var(--rail-loop)" />
+      <text
+        x={12}
+        y={16.5}
+        textAnchor="middle"
+        fontSize={13}
+        fontWeight={700}
+        fill="var(--background)"
+        data-one-glyph=""
+      >
+        %
+      </text>
+    </svg>
+  );
+}
+
 /** A disc at a point, scaled as a station is. */
 function Disc({ at, r, fill, stop }: { at: Pt; r: number; fill: string; stop?: boolean }) {
   return (
@@ -1838,6 +1892,15 @@ function Disc({ at, r, fill, stop }: { at: Pt; r: number; fill: string; stop?: b
       aria-hidden="true"
       {...(stop ? { "data-one-stop": "" } : {})}
     />
+  );
+}
+
+/** The rate's swatch for the key. */
+export function railOneRateSwatch() {
+  return (
+    <span className="inline-flex w-[28px] justify-center text-[16px]" aria-hidden="true">
+      <RateSymbol />
+    </span>
   );
 }
 

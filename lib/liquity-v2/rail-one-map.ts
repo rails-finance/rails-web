@@ -6,8 +6,8 @@
 // to the pool and 25% out). Drawn once for the whole map: Redemptions and its
 // trunk tapping each band's Troves, the Gas pool and its trunk, the PIL trunk
 // collecting each band's 25%, LQTY staking at the foot. A branch the address
-// never used is drawn greyed. Third parties are symbols after a band's
-// Troves name.
+// never used is drawn greyed. The rate and who sets it is one group after a
+// band's Troves name, other third parties symbols after it.
 // Settled with Miles on 7 Dec 2026 (rails-ops briefs/map-one-level.md);
 // decision 0075 for the line patterns. Pure, and imports nothing through `@/`.
 
@@ -19,6 +19,7 @@ import type {
   RailOneLane,
   RailOneLook,
   RailOneMapView,
+  RailOneRate,
   RailOneStation,
   RailOneText,
   RailOneTrack,
@@ -42,9 +43,6 @@ export interface LiquityOneParty {
   counted: boolean;
   /** Its sheet's words. */
   words: string;
-  /** The batch manager's transactions on the address's Troves: its
-   *  rate mark's batch joins, exits and rate changes. */
-  n?: number;
 }
 
 export interface LiquityOneMapState {
@@ -58,8 +56,9 @@ export interface LiquityOneMapState {
   /** Another address's acts on the branch's Troves: "redeemed:<key>",
    *  "liquidated:<key>". */
   hits: Record<string, number>;
-  /** Each branch's rate mark: its changes and whether it draws. */
-  rates: Record<string, { n: number }>;
+  /** Each branch's rate: the address's own changes, and the rate changes
+   *  a batch manager made for it where the answer serves them. */
+  rates: Record<string, { own: number; byDelegate: number }>;
   parties: LiquityOneParty[];
 }
 
@@ -85,7 +84,7 @@ export function liquityOneMapState(
       way: railRouteMark(r.marks)?.kind ?? null,
     };
   const hits: Record<string, number> = {};
-  const rates: Record<string, { n: number }> = {};
+  const rates: LiquityOneMapState["rates"] = {};
   const parties: LiquityOneParty[] = [];
   const used: Record<string, boolean> = {};
   for (const b of cfg.branches) {
@@ -96,11 +95,10 @@ export function liquityOneMapState(
     if (liq) hits[`liquidated:${k}`] = liq.n;
     const mark = model.stationMarks?.find((m) => m.id === `rate:${k}`);
     if (mark && (mark.state != null || mark.stateLine || (mark.changes ?? mark.txs.length) > 0))
-      rates[k] = { n: mark.changes ?? mark.txs.length };
+      rates[k] = { own: mark.byOwn ?? mark.changes ?? mark.txs.length, byDelegate: mark.byDelegate ?? 0 };
     for (const f of model.footpaths ?? []) {
       if (f.market !== k) continue;
       const m = /^(.*?)\s+(0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4})$/.exec(f.name);
-      const acts = (mark?.sections ?? []).filter((x) => x.head.startsWith("Batch ")).reduce((t, x) => t + x.n, 0);
       parties.push({
         id: f.id,
         branch: k,
@@ -108,7 +106,6 @@ export function liquityOneMapState(
         sub: m ? m[2] : "",
         counted: true,
         words: f.words,
-        ...(acts ? { n: acts } : {}),
       });
     }
     unserved
@@ -126,7 +123,7 @@ export function liquityOneMapState(
     used[k] =
       Object.values(model.routes).some((r) => r.market === k && r.state === "used") ||
       model.signals.some((s) => s.endsWith(`:${k}`)) ||
-      (rates[k]?.n ?? 0) > 0 ||
+      (rates[k] ? rates[k].own + rates[k].byDelegate : 0) > 0 ||
       parties.some((p) => p.branch === k && p.counted);
   }
   return { used, routes, hits, rates, parties };
@@ -175,6 +172,9 @@ const PIP_X = 270;
  *  under it). */
 const NAME_X = BAND_X + 8;
 
+/** The third parties that set a Trove's rate: in the rate's group. */
+const RATE_SETTER = /batch manager|interest delegate/i;
+
 /** What a third party can do, for its symbol's name. */
 const PARTY_DOES = (role: string) =>
   /batch managers$/i.test(role)
@@ -217,7 +217,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   const tracks: RailOneTrack[] = [];
   const lanes: RailOneLane[] = [];
   const parties: RailOneMapView["parties"] = [];
-  const marks: RailOneMapView["marks"] = [];
+  const rateGroups: RailOneRate[] = [];
   const counts: RailOneCount[] = [];
   const texts: RailOneText[] = [];
 
@@ -354,11 +354,39 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     });
     zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: ONE_BAND.h }, ...(used ? {} : { dim: true }) });
 
-    // Third parties as symbols after the Troves name, as a National Rail
-    // symbol follows a Tube station's (ui-jobs 1000): who holds a say on
-    // the Trove, apart from the rate's mark, which is a setting.
+    // The rate and who sets it, one group after the Troves name (ui-jobs
+    // 1000): the address's own changes, then a delegate's in pink, a ring
+    // where Rails does not count its changes.
+    const setters = state.parties.filter((p) => p.branch === k && RATE_SETTER.test(p.role));
+    const rate = state.rates[k];
+    if (rate || setters.some((p) => p.counted)) {
+      const own = rate?.own ?? 0;
+      const delegates = setters.map((p) => ({
+        role: p.role,
+        ...(p.counted && rate && rate.byDelegate > 0 ? { n: rate.byDelegate } : {}),
+      }));
+      const times = (n: number) => `${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}`;
+      const by = [
+        ...(own > 0 ? [`${times(own)} by this address`] : []),
+        ...delegates.map((d) =>
+          d.n != null ? `${times(d.n)} by a ${d.role.toLowerCase()}` : `by a ${d.role.toLowerCase()}, not counted`,
+        ),
+      ];
+      rateGroups.push({
+        select: `mark:rate:${k}`,
+        group: k,
+        station: `station:troves:${k}`,
+        at: [TROVE_W, T],
+        own,
+        delegates,
+        label: `Interest rate${by.length ? `: set ${by.join(", ")}` : ""}`,
+      });
+    }
+
+    // Other third parties as symbols after the group, as a National Rail
+    // symbol follows a Tube station's (ui-jobs 1000).
     state.parties
-      .filter((p) => p.branch === k)
+      .filter((p) => p.branch === k && !RATE_SETTER.test(p.role))
       .forEach((p) =>
         parties.push({
           id: p.id,
@@ -369,7 +397,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
           words: p.words,
           does: PARTY_DOES(p.role),
           batch: /batch manager/i.test(p.role),
-          ...(p.n ? { n: p.n } : {}),
           station: `station:troves:${k}`,
           at: [TROVE_W, T],
         }),
@@ -487,18 +514,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
         ...(used ? {} : { idle: true as const }),
       },
     );
-    // The rate's mark beside the west node, its count over it.
-    if (state.rates[k]) {
-      marks.push({ select: `mark:rate:${k}`, group: k, at: [TROVE_W + 22, T - 16], title: "Interest rate" });
-      if (state.rates[k].n > 0)
-        counts.push({
-          select: `mark:rate:${k}`,
-          at: [TROVE_W + 22, T - 38],
-          n: state.rates[k].n,
-          tone: "mark",
-          group: g,
-        });
-    }
 
     // The branch's mechanics.
     const liq = state.hits[`liquidated:${k}`];
@@ -695,7 +710,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
       [PIL_X, GY],
     ],
     way: "one",
-    label: "votes direct it",
+    label: "",
     labelAt: [(STAKE_X + PIL_X) / 2, GY - 8],
     anchor: "middle",
   });
@@ -728,7 +743,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     if (l.bridges) l.bridges = l.bridges.map(sx);
   }
   for (const p of parties) p.at = sx(p.at);
-  for (const m of marks) m.at = sx(m.at);
+  for (const r of rateGroups) r.at = sx(r.at);
   for (const c of counts) c.at = sx(c.at);
   for (const t of texts) t.at = sx(t.at);
 
@@ -832,7 +847,6 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     ...hub.circles.map((c) => c.at),
     ...counts.map((c) => c.at),
     ...lanes.flatMap((l) => l.bridges ?? []),
-    ...marks.map((m) => m.at),
   ];
   const OUTWARD = new Set(["pil-trunk", "gas-comp"]);
   for (const l of lanes) {
@@ -860,7 +874,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
     tracks,
     lanes,
     parties,
-    marks,
+    rates: rateGroups,
     counts,
     texts,
   };

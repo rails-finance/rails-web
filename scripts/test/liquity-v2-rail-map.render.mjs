@@ -138,9 +138,9 @@ process.stdout.write(
     pageOwnership: page(ownership),
     pageUnread: page(null),
     pageRateNow: page(rateNow),
-    sheetBatch: sheet(rateNow, "party:delegate:weth"),
-    sheetBatchNoFee: sheet(rateNoFee, "party:delegate:weth"),
     sheetRate: sheet(rateNow, "mark:rate:weth"),
+    sheetRateNoFee: sheet(rateNoFee, "mark:rate:weth"),
+    sheetVotes: sheet(sample, "lane:votes"),
     pageFocusReth: page(sample, undefined, { focus: "reth", marked: [], tx: null, notice: null }),
     mark: {
       txBorrow: liquityMapTx(ADDRESS, sample, borrowTx),

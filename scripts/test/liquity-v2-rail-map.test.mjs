@@ -610,14 +610,15 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   const names = tabbed.map((t) => t.match(/aria-label="([^"]+)"/)[1]);
   assert.ok(names.includes("Lowest rate"), names.join(" | "));
   assert.equal(new Set(names).size, names.length, "no part twice");
-  // A router's ring and a settings mark with no count are reached too.
+  // A router's ring is reached too; the rate's group after the Troves
+  // name is one press, named by both its counts.
   assert.match(
     html,
     /data-one-select="station:interest-router:weth" role="button" tabindex="0"[^>]*aria-label="Interest router, WETH"/,
   );
   assert.match(
     RAW.pageRateNow,
-    /data-one-select="mark:rate:[a-z]+" role="button" tabindex="0"[^>]*aria-label="Interest rate, [A-Za-z]+"/,
+    /aria-label="Interest rate[^"]*"[^>]*data-one-select="mark:rate:[a-z]+" role="button" tabindex="0"[^>]*data-one-rate="[a-z]+"/,
   );
   // A route's count is a pip and its number, pressed as one through the
   // number and named in words; the pip under it in the drawing.
@@ -662,11 +663,11 @@ test("the map page: the parts with no label of their own are reached by Tab; the
   // route's name says it to a screen reader.
   assert.doesNotMatch(html, />not counted</);
   assert.match(html, /aria-label="[^"]+, not counted"/);
-  // A third party as a symbol after its Troves name, its own Tab stop,
-  // named with what it can do.
+  // The rate's group after its Troves name: the % and the address's own
+  // count, then the batch manager, a ring where its changes are not served.
   assert.match(
     RAW.pageRateNow,
-    /data-one-symbols="troves:[a-z]+"[^]*?aria-label="Batch manager 0x[0-9a-f]{4}…[0-9a-f]{4}, sets this Trove&#x27;s interest rate, 1 transaction"[^>]*role="button" tabindex="0"[^>]*>(?:(?!<\/span>[^<]*<\/div>).)*?<svg viewBox="0 0 24 24"[^]*?aria-hidden="true">1<\/span>/,
+    /data-one-symbols="troves:weth"[^>]*>[^]*?aria-label="Interest rate: set 2 times by this address, by a batch manager, not counted"[^>]*data-one-rate="weth">[^]*?data-one-glyph="">%<\/text>[^]*?aria-hidden="true">2<\/span>[^]*?data-one-symbol="not-counted"/,
   );
   // The drawing is named as the family names its map.
   assert.match(html, /<svg [^>]*aria-label="Liquity V2 rail map"/);
@@ -1677,27 +1678,28 @@ test("routes out of the map (ui-jobs 967): Other addresses ends in a solid arrow
   assert.doesNotMatch(SSR.branchWeth, /data-rail-arrow=""/);
 });
 
-test("the batch manager's symbol: its sheet gives the management fee with the rate mark's receipt, and each sheet points to the other (ui-jobs 1000)", () => {
-  // The fee and its receipt, the same the rate mark's state line carries:
-  // the batch manager's last BatchUpdated, its _annualManagementFee.
+test("the rate's sheet: rate now, who sets it, the management fee with its receipt, then each change and who made it (ui-jobs 1000)", () => {
+  // The fee and its receipt, the same the rate's state line carries: the
+  // batch manager's last BatchUpdated, its _annualManagementFee.
   const m = Q.buildLiquityRailModel(rateNow, CTX).stationMarks.find((x) => x.id === "rate:weth");
   assert.equal(m.partyLine, "Management fee 0.30%");
   const [fee] = m.partyReceipts;
   assert.ok(m.stateReceipts.includes(fee), "the state line's own receipt");
   assert.match(fee.receipt.via, /BatchUpdated log · _annualManagementFee/);
   assert.ok(fee.receipt.source?.block);
-  // The symbol's sheet on the fixture: the fee, and the way to the rate.
-  assert.match(RAW.sheetBatch, /data-one-sheet-fee="">Management fee <!-- -->0\.30%<\/p>/);
-  assert.match(
-    RAW.sheetBatch,
-    /data-one-sheet-pointer="mark">The rate it sets is on the rate mark beside the Troves\./,
-  );
-  // With no BatchUpdated on file, the fee is not recorded yet.
-  assert.match(RAW.sheetBatchNoFee, /data-one-sheet-fee="">Its management fee isn’t recorded yet/);
-  // The rate mark's sheet keeps the fee and points to the symbol.
-  assert.match(RAW.sheetRate, /with a <!-- -->0\.30%<!-- --> management fee/);
-  assert.match(
-    RAW.sheetRate,
-    /data-one-sheet-pointer="party">The batch manager’s symbol after the Troves name opens its details\./,
-  );
+  const html = RAW.sheetRate;
+  assert.match(html, /<span class="min-w-0">Interest rate<\/span>/);
+  assert.match(html, /Rate now<\/p>/);
+  assert.match(html, /Set by<\/p><p[^>]*style="color:var\(--rail-party\)">Batch manager<\/p>/);
+  assert.match(html, /Management fee<\/p><p[^>]*>[^]*?0\.30%[^]*?a year, to the batch manager/);
+  // Each change read: who made it and what it did.
+  assert.match(html, /data-one-rate-change="own"[^]*?This address<\/span>/);
+  // The answer serves no batch manager's own change here: said, not guessed.
+  assert.match(html, /data-one-sheet-note="delegate">Not counted: the batch manager’s own rate changes\./);
+  // With no BatchUpdated on file, no fee tile.
+  assert.doesNotMatch(RAW.sheetRateNoFee, /Management fee<\/p>/);
+});
+
+test("the votes line's sheet says what the stakers' votes do, with no caption on the map", () => {
+  assert.match(RAW.sheetVotes, /LQTY stakers vote on where the PIL initiatives’ 25% of interest goes\./);
 });

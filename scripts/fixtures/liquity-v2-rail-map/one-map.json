@@ -1,5 +1,5 @@
 {
-  "_note": "SYNTHETIC: rate-now.json for the Liquity V2 one map (ui-jobs 997): a wstETH Trove opened and liquidated by another address, the rETH Trove dropped so the rETH band reads unused, and `_unserved_parties`, the third parties the route does not serve yet (an interest delegate and an add/remove manager on the WETH Troves), drawn only from this file. Hashes are made up. Open /ethereum/liquity-v2/map/<any address>?fixture=one-map in local dev or on a preview.",
+  "_note": "SYNTHETIC: rate-now.json for the Liquity V2 one map (ui-jobs 997): a wstETH Trove opened and liquidated by another address, the rETH Trove dropped so the rETH band reads unused, and `_unserved_parties`, the third parties the route does not serve yet (an add/remove manager on the WETH Troves), drawn only from this file. Hashes are made up. Open /ethereum/liquity-v2/map/<any address>?fixture=one-map in local dev or on a preview. The WETH batch manager's rate change (0x6c6c…, setBatchManagerAnnualInterestRate on the Trove) is one the route does not serve yet, there to draw the rate group's counted delegate (ui-jobs 1000); a wstETH rate change (0x4d4d…) gives that branch the address's own count alone.",
   "status": "ok",
   "reason": null,
   "address": "0xaf87a69642e9c66cae994e2a85f26498a76aa30e",
@@ -79,7 +79,7 @@
       "sp_gain": false
     }
   },
-  "total_rows": 14,
+  "total_rows": 16,
   "limit": 500,
   "offset": 0,
   "tx": null,
@@ -99,6 +99,23 @@
           "coll_change_raw": "-1100000000000000000"
         }
       ]
+    },
+    {
+      "tx_hash": "0x6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c6c",
+      "block_number": "24412500",
+      "block_timestamp": "1773080000",
+      "transaction_index": 2,
+      "routes": [
+        {
+          "route": "borrow:WETH",
+          "branch": "WETH",
+          "trove_id": "58377395736213472185470357137287016620137542519497373006024993346016839613285",
+          "operations": ["setBatchManagerAnnualInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
+        }
+      ],
+      "signals": []
     },
     {
       "tx_hash": "0x9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a9a",
@@ -154,6 +171,23 @@
             "dir": "received",
             "counterparty": "0x1111111111111111111111111111111111111111"
           }
+        }
+      ],
+      "signals": []
+    },
+    {
+      "tx_hash": "0x4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d4d",
+      "block_number": "24409700",
+      "block_timestamp": "1772840000",
+      "transaction_index": 4,
+      "routes": [
+        {
+          "route": "borrow:wstETH",
+          "branch": "wstETH",
+          "trove_id": "11111111111111111111111111111111111111111111111111111111111111111111111111",
+          "operations": ["adjustTroveInterestRate"],
+          "upfront_fee_raw": "0",
+          "legs": []
         }
       ],
       "signals": []
@@ -420,8 +454,8 @@
     }
   ],
   "rate_totals": {
-    "rate:WETH": 2,
-    "rate:wstETH": 0,
+    "rate:WETH": 3,
+    "rate:wstETH": 1,
     "rate:rETH": 0
   },
   "marks": {
@@ -434,7 +468,7 @@
         "set_by": "batch_manager",
         "delegate": "0x00000000001991cee928c561e37725816cbf73ba",
         "management_fee_raw": "3000000000000000",
-        "as_of_block": "24412000"
+        "as_of_block": "24412500"
       }
     ]
   },
@@ -447,11 +481,6 @@
     }
   ],
   "_unserved_parties": [
-    {
-      "branch": "WETH",
-      "role": "Interest delegate",
-      "words": "Rails stores no BorrowerOperations events, so an individual interest delegate is not seen: its Trove's rate shows as owner-set."
-    },
     {
       "branch": "WETH",
       "role": "Add/remove manager",

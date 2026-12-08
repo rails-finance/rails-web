@@ -274,6 +274,22 @@ export interface RailOneParty {
   at: Pt;
 }
 
+/** A setting as one group after its station's name, in a faint pill
+ *  (ui-jobs 1000): its glyph on a dark disc with the address's own changes,
+ *  then each third party that sets it for the address in pink, with the
+ *  changes it made (`n`), or as a ring where Rails does not count them. One
+ *  press and one Tab stop; `label` says both counts in words. */
+export interface RailOneRate {
+  select: string;
+  group: string;
+  /** The station whose name it follows, and that station's point. */
+  station: string;
+  at: Pt;
+  own: number;
+  delegates: { role: string; n?: number }[];
+  label: string;
+}
+
 export interface RailOneMapView {
   size: { w: number; h: number };
   /** The bands' boxes (`dim` where not used) and the drawn-once frame
@@ -293,9 +309,9 @@ export interface RailOneMapView {
   /** The flows; a trunk carries `bridges` where a flow crosses it. */
   lanes: RailOneLane[];
   parties: RailOneParty[];
-  /** Settings marks on a station: the half-filled circle, `title` its
-   *  name for a screen reader. */
-  marks: { select: string; group: string; at: Pt; title: string }[];
+  /** A setting and who sets it, one group after a station's name
+   *  (ui-jobs 1000). */
+  rates: RailOneRate[];
   counts: RailOneCount[];
   texts: RailOneText[];
 }
@@ -341,6 +357,8 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (l) return l.points[Math.floor(l.points.length / 2)];
   const p = view.parties.find((x) => `party:${x.id}` === sel);
   if (p) return p.at;
+  const r = view.rates.find((x) => x.select === sel);
+  if (r) return r.at;
   if (sel === "holder") return view.hub.at;
   return null;
 }
@@ -355,7 +373,10 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
   const lit = new Set<string>();
   const party = view.parties.find((p) => `party:${p.id}` === sel);
   if (party) return new Set([party.station]);
+  const rate = view.rates.find((r) => r.select === sel);
+  if (rate) return new Set([rate.station]);
   for (const p of view.parties) if (p.station === sel) lit.add(`party:${p.id}`);
+  for (const r of view.rates) if (r.station === sel) lit.add(r.select);
   const key = (p: Pt) => p.join(",");
   const hub = [
     view.hub.at,

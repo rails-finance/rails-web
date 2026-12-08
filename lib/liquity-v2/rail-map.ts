@@ -887,11 +887,19 @@ export function liquityRateMarks(
     : null;
   return LIQUITY_V2_RAIL_CONFIG.branches.flatMap((b): RailStationMarkModel[] => {
     const acts = new Map<string, RailAct>();
+    const log: NonNullable<RailStationMarkModel["log"]> = [];
     const places: RailLink[] = [];
     for (const r of rows) {
       const ops = rateOpsOn(r, b.key);
       if (ops.length === 0 || acts.has(r.hash)) continue;
-      acts.set(r.hash, liquityRailAct({ kind: "rate", operations: ops, legs: [], nft: null }));
+      const act = liquityRailAct({ kind: "rate", operations: ops, legs: [], nft: null });
+      acts.set(r.hash, act);
+      log.push({
+        tx: r.hash,
+        time: r.time,
+        by: act.key === "batch-rate" ? "delegate" : "own",
+        what: RATE_WHAT[act.key] ?? act.head,
+      });
       for (const h of r.routes) {
         if (h.branch !== b.key || !h.troveId || (h.kind !== "borrow" && h.kind !== "rate")) continue;
         const href = ctx.troveHref(b.symbol, h.troveId);
@@ -905,6 +913,11 @@ export function liquityRateMarks(
     if (changes === 0 && rates.length === 0) return [];
     const id = `rate:${b.key}`;
     const said = rateLine(rates, b.symbol);
+    // A batch manager's rate change is its own act on the batch; the rest
+    // are the address's, the whole history's count less the manager's read.
+    const byDelegate = log.filter((x) => x.by === "delegate").length;
+    const batched = rates.filter((r) => r.setBy === "batch_manager").length;
+    log.sort((x, y) => (y.time ?? 0) - (x.time ?? 0));
     return [
       {
         id,
@@ -931,11 +944,23 @@ export function liquityRateMarks(
           : {}),
         ...(reason ? { note: reason } : {}),
         sections: railSections({ txs, zapTxs: new Set(), legs: [], acts }, `the ${b.symbol} Troves`, () => []),
+        byOwn: Math.max(0, changes - byDelegate),
+        byDelegate,
+        ...(rates.length ? { setBy: batched === 0 ? "own" : batched === rates.length ? "delegate" : "both" } : {}),
+        log,
         timelineHref: !one && places.length === 1 && ctx.timelineHref ? ctx.timelineHref(id, places[0]) : null,
       },
     ];
   });
 }
+
+/** What each rate act did, for the rate sheet's list of changes. */
+const RATE_WHAT: Record<string, string> = {
+  rate: "Changed the rate",
+  delegate: "Joined a batch",
+  undelegate: "Left the batch",
+  "batch-rate": "Changed the batch’s rate",
+};
 
 /** What a batch manager's footpath says it does. */
 const BATCH_WORDS = "A batch manager sets the rate of these Troves until their owner leaves the batch.";
@@ -1529,7 +1554,12 @@ function laneModels(
     `Every branch sends ${cfg.interest.gov}% of its Troves’ interest to the ${cfg.initiatives}.`,
     interestWords(keys),
   );
-  add("votes", "votes", `${cfg.staking} votes direct where the ${cfg.initiatives}’ share of interest goes.`, "");
+  add(
+    "votes",
+    "votes",
+    `LQTY stakers vote on where the ${cfg.initiatives}’ ${cfg.interest.gov}% of interest goes.`,
+    "",
+  );
   for (const b of cfg.branches) {
     const k = b.key;
     const sym = b.symbol;

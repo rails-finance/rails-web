@@ -524,6 +524,15 @@ export interface RailStationMarkModel {
    *  its figures with the state line's receipts. */
   partyLine?: string;
   partyReceipts?: { text: string; receipt: MapReceipt; value?: string }[];
+  /** Its changes told apart by who made them (Liquity V2's rate, ui-jobs
+   *  1000): the address's own, and a delegate's for it, which the answer
+   *  carries only where it serves the delegate's act on the Trove. */
+  byOwn?: number;
+  byDelegate?: number;
+  /** Who sets it now: the address, a delegate, or each on some holdings. */
+  setBy?: "own" | "delegate" | "both";
+  /** Each change read, newest first: its time, who made it, what it did. */
+  log?: { tx: string; time: number | null; by: "own" | "delegate"; what: string }[];
   /** True where the setting is off now (Aave V3's collateral switched
    *  off): the mark draws as an empty ring in the station's ink, with no
    *  glyph. */

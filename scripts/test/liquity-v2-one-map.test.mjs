@@ -203,31 +203,58 @@ test("one map: another address's acts dashed on their band", () => {
   );
 });
 
-test("one map: third parties as symbols after the Troves name, in order, taking no band gap (ui-jobs 1000)", () => {
-  // The batch manager counted, its batch transactions its count; the two
-  // not served in outline; each after the WETH Troves name, in the
-  // answer's order.
+test("one map: the rate and who sets it as one group after the Troves name; other third parties after it (ui-jobs 1000)", () => {
+  // WETH: two changes by the address (a rate change, a batch join), one
+  // by its batch manager; wstETH: one by the address, no delegate.
   assert.deepEqual(
-    one.parties.map((p) => [p.role, p.counted, p.batch, p.n, p.station]),
+    one.rates.map((r) => [r.select, r.station, r.own, r.delegates]),
     [
-      ["Batch manager", true, true, 1, "station:troves:weth"],
-      ["Interest delegate", false, false, undefined, "station:troves:weth"],
-      ["Add/remove manager", false, false, undefined, "station:troves:weth"],
+      ["mark:rate:weth", "station:troves:weth", 2, [{ role: "Batch manager", n: 1 }]],
+      ["mark:rate:wsteth", "station:troves:wsteth", 1, []],
     ],
+  );
+  assert.equal(one.rates[0].label, "Interest rate: set 2 times by this address, 1 time by a batch manager");
+  assert.equal(one.rates[1].label, "Interest rate: set 1 time by this address");
+  // The add/remove manager stays its own symbol, not counted.
+  assert.deepEqual(
+    one.parties.map((p) => [p.role, p.counted, p.station]),
+    [["Add/remove manager", false, "station:troves:weth"]],
   );
   const troves = one.stations.find((s) => s.select === "station:troves:weth");
   assert.equal(troves.name.align, "end");
-  for (const p of one.parties) assert.deepEqual(p.at, troves.name.at);
-  assert.equal(one.parties[0].does, "sets this Trove's interest rate");
+  assert.deepEqual(one.parties[0].at, troves.name.at);
   // No band gap for them: every band 24 below the last.
   const ys = one.bands.map((b) => b.box.y);
   for (let i = 1; i < ys.length; i++) assert.equal(ys[i] - ys[i - 1], O.ONE_BAND.h + O.ONE_BAND.gap);
-  // A chosen symbol lights its Troves; chosen Troves light its symbols.
+  // The group and a symbol light their Troves; chosen Troves light both.
+  assert.deepEqual([...M.railOneLit(one, "mark:rate:weth")], ["station:troves:weth"]);
   assert.deepEqual([...M.railOneLit(one, "party:unserved:weth:0")], ["station:troves:weth"]);
   const lit = M.railOneLit(one, "station:troves:weth");
-  for (const p of one.parties) assert.ok(lit.has(`party:${p.id}`), p.id);
-  // The rate mark stays apart, beside the west node.
-  assert.ok(one.marks.some((m) => m.select === "mark:rate:weth"));
+  assert.ok(lit.has("mark:rate:weth") && lit.has(`party:${one.parties[0].id}`));
+  assert.deepEqual(M.railOnePointOf(one, "mark:rate:weth"), one.rates[0].at);
+  // The sheet's list: newest first, who made each.
+  const m = oneModel.stationMarks.find((x) => x.id === "rate:weth");
+  assert.deepEqual(
+    m.log.map((x) => [x.by, x.what]),
+    [
+      ["delegate", "Changed the batch’s rate"],
+      ["own", "Joined a batch"],
+      ["own", "Changed the rate"],
+    ],
+  );
+  assert.equal(m.setBy, "delegate");
+});
+
+test("one map: a batch manager whose rate changes the answer does not serve is a ring with no count", () => {
+  const json = structuredClone(oneJson);
+  json.rows = json.rows.filter((r) => !r.tx_hash.startsWith("0x6c6c"));
+  json.total_rows = json.rows.length;
+  json.rate_totals["rate:WETH"] = 2;
+  const model = Q.buildLiquityRailModel(Q.liquityRailAnswer(json), CTX);
+  const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, model, json._unserved_parties));
+  const r = v.rates.find((x) => x.group === "weth");
+  assert.deepEqual([r.own, r.delegates], [2, [{ role: "Batch manager" }]]);
+  assert.equal(r.label, "Interest rate: set 2 times by this address, by a batch manager, not counted");
 });
 
 test("one map: the sample answer without parties draws none dotted", () => {
@@ -481,6 +508,10 @@ test("one map: names only on the surface; the gas trunk named along it, the fact
   // No explainer under Redemptions, none on the gas deposit's lane.
   assert.ok(!one.texts.some((t) => /lowest rate first|for collateral at/.test(t.text)));
   assert.ok(one.lanes.filter((l) => l.id.startsWith("gas-deposit:")).every((l) => l.label === ""));
+  // None on the stakers' votes either: the line's sheet says what they do.
+  assert.equal(one.lanes.find((l) => l.id === "votes").label, "");
+  assert.ok(!one.texts.some((t) => /votes direct/.test(t.text)));
+  assert.match(oneModel.lanes.votes.note, /LQTY stakers vote on where the PIL initiatives’ 25% of interest goes/);
   const gas = one.texts.find((t) => t.text === "Gas deposit");
   assert.equal(gas?.along, "up");
   assert.equal(gas.at[0], one.stations.find((s) => s.id === "gas-pool").at[0]);

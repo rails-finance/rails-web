@@ -10,7 +10,6 @@
 import { useMemo, type ReactNode } from "react";
 import {
   HitBody,
-  MarkBody,
   PopupBody,
   RouteBody,
   popupTitle,
@@ -25,10 +24,12 @@ import {
   RAIL_ONE_SIDE_INK,
   railOneCasedSwatch,
   railOnePartySwatch,
+  railOneRateSwatch,
   railOneLineSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
-import { railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import { railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
 import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailModel, RailView } from "@/lib/shared/rail-map/types";
@@ -175,20 +176,92 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
     );
   }
   if (kind === "mark") {
+    // The rate and who sets it (ui-jobs 1000): its figures, then each
+    // change read, who made it and what it did.
     const m = model.stationMarks?.find((x) => x.id === id);
     if (!m) return null;
     const setter = m.party ? (model.footpaths?.find((f) => f.id === m.party) ?? null) : null;
+    const group = view.rates.find((r) => r.select === sel);
+    const role = group?.delegates[0]?.role ?? "Batch manager";
+    const short = setter?.name.match(/0x[0-9a-fA-F]{4}…[0-9a-fA-F]{4}$/)?.[0] ?? null;
+    const fee = m.partyReceipts?.[0];
+    const tiles: Parameters<typeof RailOneTiles>[0]["tiles"] = [];
+    if (m.state) tiles.push({ label: "Rate now", value: stateLineOf(m.state, [], m.stateReceipts) });
+    if (m.setBy)
+      tiles.push(
+        m.setBy === "own"
+          ? { label: "Set by", value: "This address" }
+          : m.setBy === "delegate"
+            ? {
+                label: "Set by",
+                value: role,
+                ink: "var(--rail-party)",
+                ...(short ? { sub: stateLineOf(short, m.stateLinks, []) } : {}),
+              }
+            : { label: "Set by", value: `This address and a ${role.toLowerCase()}` },
+      );
+    if (fee)
+      tiles.push({
+        label: "Management fee",
+        value: stateLineOf(fee.text, [], m.partyReceipts),
+        sub: `a year, to the ${role.toLowerCase()}`,
+      });
+    const uncounted = group?.delegates.find((d) => d.n == null);
+    const readLine = railMarkReadLine(m, model.partial?.read ?? null);
+    const day = (t: number | null) =>
+      t == null
+        ? ""
+        : new Date(t * 1000).toLocaleDateString("en-GB", {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+            timeZone: "UTC",
+          });
     return (
       <>
-        <RailOneSheetHead
-          symbol={symbolOf(m.market)}
-          title={popupTitle(family, EMPTY_VIEW, { kind: "mark", id }, model, m.market)}
-        />
-        <MarkBody m={m} party={setter} read={model.partial?.read ?? null} />
-        {view.parties.some((p) => p.batch && p.counted && p.group === m.market) && (
-          <p className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-pointer="party">
-            The batch manager&rsquo;s symbol after the Troves name opens its details.
+        <RailOneSheetHead symbol={symbolOf(m.market)} title={m.name} />
+        {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
+        {(m.log?.length ?? 0) > 0 && (
+          <div className="mt-4" data-one-rate-log="">
+            <p className="mb-1 text-xs font-semibold tracking-wider text-rb-500">CHANGES</p>
+            <ul className="divide-y divide-dotted divide-[var(--rail-idle)]">
+              {m.log!.map((x) => (
+                <li key={x.tx} className="flex items-baseline gap-2 py-2 text-sm leading-6" data-one-rate-change={x.by}>
+                  <span className="w-[5.5rem] shrink-0 tabular-nums text-rb-500">{day(x.time)}</span>
+                  <span
+                    className={`shrink-0 rounded-full px-2 text-xs font-semibold leading-5 ${
+                      x.by === "own"
+                        ? "bg-rb-100 text-foreground dark:bg-rb-800"
+                        : "bg-pink-50 text-[var(--rail-party)] dark:bg-pink-950"
+                    }`}
+                  >
+                    {x.by === "own" ? "This address" : role}
+                  </span>
+                  <span className="min-w-0 text-foreground">{x.what}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {readLine && (
+          <p className="mt-3 text-sm leading-6 text-foreground" data-rail-popup-read="">
+            {readLine}
           </p>
+        )}
+        {uncounted && (
+          <p className="mt-3 text-sm leading-6 text-rb-500" data-one-sheet-note="delegate">
+            {`Not counted: the ${uncounted.role.toLowerCase()}’s own rate changes. Rails reads this address’s Trove operations, and a ${uncounted.role.toLowerCase()} changes the rate on its batch, which the map’s rows don’t carry yet.`}
+          </p>
+        )}
+        {m.note && (
+          <p className="mt-3 text-sm leading-6 text-rb-500" data-rail-popup-note="">
+            {m.note}
+          </p>
+        )}
+        {m.timelineHref && (
+          <a href={m.timelineHref} className={`mt-3 block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
+            Open in the timeline →
+          </a>
         )}
       </>
     );
@@ -212,25 +285,6 @@ export function Chosen({ sel, model, view }: { sel: string; model: RailModel; vi
               groupHref={() => ""}
               states={[]}
             />
-            {p.batch &&
-              (() => {
-                // The fee and its receipt as the rate mark's sheet gives them.
-                const m = model.stationMarks?.find((x) => x.id === `rate:${p.group}`);
-                return (
-                  <>
-                    <p className="text-sm leading-6 text-foreground" data-one-sheet-fee="">
-                      {m?.partyLine
-                        ? stateLineOf(m.partyLine, [], m.partyReceipts)
-                        : "Its management fee isn’t recorded yet: Rails has no BatchUpdated for it on file."}
-                    </p>
-                    {m && (
-                      <p className="text-sm leading-6 text-rb-500" data-one-sheet-pointer="mark">
-                        The rate it sets is on the rate mark beside the Troves.
-                      </p>
-                    )}
-                  </>
-                );
-              })()}
           </div>
         </>
       );
@@ -318,6 +372,7 @@ function LiquityOneKey() {
     [one("var(--one-lane)", 5), "How a branch works"],
     [railOneCasedSwatch("var(--one-caution)"), "Another address redeemed against a Trove"],
     [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated a Trove"],
+    [railOneRateSwatch(), "The rate: this address’s changes, then a delegate’s in pink"],
     [railOnePartySwatch(), "Third party with a say on the Trove, after its name"],
     [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
     [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],
