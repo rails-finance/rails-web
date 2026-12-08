@@ -4,7 +4,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkStandard, parseReferenceRows } from "../lib/standard-check.mjs";
+import { checkStandard, countEntries, parseReferenceRows } from "../lib/standard-check.mjs";
 
 const REFERENCE = `# The Liquity V2 standard
 
@@ -59,19 +59,29 @@ test("an na or gap with an empty reason fails", () => {
   const f = base();
   f.manifest.morpho = { S1: { gap: "" }, S2: { na: "  " } };
   const errors = checkStandard(f);
-  assert.deepEqual(errors, ["morpho S1: gap has an empty reason.", "morpho S2: na has an empty reason."]);
+  assert.deepEqual(errors, [
+    "morpho S1: gap has an empty reason: write one.",
+    "morpho S2: na has an empty reason: write one.",
+  ]);
 });
 
-test("an entry of another shape fails", () => {
+test("a false or null entry fails with a message and is left out of the counts", () => {
   const f = base();
   f.manifest.morpho.S1 = false;
-  assert.match(checkStandard(f)[0], /^morpho S1: the entry must be true/);
+  f.manifest.morpho.S2 = null;
+  assert.deepEqual(checkStandard(f), [
+    'morpho S1: the entry must be true, { na: "<reason>" } or { gap: "<row>" }.',
+    'morpho S2: the entry must be true, { na: "<reason>" } or { gap: "<row>" }.',
+  ]);
+  assert.deepEqual(countEntries(f.manifest), { true: 2, na: 0, gap: 0, unchecked: 0 });
 });
 
 test("a manifest row the reference does not define fails", () => {
   const f = base();
   f.manifest.liquity.S9 = true;
-  assert.deepEqual(checkStandard(f), ["liquity has an entry for S9, which the reference does not define."]);
+  assert.deepEqual(checkStandard(f), [
+    "liquity has an entry for S9, which the reference does not define: remove it from lib/shared/standard.ts.",
+  ]);
 });
 
 test("a rows file ahead of the reference fails", () => {
@@ -100,7 +110,9 @@ test("a new S row in the reference fails until every explorer has a gap entry fo
 test("a manifest id off the roster fails", () => {
   const f = base();
   f.manifest.velodrome = { S1: { gap: "unchecked" }, S2: { gap: "unchecked" } };
-  assert.deepEqual(checkStandard(f), ["velodrome is in the manifest and not on the roster (lib/shared/protocols.ts)."]);
+  assert.deepEqual(checkStandard(f), [
+    "velodrome is in the manifest and not on the roster (lib/shared/protocols.ts): remove it, or add it to the roster.",
+  ]);
 });
 
 test("an opt-out of a feature the manifest marks true fails", () => {

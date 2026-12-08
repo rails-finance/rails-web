@@ -5,12 +5,15 @@
 // It fails when an explorer on the site has no entries, when an explorer lacks
 // an entry for an S row, when an `na` or `gap` has an empty reason, when the S
 // rows of the manifest and of the reference differ, and when an explorer's code
-// switches off a feature its manifest marks `true` (OPT_OUTS below).
+// switches off a feature its manifest marks `true` (ADAPTERS and SITES below).
+//
+// Run it as:
 //
 //   npm run check:standard                    check
 //   npm run check:standard -- --write-rows    regenerate lib/shared/standard-rows.ts
 //
-// REFERENCE   the reference doc (default ../rails-ops/reference/liquity-v2-standard.md)
+// REFERENCE sets the path of the reference doc the S rows are read from; it
+// defaults to ../rails-ops/reference/liquity-v2-standard.md.
 //
 // Opt-outs the check reads: an adapter's `eventMarkdown: { missing }` (S140,
 // S155, S156), and on the files in SITES `exports: null` (S57), `learnMore: null`
@@ -29,7 +32,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
-import { checkStandard, parseReferenceRows, rowsModule } from "./lib/standard-check.mjs";
+import { checkStandard, countEntries, parseReferenceRows, rowsModule } from "./lib/standard-check.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE = resolve(
@@ -120,8 +123,8 @@ const SITES = {
   // learn-more "?" S52 names is the Trove card's.
   "components/protocol/liquity/sp-deposit-card.tsx": { ids: ["liquity"], props: ["exports: null"] },
   "components/protocol/liquity/redeemer-card.tsx": { ids: ["liquity"], props: ["exports: null"] },
-  "components/vaults/vault-holding-plain-card.tsx": ["yearn"],
-  "components/vaults/vault-timeline-row.tsx": ["yearn"],
+  "components/vaults/vault-holding-plain-card.tsx": ["yearn", "aave-v3", "morpho", "morpho-base"],
+  "components/vaults/vault-timeline-row.tsx": ["yearn", "aave-v3", "morpho", "morpho-base"],
 };
 // pendle-event-card's `learnMore: null` is the event card's (row 11.7), so S52
 // is read on position cards only.
@@ -151,13 +154,14 @@ for (const f of adapterFiles) {
   }
 }
 for (const f of Object.keys(ADAPTERS))
-  if (!adapterFiles.includes(f)) errors.push(`ADAPTERS names ${f}, which is gone.`);
+  if (!adapterFiles.includes(f))
+    errors.push(`ADAPTERS names ${f}, which is gone: remove it from ADAPTERS in scripts/check-standard.mjs.`);
 
 for (const [f, site] of Object.entries(SITES)) {
   const ids = Array.isArray(site) ? site : site.ids;
   const path = join(ROOT, f);
   if (!existsSync(path)) {
-    errors.push(`SITES names ${f}, which is gone.`);
+    errors.push(`SITES names ${f}, which is gone: remove it from SITES in scripts/check-standard.mjs.`);
     continue;
   }
   const src = readFileSync(path, "utf8");
@@ -178,15 +182,7 @@ errors.push(
   }),
 );
 
-const counts = { true: 0, na: 0, gap: 0, unchecked: 0 };
-for (const entries of Object.values(STANDARD)) {
-  for (const v of Object.values(entries)) {
-    if (v === true) counts.true++;
-    else if ("na" in v) counts.na++;
-    else if (v.gap === "unchecked") counts.unchecked++;
-    else counts.gap++;
-  }
-}
+const counts = countEntries(STANDARD);
 console.log(
   `standard: ${Object.keys(STANDARD).length} explorers × ${docRows.length} rows; ${counts.true} true, ${counts.na} na, ${counts.gap} gap, ${counts.unchecked} unchecked; ${optOuts.length} opt-outs read`,
 );

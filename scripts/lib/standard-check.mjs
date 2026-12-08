@@ -72,7 +72,10 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
   }
 
   for (const [id, entries] of Object.entries(manifest)) {
-    if (!roster.has(id)) errors.push(`${id} is in the manifest and not on the roster (lib/shared/protocols.ts).`);
+    if (!roster.has(id))
+      errors.push(
+        `${id} is in the manifest and not on the roster (lib/shared/protocols.ts): remove it, or add it to the roster.`,
+      );
     const missing = docRows.filter((s) => !(s in entries));
     if (missing.length) {
       const shown =
@@ -83,13 +86,15 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
     }
     for (const [s, v] of Object.entries(entries)) {
       if (!doc.has(s)) {
-        errors.push(`${id} has an entry for ${s}, which the reference does not define.`);
+        errors.push(
+          `${id} has an entry for ${s}, which the reference does not define: remove it from lib/shared/standard.ts.`,
+        );
         continue;
       }
       if (v === true) continue;
       if (v && typeof v === "object" && Object.keys(v).length === 1 && ("na" in v || "gap" in v)) {
         if (!isReason("na" in v ? v.na : v.gap))
-          errors.push(`${id} ${s}: ${"na" in v ? "na" : "gap"} has an empty reason.`);
+          errors.push(`${id} ${s}: ${"na" in v ? "na" : "gap"} has an empty reason: write one.`);
         continue;
       }
       errors.push(`${id} ${s}: the entry must be true, { na: "<reason>" } or { gap: "<row>" }.`);
@@ -108,4 +113,19 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
     }
   }
   return errors;
+}
+
+/** Entries by kind. An entry of another shape is left out: `checkStandard`
+ *  names it. */
+export function countEntries(manifest) {
+  const counts = { true: 0, na: 0, gap: 0, unchecked: 0 };
+  for (const entries of Object.values(manifest)) {
+    for (const v of Object.values(entries ?? {})) {
+      if (v === true) counts.true++;
+      else if (!v || typeof v !== "object") continue;
+      else if ("na" in v) counts.na++;
+      else if ("gap" in v) counts[v.gap === "unchecked" ? "unchecked" : "gap"]++;
+    }
+  }
+  return counts;
 }
