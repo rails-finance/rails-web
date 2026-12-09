@@ -1,0 +1,279 @@
+// The Aave V3 one map (ui-jobs 998): its band model from the fixtures
+// (lib/aave-v3/rail-one-map.ts), SparkLend's on the same code path, as the
+// map page builds them (lib/aave-v3/rail-map-page.ts `aaveFamilyOneState`).
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const A = await import("../../lib/aave-v3/rail-map.ts");
+const AF = await import("../../lib/aave-v3/rail-map-family.ts");
+const AL = await import("../../lib/aave-v3/rail-map-layout.ts");
+const O = await import("../../lib/aave-v3/rail-one-map.ts");
+const SP = await import("../../lib/spark/rail-map.ts");
+const SF = await import("../../lib/spark/rail-map-family.ts");
+
+const read = (dir, name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/${dir}/${name}.json`, import.meta.url), "utf8"));
+
+/** The one map's state and view for a fixture, as the page builds them. */
+function build(json, dep, adapt, reservesOf, positionHref) {
+  const answer = adapt(json);
+  const delegates = {};
+  for (const f of answer.footpaths) (delegates[`${f.market}:${f.reserve}`] ??= []).push(A.aaveShort(f.delegate));
+  const reserves = reservesOf(
+    json._markets,
+    A.aaveRailAnswerReserves(answer, (a) => json._tokens?.[a]?.symbol ?? a, dep),
+    delegates,
+  );
+  const ctx = { reserves, tokens: json._tokens ?? {}, emodeLabels: json._markets.emode, positionHref, deployment: dep };
+  const models = {
+    whole: A.buildAaveRailModel(answer, ctx),
+    own: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "own"), ctx),
+    atoken: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "atoken"), ctx),
+    liquidation: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "liquidation"), ctx),
+  };
+  const state = O.aaveOneMapState(dep, reserves, answer, models, json.address, positionHref);
+  return { state, view: O.aaveOneMapView(state), models };
+}
+
+const aaveJson = read("aave-v3-rail-map", "sample");
+const aave = build(
+  aaveJson,
+  AL.AAVE_V3_RAIL,
+  (j) => A.aaveRailAnswer(j),
+  (roster, extra, d) => AF.aaveRailReserves(roster, extra, d),
+  (m) => `/ethereum/aave-v3/${aaveJson.address}${m === "core" ? "" : `?market=${m}`}`,
+);
+const sparkJson = read("spark-rail-map", "borrower");
+const spark = build(
+  sparkJson,
+  SF.SPARK_RAIL,
+  (j) => SP.sparkRailAnswer(j),
+  (roster, extra, d) => SF.sparkRailReserves(roster, extra, d),
+  () => `/ethereum/spark/${sparkJson.address}`,
+);
+
+const LIQ = "hit:liquidation:core-weth~core-usdc";
+
+test("bands: a band per reserve used, under its market's heading, then one greyed band for each market's unused reserves", () => {
+  const { view } = aave;
+  assert.deepEqual(
+    view.bands.map((b) => [b.key, b.used]),
+    [
+      ["core-weth", true],
+      ["core-wsteth", true],
+      ["core-usdc", true],
+      ["other-core", false],
+      ["other-prime", false],
+      ["other-etherfi", false],
+    ],
+  );
+  assert.deepEqual(
+    view.bands.filter((b) => !b.used).map((b) => b.title),
+    ["46 other Core reserves", "9 other Prime reserves", "4 other EtherFi reserves"],
+  );
+  assert.match(view.bands.find((b) => b.key === "other-core").names, /^WBTC · DAI · .* · \+39$/);
+  assert.equal(view.bands.find((b) => b.key === "core-weth").note, "5% liquidation bonus · 15% reserve factor");
+  assert.deepEqual(
+    view.texts.filter((t) => t.kind === "caps" && t.after === "market").map((t) => t.text),
+    ["CORE", "PRIME", "ETHERFI"],
+  );
+  // A greyed band's lines and stations are all idle, in the pattern a used
+  // band draws them (the way rETH is drawn on Liquity V2's map).
+  for (const k of ["other-core", "other-prime", "other-etherfi"]) {
+    assert.ok(
+      view.lanes.filter((l) => l.group === k).every((l) => l.look === "idle"),
+      k,
+    );
+    assert.ok(
+      view.tracks.filter((t) => t.group === k).every((t) => t.look === "idle"),
+      k,
+    );
+    assert.ok(
+      view.stations.filter((s) => s.group === k).every((s) => s.idle),
+      k,
+    );
+    assert.equal(view.zones.find((z) => z.id === `band:${k}`).dim, true);
+    const used = view.lanes.filter((l) => l.group === "core-weth").map((l) => l.id.split(":")[0]);
+    const grey = view.lanes.filter((l) => l.group === k).map((l) => l.id.split(":")[0]);
+    const kinds = (l) => [...new Set(l.filter((x) => x !== "cover"))].sort();
+    assert.deepEqual(kinds(grey), kinds(used), `${k}: the same pattern`);
+  }
+});
+
+test("stations: Supply and Debt two nodes each, named before them, collateral and a credit delegate after the name", () => {
+  const { view } = aave;
+  const st = (id) => view.stations.find((s) => s.select === id);
+  for (const id of ["station:supply:core-weth", "station:debt:core-weth"]) {
+    assert.equal(st(id).stops.length, 2, id);
+    assert.equal(st(id).symbols, "after");
+    assert.ok(st(id).name.at[0] < st(id).stops[0][0], `${id}: named before it`);
+  }
+  const tick = view.rates.find((r) => r.select === "mark:collateral:core-weth");
+  assert.deepEqual([tick.glyph, tick.off, tick.own, tick.station], ["tick", undefined, 2, "station:supply:core-weth"]);
+  assert.equal(view.rates.find((r) => r.select === "mark:collateral:core-wsteth").off, true);
+  const delegate = view.parties.find((p) => p.station === "station:debt:core-weth");
+  assert.deepEqual([delegate.role, delegate.n, delegate.sub], ["Credit delegate", 2, "0x51d6…b4c5"]);
+});
+
+test("Umbrella: its trunk reaches the reserves it covers alone; SparkLend draws none", () => {
+  const { view } = aave;
+  const covered = view.lanes.filter((l) => l.id.startsWith("cover:")).map((l) => l.group);
+  assert.deepEqual(covered, ["core-weth", "core-usdc", "other-core"]);
+  assert.equal(view.lanes.find((l) => l.id === "cover:other-core").label, "covers USDT and GHO");
+  assert.deepEqual(
+    Object.entries(AL.AAVE_V3_RAIL.covered).map(([m, l]) => [m, l.length]),
+    [["core", 4]],
+  );
+  const trunk = view.lanes.find((l) => l.id === "cover-trunk");
+  // A branch leaves the trunk at its second point (the first is its join).
+  const low = Math.max(...view.lanes.filter((l) => l.id.startsWith("cover:")).map((l) => l.points[1][1]));
+  assert.equal(trunk.points.at(-1)[1], low, "the trunk ends at the lowest band it covers");
+  assert.equal(view.stations.find((s) => s.id === "cover").label, "Umbrella");
+  assert.ok(!spark.view.lanes.some((l) => /^cover/.test(l.id)));
+  assert.ok(!spark.view.stations.some((s) => s.id === "cover"));
+});
+
+test("a liquidation: the same △ on both bands it touched, one press for the act, cased in its tone on each branch", () => {
+  const { view, state } = aave;
+  const hits = view.counts.filter((c) => c.select === LIQ);
+  assert.deepEqual(
+    hits.map((c) => [c.group, c.n, c.tone]),
+    [
+      ["core-weth", 1, "critical"],
+      ["core-usdc", 1, "critical"],
+    ],
+  );
+  const seized = view.lanes.find((l) => l.id === "seized:core-weth");
+  const repaid = view.lanes.find((l) => l.id === "repaid:core-usdc");
+  for (const l of [seized, repaid]) {
+    assert.equal(l.select, LIQ);
+    assert.equal(l.look, "critical");
+    assert.equal(l.dashed, true);
+    assert.equal(l.head, undefined, "no arrowhead on a cased act");
+    assert.equal(l.chevrons, undefined, "no chevron on a cased act");
+  }
+  assert.equal(seized.label, "seized, with the bonus");
+  assert.equal(repaid.label, "repaid by the liquidator");
+  // Seized leaves Supply's east node; repaid enters Debt's.
+  const east = (id) => view.stations.find((s) => s.select === id).stops[1];
+  assert.deepEqual(
+    seized.points.find(
+      (p) => p[0] === east("station:supply:core-weth")[0] && p[1] === east("station:supply:core-weth")[1],
+    ),
+    east("station:supply:core-weth"),
+  );
+  assert.deepEqual(repaid.points.at(-1), east("station:debt:core-usdc"));
+  // The unliquidated branches idle; the trunk in the act's tone down to the
+  // lowest liquidated band, idle below.
+  assert.equal(view.lanes.find((l) => l.id === "seized:core-usdc").look, "idle");
+  const hot = view.lanes.find((l) => l.id === "liq-trunk:hot");
+  assert.equal(hot.points.at(-1)[1], repaid.points[1][1]);
+  assert.equal(view.lanes.find((l) => l.id === "liq-trunk:idle").look, "idle");
+  // The route counts hold the address's own moves: the seized and repaid
+  // legs are the liquidator's.
+  assert.equal(state.routes["supply:core-weth"].n, 8);
+  assert.deepEqual(
+    state.liquidations.map((l) => [l.seized, l.repaid, l.txs.length]),
+    [["core-weth", "core-usdc", 1]],
+  );
+});
+
+test("repay with aTokens: its own blue and green pair from Supply to Debt, with its count; the Borrow count leaves it out", () => {
+  const { view, state } = aave;
+  const t = view.tracks.find((x) => x.route === "atoken:core-usdc");
+  assert.deepEqual(t.strands.map((s) => s.side).sort(), ["collateral", "debt"]);
+  const st = (id) => view.stations.find((s) => s.select === id).stops[0];
+  assert.deepEqual([t.points[0], t.points.at(-1)], [st("station:supply:core-usdc"), st("station:debt:core-usdc")]);
+  const c = view.counts.find((x) => x.select === "route:atoken:core-usdc");
+  assert.deepEqual([c.n, c.tone], [1, "own"]);
+  assert.ok(view.texts.some((x) => x.text === "repay with aTokens" && x.select === "route:atoken:core-usdc"));
+  // USDC's 8 borrow-side rows: one liquidation, one repay with aTokens.
+  assert.equal(state.routes["borrow:core-usdc"].n, 6);
+  assert.equal(state.routes["supply:core-usdc"].state, "untouched");
+  assert.equal(
+    spark.view.tracks.some((x) => x.route.startsWith("atoken:")),
+    false,
+  );
+});
+
+test("decision 0075 point 8: service lines neutral and with no timeline; every coloured line Rails indexes opens its own", () => {
+  for (const { view, state } of [aave, spark]) {
+    const SERVICE = /^(lent-out|interest|suppliers|reserve-factor|cover|cover-trunk|treasury-trunk):?/;
+    const service = view.lanes.filter((l) => SERVICE.test(l.id));
+    assert.ok(service.length > 10);
+    for (const l of service) assert.ok(l.look === "lane" || l.look === "idle", `${l.id} neutral`);
+    // Coloured: the address's routes and another address's acts.
+    const coloured = [
+      ...view.tracks.filter((t) => t.look === "own").map((t) => t.select),
+      ...view.lanes.filter((l) => l.look === "critical" || l.look === "caution").map((l) => l.select),
+    ];
+    assert.ok(coloured.length >= 3);
+    for (const sel of new Set(coloured)) {
+      if (sel === "station:liquidators") continue; // the trunk drawn once, every act on it its own
+      const timeline = sel.startsWith("route:")
+        ? state.routes[sel.slice(6)]?.timeline
+        : state.liquidations.find((l) => `hit:liquidation:${l.id}` === sel)?.timeline;
+      assert.match(timeline ?? "", /\?(market=[a-z]+&)?box=|&box=/, `${sel} opens its timeline`);
+    }
+    // A service line opens no timeline: its sheet is the lane's words.
+    assert.ok(service.every((l) => l.select.startsWith("lane:") || l.select.startsWith("station:")));
+  }
+  assert.equal(
+    aave.state.routes["borrow:core-usdc"].timeline,
+    `/ethereum/aave-v3/${aaveJson.address}?box=route%3Aborrow%3Acore-usdc&by=${aaveJson.address}`,
+  );
+});
+
+test("SparkLend: one market's bands through the same builder, the routes out named for SparkLend", () => {
+  const { view } = spark;
+  assert.deepEqual(
+    view.texts.filter((t) => t.after === "market").map((t) => t.text),
+    ["SPARKLEND"],
+  );
+  assert.deepEqual(
+    view.bands.filter((b) => b.used).map((b) => b.key),
+    ["spark-dai", "spark-weth", "spark-wsteth", "spark-usds"].filter((k) => view.bands.some((b) => b.key === k)),
+  );
+  assert.equal(view.bands.filter((b) => !b.used).length, 1);
+  assert.match(view.bands.find((b) => !b.used).title, /^\d+ other SparkLend reserves$/);
+  assert.ok(view.texts.some((t) => t.text === "OUTSIDE SPARKLEND"));
+  assert.ok(view.stations.some((s) => s.id === "transfers" && s.note[0] === "spTokens in or out"));
+  assert.equal(view.counts.filter((c) => c.tone === "critical").length, 2, "its liquidation on both bands");
+});
+
+test("the foot and the address: rewards dotted to the Incentives controller, the Treasury collecting every reserve factor, a circle per route", () => {
+  const { view } = aave;
+  const rw = view.tracks.find((t) => t.route === "rewards");
+  assert.equal(rw.dotted, true);
+  assert.deepEqual(rw.points.at(-1), view.stations.find((s) => s.id === "incentives").at);
+  const tre = view.stations.find((s) => s.id === "treasury");
+  const trunk = view.lanes.find((l) => l.id === "treasury-trunk");
+  assert.deepEqual(trunk.points.at(-1), tre.at);
+  for (const l of view.lanes.filter((x) => x.id.startsWith("reserve-factor:")))
+    assert.equal(l.points.at(-1)[0], trunk.points.at(-1)[0], `${l.id} ends on the Treasury trunk`);
+  // No flash loans and no "as liquidator" on the map (decision 0075 point 3).
+  assert.ok(!view.tracks.some((t) => /flash|as-liquidator/.test(t.route)));
+  const fan = view.tracks.filter((t) => t.route === "rewards" || /^(supply|borrow):/.test(t.route));
+  assert.equal(view.hub.circles.length, fan.length);
+  // The layer order: a trunk over the branches that merge into it.
+  const at = (id) => view.lanes.findIndex((l) => l.id === id);
+  assert.ok(at("seized:core-wsteth") < at("liq-trunk:idle") && at("liq-trunk:idle") < at("liq-trunk:hot"));
+  assert.ok(at("seized:core-weth") < at("liq-trunk:hot"));
+  assert.ok(at("reserve-factor:core-weth") < at("treasury-trunk"));
+  assert.ok(at("cover:core-weth") < at("cover-trunk"));
+});

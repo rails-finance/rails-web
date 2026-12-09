@@ -62,6 +62,10 @@ export interface AaveRailDeployment {
    *  each debt on a reserve's map; null where nothing does, and the map
    *  draws no such flow. */
   cover: string | null;
+  /** The reserves `cover` covers, by market, as underlying token addresses
+   *  (lower-cased); the one map draws the cover into these alone (ui-jobs
+   *  998, 999). Absent, every reserve. */
+  covered?: Readonly<Record<AaveRailMarket, readonly string[]>>;
   /** Whether its swap adapters are drawn (parked, not counted). */
   swapAdapter: boolean;
   /** How the answer names a reserve: by its id in its market ("id", Aave
@@ -112,6 +116,16 @@ export const AAVE_V3_RAIL: AaveRailDeployment = {
   via: "GET /api/aave-v3/rail/<address>",
   aToken: "aToken",
   cover: "Umbrella",
+  // Umbrella's stakes on Ethereum (ui-jobs 999): USDC, USDT, WETH and GHO,
+  // each covering its own asset in Core. The set grows by governance.
+  covered: {
+    core: [
+      "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48",
+      "0xdac17f958d2ee523a2206206994597c13d831ec7",
+      "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "0x40d16fc0246ad3160ccc09b8d0d3a2cd28ae6c2f",
+    ],
+  },
   swapAdapter: true,
 };
 

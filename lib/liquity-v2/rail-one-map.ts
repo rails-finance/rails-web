@@ -24,7 +24,13 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
-import { railOneChevrons, railOneJoinCurves, RAIL_ONE_LANE_BEND, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
+import {
+  railOneFan,
+  railOneFinish,
+  railOneShift,
+  RAIL_ONE_LANE_BEND,
+  RAIL_ONE_STATION,
+} from "../shared/rail-map/one-map";
 import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
 import type { LiquityRailConfig } from "./rail-map-layout";
 
@@ -785,72 +791,18 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // ── The address: one station the routes fan into ──
   // Everything above is drawn from x 0; the bands move right by DX to give
   // the fan room left of them.
-  const sx = (p: Pt): Pt => [p[0] + DX, p[1]];
-  for (const z of zones) z.box = { ...z.box, x: z.box.x + DX };
-  for (const b of bands) {
-    b.box = { ...b.box, x: b.box.x + DX };
-    b.head = sx(b.head);
-  }
-  for (const st of stations) {
-    st.at = sx(st.at);
-    if (st.stops) st.stops = st.stops.map(sx);
-    if (st.name) st.name = { ...st.name, at: sx(st.name.at) };
-    if (st.labelAt) st.labelAt = sx(st.labelAt);
-  }
-  for (const t of tracks) {
-    t.points = t.points.map(sx);
-    if (t.name) t.name = { ...t.name, at: sx(t.name.at) };
-    if (t.pill) t.pill = sx(t.pill);
-    if (t.strandNames) t.strandNames = t.strandNames.map((n) => (n.at ? { ...n, at: sx(n.at) } : n));
-  }
-  for (const l of lanes) {
-    l.points = l.points.map(sx);
-    l.labelAt = sx(l.labelAt);
-    if (l.bridges) l.bridges = l.bridges.map(sx);
-  }
-  for (const p of parties) p.at = sx(p.at);
-  for (const r of rateGroups) r.at = sx(r.at);
-  for (const c of counts) c.at = sx(c.at);
-  for (const t of texts) t.at = sx(t.at);
+  railOneShift({ zones, bands, stations, tracks, lanes, parties, rates: rateGroups, counts, texts }, DX);
 
   // The address's row (ui-jobs 1000, Glasgow Central): a circle for each
   // route it sends, top to bottom as their rows lie, touching, centred on
   // the middle route's row so that one runs straight in. Each leaves its
   // circle level to its lane, the routes above turning up, the top one
   // nearest the row, those below turning down, mirrored, so none crosses.
-  const D = 2 * RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring;
   const fan = tracks
     .filter((t) => t.route === "redeem" || t.route === "stake-vote" || /^(borrow|earn|surplus):/.test(t.route))
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
-  const mid = Math.floor((fan.length - 1) / 2);
   const RX = BAND_X + DX - ROW_DX;
-  const RY = fan[mid]?.points[0][1] ?? GY / 2;
-  const circles = fan.map((t, i) => ({
-    at: [RX, RY + (i - mid) * D] as Pt,
-    ...(t.look === "idle" ? { idle: true as const } : {}),
-  }));
-  fan.forEach((t, i) => {
-    const out = t.route.startsWith("surplus:");
-    const [far, y] = out ? t.points[0] : t.points[t.points.length - 1];
-    const ly = circles[i].at[1];
-    const lane = RX + 20 + LANE * (i < mid ? i : fan.length - 1 - i);
-    const sgn = y > ly ? 1 : -1;
-    const path: Pt[] =
-      i === mid
-        ? [
-            [RX, y],
-            [far, y],
-          ]
-        : [
-            [RX, ly],
-            [lane - CH, ly],
-            [lane, ly + sgn * CH],
-            [lane, y - sgn * CH],
-            [lane + CH, y],
-            [far, y],
-          ];
-    t.points = out ? path.reverse() : path;
-  });
+  const { circles, ry: RY } = railOneFan(fan, RX, (t) => t.route.startsWith("surplus:"), GY / 2, LANE, CH);
 
   // The routes out on a circle stemmed off the row's left at its middle;
   // the two Rails does not count on a small station of their own, joined
@@ -910,38 +862,7 @@ export function liquityOneMapView(cfg: LiquityRailConfig, state: LiquityOneMapSt
   // flow's in place of its arrowhead. A route moves value both ways, and
   // another address's cased act has neither. Value leaving Liquity keeps
   // its arrowhead pointing out (the routes out, the liquidator's share).
-  const clear: Pt[] = [
-    ...stations.flatMap((x) => x.stops ?? [x.at]),
-    ...hub.circles.map((c) => c.at),
-    ...counts.map((c) => c.at),
-    ...lanes.flatMap((l) => l.bridges ?? []),
-  ];
-  const OUTWARD = new Set(["gas-comp"]);
-  for (const l of lanes) {
-    if (OUTWARD.has(l.id)) continue;
-    // A dashed act ending on a station has no arrowhead (decision 0075
-    // point 4).
-    if (l.dashed) {
-      delete l.head;
-      continue;
-    }
-    if (!(l.head || l.way === "one")) continue;
-    l.chevrons = railOneChevrons(l.points, clear, zones);
-    if (l.chevrons.length) delete l.head;
-  }
-  // A line ending on a station joins it with no arrowhead; one keeps its
-  // head only where it leaves the map to no station (ui-jobs 1000).
-  const stops = new Set(
-    [
-      ...stations.filter((x) => x.shape !== "arrow").flatMap((x) => x.stops ?? [x.at]),
-      ...hub.circles.map((c) => c.at),
-    ].map((p) => p.join(",")),
-  );
-  for (const l of [...lanes, ...tracks])
-    if (l.head && stops.has(l.points[l.points.length - 1].join(","))) delete l.head;
-  // A flow meeting another at a right angle curves into it, as a line
-  // turns its corners.
-  railOneJoinCurves(lanes, [...stations.flatMap((x) => x.stops ?? [x.at]), hub.at, hub.stem]);
+  railOneFinish({ zones, stations, tracks, lanes, counts, hub }, new Set(["gas-comp"]));
   // The redemption as one line (ui-jobs 1000): down the trunk from
   // Redemptions, round the bend and along the lowest tap redeemed
   // through, one dash pattern with no seam; a tap redeemed through above

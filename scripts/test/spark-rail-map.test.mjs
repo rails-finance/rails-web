@@ -241,10 +241,10 @@ test("gaps: too heavy counts nothing and says why; the error reads as the index 
   assert.equal(m.gap, "too_heavy");
   for (const r of Object.values(m.routes)) assert.equal(r.state, "not-counted", r.id);
   const h = SSR();
-  assert.match(h.tooHeavy, /data-spark-map-gap="too_heavy">This address has too many transactions for one page/);
-  assert.match(h.unserved, /data-spark-map-gap="unserved">Rails does not serve this map’s history yet/);
-  assert.match(h.unread, /The index did not answer for this address\./);
-  assert.doesNotMatch(h.unread, /data-rail-map/);
+  assert.match(h.pageTooHeavy, /data-aave-map-gap="too_heavy">This address has too many transactions for one page/);
+  assert.match(h.pageUnserved, /data-aave-map-gap="unserved">Rails does not serve this map’s history yet/);
+  assert.match(h.pageUnread, /The index did not answer for this address\./);
+  assert.doesNotMatch(h.pageUnread, /data-one-map/);
 });
 
 test("overview: one zone titled SparkLend, its other reserves in one stub, the Treasury, no Swap adapter", () => {
@@ -276,9 +276,9 @@ test("overview: one zone titled SparkLend, its other reserves in one stub, the T
 
 test("rendered: the page under the wallet heading, the fixture banner, the zone title, a reserve's map", () => {
   const h = SSR();
-  assert.match(h.sample, /data-anatomy="O12·spark"/);
-  assert.match(h.sample, /data-spark-map-fixture=""[^>]*>Fixture data: this account is made up/);
-  assert.doesNotMatch(h.supplier, /data-spark-map-fixture/);
+  assert.match(h.pageSample, /data-anatomy="O12·spark"/);
+  assert.match(h.pageSample, /data-one-fixture="[^"]*"[^>]*>Fixture data: this account is made up/);
+  assert.doesNotMatch(h.pageSupplier, /data-one-fixture/);
   assert.match(h.sample, /6 transactions; one can travel several routes\. Open a reserve for its full map\./);
   assert.deepEqual(
     [...h.sample.matchAll(/data-rail-zone-title="([^"]+)"[^>]*>([^<]*)/g)].map((m) => [m[1], m[2]]),

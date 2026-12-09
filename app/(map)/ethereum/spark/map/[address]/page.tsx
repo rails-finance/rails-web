@@ -1,19 +1,20 @@
 // How one address used SparkLend on Ethereum: /ethereum/spark/map/<address>
-// (ui-jobs 963), under the wallet heading with "SparkLend map" its protocol
-// menu's first row, drawn as a rail map read from the rail answer
-// (GET /api/spark/rail/:address, `loadSparkRail`), its model built here on
-// the server (lib/spark/rail-map.ts), as Aave V3's map page does. The static
+// (ui-jobs 963), taking the whole page (app/(map), ui-jobs 1000), drawn as
+// the one map (ui-jobs 998) from the rail answer (GET /api/spark/rail/:address,
+// `loadSparkRail`), its models built here on the server as Aave V3's map page
+// builds them (lib/spark/rail-map-page.ts `sparkOneState`). The static
 // segment `map` is matched before the position page's `[wallet]`.
-// `?reserve=<key>` opens one reserve's map; `?tx=<hash>` draws one
-// transaction's, so the model is built per request with it. A mixed-case
-// address redirects to the lower-cased address, keeping both.
+// `?tx=<hash>` lights the transaction's routes and acts; `?focus=<reserve>`
+// centres a reserve. A reserve map's old URL (`?reserve=<key>`) redirects for
+// good to the map with `?focus=<key>`, keeping `?tx=`. A mixed-case address
+// redirects to the lower-cased address.
 
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { sparkMapHref } from "@/lib/spark/map-routes";
 import { loadSparkRail } from "@/lib/spark/rail-map-load";
-import { sparkMapState } from "@/lib/spark/rail-map-page";
+import { sparkOneState } from "@/lib/spark/rail-map-page";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -21,7 +22,7 @@ import MapView from "./map-view";
 
 interface Props {
   params: Promise<{ address: string }>;
-  searchParams?: Promise<{ tx?: string | string[]; reserve?: string | string[] }>;
+  searchParams?: Promise<{ tx?: string | string[]; reserve?: string | string[]; focus?: string | string[] }>;
 }
 
 export const dynamic = "force-dynamic";
@@ -48,29 +49,30 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function SparkMapPage({ params, searchParams }: Props) {
   const { address: raw } = await params;
-  const { tx, reserve } = (await searchParams) ?? {};
+  const sp = (await searchParams) ?? {};
+  const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const tx = first(sp.tx);
   const found = addressOf(raw);
   if (!found) notFound();
   const address = found.toLowerCase();
-  if (address !== decodeURIComponent(raw)) {
-    // A redirect keeps the reserve and the transaction.
+  // The address lower-cased, and a reserve map's old URL: each to the map,
+  // the reserve its focus, keeping the transaction.
+  const reserve = first(sp.reserve)?.toLowerCase();
+  const focus = reserve ?? first(sp.focus)?.toLowerCase() ?? null;
+  if (address !== decodeURIComponent(raw) || reserve != null) {
     const keep = new URLSearchParams();
-    for (const [k, v] of [
-      ["reserve", reserve],
-      ["tx", tx],
-    ] as const) {
-      const one = Array.isArray(v) ? v[0] : v;
-      if (one) keep.set(k, one);
-    }
-    redirect(`${sparkMapHref(address)}${keep.size ? `?${keep}` : ""}`);
+    if (focus) keep.set("focus", focus);
+    if (tx) keep.set("tx", tx);
+    const to = `${sparkMapHref(address)}${keep.size ? `?${keep}` : ""}`;
+    if (reserve != null) permanentRedirect(to);
+    redirect(to);
   }
   const { read, fromFixture } = await loadSparkRail(address);
-  const state = sparkMapState(address, read, tx);
-  // The map draws the reserves it lists.
+  const state = sparkOneState(address, read, tx);
   const keys = state.kind === "ok" ? state.reserves.map((r) => assetKey(MAINNET_CHAIN_ID, r.address)) : [];
   return (
     <AimGate keys={keys} chain={MAINNET_CHAIN_ID} what="This SparkLend map">
-      <MapView address={address} state={state} fixture={fromFixture} />
+      <MapView address={address} state={state} focus={focus} fixture={fromFixture} />
     </AimGate>
   );
 }

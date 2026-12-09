@@ -215,6 +215,10 @@ export interface RailOneStation extends RailStation {
    *  circle (or connector point) `at` it hangs from, clear of the circle at
    *  any zoom, and how it lines up there (`middle` by default). */
   name?: { side: "below" | "above" | "left" | "right"; at: Pt; align?: "start" | "middle" | "end" };
+  /** Where its settings and third parties' symbols sit: under its name
+   *  (Liquity's Troves, the default) or after it on its line (Aave's
+   *  Supply and Debt, ui-jobs 998). */
+  symbols?: "under" | "after";
 }
 
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
@@ -228,6 +232,11 @@ export interface RailOneText {
   /** Written along an upright line, reading bottom to top, beside it on
    *  its right, its middle at `at` (ui-jobs 1000). */
   along?: "up";
+  /** Muted words after it ("market" after a market's name). */
+  after?: string;
+  /** A setting's mark after it, its own press (Aave's E-Mode on a market's
+   *  heading, ui-jobs 998): its glyph, its words, and its name. */
+  mark?: { glyph: "bolt"; text: string; select: string; label: string };
 }
 
 /** A count on the map: a route's transactions, another address's act (△,
@@ -254,6 +263,17 @@ export interface RailOneBand {
   box: { x: number; y: number; w: number; h: number };
   /** The header's top-left. */
   head: Pt;
+  /** Its name where it is not the symbol ("45 other Core reserves", one
+   *  band for a market's unused reserves, ui-jobs 998). */
+  title?: string;
+  /** Muted words after the name ("5% liquidation bonus · 15% reserve
+   *  factor"). */
+  note?: string;
+  /** A line under the head naming what the band holds ("USDT · GHO · +38"). */
+  names?: string;
+  /** The icons of the assets a band of several holds, overlapped, in place
+   *  of the symbol's. */
+  icons?: string[];
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the
@@ -294,6 +314,10 @@ export interface RailOneRate {
   own: number;
   delegates: { role: string; n?: number }[];
   label: string;
+  /** Its glyph: the rate's % (the default), or Aave's collateral tick
+   *  (ui-jobs 998), an empty ring where the setting is off now. */
+  glyph?: "rate" | "tick";
+  off?: true;
 }
 
 export interface RailOneMapView {
@@ -425,3 +449,129 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
 
 /** A band's centre, where its card moves the map. */
 export const railOneBandCentre = (b: RailOneBand): Pt => [b.box.x + b.box.w / 2, b.box.y + b.box.h / 2];
+
+/** A band builder's parts, drawn from x 0 and moved right by `dx` to give
+ *  the address's row room left of the bands. In place. */
+export function railOneShift(
+  v: Pick<
+    RailOneMapView,
+    "zones" | "bands" | "stations" | "tracks" | "lanes" | "parties" | "rates" | "counts" | "texts"
+  >,
+  dx: number,
+): void {
+  const sx = (p: Pt): Pt => [p[0] + dx, p[1]];
+  for (const z of v.zones) z.box = { ...z.box, x: z.box.x + dx };
+  for (const b of v.bands) {
+    b.box = { ...b.box, x: b.box.x + dx };
+    b.head = sx(b.head);
+  }
+  for (const st of v.stations) {
+    st.at = sx(st.at);
+    if (st.stops) st.stops = st.stops.map(sx);
+    if (st.name) st.name = { ...st.name, at: sx(st.name.at) };
+    if (st.labelAt) st.labelAt = sx(st.labelAt);
+  }
+  for (const t of v.tracks) {
+    t.points = t.points.map(sx);
+    if (t.name) t.name = { ...t.name, at: sx(t.name.at) };
+    if (t.pill) t.pill = sx(t.pill);
+    if (t.strandNames) t.strandNames = t.strandNames.map((n) => (n.at ? { ...n, at: sx(n.at) } : n));
+  }
+  for (const l of v.lanes) {
+    l.points = l.points.map(sx);
+    l.labelAt = sx(l.labelAt);
+    if (l.bridges) l.bridges = l.bridges.map(sx);
+  }
+  for (const p of v.parties) p.at = sx(p.at);
+  for (const r of v.rates) r.at = sx(r.at);
+  for (const c of v.counts) c.at = sx(c.at);
+  for (const t of v.texts) t.at = sx(t.at);
+}
+
+/** The address's row (ui-jobs 1000, Glasgow Central): a circle at `rx` for
+ *  each route in `fan` (sorted top to bottom as their rows lie), touching,
+ *  centred on the middle route's row so that one runs straight in. Each
+ *  other route leaves its circle level to its own lane, `lane` apart, and
+ *  turns with a `ch` chamfer to its row, the routes above turning up, the
+ *  top one nearest the row, those below turning down, mirrored, so none
+ *  crosses. A route `out` runs from its station to the row. Rewrites each
+ *  route's points; returns the circles and the middle row. */
+export function railOneFan(
+  fan: RailOneTrack[],
+  rx: number,
+  out: (t: RailOneTrack) => boolean,
+  fallbackY: number,
+  lane = 14,
+  ch = 10,
+): { circles: { at: Pt; idle?: true }[]; ry: number } {
+  const D = 2 * RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring;
+  const mid = Math.floor((fan.length - 1) / 2);
+  const ry = fan[mid]?.points[0][1] ?? fallbackY;
+  const circles = fan.map((t, i) => ({
+    at: [rx, ry + (i - mid) * D] as Pt,
+    ...(t.look === "idle" ? { idle: true as const } : {}),
+  }));
+  fan.forEach((t, i) => {
+    const away = out(t);
+    const [far, y] = away ? t.points[0] : t.points[t.points.length - 1];
+    const ly = circles[i].at[1];
+    const x = rx + 20 + lane * (i < mid ? i : fan.length - 1 - i);
+    const sgn = y > ly ? 1 : -1;
+    const path: Pt[] =
+      i === mid
+        ? [
+            [rx, y],
+            [far, y],
+          ]
+        : [
+            [rx, ly],
+            [x - ch, ly],
+            [x, ly + sgn * ch],
+            [x, y - sgn * ch],
+            [x + ch, y],
+            [far, y],
+          ];
+    t.points = away ? path.reverse() : path;
+  });
+  return { circles, ry };
+}
+
+/** The ways and joints, once the parts stand (ui-jobs 1000): a one-way
+ *  flow's chevrons cut into its line in place of its arrowhead, except the
+ *  flows in `outward`, whose value leaves the protocol; no way on a dashed
+ *  act or on a route, which moves value both ways; no arrowhead where a
+ *  line ends on a station; and a flow meeting another at a right angle
+ *  curving into it, as a line turns its corners. In place. */
+export function railOneFinish(
+  v: Pick<RailOneMapView, "zones" | "stations" | "tracks" | "lanes" | "counts" | "hub">,
+  outward: ReadonlySet<string> = new Set(),
+): void {
+  const { stations, lanes, tracks, hub } = v;
+  const clear: Pt[] = [
+    ...stations.flatMap((x) => x.stops ?? [x.at]),
+    ...hub.circles.map((c) => c.at),
+    ...v.counts.map((c) => c.at),
+    ...lanes.flatMap((l) => l.bridges ?? []),
+  ];
+  for (const l of lanes) {
+    if (outward.has(l.id)) continue;
+    // A dashed act ending on a station has no arrowhead (decision 0075
+    // point 4).
+    if (l.dashed) {
+      delete l.head;
+      continue;
+    }
+    if (!(l.head || l.way === "one")) continue;
+    l.chevrons = railOneChevrons(l.points, clear, v.zones);
+    if (l.chevrons.length) delete l.head;
+  }
+  const stops = new Set(
+    [
+      ...stations.filter((x) => x.shape !== "arrow").flatMap((x) => x.stops ?? [x.at]),
+      ...hub.circles.map((c) => c.at),
+    ].map((p) => p.join(",")),
+  );
+  for (const l of [...lanes, ...tracks])
+    if (l.head && stops.has(l.points[l.points.length - 1].join(","))) delete l.head;
+  railOneJoinCurves(lanes, [...stations.flatMap((x) => x.stops ?? [x.at]), hub.at, hub.stem]);
+}

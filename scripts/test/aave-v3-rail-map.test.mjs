@@ -286,10 +286,10 @@ test("gaps: too heavy and not served count nothing and say why; the index unread
     for (const l of Object.values(m.lanes)) assert.equal(l.touched, null);
   }
   const h = SSR();
-  assert.match(h.tooHeavy, /data-aave-map-gap="too_heavy">This address has too many transactions for one page/);
-  assert.match(h.unserved, /data-aave-map-gap="unserved">Rails does not serve this map’s history yet/);
-  assert.match(h.unread, /The index did not answer for this address\./);
-  assert.doesNotMatch(h.unread, /data-rail-map/);
+  assert.match(h.pageTooHeavy, /data-aave-map-gap="too_heavy">This address has too many transactions for one page/);
+  assert.match(h.pageUnserved, /data-aave-map-gap="unserved">Rails does not serve this map’s history yet/);
+  assert.match(h.pageUnread, /The index did not answer for this address\./);
+  assert.doesNotMatch(h.pageUnread, /data-one-map/);
 });
 
 test("routes out to the left: Other addresses leaves Aave in an arrow; Rewards, As liquidator and Flash loans end in stations, dotted (ui-jobs 967)", () => {
@@ -337,7 +337,7 @@ test("?tx: one transaction's map, with the whole map under its sheet from the ro
 
 test("rendered: the page under the wallet heading, the count line, the zone titles, a reserve's map", () => {
   const h = SSR();
-  assert.match(h.sample, /data-anatomy="O12·aave-v3"/);
+  assert.match(h.pageSample, /data-anatomy="O12·aave-v3"/);
   assert.match(h.sample, /21 transactions; one can travel several routes\. Open a reserve for its full map\./);
   assert.deepEqual(
     [...h.sample.matchAll(/data-rail-zone-title="([^"]+)"[^>]*>([^<]*)/g)].map((m) => [m[1], m[2]]),
