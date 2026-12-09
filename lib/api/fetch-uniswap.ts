@@ -63,14 +63,16 @@ export function fetchUniswapPosition(
 }
 
 /** GET /api/at-block/<protocol>/pair; `a` and `b` are addresses, "native" for the chain's gas coin,
- *  or "eth" on Ethereum. */
+ *  or "eth" on Ethereum. `version`: the explorer's, so a V4 pair page asks for V4 where the chain
+ *  waits for the ask. */
 export function fetchUniswapPair(
   a: string,
   b: string,
   protocol: UniProtocol = "uniswap",
   chainId: UniChainId = 1,
+  version?: UniswapVersion,
 ): Promise<UniAnswer<UniPairRead>> {
-  return readAtBlock(pairPath(a, b, protocol, chainId), 300, protocol);
+  return readAtBlock(pairPath(a, b, protocol, chainId, version), 300, protocol);
 }
 
 /** GET /api/at-block/<protocol>/positions */

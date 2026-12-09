@@ -713,7 +713,7 @@ export const FRONT_DOOR = {
   truncated: "The newest 200 are listed.",
   /** Base (ui-jobs 1011): the answer says V4 is in scope and was not read; the V3 rows stand. */
   v4Unread: (protocol: UniProtocol = "uniswap") =>
-    `This wallet's ${versionLabel("v4", protocol)} positions were not read this time. Try again in a minute.`,
+    `This wallet's ${versionLabel("v4", protocol)} positions were not read this time. Try again later.`,
   unanswered: "The read of this wallet's positions did not answer. Try again in a minute.",
   row: (p: { id: string; token0: { symbol: string }; token1: { symbol: string }; fee: number }, v: UniswapVersion) =>
     `${positionNumber(p.id)} · ${p.token0.symbol}/${p.token1.symbol} ${v === "v4" && p.fee === 0x800000 ? "dynamic fee" : feeText(p.fee)}`,

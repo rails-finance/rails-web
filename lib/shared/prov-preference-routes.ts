@@ -141,6 +141,8 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/base/seamless/markets/[asset]",
   "/base/uniswap-v3/info",
   "/base/uniswap-v3/position/[id]",
+  "/base/uniswap-v4/info",
+  "/base/uniswap-v4/position/[id]",
   "/ethereum/aave-v3",
   "/ethereum/aave-v3/[wallet]",
   "/ethereum/aave-v3/[wallet]/event/[eventId]",

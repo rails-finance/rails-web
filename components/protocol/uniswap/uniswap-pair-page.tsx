@@ -39,7 +39,7 @@ export async function UniswapPairPage({
   if (!spec) notFound();
   const x = uniExplorer(protocol, chainId, version);
   const { tokens, pairs } = CHAIN_PAIRS[chainId];
-  const answer = await fetchUniswapPair(tokens[spec.base].param, tokens[spec.quote].param, protocol, chainId);
+  const answer = await fetchUniswapPair(tokens[spec.base].param, tokens[spec.quote].param, protocol, chainId, version);
   const cards = answer.kind === "ok" ? pairCards(answer.data, pair, protocol).filter((c) => c.version === version) : [];
   return (
     <div className="py-8" data-anatomy="G10.1" data-uniswap-pair={`${x.id}:${pair}`}>

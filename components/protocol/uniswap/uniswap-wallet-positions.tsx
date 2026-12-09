@@ -4,8 +4,8 @@
 // version's count links its list where the chain has both. PancakeSwap lists
 // the positions the wallet staked in its farm too, marked staked. Ids and
 // pairs only: each position's page carries the figures and their receipts.
-// On Base an answer may say its V4 was not read (`v4Unread`, ui-jobs 1011):
-// both versions' pages say so where the V4 rows or their count would stand.
+// On Base an answer may leave its V4 unread (`v4NotRead`, ui-jobs 1011): both
+// versions' pages say so where the V4 rows or their count would stand.
 //
 // SERVER-ONLY: the read uses the bearer token.
 
@@ -17,6 +17,7 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { HistoryTitleRow } from "@/components/shared/history-tag";
 import { UnansweredLine } from "@/components/shared/unanswered-line";
 import { fetchUniswapPositions } from "@/lib/api/fetch-uniswap";
+import { asksV4, v4NotRead } from "@/lib/uniswap/at-block-paths";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { uniExplorer, type UniChainId, type UniProtocol } from "@/lib/uniswap/deployments";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
@@ -57,7 +58,7 @@ export async function UniswapWalletPositions({
   const all = answer.kind === "ok" ? answer.data.positions : [];
   const mine = all.filter((p) => p.version === version);
   const others = all.filter((p) => p.version === other);
-  const v4Unread = answer.kind === "ok" && answer.data.v4Unread === true;
+  const v4Unread = answer.kind === "ok" && v4NotRead(asksV4(protocol, chainId), answer.data);
   // A launched explorer never links into an unlaunched one (lib/ipor-fusion/label-href.ts): while
   // the other version's explorer is unlaunched, its count stands as plain text.
   const otherRoute = `${uniExplorer(protocol, chainId, other).route}/${wallet}`;

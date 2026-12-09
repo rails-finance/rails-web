@@ -300,9 +300,9 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
           notes: [
             <>
               On {d.chainName}, a wallet&apos;s V4 positions are found in Rails&apos;s index of {d.chainName}, which
-              holds every position NFT transfer since V4 launched there. Transfers newer than the index are read from
-              the chain, and each position is checked against its current owner. When the index cannot be read, the
-              wallet&apos;s page says its V4 positions were not read.
+              holds the position NFT transfers since V4 launched there. Transfers newer than the index are read from the
+              chain, and each position is checked against its current owner. When the index is unavailable, behind or
+              not ready, the wallet&apos;s page says its V4 positions were not read.
             </>,
             <>A position&apos;s opening day comes from the same index.</>,
           ] as const,

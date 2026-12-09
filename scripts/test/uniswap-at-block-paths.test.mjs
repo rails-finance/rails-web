@@ -29,19 +29,22 @@ test("a Base V4 position read names chain=8453 and version=v4, and no versions",
   assert.equal(q(path).has("versions"), false);
 });
 
-test("Base's wallet and pair reads ask for V4", () => {
+test("Base's wallet reads and V4 pair reads ask for V4; its V3 pair page does not", () => {
   assert.equal(asksV4("uniswap", 8453), true);
   assert.equal(
     positionsPath(W, "uniswap", 8453),
     `/api/at-block/uniswap/positions?chain=8453&owner=${W.toLowerCase()}&versions=v3%2Cv4`,
   );
-  assert.equal(q(pairPath("native", "0xabc", "uniswap", 8453)).get("versions"), "v3,v4");
+  assert.equal(q(pairPath("native", "0xabc", "uniswap", 8453, "v4")).get("versions"), "v3,v4");
+  assert.equal(q(pairPath("native", "0xabc", "uniswap", 8453, "v3")).has("versions"), false);
+  assert.equal(q(pairPath("native", "0xabc", "uniswap", 8453)).has("versions"), false);
 });
 
 test("Ethereum's reads are unchanged: no chain, no versions", () => {
   assert.equal(asksV4("uniswap", 1), false);
   assert.equal(positionsPath(W, "uniswap", 1), `/api/at-block/uniswap/positions?owner=${W.toLowerCase()}`);
   assert.equal(pairPath("eth", "0xabc", "uniswap", 1), "/api/at-block/uniswap/pair?a=eth&b=0xabc");
+  assert.equal(pairPath("eth", "0xabc", "uniswap", 1, "v4"), "/api/at-block/uniswap/pair?a=eth&b=0xabc");
   assert.equal(positionPath("v4", "50101", "uniswap", 1), "/api/at-block/uniswap/position?version=v4&id=50101");
 });
 

@@ -109,8 +109,8 @@ export function ownerPath(s: LiquiditySource, owner: string): string {
 const andList = (xs: string[]) =>
   xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`;
 
-/** The explorers read at visit, for the empty state: "Uniswap V3 and V4 on Ethereum, Arbitrum
- *  and Arc; Uniswap V3 on Base; …". */
+/** The explorers read at visit, for the empty state: "Uniswap V3 and V4 on Ethereum, Base,
+ *  Arbitrum and Arc; PancakeSwap V3 on Base and Arbitrum; …". */
 export function walletLiquidityLine(): string {
   const byName = new Map<string, string[]>();
   for (const s of LIQUIDITY_SOURCES) byName.set(s.name, [...(byName.get(s.name) ?? []), s.chainName]);
