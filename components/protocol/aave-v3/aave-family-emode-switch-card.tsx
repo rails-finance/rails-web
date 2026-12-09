@@ -219,7 +219,7 @@ export function AaveFamilyEmodeSwitchCard({
         },
     caption: page ? em : words.category ? `${words.kind} ${sep} ${words.category}` : words.kind,
     cells: hfCell ? [emodeCell, hfCell] : [emodeCell],
-    ledgers: { off: `an ${em} switch moves no reserve`, standard: "S129" },
+    ledgers: { none: `an ${em} switch moves no reserve`, standard: "S129" },
     notes:
       read.status === "loading" ? (
         <div className="px-5 pb-2 text-xs text-rb-500" data-spark-account-state="loading">

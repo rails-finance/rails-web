@@ -653,7 +653,9 @@ export function AaveV4SpokeCardSelector({
               externalActivity={mine ? externalActivity : undefined}
               closedFactors={mine ? closedFactors : undefined}
               riskPremium={mine ? riskPremium : undefined}
-              exports={mine ? exports : { off: "Only the selected spoke's card carries the exports.", standard: "S57" }}
+              exports={
+                mine ? exports : { none: "Only the selected spoke's card carries the exports.", standard: "S57" }
+              }
               pagePath={mine ? pagePath : undefined}
               foot={mine ? foot : undefined}
             />

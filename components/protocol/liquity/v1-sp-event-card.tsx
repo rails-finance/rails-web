@@ -143,7 +143,7 @@ export function LiquityV1DepositEventCard({
     caption: label,
     cells,
     sheet: spDepositSheet(row),
-    ledgers: { off: "A deposit's balance is the Deposit side's total.", standard: "S129" },
+    ledgers: { none: "A deposit's balance is the Deposit side's total.", standard: "S129" },
     price: { prices: [] },
     explainer: {
       body: (

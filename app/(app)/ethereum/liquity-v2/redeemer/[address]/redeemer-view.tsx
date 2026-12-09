@@ -280,7 +280,7 @@ export default function RedeemerView({
             <DetailBodySkeleton />
           ) : (
             <ChainTruthTimeline
-              liveWindow={{ off: "A redeemer holds no Trove, so no rate-change cooldown applies.", standard: "S106" }}
+              liveWindow={{ none: "A redeemer holds no Trove, so no rate-change cooldown applies.", standard: "S106" }}
               spineKey={{
                 off: "No phone spine key words are written for this timeline yet.",
                 standard: "S114",

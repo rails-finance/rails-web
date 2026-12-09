@@ -219,11 +219,11 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
         }
       : feeOf
         ? {
-            off: "A liquidation protocol fee's row states the fee; the account's ledgers are on the liquidation's card.",
+            none: "A liquidation protocol fee's row states the fee; the account's ledgers are on the liquidation's card.",
             standard: "S129",
           }
         : {
-            off: "Another of the owner's transactions shares this block, so the account is not read: the cells state the event's balances.",
+            none: "Another of the owner's transactions shares this block, so the account is not read: the cells state the event's balances.",
             standard: "S129",
           },
     notes: body.notes,

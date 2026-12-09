@@ -419,7 +419,7 @@ export function DelegateAdjustRunCard({
               ? { ...merged.sheet, lead: <DelegateRunRatePill rates={rates} prov={rateProv} echoLast plain /> }
               : undefined,
             price: merged?.price,
-            ledgers: { off: "A rate adjustment moves no asset.", standard: "S129" },
+            ledgers: { none: "A rate adjustment moves no asset.", standard: "S129" },
             notes: (
               <div data-group-summary="" data-group-sheet={merged ? "" : undefined}>
                 {collector}

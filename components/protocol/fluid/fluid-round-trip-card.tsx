@@ -132,7 +132,7 @@ export function FluidRoundTripCard({ hops, operates, isLast, numbers }: FluidRou
     },
     caption: "Ownership round trip",
     cells,
-    ledgers: { off: "The hops move the position NFT, no balance.", standard: "S129" },
+    ledgers: { none: "The hops move the position NFT.", standard: "S129" },
     price: gas,
     explainer: { body: <ProseExplainer items={composeBullets(rest)} />, first: lead },
     learnMore: <LearnMore inline content={fluidTransferContent()} />,

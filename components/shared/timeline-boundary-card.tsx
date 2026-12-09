@@ -350,11 +350,11 @@ export function TimelineBoundaryCard({ boundary: b, protocolKey, csvExport, isLa
           head: { row: header },
           caption: "",
           cells: { none: "The events past the boundary are counted in the body's stat cards." },
-          ledgers: { off: "The boundary stands for events the page does not draw.", standard: "S129" },
+          ledgers: { none: "The boundary stands for events the page does not draw.", standard: "S129" },
           notes: hasStats || hasState || b.pending || horizon ? detail : <div className="px-5 py-2" />,
           explainer: { body: explainer },
           learnMore: {
-            off: "The boundary stands for events the page does not draw: it has no learn-more modal.",
+            none: "The boundary stands for events the page does not draw: it has no learn-more modal.",
             standard: "S132",
           },
         }}

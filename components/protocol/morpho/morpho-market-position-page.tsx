@@ -125,7 +125,7 @@ export function MorphoMarketPositionView({
           vault={vaultOwner}
           deployment={d}
           exports={{
-            off: "The live-read card offers no export: the page's exports need the swept history.",
+            off: "The live-read card offers no export: the page's exports need the swept position's history.",
             standard: "S57",
           }}
         />
@@ -139,7 +139,7 @@ export function MorphoMarketPositionView({
         listedReceipts={morphoLiveReceipts(d)}
         live={liveClean}
         exports={{
-          off: "The live-read card offers no export: the page's exports need the swept history.",
+          off: "The live-read card offers no export: the page's exports need the swept position's history.",
           standard: "S57",
         }}
       />

@@ -186,7 +186,7 @@ export function LiquityV2RedemptionCard({
     caption: REDEMPTION_LABEL,
     cells,
     ledgers: {
-      off: "A redemption row holds no balance: it states what one redemption did to one Trove.",
+      none: "A redemption row holds no balance: it states what one redemption did to one Trove.",
       standard: "S129",
     },
     explainer: {

@@ -211,7 +211,7 @@ export function CollSurplusClaimCard({
     },
     caption: V1_WORDS.claim_head,
     cells,
-    ledgers: { off: "The claim pays out of the surplus pool, outside the Trove's flows.", standard: "S129" },
+    ledgers: { none: "The claim pays out of the surplus pool, outside the Trove's flows.", standard: "S129" },
     // The collateral's price at the claim's block, from the branch's feed
     // (Liquity V1: Liquity's feed, read with the receipt).
     price: showPrice

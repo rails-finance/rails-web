@@ -374,10 +374,10 @@ export function AaveV3CtEventCard({
         }
       : feeOf
         ? {
-            off: "A liquidation protocol fee's row states the fee; the position's ledgers are on the liquidation's card.",
+            none: "A liquidation protocol fee's row states the fee; the position's ledgers are on the liquidation's card.",
             standard: "S129",
           }
-        : { off: "No position read for this row: the sheet states the row's balances.", standard: "S129" },
+        : { none: "No position read for this row: the sheet states the row's balances.", standard: "S129" },
     notes: body.notes,
     // The index carries no gas for the Aave family's rows and the position read
     // reads none, so the row states no owner-paid gas.

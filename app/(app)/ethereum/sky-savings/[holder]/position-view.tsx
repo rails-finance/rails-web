@@ -245,7 +245,7 @@ export default function SkySavingsPositionView({
 
       <ChainTruthTimeline
         liveWindow={{
-          off: "Only the Savings Rate moves the balance between the holder's events, and the live notes state each change of it since the last one.",
+          off: "Only the Savings Rate moves the position's USDS value between the holder's events, and the live notes state each change of it since the last one.",
           standard: "S106",
         }}
         loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}

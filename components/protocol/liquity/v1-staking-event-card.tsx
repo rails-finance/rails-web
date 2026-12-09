@@ -136,7 +136,7 @@ export function LiquityV1StakeEventCard({
     caption: label,
     cells,
     sheet: stStakeSheet(row),
-    ledgers: { off: "A stake's balance is the Stake side's total.", standard: "S129" },
+    ledgers: { none: "A stake's balance is the Stake side's total.", standard: "S129" },
     price: { prices: [] },
     explainer: {
       body: (

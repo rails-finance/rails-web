@@ -659,11 +659,11 @@ export function FlowMomentCard({
             cells: { none: "The moment states each side's balances at the close in its sheet." },
             sheet,
             ledgers: {
-              off: "The moment's sheet draws these balances from the Lifetime flows model.",
+              none: "The moment's sheet draws these balances from the Lifetime flows model.",
               standard: "S129",
             },
             explainer: { body: explainer },
-            learnMore: { off: "A Lifetime flows moment's card has no learn-more modal.", standard: "S132" },
+            learnMore: { none: "A Lifetime flows moment's card has no learn-more modal.", standard: "S132" },
           }}
         />
       </div>
