@@ -13,6 +13,7 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { resolveV3Tokens } from "@/lib/sources/chain/aave-v3-tokens";
 import { AAVE_RAIL_UNSERVED, aaveRailAnswer, type AaveRailAnswer } from "@/lib/aave-v3/rail-map";
 import { loadAaveRailRoster } from "@/lib/aave-v3/rail-map-markets";
+import { railFetchCache, type RailReadFor } from "@/lib/shared/rail-map/fetch-cache";
 import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailRoster } from "@/lib/aave-v3/rail-map-layout";
 
 /** The rows the map reads at most. */
@@ -62,12 +63,13 @@ export async function readAaveFamilyRail(
   address: string,
   query: string,
   dep: AaveRailDeployment,
+  use: RailReadFor = "map",
 ): Promise<Omit<AaveRailRead, "roster"> | null> {
   try {
     const hop = await boxHop();
     if (!hop) return null;
     const res = await fetch(`${hop.baseUrl}/api/${route}/rail/${address}?${query}`, {
-      cache: "no-store",
+      ...railFetchCache(use),
       headers: hop.headers,
       signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
     });
@@ -82,7 +84,11 @@ export async function readAaveFamilyRail(
 
 /** The rail answer for `query`, or the fixture; null where the read fails,
  *  the unserved answer on a 404. */
-async function readRail(address: string, query: string): Promise<Omit<AaveRailRead, "roster"> | null> {
+async function readRail(
+  address: string,
+  query: string,
+  use: RailReadFor,
+): Promise<Omit<AaveRailRead, "roster"> | null> {
   const fixture = process.env.NODE_ENV !== "production" ? process.env.AAVE_RAIL_FIXTURE : undefined;
   if (fixture) {
     const { readFile } = await import("node:fs/promises");
@@ -90,13 +96,17 @@ async function readRail(address: string, query: string): Promise<Omit<AaveRailRe
     const tokens = (json._tokens ?? {}) as AaveRailRead["tokens"];
     return { answer: aaveRailAnswer(json), tokens };
   }
-  return readAaveFamilyRail("aave-v3", address, query, AAVE_V3_RAIL);
+  return readAaveFamilyRail("aave-v3", address, query, AAVE_V3_RAIL, use);
 }
 
-export const loadAaveRail = cache(async (address: string): Promise<AaveRailRead | null> => {
+/** `use` "strip": a position page's map strip, its rail answer read
+ *  through Next's data cache for a minute (lib/shared/rail-map/fetch-cache.ts);
+ *  a map page and a line filter read fresh. Each `use` is its own entry in
+ *  the request's dedupe. */
+export const loadAaveRail = cache(async (address: string, use: RailReadFor = "map"): Promise<AaveRailRead | null> => {
   const fixture = process.env.NODE_ENV !== "production" ? process.env.AAVE_RAIL_FIXTURE : undefined;
   const [read, roster] = await Promise.all([
-    readRail(address, `limit=${RAIL_LIMIT}`),
+    readRail(address, `limit=${RAIL_LIMIT}`, use),
     // The fixture carries its roster (`_markets`), so nothing calls a chain.
     fixture ? fixtureRoster(fixture) : loadAaveRailRoster(),
   ]);

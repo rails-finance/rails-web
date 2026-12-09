@@ -16,13 +16,19 @@ import {
   liquityRouteTxs,
   type LiquityRailAnswer,
 } from "@/lib/liquity-v2/rail-map";
+import { railFetchCache, type RailReadFor } from "@/lib/shared/rail-map/fetch-cache";
 
 /** The rows the map reads at most. */
 const RAIL_LIMIT = 500;
 
 /** The rail answer for `query`, or the fixture; null where the read fails,
  *  the unserved answer on a 404. */
-async function readRail(address: string, query: string, tx: string | null = null): Promise<LiquityRailAnswer | null> {
+async function readRail(
+  address: string,
+  query: string,
+  tx: string | null = null,
+  use: RailReadFor = "map",
+): Promise<LiquityRailAnswer | null> {
   const fixture = process.env.NODE_ENV !== "production" ? process.env.LIQUITY_RAIL_FIXTURE : undefined;
   if (fixture) {
     const { readFile } = await import("node:fs/promises");
@@ -33,7 +39,7 @@ async function readRail(address: string, query: string, tx: string | null = null
     const hop = await boxHop();
     if (!hop) return null;
     const res = await fetch(`${hop.baseUrl}/api/liquity-v2/rail/${address}?${query}`, {
-      cache: "no-store",
+      ...railFetchCache(use),
       headers: hop.headers,
       signal: AbortSignal.timeout(SSR_FETCH_TIMEOUT_MS),
     });
@@ -46,8 +52,13 @@ async function readRail(address: string, query: string, tx: string | null = null
   }
 }
 
+/** `use` "strip": a position page's map strip, read through Next's data
+ *  cache for a minute (lib/shared/rail-map/fetch-cache.ts); a map page and
+ *  a line filter read fresh. Each `use` is its own entry in the request's
+ *  dedupe. */
 export const loadLiquityRail = cache(
-  async (address: string): Promise<LiquityRailAnswer | null> => readRail(address, `limit=${RAIL_LIMIT}`),
+  async (address: string, use: RailReadFor = "map"): Promise<LiquityRailAnswer | null> =>
+    readRail(address, `limit=${RAIL_LIMIT}`, null, use),
 );
 
 /** One transaction's row of the rail answer (`?tx=<hash>`, ui-jobs 947),

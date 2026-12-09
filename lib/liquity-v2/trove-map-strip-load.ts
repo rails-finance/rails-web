@@ -20,7 +20,7 @@ export async function loadLiquityTroveStrip(
     const fixture = file ? await readLiquityOneFixture(file) : null;
     const address = (fixture ? fixture.address : owner)?.toLowerCase() ?? null;
     if (!address) return null;
-    const answer = fixture ? fixture.answer : await loadLiquityRail(address);
+    const answer = fixture ? fixture.answer : await loadLiquityRail(address, "strip");
     const state = liquityMapState(address, answer);
     if (state.kind !== "ok") return null;
     // The owner's wallet answer filtered to this Trove's rows: the stopgap

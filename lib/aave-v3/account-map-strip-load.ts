@@ -23,7 +23,7 @@ export async function loadAaveAccountStrip(
   try {
     const file = aaveV3FixturePath(fixtureName, process.env, process.cwd());
     const fixture = file ? await readAaveV3Fixture(file) : null;
-    const state = aaveOneState(wallet, fixture ?? (await loadAaveRail(wallet)));
+    const state = aaveOneState(wallet, fixture ?? (await loadAaveRail(wallet, "strip")));
     return state.kind === "ok" ? { one: state.one, fixture: fixture ? fixtureName : null } : null;
   } catch (err) {
     console.error("aave v3 account map strip read failed:", err);
