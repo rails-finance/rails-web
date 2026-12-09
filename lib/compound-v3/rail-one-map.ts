@@ -349,14 +349,13 @@ const BAND_X = 256;
 const PIP_X = BAND_X + 34;
 /** The stations' west and east nodes; the interest's split; a step on, the
  *  absorb's △ west of it; the band's Reserves, each a service step past the
- *  one before; a surplus's riser between the last two, clear of "spread". */
+ *  one before. */
 const S1 = 520;
 const S2 = S1 + NODE_STEP;
 // Two steps to the split, so "interest" fits over its line at the near zoom.
 const SPLIT_X = S2 + 2 * C.lane;
 const SEIZE_X = SPLIT_X + C.lane;
 const RES_X = SEIZE_X + C.lane;
-const SUR_X = RES_X - 30;
 /** Reserves' name, from 8 right of its node, and the band's east edge
  *  just past it. */
 const RES_NAME = 76;
@@ -629,9 +628,12 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         way: "one",
         label: used ? "lent out" : "",
         labelNear: true,
-        // Left of its line, clear of "supply rate" inside the loop.
-        labelAt: [S2 - 10, (sy + dy) / 2],
-        anchor: "end",
+        // Left of its line: "supply rate" stands right of the split's. Inside
+        // the loop where a surplus rises left of it, between the stations'
+        // west nodes.
+        ...(absorbOf(b)?.surplus
+          ? { labelAt: [S2 + 10, (sy + dy) / 2] as Pt, anchor: "start" as const }
+          : { labelAt: [S2 - 10, (sy + dy) / 2] as Pt, anchor: "end" as const }),
       },
       {
         id: `interest:${k}`,
@@ -663,9 +665,8 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         way: "one",
         label: used ? "supply rate" : "",
         labelNear: true,
-        // Inside the loop, left of its line: a surplus rises right of it.
-        labelAt: [SPLIT_X - 10, (sy + dy) / 2],
-        anchor: "end",
+        labelAt: [SPLIT_X + 10, (sy + dy) / 2],
+        anchor: "start",
       },
       {
         id: `spread:${k}`,
@@ -681,8 +682,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         way: "one",
         label: used ? "spread" : "",
         labelNear: true,
-        // Over its first stretch, clear of a surplus rising at SUR_X.
-        labelAt: [(SPLIT_X + SUR_X) / 2, dy - 8],
+        labelAt: [(SPLIT_X + RES_X) / 2, dy - 8],
         anchor: "middle",
       },
     );
@@ -731,10 +731,10 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         ...(seized ? { via: "station:absorbers" } : {}),
       });
     }
-    // The surplus: off the line from Reserves, up across the spread (a
-    // bridge) and over the interest loop, down into Supply from above.
-    if (ab?.surplus) {
-      const up = sy - 16;
+    // The surplus (Miles, "short line", 9 Dec 2026): the debt paid off at
+    // Debt, what was left over up into Supply, between the stations' west
+    // nodes, clear of "lent out" on their east ones.
+    if (ab?.surplus)
       lanes.push({
         id: `surplus:${k}`,
         select: hot!,
@@ -742,19 +742,14 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         look: "critical",
         dashed: true,
         points: [
-          [RES_X, ry],
-          [SUR_X, ry],
-          [SUR_X, up],
-          [S2, up],
-          [S2, sy],
+          [S1, dy],
+          [S1, sy],
         ],
         ...way(true),
         label: "",
-        labelAt: [SUR_X, up],
-        bridges: [[SUR_X, dy]],
+        labelAt: [S1, sy],
         via: "station:absorbers",
       });
-    }
     // The absorber's link: a trigger, no value on it, drawn as a third
     // party's footpath (decision 0075 point 3) in its pink, from the trunk
     // to Reserves, where the act ends; on it the trigger's dot, a bolt over

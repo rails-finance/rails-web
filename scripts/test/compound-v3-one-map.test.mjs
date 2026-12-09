@@ -246,15 +246,27 @@ test("absorb's way (Miles, 9 Dec 2026): collateral into Reserves, Reserves to De
     assert.deepEqual(l.points.at(-1), res, `${kind} ends on Reserves`);
     assert.ok(l.points.at(-2)[1] > res[1], `${kind} rises into Reserves from below`);
   }
+  // The surplus (Miles, "short line"): Debt up into Supply, between the
+  // stations' west nodes, clear of "lent out" on their east ones; no bridge.
   const sur = lane("surplus:usdc");
-  assert.deepEqual(sur.points[0], res, "the surplus leaves Reserves");
-  assert.deepEqual(sur.points.at(-1), at("station:supply:usdc").stops[1], "and ends on Supply");
+  const debtStation = at("station:debt:usdc");
+  const supplyStation = at("station:supply:usdc");
+  assert.deepEqual(sur.points, [debtStation.stops[0], supplyStation.stops[0]]);
   assert.equal(sur.select, "hit:absorb:usdc");
-  // It crosses the spread on a bridge and stays inside the band.
-  const spreadY = lane("spread:usdc").points[0][1];
-  assert.deepEqual(sur.bridges, [[sur.points[1][0], spreadY]]);
+  assert.equal(sur.bridges, undefined);
+  assert.ok(!one.view.lanes.some((l) => l.bridges?.length && /^(absorbed|seized|surplus|spread):/.test(l.id)));
+  const lent = lane("lent-out:usdc");
+  assert.notEqual(sur.points[0][0], lent.points[0][0], "off the lent-out line");
+  assert.ok(lent.labelAt[0] > lent.points[0][0], "lent out's caption inside the loop, clear of the surplus");
   const box = one.view.bands.find((b) => b.key === "usdc").box;
-  for (const [x, y] of sur.points) assert.ok(x <= box.x + box.w && y >= box.y, `${x},${y} in the band`);
+  for (const [x, y] of sur.points)
+    assert.ok(x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h, `${x},${y} in the band`);
+  // The captions stand where they were: "supply rate" right of the split,
+  // "spread" centred on its run.
+  const sr = lane("supply-rate:usdc");
+  assert.ok(sr.labelAt[0] > sr.points[0][0] && sr.anchor === "start");
+  const sp = lane("spread:usdc");
+  assert.equal(sp.labelAt[0], (sp.points[0][0] + sp.points[1][0]) / 2);
   for (const l of [debt, sur, lane("seized:collateral-weth:usdc")]) {
     assert.equal(l.way, "one", l.id);
     assert.ok(l.chevrons?.length > 0, `${l.id} shows its way`);
