@@ -297,7 +297,8 @@ export function aaveOneMapState(
         tr.places = dep.markets.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
         tr.placesWords = `${caveat}, and the list of each market’s reserves did not load. ${each}`;
       } else {
-        // The markets the known tokens prove keep their links; a token the
+        // Each market that lists a token the roster knows keeps its link, so a
+        // token listed in several markets links each of them; a token the
         // roster does not list is said to have no known market.
         const known = [...tokens].filter((t) => listing(t).length > 0);
         const unknown = known.length < tokens.size;
@@ -338,7 +339,9 @@ export function aaveOneMapState(
             ? could.length === 1
               ? ""
               : `${caveat}.`
-            : `${caveat}, ${clauses.length === 1 ? `and ${clauses[0]}` : `${clauses[0]}, and ${clauses[1]}`}.`;
+            : clauses.length === 1
+              ? `${caveat}, and ${clauses[0]}.`
+              : `${caveat}. ${clauses[0]}; ${clauses[1]}.`;
         tr.placesWords = [first, links].filter(Boolean).join(" ");
       }
     }

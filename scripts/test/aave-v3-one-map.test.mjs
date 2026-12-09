@@ -439,8 +439,9 @@ test("Other addresses never filters: each market listing a token the transfers m
   const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
   const WBTC = "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599";
   const NONE = "0x00000000000000000000000000000000000000aa";
-  const withRows = (rows, tokens = { [WBTC]: { symbol: "WBTC", decimals: 8 } }, rosterRead = true) => {
+  const withRows = (rows, tokens = { [WBTC]: { symbol: "WBTC", decimals: 8 } }, rosterRead = true, roster) => {
     const j = structuredClone(aaveJson);
+    roster?.(j._markets);
     j._tokens = { ...j._tokens, ...tokens };
     j.rows = [...rows, ...j.rows.filter((r) => !r.routes.some((h) => h.id === "transfers"))];
     j.route_totals = { ...j.route_totals, transfers: rows.length };
@@ -501,12 +502,34 @@ test("Other addresses never filters: each market listing a token the transfers m
       ["Core position", base],
       ["Prime position", `${base}?market=prime`],
     ],
-    "A transfer names its token but not its market, WETH is listed in Core and Prime, and a token these transfers moved is not among this map’s reserves, so its market is unknown. Each link opens one market’s whole timeline.",
+    "A transfer names its token but not its market. WETH is listed in Core and Prime; a token these transfers moved is not among this map’s reserves, so its market is unknown. Each link opens one market’s whole timeline.",
   ]);
   assert.deepEqual(sheet(withRows([at(1, WBTC), at(2, NONE)])), [
     2,
     [["Core position", base]],
     "A transfer names its token but not its market, and a token these transfers moved is not among this map’s reserves, so its market is unknown. The link opens Core’s whole timeline.",
+  ]);
+  // Two tokens no reserve lists: no link, and one clause for both.
+  const NONE2 = "0x00000000000000000000000000000000000000bb";
+  assert.deepEqual(sheet(withRows([at(1, NONE), at(2, NONE2)])), [
+    2,
+    [],
+    "A transfer names its token but not its market, and a token these transfers moved is not among this map’s reserves, so its market is unknown.",
+  ]);
+  // Several markets that share no token: WBTC in Core alone, tETH (taken out
+  // of Core's list here) in Prime alone. Each market keeps its link, and no
+  // token is named as listed in two.
+  const TETH = aaveJson._markets.reserves.prime.find((r) => r.symbol === "tETH").address;
+  const apart = withRows([at(1, WBTC), at(2, TETH)], undefined, true, (m) => {
+    m.reserves.core = m.reserves.core.filter((r) => r.symbol !== "tETH");
+  });
+  assert.deepEqual(sheet(apart), [
+    2,
+    [
+      ["Core position", base],
+      ["Prime position", `${base}?market=prime`],
+    ],
+    "A transfer names its token but not its market. Each link opens one market’s whole timeline.",
   ]);
   // Only unknown tokens: no link.
   assert.deepEqual(sheet(withRows([at(1, NONE)])), [
