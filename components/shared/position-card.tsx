@@ -246,7 +246,7 @@ export interface PositionCardMenu {
   /** The family's unit in the ⋮'s rows and name; absent, "position". */
   noun?: string;
   /** The export shapes (S57); `undefined` while the page has not built
-   *  them; `{ off }` where the card has none, and why. */
+   *  them; `{ none }` where the card has none, and why. */
   exports: Feature<PositionCardExports | undefined>;
 }
 
@@ -317,7 +317,7 @@ export interface PositionCardDetailCommon extends PositionCardSlotsCommon {
   heading?: string;
   explainer: PositionCardExplainer;
   /** The "?" beside the (i) pane's foot (S52); `undefined` while the card
-   *  draws no pane yet; `{ off }` where the card has none, and why. */
+   *  draws no pane yet; `{ none }` where the card has none, and why. */
   learnMore: Feature<LearnMoreContent | undefined>;
   /** The ⋮; `null` draws none (an inert embed such as the home hero). */
   menu: PositionCardMenu | null;

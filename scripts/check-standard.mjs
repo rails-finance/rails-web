@@ -15,12 +15,14 @@
 // REFERENCE sets the path of the reference doc the S rows are read from; it
 // defaults to ../rails-ops/reference/liquity-v2-standard.md.
 //
-// It reads every `{ off, standard }` opt-out (lib/shared/feature-off.ts,
-// ui-jobs 1006) in app/, components/, content/, hooks/ and lib/, ties the file
-// to the explorers whose routes import it (scripts/lib/standard-places.mjs),
-// and fails where the cited S row does not exist,
-// where the reason is empty, or where the manifest marks the row `true` for
-// one of those explorers. CONFLICTS lists the last kind as standing findings.
+// It reads every `{ off, standard }` and `{ none, standard }` opt-out
+// (lib/shared/feature-off.ts, ui-jobs 1006) in app/, components/, content/,
+// hooks/ and lib/, ties the file to the explorers whose routes import it
+// (scripts/lib/standard-places.mjs), and fails where the cited S row does not
+// exist, where the reason is empty, or where an `{ off }` meets a row the
+// manifest marks `true` for one of those explorers. A `{ none }` (the surface
+// has none by design, standard row 3.80) stands against a true row. CONFLICTS
+// lists the `{ off }` findings that stand.
 
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -75,10 +77,8 @@ const CONFLICTS = [
   { where: "app/(app)/ethereum/liquity-v1/staking/[wallet]/stake-view.tsx", row: "S68", ids: { "liquity-v1": 1 } },
   { where: "app/(app)/ethereum/liquity-v2/redeemer/[address]/redeemer-view.tsx", row: "S86", ids: { liquity: 1 } },
   { where: "app/(app)/ethereum/liquity-v2/redeemer/[address]/redeemer-view.tsx", row: "S95", ids: { liquity: 1 } },
-  { where: "app/(app)/ethereum/sky-savings/[holder]/position-view.tsx", row: "S106", ids: { "sky-savings": 1 } },
   { where: "components/protocol/cow/cow-aave-swap-card.tsx", row: "S104", ids: { "aave-v4": 1 } },
   { where: "components/protocol/cow/cow-aave-swap-card.tsx", row: "S132", ids: { "aave-v3": 1, "aave-v4": 1 } },
-  { where: "components/protocol/cow/cow-account-card.tsx", row: "S57", ids: { cow: 1 } },
   { where: "components/protocol/liquity-family/coll-surplus-claim-card.tsx", row: "S104", ids: { liquity: 1 } },
   {
     where: "components/protocol/liquity/delegate-adjust-run-card.tsx",
@@ -131,11 +131,6 @@ const CONFLICTS = [
     row: "S129",
     ids: { "compound-v2": 1, dolomite: 1, moonwell: 1, "moonwell-base": 1 },
   },
-  {
-    where: "components/vaults/vault-card.tsx",
-    row: "S57",
-    ids: { "ipor-fusion": 1, "ipor-fusion-arbitrum": 1, "ipor-fusion-base": 1, maple: 1 },
-  },
 ];
 const { entries: CONFLICT_ENTRIES, errors: conflictErrors } = conflictEntries(CONFLICTS);
 
@@ -160,7 +155,7 @@ for (const [f, src] of sources) {
   const { found, unread } = readOptOuts(src);
   for (const line of unread)
     errors.push(
-      `${f}:${line}: a standard: "S<n>" outside a { off: "<reason>", standard: "S<n>" } literal: write the opt-out as one object literal, off first, both string literals.`,
+      `${f}:${line}: a standard: "S<n>" outside an { off: "<reason>", standard: "S<n>" } or { none: "<reason>", standard: "S<n>" } literal: write the opt-out as one object literal, off or none first, both string literals.`,
     );
   if (!found.length) continue;
   const ids = idsForFile(f, byFile);

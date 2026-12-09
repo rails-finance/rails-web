@@ -479,7 +479,7 @@ export interface ChainTruthTimelineProps {
    *  row.
    *
    *  Pass `undefined` wherever the window is not a fact — a closed position, a
-   *  read that has not landed — and the slot draws nothing; `{ off }` where the
+   *  read that has not landed — and the slot draws nothing; `{ none }` where the
    *  family has no window (S106). */
   liveWindow: Feature<(() => ReactNode) | undefined>;
   /** Rendered beneath the last event, once the whole list is on screen.

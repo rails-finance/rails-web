@@ -244,10 +244,7 @@ export default function SkySavingsPositionView({
       )}
 
       <ChainTruthTimeline
-        liveWindow={{
-          off: "Only the Savings Rate moves the position's USDS value between the holder's events, and the live notes state each change of it since the last one.",
-          standard: "S106",
-        }}
+        liveWindow={{ none: "Sky Savings has no rate-change cooldown.", standard: "S106" }}
         loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
         spineKey={{
           off: "No phone spine key words are written for this timeline yet.",
