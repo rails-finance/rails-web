@@ -272,7 +272,9 @@ export type MorphoPositionCardProps = MorphoPositionCardBase &
     | {
         surface: "detail";
         /** The ⋮'s export shapes (S57); `null` or `undefined` while the page
-         *  has not built them; `{ off }` where the card offers none, and why. */
+         *  has not built them; `{ off }` where the card offers none yet,
+         *  `{ none }` where the surface has none by design (row 3.80), each with
+         *  why. */
         exports: Feature<PositionCardExports | undefined> | null;
       }
   );

@@ -1,7 +1,7 @@
 // Which explorers a source file serves, for check:standard's reading of the
-// `{ off, standard }` opt-outs (rails-ops ui-jobs 1006), read off the import
-// graph. Kept free of the repo's modules so the unit tests can run it on
-// fixtures.
+// `{ off, standard }` and `{ none, standard }` opt-outs (rails-ops ui-jobs
+// 1006), read off the import graph. Kept free of the repo's modules so the
+// unit tests can run it on fixtures.
 //
 // A roster entry's route directory (`app/(<group>)/<chain>/<slug>/`) is where
 // its pages start; a file serves every explorer whose route files reach it

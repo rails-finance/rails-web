@@ -488,8 +488,9 @@ export function useTimelineEvents(
      *  list's, as on the Place axis. Omitted, nothing is hidden by id. */
     hideIds?: ReadonlySet<string> | null;
     /** The Size ranges this history offers (ui-jobs 752, S95): Liquity V2's
-     *  Trove and Stability Pool deposit. `{ off }`: the page has no Size, and
-     *  why. */
+     *  Trove and Stability Pool deposit. `{ off }` where the page has no
+     *  Size yet, `{ none }` where the surface has none by design (row 3.80), each
+     *  with why. */
     size: Feature<readonly TimelineSizeDim[]>;
     storageKey?: string;
     protocolKey: string;

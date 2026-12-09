@@ -40,8 +40,10 @@ const isReason = (v) => typeof v === "string" && v.trim() !== "";
  *   manifest     { [rosterId]: { [S]: true | { na } | { gap } } }
  *   rosterIds    every id in lib/shared/protocols.ts
  *   onSiteIds    the ids on the site (not `unlaunched`)
- *   optOuts      [{ where, ids, row, reason }]: a `{ off, standard }` found
- *                at `where` (file:line), in a file serving `ids`
+ *   optOuts      [{ where, ids, row, reason, kind }]: a `{ off, standard }`
+ *                (the feature is not built yet) or `{ none, standard }` (the
+ *                surface has none by design, row 3.80) found at `where`
+ *                (file:line), in a file serving `ids`
  *   conflicts    [{ id, row, where, count }]: opt-outs of a row the manifest marks
  *                true, standing as findings until the feature is turned on or
  *                the entry ruled (`where` is the file, `count` the opt-outs

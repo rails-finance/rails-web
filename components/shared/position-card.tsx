@@ -246,7 +246,8 @@ export interface PositionCardMenu {
   /** The family's unit in the ⋮'s rows and name; absent, "position". */
   noun?: string;
   /** The export shapes (S57); `undefined` while the page has not built
-   *  them; `{ none }` where the card has none, and why. */
+   *  them; `{ off }` where the card has none yet, `{ none }` where the
+   *  surface has none by design (row 3.80), each with why. */
   exports: Feature<PositionCardExports | undefined>;
 }
 
@@ -317,7 +318,8 @@ export interface PositionCardDetailCommon extends PositionCardSlotsCommon {
   heading?: string;
   explainer: PositionCardExplainer;
   /** The "?" beside the (i) pane's foot (S52); `undefined` while the card
-   *  draws no pane yet; `{ none }` where the card has none, and why. */
+   *  draws no pane yet; `{ off }` where the card has none yet, `{ none }`
+   *  where the surface has none by design (row 3.80), each with why. */
   learnMore: Feature<LearnMoreContent | undefined>;
   /** The ⋮; `null` draws none (an inert embed such as the home hero). */
   menu: PositionCardMenu | null;
@@ -331,8 +333,8 @@ export interface PositionCardDetailCommon extends PositionCardSlotsCommon {
   /** A passing read status ("Loading current state…"), on one line in the
    *  (i) row before the counters (S53): the row is there whether or not it is,
    *  so the card keeps its height as the status comes and goes. `undefined`
-   *  while there is none to state; `{ off }` where the card states none, and
-   *  why. */
+   *  while there is none to state; `{ off }` where the card states none
+   *  yet, `{ none }` where the surface has none by design (row 3.80), each with why. */
   readStatus: Feature<Exclude<ReactNode, null>>;
 }
 

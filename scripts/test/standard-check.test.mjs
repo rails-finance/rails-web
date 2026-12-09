@@ -1,6 +1,7 @@
 // check:standard's rules (rails-ops ui-jobs 1005 and 1006), on fixtures: the
 // manifest of the Liquity V2 standard per explorer against the reference's S
-// rows, the roster, and the `{ off, standard }` opt-outs read from source.
+// rows, the roster, and the `{ off, standard }` and `{ none, standard }`
+// opt-outs read from source.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
