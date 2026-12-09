@@ -317,6 +317,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { gap: "standard 3.82" },
+    S282: { gap: "standard 3.83" },
   },
   "aave-v3-base": {
     S1: true,
@@ -598,6 +601,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "standard 3.76" },
+    S282: { gap: "standard 3.76" },
   },
   "aave-v3-arbitrum": {
     S1: true,
@@ -879,6 +885,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "standard 3.76" },
+    S282: { gap: "standard 3.76" },
   },
   "aave-v4": {
     S1: true,
@@ -1160,6 +1169,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { gap: "standard 3.82" },
+    S282: { gap: "standard 3.83" },
   },
   "aave-v4-base": {
     S1: true,
@@ -1441,6 +1453,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { gap: "standard 3.82" },
+    S282: { gap: "standard 3.83" },
   },
   aerodrome: {
     S1: { gap: "standard 3.24" },
@@ -1722,6 +1737,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "balancer-v3": {
     S1: { gap: "standard 3.24" },
@@ -2003,6 +2021,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "balancer-v3-arbitrum": {
     S1: { gap: "standard 3.24" },
@@ -2284,6 +2305,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   alchemix: {
     S1: true,
@@ -2567,6 +2591,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "unchecked" },
+    S282: { gap: "standard 3.76" },
   },
   "alchemix-base": {
     S1: true,
@@ -2850,6 +2877,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "unchecked" },
+    S282: { gap: "standard 3.76" },
   },
   asymmetry: {
     S1: true,
@@ -3131,6 +3161,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 5.5" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 5.5" },
   },
   "compound-v2": {
     S1: true,
@@ -3414,6 +3447,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "standard 3.76" },
+    S282: { gap: "standard 3.76" },
   },
   compound: {
     S1: true,
@@ -3695,6 +3731,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.83" },
   },
   "compound-base": {
     S1: true,
@@ -3976,6 +4015,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.83" },
   },
   "compound-v3-arbitrum": {
     S1: true,
@@ -4257,6 +4299,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.83" },
   },
   dolomite: {
     S1: true,
@@ -4540,6 +4585,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "standard 3.76" },
+    S282: { gap: "standard 3.76" },
   },
   basedollar: {
     S1: true,
@@ -4821,6 +4869,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 5.5" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 5.5" },
   },
   ebisu: {
     S1: true,
@@ -5102,6 +5153,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 5.5" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 5.5" },
   },
   "euler-v2-base": {
     S1: { gap: "standard 3.24" },
@@ -5383,6 +5437,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "unchecked" },
+    S281: { gap: "unchecked" },
+    S282: { gap: "unchecked" },
   },
   "euler-v2-arbitrum": {
     S1: { gap: "standard 3.24" },
@@ -5664,6 +5721,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "unchecked" },
+    S281: { gap: "unchecked" },
+    S282: { gap: "unchecked" },
   },
   fluid: {
     S1: true,
@@ -5945,6 +6005,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.76" },
   },
   "fluid-base": {
     S1: { gap: "standard 3.24" },
@@ -6226,6 +6289,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "unchecked" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "unchecked" },
   },
   fx: {
     S1: true,
@@ -6507,6 +6573,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.76" },
   },
   lido: {
     S1: { gap: "standard 3.24" },
@@ -6788,6 +6857,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "lido-lend": {
     S1: true,
@@ -7069,6 +7141,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.83" },
   },
   "liquity-v1": {
     S1: true,
@@ -7350,6 +7425,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 5.14" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 5.14" },
   },
   liquity: {
     S1: true,
@@ -7631,6 +7709,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.83" },
   },
   llamalend: {
     S1: true,
@@ -7912,6 +7993,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.76" },
   },
   makerdao: {
     S1: true,
@@ -8193,6 +8277,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.76" },
   },
   maple: {
     S1: true,
@@ -8476,6 +8563,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.76" },
   },
   moonwell: {
     S1: true,
@@ -8759,6 +8849,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "standard 3.76" },
+    S282: { gap: "standard 3.76" },
   },
   "moonwell-base": {
     S1: true,
@@ -9042,6 +9135,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "standard 3.76" },
+    S282: { gap: "standard 3.76" },
   },
   morpho: {
     S1: true,
@@ -9323,6 +9419,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 3.83" },
   },
   "morpho-base": {
     S1: true,
@@ -9604,6 +9703,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 8.1" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 8.1" },
   },
   "morpho-arbitrum": {
     S1: true,
@@ -9885,6 +9987,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 8.1" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "standard 8.1" },
   },
   "pancakeswap-v3-base": {
     S1: { gap: "standard 3.24" },
@@ -10166,6 +10271,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "pancakeswap-v3-arbitrum": {
     S1: { gap: "standard 3.24" },
@@ -10447,6 +10555,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   pendle: {
     S1: true,
@@ -10728,6 +10839,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   polaris: {
     S1: { gap: "unchecked" },
@@ -11009,6 +11123,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "unchecked" },
+    S281: { na: "Each position is one market, vault or Trove, so the strip crops one group." },
+    S282: { gap: "unchecked" },
   },
   seamless: {
     S1: true,
@@ -11290,6 +11407,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.76" },
+    S281: { gap: "standard 3.76" },
+    S282: { gap: "standard 3.76" },
   },
   "sky-savings": {
     S1: true,
@@ -11571,6 +11691,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   cow: {
     S1: true,
@@ -11852,6 +11975,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { gap: "standard 12.11" },
     S278: { gap: "standard 12.11" },
     S279: { gap: "standard 12.11" },
+    S280: { gap: "standard 3.82" },
+    S281: { na: "A CoW account holds trades, not reserves." },
+    S282: { gap: "standard 3.83" },
   },
   spark: {
     S1: true,
@@ -12133,6 +12259,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { gap: "standard 3.82" },
+    S281: { gap: "standard 3.82" },
+    S282: { gap: "standard 3.83" },
   },
   "uniswap-v3": {
     S1: { gap: "standard 3.24" },
@@ -12414,6 +12543,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "uniswap-v4": {
     S1: { gap: "standard 3.24" },
@@ -12695,6 +12827,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "uniswap-v3-base": {
     S1: { gap: "standard 3.24" },
@@ -12976,6 +13111,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "uniswap-v3-arbitrum": {
     S1: { gap: "standard 3.24" },
@@ -13257,6 +13395,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "uniswap-v4-arbitrum": {
     S1: { gap: "standard 3.24" },
@@ -13538,6 +13679,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   yearn: {
     S1: true,
@@ -13819,6 +13963,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "ipor-fusion": {
     S1: true,
@@ -14100,6 +14247,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "ipor-fusion-arbitrum": {
     S1: true,
@@ -14381,6 +14531,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
   "ipor-fusion-base": {
     S1: true,
@@ -14662,5 +14815,8 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S277: { na: "Not a CoW account." },
     S278: { na: "Not a CoW account." },
     S279: { na: "Not a CoW account." },
+    S280: { na: "Not a lending or CDP explorer, so no rail map." },
+    S281: { na: "Not a lending or CDP explorer, so no rail map." },
+    S282: { na: "Not a lending or CDP explorer, so no rail map." },
   },
 };
