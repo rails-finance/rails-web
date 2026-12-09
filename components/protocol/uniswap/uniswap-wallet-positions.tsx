@@ -20,6 +20,7 @@ import { fetchUniswapPositions } from "@/lib/api/fetch-uniswap";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { uniExplorer, type UniChainId, type UniProtocol } from "@/lib/uniswap/deployments";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { isUnlaunchedPath } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { poolTokenKeys } from "@/components/protocol/uniswap/pool-focus-keys";
 import { PoolWalletList, UniswapOtherCount } from "@/components/protocol/uniswap/pool-wallet-list";
@@ -57,6 +58,10 @@ export async function UniswapWalletPositions({
   const mine = all.filter((p) => p.version === version);
   const others = all.filter((p) => p.version === other);
   const v4Unread = answer.kind === "ok" && answer.data.v4Unread === true;
+  // A launched explorer never links into an unlaunched one (lib/ipor-fusion/label-href.ts): while
+  // the other version's explorer is unlaunched, its count stands as plain text.
+  const otherRoute = `${uniExplorer(protocol, chainId, other).route}/${wallet}`;
+  const otherHref = isUnlaunchedPath(otherRoute) ? null : otherRoute;
   const unreadNote = (className: string) => (
     <p className={className} data-uniswap-v4-unread="">
       {FRONT_DOOR.v4Unread(protocol)}
@@ -149,10 +154,14 @@ export async function UniswapWalletPositions({
         />
       )}
       {others.length > 0 && !counted && (
-        <p className="mt-4 text-sm">
-          <Link href={`${uniExplorer(protocol, chainId, other).route}/${wallet}`} className={INLINE_LINK}>
-            {FRONT_DOOR.other(other, others.length, protocol)}
-          </Link>
+        <p className="mt-4 text-sm" data-uniswap-other={other}>
+          {otherHref ? (
+            <Link href={otherHref} className={INLINE_LINK}>
+              {FRONT_DOOR.other(other, others.length, protocol)}
+            </Link>
+          ) : (
+            FRONT_DOOR.other(other, others.length, protocol)
+          )}
         </p>
       )}
     </div>
