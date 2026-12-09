@@ -59,6 +59,7 @@ export const ORACLE_USD_REASON: Record<string, string> = {
   "uniswap-v4":
     "a pool prices itself: every figure is in the pool's quote token at the pool's price, and Uniswap runs no USD feed",
   "uniswap-v3-base": UNISWAP_REASON,
+  "uniswap-v4-base": UNISWAP_REASON,
   "uniswap-v3-arbitrum": UNISWAP_REASON,
   "uniswap-v4-arbitrum": UNISWAP_REASON,
   "uniswap-v3-optimism": UNISWAP_REASON,

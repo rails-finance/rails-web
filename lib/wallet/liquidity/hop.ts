@@ -22,10 +22,10 @@ export type HopAnswer<T> =
 const REFUSALS = new Set(["index_unavailable", "index_behind"]);
 
 /** `waitMs`: the request's wait, cut to what is left before `deadline` (epoch ms) when its slot
- *  is granted. */
+ *  is granted. `noStore`: the answer is not kept (Base's Uniswap, `asksV4`). */
 export async function liquidityHop<T>(
   path: string,
-  opts: { readerIp?: string; waitMs: number; deadline: number },
+  opts: { readerIp?: string; waitMs: number; deadline: number; noStore?: boolean },
 ): Promise<HopAnswer<T>> {
   const base = process.env.RAILS_API_URL?.replace(/\/$/, "");
   if (!base) return { kind: "failed", error: "RAILS_API_URL is not set" };
@@ -34,9 +34,10 @@ export async function liquidityHop<T>(
       const wait = Math.min(opts.waitMs, opts.deadline - Date.now());
       if (wait < 500) return { kind: "failed", error: "no time left in the read's budget" };
       // Kept a minute, as the explorers' clients keep it.
+      const keep: RequestInit = opts.noStore ? { cache: "no-store" } : { next: { revalidate: 60 } };
       const res = await fetch(
         `${base}${path}`,
-        createAuthFetchOptions({ next: { revalidate: 60 }, signal: AbortSignal.timeout(wait) }, opts.readerIp),
+        createAuthFetchOptions({ ...keep, signal: AbortSignal.timeout(wait) }, opts.readerIp),
       );
       if (res.ok) return { kind: "ok", data: (await res.json()) as T };
       const body = (await res.json().catch(() => null)) as { error?: string } | null;

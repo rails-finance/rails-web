@@ -1,5 +1,5 @@
 {
-  "_note": "The Compound V3 Ethereum map golden: SHA-256 of each read, page state, model, view and server render scripts/test/compound-v3-rail-map.golden.render.mjs builds, recorded from 07dae66e3, before the family took a deployment setting for Base (ui-jobs 963). The renders' hashes are re-recorded for ui-jobs 996, whose one change to a server render is the svg's max-sm:!min-w-0 class.",
+  "_note": "The Compound V3 Ethereum map golden: SHA-256 of each read, page state, model, view and server render scripts/test/compound-v3-rail-map.golden.render.mjs builds, recorded from 07dae66e3, before the family took a deployment setting for Base (ui-jobs 963). The renders' hashes are re-recorded for ui-jobs 996, whose one change to a server render is the svg's max-sm:!min-w-0 class. The states' and models' hashes are re-recorded for ui-jobs 998, whose one change to them is the absorb's act heads in plain words (\"Debt paid off by the market\", \"Collateral taken\", \"Left over, credited to this address\") and the absorbed lane's words (\"had its debt paid off by the market\").",
   "base": "07dae66e3",
   "reads": {
     "borrower": "646ca446ddad501b6ee3fd25478028fe95f447371d45fdab582532a20eb0406e",
@@ -13,9 +13,9 @@
     "error": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b"
   },
   "states": {
-    "borrower:all": "61ce9b1fc4702d33474d426e14aec853866f7cafb0e1340f92b528932be132ad",
+    "borrower:all": "78aa09b8b34cbaf48489ff0407d4e9d10126b9f3a4d5d7a35cd81f40ec80158a",
     "borrower:row0": "3b4f6502fa280fe21bedab11a5acae998ad1418ba231b58ff8621ed51eb6bd2f",
-    "borrower:row1": "28235a80654ef6ef7b9362c46541cf65e65a3f9b699a2f4ff3ecb47e61577339",
+    "borrower:row1": "b3584d77163137f228552e399e013f01fff79766e752bf0e247c1c0f17576527",
     "borrower:row2": "0006dd8281abf9b895b27f4be52e0e54dd54e68df6dc0e40df70039c7206d4d2",
     "borrower:row3": "a49ab87a1285d198c020c1d5a7934a6b44a07937c9668f9695749fefa8a0c64a",
     "borrower:row4": "49bab44228448a70a38933899f7819c8b8f381e29ebd21adbbecbd9a35481423",
@@ -44,8 +44,8 @@
     "crossing:row2": "34f3eda8adae23894053e65a7f5ec6983ad62aafca8a23f58c90d3c0836087d5",
     "crossing:row3": "866cf3e5ee2e7d53f08dd02a1ce5b8882e755eb06a84f242e4034b40709fab89",
     "too-heavy:all": "bd9b87950a3b20293fc6dff80950a819ddc9c413693f6661f968b0a1d0e48cf2",
-    "bad-debt:all": "230a187d9d22e5bfa6b235b358bedfcf5a718f5f2b711c386ddf71552f23c7e4",
-    "bad-debt:row0": "50619cd634e1000350fdb7e09d7b59f356311bf4cffdb13a3e1d9aa15a20f826",
+    "bad-debt:all": "dfa03bd0fb12f7c35a64d590b51071ce19a29d60ca9bb193e2d9f47d935e5835",
+    "bad-debt:row0": "bda1e94f912579555376bcfe39035839fded937c94dc39b00284d4d353522816",
     "bad-debt:row1": "ce6335b48bce8e1ddbf66f4bc01bee119a3b9d10b3f1ca1827dfbbe9fbcd88f6",
     "bad-debt:row2": "33c6770ea6dfef58564a908cc3a35a847705370406f1e68dc64e39d7ef005ec0",
     "bad-debt:row3": "992add7e06e4ffc45f38125f5f54b107407bcca7c2561c02bb150159089a35ae",
@@ -53,9 +53,9 @@
     "error": "553802fb55bd5db51370ddaa00d9675a3e02f9164b749685c03300390f28a38b"
   },
   "models": {
-    "borrower:all": "6fb558725334a02acb581174e960e72b7cf0d4413a26219e107691a6af3aa239",
+    "borrower:all": "89e8c6345b84b4f94ca0385da0d5628b0d0c2f5be236f61bbc91e4197dbecc33",
     "borrower:row0": "7da924e9b742ee71a13ae9bc822e229795166d30f879299e6de5c4478e33be06",
-    "borrower:row1": "2b1ce8093bb6869364e330358072b982f9e5a0d4039074ba31c193eaa1585bdc",
+    "borrower:row1": "5fa9d55b653da4b2a0a3350781dfdd3ba99caa747d1907a416750ce422d807d8",
     "borrower:row2": "46db522403ce0450359fd23ea0570976636fa2cc8d778991ab28fdfe27badff4",
     "borrower:row3": "6214f5abd640f84ba5e58fbdc9cdfd1e83c846c346a8ec3eaa913edc74cbcc3f",
     "borrower:row4": "714d272c3a3157108197191bdc71983943d2f5945233a6d0a3a344d9a6f5ae2c",
@@ -84,8 +84,8 @@
     "crossing:row2": "97f91b577aad4e95239b04b3aec08f95c3960bd8cdfa863221d27b209da36b2e",
     "crossing:row3": "466f1533ba7bd4408bb7e5c9bd1306e3267d2513acc0174657fc02d1077ee08a",
     "too-heavy:all": "e635a53be4a3293fbbd0df95825a552087703133280230e121bccf7010769365",
-    "bad-debt:all": "2dd04f64f2dc004c011060a5dcd95fbd4e92539202466ae9cf1c686c7f498083",
-    "bad-debt:row0": "d162248d7b8b71c079a33e5944d1a0600628a2efd02236c026c9be2d1635ea61",
+    "bad-debt:all": "017cacedc34444dcdcf5f1fb7932aabedee934bb11d89b45262ed60bc4c3f1e7",
+    "bad-debt:row0": "34fbdc32f2c3b835e1d748403848411b4f7071c06e36af37300ca12e8fcb310a",
     "bad-debt:row1": "251537d12c6e629d9629ede756c5ea281b29fc83b4d65c5cf3f3cb3cc74e8603",
     "bad-debt:row2": "c4874315f2f1b954f356d87f8655d3c2ee53d42a08064d27a09d4b79a60942db",
     "bad-debt:row3": "3e30f1643146e81523bf91b0227dba1d8bb77f290a62ecde8fb74c071947081a"

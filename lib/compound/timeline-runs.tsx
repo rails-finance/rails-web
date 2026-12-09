@@ -44,8 +44,13 @@ export const COMPOUND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
             })),
         );
         const aggregates: RunAggregate[] = [
-          ...[...repaid].map(([symbol, value]) => ({ verb: "Debt cleared", value, symbol, provWhat: "Debt cleared" })),
-          ...[...seized].map(([symbol, value]) => ({ verb: "Seized", value, symbol, provWhat: "Collateral seized" })),
+          ...[...repaid].map(([symbol, value]) => ({
+            verb: "Debt paid off",
+            value,
+            symbol,
+            provWhat: "Debt paid off by the market",
+          })),
+          ...[...seized].map(([symbol, value]) => ({ verb: "Taken", value, symbol, provWhat: "Collateral taken" })),
         ];
         // The header counts ABSORPTIONS (debt legs), not rows — a collateral leg
         // is the same absorption's seizure, not another liquidation. A run of

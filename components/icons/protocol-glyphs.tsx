@@ -1062,6 +1062,7 @@ for (const id of [
   "uniswap-v3",
   "uniswap-v4",
   "uniswap-v3-base",
+  "uniswap-v4-base",
   "uniswap-v3-arbitrum",
   "uniswap-v4-arbitrum",
   "uniswap-v3-optimism",

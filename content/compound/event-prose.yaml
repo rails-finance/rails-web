@@ -321,9 +321,9 @@ words:
   t1_liquidated: |-
     Liquidated
   t1_debt_absorbed: |-
-    Debt absorbed
+    Debt paid off by the market
   t1_coll_absorbed: |-
-    Collateral absorbed
+    Collateral taken
   t1_transferred: |-
     Transferred
   t1_to: |-
@@ -334,8 +334,10 @@ words:
     transferred out
   t1_leg_received: |-
     transferred in
-  t1_leg_absorbed: |-
-    absorbed
+  t1_leg_paid_off: |-
+    paid off
+  t1_leg_taken: |-
+    taken
 
 # ── The position card's explanation (zone Z1): an unheaded lead, then bullets
 # under Holdings, Risk and History when two of them hold two or more bullets

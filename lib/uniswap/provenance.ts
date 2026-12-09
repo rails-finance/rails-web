@@ -52,8 +52,9 @@ const insideCall = (c: UniReceiptContext) =>
 const via = (c: UniReceiptContext, blocks: string) => `rails-server · eth_call @ ${blocks}`;
 const both = (c: UniReceiptContext) => `${at(c.r.head)} and ${at(c.r.then)}`;
 
-/** Where a V3 position's events were read: Rails's index of Base through its checkpoint
- *  (rails-server `base-archive-uniswap.ts`), or the chain's logs by token id. */
+/** Where a position's events were read: Rails's index of the chain through its checkpoint
+ *  (rails-server `base-archive-uniswap.ts`; Base's V4 from ui-jobs 1011), or the chain's logs by
+ *  token id. */
 const historyThrough = (c: UniReceiptContext) =>
   c.r.source === "sieve" && c.r.checkpoint ? Math.min(c.r.checkpoint.block, c.r.head.block) : null;
 const historyVia = (c: UniReceiptContext) => {
@@ -163,9 +164,9 @@ export function cardProv(
         summary:
           p.version === "v3"
             ? `Minted — the position's first IncreaseLiquidity log ${historyWhere(c)}, filtered by token id ${p.id}, is at ${r.opened ? at(r.opened) : "no block"}.`
-            : `Minted — the PositionManager's Transfer log from the zero address for token id ${p.id}, its mint, is at ${r.opened ? at(r.opened) : "no block"}.`,
+            : `Minted — the PositionManager's Transfer log from the zero address for token id ${p.id}, its mint${r.source === "sieve" ? ` ${historyWhere(c)}` : ""}, is at ${r.opened ? at(r.opened) : "no block"}.`,
         contract: positionContract(c),
-        via: p.version === "v3" ? historyVia(c) : "rails-server · getLogs by token id",
+        via: historyVia(c),
       };
     case "cake": {
       const st = p.staked;

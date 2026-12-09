@@ -4,6 +4,8 @@
 // version's count links its list where the chain has both. PancakeSwap lists
 // the positions the wallet staked in its farm too, marked staked. Ids and
 // pairs only: each position's page carries the figures and their receipts.
+// On Base an answer may leave its V4 unread (`v4NotRead`, ui-jobs 1011): both
+// versions' pages say so where the V4 rows or their count would stand.
 //
 // SERVER-ONLY: the read uses the bearer token.
 
@@ -15,9 +17,11 @@ import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { HistoryTitleRow } from "@/components/shared/history-tag";
 import { UnansweredLine } from "@/components/shared/unanswered-line";
 import { fetchUniswapPositions } from "@/lib/api/fetch-uniswap";
+import { asksV4, v4NotRead } from "@/lib/uniswap/at-block-paths";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { uniExplorer, type UniChainId, type UniProtocol } from "@/lib/uniswap/deployments";
 import { ORACLE_USD_REASON } from "@/lib/shared/oracle-usd-reasons";
+import { isUnlaunchedPath } from "@/lib/shared/protocols";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { poolTokenKeys } from "@/components/protocol/uniswap/pool-focus-keys";
 import { PoolWalletList, UniswapOtherCount } from "@/components/protocol/uniswap/pool-wallet-list";
@@ -54,6 +58,16 @@ export async function UniswapWalletPositions({
   const all = answer.kind === "ok" ? answer.data.positions : [];
   const mine = all.filter((p) => p.version === version);
   const others = all.filter((p) => p.version === other);
+  const v4Unread = answer.kind === "ok" && v4NotRead(asksV4(protocol, chainId), answer.data);
+  // A launched explorer never links into an unlaunched one (lib/ipor-fusion/label-href.ts): while
+  // the other version's explorer is unlaunched, its count stands as plain text.
+  const otherRoute = `${uniExplorer(protocol, chainId, other).route}/${wallet}`;
+  const otherHref = isUnlaunchedPath(otherRoute) ? null : otherRoute;
+  const unreadNote = (className: string) => (
+    <p className={className} data-uniswap-v4-unread="">
+      {FRONT_DOOR.v4Unread(protocol)}
+    </p>
+  );
   // Focus (ui-jobs 557): on Ethereum the list keeps the positions with a side
   // of their pair in focus and counts what it kept; the Base and Arbitrum
   // routes pass `focusRow` and gate each row themselves (uniswap-focus.tsx).
@@ -78,6 +92,8 @@ export async function UniswapWalletPositions({
         <UnansweredLine ceiling={answer.kind === "ceiling"} className="text-sm text-rb-500">
           {FRONT_DOOR.unanswered}
         </UnansweredLine>
+      ) : version === "v4" && v4Unread ? (
+        unreadNote("text-sm text-rb-500")
       ) : mine.length === 0 ? (
         <p className="text-sm text-rb-500" data-uniswap-none="">
           {FRONT_DOOR.none(version, protocol)}
@@ -128,6 +144,7 @@ export async function UniswapWalletPositions({
       {answer.kind === "ok" && answer.data.truncated && (
         <p className="mt-3 text-sm text-rb-500">{FRONT_DOOR.truncated}</p>
       )}
+      {version === "v3" && v4Unread && unreadNote("mt-4 text-sm text-rb-500")}
       {others.length > 0 && counted && (
         <UniswapOtherCount
           others={others.map((p) => poolTokenKeys(chainId, [p.token0, p.token1]))}
@@ -138,10 +155,14 @@ export async function UniswapWalletPositions({
         />
       )}
       {others.length > 0 && !counted && (
-        <p className="mt-4 text-sm">
-          <Link href={`${uniExplorer(protocol, chainId, other).route}/${wallet}`} className={INLINE_LINK}>
-            {FRONT_DOOR.other(other, others.length, protocol)}
-          </Link>
+        <p className="mt-4 text-sm" data-uniswap-other={other}>
+          {otherHref ? (
+            <Link href={otherHref} className={INLINE_LINK}>
+              {FRONT_DOOR.other(other, others.length, protocol)}
+            </Link>
+          ) : (
+            FRONT_DOOR.other(other, others.length, protocol)
+          )}
         </p>
       )}
     </div>

@@ -25,6 +25,7 @@ const AL = await import("../../lib/aave-v3/rail-map-layout.ts");
 const O = await import("../../lib/aave-v3/rail-one-map.ts");
 const SP = await import("../../lib/spark/rail-map.ts");
 const SF = await import("../../lib/spark/rail-map-family.ts");
+const S = await import("../../lib/shared/rail-map/one-map.ts");
 
 const read = (dir, name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${dir}/${name}.json`, import.meta.url), "utf8"));
@@ -94,7 +95,9 @@ test("bands: a band per reserve used, under its market's heading, then one greye
     ["46 other Core reserves", "9 Prime reserves", "4 EtherFi reserves"],
   );
   assert.match(view.bands.find((b) => b.key === "other-core").names, /^WBTC · DAI · .* · \+39$/);
-  assert.equal(view.bands.find((b) => b.key === "core-weth").note, "5% liquidation bonus · 15% reserve factor");
+  // A head only names (decision 0075 point 10): the bonus and the reserve
+  // factor are in the reserve's sheets.
+  assert.equal(view.bands.find((b) => b.key === "core-weth").note, undefined);
   assert.deepEqual(
     view.texts.filter((t) => t.kind === "caps" && t.after === "market").map((t) => t.text),
     ["CORE", "PRIME", "ETHERFI"],
@@ -179,7 +182,7 @@ test("a liquidation: the same △ on both bands it touched, one press for the ac
   for (const c of hits) assert.equal(c.side, "below");
   const band = view.bands.find((b) => b.key === "core-weth");
   assert.ok(hits[0].at[0] < band.box.x + band.box.w, "inside the band");
-  assert.ok(seized.points[1][1] - band.box.y >= 80, "the seized run under the head's two lines");
+  assert.ok(seized.points[1][1] - band.box.y >= 40, "the seized run under the head's line");
   assert.equal(seized.labelNear, true);
   assert.equal(seized.label, "seized with the bonus");
   assert.equal(repaid.label, "repaid by the liquidator");
@@ -278,7 +281,7 @@ test("SparkLend: one market's bands through the same builder, the routes out nam
   assert.equal(view.bands.filter((b) => !b.used).length, 1);
   assert.match(view.bands.find((b) => !b.used).title, /^\d+ other SparkLend reserves$/);
   assert.ok(view.texts.some((t) => t.text === "OUTSIDE SPARKLEND"));
-  assert.ok(view.stations.some((s) => s.id === "transfers" && s.note[0] === "spTokens in or out"));
+  assert.ok(view.stations.some((s) => s.id === "transfers" && s.label === "Other addresses" && !s.note));
   assert.equal(view.counts.filter((c) => c.tone === "critical").length, 2, "its liquidation on both bands");
 });
 
@@ -288,11 +291,15 @@ test("the foot and the address: rewards dotted to the Rewards controller, the Tr
   assert.equal(rw.dotted, true);
   assert.deepEqual(rw.points.at(-1), view.stations.find((s) => s.id === "incentives").at);
   const tre = view.stations.find((s) => s.id === "treasury");
-  // The Treasury under the Rewards controller's words, the map's foot
-  // under its own.
+  // The Treasury a trunk step under the lowest reserve factor it collects,
+  // the Rewards controller a trunk step under the bands (decision 0075
+  // point 9); the map's foot under both and their words.
   const inc = view.stations.find((s) => s.id === "incentives");
-  assert.ok(tre.at[1] - inc.at[1] >= 40);
-  assert.ok(view.size.h - tre.at[1] >= 100);
+  const lowRf = Math.max(...view.lanes.filter((x) => x.id.startsWith("reserve-factor:")).map((x) => x.points[0][1]));
+  assert.equal(tre.at[1], lowRf + S.RAIL_ONE_COMPACT.trunk);
+  const bottom = Math.max(...view.bands.map((b) => b.box.y + b.box.h));
+  assert.equal(inc.at[1], bottom + S.RAIL_ONE_COMPACT.trunk);
+  assert.ok(view.size.h - Math.max(tre.at[1], inc.at[1]) >= 48);
   const trunk = view.lanes.find((l) => l.id === "treasury-trunk");
   assert.deepEqual(trunk.points.at(-1), tre.at);
   for (const l of view.lanes.filter((x) => x.id.startsWith("reserve-factor:")))
@@ -596,4 +603,112 @@ test("the cover's sheet: the covered reserves by market; without the roster, nam
     O.aaveOneCoverWords(bare.state),
     "Of the reserves on this map, Umbrella covers bad debt on Core’s WETH and USDC. Bad debt is what a liquidation leaves once an account has no collateral left.",
   );
+});
+
+// ── Decision 0075 point 9: compact by default ──
+
+const heavyJson = read("aave-v3-rail-map", "too-heavy");
+const heavy = build(
+  heavyJson,
+  AL.AAVE_V3_RAIL,
+  (j) => A.aaveRailAnswer(j),
+  (roster, extra, d) => AF.aaveRailReserves(roster, extra, d),
+  () => `/ethereum/aave-v3/${heavyJson.address}`,
+);
+
+/** The widest empty run, across and down, between the drawn parts: each
+ *  line's segments, and each station, caption, count, mark, party and band
+ *  head. */
+function widestGutter(view) {
+  const iv = { x: [], y: [] };
+  const seg = (a, b) => {
+    iv.x.push([Math.min(a[0], b[0]), Math.max(a[0], b[0])]);
+    iv.y.push([Math.min(a[1], b[1]), Math.max(a[1], b[1])]);
+  };
+  for (const t of [...view.tracks, ...view.lanes])
+    for (let i = 1; i < t.points.length; i++) seg(t.points[i - 1], t.points[i]);
+  for (const p of [
+    ...view.stations.map((s) => s.at),
+    ...view.texts.map((t) => t.at),
+    ...view.counts.map((c) => c.at),
+    ...view.rates.map((r) => r.at),
+    ...view.parties.map((p) => p.at),
+    ...view.bands.map((b) => b.head),
+  ])
+    seg(p, p);
+  const widest = (list) => {
+    list.sort((a, b) => a[0] - b[0]);
+    let end = list[0][1];
+    let w = 0;
+    for (const [a, b] of list) {
+      w = Math.max(w, a - end);
+      end = Math.max(end, b);
+    }
+    return w;
+  };
+  return { x: widest(iv.x), y: widest(iv.y) };
+}
+
+test("decision 0075 point 9: no empty gutter wider than two steps, the trunks from the bands' east edge", () => {
+  const C = S.RAIL_ONE_COMPACT;
+  for (const x of [aave, heavy, spark]) {
+    const v = x.view;
+    const g = widestGutter(v);
+    assert.ok(g.x <= 2 * C.trunkStep, `across ${g.x}`);
+    assert.ok(g.y <= 2 * C.row, `down ${g.y}`);
+    const edge = Math.max(...v.bands.map((b) => b.box.x + b.box.w));
+    const at = (id) => v.stations.find((s) => s.id === id)?.at;
+    const first = v.bands[0].box.y;
+    // The Liquidators a trunk step past the east edge, their station at the
+    // first band's top, or a step over it where the cover's stands there;
+    // the cover's at the top of the first band it covers; the Treasury one
+    // step past the last trunk.
+    const cover = at("cover");
+    const coverBand = v.bands.find((b) => v.lanes.some((l) => l.id === `cover:${b.key}`));
+    assert.equal(at("liquidators")[0], edge + C.trunk);
+    if (cover) {
+      assert.deepEqual(cover, [edge + C.trunk + C.trunkStep, coverBand.box.y]);
+      assert.equal(at("liquidators")[1], coverBand.box.y === first ? first - 28 : first);
+    } else assert.equal(at("liquidators")[1], first);
+    assert.equal(at("treasury")[0], (cover ?? at("liquidators"))[0] + C.trunkStep);
+    // Bands one step apart within a market; a market's heading the only
+    // further room between markets.
+    for (let i = 1; i < v.bands.length; i++) {
+      const [a, b] = [v.bands[i - 1].box, v.bands[i].box];
+      const gap = b.y - (a.y + a.h);
+      assert.ok(gap === C.bandGap || gap === C.bandGap + O.AAVE_ONE_BAND.heading, `${v.bands[i].key}: ${gap}`);
+    }
+    // A band has rows only for the stations it draws: the cover's row on a
+    // band the cover reaches alone, a names line on a greyed band alone.
+    for (const b of v.bands) {
+      const covered = v.lanes.some((l) => l.id === `cover:${b.key}`);
+      const B = O.AAVE_ONE_BAND;
+      assert.equal(b.box.h, (covered ? B.cover : B.repaid) + B.foot + (b.names ? B.line : 0), b.key);
+    }
+  }
+});
+
+test("decision 0075 point 9: the maps' drawing against their size before the compact layout", () => {
+  // Point 9 gave 1748, 970 and 1332 high; point 10's names-only heads these.
+  assert.deepEqual(aave.view.size, { w: 1066, h: 1672 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1038, h: 954 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 1002, h: 1236 }); // was 1032 by 1956
+});
+
+test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {
+  for (const x of [aave, heavy, spark]) {
+    const v = x.view;
+    assert.ok(
+      v.bands.every((b) => b.note === undefined),
+      "no band note",
+    );
+    assert.ok(
+      v.stations.every((s) => !s.note),
+      "no station note",
+    );
+    // No rate on a line: the suppliers' share and the reserve factor.
+    for (const l of v.lanes.filter((l) => /^(suppliers|reserve-factor):/.test(l.id))) assert.equal(l.label, "", l.id);
+    for (const t of [...v.lanes.map((l) => l.label), ...v.texts.map((t) => t.text)])
+      assert.doesNotMatch(t ?? "", /%|bonus ·|only$|every reserve|any reserve|in or out/, t);
+  }
 });

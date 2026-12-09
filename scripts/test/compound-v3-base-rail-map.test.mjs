@@ -251,13 +251,13 @@ test("01 borrower: WETH and cbETH collateral on USDC, borrowed and repaid, an ab
   assert.deepEqual(heads(m.routes["borrow:usdc"]), [
     ["Borrowed", 1],
     ["Repaid", 1],
-    ["Absorbed by the market", 1],
+    ["Debt paid off by the market", 1],
   ]);
   assert.deepEqual(heads(m.routes["collateral-cbeth:usdc"]), [
     ["Supplied", 1],
-    ["Seized in an absorb", 1],
+    ["Collateral taken", 1],
   ]);
-  assert.deepEqual(heads(m.routes["supply:usdc"]), [["Credited in an absorb", 1]]);
+  assert.deepEqual(heads(m.routes["supply:usdc"]), [["Left over, credited to this address", 1]]);
   for (const s of ["absorbed:usdc", "seized-weth:usdc", "seized-cbeth:usdc"]) assert.ok(m.signals.includes(s), s);
   // Base's USDC, in its decimals, and cbETH's stored ones.
   const borrowed = m.routes["borrow:usdc"].sections[0].flows[0].amounts[0];

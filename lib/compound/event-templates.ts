@@ -58,7 +58,8 @@ export const COMPOUND_HEAD_WORDS = {
   from: COMPOUND_WORDS.t1_from,
   legSent: COMPOUND_WORDS.t1_leg_sent,
   legReceived: COMPOUND_WORDS.t1_leg_received,
-  legAbsorbed: COMPOUND_WORDS.t1_leg_absorbed,
+  legPaidOff: COMPOUND_WORDS.t1_leg_paid_off,
+  legTaken: COMPOUND_WORDS.t1_leg_taken,
 };
 
 const POSITION = PROSE.words(FILE.position_words, "position_words");

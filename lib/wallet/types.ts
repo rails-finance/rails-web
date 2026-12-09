@@ -378,6 +378,8 @@ export interface LiquiditySourceRead {
   truncated: boolean;
   /** Balancer V3 with its tail unread: the last block whose transfers were read; a position opened after it may be missing. */
   foundThrough?: number;
+  /** Base's Uniswap: the answer holds V3 alone, its V4 not read this time (ui-jobs 1011). */
+  v4Unread?: true;
   /** Positions holding liquidity the route named. */
   held: number;
   /** Their cards drawn; `held - drawn - failed` are past the answer's `headRows`, which carry no

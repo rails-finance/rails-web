@@ -55,6 +55,9 @@ export interface RailOneLane extends RailLane {
   look: RailOneLook;
   head?: RailOneHead;
   dashed?: true;
+  /** A dashed act whose way is drawn, as a one-way flow's chevrons
+   *  (Compound V3's absorb, Miles 9 Dec 2026); with `way: "one"`. */
+  dashedWay?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
   /** A station it serves through a trunk it merges into: choosing that
@@ -62,7 +65,15 @@ export interface RailOneLane extends RailLane {
   via?: string;
   /** Drawn as a press area alone, over a line drawn by another lane. */
   hitOnly?: true;
+  /** A link that carries no value, drawn as a group's map draws a third
+   *  party's footpath (decision 0075 point 3; `RAIL_ONE_LINK_W`): thin,
+   *  solid, no markers. Compound V3's absorber to the absorb's △. */
+  thin?: true;
 }
+
+/** A thin link's width: the footpath's on a group's map
+ *  (components/shared/rail-map/rail-map.tsx). */
+export const RAIL_ONE_LINK_W = 2;
 
 /** A one-way line's way, as the Tube map shows it (ui-jobs 1000): a notch
  *  cut across the line in the colour of what lies under it, its point the
@@ -275,9 +286,6 @@ export interface RailOneBand {
   /** Its name where it is not the symbol ("45 other Core reserves", one
    *  band for a market's unused reserves, ui-jobs 998). */
   title?: string;
-  /** Muted words on a line under the name ("5% liquidation bonus · 15%
-   *  reserve factor"). */
-  note?: string;
   /** A line under the name naming what the band holds ("USDT · GHO · +38"). */
   names?: string;
   /** A screen reader's words after an unused band's name; absent,
@@ -359,6 +367,18 @@ export interface RailOneMapView {
   rates: RailOneRate[];
   counts: RailOneCount[];
   texts: RailOneText[];
+  /** Where a third party set off an act on this address: a dot on its thin
+   *  link, a lightning bolt over it (Compound V3's absorb, ui-jobs 998). */
+  triggers?: RailOneTrigger[];
+}
+
+/** A trigger: its dot on the line at `at`, the bolt above; one press, its
+ *  act's sheet. `label` says it in words. */
+export interface RailOneTrigger {
+  select: string;
+  group: string | null;
+  at: Pt;
+  label: string;
 }
 
 /** The margin a map keeps inside its surface. */
@@ -473,11 +493,12 @@ export const railOneBandCentre = (b: RailOneBand): Pt => [b.box.x + b.box.w / 2,
 export function railOneShift(
   v: Pick<
     RailOneMapView,
-    "zones" | "bands" | "stations" | "tracks" | "lanes" | "parties" | "rates" | "counts" | "texts"
+    "zones" | "bands" | "stations" | "tracks" | "lanes" | "parties" | "rates" | "counts" | "texts" | "triggers"
   >,
   dx: number,
 ): void {
   const sx = (p: Pt): Pt => [p[0] + dx, p[1]];
+  for (const t of v.triggers ?? []) t.at = sx(t.at);
   for (const z of v.zones) z.box = { ...z.box, x: z.box.x + dx };
   for (const b of v.bands) {
     b.box = { ...b.box, x: b.box.x + dx };
@@ -557,7 +578,7 @@ export function railOneFan(
 /** The ways and joints, once the parts stand (ui-jobs 1000): a one-way
  *  flow's chevrons cut into its line in place of its arrowhead, except the
  *  flows in `outward`, whose value leaves the protocol; no way on a dashed
- *  act or on a route, which moves value both ways; no arrowhead where a
+ *  act (unless it asks, `dashedWay`) or on a route, which moves value both ways; no arrowhead where a
  *  line ends on a station; and a flow meeting another at a right angle
  *  curving into it, as a line turns its corners. In place. */
 export function railOneFinish(
@@ -575,10 +596,8 @@ export function railOneFinish(
     if (outward.has(l.id)) continue;
     // A dashed act ending on a station has no arrowhead (decision 0075
     // point 4).
-    if (l.dashed) {
-      delete l.head;
-      continue;
-    }
+    if (l.dashed) delete l.head;
+    if (l.dashed && !l.dashedWay) continue;
     if (!(l.head || l.way === "one")) continue;
     l.chevrons = railOneChevrons(l.points, clear, v.zones);
     if (l.chevrons.length) delete l.head;

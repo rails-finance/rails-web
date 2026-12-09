@@ -10,8 +10,9 @@
 // address's colour; the Comet's loop in service grey (lent out, interest to
 // a split, the supply rate back to Supply, the spread on to the band's
 // Reserves). An absorb is cased in the liquidation tone from Debt and each
-// seized collateral into Reserves, then out to the Absorbers' trunk drawn
-// once on the right, its △ on the band. The Comets never used share one
+// seized collateral into Reserves, where it stops: no assets pass to or from
+// the absorber (Miles, 9 Dec 2026). A thin link joins the Absorbers' trunk,
+// drawn once on the right, to the act's △ on the band. The Comets never used share one
 // greyed band. Rewards are dotted from each band's Supply to a Rewards
 // station at the foot. Left: Withdrawn to another address, an arrow out.
 // Agreed with Miles on 9 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998: Q1 a
@@ -19,7 +20,7 @@
 // governance's reserve withdrawals off the map); decision 0075 for the line
 // patterns and the timelines. Pure, and imports nothing through `@/`.
 
-import type { Pt, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
+import type { Pt, RailFlow, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
 import type {
   RailOneBand,
@@ -29,6 +30,7 @@ import type {
   RailOneMapView,
   RailOneStation,
   RailOneText,
+  RailOneTrigger,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
 import {
@@ -40,7 +42,6 @@ import {
   RAIL_ONE_STATION,
 } from "../shared/rail-map/one-map";
 import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
-import { formatCompact } from "../shared/format-compact";
 import { aaveOneTimelineHref, railAnd } from "../aave-v3/rail-one-map";
 import type { CompoundRailAnswer, CompoundRailHit } from "./rail-map";
 import type { CompoundV3RailSetting } from "./rail-map-family";
@@ -82,11 +83,13 @@ export interface CompoundOneRoute {
 }
 
 /** One Comet's absorbs of this address: the transactions, whether the debt
- *  was taken on, and the collateral seized (route kinds). */
+ *  was taken on, whether a surplus came back to its supply, and the
+ *  collateral seized (route kinds). */
 export interface CompoundOneAbsorb {
   market: string;
   txs: string[];
   debt: boolean;
+  surplus: boolean;
   seized: string[];
   timeline: string | null;
 }
@@ -137,14 +140,6 @@ const CHAIN_NAME: Record<CompoundV3RailSetting["chain"], string> = {
   base: "Base",
   arbitrum: "Arbitrum",
 };
-
-/** A Comet's line under its name: "USDC market · reserves 8.6M of a 20.0M
- *  target". */
-export function compoundOneMarketNote(m: CompoundOneMarket): string {
-  const head = `${m.baseSymbol} market`;
-  if (m.reserves == null || m.target == null) return head;
-  return `${head} · reserves ${formatCompact(m.reserves)} of a ${formatCompact(m.target)} target`;
-}
 
 /** The withdrawals to another address in a Comet, from the whole answer:
  *  the same rule the model counts them by (lib/compound-v3/rail-map.ts). */
@@ -278,7 +273,14 @@ export function compoundOneMapState(
     for (const m of ms) {
       const g = groups.find((x) => x.key === m);
       if (!g) continue;
-      const a = absorbs.find((x) => x.market === m) ?? { market: m, txs: [], debt: false, seized: [], timeline: null };
+      const a = absorbs.find((x) => x.market === m) ?? {
+        market: m,
+        txs: [],
+        debt: false,
+        surplus: false,
+        seized: [],
+        timeline: null,
+      };
       if (!absorbs.includes(a)) absorbs.push(a);
       if (!a.txs.includes(row.hash)) a.txs.push(row.hash);
       for (const s of row.signals.filter((x) => x.market === m)) {
@@ -288,6 +290,7 @@ export function compoundOneMapState(
       }
       for (const h of hits.filter((x) => x.market === m)) {
         if (h.kind === "borrow") a.debt = true;
+        if (h.kind === "supply") a.surplus = true;
         const c = h.kind === "collateral" ? g.collateral.find((x) => x.address === h.asset) : null;
         if (c && !a.seized.includes(c.kind)) a.seized.push(c.kind);
       }
@@ -317,21 +320,23 @@ export function compoundOneMapState(
 const C = RAIL_ONE_COMPACT;
 
 /** The band template's rows below a band's top, compact (decision 0075
- *  point 9): the head (the Comet's name, its market's line under it), the
- *  rewards' tap, Supply, Debt a row under it, the absorb's row into
- *  Reserves, then each collateral and Transferred a row apart from `first`;
- *  the foot under the last. A band has rows only for the stations it draws;
- *  the loop's captions show from the near zoom and take no row. Bands one
- *  step apart, the chain's heading 34 above the first. */
+ *  point 9): the head (the Comet's name; the greyed band's names on a
+ *  `line` under it, its rows that much lower), the rewards' tap, Supply,
+ *  Debt a row under it, the absorb's row into Reserves, then each
+ *  collateral and Transferred a row apart from `first`; the foot under the
+ *  last. A band has rows only for the stations it draws, and a head only
+ *  names (point 10); the loop's captions show from the near zoom and take
+ *  no row. Bands one step apart, the chain's heading 34 above the first. */
 export const COMPOUND_ONE_BAND = {
   head: 10,
-  tap: 48,
-  supply: 80,
-  debt: 80 + C.row,
-  absorb: 80 + C.row + 48,
-  first: 80 + 2 * C.row + 48,
+  line: 20,
+  tap: 28,
+  supply: 60,
+  debt: 60 + C.row,
+  absorb: 60 + C.row + 48,
+  first: 60 + 2 * C.row + 48,
   row: C.row,
-  foot: 40,
+  foot: 24,
   gap: C.bandGap,
   heading: 34,
 } as const;
@@ -342,9 +347,9 @@ const NODE_STEP =
 const BAND_X = 256;
 /** A route's count on its level run. */
 const PIP_X = BAND_X + 34;
-/** The stations' west and east nodes; the interest's split; where the
- *  seized collateral joins the absorb's row; the band's Reserves, each a
- *  service step past the one before. */
+/** The stations' west and east nodes; the interest's split; a step on, the
+ *  absorb's △ west of it; the band's Reserves, each a service step past the
+ *  one before. */
 const S1 = 520;
 const S2 = S1 + NODE_STEP;
 // Two steps to the split, so "interest" fits over its line at the near zoom.
@@ -390,11 +395,14 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   const lanes: RailOneLane[] = [];
   const counts: RailOneCount[] = [];
   const texts: RailOneText[] = [];
+  const triggers: RailOneTrigger[] = [];
 
   /** One band: a Comet the address used, or the Comets it never used. */
   interface Band {
     key: string;
     Z: number;
+    /** Where its rows count from: its top, a line lower under a names line. */
+    T: number;
     h: number;
     used: boolean;
     market: CompoundOneMarket | null;
@@ -412,21 +420,22 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     anchor: "start",
     group: null,
     kind: "caps",
-    after: "one Comet per market",
   });
   y += B.heading;
   const layout = (key: string, used: boolean, market: CompoundOneMarket | null, others: CompoundOneMarket[]) => {
+    // The greyed band's names on a line under its title.
+    const T = market ? y : y + B.line;
     const coll = market ? (state.collateral[market.key] ?? []) : [];
     const rows = (
       used
         ? coll.map((c) => ({ kind: c.kind, label: `${c.symbol} collateral` }))
         : [{ kind: "collateral", label: "Collateral" }]
-    ).map((r, i) => ({ ...r, y: y + B.first + B.row * i }));
+    ).map((r, i) => ({ ...r, y: T + B.first + B.row * i }));
     const transferred = market != null && (state.routes[`transfer:${market.key}`]?.state ?? "untouched") === "used";
-    const ty = transferred ? y + B.first + B.row * rows.length : null;
-    const last = ty ?? rows.at(-1)?.y ?? y + B.absorb;
+    const ty = transferred ? T + B.first + B.row * rows.length : null;
+    const last = ty ?? rows.at(-1)?.y ?? T + B.absorb;
     const h = last - y + B.foot;
-    list.push({ key, Z: y, h, used, market, others, rows, ty });
+    list.push({ key, Z: y, T, h, used, market, others, rows, ty });
     y += h + B.gap;
   };
   for (const m of state.markets.filter((x) => state.used[x.key])) layout(m.key, true, m, []);
@@ -437,23 +446,28 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   /** Where the bands end, and the Rewards station: one trunk step past the
    *  last band's absorb row, the lowest line its trunk passes. */
   const BOTTOM = y - B.gap;
-  const FOOT = last ? last.Z + B.absorb + C.trunk : y;
+  const FOOT = last ? last.T + B.absorb + C.trunk : y;
 
   // ── Drawn once: the Absorbers' trunk ──
   const absorbOf = (b: Band) => (b.used ? state.absorbs.find((a) => a.market === b.key) : undefined);
-  const hitRows = list.filter((b) => absorbOf(b)).map((b) => b.Z + B.absorb);
+  const hitRows = list.filter((b) => absorbOf(b)).map((b) => b.T + B.absorb);
   const lowHit = hitRows.length ? Math.max(...hitRows) : null;
-  const absEnd = last ? last.Z + B.absorb : TOP;
+  const absEnd = last ? last.T + B.absorb : TOP;
   // The trunks' stations stand at the first band's top, their names just
   // above it (decision 0075 point 9).
   const ABS_Y = first ? first.Z : TOP;
+  // Lit, the trunk opens the act where one Comet was absorbed; over
+  // several, each band's link and △ open its own.
+  const absorbed = list.filter((b) => absorbOf(b));
   if (lowHit != null)
     lanes.push({
       id: "abs-trunk:hot",
-      select: "station:absorbers",
+      select: absorbed.length === 1 ? `hit:absorb:${absorbed[0].key}` : "station:absorbers",
       group: null,
-      look: "critical",
-      dashed: true,
+      // A trigger, no value on it (Miles, 9 Dec 2026): thin, in the third
+      // party's pink (decision 0075 points 3 and 6).
+      look: "party",
+      thin: true,
       points: [
         [ABS_X, ABS_Y],
         [ABS_X, lowHit],
@@ -468,7 +482,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       select: "station:absorbers",
       group: null,
       look: "idle",
-      dashed: true,
+      thin: true,
       points: [
         [ABS_X, lowHit != null ? lowHit - RAIL_ONE_LANE_BEND : ABS_Y],
         [ABS_X, absEnd],
@@ -491,9 +505,10 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   for (const b of list) {
     const { Z, key: k, used } = b;
     const g = k;
-    const sy = Z + B.supply;
-    const dy = Z + B.debt;
-    const ry = Z + B.absorb;
+    const { T } = b;
+    const sy = T + B.supply;
+    const dy = T + B.debt;
+    const ry = T + B.absorb;
     const m = b.market;
     const look: RailOneLook = used ? "lane" : "idle";
     const names = b.others.map((x) => x.label);
@@ -506,7 +521,6 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       ...(m
         ? {
             title: m.label,
-            note: compoundOneMarketNote(m),
             // The manager Rails does not store: an empty pink ring after the
             // Comet's name (decision 0075 point 3).
             party: {
@@ -574,14 +588,6 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     for (const r of b.rows) stations.push(st(r.kind, r.y, r.label));
     if (b.ty != null) {
       stations.push(st("transferred", b.ty, "Transferred"));
-      // Under its line, ending where the name does: the band ends at Reserves.
-      texts.push({
-        text: "to or from other addresses",
-        at: [NAME_X, b.ty + 16],
-        anchor: "end",
-        group: g,
-        select: `station:transferred:${k}`,
-      });
     }
     stations.push(
       {
@@ -622,9 +628,12 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         way: "one",
         label: used ? "lent out" : "",
         labelNear: true,
-        // Left of its line: "supply rate" stands right of the split's.
-        labelAt: [S2 - 10, (sy + dy) / 2],
-        anchor: "end",
+        // Left of its line: "supply rate" stands right of the split's. Inside
+        // the loop where a surplus rises left of it, between the stations'
+        // west nodes.
+        ...(absorbOf(b)?.surplus
+          ? { labelAt: [S2 + 10, (sy + dy) / 2] as Pt, anchor: "start" as const }
+          : { labelAt: [S2 - 10, (sy + dy) / 2] as Pt, anchor: "end" as const }),
       },
       {
         id: `interest:${k}`,
@@ -678,11 +687,13 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       },
     );
 
-    // An absorb, cased as another address's act (decision 0075 point 6):
-    // from Debt and each seized collateral into Reserves, then out to the
-    // Absorbers; its △ on the band, one press for the act.
+    // An absorb, cased as another address's act (decision 0075 point 6),
+    // its way drawn (Miles, 9 Dec 2026): each seized collateral up into
+    // Reserves from below, held beside them; Reserves paying off the debt,
+    // back to Debt; any surplus on to Supply. One press for the act.
     const ab = absorbOf(b);
     const hot = ab ? `hit:absorb:${k}` : null;
+    const way = (lit: boolean) => (lit ? { way: "one" as const, dashedWay: true as const } : { way: "two" as const });
     lanes.push({
       id: `absorbed:${k}`,
       select: hot && ab?.debt ? hot : `lane:absorbed:${k}`,
@@ -690,12 +701,12 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       look: ab?.debt ? "critical" : "idle",
       dashed: true,
       points: [
-        [S2, dy],
-        [S2, ry],
         [RES_X, ry],
+        [S2, ry],
+        [S2, dy],
       ],
-      way: "two",
-      label: ab?.debt ? "absorbed into reserves" : "",
+      ...way(!!ab?.debt),
+      label: ab?.debt ? "liquidated" : "",
       labelNear: true,
       labelAt: [S2 + 12, ry - 9],
       anchor: "start",
@@ -711,40 +722,73 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         dashed: true,
         points: [
           [S2, r.y],
-          [SEIZE_X, r.y],
-          [SEIZE_X, ry],
+          [RES_X, r.y],
+          [RES_X, ry],
         ],
-        way: "two",
+        ...way(seized),
         label: "",
         labelAt: [S2 + 12, r.y - 9],
         ...(seized ? { via: "station:absorbers" } : {}),
       });
     }
+    // The surplus (Miles, "short line", 9 Dec 2026): the debt paid off at
+    // Debt, what was left over up into Supply, between the stations' west
+    // nodes, clear of "lent out" on their east ones.
+    if (ab?.surplus)
+      lanes.push({
+        id: `surplus:${k}`,
+        select: hot!,
+        group: g,
+        look: "critical",
+        dashed: true,
+        points: [
+          [S1, dy],
+          [S1, sy],
+        ],
+        ...way(true),
+        label: "",
+        labelAt: [S1, sy],
+        via: "station:absorbers",
+      });
+    // The absorber's link: a trigger, no value on it, drawn as a third
+    // party's footpath (decision 0075 point 3) in its pink, from the trunk
+    // to Reserves, where the act ends; on it the trigger's dot, a bolt over
+    // it, clear of Reserves' name; the act's △ on its line into Reserves
+    // (Miles, 9 Dec 2026).
+    const TRI_X = RES_X + 100;
     lanes.push({
-      id: `to-absorbers:${k}`,
-      select: hot ?? `lane:to-absorbers:${k}`,
+      id: `absorber:${k}`,
+      select: hot ?? `lane:absorber:${k}`,
       group: g,
-      look: ab ? "critical" : "idle",
-      dashed: true,
+      look: ab ? "party" : "idle",
+      thin: true,
       points: [
-        [RES_X, ry],
         [ABS_X, ry],
+        [RES_X, ry],
       ],
       way: "two",
       label: "",
-      labelAt: [RES_X, ry],
+      labelAt: [TRI_X, ry],
       ...(ab ? { via: "station:absorbers" } : {}),
     });
-    if (ab)
+    if (ab) {
+      triggers.push({
+        select: `hit:absorb:${k}`,
+        group: g,
+        at: [TRI_X, ry],
+        label: `Another address triggered this in ${m?.label ?? k}`,
+      });
       counts.push({
         select: `hit:absorb:${k}`,
-        // Under the run to the trunk, inside the band.
-        at: [RES_X + 30, ry],
+        // Under the line into Reserves, between the split and where the
+        // seized collateral joins it.
+        at: [(S2 + SEIZE_X) / 2, ry],
         side: "below",
         n: ab.txs.length,
         tone: "critical",
         group: g,
       });
+    }
 
     // Rewards: dotted from Supply up to its tap and on to the trunk.
     tracks.push({
@@ -755,8 +799,8 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       dotted: true,
       points: [
         [S1, sy],
-        [S1, Z + B.tap],
-        [REW_X, Z + B.tap],
+        [S1, T + B.tap],
+        [REW_X, T + B.tap],
       ],
     });
   }
@@ -770,7 +814,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       look: "idle",
       dotted: true,
       points: [
-        [REW_X, first.Z + B.tap],
+        [REW_X, first.T + B.tap],
         [REW_X, FOOT],
       ],
     });
@@ -781,7 +825,6 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       at: [REW_X, FOOT],
       shape: "pill",
       label: "Rewards",
-      note: ["COMP from CometRewards"],
       name: { side: "right", at: [REW_X, FOOT] },
     });
   }
@@ -792,7 +835,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
   const half = Math.ceil(fan.length / 2);
   const DX = Math.max(72, RX + 30 + LANE * half - BAND_X);
-  railOneShift({ zones, bands, stations, tracks, lanes, parties: [], rates: [], counts, texts }, DX);
+  railOneShift({ zones, bands, stations, tracks, lanes, parties: [], rates: [], counts, texts, triggers }, DX);
   const { circles, ry: RY } = railOneFan(fan, RX, () => false, FOOT / 2, LANE, CH);
   const SX = RX - NODE_STEP;
   const SY = RY;
@@ -833,7 +876,6 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       at: [SX, end],
       shape: "arrow",
       label: "Other addresses",
-      note: ["withdrawn to another address"],
       labelAt: [SX - 10, end - 4],
       anchor: "end",
     });
@@ -842,12 +884,19 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   }
 
   railOneFinish({ zones, stations, tracks, lanes, counts, hub });
+  // The lowest liquidated band's link turns up into the pink trunk: the
+  // trunk ends where that corner starts, so the two draw as one stroke and
+  // the idle trunk goes on flush from there (Miles, 9 Dec 2026).
+  const hotTrunk = lanes.find((l) => l.id === "abs-trunk:hot");
+  const hotLast = hotTrunk?.points.at(-1);
+  if (hotTrunk && hotLast && lowHit != null)
+    hotTrunk.points[hotTrunk.points.length - 1] = [hotLast[0], lowHit - RAIL_ONE_LANE_BEND];
 
   // The drawing order at the trunk (ui-jobs 1000): a branch under the trunk
   // it merges into. The idle absorb lines, the idle trunk, the absorbed
   // lines, the trunk in its tone; the rest first.
   const layer = (l: RailOneLane) =>
-    /^(absorbed|seized|to-absorbers):/.test(l.id)
+    /^(absorbed|seized|surplus|absorber):/.test(l.id)
       ? l.look === "idle"
         ? 1
         : 3
@@ -859,9 +908,9 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   lanes.sort((a, b) => layer(a) - layer(b));
 
   return {
-    // Rewards' name and note right of its station; the foot under the
-    // lowest of the bands, Rewards and the arrow to other addresses.
-    size: { w: REW_X + 170 + DX, h: Math.max(BOTTOM, FOOT + 40, wEnd + 30) + 24 },
+    // Rewards' name right of its station; the foot under the lowest of the
+    // bands, Rewards and the arrow to other addresses.
+    size: { w: REW_X + 110 + DX, h: Math.max(BOTTOM, FOOT + 24, wEnd + 30) + 24 },
     zones,
     bands,
     hub,
@@ -872,6 +921,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     rates: [],
     counts,
     texts,
+    triggers,
   };
 }
 
@@ -884,17 +934,71 @@ export function compoundOneFocus(state: CompoundOneMapState, key: string | null 
   return null;
 }
 
-/** The absorb's statement: "Another address absorbed this address once in
- *  cUSDCv3: the Comet cleared its USDC debt and seized its WETH and WBTC." */
-export function compoundOneAbsorbWords(state: CompoundOneMapState, a: CompoundOneAbsorb): string {
+/** An amount in full, grouped, to two places (six under one): "15,000",
+ *  "0.5". */
+function plainAmount(raw: bigint, decimals: number): string {
+  const v = Number(raw) / 10 ** decimals;
+  return v.toLocaleString("en-US", { maximumFractionDigits: v < 1 ? 6 : 2 });
+}
+
+/** "a", "a and b", "a, b, and c": a sentence's clauses. */
+const clauses = (xs: string[]) =>
+  xs.length > 2 ? `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}` : xs.join(" and ");
+
+/** The absorb's sheet in plain words (Miles, 9 Dec 2026): its lead
+ *  ("Another address triggered this. The market took all of this
+ *  address’s WETH and WBTC, paid off its 15,000 USDC debt from its
+ *  reserves, and credited the 210 USDC left over to its supply
+ *  balance.") and its rows, from the absorbs' model
+ *  (`compoundOneAnswerOf(…, "absorb")`): the debt the market paid off, each
+ *  collateral it took, and what was left over. */
+export function compoundOneAbsorbSheet(
+  state: CompoundOneMapState,
+  a: CompoundOneAbsorb,
+  absorb: RailModel,
+): { lead: string; flows: RailFlow[] } {
   const m = state.markets.find((x) => x.key === a.market);
+  const base = m?.baseSymbol ?? "";
   const n = a.txs.length;
-  const sym = (kind: string) => state.collateral[a.market]?.find((c) => c.kind === kind)?.symbol ?? "collateral";
+  const flowsOf = (kind: string): RailFlow[] =>
+    (absorb.routes[`${kind}:${a.market}`]?.state === "used"
+      ? absorb.routes[`${kind}:${a.market}`].sections
+      : []
+    ).flatMap((x) => x.flows);
+  const total = (fs: RailFlow[]) => {
+    const xs = fs.flatMap((f) => f.amounts).filter((x) => x.raw != null && x.decimals != null);
+    return xs.length ? { raw: xs.reduce((t, x) => t + BigInt(x.raw!), BigInt(0)), decimals: xs[0].decimals! } : null;
+  };
+  const debt = flowsOf("borrow");
+  const left = flowsOf("supply");
+  const coll = state.collateral[a.market] ?? [];
+  const taken = coll.filter((c) => a.seized.includes(c.kind));
+  const debtAmount = total(debt);
+  const leftAmount = total(left);
   const what = [
-    ...(a.debt ? [`cleared its ${m?.baseSymbol ?? ""} debt`] : []),
-    ...(a.seized.length ? [`seized its ${railAnd(a.seized.map(sym))}`] : []),
-  ].join(" and ");
-  return `Another address absorbed this address ${n === 1 ? "once" : `${n.toLocaleString("en-US")} times`} in ${m?.label ?? a.market}${what ? `: the Comet ${what}` : ""}.`;
+    ...(taken.length ? [`took all of this address’s ${railAnd(taken.map((c) => c.symbol))}`] : []),
+    ...(a.debt
+      ? [
+          `paid off its ${debtAmount ? `${plainAmount(debtAmount.raw, debtAmount.decimals)} ` : ""}${base} debt from its reserves`,
+        ]
+      : []),
+    ...(leftAmount && leftAmount.raw > BigInt(0)
+      ? [`credited the ${plainAmount(leftAmount.raw, leftAmount.decimals)} ${base} left over to its supply balance`]
+      : []),
+  ];
+  const lead = [
+    `Another address triggered this${n === 1 ? "" : ` ${n.toLocaleString("en-US")} times`}.`,
+    ...(what.length ? [`${n === 1 ? "The market" : "In all, the market"} ${clauses(what)}.`] : []),
+  ].join(" ");
+  const row = (label: string) => (f: RailFlow) => ({ ...f, label });
+  return {
+    lead,
+    flows: [
+      ...debt.map(row("Debt paid off by the market")),
+      ...taken.flatMap((c) => flowsOf(c.kind).map(row("Collateral taken"))),
+      ...left.map(row("Left over, credited to this address")),
+    ],
+  };
 }
 
 /** A Comet's card line: its transactions, else "absorbed" where another
@@ -903,12 +1007,12 @@ export function compoundOneCardLine(state: CompoundOneMapState, key: string): st
   const kinds = ["supply", "borrow", "transfer", ...(state.collateral[key] ?? []).map((c) => c.kind)];
   const n = kinds.reduce((t, k) => t + (state.routes[`${k}:${key}`]?.n ?? 0), 0);
   if (n > 0) return railTxWords(n);
-  return state.absorbs.some((a) => a.market === key) ? "absorbed" : "held";
+  return state.absorbs.some((a) => a.market === key) ? "liquidated" : "held";
 }
 
 /** The Reserves sheet's statement, in the market's base token: reserves
- *  (the roster's `reservesBase`) hold the spread and lose the debt absorbs
- *  clear; seized collateral is held beside them. */
+ *  (the roster's `reservesBase`) hold the spread, less what absorbs pay
+ *  out; seized collateral is held beside them. */
 export function compoundOneReservesWords(base: string): string {
-  return `The ${base} market’s reserves, in ${base}: the spread of borrowers’ interest, less the debt absorbs clear. Collateral an absorb seizes is held beside them. Reserves stay in the Comet.`;
+  return `The ${base} market’s reserves, in ${base}: the spread of borrowers’ interest, less what absorbs pay out. Collateral an absorb takes is held beside them.`;
 }

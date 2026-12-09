@@ -1,5 +1,5 @@
 // The Uniswap-family deployments Rails reads (rails-ops ui-jobs 556, 568, 573
-// and 575): Uniswap V3 and V4 on Ethereum, V3 on Base, V3 and V4 on Arbitrum
+// and 575): Uniswap V3 and V4 on Ethereum, Base (V4 from ui-jobs 1011), Arbitrum
 // and Optimism (578), and PancakeSwap V3 on Base and Arbitrum. One table per (protocol, chain): the
 // contracts a receipt names, the chain's native coin and its wrapped token,
 // and where rails-server reads a position's history: from the chain's logs, or
@@ -44,6 +44,9 @@ export interface UniDeployment {
   /** Events newer than the index are read from the chain's logs and added; a whole-life logs read
    *  answers when the index is more than 64 blocks behind. */
   indexTailFromLogs?: boolean;
+  /** rails-server answers this chain's V4 only to a caller that asks for it (Base, ui-jobs 1011):
+   *  `versions=v3,v4` on the wallet and pair routes. Without the ask it answers V3 alone. */
+  v4OnAsk?: true;
 }
 
 const ETH = { symbol: "ETH", decimals: 18 };
@@ -72,14 +75,15 @@ export const UNI_DEPLOYMENTS: readonly UniDeployment[] = [
     chainId: 8453,
     chainName: "Base",
     chainSlug: "base",
-    versions: ["v3"],
+    versions: ["v3", "v4"],
     native: ETH,
     wrapped: { symbol: "WETH", address: "0x4200000000000000000000000000000000000006", decimals: 18 },
     v3Npm: "0x03a520b32C04BF3bEEf7BEb72E919cf822Ed34f1",
-    v4PositionManager: null,
-    v4StateView: null,
+    v4PositionManager: "0x7C5f5A4bBd8fD63184577525326123B519429bDc",
+    v4StateView: "0xA3c0c9b65baD0b08107Aa264b0f3dB444b867A71",
     masterChef: null,
     history: "index",
+    v4OnAsk: true,
   },
   {
     protocol: "uniswap",

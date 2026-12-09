@@ -13,6 +13,7 @@ import { EventCard, groupCardKey } from "@/components/shared/event-card";
 import { GroupSheetCollector, type CollectedCard } from "@/components/shared/group-sheet";
 import type { EventSheet, SheetFigure } from "@/components/shared/event-sheet";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
+import { RUN_PAST_TENSE, runPastTense, runRowsTitle, runSaysVerb } from "@/lib/shared/run-verbs";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { EventCardPrice } from "@/components/shared/event-price-row";
 import { CountChip } from "@/components/shared/count-chip";
@@ -407,7 +408,7 @@ export function TimelineRunCard({
               <span
                 data-prov-exempt=""
                 className="px-1.5 py-0.5 rounded-full text-[9px] font-bold leading-none whitespace-nowrap text-rb-500 bg-rb-500/10"
-                title={`${agg.count.toLocaleString("en-US")} ${agg.verb.toLowerCase()} rows, grouped in this row; open it to see each`}
+                title={runRowsTitle(agg.count, agg.verb)}
               >
                 {agg.count.toLocaleString("en-US")}
               </span>
@@ -439,7 +440,7 @@ export function TimelineRunCard({
   // and 575 USDC".
   const sumClause = (a: RunAggregate, verb: boolean) => (
     <>
-      {verb && `${pastTense(a.verb)} `}
+      {verb && `${runPastTense(a.verb)} `}
       <Prov echo value={fullNum(a.value)} symbol={a.symbol} info={runProv(a.provWhat)}>
         {bold(<ExactTip text={fmtHeaderMagnitude(a.value, a.symbol)} exact={formatExact(a.value)} symbol={a.symbol} />)}
       </Prov>{" "}
@@ -450,7 +451,7 @@ export function TimelineRunCard({
     legs.map((a, i) => (
       <Fragment key={`${a.verb}_${a.symbol}`}>
         {i > 0 && ` ${W.and} `}
-        {sumClause(a, i === 0 || legs[i - 1].verb !== a.verb)}
+        {sumClause(a, runSaysVerb(legs, i))}
       </Fragment>
     ));
   const pairs: RunAggregate[][] = [];
@@ -705,8 +706,9 @@ export const GROUP_EXPLANATION_WORDS = {
   to: "to",
   side: { collateral: "The collateral", debt: "The debt" } as Record<FlowSide, string>,
   moreSums: (n: number) => `The Figures tab has the other ${n.toLocaleString("en-US")} sums.`,
-  /** A header verb that is a participle, in the past tense a sentence takes. */
-  pastTense: { withdrawn: "withdrew", "written off": "wrote off", "debt cleared": "cleared" } as Record<string, string>,
+  /** A header verb that is a participle, in the past tense a sentence takes
+   *  (lib/shared/run-verbs.ts). */
+  pastTense: RUN_PAST_TENSE,
 };
 
 const boldFig = (n: ReactNode) => <strong className="font-semibold text-foreground">{n}</strong>;
@@ -778,11 +780,6 @@ export function groupExplainer(bullets: ReactNode[], extra?: ReactNode) {
 export const MAX_BULLETS = 5;
 /** The bullets the sums take at most, two to a bullet; the rest are counted. */
 const MAX_LEG_BULLETS = 2;
-
-function pastTense(verb: string): string {
-  const v = verb.toLowerCase();
-  return GROUP_EXPLANATION_WORDS.pastTense[v] ?? v;
-}
 
 function capitalFirst(s: string): string {
   return `${s.charAt(0).toUpperCase()}${s.slice(1)}`;

@@ -26,7 +26,12 @@ import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
-import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
+import {
+  AAVE_V3_RAIL,
+  aavePercent,
+  type AaveRailDeployment,
+  type AaveRailReserve,
+} from "@/lib/aave-v3/rail-map-layout";
 import { SPARK_RAIL } from "@/lib/spark/rail-map-family";
 import { aaveOneCoverWords, aaveOneMapView, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
 
@@ -174,6 +179,24 @@ export function Chosen({
   const [kind, ...rest] = sel.split(":");
   const id = rest.join(":");
   const reserve = (k: string | null | undefined) => one.reserves.find((r) => r.key === k);
+  /** A reserve's parameters as tiles, off the map (decision 0075 point 10):
+   *  its liquidation bonus and reserve factor, or the suppliers' share. */
+  const terms = (k: string | null, which: "reserve" | "split" | "factor" | "share") => {
+    const r = reserve(k);
+    if (!r) return [];
+    const rf = r.reserveFactor;
+    const fee = { label: "Reserve factor", value: rf != null ? aavePercent(rf) : "" };
+    const share = { label: "Suppliers’ share", value: rf != null ? aavePercent(1 - rf) : "" };
+    const tiles =
+      which === "reserve"
+        ? [{ label: "Liquidation bonus", value: r.bonus != null ? aavePercent(r.bonus) : "" }, fee]
+        : which === "split"
+          ? [share, fee]
+          : which === "factor"
+            ? [fee]
+            : [share];
+    return tiles.filter((t) => t.value);
+  };
   const market = (k: string | null | undefined) =>
     one.deployment.markets.find((m) => m.key === (reserve(k)?.market ?? k))?.name ?? "";
   const named = (k: string | null | undefined) => (reserve(k) ? `${reserve(k)!.symbol} · ${market(k)}` : market(k));
@@ -317,7 +340,9 @@ export function Chosen({
           label: sid === "supply" ? "Seized in a liquidation" : "Repaid in a liquidation",
           value: `${liq.reduce((t, l) => t + l.txs.length, 0)}`,
         });
+      tiles.push(...terms(key, "reserve"));
     }
+    if (key && sid === "split") tiles.push(...terms(key, "split"));
     const title =
       sid === "liquidators"
         ? "Liquidators"
@@ -354,12 +379,18 @@ export function Chosen({
       const l =
         model.lanes[`${lid === "seized" || lid === "repaid" ? "seized" : lid === "cover" ? "umbrella" : lid}:${key}`];
       const words = view.lanes.find((x) => x.select === sel)?.label || lid.replace(/-/g, " ");
+      const laneTerms = lid === "reserve-factor" ? terms(key, "factor") : lid === "interest" ? terms(key, "share") : [];
       return (
         <>
           <RailOneSheetHead
             symbol={reserve(key)?.symbol}
             title={`${words.charAt(0).toUpperCase()}${words.slice(1)}${key ? ` · ${named(key)}` : ""}`}
           />
+          {laneTerms.length > 0 && (
+            <div className="mb-3">
+              <RailOneTiles tiles={laneTerms} />
+            </div>
+          )}
           {l && (
             <div className="space-y-2 text-sm leading-6">
               <p className="text-foreground">{l.note}</p>
