@@ -134,7 +134,7 @@ test("the interest loop: service lines named at near zoom, no percentages; idle 
   assert.ok(one.view.lanes.filter((l) => l.id.endsWith(":other")).every((l) => l.look === "idle"));
 });
 
-test("absorb: cased lines from Debt and each seized collateral stop at Reserves, the △ on them; a thin pink trigger line runs from the trunk through the bolt to Reserves", () => {
+test("absorb: cased lines between Reserves and Debt, each seized collateral and Supply, the △ on them; a thin pink trigger line runs from the trunk through the bolt to Reserves", () => {
   const hot = one.view.lanes
     .filter((l) => l.select === "hit:absorb:usdc")
     .map((l) => [l.id, l.look, l.dashed ?? false, l.thin ?? false]);
@@ -142,21 +142,22 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves,
     ["absorbed:usdc", "critical", true, false],
     ["seized:collateral-weth:usdc", "critical", true, false],
     ["seized:collateral-wbtc:usdc", "critical", true, false],
+    ["surplus:usdc", "critical", true, false],
     ["absorber:usdc", "party", false, true],
     ["abs-trunk:hot", "party", false, true],
   ]);
   // No assets pass to or from the absorber: nothing cased runs east of
   // Reserves, and the link carries no head, chevron or count of its own.
   const res = one.view.stations.find((s) => s.select === "station:reserves:usdc").at;
-  for (const l of one.view.lanes.filter((x) => /^(absorbed|seized):/.test(x.id)))
+  for (const l of one.view.lanes.filter((x) => /^(absorbed|seized|surplus):/.test(x.id)))
     assert.ok(Math.max(...l.points.map((p) => p[0])) <= res[0], `${l.id} stops at Reserves`);
   assert.ok(!one.view.lanes.some((l) => l.id.startsWith("to-absorbers:")));
   const link = one.view.lanes.find((l) => l.id === "absorber:usdc");
   assert.equal(link.head, undefined);
   assert.equal(link.chevrons, undefined);
   // The link runs from the trunk to Reserves through the trigger's dot, the
-  // bolt over it; the △ sits on the
-  // line into Reserves, west of where the seized collateral joins it.
+  // bolt over it; the △ sits on the debt's line from Reserves, between Debt's
+  // riser and Reserves.
   assert.deepEqual(one.view.triggers, [
     {
       select: "hit:absorb:usdc",
@@ -167,9 +168,9 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves,
   ]);
   const tri = one.view.counts.find((c) => c.select === "hit:absorb:usdc");
   const into = one.view.lanes.find((l) => l.id === "absorbed:usdc");
-  assert.equal(tri.at[1], into.points.at(-1)[1], "the △ on the line into Reserves");
+  assert.equal(tri.at[1], into.points[0][1], "the △ on the line from Reserves");
   assert.ok(
-    tri.at[0] > into.points[0][0] &&
+    tri.at[0] > into.points.at(-1)[0] &&
       tri.at[0] < one.view.lanes.find((l) => l.id === "seized:collateral-weth:usdc").points.at(-1)[0],
   );
   assert.equal(tri.side, "below");
@@ -229,6 +230,42 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves,
   assert.doesNotMatch(JSON.stringify(sheet), /absorbed|credited in an absorb/i);
   // No absorb, no hot trunk.
   assert.ok(!heavy.view.lanes.some((l) => l.id === "abs-trunk:hot"));
+});
+
+test("absorb's way (Miles, 9 Dec 2026): collateral into Reserves, Reserves to Debt, the surplus to Supply; chevrons on the lit lines only", () => {
+  const at = (sel) => one.view.stations.find((s) => s.select === sel);
+  const res = at("station:reserves:usdc").at;
+  const lane = (id) => one.view.lanes.find((l) => l.id === id);
+  const debt = lane("absorbed:usdc");
+  assert.deepEqual(debt.points[0], res, "the debt line leaves Reserves");
+  assert.deepEqual(debt.points.at(-1), at("station:debt:usdc").stops[1], "and ends on Debt");
+  assert.equal(debt.label, "liquidated");
+  for (const kind of ["collateral-weth", "collateral-wbtc"]) {
+    const l = lane(`seized:${kind}:usdc`);
+    assert.deepEqual(l.points[0], at(`station:${kind}:usdc`).stops[1], `${kind} leaves its station`);
+    assert.deepEqual(l.points.at(-1), res, `${kind} ends on Reserves`);
+    assert.ok(l.points.at(-2)[1] > res[1], `${kind} rises into Reserves from below`);
+  }
+  const sur = lane("surplus:usdc");
+  assert.deepEqual(sur.points[0], res, "the surplus leaves Reserves");
+  assert.deepEqual(sur.points.at(-1), at("station:supply:usdc").stops[1], "and ends on Supply");
+  assert.equal(sur.select, "hit:absorb:usdc");
+  // It crosses the spread on a bridge and stays inside the band.
+  const spreadY = lane("spread:usdc").points[0][1];
+  assert.deepEqual(sur.bridges, [[sur.points[1][0], spreadY]]);
+  const box = one.view.bands.find((b) => b.key === "usdc").box;
+  for (const [x, y] of sur.points) assert.ok(x <= box.x + box.w && y >= box.y, `${x},${y} in the band`);
+  for (const l of [debt, sur, lane("seized:collateral-weth:usdc")]) {
+    assert.equal(l.way, "one", l.id);
+    assert.ok(l.chevrons?.length > 0, `${l.id} shows its way`);
+  }
+  assert.equal(debt.chevrons[0].angle, 180, "the debt's chevron points back toward Debt");
+  // Idle absorb lines and Liquity-style dashed acts keep no way.
+  for (const l of one.view.lanes.filter((x) => /^(absorbed|seized):/.test(x.id) && x.look === "idle"))
+    assert.equal(l.chevrons, undefined, l.id);
+  // No surplus, no line.
+  const none = { ...one.state, absorbs: one.state.absorbs.map((a) => ({ ...a, surplus: false })) };
+  assert.ok(!O.compoundOneMapView(none).lanes.some((l) => l.id.startsWith("surplus:")));
 });
 
 test("every coloured line opens its own timeline, filtered by ?box=&by=; rewards and the manager have none", () => {

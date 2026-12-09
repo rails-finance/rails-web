@@ -55,6 +55,9 @@ export interface RailOneLane extends RailLane {
   look: RailOneLook;
   head?: RailOneHead;
   dashed?: true;
+  /** A dashed act whose way is drawn, as a one-way flow's chevrons
+   *  (Compound V3's absorb, Miles 9 Dec 2026); with `way: "one"`. */
+  dashedWay?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
   /** A station it serves through a trunk it merges into: choosing that
@@ -575,7 +578,7 @@ export function railOneFan(
 /** The ways and joints, once the parts stand (ui-jobs 1000): a one-way
  *  flow's chevrons cut into its line in place of its arrowhead, except the
  *  flows in `outward`, whose value leaves the protocol; no way on a dashed
- *  act or on a route, which moves value both ways; no arrowhead where a
+ *  act (unless it asks, `dashedWay`) or on a route, which moves value both ways; no arrowhead where a
  *  line ends on a station; and a flow meeting another at a right angle
  *  curving into it, as a line turns its corners. In place. */
 export function railOneFinish(
@@ -593,10 +596,8 @@ export function railOneFinish(
     if (outward.has(l.id)) continue;
     // A dashed act ending on a station has no arrowhead (decision 0075
     // point 4).
-    if (l.dashed) {
-      delete l.head;
-      continue;
-    }
+    if (l.dashed) delete l.head;
+    if (l.dashed && !l.dashedWay) continue;
     if (!(l.head || l.way === "one")) continue;
     l.chevrons = railOneChevrons(l.points, clear, v.zones);
     if (l.chevrons.length) delete l.head;

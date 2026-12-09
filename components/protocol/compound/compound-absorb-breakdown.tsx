@@ -253,7 +253,7 @@ export function CompoundAbsorbBreakdown({
   return (
     <div className="px-5 pb-2 space-y-2.5" data-absorb-breakdown="">
       <div className="grid grid-cols-1 gap-2.5 sm:auto-rows-fr sm:grid-cols-3">
-        <StatCard label="Debt cleared">
+        <StatCard label="Debt paid off by the market">
           <Prov
             info={absorbDebtClearedProv(sym, coords, {
               paidOut: formatExactDecimal(split.paidOut),
@@ -265,7 +265,7 @@ export function CompoundAbsorbBreakdown({
             {baseAmt(split.cleared)}
           </Prov>
         </StatCard>
-        <StatCard label="Left over after the liquidation (supplied)">
+        <StatCard label="Left over, returned to this address">
           <Prov
             info={absorbCreditProv(sym, coords, { paidOut: formatExactDecimal(split.paidOut) })}
             value={split.credit}
@@ -273,7 +273,7 @@ export function CompoundAbsorbBreakdown({
           >
             {baseAmt(split.credit)}
           </Prov>
-          <div className="mt-1 text-xs text-rb-500">stays in the account as a supplied balance</div>
+          <div className="mt-1 text-xs text-rb-500">as a supply balance</div>
         </StatCard>
         <StatCard label="Total paid out">
           <Prov
@@ -282,11 +282,11 @@ export function CompoundAbsorbBreakdown({
           >
             {baseAmt(split.paidOut)} <span className="text-sm text-rb-500">≈ {formatUsdValue(creditedUsd)}</span>
           </Prov>
-          <div className="mt-1 text-xs text-rb-500">debt cleared + left over</div>
+          <div className="mt-1 text-xs text-rb-500">debt paid off + left over</div>
         </StatCard>
       </div>
       <div className="grid grid-cols-1 gap-2.5 sm:auto-rows-fr sm:grid-cols-3">
-        <StatCard label="Collateral seized">
+        <StatCard label="Collateral taken">
           <Prov info={absorbSeizedUsdProv(coords, legs)} value={formatUsdValue(seizedUsd)}>
             {usd(seizedUsd)}
           </Prov>

@@ -422,7 +422,7 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
     [railOneStrandSwatch(SIDE.debt), "Debt"],
     [railOneStrandSwatch("var(--one-holder)"), "Moved to or from another address"],
     [railOneLineSwatch("var(--one-lane)", 5), "How a market works"],
-    [railOneCasedSwatch("var(--one-critical)"), "Another address absorbed this address; its △ counts the times"],
+    [railOneCasedSwatch("var(--one-critical)"), "This address was liquidated; its △ counts the times"],
     [railOneTriggerSwatch(), "A liquidation bot triggered it; press for what happened"],
     [railOneLineSwatch("var(--rail-party)", 2), "Who triggered it; nothing passes along it"],
     [railOneLineSwatch("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],

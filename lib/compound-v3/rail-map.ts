@@ -476,15 +476,15 @@ function ownAct(h: Pick<CompoundRailHit, "kind" | "way">): RailAct {
       if (h.way === "to") return { key: "supplied", head: "Supplied", way: "to", rank: 0 };
       if (h.way === "from") return { key: "withdrawn", head: "Withdrawn", way: "from", rank: 1 };
       // An absorb's credit past the debt it cleared.
-      return { key: "credited", head: "Credited in an absorb", way: null, rank: 2, words: absorb };
+      return { key: "credited", head: "Left over, returned to this address", way: null, rank: 2, words: absorb };
     case "borrow":
       if (h.way === "from") return { key: "borrowed", head: "Borrowed", way: "from", rank: 0 };
       if (h.way === "to") return { key: "repaid", head: "Repaid", way: "to", rank: 1 };
-      return { key: "absorbed", head: "Absorbed by the market", way: null, rank: 2, words: absorb };
+      return { key: "absorbed", head: "Debt paid off by the market", way: null, rank: 2, words: absorb };
     case "collateral":
       if (h.way === "to") return { key: "supplied", head: "Supplied", way: "to", rank: 0 };
       if (h.way === "from") return { key: "withdrawn", head: "Withdrawn", way: "from", rank: 1 };
-      return { key: "seized", head: "Seized in an absorb", way: null, rank: 2, words: absorb };
+      return { key: "seized", head: "Collateral taken", way: null, rank: 2, words: absorb };
     default:
       if (h.way === "to") return { key: "sent", head: "Sent to another account", way: "to", rank: 0 };
       if (h.way === "from") return { key: "received", head: "Received from another account", way: "from", rank: 1 };
