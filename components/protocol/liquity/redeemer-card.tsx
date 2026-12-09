@@ -150,6 +150,7 @@ export function liquityV2RedeemerSlots({
 
   const name = positionName({ noun: "Redeemer", id: data.address });
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status: null,
     lifecycle: false,
@@ -160,8 +161,12 @@ export function liquityV2RedeemerSlots({
     counters: { lastActivityAt: lastAt, eventCount: null, liquidationCount: null, order: "age-last" },
     name,
     explainer: { body: explanation },
-    learnMore: null,
-    menu: { leading: () => <RedeemerMenuRows address={data.address} />, noun: "redeemer", exports: null },
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
+    menu: {
+      leading: () => <RedeemerMenuRows address={data.address} />,
+      noun: "redeemer",
+      exports: { off: "No exports on this card yet.", standard: "S57" },
+    },
     panel: [left, right],
   };
 }

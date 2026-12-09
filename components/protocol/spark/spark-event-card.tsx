@@ -14,7 +14,7 @@ import { EventPageContext } from "@/components/shared/event-page-aside";
 import { externalActor } from "@/lib/shared/external-actor";
 import { soleFlowAddress } from "@/lib/shared/format-event";
 import { type SparkCoords } from "@/lib/spark/event-provenance";
-import { SPARK_HEAD_WORDS, SPARK_WORDS } from "@/lib/spark/event-templates";
+import { SPARK_HEAD_WORDS } from "@/lib/spark/event-templates";
 import { sparkHeadSpec, sparkT1Caption } from "./spark-event-header";
 import { useSparkEventBody } from "./spark-event-detail";
 import { SparkEventExplainer, sparkLearnMoreContent } from "./spark-event-explainer";
@@ -217,9 +217,15 @@ export function SparkEventCard({ event, isLast, eventNumber, market, siblings, p
             </AaveFamilyLedgers>
           ),
         }
-      : {
-          none: feeOf ? SPARK_WORDS.ledgers_fee : SPARK_WORDS.ledgers_shared,
-        },
+      : feeOf
+        ? {
+            none: "A liquidation protocol fee's row states the fee; the account's ledgers are on the liquidation's card.",
+            standard: "S129",
+          }
+        : {
+            none: "Another of the owner's transactions shares this block, so the account is not read: the cells state the event's balances.",
+            standard: "S129",
+          },
     notes: body.notes,
     // The index carries no gas for SparkLend's rows and the account read reads
     // none, so the row states no owner-paid gas.

@@ -28,6 +28,10 @@ export interface MoonwellListingProps {
 export function MoonwellListing({ initialItems, initialTotal, initialKey, initialSearch }: MoonwellListingProps) {
   return (
     <ChainTruthListingPage<MoonwellPositionSummary, MoonwellListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Moonwell Positions"
       noun="positions"
       countLine={moonwellCountLine}

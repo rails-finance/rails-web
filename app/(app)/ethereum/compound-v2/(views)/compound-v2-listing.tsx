@@ -28,6 +28,10 @@ export interface CompoundV2ListingProps {
 export function CompoundV2Listing({ initialItems, initialTotal, initialKey, initialSearch }: CompoundV2ListingProps) {
   return (
     <ChainTruthListingPage<CompoundV2PositionSummary, CompoundV2ListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Compound V2 Positions"
       noun="positions"
       countLine={compoundV2CountLine}

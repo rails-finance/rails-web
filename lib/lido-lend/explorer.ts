@@ -56,5 +56,5 @@ export const lidoLendExplorer: ExplorerAdapter<LidoLendEventPageInput> = {
       description: lidoLendEventPageDescription(account, event.timestamp),
     };
   },
-  eventMarkdown: { missing: "no Markdown route serves Lido Lend's events yet" },
+  eventMarkdown: { off: "No Markdown route serves Lido Lend's events yet.", standard: "S140" },
 };

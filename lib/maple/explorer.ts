@@ -102,5 +102,5 @@ export const mapleExplorer: ExplorerAdapter<MapleEventPageInput> = {
       description: mapleEventPageDescription(wallet, event.timestamp),
     };
   },
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

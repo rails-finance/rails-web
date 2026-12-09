@@ -485,6 +485,7 @@ export default function MakerVaultDetailView({
     readFolderMembers,
     rows: timelineRows,
   } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: makerEvents,
     groupedTail,
     servedRows,
@@ -744,6 +745,10 @@ export default function MakerVaultDetailView({
             (lib/makerdao/flows.ts), in place of the tower (TO-DO-ui-jobs 206). */}
               {!onEventPage && view && flowColl && flowDebt && (
                 <LifetimeFlowsPanel
+                  againstHolding={{
+                    off: "No against-holding line is stated for this position yet.",
+                    standard: "S86",
+                  }}
                   scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flows.read}
                   explanation={
@@ -761,6 +766,18 @@ export default function MakerVaultDetailView({
                 />
               )}
               <ChainTruthTimeline
+                liveWindow={{
+                  off: "No live row is built for this family's head yet.",
+                  standard: "S106",
+                }}
+                loadOlder={{
+                  off: "No read of the events past the cut is offered here yet.",
+                  standard: "S109",
+                }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet.",
+                  standard: "S114",
+                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }

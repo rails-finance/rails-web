@@ -18,6 +18,7 @@ import {
   type PositionCardHead,
   type PositionCardSlots,
   type PositionPanelRow,
+  type PositionCardMenu,
 } from "@/components/shared/position-card";
 import { Prov } from "@/components/shared/provenance";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -246,7 +247,11 @@ export function liquityV2DepositSlots({
     };
   }
 
-  const menu = { leading: () => <DepositMenuRows row={row} dep={dep} />, noun: "deposit", exports: null };
+  const menu: PositionCardMenu = {
+    leading: () => <DepositMenuRows row={row} dep={dep} />,
+    noun: "deposit",
+    exports: { off: "No exports on this card yet.", standard: "S57" },
+  };
   const explainer = { body: explanation ?? null };
 
   if (closed) {
@@ -291,6 +296,7 @@ export function liquityV2DepositSlots({
         ),
       });
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       surface: "detail",
       status,
       heads,
@@ -298,7 +304,7 @@ export function liquityV2DepositSlots({
       counters,
       name,
       explainer,
-      learnMore: null,
+      learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
       menu,
       outcome: { word: "Closed", dates: [{ at: Number(row.last_timestamp) }] },
     };
@@ -402,6 +408,7 @@ export function liquityV2DepositSlots({
     });
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status,
     heads,
@@ -409,7 +416,7 @@ export function liquityV2DepositSlots({
     counters,
     name,
     explainer,
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu,
     panel: [left, right],
   };

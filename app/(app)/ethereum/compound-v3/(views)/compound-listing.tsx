@@ -47,6 +47,10 @@ export function CompoundListing({ initialItems, initialTotal, initialKey, initia
 
   return (
     <ChainTruthListingPage<CompoundPositionSummary, CompoundListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Compound V3 Accounts"
       noun="accounts"
       countLine={compoundCountLine}

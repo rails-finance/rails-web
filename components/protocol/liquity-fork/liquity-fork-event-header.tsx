@@ -154,6 +154,7 @@ export function liquityForkHeadSpec({
 
   const isOpen = et === "openTrove" || et === "openTroveAndJoinBatch";
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: words.kind,
     status: isOpen ? "open" : et === "closeTrove" ? "close" : et === "applyPendingDebt" ? "party" : undefined,
     critical: et === "liquidate",

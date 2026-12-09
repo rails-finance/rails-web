@@ -39,6 +39,7 @@ import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { Prov } from "@/components/shared/provenance";
 import { formatExact } from "@/lib/utils/format";
 import { useSurplusClaimFor } from "@/components/protocol/liquity-family/coll-surplus-context";
+import { featureOn } from "@/lib/shared/feature-off";
 import {
   ChainTruthRow,
   PartyChip,
@@ -149,7 +150,7 @@ function titleSpec(
   const collSym = ctx.collateralType;
   const debtSym = ctx.assetType ?? "BOLD";
   const status = statusOf(op);
-  if (!stateAfter || !stateBefore) return { label, status, deltas: [] };
+  if (!stateAfter || !stateBefore) return { sameBlock: undefined, label, status, deltas: [] };
 
   const collCp = collChangeProv(ctx, coords);
   const debtCp = debtChangeProv(ctx, coords);
@@ -183,7 +184,7 @@ function titleSpec(
   });
   const manager = ctx.batchManager ? getBatchManagerName(ctx.batchManager) : undefined;
 
-  const spec: ChainTruthRowSpec = { label, status, deltas: [] };
+  const spec: ChainTruthRowSpec = { sameBlock: undefined, label, status, deltas: [] };
   if (op === "setBatchManagerAnnualInterestRate") {
     // The manager moved the rate and nothing else: the debt's move since the
     // Trove's previous event (interest, the management fee, any upfront fee)
@@ -307,7 +308,8 @@ export function useLiquityHeadSpec(
     ctx.blockGrouping?.isGrouped ? ctx.blockGrouping.sameBlockCount : 0,
   );
   const spec = liquityHeadSpec(ctx, coords, claim, mode, wallet);
-  return sameTransaction && spec.sameBlock ? { ...spec, sameBlock: { ...spec.sameBlock, sameTransaction } } : spec;
+  const sameBlock = featureOn(spec.sameBlock);
+  return sameTransaction && sameBlock ? { ...spec, sameBlock: { ...sameBlock, sameTransaction } } : spec;
 }
 
 /** The event page's title (ui-jobs 286): the head's words and amounts, large,

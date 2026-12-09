@@ -75,6 +75,10 @@ export function VaultPositionsListing({
 
   return (
     <ChainTruthListingPage<VaultPositionRow, VaultPositionListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Vault positions on Ethereum"
       identity={<RailHeader session="aave-v3" venue="subPage" stamp />}
       titleHidden

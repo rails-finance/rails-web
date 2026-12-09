@@ -100,6 +100,7 @@ import type { SavedLink } from "@/lib/shared/sessions";
 import { formatDate } from "@/lib/date";
 import { SkeletonBar } from "@/components/shared/skeleton-card";
 import { unavailableWords } from "@/components/shared/position-card-panel";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 export type { PositionPanelRow, PositionPanelColumns } from "@/components/shared/position-card-panel";
 
@@ -244,7 +245,9 @@ export interface PositionCardMenu {
   leading?: (close: () => void) => ReactNode;
   /** The family's unit in the ⋮'s rows and name; absent, "position". */
   noun?: string;
-  exports?: PositionCardExports | null;
+  /** The export shapes (S57); `undefined` while the page has not built
+   *  them; `{ off }` where the card has none, and why. */
+  exports: Feature<PositionCardExports | undefined>;
 }
 
 /** A closed position's Outcome column, beside its peaks. */
@@ -306,15 +309,16 @@ interface PositionCardSlotsCommon {
   name?: PositionName;
 }
 
-interface PositionCardDetailCommon extends PositionCardSlotsCommon {
+export interface PositionCardDetailCommon extends PositionCardSlotsCommon {
   surface: "detail";
   /** The card's noun phrase, which names the (i) toggle ("vault
    *  explanation"); absent, "Position summary". The card draws no heading
    *  (ui-jobs 430). */
   heading?: string;
   explainer: PositionCardExplainer;
-  /** The "?" beside the (i) pane's foot, or `null`. */
-  learnMore: LearnMoreContent | null;
+  /** The "?" beside the (i) pane's foot (S52); `undefined` while the card
+   *  draws no pane yet; `{ off }` where the card has none, and why. */
+  learnMore: Feature<LearnMoreContent | undefined>;
   /** The ⋮; `null` draws none (an inert embed such as the home hero). */
   menu: PositionCardMenu | null;
   /** A full-width strip beneath the panel (Morpho Base's allocation band). */
@@ -325,9 +329,11 @@ interface PositionCardDetailCommon extends PositionCardSlotsCommon {
    *  card's "Read 10:12 UTC", `SectionReadStamp`). */
   stamp?: ReactNode;
   /** A passing read status ("Loading current state…"), on one line in the
-   *  (i) row before the counters: the row is there whether or not it is, so
-   *  the card keeps its height as the status comes and goes. */
-  readStatus?: ReactNode;
+   *  (i) row before the counters (S53): the row is there whether or not it is,
+   *  so the card keeps its height as the status comes and goes. `undefined`
+   *  while there is none to state; `{ off }` where the card states none, and
+   *  why. */
+  readStatus: Feature<Exclude<ReactNode, null>>;
 }
 
 /** An open position on its page: the panel is required (empty columns draw
@@ -892,10 +898,11 @@ function DetailMenu({
     </>
   );
   const variant = crumb ? "crumb" : "card";
-  return menu.exports ? (
+  const exports = featureOn(menu.exports);
+  return exports ? (
     <ExportMenu
       leading={leading}
-      {...menu.exports}
+      {...exports}
       noun={menu.noun}
       variant={variant}
       trigger={crumb?.trigger}
@@ -976,6 +983,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
   ) : null;
   const headerRef = useRef<HTMLDivElement>(null);
   const cardMenu = slots.surface === "detail" ? slots.menu : null;
+  const readStatus = slots.surface === "detail" ? featureOn(slots.readStatus) : undefined;
   const detailMenu = (crumb?: CardMenuCrumb) =>
     cardMenu && (
       <DetailMenu
@@ -1249,17 +1257,17 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
             <SectionExplainer
               slot={slots.explainer}
               rowExtra={
-                slots.readStatus || counters || trailDrawn ? (
+                readStatus || counters || trailDrawn ? (
                   // With the trail drawn, the page's price stands before the
                   // counts (ui-jobs 856); on a phone it wraps above them.
                   <span
                     className={`ml-auto flex min-w-0 flex-1 flex-wrap items-center justify-end ${trailDrawn ? "gap-x-2" : "gap-x-3"} gap-y-1 self-center`}
                   >
-                    {slots.readStatus && (
+                    {readStatus && (
                       // Below sm the status wraps, so its last words stay
                       // readable; from sm it holds one line.
                       <span className="min-w-0 text-right text-xs text-rb-500 sm:truncate" data-card-status-line="">
-                        {slots.readStatus}
+                        {readStatus}
                       </span>
                     )}
                     {trailDrawn && (
@@ -1278,7 +1286,7 @@ export function PositionCard({ slots }: { slots: PositionCardSlots }) {
               // The (i) pane restates the live figures in words; a closed
               // card's are final, so search may quote them.
               snippet={closed}
-              learnMore={slots.learnMore}
+              learnMore={featureOn(slots.learnMore) ?? null}
               anatomy={CARD_ANATOMY}
               label={explanationLabel(slots.heading)}
             />

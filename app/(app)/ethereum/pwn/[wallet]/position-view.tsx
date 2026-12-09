@@ -407,6 +407,7 @@ export default function PwnLoanView({
     return m;
   }, [pwnEvents]);
   const tl = useTimelineEvents(pwnEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `pwn-${wallet}-${selectedLoanId ?? "all"}`,
     protocolKey: "pwn",
     window: historyWindow,
@@ -476,6 +477,7 @@ export default function PwnLoanView({
         {/* showStamp={false}: PWN has no chain overlay — a recency stamp would
           assert a freshness the page doesn't have. */}
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
           session="pwn"
           wallet={wallet}
           owner={{
@@ -517,6 +519,7 @@ export default function PwnLoanView({
                 (lib/pwn/flows.ts), the collateral in its token and the debt in
                 the credit token, in place of the tower (TO-DO-ui-jobs 206). */}
                 <LifetimeFlowsPanel
+                  againstHolding={{ off: "No against-holding line is stated for this position yet.", standard: "S86" }}
                   scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flows.read}
                   explanation={
@@ -540,6 +543,8 @@ export default function PwnLoanView({
               </>
             )}
             <ChainTruthTimeline
+              loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
+              spineKey={{ off: "No phone spine key words are written for this timeline yet.", standard: "S114" }}
               emptyLabel={
                 tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
               }

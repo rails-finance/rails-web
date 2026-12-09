@@ -157,6 +157,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
   const events = useMemo(() => touches.map(loanTimelineEvent), [touches]);
   const rowById = useMemo(() => new Map(touches.map((r) => [r.event_key, r])), [touches]);
   const tl = useTimelineEvents(events, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `polaris-loan-${loanId}`,
     protocolKey: "polaris-loan",
   });
@@ -188,6 +189,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
       <FlowFocusContext.Provider value={flows ? flowFocus : null}>
         <div className="py-8 space-y-6">
           <DetailTopRow
+            closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
             session="polaris"
             wallet={holder}
             owner={{
@@ -241,6 +243,7 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
                 }
               />
               <LifetimeFlowsPanel
+                againstHolding={{ off: "No against-holding line is stated for this position yet.", standard: "S86" }}
                 scrubber={flows ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                 read={flowsReady ? "done" : failed ? "failed" : "reading"}
                 explanation={
@@ -254,6 +257,11 @@ export default function LoanView({ loanId, initial }: { loanId: string; initial:
           )}
           {failed && <p className="text-sm text-rb-500">The operations could not be read just now.</p>}
           <ChainTruthTimeline
+            loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
+            spineKey={{
+              off: "No phone spine key words are written for this timeline yet.",
+              standard: "S114",
+            }}
             persistKeyPrefix="polaris-loan"
             closed={!open}
             tl={tl}

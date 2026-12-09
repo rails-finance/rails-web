@@ -77,6 +77,7 @@ function slots(r: LidoStakeRead): PositionCardSlots {
   const s = lidoStake(r);
   const c = { s, r };
   return {
+    readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: s.now.shares === 0 ? { word: CARD_WORDS.closed, tone: "muted", tip: CARD_WORDS.none } : null,
@@ -84,7 +85,7 @@ function slots(r: LidoStakeRead): PositionCardSlots {
     counters: null,
     // The stake's name: the wallet (lib/shared/position-name.ts).
     name: positionName({ noun: POSITION_NOUN.lido, id: r.wallet }),
-    menu: { exports: null },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: <LidoReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (

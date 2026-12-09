@@ -163,6 +163,10 @@ export function VaultCard({
     >
       <PositionCard
         slots={{
+          readStatus: {
+            off: "No read status line stands in this card's (i) row yet.",
+            standard: "S53",
+          },
           surface: "detail",
           sidebar: false,
           lifecycle: false,
@@ -184,7 +188,7 @@ export function VaultCard({
                 }}
               />
             ),
-            exports: null,
+            exports: { off: "The ⋮'s leading rows draw View as Markdown and Download CSV.", standard: "S57" },
           },
           stamp: <span data-vault-read-at={v.readAt.block}>{stamp}</span>,
           explainer: { body: explanation },

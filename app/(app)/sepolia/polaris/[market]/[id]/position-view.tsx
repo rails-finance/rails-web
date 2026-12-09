@@ -264,6 +264,7 @@ export default function PolarisPositionView({
   const touchRuns = useMemo(() => polarisTouchRuns((id) => holders.get(id)), [holders]);
 
   const tl = useTimelineEvents(polarisEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `polaris-${market}-${cdpId}`,
     protocolKey: "polaris",
   });
@@ -486,6 +487,7 @@ export default function PolarisPositionView({
               (lib/polaris/flows.ts), in the market's stablecoin, in place of
               the tower (TO-DO-ui-jobs 206). */}
                 <LifetimeFlowsPanel
+                  againstHolding={{ off: "No against-holding line is stated for this position yet.", standard: "S86" }}
                   scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flows.read}
                   explanation={
@@ -511,6 +513,11 @@ export default function PolarisPositionView({
             ) : (
               // Runs: two or more touches in a row, one sender, as one row (ui-jobs 404).
               <ChainTruthTimeline
+                loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet.",
+                  standard: "S114",
+                }}
                 runs={touchRuns}
                 persistKeyPrefix="polaris"
                 closed={view.status !== "open"}

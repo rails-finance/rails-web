@@ -281,6 +281,7 @@ export function useFrankencoinHeadSpec({
   if (mode === "row") {
     const p = frankencoinT1Party(ctx);
     return {
+      sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
       label: frankencoinT1Kind(ctx, { forcedTx }),
       status: isOpen ? "open" : undefined,
       critical: ctx.eventType === "challenge_succeeded" || ctx.eventType === "denied",
@@ -310,6 +311,7 @@ export function useFrankencoinHeadSpec({
     : undefined;
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: isOpen
       ? "Open"
       : ctx.eventType === "adjust_price" && priceLabel

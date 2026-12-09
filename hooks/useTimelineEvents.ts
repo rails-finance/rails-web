@@ -134,6 +134,10 @@ import {
   type SizeSide,
   type TimelineSizeDim,
 } from "@/lib/shared/timeline-size";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
+
+/** One empty list, so a page with no Size keeps the same dims every render. */
+const NO_SIZE_DIMS: readonly TimelineSizeDim[] = [];
 
 /** One row of a SERVED timeline in display order: an event (with its index in
  *  `displayedEvents`, for the date prefix and the spine flags) or a folder the
@@ -483,9 +487,10 @@ export function useTimelineEvents(
      *  `?box=route:` filter, ui-jobs 938): numbers, counts and the cut stay the whole
      *  list's, as on the Place axis. Omitted, nothing is hidden by id. */
     hideIds?: ReadonlySet<string> | null;
-    /** The Size ranges this history offers (ui-jobs 752): Liquity V2's Trove
-     *  and Stability Pool deposit. Omitted, the page has no Size. */
-    size?: readonly TimelineSizeDim[];
+    /** The Size ranges this history offers (ui-jobs 752, S95): Liquity V2's
+     *  Trove and Stability Pool deposit. `{ off }`: the page has no Size, and
+     *  why. */
+    size: Feature<readonly TimelineSizeDim[]>;
     storageKey?: string;
     protocolKey: string;
     /** The index's own answer as ROWS, in ASCENDING chain order: folders and
@@ -531,7 +536,7 @@ export function useTimelineEvents(
   const [hiddenPlaces, setHiddenPlaces] = useState<string[]>([]);
   const [dateRange, setDateRange] = useState<[number, number] | null>(null);
   const [sizeRanges, setSizeRanges] = useState<SizeRanges>(NO_SIZE);
-  const sizeDims = useMemo(() => size ?? [], [size]);
+  const sizeDims = useMemo(() => featureOn(size) ?? NO_SIZE_DIMS, [size]);
   // The sides as one string, so the restore below re-runs on a change of the
   // sides offered and never on a new array of the same ones.
   const sizeSidesKey = sizeDims.map((d) => d.side).join(",");

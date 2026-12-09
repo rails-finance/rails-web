@@ -36,6 +36,10 @@ export function PwnListing({
 }: PwnListingProps) {
   return (
     <ChainTruthListingPage<PwnPositionSummary, PwnListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       // The bare directory lists the loans still in escrow, and says so.
       title={(f) =>
         sameStatusSet(effectiveStatuses(f), UNSETTLED_PWN_STATUS_BUCKETS) ? "PWN Loans in Escrow" : "PWN Loans"

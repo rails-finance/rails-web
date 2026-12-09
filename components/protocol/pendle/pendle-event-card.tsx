@@ -203,6 +203,10 @@ export function PendleEventCard({
     },
     spine,
     head: {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
       label: eventLabel(row),
       ...(side === "market" && wallet && tokens
         ? {
@@ -236,7 +240,7 @@ export function PendleEventCard({
     },
     caption: "Router event",
     cells,
-    ledgers: { none: "A router event moves tokens; the position's balances are on the card above." },
+    ledgers: { off: "A router event moves tokens; the position's balances are on the card above.", standard: "S129" },
     explainer: {
       body: (
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">
@@ -272,7 +276,7 @@ export function PendleEventCard({
         </ul>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for Pendle's events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

@@ -248,6 +248,7 @@ export default function StakeView({
         <FlowHuesContext.Provider value={PAID_IN_HUES}>
           <div className="py-8 space-y-6" style={PAID_IN_VARS}>
             <DetailTopRow
+              closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session="liquity-v1"
               wallet={staker}
               owner={{ wallet: staker, href: `${LIQUITY_V1_STAKING_PATH}?q=${staker}` }}
@@ -283,6 +284,10 @@ export default function StakeView({
                   }
                 />
                 <LifetimeFlowsPanel
+                  againstHolding={{
+                    off: "No against-holding line is stated for this position yet.",
+                    standard: "S86",
+                  }}
                   scrubber={flows ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                   read={flowsRead}
                   explanation={
@@ -299,6 +304,10 @@ export default function StakeView({
               <DetailBodySkeleton />
             ) : pinnedUnread ? null : (
               <ChainTruthTimeline
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet.",
+                  standard: "S114",
+                }}
                 persistKeyPrefix="liquity-v1-st"
                 closed={!open}
                 tl={tl}

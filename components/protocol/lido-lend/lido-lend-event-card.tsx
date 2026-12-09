@@ -241,8 +241,24 @@ export function LidoLendEventCard({
           ? { tokens, isLast: !!isLast }
           : { icon: "no-change", isLast: !!isLast };
   const head: ChainTruthRowSpec = page
-    ? { label: LIDO_LEND_EVENT_LABEL[kind], deltas, critical: kind === "liquidation" }
-    : { label: lidoLendT1Kind(kind), deltas: [], critical: kind === "liquidation" };
+    ? {
+        sameBlock: {
+          off: "No same-block place is stated for this family's events yet.",
+          standard: "S104",
+        },
+        label: LIDO_LEND_EVENT_LABEL[kind],
+        deltas,
+        critical: kind === "liquidation",
+      }
+    : {
+        sameBlock: {
+          off: "No same-block place is stated for this family's events yet.",
+          standard: "S104",
+        },
+        label: lidoLendT1Kind(kind),
+        deltas: [],
+        critical: kind === "liquidation",
+      };
 
   // ── T2 ────────────────────────────────────────────────────────────────────
   const stats: (ChainTruthStat & { key: string })[] = [];
@@ -338,7 +354,7 @@ export function LidoLendEventCard({
     caption: page ? LIDO_LEND_EVENT_LABEL[kind] : lidoLendT1Kind(kind),
     actor: control ? { byOwner: false } : extBy ? { by: extBy } : undefined,
     cells,
-    ledgers: { none: "no flows panel on Lido Lend" },
+    ledgers: { off: "Lido Lend's cells draw no ledger: no ledger provider is built for them yet.", standard: "S129" },
     explainer: {
       body: sentences.length > 1 ? <ProseExplainer items={sentences.slice(1)} /> : null,
       first: sentences[0],

@@ -300,10 +300,8 @@ function requestValue(requestCount: number, cancelledRequests?: number): ReactNo
   );
 }
 
-export interface MaplePositionCardProps {
+interface MaplePositionCardBase {
   v: MaplePositionView;
-  /** `detail` on the wallet's page (receipts, panel, (i)); `listing` in a row. */
-  surface: "detail" | "listing";
   /** Requests the wallet cancelled, where the page holds its whole history:
    *  the requests row then says what became of them. */
   cancelledRequests?: number;
@@ -312,10 +310,16 @@ export interface MaplePositionCardProps {
   /** Detail-page stat captions (earned interest), computed from the event
    *  stream and the pool chain read (computeMapleCardCaptions). */
   captions?: MapleCardCaptions;
-  /** The ⋮'s export shapes. `null`: the ⋮ holds the wallet's rows and the
-   *  provenance row alone. */
-  exports?: PositionCardExports | null;
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type MaplePositionCardProps = MaplePositionCardBase &
+  (
+    | { surface: "listing"; exports?: undefined }
+    | { surface: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** The Maple lender's slots for the shared position card. */
 export function mapleCardSlots({
@@ -376,13 +380,14 @@ export function mapleCardSlots({
     const outcome = { word: "Closed", dates: v.lastActivityAt ? [{ at: v.lastActivityAt }] : undefined };
     if (!detail) return { ...common, heads, outcome, surface: "listing", menu: null };
     return {
+      readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
       ...common,
       heads,
       outcome,
       surface: "detail",
       explainer: { body: explanation ?? null },
       learnMore: maplePositionContent({ status: "closed" }),
-      menu: { leading: menuLeading, exports: exports ?? null },
+      menu: { leading: menuLeading, exports: exports ?? undefined },
     };
   }
 
@@ -472,12 +477,13 @@ export function mapleCardSlots({
   // default risk socializes through the pool's exit rate (unrealizedLosses),
   // and the pool band carries that live.
   return {
+    readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     ...common,
     heads,
     surface: "detail",
     explainer: { body: explanation ?? null },
     learnMore: maplePositionContent({ status: "open", inQueue: v.inQueue }),
-    menu: { leading: menuLeading, exports: exports ?? null },
+    menu: { leading: menuLeading, exports: exports ?? undefined },
     panel: [[...shareRows, ...interestRows(captions, it0 ? poolReadBy(v, it0) : undefined)], queueRows],
   };
 }

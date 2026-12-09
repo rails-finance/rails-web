@@ -135,6 +135,7 @@ function slots(r: AeroPositionRead, surface: "detail" | "listing"): PositionCard
       sub: p.holder ? undefined : <span data-figure="owner-none">{CARD_WORDS.ownerNone}</span>,
     });
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: status ? { word: status.word, tone: "muted", tip: status.tip } : null,
@@ -143,7 +144,7 @@ function slots(r: AeroPositionRead, surface: "detail" | "listing"): PositionCard
     identity,
     heads,
     counters: null,
-    menu: { exports: null },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: <AerodromeReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (
@@ -160,7 +161,7 @@ function slots(r: AeroPositionRead, surface: "detail" | "listing"): PositionCard
         </div>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     band: closed ? undefined : (
       <div className="mt-4" data-anatomy="U1.1">
         <div className="mb-1 text-xs text-rb-500">{CARD_WORDS.rangeLabel}</div>

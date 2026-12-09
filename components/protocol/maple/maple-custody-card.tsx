@@ -190,6 +190,7 @@ export function MapleCustodyCard({
   }));
 
   const slots: PositionCardSlots = {
+    readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     surface: "detail",
     status: null,
     lifecycle: false,
@@ -205,12 +206,12 @@ export function MapleCustodyCard({
     // The saved name, as the tab names the address (lib/shared/position-name.ts).
     name: positionName({ noun: POSITION_NOUN.maple, id: wallet }),
     explainer: { body: <CustodyExplanation infra={infra} holdings={live} /> },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu: {
       leading: () => (
         <MapleMenuRows address={wallet} pagePath={`/ethereum/maple/${wallet}`} noun="address" idLabel="Contract" />
       ),
-      exports: null,
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
     panel: [rows, []],
   };

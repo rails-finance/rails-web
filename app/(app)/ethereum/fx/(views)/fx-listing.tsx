@@ -56,6 +56,10 @@ export function FxListing({ initialItems, initialTotal, initialKey, initialSearc
   const anchors = usePoolAnchors(poolStats);
   return (
     <ChainTruthListingPage<FxPositionSummary, FxListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="f(x) Protocol Positions"
       noun="positions"
       countLine={fxCountLine}

@@ -678,9 +678,14 @@ export function useSparkCardSlots({
     surface: "detail" as const,
     explainer: { body: explanation ?? null },
     learnMore: ended ? sparkPositionModal(v.status) : sparkPositionModal(v.status, v.borrows.length > 0),
-    menu: { leading: () => <SparkMenuRows wallet={v.wallet} />, exports: exports ?? null },
+    menu: { leading: () => <SparkMenuRows wallet={v.wallet} />, exports: exports ?? undefined },
   };
-  if (outcome) return { ...detailCommon, outcome };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
 
   // ── Each side's reserve rows, and the panel: the supply side's values on
   //    the left, the debt's and its risk on the right. A side whose total is
@@ -834,7 +839,13 @@ export function useSparkCardSlots({
     }
   }
 
-  return { ...detailCommon, heads: headsWithRows, outcome: undefined, panel: [left, right] };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...detailCommon,
+    heads: headsWithRows,
+    outcome: undefined,
+    panel: [left, right],
+  };
 }
 
 /** The SparkLend position card: its slots, drawn by the shared card. */

@@ -350,6 +350,7 @@ export default function AsymmetryTroveDetail({
   // (hooks/useTimelineSegment.ts). The preload stays the page's whole-history
   // record; the timeline alone swaps.
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: timelineEvents,
     groupedTail: timelineTail,
     servedRows: timelineRows,
@@ -613,6 +614,10 @@ export default function AsymmetryTroveDetail({
                 };
                 return (
                   <LifetimeFlowsPanel
+                    againstHolding={{
+                      off: "No against-holding line is stated for this position yet.",
+                      standard: "S86",
+                    }}
                     scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                     read={flows.read}
                     explanation={
@@ -638,6 +643,14 @@ export default function AsymmetryTroveDetail({
               value={surplus && lastLiq ? { creditTx: lastLiq.txHash, claimed: surplus.claimed } : null}
             >
               <ChainTruthTimeline
+                loadOlder={{
+                  off: "No read of the events past the cut is offered here yet.",
+                  standard: "S109",
+                }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet.",
+                  standard: "S114",
+                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }

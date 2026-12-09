@@ -30,6 +30,8 @@ import { fetchTimelineFolderMembers } from "@/lib/api/fetch-timeline-folder";
 import { useTimelineEvents } from "@/hooks/useTimelineEvents";
 import { withEmodeRows, withEmodeServedRows } from "@/lib/aave-v3/account-switches";
 import type { TimelineSegments } from "@/components/shared/chain-truth-timeline";
+import type { Feature } from "@/lib/shared/feature-off";
+import type { TimelineSizeDim } from "@/lib/shared/timeline-size";
 
 /** A grouped answer as the hook reads it: the family's fetch result, which
  *  echoes the `span` it was asked for on an api that groups a segment. */
@@ -77,6 +79,9 @@ export interface TimelineSegmentOptions {
   folderParams: Record<string, string>;
   storageKey: string;
   protocolKey: string;
+  /** The Size ranges the history offers (`useTimelineEvents`' `size`, S95),
+   *  or why it offers none. */
+  size: Feature<readonly TimelineSizeDim[]>;
   /** Rows the page adds that no served read carries (an account's e-mode
    *  changes), the whole life of them: a month read draws those inside its
    *  span among its own rows. */
@@ -215,6 +220,7 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
   const tl = useTimelineEvents(segmentEvents ?? events, {
     storageKey: o.storageKey,
     protocolKey: o.protocolKey,
+    size: o.size,
     window: timelineWindow,
     servedRows: segment ? segmentRows : servedRows,
     eventsServed: segment ? (segment.grouped?.eventsServed ?? segment.events.length) : groupedTail?.eventsServed,

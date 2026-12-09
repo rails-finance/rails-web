@@ -211,6 +211,7 @@ function slots(r: OpcPositionRead): PositionCardSlots {
       value: <Prov info={opcCardProv("rewards", c)}>{amount(p.rewardsOwed, "COMP")}</Prov>,
     });
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: null,
@@ -256,7 +257,10 @@ function slots(r: OpcPositionRead): PositionCardSlots {
     counters: null,
     // The account's name: the market and the wallet (lib/shared/position-name.ts).
     name: positionName({ market: r.account.label, noun: POSITION_NOUN["compound-v3-optimism"], id: r.wallet }),
-    menu: { exports: null, noun: POSITION_NOUN["compound-v3-optimism"].toLowerCase() },
+    menu: {
+      exports: { off: "No exports on this card yet.", standard: "S57" },
+      noun: POSITION_NOUN["compound-v3-optimism"].toLowerCase(),
+    },
     stamp: (
       <PoolReadStamp
         chainId={OPTIMISM_CHAIN_ID}
@@ -279,7 +283,7 @@ function slots(r: OpcPositionRead): PositionCardSlots {
         </div>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     band: <CollateralTable c={c} />,
     foot: <p className="mt-3 text-xs text-rb-500">{CARD_WORDS.foot(p.quoteUnit === "ETH")}</p>,
     panel: [[], right],

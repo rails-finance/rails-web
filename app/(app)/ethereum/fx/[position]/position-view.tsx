@@ -351,6 +351,7 @@ export default function FxPositionView({
   const blockDates = useMemo(() => new Map(fxEvents.map((e) => [e.blockNumber, e.timestamp])), [fxEvents]);
 
   const tl = useTimelineEvents(fxEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `fx-${slug}`,
     protocolKey: "fx",
     window: historyWindow,
@@ -584,6 +585,10 @@ export default function FxPositionView({
               206). */}
             {view && !onEventPage && (
               <LifetimeFlowsPanel
+                againstHolding={{
+                  off: "No against-holding line is stated for this position yet.",
+                  standard: "S86",
+                }}
                 scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                 read={flows.read}
                 explanation={
@@ -625,6 +630,18 @@ export default function FxPositionView({
             )}
             <FxSocializedReadsContext.Provider value={socializedReads}>
               <ChainTruthTimeline
+                liveWindow={{
+                  off: "No live row is built for this family's head yet.",
+                  standard: "S106",
+                }}
+                loadOlder={{
+                  off: "No read of the events past the cut is offered here yet.",
+                  standard: "S109",
+                }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet.",
+                  standard: "S114",
+                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }

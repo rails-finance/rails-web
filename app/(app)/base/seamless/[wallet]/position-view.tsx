@@ -446,6 +446,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
   // states them.
   const segmentReads = useMemo(() => replaySegmentReads(TIMELINE_ROUTE, wallet), [wallet]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: timelineEvents,
     extraRows: allEmodeRows,
     groupedTail,
@@ -639,6 +640,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
         <FlowFocusContext.Provider value={flows.focus}>
           <div className="py-8 space-y-6">
             <DetailTopRow
+              closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session="seamless"
               wallet={wallet}
               owner={{ wallet, chain: BASE_CHAIN_ID }}
@@ -719,6 +721,10 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
               (TO-DO-ui-jobs 206). */}
                 {!pinnedRoute && view && (
                   <LifetimeFlowsPanel
+                    againstHolding={{
+                      off: "No against-holding line is stated for this position yet.",
+                      standard: "S86",
+                    }}
                     scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                     read={timelineState === "failed" || timelineState === "unavailable" ? "failed" : flows.read}
                     building={flows.building}
@@ -735,6 +741,15 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
                   <>
                     {!pinnedRoute && <TimelineFillWell fill={timeline.coverage.fill} />}
                     <ChainTruthTimeline
+                      liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
+                      loadOlder={{
+                        off: "No read of the events past the cut is offered here yet.",
+                        standard: "S109",
+                      }}
+                      spineKey={{
+                        off: "No phone spine key words are written for this timeline yet.",
+                        standard: "S114",
+                      }}
                       // Matches `AaveV3CtEventCard`'s own
                       // `persistKey={`aave-v3:${event.id}`}` — lets pinned mode
                       // (the per-event share route) force a landed card's detail

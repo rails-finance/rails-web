@@ -423,6 +423,10 @@ export function MakerIlkListing({
   const fixed = (f: MakerListFilters): MakerListFilters => ({ ...f, ilks: [ilk] });
   return (
     <ChainTruthListingPage<MakerVaultSummary, MakerListFilters, undefined>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title={`Vaults in ${ilk}`}
       titleAs="h2"
       titleHidden

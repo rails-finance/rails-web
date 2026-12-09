@@ -134,6 +134,10 @@ export function dolomiteHeadSpec({
     const transfer = ctx.eventType === "transfer_in" || ctx.eventType === "transfer_out";
     const prefix = ROW_PREFIX[ctx.eventType];
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
       label: dolomiteT1Kind(ctx, actionLabel),
       critical,
       deltas: [],
@@ -145,6 +149,7 @@ export function dolomiteHeadSpec({
   }
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: actionLabel,
     critical,
     deltas,

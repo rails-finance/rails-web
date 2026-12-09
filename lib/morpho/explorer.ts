@@ -105,5 +105,5 @@ export const morphoExplorer: ExplorerAdapter<MorphoEventPageInput> = {
     eventId: event.id,
     description: morphoEventPageDescription(deployment, wallet, event.timestamp),
   }),
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

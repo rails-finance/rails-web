@@ -218,20 +218,24 @@ function MakerMenuRows({ v }: { v: MakerVaultView }) {
 }
 
 /** What a Maker vault page or listing hands the card. */
-export interface MakerVaultCardProps {
+interface MakerVaultCardBase {
   v: MakerVaultView;
-  /** `detail` on the vault's page (receipts, panel, (i)); `listing` in a row. */
-  surface?: "detail" | "listing";
   /** The card's Explanation section (the V4/trove "About this position" home):
    *  narration bullets describing the vault NOW. */
   explanation?: ReactNode;
-  /** The ⋮'s export shapes (`makerdaoExports`). Absent: the ⋮ holds the
-   *  vault's rows and the provenance row alone. */
-  exports?: PositionCardExports;
   /** On the wallet: the head read found the ilk's auctions switched off. An
    *  at-risk vault's status then says what a sale would need (ui-jobs 894). */
   auctionsOff?: { capped: boolean };
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type MakerVaultCardProps = MakerVaultCardBase &
+  (
+    | { surface?: "listing"; exports?: undefined }
+    | { surface: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** The Maker vault's slots for the shared position card. */
 export function makerVaultCardSlots({
@@ -316,7 +320,7 @@ export function makerVaultCardSlots({
   const common = { status, identity, tag, counters, name };
   const menu: PositionCardMenu = {
     leading: () => <MakerMenuRows v={v} />,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const detailCommon = {
     surface: "detail" as const,
@@ -366,7 +370,13 @@ export function makerVaultCardSlots({
       tip: endTip,
     };
     if (!detail) return { ...common, heads, outcome, surface: "listing", menu: null };
-    return { ...common, ...detailCommon, heads, outcome };
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...common,
+      ...detailCommon,
+      heads,
+      outcome,
+    };
   }
 
   const heads: PositionCardHead[] = [
@@ -438,7 +448,14 @@ export function makerVaultCardSlots({
   ];
 
   if (!detail) return { ...common, heads, surface: "listing", menu: null };
-  return { ...common, ...detailCommon, heads, outcome: undefined, panel: makerdaoPanelColumns(v) };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...common,
+    ...detailCommon,
+    heads,
+    outcome: undefined,
+    panel: makerdaoPanelColumns(v),
+  };
 }
 
 /** The Maker vault card: its slots, drawn by the shared card. */

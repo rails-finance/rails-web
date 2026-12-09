@@ -487,10 +487,15 @@ export function useDolomiteCardSlots({
           pagePath={`/ethereum/dolomite/${v.owner}/${v.accountNumber}`}
         />
       ),
-      exports: exports ?? null,
+      exports: exports ?? undefined,
     },
   };
-  if (outcome) return { ...detailCommon, outcome };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
 
   const rate = captions?.borrowRate;
   // Each side's markets open under its headline (the chevron by the icons);
@@ -498,6 +503,7 @@ export function useDolomiteCardSlots({
   const supplyBreakdown = marketBreakdown(v, "supply", supplyLines);
   const debtBreakdown = marketBreakdown(v, "debt", borrowLines);
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...detailCommon,
     heads: detailCommon.heads.map((h) =>
       h.id === "collateral" && v.supplies.length > 1

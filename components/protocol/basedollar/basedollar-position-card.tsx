@@ -61,6 +61,10 @@ export function BasedollarPositionCard({
       surplus={surplus}
       panel={panel}
       exports={exports}
+      status={{
+        off: "The fork's Trove page states no snapshot or loading status in the card's (i) row.",
+        standard: "S53",
+      }}
       shutdown={shutdown}
     />
   );

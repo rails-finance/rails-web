@@ -317,6 +317,7 @@ export default function PethView({
   const olderCount = Math.max(0, total - listed.length);
 
   const tl = useTimelineEvents(events, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `polaris-peth-${address}`,
     protocolKey: "polaris-peth",
     olderCount,
@@ -455,6 +456,7 @@ export default function PethView({
       )}
       <div id="peth-timeline" className="scroll-mt-4">
         <ChainTruthTimeline
+          liveWindow={{ off: "No live row is built for this family's head yet.", standard: "S106" }}
           persistKeyPrefix="polaris-peth"
           // The flanks' words follow the answer's shape (ui-jobs 881): the key
           // row, one per page, follows the first answer; each row below, its own.

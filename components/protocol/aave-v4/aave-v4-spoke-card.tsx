@@ -28,7 +28,9 @@ import {
   type PositionCardSlots,
   type PositionCardStatus,
   type PositionPanelRow,
+  type PositionCardMenu,
 } from "@/components/shared/position-card";
+import type { Feature } from "@/lib/shared/feature-off";
 import { Icon } from "@/components/icons/icon";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -305,7 +307,7 @@ export interface AaveV4SpokeCardProps {
   /** The position page's path, for the ⋮'s link. */
   pagePath?: string;
   /** The ⋮'s export shapes (`aaveV4Exports`). */
-  exports?: PositionCardExports | null;
+  exports?: Feature<PositionCardExports | undefined> | null;
   /** A foot line (Base: the oracle prices and the reserves' pause state). */
   foot?: ReactNode;
 }
@@ -364,10 +366,10 @@ export function useAaveV4SpokeCardSlots({
   // Past the line on Base, the "?" carries the liquidation rules the pane
   // leaves out (ui-jobs 908).
   const pastLine = !isClosed && session === "aave-v4-base" && liquidationBuffer(spoke).liquidatable;
-  const learnMore = showInfo ? aaveV4PositionModal(spoke.name, spoke.wasLiquidated, pastLine) : null;
-  const menu = {
+  const learnMore = showInfo ? aaveV4PositionModal(spoke.name, spoke.wasLiquidated, pastLine) : undefined;
+  const menu: PositionCardMenu = {
     leading: pagePath ? () => <AaveV4MenuRows pagePath={pagePath} /> : undefined,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
 
   if (isClosed) {
@@ -395,6 +397,7 @@ export function useAaveV4SpokeCardSlots({
           ]),
     ];
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       surface: "detail",
       status,
       heads,
@@ -570,6 +573,7 @@ export function useAaveV4SpokeCardSlots({
         }
       : null;
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status: null,
     heads,
@@ -649,7 +653,9 @@ export function AaveV4SpokeCardSelector({
               externalActivity={mine ? externalActivity : undefined}
               closedFactors={mine ? closedFactors : undefined}
               riskPremium={mine ? riskPremium : undefined}
-              exports={mine ? exports : undefined}
+              exports={
+                mine ? exports : { none: "Only the selected spoke's card carries the exports.", standard: "S57" }
+              }
               pagePath={mine ? pagePath : undefined}
               foot={mine ? foot : undefined}
             />

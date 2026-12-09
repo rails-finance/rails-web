@@ -81,6 +81,7 @@ export function useFxHeadSpec({
   const party = transferTo ? { prefix: "to", address: transferTo, prov: transferPartyProv("to", coords) } : undefined;
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: words.kind,
     status: words.status,
     critical: ctx.eventType === "liquidation",

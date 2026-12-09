@@ -209,7 +209,10 @@ export function AlchemixEventCard({
     caption,
     cells: detail.cells,
     sheet: detail.sheet,
-    ledgers: { none: "no ledger is built for the Alchemist's cells" },
+    ledgers: {
+      off: "The Alchemist's cells draw no ledger: no ledger provider is built for them yet.",
+      standard: "S129",
+    },
     notes: detail.notes,
     price: gasPrice(alchemixOwnerGas(legs)),
     explainer: {

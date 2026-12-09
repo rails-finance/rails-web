@@ -325,6 +325,7 @@ export function PolarisPethEventCard({
     },
     spine: { tokens, isLast, ...(shape === 2 ? { flankCaptions: PETH_FLANK_CAPTIONS } : {}) },
     head: {
+      sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
       label,
       clauses: [],
       deltas:
@@ -345,7 +346,7 @@ export function PolarisPethEventCard({
     caption: label,
     cells,
     sheet: polarisPethSheet(row),
-    ledgers: { none: "Each balance is its side's total." },
+    ledgers: { off: "Each balance is its side's total.", standard: "S129" },
     explainer: {
       body: (
         <>
@@ -364,7 +365,7 @@ export function PolarisPethEventCard({
         </>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for Polaris's pETH events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

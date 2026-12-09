@@ -205,14 +205,18 @@ export function PolarisDepositEventCard({
       number: eventNumber,
     },
     spine,
-    head: { label, deltas: [] },
+    head: {
+      sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
+      label,
+      deltas: [],
+    },
     caption: label,
     cells,
     sheet: polarisDepositSheet(row),
-    ledgers: { none: "A deposit's balance is the Deposit side's total." },
+    ledgers: { off: "A deposit's balance is the Deposit side's total.", standard: "S129" },
     price: { gas: row.event_type === "transfer" ? undefined : holderGas(row, holder), prices: [] },
     explainer: { body: bullets(spEventSentences(row, s, holder, vaultHeld ? cfg.vault.symbol : null)) },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for Polaris's deposit and loan events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }
@@ -342,14 +346,18 @@ export function PolarisLoanEventCard({
       number: eventNumber,
     },
     spine: { tokens, isLast },
-    head: { label, deltas: [] },
+    head: {
+      sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
+      label,
+      deltas: [],
+    },
     caption: label,
     cells,
     sheet: polarisLoanSheet(row, previous),
-    ledgers: { none: "A loan's balances are the Collateral and Debt totals." },
+    ledgers: { off: "A loan's balances are the Collateral and Debt totals.", standard: "S129" },
     price: { gas: row.event_type === "transfer" ? undefined : holderGas(row, holder), prices: [] },
     explainer: { body: bullets(loanEventSentences(row, previous, holder)) },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for Polaris's deposit and loan events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

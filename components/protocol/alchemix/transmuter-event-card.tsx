@@ -109,6 +109,10 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
     const to = mint?.context.data.transfer?.toAddress;
     return {
       spec: {
+        sameBlock: {
+          off: "No same-block place is stated for this family's events yet.",
+          standard: "S104",
+        },
         label: ALCHEMIX_HEAD_WORDS.staked,
         status: "open",
         deltas: [],
@@ -130,6 +134,10 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
     const coords = coordsForTransmuterLeg(claimed);
     return {
       spec: {
+        sameBlock: {
+          off: "No same-block place is stated for this family's events yet.",
+          standard: "S104",
+        },
         label: ALCHEMIX_HEAD_WORDS.claimed,
         deltas: [],
         party: d.raw.claimer
@@ -145,7 +153,18 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
     };
   }
 
-  if (poked) return { spec: { label: ALCHEMIX_HEAD_WORDS.poked, deltas: [] }, caption: ALCHEMIX_HEAD_WORDS.poked };
+  if (poked)
+    return {
+      spec: {
+        sameBlock: {
+          off: "No same-block place is stated for this family's events yet.",
+          standard: "S104",
+        },
+        label: ALCHEMIX_HEAD_WORDS.poked,
+        deltas: [],
+      },
+      caption: ALCHEMIX_HEAD_WORDS.poked,
+    };
 
   // Custody alone: where the position ended the transaction, the clause after
   // the kind.
@@ -169,7 +188,15 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
         }
       : undefined;
   return {
-    spec: { label: kind, deltas: [], clauses: party ? [<PartyChip key="party" party={party} />] : undefined },
+    spec: {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
+      label: kind,
+      deltas: [],
+      clauses: party ? [<PartyChip key="party" party={party} />] : undefined,
+    },
     caption: party
       ? `${kind} ${ALCHEMIX_HEAD_WORDS.sep} ${party.prefix} ${party.address.slice(0, 6)}…${party.address.slice(-4)}`
       : kind,
@@ -275,7 +302,10 @@ export function TransmuterEventCard({
       stats.length > 0
         ? toCells(stats.map((s, i) => ({ ...s, key: `log-${i}` })))
         : { none: "the logs state no amount" },
-    ledgers: { none: "no flows panel on the Transmuter" },
+    ledgers: {
+      off: "The Transmuter's cells draw no ledger: its page has no Lifetime flows panel to tie them to.",
+      standard: "S129",
+    },
     price: gasPrice(gas),
     // The first sentence is the teaser, which the pane draws as its lead
     // bullet; the pane lists the rest, so no sentence shows twice.

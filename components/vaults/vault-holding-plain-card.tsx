@@ -508,6 +508,7 @@ function plainSlots(p: VaultHoldingPlainCardProps): PositionCardSlots {
   };
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     heading: "Holding summary",
     // The trail's dot: open while the address holds shares (ui-jobs 862).
@@ -518,7 +519,7 @@ function plainSlots(p: VaultHoldingPlainCardProps): PositionCardSlots {
     counters: null,
     menu: {
       leading: () => <MenuRows href={p.holdingHref} vaultHref={p.vaultHref} symbol={c.shareSymbol} />,
-      exports: null,
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
     explainer: {
       // A holding that never was has nothing to explain past its one sentence.

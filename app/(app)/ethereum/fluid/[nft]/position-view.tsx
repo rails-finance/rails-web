@@ -321,6 +321,7 @@ export default function FluidPositionView({
   }, [fluidEvents]);
 
   const tl = useTimelineEvents(fluidEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `fluid-${nftId}`,
     protocolKey: "fluid",
     window: historyWindow,
@@ -548,6 +549,10 @@ export default function FluidPositionView({
             tower (TO-DO-ui-jobs 206). A smart vault keeps the tower. */}
             {!onEventPage && view && flowsOn && flowColl && flowDebt && (
               <LifetimeFlowsPanel
+                againstHolding={{
+                  off: "No against-holding line is stated for this position yet.",
+                  standard: "S86",
+                }}
                 scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
                 read={flows.read}
                 explanation={
@@ -573,6 +578,18 @@ export default function FluidPositionView({
               })()}
             <FluidSheetProvider value={sheetFacts}>
               <ChainTruthTimeline
+                liveWindow={{
+                  off: "No live row is built for this family's head yet.",
+                  standard: "S106",
+                }}
+                loadOlder={{
+                  off: "No read of the events past the cut is offered here yet.",
+                  standard: "S109",
+                }}
+                spineKey={{
+                  off: "No phone spine key words are written for this timeline yet.",
+                  standard: "S114",
+                }}
                 countDetail={countDetail}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined

@@ -861,8 +861,6 @@ trove_words:
     one of the {count} events collapsed into this row
   run_cells_none: |-
     The run moves the rate alone; its words are the body.
-  run_ledgers_none: |-
-    A rate adjustment moves no asset.
   # The run's balance sheet: the debt's moves summed across the run, the rate summarised under Limits.
   run_sheet_untouched: |-
     Not changed by these events

@@ -32,6 +32,10 @@ export interface MapleListingProps {
 export function MapleListing({ initialItems, initialTotal, initialKey, initialSearch, poolState }: MapleListingProps) {
   return (
     <ChainTruthListingPage<MaplePositionSummary, MapleListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Maple Positions"
       noun="positions"
       countLine={mapleCountLine}

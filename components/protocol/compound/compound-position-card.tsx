@@ -329,11 +329,8 @@ const COUNT_TIP =
   "Every transaction on this account except liquidations, which another account sends through absorb. The timeline counts events, and one transaction can write two or more: an absorb writes one for each seized asset and one for the debt, and one transaction can supply collateral and borrow.";
 
 /** What a Compound V3 page or listing hands the card. */
-export interface CompoundPositionCardProps {
+interface CompoundPositionCardBase {
   v: CompoundPositionView;
-  /** `detail` on the position page (receipts, panel, (i), ⋮); `listing` in a
-   *  row. */
-  surface?: "detail" | "listing";
   /** The page's live Comet read for an open position: null while it is out
    *  (the risk headline waits), absent where the page has none to give (a
    *  stale read, the listing). */
@@ -356,9 +353,16 @@ export interface CompoundPositionCardProps {
   explanation?: ReactNode;
   /** The position page's path, for the ⋮'s link row. */
   pagePath?: string;
-  /** The ⋮'s export shapes; `null` leaves the link and provenance rows. */
-  exports?: PositionCardExports | null;
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type CompoundPositionCardProps = CompoundPositionCardBase &
+  (
+    | { surface?: "listing"; exports?: undefined }
+    | { surface: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** The Compound V3 family's slots for the shared position card. */
 export function useCompoundCardSlots({
@@ -739,7 +743,7 @@ export function useCompoundCardSlots({
 
   const menu: PositionCardMenu = {
     leading: pagePath ? () => <CompoundMenuRows pagePath={pagePath} /> : undefined,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
     noun: POSITION_NOUN[deployment].toLowerCase(),
   };
   const detailCommon = {
@@ -749,8 +753,18 @@ export function useCompoundCardSlots({
     learnMore: compoundPositionModal({ status: v.status, deployment, side: ended ? undefined : eff.side }),
     menu,
   };
-  if (outcome) return { ...detailCommon, outcome };
-  return { ...detailCommon, outcome: undefined, panel };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...detailCommon,
+      outcome,
+    };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...detailCommon,
+    outcome: undefined,
+    panel,
+  };
 }
 
 /** The Compound V3 position card: its slots, drawn by the shared card. */

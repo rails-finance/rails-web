@@ -155,6 +155,7 @@ export function SboldHoldingCard({ data, vaultHref }: { data: SboldHolding; vaul
     >
       <PositionCard
         slots={{
+          readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
           surface: "detail",
           heading: "Holding summary",
           status: null,
@@ -209,7 +210,7 @@ export function SboldHoldingCard({ data, vaultHref }: { data: SboldHolding; vaul
               </ExplainGroup>
             ),
           },
-          learnMore: null,
+          learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
           panel: [[], []],
           // The block every figure was read at, as the vault card states it (ui-jobs 765).
           stamp: (

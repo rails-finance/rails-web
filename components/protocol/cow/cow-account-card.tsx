@@ -74,6 +74,7 @@ export function CowAccountCard({
   wallet: string;
 }) {
   const slots: PositionCardSlots = {
+    readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
     surface: "detail",
     status: null,
     lifecycle: false,
@@ -113,7 +114,7 @@ export function CowAccountCard({
           {exports && <SectionMenuRows close={close} exports={exports} />}
         </>
       ),
-      exports: null,
+      exports: { off: "The ⋮'s leading rows draw the wallet's exports.", standard: "S57" },
     },
     panel: [[], []],
   };

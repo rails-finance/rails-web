@@ -205,6 +205,10 @@ export function CowTradeCard({
     // amounts under the spine's words, unsigned: the order's proceeds can go
     // to a receiver other than this wallet.
     head: {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
       label: cowTradeHeadWords(trade.placedBy, tokenText(sell), tokenText(buy), trade.orderKind),
       // A settlement that carried other trades says so on the closed card, from the row's count.
       ...(settlementTag(trade) ? { tag: { text: settlementTag(trade)!, hook: "cow-settlement" } } : {}),
@@ -218,7 +222,7 @@ export function CowTradeCard({
     },
     caption: cowPhoneCaption(trade),
     cells,
-    ledgers: { none: `A trade holds no balance in ${COW_TERMS.name}.` },
+    ledgers: { off: `A trade holds no balance in ${COW_TERMS.name}.`, standard: "S129" },
     explainer: {
       body: (
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed">

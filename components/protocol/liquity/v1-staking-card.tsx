@@ -16,6 +16,7 @@ import {
   type PositionCardHead,
   type PositionCardSlots,
   type PositionPanelRow,
+  type PositionCardMenu,
 } from "@/components/shared/position-card";
 import { Prov } from "@/components/shared/provenance";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -196,7 +197,11 @@ export function liquityV1StakeSlots({
     };
   }
 
-  const menu = { leading: () => <StakeMenuRows row={row} />, noun: "stake", exports: null };
+  const menu: PositionCardMenu = {
+    leading: () => <StakeMenuRows row={row} />,
+    noun: "stake",
+    exports: { off: "No exports on this card yet.", standard: "S57" },
+  };
   const explainer = { body: explanation ?? null };
 
   const paidRows = (l: StakeLifetime): PositionPanelRow[] => [
@@ -279,6 +284,7 @@ export function liquityV1StakeSlots({
       },
     ];
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       surface: "detail",
       status,
       heads: paidHeads,
@@ -286,7 +292,7 @@ export function liquityV1StakeSlots({
       counters,
       name,
       explainer,
-      learnMore: null,
+      learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
       menu,
       panel: l ? [[movedRows(l)[0]], [movedRows(l)[1]]] : undefined,
       outcome: { word: "Closed", dates: [{ at: Number(row.last_timestamp) }] },
@@ -350,6 +356,7 @@ export function liquityV1StakeSlots({
     });
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status,
     heads,
@@ -357,7 +364,7 @@ export function liquityV1StakeSlots({
     counters,
     name,
     explainer,
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu,
     panel: [left, right],
   };

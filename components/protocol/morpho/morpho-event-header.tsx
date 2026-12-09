@@ -104,6 +104,10 @@ export function useMorphoHeadSpec({
 
   if (mode === "row")
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
       label: morphoT1Kind(ctx.eventType),
       critical: ctx.eventType === "liquidation",
       deltas: [],
@@ -111,6 +115,7 @@ export function useMorphoHeadSpec({
     };
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: actionLabel,
     critical: ctx.eventType === "liquidation",
     deltas,

@@ -595,7 +595,7 @@ export function pwnCardSlots({
         pagePath={`/ethereum/pwn/${viewer ?? v.borrower ?? v.lender ?? ""}?loan=${encodeURIComponent(v.loanId)}`}
       />
     ),
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const learnMore = pwnPositionContent({
     status: v.status,
@@ -655,6 +655,7 @@ export function pwnCardSlots({
     };
     if (!detail) return { ...common, surface: "listing", status, menu: null, heads, outcome };
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...common,
       surface: "detail",
       status,
@@ -743,6 +744,7 @@ export function pwnCardSlots({
   }
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...common,
     surface: "detail",
     status,

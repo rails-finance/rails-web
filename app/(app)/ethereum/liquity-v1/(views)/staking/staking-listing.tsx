@@ -62,6 +62,10 @@ export function StakingListing(props: {
 
   return (
     <ChainTruthListingPage<LiquityV1StakeRow, StListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Liquity V1 LQTY stakes"
       noun="LQTY stakes"
       basePath={LIQUITY_V1_STAKING_PATH}

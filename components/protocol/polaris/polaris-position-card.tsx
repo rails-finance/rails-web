@@ -401,10 +401,8 @@ export function polarisOwnerWrap(v: PolarisPositionView): ((pill: ReactNode) => 
 }
 
 /** What a Polaris page or listing hands the card. */
-export interface PolarisPositionCardProps {
+interface PolarisPositionCardBase {
   v: PolarisPositionView;
-  /** `detail` on the CDP's page (receipts, panel, (i)); `listing` in a row. */
-  surface?: "listing" | "detail";
   /** The (i) pane's prose. */
   explanation?: ReactNode;
   /** Open the Explanation pane on first mount, and hear about every toggle.
@@ -412,9 +410,6 @@ export interface PolarisPositionCardProps {
    *  (hooks/usePolarisUiState.ts); the listing render passes neither. */
   explanationDefaultOpen?: boolean;
   onExplanationToggle?: (open: boolean) => void;
-  /** The ⋮'s export shapes (`polarisExports`). Absent: the ⋮ holds the CDP's
-   *  rows and the provenance row alone. */
-  exports?: PositionCardExports;
   /** The CDP's summed ledger (lib/polaris/economics.ts), for the stats that
    *  sum its touches. Absent on the listing. */
   lifetime?: PolarisLifetime | null;
@@ -423,6 +418,15 @@ export interface PolarisPositionCardProps {
    *  on the listing. */
   againstHolding?: PolarisAgainstHolding | PolarisAgainstHoldingNone | "pending" | null;
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type PolarisPositionCardProps = PolarisPositionCardBase &
+  (
+    | { surface: "listing"; exports?: undefined }
+    | { surface?: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** The "Against holding pETH" stat: the figure in pETH and its share of the
  *  pETH deposited, each with its receipt; the reason where it is not stated. */
@@ -749,7 +753,10 @@ export function polarisCardSlots({
   const common = { status, heads, identity, tag: <CdpIdentity v={v} />, notice, counters, name };
   if (!detail) return { ...common, notice: undefined, surface: "listing", menu: null, outcome };
 
-  const menu: PositionCardMenu = { leading: (close) => <CdpMenuRows v={v} close={close} />, exports: exports ?? null };
+  const menu: PositionCardMenu = {
+    leading: (close) => <CdpMenuRows v={v} close={close} />,
+    exports: exports ?? undefined,
+  };
   const detailCommon = {
     ...common,
     surface: "detail" as const,
@@ -762,7 +769,13 @@ export function polarisCardSlots({
     menu,
   };
   const holding = againstHolding ? againstHoldingRow(againstHolding, v.market, stable) : null;
-  if (outcome) return { ...detailCommon, outcome, ...(holding ? { panel: [[holding], []] } : {}) };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...detailCommon,
+      outcome,
+      ...(holding ? { panel: [[holding], []] } : {}),
+    };
 
   // The panel: the CDP's valuation and the market's mode on the left, what
   // the debt costs and what is pending on the right.
@@ -860,7 +873,12 @@ export function polarisCardSlots({
       ),
     });
 
-  return { ...detailCommon, outcome: undefined, panel: [left, right] };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...detailCommon,
+    outcome: undefined,
+    panel: [left, right],
+  };
 }
 
 /** The Polaris CDP card: its slots, drawn by the shared card. */

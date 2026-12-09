@@ -104,6 +104,10 @@ export function MoonwellBaseListing({
   return (
     <MoonwellDeploymentProvider value={MOONWELL_BASE_LISTED_IDENTITY}>
       <ChainTruthListingPage<MoonwellPositionSummary, MoonwellListFilters, MoonwellBaseRosterState>
+        walletSearch={{
+          off: "A whole address or ENS name searched here does not open the wallet page yet.",
+          standard: "S11",
+        }}
         title="Moonwell Positions"
         noun="positions"
         countLine={moonwellCountLine}

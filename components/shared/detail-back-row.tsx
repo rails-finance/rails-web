@@ -23,6 +23,7 @@ import { usePublishPositionCardStrip } from "@/components/shared/position-card-s
 import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/provenance";
 import { HeadingRow, PositionWalletHeading, type PositionOwner } from "@/components/shared/wallet-heading";
 import { usePublishHeadingWallet } from "@/components/shared/event-page-aside";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 
 /** The one back affordance on every detail page. NAV_BUTTON pill + ArrowLeft(14)
  *  + "Back". Smart-back: returns to the listing the viewer actually came from
@@ -142,6 +143,17 @@ export function closingPricesAt<E extends { blockNumber: number; timestamp: numb
  *  where `fallbackHref` is a listing the trail does not hold. A wallet page
  *  (`walletPage`) is the protocol crumb and draws Back only where the trail
  *  finds none. */
+/** A position page's open or closed state. The position is closed: today's
+ *  prices say nothing about it, so the dropdown shows `closing` in their
+ *  place, or is left out when the family has no price at the closing block.
+ *  A page that passes `closed` passes `closing` with it: the prices at the
+ *  closing row's block (`closingPricesAt`, S68), `undefined` while the
+ *  position is open or the row is unread, or `{ off }` where the family reads
+ *  none. */
+type DetailTopRowLifecycle =
+  | { closed?: undefined; closing?: undefined }
+  | { closed: boolean; closing: Feature<ClosingPrices | undefined> };
+
 export function DetailTopRow({
   session,
   wallet,
@@ -151,7 +163,7 @@ export function DetailTopRow({
   priceReason,
   pricesSubject,
   closed = false,
-  closing,
+  closing: closingFeature,
   owner,
   tools = true,
   fallbackHref,
@@ -171,12 +183,6 @@ export function DetailTopRow({
   /** What the Prices control prices, from the family's terms; "position"
    *  where none is given. */
   pricesSubject?: string;
-  /** The position is closed. Today's prices say nothing about it, so the
-   *  dropdown shows `closing` in their place, or is left out when the family
-   *  has no price at the closing block. */
-  closed?: boolean;
-  /** The prices at the closing row's block (`closingPricesAt`). */
-  closing?: ClosingPrices;
   /** The wallet heading (PositionWalletHeading); omitted, Tools stays on
    *  Back's row. */
   owner?: PositionOwner;
@@ -194,7 +200,8 @@ export function DetailTopRow({
    *  protocol crumb is the page. */
   walletPage?: boolean;
   children?: ReactNode;
-}) {
+} & DetailTopRowLifecycle) {
+  const closing = featureOn(closingFeature);
   const eventPage = useParams<{ eventId?: string }>()?.eventId != null;
   const entry = session ? protocolForSession(session) : undefined;
   const lifecycleId = entry?.lifecycle ? entry.id : null;

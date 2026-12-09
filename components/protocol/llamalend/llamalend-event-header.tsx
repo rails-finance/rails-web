@@ -86,6 +86,7 @@ export function useLlamalendHeadSpec({
 
   const words = llamalendT1Words(ctx, loanMark);
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: words.kind,
     ...(words.status ? { status: words.status } : {}),
     critical: borrowerLoss,

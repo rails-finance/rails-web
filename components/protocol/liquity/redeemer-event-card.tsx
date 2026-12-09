@@ -143,6 +143,7 @@ export function LiquityV2RedemptionCard({
     },
     spine: { tokens, isLast },
     head: {
+      sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
       label: REDEMPTION_LABEL,
       // The Trove it hit, linked to this redemption in its timeline; the row's
       // click stays the card's.
@@ -184,7 +185,10 @@ export function LiquityV2RedemptionCard({
     },
     caption: REDEMPTION_LABEL,
     cells,
-    ledgers: { none: "A redemption row holds no balance: it states what one redemption did to one Trove." },
+    ledgers: {
+      none: "A redemption row holds no balance: it states what one redemption did to one Trove.",
+      standard: "S129",
+    },
     explainer: {
       body: (
         <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed" data-anatomy="Q2·liquity">
@@ -195,7 +199,7 @@ export function LiquityV2RedemptionCard({
         </ul>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for a redeemer's events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

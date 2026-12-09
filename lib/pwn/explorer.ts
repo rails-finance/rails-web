@@ -94,5 +94,5 @@ export const pwnExplorer: ExplorerAdapter<PwnEventPageInput> = {
     eventId: event.id,
     description: pwnEventPageDescription(loanId, wallet, event.timestamp),
   }),
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

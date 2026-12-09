@@ -325,11 +325,25 @@ function pagePathOf(session: string, v: AaveV3PositionView): string {
   return `/ethereum/aave-v3/${v.wallet}?market=${v.market}`;
 }
 
-export interface AaveV3PositionCardProps {
+/** The position page's card (`receipts`: receipts, panel, ⋮, (i)), or a
+ *  listing row. The page's card names its ⋮ exports (S57): `null` or
+ *  `undefined` while they are not built, so a page that forgets them fails
+ *  tsc. */
+type AaveV3CardSurface =
+  | { receipts?: false; exports?: undefined }
+  | { receipts: true; exports: PositionCardExports | null | undefined };
+
+type AaveV3CardSlotProps = AaveV3CardSlotBase & AaveV3CardSurface;
+
+export type AaveV3PositionCardProps = AaveV3CardSlotProps & {
+  /** Which deployment the row describes — its session, market label and the
+   *  receipts behind every figure. Ethereum's indexed lane by default; a Base
+   *  lender passes its own (lib/aave-v3/card-deployment.tsx). */
+  deployment?: AaveV3CardDeployment;
+};
+
+interface AaveV3CardSlotBase {
   v: AaveV3PositionView;
-  /** The position page's card (`detail`: receipts, panel, ⋮, (i)); absent in
-   *  a listing row. */
-  receipts?: boolean;
   /** The card's (i) Explanation. */
   explanation?: ReactNode;
   /** Detail-page figures (accrued interest, borrow rate) — computed from the
@@ -340,10 +354,6 @@ export interface AaveV3PositionCardProps {
   /** The page is still waiting on its live Pool read: the health factor holds
    *  its place with a still bar until the read lands. */
   hfPending?: boolean;
-  /** Which deployment the row describes — its session, market label and the
-   *  receipts behind every figure. Ethereum's indexed lane by default; a Base
-   *  lender passes its own (lib/aave-v3/card-deployment.tsx). */
-  deployment?: AaveV3CardDeployment;
   /** Whether this lane records "peak" balances at all. The
    *  Arbitrum listing carries none, so its closed cards say so instead of
    *  showing a dash as if nothing was ever held. */
@@ -351,9 +361,6 @@ export interface AaveV3PositionCardProps {
   /** The page is still reading the oracle prices: the USD headlines hold a bar in
    *  place, so nothing moves when the dollars land. */
   pricesPending?: boolean;
-  /** The ⋮'s export shapes (`aaveV3Exports`); `null` leaves the ⋮ with the
-   *  link to the position and the provenance row. */
-  exports?: PositionCardExports | null;
   /** Lowercased reserves the account supplies (or, closed, supplied) that back
    *  no borrowing (lib/aave-v3/collateral-split.ts): the card states them apart
    *  from the collateral. Unset until read; every supply then heads Collateral. */
@@ -376,7 +383,7 @@ export function useAaveV3CardSlots({
   exports,
   notCollateral,
   flows,
-}: Omit<AaveV3PositionCardProps, "deployment">): PositionCardSlots {
+}: AaveV3CardSlotProps): PositionCardSlots {
   const dep = useAaveV3CardDeployment();
   const lane = useV3Pool();
   const dust = useDustOpen();
@@ -455,7 +462,7 @@ export function useAaveV3CardSlots({
   const learnMore = aaveV3PositionModal(v.status, positionDeployment, v.borrows.length > 0);
   const menuSlot = {
     leading: () => <AaveV3MenuRows pagePath={pagePathOf(dep.session, v)} />,
-    exports: exports ?? null,
+    exports: exports ?? undefined,
   };
   const explainer = { body: explanation ?? null };
   const isOther = (r: AaveV3ReserveAmount) => notCollateral?.has(r.address.toLowerCase()) === true;
@@ -581,6 +588,7 @@ export function useAaveV3CardSlots({
     };
     if (!detail) return { ...common, surface: "listing", menu: null };
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...common,
       surface: "detail",
       explainer,
@@ -1089,6 +1097,7 @@ export function useAaveV3CardSlots({
         : h,
   );
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...common,
     identity: emodeIdentity,
     heads: withRows,
@@ -1100,7 +1109,7 @@ export function useAaveV3CardSlots({
   };
 }
 
-function AaveV3PositionCardBody(props: Omit<AaveV3PositionCardProps, "deployment">) {
+function AaveV3PositionCardBody(props: AaveV3CardSlotProps) {
   return <PositionCard slots={useAaveV3CardSlots(props)} />;
 }
 

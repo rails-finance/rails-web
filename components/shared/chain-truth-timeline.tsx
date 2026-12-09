@@ -159,6 +159,7 @@ import { setCardOpen } from "@/lib/shared/card-open-store";
 import { IndexNotice } from "@/components/shared/index-notice";
 import { TimelineSearchedNotice, timelineSearched } from "@/components/shared/timeline-searched-notice";
 import { cutUnloadedWords, type TimelineLoadOlder } from "@/lib/shared/timeline-size";
+import { featureOn, type Feature } from "@/lib/shared/feature-off";
 import { useChainId } from "@/lib/shared/chain-context";
 import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { decodeEventId } from "@/lib/shared/page-metadata";
@@ -477,9 +478,10 @@ export interface ChainTruthTimelineProps {
    *  above the live notes, and takes the spine's lead-in dot from the newest
    *  row.
    *
-   *  Omit it wherever the window is not a fact — a closed position, a read that
-   *  has not landed — and the slot draws nothing. */
-  liveWindow?: () => ReactNode;
+   *  Pass `undefined` wherever the window is not a fact — a closed position, a
+   *  read that has not landed — and the slot draws nothing; `{ off }` where the
+   *  family has no window (S106). */
+  liveWindow: Feature<(() => ReactNode) | undefined>;
   /** Rendered beneath the last event, once the whole list is on screen.
    *
    *  For the statement a SWEPT timeline owes its reader: where the history
@@ -530,9 +532,10 @@ export interface ChainTruthTimelineProps {
   boundary?: TimelineBoundary | null;
   /** The page's read of the events past its cut, where it has one (the Trove
    *  page's whole-history read): the cut-page notice (L11) offers it under a
-   *  Size or Type filter. Omitted, the notice states what was searched and
-   *  offers nothing. */
-  loadOlder?: TimelineLoadOlder;
+   *  Size or Type filter (S109). `undefined` while the page has no older
+   *  events to offer, `{ off }` where the family has no such read: the notice
+   *  states what was searched and offers nothing. */
+  loadOlder: Feature<TimelineLoadOlder | undefined>;
   /** The boundary card names the CSV download when the page's export menu
    *  can fetch the whole history in one answer. Pass the arm's whole-answer
    *  ceiling (`INDEX_ROW_CEILING`, `DRAINED_ROW_CEILING`) or null where the
@@ -586,8 +589,9 @@ export interface ChainTruthTimelineProps {
    *  `timeline-segment-picker.tsx` went with the ruling. */
   segments?: TimelineSegments;
   /** The phone spine view's key row, in the family's words: what a left and
-   *  a right arrow mean. Unset: "to wallet" and "into position". */
-  spineKey?: SpineKey;
+   *  a right arrow mean (S114); `undefined`: "to wallet" and "into position".
+   *  `{ off }` where the family writes no words. */
+  spineKey: Feature<SpineKey | undefined>;
   /** The toolbar as a picture: its leading words and the position's whole
    *  count, no controls (the home page's live example, whose rows are the
    *  newest few of the history). */
@@ -804,13 +808,13 @@ function ChainTruthTimelineBody({
   notes,
   liveNotes,
   liveNotesPending,
-  liveWindow,
+  liveWindow: liveWindowFeature,
   footer,
   footerWhileMore,
   notice,
   landAt,
   boundary,
-  loadOlder,
+  loadOlder: loadOlderFeature,
   csvExportCeiling,
   persistKeyPrefix,
   eventPage,
@@ -819,9 +823,10 @@ function ChainTruthTimelineBody({
   eventHref,
   closed,
   segments,
-  spineKey,
   still,
 }: ChainTruthTimelineProps) {
+  const liveWindow = featureOn(liveWindowFeature);
+  const loadOlder = featureOn(loadOlderFeature);
   const { showMarketNotes } = useTimelineDisplay();
   // Beside the card's lozenge the timeline stands in a rounded box, as the
   // card's body and Lifetime flows do (ui-jobs 730). An open or hovered event

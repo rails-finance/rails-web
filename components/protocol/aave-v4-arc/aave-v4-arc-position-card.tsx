@@ -155,6 +155,7 @@ function slots(r: ArcPositionRead): PositionCardSlots {
   const p = arcPosition(r);
   const c: ArcReceiptContext = { p, r };
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: null,
@@ -192,7 +193,7 @@ function slots(r: ArcPositionRead): PositionCardSlots {
       },
     ],
     counters: null,
-    menu: { exports: null },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: (
       <PoolReadStamp
         chainId={ARC_CHAIN_ID}
@@ -215,7 +216,7 @@ function slots(r: ArcPositionRead): PositionCardSlots {
         </div>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     band: <ReservesTable c={c} />,
     foot: <p className="mt-3 text-xs text-rb-500">{CARD_WORDS.foot}</p>,
     panel: [[], []],

@@ -237,6 +237,7 @@ export function polarisPethSlots({
   ];
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status: null,
     lifecycle: false,
@@ -245,11 +246,11 @@ export function polarisPethSlots({
     counters: { lastActivityAt: lastAt, eventCount: null, liquidationCount: null, order: "age-last" },
     name: positionName({ noun: "pETH account", id: address }),
     explainer: { body: explanation },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu: {
       leading: (close: () => void) => <PethMenuRows address={address} close={close} />,
       noun: "account",
-      exports: null,
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
     panel: [left, right],
   };

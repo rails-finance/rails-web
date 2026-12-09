@@ -117,6 +117,7 @@ export function YearnVaultTimeline({ timeline, vaultName, shareSymbol, assetSymb
     [timeline.events, timeline.holder],
   );
   const tl = useTimelineEvents(activity, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     // The rows the loader's draw window left on the server, so numbering runs
     // over the whole life and the count line states the real total.
     olderCount: window ? window.of - window.rows : 0,
@@ -192,6 +193,15 @@ export function YearnVaultTimeline({ timeline, vaultName, shareSymbol, assetSymb
           {...(window ? { "data-vault-timeline-of": window.of } : {})}
         >
           <ChainTruthTimeline
+            liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
+            loadOlder={{
+              off: "No read of the events past the cut is offered here yet.",
+              standard: "S109",
+            }}
+            spineKey={{
+              off: "No phone spine key words are written for this timeline yet.",
+              standard: "S114",
+            }}
             tl={tl}
             runs={runs}
             boundary={boundary}

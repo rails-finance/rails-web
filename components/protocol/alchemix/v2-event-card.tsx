@@ -92,6 +92,7 @@ function spine(d: AlchemixV2Context, a: Amount | null): SpineTokenRow[] {
  *  repayment from collateral's and the debt cleared in the cells. */
 function rowSpec(e: AlchemixV2Event, showVersion: boolean): ChainTruthRowSpec {
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: alchemixV2Kind(e.context.data),
     deltas: [],
     note: showVersion ? <span data-alchemix-version="">{ALCHEMIX_HEAD_WORDS.v2}</span> : undefined,
@@ -176,7 +177,10 @@ export function AlchemixV2EventCard({
       stats.length > 0
         ? toCells(stats.map((s, i) => ({ ...s, key: `log-${i}` })))
         : { none: "the log states no amount" },
-    ledgers: { none: "no flows panel on the V2 Alchemist" },
+    ledgers: {
+      off: "The V2 Alchemist's cells draw no ledger: its page has no Lifetime flows panel to tie them to.",
+      standard: "S129",
+    },
     notes:
       stats.length > 0 ? (
         <p className="px-5 pb-3 text-[11px] leading-relaxed text-rb-500">

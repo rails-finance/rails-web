@@ -97,6 +97,10 @@ export function VaultFlowsPanel(props: VaultFlowsPanelProps) {
       data-flow-end={String(t.live.collateralUsd / g)}
     >
       <LifetimeFlowsPanel
+        againstHolding={{
+          off: "No against-holding line is stated for this position yet.",
+          standard: "S86",
+        }}
         read="done"
         explanation={vaultFlowsExplanation(flows, props, total)}
         learnMore={vaultFlowsContent(props.assetSymbol, props.shareSymbol)}

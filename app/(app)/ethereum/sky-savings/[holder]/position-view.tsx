@@ -70,6 +70,7 @@ export default function SkySavingsPositionView({
   const registry = useReceiptRegistry();
   const skyEvents = useMemo(() => events.filter(isSkySavingsEvent) as SkySavingsEvent[], [events]);
   const tl = useTimelineEvents(skyEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `sky-savings-${position.holder}`,
     protocolKey: "sky-savings",
     olderCount: Math.max(0, totalEvents - skyEvents.length),
@@ -231,6 +232,10 @@ export default function SkySavingsPositionView({
 
       {!onEventPage && (
         <LifetimeFlowsPanel
+          againstHolding={{
+            off: "No against-holding line is stated for this position yet.",
+            standard: "S86",
+          }}
           read={flowTimeline || (days && rates) ? "done" : "failed"}
           explanation={skyFlowsExplanation(position, totals)}
           learnMore={skyFlowsContent()}
@@ -239,6 +244,15 @@ export default function SkySavingsPositionView({
       )}
 
       <ChainTruthTimeline
+        liveWindow={{
+          off: "Only the Savings Rate moves the position's USDS value between the holder's events, and the live notes state each change of it since the last one.",
+          standard: "S106",
+        }}
+        loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
+        spineKey={{
+          off: "No phone spine key words are written for this timeline yet.",
+          standard: "S114",
+        }}
         persistKeyPrefix="sky-savings"
         eventPage={(slot) => skySavingsExplorer.eventPage({ ...slot, holder: position.holder })}
         closed={!open}

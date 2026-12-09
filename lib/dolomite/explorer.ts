@@ -73,5 +73,5 @@ export const dolomiteExplorer: ExplorerAdapter<DolomiteEventPageInput> = {
     eventId: event.id,
     description: dolomiteEventPageDescription(owner, accountNumber, event.timestamp),
   }),
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

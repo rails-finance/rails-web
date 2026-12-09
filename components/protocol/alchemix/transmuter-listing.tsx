@@ -42,6 +42,10 @@ export function TransmuterListing({
 }: TransmuterListingProps) {
   return (
     <ChainTruthListingPage<AlchemixTransmuterPositionSummary, TransmuterListFilters>
+      walletSearch={{
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
+        standard: "S11",
+      }}
       title="Alchemix Transmuter positions"
       noun="Transmuter positions"
       basePath={transmuterListingPath(deployment)}

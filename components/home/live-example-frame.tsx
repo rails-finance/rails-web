@@ -124,6 +124,7 @@ function HeroTroveComposition({ wire }: { wire: WireLiveExample }) {
   // The rows are the newest of the history: numbering and the count run over
   // the whole of it. No storage key — the home page keeps no timeline state.
   const tl = useTimelineEvents(rowEvents, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     protocolKey: "liquity-v2-troves",
     olderCount: totalEvents - rowEvents.length,
   });

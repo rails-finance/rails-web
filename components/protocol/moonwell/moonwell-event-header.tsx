@@ -196,6 +196,10 @@ export function useMoonwellHeadSpec({
   if (mode === "row") {
     const transfer = isTransferKind(ctx.eventType);
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
       label: cTokenT1Kind(ctx.eventType, MOONWELL_HEAD_WORDS, actionLabel),
       critical: ctx.eventType === "liquidation",
       deltas: [],
@@ -207,6 +211,7 @@ export function useMoonwellHeadSpec({
   }
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: actionLabel,
     critical: ctx.eventType === "liquidation",
     // A transfer is a custody row: `400 ◎ to 0x…` — the spine's paper

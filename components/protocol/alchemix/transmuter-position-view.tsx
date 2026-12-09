@@ -27,7 +27,7 @@ import { useMountedNow } from "@/hooks/useMountedNow";
 import { DetailTopRow } from "@/components/shared/detail-back-row";
 import { ChainTruthTower } from "@/components/shared/chain-truth-tower";
 import { ChainTruthTimeline, type TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
-import { PositionCard, type PositionCardSlots } from "@/components/shared/position-card";
+import { PositionCard, type PositionCardDetailCommon, type PositionCardSlots } from "@/components/shared/position-card";
 import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
 import { Prov, ProvReceiptsScope, useReceiptRegistry, type Provenance } from "@/components/shared/provenance";
 import { formatUnitsExact } from "@/lib/utils/format";
@@ -137,6 +137,7 @@ export function TransmuterPositionView({
   const { drawn, ridersByTx } = useMemo(() => splitRidingTransfers(events, () => true), [events]);
   const olderCount = p.eventsTruncated ? Math.max(0, p.eventCount - events.length) : 0;
   const tl = useTimelineEvents(drawn, {
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `alchemix-transmuter-${p.lineKey}-${p.nftId}`,
     protocolKey: "alchemix-v3",
     olderCount,
@@ -266,8 +267,8 @@ export function TransmuterPositionView({
     </div>
   );
   const outcome = transmuterOutcome(p, provs, claimed?.timestamp ?? null);
-  const common = {
-    surface: "detail" as const,
+  const common: PositionCardDetailCommon = {
+    surface: "detail",
     status: transmuterStatus(p),
     tag: <AlchemixTag market={alchemixMarketWord(p.syntheticSymbol, "transmuter")} id={p.nftId} />,
     identity: <AlchemixIdentity chain={p.chainName ?? `chain ${p.chainId}`} />,
@@ -275,7 +276,7 @@ export function TransmuterPositionView({
     heads: transmuterHeads(p, maturity, provs),
     counters: null,
     explainer: { body: explanation },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu: {
       leading: () => (
         <AlchemixMenuRows
@@ -294,8 +295,9 @@ export function TransmuterPositionView({
           pagePath={transmuterPositionPath(deployment, p.lineKey, p.nftId)}
         />
       ),
-      exports: null,
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
   };
   const cardSlots: PositionCardSlots = outcome
     ? { ...common, outcome }
@@ -305,6 +307,7 @@ export function TransmuterPositionView({
     <ProvReceiptsScope registry={registry}>
       <div className="space-y-6 py-8">
         <DetailTopRow
+          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
           session={deployment.session}
           wallet={holder}
           owner={{
@@ -331,6 +334,18 @@ export function TransmuterPositionView({
 
         {/* ── The timeline ───────────────────────────────────────────────── */}
         <ChainTruthTimeline
+          liveWindow={{
+            off: "No live row is built for this family's head yet.",
+            standard: "S106",
+          }}
+          loadOlder={{
+            off: "No read of the events past the cut is offered here yet.",
+            standard: "S109",
+          }}
+          spineKey={{
+            off: "No phone spine key words are written for this timeline yet.",
+            standard: "S114",
+          }}
           persistKeyPrefix="alchemix-v3"
           eventPage={(slot) =>
             alchemixExplorer.eventPage({

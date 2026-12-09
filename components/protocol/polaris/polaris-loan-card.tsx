@@ -17,6 +17,7 @@ import {
   type PositionCardHead,
   type PositionCardSlots,
   type PositionPanelRow,
+  type PositionCardMenu,
 } from "@/components/shared/position-card";
 import { PanelFigure } from "@/components/shared/position-card-panel";
 import { TokenFigure } from "@/components/shared/token-figure";
@@ -202,16 +203,17 @@ export function polarisLoanSlots({
     };
   }
 
-  const menu = {
+  const menu: PositionCardMenu = {
     leading: (close: () => void) => <LoanMenuRows row={row} wallet={wallet} close={close} />,
     noun: "loan",
-    exports: null,
+    exports: { off: "No exports on this card yet.", standard: "S57" },
   };
   const explainer = { body: explanation ?? null };
 
   if (closed) {
     const l = lifetime;
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       surface: "detail",
       status,
       heads: [
@@ -244,7 +246,7 @@ export function polarisLoanSlots({
       counters,
       name,
       explainer,
-      learnMore: null,
+      learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
       menu,
       outcome: {
         word: "Closed",
@@ -335,6 +337,7 @@ export function polarisLoanSlots({
     });
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status,
     heads,
@@ -342,7 +345,7 @@ export function polarisLoanSlots({
     counters,
     name,
     explainer,
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu,
     panel: [left, []],
   };

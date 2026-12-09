@@ -296,7 +296,10 @@ export function useCTokenLedgerCells(
     [ready, sums, eventId, eventTs, state],
   );
   if (!focus || !data)
-    return { cells: [], ledgers: { none: "The page does not tie its timeline to the Lifetime flows panel." } };
+    return {
+      cells: [],
+      ledgers: { off: "The page does not tie its timeline to the Lifetime flows panel.", standard: "S129" },
+    };
   const ledgers: EventCardLedgers = {
     provider: (children) => <EventLedgerContext.Provider value={src}>{children}</EventLedgerContext.Provider>,
   };

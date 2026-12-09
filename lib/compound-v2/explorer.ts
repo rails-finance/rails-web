@@ -119,5 +119,5 @@ export const compoundV2Explorer: ExplorerAdapter<CompoundV2EventPageInput> = {
       description: compoundV2EventPageDescription(wallet, event.timestamp),
     };
   },
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

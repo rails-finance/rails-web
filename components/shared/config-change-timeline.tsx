@@ -73,6 +73,7 @@ function ChangeRow({ c, family, isLast }: { c: ConfigChangeItem; family: string;
       ...(c.mark.tone ? { changeTone: c.mark.tone } : {}),
     },
     head: {
+      sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
       label: c.headline,
       deltas: [],
       ...(c.figure ? { figure: { text: c.figure } } : {}),
@@ -89,7 +90,7 @@ function ChangeRow({ c, family, isLast }: { c: ConfigChangeItem; family: string;
         value: { after: { text: c.words, info: c.receipt, value: c.words } },
       },
     ],
-    ledgers: { none: "A configuration change moves no balance." },
+    ledgers: { none: "A configuration change moves no balance.", standard: "S129" },
     explainer: {
       body: c.bullets.length ? (
         <ul className="space-y-1 text-sm leading-snug text-rb-500" data-change-explain="">
@@ -99,7 +100,7 @@ function ChangeRow({ c, family, isLast }: { c: ConfigChangeItem; family: string;
         </ul>
       ) : null,
     },
-    learnMore: null,
+    learnMore: { none: "A configuration change's card has no learn-more modal.", standard: "S132" },
   };
   return (
     <div

@@ -142,5 +142,5 @@ export const liquityV1Explorer: ExplorerAdapter<LiquityV1EventPageInput> = {
     eventId: event.id,
     description: liquityV1EventPageDescription(wallet, event.timestamp),
   }),
-  eventMarkdown: { missing: "no Markdown route serves this family's events yet (ui-jobs 236)" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

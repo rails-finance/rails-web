@@ -131,11 +131,19 @@ export function LiquityV1DepositEventCard({
       number: eventNumber,
     },
     spine: { tokens, isLast },
-    head: { label, labelTip: label === "Touched" ? DEPOSIT_TOUCH_TIP : undefined, deltas: [] },
+    head: {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
+      label,
+      labelTip: label === "Touched" ? DEPOSIT_TOUCH_TIP : undefined,
+      deltas: [],
+    },
     caption: label,
     cells,
     sheet: spDepositSheet(row),
-    ledgers: { none: "A deposit's balance is the Deposit side's total." },
+    ledgers: { none: "A deposit's balance is the Deposit side's total.", standard: "S129" },
     price: { prices: [] },
     explainer: {
       body: (
@@ -146,7 +154,7 @@ export function LiquityV1DepositEventCard({
         </ul>
       ),
     },
-    learnMore: null,
+    learnMore: { off: "No learn-more modal is written for a Stability Pool deposit's events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

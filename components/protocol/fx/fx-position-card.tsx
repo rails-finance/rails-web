@@ -858,7 +858,7 @@ export function useFxCardSlots({
           pagePath={`/ethereum/fx/${fxPositionSlug(v.pool, v.positionId)}`}
         />
       ),
-      exports: exports ?? null,
+      exports: exports ?? undefined,
     },
     foot:
       bodyExtra || tickLine ? (
@@ -868,9 +868,16 @@ export function useFxCardSlots({
         </div>
       ) : undefined,
   };
-  if (outcome) return { ...detailCommon, outcome, panel: [[...(driftRow ? [driftRow] : []), ...debtRows], []] };
+  if (outcome)
+    return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+      ...detailCommon,
+      outcome,
+      panel: [[...(driftRow ? [driftRow] : []), ...debtRows], []],
+    };
 
   return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...detailCommon,
     outcome: undefined,
     panel: [[...(driftRow ? [driftRow] : []), ...debtRows], ratioRows(v, terms, px)],

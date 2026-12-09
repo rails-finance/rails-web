@@ -158,6 +158,10 @@ export function useFluidHeadSpec({
     const words = fluidT1Words(ctx, actionLabel, { opened, roundTrip });
     const transfer = ctx.eventType === "transfer";
     return {
+      sameBlock: {
+        off: "No same-block place is stated for this family's events yet.",
+        standard: "S104",
+      },
       label: words.kind,
       critical: isLiq,
       deltas: [],
@@ -174,6 +178,7 @@ export function useFluidHeadSpec({
   }
 
   return {
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: actionLabel,
     critical: isLiq,
     deltas,

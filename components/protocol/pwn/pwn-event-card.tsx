@@ -190,7 +190,7 @@ export function PwnEventCard({ event, isLast, eventNumber, siblings, creation }:
             </PwnLedgerProvider>
           ),
         }
-      : { none: "A row that moves no collateral or credit has no ledger" },
+      : { off: "A row that moves no collateral or credit has no ledger.", standard: "S129" },
     notes: body.notes,
     price: { gas: ownerPaidGas(event, ctx.txFrom), prices: [] },
     explainer: {

@@ -660,10 +660,11 @@ export function lidoLendCardSlots({
     name: positionName({ noun: POSITION_NOUN["lido-lend"], id: p.positionId, market: m.label }),
     explainer: { body: explanation ?? null },
     learnMore: lidoLendPositionContent(),
-    menu: { leading: () => <MenuRows positionId={p.positionId} href={href} />, exports: exports ?? null },
+    menu: { leading: () => <MenuRows positionId={p.positionId} href={href} />, exports: exports ?? undefined },
   };
   if (p.status !== "open")
     return {
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...shell,
       outcome: {
         word: p.status === "liquidated" ? "Liquidated" : p.status === "settled" ? "Settled" : "Closed",
@@ -671,7 +672,11 @@ export function lidoLendCardSlots({
       },
       panel: [left, right],
     };
-  return { ...shell, panel: [left, right] };
+  return {
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
+    ...shell,
+    panel: [left, right],
+  };
 }
 
 export function LidoLendPositionCard(props: LidoLendPositionCardProps) {
