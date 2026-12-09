@@ -22,7 +22,11 @@
  * hold no borrow position. The rulings of rails-ops 4d7bf6c2 place the older
  * entries: an entry whose reason describes what Rails has not built yet is a
  * gap (unchecked where no row names it), and an na states a protocol fact.
- * A new S row in the reference starts as a `{ gap }` on every explorer.
+ * The rulings of rails-ops 3c703c27 and 053c52de (batch 8) send S183 to
+ * 3.37 and leave maple S126, S179 and S180 unchecked. The ruling of rails-ops
+ * f5660dcc (batch 9) puts S179–S181 on 5.12, S211 on 3.10, S214 on 3.19, S224
+ * on 11.6 and S258 on 3.78, and counts USDS at its $1 face on the Sky Savings
+ * card. A new S row in the reference starts as a `{ gap }` on every explorer.
  * `npm run check:standard` holds the manifest to the reference, to the
  * roster and to the adapters' opt-outs.
  */
@@ -6152,7 +6156,7 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S208: { gap: "standard 3.77" },
     S209: { gap: "standard 3.10" },
     S210: true,
-    S211: { na: "Server-rendered page, no client skeleton." },
+    S211: { gap: "standard 3.10" },
     S212: { gap: "standard 3.77" },
     S213: { gap: "standard 3.77" },
     S214: { gap: "standard 3.19" },
@@ -6717,7 +6721,7 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S211: { gap: "standard 3.10" },
     S212: { gap: "standard 3.10" },
     S213: true,
-    S214: { na: "No client price read." },
+    S214: { gap: "standard 3.19" },
     S215: { na: "Liquity-only: Stability Pool operations." },
     S216: { na: "Not a lending or CDP explorer, so no rail map." },
     S217: { gap: "standard 3.77" },
@@ -7244,9 +7248,9 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S176: { gap: "standard 5.12" },
     S177: { gap: "standard 5.12" },
     S178: { gap: "standard 5.12" },
-    S179: { na: "Liquity-only: the redeemer page." },
-    S180: { na: "No redeemer page." },
-    S181: { na: "No redeemer page." },
+    S179: { gap: "standard 5.12" },
+    S180: { gap: "standard 5.12" },
+    S181: { gap: "standard 5.12" },
     S182: true,
     S183: { gap: "standard 3.37" },
     S184: { na: "No shutdown." },
@@ -10667,7 +10671,7 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S221: true,
     S222: true,
     S223: true,
-    S224: { na: "No toolbar." },
+    S224: { gap: "standard 11.6" },
     S225: true,
     S226: { na: "Not a lending or CDP explorer, so no rail map." },
     S227: { gap: "unchecked" },
@@ -11500,7 +11504,7 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S211: { gap: "standard 3.10" },
     S212: true,
     S213: true,
-    S214: { na: "No price read on the card." },
+    S214: { na: "USDS is counted at its $1 face." },
     S215: { gap: "unchecked" },
     S216: { gap: "unchecked" },
     S217: true,
@@ -11544,7 +11548,7 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S255: { na: "Only Liquity V2 and V1 have redemption outcomes of this kind." },
     S256: { gap: "standard 3.78" },
     S257: { gap: "standard 3.78" },
-    S258: true,
+    S258: { gap: "standard 3.78" },
     S259: true,
     S260: { na: "Not an Alchemix position." },
     S261: { na: "Not an Alchemix position." },
@@ -11781,7 +11785,7 @@ export const STANDARD: Record<string, Record<StandardRow, StandardEntry>> = {
     S211: true,
     S212: true,
     S213: true,
-    S214: { na: "No client price read." },
+    S214: { gap: "standard 3.19" },
     S215: { na: "Liquity-only: Stability Pool operations." },
     S216: true,
     S217: true,
