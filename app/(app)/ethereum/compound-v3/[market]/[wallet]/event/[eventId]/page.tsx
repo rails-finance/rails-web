@@ -49,7 +49,10 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 // The event page (rails-ops TO-DO-ui-jobs 236): the parent position page's
 // server half, same params; its client half (`CompoundPositionView`) reads
 // `eventId` from the route and draws the sub-nav and the event's card in page
-// mode with the shared column (`ChainTruthTimeline`'s `eventPage`).
+// mode with the shared column (`ChainTruthTimeline`'s `eventPage`). A one
+// map line's filter (`?box=&by=`, L13·compound-v3) is the position page's
+// alone: the event page draws one card and no notice, so the two are dropped.
 export default async function CompoundEventPage({ params, searchParams }: Props) {
-  return CompoundPositionPage({ params, searchParams });
+  const sp = Object.fromEntries(Object.entries(await searchParams).filter(([k]) => k !== "box" && k !== "by"));
+  return CompoundPositionPage({ params, searchParams: Promise.resolve(sp) });
 }

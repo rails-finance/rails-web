@@ -28,6 +28,7 @@ export async function compoundBoxFilterOf(
 ): Promise<CompoundBoxFilter | null> {
   if (!compoundBoxAsked(sp)) return null;
   const by = one(sp.by)!.toLowerCase();
-  const { read } = await loadCompoundV3Rail(by, chain);
+  // The filter needs the answer alone: no reserves read.
+  const { read } = await loadCompoundV3Rail(by, chain, false);
   return compoundBoxFilter(by, read, one(sp.box), compoundV3RailSetting(chain));
 }

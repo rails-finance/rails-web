@@ -10,9 +10,11 @@
 // route not served yet: the map draws its gap state. Any other failure is
 // null: the page says the index did not answer.
 //
-// Base's answer carries the lane's coverage, read beside it. Each Comet's
-// reserves and their target are read beside the answer, cached ten minutes
-// (lib/compound-v3/rail-map-markets.ts), for the one map's band lines.
+// Base's answer carries the lane's coverage, read beside it. For the map,
+// each Comet's reserves and their target are read beside the answer, cached
+// ten minutes (lib/compound-v3/rail-map-markets.ts), for the one map's band
+// lines; a position page's line filter (lib/compound-v3/box-filter.ts) asks
+// with `roster: false` and neither starts nor waits on that read.
 //
 // FIXTURES (lib/compound-v3/rail-map-fixture.ts). On a Vercel preview and in
 // local dev, the made-up addresses 0x963...c301 to 0x963...c308 (Base:
@@ -45,18 +47,26 @@ export interface CompoundV3RailLoad {
 }
 
 export const loadCompoundV3Rail = cache(
-  async (address: string, chain: CompoundV3RailSetting["chain"] = "ethereum"): Promise<CompoundV3RailLoad> =>
-    loadWith(address, compoundV3RailSetting(chain)),
+  async (
+    address: string,
+    chain: CompoundV3RailSetting["chain"] = "ethereum",
+    /** Read the Comets' reserves beside the answer: the map's band lines. */
+    roster = true,
+  ): Promise<CompoundV3RailLoad> => loadWith(address, compoundV3RailSetting(chain), roster),
 );
 
-async function loadWith(address: string, setting: CompoundV3RailSetting): Promise<CompoundV3RailLoad> {
+async function loadWith(
+  address: string,
+  setting: CompoundV3RailSetting,
+  withRoster: boolean,
+): Promise<CompoundV3RailLoad> {
   const fixture = compoundV3RailFixturePath(address, process.env, process.cwd(), setting);
   if (fixture) {
     const read = await tryReadCompoundV3Fixture(fixture, setting);
     if (read !== undefined) return { read, fromFixture: true };
   }
   // The Comets' reserves beside the answer, for the one map's band lines.
-  const roster$ = loadCompoundRailRoster(setting.chain);
+  const roster$ = withRoster ? loadCompoundRailRoster(setting.chain) : null;
   try {
     const hop = await boxHop();
     if (!hop) return { read: null, fromFixture: false };
@@ -86,9 +96,9 @@ async function loadWith(address: string, setting: CompoundV3RailSetting): Promis
       }
     }
     const coverage = railLaneCoverage(json);
-    const roster = await roster$;
+    const roster = roster$ ? await roster$ : null;
     return {
-      read: { answer, tokens, ...(coverage === undefined ? {} : { coverage }), roster },
+      read: { answer, tokens, ...(coverage === undefined ? {} : { coverage }), ...(roster$ ? { roster } : {}) },
       fromFixture: false,
     };
   } catch (err) {

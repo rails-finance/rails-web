@@ -30,6 +30,7 @@ import {
   compoundOneAbsorbWords,
   compoundOneCardLine,
   compoundOneMapView,
+  compoundOneReservesWords,
   type CompoundOneMapState,
 } from "@/lib/compound-v3/rail-one-map";
 
@@ -270,7 +271,7 @@ export function Chosen({
           account’s behalf, which includes borrowing against its collateral.
         </p>
         <p className="mt-2 text-sm leading-6 text-rb-500">
-          Rails does not store the grants yet, so this map cannot say whether this account has a manager. A withdrawal a
+          Rails does not store the grants yet, so this map cannot say whether this address has a manager. A withdrawal a
           manager made reads as this address’s own.
         </p>
       </>
@@ -322,13 +323,13 @@ export function Chosen({
             : (s?.name ?? sid);
     const blurb =
       sid === "absorbers"
-        ? "Anyone may absorb an account whose collateral no longer covers its debt: the Comet takes the account’s collateral into its reserves and pays its debt from them."
+        ? "Anyone may absorb an account whose borrow balance passes its liquidation point: the Comet takes the account’s collateral into its reserves and clears its debt from them."
         : sid === "rewards"
           ? "COMP rewards on supplies and borrows are claimed from CometRewards. Rails does not count the claims yet."
           : sid === "split"
             ? "Borrowers’ interest splits here: the supply rate back to the suppliers, the spread on to the Comet’s reserves."
             : sid === "reserves"
-              ? `The ${m?.baseSymbol} market’s reserves: the spread of borrowers’ interest, and the collateral and debt an absorb moves to it. Reserves stay in the Comet.`
+              ? compoundOneReservesWords(m?.baseSymbol ?? "")
               : (s?.blurb ?? "");
     return (
       <>
@@ -338,7 +339,7 @@ export function Chosen({
         {sid === "reserves" && (
           // Q3 (ui-jobs 998): both are off the map; the sheet names them.
           <p className="mt-2 text-sm leading-6 text-rb-500" data-one-reserves-off="">
-            Buyers buy absorbed collateral from the Comet at a discount while its reserves are under their target
+            Anyone can buy absorbed collateral from the Comet at a discount while its reserves are under their target
             (buyCollateral), and governance can take reserves out (withdrawReserves). Neither moves this address’s
             balances, so the map leaves both off.
           </p>
@@ -430,7 +431,7 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
         className="inline-block h-3 w-3 rounded-full border-[1.5px] border-[var(--rail-party)]"
         aria-hidden="true"
       />,
-      "A manager may act for this account; Rails does not store the grants yet",
+      "A manager may act for this address; Rails does not store the grants yet",
     ],
     // Under a gap no Comet is known unused: the dotted row says it.
     ...(one.gap

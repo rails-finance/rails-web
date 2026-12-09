@@ -145,7 +145,7 @@ test("absorb: cased lines from Debt and each seized collateral into Reserves, on
   assert.deepEqual(one.state.absorbs[0].seized, ["collateral-weth", "collateral-wbtc"]);
   assert.equal(
     O.compoundOneAbsorbWords(one.state, one.state.absorbs[0]),
-    "Another address absorbed this address once in cUSDCv3: the Comet took on its USDC debt and seized its WETH and WBTC.",
+    "Another address absorbed this address once in cUSDCv3: the Comet cleared its USDC debt and seized its WETH and WBTC.",
   );
   // No absorb, no hot trunk.
   assert.ok(!heavy.view.lanes.some((l) => l.id === "abs-trunk:hot"));
@@ -176,7 +176,7 @@ test("?box=: each line's filter names its transactions as the map counts them", 
   const f = (box) => O.compoundOneBoxFilter(one.models, one.state, one.answer, one.address, box);
   const t = f("route:transfer:usdc");
   assert.equal(t.txs.length, 3);
-  assert.equal(t.onWords, "where this address moved a balance to or from another account in cUSDCv3");
+  assert.equal(t.onWords, "where this address moved a balance to or from another address in cUSDCv3");
   assert.equal(t.mapName, "Compound V3 map");
   assert.equal(f("route:supply:weth").txs.length, 4);
   assert.equal(f("route:supply:weth").route, "WETH Supply");
@@ -200,7 +200,7 @@ test("the manager: an uncounted ring after each used Comet's name, its words in 
     assert.equal(b.party.select, `party:manager:${b.key}`);
     assert.match(
       b.party.label,
-      /^Manager of this account in c[A-Z]+v3: a manager can withdraw or transfer for it; Rails does not store manager grants yet$/,
+      /^Managers in c[A-Z]+v3: Rails does not store manager grants yet, so it cannot say whether this address has one$/,
     );
     assert.deepEqual(S.railOnePointOf(one.view, b.party.select), b.head);
   }
@@ -300,4 +300,42 @@ test("decision 0075 point 9: the sample's drawing against its size before the co
   assert.deepEqual(one.view.size, { w: 1116, h: 1106 });
   assert.deepEqual(base.view.size, { w: 1116, h: 786 }); // was 1112 by 1106
   assert.deepEqual(heavy.view.size, { w: 1116, h: 430 }); // was 1112 by 656
+});
+
+test("card line: a Comet with an absorb and no counted moves reads absorbed, one with neither held", () => {
+  const routes = Object.fromEntries(
+    Object.entries(one.state.routes).map(([k, r]) => [k, k.endsWith(":usdc") ? { ...r, n: 0 } : r]),
+  );
+  assert.equal(O.compoundOneCardLine({ ...one.state, routes }, "usdc"), "absorbed");
+  assert.equal(O.compoundOneCardLine({ ...one.state, routes, absorbs: [] }, "usdc"), "held");
+});
+
+test("the Reserves sheet's statement names the market's base token, and the sheet reads it from the market", () => {
+  assert.equal(
+    O.compoundOneReservesWords("WETH"),
+    "The WETH market’s reserves, in WETH: the spread of borrowers’ interest, less the debt absorbs clear. Collateral an absorb seizes is held beside them. Reserves stay in the Comet.",
+  );
+  assert.doesNotMatch(O.compoundOneReservesWords("WETH"), /USDC/);
+  const sheet = readFileSync(
+    new URL("../../components/protocol/compound/compound-v3-one-map.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(sheet, /compoundOneReservesWords\(m\?\.baseSymbol/);
+});
+
+test("a position page's line filter reads the answer without the Comets' reserves", () => {
+  const filter = readFileSync(new URL("../../lib/compound-v3/box-filter.ts", import.meta.url), "utf8");
+  assert.match(filter, /loadCompoundV3Rail\(by, chain, false\)/);
+  const load = readFileSync(new URL("../../lib/compound-v3/rail-map-load.ts", import.meta.url), "utf8");
+  // Not started, so nothing waits on it.
+  assert.match(load, /const roster\$ = withRoster \? loadCompoundRailRoster\(setting\.chain\) : null;/);
+  assert.match(load, /const roster = roster\$ \? await roster\$ : null;/);
+});
+
+test("the Ethereum event page drops a line filter's ?box= and ?by=", () => {
+  const page = readFileSync(
+    new URL("../../app/(app)/ethereum/compound-v3/[market]/[wallet]/event/[eventId]/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(page, /k !== "box" && k !== "by"/);
 });

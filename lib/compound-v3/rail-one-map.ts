@@ -201,7 +201,7 @@ export function compoundOneBoxFilter(
     return out(
       models.own.routes[`transfer:${tr[1]}`]?.txs,
       null,
-      `where this address moved a balance to or from another account in ${name(tr[1])}`,
+      `where this address moved a balance to or from another address in ${name(tr[1])}`,
     );
   const own = /^route:(supply|borrow|collateral-[^:]+):(.+)$/.exec(box);
   if (own) return out(models.own.routes[`${own[1]}:${own[2]}`]?.txs, routeTitle(state, own[1], own[2]));
@@ -511,7 +511,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
             // Comet's name (decision 0075 point 3).
             party: {
               select: `party:manager:${k}`,
-              label: `Manager of this account in ${m.label}: a manager can withdraw or transfer for it; Rails does not store manager grants yet`,
+              label: `Managers in ${m.label}: Rails does not store manager grants yet, so it cannot say whether this address has one`,
             },
           }
         : {
@@ -576,7 +576,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       stations.push(st("transferred", b.ty, "Transferred"));
       // Under its line, ending where the name does: the band ends at Reserves.
       texts.push({
-        text: "to or from other accounts",
+        text: "to or from other addresses",
         at: [NAME_X, b.ty + 16],
         anchor: "end",
         group: g,
@@ -885,21 +885,30 @@ export function compoundOneFocus(state: CompoundOneMapState, key: string | null 
 }
 
 /** The absorb's statement: "Another address absorbed this address once in
- *  cUSDCv3: the Comet took on its USDC debt and seized its WETH and WBTC." */
+ *  cUSDCv3: the Comet cleared its USDC debt and seized its WETH and WBTC." */
 export function compoundOneAbsorbWords(state: CompoundOneMapState, a: CompoundOneAbsorb): string {
   const m = state.markets.find((x) => x.key === a.market);
   const n = a.txs.length;
   const sym = (kind: string) => state.collateral[a.market]?.find((c) => c.kind === kind)?.symbol ?? "collateral";
   const what = [
-    ...(a.debt ? [`took on its ${m?.baseSymbol ?? ""} debt`] : []),
+    ...(a.debt ? [`cleared its ${m?.baseSymbol ?? ""} debt`] : []),
     ...(a.seized.length ? [`seized its ${railAnd(a.seized.map(sym))}`] : []),
   ].join(" and ");
   return `Another address absorbed this address ${n === 1 ? "once" : `${n.toLocaleString("en-US")} times`} in ${m?.label ?? a.market}${what ? `: the Comet ${what}` : ""}.`;
 }
 
-/** A Comet's card line: its transactions, or "held". */
+/** A Comet's card line: its transactions, else "absorbed" where another
+ *  address absorbed it, else "held". */
 export function compoundOneCardLine(state: CompoundOneMapState, key: string): string {
   const kinds = ["supply", "borrow", "transfer", ...(state.collateral[key] ?? []).map((c) => c.kind)];
   const n = kinds.reduce((t, k) => t + (state.routes[`${k}:${key}`]?.n ?? 0), 0);
-  return n > 0 ? railTxWords(n) : "held";
+  if (n > 0) return railTxWords(n);
+  return state.absorbs.some((a) => a.market === key) ? "absorbed" : "held";
+}
+
+/** The Reserves sheet's statement, in the market's base token: reserves
+ *  (the roster's `reservesBase`) hold the spread and lose the debt absorbs
+ *  clear; seized collateral is held beside them. */
+export function compoundOneReservesWords(base: string): string {
+  return `The ${base} market’s reserves, in ${base}: the spread of borrowers’ interest, less the debt absorbs clear. Collateral an absorb seizes is held beside them. Reserves stay in the Comet.`;
 }
