@@ -16,7 +16,7 @@
 // and 9 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998); decision 0075 for the
 // line patterns and the timelines. Pure, and imports nothing through `@/`.
 
-import type { Pt, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
+import type { Pt, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
 import type {
   RailOneBand,
@@ -54,7 +54,11 @@ export function aaveOnePartOf(h: AaveRailHit, row: AaveRailRow): AaveOnePart {
   const aToken = (x: AaveRailHit) => x.kind === "supply" && x.legs.some((l) => l.action === "repay_with_atokens");
   if (aToken(h)) return "atoken";
   // The repay a repay with aTokens made, on the same reserve.
-  if (h.kind === "borrow" && h.way === "to" && row.routes.some((x) => aToken(x) && x.reserve === h.reserve))
+  if (
+    h.kind === "borrow" &&
+    h.way === "to" &&
+    row.routes.some((x) => aToken(x) && x.market === h.market && x.reserve === h.reserve)
+  )
     return "atoken";
   if (h.kind === "borrow" && h.way === "none" && h.legs.some((l) => /bad|deficit/i.test(l.action))) return "bad-debt";
   if ((h.kind === "supply" || h.kind === "borrow") && h.way === "none") return "liquidation";
@@ -117,6 +121,8 @@ export interface AaveOneMapState {
   emode: Record<string, { text: string; n: number }>;
   /** Reserves with debt written off as bad debt, which the cover reached. */
   badDebt: string[];
+  /** Why the map counts no route (too heavy, not served), or null. */
+  gap: RailGap | null;
 }
 
 /** The models the one map reads, each from the answer split by who acted:
@@ -286,6 +292,7 @@ export function aaveOneMapState(
   const covered = (r: AaveRailReserve) =>
     dep.cover != null && (dep.covered == null || (dep.covered[r.market] ?? []).includes(r.address));
   return {
+    gap: models.whole.gap,
     deployment: {
       id: dep.id,
       name: dep.name,
@@ -586,7 +593,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
               : {}),
           }
         : {
-            title: `${names.length} other ${marketName} reserve${names.length === 1 ? "" : "s"}`,
+            // Under a gap no route is counted, so nothing says the
+            // reserves were not used.
+            title: `${names.length} ${state.gap ? "" : "other "}${marketName} reserve${names.length === 1 ? "" : "s"}`,
+            idleWords: state.gap ? ", not counted" : ", not used by this address",
             names: [
               ...names.slice(0, NAMES_SHOWN),
               ...(names.length > NAMES_SHOWN ? [`+${names.length - NAMES_SHOWN}`] : []),
@@ -801,7 +811,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           [LIQ_X, ry],
         ],
         way: "two",
-        label: seized.length ? "seized, with the bonus" : "",
+        label: seized.length ? "seized with the bonus" : "",
         // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
         labelNear: true,
         labelAt: [S2 + 12, ry - 9],
@@ -900,7 +910,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     at: [REWARD_X, FOOT],
     shape: "pill",
     label: "Incentives controller",
-    note: ["claimed on any reserve"],
+    note: ["rewards from any reserve"],
     name: { side: "right", at: [REWARD_X, FOOT] },
   });
 
@@ -994,4 +1004,14 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     counts,
     texts,
   };
+}
+
+/** The band a reserve's key centres: its own where the address used it,
+ *  else its market's greyed band (`other-<market>`); null where none. */
+export function aaveOneFocus(state: AaveOneMapState, key: string | null | undefined): string | null {
+  if (!key) return null;
+  if (state.used[key]) return key;
+  const r = state.reserves.find((x) => x.key === key);
+  if (r) return `other-${r.market}`;
+  return /^other-/.test(key) ? key : null;
 }

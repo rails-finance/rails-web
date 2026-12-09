@@ -1528,7 +1528,7 @@ function Labels({
             (b.title ?? b.symbol)
           )}
           {/* Unused: the grey icon and muted name say it on the map. */}
-          {!b.used && <span className="sr-only">, not used by this address</span>}
+          {!b.used && <span className="sr-only">{b.idleWords ?? ", not used by this address"}</span>}
         </div>
       ))}
       {/* Station names, outside their bars. */}

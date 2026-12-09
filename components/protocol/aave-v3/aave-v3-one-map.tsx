@@ -21,7 +21,8 @@ import {
 } from "@/components/shared/rail-map/rail-one-map";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
 import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
-import type { RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
+import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
+import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
 import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
 import { SPARK_RAIL } from "@/lib/spark/rail-map-family";
@@ -82,7 +83,7 @@ export function AaveV3OneMap({
     };
   }, [view]);
   const cardLine = (b: RailOneBand) => {
-    if (!b.used) return "not used";
+    if (!b.used) return one.gap ? "not counted" : "not used";
     const n = ["supply", "borrow", "atoken"].reduce((k, r) => k + (one.routes[`${r}:${b.key}`]?.n ?? 0), 0);
     return n > 0 ? `${n.toLocaleString("en-US")} transaction${n === 1 ? "" : "s"}` : "held";
   };
@@ -204,7 +205,7 @@ export function Chosen({
     if (!r || !o) {
       // A greyed band's route: what the band holds.
       const b = view.bands.find((x) => x.key === key);
-      return b ? <BandSheet band={b} /> : null;
+      return b ? <BandSheet band={b} gap={one.gap} /> : null;
     }
     return (
       <RouteSheet
@@ -228,8 +229,8 @@ export function Chosen({
     );
     const n = l.txs.length;
     const what = [
-      ...(l.repaid ? [`repaid ${reserve(l.repaid)?.symbol} debt`] : []),
-      ...(l.seized ? [`took ${reserve(l.seized)?.symbol} supply with the bonus`] : []),
+      ...(l.repaid ? [`repaying its ${reserve(l.repaid)?.symbol} debt`] : []),
+      ...(l.seized ? [`taking its ${reserve(l.seized)?.symbol} supply with the bonus`] : []),
     ].join(" and ");
     return (
       <>
@@ -238,7 +239,7 @@ export function Chosen({
           title={`Liquidated · ${market(l.seized ?? l.repaid)}`}
         />
         <p className="mb-3 text-base text-foreground">
-          {`Another address liquidated this address ${n === 1 ? "once" : `${n.toLocaleString("en-US")} times`}: it ${what}.`}
+          {`Another address liquidated this address ${n === 1 ? "once" : `${n.toLocaleString("en-US")} times`}, ${what}.`}
         </p>
         <HitBody
           hit={{
@@ -295,7 +296,7 @@ export function Chosen({
     const [sid, key = null] = rest;
     const s = model.stations[key ? `${sid === "split" ? "reserve" : sid}:${key}` : sid];
     const band = key ? view.bands.find((b) => b.key === key) : undefined;
-    if (band && !band.used) return <BandSheet band={band} />;
+    if (band && !band.used) return <BandSheet band={band} gap={one.gap} />;
     const tiles: { label: string; value: string }[] = [];
     if (key && (sid === "supply" || sid === "debt")) {
       const r = one.routes[`${sid === "supply" ? "supply" : "borrow"}:${key}`];
@@ -321,17 +322,16 @@ export function Chosen({
               : (s?.name ?? sid);
     const blurb =
       sid === "liquidators"
-        ? "Anyone may liquidate an account whose health factor falls below 1: the liquidator repays part of its debt and takes as much of its collateral, with the reserve’s liquidation bonus on top."
+        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays part of its debt and takes collateral of the same value, plus the reserve’s liquidation bonus."
         : sid === "cover"
-          ? `${dep.cover} covers the debt a liquidation leaves once an account has no collateral left, on ${one.reserves
-              .filter((r) => r.covered)
-              .map((r) => r.symbol)
-              .join(", ")} in ${one.deployment.markets
+          ? `${dep.cover} covers the bad debt a liquidation leaves once an account has no collateral left, on ${railAnd(
+              one.reserves.filter((r) => r.covered).map((r) => r.symbol),
+            )} in ${one.deployment.markets
               .filter((m) => one.reserves.some((r) => r.market === m.key && r.covered))
               .map((m) => m.name)
               .join(" and ")}.`
           : sid === "incentives"
-            ? "Incentives paid on supplies and borrows, claimed from the incentives controller. Rails does not count the claims yet."
+            ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
             : sid === "split"
               ? `Borrowers’ interest splits here: the suppliers’ share back to the supply, the reserve factor on to the Treasury.`
               : (s?.blurb ?? "");
@@ -347,7 +347,7 @@ export function Chosen({
     const [lid, key = null] = rest;
     if (kind === "lane") {
       const band = key ? view.bands.find((b) => b.key === key) : undefined;
-      if (band && !band.used) return <BandSheet band={band} />;
+      if (band && !band.used) return <BandSheet band={band} gap={one.gap} />;
       const l =
         model.lanes[`${lid === "seized" || lid === "repaid" ? "seized" : lid === "cover" ? "umbrella" : lid}:${key}`];
       const words = view.lanes.find((x) => x.select === sel)?.label || lid.replace(/-/g, " ");
@@ -387,12 +387,18 @@ export function Chosen({
   return null;
 }
 
+/** "USDC, USDT, WETH and GHO". */
+const railAnd = (xs: readonly string[]): string =>
+  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? "");
+
 /** A greyed band's sheet: the reserves it holds. */
-function BandSheet({ band }: { band: RailOneBand }) {
+function BandSheet({ band, gap }: { band: RailOneBand; gap: RailGap | null }) {
   return (
     <>
       <RailOneSheetHead title={band.title ?? band.symbol} />
-      <p className="text-sm leading-6 text-rb-500">This address has not used these reserves.</p>
+      <p className="text-sm leading-6 text-rb-500">
+        {gap ? railGapLine(gap) : "This address has not used these reserves."}
+      </p>
       {band.names && <p className="mt-2 text-sm leading-6 text-foreground">{band.names}</p>}
     </>
   );

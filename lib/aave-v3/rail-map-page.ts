@@ -81,7 +81,8 @@ function railContext(address: string, read: AaveRailRead, page: AaveFamilyPage):
   };
 }
 
-/** A deployment's map page state (SparkLend's, lib/spark/rail-map-page.ts). */
+/** A deployment's family rail map state: Aave V4's map pages
+ *  (lib/aave-v4/rail-map-page.ts). */
 export function aaveFamilyMapState(
   address: string,
   read: AaveRailRead | null,
@@ -96,12 +97,6 @@ export function aaveFamilyMapState(
     reserves: [...ctx.reserves],
   };
 }
-
-export const aaveMapState = (
-  address: string,
-  read: AaveRailRead | null,
-  tx?: string | string[] | null,
-): AaveFamilyMapState => aaveFamilyMapState(address, read, tx, AAVE_V3_PAGE);
 
 /** The one map page's state (ui-jobs 998): the one map's state from the
  *  answer split by who acted, the whole model for the sheets, the reserves

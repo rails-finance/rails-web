@@ -14,6 +14,7 @@ import { ProvReceiptsScope, useReceiptRegistry } from "@/components/shared/prove
 import { RecencyStamp } from "@/components/shared/recency-stamp";
 import { TxStrip } from "@/components/shared/rail-map/rail-map";
 import { AaveV3OneMap } from "@/components/protocol/aave-v3/aave-v3-one-map";
+import { aaveOneFocus } from "@/lib/aave-v3/rail-one-map";
 import { useEnsName } from "@/lib/ens/use-ens-names";
 import { shortAddress } from "@/lib/shared/asset-roster";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
@@ -57,24 +58,33 @@ export function AaveOneMapPage({
       <Link href={back} className="text-rb-500 hover:text-foreground" data-aave-map-back="">
         ← back to the wallet
       </Link>
-      {state.kind === "ok" && state.model.gap != null && (
-        <p className="max-w-xs leading-relaxed text-rb-500" data-aave-map-gap={state.model.gap}>
-          {railGapLine(state.model.gap)}
-        </p>
-      )}
-      {fixture && (
-        <p className="text-rb-500" data-one-fixture={fixture}>
-          {fixtureLine ?? `Fixture data (${fixture}); the rows are made up.`}
-        </p>
-      )}
     </div>
   );
+  // Why the map counts nothing, and that a fixture's rows are made up: over
+  // the map at every width, in the strip's place (the corner shows from md).
+  const gap = state.kind === "ok" ? state.model.gap : null;
+  const lines =
+    gap != null || fixture ? (
+      <div className="space-y-1">
+        {gap != null && (
+          <p className="max-w-xs leading-relaxed text-rb-500" data-aave-map-gap={gap}>
+            {railGapLine(gap)}
+          </p>
+        )}
+        {fixture && (
+          <p className="text-rb-500" data-one-fixture={fixture}>
+            {fixtureLine ?? `Fixture data (${fixture}); the rows are made up.`}
+          </p>
+        )}
+      </div>
+    ) : null;
   const mark = state.kind === "ok" ? state.mark : null;
   return (
     <div data-aave-map-page={session}>
       {state.kind === "unread" && (
         <div className="space-y-3 px-4 py-8 md:px-8">
           {corner}
+          {lines}
           <p className="text-sm text-rb-500">The index did not answer for this address. Reload to try again.</p>
         </div>
       )}
@@ -91,17 +101,22 @@ export function AaveOneMapPage({
               parts={state.parts}
               reserves={state.reserves}
               address={address}
-              focus={mark?.focus ?? focus}
+              focus={mark?.focus ?? aaveOneFocus(state.one, focus)}
               marked={mark?.marked}
               corner={corner}
               recency={<RecencyStamp compact />}
               strip={
-                mark?.tx ? (
-                  <TxStrip tx={mark.tx} clearHref={clearHref} chainId={1} zapLine={null} />
-                ) : mark?.notice ? (
-                  <p className="text-rb-500" data-rail-tx-notice="">
-                    {mark.notice}
-                  </p>
+                mark?.tx || mark?.notice || lines ? (
+                  <div className="space-y-2">
+                    {mark?.tx ? (
+                      <TxStrip tx={mark.tx} clearHref={clearHref} chainId={1} zapLine={null} />
+                    ) : mark?.notice ? (
+                      <p className="text-rb-500" data-rail-tx-notice="">
+                        {mark.notice}
+                      </p>
+                    ) : null}
+                    {lines}
+                  </div>
                 ) : undefined
               }
               closeHref={back}

@@ -287,6 +287,17 @@ test("gaps: too heavy and not served count nothing and say why; the index unread
   }
   const h = SSR();
   assert.match(h.pageTooHeavy, /data-aave-map-gap="too_heavy">This address has too many transactions for one page/);
+  // At every width: in the strip, not the corner shown from md up.
+  const strip = h.pageTooHeavy.slice(h.pageTooHeavy.indexOf("data-one-strip"));
+  assert.match(strip, /^[^]*?data-aave-map-gap="too_heavy"/);
+  assert.doesNotMatch(
+    h.pageTooHeavy.slice(h.pageTooHeavy.indexOf("data-one-corner"), h.pageTooHeavy.indexOf("data-one-strip")),
+    /data-aave-map-gap/,
+  );
+  // Nothing says "not used" under a gap: the bands' names and words.
+  assert.doesNotMatch(h.pageTooHeavy, /not used/);
+  assert.match(h.pageTooHeavy, /\d+ Core reserves/);
+  assert.match(h.pageTooHeavy, /, not counted/);
   assert.match(h.pageUnserved, /data-aave-map-gap="unserved">Rails does not serve this map’s history yet/);
   assert.match(h.pageUnread, /The index did not answer for this address\./);
   assert.doesNotMatch(h.pageUnread, /data-one-map/);

@@ -271,6 +271,9 @@ export interface RailOneBand {
   note?: string;
   /** A line under the name naming what the band holds ("USDT · GHO · +38"). */
   names?: string;
+  /** A screen reader's words after an unused band's name; absent,
+   *  ", not used by this address". */
+  idleWords?: string;
   /** The icons of the assets a band of several holds, overlapped, in place
    *  of the symbol's. */
   icons?: string[];

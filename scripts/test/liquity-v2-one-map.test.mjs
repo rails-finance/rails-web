@@ -849,3 +849,15 @@ test("decision 0075 point 8: every coloured line opens its own timeline, which i
     assert.equal(txs.length, n, `${sel}: the line's count`);
   }
 });
+
+test("byte-identical: the view model of each fixture equals the one drawn before ui-jobs 998 moved its machinery into lib/shared/rail-map/one-map.ts", () => {
+  // liquity-v2-one-map.views.json: each fixture's `liquityOneMapView`,
+  // saved from origin/preview 1105760b0, before the move.
+  const saved = JSON.parse(readFileSync(new URL("./liquity-v2-one-map.views.json", import.meta.url), "utf8"));
+  for (const name of ["one-map", "sample", "rate-now"]) {
+    const j = read(name);
+    const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+    const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m, j._unserved_parties ?? []));
+    assert.deepEqual(JSON.parse(JSON.stringify(v)), saved[name], name);
+  }
+});

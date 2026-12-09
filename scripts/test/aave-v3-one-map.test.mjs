@@ -174,7 +174,7 @@ test("a liquidation: the same △ on both bands it touched, one press for the ac
   assert.ok(hits[0].at[0] < band.box.x + band.box.w, "inside the band");
   assert.ok(seized.points[1][1] - band.box.y >= 80, "the seized run under the head's two lines");
   assert.equal(seized.labelNear, true);
-  assert.equal(seized.label, "seized, with the bonus");
+  assert.equal(seized.label, "seized with the bonus");
   assert.equal(repaid.label, "repaid by the liquidator");
   // Seized leaves Supply's east node; repaid enters Debt's.
   const east = (id) => view.stations.find((s) => s.select === id).stops[1];
@@ -332,4 +332,57 @@ test("?box=: every coloured line's timeline link names its own transactions, as 
   assert.deepEqual([f.route, f.onWords, f.txs.length], [null, "where another address liquidated this address", 1]);
   const at = O.aaveOneBoxFilter(aave.dep, aave.models, aave.state, "route:atoken:core-usdc");
   assert.deepEqual([at.route, at.txs.length], ["Repay with aTokens", 1]);
+});
+
+test("a gap: every route not counted, no band says its reserves were not used", () => {
+  const heavy = read("aave-v3-rail-map", "too-heavy");
+  const g = build(
+    heavy,
+    AL.AAVE_V3_RAIL,
+    (j) => A.aaveRailAnswer(j),
+    (roster, extra, d) => AF.aaveRailReserves(roster, extra, d),
+    () => `/ethereum/aave-v3/${heavy.address}`,
+  );
+  assert.equal(g.state.gap, "too_heavy");
+  assert.ok(g.view.bands.every((b) => !b.used));
+  for (const b of g.view.bands) {
+    assert.doesNotMatch(b.title, /other/, b.key);
+    assert.equal(b.idleWords, ", not counted");
+  }
+  assert.match(g.view.bands[0].title, /^\d+ Core reserves$/);
+  assert.ok(Object.values(g.state.routes).every((r) => r.timeline == null));
+  // The normal case keeps "other … reserves" and the screen reader's words.
+  const grey = aave.view.bands.find((b) => b.key === "other-core");
+  assert.equal(grey.idleWords, ", not used by this address");
+});
+
+test("a repay with aTokens is tied to its market: a Core repay beside a Prime aToken repay of the same asset stays the Core repay's own", () => {
+  const usdc = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48";
+  const row = {
+    hash: "0x1",
+    routes: [
+      {
+        kind: "supply",
+        way: "none",
+        market: "prime",
+        reserve: usdc,
+        legs: [{ action: "repay_with_atokens", reserve: usdc }],
+      },
+      { kind: "borrow", way: "to", market: "prime", reserve: usdc, legs: [] },
+      { kind: "borrow", way: "to", market: "core", reserve: usdc, legs: [] },
+    ],
+  };
+  assert.deepEqual(
+    row.routes.map((h) => O.aaveOnePartOf(h, row)),
+    ["atoken", "atoken", "own"],
+  );
+});
+
+test("focus: a used reserve centres its band, an unused one its market's greyed band (an old ?reserve= link)", () => {
+  assert.equal(O.aaveOneFocus(aave.state, "core-weth"), "core-weth");
+  const unused = aave.state.reserves.find((r) => r.market === "prime" && !aave.state.used[r.key]);
+  assert.equal(O.aaveOneFocus(aave.state, unused.key), "other-prime");
+  assert.equal(O.aaveOneFocus(aave.state, "other-core"), "other-core");
+  assert.equal(O.aaveOneFocus(aave.state, "nope-x"), null);
+  assert.equal(O.aaveOneFocus(aave.state, null), null);
 });
