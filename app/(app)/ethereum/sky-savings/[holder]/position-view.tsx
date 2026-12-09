@@ -244,7 +244,10 @@ export default function SkySavingsPositionView({
       )}
 
       <ChainTruthTimeline
-        liveWindow={{ off: "The live window stands in the timeline's live notes.", standard: "S106" }}
+        liveWindow={{
+          off: "Only the Savings Rate moves the balance between the holder's events, and the live notes state each change of it since the last one.",
+          standard: "S106",
+        }}
         loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
         spineKey={{
           off: "No phone spine key words are written for this timeline yet.",

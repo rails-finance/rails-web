@@ -476,7 +476,7 @@ export default function DolomitePositionView({
               )}
               <ChainTruthTimeline
                 liveWindow={{
-                  off: "The head slot's live row is not built for this family yet.",
+                  off: "No live row is built for this family's head yet.",
                   standard: "S106",
                 }}
                 loadOlder={{

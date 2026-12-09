@@ -456,7 +456,7 @@ export default function PethView({
       )}
       <div id="peth-timeline" className="scroll-mt-4">
         <ChainTruthTimeline
-          liveWindow={{ off: "The head slot's live row is not built for this family yet.", standard: "S106" }}
+          liveWindow={{ off: "No live row is built for this family's head yet.", standard: "S106" }}
           persistKeyPrefix="polaris-peth"
           // The flanks' words follow the answer's shape (ui-jobs 881): the key
           // row, one per page, follows the first answer; each row below, its own.

@@ -1,7 +1,7 @@
 /**
  * A shared shell's optional feature, switched off with a reason (rails-ops
- * ui-jobs 1006, the carry-over mechanism's part 1). A feature prop on a
- * shared shell takes the feature's value, or `{ off, standard }`:
+ * ui-jobs 1006). A feature prop on a shared shell takes the feature's value,
+ * or `{ off, standard }`:
  *   `off`       why the family draws no such feature: a protocol fact, or the
  *               build state ("No wallet search is built for this listing yet.").
  *   `standard`  the S row of rails-ops reference/liquity-v2-standard.md the

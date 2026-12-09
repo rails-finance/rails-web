@@ -125,7 +125,7 @@ export function MorphoMarketPositionView({
           vault={vaultOwner}
           deployment={d}
           exports={{
-            off: "Before the sweep reads every block the card offers no export: its figures are not whole yet.",
+            off: "The live-read card offers no export: the page's exports need the swept history.",
             standard: "S57",
           }}
         />
@@ -139,7 +139,7 @@ export function MorphoMarketPositionView({
         listedReceipts={morphoLiveReceipts(d)}
         live={liveClean}
         exports={{
-          off: "Before the sweep reads every block the card offers no export: its figures are not whole yet.",
+          off: "The live-read card offers no export: the page's exports need the swept history.",
           standard: "S57",
         }}
       />
