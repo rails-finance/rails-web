@@ -42,9 +42,10 @@ const isReason = (v) => typeof v === "string" && v.trim() !== "";
  *   onSiteIds    the ids on the site (not `unlaunched`)
  *   optOuts      [{ where, ids, row, reason }]: a `{ off, standard }` found
  *                at `where` (file:line), in a file serving `ids`
- *   conflicts    [{ id, row, where }]: opt-outs of a row the manifest marks
+ *   conflicts    [{ id, row, where, count }]: opt-outs of a row the manifest marks
  *                true, standing as findings until the feature is turned on or
- *                the entry ruled (`where` is the file); each must still occur
+ *                the entry ruled (`where` is the file, `count` the opt-outs
+ *                in it citing the row); the count must hold exactly
  */
 export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds, optOuts = [], conflicts = [] }) {
   const errors = [];
@@ -111,14 +112,16 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
 /**
  * The opt-outs against the manifest: a row that does not exist, an empty
  * reason, and a row the manifest marks true for an explorer the file serves.
- * A listed conflict is returned in `standing` instead of failing; one that no
- * longer occurs fails, so the list stays current.
+ * A listed conflict whose count holds is returned in `standing` instead of
+ * failing; a file holding more opt-outs of the row than listed fails, and so
+ * does an entry that no longer occurs, so the list stays current.
  */
 export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
   const errors = [];
   const standing = [];
   const known = new Set(rowIds);
-  const seen = new Set();
+  // The opt-outs of a true row, by explorer, row and file.
+  const hits = new Map();
   const fileOf = (where) => where.replace(/:\d+$/, "");
   for (const o of optOuts) {
     if (!known.has(o.row)) {
@@ -131,19 +134,27 @@ export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
       errors.push(`${o.where}: { off } for ${o.row} has an empty reason: write why the feature is off.`);
     for (const id of o.ids) {
       if (manifest[id]?.[o.row] !== true) continue;
-      const listed = conflicts.find((c) => c.id === id && c.row === o.row && c.where === fileOf(o.where));
-      if (listed) {
-        seen.add(listed);
-        standing.push(`${id} ${o.row} at ${o.where}`);
-        continue;
-      }
-      errors.push(
-        `${id} ${o.row} is true in the manifest, and ${o.where} switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.`,
-      );
+      const key = `${id} ${o.row} ${fileOf(o.where)}`;
+      (hits.get(key) ?? hits.set(key, []).get(key)).push(o.where);
     }
   }
-  for (const c of conflicts)
-    if (!seen.has(c))
+  const listed = new Map(conflicts.map((c) => [`${c.id} ${c.row} ${c.where}`, c]));
+  for (const [key, wheres] of hits) {
+    const [id, row] = key.split(" ");
+    const c = listed.get(key);
+    if (c && c.count === wheres.length) {
+      standing.push(...wheres.map((w) => `${id} ${row} at ${w}`));
+      continue;
+    }
+    for (const w of wheres)
+      errors.push(
+        c
+          ? `${id} ${row} is true in the manifest, and ${fileOf(w)} switches it off ${wheres.length} times where CONFLICTS lists ${c.count} (${w}). Turn the feature on, or rule the entry; update the count only for an opt-out already ruled.`
+          : `${id} ${row} is true in the manifest, and ${w} switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.`,
+      );
+  }
+  for (const [key, c] of listed)
+    if (!hits.has(key))
       errors.push(
         `CONFLICTS lists ${c.id} ${c.row} at ${c.where}, and no opt-out there cites it now: remove it from CONFLICTS in scripts/check-standard.mjs.`,
       );
@@ -189,4 +200,15 @@ export function countEntries(manifest) {
     }
   }
   return counts;
+}
+
+const STANDARD_ON = /\bstandard:\s*"S\d+"/;
+
+/** Line `i` of `lines` holds an opt-out's reason: an `off:` string (or the
+ *  string Prettier wrapped under a bare `off:`) with `standard: "S<n>"` on
+ *  that line or the next. check:prose skips it: the reason is never shown. */
+export function isOptOutReasonLine(lines, i) {
+  const here = lines[i] ?? "";
+  const keyed = /\boff:\s*["'`]/.test(here) || (/\boff:\s*$/.test(lines[i - 1] ?? "") && /^\s*["'`]/.test(here));
+  return keyed && (STANDARD_ON.test(here) || STANDARD_ON.test(lines[i + 1] ?? ""));
 }

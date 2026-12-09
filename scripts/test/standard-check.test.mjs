@@ -4,8 +4,16 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { checkOptOuts, checkStandard, countEntries, parseReferenceRows, readOptOuts } from "../lib/standard-check.mjs";
-import { idsForFile } from "../lib/standard-places.mjs";
+import {
+  checkOptOuts,
+  checkStandard,
+  countEntries,
+  isOptOutReasonLine,
+  parseReferenceRows,
+  readOptOuts,
+} from "../lib/standard-check.mjs";
+import { explorersByFile, idsForFile, routeIdOf } from "../lib/standard-places.mjs";
+import { featureOn, isOff } from "../../lib/shared/feature-off.ts";
 
 const REFERENCE = `# The Liquity V2 standard
 
@@ -116,7 +124,7 @@ test("a manifest id off the roster fails", () => {
   ]);
 });
 
-const off = (row, reason = "Not built here yet (standard 3.2).") => ({
+const off = (row, reason = "Not built here yet.") => ({
   where: "components/x.tsx:12",
   ids: ["liquity", "morpho"],
   row,
@@ -162,7 +170,7 @@ test("an opt-out with an empty reason fails", () => {
 test("a listed conflict stands as a finding, and one that no longer occurs fails", () => {
   const f = base();
   f.optOuts = [{ ...off("S2"), ids: ["liquity"] }];
-  const conflicts = [{ id: "liquity", row: "S2", where: "components/x.tsx" }];
+  const conflicts = [{ id: "liquity", row: "S2", where: "components/x.tsx", count: 1 }];
   assert.deepEqual(checkStandard({ ...f, conflicts }), []);
   assert.deepEqual(checkOptOuts({ ...f, conflicts }).standing, ["liquity S2 at components/x.tsx:12"]);
   assert.deepEqual(checkStandard({ ...f, optOuts: [], conflicts }), [
@@ -170,9 +178,29 @@ test("a listed conflict stands as a finding, and one that no longer occurs fails
   ]);
 });
 
+test("a second opt-out of a listed row in the same file fails, and so does one fewer than listed", () => {
+  const f = base();
+  f.optOuts = [
+    { ...off("S2"), ids: ["liquity"] },
+    { ...off("S2"), ids: ["liquity"], where: "components/x.tsx:40" },
+  ];
+  const errors = checkStandard({
+    ...f,
+    conflicts: [{ id: "liquity", row: "S2", where: "components/x.tsx", count: 1 }],
+  });
+  assert.equal(errors.length, 2);
+  assert.match(
+    errors[0],
+    /^liquity S2 is true in the manifest, and components\/x\.tsx switches it off 2 times where CONFLICTS lists 1 \(components\/x\.tsx:12\)/,
+  );
+  assert.match(errors[1], /\(components\/x\.tsx:40\)/);
+  const fewer = checkStandard({ ...f, conflicts: [{ id: "liquity", row: "S2", where: "components/x.tsx", count: 3 }] });
+  assert.match(fewer[0], /switches it off 2 times where CONFLICTS lists 3/);
+});
+
 test("opt-outs are read from source, on one line or across lines, and a stray standard key is named", () => {
   const src = [
-    'const a = { walletSearch: { off: "Searches its own rows (standard 3.2).", standard: "S11" } };',
+    'const a = { walletSearch: { off: "Searches the listing rows.", standard: "S11" } };',
     "const b = {",
     "  ledgers: {",
     "    off: `A trade holds no balance in ${NAME}.`,",
@@ -184,7 +212,7 @@ test("opt-outs are read from source, on one line or across lines, and a stray st
   ].join("\n");
   assert.deepEqual(readOptOuts(src), {
     found: [
-      { line: 1, row: "S11", reason: "Searches its own rows (standard 3.2)." },
+      { line: 1, row: "S11", reason: "Searches the listing rows." },
       { line: 3, row: "S129", reason: "A trade holds no balance in ." },
       { line: 9, row: "S52", reason: "" },
     ],
@@ -192,11 +220,66 @@ test("opt-outs are read from source, on one line or across lines, and a stray st
   });
 });
 
-test("a file resolves to the explorers of its longest prefix, or of the roster route it sits under", () => {
-  const places = { "components/protocol/liquity/": ["liquity"], "components/protocol/liquity/v1-": ["liquity-v1"] };
-  const routes = { "app/(app)/ethereum/morpho/": "morpho" };
-  assert.deepEqual(idsForFile("components/protocol/liquity/sp-event-card.tsx", places, routes), ["liquity"]);
-  assert.deepEqual(idsForFile("components/protocol/liquity/v1-sp-event-card.tsx", places, routes), ["liquity-v1"]);
-  assert.deepEqual(idsForFile("app/(app)/ethereum/morpho/[positionId]/position-view.tsx", places, routes), ["morpho"]);
-  assert.equal(idsForFile("components/protocol/pendle/pendle-event-card.tsx", places, routes), null);
+// A repo in miniature: two explorers' routes, a card each, a card both draw
+// through a fork module, and a file no route imports.
+const SOURCES = new Map([
+  ["app/(app)/ethereum/liquity-v2/(views)/page.tsx", 'import { A } from "@/components/protocol/liquity/sp-card";'],
+  [
+    "app/(app)/ethereum/ebisu/[troveId]/trove-view.tsx",
+    'import { Fork } from "../../../../../lib/liquity-fork/view";\nconst L = dynamic(() => import("@/components/shared/lazy"));',
+  ],
+  ["lib/liquity-fork/view.ts", 'export { A } from "@/components/protocol/liquity/sp-card";'],
+  ["components/protocol/liquity/sp-card.tsx", 'import type { X } from "./types";\nimport "./side-effect";'],
+  ["components/protocol/liquity/types.ts", ""],
+  ["components/protocol/liquity/side-effect.ts", ""],
+  ["components/shared/lazy.tsx", ""],
+  ["components/protocol/pendle/pendle-event-card.tsx", ""],
+  ["components/home/hero.tsx", 'import { A } from "@/components/protocol/liquity/sp-card";'],
+]);
+const ROUTES = { "/ethereum/liquity-v2": "liquity", "/ethereum/ebisu": "ebisu" };
+
+test("a file serves every explorer whose route reaches it through imports, re-exports and dynamic imports", () => {
+  const byFile = explorersByFile(SOURCES, ROUTES);
+  assert.deepEqual(byFile.get("components/protocol/liquity/sp-card.tsx"), ["ebisu", "liquity"]);
+  assert.deepEqual(byFile.get("components/protocol/liquity/types.ts"), ["ebisu", "liquity"]);
+  assert.deepEqual(byFile.get("components/protocol/liquity/side-effect.ts"), ["ebisu", "liquity"]);
+  assert.deepEqual(byFile.get("components/shared/lazy.tsx"), ["ebisu"]);
+  assert.deepEqual(idsForFile("app/(app)/ethereum/liquity-v2/(views)/page.tsx", byFile), ["liquity"]);
+});
+
+test("a file no route reaches serves no known explorer, unless NO_EXPLORER names it", () => {
+  const byFile = explorersByFile(SOURCES, ROUTES);
+  assert.equal(idsForFile("components/protocol/pendle/pendle-event-card.tsx", byFile), null);
+  assert.deepEqual(idsForFile("components/home/hero.tsx", byFile), []);
+  assert.equal(routeIdOf("app/(map)/ethereum/liquity-v2/map/[address]/page.tsx", ROUTES), "liquity");
+  assert.equal(routeIdOf("app/(app)/wallet/[address]/page.tsx", ROUTES), null);
+});
+
+test("check:prose skips an opt-out's reason, and only where a standard key sits beside it", () => {
+  const lines = [
+    '  ledgers: { off: "A run moves no asset.", standard: "S129" },',
+    "  learnMore: {",
+    "    off:",
+    '      "A long reason Prettier wrapped onto its own line.",',
+    '    standard: "S132",',
+    "  },",
+    '  label: { off: "Turned off", on: "Turned on" },',
+    '  x: { off: "A reason with no row." },',
+  ];
+  assert.equal(isOptOutReasonLine(lines, 0), true);
+  assert.equal(isOptOutReasonLine(lines, 3), true);
+  assert.equal(isOptOutReasonLine(lines, 6), false);
+  assert.equal(isOptOutReasonLine(lines, 7), false);
+});
+
+test("isOff tells an opt-out from a value, and featureOn reads the value or nothing", () => {
+  const offed = { off: "No exports on this card.", standard: "S57" };
+  assert.equal(isOff(offed), true);
+  assert.equal(isOff({ markdown: {} }), false);
+  assert.equal(isOff(undefined), false);
+  assert.equal(isOff(null), false);
+  assert.equal(isOff("card"), false);
+  assert.equal(featureOn(offed), undefined);
+  assert.deepEqual(featureOn({ markdown: {} }), { markdown: {} });
+  assert.equal(featureOn(undefined), undefined);
 });
