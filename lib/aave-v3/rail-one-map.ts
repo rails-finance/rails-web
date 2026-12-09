@@ -853,7 +853,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     at: [REWARD_X, FOOT],
     shape: "pill",
     label: "Incentives controller",
-    note: [rw.state === "used" ? "claimed on any reserve" : "claimed on any reserve; not counted"],
+    note: ["claimed on any reserve"],
     name: { side: "right", at: [REWARD_X, FOOT] },
   });
 
