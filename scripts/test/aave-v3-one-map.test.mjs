@@ -351,6 +351,13 @@ test("a gap: every route not counted, no band says its reserves were not used", 
   }
   assert.match(g.view.bands[0].title, /^\d+ Core reserves$/);
   assert.ok(Object.values(g.state.routes).every((r) => r.timeline == null));
+  // The address's strands into each band dotted, as not counted; the
+  // band's own lines and the trunks as they are. In the sample none is.
+  const strands = (v) => v.tracks.filter((t) => /^(supply|borrow|atoken):/.test(t.route) || t.route === "transfers");
+  assert.ok(strands(g.view).length >= 6);
+  for (const t of strands(g.view)) assert.equal(t.dotted, true, t.route);
+  for (const t of strands(aave.view)) assert.equal(t.dotted, undefined, t.route);
+  assert.ok(g.view.lanes.every((l) => !l.dotted));
   // The normal case keeps "other … reserves" and the screen reader's words.
   const grey = aave.view.bands.find((b) => b.key === "other-core");
   assert.equal(grey.idleWords, ", not used by this address");

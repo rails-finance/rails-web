@@ -624,7 +624,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ],
         strands: railStrands([side]),
         pill: [PIP_X, at],
-        ...(rt.state === "not-counted" ? { dotted: true as const } : {}),
+        // Under a gap no route is counted, a greyed band's too: dotted
+        // (decision 0075 point 6), where solid would say not used.
+        ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
       });
       if (rt.state === "used") counts.push(own(`route:${id}`, [PIP_X, at], rt, g));
     }
