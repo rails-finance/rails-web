@@ -1,4 +1,5 @@
-// The Compound V3 map page's view from a saved read, built as the page builds
+// The Compound V3 family map page's view (compound-v3-rail-map.family-view.tsx,
+// the page before the one map) from a saved read, built as that page built
 // it (lib/compound-v3/rail-map-page.ts): rendered on the server by
 // compound-v3-rail-map.render.mjs, compound-v3-base-rail-map.render.mjs and
 // compound-v3-arbitrum-rail-map.render.mjs. A .tsx file, so the view reads the
@@ -7,7 +8,7 @@
 // app/(app)/arbitrum/layout.tsx), as the page does.
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import MapView from "@/components/protocol/compound/compound-v3-map-view";
+import MapView from "./compound-v3-rail-map.family-view";
 import { compoundV3MapHref } from "@/lib/compound-v3/map-routes";
 import { compoundV3MapState } from "@/lib/compound-v3/rail-map-page";
 import { compoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";

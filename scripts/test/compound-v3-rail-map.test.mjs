@@ -81,12 +81,12 @@ const RAW = () =>
 let ssr = null;
 const SSR = () => (ssr ??= railOneMapEach(RAW()));
 
-test("fixtures: eight made-up addresses, each synthetic, on the catalog's markets and Ethereum's tokens", () => {
+test("fixtures: nine made-up addresses (the one map's sample, ui-jobs 998, the ninth), each synthetic, on the catalog's markets and Ethereum's tokens", () => {
   const names = Object.entries(FX.COMPOUND_V3_RAIL_FIXTURE_ADDRESSES);
-  assert.equal(names.length, 8);
+  assert.equal(names.length, 9);
   const tokens = readFileSync(path.join(REPO, "lib/shared/token-addresses.ts"), "utf8");
   for (const [addr, name] of names) {
-    assert.match(addr, /^0x963000000000000000000000000000000000c30[1-8]$/);
+    assert.match(addr, /^0x963000000000000000000000000000000000c30[1-9]$/);
     const json = fixture(name);
     assert.match(json._note, /^SYNTHETIC/, name);
     if (json.address) assert.equal(json.address, addr, name);

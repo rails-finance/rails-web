@@ -15,10 +15,13 @@ import { compoundArbitrumMarketOf } from "@/lib/compound-arbitrum/asset-catalog"
 import { compoundArbitrumMarketHref } from "@/lib/compound-arbitrum/routes";
 import { loadCompoundArbitrumTail } from "@/lib/compound-arbitrum/position-page-data";
 import { recordCompoundArbitrumVisit } from "@/lib/compound-arbitrum/record-visit";
+import { compoundBoxAsked, compoundBoxFilterOf } from "@/lib/compound-v3/box-filter";
 import CompoundArbitrumMarketView from "./position-view";
 
 interface Props {
   params: Promise<{ market: string; wallet: string }>;
+  /** Absent on the event route, which draws this page. */
+  searchParams?: Promise<Record<string, string | string[] | undefined>>;
 }
 
 // Every figure is read at one block per request; nothing is cacheable across requests.
@@ -40,7 +43,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   });
 }
 
-export default async function CompoundArbitrumMarketPage({ params }: Props) {
+export default async function CompoundArbitrumMarketPage({ params, searchParams }: Props) {
   const { market: rawMarket, wallet: raw } = await params;
   const market = compoundArbitrumMarketOf(rawMarket);
   if (!market || !ADDRESS.test(raw)) notFound();
@@ -48,7 +51,10 @@ export default async function CompoundArbitrumMarketPage({ params }: Props) {
 
   // The four Comets at one block, and the history from rails-server's store;
   // either that misses its budget is left to the client half.
-  const tail = await loadCompoundArbitrumTail(wallet);
+  // A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs 998),
+  // from the map's answer, beside the tail.
+  const sp = (await searchParams) ?? {};
+  const [tail, boxFilter] = await Promise.all([loadCompoundArbitrumTail(wallet), compoundBoxFilterOf(sp, "arbitrum")]);
   // The chain read the figures stand on, as the card states it (ui-jobs 512).
   const read = await timedRead(readOfHeadAnswer(tail.head), ARBITRUM_CHAIN_ID);
 
@@ -68,6 +74,8 @@ export default async function CompoundArbitrumMarketPage({ params }: Props) {
         market={market.key}
         initialWallet={tail.head}
         initialTimeline={tail.timeline}
+        boxFilter={boxFilter}
+        boxAsked={compoundBoxAsked(sp)}
       />
     </PositionReadProvider>
   );

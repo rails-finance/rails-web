@@ -15,6 +15,7 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { loadCompoundBaseGroupedTail, loadCompoundBaseTail } from "@/lib/compound-base/position-page-data";
 import { compoundBaseMarketOf } from "@/lib/compound-base/asset-catalog";
 import { compoundBaseMarketHref } from "@/lib/compound-base/routes";
+import { compoundBoxAsked, compoundBoxFilterOf } from "@/lib/compound-v3/box-filter";
 import CompoundBaseMarketView from "./position-view";
 
 interface Props {
@@ -55,8 +56,15 @@ export default async function CompoundBaseMarketPage({ params, searchParams }: P
   // seconds and stays in the client half (lib/shared/swept-position-page-data.ts).
   // As rows unless the reader asked for `?folders=0`: the newest rows up to
   // the row cap, the rest held by the route for a month read.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  const tail = grouped ? await loadCompoundBaseGroupedTail(wallet) : await loadCompoundBaseTail(wallet);
+  // A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs 998)
+  // reads the flat history, the map's answer beside it.
+  const sp = await searchParams;
+  const asked = compoundBoxAsked(sp);
+  const grouped = servedFoldersFromParam(sp.folders) && !asked;
+  const [tail, boxFilter] = await Promise.all([
+    grouped ? loadCompoundBaseGroupedTail(wallet) : loadCompoundBaseTail(wallet),
+    compoundBoxFilterOf(sp, "base"),
+  ]);
   // The chain read the figures stand on, as the card states it (ui-jobs 512).
   const read = await timedRead(readOfHeadAnswer(tail.head), BASE_CHAIN_ID);
 
@@ -70,6 +78,8 @@ export default async function CompoundBaseMarketPage({ params, searchParams }: P
         market={market.key}
         initialWallet={tail.head}
         initialTimeline={tail.timeline}
+        boxFilter={boxFilter}
+        boxAsked={asked}
       />
     </PositionReadProvider>
   );

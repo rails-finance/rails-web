@@ -277,6 +277,10 @@ export interface RailOneBand {
   /** The icons of the assets a band of several holds, overlapped, in place
    *  of the symbol's. */
   icons?: string[];
+  /** A third party Rails does not count, with a say on the whole group: an
+   *  empty pink ring after the name, its own press (Compound V3's manager,
+   *  ui-jobs 998; decision 0075 point 3); `label` says it in words. */
+  party?: { select: string; label: string };
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the
@@ -391,6 +395,8 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (p) return p.at;
   const r = view.rates.find((x) => x.select === sel);
   if (r) return r.at;
+  const b = view.bands.find((x) => x.party?.select === sel);
+  if (b) return b.head;
   if (sel === "holder") return view.hub.at;
   return null;
 }

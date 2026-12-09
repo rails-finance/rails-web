@@ -583,7 +583,7 @@ test("served line: where the answer carries no events_note, the web's sentence i
   const { events_note, ...served } = fixture("borrower").served_thru_block;
   const json = { ...fixture("borrower"), served_thru_block: served };
   const read = FX.compoundV3FixtureRead(json, BASE);
-  const view = readFileSync(path.join(REPO, "components/protocol/compound/compound-v3-map-view.tsx"), "utf8");
+  const view = readFileSync(path.join(REPO, "components/protocol/compound/compound-one-map-page.tsx"), "utf8");
   assert.match(view, /`The map reads the Comets' events on Base through block \$\{block\}/);
   assert.match(view, /; balances are read through block \$\{state\}/);
   assert.equal(read.answer.eventsNote, undefined);
@@ -605,9 +605,9 @@ test("routes: the Base map's path; the Base position page's trail links it", () 
   assert.match(dep, /railMap: "base"/);
   const page = readFileSync(path.join(REPO, "components/protocol/compound/compound-wallet-page.tsx"), "utf8");
   assert.match(page, /trail: compoundV3Trail\(wallet, d\.railMap\)/);
-  const notFound = readFileSync(path.join(REPO, "app/(app)/base/compound-v3/map/[address]/not-found.tsx"), "utf8");
+  const notFound = readFileSync(path.join(REPO, "app/(map)/base/compound-v3/map/[address]/not-found.tsx"), "utf8");
   assert.match(notFound, /heading="Not a Compound V3 map on Base"/);
-  const base = readFileSync(path.join(REPO, "app/(app)/base/compound-v3/map/[address]/page.tsx"), "utf8");
+  const base = readFileSync(path.join(REPO, "app/(map)/base/compound-v3/map/[address]/page.tsx"), "utf8");
   assert.match(base, /loadCompoundV3Rail\(address, "base"\)/);
-  assert.match(base, /compoundV3MapState\(address, read, tx, COMPOUND_V3_BASE_RAIL\)/);
+  assert.match(base, /compoundOneState\(address, read, tx, COMPOUND_V3_BASE_RAIL\)/);
 });

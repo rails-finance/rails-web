@@ -13,7 +13,15 @@ import type { CompoundRailRead } from "@/lib/compound-v3/rail-map-fixture";
 import { COMPOUND_V3_ETHEREUM_RAIL, type CompoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
 import type { RailLaneCoverage } from "@/lib/shared/rail-map/coverage";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
-import type { RailModel } from "@/lib/shared/rail-map/types";
+import type { RailModel, RailTx } from "@/lib/shared/rail-map/types";
+import type { CompoundRailAnswer } from "@/lib/compound-v3/rail-map";
+import {
+  compoundOneAnswerOf,
+  compoundOneBoxFilter,
+  compoundOneMapState,
+  type CompoundBoxFilter,
+  type CompoundOneMapState,
+} from "@/lib/compound-v3/rail-one-map";
 
 /** The page's state: the map's, and the answer's lines under it. */
 export type CompoundV3MapState =
@@ -80,4 +88,82 @@ export function compoundV3MapState(
     notCounted: a.notCounted.map((id) => ({ id, reason: a.notCountedReason[id] ?? null })),
     ...(read.coverage === undefined ? {} : { coverage: read.coverage }),
   };
+}
+
+/** The one map page's state (ui-jobs 998): the one map's state from the
+ *  answer split by who acted, the whole model and the parts for the sheets,
+ *  the markets, the answer's lines (as the family map page states them), and
+ *  what `?tx=` marks: the routes and the absorb the transaction travelled,
+ *  lit, and its band, centred. Arbitrum's address with no stored history is
+ *  its own state, as on the family map page. */
+export type CompoundOneMapPageState =
+  | (Omit<Extract<CompoundV3MapState, { kind: "ok" }>, "kind"> & {
+      kind: "ok";
+      one: CompoundOneMapState;
+      parts: { own: RailModel; absorb: RailModel };
+      answer: CompoundRailAnswer;
+      mark: { focus: string | null; marked: string[]; tx: RailTx | null; notice: string | null };
+    })
+  | Exclude<CompoundV3MapState, { kind: "ok" }>;
+
+export function compoundOneState(
+  address: string,
+  read: CompoundRailRead | null,
+  tx?: string | string[] | null,
+  setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
+): CompoundOneMapPageState {
+  const page = compoundV3MapState(address, read, null, setting);
+  if (page.kind !== "ok" || !read) return page as Exclude<CompoundV3MapState, { kind: "ok" }>;
+  const a = read.answer;
+  const ctx = {
+    groups: page.groups,
+    tokens: read.tokens,
+    positionHref: (m: string) => compoundV3PositionHref(address, m, setting),
+    ...(setting !== COMPOUND_V3_ETHEREUM_RAIL ? { setting } : {}),
+  };
+  const opts = { owner: address };
+  const whole = page.model;
+  const parts = {
+    own: buildCompoundRailModel(compoundOneAnswerOf(a, "own"), ctx, opts),
+    absorb: buildCompoundRailModel(compoundOneAnswerOf(a, "absorb"), ctx, opts),
+  };
+  const one = compoundOneMapState(setting, page.groups, a, { whole, ...parts }, address, read.roster ?? null);
+  // `?tx=`: the transaction's routes and absorb lit, its band centred.
+  const hash = railTxFromParam(tx);
+  const picked = hash ? buildCompoundRailModel(a, ctx, { ...opts, tx: hash }) : null;
+  const marked: string[] = [];
+  let focus: string | null = null;
+  if (picked?.tx) {
+    const h = picked.tx.hash;
+    for (const [id, r] of Object.entries(parts.own.routes))
+      if (r.txs.includes(h) && r.market) {
+        marked.push(`route:${id}`);
+        focus ??= r.market;
+      }
+    for (const x of one.absorbs)
+      if (x.txs.includes(h)) {
+        marked.push(`hit:absorb:${x.market}`);
+        focus ??= x.market;
+      }
+    if (whole.routes["withdrawn-to"]?.txs.includes(h)) marked.push("route:withdrawn-to");
+  }
+  return {
+    ...page,
+    one,
+    parts,
+    answer: a,
+    mark: { focus, marked, tx: picked?.tx ?? null, notice: picked?.txNotice ?? null },
+  };
+}
+
+/** A Compound V3 one map line's timeline filter, on the map of `by`. */
+export function compoundBoxFilter(
+  by: string,
+  read: CompoundRailRead | null,
+  box: string | null | undefined,
+  setting: CompoundV3RailSetting = COMPOUND_V3_ETHEREUM_RAIL,
+): CompoundBoxFilter | null {
+  const s = compoundOneState(by, read, null, setting);
+  if (s.kind !== "ok") return null;
+  return compoundOneBoxFilter(s.parts, s.one, s.answer, by, box);
 }

@@ -10,7 +10,9 @@
 // route not served yet: the map draws its gap state. Any other failure is
 // null: the page says the index did not answer.
 //
-// Base's answer carries the lane's coverage, read beside it.
+// Base's answer carries the lane's coverage, read beside it. Each Comet's
+// reserves and their target are read beside the answer, cached ten minutes
+// (lib/compound-v3/rail-map-markets.ts), for the one map's band lines.
 //
 // FIXTURES (lib/compound-v3/rail-map-fixture.ts). On a Vercel preview and in
 // local dev, the made-up addresses 0x963...c301 to 0x963...c308 (Base:
@@ -24,6 +26,7 @@ import { boxHop, SSR_FETCH_TIMEOUT_MS } from "@/lib/shared/listing-ssr";
 import { compoundAnswerCollateral, compoundRailAnswer } from "@/lib/compound-v3/rail-map";
 import { compoundV3RailSetting, type CompoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
 import { railLaneCoverage } from "@/lib/shared/rail-map/coverage";
+import { loadCompoundRailRoster } from "@/lib/compound-v3/rail-map-markets";
 import {
   COMPOUND_V3_RAIL_UNSERVED,
   compoundTokensOf,
@@ -52,6 +55,8 @@ async function loadWith(address: string, setting: CompoundV3RailSetting): Promis
     const read = await tryReadCompoundV3Fixture(fixture, setting);
     if (read !== undefined) return { read, fromFixture: true };
   }
+  // The Comets' reserves beside the answer, for the one map's band lines.
+  const roster$ = loadCompoundRailRoster(setting.chain);
   try {
     const hop = await boxHop();
     if (!hop) return { read: null, fromFixture: false };
@@ -81,7 +86,11 @@ async function loadWith(address: string, setting: CompoundV3RailSetting): Promis
       }
     }
     const coverage = railLaneCoverage(json);
-    return { read: { answer, tokens, ...(coverage === undefined ? {} : { coverage }) }, fromFixture: false };
+    const roster = await roster$;
+    return {
+      read: { answer, tokens, ...(coverage === undefined ? {} : { coverage }), roster },
+      fromFixture: false,
+    };
   } catch (err) {
     console.error("Compound V3 map read failed:", err);
     return { read: null, fromFixture: false };

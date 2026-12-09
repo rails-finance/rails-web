@@ -7,7 +7,7 @@
 // exclude of the fixture files (next.config.ts) applies only when VERCEL_ENV
 // is "production" at build time.
 //
-// The fixture addresses are 0x963...c301 to 0x963...c308 on Ethereum and
+// The fixture addresses are 0x963...c301 to 0x963...c309 on Ethereum and
 // 0x982c...01 to 0x982c...07 on Base, 0x963a...01 to 0x963a...08 on
 // Arbitrum. A fixture carries
 // the token names the load reads for its collateral (`_tokens`, the shape of
@@ -25,13 +25,17 @@ import {
   type CompoundRailAnswer,
   type CompoundRailToken,
 } from "./rail-map";
+import type { CompoundRailRoster } from "./rail-one-map";
 
 /** The map's read: the answer and its collateral tokens' names; on Base,
- *  the lane's coverage where the answer carries it. */
+ *  the lane's coverage where the answer carries it; each Comet's reserves
+ *  and their target where they were read (the one map's band lines,
+ *  ui-jobs 998). */
 export interface CompoundRailRead {
   answer: CompoundRailAnswer;
   tokens: Record<string, CompoundRailToken>;
   coverage?: RailLaneCoverage | null;
+  roster?: CompoundRailRoster | null;
 }
 
 /** Each fixture's made-up address, by its file's name. */
@@ -44,6 +48,7 @@ export const COMPOUND_V3_RAIL_FIXTURE_ADDRESSES: Record<string, string> = {
   "0x963000000000000000000000000000000000c306": "too-heavy",
   "0x963000000000000000000000000000000000c307": "error",
   "0x963000000000000000000000000000000000c308": "bad-debt",
+  "0x963000000000000000000000000000000000c309": "one-map",
 };
 
 /** Each Base fixture's made-up address, by its file's name. */
@@ -125,6 +130,18 @@ export function compoundTokensOf(raw: unknown): Record<string, CompoundRailToken
   return out;
 }
 
+/** A fixture's roster (`_markets`: `{ <market>: { reserves, target } }`,
+ *  in base units), so a fixture's map reads no Comet; null where it has
+ *  none. */
+function fixtureRoster(raw: unknown): CompoundRailRoster | null {
+  if (!raw || typeof raw !== "object") return null;
+  const out: CompoundRailRoster = {};
+  for (const [k, v] of Object.entries(raw as Record<string, { reserves?: unknown; target?: unknown }>))
+    if (typeof v?.reserves === "number" && typeof v?.target === "number")
+      out[k] = { reserves: v.reserves, target: v.target };
+  return out;
+}
+
 /** The unserved read: the route answered 404. */
 export const COMPOUND_V3_RAIL_UNSERVED: CompoundRailRead = { answer: COMPOUND_RAIL_UNSERVED, tokens: {} };
 
@@ -138,10 +155,12 @@ export function compoundV3FixtureRead(
   if (status !== 200) return null;
   const answer = compoundRailAnswer(json, setting);
   const coverage = railLaneCoverage(json);
+  const roster = fixtureRoster(json._markets);
   return {
     answer,
     tokens: { ...answer.tokens, ...compoundTokensOf(json._tokens) },
     ...(coverage === undefined ? {} : { coverage }),
+    ...(roster ? { roster } : {}),
   };
 }
 
