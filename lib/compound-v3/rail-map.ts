@@ -476,15 +476,15 @@ function ownAct(h: Pick<CompoundRailHit, "kind" | "way">): RailAct {
       if (h.way === "to") return { key: "supplied", head: "Supplied", way: "to", rank: 0 };
       if (h.way === "from") return { key: "withdrawn", head: "Withdrawn", way: "from", rank: 1 };
       // An absorb's credit past the debt it cleared.
-      return { key: "credited", head: "Credited in an absorb", way: null, rank: 2, words: absorb };
+      return { key: "credited", head: "Left over, credited to this address", way: null, rank: 2, words: absorb };
     case "borrow":
       if (h.way === "from") return { key: "borrowed", head: "Borrowed", way: "from", rank: 0 };
       if (h.way === "to") return { key: "repaid", head: "Repaid", way: "to", rank: 1 };
-      return { key: "absorbed", head: "Absorbed by the market", way: null, rank: 2, words: absorb };
+      return { key: "absorbed", head: "Debt paid off by the market", way: null, rank: 2, words: absorb };
     case "collateral":
       if (h.way === "to") return { key: "supplied", head: "Supplied", way: "to", rank: 0 };
       if (h.way === "from") return { key: "withdrawn", head: "Withdrawn", way: "from", rank: 1 };
-      return { key: "seized", head: "Seized in an absorb", way: null, rank: 2, words: absorb };
+      return { key: "seized", head: "Collateral taken", way: null, rank: 2, words: absorb };
     default:
       if (h.way === "to") return { key: "sent", head: "Sent to another account", way: "to", rank: 0 };
       if (h.way === "from") return { key: "received", head: "Received from another account", way: "from", rank: 1 };
@@ -753,7 +753,9 @@ function laneModels(
         : none(`${who} ${nothing}.`);
     const supplied = moved("supply", `moved ${sym} on its supply`, `made no ${sym} supply change`);
     const borrowed = moved("borrow", `moved ${sym} on its debt`, `had no ${sym} debt here`);
-    const absorbed = signals.has(`absorbed:${k}`) ? `${who} had its debt absorbed.` : none(`${who} had no absorb.`);
+    const absorbed = signals.has(`absorbed:${k}`)
+      ? `${who} had its debt paid off by the market.`
+      : none(`${who} had no absorb.`);
     add("lent-out", `What suppliers deposit, the ${compoundMarketName(g)} lends to borrowers.`, supplied);
     add("borrowed", `Borrowers take their ${sym} from the market.`, borrowed);
     add(

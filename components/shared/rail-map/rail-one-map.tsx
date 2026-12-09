@@ -59,6 +59,7 @@ import {
   railOneBandCentre,
   railOneGround,
   RAIL_ONE_LANE_BEND,
+  RAIL_ONE_LINK_W,
   railOnePointOf,
   railOneRange,
   railOneZoomBounds,
@@ -1164,6 +1165,8 @@ function Drawing({
               ))}
               {(() => {
                 const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
+                // A link with no value on it: a footpath's thin line.
+                if (l.thin) return <path d={d} fill="none" stroke={ink} style={sw(RAIL_ONE_LINK_W)} data-one-thin="" />;
                 return l.dashed ? (
                   // Another address's act, cased as the Tube draws a line
                   // under works: a solid border in its tone either side,
@@ -1359,6 +1362,21 @@ function Drawing({
               <Pip c={c} view={view} chosen={sel === c.select} />
             </g>
           ))}
+
+        {/* A trigger's dot on its thin link, its bolt on the labels' layer. */}
+        {(view.triggers ?? []).map((t) => (
+          <g key={`trigger@${t.at}`} {...part(t.select)} data-one-trigger-dot={t.select}>
+            <Disc at={t.at} r={RAIL_ONE_STATION.r} fill="var(--rail-party)" />
+            <circle
+              cx={t.at[0]}
+              cy={t.at[1]}
+              fill="transparent"
+              style={{ r: "calc(11px / var(--one-z))" }}
+              data-one-hit=""
+              {...tab(t.select)}
+            />
+          </g>
+        ))}
       </g>
     </svg>
   );
@@ -1505,9 +1523,9 @@ function Labels({
               <TokenChipIcon symbol={b.symbol} size={20} filterable={false} />
             </span>
           )}
-          {b.note || b.names ? (
-            // Its note (Aave's bonus and reserve factor) or a greyed band's
-            // names on a line under the title, starting where it starts.
+          {b.names ? (
+            // A greyed band's names on a line under the title, starting
+            // where it starts.
             <span className="relative">
               {b.title ?? b.symbol}
               <span
@@ -1519,9 +1537,9 @@ function Labels({
                   // right edge less its inset.
                   maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
                 }}
-                {...(b.names ? { "data-one-band-names": b.key } : { "data-one-band-note": b.key })}
+                data-one-band-names={b.key}
               >
-                {b.note ?? b.names}
+                {b.names}
               </span>
             </span>
           ) : (
@@ -1782,6 +1800,27 @@ function Labels({
               {t.mark.text}
             </span>
           )}
+        </div>
+      ))}
+
+      {/* A trigger's lightning bolt over its dot (Compound V3's absorb). */}
+      {(view.triggers ?? []).map((t) => (
+        <div
+          key={`trigger@${t.at}`}
+          style={{
+            position: "absolute",
+            left: `calc(${t.at[0]}px * var(--one-z))`,
+            top: `calc(${t.at[1]}px * var(--one-z) - 7px * ${KM} * var(--one-z))`,
+            transform: "translate(-50%, -100%)",
+            fontSize: fs(11, 10, 13),
+          }}
+          className="pointer-events-auto flex cursor-pointer text-[var(--rail-party)]"
+          aria-label={t.label}
+          {...part(t.select)}
+          {...press(t.select)}
+          data-one-trigger={t.select}
+        >
+          <TriggerBolt />
         </div>
       ))}
 
@@ -2051,6 +2090,31 @@ function TickSymbol({ off }: { off: boolean }) {
           />
         </>
       )}
+    </svg>
+  );
+}
+
+/** A trigger's lightning bolt, the E-Mode bolt's path in the line's ink,
+ *  the height of a △ count. */
+function TriggerBolt() {
+  return (
+    <svg viewBox="5 3 14 18" style={{ height: "1.6em", width: "1.25em" }} aria-hidden="true">
+      <path d="M13.2 4.5 7 13.2h4.4l-.8 6.3 6.4-8.9h-4.4z" fill="currentColor" data-one-glyph="" />
+    </svg>
+  );
+}
+
+/** The trigger's swatch for the key: its bolt over its dot on the line. */
+export function railOneTriggerSwatch() {
+  return (
+    <svg width="28" height="24" viewBox="0 0 28 24" aria-hidden="true">
+      <line x1="2" x2="28" y1="19" y2="19" stroke="var(--rail-party)" strokeWidth={2} />
+      <circle cx={15} cy={19} r={3.5} fill="var(--rail-party)" />
+      <path
+        d="M13.2 4.5 7 13.2h4.4l-.8 6.3 6.4-8.9h-4.4z"
+        transform="translate(3 -3.5) scale(0.75)"
+        fill="var(--rail-party)"
+      />
     </svg>
   );
 }

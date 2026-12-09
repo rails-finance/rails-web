@@ -61,7 +61,7 @@ export function compoundT1Words(ctx: CompoundContext, fallback: string, baseDeci
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 /** The head's words as one line, for the phone caption and the row's
- *  accessible name: "Liquidated · Debt absorbed", "Transferred · to 0x…". */
+ *  accessible name: "Liquidated · Debt paid off by the market", "Transferred · to 0x…". */
 export function compoundT1Caption(ctx: CompoundContext, fallback: string, baseDecimals?: number): string {
   const w = compoundT1Words(ctx, fallback, baseDecimals);
   if (isTransfer(ctx.eventType) && ctx.counterparty) {

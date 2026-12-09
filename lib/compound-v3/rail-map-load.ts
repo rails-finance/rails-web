@@ -36,6 +36,7 @@ import {
   tryReadCompoundV3Fixture,
   type CompoundRailRead,
 } from "@/lib/compound-v3/rail-map-fixture";
+import { compoundReadBeside } from "@/lib/compound-v3/one-map-steps";
 
 /** The rows the map reads at most. */
 const RAIL_LIMIT = 500;
@@ -66,7 +67,7 @@ async function loadWith(
     if (read !== undefined) return { read, fromFixture: true };
   }
   // The Comets' reserves beside the answer, for the one map's band lines.
-  const roster$ = withRoster ? loadCompoundRailRoster(setting.chain) : null;
+  const roster$ = compoundReadBeside(withRoster, () => loadCompoundRailRoster(setting.chain));
   try {
     const hop = await boxHop();
     if (!hop) return { read: null, fromFixture: false };
@@ -96,9 +97,9 @@ async function loadWith(
       }
     }
     const coverage = railLaneCoverage(json);
-    const roster = roster$ ? await roster$ : null;
+    const roster = await roster$();
     return {
-      read: { answer, tokens, ...(coverage === undefined ? {} : { coverage }), ...(roster$ ? { roster } : {}) },
+      read: { answer, tokens, ...(coverage === undefined ? {} : { coverage }), ...(withRoster ? { roster } : {}) },
       fromFixture: false,
     };
   } catch (err) {

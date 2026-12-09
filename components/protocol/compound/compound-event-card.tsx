@@ -153,15 +153,16 @@ export function CompoundEventCard({
             },
           ];
 
-  // An absorb's leg on the warning node's flank: the debt it cleared, or the
-  // collateral it seized.
+  // An absorb's leg on the warning node's flank: the debt the market paid
+  // off, or the collateral it took.
   const absorbSplit = compoundAbsorbSplit(ctx);
   const absorbed = absorbSplit ? Number(absorbSplit.cleared) : mag;
   const warningLegs: SpineWarningLeg[] | undefined =
     isLiq && Number.isFinite(absorbed) && absorbed !== 0
       ? [
           {
-            label: COMPOUND_HEAD_WORDS.legAbsorbed,
+            label:
+              ctx.eventType === "absorb_collateral" ? COMPOUND_HEAD_WORDS.legTaken : COMPOUND_HEAD_WORDS.legPaidOff,
             value: absorbed,
             symbol: ctx.assetSymbol,
             address: soleFlowAddress(event.flows, ctx.assetSymbol),

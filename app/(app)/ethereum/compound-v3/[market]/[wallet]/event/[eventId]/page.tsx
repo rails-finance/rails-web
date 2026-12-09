@@ -4,6 +4,7 @@ import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
 import { marketOf } from "@/lib/compound/asset-catalog";
 import { loadCompoundPositionTail } from "@/lib/compound/position-page-data";
 import { compoundEventPageDescription, compoundEventTabWords } from "@/lib/compound/explorer";
+import { compoundEventToPosition } from "@/lib/compound-v3/one-map-steps";
 import CompoundPositionPage from "../../page";
 
 interface Props {
@@ -52,7 +53,6 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
 // mode with the shared column (`ChainTruthTimeline`'s `eventPage`). A one
 // map line's filter (`?box=&by=`, L13·compound-v3) is the position page's
 // alone: the event page draws one card and no notice, so the two are dropped.
-export default async function CompoundEventPage({ params, searchParams }: Props) {
-  const sp = Object.fromEntries(Object.entries(await searchParams).filter(([k]) => k !== "box" && k !== "by"));
-  return CompoundPositionPage({ params, searchParams: Promise.resolve(sp) });
+export default async function CompoundEventPage(props: Props) {
+  return compoundEventToPosition(CompoundPositionPage, props);
 }

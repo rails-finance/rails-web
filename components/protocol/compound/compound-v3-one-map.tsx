@@ -17,17 +17,18 @@ import {
   RAIL_ONE_SIDE_INK,
   railOneCasedSwatch,
   railOneLineSwatch,
+  railOneTriggerSwatch,
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
 import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
-import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
+import type { RailGap, RailModel, RailRoute, RailView } from "@/lib/shared/rail-map/types";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { formatCompact } from "@/lib/shared/format-compact";
 import { compoundRailFamily, compoundV3RailSetting } from "@/lib/compound-v3/rail-map-family";
 import type { CompoundRailMarketGroup } from "@/lib/compound-v3/rail-map-layout";
 import {
-  compoundOneAbsorbWords,
+  compoundOneAbsorbSheet,
   compoundOneCardLine,
   compoundOneMapView,
   compoundOneReservesWords,
@@ -232,26 +233,24 @@ export function Chosen({
     );
   }
   if (kind === "hit") {
-    // "hit:absorb:<market>": one act on the band.
+    // "hit:absorb:<market>": one act on the band, its trigger's bolt and △
+    // alike, in plain words (Miles, 9 Dec 2026).
     const a = one.absorbs.find((x) => `hit:absorb:${x.market}` === sel);
     if (!a) return null;
-    const flows = Object.values(parts.absorb.routes)
-      .filter((r) => r.market === a.market && r.state === "used")
-      .flatMap((r) => r.sections)
-      .flatMap((x: RailSection) => x.flows.map((f) => ({ ...f, label: f.label ?? x.head.toLowerCase() })));
+    const { lead, flows } = compoundOneAbsorbSheet(one, a, parts.absorb);
     const n = a.txs.length;
     return (
       <>
-        <RailOneSheetHead symbol={symbol(a.market)} title={`Absorbed · ${label(a.market)}`} />
-        <p className="mb-3 text-base text-foreground">{compoundOneAbsorbWords(one, a)}</p>
+        <RailOneSheetHead symbol={symbol(a.market)} title={`Liquidation · ${label(a.market)}`} />
+        <p className="mb-3 text-base text-foreground">{lead}</p>
         <HitBody
           hit={{
             tone: "critical",
             n,
             words: "",
             popup: {
-              head: "Absorbed",
-              section: { kind: "dot", n, head: "Absorbed", flows, tone: "critical" },
+              head: "Liquidated",
+              section: { kind: "dot", n, head: "Liquidated", flows, tone: "critical" },
               places: [],
               timelineHref: a.timeline,
             },
@@ -267,8 +266,8 @@ export function Chosen({
       <>
         <RailOneSheetHead symbol={symbol(k)} title={`Manager · ${label(k)}`} />
         <p className="text-sm leading-6 text-foreground">
-          An account can allow another address to manage it in a Comet. A manager can withdraw or transfer on the
-          account’s behalf, which includes borrowing against its collateral.
+          An account can allow another address to manage it in a Comet. A manager can supply from the account and
+          withdraw or transfer on its behalf, which includes borrowing against its collateral.
         </p>
         <p className="mt-2 text-sm leading-6 text-rb-500">
           Rails does not store the grants yet, so this map cannot say whether this address has a manager. A withdrawal a
@@ -293,7 +292,7 @@ export function Chosen({
     if (key && sid === "transferred") tiles.push({ label: "Transferred", value: `${count(`transfer:${key}`)}` });
     const ab = key ? one.absorbs.find((a) => a.market === key) : undefined;
     if (ab && (sid === "debt" || sid === "reserves" || (sid.startsWith("collateral-") && ab.seized.includes(sid))))
-      tiles.push({ label: "Absorbed", value: `${ab.txs.length}` });
+      tiles.push({ label: "Liquidated", value: `${ab.txs.length}` });
     if (m && sid === "reserves" && m.reserves != null && m.target != null)
       tiles.push(
         { label: "Reserves", value: `${formatCompact(m.reserves)} ${m.baseSymbol}` },
@@ -323,7 +322,7 @@ export function Chosen({
             : (s?.name ?? sid);
     const blurb =
       sid === "absorbers"
-        ? "Anyone may absorb an account whose borrow balance passes its liquidation point: the Comet takes the account’s collateral into its reserves and clears its debt from them."
+        ? "Anyone may absorb an account whose borrow balance crosses its liquidation point: the Comet takes the account’s collateral and pays off its debt from its reserves."
         : sid === "rewards"
           ? "COMP rewards on supplies and borrows are claimed from CometRewards. Rails does not count the claims yet."
           : sid === "split"
@@ -358,7 +357,7 @@ export function Chosen({
         ? "interest"
         : lid === "spread"
           ? "to-reserves"
-          : lid === "to-absorbers"
+          : lid === "absorber"
             ? "absorbed"
             : lid === "seized"
               ? `seized-${rest[1].slice("collateral-".length)}`
@@ -423,7 +422,9 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
     [railOneStrandSwatch(SIDE.debt), "Debt"],
     [railOneStrandSwatch("var(--one-holder)"), "Moved to or from another address"],
     [railOneLineSwatch("var(--one-lane)", 5), "How a market works"],
-    [railOneCasedSwatch("var(--one-critical)"), "Another address absorbed this address"],
+    [railOneCasedSwatch("var(--one-critical)"), "This address was liquidated; its △ counts the times"],
+    [railOneTriggerSwatch(), "Another address triggered it; press for what happened"],
+    [railOneLineSwatch("var(--rail-party)", 2), "Who triggered it; nothing passes along it"],
     [railOneLineSwatch("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
     [
       <span
@@ -441,7 +442,7 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
   return (
     <RailOneKey
       rows={rows}
-      note="In every market, borrowers’ interest goes to its suppliers at the supply rate, and the spread to its reserves."
+      note="Each market is one Comet. In every market, borrowers’ interest goes to its suppliers at the supply rate, and the spread to its reserves."
     />
   );
 }
