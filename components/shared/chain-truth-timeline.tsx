@@ -481,7 +481,7 @@ export interface ChainTruthTimelineProps {
    *  Pass `undefined` wherever the window is not a fact — a closed position, a
    *  read that has not landed — and the slot draws nothing; `{ off }` where
    *  the family has no window yet, `{ none }` where the surface has none
-   *  by design (row 3.80) (S106). */
+   *  by design (row 3.80; S106). */
   liveWindow: Feature<(() => ReactNode) | undefined>;
   /** Rendered beneath the last event, once the whole list is on screen.
    *
@@ -535,8 +535,8 @@ export interface ChainTruthTimelineProps {
    *  page's whole-history read): the cut-page notice (L11) offers it under a
    *  Size or Type filter (S109). `undefined` while the page has no older
    *  events to offer, `{ off }` where the family has no such read yet,
-   *  `{ none }` where the surface has none by design (row 3.80): either way the notice
-   *  states what was searched and offers nothing. */
+   *  `{ none }` where the surface has none by design (row 3.80): either way
+   *  the notice states what was searched and offers nothing. */
   loadOlder: Feature<TimelineLoadOlder | undefined>;
   /** The boundary card names the CSV download when the page's export menu
    *  can fetch the whole history in one answer. Pass the arm's whole-answer

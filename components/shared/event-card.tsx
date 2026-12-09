@@ -127,8 +127,9 @@ export interface EventCardActor {
   sent?: SentFacts;
 }
 
-/** The family's ledgers (T2.1): the provider the opened cells read, or the
- *  reason the family has none (S129). */
+/** The family's ledgers (T2.1): the provider the opened cells read (S129);
+ *  `{ off }` where the family has none yet, `{ none }` where the surface has
+ *  none by design (row 3.80), each with why. */
 export type EventCardLedgers = Feature<{ provider: (children: ReactNode) => ReactNode }>;
 
 /** T3: the explanation's body, and its first bullet, which the shell draws as
@@ -180,7 +181,8 @@ interface EventCardSlotsCommon {
   notes?: ReactNode;
   explainer: EventCardExplainer;
   /** T4: the Learn-More "?" (a `<LearnMore inline …/>`), at the right end of
-   *  the footer (T6, S132), or why the card has none. */
+   *  the footer (T6, S132); `{ off }` where the card has none yet, `{ none }`
+   *  where the surface has none by design (row 3.80), each with why. */
   learnMore: Feature<ReactElement>;
   /** A full-width strip under T1 (Morpho Base vaults' allocation). */
   band?: ReactNode;

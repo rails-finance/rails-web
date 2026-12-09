@@ -93,6 +93,8 @@ export interface ExplorerAdapter<I> {
   eventPage: (input: I) => EventPageContract;
   /** Copy for LLM and View as Markdown on the event page: "card" where the
    *  family's card provides the build (`EventMarkdownContext`) and the
-   *  event's `.md` route serves it; else why the family has none (S140). */
+   *  event's `.md` route serves it (S140); `{ off }` where the family has
+   *  none yet, `{ none }` where the surface has none by design (row 3.80),
+   *  each with why. */
   eventMarkdown: Feature<"card">;
 }

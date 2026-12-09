@@ -593,8 +593,10 @@ export interface LiquityPositionCardProps {
   exports?: PositionCardExports | null;
   /** A line at the foot. */
   foot?: ReactNode;
-  /** V2's snapshot and loading status, on one line in the (i) row (S53), or
-   *  why the card states none (the forks' Trove pages). */
+  /** V2's snapshot and loading status, on one line in the (i) row (S53).
+   *  Where the card states none, `{ off }` where it has none yet (the forks'
+   *  Trove pages), `{ none }` where the surface has none by design (row
+   *  3.80), each with why. */
   status?: Feature<Exclude<ReactNode, null>> | null;
   /** The branch's shutdown (ui-jobs 612), from the page's `useBranchShutdown`.
    *  Absent (a listing row), the catalog's record stands alone. Handed to a

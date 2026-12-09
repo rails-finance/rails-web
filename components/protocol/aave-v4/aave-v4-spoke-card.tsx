@@ -306,7 +306,9 @@ export interface AaveV4SpokeCardProps {
   riskPremium?: number | null;
   /** The position page's path, for the ⋮'s link. */
   pagePath?: string;
-  /** The ⋮'s export shapes (`aaveV4Exports`). */
+  /** The ⋮'s export shapes (`aaveV4Exports`); `{ off }` where the card has
+   *  none yet, `{ none }` where the surface has none by design (row 3.80),
+   *  each with why. */
   exports?: Feature<PositionCardExports | undefined> | null;
   /** A foot line (Base: the oracle prices and the reserves' pause state). */
   foot?: ReactNode;
