@@ -361,10 +361,8 @@ function CompoundV2MenuRows({ wallet }: { wallet: string }) {
 }
 
 /** What a Compound V2 page or listing hands the card. */
-export interface CompoundV2PositionCardProps {
+interface CompoundV2PositionCardBase {
   v: CompoundV2PositionView;
-  /** `detail` on the account's page (receipts, panel, (i)); `listing` in a row. */
-  surface?: "detail" | "listing";
   /** The detail page's live Comptroller read; null until it lands. */
   chain?: CompoundV2ChainResponse | null;
   /** Detail-page captions (the borrow rate), computed from the per-market chain
@@ -372,13 +370,19 @@ export interface CompoundV2PositionCardProps {
   captions?: CompoundV2CardCaptions;
   /** The (i) pane's prose (narration describing the position NOW). */
   explanation?: ReactNode;
-  /** The ⋮'s export shapes (`compoundV2Exports`). Absent: the ⋮ holds the
-   *  account's rows and the provenance row alone. */
-  exports?: PositionCardExports;
   /** The page's Lifetime flows timeline and its read: a closed card's peak
    *  value per side (components/shared/closed-peak.tsx). */
   flows?: ClosedPeakFlows;
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type CompoundV2PositionCardProps = CompoundV2PositionCardBase &
+  (
+    | { surface?: "listing"; exports?: undefined }
+    | { surface: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** The Compound V2 slots for the shared position card. */
 export function useCompoundV2CardSlots({

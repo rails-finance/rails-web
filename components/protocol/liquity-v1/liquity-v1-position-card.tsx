@@ -136,10 +136,8 @@ function TroveLinkRow({ pagePath }: { pagePath: string }) {
   );
 }
 
-export interface LiquityV1PositionCardProps {
+interface LiquityV1PositionCardBase {
   v: LiquityV1PositionView;
-  /** `detail` on the Trove page (receipts, panel, (i), ⋮); `listing` in a row. */
-  surface: "detail" | "listing";
   /** True when v.collateral / v.debt carry the LIVE chain read
    *  (getEntireDebtAndColl, the detail page merges it in once it lands, the
    *  0006 carve-out): the face receipts then state the chain basis rather
@@ -161,9 +159,16 @@ export interface LiquityV1PositionCardProps {
   /** How a closed life ended, from its final event: the owner closed it, or a
    *  redemption cancelled the last of its debt. Unset reads as an owner close. */
   endedBy?: LiquityV1EndedBy | null;
-  /** The ⋮'s export shapes. */
-  exports?: PositionCardExports | null;
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type LiquityV1PositionCardProps = LiquityV1PositionCardBase &
+  (
+    | { surface: "listing"; exports?: undefined }
+    | { surface: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** The Liquity V1 Trove's slots for the shared position card. */
 export function liquityV1CardSlots({

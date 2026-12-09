@@ -329,11 +329,8 @@ const COUNT_TIP =
   "Every transaction on this account except liquidations, which another account sends through absorb. The timeline counts events, and one transaction can write two or more: an absorb writes one for each seized asset and one for the debt, and one transaction can supply collateral and borrow.";
 
 /** What a Compound V3 page or listing hands the card. */
-export interface CompoundPositionCardProps {
+interface CompoundPositionCardBase {
   v: CompoundPositionView;
-  /** `detail` on the position page (receipts, panel, (i), ⋮); `listing` in a
-   *  row. */
-  surface?: "detail" | "listing";
   /** The page's live Comet read for an open position: null while it is out
    *  (the risk headline waits), absent where the page has none to give (a
    *  stale read, the listing). */
@@ -356,9 +353,16 @@ export interface CompoundPositionCardProps {
   explanation?: ReactNode;
   /** The position page's path, for the ⋮'s link row. */
   pagePath?: string;
-  /** The ⋮'s export shapes; `null` leaves the link and provenance rows. */
-  exports?: PositionCardExports | null;
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type CompoundPositionCardProps = CompoundPositionCardBase &
+  (
+    | { surface?: "listing"; exports?: undefined }
+    | { surface: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** The Compound V3 family's slots for the shared position card. */
 export function useCompoundCardSlots({

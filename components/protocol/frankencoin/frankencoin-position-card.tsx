@@ -309,10 +309,8 @@ function daysLeft(expiration: number): string {
   return `in ${n} day${n === 1 ? "" : "s"}`;
 }
 
-export interface FrankencoinPositionCardProps {
+interface FrankencoinPositionCardBase {
   v: FrankencoinPositionView;
-  /** `detail` on the position page (receipts, panel, (i), ⋮); `listing` in a row. */
-  surface?: "listing" | "detail";
   /** The position a clone was cloned from (PositionOpened's parent), where the
    *  timeline has it; `v.original` is the family's original. */
   cloneParent?: string | null;
@@ -326,10 +324,16 @@ export interface FrankencoinPositionCardProps {
   challengeTally?: number | null;
   /** The (i) pane's prose. */
   explanation?: ReactNode;
-  /** The ⋮'s export shapes; `null` leaves the position's rows and the
-   *  provenance row. */
-  exports?: PositionCardExports | null;
 }
+
+/** The position page's card or a listing row. The page's card names its ⋮
+ *  exports (S57): `null` or `undefined` while they are not built, so a page
+ *  that forgets them fails tsc. */
+export type FrankencoinPositionCardProps = FrankencoinPositionCardBase &
+  (
+    | { surface: "listing"; exports?: undefined }
+    | { surface?: "detail"; exports: PositionCardExports | null | undefined }
+  );
 
 /** Frankencoin's slots for the shared position card: Collateral and Debt,
  *  the panel, the tag, the ⋮ and the counters. */
