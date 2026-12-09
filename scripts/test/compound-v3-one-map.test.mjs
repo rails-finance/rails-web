@@ -24,6 +24,7 @@ const CF = await import("../../lib/compound-v3/rail-map-family.ts");
 const FX = await import("../../lib/compound-v3/rail-map-fixture.ts");
 const O = await import("../../lib/compound-v3/rail-one-map.ts");
 const S = await import("../../lib/shared/rail-map/one-map.ts");
+const ST = await import("../../lib/compound-v3/one-map-steps.ts");
 
 const read = (dir, name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${dir}/${name}.json`, import.meta.url), "utf8"));
@@ -313,7 +314,7 @@ test("card line: a Comet with an absorb and no counted moves reads absorbed, one
 test("the Reserves sheet's statement names the market's base token, and the sheet reads it from the market", () => {
   assert.equal(
     O.compoundOneReservesWords("WETH"),
-    "The WETH market’s reserves, in WETH: the spread of borrowers’ interest, less the debt absorbs clear. Collateral an absorb seizes is held beside them. Reserves stay in the Comet.",
+    "The WETH market’s reserves, in WETH: the spread of borrowers’ interest, less what absorbs pay out. Collateral an absorb seizes is held beside them.",
   );
   assert.doesNotMatch(O.compoundOneReservesWords("WETH"), /USDC/);
   const sheet = readFileSync(
@@ -323,19 +324,43 @@ test("the Reserves sheet's statement names the market's base token, and the shee
   assert.match(sheet, /compoundOneReservesWords\(m\?\.baseSymbol/);
 });
 
-test("a position page's line filter reads the answer without the Comets' reserves", () => {
-  const filter = readFileSync(new URL("../../lib/compound-v3/box-filter.ts", import.meta.url), "utf8");
-  assert.match(filter, /loadCompoundV3Rail\(by, chain, false\)/);
-  const load = readFileSync(new URL("../../lib/compound-v3/rail-map-load.ts", import.meta.url), "utf8");
-  // Not started, so nothing waits on it.
-  assert.match(load, /const roster\$ = withRoster \? loadCompoundRailRoster\(setting\.chain\) : null;/);
-  assert.match(load, /const roster = roster\$ \? await roster\$ : null;/);
+test("a position page's line filter: the reserves read neither started nor awaited where not asked", async () => {
+  // rail-map-load.ts reads the Comets' reserves through compoundReadBeside,
+  // asked by loadCompoundV3Rail's `roster`; the filter passes false.
+  let started = 0;
+  const never = () => {
+    started++;
+    return new Promise(() => {});
+  };
+  const off = ST.compoundReadBeside(false, never);
+  assert.equal(started, 0, "not started");
+  assert.equal(await off(), null, "answers at once, waiting on nothing");
+  // Asked: started at once, beside the answer, and waited on.
+  const on = ST.compoundReadBeside(true, never);
+  assert.equal(started, 1, "started before the answer is read");
+  const late = Symbol("late");
+  const first = await Promise.race([on(), new Promise((r) => setTimeout(() => r(late), 20))]);
+  assert.equal(first, late, "waits on the read");
+  let roster = 0;
+  const done = ST.compoundReadBeside(true, async () => ({ usdc: ++roster }));
+  assert.deepEqual(await done(), { usdc: 1 });
+  assert.deepEqual(await done(), { usdc: 1 }, "one read, however often it is asked for");
 });
 
-test("the Ethereum event page drops a line filter's ?box= and ?by=", () => {
-  const page = readFileSync(
-    new URL("../../app/(app)/ethereum/compound-v3/[market]/[wallet]/event/[eventId]/page.tsx", import.meta.url),
-    "utf8",
-  );
-  assert.match(page, /k !== "box" && k !== "by"/);
+test("the Ethereum event page drops a line filter's ?box= and ?by= before it calls the position page", async () => {
+  const A = one.address;
+  const calls = [];
+  const position = async (props) => {
+    calls.push({ params: props.params, sp: await props.searchParams });
+    return "page";
+  };
+  const params = Promise.resolve({ market: "usdc", wallet: A, eventId: "e1" });
+  const out = await ST.compoundEventToPosition(position, {
+    params,
+    searchParams: Promise.resolve({ box: "route:borrow:usdc", by: A, folders: "1", tx: "0xabc" }),
+  });
+  assert.equal(out, "page");
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].params, params, "the route's params passed on");
+  assert.deepEqual(calls[0].sp, { folders: "1", tx: "0xabc" });
 });

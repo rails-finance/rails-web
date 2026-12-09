@@ -907,8 +907,8 @@ export function compoundOneCardLine(state: CompoundOneMapState, key: string): st
 }
 
 /** The Reserves sheet's statement, in the market's base token: reserves
- *  (the roster's `reservesBase`) hold the spread and lose the debt absorbs
- *  clear; seized collateral is held beside them. */
+ *  (the roster's `reservesBase`) hold the spread, less what absorbs pay
+ *  out; seized collateral is held beside them. */
 export function compoundOneReservesWords(base: string): string {
-  return `The ${base} market’s reserves, in ${base}: the spread of borrowers’ interest, less the debt absorbs clear. Collateral an absorb seizes is held beside them. Reserves stay in the Comet.`;
+  return `The ${base} market’s reserves, in ${base}: the spread of borrowers’ interest, less what absorbs pay out. Collateral an absorb seizes is held beside them.`;
 }

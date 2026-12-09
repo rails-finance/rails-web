@@ -267,8 +267,8 @@ export function Chosen({
       <>
         <RailOneSheetHead symbol={symbol(k)} title={`Manager · ${label(k)}`} />
         <p className="text-sm leading-6 text-foreground">
-          An account can allow another address to manage it in a Comet. A manager can withdraw or transfer on the
-          account’s behalf, which includes borrowing against its collateral.
+          An account can allow another address to manage it in a Comet. A manager can supply from the account and
+          withdraw or transfer on its behalf, which includes borrowing against its collateral.
         </p>
         <p className="mt-2 text-sm leading-6 text-rb-500">
           Rails does not store the grants yet, so this map cannot say whether this address has a manager. A withdrawal a
@@ -323,7 +323,7 @@ export function Chosen({
             : (s?.name ?? sid);
     const blurb =
       sid === "absorbers"
-        ? "Anyone may absorb an account whose borrow balance passes its liquidation point: the Comet takes the account’s collateral into its reserves and clears its debt from them."
+        ? "Anyone may absorb an account whose borrow balance crosses its liquidation point: the Comet seizes the account’s collateral and clears its debt from its reserves."
         : sid === "rewards"
           ? "COMP rewards on supplies and borrows are claimed from CometRewards. Rails does not count the claims yet."
           : sid === "split"
