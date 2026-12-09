@@ -38,7 +38,6 @@ import {
   PETH_NAMES,
   PETH_DROPPED_ZAP_WORDS,
   PETH_ABOVE_WATERMARK_WORDS,
-  PETH_SPINE_KEY,
   PolarisPethEventCard,
 } from "@/components/protocol/polaris/polaris-peth-event-card";
 import { pethRailContext } from "@/lib/polaris/peth-map-context";
@@ -458,9 +457,6 @@ export default function PethView({
         <ChainTruthTimeline
           liveWindow={{ off: "No live row is built for this family's head yet.", standard: "S106" }}
           persistKeyPrefix="polaris-peth"
-          // The flanks' words follow the answer's shape (ui-jobs 881): the key
-          // row, one per page, follows the first answer; each row below, its own.
-          spineKey={data?.shape === 2 ? PETH_SPINE_KEY : undefined}
           pinnedNotFound={
             pinnedNote === PETH_DROPPED_ZAP_NOTE
               ? PETH_DROPPED_ZAP_WORDS

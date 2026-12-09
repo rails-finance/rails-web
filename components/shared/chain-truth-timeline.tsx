@@ -142,13 +142,7 @@ import {
 } from "@/lib/shared/timeline-folder";
 import { TimelineRunCard } from "@/components/shared/timeline-run-card";
 import { EventDateContext, EventDayMarkContext } from "@/components/shared/event-time";
-import {
-  EventCaptionContext,
-  SpineKeyRow,
-  SpineViewProvider,
-  DEFAULT_SPINE_KEY,
-  type SpineKey,
-} from "@/components/shared/mobile-spine";
+import { EventCaptionContext, SpineViewProvider } from "@/components/shared/mobile-spine";
 import { shortDate, shortDateYear } from "@/lib/shared/format-event";
 import { EventShareProvider } from "@/components/shared/event-share-context";
 import { EventTypeHideContext, hideTypeWords } from "@/components/shared/event-card-menu";
@@ -590,11 +584,6 @@ export interface ChainTruthTimelineProps {
    *  panel on 2026-09-25 (live's form with dev's reach) and
    *  `timeline-segment-picker.tsx` went with the ruling. */
   segments?: TimelineSegments;
-  /** The phone spine view's key row, in the family's words: what a left and
-   *  a right arrow mean (S114); `undefined`: "to wallet" and "into position".
-   *  `{ off }` where the family writes no words yet, `{ none }` where the
-   *  surface has none by design (row 3.80). */
-  spineKey: Feature<SpineKey | undefined>;
   /** The toolbar as a picture: its leading words and the position's whole
    *  count, no controls (the home page's live example, whose rows are the
    *  newest few of the history). */

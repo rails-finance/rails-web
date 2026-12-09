@@ -55,14 +55,7 @@ import { ChainTruthTimeline } from "@/components/shared/chain-truth-timeline";
 import { useRateCooldownWindow } from "@/components/protocol/liquity-family/rate-cooldown-row";
 import { LIQUITY_TIMELINE_RUNS } from "@/lib/liquity/timeline-runs";
 import { PreviousEventContext } from "@/components/protocol/liquity/delegate-run-sheet";
-import type { SpineKey } from "@/components/shared/mobile-spine";
 import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/shared/timeline-toolbar";
-
-/** The phone spine view's key row. */
-const LIQUITY_SPINE_KEY: SpineKey = {
-  keyLeft: troveWords("spine_to_wallet"),
-  keyRight: troveWords("spine_into_trove"),
-};
 
 /** A wei figure in whole tokens, from its raw read where it is one; else
  *  the formatted figure. */
@@ -431,7 +424,6 @@ export function TroveBody({
                 loadOlder={loadOlder}
                 runs={LIQUITY_TIMELINE_RUNS}
                 displayItems={CHAIN_TRUTH_DISPLAY_ITEMS}
-                spineKey={LIQUITY_SPINE_KEY}
                 emptyLabel={historyNotice ?? troveWords("history_empty")}
                 notice={timelineNotice}
                 still={still}

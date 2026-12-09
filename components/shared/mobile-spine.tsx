@@ -20,15 +20,6 @@ import {
 } from "react";
 import { PHONE_QUERY } from "@/hooks/useMediaQuery";
 
-/** The key row above the first event: what the left and the right arrows
- *  mean, in the family's words ("to wallet" / "into Trove"). */
-export interface SpineKey {
-  keyLeft: string;
-  keyRight: string;
-}
-
-export const DEFAULT_SPINE_KEY: SpineKey = { keyLeft: "to wallet", keyRight: "into position" };
-
 /** True when the viewport is a phone's, read at the moment of a click. */
 export function isPhoneViewport(): boolean {
   return typeof window !== "undefined" && !!window.matchMedia?.(PHONE_QUERY).matches;
@@ -105,21 +96,6 @@ export const SpineRowContext = createContext<SpineRowSlot | null>(null);
 
 export function useSpineRow(): SpineRowSlot | null {
   return useContext(SpineRowContext);
-}
-
-/** One row above the first event, under the two flanks, below 640px: what a
- *  left arrow and a right arrow mean. It stays true whichever way the first
- *  event moves. */
-export function SpineKeyRow({ config }: { config: SpineKey }) {
-  return (
-    <div aria-hidden className="spine-grid px-1 pb-1 text-xs text-rb-500 sm:hidden">
-      <span className="justify-self-end whitespace-nowrap pr-3">&larr; {config.keyLeft}</span>
-      <span />
-      <span />
-      <span />
-      <span className="justify-self-start whitespace-nowrap pl-3">{config.keyRight} &rarr;</span>
-    </div>
-  );
 }
 
 /** A leg amount for a spoken label: grouped, and only as precise as a reader

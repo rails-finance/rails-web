@@ -310,10 +310,6 @@ export default function DepositView({
               <DetailBodySkeleton />
             ) : pinnedUnread ? null : (
               <ChainTruthTimeline
-                spineKey={{
-                  off: "No phone spine key words are written for this timeline yet.",
-                  standard: "S114",
-                }}
                 persistKeyPrefix="liquity-v1-sp"
                 closed={!open}
                 tl={tl}

@@ -780,10 +780,6 @@ trove_words:
     Retry
   protocol_name: |-
     Liquity V2
-  spine_to_wallet: |-
-    to wallet
-  spine_into_trove: |-
-    into Trove
   trove_not_found: |-
     Trove not found
   trove_loading_state: |-

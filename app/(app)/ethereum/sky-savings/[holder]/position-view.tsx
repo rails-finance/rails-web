@@ -246,10 +246,6 @@ export default function SkySavingsPositionView({
       <ChainTruthTimeline
         liveWindow={{ none: "Sky Savings has no rate-change cooldown.", standard: "S106" }}
         loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
-        spineKey={{
-          off: "No phone spine key words are written for this timeline yet.",
-          standard: "S114",
-        }}
         persistKeyPrefix="sky-savings"
         eventPage={(slot) => skySavingsExplorer.eventPage({ ...slot, holder: position.holder })}
         closed={!open}

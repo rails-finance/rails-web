@@ -774,10 +774,6 @@ export default function MakerVaultDetailView({
                   off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
-                spineKey={{
-                  off: "No phone spine key words are written for this timeline yet.",
-                  standard: "S114",
-                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }
@@ -804,7 +800,7 @@ export default function MakerVaultDetailView({
                 folderRegister={MAKERDAO_FOLDER_REGISTER}
                 readFolderMembers={readFolderMembers}
                 segments={segments}
-                notice={<MakerSpineKey debtSym={ilkDebtSymbol(view?.ilk ?? "")} />}
+                notice={<MakerMarksKey />}
                 toolbarLeading={
                   <TimelineActivityHeader
                     events={tl.sortedEvents}
@@ -830,14 +826,12 @@ export default function MakerVaultDetailView({
   );
 }
 
-/** What the desktop spine's marks mean, once, above the first row. The phone
- *  list states each row in words. */
-function MakerSpineKey({ debtSym }: { debtSym: string }) {
+/** What the desktop timeline's governance and "now" marks mean, once, above
+ *  the first row. The spine draws no direction key (rails-ops decision 0077). */
+function MakerMarksKey() {
   return (
-    <p className="hidden px-1 text-xs text-rb-500 sm:block" data-spine-key="">
-      Key: <span aria-hidden>&rarr;</span> after a coin: into the vault (collateral deposited, {debtSym} repaid) ·{" "}
-      <span aria-hidden>&larr;</span> before a coin: out to the owner ({debtSym} drawn, collateral withdrawn) ·{" "}
-      <span aria-hidden>&#9671;</span> governance changed the stability fee (click for the note) ·{" "}
+    <p className="hidden px-1 text-xs text-rb-500 sm:block">
+      Key: <span aria-hidden>&#9671;</span> governance changed the stability fee (click for the note) ·{" "}
       <span className="inline-block size-2 rounded-full bg-green-500 align-middle" aria-hidden /> now
     </p>
   );

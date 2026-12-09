@@ -647,10 +647,6 @@ export default function AsymmetryTroveDetail({
                   off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
-                spineKey={{
-                  off: "No phone spine key words are written for this timeline yet.",
-                  standard: "S114",
-                }}
                 emptyLabel={
                   tailFailed ? <IndexNotice className="" onRetry={() => setTailTry((n) => n + 1)} /> : undefined
                 }

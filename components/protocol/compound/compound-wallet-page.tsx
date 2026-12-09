@@ -436,10 +436,6 @@ function MarketSection({
                 off: "No read of the events past the cut is offered here yet.",
                 standard: "S109",
               }}
-              spineKey={{
-                off: "No phone spine key words are written for this timeline yet.",
-                standard: "S114",
-              }}
               // Matches `CompoundEventCard`'s own `persistKey={`compound:${event.id}`}`
               // — lets pinned mode (the per-event share route) force a landed
               // card's detail panel open on its first mount. Only ONE

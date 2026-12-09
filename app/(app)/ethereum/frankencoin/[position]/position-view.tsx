@@ -502,7 +502,6 @@ export default function FrankencoinPositionView({
                 <ChainTruthTimeline
                   liveWindow={{ off: "No live row is built for this family's head yet.", standard: "S106" }}
                   loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
-                  spineKey={{ off: "No phone spine key words are written for this timeline yet.", standard: "S114" }}
                   csvExportCeiling={DRAINED_ROW_CEILING}
                   // Matches `FrankencoinEventCard`'s own `persistKey={`frankencoin:${event.id}`}` —
                   // lets pinned mode (the per-event share route) force a landed

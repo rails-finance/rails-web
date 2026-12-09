@@ -441,10 +441,6 @@ export function SpDepositPage({
               <DetailBodySkeleton />
             ) : pinnedUnread ? null : (
               <ChainTruthTimeline
-                spineKey={{
-                  off: "No phone spine key words are written for this timeline yet.",
-                  standard: "S114",
-                }}
                 persistKeyPrefix={`${dep.id}-sp`}
                 closed={!open}
                 tl={tl}
