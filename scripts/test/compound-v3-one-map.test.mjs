@@ -195,9 +195,14 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves,
   );
   for (const l of trunk) assert.deepEqual([l.thin, l.dashed], [true, undefined], l.id);
   // The hot trunk reaches the absorbed band's link; the idle one runs on below it.
-  const hotEnd = trunk[1].points.at(-1)[1];
-  assert.ok(hotEnd >= link.points[0][1]);
-  assert.ok(trunk[0].points.at(-1)[1] > hotEnd);
+  // One stroke at the lowest liquidated band: the pink trunk ends where the
+  // link's corner starts, on the same x, and the idle trunk goes on from there.
+  const hotEnd = trunk[1].points.at(-1);
+  assert.deepEqual(link.points[0], [hotEnd[0], hotEnd[1] - 10], "the link turns up along the trunk");
+  assert.equal(link.points[1][0], hotEnd[0]);
+  assert.equal(hotEnd[1], link.points[1][1] - 10, "the trunk ends where the corner starts");
+  assert.deepEqual(trunk[0].points[0], hotEnd, "the idle trunk starts flush");
+  assert.ok(trunk[0].points.at(-1)[1] > hotEnd[1]);
   assert.deepEqual(one.state.absorbs[0].seized, ["collateral-weth", "collateral-wbtc"]);
   const sheet = O.compoundOneAbsorbSheet(one.state, one.state.absorbs[0], one.models.absorb);
   assert.equal(

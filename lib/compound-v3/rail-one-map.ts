@@ -850,6 +850,13 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   }
 
   railOneFinish({ zones, stations, tracks, lanes, counts, hub });
+  // The lowest liquidated band's link turns up into the pink trunk: the
+  // trunk ends where that corner starts, so the two draw as one stroke and
+  // the idle trunk goes on flush from there (Miles, 9 Dec 2026).
+  const hotTrunk = lanes.find((l) => l.id === "abs-trunk:hot");
+  const hotLast = hotTrunk?.points.at(-1);
+  if (hotTrunk && hotLast && lowHit != null)
+    hotTrunk.points[hotTrunk.points.length - 1] = [hotLast[0], lowHit - RAIL_ONE_LANE_BEND];
 
   // The drawing order at the trunk (ui-jobs 1000): a branch under the trunk
   // it merges into. The idle absorb lines, the idle trunk, the absorbed
