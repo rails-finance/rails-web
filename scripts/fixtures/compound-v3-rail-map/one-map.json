@@ -1,477 +1,466 @@
 {
- "_note": "SYNTHETIC: a hand-made Compound V3 rail answer for localhost review and tests of the Compound V3 one map (ui-jobs 998), made from three of this folder's fixtures on the same contract: borrower.json's rows (WETH and WBTC collateral in the USDC market, USDC borrowed and repaid, one absorb), transfers.json's transfers in the USDC market, and funded.json's WETH market supply, one withdrawal of which went to another address. `_markets` stands for the markets' reserves and target reserves in base-token units, so the map reads no Comet. The address, the other accounts and every hash are made up.",
- "_tokens": {
-  "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
-   "symbol": "WETH",
-   "decimals": 18,
-   "name": "Wrapped Ether"
-  },
-  "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": {
-   "symbol": "WBTC",
-   "decimals": 8,
-   "name": "Wrapped BTC"
-  },
-  "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
-   "symbol": "wstETH",
-   "decimals": 18,
-   "name": "Wrapped liquid staked Ether 2.0"
-  }
- },
- "status": "ok",
- "reason": null,
- "address": "0x963000000000000000000000000000000000c309",
- "markets": [
-  "usdc",
-  "weth"
- ],
- "served_thru_block": {
-  "events": "24100500",
-  "events_note": "The map reads Rails's Compound V3 event view, whose newest event is at block 24100500; events after it appear once the view is refreshed.",
-  "settings": {}
- },
- "not_counted": [
-  "rewards",
-  "manager-approvals",
-  "interest",
-  "base",
-  "arbitrum",
-  "optimism",
-  "as-absorber"
- ],
- "not_counted_reason": {
-  "rewards": "Rails stores no Compound V3 reward claims, so COMP the address collected is not counted.",
-  "manager-approvals": "Rails stores no Comet manager approvals, so a withdrawal a manager made for this address reads as the address's.",
-  "interest": "Interest that accrued between the address's events is not counted as a route.",
-  "base": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Base is not counted.",
-  "arbitrum": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Arbitrum is not counted.",
-  "optimism": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Optimism is not counted.",
-  "as-absorber": "Rails reads absorbs by the account absorbed, so absorbs the address carried out on other accounts are not counted."
- },
- "route_totals": {
-  "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3,
-  "borrow:usdc:base": 3,
-  "supply:usdc:base": 1,
-  "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": 2,
-  "supply:weth:base": 4,
-  "transferred:usdc": 3
- },
- "route_ways": {
-  "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
-   "to": 2,
-   "from": 0,
-   "none": 1
-  },
-  "borrow:usdc:base": {
-   "to": 1,
-   "from": 1,
-   "none": 1
-  },
-  "supply:usdc:base": {
-   "to": 0,
-   "from": 0,
-   "none": 1
-  },
-  "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": {
-   "to": 1,
-   "from": 0,
-   "none": 1
-  },
-  "supply:weth:base": {
-   "to": 2,
-   "from": 2,
-   "none": 0
-  },
-  "transferred:usdc": {
-   "to": 2,
-   "from": 1,
-   "none": 0
-  }
- },
- "signal_totals": {
-  "liquidated:usdc:base": 1,
-  "liquidated:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 1,
-  "liquidated:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": 1
- },
- "positions": [
-  {
-   "market": "usdc",
-   "reserve": "base",
-   "balance_raw": "210000000",
-   "as_of_block": "24080000"
-  },
-  {
-   "market": "usdc",
-   "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-   "balance_raw": "2000000000000000000",
-   "as_of_block": "24080000"
-  },
-  {
-   "market": "weth",
-   "reserve": "base",
-   "balance_raw": "3500000000000000000",
-   "as_of_block": "24060000"
-  }
- ],
- "marks": {
-  "collateral": [],
-  "emode": []
- },
- "footpaths": [],
- "total_rows": 13,
- "limit": 500,
- "offset": 0,
- "tx": null,
- "rows": [
-  {
-   "tx_hash": "0x53fd1bfd9e35ed28400cf78325dba6a40205b7b6bded2ae773f7500bb2e32b0d",
-   "block_number": "24080000",
-   "block_timestamp": "2026-11-30T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
-    {
-     "id": "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-     "way": "to",
-     "legs": [
-      {
-       "action": "supply_collateral",
-       "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-       "amount_raw": "2000000000000000000",
-       "dir": "in"
-      }
-     ]
+  "_note": "SYNTHETIC: a hand-made Compound V3 rail answer for localhost review and tests of the Compound V3 one map (ui-jobs 998), made from three of this folder's fixtures on the same contract: borrower.json's rows (WETH and WBTC collateral in the USDC market, USDC borrowed and repaid, one absorb), transfers.json's transfers in the USDC market, and funded.json's WETH market supply, one withdrawal of which went to another address. `_markets` stands for the markets' reserves and target reserves in base-token units, so the map reads no Comet. The address, the other accounts and every hash are made up.",
+  "_tokens": {
+    "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+      "symbol": "WETH",
+      "decimals": 18,
+      "name": "Wrapped Ether"
+    },
+    "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": {
+      "symbol": "WBTC",
+      "decimals": 8,
+      "name": "Wrapped BTC"
+    },
+    "0x7f39c581f595b53c5cb19bd0b3f8da6c935e2ca0": {
+      "symbol": "wstETH",
+      "decimals": 18,
+      "name": "Wrapped liquid staked Ether 2.0"
     }
-   ],
-   "signals": [],
-   "footpath": null
   },
-  {
-   "tx_hash": "0x651f334d86e844ed7345f35613a26ec170b183bb351c4e8be5dfa07e7985ccfd",
-   "block_number": "24060000",
-   "block_timestamp": "2026-11-27T12:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+  "status": "ok",
+  "reason": null,
+  "address": "0x963000000000000000000000000000000000c309",
+  "markets": ["usdc", "weth"],
+  "served_thru_block": {
+    "events": "24100500",
+    "events_note": "The map reads Rails's Compound V3 event view, whose newest event is at block 24100500; events after it appear once the view is refreshed.",
+    "settings": {}
+  },
+  "not_counted": ["rewards", "manager-approvals", "interest", "base", "arbitrum", "optimism", "as-absorber"],
+  "not_counted_reason": {
+    "rewards": "Rails stores no Compound V3 reward claims, so COMP the address collected is not counted.",
+    "manager-approvals": "Rails stores no Comet manager approvals, so a withdrawal a manager made for this address reads as the address's.",
+    "interest": "Interest that accrued between the address's events is not counted as a route.",
+    "base": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Base is not counted.",
+    "arbitrum": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Arbitrum is not counted.",
+    "optimism": "This map reads Compound V3 on Ethereum, so the address's Compound V3 activity on Optimism is not counted.",
+    "as-absorber": "Rails reads absorbs by the account absorbed, so absorbs the address carried out on other accounts are not counted."
+  },
+  "route_totals": {
+    "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 3,
+    "borrow:usdc:base": 3,
+    "supply:usdc:base": 1,
+    "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": 2,
+    "supply:weth:base": 4,
+    "transferred:usdc": 3
+  },
+  "route_ways": {
+    "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": {
+      "to": 2,
+      "from": 0,
+      "none": 1
+    },
+    "borrow:usdc:base": {
+      "to": 1,
+      "from": 1,
+      "none": 1
+    },
+    "supply:usdc:base": {
+      "to": 0,
+      "from": 0,
+      "none": 1
+    },
+    "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": {
+      "to": 1,
+      "from": 0,
+      "none": 1
+    },
+    "supply:weth:base": {
+      "to": 2,
+      "from": 2,
+      "none": 0
+    },
+    "transferred:usdc": {
+      "to": 2,
+      "from": 1,
+      "none": 0
+    }
+  },
+  "signal_totals": {
+    "liquidated:usdc:base": 1,
+    "liquidated:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2": 1,
+    "liquidated:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599": 1
+  },
+  "positions": [
     {
-     "id": "borrow:usdc:base",
-     "way": "none",
-     "legs": [
-      {
-       "action": "absorb_debt",
-       "reserve": "base",
-       "amount_raw": "15000000000",
-       "dir": "none"
-      }
-     ]
+      "market": "usdc",
+      "reserve": "base",
+      "balance_raw": "210000000",
+      "as_of_block": "24080000"
     },
     {
-     "id": "supply:usdc:base",
-     "way": "none",
-     "legs": [
-      {
-       "action": "absorb_debt",
-       "reserve": "base",
-       "amount_raw": "210000000",
-       "dir": "none"
-      }
-     ]
+      "market": "usdc",
+      "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+      "balance_raw": "2000000000000000000",
+      "as_of_block": "24080000"
     },
     {
-     "id": "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-     "way": "none",
-     "legs": [
-      {
-       "action": "absorb_collateral",
-       "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-       "amount_raw": "10000000000000000000",
-       "dir": "none"
-      }
-     ]
+      "market": "weth",
+      "reserve": "base",
+      "balance_raw": "3500000000000000000",
+      "as_of_block": "24060000"
+    }
+  ],
+  "marks": {
+    "collateral": [],
+    "emode": []
+  },
+  "footpaths": [],
+  "total_rows": 13,
+  "limit": 500,
+  "offset": 0,
+  "tx": null,
+  "rows": [
+    {
+      "tx_hash": "0x53fd1bfd9e35ed28400cf78325dba6a40205b7b6bded2ae773f7500bb2e32b0d",
+      "block_number": "24080000",
+      "block_timestamp": "2026-11-30T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply_collateral",
+              "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "2000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
     },
     {
-     "id": "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
-     "way": "none",
-     "legs": [
-      {
-       "action": "absorb_collateral",
-       "reserve": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
-       "amount_raw": "50000000",
-       "dir": "none"
-      }
-     ]
-    }
-   ],
-   "signals": [
-    {
-     "id": "liquidated:usdc:base",
-     "n": 1
+      "tx_hash": "0x651f334d86e844ed7345f35613a26ec170b183bb351c4e8be5dfa07e7985ccfd",
+      "block_number": "24060000",
+      "block_timestamp": "2026-11-27T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:usdc:base",
+          "way": "none",
+          "legs": [
+            {
+              "action": "absorb_debt",
+              "reserve": "base",
+              "amount_raw": "15000000000",
+              "dir": "none"
+            }
+          ]
+        },
+        {
+          "id": "supply:usdc:base",
+          "way": "none",
+          "legs": [
+            {
+              "action": "absorb_debt",
+              "reserve": "base",
+              "amount_raw": "210000000",
+              "dir": "none"
+            }
+          ]
+        },
+        {
+          "id": "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "way": "none",
+          "legs": [
+            {
+              "action": "absorb_collateral",
+              "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "10000000000000000000",
+              "dir": "none"
+            }
+          ]
+        },
+        {
+          "id": "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+          "way": "none",
+          "legs": [
+            {
+              "action": "absorb_collateral",
+              "reserve": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+              "amount_raw": "50000000",
+              "dir": "none"
+            }
+          ]
+        }
+      ],
+      "signals": [
+        {
+          "id": "liquidated:usdc:base",
+          "n": 1
+        },
+        {
+          "id": "liquidated:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "n": 1
+        },
+        {
+          "id": "liquidated:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+          "n": 1
+        }
+      ],
+      "footpath": null
     },
     {
-     "id": "liquidated:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-     "n": 1
+      "tx_hash": "0x4a94a3cc7d895f48bc31299d21601b5b78fdc0b1f8024412227ec4d7b5fc107d",
+      "block_number": "24060000",
+      "block_timestamp": "2026-11-27T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:weth:base",
+          "way": "from",
+          "legs": [
+            {
+              "action": "withdraw",
+              "reserve": "base",
+              "amount_raw": "500000000000000000",
+              "dir": "out",
+              "value_to": "0x80c22b556184e8a840f5968de2a01d353505722f"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
     },
     {
-     "id": "liquidated:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
-     "n": 1
-    }
-   ],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0x4a94a3cc7d895f48bc31299d21601b5b78fdc0b1f8024412227ec4d7b5fc107d",
-   "block_number": "24060000",
-   "block_timestamp": "2026-11-27T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0xaa8be0ea47e8ba4e659f4727ed8391cf3732bfc4fc524893cd41f8a34f776af9",
+      "block_number": "24050000",
+      "block_timestamp": "2026-11-26T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:weth:base",
+          "way": "from",
+          "legs": [
+            {
+              "action": "withdraw",
+              "reserve": "base",
+              "amount_raw": "1000000000000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "supply:weth:base",
-     "way": "from",
-     "legs": [
-      {
-       "action": "withdraw",
-       "reserve": "base",
-       "amount_raw": "500000000000000000",
-       "dir": "out",
-       "value_to": "0x80c22b556184e8a840f5968de2a01d353505722f"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0xaa8be0ea47e8ba4e659f4727ed8391cf3732bfc4fc524893cd41f8a34f776af9",
-   "block_number": "24050000",
-   "block_timestamp": "2026-11-26T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0x984b5bba54b80735e63926f05f98a2e13b9130858fc755d47e7156f269b354a2",
+      "block_number": "24040000",
+      "block_timestamp": "2026-11-25T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "transferred:usdc",
+          "way": "to",
+          "legs": [
+            {
+              "action": "transfer_collateral_out",
+              "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "1000000000000000000",
+              "dir": "none",
+              "counterparty": "0x2a37fb1a8f9b5c3e64c249e004fe8bc51dcf0a71"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "supply:weth:base",
-     "way": "from",
-     "legs": [
-      {
-       "action": "withdraw",
-       "reserve": "base",
-       "amount_raw": "1000000000000000000",
-       "dir": "out"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0x984b5bba54b80735e63926f05f98a2e13b9130858fc755d47e7156f269b354a2",
-   "block_number": "24040000",
-   "block_timestamp": "2026-11-25T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0x268a1804a095fb9816b9b1ae75753c926e9f3f91fe14871f83ec1f84d47fbf83",
+      "block_number": "24030000",
+      "block_timestamp": "2026-11-23T10:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:usdc:base",
+          "way": "to",
+          "legs": [
+            {
+              "action": "repay",
+              "reserve": "base",
+              "amount_raw": "5000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "transferred:usdc",
-     "way": "to",
-     "legs": [
-      {
-       "action": "transfer_collateral_out",
-       "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-       "amount_raw": "1000000000000000000",
-       "dir": "none",
-       "counterparty": "0x2a37fb1a8f9b5c3e64c249e004fe8bc51dcf0a71"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0x268a1804a095fb9816b9b1ae75753c926e9f3f91fe14871f83ec1f84d47fbf83",
-   "block_number": "24030000",
-   "block_timestamp": "2026-11-23T10:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0x5bd3ed89fb18107349402d45cf693fb511030c60c64dabc205203f60cc63eddf",
+      "block_number": "24030000",
+      "block_timestamp": "2026-11-23T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "transferred:usdc",
+          "way": "from",
+          "legs": [
+            {
+              "action": "transfer_in",
+              "reserve": "base",
+              "amount_raw": "1000000000",
+              "dir": "none",
+              "counterparty": "0x0989845697da48f5c7f9e3ea48508e92d0c1a7c5"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "borrow:usdc:base",
-     "way": "to",
-     "legs": [
-      {
-       "action": "repay",
-       "reserve": "base",
-       "amount_raw": "5000000000",
-       "dir": "in"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0x5bd3ed89fb18107349402d45cf693fb511030c60c64dabc205203f60cc63eddf",
-   "block_number": "24030000",
-   "block_timestamp": "2026-11-23T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0x2b56cf7e26fb24d386c812071e4a6d6c180e32856508ce7ae231abd89d103016",
+      "block_number": "24030000",
+      "block_timestamp": "2026-11-23T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:weth:base",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "base",
+              "amount_raw": "2000000000000000000",
+              "dir": "in",
+              "funded_by": "0xcf84cae63c2221b4db5c79908a1c0db674a331b0",
+              "funded_via": "bulker"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "transferred:usdc",
-     "way": "from",
-     "legs": [
-      {
-       "action": "transfer_in",
-       "reserve": "base",
-       "amount_raw": "1000000000",
-       "dir": "none",
-       "counterparty": "0x0989845697da48f5c7f9e3ea48508e92d0c1a7c5"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0x2b56cf7e26fb24d386c812071e4a6d6c180e32856508ce7ae231abd89d103016",
-   "block_number": "24030000",
-   "block_timestamp": "2026-11-23T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0xb099710bc5f577c21e72971d1c375af8441b1700181e8e2391d2b57609ccd033",
+      "block_number": "24025000",
+      "block_timestamp": "2026-11-22T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "supply:weth:base",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply",
+              "reserve": "base",
+              "amount_raw": "3000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "supply:weth:base",
-     "way": "to",
-     "legs": [
-      {
-       "action": "supply",
-       "reserve": "base",
-       "amount_raw": "2000000000000000000",
-       "dir": "in",
-       "funded_by": "0xcf84cae63c2221b4db5c79908a1c0db674a331b0",
-       "funded_via": "bulker"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0xb099710bc5f577c21e72971d1c375af8441b1700181e8e2391d2b57609ccd033",
-   "block_number": "24025000",
-   "block_timestamp": "2026-11-22T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0xdcbc3cc2cd8fdefb98e3b912060cb68c3cbdfc9530a1fa9394a695b358e48b73",
+      "block_number": "24020000",
+      "block_timestamp": "2026-11-21T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "transferred:usdc",
+          "way": "to",
+          "legs": [
+            {
+              "action": "transfer_out",
+              "reserve": "base",
+              "amount_raw": "2500000000",
+              "dir": "none",
+              "counterparty": "0x2a37fb1a8f9b5c3e64c249e004fe8bc51dcf0a71"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "supply:weth:base",
-     "way": "to",
-     "legs": [
-      {
-       "action": "supply",
-       "reserve": "base",
-       "amount_raw": "3000000000000000000",
-       "dir": "in"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0xdcbc3cc2cd8fdefb98e3b912060cb68c3cbdfc9530a1fa9394a695b358e48b73",
-   "block_number": "24020000",
-   "block_timestamp": "2026-11-21T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0xbc92b3cad1b86ef7e8d4f344a6c02695cb842c99e46d3923cad282c52f59d168",
+      "block_number": "24012000",
+      "block_timestamp": "2026-11-20T15:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "borrow:usdc:base",
+          "way": "from",
+          "legs": [
+            {
+              "action": "borrow",
+              "reserve": "base",
+              "amount_raw": "20000000000",
+              "dir": "out"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "transferred:usdc",
-     "way": "to",
-     "legs": [
-      {
-       "action": "transfer_out",
-       "reserve": "base",
-       "amount_raw": "2500000000",
-       "dir": "none",
-       "counterparty": "0x2a37fb1a8f9b5c3e64c249e004fe8bc51dcf0a71"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0xbc92b3cad1b86ef7e8d4f344a6c02695cb842c99e46d3923cad282c52f59d168",
-   "block_number": "24012000",
-   "block_timestamp": "2026-11-20T15:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
+      "tx_hash": "0x9e0a5ddc204d0a6c0f360e5f5327b1355bd491bb3bb43074625bb2415547a320",
+      "block_number": "24011000",
+      "block_timestamp": "2026-11-20T12:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply_collateral",
+              "reserve": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
+              "amount_raw": "50000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
+    },
     {
-     "id": "borrow:usdc:base",
-     "way": "from",
-     "legs": [
-      {
-       "action": "borrow",
-       "reserve": "base",
-       "amount_raw": "20000000000",
-       "dir": "out"
-      }
-     ]
+      "tx_hash": "0x5b1bf96b3b1460dbb141d3f3034eb775d4bed3b2199c9228985046f78060d3f0",
+      "block_number": "24010000",
+      "block_timestamp": "2026-11-20T09:00:00.000Z",
+      "transaction_index": 0,
+      "routes": [
+        {
+          "id": "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+          "way": "to",
+          "legs": [
+            {
+              "action": "supply_collateral",
+              "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
+              "amount_raw": "10000000000000000000",
+              "dir": "in"
+            }
+          ]
+        }
+      ],
+      "signals": [],
+      "footpath": null
     }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0x9e0a5ddc204d0a6c0f360e5f5327b1355bd491bb3bb43074625bb2415547a320",
-   "block_number": "24011000",
-   "block_timestamp": "2026-11-20T12:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
-    {
-     "id": "collateral:usdc:0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
-     "way": "to",
-     "legs": [
-      {
-       "action": "supply_collateral",
-       "reserve": "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599",
-       "amount_raw": "50000000",
-       "dir": "in"
-      }
-     ]
+  ],
+  "_markets": {
+    "usdc": {
+      "reserves": 8600000,
+      "target": 20000000
+    },
+    "weth": {
+      "reserves": 1240,
+      "target": 5000
     }
-   ],
-   "signals": [],
-   "footpath": null
-  },
-  {
-   "tx_hash": "0x5b1bf96b3b1460dbb141d3f3034eb775d4bed3b2199c9228985046f78060d3f0",
-   "block_number": "24010000",
-   "block_timestamp": "2026-11-20T09:00:00.000Z",
-   "transaction_index": 0,
-   "routes": [
-    {
-     "id": "collateral:usdc:0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-     "way": "to",
-     "legs": [
-      {
-       "action": "supply_collateral",
-       "reserve": "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",
-       "amount_raw": "10000000000000000000",
-       "dir": "in"
-      }
-     ]
-    }
-   ],
-   "signals": [],
-   "footpath": null
   }
- ],
- "_markets": {
-  "usdc": {
-   "reserves": 8600000,
-   "target": 20000000
-  },
-  "weth": {
-   "reserves": 1240,
-   "target": 5000
-  }
- }
 }

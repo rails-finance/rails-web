@@ -25,7 +25,9 @@ async function readRoster(chain: CompoundV3RailSetting["chain"]): Promise<Compou
 const cachedRoster = unstable_cache(readRoster, ["compound-v3-rail-roster", "1"], { revalidate: 600 });
 
 /** The chain's roster, or null where its read failed. */
-export async function loadCompoundRailRoster(chain: CompoundV3RailSetting["chain"]): Promise<CompoundRailRoster | null> {
+export async function loadCompoundRailRoster(
+  chain: CompoundV3RailSetting["chain"],
+): Promise<CompoundRailRoster | null> {
   try {
     return await cachedRoster(chain);
   } catch (err) {

@@ -41,11 +41,10 @@ const FIXTURE_LINE = {
 };
 
 /** The map and its lines' anatomy rows, by chain. */
-const ANATOMY = {
-  ethereum: ["O12·compound-v3", "O12.1·compound-v3"],
-  base: ["O12·compound-v3-base", "O12.1·compound-v3-base"],
-  arbitrum: ["O12·compound-v3-arbitrum", "O12.1·compound-v3-arbitrum"],
-} as const;
+const ethereumAnatomy = ["O12·compound-v3", "O12.1·compound-v3"] as const;
+const baseAnatomy = ["O12·compound-v3-base", "O12.1·compound-v3-base"] as const;
+const arbitrumAnatomy = ["O12·compound-v3-arbitrum", "O12.1·compound-v3-arbitrum"] as const;
+const ANATOMY = { ethereum: ethereumAnatomy, base: baseAnatomy, arbitrum: arbitrumAnatomy };
 
 const blockText = (b: string) => Number(b).toLocaleString("en-US");
 
@@ -173,7 +172,10 @@ export function CompoundOneMapPage({
               "Rails has not read this address’s Compound V3 history on Arbitrum yet. Opening its position page reads and stores it."}
           </p>
           <p>
-            <Link href={state.overviewHref} className="underline underline-offset-2 hover:text-rb-700 dark:hover:text-rb-300">
+            <Link
+              href={state.overviewHref}
+              className="underline underline-offset-2 hover:text-rb-700 dark:hover:text-rb-300"
+            >
               Open this address’s Compound V3 positions on Arbitrum
             </Link>
           </p>

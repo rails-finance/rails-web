@@ -33,8 +33,8 @@ import {
   type CompoundOneMapState,
 } from "@/lib/compound-v3/rail-one-map";
 
-/** What a route lights besides itself: its station, and the rewards' tap
- *  the Rewards station. A station or the address lights what touches it
+/** What a route lights besides itself: its station, the rewards' tap the
+ *  Rewards station, and an absorb the Absorbers trunk. A station or the address lights what touches it
  *  (`railOneLit`). */
 function routeLights(sel: string, part: string): boolean {
   const r = /^route:([^:]+):(.+)$/.exec(sel);
@@ -42,6 +42,7 @@ function routeLights(sel: string, part: string): boolean {
     const station = r[1] === "borrow" ? "debt" : r[1] === "transfer" ? "transferred" : r[1];
     return part === `station:${station}:${r[2]}`;
   }
+  if (sel.startsWith("hit:absorb:")) return part === "station:absorbers";
   return sel === "route:rewards" && part === "station:rewards";
 }
 
@@ -99,15 +100,7 @@ export function CompoundV3OneMap({
       {...(address ? { holder: { address, protocol: "compound", protocolName: "Compound V3" } } : {})}
       lights={lights}
       chosen={(sel) => (
-        <Chosen
-          sel={sel}
-          one={one}
-          model={model}
-          parts={parts}
-          groups={groups}
-          view={view}
-          holderLines={holderLines}
-        />
+        <Chosen sel={sel} one={one} model={model} parts={parts} groups={groups} view={view} holderLines={holderLines} />
       )}
       keyBody={<CompoundOneKey one={one} />}
       cardLine={cardLine}
@@ -277,8 +270,8 @@ export function Chosen({
           account’s behalf, which includes borrowing against its collateral.
         </p>
         <p className="mt-2 text-sm leading-6 text-rb-500">
-          Rails does not store the grants yet, so this map cannot say whether this account has a manager. A
-          withdrawal a manager made reads as this address’s own.
+          Rails does not store the grants yet, so this map cannot say whether this account has a manager. A withdrawal a
+          manager made reads as this address’s own.
         </p>
       </>
     );
@@ -346,8 +339,8 @@ export function Chosen({
           // Q3 (ui-jobs 998): both are off the map; the sheet names them.
           <p className="mt-2 text-sm leading-6 text-rb-500" data-one-reserves-off="">
             Buyers buy absorbed collateral from the Comet at a discount while its reserves are under their target
-            (buyCollateral), and governance can take reserves out (withdrawReserves). Neither moves this
-            address’s balances, so the map leaves both off.
+            (buyCollateral), and governance can take reserves out (withdrawReserves). Neither moves this address’s
+            balances, so the map leaves both off.
           </p>
         )}
       </>

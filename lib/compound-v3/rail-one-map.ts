@@ -31,7 +31,13 @@ import type {
   RailOneText,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
-import { railOneFan, railOneFinish, railOneShift, RAIL_ONE_LANE_BEND, RAIL_ONE_STATION } from "../shared/rail-map/one-map";
+import {
+  railOneFan,
+  railOneFinish,
+  railOneShift,
+  RAIL_ONE_LANE_BEND,
+  RAIL_ONE_STATION,
+} from "../shared/rail-map/one-map";
 import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
 import { formatCompact } from "../shared/format-compact";
 import { aaveOneTimelineHref, railAnd } from "../aave-v3/rail-one-map";
@@ -253,9 +259,7 @@ export function compoundOneMapState(
   from(models.whole, "withdrawn-to", null);
   const wt = routes["withdrawn-to"];
   if (wt && wt.n > 0 && !one && !gap) {
-    const per = groups
-      .map((g) => ({ g, txs: withdrawnTo(answer, owner, g.key) }))
-      .filter((x) => x.txs.length > 0);
+    const per = groups.map((g) => ({ g, txs: withdrawnTo(answer, owner, g.key) })).filter((x) => x.txs.length > 0);
     if (per.length === 1) wt.timeline = timeline(`route:withdrawn-to:${per[0].g.key}`, per[0].g.key, wt.n);
     else
       wt.places = per.map(({ g }) => ({
@@ -294,8 +298,7 @@ export function compoundOneMapState(
   for (const m of markets) {
     const kinds = ["supply", "borrow", "transfer", ...(collateral[m.key] ?? []).map((c) => c.kind)];
     used[m.key] =
-      !gap &&
-      (kinds.some((k) => routes[`${k}:${m.key}`]?.state === "used") || absorbs.some((a) => a.market === m.key));
+      !gap && (kinds.some((k) => routes[`${k}:${m.key}`]?.state === "used") || absorbs.some((a) => a.market === m.key));
   }
   return {
     setting: { chain: setting.chain, explorerPath: setting.explorerPath },
@@ -404,9 +407,11 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   y += B.heading;
   const layout = (key: string, used: boolean, market: CompoundOneMarket | null, others: CompoundOneMarket[]) => {
     const coll = market ? (state.collateral[market.key] ?? []) : [];
-    const rows = (used ? coll.map((c) => ({ kind: c.kind, label: `${c.symbol} collateral` })) : [
-      { kind: "collateral", label: "Collateral" },
-    ]).map((r, i) => ({ ...r, y: y + B.first + B.row * i }));
+    const rows = (
+      used
+        ? coll.map((c) => ({ kind: c.kind, label: `${c.symbol} collateral` }))
+        : [{ kind: "collateral", label: "Collateral" }]
+    ).map((r, i) => ({ ...r, y: y + B.first + B.row * i }));
     const transferred = market != null && (state.routes[`transfer:${market.key}`]?.state ?? "untouched") === "used";
     const ty = transferred ? y + B.first + B.row * rows.length : null;
     const last = ty ?? rows.at(-1)?.y ?? y + B.absorb;
@@ -774,7 +779,14 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   const SX = RX - NODE_STEP;
   const SY = RY;
   const hub = { at: [RX, RY] as Pt, circles, stem: [SX, SY] as Pt, label: circles[0]?.at ?? ([RX, RY] as Pt) };
-  texts.push({ text: "OUTSIDE COMPOUND", at: [SX - 10, SY - 16], anchor: "end", group: null, kind: "caps" });
+  // Under the address's lines where a short row of circles brings them down.
+  texts.push({
+    text: "OUTSIDE COMPOUND",
+    at: [SX - 10, Math.max(SY - 16, hub.label[1] + 20)],
+    anchor: "end",
+    group: null,
+    kind: "caps",
+  });
   const wt = route("withdrawn-to");
   if (state.routes["withdrawn-to"]) {
     // Its arrow clear of the row's circles.
