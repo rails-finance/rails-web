@@ -134,7 +134,7 @@ test("the interest loop: service lines named at near zoom, no percentages; idle 
   assert.ok(one.view.lanes.filter((l) => l.id.endsWith(":other")).every((l) => l.look === "idle"));
 });
 
-test("absorb: cased lines from Debt and each seized collateral stop at Reserves, the △ on them; a thin pink trigger line joins the trunk to the bolt", () => {
+test("absorb: cased lines from Debt and each seized collateral stop at Reserves, the △ on them; a thin pink trigger line runs from the trunk through the bolt to Reserves", () => {
   const hot = one.view.lanes
     .filter((l) => l.select === "hit:absorb:usdc")
     .map((l) => [l.id, l.look, l.dashed ?? false, l.thin ?? false]);
@@ -154,13 +154,14 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves,
   const link = one.view.lanes.find((l) => l.id === "absorber:usdc");
   assert.equal(link.head, undefined);
   assert.equal(link.chevrons, undefined);
-  // The link ends at the trigger's dot, the bolt over it; the △ sits on the
+  // The link runs from the trunk to Reserves through the trigger's dot, the
+  // bolt over it; the △ sits on the
   // line into Reserves, west of where the seized collateral joins it.
   assert.deepEqual(one.view.triggers, [
     {
       select: "hit:absorb:usdc",
       group: "usdc",
-      at: link.points.at(-1),
+      at: [one.view.triggers[0].at[0], link.points.at(-1)[1]],
       label: "A liquidation bot triggered this in cUSDCv3",
     },
   ]);
@@ -173,7 +174,9 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves,
   );
   assert.equal(tri.side, "below");
   assert.equal(link.points[0][0], one.view.stations.find((s) => s.select === "station:absorbers").at[0]);
-  assert.ok(link.points.at(-1)[0] > res[0], "clear of Reserves' node");
+  assert.deepEqual(link.points.at(-1), res, "the link reaches Reserves");
+  const dotX = one.view.triggers[0].at[0];
+  assert.ok(dotX > res[0] && dotX < link.points[0][0], "the dot on the link, east of Reserves");
   // A Comet never absorbed: its link idle, still thin.
   const idle = [one, base].flatMap((x) =>
     x.view.lanes.filter(

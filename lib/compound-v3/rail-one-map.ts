@@ -717,10 +717,10 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       });
     }
     // The absorber's link: a trigger, no value on it, drawn as a third
-    // party's footpath (decision 0075 point 3) in its pink, from the trunk to
-    // the trigger's dot, a bolt over it; the act's △ on its line into
-    // Reserves (Miles, 9 Dec 2026).
-    // Clear of Reserves' name, between the band's edge and the trunk.
+    // party's footpath (decision 0075 point 3) in its pink, from the trunk
+    // to Reserves, where the act ends; on it the trigger's dot, a bolt over
+    // it, clear of Reserves' name; the act's △ on its line into Reserves
+    // (Miles, 9 Dec 2026).
     const TRI_X = RES_X + 100;
     lanes.push({
       id: `absorber:${k}`,
@@ -730,7 +730,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       thin: true,
       points: [
         [ABS_X, ry],
-        [TRI_X, ry],
+        [RES_X, ry],
       ],
       way: "two",
       label: "",
