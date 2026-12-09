@@ -20,7 +20,7 @@
 // governance's reserve withdrawals off the map); decision 0075 for the line
 // patterns and the timelines. Pure, and imports nothing through `@/`.
 
-import type { Pt, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
+import type { Pt, RailFlow, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
 import type {
   RailOneBand,
@@ -30,6 +30,7 @@ import type {
   RailOneMapView,
   RailOneStation,
   RailOneText,
+  RailOneTrigger,
   RailOneTrack,
 } from "../shared/rail-map/one-map";
 import {
@@ -384,6 +385,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   const lanes: RailOneLane[] = [];
   const counts: RailOneCount[] = [];
   const texts: RailOneText[] = [];
+  const triggers: RailOneTrigger[] = [];
 
   /** One band: a Comet the address used, or the Comets it never used. */
   interface Band {
@@ -452,8 +454,10 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       id: "abs-trunk:hot",
       select: absorbed.length === 1 ? `hit:absorb:${absorbed[0].key}` : "station:absorbers",
       group: null,
-      look: "critical",
-      dashed: true,
+      // A trigger, no value on it (Miles, 9 Dec 2026): thin, in the third
+      // party's pink (decision 0075 points 3 and 6).
+      look: "party",
+      thin: true,
       points: [
         [ABS_X, ABS_Y],
         [ABS_X, lowHit],
@@ -468,7 +472,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       select: "station:absorbers",
       group: null,
       look: "idle",
-      dashed: true,
+      thin: true,
       points: [
         [ABS_X, lowHit != null ? lowHit - RAIL_ONE_LANE_BEND : ABS_Y],
         [ABS_X, absEnd],
@@ -712,14 +716,17 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         ...(seized ? { via: "station:absorbers" } : {}),
       });
     }
-    // The absorber's link: no value on it, drawn as a third party's
-    // footpath (decision 0075 point 3), from the trunk to where the △ hangs.
-    const TRI_X = RES_X + 30;
+    // The absorber's link: a trigger, no value on it, drawn as a third
+    // party's footpath (decision 0075 point 3) in its pink, from the trunk to
+    // the trigger's dot, a bolt over it; the act's △ on its line into
+    // Reserves (Miles, 9 Dec 2026).
+    // Clear of Reserves' name, between the band's edge and the trunk.
+    const TRI_X = RES_X + 100;
     lanes.push({
       id: `absorber:${k}`,
       select: hot ?? `lane:absorber:${k}`,
       group: g,
-      look: ab ? "critical" : "idle",
+      look: ab ? "party" : "idle",
       thin: true,
       points: [
         [ABS_X, ry],
@@ -730,16 +737,24 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       labelAt: [TRI_X, ry],
       ...(ab ? { via: "station:absorbers" } : {}),
     });
-    if (ab)
+    if (ab) {
+      triggers.push({
+        select: `hit:absorb:${k}`,
+        group: g,
+        at: [TRI_X, ry],
+        label: `A liquidation bot triggered this in ${m?.label ?? k}`,
+      });
       counts.push({
         select: `hit:absorb:${k}`,
-        // Under the link's end, inside the band.
-        at: [TRI_X, ry],
+        // Under the line into Reserves, between the split and where the
+        // seized collateral joins it.
+        at: [(S2 + SEIZE_X) / 2, ry],
         side: "below",
         n: ab.txs.length,
         tone: "critical",
         group: g,
       });
+    }
 
     // Rewards: dotted from Supply up to its tap and on to the trunk.
     tracks.push({
@@ -786,7 +801,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     .sort((a, b) => a.points[0][1] - b.points[0][1]);
   const half = Math.ceil(fan.length / 2);
   const DX = Math.max(72, RX + 30 + LANE * half - BAND_X);
-  railOneShift({ zones, bands, stations, tracks, lanes, parties: [], rates: [], counts, texts }, DX);
+  railOneShift({ zones, bands, stations, tracks, lanes, parties: [], rates: [], counts, texts, triggers }, DX);
   const { circles, ry: RY } = railOneFan(fan, RX, () => false, FOOT / 2, LANE, CH);
   const SX = RX - NODE_STEP;
   const SY = RY;
@@ -865,6 +880,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     rates: [],
     counts,
     texts,
+    triggers,
   };
 }
 
@@ -877,17 +893,71 @@ export function compoundOneFocus(state: CompoundOneMapState, key: string | null 
   return null;
 }
 
-/** The absorb's statement: "Another address absorbed this address once in
- *  cUSDCv3: the Comet cleared its USDC debt and seized its WETH and WBTC." */
-export function compoundOneAbsorbWords(state: CompoundOneMapState, a: CompoundOneAbsorb): string {
+/** An amount in full, grouped, to two places (six under one): "15,000",
+ *  "0.5". */
+function plainAmount(raw: bigint, decimals: number): string {
+  const v = Number(raw) / 10 ** decimals;
+  return v.toLocaleString("en-US", { maximumFractionDigits: v < 1 ? 6 : 2 });
+}
+
+/** "a", "a and b", "a, b, and c": a sentence's clauses. */
+const clauses = (xs: string[]) =>
+  xs.length > 2 ? `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}` : xs.join(" and ");
+
+/** The absorb's sheet in plain words (Miles, 9 Dec 2026): its lead ("A
+ *  liquidation bot triggered this and earned only Compound’s absorber
+ *  points. The market took all of this address’s WETH and WBTC, paid off
+ *  its 15,000 USDC debt from its reserves, and returned the 210 USDC left
+ *  over as a supply balance.") and its rows, from the absorbs' model
+ *  (`compoundOneAnswerOf(…, "absorb")`): the debt the market paid off, each
+ *  collateral it took, and what was left over. */
+export function compoundOneAbsorbSheet(
+  state: CompoundOneMapState,
+  a: CompoundOneAbsorb,
+  absorb: RailModel,
+): { lead: string; flows: RailFlow[] } {
   const m = state.markets.find((x) => x.key === a.market);
+  const base = m?.baseSymbol ?? "";
   const n = a.txs.length;
-  const sym = (kind: string) => state.collateral[a.market]?.find((c) => c.kind === kind)?.symbol ?? "collateral";
+  const flowsOf = (kind: string): RailFlow[] =>
+    (absorb.routes[`${kind}:${a.market}`]?.state === "used"
+      ? absorb.routes[`${kind}:${a.market}`].sections
+      : []
+    ).flatMap((x) => x.flows);
+  const total = (fs: RailFlow[]) => {
+    const xs = fs.flatMap((f) => f.amounts).filter((x) => x.raw != null && x.decimals != null);
+    return xs.length ? { raw: xs.reduce((t, x) => t + BigInt(x.raw!), BigInt(0)), decimals: xs[0].decimals! } : null;
+  };
+  const debt = flowsOf("borrow");
+  const left = flowsOf("supply");
+  const coll = state.collateral[a.market] ?? [];
+  const taken = coll.filter((c) => a.seized.includes(c.kind));
+  const debtAmount = total(debt);
+  const leftAmount = total(left);
   const what = [
-    ...(a.debt ? [`cleared its ${m?.baseSymbol ?? ""} debt`] : []),
-    ...(a.seized.length ? [`seized its ${railAnd(a.seized.map(sym))}`] : []),
-  ].join(" and ");
-  return `Another address absorbed this address ${n === 1 ? "once" : `${n.toLocaleString("en-US")} times`} in ${m?.label ?? a.market}${what ? `: the Comet ${what}` : ""}.`;
+    ...(taken.length ? [`took all of this address’s ${railAnd(taken.map((c) => c.symbol))}`] : []),
+    ...(a.debt
+      ? [
+          `paid off its ${debtAmount ? `${plainAmount(debtAmount.raw, debtAmount.decimals)} ` : ""}${base} debt from its reserves`,
+        ]
+      : []),
+    ...(leftAmount && leftAmount.raw > BigInt(0)
+      ? [`returned the ${plainAmount(leftAmount.raw, leftAmount.decimals)} ${base} left over as a supply balance`]
+      : []),
+  ];
+  const lead = [
+    `A liquidation bot triggered this${n === 1 ? "" : ` ${n.toLocaleString("en-US")} times`} and earned only Compound’s absorber points.`,
+    ...(what.length ? [`${n === 1 ? "The market" : "In all, the market"} ${clauses(what)}.`] : []),
+  ].join(" ");
+  const row = (label: string) => (f: RailFlow) => ({ ...f, label });
+  return {
+    lead,
+    flows: [
+      ...debt.map(row("Debt paid off by the market")),
+      ...taken.flatMap((c) => flowsOf(c.kind).map(row("Collateral taken"))),
+      ...left.map(row("Left over, returned to this address")),
+    ],
+  };
 }
 
 /** A Comet's card line: its transactions, else "absorbed" where another

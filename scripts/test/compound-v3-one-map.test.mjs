@@ -134,7 +134,7 @@ test("the interest loop: service lines named at near zoom, no percentages; idle 
   assert.ok(one.view.lanes.filter((l) => l.id.endsWith(":other")).every((l) => l.look === "idle"));
 });
 
-test("absorb: cased lines from Debt and each seized collateral stop at Reserves; a thin link joins the trunk to the △, hot down to the band", () => {
+test("absorb: cased lines from Debt and each seized collateral stop at Reserves, the △ on them; a thin pink trigger line joins the trunk to the bolt", () => {
   const hot = one.view.lanes
     .filter((l) => l.select === "hit:absorb:usdc")
     .map((l) => [l.id, l.look, l.dashed ?? false, l.thin ?? false]);
@@ -142,8 +142,8 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves;
     ["absorbed:usdc", "critical", true, false],
     ["seized:collateral-weth:usdc", "critical", true, false],
     ["seized:collateral-wbtc:usdc", "critical", true, false],
-    ["absorber:usdc", "critical", false, true],
-    ["abs-trunk:hot", "critical", true, false],
+    ["absorber:usdc", "party", false, true],
+    ["abs-trunk:hot", "party", false, true],
   ]);
   // No assets pass to or from the absorber: nothing cased runs east of
   // Reserves, and the link carries no head, chevron or count of its own.
@@ -154,8 +154,24 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves;
   const link = one.view.lanes.find((l) => l.id === "absorber:usdc");
   assert.equal(link.head, undefined);
   assert.equal(link.chevrons, undefined);
+  // The link ends at the trigger's dot, the bolt over it; the △ sits on the
+  // line into Reserves, west of where the seized collateral joins it.
+  assert.deepEqual(one.view.triggers, [
+    {
+      select: "hit:absorb:usdc",
+      group: "usdc",
+      at: link.points.at(-1),
+      label: "A liquidation bot triggered this in cUSDCv3",
+    },
+  ]);
   const tri = one.view.counts.find((c) => c.select === "hit:absorb:usdc");
-  assert.deepEqual(link.points.at(-1), tri.at, "the link ends where the △ hangs");
+  const into = one.view.lanes.find((l) => l.id === "absorbed:usdc");
+  assert.equal(tri.at[1], into.points.at(-1)[1], "the △ on the line into Reserves");
+  assert.ok(
+    tri.at[0] > into.points[0][0] &&
+      tri.at[0] < one.view.lanes.find((l) => l.id === "seized:collateral-weth:usdc").points.at(-1)[0],
+  );
+  assert.equal(tri.side, "below");
   assert.equal(link.points[0][0], one.view.stations.find((s) => s.select === "station:absorbers").at[0]);
   assert.ok(link.points.at(-1)[0] > res[0], "clear of Reserves' node");
   // A Comet never absorbed: its link idle, still thin.
@@ -171,18 +187,38 @@ test("absorb: cased lines from Debt and each seized collateral stop at Reserves;
     trunk.map((l) => [l.id, l.look]),
     [
       ["abs-trunk:idle", "idle"],
-      ["abs-trunk:hot", "critical"],
+      ["abs-trunk:hot", "party"],
     ],
   );
+  for (const l of trunk) assert.deepEqual([l.thin, l.dashed], [true, undefined], l.id);
   // The hot trunk reaches the absorbed band's link; the idle one runs on below it.
   const hotEnd = trunk[1].points.at(-1)[1];
   assert.ok(hotEnd >= link.points[0][1]);
   assert.ok(trunk[0].points.at(-1)[1] > hotEnd);
   assert.deepEqual(one.state.absorbs[0].seized, ["collateral-weth", "collateral-wbtc"]);
+  const sheet = O.compoundOneAbsorbSheet(one.state, one.state.absorbs[0], one.models.absorb);
   assert.equal(
-    O.compoundOneAbsorbWords(one.state, one.state.absorbs[0]),
-    "Another address absorbed this address once in cUSDCv3: the Comet cleared its USDC debt and seized its WETH and WBTC.",
+    sheet.lead,
+    "A liquidation bot triggered this and earned only Compound’s absorber points. The market took all of this address’s WETH and WBTC, paid off its 15,000 USDC debt from its reserves, and returned the 210 USDC left over as a supply balance.",
   );
+  assert.deepEqual(
+    sheet.flows.map((f) => [f.label, f.amounts.map((x) => `${x.text} ${x.asset}`).join()]),
+    [
+      ["Debt paid off by the market", "15.0K USDC"],
+      ["Collateral taken", "10.00 WETH"],
+      ["Collateral taken", "0.50 WBTC"],
+      ["Left over, returned to this address", "210.00 USDC"],
+    ],
+  );
+  // No surplus, no clause; several absorbs, "N times" and "In all".
+  const none = { ...one.models.absorb, routes: { ...one.models.absorb.routes } };
+  delete none.routes["supply:usdc"];
+  const twice = { ...one.state.absorbs[0], txs: ["0x1", "0x2"] };
+  assert.equal(
+    O.compoundOneAbsorbSheet(one.state, twice, none).lead,
+    "A liquidation bot triggered this 2 times and earned only Compound’s absorber points. In all, the market took all of this address’s WETH and WBTC and paid off its 15,000 USDC debt from its reserves.",
+  );
+  assert.doesNotMatch(JSON.stringify(sheet), /absorbed|credited in an absorb/i);
   // No absorb, no hot trunk.
   assert.ok(!heavy.view.lanes.some((l) => l.id === "abs-trunk:hot"));
 });

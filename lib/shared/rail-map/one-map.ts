@@ -364,6 +364,18 @@ export interface RailOneMapView {
   rates: RailOneRate[];
   counts: RailOneCount[];
   texts: RailOneText[];
+  /** Where a third party set off an act on this address: a dot on its thin
+   *  link, a lightning bolt over it (Compound V3's absorb, ui-jobs 998). */
+  triggers?: RailOneTrigger[];
+}
+
+/** A trigger: its dot on the line at `at`, the bolt above; one press, its
+ *  act's sheet. `label` says it in words. */
+export interface RailOneTrigger {
+  select: string;
+  group: string | null;
+  at: Pt;
+  label: string;
 }
 
 /** The margin a map keeps inside its surface. */
@@ -478,11 +490,12 @@ export const railOneBandCentre = (b: RailOneBand): Pt => [b.box.x + b.box.w / 2,
 export function railOneShift(
   v: Pick<
     RailOneMapView,
-    "zones" | "bands" | "stations" | "tracks" | "lanes" | "parties" | "rates" | "counts" | "texts"
+    "zones" | "bands" | "stations" | "tracks" | "lanes" | "parties" | "rates" | "counts" | "texts" | "triggers"
   >,
   dx: number,
 ): void {
   const sx = (p: Pt): Pt => [p[0] + dx, p[1]];
+  for (const t of v.triggers ?? []) t.at = sx(t.at);
   for (const z of v.zones) z.box = { ...z.box, x: z.box.x + dx };
   for (const b of v.bands) {
     b.box = { ...b.box, x: b.box.x + dx };
