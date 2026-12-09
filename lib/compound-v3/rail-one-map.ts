@@ -35,6 +35,7 @@ import {
   railOneFan,
   railOneFinish,
   railOneShift,
+  RAIL_ONE_COMPACT,
   RAIL_ONE_LANE_BEND,
   RAIL_ONE_STATION,
 } from "../shared/rail-map/one-map";
@@ -313,21 +314,25 @@ export function compoundOneMapState(
 
 // ── The drawing ─────────────────────────────────────────────────────────────
 
-/** The band template's rows below a band's top: the head (the Comet's name,
- *  its market's line under it), the rewards' tap, Supply, Debt, the absorb's
- *  row into Reserves, then each collateral and Transferred `row` apart from
- *  `first`; the foot under the last. Bands 24 apart, the chain's heading 34
- *  above the first. */
+const C = RAIL_ONE_COMPACT;
+
+/** The band template's rows below a band's top, compact (decision 0075
+ *  point 9): the head (the Comet's name, its market's line under it), the
+ *  rewards' tap, Supply, Debt a row under it, the absorb's row into
+ *  Reserves, then each collateral and Transferred a row apart from `first`;
+ *  the foot under the last. A band has rows only for the stations it draws;
+ *  the loop's captions show from the near zoom and take no row. Bands one
+ *  step apart, the chain's heading 34 above the first. */
 export const COMPOUND_ONE_BAND = {
   head: 10,
-  tap: 64,
-  supply: 104,
-  debt: 194,
-  absorb: 244,
-  first: 310,
-  row: 70,
-  foot: 46,
-  gap: 24,
+  tap: 48,
+  supply: 80,
+  debt: 80 + C.row,
+  absorb: 80 + C.row + 48,
+  first: 80 + 2 * C.row + 48,
+  row: C.row,
+  foot: 40,
+  gap: C.bandGap,
   heading: 34,
 } as const;
 
@@ -335,23 +340,28 @@ export const COMPOUND_ONE_BAND = {
 const NODE_STEP =
   2 * (RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2) + 2 * (RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2);
 const BAND_X = 256;
-const BAND_W = 560;
 /** A route's count on its level run. */
 const PIP_X = BAND_X + 34;
 /** The stations' west and east nodes; the interest's split; where the
- *  seized collateral joins the absorb's row; the band's Reserves. */
+ *  seized collateral joins the absorb's row; the band's Reserves, each a
+ *  service step past the one before. */
 const S1 = 520;
 const S2 = S1 + NODE_STEP;
-const SPLIT_X = 640;
-const SEIZE_X = 700;
-const RES_X = 760;
+// Two steps to the split, so "interest" fits over its line at the near zoom.
+const SPLIT_X = S2 + 2 * C.lane;
+const SEIZE_X = SPLIT_X + C.lane;
+const RES_X = SEIZE_X + C.lane;
+/** Reserves' name, from 8 right of its node, and the band's east edge
+ *  just past it. */
+const RES_NAME = 76;
+const BAND_W = RES_X + 8 + RES_NAME - BAND_X;
 /** A station's name ends this far left of its west node. */
 const NAME_X = S1 - 72;
-/** The trunks drawn once, right of the bands. */
-const ABS_X = 856;
-const ABS_Y = 64;
-const REW_X = 900;
-const TOP = 132;
+/** The trunks drawn once, from where the bands end (decision 0075 point 9):
+ *  the Absorbers a trunk step past the east edge, Rewards a step further. */
+const ABS_X = BAND_X + BAND_W + C.trunk;
+const REW_X = ABS_X + C.trunkStep;
+const TOP = 48;
 /** The address's row: its x, and the routes out's turns. */
 const RX = 228;
 const LANE = 14;
@@ -422,15 +432,21 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   for (const m of state.markets.filter((x) => state.used[x.key])) layout(m.key, true, m, []);
   const others = state.markets.filter((x) => !state.used[x.key]);
   if (others.length) layout("other", false, null, others);
-  const FOOT = y + 20;
   const first = list[0];
   const last = list[list.length - 1];
+  /** Where the bands end, and the Rewards station: one trunk step past the
+   *  last band's absorb row, the lowest line its trunk passes. */
+  const BOTTOM = y - B.gap;
+  const FOOT = last ? last.Z + B.absorb + C.trunk : y;
 
   // ── Drawn once: the Absorbers' trunk ──
   const absorbOf = (b: Band) => (b.used ? state.absorbs.find((a) => a.market === b.key) : undefined);
   const hitRows = list.filter((b) => absorbOf(b)).map((b) => b.Z + B.absorb);
   const lowHit = hitRows.length ? Math.max(...hitRows) : null;
   const absEnd = last ? last.Z + B.absorb : TOP;
+  // The trunks' stations stand at the first band's top, their names just
+  // above it (decision 0075 point 9).
+  const ABS_Y = first ? first.Z : TOP;
   if (lowHit != null)
     lanes.push({
       id: "abs-trunk:hot",
@@ -558,10 +574,11 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     for (const r of b.rows) stations.push(st(r.kind, r.y, r.label));
     if (b.ty != null) {
       stations.push(st("transferred", b.ty, "Transferred"));
+      // Under its line, ending where the name does: the band ends at Reserves.
       texts.push({
-        text: "to or from other accounts in this Comet",
-        at: [S2 + 16, b.ty],
-        anchor: "start",
+        text: "to or from other accounts",
+        at: [NAME_X, b.ty + 16],
+        anchor: "end",
         group: g,
         select: `station:transferred:${k}`,
       });
@@ -605,8 +622,9 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         way: "one",
         label: used ? "lent out" : "",
         labelNear: true,
-        labelAt: [S2 + 10, (sy + dy) / 2],
-        anchor: "start",
+        // Left of its line: "supply rate" stands right of the split's.
+        labelAt: [S2 - 10, (sy + dy) / 2],
+        anchor: "end",
       },
       {
         id: `interest:${k}`,
@@ -764,7 +782,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
       shape: "pill",
       label: "Rewards",
       note: ["COMP from CometRewards"],
-      name: { side: "below", at: [REW_X, FOOT], align: "end" },
+      name: { side: "right", at: [REW_X, FOOT] },
     });
   }
 
@@ -787,11 +805,13 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     group: null,
     kind: "caps",
   });
+  let wEnd = 0;
   const wt = route("withdrawn-to");
   if (state.routes["withdrawn-to"]) {
     // Its arrow clear of the row's circles.
     const low = Math.max(SY + 70, (circles.at(-1)?.at[1] ?? SY) + 28);
     const end = low + 80;
+    wEnd = end;
     tracks.push({
       route: "withdrawn-to",
       select: "route:withdrawn-to",
@@ -839,7 +859,9 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   lanes.sort((a, b) => layer(a) - layer(b));
 
   return {
-    size: { w: REW_X + 140 + DX, h: FOOT + 90 },
+    // Rewards' name and note right of its station; the foot under the
+    // lowest of the bands, Rewards and the arrow to other addresses.
+    size: { w: REW_X + 170 + DX, h: Math.max(BOTTOM, FOOT + 40, wEnd + 30) + 24 },
     zones,
     bands,
     hub,

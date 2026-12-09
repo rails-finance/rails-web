@@ -244,3 +244,60 @@ test("the sample fixture: two Comets, one absorb, transfers and a withdrawal to 
   assert.equal(FX.COMPOUND_V3_RAIL_FIXTURE_ADDRESSES[one.json.address], "one-map");
   assert.match(one.json._note, /^SYNTHETIC/);
 });
+
+/** The widest empty run, across and down, between the drawn parts: each
+ *  line's segments, and each station, caption, count and band head. */
+function widestGutter(view) {
+  const iv = { x: [], y: [] };
+  const seg = (a, b) => {
+    iv.x.push([Math.min(a[0], b[0]), Math.max(a[0], b[0])]);
+    iv.y.push([Math.min(a[1], b[1]), Math.max(a[1], b[1])]);
+  };
+  for (const t of [...view.tracks, ...view.lanes])
+    for (let i = 1; i < t.points.length; i++) seg(t.points[i - 1], t.points[i]);
+  for (const p of [
+    ...view.stations.map((s) => s.at),
+    ...view.texts.map((t) => t.at),
+    ...view.counts.map((c) => c.at),
+    ...view.bands.map((b) => b.head),
+  ])
+    seg(p, p);
+  const widest = (list) => {
+    list.sort((a, b) => a[0] - b[0]);
+    let end = list[0][1];
+    let w = 0;
+    for (const [a, b] of list) {
+      w = Math.max(w, a - end);
+      end = Math.max(end, b);
+    }
+    return w;
+  };
+  return { x: widest(iv.x), y: widest(iv.y) };
+}
+
+test("decision 0075 point 9: no empty gutter wider than two steps, the trunks a step past the bands", () => {
+  for (const x of [one, base, heavy]) {
+    const g = widestGutter(x.view);
+    assert.ok(g.x <= 2 * S.RAIL_ONE_COMPACT.trunkStep, `across ${g.x}`);
+    assert.ok(g.y <= 2 * S.RAIL_ONE_COMPACT.row, `down ${g.y}`);
+    // The Absorbers a trunk step past the bands' east edge, its station at
+    // the first band's top; Rewards one step further.
+    const edge = Math.max(...x.view.bands.map((b) => b.box.x + b.box.w));
+    const abs = x.view.stations.find((s) => s.select === "station:absorbers").at;
+    const rew = x.view.stations.find((s) => s.select === "station:rewards").at;
+    assert.equal(abs[0], edge + S.RAIL_ONE_COMPACT.trunk);
+    assert.equal(abs[1], x.view.bands[0].box.y);
+    assert.equal(rew[0], abs[0] + S.RAIL_ONE_COMPACT.trunkStep);
+    // Bands one step apart.
+    for (let i = 1; i < x.view.bands.length; i++) {
+      const [a, b] = [x.view.bands[i - 1].box, x.view.bands[i].box];
+      assert.equal(b.y - (a.y + a.h), S.RAIL_ONE_COMPACT.bandGap);
+    }
+  }
+});
+
+test("decision 0075 point 9: the sample's drawing against its size before the compact layout (1112 by 1490)", () => {
+  assert.deepEqual(one.view.size, { w: 1116, h: 1106 });
+  assert.deepEqual(base.view.size, { w: 1116, h: 786 }); // was 1112 by 1106
+  assert.deepEqual(heavy.view.size, { w: 1116, h: 430 }); // was 1112 by 656
+});

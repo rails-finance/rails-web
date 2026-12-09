@@ -81,6 +81,15 @@ export const RAIL_ONE_JOIN = 20;
 /** The radius a flow's corner turns on (`railPathD`). */
 export const RAIL_ONE_LANE_BEND = 10;
 
+/** A compact one map's steps (decision 0075 point 9), read off Liquity V2's
+ *  (lib/liquity-v2/rail-one-map.ts), which keeps its own numbers: the first
+ *  trunk drawn once `trunk` past the bands' east edge (PIL_X against
+ *  BAND_X + BAND_W) and each further one `trunkStep` on (RED_X, GAS_X); bands
+ *  `bandGap` apart (ONE_BAND.gap); a station row `row` under the one above
+ *  it (ONE_BAND's pool to surplus); a service line's turn `lane` past the
+ *  one before it. */
+export const RAIL_ONE_COMPACT = { trunk: 40, trunkStep: 50, bandGap: 24, row: 64, lane: 40 } as const;
+
 /** Where a flow ends or starts on another at a right angle, away from any
  *  station, it turns along that line for `RAIL_ONE_JOIN` so the joint draws
  *  as a curve, as a line's corner does: a one-way flow ending there merges
