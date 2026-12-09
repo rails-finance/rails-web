@@ -3100,7 +3100,8 @@ export function RouteBody({
                 {x.head && (
                   <p className="col-span-full mb-1 flex items-center gap-1.5 font-semibold text-foreground">
                     <span>{x.head}</span>
-                    <Pill n={x.n} ink={pill} />
+                    {/* n 0: a route whose count the family leaves off. */}
+                    {x.n > 0 && <Pill n={x.n} ink={pill} />}
                   </p>
                 )}
                 {x.note && (

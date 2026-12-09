@@ -21,6 +21,8 @@
 // data in an effect. Seeded or not, the mount path still works: on an SSR miss
 // `initialPosition` is null and this component fetches the tail itself.
 
+import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
+import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import type { AaveLaneInterest } from "@/lib/aave-v3/lane-interest";
@@ -138,6 +140,12 @@ interface SparkPositionDetailProps {
   /** Per lane: the net its events moved beside the chain balance (decision
    *  0033), from the server read; null on an SSR miss or an older api. */
   initialLaneInterest?: AaveLaneInterest[] | null;
+  /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
+   *  998), resolved on the server; null where the query names none. */
+  boxFilter?: AaveBoxFilter | null;
+  /** The query names a line's filter, whether or not it resolved: the
+   *  server's test for reading the flat history. */
+  boxAsked?: boolean;
 }
 
 /** How long the card waits on the live Pool read before saying it was not read. */
@@ -158,6 +166,8 @@ export default function SparkPositionDetail({
   initialOpening,
   initialGrouped,
   initialLaneInterest,
+  boxFilter = null,
+  boxAsked = false,
 }: SparkPositionDetailProps) {
   // Keyed on the timeline, not the summary: a wallet with no SparkLend position
   // is a real answer the server can seed, and its `initialPosition` is null. The
@@ -227,7 +237,9 @@ export default function SparkPositionDetail({
         // asked for. Exactly one of the two below is ever made, and a grouped
         // answer seeds the row plan in the same breath as the events it
         // interleaves.
-        const asked = servedFoldersEnabled();
+        // A one map line's filter reads the flat history, on the server
+        // half's test (page.tsx).
+        const asked = servedFoldersEnabled() && !boxAsked;
         const [pData, flat, grouped] = await Promise.all([
           fetchSparkPositions({ wallet, limit: 1 }),
           asked ? null : fetchSparkTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
@@ -518,7 +530,12 @@ export default function SparkPositionDetail({
     [sparkEvents, view?.priceByAddress],
   );
   const focusRoot = useFlowFocusRoot(focusEvents);
+  // A one map line's filter (ui-jobs 998): the other rows hide after
+  // numbering, as on Liquity V2's Trove page.
+  const lineFilter = useRailRouteFilter(timelineEvents, boxFilter?.txs, ["box", "by"]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    hideIds: lineFilter.hideIds,
+    onClearHideIds: lineFilter.clear,
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: timelineEvents,
     extraRows: allEmodeRows,
@@ -900,6 +917,19 @@ export default function SparkPositionDetail({
               />
             )}
             <ChainTruthTimeline
+              notice={
+                lineFilter.clear && boxFilter ? (
+                  <RailRouteFilterNotice
+                    shown={lineFilter.shown}
+                    total={lineFilter.total}
+                    route={boxFilter.route}
+                    onWords={boxFilter.onWords}
+                    mapName={boxFilter.mapName}
+                    anatomy="L13·aave-family"
+                    onClear={lineFilter.clear}
+                  />
+                ) : undefined
+              }
               liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
               loadOlder={{
                 off: "No read of the events past the cut is offered here yet.",

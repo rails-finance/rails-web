@@ -1355,7 +1355,7 @@ function Drawing({
         {view.counts
           .filter((c) => c.tone !== "mark")
           .map((c) => (
-            <g key={c.select} {...part(c.select)}>
+            <g key={`${c.select}@${c.at}`} {...part(c.select)}>
               <Pip c={c} view={view} chosen={sel === c.select} />
             </g>
           ))}
@@ -1491,15 +1491,46 @@ function Labels({
           data-one-band={b.key}
           data-one-dim=""
         >
-          <span className={`inline-flex h-5 w-5 shrink-0 ${b.used ? "" : "opacity-50 grayscale"}`} data-one-icon="">
-            <TokenChipIcon symbol={b.symbol} size={20} filterable={false} />
-          </span>
-          {b.symbol}
+          {b.icons ? (
+            // A band of several assets: their icons overlapped.
+            <span className={`inline-flex shrink-0 ${b.used ? "" : "opacity-50 grayscale"}`} aria-hidden="true">
+              {b.icons.map((s, i) => (
+                <span key={s} className={`inline-flex h-5 w-5 ${i > 0 ? "-ml-2" : ""}`} data-one-icon="">
+                  <TokenChipIcon symbol={s} size={20} filterable={false} />
+                </span>
+              ))}
+            </span>
+          ) : (
+            <span className={`inline-flex h-5 w-5 shrink-0 ${b.used ? "" : "opacity-50 grayscale"}`} data-one-icon="">
+              <TokenChipIcon symbol={b.symbol} size={20} filterable={false} />
+            </span>
+          )}
+          {b.note || b.names ? (
+            // Its note (Aave's bonus and reserve factor) or a greyed band's
+            // names on a line under the title, starting where it starts.
+            <span className="relative">
+              {b.title ?? b.symbol}
+              <span
+                className="absolute left-0 top-full overflow-hidden text-ellipsis font-normal text-[var(--rail-idle-text)]"
+                style={{
+                  fontSize: fs(11, 9, 13),
+                  // Ending inside the band: from the title's start (the
+                  // head's left, its icons and their gap) to the band's
+                  // right edge less its inset.
+                  maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
+                }}
+                {...(b.names ? { "data-one-band-names": b.key } : { "data-one-band-note": b.key })}
+              >
+                {b.note ?? b.names}
+              </span>
+            </span>
+          ) : (
+            (b.title ?? b.symbol)
+          )}
           {/* Unused: the grey icon and muted name say it on the map. */}
-          {!b.used && <span className="sr-only">, not used by this address</span>}
+          {!b.used && <span className="sr-only">{b.idleWords ?? ", not used by this address"}</span>}
         </div>
       ))}
-
       {/* Station names, outside their bars. */}
       {view.stations
         .filter((s) => s.label)
@@ -1545,8 +1576,13 @@ function Labels({
           <div
             key={`parties:${s.id}`}
             style={(() => {
-              // Under the name, ending where it ends: clear of the lines
-              // leaving the station's east node (ui-jobs 1000).
+              // After the name on its line (Aave's Supply and Debt, ui-jobs
+              // 998), or under the name, ending where it ends: clear of the
+              // lines leaving the station's east node (ui-jobs 1000).
+              if (s.symbols === "after") {
+                const b = beside({ ...s.name!, align: "start" });
+                return { ...b, left: `calc(${b.left} + 1px)`, fontSize: fs(12) };
+              }
               const b = beside({ ...s.name!, align: "end" });
               return { ...b, top: `calc(${b.top} + 1.3em)`, fontSize: fs(12) };
             })()}
@@ -1565,7 +1601,7 @@ function Labels({
                   {...press(r.select)}
                   data-one-rate={r.group}
                 >
-                  <RateSymbol />
+                  {r.glyph === "tick" ? <TickSymbol off={r.off === true} /> : <RateSymbol />}
                   {r.own > 0 && (
                     <span className="font-bold tabular-nums text-foreground" aria-hidden="true">
                       {r.own.toLocaleString("en-US")}
@@ -1709,10 +1745,28 @@ function Labels({
             fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13),
             ...halo,
           }}
-          className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}`}
-          data-one-dim=""
+          className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}${
+            t.after || t.mark ? " flex items-center gap-2" : ""
+          }${t.select ? " pointer-events-auto cursor-pointer" : ""}`}
+          {...(t.select ? { ...part(t.select), "data-one-select": t.select } : { "data-one-dim": "" })}
         >
           {t.text}
+          {t.after && <span className="font-normal tracking-normal text-[var(--rail-idle-text)]">{t.after}</span>}
+          {t.mark && (
+            // A setting's mark on the heading, its own press (Aave's E-Mode,
+            // ui-jobs 998).
+            <span
+              className="pointer-events-auto inline-flex cursor-pointer items-center gap-[0.3em] whitespace-nowrap font-semibold tracking-normal text-foreground"
+              style={{ fontSize: fs(11, 9, 13) }}
+              aria-label={t.mark.label}
+              {...part(t.mark.select)}
+              {...press(t.mark.select)}
+              data-one-heading-mark={t.mark.select}
+            >
+              <BoltSymbol />
+              {t.mark.text}
+            </span>
+          )}
         </div>
       ))}
 
@@ -1723,7 +1777,7 @@ function Labels({
         if (c.tone === "own" || hit)
           return (
             <div
-              key={c.select}
+              key={`${c.select}@${c.at}`}
               style={{
                 position: "absolute",
                 ...(c.side === "left" || c.side === "right"
@@ -1776,7 +1830,7 @@ function Labels({
         const d = fs(18, 14, 20);
         return (
           <div
-            key={c.select}
+            key={`${c.select}@${c.at}`}
             style={{
               ...place(c.at),
               height: d,
@@ -1957,6 +2011,41 @@ function RateSymbol() {
       >
         %
       </text>
+    </svg>
+  );
+}
+
+/** A setting's symbol in its group: Aave's collateral tick on a dark disc
+ *  while on, an empty ring while off (ui-jobs 998). */
+function TickSymbol({ off }: { off: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" style={{ height: "1.1em", width: "1.1em" }} aria-hidden="true">
+      {off ? (
+        <circle cx={12} cy={12} r={10.75} fill="none" stroke="var(--rail-loop)" strokeWidth={2.5} />
+      ) : (
+        <>
+          <circle cx={12} cy={12} r={12} fill="var(--rail-loop)" />
+          <path
+            d="M6.5 12.2 10.2 15.8 17.5 8.5"
+            fill="none"
+            stroke="var(--background)"
+            strokeWidth={2.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            data-one-glyph=""
+          />
+        </>
+      )}
+    </svg>
+  );
+}
+
+/** A setting's mark on a heading: Aave's E-Mode bolt on a dark disc. */
+function BoltSymbol() {
+  return (
+    <svg viewBox="0 0 24 24" style={{ height: "1.1em", width: "1.1em" }} aria-hidden="true">
+      <circle cx={12} cy={12} r={12} fill="var(--rail-loop)" />
+      <path d="M13.2 4.5 7 13.2h4.4l-.8 6.3 6.4-8.9h-4.4z" fill="var(--background)" data-one-glyph="" />
     </svg>
   );
 }

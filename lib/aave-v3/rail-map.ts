@@ -605,7 +605,7 @@ export function buildAaveRailModel(
   const one = picked != null;
   const rows = picked ? [picked] : all;
 
-  const perRoute = new Map<string, RailRouteHits & { places: RailLink[] }>();
+  const perRoute = new Map<string, RailRouteHits & { places: RailLink[]; unread: Set<string> }>();
   const signals = new Set<string>();
   for (const r of rows) {
     for (const h of r.routes) {
@@ -616,6 +616,7 @@ export function buildAaveRailModel(
         zapTxs: new Set<string>(),
         legs: [],
         places: [],
+        unread: new Set<string>(),
         ways: new Map<string, Set<RailWay>>(),
         acts: new Map<string, RailAct>(),
       };
@@ -628,7 +629,14 @@ export function buildAaveRailModel(
       e.ways!.set(r.hash, new Set(use.way ? [use.way] : []));
       for (const l of h.legs) {
         const token = ctx.tokens[l.reserve];
-        if (!token) continue;
+        // A token whose decimals did not load has no amount to show: the
+        // route's notes name it, so its sections never read as everything
+        // the route moved (ui-jobs 998).
+        if (!token) {
+          const listed = reserves.find((x) => x.address === l.reserve)?.symbol;
+          e.unread.add(listed ?? (/^0x[0-9a-f]{40}$/i.test(l.reserve) ? aaveShort(l.reserve) : l.reserve));
+          continue;
+        }
         // A leg's way is Aave's side of it; a transfer's, neither in nor out
         // of Aave, is its action's (sent: to, received: from). A leg with
         // neither (a liquidation's, a repay with aTokens) draws a plain dot.
@@ -704,6 +712,13 @@ export function buildAaveRailModel(
   const other = routes.transfers;
   if (other && other.state === "used")
     other.notes.push(`Each is an ${dep.aToken} sent to or received from another address.`);
+  for (const [id, e] of perRoute) {
+    const xs = [...e.unread];
+    if (xs.length > 0 && routes[id]?.state === "used")
+      routes[id].notes.push(
+        `${xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]} moved; ${xs.length > 1 ? "their amounts" : "its amount"} did not load.`,
+      );
+  }
 
   const footpathTxs = new Set(a.footpaths.flatMap((f) => f.txs));
   return {

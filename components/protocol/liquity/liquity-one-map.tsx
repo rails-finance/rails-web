@@ -370,7 +370,7 @@ function LiquityOneKey() {
     [railOneCasedSwatch("var(--one-caution)"), "Another address redeemed against a Trove"],
     [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated a Trove"],
     [railOneRateSwatch(), "The rate: this address’s changes, then a delegate’s in pink"],
-    [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
+    [one("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
     [sw2("var(--rail-idle)", "var(--rail-idle)"), "Not used by this address"],
   ];
   return <RailOneKey rows={rows} note="On every branch, if the Stability Pool is empty, other Troves take the debt." />;

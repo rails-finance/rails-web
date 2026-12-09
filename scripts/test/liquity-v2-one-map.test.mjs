@@ -772,3 +772,92 @@ test("one map: names only on the surface; the gas trunk named along it, the fact
   assert.match(oneModel.stations["gas-pool"].blurb, /paid back on close/);
   assert.match(oneModel.stations.redemptions.blurb, /collateral at \$1.*lowest interest rate first/);
 });
+
+test("decision 0075 point 8: every coloured line opens its own timeline, which its page resolves; every service line is neutral", () => {
+  const by = oneJson.address.toLowerCase();
+  const answer = Q.liquityRailAnswer(oneJson);
+  // The map page's context (lib/liquity-v2/rail-map-page.ts): each line's
+  // timeline on its Trove or deposit page, `?box=route:<id>&by=<address>`.
+  const ctx = { ...CTX, timelineHref: (id, place) => Q.liquityRouteTimelineHref(place.href, id, by) };
+  const model = Q.buildLiquityRailModel(answer, ctx);
+  const state = O.liquityOneMapState(cfg, model, oneJson._unserved_parties);
+  const view = O.liquityOneMapView(cfg, state);
+
+  // Service lines: gas compensation, the router's interest and its 75% and
+  // 25%, the governance trunk, votes, surplus, the gas deposit and the gas
+  // trunk. Neutral, and no selection of theirs is a route's or an act's.
+  const SERVICE = /^(gas-comp|interest|interest-pool|interest-gov|pil-trunk|votes|surplus|gas-deposit|gas-trunk)(:|$)/;
+  const service = view.lanes.filter((l) => SERVICE.test(l.id));
+  for (const k of [
+    "gas-comp",
+    "interest",
+    "interest-pool",
+    "interest-gov",
+    "pil-trunk",
+    "votes",
+    "surplus",
+    "gas-deposit",
+    "gas-trunk",
+  ])
+    assert.ok(
+      service.some((l) => l.id.split(":")[0] === k),
+      `${k} drawn`,
+    );
+  for (const l of service) {
+    assert.ok(l.look === "lane" || l.look === "idle", `${l.id} neutral`);
+    assert.ok(l.select.startsWith("lane:") || l.select.startsWith("station:"), `${l.id} opens no timeline`);
+  }
+
+  // Coloured lines: the address's routes and another address's acts drawn
+  // in their tone (a press area over a trunk draws nothing).
+  const coloured = [
+    ...view.tracks.filter((t) => t.look === "own").map((t) => t.select),
+    ...view.lanes.filter((l) => (l.look === "critical" || l.look === "caution") && !l.hitOnly).map((l) => l.select),
+  ];
+  assert.deepEqual(
+    new Set(coloured),
+    new Set([
+      "route:borrow:weth",
+      "route:borrow:wsteth",
+      "route:earn:wsteth",
+      "route:other-addresses",
+      "hit:liquidations:wsteth",
+      "hit:from-redemptions:weth",
+    ]),
+  );
+  for (const sel of new Set(coloured)) {
+    let href, n;
+    if (sel.startsWith("route:")) {
+      const r = model.routes[sel.slice(6)];
+      [href, n] = [r.timelineHref, r.txs.length];
+    } else {
+      const [, lane, branch] = sel.split(":");
+      const hit = model.lanes[`${lane}:${branch}`].hit;
+      [href, n] = [hit.popup.timelineHref, hit.n];
+    }
+    assert.ok(href, `${sel} links its timeline`);
+    const u = new URL(href, "https://x");
+    assert.equal(u.searchParams.get("by"), by);
+    // The page's resolution (`loadLiquityRouteTxs`): the box names a line,
+    // and its transactions on that page's Trove (or the deposit's) are the
+    // line's own.
+    const id = Q.liquityBoxFromParam(u.searchParams.get("box"));
+    assert.ok(id, `${sel}: the page reads its box`);
+    const trove = /^\/t\/[^/]+\/(\d+)$/.exec(u.pathname)?.[1] ?? null;
+    const txs = Q.liquityRouteTxs(answer, id, trove);
+    assert.ok(txs.length > 0, `${sel}: its transactions resolve`);
+    assert.equal(txs.length, n, `${sel}: the line's count`);
+  }
+});
+
+test("byte-identical: the view model of each fixture equals the one drawn before ui-jobs 998 moved its machinery into lib/shared/rail-map/one-map.ts", () => {
+  // liquity-v2-one-map.views.json: each fixture's `liquityOneMapView`,
+  // saved from origin/preview 1105760b0, before the move.
+  const saved = JSON.parse(readFileSync(new URL("./liquity-v2-one-map.views.json", import.meta.url), "utf8"));
+  for (const name of ["one-map", "sample", "rate-now"]) {
+    const j = read(name);
+    const m = Q.buildLiquityRailModel(Q.liquityRailAnswer(j), CTX);
+    const v = O.liquityOneMapView(cfg, O.liquityOneMapState(cfg, m, j._unserved_parties ?? []));
+    assert.deepEqual(JSON.parse(JSON.stringify(v)), saved[name], name);
+  }
+});

@@ -7,6 +7,9 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { asV3Market, MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
+import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
+import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
+import { aaveBoxFilter, type AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import AaveV3PositionDetail from "./position-view";
 
 interface Props {
@@ -65,12 +68,18 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // read the tail makes; asking the client to decide would mean the server
   // fetching one shape of the history and the client fetching the other.
   // `servedFoldersFromParam` is the same test the browser half applies.
-  const grouped = servedFoldersFromParam(sp.folders);
+  //
+  // A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs 998)
+  // reads the flat history: a folder's members are not judged by a filter
+  // by transaction until read.
+  const grouped = servedFoldersFromParam(sp.folders) && !boxAsked(sp);
 
-  // The index head beside the tail: the block the card states (ui-jobs 512).
-  const [tail, read] = await Promise.all([
+  // The index head beside the tail: the block the card states (ui-jobs 512);
+  // the map's answer for a line's filter beside both.
+  const [tail, read, boxFilter] = await Promise.all([
     loadAaveV3PositionTail(wallet, market, grouped),
     indexReadAt(MAINNET_CHAIN_ID),
+    aaveV3BoxFilter(sp),
   ]);
 
   return (
@@ -93,7 +102,30 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
         initialLaneInterest={tail.laneInterest}
+        boxFilter={boxFilter}
+        boxAsked={boxAsked(sp)}
       />
     </PositionReadProvider>
   );
+}
+
+/** The line `?box=` names on the Aave V3 map of `?by=`, its transactions read
+ *  from that map's answer (on a preview or in local dev, `?fixture=` the
+ *  map's fixture); null where the query names no line or nothing was read. */
+async function aaveV3BoxFilter(sp: Query): Promise<AaveBoxFilter | null> {
+  if (!boxAsked(sp)) return null;
+  const box = one(sp.box)!;
+  const by = one(sp.by)!.toLowerCase();
+  const file = aaveV3FixturePath(one(sp.fixture), process.env, process.cwd());
+  const read = (file ? await readAaveV3Fixture(file) : null) ?? (await loadAaveRail(by));
+  return aaveBoxFilter(by, read, box);
+}
+
+type Query = Record<string, string | string[] | undefined>;
+const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+
+/** The query names a one map line's filter: a box and the map's address. */
+function boxAsked(sp: Query): boolean {
+  const by = one(sp.by);
+  return !!one(sp.box) && !!by && ADDRESS.test(by);
 }

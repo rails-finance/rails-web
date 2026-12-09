@@ -1,0 +1,4216 @@
+{
+  "one-map": {
+    "size": {
+      "w": 1012,
+      "h": 1027
+    },
+    "zones": [
+      {
+        "id": "band:weth",
+        "box": {
+          "x": 328,
+          "y": 141,
+          "w": 364,
+          "h": 248
+        }
+      },
+      {
+        "id": "band:wsteth",
+        "box": {
+          "x": 328,
+          "y": 413,
+          "w": 364,
+          "h": 248
+        }
+      },
+      {
+        "id": "band:reth",
+        "box": {
+          "x": 328,
+          "y": 685,
+          "w": 364,
+          "h": 248
+        },
+        "dim": true
+      }
+    ],
+    "bands": [
+      {
+        "key": "weth",
+        "symbol": "WETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 141,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 151]
+      },
+      {
+        "key": "wsteth",
+        "symbol": "wstETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 413,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 423]
+      },
+      {
+        "key": "reth",
+        "symbol": "rETH",
+        "used": false,
+        "box": {
+          "x": 328,
+          "y": 685,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 695]
+      }
+    ],
+    "hub": {
+      "at": [228, 573],
+      "circles": [
+        {
+          "at": [228, 513],
+          "idle": true
+        },
+        {
+          "at": [228, 525]
+        },
+        {
+          "at": [228, 537],
+          "idle": true
+        },
+        {
+          "at": [228, 549],
+          "idle": true
+        },
+        {
+          "at": [228, 561]
+        },
+        {
+          "at": [228, 573]
+        },
+        {
+          "at": [228, 585],
+          "idle": true
+        },
+        {
+          "at": [228, 597],
+          "idle": true
+        },
+        {
+          "at": [228, 609],
+          "idle": true
+        },
+        {
+          "at": [228, 621],
+          "idle": true
+        },
+        {
+          "at": [228, 633],
+          "idle": true
+        }
+      ],
+      "stem": [208, 573],
+      "annex": [168, 573],
+      "label": [228, 513]
+    },
+    "stations": [
+      {
+        "id": "redemptions",
+        "select": "station:redemptions",
+        "group": null,
+        "at": [782, 90],
+        "shape": "pill",
+        "label": "Redemptions",
+        "name": {
+          "side": "above",
+          "at": [782, 90]
+        }
+      },
+      {
+        "id": "gas-pool",
+        "select": "station:gas-pool",
+        "group": null,
+        "at": [832, 118],
+        "shape": "pill",
+        "label": "Gas pool",
+        "name": {
+          "side": "above",
+          "at": [832, 118]
+        }
+      },
+      {
+        "id": "troves:weth",
+        "select": "station:troves:weth",
+        "group": "weth",
+        "at": [502, 217],
+        "shape": "pill",
+        "stops": [
+          [492, 217],
+          [512, 217]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 217],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:weth",
+        "select": "station:stability-pool:weth",
+        "group": "weth",
+        "at": [502, 301],
+        "shape": "pill",
+        "stops": [
+          [492, 301],
+          [512, 301]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 301]
+        }
+      },
+      {
+        "id": "coll-surplus:weth",
+        "select": "station:coll-surplus:weth",
+        "group": "weth",
+        "at": [512, 365],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 365]
+        }
+      },
+      {
+        "id": "interest-router:weth",
+        "select": "station:interest-router:weth",
+        "group": "weth",
+        "at": [672, 217],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "troves:wsteth",
+        "select": "station:troves:wsteth",
+        "group": "wsteth",
+        "at": [502, 489],
+        "shape": "pill",
+        "stops": [
+          [492, 489],
+          [512, 489]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 489],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:wsteth",
+        "select": "station:stability-pool:wsteth",
+        "group": "wsteth",
+        "at": [502, 573],
+        "shape": "pill",
+        "stops": [
+          [492, 573],
+          [512, 573]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 573]
+        }
+      },
+      {
+        "id": "coll-surplus:wsteth",
+        "select": "station:coll-surplus:wsteth",
+        "group": "wsteth",
+        "at": [512, 637],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 637]
+        }
+      },
+      {
+        "id": "interest-router:wsteth",
+        "select": "station:interest-router:wsteth",
+        "group": "wsteth",
+        "at": [672, 489],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "troves:reth",
+        "select": "station:troves:reth",
+        "group": "reth",
+        "at": [502, 761],
+        "shape": "pill",
+        "stops": [
+          [492, 761],
+          [512, 761]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 761],
+          "align": "end"
+        },
+        "idle": true
+      },
+      {
+        "id": "stability-pool:reth",
+        "select": "station:stability-pool:reth",
+        "group": "reth",
+        "at": [502, 845],
+        "shape": "pill",
+        "stops": [
+          [492, 845],
+          [512, 845]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 845]
+        },
+        "idle": true
+      },
+      {
+        "id": "coll-surplus:reth",
+        "select": "station:coll-surplus:reth",
+        "group": "reth",
+        "at": [512, 909],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 909]
+        },
+        "idle": true
+      },
+      {
+        "id": "interest-router:reth",
+        "select": "station:interest-router:reth",
+        "group": "reth",
+        "at": [672, 761],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router",
+        "idle": true
+      },
+      {
+        "id": "staking",
+        "select": "station:staking",
+        "group": null,
+        "at": [432, 977],
+        "shape": "pill",
+        "label": "LQTY staking",
+        "name": {
+          "side": "below",
+          "at": [432, 977],
+          "align": "start"
+        }
+      },
+      {
+        "id": "initiatives",
+        "select": "station:initiatives",
+        "group": null,
+        "at": [732, 977],
+        "shape": "pill",
+        "label": "PIL initiatives",
+        "name": {
+          "side": "below",
+          "at": [732, 977]
+        }
+      },
+      {
+        "id": "other-addresses",
+        "select": "route:other-addresses",
+        "group": null,
+        "at": [208, 751],
+        "shape": "arrow",
+        "label": "Other addresses",
+        "labelAt": [198, 747],
+        "anchor": "end"
+      },
+      {
+        "id": "pools",
+        "select": "route:pools",
+        "group": null,
+        "at": [168, 707],
+        "shape": "arrow",
+        "label": "Liquidity pools",
+        "labelAt": [158, 703],
+        "anchor": "end"
+      },
+      {
+        "id": "dex-swaps",
+        "select": "route:dex-swaps",
+        "group": null,
+        "at": [144, 663],
+        "shape": "arrow",
+        "label": "DEX swaps",
+        "labelAt": [134, 659],
+        "anchor": "end"
+      }
+    ],
+    "tracks": [
+      {
+        "route": "redeem",
+        "select": "route:redeem",
+        "group": null,
+        "look": "idle",
+        "points": [
+          [228, 513],
+          [238, 513],
+          [248, 503],
+          [248, 100],
+          [258, 90],
+          [782, 90]
+        ],
+        "name": {
+          "text": "Redeem",
+          "at": [336, 90]
+        },
+        "pill": [408, 90]
+      },
+      {
+        "route": "borrow:weth",
+        "select": "route:borrow:weth",
+        "group": "weth",
+        "look": "own",
+        "points": [
+          [228, 525],
+          [252, 525],
+          [262, 515],
+          [262, 227],
+          [272, 217],
+          [492, 217]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 217],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 217]
+          }
+        ],
+        "pill": [342, 217]
+      },
+      {
+        "route": "earn:weth",
+        "select": "route:earn:weth",
+        "group": "weth",
+        "look": "idle",
+        "points": [
+          [228, 537],
+          [266, 537],
+          [276, 527],
+          [276, 311],
+          [286, 301],
+          [492, 301]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 301],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 301]
+          }
+        ],
+        "pill": [342, 301]
+      },
+      {
+        "route": "surplus:weth",
+        "select": "route:surplus:weth",
+        "group": "weth",
+        "look": "idle",
+        "points": [
+          [512, 365],
+          [300, 365],
+          [290, 375],
+          [290, 539],
+          [280, 549],
+          [228, 549]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 365],
+          "anchor": "middle"
+        },
+        "pill": [342, 365],
+        "dotted": true
+      },
+      {
+        "route": "borrow:wsteth",
+        "select": "route:borrow:wsteth",
+        "group": "wsteth",
+        "look": "own",
+        "points": [
+          [228, 561],
+          [294, 561],
+          [304, 551],
+          [304, 499],
+          [314, 489],
+          [492, 489]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 489],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 489]
+          }
+        ],
+        "pill": [342, 489]
+      },
+      {
+        "route": "earn:wsteth",
+        "select": "route:earn:wsteth",
+        "group": "wsteth",
+        "look": "own",
+        "points": [
+          [228, 573],
+          [492, 573]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 573],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 573]
+          }
+        ],
+        "pill": [342, 573]
+      },
+      {
+        "route": "surplus:wsteth",
+        "select": "route:surplus:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "points": [
+          [512, 637],
+          [314, 637],
+          [304, 627],
+          [304, 595],
+          [294, 585],
+          [228, 585]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 637],
+          "anchor": "middle"
+        },
+        "pill": [342, 637],
+        "dotted": true
+      },
+      {
+        "route": "borrow:reth",
+        "select": "route:borrow:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [228, 597],
+          [280, 597],
+          [290, 607],
+          [290, 751],
+          [300, 761],
+          [492, 761]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 761],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 761]
+          }
+        ],
+        "pill": [342, 761]
+      },
+      {
+        "route": "earn:reth",
+        "select": "route:earn:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [228, 609],
+          [266, 609],
+          [276, 619],
+          [276, 835],
+          [286, 845],
+          [492, 845]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 845],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 845]
+          }
+        ],
+        "pill": [342, 845]
+      },
+      {
+        "route": "surplus:reth",
+        "select": "route:surplus:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [512, 909],
+          [272, 909],
+          [262, 899],
+          [262, 631],
+          [252, 621],
+          [228, 621]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 909],
+          "anchor": "middle"
+        },
+        "pill": [342, 909],
+        "dotted": true
+      },
+      {
+        "route": "stake-vote",
+        "select": "route:stake-vote",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "points": [
+          [228, 633],
+          [238, 633],
+          [248, 643],
+          [248, 967],
+          [258, 977],
+          [432, 977]
+        ],
+        "name": {
+          "text": "Stake & vote",
+          "at": [336, 977]
+        },
+        "pill": [342, 977]
+      },
+      {
+        "route": "other-addresses",
+        "select": "route:other-addresses",
+        "group": null,
+        "look": "own",
+        "holderInk": true,
+        "leaves": true,
+        "points": [
+          [208, 573],
+          [208, 751]
+        ]
+      },
+      {
+        "route": "pools",
+        "select": "route:pools",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "leaves": true,
+        "points": [
+          [168, 573],
+          [168, 707]
+        ]
+      },
+      {
+        "route": "dex-swaps",
+        "select": "route:dex-swaps",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "leaves": true,
+        "points": [
+          [168, 573],
+          [154, 573],
+          [144, 583],
+          [144, 663]
+        ]
+      }
+    ],
+    "lanes": [
+      {
+        "id": "gas-comp",
+        "select": "lane:gas-comp",
+        "group": null,
+        "look": "lane",
+        "head": "right",
+        "points": [
+          [832, 118],
+          [912, 118]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [916, 136]
+      },
+      {
+        "id": "liquidations:weth",
+        "select": "lane:liquidations:weth",
+        "group": "weth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 217],
+          [512, 301]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 271],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:weth",
+        "select": "lane:surplus:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [562, 267],
+          [562, 315],
+          [512, 365]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 271],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 242],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:weth",
+        "select": "lane:interest:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [672, 217]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 209],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 217],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:weth",
+        "select": "lane:interest-pool:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [672, 217],
+          [672, 301],
+          [512, 301]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 271],
+        "anchor": "end",
+        "bridges": [[562, 301]],
+        "chevrons": [
+          {
+            "at": [592, 301],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "liquidations:wsteth",
+        "select": "hit:liquidations:wsteth",
+        "group": "wsteth",
+        "look": "critical",
+        "dashed": true,
+        "points": [
+          [512, 489],
+          [512, 573]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 543],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:wsteth",
+        "select": "lane:surplus:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [562, 539],
+          [562, 587],
+          [512, 637]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 543],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 514],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:wsteth",
+        "select": "lane:interest:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [672, 489]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 481],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 489],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:wsteth",
+        "select": "lane:interest-pool:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [672, 489],
+          [672, 573],
+          [512, 573]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 543],
+        "anchor": "end",
+        "bridges": [[562, 573]],
+        "chevrons": [
+          {
+            "at": [592, 573],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "liquidations:reth",
+        "select": "lane:liquidations:reth",
+        "group": "reth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 761],
+          [512, 845]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 815],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:reth",
+        "select": "lane:surplus:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [512, 761],
+          [562, 811],
+          [562, 859],
+          [512, 909]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 815],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 786],
+            "angle": 45,
+            "ground": "band-dim"
+          }
+        ]
+      },
+      {
+        "id": "interest:reth",
+        "select": "lane:interest:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [512, 761],
+          [672, 761]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 753],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 761],
+            "angle": 0,
+            "ground": "band-dim"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:reth",
+        "select": "lane:interest-pool:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [672, 761],
+          [672, 845],
+          [512, 845]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 815],
+        "anchor": "end",
+        "bridges": [[562, 845]],
+        "chevrons": [
+          {
+            "at": [592, 845],
+            "angle": 180,
+            "ground": "band-dim"
+          }
+        ]
+      },
+      {
+        "id": "votes",
+        "select": "lane:votes",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [432, 977],
+          [732, 977]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [582, 969],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [582, 977],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:weth",
+        "select": "lane:interest-gov:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [672, 217],
+          [732, 217],
+          [732, 237]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 209],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 217],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:wsteth",
+        "select": "lane:interest-gov:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [672, 489],
+          [732, 489],
+          [732, 509]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 481],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 489],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:reth",
+        "select": "lane:interest-gov:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [672, 761],
+          [732, 761],
+          [732, 781]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 753],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 761],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "pil-trunk",
+        "select": "lane:gov-interest",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [712, 217],
+          [732, 217],
+          [732, 977]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [732, 977],
+        "chevrons": [
+          {
+            "at": [732, 470],
+            "angle": 90,
+            "ground": "canvas"
+          },
+          {
+            "at": [732, 742],
+            "angle": 90,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "from-redemptions:wsteth",
+        "select": "lane:from-redemptions:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 431],
+          [782, 451],
+          [550, 451],
+          [512, 489]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 443],
+        "bridges": [[732, 451]]
+      },
+      {
+        "id": "from-redemptions:reth",
+        "select": "lane:from-redemptions:reth",
+        "group": "reth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 703],
+          [782, 723],
+          [550, 723],
+          [512, 761]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 715],
+        "bridges": [[732, 723]]
+      },
+      {
+        "id": "red-trunk:451",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 169],
+          [782, 451]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 179]
+      },
+      {
+        "id": "red-trunk:723",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 451],
+          [782, 723],
+          [762, 723]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 451]
+      },
+      {
+        "id": "from-redemptions:weth",
+        "select": "hit:from-redemptions:weth",
+        "group": "weth",
+        "look": "caution",
+        "dashed": true,
+        "points": [
+          [782, 90],
+          [782, 159],
+          [782, 179],
+          [550, 179],
+          [512, 217]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 171],
+        "via": "station:redemptions"
+      },
+      {
+        "id": "red-trunk-press",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "caution",
+        "hitOnly": true,
+        "points": [
+          [782, 90],
+          [782, 169]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 90]
+      },
+      {
+        "id": "gas-deposit:weth",
+        "select": "lane:gas-deposit:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [512, 151],
+          [832, 151],
+          [832, 131]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 143],
+        "anchor": "start",
+        "bridges": [[782, 151]],
+        "via": "station:gas-pool"
+      },
+      {
+        "id": "gas-deposit:reth",
+        "select": "lane:gas-deposit:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [512, 761],
+          [512, 695],
+          [832, 695],
+          [832, 675]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 687],
+        "anchor": "start",
+        "bridges": [
+          [732, 695],
+          [782, 695]
+        ]
+      },
+      {
+        "id": "gas-trunk",
+        "select": "station:gas-pool",
+        "group": null,
+        "look": "idle",
+        "points": [
+          [832, 413],
+          [832, 695],
+          [812, 695]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [832, 118]
+      },
+      {
+        "id": "gas-deposit:wsteth",
+        "select": "lane:gas-deposit:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [832, 118],
+          [832, 403],
+          [832, 423],
+          [512, 423],
+          [512, 489]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 415],
+        "anchor": "start",
+        "bridges": [
+          [732, 423],
+          [782, 423]
+        ],
+        "via": "station:gas-pool"
+      }
+    ],
+    "parties": [],
+    "rates": [
+      {
+        "select": "mark:rate:weth",
+        "group": "weth",
+        "station": "station:troves:weth",
+        "at": [478, 217],
+        "own": 2,
+        "delegates": [
+          {
+            "role": "Batch manager",
+            "n": 1
+          }
+        ],
+        "label": "Interest rate: set 2 times by this address, 1 time by a batch manager"
+      },
+      {
+        "select": "mark:rate:wsteth",
+        "group": "wsteth",
+        "station": "station:troves:wsteth",
+        "at": [478, 489],
+        "own": 1,
+        "delegates": [],
+        "label": "Interest rate: set 1 time by this address"
+      }
+    ],
+    "counts": [
+      {
+        "select": "route:borrow:weth",
+        "at": [342, 217],
+        "n": 5,
+        "tone": "own",
+        "group": "weth",
+        "words": "1 to the WETH Troves, 4 Trove adjustments"
+      },
+      {
+        "select": "hit:from-redemptions:weth",
+        "at": [641, 179],
+        "n": 1,
+        "tone": "caution",
+        "group": "weth"
+      },
+      {
+        "select": "route:borrow:wsteth",
+        "at": [342, 489],
+        "n": 1,
+        "tone": "own",
+        "group": "wsteth",
+        "words": "1 to the wstETH Troves"
+      },
+      {
+        "select": "route:earn:wsteth",
+        "at": [342, 573],
+        "n": 3,
+        "tone": "own",
+        "group": "wsteth",
+        "words": "3 to and from the wstETH Stability Pool"
+      },
+      {
+        "select": "hit:liquidations:wsteth",
+        "at": [512, 555],
+        "n": 1,
+        "tone": "critical",
+        "group": "wsteth",
+        "side": "right"
+      },
+      {
+        "select": "route:other-addresses",
+        "at": [208, 657],
+        "n": 1,
+        "tone": "own",
+        "group": null,
+        "words": "1 from other addresses",
+        "side": "right"
+      }
+    ],
+    "texts": [
+      {
+        "text": "to liquidator",
+        "at": [848, 138],
+        "anchor": "start",
+        "group": null
+      },
+      {
+        "text": "Gas deposit",
+        "at": [832, 221],
+        "anchor": "middle",
+        "group": null,
+        "along": "up"
+      },
+      {
+        "text": "25% of interest",
+        "at": [742, 937],
+        "anchor": "start",
+        "group": null
+      },
+      {
+        "text": "OUTSIDE LIQUITY",
+        "at": [158, 557],
+        "anchor": "end",
+        "group": null,
+        "kind": "caps"
+      }
+    ]
+  },
+  "sample": {
+    "size": {
+      "w": 1012,
+      "h": 1027
+    },
+    "zones": [
+      {
+        "id": "band:weth",
+        "box": {
+          "x": 328,
+          "y": 141,
+          "w": 364,
+          "h": 248
+        }
+      },
+      {
+        "id": "band:wsteth",
+        "box": {
+          "x": 328,
+          "y": 413,
+          "w": 364,
+          "h": 248
+        }
+      },
+      {
+        "id": "band:reth",
+        "box": {
+          "x": 328,
+          "y": 685,
+          "w": 364,
+          "h": 248
+        }
+      }
+    ],
+    "bands": [
+      {
+        "key": "weth",
+        "symbol": "WETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 141,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 151]
+      },
+      {
+        "key": "wsteth",
+        "symbol": "wstETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 413,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 423]
+      },
+      {
+        "key": "reth",
+        "symbol": "rETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 685,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 695]
+      }
+    ],
+    "hub": {
+      "at": [228, 573],
+      "circles": [
+        {
+          "at": [228, 513],
+          "idle": true
+        },
+        {
+          "at": [228, 525]
+        },
+        {
+          "at": [228, 537],
+          "idle": true
+        },
+        {
+          "at": [228, 549],
+          "idle": true
+        },
+        {
+          "at": [228, 561],
+          "idle": true
+        },
+        {
+          "at": [228, 573]
+        },
+        {
+          "at": [228, 585],
+          "idle": true
+        },
+        {
+          "at": [228, 597],
+          "idle": true
+        },
+        {
+          "at": [228, 609],
+          "idle": true
+        },
+        {
+          "at": [228, 621],
+          "idle": true
+        },
+        {
+          "at": [228, 633],
+          "idle": true
+        }
+      ],
+      "stem": [208, 573],
+      "annex": [168, 573],
+      "label": [228, 513]
+    },
+    "stations": [
+      {
+        "id": "redemptions",
+        "select": "station:redemptions",
+        "group": null,
+        "at": [782, 90],
+        "shape": "pill",
+        "label": "Redemptions",
+        "name": {
+          "side": "above",
+          "at": [782, 90]
+        }
+      },
+      {
+        "id": "gas-pool",
+        "select": "station:gas-pool",
+        "group": null,
+        "at": [832, 118],
+        "shape": "pill",
+        "label": "Gas pool",
+        "name": {
+          "side": "above",
+          "at": [832, 118]
+        }
+      },
+      {
+        "id": "troves:weth",
+        "select": "station:troves:weth",
+        "group": "weth",
+        "at": [502, 217],
+        "shape": "pill",
+        "stops": [
+          [492, 217],
+          [512, 217]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 217],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:weth",
+        "select": "station:stability-pool:weth",
+        "group": "weth",
+        "at": [502, 301],
+        "shape": "pill",
+        "stops": [
+          [492, 301],
+          [512, 301]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 301]
+        }
+      },
+      {
+        "id": "coll-surplus:weth",
+        "select": "station:coll-surplus:weth",
+        "group": "weth",
+        "at": [512, 365],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 365]
+        }
+      },
+      {
+        "id": "interest-router:weth",
+        "select": "station:interest-router:weth",
+        "group": "weth",
+        "at": [672, 217],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "troves:wsteth",
+        "select": "station:troves:wsteth",
+        "group": "wsteth",
+        "at": [502, 489],
+        "shape": "pill",
+        "stops": [
+          [492, 489],
+          [512, 489]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 489],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:wsteth",
+        "select": "station:stability-pool:wsteth",
+        "group": "wsteth",
+        "at": [502, 573],
+        "shape": "pill",
+        "stops": [
+          [492, 573],
+          [512, 573]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 573]
+        }
+      },
+      {
+        "id": "coll-surplus:wsteth",
+        "select": "station:coll-surplus:wsteth",
+        "group": "wsteth",
+        "at": [512, 637],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 637]
+        }
+      },
+      {
+        "id": "interest-router:wsteth",
+        "select": "station:interest-router:wsteth",
+        "group": "wsteth",
+        "at": [672, 489],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "troves:reth",
+        "select": "station:troves:reth",
+        "group": "reth",
+        "at": [502, 761],
+        "shape": "pill",
+        "stops": [
+          [492, 761],
+          [512, 761]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 761],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:reth",
+        "select": "station:stability-pool:reth",
+        "group": "reth",
+        "at": [502, 845],
+        "shape": "pill",
+        "stops": [
+          [492, 845],
+          [512, 845]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 845]
+        }
+      },
+      {
+        "id": "coll-surplus:reth",
+        "select": "station:coll-surplus:reth",
+        "group": "reth",
+        "at": [512, 909],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 909]
+        }
+      },
+      {
+        "id": "interest-router:reth",
+        "select": "station:interest-router:reth",
+        "group": "reth",
+        "at": [672, 761],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "staking",
+        "select": "station:staking",
+        "group": null,
+        "at": [432, 977],
+        "shape": "pill",
+        "label": "LQTY staking",
+        "name": {
+          "side": "below",
+          "at": [432, 977],
+          "align": "start"
+        }
+      },
+      {
+        "id": "initiatives",
+        "select": "station:initiatives",
+        "group": null,
+        "at": [732, 977],
+        "shape": "pill",
+        "label": "PIL initiatives",
+        "name": {
+          "side": "below",
+          "at": [732, 977]
+        }
+      },
+      {
+        "id": "other-addresses",
+        "select": "route:other-addresses",
+        "group": null,
+        "at": [208, 751],
+        "shape": "arrow",
+        "label": "Other addresses",
+        "labelAt": [198, 747],
+        "anchor": "end"
+      },
+      {
+        "id": "pools",
+        "select": "route:pools",
+        "group": null,
+        "at": [168, 707],
+        "shape": "arrow",
+        "label": "Liquidity pools",
+        "labelAt": [158, 703],
+        "anchor": "end"
+      },
+      {
+        "id": "dex-swaps",
+        "select": "route:dex-swaps",
+        "group": null,
+        "at": [144, 663],
+        "shape": "arrow",
+        "label": "DEX swaps",
+        "labelAt": [134, 659],
+        "anchor": "end"
+      }
+    ],
+    "tracks": [
+      {
+        "route": "redeem",
+        "select": "route:redeem",
+        "group": null,
+        "look": "idle",
+        "points": [
+          [228, 513],
+          [238, 513],
+          [248, 503],
+          [248, 100],
+          [258, 90],
+          [782, 90]
+        ],
+        "name": {
+          "text": "Redeem",
+          "at": [336, 90]
+        },
+        "pill": [408, 90]
+      },
+      {
+        "route": "borrow:weth",
+        "select": "route:borrow:weth",
+        "group": "weth",
+        "look": "own",
+        "points": [
+          [228, 525],
+          [252, 525],
+          [262, 515],
+          [262, 227],
+          [272, 217],
+          [492, 217]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 217],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 217]
+          }
+        ],
+        "pill": [342, 217]
+      },
+      {
+        "route": "earn:weth",
+        "select": "route:earn:weth",
+        "group": "weth",
+        "look": "idle",
+        "points": [
+          [228, 537],
+          [266, 537],
+          [276, 527],
+          [276, 311],
+          [286, 301],
+          [492, 301]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 301],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 301]
+          }
+        ],
+        "pill": [342, 301]
+      },
+      {
+        "route": "surplus:weth",
+        "select": "route:surplus:weth",
+        "group": "weth",
+        "look": "idle",
+        "points": [
+          [512, 365],
+          [300, 365],
+          [290, 375],
+          [290, 539],
+          [280, 549],
+          [228, 549]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 365],
+          "anchor": "middle"
+        },
+        "pill": [342, 365],
+        "dotted": true
+      },
+      {
+        "route": "borrow:wsteth",
+        "select": "route:borrow:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "points": [
+          [228, 561],
+          [294, 561],
+          [304, 551],
+          [304, 499],
+          [314, 489],
+          [492, 489]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 489],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 489]
+          }
+        ],
+        "pill": [342, 489]
+      },
+      {
+        "route": "earn:wsteth",
+        "select": "route:earn:wsteth",
+        "group": "wsteth",
+        "look": "own",
+        "points": [
+          [228, 573],
+          [492, 573]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 573],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 573]
+          }
+        ],
+        "pill": [342, 573]
+      },
+      {
+        "route": "surplus:wsteth",
+        "select": "route:surplus:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "points": [
+          [512, 637],
+          [314, 637],
+          [304, 627],
+          [304, 595],
+          [294, 585],
+          [228, 585]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 637],
+          "anchor": "middle"
+        },
+        "pill": [342, 637],
+        "dotted": true
+      },
+      {
+        "route": "borrow:reth",
+        "select": "route:borrow:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [228, 597],
+          [280, 597],
+          [290, 607],
+          [290, 751],
+          [300, 761],
+          [492, 761]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 761],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 761]
+          }
+        ],
+        "pill": [342, 761]
+      },
+      {
+        "route": "earn:reth",
+        "select": "route:earn:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [228, 609],
+          [266, 609],
+          [276, 619],
+          [276, 835],
+          [286, 845],
+          [492, 845]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 845],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 845]
+          }
+        ],
+        "pill": [342, 845]
+      },
+      {
+        "route": "surplus:reth",
+        "select": "route:surplus:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [512, 909],
+          [272, 909],
+          [262, 899],
+          [262, 631],
+          [252, 621],
+          [228, 621]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 909],
+          "anchor": "middle"
+        },
+        "pill": [342, 909],
+        "dotted": true
+      },
+      {
+        "route": "stake-vote",
+        "select": "route:stake-vote",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "points": [
+          [228, 633],
+          [238, 633],
+          [248, 643],
+          [248, 967],
+          [258, 977],
+          [432, 977]
+        ],
+        "name": {
+          "text": "Stake & vote",
+          "at": [336, 977]
+        },
+        "pill": [342, 977]
+      },
+      {
+        "route": "other-addresses",
+        "select": "route:other-addresses",
+        "group": null,
+        "look": "own",
+        "holderInk": true,
+        "leaves": true,
+        "points": [
+          [208, 573],
+          [208, 751]
+        ]
+      },
+      {
+        "route": "pools",
+        "select": "route:pools",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "leaves": true,
+        "points": [
+          [168, 573],
+          [168, 707]
+        ]
+      },
+      {
+        "route": "dex-swaps",
+        "select": "route:dex-swaps",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "leaves": true,
+        "points": [
+          [168, 573],
+          [154, 573],
+          [144, 583],
+          [144, 663]
+        ]
+      }
+    ],
+    "lanes": [
+      {
+        "id": "gas-comp",
+        "select": "lane:gas-comp",
+        "group": null,
+        "look": "lane",
+        "head": "right",
+        "points": [
+          [832, 118],
+          [912, 118]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [916, 136]
+      },
+      {
+        "id": "liquidations:weth",
+        "select": "lane:liquidations:weth",
+        "group": "weth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 217],
+          [512, 301]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 271],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:weth",
+        "select": "lane:surplus:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [562, 267],
+          [562, 315],
+          [512, 365]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 271],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 242],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:weth",
+        "select": "lane:interest:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [672, 217]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 209],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 217],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:weth",
+        "select": "lane:interest-pool:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [672, 217],
+          [672, 301],
+          [512, 301]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 271],
+        "anchor": "end",
+        "bridges": [[562, 301]],
+        "chevrons": [
+          {
+            "at": [592, 301],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "liquidations:wsteth",
+        "select": "lane:liquidations:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 489],
+          [512, 573]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 543],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:wsteth",
+        "select": "lane:surplus:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [562, 539],
+          [562, 587],
+          [512, 637]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 543],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 514],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:wsteth",
+        "select": "lane:interest:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [672, 489]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 481],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 489],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:wsteth",
+        "select": "lane:interest-pool:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [672, 489],
+          [672, 573],
+          [512, 573]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 543],
+        "anchor": "end",
+        "bridges": [[562, 573]],
+        "chevrons": [
+          {
+            "at": [592, 573],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "liquidations:reth",
+        "select": "lane:liquidations:reth",
+        "group": "reth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 761],
+          [512, 845]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 815],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:reth",
+        "select": "lane:surplus:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [512, 761],
+          [562, 811],
+          [562, 859],
+          [512, 909]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 815],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 786],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:reth",
+        "select": "lane:interest:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [512, 761],
+          [672, 761]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 753],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 761],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:reth",
+        "select": "lane:interest-pool:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [672, 761],
+          [672, 845],
+          [512, 845]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 815],
+        "anchor": "end",
+        "bridges": [[562, 845]],
+        "chevrons": [
+          {
+            "at": [592, 845],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "votes",
+        "select": "lane:votes",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [432, 977],
+          [732, 977]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [582, 969],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [582, 977],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:weth",
+        "select": "lane:interest-gov:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [672, 217],
+          [732, 217],
+          [732, 237]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 209],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 217],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:wsteth",
+        "select": "lane:interest-gov:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [672, 489],
+          [732, 489],
+          [732, 509]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 481],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 489],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:reth",
+        "select": "lane:interest-gov:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [672, 761],
+          [732, 761],
+          [732, 781]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 753],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 761],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "pil-trunk",
+        "select": "lane:gov-interest",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [712, 217],
+          [732, 217],
+          [732, 977]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [732, 977],
+        "chevrons": [
+          {
+            "at": [732, 470],
+            "angle": 90,
+            "ground": "canvas"
+          },
+          {
+            "at": [732, 742],
+            "angle": 90,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "from-redemptions:wsteth",
+        "select": "lane:from-redemptions:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 431],
+          [782, 451],
+          [550, 451],
+          [512, 489]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 443],
+        "bridges": [[732, 451]]
+      },
+      {
+        "id": "from-redemptions:reth",
+        "select": "lane:from-redemptions:reth",
+        "group": "reth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 703],
+          [782, 723],
+          [550, 723],
+          [512, 761]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 715],
+        "bridges": [[732, 723]]
+      },
+      {
+        "id": "red-trunk:451",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 169],
+          [782, 451]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 179]
+      },
+      {
+        "id": "red-trunk:723",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 451],
+          [782, 723],
+          [762, 723]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 451]
+      },
+      {
+        "id": "from-redemptions:weth",
+        "select": "hit:from-redemptions:weth",
+        "group": "weth",
+        "look": "caution",
+        "dashed": true,
+        "points": [
+          [782, 90],
+          [782, 159],
+          [782, 179],
+          [550, 179],
+          [512, 217]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 171],
+        "via": "station:redemptions"
+      },
+      {
+        "id": "red-trunk-press",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "caution",
+        "hitOnly": true,
+        "points": [
+          [782, 90],
+          [782, 169]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 90]
+      },
+      {
+        "id": "gas-deposit:weth",
+        "select": "lane:gas-deposit:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [512, 151],
+          [832, 151],
+          [832, 131]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 143],
+        "anchor": "start",
+        "bridges": [[782, 151]],
+        "via": "station:gas-pool"
+      },
+      {
+        "id": "gas-deposit:wsteth",
+        "select": "lane:gas-deposit:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [512, 423],
+          [832, 423],
+          [832, 403]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 415],
+        "anchor": "start",
+        "bridges": [
+          [732, 423],
+          [782, 423]
+        ],
+        "via": "station:gas-pool"
+      },
+      {
+        "id": "gas-deposit:reth",
+        "select": "lane:gas-deposit:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [512, 761],
+          [512, 695],
+          [832, 695],
+          [832, 675]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 687],
+        "anchor": "start",
+        "bridges": [
+          [732, 695],
+          [782, 695]
+        ],
+        "via": "station:gas-pool"
+      },
+      {
+        "id": "gas-trunk",
+        "select": "station:gas-pool",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [832, 118],
+          [832, 695],
+          [812, 695]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [832, 118]
+      }
+    ],
+    "parties": [],
+    "rates": [
+      {
+        "select": "mark:rate:weth",
+        "group": "weth",
+        "station": "station:troves:weth",
+        "at": [478, 217],
+        "own": 1,
+        "delegates": [],
+        "label": "Interest rate: set 1 time by this address"
+      }
+    ],
+    "counts": [
+      {
+        "select": "route:borrow:weth",
+        "at": [342, 217],
+        "n": 5,
+        "tone": "own",
+        "group": "weth",
+        "words": "1 to the WETH Troves, 4 Trove adjustments"
+      },
+      {
+        "select": "hit:from-redemptions:weth",
+        "at": [641, 179],
+        "n": 1,
+        "tone": "caution",
+        "group": "weth"
+      },
+      {
+        "select": "route:earn:wsteth",
+        "at": [342, 573],
+        "n": 3,
+        "tone": "own",
+        "group": "wsteth",
+        "words": "3 to and from the wstETH Stability Pool"
+      },
+      {
+        "select": "route:other-addresses",
+        "at": [208, 657],
+        "n": 1,
+        "tone": "own",
+        "group": null,
+        "words": "1 from other addresses",
+        "side": "right"
+      }
+    ],
+    "texts": [
+      {
+        "text": "to liquidator",
+        "at": [848, 138],
+        "anchor": "start",
+        "group": null
+      },
+      {
+        "text": "Gas deposit",
+        "at": [832, 221],
+        "anchor": "middle",
+        "group": null,
+        "along": "up"
+      },
+      {
+        "text": "25% of interest",
+        "at": [742, 937],
+        "anchor": "start",
+        "group": null
+      },
+      {
+        "text": "OUTSIDE LIQUITY",
+        "at": [158, 557],
+        "anchor": "end",
+        "group": null,
+        "kind": "caps"
+      }
+    ]
+  },
+  "rate-now": {
+    "size": {
+      "w": 1012,
+      "h": 1027
+    },
+    "zones": [
+      {
+        "id": "band:weth",
+        "box": {
+          "x": 328,
+          "y": 141,
+          "w": 364,
+          "h": 248
+        }
+      },
+      {
+        "id": "band:wsteth",
+        "box": {
+          "x": 328,
+          "y": 413,
+          "w": 364,
+          "h": 248
+        }
+      },
+      {
+        "id": "band:reth",
+        "box": {
+          "x": 328,
+          "y": 685,
+          "w": 364,
+          "h": 248
+        }
+      }
+    ],
+    "bands": [
+      {
+        "key": "weth",
+        "symbol": "WETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 141,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 151]
+      },
+      {
+        "key": "wsteth",
+        "symbol": "wstETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 413,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 423]
+      },
+      {
+        "key": "reth",
+        "symbol": "rETH",
+        "used": true,
+        "box": {
+          "x": 328,
+          "y": 685,
+          "w": 364,
+          "h": 248
+        },
+        "head": [338, 695]
+      }
+    ],
+    "hub": {
+      "at": [228, 573],
+      "circles": [
+        {
+          "at": [228, 513],
+          "idle": true
+        },
+        {
+          "at": [228, 525]
+        },
+        {
+          "at": [228, 537],
+          "idle": true
+        },
+        {
+          "at": [228, 549],
+          "idle": true
+        },
+        {
+          "at": [228, 561],
+          "idle": true
+        },
+        {
+          "at": [228, 573]
+        },
+        {
+          "at": [228, 585],
+          "idle": true
+        },
+        {
+          "at": [228, 597],
+          "idle": true
+        },
+        {
+          "at": [228, 609],
+          "idle": true
+        },
+        {
+          "at": [228, 621],
+          "idle": true
+        },
+        {
+          "at": [228, 633],
+          "idle": true
+        }
+      ],
+      "stem": [208, 573],
+      "annex": [168, 573],
+      "label": [228, 513]
+    },
+    "stations": [
+      {
+        "id": "redemptions",
+        "select": "station:redemptions",
+        "group": null,
+        "at": [782, 90],
+        "shape": "pill",
+        "label": "Redemptions",
+        "name": {
+          "side": "above",
+          "at": [782, 90]
+        }
+      },
+      {
+        "id": "gas-pool",
+        "select": "station:gas-pool",
+        "group": null,
+        "at": [832, 118],
+        "shape": "pill",
+        "label": "Gas pool",
+        "name": {
+          "side": "above",
+          "at": [832, 118]
+        }
+      },
+      {
+        "id": "troves:weth",
+        "select": "station:troves:weth",
+        "group": "weth",
+        "at": [502, 217],
+        "shape": "pill",
+        "stops": [
+          [492, 217],
+          [512, 217]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 217],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:weth",
+        "select": "station:stability-pool:weth",
+        "group": "weth",
+        "at": [502, 301],
+        "shape": "pill",
+        "stops": [
+          [492, 301],
+          [512, 301]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 301]
+        }
+      },
+      {
+        "id": "coll-surplus:weth",
+        "select": "station:coll-surplus:weth",
+        "group": "weth",
+        "at": [512, 365],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 365]
+        }
+      },
+      {
+        "id": "interest-router:weth",
+        "select": "station:interest-router:weth",
+        "group": "weth",
+        "at": [672, 217],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "troves:wsteth",
+        "select": "station:troves:wsteth",
+        "group": "wsteth",
+        "at": [502, 489],
+        "shape": "pill",
+        "stops": [
+          [492, 489],
+          [512, 489]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 489],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:wsteth",
+        "select": "station:stability-pool:wsteth",
+        "group": "wsteth",
+        "at": [502, 573],
+        "shape": "pill",
+        "stops": [
+          [492, 573],
+          [512, 573]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 573]
+        }
+      },
+      {
+        "id": "coll-surplus:wsteth",
+        "select": "station:coll-surplus:wsteth",
+        "group": "wsteth",
+        "at": [512, 637],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 637]
+        }
+      },
+      {
+        "id": "interest-router:wsteth",
+        "select": "station:interest-router:wsteth",
+        "group": "wsteth",
+        "at": [672, 489],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "troves:reth",
+        "select": "station:troves:reth",
+        "group": "reth",
+        "at": [502, 761],
+        "shape": "pill",
+        "stops": [
+          [492, 761],
+          [512, 761]
+        ],
+        "label": "Troves",
+        "name": {
+          "side": "below",
+          "at": [478, 761],
+          "align": "end"
+        }
+      },
+      {
+        "id": "stability-pool:reth",
+        "select": "station:stability-pool:reth",
+        "group": "reth",
+        "at": [502, 845],
+        "shape": "pill",
+        "stops": [
+          [492, 845],
+          [512, 845]
+        ],
+        "label": "Stability Pool",
+        "name": {
+          "side": "below",
+          "at": [502, 845]
+        }
+      },
+      {
+        "id": "coll-surplus:reth",
+        "select": "station:coll-surplus:reth",
+        "group": "reth",
+        "at": [512, 909],
+        "shape": "pill",
+        "label": "Collateral surplus",
+        "name": {
+          "side": "right",
+          "at": [512, 909]
+        }
+      },
+      {
+        "id": "interest-router:reth",
+        "select": "station:interest-router:reth",
+        "group": "reth",
+        "at": [672, 761],
+        "shape": "dot",
+        "label": "",
+        "title": "Interest router"
+      },
+      {
+        "id": "staking",
+        "select": "station:staking",
+        "group": null,
+        "at": [432, 977],
+        "shape": "pill",
+        "label": "LQTY staking",
+        "name": {
+          "side": "below",
+          "at": [432, 977],
+          "align": "start"
+        }
+      },
+      {
+        "id": "initiatives",
+        "select": "station:initiatives",
+        "group": null,
+        "at": [732, 977],
+        "shape": "pill",
+        "label": "PIL initiatives",
+        "name": {
+          "side": "below",
+          "at": [732, 977]
+        }
+      },
+      {
+        "id": "other-addresses",
+        "select": "route:other-addresses",
+        "group": null,
+        "at": [208, 751],
+        "shape": "arrow",
+        "label": "Other addresses",
+        "labelAt": [198, 747],
+        "anchor": "end"
+      },
+      {
+        "id": "pools",
+        "select": "route:pools",
+        "group": null,
+        "at": [168, 707],
+        "shape": "arrow",
+        "label": "Liquidity pools",
+        "labelAt": [158, 703],
+        "anchor": "end"
+      },
+      {
+        "id": "dex-swaps",
+        "select": "route:dex-swaps",
+        "group": null,
+        "at": [144, 663],
+        "shape": "arrow",
+        "label": "DEX swaps",
+        "labelAt": [134, 659],
+        "anchor": "end"
+      }
+    ],
+    "tracks": [
+      {
+        "route": "redeem",
+        "select": "route:redeem",
+        "group": null,
+        "look": "idle",
+        "points": [
+          [228, 513],
+          [238, 513],
+          [248, 503],
+          [248, 100],
+          [258, 90],
+          [782, 90]
+        ],
+        "name": {
+          "text": "Redeem",
+          "at": [336, 90]
+        },
+        "pill": [408, 90]
+      },
+      {
+        "route": "borrow:weth",
+        "select": "route:borrow:weth",
+        "group": "weth",
+        "look": "own",
+        "points": [
+          [228, 525],
+          [252, 525],
+          [262, 515],
+          [262, 227],
+          [272, 217],
+          [492, 217]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 217],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 217]
+          }
+        ],
+        "pill": [342, 217]
+      },
+      {
+        "route": "earn:weth",
+        "select": "route:earn:weth",
+        "group": "weth",
+        "look": "idle",
+        "points": [
+          [228, 537],
+          [266, 537],
+          [276, 527],
+          [276, 311],
+          [286, 301],
+          [492, 301]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 301],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 301]
+          }
+        ],
+        "pill": [342, 301]
+      },
+      {
+        "route": "surplus:weth",
+        "select": "route:surplus:weth",
+        "group": "weth",
+        "look": "idle",
+        "points": [
+          [512, 365],
+          [300, 365],
+          [290, 375],
+          [290, 539],
+          [280, 549],
+          [228, 549]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 365],
+          "anchor": "middle"
+        },
+        "pill": [342, 365],
+        "dotted": true
+      },
+      {
+        "route": "borrow:wsteth",
+        "select": "route:borrow:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "points": [
+          [228, 561],
+          [294, 561],
+          [304, 551],
+          [304, 499],
+          [314, 489],
+          [492, 489]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 489],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 489]
+          }
+        ],
+        "pill": [342, 489]
+      },
+      {
+        "route": "earn:wsteth",
+        "select": "route:earn:wsteth",
+        "group": "wsteth",
+        "look": "own",
+        "points": [
+          [228, 573],
+          [492, 573]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 573],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 573]
+          }
+        ],
+        "pill": [342, 573]
+      },
+      {
+        "route": "surplus:wsteth",
+        "select": "route:surplus:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "points": [
+          [512, 637],
+          [314, 637],
+          [304, 627],
+          [304, 595],
+          [294, 585],
+          [228, 585]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 637],
+          "anchor": "middle"
+        },
+        "pill": [342, 637],
+        "dotted": true
+      },
+      {
+        "route": "borrow:reth",
+        "select": "route:borrow:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [228, 597],
+          [280, 597],
+          [290, 607],
+          [290, 751],
+          [300, 761],
+          [492, 761]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "debt",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Borrow",
+          "at": [392, 761],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Collateral"
+          },
+          {
+            "side": "debt",
+            "text": "Debt",
+            "at": [392, 761]
+          }
+        ],
+        "pill": [342, 761]
+      },
+      {
+        "route": "earn:reth",
+        "select": "route:earn:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [228, 609],
+          [266, 609],
+          [276, 619],
+          [276, 835],
+          [286, 845],
+          [492, 845]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": -2
+          },
+          {
+            "side": "paid-in",
+            "offset": 2
+          }
+        ],
+        "name": {
+          "text": "Earn",
+          "at": [392, 845],
+          "anchor": "middle"
+        },
+        "strandNames": [
+          {
+            "side": "collateral",
+            "text": "Deposit"
+          },
+          {
+            "side": "paid-in",
+            "text": "Collateral gains",
+            "at": [392, 845]
+          }
+        ],
+        "pill": [342, 845]
+      },
+      {
+        "route": "surplus:reth",
+        "select": "route:surplus:reth",
+        "group": "reth",
+        "look": "idle",
+        "points": [
+          [512, 909],
+          [272, 909],
+          [262, 899],
+          [262, 631],
+          [252, 621],
+          [228, 621]
+        ],
+        "strands": [
+          {
+            "side": "collateral",
+            "offset": 0
+          }
+        ],
+        "name": {
+          "text": "Surplus claim",
+          "at": [392, 909],
+          "anchor": "middle"
+        },
+        "pill": [342, 909],
+        "dotted": true
+      },
+      {
+        "route": "stake-vote",
+        "select": "route:stake-vote",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "points": [
+          [228, 633],
+          [238, 633],
+          [248, 643],
+          [248, 967],
+          [258, 977],
+          [432, 977]
+        ],
+        "name": {
+          "text": "Stake & vote",
+          "at": [336, 977]
+        },
+        "pill": [342, 977]
+      },
+      {
+        "route": "other-addresses",
+        "select": "route:other-addresses",
+        "group": null,
+        "look": "own",
+        "holderInk": true,
+        "leaves": true,
+        "points": [
+          [208, 573],
+          [208, 751]
+        ]
+      },
+      {
+        "route": "pools",
+        "select": "route:pools",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "leaves": true,
+        "points": [
+          [168, 573],
+          [168, 707]
+        ]
+      },
+      {
+        "route": "dex-swaps",
+        "select": "route:dex-swaps",
+        "group": null,
+        "look": "idle",
+        "dotted": true,
+        "leaves": true,
+        "points": [
+          [168, 573],
+          [154, 573],
+          [144, 583],
+          [144, 663]
+        ]
+      }
+    ],
+    "lanes": [
+      {
+        "id": "gas-comp",
+        "select": "lane:gas-comp",
+        "group": null,
+        "look": "lane",
+        "head": "right",
+        "points": [
+          [832, 118],
+          [912, 118]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [916, 136]
+      },
+      {
+        "id": "liquidations:weth",
+        "select": "lane:liquidations:weth",
+        "group": "weth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 217],
+          [512, 301]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 271],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:weth",
+        "select": "lane:surplus:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [562, 267],
+          [562, 315],
+          [512, 365]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 271],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 242],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:weth",
+        "select": "lane:interest:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [672, 217]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 209],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 217],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:weth",
+        "select": "lane:interest-pool:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [672, 217],
+          [672, 301],
+          [512, 301]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 271],
+        "anchor": "end",
+        "bridges": [[562, 301]],
+        "chevrons": [
+          {
+            "at": [592, 301],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "liquidations:wsteth",
+        "select": "lane:liquidations:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 489],
+          [512, 573]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 543],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:wsteth",
+        "select": "lane:surplus:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [562, 539],
+          [562, 587],
+          [512, 637]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 543],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 514],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:wsteth",
+        "select": "lane:interest:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [672, 489]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 481],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 489],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:wsteth",
+        "select": "lane:interest-pool:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [672, 489],
+          [672, 573],
+          [512, 573]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 543],
+        "anchor": "end",
+        "bridges": [[562, 573]],
+        "chevrons": [
+          {
+            "at": [592, 573],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "liquidations:reth",
+        "select": "lane:liquidations:reth",
+        "group": "reth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [512, 761],
+          [512, 845]
+        ],
+        "way": "one",
+        "label": "liquidations",
+        "labelAt": [504, 815],
+        "anchor": "end",
+        "labelNear": true
+      },
+      {
+        "id": "surplus:reth",
+        "select": "lane:surplus:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [512, 761],
+          [562, 811],
+          [562, 859],
+          [512, 909]
+        ],
+        "way": "one",
+        "label": "surplus",
+        "labelAt": [570, 815],
+        "anchor": "start",
+        "chevrons": [
+          {
+            "at": [537, 786],
+            "angle": 45,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest:reth",
+        "select": "lane:interest:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [512, 761],
+          [672, 761]
+        ],
+        "way": "one",
+        "label": "interest",
+        "labelAt": [604, 753],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [592, 761],
+            "angle": 0,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "interest-pool:reth",
+        "select": "lane:interest-pool:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [672, 761],
+          [672, 845],
+          [512, 845]
+        ],
+        "way": "one",
+        "label": "75%",
+        "labelAt": [664, 815],
+        "anchor": "end",
+        "bridges": [[562, 845]],
+        "chevrons": [
+          {
+            "at": [592, 845],
+            "angle": 180,
+            "ground": "band"
+          }
+        ]
+      },
+      {
+        "id": "votes",
+        "select": "lane:votes",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [432, 977],
+          [732, 977]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [582, 969],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [582, 977],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:weth",
+        "select": "lane:interest-gov:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [672, 217],
+          [732, 217],
+          [732, 237]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 209],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 217],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:wsteth",
+        "select": "lane:interest-gov:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [672, 489],
+          [732, 489],
+          [732, 509]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 481],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 489],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "interest-gov:reth",
+        "select": "lane:interest-gov:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [672, 761],
+          [732, 761],
+          [732, 781]
+        ],
+        "way": "one",
+        "label": "25%",
+        "labelAt": [702, 753],
+        "anchor": "middle",
+        "chevrons": [
+          {
+            "at": [702, 761],
+            "angle": 0,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "pil-trunk",
+        "select": "lane:gov-interest",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [712, 217],
+          [732, 217],
+          [732, 977]
+        ],
+        "way": "one",
+        "label": "",
+        "labelAt": [732, 977],
+        "chevrons": [
+          {
+            "at": [732, 470],
+            "angle": 90,
+            "ground": "canvas"
+          },
+          {
+            "at": [732, 742],
+            "angle": 90,
+            "ground": "canvas"
+          }
+        ]
+      },
+      {
+        "id": "from-redemptions:wsteth",
+        "select": "lane:from-redemptions:wsteth",
+        "group": "wsteth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 431],
+          [782, 451],
+          [550, 451],
+          [512, 489]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 443],
+        "bridges": [[732, 451]]
+      },
+      {
+        "id": "from-redemptions:reth",
+        "select": "lane:from-redemptions:reth",
+        "group": "reth",
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 703],
+          [782, 723],
+          [550, 723],
+          [512, 761]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 715],
+        "bridges": [[732, 723]]
+      },
+      {
+        "id": "red-trunk:451",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 169],
+          [782, 451]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 179]
+      },
+      {
+        "id": "red-trunk:723",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "idle",
+        "dashed": true,
+        "points": [
+          [782, 451],
+          [782, 723],
+          [762, 723]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 451]
+      },
+      {
+        "id": "from-redemptions:weth",
+        "select": "hit:from-redemptions:weth",
+        "group": "weth",
+        "look": "caution",
+        "dashed": true,
+        "points": [
+          [782, 90],
+          [782, 159],
+          [782, 179],
+          [550, 179],
+          [512, 217]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 171],
+        "via": "station:redemptions"
+      },
+      {
+        "id": "red-trunk-press",
+        "select": "lane:lowest-rate",
+        "group": null,
+        "look": "caution",
+        "hitOnly": true,
+        "points": [
+          [782, 90],
+          [782, 169]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [782, 90]
+      },
+      {
+        "id": "gas-deposit:weth",
+        "select": "lane:gas-deposit:weth",
+        "group": "weth",
+        "look": "lane",
+        "points": [
+          [512, 217],
+          [512, 151],
+          [832, 151],
+          [832, 131]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 143],
+        "anchor": "start",
+        "bridges": [[782, 151]],
+        "via": "station:gas-pool"
+      },
+      {
+        "id": "gas-deposit:wsteth",
+        "select": "lane:gas-deposit:wsteth",
+        "group": "wsteth",
+        "look": "lane",
+        "points": [
+          [512, 489],
+          [512, 423],
+          [832, 423],
+          [832, 403]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 415],
+        "anchor": "start",
+        "bridges": [
+          [732, 423],
+          [782, 423]
+        ],
+        "via": "station:gas-pool"
+      },
+      {
+        "id": "gas-deposit:reth",
+        "select": "lane:gas-deposit:reth",
+        "group": "reth",
+        "look": "lane",
+        "points": [
+          [512, 761],
+          [512, 695],
+          [832, 695],
+          [832, 675]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [580, 687],
+        "anchor": "start",
+        "bridges": [
+          [732, 695],
+          [782, 695]
+        ],
+        "via": "station:gas-pool"
+      },
+      {
+        "id": "gas-trunk",
+        "select": "station:gas-pool",
+        "group": null,
+        "look": "lane",
+        "points": [
+          [832, 118],
+          [832, 695],
+          [812, 695]
+        ],
+        "way": "two",
+        "label": "",
+        "labelAt": [832, 118]
+      }
+    ],
+    "parties": [],
+    "rates": [
+      {
+        "select": "mark:rate:weth",
+        "group": "weth",
+        "station": "station:troves:weth",
+        "at": [478, 217],
+        "own": 2,
+        "delegates": [
+          {
+            "role": "Batch manager"
+          }
+        ],
+        "label": "Interest rate: set 2 times by this address; a batch manager’s changes aren’t counted yet"
+      },
+      {
+        "select": "mark:rate:reth",
+        "group": "reth",
+        "station": "station:troves:reth",
+        "at": [478, 761],
+        "own": 0,
+        "delegates": [],
+        "label": "Interest rate"
+      }
+    ],
+    "counts": [
+      {
+        "select": "route:borrow:weth",
+        "at": [342, 217],
+        "n": 5,
+        "tone": "own",
+        "group": "weth",
+        "words": "1 to the WETH Troves, 4 Trove adjustments"
+      },
+      {
+        "select": "hit:from-redemptions:weth",
+        "at": [641, 179],
+        "n": 1,
+        "tone": "caution",
+        "group": "weth"
+      },
+      {
+        "select": "route:earn:wsteth",
+        "at": [342, 573],
+        "n": 3,
+        "tone": "own",
+        "group": "wsteth",
+        "words": "3 to and from the wstETH Stability Pool"
+      },
+      {
+        "select": "route:other-addresses",
+        "at": [208, 657],
+        "n": 1,
+        "tone": "own",
+        "group": null,
+        "words": "1 from other addresses",
+        "side": "right"
+      }
+    ],
+    "texts": [
+      {
+        "text": "to liquidator",
+        "at": [848, 138],
+        "anchor": "start",
+        "group": null
+      },
+      {
+        "text": "Gas deposit",
+        "at": [832, 221],
+        "anchor": "middle",
+        "group": null,
+        "along": "up"
+      },
+      {
+        "text": "25% of interest",
+        "at": [742, 937],
+        "anchor": "start",
+        "group": null
+      },
+      {
+        "text": "OUTSIDE LIQUITY",
+        "at": [158, 557],
+        "anchor": "end",
+        "group": null,
+        "kind": "caps"
+      }
+    ]
+  }
+}

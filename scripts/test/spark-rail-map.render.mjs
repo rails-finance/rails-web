@@ -7,7 +7,7 @@
 import { createElement as h } from "react";
 import { readFileSync } from "node:fs";
 import { renderToString } from "react-dom/server";
-import { SparkRailPageTree } from "./spark-rail-map.tree.tsx";
+import { SparkRailFamilyTree, SparkRailPageTree } from "./spark-rail-map.tree.tsx";
 import { sparkFixtureRead } from "../../lib/spark/rail-map-fixture.ts";
 import { AAVE_RAIL_UNSERVED } from "../../lib/aave-v3/rail-map.ts";
 
@@ -19,11 +19,14 @@ const borrower = read("borrower");
 const unserved = { answer: AAVE_RAIL_UNSERVED, tokens: {}, roster: json._markets };
 const liquidation = json.rows.find((r) => r.signals.length > 0).tx_hash;
 const delegate = fixture("delegate");
-const render = (r, tx, reserve, address = json.address, fx = false) =>
-  renderToString(h(SparkRailPageTree, { address, read: r, tx, reserve, fixture: fx }));
+const render = (r, tx, reserve, address = json.address) =>
+  renderToString(h(SparkRailFamilyTree, { address, read: r, tx, reserve }));
+// The map page: the one map (ui-jobs 998).
+const page = (r, tx, address = json.address, fx = false) =>
+  renderToString(h(SparkRailPageTree, { address, read: r, tx, fixture: fx }));
 process.stdout.write(
   JSON.stringify({
-    sample: render(borrower, undefined, undefined, json.address, true),
+    sample: render(borrower, undefined, undefined, json.address),
     supplier: render(read("supplier"), undefined, undefined, fixture("supplier").address),
     delegate: render(read("delegate"), undefined, undefined, delegate.address),
     settings: render(read("settings"), undefined, undefined, fixture("settings").address),
@@ -45,5 +48,11 @@ process.stdout.write(
       fixture("supplier").address,
     ),
     unread: render(read("error")),
+    pageSample: page(borrower, undefined, json.address, true),
+    pageSupplier: page(read("supplier"), undefined, fixture("supplier").address),
+    pageDelegate: page(read("delegate"), undefined, delegate.address),
+    pageUnserved: page(unserved),
+    pageTooHeavy: page(read("too-heavy")),
+    pageUnread: page(read("error")),
   }),
 );
