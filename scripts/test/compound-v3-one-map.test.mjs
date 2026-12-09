@@ -1,0 +1,341 @@
+// The Compound V3 one map (ui-jobs 998): its band model from the fixtures
+// (lib/compound-v3/rail-one-map.ts), on Ethereum and Base, as the map page
+// builds them (lib/compound-v3/rail-map-page.ts `compoundOneState`).
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { register } from "node:module";
+
+const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+
+const C = await import("../../lib/compound-v3/rail-map.ts");
+const CF = await import("../../lib/compound-v3/rail-map-family.ts");
+const FX = await import("../../lib/compound-v3/rail-map-fixture.ts");
+const O = await import("../../lib/compound-v3/rail-one-map.ts");
+const S = await import("../../lib/shared/rail-map/one-map.ts");
+
+const read = (dir, name) =>
+  JSON.parse(readFileSync(new URL(`../fixtures/${dir}/${name}.json`, import.meta.url), "utf8"));
+
+/** The one map's state and view for a fixture, as the page builds them. */
+function build(dir, name, setting = CF.COMPOUND_V3_ETHEREUM_RAIL) {
+  const json = read(dir, name);
+  const r = FX.compoundV3FixtureRead(json, setting);
+  const a = r.answer;
+  const groups = C.compoundRailGroups(a, r.tokens, setting);
+  const address = json.address;
+  const ctx = {
+    groups,
+    tokens: r.tokens,
+    positionHref: (m) => `${setting.explorerPath}/${m}/${address}`,
+    ...(setting !== CF.COMPOUND_V3_ETHEREUM_RAIL ? { setting } : {}),
+  };
+  const opts = { owner: address };
+  const models = {
+    whole: C.buildCompoundRailModel(a, ctx, opts),
+    own: C.buildCompoundRailModel(O.compoundOneAnswerOf(a, "own"), ctx, opts),
+    absorb: C.buildCompoundRailModel(O.compoundOneAnswerOf(a, "absorb"), ctx, opts),
+  };
+  const state = O.compoundOneMapState(setting, groups, a, models, address, r.roster ?? null);
+  return { json, answer: a, models, state, view: O.compoundOneMapView(state), address };
+}
+
+const one = build("compound-v3-rail-map", "one-map");
+const heavy = build("compound-v3-rail-map", "too-heavy");
+const base = build("compound-v3-base-rail-map", "borrower", CF.COMPOUND_V3_BASE_RAIL);
+const by = (view, sel) => view.stations.find((s) => s.select === sel);
+
+test("bands: a band per Comet used, its name and its reserves against their target, then one greyed band for the rest", () => {
+  assert.deepEqual(
+    one.view.bands.map((b) => [b.key, b.title, b.used, b.note ?? null, b.names ?? null]),
+    [
+      ["usdc", "cUSDCv3", true, "USDC market · reserves 8.6M of a 20.0M target", null],
+      ["weth", "cWETHv3", true, "WETH market · reserves 1.2K of a 5.0K target", null],
+      ["other", "1 other market", false, null, "cUSDTv3"],
+    ],
+  );
+  // Without the roster the note names the market alone.
+  assert.equal(base.view.bands[0].note, "USDC market");
+  assert.equal(base.view.bands.at(-1).title, "4 other markets");
+  // The only band of its chain drops "other".
+  assert.equal(heavy.view.bands.length, 1);
+  assert.equal(heavy.view.bands[0].title, "3 markets");
+});
+
+test("stations: Supply and Debt, a collateral station per asset used, Transferred, Reserves; the foot's Rewards and the Absorbers", () => {
+  const names = one.view.stations.filter((s) => s.select.endsWith(":usdc")).map((s) => [s.select, s.label]);
+  assert.deepEqual(names, [
+    ["station:supply:usdc", "Supply"],
+    ["station:debt:usdc", "Debt"],
+    ["station:collateral-weth:usdc", "WETH collateral"],
+    ["station:collateral-wbtc:usdc", "WBTC collateral"],
+    ["station:transferred:usdc", "Transferred"],
+    ["station:split:usdc", ""],
+    ["station:reserves:usdc", "Reserves"],
+  ]);
+  assert.deepEqual(by(one.view, "station:rewards").note, ["COMP from CometRewards"]);
+  assert.ok(by(one.view, "station:absorbers"));
+  assert.deepEqual(by(one.view, "route:withdrawn-to").note, ["withdrawn to another address"]);
+  // The greyed band holds one generic collateral station.
+  assert.equal(by(one.view, "station:collateral:other").label, "Collateral");
+});
+
+test("counts: each coloured route's pips, the absorb's △ on its band, and the withdrawal to another address", () => {
+  assert.deepEqual(
+    one.view.counts.map((c) => [c.select, c.n]),
+    [
+      ["route:borrow:usdc", 2],
+      ["route:collateral-weth:usdc", 2],
+      ["route:collateral-wbtc:usdc", 1],
+      ["route:transfer:usdc", 3],
+      ["hit:absorb:usdc", 1],
+      ["route:supply:weth", 4],
+      ["route:withdrawn-to", 1],
+    ],
+  );
+});
+
+test("the interest loop: service lines named at near zoom, no percentages; idle on the greyed band", () => {
+  const usdc = one.view.lanes.filter((l) => /^(lent-out|interest|supply-rate|spread):usdc$/.test(l.id));
+  assert.deepEqual(
+    usdc.map((l) => [l.label, l.look]),
+    [
+      ["lent out", "lane"],
+      ["interest", "lane"],
+      ["supply rate", "lane"],
+      ["spread", "lane"],
+    ],
+  );
+  for (const l of one.view.lanes) assert.doesNotMatch(l.label ?? "", /%/, l.id);
+  assert.ok(one.view.lanes.filter((l) => l.id.endsWith(":other")).every((l) => l.look === "idle"));
+});
+
+test("absorb: cased lines from Debt and each seized collateral into Reserves, on to the Absorbers trunk, hot down to the band", () => {
+  const hot = one.view.lanes.filter((l) => l.select === "hit:absorb:usdc").map((l) => [l.id, l.look, l.dashed]);
+  assert.deepEqual(hot, [
+    ["absorbed:usdc", "critical", true],
+    ["seized:collateral-weth:usdc", "critical", true],
+    ["seized:collateral-wbtc:usdc", "critical", true],
+    ["to-absorbers:usdc", "critical", true],
+  ]);
+  const trunk = one.view.lanes.filter((l) => l.id.startsWith("abs-trunk"));
+  assert.deepEqual(
+    trunk.map((l) => [l.id, l.look]),
+    [
+      ["abs-trunk:idle", "idle"],
+      ["abs-trunk:hot", "critical"],
+    ],
+  );
+  // The hot trunk reaches the band's line; the idle one runs on below it.
+  const hotEnd = trunk[1].points.at(-1)[1];
+  const toAbs = one.view.lanes.find((l) => l.id === "to-absorbers:usdc").points.at(-1)[1];
+  assert.ok(hotEnd >= toAbs);
+  assert.ok(trunk[0].points.at(-1)[1] > hotEnd);
+  assert.deepEqual(one.state.absorbs[0].seized, ["collateral-weth", "collateral-wbtc"]);
+  assert.equal(
+    O.compoundOneAbsorbWords(one.state, one.state.absorbs[0]),
+    "Another address absorbed this address once in cUSDCv3: the Comet cleared its USDC debt and seized its WETH and WBTC.",
+  );
+  // No absorb, no hot trunk.
+  assert.ok(!heavy.view.lanes.some((l) => l.id === "abs-trunk:hot"));
+});
+
+test("every coloured line opens its own timeline, filtered by ?box=&by=; rewards and the manager have none", () => {
+  const A = one.address;
+  for (const [id, r] of Object.entries(one.state.routes)) {
+    if (r.state !== "used") {
+      assert.equal(r.timeline, null, id);
+      continue;
+    }
+    const m = id === "withdrawn-to" ? "weth" : id.split(":")[1];
+    assert.equal(
+      r.timeline,
+      `/ethereum/compound-v3/${m}/${A}?box=${encodeURIComponent(`route:${id}${id === "withdrawn-to" ? ":weth" : ""}`)}&by=${A}`,
+      id,
+    );
+  }
+  assert.equal(one.state.routes.rewards.state, "not-counted");
+  assert.equal(one.state.absorbs[0].timeline, `/ethereum/compound-v3/usdc/${A}?box=absorb%3Ausdc&by=${A}`);
+  // Base links Base's position pages.
+  for (const r of Object.values(base.state.routes))
+    if (r.timeline) assert.match(r.timeline, /^\/base\/compound-v3\/[a-z]+\/0x982c/);
+});
+
+test("?box=: each line's filter names its transactions as the map counts them", () => {
+  const f = (box) => O.compoundOneBoxFilter(one.models, one.state, one.answer, one.address, box);
+  const t = f("route:transfer:usdc");
+  assert.equal(t.txs.length, 3);
+  assert.equal(t.onWords, "where this address moved a balance to or from another address in cUSDCv3");
+  assert.equal(t.mapName, "Compound V3 map");
+  assert.equal(f("route:supply:weth").txs.length, 4);
+  assert.equal(f("route:supply:weth").route, "WETH Supply");
+  assert.equal(f("route:collateral-wbtc:usdc").route, "WBTC collateral");
+  assert.equal(f("route:withdrawn-to:weth").txs.length, 1);
+  assert.equal(
+    f("route:withdrawn-to:weth").onWords,
+    "where this address withdrew or borrowed from cWETHv3 to another address",
+  );
+  const a = f("absorb:usdc");
+  assert.deepEqual(a.txs, one.state.absorbs[0].txs);
+  assert.equal(a.onWords, "where another address absorbed this address in cUSDCv3");
+  // A line with no transactions, or no line, filters nothing.
+  assert.equal(f("route:borrow:weth"), null);
+  assert.equal(f("route:nothing:usdc"), null);
+  assert.equal(f(null), null);
+});
+
+test("the manager: an uncounted ring after each used Comet's name, its words in the label; the ring points at the band head", () => {
+  for (const b of one.view.bands.filter((x) => x.used)) {
+    assert.equal(b.party.select, `party:manager:${b.key}`);
+    assert.match(
+      b.party.label,
+      /^Managers in c[A-Z]+v3: Rails does not store manager grants yet, so it cannot say whether this address has one$/,
+    );
+    assert.deepEqual(S.railOnePointOf(one.view, b.party.select), b.head);
+  }
+  assert.equal(one.view.bands.find((b) => !b.used).party, undefined);
+});
+
+test("rewards: a dotted strand per band to the Rewards station at the foot, uncounted", () => {
+  const taps = one.view.tracks.filter((t) => t.select === "route:rewards");
+  assert.deepEqual(
+    taps.map((t) => [t.route, t.dotted]),
+    [
+      ["rewards:usdc", true],
+      ["rewards:weth", true],
+      ["rewards:other", true],
+      ["rewards", true],
+    ],
+  );
+  assert.ok(!one.view.counts.some((c) => c.select === "route:rewards"));
+});
+
+test("a gap: every strand dotted, no band says its markets were not used, no absorb", () => {
+  assert.ok(heavy.state.gap);
+  const strands = heavy.view.tracks.filter((t) => /^(supply|borrow|collateral)[^:]*:/.test(t.route));
+  assert.ok(strands.length > 0);
+  for (const t of strands) assert.equal(t.dotted, true, t.route);
+  assert.equal(heavy.view.counts.length, 0);
+  assert.deepEqual(heavy.state.absorbs, []);
+});
+
+test("focus and card lines: a used Comet centres its band, an unused one the greyed band", () => {
+  assert.equal(O.compoundOneFocus(one.state, "usdc"), "usdc");
+  assert.equal(O.compoundOneFocus(one.state, "usdt"), "other");
+  assert.equal(O.compoundOneFocus(one.state, "nope"), null);
+  assert.equal(O.compoundOneCardLine(one.state, "usdc"), "8 transactions");
+  assert.equal(O.compoundOneCardLine(one.state, "weth"), "4 transactions");
+});
+
+test("the sample fixture: two Comets, one absorb, transfers and a withdrawal to another address", () => {
+  assert.deepEqual(one.json.markets, ["usdc", "weth"]);
+  assert.equal(one.answer.address ?? one.json.address, "0x963000000000000000000000000000000000c309");
+  assert.equal(FX.COMPOUND_V3_RAIL_FIXTURE_ADDRESSES[one.json.address], "one-map");
+  assert.match(one.json._note, /^SYNTHETIC/);
+});
+
+/** The widest empty run, across and down, between the drawn parts: each
+ *  line's segments, and each station, caption, count and band head. */
+function widestGutter(view) {
+  const iv = { x: [], y: [] };
+  const seg = (a, b) => {
+    iv.x.push([Math.min(a[0], b[0]), Math.max(a[0], b[0])]);
+    iv.y.push([Math.min(a[1], b[1]), Math.max(a[1], b[1])]);
+  };
+  for (const t of [...view.tracks, ...view.lanes])
+    for (let i = 1; i < t.points.length; i++) seg(t.points[i - 1], t.points[i]);
+  for (const p of [
+    ...view.stations.map((s) => s.at),
+    ...view.texts.map((t) => t.at),
+    ...view.counts.map((c) => c.at),
+    ...view.bands.map((b) => b.head),
+  ])
+    seg(p, p);
+  const widest = (list) => {
+    list.sort((a, b) => a[0] - b[0]);
+    let end = list[0][1];
+    let w = 0;
+    for (const [a, b] of list) {
+      w = Math.max(w, a - end);
+      end = Math.max(end, b);
+    }
+    return w;
+  };
+  return { x: widest(iv.x), y: widest(iv.y) };
+}
+
+test("decision 0075 point 9: no empty gutter wider than two steps, the trunks a step past the bands", () => {
+  for (const x of [one, base, heavy]) {
+    const g = widestGutter(x.view);
+    assert.ok(g.x <= 2 * S.RAIL_ONE_COMPACT.trunkStep, `across ${g.x}`);
+    assert.ok(g.y <= 2 * S.RAIL_ONE_COMPACT.row, `down ${g.y}`);
+    // The Absorbers a trunk step past the bands' east edge, its station at
+    // the first band's top; Rewards one step further.
+    const edge = Math.max(...x.view.bands.map((b) => b.box.x + b.box.w));
+    const abs = x.view.stations.find((s) => s.select === "station:absorbers").at;
+    const rew = x.view.stations.find((s) => s.select === "station:rewards").at;
+    assert.equal(abs[0], edge + S.RAIL_ONE_COMPACT.trunk);
+    assert.equal(abs[1], x.view.bands[0].box.y);
+    assert.equal(rew[0], abs[0] + S.RAIL_ONE_COMPACT.trunkStep);
+    // Bands one step apart.
+    for (let i = 1; i < x.view.bands.length; i++) {
+      const [a, b] = [x.view.bands[i - 1].box, x.view.bands[i].box];
+      assert.equal(b.y - (a.y + a.h), S.RAIL_ONE_COMPACT.bandGap);
+    }
+  }
+});
+
+test("decision 0075 point 9: the sample's drawing against its size before the compact layout (1112 by 1490)", () => {
+  assert.deepEqual(one.view.size, { w: 1116, h: 1106 });
+  assert.deepEqual(base.view.size, { w: 1116, h: 786 }); // was 1112 by 1106
+  assert.deepEqual(heavy.view.size, { w: 1116, h: 430 }); // was 1112 by 656
+});
+
+test("card line: a Comet with an absorb and no counted moves reads absorbed, one with neither held", () => {
+  const routes = Object.fromEntries(
+    Object.entries(one.state.routes).map(([k, r]) => [k, k.endsWith(":usdc") ? { ...r, n: 0 } : r]),
+  );
+  assert.equal(O.compoundOneCardLine({ ...one.state, routes }, "usdc"), "absorbed");
+  assert.equal(O.compoundOneCardLine({ ...one.state, routes, absorbs: [] }, "usdc"), "held");
+});
+
+test("the Reserves sheet's statement names the market's base token, and the sheet reads it from the market", () => {
+  assert.equal(
+    O.compoundOneReservesWords("WETH"),
+    "The WETH market’s reserves, in WETH: the spread of borrowers’ interest, less the debt absorbs clear. Collateral an absorb seizes is held beside them. Reserves stay in the Comet.",
+  );
+  assert.doesNotMatch(O.compoundOneReservesWords("WETH"), /USDC/);
+  const sheet = readFileSync(
+    new URL("../../components/protocol/compound/compound-v3-one-map.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(sheet, /compoundOneReservesWords\(m\?\.baseSymbol/);
+});
+
+test("a position page's line filter reads the answer without the Comets' reserves", () => {
+  const filter = readFileSync(new URL("../../lib/compound-v3/box-filter.ts", import.meta.url), "utf8");
+  assert.match(filter, /loadCompoundV3Rail\(by, chain, false\)/);
+  const load = readFileSync(new URL("../../lib/compound-v3/rail-map-load.ts", import.meta.url), "utf8");
+  // Not started, so nothing waits on it.
+  assert.match(load, /const roster\$ = withRoster \? loadCompoundRailRoster\(setting\.chain\) : null;/);
+  assert.match(load, /const roster = roster\$ \? await roster\$ : null;/);
+});
+
+test("the Ethereum event page drops a line filter's ?box= and ?by=", () => {
+  const page = readFileSync(
+    new URL("../../app/(app)/ethereum/compound-v3/[market]/[wallet]/event/[eventId]/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(page, /k !== "box" && k !== "by"/);
+});

@@ -60,6 +60,8 @@ import { COMPOUND_FOLDER_REGISTER, COMPOUND_LIQUIDATION_RUNS } from "@/lib/compo
 import { interleaveRowPlan, servedFoldersEnabled, type ServedFolder } from "@/lib/shared/timeline-folder";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
+import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
+import type { CompoundBoxFilter } from "@/lib/compound-v3/rail-one-map";
 import { groupEventsByTx } from "@/lib/shared/explainer-prose";
 import { previousEventById, previousEventByTx, previousPastFolders } from "@/lib/compound/row-facts";
 import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
@@ -229,6 +231,12 @@ interface CompoundPositionViewProps {
    *  default; `?folders=0` reads the flat window). Its row plan puts the
    *  folders back between the ungrouped events. */
   initialGrouped: CompoundGroupedTimelineResult | null;
+  /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
+   *  998): the line's transactions, resolved on the server from the map's
+   *  answer. */
+  boxFilter?: CompoundBoxFilter | null;
+  /** The query named a line's filter: the page reads the flat history. */
+  boxAsked?: boolean;
 }
 
 export default function CompoundPositionView({
@@ -239,6 +247,8 @@ export default function CompoundPositionView({
   initialCutoffBlock,
   initialOpening,
   initialGrouped,
+  boxFilter = null,
+  boxAsked = false,
 }: CompoundPositionViewProps) {
   const marketLabel = marketOf(market).label;
   // The event route draws the sub-nav and the event's card in page mode with
@@ -301,7 +311,7 @@ export default function CompoundPositionView({
       try {
         // The same choice the server half made: ONE timeline read, in the
         // shape the URL asked for.
-        const asked = servedFoldersEnabled();
+        const asked = servedFoldersEnabled() && !boxAsked;
         const [pData, flat, grouped] = await Promise.all([
           // Both scoped to the one market — the backend filters on `market`, so
           // the position list is 0-or-1 row and the timeline is this market only.
@@ -325,7 +335,7 @@ export default function CompoundPositionView({
     return () => {
       cancelled = true;
     };
-  }, [wallet, market, seeded, tailTry]);
+  }, [wallet, market, seeded, tailTry, boxAsked]);
 
   // The opening balance — the second of the windowed page's two requests, and
   // deliberately not merged into the first: the rows land and the list is
@@ -433,7 +443,12 @@ export default function CompoundPositionView({
   // rows do not hold is read from the index as its segment
   // (hooks/useTimelineSegment.ts). The preload stays the page's whole-history
   // record; the timeline alone swaps.
+  // A one map line's filter (ui-jobs 998): the other rows hide after
+  // numbering, as on the Aave V3 wallet page.
+  const lineFilter = useRailRouteFilter(compoundEvents, boxFilter?.txs, ["box", "by"]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    hideIds: lineFilter.hideIds,
+    onClearHideIds: lineFilter.clear,
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: compoundEvents,
     groupedTail,
@@ -589,6 +604,19 @@ export default function CompoundPositionView({
                 />
               )}
               <ChainTruthTimeline
+                notice={
+                  lineFilter.clear && boxFilter ? (
+                    <RailRouteFilterNotice
+                      shown={lineFilter.shown}
+                      total={lineFilter.total}
+                      route={boxFilter.route}
+                      onWords={boxFilter.onWords}
+                      mapName={boxFilter.mapName}
+                      anatomy="L13·compound-v3"
+                      onClear={lineFilter.clear}
+                    />
+                  ) : undefined
+                }
                 liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
                 loadOlder={{
                   off: "No read of the events past the cut is offered here yet.",

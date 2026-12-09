@@ -81,6 +81,15 @@ export const RAIL_ONE_JOIN = 20;
 /** The radius a flow's corner turns on (`railPathD`). */
 export const RAIL_ONE_LANE_BEND = 10;
 
+/** A compact one map's steps (decision 0075 point 9), read off Liquity V2's
+ *  (lib/liquity-v2/rail-one-map.ts), which keeps its own numbers: the first
+ *  trunk drawn once `trunk` past the bands' east edge (PIL_X against
+ *  BAND_X + BAND_W) and each further one `trunkStep` on (RED_X, GAS_X); bands
+ *  `bandGap` apart (ONE_BAND.gap); a station row `row` under the one above
+ *  it (ONE_BAND's pool to surplus); a service line's turn `lane` past the
+ *  one before it. */
+export const RAIL_ONE_COMPACT = { trunk: 40, trunkStep: 50, bandGap: 24, row: 64, lane: 40 } as const;
+
 /** Where a flow ends or starts on another at a right angle, away from any
  *  station, it turns along that line for `RAIL_ONE_JOIN` so the joint draws
  *  as a curve, as a line's corner does: a one-way flow ending there merges
@@ -277,6 +286,10 @@ export interface RailOneBand {
   /** The icons of the assets a band of several holds, overlapped, in place
    *  of the symbol's. */
   icons?: string[];
+  /** A third party Rails does not count, with a say on the whole group: an
+   *  empty pink ring after the name, its own press (Compound V3's manager,
+   *  ui-jobs 998; decision 0075 point 3); `label` says it in words. */
+  party?: { select: string; label: string };
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the
@@ -391,6 +404,8 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (p) return p.at;
   const r = view.rates.find((x) => x.select === sel);
   if (r) return r.at;
+  const b = view.bands.find((x) => x.party?.select === sel);
+  if (b) return b.head;
   if (sel === "holder") return view.hub.at;
   return null;
 }

@@ -1527,6 +1527,21 @@ function Labels({
           ) : (
             (b.title ?? b.symbol)
           )}
+          {b.party && (
+            // A third party Rails does not count, with a say on the whole
+            // group: an empty pink ring after the name (Compound V3's
+            // manager, ui-jobs 998), its own press.
+            <span
+              className="pointer-events-auto inline-flex cursor-pointer items-center text-[var(--rail-party)]"
+              aria-label={b.party.label}
+              {...part(b.party.select)}
+              {...press(b.party.select)}
+              data-one-band-party={b.party.select}
+              data-one-symbol="not-counted"
+            >
+              <PartySymbol counted={false} />
+            </span>
+          )}
           {/* Unused: the grey icon and muted name say it on the map. */}
           {!b.used && <span className="sr-only">{b.idleWords ?? ", not used by this address"}</span>}
         </div>

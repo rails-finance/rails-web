@@ -81,6 +81,8 @@ import { TimelineActivityHeader } from "@/components/shared/timeline-toolbar";
 import { CaptureSourceProvider, type CaptureSource } from "@/lib/shared/capture-source";
 import { CompoundBalanceReadProvider, type CompoundBalanceRead } from "@/components/protocol/compound/balance-read";
 import { useTimelineSegment } from "@/hooks/useTimelineSegment";
+import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
+import type { CompoundBoxFilter } from "@/lib/compound-v3/rail-one-map";
 import { eventsBelowLife, replaySegmentReads } from "@/lib/api/fetch-replay-segment";
 import { fetchTimelineFolderMembers } from "@/lib/api/fetch-timeline-folder";
 import { TIMELINE_WINDOW_ROWS, WHOLE_HISTORY } from "@/lib/shared/timeline-opening-balance";
@@ -197,6 +199,7 @@ function MarketSection({
   retryIn,
   sweptClean,
   captureSource,
+  boxFilter,
 }: {
   d: CompoundPageDeployment;
   section: Section;
@@ -213,6 +216,8 @@ function MarketSection({
   sweptClean: boolean;
   /** Which capture answered — the index or the sweep. Words below differ. */
   captureSource: CaptureSource;
+  /** A one map line's filter (ui-jobs 998). */
+  boxFilter: CompoundBoxFilter | null;
 }) {
   const { market, chain, replay } = section;
   const TIMELINE_ROUTE = d.routes.timeline;
@@ -257,7 +262,12 @@ function MarketSection({
     () => replaySegmentReads(TIMELINE_ROUTE, wallet, { market: market.key }),
     [TIMELINE_ROUTE, wallet, market.key],
   );
+  // A one map line's filter (ui-jobs 998): the other rows hide after
+  // numbering, as on the Aave V3 wallet page.
+  const lineFilter = useRailRouteFilter(compoundEvents, boxFilter?.txs, ["box", "by"]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    hideIds: lineFilter.hideIds,
+    onClearHideIds: lineFilter.clear,
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: compoundEvents,
     groupedTail,
@@ -431,6 +441,19 @@ function MarketSection({
 
           {timelineState === "ready" && timeline ? (
             <ChainTruthTimeline
+              notice={
+                lineFilter.clear && boxFilter ? (
+                  <RailRouteFilterNotice
+                    shown={lineFilter.shown}
+                    total={lineFilter.total}
+                    route={boxFilter.route}
+                    onWords={boxFilter.onWords}
+                    mapName={boxFilter.mapName}
+                    anatomy="L13·compound-v3"
+                    onClear={lineFilter.clear}
+                  />
+                ) : undefined
+              }
               liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
               loadOlder={{
                 off: "No read of the events past the cut is offered here yet.",
@@ -537,6 +560,12 @@ export interface CompoundWalletViewProps {
   /** The roster key of the one market this page draws. Absent, the page draws
    *  every market the wallet touched. */
   market?: string;
+  /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
+   *  998), resolved on the server from the map's answer; the page then reads
+   *  the flat history. */
+  boxFilter?: CompoundBoxFilter | null;
+  /** The query named a line's filter. */
+  boxAsked?: boolean;
 }
 
 export function CompoundWalletView({
@@ -545,6 +574,8 @@ export function CompoundWalletView({
   initialWallet,
   initialTimeline,
   market: onlyMarket,
+  boxFilter = null,
+  boxAsked = false,
 }: CompoundWalletViewProps & { deployment: CompoundPageDeployment }) {
   const seeded = initialWallet != null;
   // Rehydrated through the same function the fetch client runs on a response
@@ -615,7 +646,7 @@ export function CompoundWalletView({
         mark: `${d.csvPrefix}-timeline`,
         // `?folders=0` is the way back to the flat list, the test every grouped
         // page shares; the event route reads flat, its card among the events.
-        params: d.grouped && servedFoldersEnabled() && !pinnedRoute ? { group: "1" } : undefined,
+        params: d.grouped && servedFoldersEnabled() && !pinnedRoute && !boxAsked ? { group: "1" } : undefined,
       })
         .then((d) => {
           if (cancelled) return;
@@ -642,7 +673,7 @@ export function CompoundWalletView({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [wallet, timelineSeeded, pinnedRoute, d, overBudgetAsks, waitOverBudget]);
+  }, [wallet, timelineSeeded, pinnedRoute, d, overBudgetAsks, waitOverBudget, boxAsked]);
 
   // A history the store has not yet confirmed is asked again for a while, and
   // taken once it is the whole life.
@@ -693,7 +724,7 @@ export function CompoundWalletView({
         wallet,
         route: d.routes.timeline,
         mark: `${d.csvPrefix}-timeline`,
-        params: d.grouped && servedFoldersEnabled() && !pinnedRoute ? { group: "1" } : undefined,
+        params: d.grouped && servedFoldersEnabled() && !pinnedRoute && !boxAsked ? { group: "1" } : undefined,
       })
         .then((d) => {
           if (cancelled) return;
@@ -709,7 +740,7 @@ export function CompoundWalletView({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [swept, wallet, pinnedRoute, d]);
+  }, [swept, wallet, pinnedRoute, d, boxAsked]);
 
   const events = useMemo<BaseActivityEvent[]>(() => timeline?.events ?? [], [timeline]);
   // A market page's events are its market's; `untouched` below reads the
@@ -1047,6 +1078,7 @@ export function CompoundWalletView({
                     retryIn={retryIn}
                     sweptClean={sweptClean}
                     captureSource={captureSource}
+                    boxFilter={boxFilter}
                   />
                 ))}
               </div>

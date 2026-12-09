@@ -7,6 +7,7 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { marketOf } from "@/lib/compound/asset-catalog";
 import { loadCompoundPositionTail } from "@/lib/compound/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
+import { compoundBoxAsked, compoundBoxFilterOf } from "@/lib/compound-v3/box-filter";
 import CompoundPositionView from "./position-view";
 
 interface Props {
@@ -53,12 +54,19 @@ export default async function CompoundPositionPage({ params, searchParams }: Pro
   const wallet = rawWallet.toLowerCase();
   const market = rawMarket.toLowerCase();
 
-  // Rows by default; `?folders=0` reads the flat window.
-  const grouped = servedFoldersFromParam((await searchParams).folders);
-  // The index head beside the tail: the block the card states (ui-jobs 512).
-  const [tail, read] = await Promise.all([
+  // Rows by default; `?folders=0` reads the flat window. A one map line's
+  // filter (`?box=<selection>&by=<address>`, ui-jobs 998) reads the flat
+  // history: a folder's members are not judged by a filter by transaction
+  // until read.
+  const sp = await searchParams;
+  const asked = compoundBoxAsked(sp);
+  const grouped = servedFoldersFromParam(sp.folders) && !asked;
+  // The index head beside the tail: the block the card states (ui-jobs 512);
+  // the map's answer for a line's filter beside both.
+  const [tail, read, boxFilter] = await Promise.all([
     loadCompoundPositionTail(wallet, market, grouped),
     indexReadAt(MAINNET_CHAIN_ID),
+    compoundBoxFilterOf(sp, "ethereum"),
   ]);
 
   return (
@@ -78,6 +86,8 @@ export default async function CompoundPositionPage({ params, searchParams }: Pro
         initialCutoffBlock={tail.cutoffBlock}
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
+        boxFilter={boxFilter}
+        boxAsked={asked}
       />
     </PositionReadProvider>
   );

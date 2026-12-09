@@ -1,17 +1,13 @@
 "use client";
 
-// How one address used Compound V3 on Ethereum, Base or Arbitrum (ui-jobs 963): the
-// wallet heading and its trail (H13; "Compound V3 map" the protocol menu's
-// first row, ticked here), then the rail map
+// The Compound V3 family rail map's page as it stood before the one map
+// (ui-jobs 963): the wallet heading and its trail, then the rail map
 // (components/shared/rail-map/rail-map.tsx, the Compound V3 family over the
-// markets the server listed, on the chain's setting) on the model the server
-// built (lib/compound-v3/rail-map.ts), as the Aave V4 map page draws it.
-// Under the map, the answer's sentence on the events it reads, on Base how
-// much of the Comets' history Rails holds, from the lane's coverage
-// (`coverageLine`), and what the answer does not count, each with its
-// reason. On Arbitrum, an address whose history Rails has not read draws no
-// map: the answer's line, and a link to its positions, whose pages read it. `?market=<key>` opens a market's map; `?tx=<hash>` draws one
-// transaction's.
+// markets the server listed, on the chain's setting), the answer's lines
+// under it, and on Arbitrum the not-stored line. The map pages draw the one
+// map since ui-jobs 998 (components/protocol/compound/compound-one-map-page.tsx);
+// this copy stays with the tests, so the family's model, views and renders
+// keep their golden (scripts/fixtures/compound-v3-rail-map/golden.json).
 
 import Link from "next/link";
 import { Suspense, useMemo } from "react";

@@ -3,8 +3,8 @@
 // scripts/fixtures/aave-v3-rail-map/golden.json from the code at cefbbfc8b,
 // before the family took a deployment for SparkLend. Today's code must give
 // the same hash for each. A deliberate change to the Aave V3 map records its
-// new hashes in `moved`, with the reason in the file's note, in the commit
-// that makes it.
+// new hashes in `moved` (views) or `movedModels` (models), with the reason in
+// the file's note, in the commit that makes it.
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -31,6 +31,7 @@ const now = JSON.parse(
 test("golden: the cases recorded are the cases built", () => {
   assert.deepEqual(Object.keys(now.models), Object.keys(golden.models));
   assert.deepEqual(Object.keys(now.views), Object.keys(golden.views));
+  assert.deepEqual(Object.keys(golden.movedModels), Object.keys(golden.models));
   assert.equal(Object.keys(golden.models).length, 110);
   assert.equal(Object.keys(golden.views).length, 180);
 });

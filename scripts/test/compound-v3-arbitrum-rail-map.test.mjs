@@ -392,9 +392,9 @@ test("routes: the Arbitrum map's path; the position page and the wallet overview
   assert.match(dep, /railMap: "arbitrum"/);
   const overview = readFileSync(path.join(REPO, "app/(app)/arbitrum/compound-v3/[market]/wallet-overview.tsx"), "utf8");
   assert.match(overview, /trail: compoundV3Trail\(wallet, "arbitrum"\)/);
-  const notFound = readFileSync(path.join(REPO, "app/(app)/arbitrum/compound-v3/map/[address]/not-found.tsx"), "utf8");
+  const notFound = readFileSync(path.join(REPO, "app/(map)/arbitrum/compound-v3/map/[address]/not-found.tsx"), "utf8");
   assert.match(notFound, /heading="Not a Compound V3 map on Arbitrum"/);
-  const page = readFileSync(path.join(REPO, "app/(app)/arbitrum/compound-v3/map/[address]/page.tsx"), "utf8");
+  const page = readFileSync(path.join(REPO, "app/(map)/arbitrum/compound-v3/map/[address]/page.tsx"), "utf8");
   assert.match(page, /loadCompoundV3Rail\(address, "arbitrum"\)/);
-  assert.match(page, /compoundV3MapState\(address, read, tx, COMPOUND_V3_ARBITRUM_RAIL\)/);
+  assert.match(page, /compoundOneState\(address, read, tx, COMPOUND_V3_ARBITRUM_RAIL\)/);
 });
