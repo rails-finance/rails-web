@@ -716,7 +716,7 @@ export function buildAaveRailModel(
     const xs = [...e.unread];
     if (xs.length > 0 && routes[id]?.state === "used")
       routes[id].notes.push(
-        `It also moved ${xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]}, whose ${xs.length > 1 ? "amounts" : "amount"} did not load.`,
+        `${xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : xs[0]} moved; ${xs.length > 1 ? "their amounts" : "its amount"} did not load.`,
       );
   }
 

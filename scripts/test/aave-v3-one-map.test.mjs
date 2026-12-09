@@ -30,23 +30,29 @@ const read = (dir, name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${dir}/${name}.json`, import.meta.url), "utf8"));
 
 /** The one map's state and view for a fixture, as the page builds them. */
-function build(json, dep, adapt, reservesOf, positionHref) {
+function build(json, dep, adapt, reservesOf, positionHref, rosterRead = true) {
   const answer = adapt(json);
   const delegates = {};
   for (const f of answer.footpaths) (delegates[`${f.market}:${f.reserve}`] ??= []).push(A.aaveShort(f.delegate));
   const reserves = reservesOf(
-    json._markets,
+    rosterRead ? json._markets : null,
     A.aaveRailAnswerReserves(answer, (a) => json._tokens?.[a]?.symbol ?? a, dep),
     delegates,
   );
-  const ctx = { reserves, tokens: json._tokens ?? {}, emodeLabels: json._markets.emode, positionHref, deployment: dep };
+  const ctx = {
+    reserves,
+    tokens: json._tokens ?? {},
+    emodeLabels: rosterRead ? json._markets.emode : undefined,
+    positionHref,
+    deployment: dep,
+  };
   const models = {
     whole: A.buildAaveRailModel(answer, ctx),
     own: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "own"), ctx),
     atoken: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "atoken"), ctx),
     liquidation: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "liquidation"), ctx),
   };
-  const state = O.aaveOneMapState(dep, reserves, answer, models, json.address, positionHref);
+  const state = O.aaveOneMapState(dep, reserves, answer, models, json.address, positionHref, rosterRead);
   return { state, view: O.aaveOneMapView(state), models, dep };
 }
 
@@ -341,7 +347,7 @@ test("?box=: every coloured line's timeline link names its own transactions, as 
   assert.deepEqual(named("route:borrow:core-usdc")[0], "USDC Borrow");
   assert.deepEqual(named("liquidation:core-weth~core-usdc"), [
     null,
-    "where another address liquidated this address, repaying USDC this address owed and taking WETH from its supply",
+    "where another address liquidated this address, repaying its USDC debt and taking WETH from its supply",
     1,
   ]);
   assert.deepEqual(named("route:atoken:core-usdc"), [null, "where this address repaid USDC debt with aTokens", 1]);
@@ -433,7 +439,7 @@ test("Other addresses never filters: each market listing a token the transfers m
   const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
   const WBTC = "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599";
   const NONE = "0x00000000000000000000000000000000000000aa";
-  const withRows = (rows, tokens = { [WBTC]: { symbol: "WBTC", decimals: 8 } }) => {
+  const withRows = (rows, tokens = { [WBTC]: { symbol: "WBTC", decimals: 8 } }, rosterRead = true) => {
     const j = structuredClone(aaveJson);
     j._tokens = { ...j._tokens, ...tokens };
     j.rows = [...rows, ...j.rows.filter((r) => !r.routes.some((h) => h.id === "transfers"))];
@@ -445,6 +451,7 @@ test("Other addresses never filters: each market listing a token the transfers m
       (x) => A.aaveRailAnswer(x),
       (roster, extra, d) => AF.aaveRailReserves(roster, extra, d),
       (m) => `/ethereum/aave-v3/${j.address}${m === "core" ? "" : `?market=${m}`}`,
+      rosterRead,
     );
   };
   const sheet = (b) => {
@@ -471,7 +478,7 @@ test("Other addresses never filters: each market listing a token the transfers m
   // A token whose decimals did not load: named in a note, never dropped.
   const unread = withRows([at(1, WETH), at(4, WBTC)], { [WBTC]: undefined });
   assert.deepEqual(amounts(unread), [["WETH", "1.00"]]);
-  assert.ok(unread.models.whole.routes.transfers.notes.includes("It also moved WBTC, whose amount did not load."));
+  assert.ok(unread.models.whole.routes.transfers.notes.includes("WBTC moved; its amount did not load."));
   assert.deepEqual(sheet(mixed), [
     5,
     [
@@ -490,8 +497,37 @@ test("Other addresses never filters: each market listing a token the transfers m
   assert.deepEqual(sheet(withRows([at(1, WETH), at(2, NONE)])), [
     2,
     [],
-    "A transfer names its token but not its market, and a token these transfers moved matches no reserve Rails read, so the market can’t be told.",
+    "A transfer names its token but not its market, and one token these transfers moved is not among this map’s reserves, so its market is unknown.",
   ]);
   // SparkLend: one market, the same unfiltered link.
   assert.equal(spark.state.routes.transfers?.timeline ?? null, null);
+  // Without the roster, a token the answer names in one market of several
+  // does not settle the transfer's: every market linked, with the caveat.
+  const coreOnly = withRows([at(1, WETH)], undefined, false);
+  assert.ok(!coreOnly.state.reserves.some((r) => r.market === "prime" && r.symbol === "WETH"));
+  assert.deepEqual(sheet(coreOnly), [
+    1,
+    AL.AAVE_V3_RAIL.markets.map((m) => [`${m.name} position`, m.key === "core" ? base : `${base}?market=${m.key}`]),
+    "A transfer names its token but not its market, and the list of each market’s reserves did not load. Each link opens one market’s whole timeline.",
+  ]);
+  // SparkLend without the roster and with a token no reserve lists: its one
+  // market is linked all the same.
+  const sj = structuredClone(sparkJson);
+  sj.rows = [at(1, NONE), ...sj.rows.filter((r) => !r.routes.some((h) => h.id === "transfers"))];
+  sj.route_totals = { ...sj.route_totals, transfers: 1 };
+  sj.total_rows = sj.rows.length;
+  const sparkBase = `/ethereum/spark/${sj.address}`;
+  const sparkNone = build(
+    sj,
+    SF.SPARK_RAIL,
+    (j) => SP.sparkRailAnswer(j),
+    (roster, extra, d) => SF.sparkRailReserves(roster, extra, d),
+    () => sparkBase,
+    false,
+  );
+  assert.deepEqual(sheet(sparkNone), [
+    1,
+    [["SparkLend position", sparkBase]],
+    "The link opens SparkLend’s whole timeline.",
+  ]);
 });

@@ -135,6 +135,7 @@ export function aaveFamilyOneState(
     { whole, ...parts },
     address,
     ctx.positionHref,
+    read.roster != null,
   );
   // `?tx=`: the transaction's routes and acts lit, its band centred.
   const hash = railTxFromParam(tx);

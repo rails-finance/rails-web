@@ -199,7 +199,7 @@ export function aaveOneBoxFilter(
   if (liq) {
     const l = one.liquidations.find((x) => x.id === liq[1]);
     const what = [
-      ...(l?.repaid ? [`repaying ${symbol(l.repaid)} this address owed`] : []),
+      ...(l?.repaid ? [`repaying its ${symbol(l.repaid)} debt`] : []),
       ...(l?.seized ? [`taking ${symbol(l.seized)} from its supply`] : []),
     ].join(" and ");
     return out(l?.txs, null, `where another address liquidated this address${what ? `, ${what}` : ""}`);
@@ -214,6 +214,10 @@ export function aaveOneMapState(
   models: AaveOneModels,
   address: string,
   positionHref: (market: string) => string,
+  /** Whether the markets page's roster was read: without it the reserves
+   *  are only those the answer names, so one market listing a token does
+   *  not settle a transfer's market. */
+  rosterRead = true,
 ): AaveOneMapState {
   const one = models.whole.tx != null;
   const marketOf = (k: string) => reserves.find((r) => r.key === k)?.market ?? dep.markets[0]?.key ?? "";
@@ -250,7 +254,8 @@ export function aaveOneMapState(
   // Other addresses: a transfer's leg names its token and not its market,
   // so the line never filters (the manager's ruling for ui-jobs 998, until
   // the answer carries the market). Its sheet links each market that lists
-  // a token the transfers moved, unfiltered.
+  // a token the transfers moved, unfiltered; a one-market deployment always
+  // links its market, and without the roster every market is linked.
   const tr = routes.transfers;
   if (tr) {
     tr.timeline = null;
@@ -262,11 +267,19 @@ export function aaveOneMapState(
       ),
     );
     const listing = (t: string) => reserves.filter((r) => r.address.toLowerCase() === t);
+    const caveat = "A transfer names its token but not its market";
+    const each = "Each link opens one market’s whole timeline.";
     if (tr.n > 0 && !one && tokens.size > 0) {
-      if ([...tokens].some((t) => listing(t).length === 0))
-        tr.placesWords =
-          "A transfer names its token but not its market, and a token these transfers moved matches no reserve Rails read, so the market can’t be told.";
-      else {
+      // One market: every transfer is its own, whatever the roster holds.
+      if (dep.markets.length === 1) {
+        tr.places = [{ label: `${dep.markets[0].name} position`, href: positionHref(dep.markets[0].key) }];
+        tr.placesWords = `The link opens ${dep.markets[0].name}’s whole timeline.`;
+      } else if ([...tokens].some((t) => listing(t).length === 0))
+        tr.placesWords = `${caveat}, and one token these transfers moved is not among this map’s reserves, so its market is unknown.`;
+      else if (!rosterRead) {
+        tr.places = dep.markets.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
+        tr.placesWords = `${caveat}, and the list of each market’s reserves did not load. ${each}`;
+      } else {
         const could = dep.markets.filter((m) => [...tokens].some((t) => listing(t).some((r) => r.market === m.key)));
         tr.places = could.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
         const shared = [
@@ -282,7 +295,7 @@ export function aaveOneMapState(
           could.length === 1
             ? `The link opens ${could[0].name}’s whole timeline.`
             : shared.length > 0
-              ? `A transfer names its token but not its market, and ${railAnd(shared)} ${shared.length === 1 ? "is" : "are"} listed in ${railAnd(
+              ? `${caveat}, and ${railAnd(shared)} ${shared.length === 1 ? "is" : "are"} listed in ${railAnd(
                   [
                     ...new Set(
                       [...tokens]
@@ -291,8 +304,8 @@ export function aaveOneMapState(
                         .map((r) => r.market),
                     ),
                   ].map(name),
-                )}. Each link opens one market’s whole timeline.`
-              : "A transfer names its token but not its market. Each link opens one market’s whole timeline.";
+                )}. ${each}`
+              : `${caveat}. ${each}`;
       }
     }
   }
