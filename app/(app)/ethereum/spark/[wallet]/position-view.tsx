@@ -233,7 +233,9 @@ export default function SparkPositionDetail({
         // asked for. Exactly one of the two below is ever made, and a grouped
         // answer seeds the row plan in the same breath as the events it
         // interleaves.
-        const asked = servedFoldersEnabled();
+        // A one map line's filter reads the flat history, as the server
+        // half does (page.tsx).
+        const asked = servedFoldersEnabled() && boxFilter == null;
         const [pData, flat, grouped] = await Promise.all([
           fetchSparkPositions({ wallet, limit: 1 }),
           asked ? null : fetchSparkTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),
