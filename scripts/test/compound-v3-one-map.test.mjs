@@ -163,7 +163,7 @@ test("absorb: cased lines between Reserves and Debt, each seized collateral and 
       select: "hit:absorb:usdc",
       group: "usdc",
       at: [one.view.triggers[0].at[0], link.points.at(-1)[1]],
-      label: "A liquidation bot triggered this in cUSDCv3",
+      label: "Another address triggered this in cUSDCv3",
     },
   ]);
   const tri = one.view.counts.find((c) => c.select === "hit:absorb:usdc");
@@ -208,7 +208,7 @@ test("absorb: cased lines between Reserves and Debt, each seized collateral and 
   const sheet = O.compoundOneAbsorbSheet(one.state, one.state.absorbs[0], one.models.absorb);
   assert.equal(
     sheet.lead,
-    "A liquidation bot triggered this and earned only Compound’s absorber points. The market took all of this address’s WETH and WBTC, paid off its 15,000 USDC debt from its reserves, and returned the 210 USDC left over as a supply balance.",
+    "Another address triggered this. The market took all of this address’s WETH and WBTC, paid off its 15,000 USDC debt from its reserves, and credited the 210 USDC left over to its supply balance.",
   );
   assert.deepEqual(
     sheet.flows.map((f) => [f.label, f.amounts.map((x) => `${x.text} ${x.asset}`).join()]),
@@ -216,7 +216,7 @@ test("absorb: cased lines between Reserves and Debt, each seized collateral and 
       ["Debt paid off by the market", "15.0K USDC"],
       ["Collateral taken", "10.00 WETH"],
       ["Collateral taken", "0.50 WBTC"],
-      ["Left over, returned to this address", "210.00 USDC"],
+      ["Left over, credited to this address", "210.00 USDC"],
     ],
   );
   // No surplus, no clause; several absorbs, "N times" and "In all".
@@ -225,7 +225,7 @@ test("absorb: cased lines between Reserves and Debt, each seized collateral and 
   const twice = { ...one.state.absorbs[0], txs: ["0x1", "0x2"] };
   assert.equal(
     O.compoundOneAbsorbSheet(one.state, twice, none).lead,
-    "A liquidation bot triggered this 2 times and earned only Compound’s absorber points. In all, the market took all of this address’s WETH and WBTC and paid off its 15,000 USDC debt from its reserves.",
+    "Another address triggered this 2 times. In all, the market took all of this address’s WETH and WBTC and paid off its 15,000 USDC debt from its reserves.",
   );
   assert.doesNotMatch(JSON.stringify(sheet), /absorbed|credited in an absorb/i);
   // No absorb, no hot trunk.
@@ -437,14 +437,14 @@ test("card line: a Comet with an absorb and no counted moves reads absorbed, one
   const routes = Object.fromEntries(
     Object.entries(one.state.routes).map(([k, r]) => [k, k.endsWith(":usdc") ? { ...r, n: 0 } : r]),
   );
-  assert.equal(O.compoundOneCardLine({ ...one.state, routes }, "usdc"), "absorbed");
+  assert.equal(O.compoundOneCardLine({ ...one.state, routes }, "usdc"), "liquidated");
   assert.equal(O.compoundOneCardLine({ ...one.state, routes, absorbs: [] }, "usdc"), "held");
 });
 
 test("the Reserves sheet's statement names the market's base token, and the sheet reads it from the market", () => {
   assert.equal(
     O.compoundOneReservesWords("WETH"),
-    "The WETH market’s reserves, in WETH: the spread of borrowers’ interest, less what absorbs pay out. Collateral an absorb seizes is held beside them.",
+    "The WETH market’s reserves, in WETH: the spread of borrowers’ interest, less what absorbs pay out. Collateral an absorb takes is held beside them.",
   );
   assert.doesNotMatch(O.compoundOneReservesWords("WETH"), /USDC/);
   const sheet = readFileSync(

@@ -265,7 +265,7 @@ export function CompoundAbsorbBreakdown({
             {baseAmt(split.cleared)}
           </Prov>
         </StatCard>
-        <StatCard label="Left over, returned to this address">
+        <StatCard label="Left over, credited to this address">
           <Prov
             info={absorbCreditProv(sym, coords, { paidOut: formatExactDecimal(split.paidOut) })}
             value={split.credit}

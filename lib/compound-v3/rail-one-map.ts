@@ -776,7 +776,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         select: `hit:absorb:${k}`,
         group: g,
         at: [TRI_X, ry],
-        label: `A liquidation bot triggered this in ${m?.label ?? k}`,
+        label: `Another address triggered this in ${m?.label ?? k}`,
       });
       counts.push({
         select: `hit:absorb:${k}`,
@@ -945,11 +945,11 @@ function plainAmount(raw: bigint, decimals: number): string {
 const clauses = (xs: string[]) =>
   xs.length > 2 ? `${xs.slice(0, -1).join(", ")}, and ${xs.at(-1)}` : xs.join(" and ");
 
-/** The absorb's sheet in plain words (Miles, 9 Dec 2026): its lead ("A
- *  liquidation bot triggered this and earned only Compound’s absorber
- *  points. The market took all of this address’s WETH and WBTC, paid off
- *  its 15,000 USDC debt from its reserves, and returned the 210 USDC left
- *  over as a supply balance.") and its rows, from the absorbs' model
+/** The absorb's sheet in plain words (Miles, 9 Dec 2026): its lead
+ *  ("Another address triggered this. The market took all of this
+ *  address’s WETH and WBTC, paid off its 15,000 USDC debt from its
+ *  reserves, and credited the 210 USDC left over to its supply
+ *  balance.") and its rows, from the absorbs' model
  *  (`compoundOneAnswerOf(…, "absorb")`): the debt the market paid off, each
  *  collateral it took, and what was left over. */
 export function compoundOneAbsorbSheet(
@@ -983,11 +983,11 @@ export function compoundOneAbsorbSheet(
         ]
       : []),
     ...(leftAmount && leftAmount.raw > BigInt(0)
-      ? [`returned the ${plainAmount(leftAmount.raw, leftAmount.decimals)} ${base} left over as a supply balance`]
+      ? [`credited the ${plainAmount(leftAmount.raw, leftAmount.decimals)} ${base} left over to its supply balance`]
       : []),
   ];
   const lead = [
-    `A liquidation bot triggered this${n === 1 ? "" : ` ${n.toLocaleString("en-US")} times`} and earned only Compound’s absorber points.`,
+    `Another address triggered this${n === 1 ? "" : ` ${n.toLocaleString("en-US")} times`}.`,
     ...(what.length ? [`${n === 1 ? "The market" : "In all, the market"} ${clauses(what)}.`] : []),
   ].join(" ");
   const row = (label: string) => (f: RailFlow) => ({ ...f, label });
@@ -996,7 +996,7 @@ export function compoundOneAbsorbSheet(
     flows: [
       ...debt.map(row("Debt paid off by the market")),
       ...taken.flatMap((c) => flowsOf(c.kind).map(row("Collateral taken"))),
-      ...left.map(row("Left over, returned to this address")),
+      ...left.map(row("Left over, credited to this address")),
     ],
   };
 }
@@ -1007,12 +1007,12 @@ export function compoundOneCardLine(state: CompoundOneMapState, key: string): st
   const kinds = ["supply", "borrow", "transfer", ...(state.collateral[key] ?? []).map((c) => c.kind)];
   const n = kinds.reduce((t, k) => t + (state.routes[`${k}:${key}`]?.n ?? 0), 0);
   if (n > 0) return railTxWords(n);
-  return state.absorbs.some((a) => a.market === key) ? "absorbed" : "held";
+  return state.absorbs.some((a) => a.market === key) ? "liquidated" : "held";
 }
 
 /** The Reserves sheet's statement, in the market's base token: reserves
  *  (the roster's `reservesBase`) hold the spread, less what absorbs pay
  *  out; seized collateral is held beside them. */
 export function compoundOneReservesWords(base: string): string {
-  return `The ${base} market’s reserves, in ${base}: the spread of borrowers’ interest, less what absorbs pay out. Collateral an absorb seizes is held beside them.`;
+  return `The ${base} market’s reserves, in ${base}: the spread of borrowers’ interest, less what absorbs pay out. Collateral an absorb takes is held beside them.`;
 }

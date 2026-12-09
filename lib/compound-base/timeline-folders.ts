@@ -179,8 +179,8 @@ export function compoundBaseFolderSpecs(
       // the same figure as the row's own.
       legsOf: (e) =>
         dataOf(e)?.eventType === "absorb_debt"
-          ? leg("Debt cleared", e, "Debt cleared", clearedRaw(e))
-          : leg("Seized", e, "Collateral seized"),
+          ? leg("Debt paid off", e, "Debt paid off by the market", clearedRaw(e))
+          : leg("Taken", e, "Collateral taken"),
       actorOf,
       cellOf,
     },

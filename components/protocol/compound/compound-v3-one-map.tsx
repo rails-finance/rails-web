@@ -322,7 +322,7 @@ export function Chosen({
             : (s?.name ?? sid);
     const blurb =
       sid === "absorbers"
-        ? "Anyone may absorb an account whose borrow balance crosses its liquidation point: the Comet seizes the account’s collateral and clears its debt from its reserves."
+        ? "Anyone may absorb an account whose borrow balance crosses its liquidation point: the Comet takes the account’s collateral and pays off its debt from its reserves."
         : sid === "rewards"
           ? "COMP rewards on supplies and borrows are claimed from CometRewards. Rails does not count the claims yet."
           : sid === "split"
@@ -423,7 +423,7 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
     [railOneStrandSwatch("var(--one-holder)"), "Moved to or from another address"],
     [railOneLineSwatch("var(--one-lane)", 5), "How a market works"],
     [railOneCasedSwatch("var(--one-critical)"), "This address was liquidated; its △ counts the times"],
-    [railOneTriggerSwatch(), "A liquidation bot triggered it; press for what happened"],
+    [railOneTriggerSwatch(), "Another address triggered it; press for what happened"],
     [railOneLineSwatch("var(--rail-party)", 2), "Who triggered it; nothing passes along it"],
     [railOneLineSwatch("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
     [

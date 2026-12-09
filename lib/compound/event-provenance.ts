@@ -688,7 +688,7 @@ export const absorbDebtClearedProv = (
   pclass: "emitted",
   formula: "min(basePaidOut, −balance before)",
   verify: txVerify(coords),
-  summary: `Debt cleared (${sym}) — the part of the AbsorbDebt event's basePaidOut that took the account's base balance from negative up to zero${atBlock(coords)}.`,
+  summary: `Debt paid off by the market (${sym}) — the part of the AbsorbDebt event's basePaidOut that took the account's base balance from negative up to zero${atBlock(coords)}.`,
   contract: cometContract(coords),
   via: `${captureVia(coords)} · AbsorbDebt log · basePaidOut, less any part past zero`,
   inputs: eventInputs(coords, [
@@ -703,7 +703,7 @@ export const absorbCreditProv = (sym: string, coords: CompoundCoords, vals: { pa
   pclass: "emitted",
   formula: "basePaidOut − debt cleared",
   verify: txVerify(coords),
-  summary: `Left over after the liquidation (${sym}) — what the protocol paid out for the seized collateral was larger than the debt${atBlock(coords)}, and the difference stays with the account as a supplied balance that earns interest and can be withdrawn.`,
+  summary: `Left over, credited to this address (${sym}) — what the protocol paid out for the seized collateral was larger than the debt${atBlock(coords)}, and the difference stays with the account as a supplied balance that earns interest and can be withdrawn.`,
   contract: cometContract(coords),
   via: `${captureVia(coords)} · AbsorbDebt log · basePaidOut − debt cleared`,
   inputs: eventInputs(coords, [{ label: "basePaidOut", value: vals.paidOut, kind: "chain", note: "AbsorbDebt" }]),

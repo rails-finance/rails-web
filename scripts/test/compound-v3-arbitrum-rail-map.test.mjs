@@ -195,7 +195,7 @@ test("01 borrower: WETH and wstETH collateral on USDC, borrowed and repaid, an a
     ["Repaid", 1],
     ["Debt paid off by the market", 1],
   ]);
-  assert.deepEqual(heads(m.routes["supply:usdc"]), [["Left over, returned to this address", 1]]);
+  assert.deepEqual(heads(m.routes["supply:usdc"]), [["Left over, credited to this address", 1]]);
   for (const s of ["absorbed:usdc", "seized-weth:usdc", "seized-wsteth:usdc"]) assert.ok(m.signals.includes(s), s);
   const borrowed = m.routes["borrow:usdc"].sections[0].flows[0].amounts[0];
   assert.deepEqual(

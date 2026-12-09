@@ -209,12 +209,12 @@ test("borrower: WETH and WBTC collateral, USDC borrowed and repaid, an absorb on
     ["Collateral taken", 1],
   ]);
   // The absorb's credit past the debt, on the supply.
-  assert.deepEqual(heads(m.routes["supply:usdc"]), [["Left over, returned to this address", 1]]);
+  assert.deepEqual(heads(m.routes["supply:usdc"]), [["Left over, credited to this address", 1]]);
   for (const s of ["absorbed:usdc", "seized-weth:usdc", "seized-wbtc:usdc"]) assert.ok(m.signals.includes(s), s);
   assert.equal(m.lanes["absorbed:usdc"].touched, true);
   assert.equal(m.lanes["seized-wbtc:usdc"].touched, true);
   assert.equal(m.lanes["to-reserves:usdc"].touched, true);
-  assert.equal(m.lanes["absorbed:usdc"].part, "This address had its debt absorbed.");
+  assert.equal(m.lanes["absorbed:usdc"].part, "This address had its debt paid off by the market.");
   // The absorb's marker counts it by its action.
   assert.deepEqual(
     m.routes["borrow:usdc"].marks.find((k) => k.kind === "dot"),
@@ -590,7 +590,7 @@ test("absorb: credit past the debt on the supply; bad debt clears the debt with 
   // c301: 210 USDC credited past the 15,000 cleared.
   const b = modelOf("borrower");
   const absorb = fixture("borrower").rows.find((r) => r.signals.some((x) => x.id === "liquidated:usdc:base")).tx_hash;
-  assert.deepEqual(heads(b.routes["supply:usdc"]), [["Left over, returned to this address", 1]]);
+  assert.deepEqual(heads(b.routes["supply:usdc"]), [["Left over, credited to this address", 1]]);
   assert.deepEqual(b.routes["supply:usdc"].txs, [absorb]);
   // c308: the 8 WETH debt cleared, all the wstETH seized, nothing credited.
   const m = modelOf("bad-debt");
@@ -604,7 +604,7 @@ test("absorb: credit past the debt on the supply; bad debt clears the debt with 
     ["Collateral taken", 1],
   ]);
   assert.equal(m.routes["supply:weth"].state, "untouched");
-  assert.ok(!m.routes["supply:weth"].sections.some((s) => s.head === "Left over, returned to this address"));
+  assert.ok(!m.routes["supply:weth"].sections.some((s) => s.head === "Left over, credited to this address"));
   assert.ok(m.signals.includes("absorbed:weth"));
   assert.ok(m.signals.includes("seized-wsteth:weth"));
   // Nothing held after it: the pop-up has no holdings.
