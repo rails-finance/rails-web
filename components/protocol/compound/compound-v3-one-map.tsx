@@ -442,7 +442,7 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
   return (
     <RailOneKey
       rows={rows}
-      note="In every market, borrowers’ interest goes to its suppliers at the supply rate, and the spread to its reserves."
+      note="Each market is one Comet. In every market, borrowers’ interest goes to its suppliers at the supply rate, and the spread to its reserves."
     />
   );
 }

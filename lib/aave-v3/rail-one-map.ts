@@ -40,7 +40,7 @@ import {
 } from "../shared/rail-map/one-map";
 import { railRouteMarkWords, railTxWords } from "../shared/rail-map/decision";
 import type { AaveRailAnswer, AaveRailHit, AaveRailRow } from "./rail-map";
-import { aavePercent, type AaveRailDeployment, type AaveRailReserve } from "./rail-map-layout";
+import type { AaveRailDeployment, AaveRailReserve } from "./rail-map-layout";
 
 // ── The answer split by who acted ───────────────────────────────────────────
 
@@ -443,18 +443,20 @@ export function aaveOneMapState(
 const C = RAIL_ONE_COMPACT;
 
 /** The band template's rows below a band's top, compact (decision 0075
- *  point 9): the head (its note or a greyed band's names on a line under
- *  the title), the seized branch under it, Supply, Debt a row under it, the
- *  repaid branch, then the cover's branch on a band the cover reaches; the
- *  foot under the last. A band has rows only for the stations it draws.
- *  Bands one step apart, a market's heading 34 above its first. */
+ *  point 9): the head (the symbol; a greyed band's names on a `line` under
+ *  it, its rows that much lower), the seized branch under it, Supply, Debt a
+ *  row under it, the repaid branch, then the cover's branch on a band the
+ *  cover reaches; the foot under the last. A band has rows only for the
+ *  stations it draws, and a head only names (point 10). Bands one step
+ *  apart, a market's heading 34 above its first. */
 export const AAVE_ONE_BAND = {
   head: 10,
-  seize: 64,
-  supply: 100,
-  debt: 100 + C.row,
-  repaid: 100 + C.row + 28,
-  cover: 100 + C.row + 28 + 38,
+  line: 20,
+  seize: 44,
+  supply: 80,
+  debt: 80 + C.row,
+  repaid: 80 + C.row + 28,
+  cover: 80 + C.row + 28 + 38,
   foot: 18,
   gap: C.bandGap,
   heading: 34,
@@ -526,6 +528,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     key: string;
     market: string;
     Z: number;
+    /** Where its rows count from: its top, a line lower under a names line. */
+    T: number;
     h: number;
     used: boolean;
     reserve: AaveOneMapState["reserves"][number] | null;
@@ -562,14 +566,25 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const bandH = (covered: boolean) => (covered && dep.cover ? B.cover : B.repaid) + B.foot;
     for (const r of rs.filter((x) => state.used[x.key])) {
       const h = bandH(r.covered);
-      list.push({ key: r.key, market: m.key, Z: y, h, used: true, reserve: r, others: [], covered: r.covered });
+      list.push({ key: r.key, market: m.key, Z: y, T: y, h, used: true, reserve: r, others: [], covered: r.covered });
       y += h + B.gap;
     }
     const others = rs.filter((x) => !state.used[x.key]);
     if (others.length) {
+      // Its names on a line under the title.
       const covered = others.some((x) => x.covered);
-      const h = bandH(covered);
-      list.push({ key: `other-${m.key}`, market: m.key, Z: y, h, used: false, reserve: null, others, covered });
+      const h = bandH(covered) + B.line;
+      list.push({
+        key: `other-${m.key}`,
+        market: m.key,
+        Z: y,
+        T: y + B.line,
+        h,
+        used: false,
+        reserve: null,
+        others,
+        covered,
+      });
       y += h + B.gap;
     }
   }
@@ -580,7 +595,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
    *  its trunk collects. */
   const BOTTOM = y - B.gap;
   const FOOT = BOTTOM + C.trunk;
-  const TRE_Y = last ? last.Z + B.debt + C.trunk : FOOT;
+  const TRE_Y = last ? last.T + B.debt + C.trunk : FOOT;
   /** The trunks' stations at the top of the first band each serves, their
    *  names just above it (decision 0075 point 9); the Liquidators a step up
    *  where the cover's stands there too. */
@@ -593,12 +608,12 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     state.liquidations.filter((l) => (b.used ? l.seized === b.key || l.repaid === b.key : false));
   const hitRows = list.flatMap((b) =>
     liqHit(b).flatMap((l) => [
-      ...(l.seized === b.key ? [b.Z + B.seize] : []),
-      ...(l.repaid === b.key ? [b.Z + B.repaid] : []),
+      ...(l.seized === b.key ? [b.T + B.seize] : []),
+      ...(l.repaid === b.key ? [b.T + B.repaid] : []),
     ]),
   );
   const lowHit = hitRows.length ? Math.max(...hitRows) : null;
-  const liqEnd = last ? last.Z + B.repaid : TOP;
+  const liqEnd = last ? last.T + B.repaid : TOP;
   // The Liquidators' trunk, cased as their act: in its tone down to the
   // lowest band a liquidation reached, idle below it, that stretch starting
   // where the bend leaves the trunk and drawn under it (as Liquity V2's
@@ -642,9 +657,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     label: "Liquidators",
     name: { side: "above", at: [LIQ_X, LIQ_Y] },
   });
-  const coverLow = Math.max(...list.filter((b) => b.covered).map((b) => b.Z + B.cover), -Infinity);
+  const coverLow = Math.max(...list.filter((b) => b.covered).map((b) => b.T + B.cover), -Infinity);
   if (hasCover && dep.cover) {
-    const markets = dep.markets.filter((m) => state.reserves.some((r) => r.market === m.key && r.covered));
     const bad = state.badDebt.some((k) => state.reserves.find((r) => r.key === k)?.covered);
     lanes.push({
       id: "cover-trunk",
@@ -666,11 +680,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       at: [COVER_X, COVER_Y],
       shape: "pill",
       label: dep.cover,
-      note: [`${markets.map((m) => m.name).join(" and ")} only`],
       name: { side: "right", at: [COVER_X, COVER_Y] },
     });
   }
-  const firstDebt = first ? first.Z + B.debt : TOP;
+  const firstDebt = first ? first.T + B.debt : TOP;
   if (first) {
     lanes.push({
       id: "treasury-trunk",
@@ -693,7 +706,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       at: [TRE_X, TRE_Y],
       shape: "pill",
       label: "Treasury",
-      note: ["every reserve factor"],
       name: { side: "below", at: [TRE_X, TRE_Y], align: "end" },
     });
   }
@@ -702,8 +714,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   for (const b of list) {
     const { Z, key: k, used } = b;
     const g = k;
-    const sy = Z + B.supply;
-    const dy = Z + B.debt;
+    const { T } = b;
+    const sy = T + B.supply;
+    const dy = T + B.debt;
     const r = b.reserve;
     const look: RailOneLook = used ? "lane" : "idle";
     const names = b.others.map((x) => x.symbol);
@@ -715,16 +728,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       box: { x: BAND_X, y: Z, w: BAND_W, h: b.h },
       head: [BAND_X + 10, Z + B.head],
       ...(r
-        ? {
-            ...(r.bonus != null || r.reserveFactor != null
-              ? {
-                  note: [
-                    ...(r.bonus != null ? [`${aavePercent(r.bonus)} liquidation bonus`] : []),
-                    ...(r.reserveFactor != null ? [`${aavePercent(r.reserveFactor)} reserve factor`] : []),
-                  ].join(" · "),
-                }
-              : {}),
-          }
+        ? {}
         : {
             // "other" while a band of the market is drawn above it; alone
             // (a market unused, or every market under a gap), its count.
@@ -899,7 +903,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           [S2, sy],
         ],
         way: "one",
-        label: used && r?.reserveFactor != null ? aavePercent(1 - r.reserveFactor) : "",
+        // Its share in the sheet, not on the map (decision 0075 point 10).
+        label: "",
         labelAt: [SPLIT_X - 8, (sy + dy) / 2],
         anchor: "end",
       },
@@ -917,8 +922,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         [TRE_X, dy],
       ],
       way: "one",
-      label: used && r?.reserveFactor != null ? aavePercent(r.reserveFactor) : "",
-      // Clear of its line at the overview too.
+      // The factor in the sheet, not on the map (decision 0075 point 10).
+      label: "",
       labelAt: [(SPLIT_X + LIQ_X) / 2, dy - 16],
       anchor: "middle",
       ...(rfCross.length ? { bridges: rfCross } : {}),
@@ -931,8 +936,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const acts = liqHit(b);
     const seized = acts.filter((l) => l.seized === k);
     const repaid = acts.filter((l) => l.repaid === k);
-    const ry = Z + B.seize;
-    const dyR = Z + B.repaid;
+    const ry = T + B.seize;
+    const dyR = T + B.repaid;
     lanes.push(
       {
         id: `seized:${k}`,
@@ -998,7 +1003,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
 
     // The cover's branch into Debt, on the reserves it covers alone.
     if (b.covered && dep.cover) {
-      const cy = Z + B.cover;
+      const cy = T + B.cover;
       const covered = r ? [] : b.others.filter((x) => x.covered).map((x) => x.symbol);
       const bad = r != null && state.badDebt.includes(k);
       lanes.push({
@@ -1045,7 +1050,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     at: [REWARD_X, FOOT],
     shape: "pill",
     label: "Rewards controller",
-    note: ["rewards from any reserve"],
     name: { side: "right", at: [REWARD_X, FOOT] },
   });
 
@@ -1094,7 +1098,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       at: [SX, end],
       shape: "arrow",
       label: "Other addresses",
-      note: [`${dep.aToken}s in or out`],
       labelAt: [SX - 10, end - 4],
       anchor: "end",
     });
@@ -1131,10 +1134,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
 
   return {
     // The foot under the lowest of the bands, the Rewards controller's and
-    // the Treasury's words, and the arrow to other addresses.
-    // Right of the Treasury's trunk, the cover's name (the Treasury's ends
-    // at its node).
-    size: { w: TRE_X + 90 + DX, h: Math.max(BOTTOM, FOOT + 40, TRE_Y + 50, wEnd + 30) + 24 },
+    // the Treasury's names, and the arrow to other addresses. Right of the
+    // Treasury's trunk, the cover's name (the Treasury's ends at its node).
+    size: { w: TRE_X + 90 + DX, h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, wEnd + 30) + 24 },
     zones,
     bands,
     hub,

@@ -1508,9 +1508,9 @@ function Labels({
               <TokenChipIcon symbol={b.symbol} size={20} filterable={false} />
             </span>
           )}
-          {b.note || b.names ? (
-            // Its note (Aave's bonus and reserve factor) or a greyed band's
-            // names on a line under the title, starting where it starts.
+          {b.names ? (
+            // A greyed band's names on a line under the title, starting
+            // where it starts.
             <span className="relative">
               {b.title ?? b.symbol}
               <span
@@ -1522,9 +1522,9 @@ function Labels({
                   // right edge less its inset.
                   maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
                 }}
-                {...(b.names ? { "data-one-band-names": b.key } : { "data-one-band-note": b.key })}
+                data-one-band-names={b.key}
               >
-                {b.note ?? b.names}
+                {b.names}
               </span>
             </span>
           ) : (

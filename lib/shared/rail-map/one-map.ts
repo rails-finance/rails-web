@@ -283,9 +283,6 @@ export interface RailOneBand {
   /** Its name where it is not the symbol ("45 other Core reserves", one
    *  band for a market's unused reserves, ui-jobs 998). */
   title?: string;
-  /** Muted words on a line under the name ("5% liquidation bonus · 15%
-   *  reserve factor"). */
-  note?: string;
   /** A line under the name naming what the band holds ("USDT · GHO · +38"). */
   names?: string;
   /** A screen reader's words after an unused band's name; absent,

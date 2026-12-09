@@ -57,17 +57,17 @@ const heavy = build("compound-v3-rail-map", "too-heavy");
 const base = build("compound-v3-base-rail-map", "borrower", CF.COMPOUND_V3_BASE_RAIL);
 const by = (view, sel) => view.stations.find((s) => s.select === sel);
 
-test("bands: a band per Comet used, its name and its reserves against their target, then one greyed band for the rest", () => {
+test("bands: a band per Comet used, named alone, then one greyed band for the rest with its names", () => {
+  // A head only names (decision 0075 point 10): the reserves against their
+  // target are the Reserves sheet's tiles.
   assert.deepEqual(
     one.view.bands.map((b) => [b.key, b.title, b.used, b.note ?? null, b.names ?? null]),
     [
-      ["usdc", "cUSDCv3", true, "USDC market · reserves 8.6M of a 20.0M target", null],
-      ["weth", "cWETHv3", true, "WETH market · reserves 1.2K of a 5.0K target", null],
+      ["usdc", "cUSDCv3", true, null, null],
+      ["weth", "cWETHv3", true, null, null],
       ["other", "1 other market", false, null, "cUSDTv3"],
     ],
   );
-  // Without the roster the note names the market alone.
-  assert.equal(base.view.bands[0].note, "USDC market");
   assert.equal(base.view.bands.at(-1).title, "4 other markets");
   // The only band of its chain drops "other".
   assert.equal(heavy.view.bands.length, 1);
@@ -85,9 +85,21 @@ test("stations: Supply and Debt, a collateral station per asset used, Transferre
     ["station:split:usdc", ""],
     ["station:reserves:usdc", "Reserves"],
   ]);
-  assert.deepEqual(by(one.view, "station:rewards").note, ["COMP from CometRewards"]);
+  // Named, with no line of words under (decision 0075 point 10).
+  for (const x of [one, base, heavy]) {
+    assert.ok(
+      x.view.stations.every((s) => !s.note),
+      "no station note",
+    );
+    assert.ok(!x.view.texts.some((t) => t.select?.startsWith("station:transferred:")), "no caption under Transferred");
+    assert.ok(
+      x.view.texts.every((t) => !t.after),
+      "the chain's heading alone",
+    );
+  }
+  assert.equal(by(one.view, "station:rewards").label, "Rewards");
   assert.ok(by(one.view, "station:absorbers"));
-  assert.deepEqual(by(one.view, "route:withdrawn-to").note, ["withdrawn to another address"]);
+  assert.equal(by(one.view, "route:withdrawn-to").label, "Other addresses");
   // The greyed band holds one generic collateral station.
   assert.equal(by(one.view, "station:collateral:other").label, "Collateral");
 });
@@ -320,10 +332,12 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks a 
   }
 });
 
-test("decision 0075 point 9: the sample's drawing against its size before the compact layout (1112 by 1490)", () => {
-  assert.deepEqual(one.view.size, { w: 1116, h: 1106 });
-  assert.deepEqual(base.view.size, { w: 1116, h: 786 }); // was 1112 by 1106
-  assert.deepEqual(heavy.view.size, { w: 1116, h: 430 }); // was 1112 by 656
+test("decision 0075 points 9 and 10: the sample's drawing against its size before the compact layout (1112 by 1490)", () => {
+  // Then 1116 by 1106, 786 and 430 with point 9; point 10's names-only
+  // heads and Rewards' name alone give these.
+  assert.deepEqual(one.view.size, { w: 1056, h: 1018 });
+  assert.deepEqual(base.view.size, { w: 1056, h: 734 }); // was 1112 by 1106
+  assert.deepEqual(heavy.view.size, { w: 1056, h: 430 }); // was 1112 by 656
 });
 
 test("card line: a Comet with an absorb and no counted moves reads absorbed, one with neither held", () => {
