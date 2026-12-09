@@ -24,6 +24,8 @@
 // stream in when the read lands, and a chainStale response simply leaves them
 // unrendered (the index-derived surfaces are already on screen).
 
+import { RailRouteFilterNotice, useRailRouteFilter } from "@/components/shared/rail-map/route-filter";
+import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import { useReportPositionRead } from "@/components/shared/position-read";
 import { readOfHeadAnswer } from "@/lib/shared/position-read";
 import { aaveV3CardNotCollateral } from "@/lib/aave-v3/collateral-split";
@@ -145,6 +147,9 @@ interface AaveV3PositionDetailProps {
   /** Per lane: the net its events moved beside the chain balance (decision
    *  0033), from the server read; null on an SSR miss or an older api. */
   initialLaneInterest?: AaveLaneInterest[] | null;
+  /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
+   *  998), resolved on the server; null where the query names none. */
+  boxFilter?: AaveBoxFilter | null;
 }
 
 export default function AaveV3PositionDetail({
@@ -156,6 +161,7 @@ export default function AaveV3PositionDetail({
   initialOpening,
   initialGrouped,
   initialLaneInterest,
+  boxFilter = null,
 }: AaveV3PositionDetailProps) {
   // Keyed on the timeline, not the summary: a wallet with no position in this
   // market is a real answer the server can seed, and its `initialPosition` is
@@ -523,7 +529,12 @@ export default function AaveV3PositionDetail({
     [aaveEvents, view?.priceByAddress],
   );
   const focusRoot = useFlowFocusRoot(focusEvents);
+  // A one map line's filter (ui-jobs 998): the other rows hide after
+  // numbering, as on Liquity V2's Trove page.
+  const lineFilter = useRailRouteFilter(timelineEvents, boxFilter?.txs, ["box", "by", "fixture"]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
+    hideIds: lineFilter.hideIds,
+    onClearHideIds: lineFilter.clear,
     size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: timelineEvents,
     extraRows: allEmodeRows,
@@ -945,6 +956,19 @@ export default function AaveV3PositionDetail({
                 />
               )}
               <ChainTruthTimeline
+                notice={
+                  lineFilter.clear && boxFilter ? (
+                    <RailRouteFilterNotice
+                      shown={lineFilter.shown}
+                      total={lineFilter.total}
+                      route={boxFilter.route}
+                      onWords={boxFilter.onWords}
+                      mapName={boxFilter.mapName}
+                      anatomy="L13·aave-family"
+                      onClear={lineFilter.clear}
+                    />
+                  ) : undefined
+                }
                 liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
                 loadOlder={{
                   off: "No read of the events past the cut is offered here yet.",

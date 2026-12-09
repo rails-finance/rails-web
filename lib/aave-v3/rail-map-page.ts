@@ -10,7 +10,15 @@ import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/l
 import { V3_SYMBOL_BY_ADDR } from "@/lib/aave-v3/asset-catalog";
 import { railTxFromParam } from "@/lib/shared/rail-map/tx";
 import type { RailModel, RailTx } from "@/lib/shared/rail-map/types";
-import { aaveOneAnswerOf, aaveOneMapState, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
+import {
+  aaveOneAnswerOf,
+  aaveOneBoxFilter,
+  aaveOneMapState,
+  type AaveBoxFilter,
+  type AaveOneMapState,
+} from "@/lib/aave-v3/rail-one-map";
+
+export type { AaveBoxFilter };
 
 /** A map page's state: the model and the reserves it draws, or the index
  *  unread. */
@@ -171,3 +179,30 @@ export function aaveFamilyOneState(
 
 export const aaveOneState = (address: string, read: AaveRailRead | null, tx?: string | string[] | null) =>
   aaveFamilyOneState(address, read, tx, AAVE_V3_PAGE);
+
+/** The transactions of the line `box` names on a one map
+ *  (`aaveOneBoxFilter`); null where the map was not read. */
+export function aaveFamilyBoxFilter(
+  state: AaveOneMapPageState,
+  box: string | null | undefined,
+  page: AaveFamilyPage,
+): AaveBoxFilter | null {
+  if (state.kind !== "ok") return null;
+  return aaveOneBoxFilter(page.deployment, { whole: state.model, ...state.parts }, state.one, box);
+}
+
+/** The one map's timeline links carrying a fixture's name, so the position
+ *  page resolves a line from the same fixture (a dev aid). */
+export function aaveOneWithFixture(state: AaveOneMapPageState, fixture: string | null): AaveOneMapPageState {
+  if (state.kind !== "ok" || !fixture) return state;
+  const add = (href: string | null) => (href ? `${href}&fixture=${encodeURIComponent(fixture)}` : href);
+  const routes = Object.fromEntries(
+    Object.entries(state.one.routes).map(([k, r]) => [k, { ...r, timeline: add(r.timeline) }]),
+  );
+  const liquidations = state.one.liquidations.map((l) => ({ ...l, timeline: add(l.timeline) }));
+  return { ...state, one: { ...state.one, routes, liquidations } };
+}
+
+/** An Aave V3 one map line's timeline filter, on the map of `by`. */
+export const aaveBoxFilter = (by: string, read: AaveRailRead | null, box: string | null | undefined) =>
+  aaveFamilyBoxFilter(aaveOneState(by, read, null), box, AAVE_V3_PAGE);

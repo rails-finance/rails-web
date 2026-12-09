@@ -87,6 +87,10 @@ export interface TimelineSegmentOptions {
    *  changes), the whole life of them: a month read draws those inside its
    *  span among its own rows. */
   extraRows?: readonly BaseActivityEvent[];
+  /** Events hidden by id after numbering, and their clear (a rail map
+   *  line's `?box=` filter, ui-jobs 998): `useTimelineEvents`' own. */
+  hideIds?: ReadonlySet<string> | null;
+  onClearHideIds?: () => void;
 }
 
 export function useTimelineSegment(o: TimelineSegmentOptions) {
@@ -231,6 +235,8 @@ export function useTimelineSegment(o: TimelineSegmentOptions) {
         : segment
           ? 0
           : (o.olderCount ?? 0),
+    hideIds: o.hideIds,
+    onClearHideIds: o.onClearHideIds,
   });
   const { setDateRange } = tl;
   const pickMonth = useCallback(

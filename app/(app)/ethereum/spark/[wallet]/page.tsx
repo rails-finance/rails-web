@@ -6,6 +6,9 @@ import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { loadSparkPositionTail } from "@/lib/spark/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
+import { loadSparkRail } from "@/lib/spark/rail-map-load";
+import { sparkBoxFilter } from "@/lib/spark/rail-map-page";
+import type { AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import SparkPositionDetail from "./position-view";
 
 interface Props {
@@ -51,7 +54,10 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
   // chooses which timeline read the tail makes: the Aave V3 twin's page carries
   // the argument in full.
   const sp = await searchParams;
-  const grouped = servedFoldersFromParam(sp.folders);
+  // A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs 998),
+  // as the Aave V3 twin's page reads it.
+  const boxFilter = await sparkLineFilter(sp);
+  const grouped = servedFoldersFromParam(sp.folders) && boxFilter == null;
 
   // The index head beside the tail: the block the card states (ui-jobs 512).
   const [tail, read] = await Promise.all([loadSparkPositionTail(wallet, grouped), indexReadAt(MAINNET_CHAIN_ID)]);
@@ -75,7 +81,19 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
         initialLaneInterest={tail.laneInterest}
+        boxFilter={boxFilter}
       />
     </PositionReadProvider>
   );
+}
+
+/** The line `?box=` names on the SparkLend map of `?by=`, its transactions
+ *  read from that map's answer (a fixture address's fixture on a preview or
+ *  in local dev); null where the query names no line or nothing was read. */
+async function sparkLineFilter(sp: Record<string, string | string[] | undefined>): Promise<AaveBoxFilter | null> {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const box = one(sp.box);
+  const by = one(sp.by)?.toLowerCase();
+  if (!box || !by || !ADDRESS.test(by)) return null;
+  return sparkBoxFilter(by, (await loadSparkRail(by)).read, box);
 }

@@ -7,6 +7,9 @@ import { positionMetadata } from "@/lib/shared/page-metadata";
 import { asV3Market, MARKET_NAME } from "@/lib/aave-v3/asset-catalog";
 import { loadAaveV3PositionTail } from "@/lib/aave-v3/position-page-data";
 import { servedFoldersFromParam } from "@/lib/shared/timeline-folder";
+import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
+import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
+import { aaveBoxFilter, type AaveBoxFilter } from "@/lib/aave-v3/rail-map-page";
 import AaveV3PositionDetail from "./position-view";
 
 interface Props {
@@ -65,7 +68,12 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
   // read the tail makes; asking the client to decide would mean the server
   // fetching one shape of the history and the client fetching the other.
   // `servedFoldersFromParam` is the same test the browser half applies.
-  const grouped = servedFoldersFromParam(sp.folders);
+  //
+  // A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs 998)
+  // reads the map's answer for `by` first and the flat history after it: a
+  // folder's members are not judged by a filter by transaction until read.
+  const boxFilter = await aaveV3BoxFilter(sp);
+  const grouped = servedFoldersFromParam(sp.folders) && boxFilter == null;
 
   // The index head beside the tail: the block the card states (ui-jobs 512).
   const [tail, read] = await Promise.all([
@@ -93,7 +101,21 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
         initialOpening={tail.opening}
         initialGrouped={tail.grouped}
         initialLaneInterest={tail.laneInterest}
+        boxFilter={boxFilter}
       />
     </PositionReadProvider>
   );
+}
+
+/** The line `?box=` names on the Aave V3 map of `?by=`, its transactions read
+ *  from that map's answer (on a preview or in local dev, `?fixture=` the
+ *  map's fixture); null where the query names no line or nothing was read. */
+async function aaveV3BoxFilter(sp: Record<string, string | string[] | undefined>): Promise<AaveBoxFilter | null> {
+  const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const box = one(sp.box);
+  const by = one(sp.by)?.toLowerCase();
+  if (!box || !by || !ADDRESS.test(by)) return null;
+  const file = aaveV3FixturePath(one(sp.fixture), process.env, process.cwd());
+  const read = (file ? await readAaveV3Fixture(file) : null) ?? (await loadAaveRail(by));
+  return aaveBoxFilter(by, read, box);
 }

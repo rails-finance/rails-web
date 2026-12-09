@@ -16,7 +16,7 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
 import { aaveV3MapHref } from "@/lib/aave-v3/map-routes";
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
-import { aaveOneState } from "@/lib/aave-v3/rail-map-page";
+import { aaveOneState, aaveOneWithFixture } from "@/lib/aave-v3/rail-map-page";
 import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
@@ -80,7 +80,9 @@ export default async function AaveMapPage({ params, searchParams }: Props) {
   const fixtureFile = aaveV3FixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readAaveV3Fixture(fixtureFile) : null;
   const read = fixture ?? (await loadAaveRail(address));
-  const state = aaveOneState(address, read, tx);
+  // A fixture's timeline links carry its name, so the position page filters
+  // by the same fixture's lines.
+  const state = aaveOneWithFixture(aaveOneState(address, read, tx), fixture ? (fixtureName ?? null) : null);
   // The map draws the reserves it lists.
   const keys = state.kind === "ok" ? state.reserves.map((r) => assetKey(MAINNET_CHAIN_ID, r.address)) : [];
   return (

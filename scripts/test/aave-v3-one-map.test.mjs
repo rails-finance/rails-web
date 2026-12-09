@@ -47,7 +47,7 @@ function build(json, dep, adapt, reservesOf, positionHref) {
     liquidation: A.buildAaveRailModel(O.aaveOneAnswerOf(answer, "liquidation"), ctx),
   };
   const state = O.aaveOneMapState(dep, reserves, answer, models, json.address, positionHref);
-  return { state, view: O.aaveOneMapView(state), models };
+  return { state, view: O.aaveOneMapView(state), models, dep };
 }
 
 const aaveJson = read("aave-v3-rail-map", "sample");
@@ -297,4 +297,39 @@ test("the foot and the address: rewards dotted to the Incentives controller, the
   assert.ok(at("seized:core-weth") < at("liq-trunk:hot"));
   assert.ok(at("reserve-factor:core-weth") < at("treasury-trunk"));
   assert.ok(at("cover:core-weth") < at("cover-trunk"));
+});
+
+test("?box=: every coloured line's timeline link names its own transactions, as the position page resolves them", () => {
+  for (const [{ view, state, models, dep }, address] of [
+    [aave, aaveJson.address],
+    [spark, sparkJson.address],
+  ]) {
+    const lines = [
+      ...Object.entries(state.routes)
+        .filter(([id, r]) => r.timeline && id !== "rewards")
+        .map(([id, r]) => [`route:${id}`, r.timeline, r.n]),
+      ...state.liquidations.map((l) => [`hit:liquidation:${l.id}`, l.timeline, l.txs.length]),
+    ];
+    assert.ok(lines.length >= 3);
+    for (const [sel, href, n] of lines) {
+      const q = new URL(href, "https://x").searchParams;
+      assert.equal(q.get("by"), address.toLowerCase());
+      const f = O.aaveOneBoxFilter(dep, models, state, q.get("box"));
+      assert.ok(f, `${sel} resolves`);
+      assert.equal(f.txs.length, n, `${sel}: the map's count`);
+      assert.equal(f.mapName, `${dep.name} map`);
+    }
+    // A liquidation's △ on either band opens the one filter.
+    for (const l of state.liquidations) {
+      const counts = view.counts.filter((c) => c.select === `hit:liquidation:${l.id}`);
+      assert.ok(counts.length >= 1);
+    }
+    // A service line names no box.
+    assert.equal(O.aaveOneBoxFilter(dep, models, state, "lane:interest:core-weth"), null);
+    assert.equal(O.aaveOneBoxFilter(dep, models, state, "route:rewards"), null);
+  }
+  const f = O.aaveOneBoxFilter(aave.dep, aave.models, aave.state, "liquidation:core-weth~core-usdc");
+  assert.deepEqual([f.route, f.onWords, f.txs.length], [null, "where another address liquidated this address", 1]);
+  const at = O.aaveOneBoxFilter(aave.dep, aave.models, aave.state, "route:atoken:core-usdc");
+  assert.deepEqual([at.route, at.txs.length], ["Repay with aTokens", 1]);
 });

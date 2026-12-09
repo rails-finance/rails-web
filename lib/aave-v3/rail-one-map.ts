@@ -134,6 +134,53 @@ export interface AaveOneModels {
 export const aaveOneTimelineHref = (positionHref: string, box: string, address: string): string =>
   `${positionHref}${positionHref.includes("?") ? "&" : "?"}box=${encodeURIComponent(box)}&by=${address.toLowerCase()}`;
 
+/** A one map line's timeline filter (`?box=<selection>&by=<address>`,
+ *  ui-jobs 998), as Liquity V2's place pages take a route's
+ *  (components/shared/rail-map/route-filter.tsx): the line's transactions
+ *  on the map of `by`, and the notice's words. */
+export interface AaveBoxFilter {
+  txs: string[];
+  /** The route's name ("Supply"), where the line is a route. */
+  route: string | null;
+  /** The words in place of "on the <map>’s <route> route". */
+  onWords?: string;
+  /** "Aave V3 map", "SparkLend map". */
+  mapName: string;
+}
+
+/** The transactions of the line `box` names: a reserve's Supply or Borrow
+ *  (the address's own moves, as the map counts them), its repay with
+ *  aTokens, Other addresses, or a liquidation's act. Null where it names
+ *  none, or none of its transactions were read. A service line has no
+ *  timeline (decision 0075 point 8), so it names none. */
+export function aaveOneBoxFilter(
+  dep: AaveRailDeployment,
+  models: Pick<AaveOneModels, "whole" | "own" | "atoken">,
+  one: AaveOneMapState,
+  box: string | null | undefined,
+): AaveBoxFilter | null {
+  if (!box) return null;
+  const mapName = `${dep.name} map`;
+  const out = (txs: readonly string[] | undefined, route: string | null, onWords?: string): AaveBoxFilter | null =>
+    txs && txs.length > 0
+      ? { txs: txs.map((t) => t.toLowerCase()), route, ...(onWords ? { onWords } : {}), mapName }
+      : null;
+  const own = /^route:(supply|borrow):(.+)$/.exec(box);
+  if (own) return out(models.own.routes[`${own[1]}:${own[2]}`]?.txs, own[1] === "supply" ? "Supply" : "Borrow");
+  const at = /^route:atoken:(.+)$/.exec(box);
+  if (at) return out(models.atoken.routes[`supply:${at[1]}`]?.txs, `Repay with ${dep.aToken}s`);
+  if (box === "route:transfers")
+    return out(models.whole.routes.transfers?.txs, null, `where ${dep.aToken}s moved to or from other addresses`);
+  const liq = /^liquidation:(.+)$/.exec(box);
+  if (liq)
+    return out(
+      one.liquidations.find((l) => l.id === liq[1])?.txs,
+      null,
+      "where another address liquidated this address",
+    );
+  return null;
+}
+
 export function aaveOneMapState(
   dep: AaveRailDeployment,
   reserves: readonly AaveRailReserve[],

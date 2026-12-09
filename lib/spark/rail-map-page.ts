@@ -5,6 +5,7 @@
 
 import {
   aaveFamilyMapState,
+  aaveFamilyBoxFilter,
   aaveFamilyOneState,
   type AaveFamilyMapState,
   type AaveFamilyPage,
@@ -32,3 +33,7 @@ export const sparkOneState = (
   read: AaveRailRead | null,
   tx?: string | string[] | null,
 ): AaveOneMapPageState => aaveFamilyOneState(address, read, tx, SPARK_PAGE);
+
+/** A SparkLend one map line's timeline filter, on the map of `by`. */
+export const sparkBoxFilter = (by: string, read: AaveRailRead | null, box: string | null | undefined) =>
+  aaveFamilyBoxFilter(sparkOneState(by, read, null), box, SPARK_PAGE);
