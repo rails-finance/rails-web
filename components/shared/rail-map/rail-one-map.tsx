@@ -1505,30 +1505,32 @@ function Labels({
               <TokenChipIcon symbol={b.symbol} size={20} filterable={false} />
             </span>
           )}
-          {b.title ?? b.symbol}
-          {b.note && (
-            <span className="ml-1 font-normal text-[var(--rail-idle-text)]" style={{ fontSize: fs(11, 9, 13) }}>
-              {b.note}
+          {b.note || b.names ? (
+            // Its note (Aave's bonus and reserve factor) or a greyed band's
+            // names on a line under the title, starting where it starts.
+            <span className="relative">
+              {b.title ?? b.symbol}
+              <span
+                className="absolute left-0 top-full overflow-hidden text-ellipsis font-normal text-[var(--rail-idle-text)]"
+                style={{
+                  fontSize: fs(11, 9, 13),
+                  // Ending inside the band: from the title's start (the
+                  // head's left, its icons and their gap) to the band's
+                  // right edge less its inset.
+                  maxWidth: `calc(${b.box.x + b.box.w - b.head[0] - 10}px * var(--one-z) - ${20 + 12 * ((b.icons?.length ?? 1) - 1) + 6}px)`,
+                }}
+                {...(b.names ? { "data-one-band-names": b.key } : { "data-one-band-note": b.key })}
+              >
+                {b.note ?? b.names}
+              </span>
             </span>
+          ) : (
+            (b.title ?? b.symbol)
           )}
           {/* Unused: the grey icon and muted name say it on the map. */}
           {!b.used && <span className="sr-only">, not used by this address</span>}
         </div>
       ))}
-      {view.bands
-        .filter((b) => b.names)
-        .map((b) => (
-          <div
-            key={`names:${b.key}`}
-            style={{ ...place([b.head[0], b.head[1] + 38], "start"), fontSize: fs(11, 9, 13) }}
-            className="text-[var(--rail-idle-text)]"
-            data-one-band-names={b.key}
-            data-one-dim=""
-          >
-            {b.names}
-          </div>
-        ))}
-
       {/* Station names, outside their bars. */}
       {view.stations
         .filter((s) => s.label)

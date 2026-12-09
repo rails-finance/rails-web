@@ -167,6 +167,13 @@ test("a liquidation: the same △ on both bands it touched, one press for the ac
     assert.equal(l.head, undefined, "no arrowhead on a cased act");
     assert.equal(l.chevrons, undefined, "no chevron on a cased act");
   }
+  // Each △ under its run, inside the band, clear of the run's words and
+  // the band's head; the words from the near zoom.
+  for (const c of hits) assert.equal(c.side, "below");
+  const band = view.bands.find((b) => b.key === "core-weth");
+  assert.ok(hits[0].at[0] < band.box.x + band.box.w, "inside the band");
+  assert.ok(seized.points[1][1] - band.box.y >= 80, "the seized run under the head's two lines");
+  assert.equal(seized.labelNear, true);
   assert.equal(seized.label, "seized, with the bonus");
   assert.equal(repaid.label, "repaid by the liquidator");
   // Seized leaves Supply's east node; repaid enters Debt's.
@@ -201,7 +208,16 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, with 
   assert.deepEqual([t.points[0], t.points.at(-1)], [st("station:supply:core-usdc"), st("station:debt:core-usdc")]);
   const c = view.counts.find((x) => x.select === "route:atoken:core-usdc");
   assert.deepEqual([c.n, c.tone], [1, "own"]);
-  assert.ok(view.texts.some((x) => x.text === "repay with aTokens" && x.select === "route:atoken:core-usdc"));
+  // Its words and count between Supply's line and Debt's name, left of the
+  // pair and clear of the names column.
+  const words = view.texts.find((x) => x.text === "repay with aTokens" && x.select === "route:atoken:core-usdc");
+  const sy = st("station:supply:core-usdc")[1];
+  const dy = st("station:debt:core-usdc")[1];
+  assert.ok(words.at[1] > sy + 15 && words.at[1] < dy - 40, "under Supply's line, over Debt's name");
+  assert.equal(words.anchor, "end");
+  assert.ok(words.at[0] <= t.points[0][0] - 40);
+  assert.equal(c.side, "left");
+  assert.equal(c.at[1], words.at[1]);
   // USDC's 8 borrow-side rows: one liquidation, one repay with aTokens.
   assert.equal(state.routes["borrow:core-usdc"].n, 6);
   assert.equal(state.routes["supply:core-usdc"].state, "untouched");
@@ -262,6 +278,11 @@ test("the foot and the address: rewards dotted to the Incentives controller, the
   assert.equal(rw.dotted, true);
   assert.deepEqual(rw.points.at(-1), view.stations.find((s) => s.id === "incentives").at);
   const tre = view.stations.find((s) => s.id === "treasury");
+  // The Treasury under the Incentives controller's words, the map's foot
+  // under its own.
+  const inc = view.stations.find((s) => s.id === "incentives");
+  assert.ok(tre.at[1] - inc.at[1] >= 40);
+  assert.ok(view.size.h - tre.at[1] >= 100);
   const trunk = view.lanes.find((l) => l.id === "treasury-trunk");
   assert.deepEqual(trunk.points.at(-1), tre.at);
   for (const l of view.lanes.filter((x) => x.id.startsWith("reserve-factor:")))

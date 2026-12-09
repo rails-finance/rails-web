@@ -268,18 +268,17 @@ export function aaveOneMapState(
 
 // ── The drawing ─────────────────────────────────────────────────────────────
 
-/** The band template's rows below a band's top: the head, a greyed band's
- *  names, the seized branch, Supply, Debt, the repaid branch, the cover's
+/** The band template's rows below a band's top: the head (its note or a
+ *  greyed band's names on a line under the title), the seized branch, Supply, Debt, the repaid branch, the cover's
  *  branch, its foot. Bands 24 apart, a market's heading 34 above its first. */
 export const AAVE_ONE_BAND = {
   head: 10,
-  names: 48,
-  seize: 66,
-  supply: 104,
-  debt: 184,
-  repaid: 212,
-  cover: 234,
-  h: 252,
+  seize: 84,
+  supply: 122,
+  debt: 210,
+  repaid: 238,
+  cover: 276,
+  h: 294,
   gap: 24,
   heading: 34,
   market: 22,
@@ -296,8 +295,9 @@ const S1 = 520;
 const S2 = S1 + NODE_STEP;
 const SPLIT_X = 700;
 const BAND_W = 480;
-/** A station's name ends this far left of its west node, its symbols after. */
-const NAME_X = S1 - 44;
+/** A station's name ends this far left of its west node, its symbols after,
+ *  clear of the node at the overview, where words take the most room. */
+const NAME_X = S1 - 72;
 /** The trunks drawn once, right of the bands. */
 const LIQ_X = 776;
 const COVER_X = 816;
@@ -395,6 +395,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     y += B.market;
   }
   const FOOT = y + 20;
+  /** The Treasury under the Incentives controller's words, clear of them at
+   *  the overview, where words are at their smallest size and take twice the room. */
+  const TRE_Y = FOOT + 48;
   const first = list[0];
   const last = list[list.length - 1];
 
@@ -490,21 +493,21 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       head: "down",
       points: [
         [TRE_X, firstDebt],
-        [TRE_X, FOOT],
+        [TRE_X, TRE_Y],
       ],
       way: "one",
       label: "",
-      labelAt: [TRE_X, FOOT],
+      labelAt: [TRE_X, TRE_Y],
     });
     stations.push({
       id: "treasury",
       select: "station:treasury",
       group: null,
-      at: [TRE_X, FOOT],
+      at: [TRE_X, TRE_Y],
       shape: "pill",
       label: "Treasury",
       note: ["every reserve factor"],
-      name: { side: "below", at: [TRE_X, FOOT], align: "end" },
+      name: { side: "below", at: [TRE_X, TRE_Y], align: "end" },
     });
   }
 
@@ -630,7 +633,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     // (decision 0075 point 7).
     const at = route(`atoken:${k}`);
     if (r && at.state === "used") {
-      const mid = (sy + dy) / 2;
+      // Under Supply's line, clear of Debt's name and its count's pip
+      // over Debt's line, at the overview too.
+      const mid = sy + Math.round((dy - sy - 40) / 2);
       tracks.push({
         route: `atoken:${k}`,
         select: `route:atoken:${k}`,
@@ -647,7 +652,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       counts.push({ ...own(`route:atoken:${k}`, [S1, mid], at, g), side: "left" });
       texts.push({
         text: `repay with ${dep.aToken}s`,
-        at: [S1 - 26, mid],
+        at: [S1 - 50, mid],
         anchor: "end",
         group: g,
         select: `route:atoken:${k}`,
@@ -668,6 +673,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ],
         way: "one",
         label: used ? "lent out" : "",
+        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
+        labelNear: true,
         labelAt: [S2 + 10, (sy + dy) / 2],
         anchor: "start",
       },
@@ -683,6 +690,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ],
         way: "one",
         label: used ? "interest" : "",
+        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
+        labelNear: true,
         labelAt: [(S2 + SPLIT_X) / 2, dy - 8],
         anchor: "middle",
       },
@@ -717,7 +726,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       ],
       way: "one",
       label: used && r?.reserveFactor != null ? aavePercent(r.reserveFactor) : "",
-      labelAt: [(SPLIT_X + LIQ_X) / 2, dy - 8],
+      // Clear of its line at the overview too.
+      labelAt: [(SPLIT_X + LIQ_X) / 2, dy - 16],
       anchor: "middle",
       ...(rfCross.length ? { bridges: rfCross } : {}),
       ...(used ? { via: "station:treasury" } : {}),
@@ -745,6 +755,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ],
         way: "two",
         label: seized.length ? "seized, with the bonus" : "",
+        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
+        labelNear: true,
         labelAt: [S2 + 12, ry - 9],
         anchor: "start",
         ...(seized.length ? { via: "station:liquidators" } : {}),
@@ -762,6 +774,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ],
         way: "two",
         label: repaid.length ? "repaid by the liquidator" : "",
+        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
+        labelNear: true,
         labelAt: [S2 + 12, dyR - 9],
         anchor: "start",
         ...(repaid.length ? { via: "station:liquidators" } : {}),
@@ -770,7 +784,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     seized.forEach((l, i) =>
       counts.push({
         select: `hit:liquidation:${l.id}`,
-        at: [LIQ_X - 30 - 44 * i, ry],
+        // Under the run, clear of its words over it and the heading.
+        at: [SPLIT_X + 18 - 44 * i, ry],
+        side: "below",
         n: l.txs.length,
         tone: "critical",
         group: g,
@@ -779,8 +795,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     repaid.forEach((l, i) =>
       counts.push({
         select: `hit:liquidation:${l.id}`,
-        // Left of the reserve factor's % over Debt's line.
+        // Under the run, clear of its words and the reserve factor's %.
         at: [SPLIT_X + 18 - 44 * i, dyR],
+        side: "below",
         n: l.txs.length,
         tone: "critical",
         group: g,
@@ -807,6 +824,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           ? "covers bad debt"
           : `covers ${covered.length > 1 ? `${covered.slice(0, -1).join(", ")} and ${covered.at(-1)}` : covered[0]}`,
         labelAt: [S1 + 12, cy - 9],
+        labelNear: true,
         anchor: "start",
         bridges: [[LIQ_X, cy]],
       });
@@ -917,7 +935,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   lanes.sort((a, b) => layer(a) - layer(b));
 
   return {
-    size: { w: TRE_X + 130 + DX, h: FOOT + 60 },
+    size: { w: TRE_X + 130 + DX, h: TRE_Y + 110 },
     zones,
     bands,
     hub,
