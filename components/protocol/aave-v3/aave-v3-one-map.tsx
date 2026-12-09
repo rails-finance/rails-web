@@ -23,6 +23,7 @@ import type { RailFamily } from "@/lib/shared/rail-map/family";
 import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
+import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
 import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
 import { SPARK_RAIL } from "@/lib/spark/rail-map-family";
@@ -50,6 +51,17 @@ export interface AaveOneModelsProps {
   parts: { own: RailModel; atoken: RailModel; liquidation: RailModel };
 }
 
+/** What selection `sel` lights besides itself on the Aave V3 family's one
+ *  map: a route its station, a station what touches it (`railOneLit`);
+ *  each selection's set read once. The map's and the position strip's. */
+export function aaveOneLights(view: RailOneMapView): (sel: string, part: string) => boolean {
+  const sets = new Map<string, Set<string>>();
+  return (sel, part) => {
+    if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
+    return routeLights(sel, part) || sets.get(sel)!.has(part);
+  };
+}
+
 export function AaveV3OneMap({
   one,
   model,
@@ -59,6 +71,7 @@ export function AaveV3OneMap({
   closeHref,
   focus = null,
   marked,
+  litGroups,
   strip,
   corner,
   recency,
@@ -70,18 +83,19 @@ export function AaveV3OneMap({
   closeHref: string;
   focus?: string | null;
   marked?: readonly string[];
+  /** Bands whose used parts are lit where nothing is `marked`: a position
+   *  strip's reserves (`?lit=`, ui-jobs 987). */
+  litGroups?: readonly string[];
   strip?: ReactNode;
   corner?: ReactNode;
   recency?: ReactNode;
 }) {
   const view = useMemo(() => aaveOneMapView(one), [one]);
-  const lights = useMemo(() => {
-    const sets = new Map<string, Set<string>>();
-    return (sel: string, part: string) => {
-      if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
-      return routeLights(sel, part) || sets.get(sel)!.has(part);
-    };
-  }, [view]);
+  const lights = useMemo(() => aaveOneLights(view), [view]);
+  const lit = useMemo(
+    () => ((marked && marked.length > 0) || !litGroups?.length ? marked : railStripGroupParts(view, litGroups)),
+    [marked, litGroups, view],
+  );
   const cardLine = (b: RailOneBand) => {
     // Under a gap the dotted line says it (decision 0075 point 6).
     if (!b.used) return one.gap ? "" : "not used";
@@ -99,7 +113,7 @@ export function AaveV3OneMap({
       cardLine={cardLine}
       closeHref={closeHref}
       focus={focus}
-      marked={marked}
+      marked={lit}
       strip={strip}
       corner={corner}
       recency={recency}

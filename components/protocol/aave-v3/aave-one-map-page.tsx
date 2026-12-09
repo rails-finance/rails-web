@@ -31,6 +31,7 @@ export function AaveOneMapPage({
   session,
   clearHref,
   focus = null,
+  lit,
   fixture = null,
   fixtureLine,
 }: {
@@ -42,6 +43,8 @@ export function AaveOneMapPage({
   clearHref: string;
   /** The page's `?focus=`. */
   focus?: string | null;
+  /** The page's `?lit=`: the bands lit (ui-jobs 987). */
+  lit?: readonly string[];
   /** The fixture's name, where the page reads one. */
   fixture?: string | null;
   /** The corner's line over a fixture's map; absent, "Fixture data (<name>)…". */
@@ -103,6 +106,7 @@ export function AaveOneMapPage({
               address={address}
               focus={mark?.focus ?? aaveOneFocus(state.one, focus)}
               marked={mark?.marked}
+              litGroups={lit}
               corner={corner}
               recency={<RecencyStamp compact />}
               strip={

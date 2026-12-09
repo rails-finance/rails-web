@@ -54,6 +54,17 @@ function routeLights(sel: string, part: string): boolean {
   return red || stake;
 }
 
+/** What selection `sel` lights besides itself on Liquity V2's one map:
+ *  a route its station, a station what touches it (`railOneLit`); each
+ *  selection's set read once. The map's and the position strip's. */
+export function liquityOneLights(view: RailOneMapView): (sel: string, part: string) => boolean {
+  const sets = new Map<string, Set<string>>();
+  return (sel, part) => {
+    if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
+    return routeLights(sel, part) || sets.get(sel)!.has(part);
+  };
+}
+
 export function LiquityOneMap({
   model,
   address,
@@ -87,13 +98,7 @@ export function LiquityOneMap({
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
   // Each selection's lit set, read once.
-  const lights = useMemo(() => {
-    const sets = new Map<string, Set<string>>();
-    return (sel: string, part: string) => {
-      if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
-      return routeLights(sel, part) || sets.get(sel)!.has(part);
-    };
-  }, [view]);
+  const lights = useMemo(() => liquityOneLights(view), [view]);
   const cardLine = (b: RailOneBand) => {
     if (!b.used) return "not used";
     const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);

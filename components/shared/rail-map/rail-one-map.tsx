@@ -891,13 +891,100 @@ function MovingFlag({ root, rest }: { root: React.RefObject<HTMLDivElement | nul
 }
 
 type PartFn = (s: string) => Record<string, string>;
+/** A part's press: on the map a button Tab reaches; on the still
+ *  (`RailOneStill`) its selection alone. */
 type PressFn = (s: string) => {
   "data-one-select": string;
-  role: "button";
-  tabIndex: number;
-  onKeyDown: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => void;
-  onFocus: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
+  role?: "button";
+  tabIndex?: number;
+  onKeyDown?: (e: React.KeyboardEvent<HTMLElement | SVGElement>) => void;
+  onFocus?: (e: React.FocusEvent<HTMLElement | SVGElement>) => void;
 };
+
+/** The near-only names and the muting of what is out of focus, as the map
+ *  draws them, for a still. */
+const STILL_CSS = [
+  `[data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }`,
+  MUTE_CSS,
+].join("\n        ");
+
+/** A still of the one map (ui-jobs 987): the drawing and its labels at one
+ *  zoom, `h` tall, centred on `crop.at` at any width and cut hard at the
+ *  edges; no presses, sheets, key or zoom. `marked` and what each lights
+ *  (`lights`) are drawn; everything else is muted in the ink of a line the
+ *  address never used (decision 0075 point 6). Decorative: the link around
+ *  it names it. */
+export function RailOneStill({
+  view,
+  crop,
+  place,
+  h,
+  marked,
+  lights,
+  holder,
+  label,
+}: {
+  view: RailOneMapView;
+  crop: { z: number };
+  /** The drawing's box and offset (lib/shared/rail-map/strip.ts
+   *  `railStripPlace`). */
+  place: { w: number; x: number; y: number };
+  h: number;
+  marked: readonly string[];
+  lights?: (sel: string, part: string) => boolean;
+  holder?: RailOneMapProps["holder"];
+  label: string;
+}) {
+  const none = useRef(null);
+  const lit = (s: string) => marked.some((m) => m === s || (lights?.(m, s) ?? false));
+  const part: PartFn = (s) => ({ "data-one-part": s, ...(lit(s) ? { "data-on": "" } : {}) });
+  const press: PressFn = (s) => ({ "data-one-select": s });
+  return (
+    <div
+      className={`${RAIL_MAP_VARS} ${ONE_VARS} relative flex justify-center overflow-hidden`}
+      style={{
+        height: h,
+        ["--one-z" as string]: String(crop.z),
+        ["--one-k" as string]: String(1 / Math.sqrt(crop.z)),
+        // What is out of focus takes an unused line's ink.
+        ["--one-mute" as string]: "var(--rail-idle)",
+        ...(holder
+          ? {
+              ["--one-holder-l" as string]: facehashInk(holder.address, CANVAS_RGB.light),
+              ["--one-holder-d" as string]: facehashInk(holder.address, CANVAS_RGB.dark),
+            }
+          : {}),
+      }}
+      data-one-map=""
+      data-one-still=""
+      {...(crop.z < NEAR_Z ? { "data-one-far": "" } : {})}
+      {...(marked.length > 0 ? { "data-selecting": "" } : {})}
+      aria-hidden="true"
+      inert
+    >
+      <style>{STILL_CSS}</style>
+      <div className="relative shrink-0" style={{ width: place.w, height: h }}>
+        <Drawing
+          view={view}
+          drawing={none}
+          part={part}
+          press={press}
+          transform={`translate(${place.x} ${place.y}) scale(${crop.z})`}
+          label={label}
+          sel={null}
+        />
+        <Labels
+          view={view}
+          holder={holder}
+          layer={none}
+          part={part}
+          press={press}
+          transform={`translate(${place.x}px, ${place.y}px)`}
+        />
+      </div>
+    </div>
+  );
+}
 
 /** An arrowhead's length and half its width: a route's, and a flow's in
  *  proportion to its line (ui-jobs 1000). */

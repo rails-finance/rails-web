@@ -7,7 +7,8 @@
 // their branch; `?focus=<key>` centres a branch. A branch map's old URL
 // (`?branch=<key>`) redirects for good to the map with `?focus=<key>`,
 // keeping `?tx=` and `?fixture=`; the one map's old flag (`?one=1`) does
-// too. A mixed-case address redirects to the
+// too. `?trove=<id>` lights the Trove's parts, as a Trove page's map strip
+// opens it (ui-jobs 987). A mixed-case address redirects to the
 // lower-cased address. `?fixture=<name>` reads a fixture in place of the
 // route on a preview or in local dev (lib/liquity-v2/rail-one-map-fixture.ts).
 
@@ -18,6 +19,7 @@ import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import { loadLiquityRail, loadLiquityRailTx } from "@/lib/liquity-v2/rail-map-load";
 import { liquityOneFixturePath, readLiquityOneFixture } from "@/lib/liquity-v2/rail-one-map-fixture";
 import { liquityMapMark, liquityMapState } from "@/lib/liquity-v2/rail-map-page";
+import { liquityTroveMarked } from "@/lib/liquity-v2/trove-map-strip";
 import { AimGate } from "@/components/shared/aim-gate";
 import { assetKey } from "@/lib/shared/asset-family";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
@@ -39,6 +41,7 @@ interface Props {
     one?: string | string[];
     focus?: string | string[];
     fixture?: string | string[];
+    trove?: string | string[];
   }>;
 }
 
@@ -70,6 +73,7 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
   const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const tx = first(sp.tx);
   const fixtureName = first(sp.fixture);
+  const trove = first(sp.trove);
   const found = addressOf(raw);
   if (!found) notFound();
   const address = found.toLowerCase();
@@ -84,6 +88,7 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
     if (focus) keep.set("focus", focus);
     if (tx) keep.set("tx", tx);
     if (fixtureName) keep.set("fixture", fixtureName);
+    if (trove) keep.set("trove", trove);
     const to = `${liquityV2MapHref(address)}${keep.size ? `?${keep}` : ""}`;
     if (old) permanentRedirect(to);
     redirect(to);
@@ -91,12 +96,15 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
   const fixtureFile = liquityOneFixturePath(fixtureName, process.env, process.cwd());
   const fixture = fixtureFile ? await readLiquityOneFixture(fixtureFile) : null;
   const answer = fixture ? fixture.answer : await loadLiquityRail(address);
+  const mark = await liquityMapMark(address, answer, tx, focus, fixture ? async () => null : loadLiquityRailTx);
+  // A Trove lit where no transaction is (lib/liquity-v2/trove-map-strip.ts).
+  const lit = trove && !mark.tx && !mark.notice ? liquityTroveMarked(answer, trove, focus) : null;
   return (
     <AimGate keys={KEYS} chain={MAINNET_CHAIN_ID} what="This Liquity V2 map">
       <MapView
         address={address}
         state={liquityMapState(address, answer)}
-        mark={await liquityMapMark(address, answer, tx, focus, fixture ? async () => null : loadLiquityRailTx)}
+        mark={lit ? { ...mark, focus: lit.branch ?? mark.focus, marked: lit.marked } : mark}
         unserved={fixture?.unserved ?? []}
         fixture={fixture ? (fixtureName ?? null) : null}
       />

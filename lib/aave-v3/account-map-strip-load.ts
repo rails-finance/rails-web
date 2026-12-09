@@ -1,0 +1,32 @@
+// An Aave V3 account's map strip read (ui-jobs 987), on the server and apart
+// from the position page's own reads: the address's rail answer
+// (`loadAaveRail`), or on a preview or in local dev `?fixture=<name>`'s
+// (lib/aave-v3/rail-map-fixture.ts), as the one map's state. Never rejects:
+// a failed read is no strip.
+
+import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
+import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
+import { aaveOneState } from "@/lib/aave-v3/rail-map-page";
+import type { AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
+
+/** What an account's strip draws from: the one map's state, and the fixture
+ *  the full map's link carries. */
+export interface AaveAccountStrip {
+  one: AaveOneMapState;
+  fixture: string | null;
+}
+
+export async function loadAaveAccountStrip(
+  wallet: string,
+  fixtureName: string | null,
+): Promise<AaveAccountStrip | null> {
+  try {
+    const file = aaveV3FixturePath(fixtureName, process.env, process.cwd());
+    const fixture = file ? await readAaveV3Fixture(file) : null;
+    const state = aaveOneState(wallet, fixture ?? (await loadAaveRail(wallet)));
+    return state.kind === "ok" ? { one: state.one, fixture: fixture ? fixtureName : null } : null;
+  } catch (err) {
+    console.error("aave v3 account map strip read failed:", err);
+    return null;
+  }
+}

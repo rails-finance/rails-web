@@ -7,14 +7,16 @@ import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { PositionReadProvider } from "@/components/shared/position-read";
 import { loadLiquityRouteTxs } from "@/lib/liquity-v2/rail-map-load";
 import { liquityBoxFromParam, liquityBoxOnWords, liquityRouteName } from "@/lib/liquity-v2/rail-map";
+import { loadLiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip-load";
 import TroveView from "./trove-view";
 import { LIQUITY_V2_BRANCHES } from "@/lib/liquity/asset-catalog";
 
 interface Props {
   params: Promise<{ collateralType: string; troveId: string }>;
   /** `?box=route:<id>&by=<address>`: a Liquity V2 map route's filter
-   *  (ui-jobs 947). */
-  searchParams?: Promise<{ box?: string | string[]; by?: string | string[] }>;
+   *  (ui-jobs 947). `?fixture=<name>`: the map strip reads the Liquity V2
+   *  map's fixture, on a preview or in local dev (ui-jobs 987). */
+  searchParams?: Promise<{ box?: string | string[]; by?: string | string[]; fixture?: string | string[] }>;
 }
 
 // A trove's settled facts change only when the trove transacts, but its
@@ -65,6 +67,15 @@ export default async function TrovePage({ params, searchParams }: Props) {
   // 200. The body comes from `not-found.tsx` alongside this file.
   if (tail.missing) notFound();
 
+  // The map strip (ui-jobs 987) reads apart from the page and streams in
+  // when it answers: the owner's map, or the fixture's.
+  const fixture = Array.isArray(query?.fixture) ? query.fixture[0] : (query?.fixture ?? null);
+  const mapStrip = loadLiquityTroveStrip(
+    tail.trove?.owner ?? tail.trove?.lastOwner ?? null,
+    collateralType.toLowerCase(),
+    troveId,
+    fixture,
+  );
   const box = liquityBoxFromParam(Array.isArray(query?.box) ? query.box[0] : query?.box);
   return (
     <PositionReadProvider
@@ -87,6 +98,7 @@ export default async function TrovePage({ params, searchParams }: Props) {
         routeTxs={routeTxs}
         routeName={liquityRouteName(box)}
         routeOnWords={liquityBoxOnWords(box) ?? null}
+        mapStrip={mapStrip}
       />
     </PositionReadProvider>
   );

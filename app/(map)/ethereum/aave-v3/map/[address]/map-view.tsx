@@ -15,11 +15,13 @@ export default function AaveMapView({
   address,
   state,
   focus = null,
+  lit,
   fixture = null,
 }: {
   address: string;
   state: AaveOneMapPageState;
   focus?: string | null;
+  lit?: readonly string[];
   fixture?: string | null;
 }) {
   return (
@@ -29,6 +31,7 @@ export default function AaveMapView({
       session="aave-v3"
       clearHref={`${aaveV3MapHref(address)}${fixture ? `?fixture=${fixture}` : ""}`}
       focus={focus}
+      lit={lit}
       fixture={fixture}
     />
   );
