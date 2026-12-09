@@ -479,8 +479,9 @@ export interface ChainTruthTimelineProps {
    *  row.
    *
    *  Pass `undefined` wherever the window is not a fact — a closed position, a
-   *  read that has not landed — and the slot draws nothing; `{ off }` where the
-   *  family has no window (S106). */
+   *  read that has not landed — and the slot draws nothing; `{ off }` where
+   *  the family has no window yet, `{ none }` where the surface has none
+   *  by design (row 3.80) (S106). */
   liveWindow: Feature<(() => ReactNode) | undefined>;
   /** Rendered beneath the last event, once the whole list is on screen.
    *
@@ -533,7 +534,8 @@ export interface ChainTruthTimelineProps {
   /** The page's read of the events past its cut, where it has one (the Trove
    *  page's whole-history read): the cut-page notice (L11) offers it under a
    *  Size or Type filter (S109). `undefined` while the page has no older
-   *  events to offer, `{ off }` where the family has no such read: the notice
+   *  events to offer, `{ off }` where the family has no such read yet,
+   *  `{ none }` where the surface has none by design (row 3.80): either way the notice
    *  states what was searched and offers nothing. */
   loadOlder: Feature<TimelineLoadOlder | undefined>;
   /** The boundary card names the CSV download when the page's export menu
@@ -590,7 +592,8 @@ export interface ChainTruthTimelineProps {
   segments?: TimelineSegments;
   /** The phone spine view's key row, in the family's words: what a left and
    *  a right arrow mean (S114); `undefined`: "to wallet" and "into position".
-   *  `{ off }` where the family writes no words. */
+   *  `{ off }` where the family writes no words yet, `{ none }` where the
+   *  surface has none by design (row 3.80). */
   spineKey: Feature<SpineKey | undefined>;
   /** The toolbar as a picture: its leading words and the position's whole
    *  count, no controls (the home page's live example, whose rows are the

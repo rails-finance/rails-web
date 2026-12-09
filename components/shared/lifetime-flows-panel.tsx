@@ -95,7 +95,8 @@ export interface LifetimeFlowsPanelProps {
   /** The position against keeping its tokens, at today's prices
    *  (lib/shared/against-holding.ts): a line under the body and a bullet
    *  of the Lifetime totals (S86). `undefined` while it cannot be stated,
-   *  `{ off }` where the family states none: neither draws. */
+   *  `{ off }` where the family states none yet, `{ none }` where the
+   *  surface has none by design (row 3.80): neither draws. */
   againstHolding: Feature<AgainstHolding | undefined>;
 }
 

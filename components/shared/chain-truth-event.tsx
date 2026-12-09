@@ -331,7 +331,8 @@ export interface ChainTruthRowSpec {
    *  (Aave V4's operations in one transaction). `sameTransaction`: every one
    *  of them is in one transaction, and the tip says so (S104). `undefined`
    *  on an event alone in its block; `{ off }` where the family does not
-   *  place its events within a block, and why. */
+   *  place its events within a block yet, `{ none }` where the surface has
+   *  none by design (row 3.80), each with why. */
   sameBlock: Feature<ChainTruthSameBlock | undefined>;
   /** A token the event names without moving any (a collateral toggle's
    *  reserve): its icon, then `text`, after the amounts. */

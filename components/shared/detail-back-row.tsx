@@ -148,8 +148,8 @@ export function closingPricesAt<E extends { blockNumber: number; timestamp: numb
  *  place, or is left out when the family has no price at the closing block.
  *  A page that passes `closed` passes `closing` with it: the prices at the
  *  closing row's block (`closingPricesAt`, S68), `undefined` while the
- *  position is open or the row is unread, or `{ off }` where the family reads
- *  none. */
+ *  position is open or the row is unread, `{ off }` where the family reads
+ *  none yet, or `{ none }` where the surface has none by design (row 3.80). */
 type DetailTopRowLifecycle =
   | { closed?: undefined; closing?: undefined }
   | { closed: boolean; closing: Feature<ClosingPrices | undefined> };

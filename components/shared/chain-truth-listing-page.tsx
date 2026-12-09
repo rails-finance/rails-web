@@ -148,7 +148,8 @@ export interface ChainTruthListingPageProps<T, F extends BaseListFilters, Ext = 
    *  search by a whole address or an ENS name to /wallet/<wallet>?protocol=
    *  (`WALLET_SEARCH_FAMILIES`, ui-jobs 738); the box keeps searching the
    *  family's identifiers (S11). `{ off }` where the family's listing
-   *  searches its own rows only, and why. */
+   *  searches its own rows only so far, `{ none }` where the surface has
+   *  none by design (row 3.80), each with why. */
   walletSearch: Feature<string>;
   renderCard: (item: T) => ReactNode;
   hrefFor: (item: T) => string;

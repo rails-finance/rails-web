@@ -265,6 +265,22 @@ export const STANDARD_ROWS = {
   S261: "Alchemix headline: Debt",
   S262: "Alchemix headline: LTV against the protocol's limit",
   S263: "Alchemix headline: Repaying itself",
+  S264: "Pendle headline: Holding",
+  S265: "Pendle headline: Value now",
+  S266: "Pendle headline: Rate",
+  S267: "Pendle headline: Maturity",
+  S268: "Pool headline: Holding",
+  S269: "Pool headline: Value now",
+  S270: "Pool headline: Range",
+  S271: "Pool headline: Fees earned",
+  S272: "Lido headline: Staked",
+  S273: "Lido headline: Value now",
+  S274: "Lido headline: Rewards earned",
+  S275: "Lido headline: Staking rate",
+  S276: "CoW headline: Trades",
+  S277: "CoW headline: Volume",
+  S278: "CoW headline: Surplus",
+  S279: "CoW headline: Last trade",
 } as const;
 
 export type StandardRow = keyof typeof STANDARD_ROWS;

@@ -188,7 +188,7 @@ export function VaultCard({
                 }}
               />
             ),
-            exports: { off: "The ⋮'s leading rows draw View as Markdown and Download CSV.", standard: "S57" },
+            exports: { none: "The ⋮'s leading rows draw View as Markdown and Download CSV.", standard: "S57" },
           },
           stamp: <span data-vault-read-at={v.readAt.block}>{stamp}</span>,
           explainer: { body: explanation },
