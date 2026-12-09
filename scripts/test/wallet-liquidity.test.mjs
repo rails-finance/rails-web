@@ -56,10 +56,19 @@ test("Ethereum's Uniswap and Base's Aerodrome take no chain; the rest name their
   );
 });
 
+test("Base's Uniswap asks for V4 (ui-jobs 1011); no other source does", () => {
+  assert.equal(
+    ownerPath(src("uniswap:8453"), W),
+    `/api/at-block/uniswap/positions?chain=8453&owner=${W.toLowerCase()}&versions=v3%2Cv4`,
+  );
+  for (const s of LIQUIDITY_SOURCES.filter((x) => x.key !== "uniswap:8453"))
+    assert.ok(!ownerPath(s, W).includes("versions"), s.key);
+});
+
 test("the empty state names each explorer once with its chains", () => {
   assert.equal(
     walletLiquidityLine(),
-    "Uniswap V3 and V4 on Ethereum, Arbitrum and Arc; Uniswap V3 on Base; PancakeSwap V3 on Base and Arbitrum; Aerodrome on Base; Balancer V3 on Ethereum and Arbitrum",
+    "Uniswap V3 and V4 on Ethereum, Base, Arbitrum and Arc; PancakeSwap V3 on Base and Arbitrum; Aerodrome on Base; Balancer V3 on Ethereum and Arbitrum",
   );
 });
 

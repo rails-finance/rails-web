@@ -19,6 +19,7 @@ import {
 } from "@/lib/wallet/liquidity/sources";
 import { balancerCardRead, slipstreamCardRead, uniCardRead } from "@/lib/wallet/liquidity/cards";
 import { foundThrough } from "@/lib/balancer/provenance";
+import { v4NotRead } from "@/lib/uniswap/at-block-paths";
 import { PROTOCOLS } from "@/lib/shared/protocols";
 import type { ChainId } from "@/lib/shared/chains";
 import type { UniPositionsRead } from "@/lib/uniswap/types";
@@ -100,7 +101,8 @@ function marketOf(card: WalletCard): string | undefined {
 const headOf = (card: WalletCard) =>
   card.kind === "uniswap" || card.kind === "slipstream" || card.kind === "balancer" ? card.read.head : null;
 
-async function readSource(
+/** One owner route's read; exported for scripts/test/uniswap-v4-unread.test.mjs. */
+export async function readSource(
   s: LiquiditySource,
   owner: string,
   hop: { readerIp?: string; deadline: number },
@@ -114,10 +116,14 @@ async function readSource(
     chainName: s.chainName,
     href: `${s.route}/${owner}`,
   };
-  const answer: HopAnswer<{ truncated?: boolean }> = await liquidityHop(ownerPath(s, owner), {
-    ...hop,
-    waitMs: OWNER_WAIT_MS,
-  });
+  const answer: HopAnswer<{ truncated?: boolean; v4Unread?: boolean; checkpoint?: unknown }> = await liquidityHop(
+    ownerPath(s, owner),
+    {
+      ...hop,
+      waitMs: OWNER_WAIT_MS,
+      ...(s.asksV4 ? { noStore: true } : {}),
+    },
+  );
   if (answer.kind !== "ok") {
     const state = answer.kind === "ceiling" ? "ceiling" : answer.kind === "refused" ? "refused" : "failed";
     return {
@@ -163,6 +169,7 @@ async function readSource(
       state: "ok",
       truncated: answer.data.truncated === true,
       ...(through != null ? { foundThrough: through } : {}),
+      ...(v4NotRead(s.asksV4 === true, answer.data) ? { v4Unread: true as const } : {}),
       held: all.length,
       drawn: positions.length,
       failed,
