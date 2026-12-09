@@ -7,12 +7,13 @@ import assert from "node:assert/strict";
 import {
   checkOptOuts,
   checkStandard,
+  conflictEntries,
   countEntries,
   isOptOutReasonLine,
   parseReferenceRows,
   readOptOuts,
 } from "../lib/standard-check.mjs";
-import { explorersByFile, idsForFile, routeIdOf } from "../lib/standard-places.mjs";
+import { explorersByFile, idsForFile, notDrawnErrors, routeIdOf } from "../lib/standard-places.mjs";
 import { featureOn, isOff } from "../../lib/shared/feature-off.ts";
 
 const REFERENCE = `# The Liquity V2 standard
@@ -219,6 +220,21 @@ test("opt-outs are read from source, on one line or across lines, and a stray st
     unread: [8],
   });
 });
+test("CONFLICTS flattens to one entry per explorer, and a file and row listed twice fails", () => {
+  const one = { where: "components/x.tsx", row: "S2", ids: { liquity: 1, ebisu: 2 } };
+  assert.deepEqual(conflictEntries([one]), {
+    entries: [
+      { id: "liquity", row: "S2", where: "components/x.tsx", count: 1 },
+      { id: "ebisu", row: "S2", where: "components/x.tsx", count: 2 },
+    ],
+    errors: [],
+  });
+  const twice = conflictEntries([one, { ...one, ids: { liquity: 3 } }]);
+  assert.equal(twice.entries.length, 2);
+  assert.deepEqual(twice.errors, [
+    "CONFLICTS lists S2 at components/x.tsx twice: merge the two entries' explorers into one.",
+  ]);
+});
 
 // A repo in miniature: two explorers' routes, a card each, a card both draw
 // through a fork module, and a file no route imports.
@@ -229,8 +245,20 @@ const SOURCES = new Map([
     'import { Fork } from "../../../../../lib/liquity-fork/view";\nconst L = dynamic(() => import("@/components/shared/lazy"));',
   ],
   ["lib/liquity-fork/view.ts", 'export { A } from "@/components/protocol/liquity/sp-card";'],
-  ["components/protocol/liquity/sp-card.tsx", 'import type { X } from "./types";\nimport "./side-effect";'],
+  [
+    "components/protocol/liquity/sp-card.tsx",
+    [
+      'import type { X } from "./types";',
+      'import { type Y, type Z } from "./named-types";',
+      'export type { W } from "./re-types";',
+      'import { type V, drawRow } from "./mixed";',
+      'import "./side-effect";',
+    ].join("\n"),
+  ],
   ["components/protocol/liquity/types.ts", ""],
+  ["components/protocol/liquity/named-types.ts", ""],
+  ["components/protocol/liquity/re-types.ts", ""],
+  ["components/protocol/liquity/mixed.tsx", ""],
   ["components/protocol/liquity/side-effect.ts", ""],
   ["components/shared/lazy.tsx", ""],
   ["components/protocol/pendle/pendle-event-card.tsx", ""],
@@ -241,10 +269,30 @@ const ROUTES = { "/ethereum/liquity-v2": "liquity", "/ethereum/ebisu": "ebisu" }
 test("a file serves every explorer whose route reaches it through imports, re-exports and dynamic imports", () => {
   const byFile = explorersByFile(SOURCES, ROUTES);
   assert.deepEqual(byFile.get("components/protocol/liquity/sp-card.tsx"), ["ebisu", "liquity"]);
-  assert.deepEqual(byFile.get("components/protocol/liquity/types.ts"), ["ebisu", "liquity"]);
   assert.deepEqual(byFile.get("components/protocol/liquity/side-effect.ts"), ["ebisu", "liquity"]);
   assert.deepEqual(byFile.get("components/shared/lazy.tsx"), ["ebisu"]);
   assert.deepEqual(idsForFile("app/(app)/ethereum/liquity-v2/(views)/page.tsx", byFile), ["liquity"]);
+});
+
+test("a type-only import or re-export is no edge, and one value import among types is", () => {
+  const byFile = explorersByFile(SOURCES, ROUTES);
+  assert.equal(byFile.get("components/protocol/liquity/types.ts"), undefined);
+  assert.equal(byFile.get("components/protocol/liquity/named-types.ts"), undefined);
+  assert.equal(byFile.get("components/protocol/liquity/re-types.ts"), undefined);
+  assert.deepEqual(byFile.get("components/protocol/liquity/mixed.tsx"), ["ebisu", "liquity"]);
+});
+
+test("NOT_DRAWN takes an explorer off a card it imports and never draws, and a stale or bare entry fails", () => {
+  const byFile = explorersByFile(SOURCES, ROUTES);
+  const card = "components/protocol/liquity/sp-card.tsx";
+  const notDrawn = [{ file: card, ids: ["ebisu"], why: "The fork's page passes no runs." }];
+  assert.deepEqual(idsForFile(card, byFile, [], notDrawn), ["liquity"]);
+  assert.deepEqual(idsForFile(card, byFile, []), ["ebisu", "liquity"]);
+  assert.deepEqual(notDrawnErrors(byFile, notDrawn), []);
+  assert.deepEqual(notDrawnErrors(byFile, [{ file: card, ids: ["pendle"], why: " " }]), [
+    `NOT_DRAWN entry for ${card} has no reason: name the render gate the page does not open.`,
+    `NOT_DRAWN lists pendle for ${card}, and no route of pendle imports it now: remove it from NOT_DRAWN in scripts/lib/standard-places.mjs.`,
+  ]);
 });
 
 test("a file no route reaches serves no known explorer, unless NO_EXPLORER names it", () => {

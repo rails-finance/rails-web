@@ -14,14 +14,31 @@
 export const NO_EXPLORER = ["components/vaults/sbold-", "app/(app)/ethereum/vaults/sbold", "components/home/"];
 
 const SPEC =
-  /(?:^|[\s;])(?:import|export)\s[^;]*?\sfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s*["']([^"']+)["']/gm;
+  /(?:^|[\s;])(?:import|export)\s([^;]*?)\sfrom\s*["']([^"']+)["']|\bimport\s*\(\s*["']([^"']+)["']\s*\)|^\s*import\s*["']([^"']+)["']/gm;
 const EXT = ["", ".ts", ".tsx", "/index.ts", "/index.tsx"];
 
-/** The repo files `file` imports. `has(path)` tells whether a file exists. */
+/** An import or re-export clause that brings in types alone (`import type`,
+ *  `export type … from`, or braces whose every name is `type`): it draws
+ *  nothing, so it is no edge of the render graph. */
+export function typeOnly(clause) {
+  const c = clause.trim();
+  if (/^type\s/.test(c)) return true;
+  const braces = c.match(/^\{([^}]*)\}$/);
+  if (!braces) return false;
+  const names = braces[1]
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
+  return names.length > 0 && names.every((n) => /^type\s/.test(n));
+}
+
+/** The repo files `file` imports to draw them: type-only imports are left out.
+ *  `has(path)` tells whether a file exists. */
 export function importsOf(file, src, has) {
   const out = new Set();
   for (const m of src.matchAll(SPEC)) {
-    const spec = m[1] ?? m[2] ?? m[3];
+    if (m[1] != null && typeOnly(m[1])) continue;
+    const spec = m[2] ?? m[3] ?? m[4];
     let base;
     if (spec.startsWith("@/")) base = spec.slice(2);
     else if (spec.startsWith(".")) base = normalize(`${file.slice(0, file.lastIndexOf("/") + 1)}${spec}`);
@@ -81,8 +98,49 @@ export function explorersByFile(sources, routes) {
 
 /** The explorers `file` serves: its importers' ids, [] for a file NO_EXPLORER
  *  names, or null where no route reaches it. */
-export function idsForFile(file, byFile, noExplorer = NO_EXPLORER) {
+/** Shared cards an explorer imports and never draws: the render gate is a prop
+ *  or a provider the import graph cannot see. Each entry names the gate, read
+ *  in the explorer's code. */
+export const NOT_DRAWN = [
+  {
+    file: "components/shared/timeline-run-card.tsx",
+    ids: ["lido-lend", "sky-savings"],
+    why: "ChainTruthTimeline draws a run card only for `runs` or a `folderRegister`, and neither page passes one.",
+  },
+  {
+    file: "components/shared/flow-moment-card.tsx",
+    ids: ["sky-savings", "yearn"],
+    why: "ChainTruthTimeline draws the moment card only under a FlowFocusContext provider, and neither page mounts one.",
+  },
+  {
+    file: "components/shared/timeline-boundary-card.tsx",
+    ids: ["aave-v4", "aave-v4-base", "lido-lend", "sky-savings"],
+    why: "ChainTruthTimeline draws the boundary card from a `boundary` prop or a history `window`, and neither is passed.",
+  },
+];
+
+export function idsForFile(file, byFile, noExplorer = NO_EXPLORER, notDrawn = NOT_DRAWN) {
   const ids = byFile.get(file);
-  if (ids?.length) return ids;
+  if (ids?.length) {
+    const skip = new Set(notDrawn.filter((n) => n.file === file).flatMap((n) => n.ids));
+    return ids.filter((id) => !skip.has(id));
+  }
   return noExplorer.some((p) => file.startsWith(p)) ? [] : null;
+}
+
+/** A NOT_DRAWN entry with no reason, or naming an explorer the graph does not
+ *  give its file, fails: it would hide nothing, or hide it without a cause. */
+export function notDrawnErrors(byFile, notDrawn = NOT_DRAWN) {
+  const errors = [];
+  for (const { file, ids, why } of notDrawn) {
+    if (typeof why !== "string" || !why.trim())
+      errors.push(`NOT_DRAWN entry for ${file} has no reason: name the render gate the page does not open.`);
+    const mapped = new Set(byFile.get(file) ?? []);
+    for (const id of ids)
+      if (!mapped.has(id))
+        errors.push(
+          `NOT_DRAWN lists ${id} for ${file}, and no route of ${id} imports it now: remove it from NOT_DRAWN in scripts/lib/standard-places.mjs.`,
+        );
+  }
+  return errors;
 }

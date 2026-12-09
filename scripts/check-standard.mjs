@@ -29,12 +29,13 @@ import { spawnSync } from "node:child_process";
 import {
   checkStandard,
   checkOptOuts,
+  conflictEntries,
   countEntries,
   parseReferenceRows,
   readOptOuts,
   rowsModule,
 } from "./lib/standard-check.mjs";
-import { explorersByFile, idsForFile } from "./lib/standard-places.mjs";
+import { explorersByFile, idsForFile, notDrawnErrors } from "./lib/standard-places.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REFERENCE = resolve(
@@ -250,9 +251,7 @@ const CONFLICTS = [
       "morpho-arbitrum": 1,
       "morpho-base": 1,
       seamless: 1,
-      "sky-savings": 1,
       spark: 1,
-      yearn: 1,
     },
   },
   {
@@ -290,8 +289,6 @@ const CONFLICTS = [
       "aave-v3": 1,
       "aave-v3-arbitrum": 1,
       "aave-v3-base": 1,
-      "aave-v4": 1,
-      "aave-v4-base": 1,
       alchemix: 1,
       "alchemix-base": 1,
       asymmetry: 1,
@@ -304,7 +301,6 @@ const CONFLICTS = [
       ebisu: 1,
       fluid: 1,
       fx: 1,
-      "lido-lend": 1,
       liquity: 1,
       "liquity-v1": 1,
       llamalend: 1,
@@ -316,7 +312,6 @@ const CONFLICTS = [
       "morpho-arbitrum": 1,
       "morpho-base": 1,
       seamless: 1,
-      "sky-savings": 1,
       spark: 1,
       yearn: 1,
     },
@@ -366,12 +361,10 @@ const CONFLICTS = [
       "compound-base": 1,
       "compound-v2": 1,
       "compound-v3-arbitrum": 1,
-      cow: 1,
       dolomite: 1,
       ebisu: 1,
       fluid: 1,
       fx: 1,
-      "lido-lend": 1,
       liquity: 1,
       "liquity-v1": 1,
       llamalend: 1,
@@ -383,7 +376,6 @@ const CONFLICTS = [
       "morpho-arbitrum": 1,
       "morpho-base": 1,
       seamless: 1,
-      "sky-savings": 1,
       spark: 1,
       yearn: 1,
     },
@@ -394,11 +386,9 @@ const CONFLICTS = [
     ids: { "ipor-fusion": 1, "ipor-fusion-arbitrum": 1, "ipor-fusion-base": 1, maple: 1 },
   },
 ];
-const CONFLICT_ENTRIES = CONFLICTS.flatMap(({ where, row, ids }) =>
-  Object.entries(ids).map(([id, count]) => ({ id, row, where, count })),
-);
+const { entries: CONFLICT_ENTRIES, errors: conflictErrors } = conflictEntries(CONFLICTS);
 
-const errors = [];
+const errors = [...conflictErrors];
 const optOuts = [];
 
 // Every source file, the explorers each serves (by the import graph from the
@@ -413,6 +403,7 @@ const sources = new Map(
     .map((f) => [f, readFileSync(join(ROOT, f), "utf8")]),
 );
 const byFile = explorersByFile(sources, Object.fromEntries(PROTOCOLS.map((p) => [p.href, p.id])));
+errors.push(...notDrawnErrors(byFile));
 for (const [f, src] of sources) {
   if (!src.includes("standard:")) continue;
   const { found, unread } = readOptOuts(src);

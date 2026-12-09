@@ -116,6 +116,25 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
  * failing; a file holding more opt-outs of the row than listed fails, and so
  * does an entry that no longer occurs, so the list stays current.
  */
+/** CONFLICTS, one entry per file and row with a count per explorer, flattened
+ *  to one entry per explorer. A file and row listed twice fails: the second
+ *  entry would replace the first's counts without a word. */
+export function conflictEntries(grouped) {
+  const errors = [];
+  const seen = new Set();
+  const entries = [];
+  for (const { where, row, ids } of grouped) {
+    const key = `${where} ${row}`;
+    if (seen.has(key)) {
+      errors.push(`CONFLICTS lists ${row} at ${where} twice: merge the two entries' explorers into one.`);
+      continue;
+    }
+    seen.add(key);
+    for (const [id, count] of Object.entries(ids)) entries.push({ id, row, where, count });
+  }
+  return { entries, errors };
+}
+
 export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
   const errors = [];
   const standing = [];
