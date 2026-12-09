@@ -347,7 +347,7 @@ test("?box=: every coloured line's timeline link names its own transactions, as 
   assert.deepEqual(named("route:borrow:core-usdc")[0], "USDC Borrow");
   assert.deepEqual(named("liquidation:core-weth~core-usdc"), [
     null,
-    "where another address liquidated this address, repaying its USDC debt and taking WETH from its supply",
+    "where another address liquidated this address, repaying this address’s USDC debt and taking WETH from its supply",
     1,
   ]);
   assert.deepEqual(named("route:atoken:core-usdc"), [null, "where this address repaid USDC debt with aTokens", 1]);
@@ -497,7 +497,7 @@ test("Other addresses never filters: each market listing a token the transfers m
   assert.deepEqual(sheet(withRows([at(1, WETH), at(2, NONE)])), [
     2,
     [],
-    "A transfer names its token but not its market, and one token these transfers moved is not among this map’s reserves, so its market is unknown.",
+    "A transfer names its token but not its market, and a token these transfers moved is not among this map’s reserves, so its market is unknown.",
   ]);
   // SparkLend: one market, the same unfiltered link.
   assert.equal(spark.state.routes.transfers?.timeline ?? null, null);
@@ -507,6 +507,14 @@ test("Other addresses never filters: each market listing a token the transfers m
   assert.ok(!coreOnly.state.reserves.some((r) => r.market === "prime" && r.symbol === "WETH"));
   assert.deepEqual(sheet(coreOnly), [
     1,
+    AL.AAVE_V3_RAIL.markets.map((m) => [`${m.name} position`, m.key === "core" ? base : `${base}?market=${m.key}`]),
+    "A transfer names its token but not its market, and the list of each market’s reserves did not load. Each link opens one market’s whole timeline.",
+  ]);
+  // Without the roster, a token moved only by transfer matches nothing the
+  // answer names: every market is linked all the same.
+  const transferOnly = withRows([at(1, WBTC), at(2, NONE)], undefined, false);
+  assert.deepEqual(sheet(transferOnly), [
+    2,
     AL.AAVE_V3_RAIL.markets.map((m) => [`${m.name} position`, m.key === "core" ? base : `${base}?market=${m.key}`]),
     "A transfer names its token but not its market, and the list of each market’s reserves did not load. Each link opens one market’s whole timeline.",
   ]);

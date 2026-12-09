@@ -199,7 +199,7 @@ export function aaveOneBoxFilter(
   if (liq) {
     const l = one.liquidations.find((x) => x.id === liq[1]);
     const what = [
-      ...(l?.repaid ? [`repaying its ${symbol(l.repaid)} debt`] : []),
+      ...(l?.repaid ? [`repaying this address’s ${symbol(l.repaid)} debt`] : []),
       ...(l?.seized ? [`taking ${symbol(l.seized)} from its supply`] : []),
     ].join(" and ");
     return out(l?.txs, null, `where another address liquidated this address${what ? `, ${what}` : ""}`);
@@ -270,16 +270,18 @@ export function aaveOneMapState(
     const caveat = "A transfer names its token but not its market";
     const each = "Each link opens one market’s whole timeline.";
     if (tr.n > 0 && !one && tokens.size > 0) {
-      // One market: every transfer is its own, whatever the roster holds.
+      // One market: every transfer is that market’s, whatever the roster
+      // holds. Without the roster, several markets are each linked: the map
+      // then holds only the reserves the answer names.
       if (dep.markets.length === 1) {
         tr.places = [{ label: `${dep.markets[0].name} position`, href: positionHref(dep.markets[0].key) }];
         tr.placesWords = `The link opens ${dep.markets[0].name}’s whole timeline.`;
-      } else if ([...tokens].some((t) => listing(t).length === 0))
-        tr.placesWords = `${caveat}, and one token these transfers moved is not among this map’s reserves, so its market is unknown.`;
-      else if (!rosterRead) {
+      } else if (!rosterRead) {
         tr.places = dep.markets.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
         tr.placesWords = `${caveat}, and the list of each market’s reserves did not load. ${each}`;
-      } else {
+      } else if ([...tokens].some((t) => listing(t).length === 0))
+        tr.placesWords = `${caveat}, and a token these transfers moved is not among this map’s reserves, so its market is unknown.`;
+      else {
         const could = dep.markets.filter((m) => [...tokens].some((t) => listing(t).some((r) => r.market === m.key)));
         tr.places = could.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
         const shared = [

@@ -241,7 +241,7 @@ export function Chosen({
     );
     const n = l.txs.length;
     const what = [
-      ...(l.repaid ? [`repaying its ${reserve(l.repaid)?.symbol} debt`] : []),
+      ...(l.repaid ? [`repaying this address’s ${reserve(l.repaid)?.symbol} debt`] : []),
       ...(l.seized ? [`taking ${reserve(l.seized)?.symbol} from its supply with the bonus`] : []),
     ].join(" and ");
     return (
@@ -334,7 +334,7 @@ export function Chosen({
               : (s?.name ?? sid);
     const blurb =
       sid === "liquidators"
-        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt in one asset and takes collateral of the same value, plus the reserve’s liquidation bonus."
+        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt in one asset and takes collateral of the same value, plus that collateral’s liquidation bonus."
         : sid === "cover"
           ? `${dep.cover} covers bad debt on ${one.deployment.markets
               .flatMap((m) => {
