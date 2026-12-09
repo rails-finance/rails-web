@@ -26,7 +26,7 @@ import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
 import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
 import { SPARK_RAIL } from "@/lib/spark/rail-map-family";
-import { aaveOneMapView, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
+import { aaveOneMapView, railAnd, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
 
 /** The deployments the one map draws, by id. */
 const DEPLOYMENTS: Record<string, AaveRailDeployment> = { "aave-v3": AAVE_V3_RAIL, spark: SPARK_RAIL };
@@ -83,7 +83,8 @@ export function AaveV3OneMap({
     };
   }, [view]);
   const cardLine = (b: RailOneBand) => {
-    if (!b.used) return one.gap ? "not counted" : "not used";
+    // Under a gap the dotted line says it (decision 0075 point 6).
+    if (!b.used) return one.gap ? "" : "not used";
     const n = ["supply", "borrow", "atoken"].reduce((k, r) => k + (one.routes[`${r}:${b.key}`]?.n ?? 0), 0);
     return n > 0 ? `${n.toLocaleString("en-US")} transaction${n === 1 ? "" : "s"}` : "held";
   };
@@ -211,7 +212,7 @@ export function Chosen({
       <RouteSheet
         symbol={reserve(key)?.symbol}
         title={`${r.name}${key ? ` · ${named(key)}` : ""}`}
-        r={r}
+        r={o.places ? { ...r, places: o.places, notes: [...r.notes, ...(o.placesWords ? [o.placesWords] : [])] } : r}
         words={o.state === "used" ? o.words : r.status}
         timeline={o.timeline}
         sides={rk === "supply" ? ["collateral"] : rk === "borrow" ? ["debt"] : []}
@@ -229,8 +230,8 @@ export function Chosen({
     );
     const n = l.txs.length;
     const what = [
-      ...(l.repaid ? [`repaying its ${reserve(l.repaid)?.symbol} debt`] : []),
-      ...(l.seized ? [`taking its ${reserve(l.seized)?.symbol} supply with the bonus`] : []),
+      ...(l.repaid ? [`repaying ${reserve(l.repaid)?.symbol} it owed`] : []),
+      ...(l.seized ? [`taking ${reserve(l.seized)?.symbol} from its supply with the bonus`] : []),
     ].join(" and ");
     return (
       <>
@@ -322,14 +323,14 @@ export function Chosen({
               : (s?.name ?? sid);
     const blurb =
       sid === "liquidators"
-        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays part of its debt and takes collateral of the same value, plus the reserve’s liquidation bonus."
+        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays part of the account’s debt and takes collateral of the same value, plus the reserve’s liquidation bonus."
         : sid === "cover"
-          ? `${dep.cover} covers the bad debt a liquidation leaves once an account has no collateral left, on ${railAnd(
-              one.reserves.filter((r) => r.covered).map((r) => r.symbol),
-            )} in ${one.deployment.markets
-              .filter((m) => one.reserves.some((r) => r.market === m.key && r.covered))
-              .map((m) => m.name)
-              .join(" and ")}.`
+          ? `${dep.cover} covers bad debt on ${railAnd(
+              one.deployment.markets.flatMap((m) => {
+                const xs = one.reserves.filter((r) => r.market === m.key && r.covered).map((r) => r.symbol);
+                return xs.length > 0 ? [`${m.name}’s ${railAnd(xs)}`] : [];
+              }),
+            )}: the debt a liquidation leaves once an account has no collateral left.`
           : sid === "incentives"
             ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
             : sid === "split"
@@ -387,10 +388,6 @@ export function Chosen({
   return null;
 }
 
-/** "USDC, USDT, WETH and GHO". */
-const railAnd = (xs: readonly string[]): string =>
-  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? "");
-
 /** A greyed band's sheet: the reserves it holds. */
 function BandSheet({ band, gap }: { band: RailOneBand; gap: RailGap | null }) {
   return (
@@ -413,8 +410,11 @@ function AaveOneKey({ one }: { one: AaveOneMapState }) {
     [railOneStrandSwatch(SIDE.collateral, SIDE.debt), `A repay with ${one.deployment.aToken}s, which moves both sides`],
     [railOneLineSwatch("var(--one-lane)", 5), "How a reserve works"],
     [railOneCasedSwatch("var(--one-critical)"), "Another address liquidated this address"],
-    [railOneLineSwatch("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can't see it"],
-    [railOneStrandSwatch("var(--rail-idle)"), "Not used by this address"],
+    [railOneLineSwatch("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
+    // Under a gap no reserve is known unused: the dotted row says it.
+    ...(one.gap
+      ? []
+      : ([[railOneStrandSwatch("var(--rail-idle)"), "Not used by this address"]] as [ReactNode, string][])),
   ];
   return (
     <RailOneKey

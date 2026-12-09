@@ -88,6 +88,12 @@ export interface AaveOneRoute {
   n: number;
   words: string;
   timeline: string | null;
+  /** In place of one filtered timeline, the markets' timelines it may land
+   *  on, unfiltered: Other addresses where its tokens are listed in several
+   *  markets (a transfer names its token and not its market). */
+  places?: { label: string; href: string }[];
+  /** Why the places are unfiltered. */
+  placesWords?: string;
 }
 
 /** One liquidation's act, or several between the same two reserves: the
@@ -154,6 +160,10 @@ export interface AaveBoxFilter {
   mapName: string;
 }
 
+/** "USDC, USDT, WETH and GHO". */
+export const railAnd = (xs: readonly string[]): string =>
+  xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? "");
+
 /** The transactions of the line `box` names: a reserve's Supply or Borrow
  *  (the address's own moves, as the map counts them), its repay with
  *  aTokens, Other addresses, or a liquidation's act. Null where it names
@@ -171,19 +181,33 @@ export function aaveOneBoxFilter(
     txs && txs.length > 0
       ? { txs: txs.map((t) => t.toLowerCase()), route, ...(onWords ? { onWords } : {}), mapName }
       : null;
+  const symbol = (k: string) => one.reserves.find((r) => r.key === k)?.symbol ?? k;
   const own = /^route:(supply|borrow):(.+)$/.exec(box);
-  if (own) return out(models.own.routes[`${own[1]}:${own[2]}`]?.txs, own[1] === "supply" ? "Supply" : "Borrow");
+  if (own)
+    return out(
+      models.own.routes[`${own[1]}:${own[2]}`]?.txs,
+      `${symbol(own[2])} ${own[1] === "supply" ? "Supply" : "Borrow"}`,
+    );
   const at = /^route:atoken:(.+)$/.exec(box);
-  if (at) return out(models.atoken.routes[`supply:${at[1]}`]?.txs, `Repay with ${dep.aToken}s`);
-  if (box === "route:transfers")
+  if (at)
+    return out(
+      models.atoken.routes[`supply:${at[1]}`]?.txs,
+      null,
+      `where this address repaid ${symbol(at[1])} debt with ${dep.aToken}s`,
+    );
+  // Other addresses filters only where one market holds its transfers (see
+  // `aaveOneMapState`).
+  if (box === "route:transfers" && one.routes.transfers?.timeline)
     return out(models.whole.routes.transfers?.txs, null, `where ${dep.aToken}s moved to or from other addresses`);
   const liq = /^liquidation:(.+)$/.exec(box);
-  if (liq)
-    return out(
-      one.liquidations.find((l) => l.id === liq[1])?.txs,
-      null,
-      "where another address liquidated this address",
-    );
+  if (liq) {
+    const l = one.liquidations.find((x) => x.id === liq[1]);
+    const what = [
+      ...(l?.repaid ? [`repaying ${symbol(l.repaid)} it owed`] : []),
+      ...(l?.seized ? [`taking ${symbol(l.seized)} from its supply`] : []),
+    ].join(" and ");
+    return out(l?.txs, null, `where another address liquidated this address${what ? `, ${what}` : ""}`);
+  }
   return null;
 }
 
@@ -227,9 +251,28 @@ export function aaveOneMapState(
       };
   }
   from(models.whole, "transfers", "transfers");
-  // Other addresses' timeline: the first market's, where aTokens move.
-  if (routes.transfers && dep.markets[0])
-    routes.transfers.timeline = timeline("route:transfers", dep.markets[0].key, routes.transfers.n);
+  // Other addresses: a transfer's leg names its token and not its market,
+  // so its market is known only where one market lists every token the
+  // address's transfers moved. There the timeline filtered to them; where
+  // several could, each of those markets' timelines unfiltered.
+  const tr = routes.transfers;
+  if (tr) {
+    const tokens = new Set(
+      (answer.rows ?? []).flatMap((row) =>
+        row.routes.filter((h) => h.kind === "transfers").flatMap((h) => h.legs.map((l) => l.reserve.toLowerCase())),
+      ),
+    );
+    const could = dep.markets.filter((m) =>
+      reserves.some((r) => r.market === m.key && tokens.has(r.address.toLowerCase())),
+    );
+    const only = dep.markets.length === 1 ? dep.markets : could.length === 1 ? could : [];
+    tr.timeline = only[0] ? timeline("route:transfers", only[0].key, tr.n) : null;
+    if (!only[0] && could.length > 1 && !one) {
+      const symbols = [...new Set(reserves.filter((r) => tokens.has(r.address.toLowerCase())).map((r) => r.symbol))];
+      tr.places = could.map((m) => ({ label: `${m.name} timeline`, href: positionHref(m.key) }));
+      tr.placesWords = `A transfer names its token and not its market, and ${railAnd(symbols)} ${symbols.length === 1 ? "is" : "are"} listed in ${railAnd(could.map((m) => m.name))}: each link opens that market’s whole timeline.`;
+    }
+  }
   from(models.whole, "rewards", "rewards");
 
   // The liquidations, one act per pair of reserves.
@@ -593,9 +636,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
               : {}),
           }
         : {
-            // Under a gap no route is counted, so nothing says the
-            // reserves were not used.
-            title: `${names.length} ${state.gap ? "" : "other "}${marketName} reserve${names.length === 1 ? "" : "s"}`,
+            // "other" while a band of the market is drawn above it; alone
+            // (a market unused, or every market under a gap), its count.
+            title: `${names.length} ${list.some((x) => x.market === b.market && x.used) ? "other " : ""}${marketName} reserve${names.length === 1 ? "" : "s"}`,
             idleWords: state.gap ? ", not counted" : ", not used by this address",
             names: [
               ...names.slice(0, NAMES_SHOWN),
