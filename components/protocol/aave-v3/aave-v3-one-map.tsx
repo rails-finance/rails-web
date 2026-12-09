@@ -317,7 +317,7 @@ export function Chosen({
         : sid === "cover"
           ? (dep.cover ?? "")
           : sid === "incentives"
-            ? "Incentives controller"
+            ? "Rewards controller"
             : key
               ? `${sid === "split" ? "Interest split" : sid === "supply" ? "Supply" : "Debt"} · ${named(key)}`
               : (s?.name ?? sid);

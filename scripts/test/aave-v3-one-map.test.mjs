@@ -276,13 +276,13 @@ test("SparkLend: one market's bands through the same builder, the routes out nam
   assert.equal(view.counts.filter((c) => c.tone === "critical").length, 2, "its liquidation on both bands");
 });
 
-test("the foot and the address: rewards dotted to the Incentives controller, the Treasury collecting every reserve factor, a circle per route", () => {
+test("the foot and the address: rewards dotted to the Rewards controller, the Treasury collecting every reserve factor, a circle per route", () => {
   const { view } = aave;
   const rw = view.tracks.find((t) => t.route === "rewards");
   assert.equal(rw.dotted, true);
   assert.deepEqual(rw.points.at(-1), view.stations.find((s) => s.id === "incentives").at);
   const tre = view.stations.find((s) => s.id === "treasury");
-  // The Treasury under the Incentives controller's words, the map's foot
+  // The Treasury under the Rewards controller's words, the map's foot
   // under its own.
   const inc = view.stations.find((s) => s.id === "incentives");
   assert.ok(tre.at[1] - inc.at[1] >= 40);

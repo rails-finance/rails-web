@@ -12,7 +12,7 @@
 // branch out of Supply and "repaid" branch into Debt, its △ on both bands;
 // Umbrella's trunk to the reserves it covers alone (`covered`); the Treasury
 // trunk to its station at the foot. Left: Other addresses, and rewards
-// dotted to the Incentives controller at the foot. Agreed with Miles on 8
+// dotted to the Rewards controller at the foot. Agreed with Miles on 8
 // and 9 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998); decision 0075 for the
 // line patterns and the timelines. Pure, and imports nothing through `@/`.
 
@@ -492,7 +492,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     y += B.market;
   }
   const FOOT = y + 20;
-  /** The Treasury under the Incentives controller's words, clear of them at
+  /** The Treasury under the Rewards controller's words, clear of them at
    *  the overview, where words are at their smallest size and take twice the room. */
   const TRE_Y = FOOT + 48;
   const first = list[0];
@@ -954,7 +954,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     group: null,
     at: [REWARD_X, FOOT],
     shape: "pill",
-    label: "Incentives controller",
+    label: "Rewards controller",
     note: ["rewards from any reserve"],
     name: { side: "right", at: [REWARD_X, FOOT] },
   });
