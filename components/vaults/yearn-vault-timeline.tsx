@@ -198,10 +198,6 @@ export function YearnVaultTimeline({ timeline, vaultName, shareSymbol, assetSymb
               off: "No read of the events past the cut is offered here yet.",
               standard: "S109",
             }}
-            spineKey={{
-              off: "No phone spine key words are written for this timeline yet.",
-              standard: "S114",
-            }}
             tl={tl}
             runs={runs}
             boundary={boundary}

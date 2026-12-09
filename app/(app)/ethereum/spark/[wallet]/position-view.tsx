@@ -935,10 +935,6 @@ export default function SparkPositionDetail({
                 off: "No read of the events past the cut is offered here yet.",
                 standard: "S109",
               }}
-              spineKey={{
-                off: "No phone spine key words are written for this timeline yet.",
-                standard: "S114",
-              }}
               // The queued export (rails-ops decision 0029) has no row cap: the
               // card offers the CSV whenever the total is known.
               csvExportCeiling={null}

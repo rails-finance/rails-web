@@ -801,10 +801,6 @@ export function AaveV3PoolPositionView({
                         off: "No read of the events past the cut is offered here yet.",
                         standard: "S109",
                       }}
-                      spineKey={{
-                        off: "No phone spine key words are written for this timeline yet.",
-                        standard: "S114",
-                      }}
                       // Matches `AaveV3CtEventCard`'s own
                       // `persistKey={`aave-v3:${event.id}`}` — lets pinned mode
                       // (the per-event share route) force a landed card's detail

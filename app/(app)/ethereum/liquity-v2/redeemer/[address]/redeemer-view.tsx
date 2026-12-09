@@ -281,10 +281,6 @@ export default function RedeemerView({
           ) : (
             <ChainTruthTimeline
               liveWindow={{ none: "A redeemer holds no Trove, so no rate-change cooldown applies.", standard: "S106" }}
-              spineKey={{
-                off: "No phone spine key words are written for this timeline yet.",
-                standard: "S114",
-              }}
               persistKeyPrefix="liquity-v2-redeemer"
               closed={false}
               tl={tl}

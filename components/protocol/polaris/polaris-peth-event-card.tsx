@@ -14,7 +14,6 @@ import Link from "next/link";
 import { EventCard, type EventCardSlots } from "@/components/shared/event-card";
 import type { EventCellSpec } from "@/components/shared/event-cells";
 import type { SpineTokenRow } from "@/components/shared/spine-column";
-import type { SpineKey } from "@/components/shared/mobile-spine";
 import { txCell } from "@/components/shared/event-tx-cell";
 import { LinkedValue } from "@/components/shared/linked-value";
 import type { Provenance } from "@/components/shared/provenance";
@@ -63,11 +62,9 @@ export const PETH_NAMES: PethTokenNames = {
   others: POLARIS_TOKENS_BY_ADDRESS,
 };
 
-/** The flanks' words on a phone, in each row's spoken label and in the key
- *  row above the first event: a pETH row's right flank is what left the
- *  wallet. */
+/** The flanks' words on a phone, in each row's spoken label: a pETH row's
+ *  right flank is what left the wallet. */
 const PETH_FLANK_CAPTIONS = { left: "to the wallet", right: "from the wallet" };
-export const PETH_SPINE_KEY: SpineKey = { keyLeft: "to wallet", keyRight: "from wallet" };
 
 /** The event page's notice for a Swap router trade the ledger does not list (the route's
  *  `tx_row_note` "dropped_non_peth_zap", ruled 28 Nov 2026). */

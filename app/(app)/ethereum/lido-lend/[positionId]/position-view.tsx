@@ -258,10 +258,6 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
             off: "No read of the events past the cut is offered here yet.",
             standard: "S109",
           }}
-          spineKey={{
-            off: "No phone spine key words are written for this timeline yet.",
-            standard: "S114",
-          }}
           persistKeyPrefix="lido-lend"
           eventPage={(slot) => lidoLendExplorer.eventPage({ ...slot, marketId: market.id, account })}
           closed={!open}

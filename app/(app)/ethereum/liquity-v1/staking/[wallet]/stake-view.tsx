@@ -304,10 +304,6 @@ export default function StakeView({
               <DetailBodySkeleton />
             ) : pinnedUnread ? null : (
               <ChainTruthTimeline
-                spineKey={{
-                  off: "No phone spine key words are written for this timeline yet.",
-                  standard: "S114",
-                }}
                 persistKeyPrefix="liquity-v1-st"
                 closed={!open}
                 tl={tl}
