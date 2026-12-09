@@ -57,7 +57,7 @@ export function FxListing({ initialItems, initialTotal, initialKey, initialSearc
   return (
     <ChainTruthListingPage<FxPositionSummary, FxListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="f(x) Protocol Positions"

@@ -147,7 +147,7 @@ export function CowAaveSwapCard({
     // The closed row states both figures, apart, each with its receipt.
     head: {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 12.1).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: `${kind} via CoW`,

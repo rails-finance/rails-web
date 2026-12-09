@@ -284,7 +284,7 @@ export function liquityV1StakeSlots({
       },
     ];
     return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       surface: "detail",
       status,
       heads: paidHeads,
@@ -356,7 +356,7 @@ export function liquityV1StakeSlots({
     });
 
   return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status,
     heads,

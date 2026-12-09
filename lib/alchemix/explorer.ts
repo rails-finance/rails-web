@@ -126,5 +126,5 @@ export const alchemixExplorer: ExplorerAdapter<AlchemixEventPageInput> = {
       description: alchemixEventPageDescription(deployment, syntheticSymbol, id, event.timestamp, kind),
     };
   },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

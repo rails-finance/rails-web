@@ -117,7 +117,19 @@ export function MorphoMarketPositionView({
   const liveCard = useMemo(() => {
     if (!liveClean) return null;
     const borrowerSide = morphoHasCollateralRaw(liveClean.collateralRaw) || morphoHasDebt(liveClean.borrowSharesRaw);
-    if (!borrowerSide) return <MorphoLenderOpenCard p={liveClean} surface="detail" vault={vaultOwner} deployment={d} />;
+    if (!borrowerSide)
+      return (
+        <MorphoLenderOpenCard
+          p={liveClean}
+          surface="detail"
+          vault={vaultOwner}
+          deployment={d}
+          exports={{
+            off: "Before the sweep reads every block the card offers no export: its figures are not whole yet.",
+            standard: "S57",
+          }}
+        />
+      );
     const v = { ...morphoListedViewFromLive(liveClean, wallet), vaultOwner };
     return (
       <MorphoPositionCard
@@ -126,6 +138,10 @@ export function MorphoMarketPositionView({
         session={d.session}
         listedReceipts={morphoLiveReceipts(d)}
         live={liveClean}
+        exports={{
+          off: "Before the sweep reads every block the card offers no export: its figures are not whole yet.",
+          standard: "S57",
+        }}
       />
     );
   }, [liveClean, wallet, vaultOwner, d]);

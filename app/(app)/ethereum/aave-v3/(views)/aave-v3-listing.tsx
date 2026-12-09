@@ -33,7 +33,7 @@ export function AaveV3Listing({ initialItems, initialTotal, initialKey, initialS
   return (
     <ChainTruthListingPage<AaveV3PositionRow, AaveV3ListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="Aave V3 Positions"

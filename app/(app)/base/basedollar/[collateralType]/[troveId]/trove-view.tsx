@@ -350,7 +350,7 @@ export default function BasedollarTroveDetail({
   // (hooks/useTimelineSegment.ts). The preload stays the page's whole-history
   // record; the timeline alone swaps.
   const { tl, segments, readFolderMembers } = useTimelineSegment({
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: timelineEvents,
     groupedTail: timelineTail,
     servedRows: timelineRows,
@@ -623,7 +623,7 @@ export default function BasedollarTroveDetail({
                 return (
                   <LifetimeFlowsPanel
                     againstHolding={{
-                      off: "No against-holding line is stated for this position yet (standard 3.7).",
+                      off: "No against-holding line is stated for this position yet.",
                       standard: "S86",
                     }}
                     scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -652,11 +652,11 @@ export default function BasedollarTroveDetail({
             >
               <ChainTruthTimeline
                 loadOlder={{
-                  off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                  off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
                 spineKey={{
-                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  off: "No phone spine key words are written for this timeline yet.",
                   standard: "S114",
                 }}
                 emptyLabel={

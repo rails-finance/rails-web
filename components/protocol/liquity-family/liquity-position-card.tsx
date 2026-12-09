@@ -46,6 +46,7 @@ import {
   type PositionCardStatus,
   type PositionPanelColumns,
 } from "@/components/shared/position-card";
+import type { Feature } from "@/lib/shared/feature-off";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { AssetPopover } from "@/components/shared/asset-popover";
 import { UserGlyph } from "@/components/shared/rate-pill";
@@ -592,8 +593,9 @@ export interface LiquityPositionCardProps {
   exports?: PositionCardExports | null;
   /** A line at the foot. */
   foot?: ReactNode;
-  /** V2's snapshot and loading status, on one line in the (i) row. */
-  status?: ReactNode;
+  /** V2's snapshot and loading status, on one line in the (i) row (S53), or
+   *  why the card states none (the forks' Trove pages). */
+  status?: Feature<Exclude<ReactNode, null>> | null;
   /** The branch's shutdown (ui-jobs 612), from the page's `useBranchShutdown`.
    *  Absent (a listing row), the catalog's record stands alone. Handed to a
    *  listing card (the wallet page's head read, ui-jobs 802), a shut-down

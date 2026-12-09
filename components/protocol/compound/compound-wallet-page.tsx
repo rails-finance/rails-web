@@ -258,7 +258,7 @@ function MarketSection({
     [TIMELINE_ROUTE, wallet, market.key],
   );
   const { tl, segments, readFolderMembers } = useTimelineSegment({
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: compoundEvents,
     groupedTail,
     servedRows,
@@ -410,7 +410,7 @@ function MarketSection({
           {!onEventPage && timelineState === "ready" && (!d.askUntilWhole || sweptClean) && (
             <LifetimeFlowsPanel
               againstHolding={{
-                off: "No against-holding line is stated for this position yet (standard 3.7).",
+                off: "No against-holding line is stated for this position yet.",
                 standard: "S86",
               }}
               scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -431,13 +431,13 @@ function MarketSection({
 
           {timelineState === "ready" && timeline ? (
             <ChainTruthTimeline
-              liveWindow={{ off: "Cooldown is Liquity's.", standard: "S106" }}
+              liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
               loadOlder={{
-                off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                off: "No read of the events past the cut is offered here yet.",
                 standard: "S109",
               }}
               spineKey={{
-                off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                off: "No phone spine key words are written for this timeline yet.",
                 standard: "S114",
               }}
               // Matches `CompoundEventCard`'s own `persistKey={`compound:${event.id}`}`
@@ -937,7 +937,7 @@ export function CompoundWalletView({
         <CometDeploymentProvider deployment={d.deployment}>
           <div className="py-8 space-y-6">
             <DetailTopRow
-              closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
+              closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               walletPage
               session={d.session}
               wallet={wallet}

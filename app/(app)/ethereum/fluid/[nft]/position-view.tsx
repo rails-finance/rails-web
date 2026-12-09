@@ -321,7 +321,7 @@ export default function FluidPositionView({
   }, [fluidEvents]);
 
   const tl = useTimelineEvents(fluidEvents, {
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `fluid-${nftId}`,
     protocolKey: "fluid",
     window: historyWindow,
@@ -550,7 +550,7 @@ export default function FluidPositionView({
             {!onEventPage && view && flowsOn && flowColl && flowDebt && (
               <LifetimeFlowsPanel
                 againstHolding={{
-                  off: "No against-holding line is stated for this position yet (standard 3.7).",
+                  off: "No against-holding line is stated for this position yet.",
                   standard: "S86",
                 }}
                 scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -579,15 +579,15 @@ export default function FluidPositionView({
             <FluidSheetProvider value={sheetFacts}>
               <ChainTruthTimeline
                 liveWindow={{
-                  off: "No live window row stands in this timeline's head slot yet (standard 3.38).",
+                  off: "The head slot's live row is not built for this family yet.",
                   standard: "S106",
                 }}
                 loadOlder={{
-                  off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                  off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
                 spineKey={{
-                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  off: "No phone spine key words are written for this timeline yet.",
                   standard: "S114",
                 }}
                 countDetail={countDetail}

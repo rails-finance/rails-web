@@ -30,6 +30,7 @@ import {
   type PositionPanelRow,
   type PositionCardMenu,
 } from "@/components/shared/position-card";
+import type { Feature } from "@/lib/shared/feature-off";
 import { Icon } from "@/components/icons/icon";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
 import { RevealTip } from "@/components/shared/reveal-tip";
@@ -306,7 +307,7 @@ export interface AaveV4SpokeCardProps {
   /** The position page's path, for the ⋮'s link. */
   pagePath?: string;
   /** The ⋮'s export shapes (`aaveV4Exports`). */
-  exports?: PositionCardExports | null;
+  exports?: Feature<PositionCardExports | undefined> | null;
   /** A foot line (Base: the oracle prices and the reserves' pause state). */
   foot?: ReactNode;
 }
@@ -652,7 +653,7 @@ export function AaveV4SpokeCardSelector({
               externalActivity={mine ? externalActivity : undefined}
               closedFactors={mine ? closedFactors : undefined}
               riskPremium={mine ? riskPremium : undefined}
-              exports={mine ? exports : undefined}
+              exports={mine ? exports : { off: "Only the selected spoke's card carries the exports.", standard: "S57" }}
               pagePath={mine ? pagePath : undefined}
               foot={mine ? foot : undefined}
             />

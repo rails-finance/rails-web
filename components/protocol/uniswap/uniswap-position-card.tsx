@@ -204,7 +204,7 @@ function slots(r: UniPositionRead, protocol: UniProtocol, surface: "detail" | "l
     identity,
     heads,
     counters: null,
-    menu: { exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" } },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: <UniswapReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (
@@ -221,7 +221,7 @@ function slots(r: UniPositionRead, protocol: UniProtocol, surface: "detail" | "l
         </div>
       ),
     },
-    learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     band: closed ? undefined : (
       <div className="mt-4" data-anatomy="U1.1">
         <div className="mb-1 text-xs text-rb-500">{CARD_WORDS.rangeLabel}</div>

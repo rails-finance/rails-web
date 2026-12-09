@@ -204,7 +204,7 @@ export function PendleEventCard({
     spine,
     head: {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 11.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: eventLabel(row),
@@ -276,7 +276,7 @@ export function PendleEventCard({
         </ul>
       ),
     },
-    learnMore: { off: "No learn-more modal is written for Pendle's events yet (standard 11.7).", standard: "S132" },
+    learnMore: { off: "No learn-more modal is written for Pendle's events yet.", standard: "S132" },
   };
   return <EventCard slots={slots} avatar={null} />;
 }

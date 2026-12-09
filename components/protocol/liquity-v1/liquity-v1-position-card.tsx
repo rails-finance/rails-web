@@ -348,13 +348,13 @@ export function liquityV1CardSlots({
     return {
       ...detailCommon,
       outcome,
-      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     };
 
   const risk = chain && liquityV1HasRisk(chain) ? chain : null;
   return {
     ...detailCommon,
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     outcome: undefined,
     notice: risk ? (liquityV1RecoveryNotice(risk) ?? undefined) : undefined,
     panel: risk ? liquityV1Panel(risk) : [[], []],

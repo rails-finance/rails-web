@@ -104,7 +104,7 @@ export function AaveV4Listing({ initialItems, initialTotal, initialKey, initialS
   return (
     <ChainTruthListingPage<AaveV4SpokePositionRow, AaveV4ListFilters, AaveV4AssetUniverseEntry[]>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="Aave V4 Positions"

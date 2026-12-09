@@ -351,7 +351,7 @@ export default function FxPositionView({
   const blockDates = useMemo(() => new Map(fxEvents.map((e) => [e.blockNumber, e.timestamp])), [fxEvents]);
 
   const tl = useTimelineEvents(fxEvents, {
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `fx-${slug}`,
     protocolKey: "fx",
     window: historyWindow,
@@ -586,7 +586,7 @@ export default function FxPositionView({
             {view && !onEventPage && (
               <LifetimeFlowsPanel
                 againstHolding={{
-                  off: "No against-holding line is stated for this position yet (standard 3.7).",
+                  off: "No against-holding line is stated for this position yet.",
                   standard: "S86",
                 }}
                 scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -631,15 +631,15 @@ export default function FxPositionView({
             <FxSocializedReadsContext.Provider value={socializedReads}>
               <ChainTruthTimeline
                 liveWindow={{
-                  off: "No live window row stands in this timeline's head slot yet (standard 3.38).",
+                  off: "The head slot's live row is not built for this family yet.",
                   standard: "S106",
                 }}
                 loadOlder={{
-                  off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                  off: "No read of the events past the cut is offered here yet.",
                   standard: "S109",
                 }}
                 spineKey={{
-                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  off: "No phone spine key words are written for this timeline yet.",
                   standard: "S114",
                 }}
                 emptyLabel={

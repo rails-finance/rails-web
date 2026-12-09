@@ -492,7 +492,7 @@ export function useDolomiteCardSlots({
   };
   if (outcome)
     return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...detailCommon,
       outcome,
     };
@@ -503,7 +503,7 @@ export function useDolomiteCardSlots({
   const supplyBreakdown = marketBreakdown(v, "supply", supplyLines);
   const debtBreakdown = marketBreakdown(v, "debt", borrowLines);
   return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...detailCommon,
     heads: detailCommon.heads.map((h) =>
       h.id === "collateral" && v.supplies.length > 1

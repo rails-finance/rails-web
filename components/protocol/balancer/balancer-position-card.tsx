@@ -155,7 +155,7 @@ function slots(r: BalPositionRead, surface: "detail" | "listing"): PositionCardS
     heads,
     counters: null,
     name,
-    menu: { exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" } },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: <BalancerReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (
@@ -175,7 +175,7 @@ function slots(r: BalPositionRead, surface: "detail" | "listing"): PositionCardS
         </div>
       ),
     },
-    learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     panel: [[], []],
   };
 }

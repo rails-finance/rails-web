@@ -209,7 +209,7 @@ export function SkySavingsEventCard({
   const spec: ChainTruthRowSpec = page
     ? {
         sameBlock: {
-          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          off: "No same-block place is stated for this family's events yet.",
           standard: "S104",
         },
         label: SKY_EVENT_LABEL[kind],
@@ -221,7 +221,7 @@ export function SkySavingsEventCard({
       }
     : {
         sameBlock: {
-          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          off: "No same-block place is stated for this family's events yet.",
           standard: "S104",
         },
         label: SKY_T1.kind[kind],
@@ -379,7 +379,7 @@ export function SkySavingsEventCard({
     cells,
     // T2 as a balance sheet (ui-jobs 330); undefined leaves the cells.
     sheet: skySavingsSheet({ c, coords, previous, sinceRaw }),
-    ledgers: { off: "No flows panel on Sky Savings.", standard: "S129" },
+    ledgers: { off: "Sky Savings' cells draw no ledger: no ledger provider is built for them yet.", standard: "S129" },
     notes,
     price,
     explainer: {

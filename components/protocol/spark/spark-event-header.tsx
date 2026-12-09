@@ -178,7 +178,7 @@ export function sparkHeadSpec({
   if (mode === "row")
     return {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: aaveFamilyT1Kind({ eventType: ctx.eventType, fee: !!feeOf, gateway: viaGateway }, SPARK_HEAD_WORDS),
@@ -191,7 +191,7 @@ export function sparkHeadSpec({
     };
 
   return {
-    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label,
     critical: ctx.eventType === "liquidation",
     // A transfer is a custody row: `400 ◎ to 0x…` — the spine's paper

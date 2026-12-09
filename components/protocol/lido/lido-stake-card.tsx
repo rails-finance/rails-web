@@ -85,7 +85,7 @@ function slots(r: LidoStakeRead): PositionCardSlots {
     counters: null,
     // The stake's name: the wallet (lib/shared/position-name.ts).
     name: positionName({ noun: POSITION_NOUN.lido, id: r.wallet }),
-    menu: { exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" } },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: <LidoReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (

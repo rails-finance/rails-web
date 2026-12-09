@@ -151,5 +151,5 @@ export const frankencoinExplorer: ExplorerAdapter<FrankencoinEventPageInput> = {
     eventId: event.id,
     description: frankencoinEventPageDescription(collateralSymbol, position, event.timestamp),
   }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

@@ -3,7 +3,7 @@
  * ui-jobs 1006, the carry-over mechanism's part 1). A feature prop on a
  * shared shell takes the feature's value, or `{ off, standard }`:
  *   `off`       why the family draws no such feature: a protocol fact, or the
- *               build state ("not built for Morpho yet, standard 3.2").
+ *               build state ("No wallet search is built for this listing yet.").
  *   `standard`  the S row of rails-ops reference/liquity-v2-standard.md the
  *               feature serves.
  * The prop is required, so a feature added to a shell arrives on every family

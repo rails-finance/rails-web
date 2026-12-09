@@ -467,7 +467,7 @@ export function AlchemistPositionView({
   }, [timelineEvents]);
 
   const tl = useTimelineEvents(timelineEvents, {
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `alchemix-${lineKey}-${tokenId}`,
     protocolKey: "alchemix-v3",
     olderCount,
@@ -777,7 +777,7 @@ export function AlchemistPositionView({
   // The position's name (ui-jobs 703): the synthetic and the NFT id.
   const name = positionName({ market: alchemixMarketWord(sym), noun: POSITION_NOUN.alchemix, id: tokenId });
   const cardSlots: PositionCardSlots = {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     status: alchemixStatus(position.status),
     tag: <AlchemixTag market={alchemixMarketWord(sym)} id={tokenId} />,
@@ -814,7 +814,7 @@ export function AlchemistPositionView({
           pagePath={v3PositionPath(deployment, lineKey, tokenId)}
         />
       ),
-      exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" },
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
     panel: [
       live?.health ? healthRows(live.health, live.debt?.raw ?? null, coords, position.status === "closed") : [],
@@ -827,7 +827,7 @@ export function AlchemistPositionView({
       <ProvReceiptsScope registry={registry}>
         <div className="space-y-6 py-8">
           <DetailTopRow
-            closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
+            closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
             session={deployment.session}
             wallet={position.owner}
             // The holder, and its V2 account beside it (the Explanation pane says
@@ -865,7 +865,7 @@ export function AlchemistPositionView({
           {!onEventPage && (
             <LifetimeFlowsPanel
               againstHolding={{
-                off: "No against-holding line is stated for this position yet (standard 3.7).",
+                off: "No against-holding line is stated for this position yet.",
                 standard: "S86",
               }}
               scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -894,15 +894,15 @@ export function AlchemistPositionView({
                   <AlchemixUnderlyingContext.Provider value={underlyingUnit}>
                     <ChainTruthTimeline
                       liveWindow={{
-                        off: "No live window row stands in this timeline's head slot yet (standard 3.38).",
+                        off: "The head slot's live row is not built for this family yet.",
                         standard: "S106",
                       }}
                       loadOlder={{
-                        off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                        off: "No read of the events past the cut is offered here yet.",
                         standard: "S109",
                       }}
                       spineKey={{
-                        off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                        off: "No phone spine key words are written for this timeline yet.",
                         standard: "S114",
                       }}
                       persistKeyPrefix="alchemix-v3"

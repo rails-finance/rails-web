@@ -165,7 +165,7 @@ export function liquityV2RedeemerSlots({
     menu: {
       leading: () => <RedeemerMenuRows address={data.address} />,
       noun: "redeemer",
-      exports: { off: "No exports on this card yet (standard 4.1).", standard: "S57" },
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
     panel: [left, right],
   };

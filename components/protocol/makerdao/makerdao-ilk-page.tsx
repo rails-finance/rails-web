@@ -424,7 +424,7 @@ export function MakerIlkListing({
   return (
     <ChainTruthListingPage<MakerVaultSummary, MakerListFilters, undefined>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title={`Vaults in ${ilk}`}

@@ -379,7 +379,7 @@ export function useAaveV3HeadSpec({
     const rowParty = party && viaGateway ? { ...party, prefix: "as ETH via" } : party;
     return {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: aaveFamilyT1Kind(
@@ -409,7 +409,7 @@ export function useAaveV3HeadSpec({
   }
 
   return {
-    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label,
     critical: isAaveV3LossRow(ctx),
     // A transfer is a custody row: `400 ◎ to 0x…` — the spine's paper

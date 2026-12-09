@@ -35,6 +35,7 @@ import {
   type PositionCardStatus,
   type PositionPanelRow,
 } from "@/components/shared/position-card";
+import type { Feature } from "@/lib/shared/feature-off";
 import type { PositionCardMetaProps } from "@/components/shared/position-card-meta";
 import type { LearnMoreContent } from "@/components/shared/learn-more-modal";
 import { ToolsMenuItem } from "@/components/shared/tools-menu";
@@ -262,11 +263,22 @@ const STATUS: Record<"closed" | "liquidated" | "unread", PositionCardStatus> = {
   unread: { word: "Not loaded", tone: "muted" },
 };
 
-/** What a Morpho page or listing hands the card. */
-export interface MorphoPositionCardProps {
+/** What a Morpho page or listing hands the card: on the position page
+ *  (`detail`: receipts, panel, (i), ⋮) the ⋮'s exports, stated; in a row
+ *  (`listing`) none. */
+export type MorphoPositionCardProps = MorphoPositionCardBase &
+  (
+    | { surface?: "listing"; exports?: undefined }
+    | {
+        surface: "detail";
+        /** The ⋮'s export shapes (S57); `null` or `undefined` while the page
+         *  has not built them; `{ off }` where the card offers none, and why. */
+        exports: Feature<PositionCardExports | undefined> | null;
+      }
+  );
+
+interface MorphoPositionCardBase {
   v: MorphoPositionView;
-  /** `detail` on the position page (receipts, panel, (i), ⋮); `listing` in a row. */
-  surface?: "detail" | "listing";
   /** The receipts a LISTED row's figures cite (lib/morpho/listed-card-
    *  provenance.ts) — required alongside `v.listed` for the listed render;
    *  without it the card falls back to the replay grammar. */
@@ -280,9 +292,6 @@ export interface MorphoPositionCardProps {
   live?: MorphoChainPositionResponse | null;
   /** The (i) Explanation: narration bullets describing the position NOW. */
   explanation?: ReactNode;
-  /** The ⋮'s export shapes; `null` or absent: the ⋮ holds the position's rows
-   *  and the provenance row. */
-  exports?: PositionCardExports | null;
 }
 
 /** Morpho's slots for the shared position card. */
@@ -669,12 +678,12 @@ export function useMorphoCardSlots({
   };
   if (outcome)
     return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...detailCommon,
       outcome,
     };
   return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...detailCommon,
     outcome: undefined,
     panel: [left, right],

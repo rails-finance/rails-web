@@ -545,7 +545,7 @@ export function useCompoundV2CardSlots({
     };
     if (!detail) return { ...common, heads, outcome, surface: "listing", menu: null };
     return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...common,
       ...detailCommon,
       heads,
@@ -765,7 +765,7 @@ export function useCompoundV2CardSlots({
       ]
     : [];
   return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...withNotice,
     ...detailCommon,
     // Each side's markets open under its headline (the chevron by the icons);

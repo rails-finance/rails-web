@@ -224,7 +224,7 @@ export function skySavingsCardSlots({
     learnMore: skyPositionContent(),
     menu: {
       leading: () => <SkyMenuRows holder={p.holder} />,
-      exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" },
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
   };
 }

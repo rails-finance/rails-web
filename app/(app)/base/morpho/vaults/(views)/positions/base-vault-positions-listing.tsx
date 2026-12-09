@@ -96,7 +96,7 @@ export function BaseVaultPositionsListing({
   return (
     <ChainTruthListingPage<VaultPositionRow, BaseVaultPositionListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title={`Vault positions on ${chainId === 1 ? "Ethereum" : "Base"}`}

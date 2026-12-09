@@ -243,7 +243,7 @@ export function LidoLendEventCard({
   const head: ChainTruthRowSpec = page
     ? {
         sameBlock: {
-          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          off: "No same-block place is stated for this family's events yet.",
           standard: "S104",
         },
         label: LIDO_LEND_EVENT_LABEL[kind],
@@ -252,7 +252,7 @@ export function LidoLendEventCard({
       }
     : {
         sameBlock: {
-          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          off: "No same-block place is stated for this family's events yet.",
           standard: "S104",
         },
         label: lidoLendT1Kind(kind),
@@ -354,7 +354,7 @@ export function LidoLendEventCard({
     caption: page ? LIDO_LEND_EVENT_LABEL[kind] : lidoLendT1Kind(kind),
     actor: control ? { byOwner: false } : extBy ? { by: extBy } : undefined,
     cells,
-    ledgers: { off: "No flows panel on Lido Lend.", standard: "S129" },
+    ledgers: { off: "Lido Lend's cells draw no ledger: no ledger provider is built for them yet.", standard: "S129" },
     explainer: {
       body: sentences.length > 1 ? <ProseExplainer items={sentences.slice(1)} /> : null,
       first: sentences[0],

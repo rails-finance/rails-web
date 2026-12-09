@@ -91,7 +91,7 @@ export function MorphoBaseListing({
   return (
     <ChainTruthListingPage<MorphoPositionSummary, MorphoBaseListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title={market ? "Positions in this market" : "Morpho Blue Positions"}

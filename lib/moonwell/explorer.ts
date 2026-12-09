@@ -114,5 +114,5 @@ export const moonwellExplorer: ExplorerAdapter<MoonwellEventPageInput> = {
       description: moonwellEventPageDescription(deployment, wallet, event.timestamp),
     };
   },
-  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

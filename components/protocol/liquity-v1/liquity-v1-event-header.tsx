@@ -207,7 +207,7 @@ export function liquityV1HeadSpec(
     const words = liquityV1T1Words(ctx, opts);
     return {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: words.kind,
@@ -221,7 +221,7 @@ export function liquityV1HeadSpec(
   const deltas = liquityV1Deltas(ctx, coords);
   const isAdjust = ctx.eventType === "adjustTrove";
   return {
-    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: isOpen ? "Open" : isAdjust && deltas.length > 0 ? "" : actionLabel,
     status: isOpen ? "open" : undefined,
     critical,

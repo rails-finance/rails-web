@@ -394,7 +394,7 @@ export function PendlePositionCard({
         item="pendle-market"
       />
     ),
-    exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" },
+    exports: { off: "No exports on this card yet.", standard: "S57" },
   };
 
   // The market as the tag, linked to its page; the underlying's label after it.
@@ -436,7 +436,7 @@ export function PendlePositionCard({
         name,
         heading: "position explanation",
         explainer: { body: explanation },
-        learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
+        learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
         menu,
         readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
       }
@@ -456,7 +456,7 @@ export function PendlePositionCard({
         name,
         heading: "position explanation",
         explainer: { body: explanation },
-        learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
+        learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
         menu,
         readStatus: { off: "The page makes one read, with no live read after it.", standard: "S53" },
         panel: [left, right],

@@ -98,7 +98,7 @@ export function VaultFlowsPanel(props: VaultFlowsPanelProps) {
     >
       <LifetimeFlowsPanel
         againstHolding={{
-          off: "No against-holding line is stated for this position yet (standard 3.7).",
+          off: "No against-holding line is stated for this position yet.",
           standard: "S86",
         }}
         read="done"

@@ -124,7 +124,7 @@ export function FluidRoundTripCard({ hops, operates, isLast, numbers }: FluidRou
     spine: { icon: "handover", isLast: !!isLast },
     head: {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: `Ownership round trip · ${hops.length} hops · ownership unchanged`,

@@ -114,7 +114,7 @@ export function CowAccountCard({
           {exports && <SectionMenuRows close={close} exports={exports} />}
         </>
       ),
-      exports: { off: "No exports on this card yet.", standard: "S57" },
+      exports: { off: "The ⋮'s leading rows draw the wallet's exports.", standard: "S57" },
     },
     panel: [[], []],
   };

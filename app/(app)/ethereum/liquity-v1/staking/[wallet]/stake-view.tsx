@@ -285,7 +285,7 @@ export default function StakeView({
                 />
                 <LifetimeFlowsPanel
                   againstHolding={{
-                    off: "No against-holding line is stated for this position yet (standard 3.7).",
+                    off: "No against-holding line is stated for this position yet.",
                     standard: "S86",
                   }}
                   scrubber={flows ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -305,7 +305,7 @@ export default function StakeView({
             ) : pinnedUnread ? null : (
               <ChainTruthTimeline
                 spineKey={{
-                  off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                  off: "No phone spine key words are written for this timeline yet.",
                   standard: "S114",
                 }}
                 persistKeyPrefix="liquity-v1-st"

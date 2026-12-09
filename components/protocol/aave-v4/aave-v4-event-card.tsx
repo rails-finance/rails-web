@@ -219,7 +219,7 @@ export function AaveV4EventCard({
     actor: { by: extBy ?? undefined },
     cells,
     sheet,
-    ledgers: { off: "This card opens no ledger.", standard: "S129" },
+    ledgers: { off: "Aave V4's cells draw no ledger: no ledger provider is built for them yet.", standard: "S129" },
     price: { gas: eventGas(event.gas), prices },
     // A CoW swap's surplus and fees, once its settlement is read (server mig 481).
     notes: cow ? (

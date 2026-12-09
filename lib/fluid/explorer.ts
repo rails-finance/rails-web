@@ -96,5 +96,5 @@ export const fluidExplorer: ExplorerAdapter<FluidEventPageInput> = {
     eventId: event.id,
     description: fluidEventPageDescription(pair, nftId, event.timestamp),
   }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

@@ -206,7 +206,7 @@ export function CowTradeCard({
     // to a receiver other than this wallet.
     head: {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 12.1).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: cowTradeHeadWords(trade.placedBy, tokenText(sell), tokenText(buy), trade.orderKind),

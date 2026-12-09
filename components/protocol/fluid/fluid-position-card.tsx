@@ -304,7 +304,7 @@ export function fluidCardSlots({
     };
     if (!detail) return { ...common, surface: "listing", menu: null, heads, outcome };
     return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...common,
       surface: "detail",
       heads,
@@ -442,7 +442,7 @@ export function fluidCardSlots({
   }
 
   return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...common,
     surface: "detail",
     heads,

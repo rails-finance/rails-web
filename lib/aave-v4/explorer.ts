@@ -93,5 +93,5 @@ export const aaveV4Explorer: ExplorerAdapter<AaveV4EventPageInput> = {
     eventId: event.id,
     description: aaveV4EventPageDescription(spokeName, wallet, event.timestamp),
   }),
-  eventMarkdown: { off: "No Markdown route serves this family's events yet (standard 3.1).", standard: "S140" },
+  eventMarkdown: { off: "No Markdown route serves this family's events yet.", standard: "S140" },
 };

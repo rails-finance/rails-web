@@ -110,7 +110,7 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
     return {
       spec: {
         sameBlock: {
-          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          off: "No same-block place is stated for this family's events yet.",
           standard: "S104",
         },
         label: ALCHEMIX_HEAD_WORDS.staked,
@@ -135,7 +135,7 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
     return {
       spec: {
         sameBlock: {
-          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          off: "No same-block place is stated for this family's events yet.",
           standard: "S104",
         },
         label: ALCHEMIX_HEAD_WORDS.claimed,
@@ -157,7 +157,7 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
     return {
       spec: {
         sameBlock: {
-          off: "No same-block place is stated for this family's events yet (standard 3.6).",
+          off: "No same-block place is stated for this family's events yet.",
           standard: "S104",
         },
         label: ALCHEMIX_HEAD_WORDS.poked,
@@ -190,7 +190,7 @@ function rowSpec(legs: TransmuterEvent[]): { spec: ChainTruthRowSpec; caption: s
   return {
     spec: {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: kind,
@@ -302,7 +302,10 @@ export function TransmuterEventCard({
       stats.length > 0
         ? toCells(stats.map((s, i) => ({ ...s, key: `log-${i}` })))
         : { none: "the logs state no amount" },
-    ledgers: { off: "No flows panel on the Transmuter.", standard: "S129" },
+    ledgers: {
+      off: "The Transmuter's cells draw no ledger: its page has no Lifetime flows panel to tie them to.",
+      standard: "S129",
+    },
     price: gasPrice(gas),
     // The first sentence is the teaser, which the pane draws as its lead
     // bullet; the pane lists the rest, so no sentence shows twice.

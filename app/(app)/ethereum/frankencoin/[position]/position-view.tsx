@@ -500,7 +500,7 @@ export default function FrankencoinPositionView({
                 </SectionSidebar>
               ) : (
                 <ChainTruthTimeline
-                  liveWindow={{ off: "No live window row stands in this timeline's head slot yet.", standard: "S106" }}
+                  liveWindow={{ off: "The head slot's live row is not built for this family yet.", standard: "S106" }}
                   loadOlder={{ off: "No read of the events past the cut is offered here yet.", standard: "S109" }}
                   spineKey={{ off: "No phone spine key words are written for this timeline yet.", standard: "S114" }}
                   csvExportCeiling={DRAINED_ROW_CEILING}

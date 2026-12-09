@@ -48,7 +48,7 @@ export function AlchemixListing({
   return (
     <ChainTruthListingPage<AlchemixPositionSummary, AlchemixListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="Alchemix Positions"

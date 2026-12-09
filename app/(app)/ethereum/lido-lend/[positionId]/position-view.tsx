@@ -58,7 +58,7 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
   const events = useMemo(() => (timeline?.events ?? []).filter(isLidoLendEvent) as LidoLendEvent[], [timeline]);
   const total = timeline?.totalEvents ?? events.length;
   const tl = useTimelineEvents(events, {
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `lido-lend-${market.id}-${account}`,
     protocolKey: "lido-lend",
     olderCount: Math.max(0, total - events.length),
@@ -253,13 +253,13 @@ export default function LidoLendPositionView({ data }: { data: LidoLendPositionP
         )}
 
         <ChainTruthTimeline
-          liveWindow={{ off: "No cooldown.", standard: "S106" }}
+          liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
           loadOlder={{
-            off: "No read of the events past the cut is offered here yet (standard 3.5).",
+            off: "No read of the events past the cut is offered here yet.",
             standard: "S109",
           }}
           spineKey={{
-            off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+            off: "No phone spine key words are written for this timeline yet.",
             standard: "S114",
           }}
           persistKeyPrefix="lido-lend"

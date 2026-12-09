@@ -135,7 +135,7 @@ function legSpec(
   });
 
   let spec: ChainTruthRowSpec = {
-    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: leg.actionLabel,
     deltas,
   };
@@ -271,7 +271,7 @@ function legSpec(
       if (t?.transferType === "mint") {
         spec = {
           sameBlock: {
-            off: "No same-block place is stated for this family's events yet (standard 3.6).",
+            off: "No same-block place is stated for this family's events yet.",
             standard: "S104",
           },
           label: "Mint position",
@@ -281,7 +281,7 @@ function legSpec(
       } else if (opening?.forwardingMoves.includes(leg)) {
         spec = {
           sameBlock: {
-            off: "No same-block place is stated for this family's events yet (standard 3.6).",
+            off: "No same-block place is stated for this family's events yet.",
             standard: "S104",
           },
           label: "Forward position",
@@ -291,7 +291,7 @@ function legSpec(
       } else {
         spec = {
           sameBlock: {
-            off: "No same-block place is stated for this family's events yet (standard 3.6).",
+            off: "No same-block place is stated for this family's events yet.",
             standard: "S104",
           },
           label: leg.actionLabel,
@@ -440,7 +440,7 @@ export function combineLegSpecs(
   if (opening && mintLeg)
     return {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: "Open",
@@ -451,7 +451,7 @@ export function combineLegSpecs(
   if (specs.every((s) => s.custody))
     return {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: specs[0].label,
@@ -460,7 +460,7 @@ export function combineLegSpecs(
       party,
     };
   return {
-    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label: "",
     deltas,
     party,
@@ -514,7 +514,7 @@ export function alchemixHeaderSpec(
     : [];
   const label = alchemixLegsLabel(legs, siblings);
   const head: ChainTruthRowSpec = {
-    sameBlock: { off: "No same-block place is stated for this family's events yet (standard 3.6).", standard: "S104" },
+    sameBlock: { off: "No same-block place is stated for this family's events yet.", standard: "S104" },
     label,
     deltas: [],
     critical: fig.critical,

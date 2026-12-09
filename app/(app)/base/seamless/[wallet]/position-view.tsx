@@ -446,7 +446,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
   // states them.
   const segmentReads = useMemo(() => replaySegmentReads(TIMELINE_ROUTE, wallet), [wallet]);
   const { tl, segments, readFolderMembers } = useTimelineSegment({
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events: timelineEvents,
     extraRows: allEmodeRows,
     groupedTail,
@@ -640,7 +640,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
         <FlowFocusContext.Provider value={flows.focus}>
           <div className="py-8 space-y-6">
             <DetailTopRow
-              closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
+              closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
               session="seamless"
               wallet={wallet}
               owner={{ wallet, chain: BASE_CHAIN_ID }}
@@ -722,7 +722,7 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
                 {!pinnedRoute && view && (
                   <LifetimeFlowsPanel
                     againstHolding={{
-                      off: "No against-holding line is stated for this position yet (standard 3.7).",
+                      off: "No against-holding line is stated for this position yet.",
                       standard: "S86",
                     }}
                     scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -741,13 +741,13 @@ export default function SeamlessPositionView({ wallet, initialPosition, initialT
                   <>
                     {!pinnedRoute && <TimelineFillWell fill={timeline.coverage.fill} />}
                     <ChainTruthTimeline
-                      liveWindow={{ off: "No owner-side live window.", standard: "S106" }}
+                      liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
                       loadOlder={{
-                        off: "No read of the events past the cut is offered here yet (standard 3.5).",
+                        off: "No read of the events past the cut is offered here yet.",
                         standard: "S109",
                       }}
                       spineKey={{
-                        off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+                        off: "No phone spine key words are written for this timeline yet.",
                         standard: "S114",
                       }}
                       // Matches `AaveV3CtEventCard`'s own

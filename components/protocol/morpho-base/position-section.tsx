@@ -30,6 +30,7 @@ import {
   morphoCardTag,
 } from "@/components/protocol/morpho/morpho-position-card";
 import { PositionCard, type PositionCardExports, type PositionCardSlots } from "@/components/shared/position-card";
+import type { Feature } from "@/lib/shared/feature-off";
 import type { MorphoPageDeployment } from "@/lib/morpho/page-deployment";
 import { MORPHO_BASE_PAGE } from "@/lib/morpho-base/page-deployment";
 import {
@@ -91,8 +92,9 @@ export interface MorphoBasePositionSectionProps {
   /** The event route (rails-ops TO-DO-ui-jobs 236): the event's card in page
    *  mode with the shared column; no position card, no flows panel. */
   onEventPage?: boolean;
-  /** The card ⋮'s export shapes (ui-jobs 308 point 2). */
-  exports?: PositionCardExports | null;
+  /** The card ⋮'s export shapes (ui-jobs 308 point 2, S57), or why the card
+   *  offers none. */
+  exports: Feature<PositionCardExports | undefined> | null;
   /** Which deployment's routes, links and words (lib/morpho/page-deployment.ts);
    *  Base by default. */
   deployment?: MorphoPageDeployment;
@@ -107,7 +109,7 @@ export function MorphoBasePositionSection({
   vaultOwner = null,
   grouped = null,
   onEventPage = false,
-  exports = null,
+  exports,
   deployment = MORPHO_BASE_PAGE,
 }: MorphoBasePositionSectionProps) {
   const TIMELINE_ROUTE = deployment.routes.timeline;
@@ -202,7 +204,7 @@ export function MorphoBasePositionSection({
   });
 
   const { tl, segments, readFolderMembers } = useTimelineSegment({
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     events,
     groupedTail,
     servedRows,
@@ -337,7 +339,7 @@ export function MorphoBasePositionSection({
         {!onEventPage && flowsOn && (
           <LifetimeFlowsPanel
             againstHolding={{
-              off: "No against-holding line is stated for this position yet (standard 3.7).",
+              off: "No against-holding line is stated for this position yet.",
               standard: "S86",
             }}
             scrubber={flows.timeline ? <LifetimeFlowsScrubber timeline={flows.timeline} /> : null}
@@ -357,13 +359,13 @@ export function MorphoBasePositionSection({
         )}
 
         <ChainTruthTimeline
-          liveWindow={{ off: "No rate-change cooldown.", standard: "S106" }}
+          liveWindow={{ off: "Rate-change cooldown applies to Liquity V2 only.", standard: "S106" }}
           loadOlder={{
-            off: "No read of the events past the cut is offered here yet (standard 3.5).",
+            off: "No read of the events past the cut is offered here yet.",
             standard: "S109",
           }}
           spineKey={{
-            off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+            off: "No phone spine key words are written for this timeline yet.",
             standard: "S114",
           }}
           tl={tl}
@@ -419,6 +421,12 @@ const lenderPct = (v: number): string => `${(v * 100).toFixed(2)}%`;
  *  and its rate in the panel. Supply and its rate are a slot the singleton
  *  always answers fresh, so this draws the live chain read alone; nothing here
  *  comes from the replay. */
+/** A lender card's surface: on the position page (`detail`) the ⋮'s export
+ *  shapes (S57), stated, or why it offers none; in a row (`listing`) none. */
+type LenderSurface =
+  | { surface?: "listing"; exports?: undefined }
+  | { surface: "detail"; exports: Feature<PositionCardExports | undefined> | null };
+
 export function MorphoLenderOpenCard({
   p,
   surface = "listing",
@@ -427,16 +435,12 @@ export function MorphoLenderOpenCard({
   deployment = MORPHO_BASE_PAGE,
 }: {
   p: MorphoChainPositionResponse;
-  /** `detail` on the position page; `listing` in a row. */
-  surface?: "detail" | "listing";
   /** Set when `p.user` is a catalogued MetaMorpho vault — see
    *  MorphoBasePositionSection. */
   vault?: { name: string; href: string } | null;
-  /** The ⋮'s export shapes on the position page. */
-  exports?: PositionCardExports | null;
   /** Which deployment's links; Base by default. */
   deployment?: MorphoPageDeployment;
-}) {
+} & LenderSurface) {
   const identity = morphoCardIdentity({
     lltv: p.lltv,
     listingOwner: surface === "detail" ? undefined : { wallet: p.user, session: deployment.session, vault },
@@ -455,7 +459,7 @@ export function MorphoLenderOpenCard({
     surface === "detail"
       ? {
           readStatus: {
-            off: "No read status line stands in this card's (i) row yet (standard 3.13).",
+            off: "No read status line stands in this card's (i) row yet.",
             standard: "S53",
           },
           surface: "detail",
@@ -514,16 +518,12 @@ export function LenderClosedCard({
 }: {
   pos: MorphoSweptPosition;
   wallet: string;
-  /** `detail` on the position page; `listing` in a row. */
-  surface?: "detail" | "listing";
   /** Set when `wallet` is a catalogued MetaMorpho vault — see
    *  MorphoBasePositionSection. */
   vault?: { name: string; href: string } | null;
-  /** The ⋮'s export shapes on the position page. */
-  exports?: PositionCardExports | null;
   /** Which deployment's links; Base by default. */
   deployment?: MorphoPageDeployment;
-}) {
+} & LenderSurface) {
   const detail = surface === "detail";
   const common = {
     name: positionName({ market: pos.marketLabel, noun: POSITION_NOUN[deployment.session], id: wallet }),
@@ -544,7 +544,7 @@ export function LenderClosedCard({
   };
   const slots: PositionCardSlots = detail
     ? {
-        readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+        readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
         ...common,
         surface: "detail",
         explainer: { body: null },

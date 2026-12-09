@@ -250,7 +250,7 @@ export function liquityV2DepositSlots({
   const menu: PositionCardMenu = {
     leading: () => <DepositMenuRows row={row} dep={dep} />,
     noun: "deposit",
-    exports: { off: "No exports on this card yet (standard 4.1).", standard: "S57" },
+    exports: { off: "No exports on this card yet.", standard: "S57" },
   };
   const explainer = { body: explanation ?? null };
 

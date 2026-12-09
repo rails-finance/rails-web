@@ -104,7 +104,7 @@ export function MakerDAOListing({ initialItems, initialTotal, initialKey, initia
   return (
     <ChainTruthListingPage<MakerVaultSummary, MakerListFilters, MakerRosterState>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="MakerDAO Vaults"

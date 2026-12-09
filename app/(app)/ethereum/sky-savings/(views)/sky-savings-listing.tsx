@@ -62,7 +62,7 @@ export function SkySavingsListing({ initialItems, initialTotal, initialKey, init
   return (
     <ChainTruthListingPage<SkyListRow, SkyListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="Sky Savings positions"

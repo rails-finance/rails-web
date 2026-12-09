@@ -208,7 +208,7 @@ export function MorphoListing({ initialItems, initialTotal, initialKey, initialS
   const listing = (
     <ChainTruthListingPage<MorphoPositionSummary, MorphoListFilters, MorphoRosterState>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       key={aimView}

@@ -203,7 +203,7 @@ export function CollSurplusClaimCard({
     spine: { tokens: [{ symbol: d.symbol, direction: "left", value: d.amount, verb: "claimed" }], isLast: !!isLast },
     head: {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label: V1_WORDS.claim_head,

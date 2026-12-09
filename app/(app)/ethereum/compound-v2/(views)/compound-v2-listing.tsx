@@ -29,7 +29,7 @@ export function CompoundV2Listing({ initialItems, initialTotal, initialKey, init
   return (
     <ChainTruthListingPage<CompoundV2PositionSummary, CompoundV2ListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="Compound V2 Positions"

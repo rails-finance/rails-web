@@ -137,7 +137,7 @@ export function TransmuterPositionView({
   const { drawn, ridersByTx } = useMemo(() => splitRidingTransfers(events, () => true), [events]);
   const olderCount = p.eventsTruncated ? Math.max(0, p.eventCount - events.length) : 0;
   const tl = useTimelineEvents(drawn, {
-    size: { off: "No Size ranges are offered on this timeline yet (standard 3.3).", standard: "S95" },
+    size: { off: "No Size ranges are offered on this timeline yet.", standard: "S95" },
     storageKey: `alchemix-transmuter-${p.lineKey}-${p.nftId}`,
     protocolKey: "alchemix-v3",
     olderCount,
@@ -276,7 +276,7 @@ export function TransmuterPositionView({
     heads: transmuterHeads(p, maturity, provs),
     counters: null,
     explainer: { body: explanation },
-    learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     menu: {
       leading: () => (
         <AlchemixMenuRows
@@ -295,9 +295,9 @@ export function TransmuterPositionView({
           pagePath={transmuterPositionPath(deployment, p.lineKey, p.nftId)}
         />
       ),
-      exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" },
+      exports: { off: "No exports on this card yet.", standard: "S57" },
     },
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
   };
   const cardSlots: PositionCardSlots = outcome
     ? { ...common, outcome }
@@ -307,7 +307,7 @@ export function TransmuterPositionView({
     <ProvReceiptsScope registry={registry}>
       <div className="space-y-6 py-8">
         <DetailTopRow
-          closing={{ off: "No prices are read at the closing row's block yet (standard 3.8).", standard: "S68" }}
+          closing={{ off: "No prices are read at the closing row's block yet.", standard: "S68" }}
           session={deployment.session}
           wallet={holder}
           owner={{
@@ -335,15 +335,15 @@ export function TransmuterPositionView({
         {/* ── The timeline ───────────────────────────────────────────────── */}
         <ChainTruthTimeline
           liveWindow={{
-            off: "No live window row stands in this timeline's head slot yet (standard 3.38).",
+            off: "The head slot's live row is not built for this family yet.",
             standard: "S106",
           }}
           loadOlder={{
-            off: "No read of the events past the cut is offered here yet (standard 3.5).",
+            off: "No read of the events past the cut is offered here yet.",
             standard: "S109",
           }}
           spineKey={{
-            off: "No phone spine key words are written for this timeline yet (standard 3.4).",
+            off: "No phone spine key words are written for this timeline yet.",
             standard: "S114",
           }}
           persistKeyPrefix="alchemix-v3"

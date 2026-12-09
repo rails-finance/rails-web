@@ -367,7 +367,7 @@ export function makerVaultCardSlots({
     };
     if (!detail) return { ...common, heads, outcome, surface: "listing", menu: null };
     return {
-      readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+      readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
       ...common,
       ...detailCommon,
       heads,
@@ -445,7 +445,7 @@ export function makerVaultCardSlots({
 
   if (!detail) return { ...common, heads, surface: "listing", menu: null };
   return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     ...common,
     ...detailCommon,
     heads,

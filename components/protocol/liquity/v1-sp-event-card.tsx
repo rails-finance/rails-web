@@ -133,7 +133,7 @@ export function LiquityV1DepositEventCard({
     spine: { tokens, isLast },
     head: {
       sameBlock: {
-        off: "No same-block place is stated for this family's events yet (standard 3.6).",
+        off: "No same-block place is stated for this family's events yet.",
         standard: "S104",
       },
       label,

@@ -29,7 +29,7 @@ export function MoonwellListing({ initialItems, initialTotal, initialKey, initia
   return (
     <ChainTruthListingPage<MoonwellPositionSummary, MoonwellListFilters>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="Moonwell Positions"

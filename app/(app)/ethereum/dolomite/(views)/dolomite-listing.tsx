@@ -67,7 +67,7 @@ export function DolomiteListing({ initialItems, initialTotal, initialKey, initia
   return (
     <ChainTruthListingPage<DolomitePositionSummary, DolomiteListFilters, DolomiteRosterState>
       walletSearch={{
-        off: "A whole address or ENS name searched here does not open the wallet page yet (standard 3.2).",
+        off: "A whole address or ENS name searched here does not open the wallet page yet.",
         standard: "S11",
       }}
       title="Dolomite Accounts"

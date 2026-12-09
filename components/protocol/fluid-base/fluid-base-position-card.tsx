@@ -124,7 +124,7 @@ function slots(r: FluidBasePositionRead): PositionCardSlots {
   // The position's name (ui-jobs 703): the pair and the position id.
   const name = positionName({ market: `${p.colUnit} / ${p.debtUnit}`, noun: POSITION_NOUN["fluid-base"], id: p.id });
   return {
-    readStatus: { off: "No read status line stands in this card's (i) row yet (standard 3.13).", standard: "S53" },
+    readStatus: { off: "No read status line stands in this card's (i) row yet.", standard: "S53" },
     surface: "detail",
     heading: CARD_WORDS.heading,
     status: p.isLiquidated ? { word: "Liquidated", tone: "danger" } : null,
@@ -133,7 +133,7 @@ function slots(r: FluidBasePositionRead): PositionCardSlots {
     name,
     heads,
     counters: null,
-    menu: { exports: { off: "No exports on this card yet (standard 3.22).", standard: "S57" } },
+    menu: { exports: { off: "No exports on this card yet.", standard: "S57" } },
     stamp: <FluidBaseReadStamp c={c} what="Every figure on this card" />,
     explainer: {
       body: (
@@ -148,7 +148,7 @@ function slots(r: FluidBasePositionRead): PositionCardSlots {
         </div>
       ),
     },
-    learnMore: { off: "No learn-more modal is written for this card yet (standard 3.22).", standard: "S52" },
+    learnMore: { off: "No learn-more modal is written for this card yet.", standard: "S52" },
     panel: [left, right],
   };
 }
