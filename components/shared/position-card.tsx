@@ -334,7 +334,8 @@ export interface PositionCardDetailCommon extends PositionCardSlotsCommon {
    *  (i) row before the counters (S53): the row is there whether or not it is,
    *  so the card keeps its height as the status comes and goes. `undefined`
    *  while there is none to state; `{ off }` where the card states none
-   *  yet, `{ none }` where the surface has none by design (row 3.80), each with why. */
+   *  yet, `{ none }` where the surface has none by design (row 3.80), each
+   *  with why. */
   readStatus: Feature<Exclude<ReactNode, null>>;
 }
 

@@ -92,8 +92,9 @@ export interface MorphoBasePositionSectionProps {
   /** The event route (rails-ops TO-DO-ui-jobs 236): the event's card in page
    *  mode with the shared column; no position card, no flows panel. */
   onEventPage?: boolean;
-  /** The card ⋮'s export shapes (ui-jobs 308 point 2, S57), or why the card
-   *  offers none. */
+  /** The card ⋮'s export shapes (ui-jobs 308 point 2, S57); `{ off }` where
+   *  the card offers none yet, `{ none }` where the surface has none by
+   *  design (row 3.80), each with why. */
   exports: Feature<PositionCardExports | undefined> | null;
   /** Which deployment's routes, links and words (lib/morpho/page-deployment.ts);
    *  Base by default. */
@@ -422,7 +423,9 @@ const lenderPct = (v: number): string => `${(v * 100).toFixed(2)}%`;
  *  always answers fresh, so this draws the live chain read alone; nothing here
  *  comes from the replay. */
 /** A lender card's surface: on the position page (`detail`) the ⋮'s export
- *  shapes (S57), stated, or why it offers none; in a row (`listing`) none. */
+ *  shapes (S57), with `{ off }` where it offers none yet and `{ none }` where
+ *  the surface has none by design (row 3.80), each with why; in a row
+ *  (`listing`) none. */
 type LenderSurface =
   | { surface?: "listing"; exports?: undefined }
   | { surface: "detail"; exports: Feature<PositionCardExports | undefined> | null };

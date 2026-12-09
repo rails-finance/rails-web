@@ -79,8 +79,9 @@ export interface TimelineSegmentOptions {
   folderParams: Record<string, string>;
   storageKey: string;
   protocolKey: string;
-  /** The Size ranges the history offers (`useTimelineEvents`' `size`, S95),
-   *  or why it offers none. */
+  /** The Size ranges the history offers (`useTimelineEvents`' `size`, S95);
+   *  `{ off }` where it offers none yet, `{ none }` where the surface has
+   *  none by design (row 3.80), each with why. */
   size: Feature<readonly TimelineSizeDim[]>;
   /** Rows the page adds that no served read carries (an account's e-mode
    *  changes), the whole life of them: a month read draws those inside its

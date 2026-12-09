@@ -489,8 +489,8 @@ export function useTimelineEvents(
     hideIds?: ReadonlySet<string> | null;
     /** The Size ranges this history offers (ui-jobs 752, S95): Liquity V2's
      *  Trove and Stability Pool deposit. `{ off }` where the page has no
-     *  Size yet, `{ none }` where the surface has none by design (row 3.80), each
-     *  with why. */
+     *  Size yet, `{ none }` where the surface has none by design (row
+     *  3.80), each with why. */
     size: Feature<readonly TimelineSizeDim[]>;
     storageKey?: string;
     protocolKey: string;
