@@ -143,6 +143,9 @@ interface SparkPositionDetailProps {
   /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
    *  998), resolved on the server; null where the query names none. */
   boxFilter?: AaveBoxFilter | null;
+  /** The query names a line's filter, whether or not it resolved: the
+   *  server's test for reading the flat history. */
+  boxAsked?: boolean;
 }
 
 /** How long the card waits on the live Pool read before saying it was not read. */
@@ -164,6 +167,7 @@ export default function SparkPositionDetail({
   initialGrouped,
   initialLaneInterest,
   boxFilter = null,
+  boxAsked = false,
 }: SparkPositionDetailProps) {
   // Keyed on the timeline, not the summary: a wallet with no SparkLend position
   // is a real answer the server can seed, and its `initialPosition` is null. The
@@ -233,9 +237,9 @@ export default function SparkPositionDetail({
         // asked for. Exactly one of the two below is ever made, and a grouped
         // answer seeds the row plan in the same breath as the events it
         // interleaves.
-        // A one map line's filter reads the flat history, as the server
-        // half does (page.tsx).
-        const asked = servedFoldersEnabled() && boxFilter == null;
+        // A one map line's filter reads the flat history, on the server
+        // half's test (page.tsx).
+        const asked = servedFoldersEnabled() && !boxAsked;
         const [pData, flat, grouped] = await Promise.all([
           fetchSparkPositions({ wallet, limit: 1 }),
           asked ? null : fetchSparkTimeline(wallet, { recent: TIMELINE_WINDOW_ROWS }),

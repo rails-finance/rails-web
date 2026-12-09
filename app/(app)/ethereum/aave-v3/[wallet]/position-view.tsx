@@ -150,6 +150,9 @@ interface AaveV3PositionDetailProps {
   /** A one map line's filter (`?box=<selection>&by=<address>`, ui-jobs
    *  998), resolved on the server; null where the query names none. */
   boxFilter?: AaveBoxFilter | null;
+  /** The query names a line's filter, whether or not it resolved: the
+   *  server's test for reading the flat history. */
+  boxAsked?: boolean;
 }
 
 export default function AaveV3PositionDetail({
@@ -162,6 +165,7 @@ export default function AaveV3PositionDetail({
   initialGrouped,
   initialLaneInterest,
   boxFilter = null,
+  boxAsked = false,
 }: AaveV3PositionDetailProps) {
   // Keyed on the timeline, not the summary: a wallet with no position in this
   // market is a real answer the server can seed, and its `initialPosition` is
@@ -235,9 +239,9 @@ export default function AaveV3PositionDetail({
         // asked for. Exactly one of the two below is ever made, and a grouped
         // answer seeds the row plan in the same breath as the events it
         // interleaves.
-        // A one map line's filter reads the flat history, as the server
-        // half does (page.tsx).
-        const asked = servedFoldersEnabled() && boxFilter == null;
+        // A one map line's filter reads the flat history, on the server
+        // half's test (page.tsx).
+        const asked = servedFoldersEnabled() && !boxAsked;
         const [pData, flat, grouped] = await Promise.all([
           fetchAaveV3Positions({ wallet, market, limit: 1 }),
           asked ? null : fetchAaveV3Timeline({ wallet, market, recent: TIMELINE_WINDOW_ROWS }),

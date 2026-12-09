@@ -230,7 +230,7 @@ export function Chosen({
     );
     const n = l.txs.length;
     const what = [
-      ...(l.repaid ? [`repaying ${reserve(l.repaid)?.symbol} it owed`] : []),
+      ...(l.repaid ? [`repaying ${reserve(l.repaid)?.symbol} this address owed`] : []),
       ...(l.seized ? [`taking ${reserve(l.seized)?.symbol} from its supply with the bonus`] : []),
     ].join(" and ");
     return (
@@ -323,14 +323,14 @@ export function Chosen({
               : (s?.name ?? sid);
     const blurb =
       sid === "liquidators"
-        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays part of the account’s debt and takes collateral of the same value, plus the reserve’s liquidation bonus."
+        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt and takes collateral of the same value, plus the reserve’s liquidation bonus."
         : sid === "cover"
-          ? `${dep.cover} covers bad debt on ${railAnd(
-              one.deployment.markets.flatMap((m) => {
+          ? `${dep.cover} covers bad debt on ${one.deployment.markets
+              .flatMap((m) => {
                 const xs = one.reserves.filter((r) => r.market === m.key && r.covered).map((r) => r.symbol);
                 return xs.length > 0 ? [`${m.name}’s ${railAnd(xs)}`] : [];
-              }),
-            )}: the debt a liquidation leaves once an account has no collateral left.`
+              })
+              .join(", and on ")}: the debt a liquidation leaves once an account has no collateral left.`
           : sid === "incentives"
             ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
             : sid === "split"

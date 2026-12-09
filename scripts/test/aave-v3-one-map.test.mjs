@@ -242,9 +242,9 @@ test("decision 0075 point 8: service lines neutral and with no timeline; every c
     assert.ok(coloured.length >= 3);
     for (const sel of new Set(coloured)) {
       if (sel === "station:liquidators") continue; // the trunk drawn once, every act on it its own
-      // Other addresses where its token is listed in several markets: each
-      // market's timeline (the "3 + 2" test below).
-      if (sel === "route:transfers" && state.routes.transfers.places) continue;
+      // Other addresses never filters: its sheet links each market's
+      // timeline (the test at the end).
+      if (sel === "route:transfers") continue;
       const timeline = sel.startsWith("route:")
         ? state.routes[sel.slice(6)]?.timeline
         : state.liquidations.find((l) => `hit:liquidation:${l.id}` === sel)?.timeline;
@@ -341,7 +341,7 @@ test("?box=: every coloured line's timeline link names its own transactions, as 
   assert.deepEqual(named("route:borrow:core-usdc")[0], "USDC Borrow");
   assert.deepEqual(named("liquidation:core-weth~core-usdc"), [
     null,
-    "where another address liquidated this address, repaying USDC it owed and taking WETH from its supply",
+    "where another address liquidated this address, repaying USDC this address owed and taking WETH from its supply",
     1,
   ]);
   assert.deepEqual(named("route:atoken:core-usdc"), [null, "where this address repaid USDC debt with aTokens", 1]);
@@ -407,9 +407,7 @@ test("focus: a used reserve centres its band, an unused one its market's greyed 
   assert.equal(O.aaveOneFocus(aave.state, null), null);
 });
 
-test("Other addresses across markets: a transfer names its token, so each market listing it opens its own timeline", () => {
-  // 3 transfers of WETH (listed in Core and Prime) beside 2 more: no market's
-  // page can be filtered to its share, so no notice undercounts.
+test("Other addresses never filters: each market listing a token the transfers moved opens its whole timeline", () => {
   const at = (i, reserve) => ({
     tx_hash: `0x${String(i).padStart(64, "e")}`,
     block_number: String(23960000 + i),
@@ -421,6 +419,7 @@ test("Other addresses across markets: a transfer names its token, so each market
   });
   const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
   const WBTC = "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599";
+  const NONE = "0x00000000000000000000000000000000000000aa";
   const withRows = (rows) => {
     const j = structuredClone(aaveJson);
     j.rows = [...rows, ...j.rows.filter((r) => !r.routes.some((h) => h.id === "transfers"))];
@@ -434,25 +433,34 @@ test("Other addresses across markets: a transfer names its token, so each market
       (m) => `/ethereum/aave-v3/${j.address}${m === "core" ? "" : `?market=${m}`}`,
     );
   };
-  const both = withRows([1, 2, 3, 4, 5].map((i) => at(i, WETH)));
-  const tr = both.state.routes.transfers;
-  assert.equal(tr.n, 5);
-  assert.equal(tr.timeline, null);
-  assert.deepEqual(
-    tr.places.map((p) => [p.label, p.href]),
+  const sheet = (b) => {
+    const tr = b.state.routes.transfers;
+    assert.equal(tr.timeline, null);
+    assert.equal(O.aaveOneBoxFilter(b.dep, b.models, b.state, "route:transfers"), null);
+    return [tr.n, (tr.places ?? []).map((p) => [p.label, p.href]), tr.placesWords];
+  };
+  const base = `/ethereum/aave-v3/${aaveJson.address}`;
+  // Mixed: 3 WETH (Core and Prime) and 2 WBTC (Core alone).
+  assert.deepEqual(sheet(withRows([at(1, WETH), at(2, WETH), at(3, WETH), at(4, WBTC), at(5, WBTC)])), [
+    5,
     [
-      ["Core timeline", `/ethereum/aave-v3/${aaveJson.address}`],
-      ["Prime timeline", `/ethereum/aave-v3/${aaveJson.address}?market=prime`],
+      ["Core position", base],
+      ["Prime position", `${base}?market=prime`],
     ],
-  );
-  assert.match(tr.placesWords, /WETH is listed in Core and Prime/);
-  assert.equal(O.aaveOneBoxFilter(both.dep, both.models, both.state, "route:transfers"), null);
-  // WBTC is listed in Core alone: every transfer is Core's, one filtered link.
-  const core = withRows([1, 2, 3].map((i) => at(i, WBTC)));
-  const one = core.state.routes.transfers;
-  assert.equal(one.places, undefined);
-  assert.match(one.timeline, /^\/ethereum\/aave-v3\/0x[0-9a-f]+\?box=route%3Atransfers&by=/);
-  assert.equal(O.aaveOneBoxFilter(core.dep, core.models, core.state, "route:transfers").txs.length, 3);
-  // SparkLend: one market, its one link.
-  assert.ok(spark.state.routes.transfers?.places == null);
+    "A transfer names its token but not its market, and WETH is listed in Core and Prime. Each link opens one market’s whole timeline.",
+  ]);
+  // One market: WBTC alone.
+  assert.deepEqual(sheet(withRows([at(1, WBTC), at(2, WBTC), at(3, WBTC)])), [
+    3,
+    [["Core position", base]],
+    "The link opens Core’s whole timeline.",
+  ]);
+  // A token no reserve read lists: no link.
+  assert.deepEqual(sheet(withRows([at(1, WETH), at(2, NONE)])), [
+    2,
+    [],
+    "A transfer names its token but not its market, and a token these transfers moved matches no reserve Rails read, so the market can’t be told.",
+  ]);
+  // SparkLend: one market, the same unfiltered link.
+  assert.equal(spark.state.routes.transfers?.timeline ?? null, null);
 });

@@ -88,9 +88,9 @@ export interface AaveOneRoute {
   n: number;
   words: string;
   timeline: string | null;
-  /** In place of one filtered timeline, the markets' timelines it may land
-   *  on, unfiltered: Other addresses where its tokens are listed in several
-   *  markets (a transfer names its token and not its market). */
+  /** In place of a filtered timeline, the markets' timelines it may land
+   *  on, unfiltered: Other addresses, whose transfers name a token and not
+   *  a market. */
   places?: { label: string; href: string }[];
   /** Why the places are unfiltered. */
   placesWords?: string;
@@ -195,15 +195,11 @@ export function aaveOneBoxFilter(
       null,
       `where this address repaid ${symbol(at[1])} debt with ${dep.aToken}s`,
     );
-  // Other addresses filters only where one market holds its transfers (see
-  // `aaveOneMapState`).
-  if (box === "route:transfers" && one.routes.transfers?.timeline)
-    return out(models.whole.routes.transfers?.txs, null, `where ${dep.aToken}s moved to or from other addresses`);
   const liq = /^liquidation:(.+)$/.exec(box);
   if (liq) {
     const l = one.liquidations.find((x) => x.id === liq[1]);
     const what = [
-      ...(l?.repaid ? [`repaying ${symbol(l.repaid)} it owed`] : []),
+      ...(l?.repaid ? [`repaying ${symbol(l.repaid)} this address owed`] : []),
       ...(l?.seized ? [`taking ${symbol(l.seized)} from its supply`] : []),
     ].join(" and ");
     return out(l?.txs, null, `where another address liquidated this address${what ? `, ${what}` : ""}`);
@@ -252,25 +248,50 @@ export function aaveOneMapState(
   }
   from(models.whole, "transfers", "transfers");
   // Other addresses: a transfer's leg names its token and not its market,
-  // so its market is known only where one market lists every token the
-  // address's transfers moved. There the timeline filtered to them; where
-  // several could, each of those markets' timelines unfiltered.
+  // so the line never filters (the manager's ruling for ui-jobs 998, until
+  // the answer carries the market). Its sheet links each market that lists
+  // a token the transfers moved, unfiltered.
   const tr = routes.transfers;
   if (tr) {
+    tr.timeline = null;
     const tokens = new Set(
       (answer.rows ?? []).flatMap((row) =>
         row.routes.filter((h) => h.kind === "transfers").flatMap((h) => h.legs.map((l) => l.reserve.toLowerCase())),
       ),
     );
-    const could = dep.markets.filter((m) =>
-      reserves.some((r) => r.market === m.key && tokens.has(r.address.toLowerCase())),
-    );
-    const only = dep.markets.length === 1 ? dep.markets : could.length === 1 ? could : [];
-    tr.timeline = only[0] ? timeline("route:transfers", only[0].key, tr.n) : null;
-    if (!only[0] && could.length > 1 && !one) {
-      const symbols = [...new Set(reserves.filter((r) => tokens.has(r.address.toLowerCase())).map((r) => r.symbol))];
-      tr.places = could.map((m) => ({ label: `${m.name} timeline`, href: positionHref(m.key) }));
-      tr.placesWords = `A transfer names its token and not its market, and ${railAnd(symbols)} ${symbols.length === 1 ? "is" : "are"} listed in ${railAnd(could.map((m) => m.name))}: each link opens that market’s whole timeline.`;
+    const listing = (t: string) => reserves.filter((r) => r.address.toLowerCase() === t);
+    if (tr.n > 0 && !one && tokens.size > 0) {
+      if ([...tokens].some((t) => listing(t).length === 0))
+        tr.placesWords =
+          "A transfer names its token but not its market, and a token these transfers moved matches no reserve Rails read, so the market can’t be told.";
+      else {
+        const could = dep.markets.filter((m) => [...tokens].some((t) => listing(t).some((r) => r.market === m.key)));
+        tr.places = could.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
+        const shared = [
+          ...new Set(
+            [...tokens]
+              .map(listing)
+              .filter((rs) => new Set(rs.map((r) => r.market)).size >= 2)
+              .map((rs) => rs[0].symbol),
+          ),
+        ];
+        const name = (k: string) => dep.markets.find((m) => m.key === k)?.name ?? k;
+        tr.placesWords =
+          could.length === 1
+            ? `The link opens ${could[0].name}’s whole timeline.`
+            : shared.length > 0
+              ? `A transfer names its token but not its market, and ${railAnd(shared)} ${shared.length === 1 ? "is" : "are"} listed in ${railAnd(
+                  [
+                    ...new Set(
+                      [...tokens]
+                        .flatMap(listing)
+                        .filter((r) => shared.includes(r.symbol))
+                        .map((r) => r.market),
+                    ),
+                  ].map(name),
+                )}. Each link opens one market’s whole timeline.`
+              : "A transfer names its token but not its market. Each link opens one market’s whole timeline.";
+      }
     }
   }
   from(models.whole, "rewards", "rewards");

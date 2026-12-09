@@ -103,6 +103,7 @@ export default async function AaveV3PositionPage({ params, searchParams }: Props
         initialGrouped={tail.grouped}
         initialLaneInterest={tail.laneInterest}
         boxFilter={boxFilter}
+        boxAsked={boxAsked(sp)}
       />
     </PositionReadProvider>
   );

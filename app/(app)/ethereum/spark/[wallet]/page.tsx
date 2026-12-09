@@ -86,6 +86,7 @@ export default async function SparkPositionPage({ params, searchParams }: Props)
         initialGrouped={tail.grouped}
         initialLaneInterest={tail.laneInterest}
         boxFilter={boxFilter}
+        boxAsked={boxAsked(sp)}
       />
     </PositionReadProvider>
   );
