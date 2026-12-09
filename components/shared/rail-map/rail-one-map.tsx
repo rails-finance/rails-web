@@ -276,6 +276,9 @@ export interface RailOneMapProps {
   /** Drawn as a layer over a page (ui-jobs 987): Close is a button at
    *  every width that calls this, in place of the phone's link. */
   onClose?: () => void;
+  /** Bands whose heads keep their own ink while something is lit: the
+   *  position's, where the map opens with one lit (ui-jobs 987). */
+  bright?: readonly string[];
 }
 
 export function RailOneMap({
@@ -294,6 +297,7 @@ export function RailOneMap({
   label,
   anatomy,
   onClose,
+  bright,
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -774,6 +778,7 @@ export function RailOneMap({
           part={part}
           press={press}
           transform={`translate(${first.xf.x}px, ${first.xf.y}px)`}
+          bright={sel == null ? bright : undefined}
         />
       </div>
       <MovingFlag root={root} rest={rest} />

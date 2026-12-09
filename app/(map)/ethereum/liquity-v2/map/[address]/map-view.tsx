@@ -86,6 +86,7 @@ export default function LiquityMapView({
               unserved={unserved}
               focus={mark.focus}
               marked={mark.marked}
+              bright={mark.bright}
               corner={corner}
               recency={<RecencyStamp compact />}
               strip={

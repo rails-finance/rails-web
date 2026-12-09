@@ -79,3 +79,15 @@ test("layer: the full map loads lazily; the strip and the position pages import 
     );
   }
 });
+
+test("strip: its heading collapses it under one key, outside the map's link, on a named ground", () => {
+  const s = src("components/shared/rail-map/position-map-strip.tsx");
+  assert.match(s, /const TITLE = "Position map";/);
+  assert.match(s, /const COLLAPSE_KEY = "position-map";/);
+  assert.match(s, /export const RAIL_STRIP_SURFACE: RailStripSurface = "(raised|page)";/);
+  // The toggle comes before the link opens, so it is no part of it.
+  const toggle = s.indexOf("<SectionCollapseToggle");
+  const link = s.indexOf("<a\n");
+  assert.ok(toggle > 0 && link > toggle);
+  assert.ok(s.indexOf("</a>") > link);
+});

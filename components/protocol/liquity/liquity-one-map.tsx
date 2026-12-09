@@ -53,6 +53,7 @@ export function LiquityOneMap({
   corner,
   recency,
   onClose,
+  bright,
 }: {
   model: RailModel;
   /** The address the map is drawn for. */
@@ -74,6 +75,8 @@ export function LiquityOneMap({
   recency?: ReactNode;
   /** Drawn as a layer over a position page (ui-jobs 987): its Close. */
   onClose?: () => void;
+  /** Bands whose heads keep their own ink while the position is lit. */
+  bright?: readonly string[];
 }) {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
@@ -100,6 +103,7 @@ export function LiquityOneMap({
       recency={recency}
       label={LIQUITY_V2_RAIL.words.mapLabel}
       onClose={onClose}
+      bright={bright}
       anatomy="O13.19"
     />
   );

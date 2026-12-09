@@ -104,7 +104,16 @@ export default async function LiquityMapPage({ params, searchParams }: Props) {
       <MapView
         address={address}
         state={liquityMapState(address, answer)}
-        mark={lit ? { ...mark, focus: lit.branch ?? mark.focus, marked: lit.marked } : mark}
+        mark={
+          lit
+            ? {
+                ...mark,
+                focus: lit.branch ?? mark.focus,
+                marked: lit.marked,
+                ...(lit.branch ? { bright: [lit.branch] } : {}),
+              }
+            : mark
+        }
         unserved={fixture?.unserved ?? []}
         fixture={fixture ? (fixtureName ?? null) : null}
       />

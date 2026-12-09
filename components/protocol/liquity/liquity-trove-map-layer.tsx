@@ -26,6 +26,7 @@ export default function LiquityTroveMapLayer({
       closeHref={strip.href}
       focus={strip.branch}
       marked={strip.marked}
+      bright={[strip.branch]}
       onClose={onClose}
     />
   );

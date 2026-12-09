@@ -13,10 +13,12 @@
 // (lib/shared/rail-map/strip.ts); a pooled account's strip shows its first
 // band and says how many more the map holds.
 
-import { Suspense, use, useEffect, useRef, useState, type ReactNode } from "react";
+import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { RailOneStill } from "@/components/shared/rail-map/rail-one-map";
 import { useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
+import { SectionCollapseScript, SectionCollapseToggle, useSectionCollapse } from "@/components/shared/section-collapse";
+import { CARD_PAD_X } from "@/lib/shared/ui-grammar";
 import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 import {
   RAIL_STRIP,
@@ -42,10 +44,29 @@ export function PositionMapStripSlotAt({ at, strip }: { at: PositionMapStripSlot
   return at === POSITION_MAP_STRIP_AT && strip ? <>{strip}</> : null;
 }
 
+/** The strip's heading, over the map and outside its link. */
+const TITLE = "Position map";
+
+/** The collapse store's key (lib/shared/flows-collapse-store.ts): one for
+ *  the strip on every position page, so a reader who puts it away has it
+ *  away everywhere. */
+const COLLAPSE_KEY = "position-map";
+
+/** The frame's ground: the panels' raised surface, as Lifetime flows and
+ *  the timeline card have, or the page's canvas. One word to compare them. */
+export type RailStripSurface = "raised" | "page";
+export const RAIL_STRIP_SURFACE: RailStripSurface = "raised";
+
+/** The frame: a neutral hairline that steps up while the map's link is
+ *  hovered or focused, on the chosen ground. */
+const FRAME = `rounded-2xl border border-[var(--edge-row-line)] transition-colors duration-150 has-[[data-position-map-strip]:hover]:border-[var(--edge-row-hover)] has-[[data-position-map-strip]:focus-visible]:border-[var(--edge-row-hover)] pt-3 data-[flows-collapsed=1]:pb-3 ${
+  RAIL_STRIP_SURFACE === "raised" ? "bg-raised" : "bg-background"
+}`;
+
 /** The strip's room while its answer reads, so the page does not jump:
- *  RAIL_STRIP's heights, phone then wide. */
+ *  its heading's row and RAIL_STRIP's heights, phone then wide. */
 function StripRoom() {
-  return <div className="h-[136px] md:h-[184px]" aria-hidden="true" data-position-map-strip="reading" />;
+  return <div className="h-[180px] md:h-[228px]" aria-hidden="true" data-position-map-strip="reading" />;
 }
 
 /** A family's strip reads its answer apart from the page: `data` resolves
@@ -123,61 +144,76 @@ export function PositionMapStrip({
   const W = RAIL_STRIP.wide.h;
   const P = RAIL_STRIP.phone.h;
   const preload = layer?.preload;
+  const { collapsed, set: setCollapsed, sectionAttrs } = useSectionCollapse(COLLAPSE_KEY);
+  const bodyId = `position-map-body-${useId().replace(/:/g, "")}`;
   return (
     <>
       <SectionSidebar section="map">
-        <a
-          ref={link}
-          href={href}
-          onClick={(e) => {
-            if (!layer || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            show();
-          }}
-          onPointerEnter={preload}
-          onFocus={preload}
-          onTouchStart={preload}
-          aria-label={more > 0 ? `${linkLabel}; ${more} more on the map` : linkLabel}
-          className="group relative block cursor-pointer overflow-hidden rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--rail-loop)]"
-          data-position-map-strip=""
-          data-anatomy={anatomy}
-          data-prov-exempt="a still of the map with no figures; its counts stay on the full map"
-        >
-          <div className="md:hidden" data-position-map-strip-crop="phone">
-            <RailOneStill
-              view={still}
-              crop={phone}
-              place={railStripPlace(view.size, phone, P)}
-              h={P}
-              marked={marked}
-              lights={lights}
-              holder={holder}
-              label={label}
-              bright={bright}
+        <section className={FRAME} {...sectionAttrs} suppressHydrationWarning data-position-map-section="">
+          <SectionCollapseScript collapseKey={COLLAPSE_KEY} />
+          <div className={`${CARD_PAD_X} flex min-h-[28px] items-center`}>
+            <SectionCollapseToggle
+              title={TITLE}
+              collapsed={collapsed}
+              bodyId={bodyId}
+              onToggle={() => setCollapsed(!collapsed)}
             />
           </div>
-          <div className="hidden md:block" data-position-map-strip-crop="wide">
-            <RailOneStill
-              view={still}
-              crop={wide}
-              place={railStripPlace(view.size, wide, W)}
-              h={W}
-              marked={marked}
-              lights={lights}
-              holder={holder}
-              label={label}
-              bright={bright}
-            />
-          </div>
-          {more > 0 && (
-            <span
-              className="pointer-events-none absolute bottom-2 right-3 rounded-full bg-[var(--surface-overlay)] px-2 py-0.5 text-xs text-rb-500 shadow-sm group-hover:text-foreground"
-              data-position-map-strip-more={more}
+          <div id={bodyId} className="mt-1" data-flows-body="">
+            <a
+              ref={link}
+              href={href}
+              onClick={(e) => {
+                if (!layer || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                e.preventDefault();
+                show();
+              }}
+              onPointerEnter={preload}
+              onFocus={preload}
+              onTouchStart={preload}
+              aria-label={more > 0 ? `${linkLabel}; ${more} more on the map` : linkLabel}
+              className="group relative block cursor-pointer overflow-hidden rounded-b-2xl focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--rail-loop)]"
+              data-position-map-strip=""
+              data-anatomy={anatomy}
+              data-prov-exempt="a still of the map with no figures; its counts stay on the full map"
             >
-              {more} more on the map
-            </span>
-          )}
-        </a>
+              <div className="md:hidden" data-position-map-strip-crop="phone">
+                <RailOneStill
+                  view={still}
+                  crop={phone}
+                  place={railStripPlace(view.size, phone, P)}
+                  h={P}
+                  marked={marked}
+                  lights={lights}
+                  holder={holder}
+                  label={label}
+                  bright={bright}
+                />
+              </div>
+              <div className="hidden md:block" data-position-map-strip-crop="wide">
+                <RailOneStill
+                  view={still}
+                  crop={wide}
+                  place={railStripPlace(view.size, wide, W)}
+                  h={W}
+                  marked={marked}
+                  lights={lights}
+                  holder={holder}
+                  label={label}
+                  bright={bright}
+                />
+              </div>
+              {more > 0 && (
+                <span
+                  className="pointer-events-none absolute bottom-2 right-3 rounded-full bg-[var(--surface-overlay)] px-2 py-0.5 text-xs text-rb-500 shadow-sm group-hover:text-foreground"
+                  data-position-map-strip-more={more}
+                >
+                  {more} more on the map
+                </span>
+              )}
+            </a>
+          </div>
+        </section>
       </SectionSidebar>
       {open && layer?.render(hide)}
     </>

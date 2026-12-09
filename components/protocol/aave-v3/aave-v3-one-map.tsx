@@ -105,6 +105,7 @@ export function AaveV3OneMap({
       recency={recency}
       label={`${dep.name} rail map`}
       onClose={onClose}
+      bright={litGroups}
       anatomy="O13.20"
     />
   );
