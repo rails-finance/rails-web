@@ -6,7 +6,7 @@
 
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
 import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
-import { aaveOneState } from "@/lib/aave-v3/rail-map-page";
+import { aaveOneState, aaveOneWithFixture, type AaveOneMapPageState } from "@/lib/aave-v3/rail-map-page";
 import type { AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
 
 /** What an account's strip draws from: the one map's state, and the fixture
@@ -16,15 +16,42 @@ export interface AaveAccountStrip {
   fixture: string | null;
 }
 
+/** The rail read the strip and its layer share: a fixture's on a preview
+ *  or in local dev, else the address's answer kept 60 s in Next's data
+ *  cache (`RAIL_STRIP_REVALIDATE`), so the layer opened within that reads
+ *  the strip's copy. */
+async function readStripRail(wallet: string, fixtureName: string | null) {
+  const file = aaveV3FixturePath(fixtureName, process.env, process.cwd());
+  const fixture = file ? await readAaveV3Fixture(file) : null;
+  return { read: fixture ?? (await loadAaveRail(wallet, "strip")), fixture: fixture ? fixtureName : null };
+}
+
+/** What the strip's layer draws (app/api/aave-v3/map-layer): the one map's
+ *  full state, its sheets' models included, as the map page reads it. */
+export type AaveAccountLayer = Extract<AaveOneMapPageState, { kind: "ok" }>;
+
+export async function loadAaveAccountLayer(
+  wallet: string,
+  fixtureName: string | null,
+): Promise<AaveAccountLayer | null> {
+  try {
+    const { read, fixture } = await readStripRail(wallet, fixtureName);
+    const state = aaveOneWithFixture(aaveOneState(wallet, read), fixture);
+    return state.kind === "ok" ? state : null;
+  } catch (err) {
+    console.error("aave v3 account map layer read failed:", err);
+    return null;
+  }
+}
+
 export async function loadAaveAccountStrip(
   wallet: string,
   fixtureName: string | null,
 ): Promise<AaveAccountStrip | null> {
   try {
-    const file = aaveV3FixturePath(fixtureName, process.env, process.cwd());
-    const fixture = file ? await readAaveV3Fixture(file) : null;
-    const state = aaveOneState(wallet, fixture ?? (await loadAaveRail(wallet, "strip")));
-    return state.kind === "ok" ? { one: state.one, fixture: fixture ? fixtureName : null } : null;
+    const { read, fixture } = await readStripRail(wallet, fixtureName);
+    const state = aaveOneState(wallet, read);
+    return state.kind === "ok" ? { one: state.one, fixture } : null;
   } catch (err) {
     console.error("aave v3 account map strip read failed:", err);
     return null;

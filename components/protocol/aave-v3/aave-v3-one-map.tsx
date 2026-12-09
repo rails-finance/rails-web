@@ -20,7 +20,8 @@ import {
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
-import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import { aaveOneLights, aaveRouteLights as routeLights } from "@/lib/aave-v3/rail-one-lights";
 import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
@@ -32,34 +33,11 @@ import { aaveOneCoverWords, aaveOneMapView, type AaveOneMapState } from "@/lib/a
 /** The deployments the one map draws, by id. */
 const DEPLOYMENTS: Record<string, AaveRailDeployment> = { "aave-v3": AAVE_V3_RAIL, spark: SPARK_RAIL };
 
-/** What a route lights besides itself: its station. A station or the
- *  address lights what touches it (`railOneLit`). */
-function routeLights(sel: string, part: string): boolean {
-  const r = /^route:(supply|borrow|atoken):(.+)$/.exec(sel);
-  if (r) {
-    const k = r[2];
-    if (r[1] === "atoken") return part === `station:supply:${k}` || part === `station:debt:${k}`;
-    return part === `station:${r[1] === "supply" ? "supply" : "debt"}:${k}`;
-  }
-  return sel === "route:rewards" && part === "station:incentives";
-}
-
 /** The models the sheets read: the whole answer's, and the answer split by
  *  who acted (lib/aave-v3/rail-one-map.ts `aaveOneAnswerOf`). */
 export interface AaveOneModelsProps {
   model: RailModel;
   parts: { own: RailModel; atoken: RailModel; liquidation: RailModel };
-}
-
-/** What selection `sel` lights besides itself on the Aave V3 family's one
- *  map: a route its station, a station what touches it (`railOneLit`);
- *  each selection's set read once. The map's and the position strip's. */
-export function aaveOneLights(view: RailOneMapView): (sel: string, part: string) => boolean {
-  const sets = new Map<string, Set<string>>();
-  return (sel, part) => {
-    if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
-    return routeLights(sel, part) || sets.get(sel)!.has(part);
-  };
 }
 
 export function AaveV3OneMap({
@@ -75,6 +53,7 @@ export function AaveV3OneMap({
   strip,
   corner,
   recency,
+  onClose,
 }: AaveOneModelsProps & {
   one: AaveOneMapState;
   reserves: readonly AaveRailReserve[];
@@ -89,6 +68,8 @@ export function AaveV3OneMap({
   strip?: ReactNode;
   corner?: ReactNode;
   recency?: ReactNode;
+  /** Drawn as a layer over a position page (ui-jobs 987): its Close. */
+  onClose?: () => void;
 }) {
   const view = useMemo(() => aaveOneMapView(one), [one]);
   const lights = useMemo(() => aaveOneLights(view), [view]);
@@ -118,6 +99,7 @@ export function AaveV3OneMap({
       corner={corner}
       recency={recency}
       label={`${dep.name} rail map`}
+      onClose={onClose}
       anatomy="O13.20"
     />
   );

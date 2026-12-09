@@ -2,7 +2,9 @@
 // shallow, hard-cropped still of a family's one map above a position page's
 // Lifetime flows. This is the crop: which part of the one map the strip
 // shows, at what zoom, on a wide screen and on a phone; the still's view,
-// with the counts left to the full map; and the parts a group lights. Pure,
+// with the counts left to the full map; and the parts a group lights. Two
+// framings: on the address's junction (the strip's, Miles 9 Dec 2026) and
+// on the position's band, kept for comparison (`RAIL_STRIP_FRAME`). Pure,
 // and imports nothing through `@/`.
 
 import type { Pt } from "./types";
@@ -12,14 +14,40 @@ import type { RailOneMapView } from "./one-map";
  *  the height less `pad` above and below, the zoom held between `zMin` and
  *  `zMax`. Phone: a thumbnail centred on the position's station at `z`. */
 export const RAIL_STRIP = {
-  wide: { h: 184, pad: 10, zMin: 0.45, zMax: 0.8 },
+  wide: { h: 184, pad: 10, zMin: 0.45, zMax: 0.8, zFill: 1 },
   phone: { h: 136, z: 0.62 },
+  /** The junction framing: its zoom, wide and on a phone; how far in from
+   *  the strip's left the junction sits wide (a quarter, so the lines
+   *  east of it show); and the "This address" block's height above the
+   *  junction's top circle, in px at any zoom (its three lines). */
+  junction: { zWide: 0.7, zPhone: 0.62, inWide: 0.25, label: 48 },
 } as const;
 
-/** Where the strip looks: the map point at its centre and the zoom. */
+/** How the strip frames the map: on the address's junction, with its
+ *  "This address" block and facehash, the position's lines leaving it lit;
+ *  or on the position's band, filling the strip's height. */
+export type RailStripFrame = "junction" | "band";
+export const RAIL_STRIP_FRAME: RailStripFrame = "junction";
+
+/** Where the strip looks: the map point at the strip's middle, or `shift`
+ *  of the strip's width left of it, and the zoom. */
 export interface RailStripCrop {
   at: Pt;
   z: number;
+  shift?: number;
+}
+
+/** The junction framing: the address's junction a quarter in from the
+ *  left wide and in the middle on a phone, its "This address" block whole
+ *  under the top edge and the bundle below it, the lines that leave it
+ *  north running out of the top. */
+export function railStripJunction(view: Pick<RailOneMapView, "hub">, on: "wide" | "phone"): RailStripCrop {
+  const { zWide, zPhone, inWide, label } = RAIL_STRIP.junction;
+  const z = on === "wide" ? zWide : zPhone;
+  const h = RAIL_STRIP[on].h;
+  const pad = RAIL_STRIP.wide.pad;
+  const top = view.hub.label[1] - (label + pad) / z;
+  return { at: [view.hub.at[0], top + h / 2 / z], z, ...(on === "wide" ? { shift: 0.5 - inWide } : {}) };
 }
 
 /** What a family's strip crops to: the bands of the position's groups, in
@@ -57,6 +85,24 @@ export function railStripWide(
   const right = Math.max(...shown.map((b) => b.box.x + b.box.w));
   const z = Math.min(zMax, Math.max(zMin, (h - 2 * pad) / (bottom - top)));
   return { at: [(left + right) / 2, (top + bottom) / 2], z };
+}
+
+/** The wide crop at a strip `width` px across: where the map drawn at
+ *  the height's zoom would leave the strip's sides empty, the zoom grows
+ *  until the map's width fills it (to `zFill`), centred across the map,
+ *  and the shown bands' top held at the strip's top so their heads show. */
+export function railStripWideAt(
+  view: Pick<RailOneMapView, "bands" | "hub" | "size">,
+  shown: RailOneMapView["bands"],
+  width: number | null,
+): RailStripCrop {
+  const base = railStripWide(view, shown);
+  if (width == null || shown.length === 0) return base;
+  const { h, pad, zFill } = RAIL_STRIP.wide;
+  const z = Math.min(zFill, (width - 2 * pad) / view.size.w);
+  if (z <= base.z) return base;
+  const top = Math.min(...shown.map((b) => b.box.y));
+  return { at: [view.size.w / 2, top + (h / 2 - pad) / z], z };
 }
 
 /** The phone's thumbnail: centred on the station, else on the first

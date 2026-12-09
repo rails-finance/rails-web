@@ -272,6 +272,9 @@ export interface RailOneMapProps {
    *  shortened, muted. */
   /** The address the map is drawn for, its protocol's icon id and name. */
   holder?: { address: string; protocol: string; protocolName: string };
+  /** Drawn as a layer over a page (ui-jobs 987): Close is a button at
+   *  every width that calls this, in place of the phone's link. */
+  onClose?: () => void;
 }
 
 export function RailOneMap({
@@ -289,6 +292,7 @@ export function RailOneMap({
   strip,
   label,
   anatomy,
+  onClose,
 }: RailOneMapProps) {
   const root = useRef<HTMLDivElement>(null);
   const surface = useRef<HTMLDivElement>(null);
@@ -828,14 +832,26 @@ export function RailOneMap({
         >
           Key
         </button>
-        <Link
-          href={closeHref}
-          className="rounded-full px-3 py-1 text-sm font-semibold text-foreground hover:bg-[var(--rail-idle)] md:hidden"
-          aria-label="Close the map"
-          data-one-close=""
-        >
-          Close
-        </Link>
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="cursor-pointer rounded-full px-3 py-1 text-sm font-semibold text-foreground hover:bg-[var(--rail-idle)]"
+            aria-label="Close the map"
+            data-one-close=""
+          >
+            Close
+          </button>
+        ) : (
+          <Link
+            href={closeHref}
+            className="rounded-full px-3 py-1 text-sm font-semibold text-foreground hover:bg-[var(--rail-idle)] md:hidden"
+            aria-label="Close the map"
+            data-one-close=""
+          >
+            Close
+          </Link>
+        )}
       </div>
 
       {/* A row of cards along the foot, one per band, scrolling sideways. */}
@@ -873,7 +889,10 @@ export function RailOneMap({
           {key ? keyBody : sel ? <div data-one-chosen={sel}>{chosen(sel)}</div> : null}
         </Sheet>
       )}
-      <script dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus) }} suppressHydrationWarning />
+      {/* A layer mounts on the client only, where a script never runs. */}
+      {!onClose && (
+        <script dangerouslySetInnerHTML={{ __html: firstViewScript(mapId, view, focus) }} suppressHydrationWarning />
+      )}
     </div>
   );
 }
@@ -923,9 +942,10 @@ export function RailOneStill({
   lights,
   holder,
   label,
+  bright,
 }: {
   view: RailOneMapView;
-  crop: { z: number };
+  crop: { z: number; shift?: number };
   /** The drawing's box and offset (lib/shared/rail-map/strip.ts
    *  `railStripPlace`). */
   place: { w: number; x: number; y: number };
@@ -934,6 +954,8 @@ export function RailOneStill({
   lights?: (sel: string, part: string) => boolean;
   holder?: RailOneMapProps["holder"];
   label: string;
+  /** The position's bands: their heads stay in their own ink. */
+  bright?: readonly string[];
 }) {
   const none = useRef(null);
   const lit = (s: string) => marked.some((m) => m === s || (lights?.(m, s) ?? false));
@@ -963,7 +985,10 @@ export function RailOneStill({
       inert
     >
       <style>{STILL_CSS}</style>
-      <div className="relative shrink-0" style={{ width: place.w, height: h }}>
+      <div
+        className="relative shrink-0"
+        style={{ width: place.w, height: h, ...(crop.shift ? { left: `${-crop.shift * 100}%` } : {}) }}
+      >
         <Drawing
           view={view}
           drawing={none}
@@ -980,6 +1005,7 @@ export function RailOneStill({
           part={part}
           press={press}
           transform={`translate(${place.x}px, ${place.y}px)`}
+          bright={bright}
         />
       </div>
     </div>
@@ -1460,6 +1486,7 @@ function Labels({
   part,
   press,
   transform,
+  bright,
 }: {
   view: RailOneMapView;
   holder?: RailOneMapProps["holder"];
@@ -1468,6 +1495,8 @@ function Labels({
   press: PressFn;
   /** The first view's, drawn on the server. */
   transform: string;
+  /** Bands whose heads stay in their own ink while something is lit. */
+  bright?: readonly string[];
 }) {
   const idleText = (g: string | null) => g != null && view.bands.find((b) => b.key === g)?.used === false;
   // The routes Rails does not count, dotted: their names say so to a
@@ -1576,7 +1605,7 @@ function Labels({
           style={{ ...place([b.head[0], b.head[1] + 12], "start"), fontSize: fs(13, 11, 16) }}
           className={`flex items-center gap-1.5 font-bold ${b.used ? "text-foreground" : "text-[var(--rail-idle-text)]"}`}
           data-one-band={b.key}
-          data-one-dim=""
+          {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >
           {b.icons ? (
             // A band of several assets: their icons overlapped.

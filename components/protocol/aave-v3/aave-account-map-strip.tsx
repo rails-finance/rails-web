@@ -9,9 +9,11 @@
 // now are the position's; until the position reads, those the address used
 // in the market.
 
+import dynamic from "next/dynamic";
 import { useMemo } from "react";
 import { PositionMapStrip, PositionMapStripReading } from "@/components/shared/rail-map/position-map-strip";
-import { aaveOneLights } from "@/components/protocol/aave-v3/aave-v3-one-map";
+import { RailMapLayer, RailMapLayerWaiting } from "@/components/shared/rail-map/position-map-layer";
+import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
 import { AAVE_MAP_LIT_PARAM, aaveV3MapHref } from "@/lib/aave-v3/map-routes";
 import { aaveOneMapView, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
 import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
@@ -26,6 +28,10 @@ export function aaveAccountStripGroups(one: AaveOneMapState, market: string, hel
   const keys = (now.length > 0 ? now : inMarket).map((r) => r.key);
   return keys.length > 0 ? keys : [`other-${market}`];
 }
+
+// The full map's code, fetched on the strip's press or just before it.
+const loadLayer = () => import("@/components/protocol/aave-v3/aave-account-map-layer");
+const Layer = dynamic(loadLayer, { ssr: false, loading: () => <RailMapLayerWaiting /> });
 
 export function AaveAccountMapStrip({
   data,
@@ -70,6 +76,7 @@ function Drawn({
   if (marked.length > 0) q.set(AAVE_MAP_LIT_PARAM, groups.join(","));
   if (strip.fixture) q.set("fixture", strip.fixture);
   const dep = one.deployment;
+  const href = `${aaveV3MapHref(wallet)}?${q}`;
   return (
     <PositionMapStrip
       view={view}
@@ -77,11 +84,26 @@ function Drawn({
       marked={marked}
       lights={lights}
       holder={{ address: wallet, protocol: dep.id, protocolName: dep.name }}
-      href={`${aaveV3MapHref(wallet)}?${q}`}
+      href={href}
       label={`${dep.name} rail map`}
       linkLabel={`Open the ${dep.name} map with this account’s reserves lit`}
       maxBands={1}
       anatomy="O13.22"
+      layer={{
+        preload: () => void loadLayer(),
+        render: (close) => (
+          <RailMapLayer label={`${dep.name} rail map`} onClose={close}>
+            <Layer
+              wallet={wallet}
+              fixture={strip.fixture}
+              groups={groups}
+              lit={marked.length > 0}
+              closeHref={href}
+              onClose={close}
+            />
+          </RailMapLayer>
+        ),
+      }}
     />
   );
 }

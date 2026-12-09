@@ -68,3 +68,37 @@ test("strip: a group's parts are its used lines, stations and settings", () => {
   assert.ok(!parts.includes("route:earn:weth"));
   assert.ok(!parts.some((p) => p.endsWith(":wsteth")));
 });
+
+test("strip: a wide column zooms the map to its width, to 1:1, the band's head at the top", () => {
+  const { shown } = S.railStripBands(one, ["weth"]);
+  const base = S.railStripWide(one, shown);
+  // Unmeasured, or a column the height's zoom already fills: the height's crop.
+  assert.deepEqual(S.railStripWideAt(one, shown, null), base);
+  assert.deepEqual(S.railStripWideAt(one, shown, Math.floor(one.size.w * base.z)), base);
+  const { h, pad, zFill } = S.RAIL_STRIP.wide;
+  const mid = S.railStripWideAt(one, shown, 900);
+  assert.equal(mid.z, (900 - 2 * pad) / one.size.w);
+  assert.ok(mid.z > base.z);
+  assert.equal(mid.at[0], one.size.w / 2);
+  // The strip's top edge sits `pad` above the band's box.
+  assert.equal(mid.at[1] - h / 2 / mid.z, shown[0].box.y - pad / mid.z);
+  assert.equal(S.railStripWideAt(one, shown, 4000).z, zFill);
+});
+
+test("strip: the junction framing holds the address block under the top edge, a quarter in wide", () => {
+  assert.equal(S.RAIL_STRIP_FRAME, "junction");
+  const { label } = S.RAIL_STRIP.junction;
+  const pad = S.RAIL_STRIP.wide.pad;
+  for (const on of ["wide", "phone"]) {
+    const c = S.railStripJunction(one, on);
+    const h = S.RAIL_STRIP[on].h;
+    assert.equal(c.at[0], one.hub.at[0]);
+    // The strip's top edge, in map units, sits the block's height and a pad above its top circle.
+    const top = c.at[1] - h / 2 / c.z;
+    assert.ok(Math.abs((one.hub.label[1] - top) * c.z - (label + pad)) < 1e-9, on);
+    // The junction's top circle and the first stretch of its bundle are in frame.
+    assert.ok(one.hub.circles[0].at[1] > top && one.hub.at[1] < top + h / c.z, on);
+  }
+  assert.equal(S.railStripJunction(one, "wide").shift, 0.25);
+  assert.equal(S.railStripJunction(one, "phone").shift, undefined);
+});

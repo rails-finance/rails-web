@@ -1,0 +1,27 @@
+import { NextRequest, NextResponse } from "next/server";
+import { loadAaveAccountLayer } from "@/lib/aave-v3/account-map-strip-load";
+
+// An Aave V3 account's map layer (ui-jobs 987): the one map's full state,
+// the sheets' models with it, read when the position page's strip opens the
+// layer, so the page's first payload carries only the strip's state. The
+// rail read is the strip's, kept 60 s (lib/aave-v3/account-map-strip-load.ts);
+// `fixture` names a fixture where fixtures are allowed.
+// Node runtime.
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+const FIXTURE = /^[a-z0-9-]{1,40}$/;
+
+export async function GET(request: NextRequest) {
+  const params = request.nextUrl.searchParams;
+  const wallet = params.get("wallet");
+  const fixture = params.get("fixture");
+  if (!wallet || !ADDRESS.test(wallet) || (fixture != null && !FIXTURE.test(fixture))) {
+    return NextResponse.json({ error: "wallet is required", code: "bad_request" }, { status: 400 });
+  }
+  const layer = await loadAaveAccountLayer(wallet.toLowerCase(), fixture);
+  if (!layer) return NextResponse.json({ error: "The map did not load", code: "unread" }, { status: 502 });
+  return NextResponse.json(layer, { headers: { "Cache-Control": "private, no-store" } });
+}
