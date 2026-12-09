@@ -69,6 +69,13 @@ export function dayGridPhrase(chainId: UniChainId): string {
   return "one at each UTC midnight";
 }
 
+/** The block Rails's index was read through, and its age when the answer was made. */
+export interface UniCheckpoint {
+  block: number;
+  updatedAt: string;
+  ageSeconds: number;
+}
+
 /** GET /api/at-block/<uniswap|pancakeswap>/position?chain=&version=&id= */
 export interface UniPositionRead {
   chainId: UniChainId;
@@ -105,10 +112,16 @@ export interface UniPositionRead {
     decrease: (UniLogAmount & { liquidity: string })[];
     collect: UniLogAmount[];
   };
-  /** Present where `opened` and `history` came from Rails's index of Base (bromley's Sieve), with
-   *  the block the index was read through. */
+  /** Present where `opened` and `history` (V3) or `liquidityHistory` (V4) came from Rails's index
+   *  of the chain (Sieve), with the block the index was read through. */
   source?: "sieve";
-  checkpoint?: { block: number; updatedAt: string; ageSeconds: number };
+  checkpoint?: UniCheckpoint;
+  /** V4 from Rails's index: the position's liquidity changes by salt (ModifyLiquidity), through
+   *  `checkpoint`. Absent or null where the read went to the chain alone. */
+  liquidityHistory?: null | {
+    increase: { block: number; liquidity: string }[];
+    decrease: { block: number; liquidity: string }[];
+  };
   /** PancakeSwap only: the stake where MasterChefV3 holds the NFT, else null. */
   staked?: UniStake | null;
 }
@@ -154,7 +167,7 @@ export interface UniPairRead {
   }[];
 }
 
-/** GET /api/at-block/<uniswap|pancakeswap>/positions?chain=&owner= */
+/** GET /api/at-block/<uniswap|pancakeswap>/positions?chain=&owner=&versions= */
 export interface UniPositionsRead {
   chainId: UniChainId;
   head: BlockRef;
@@ -189,4 +202,8 @@ export interface UniPositionsRead {
   headRows?: number;
   /** More than 200 ids in a version; V4 newest first, then V3. */
   truncated: boolean;
+  /** Base (ui-jobs 1011): V4 is in scope and was not read for this answer, which holds V3 alone. */
+  v4Unread?: boolean;
+  /** Base: present where the wallet's V4 ids came from Rails's index of Base. */
+  checkpoint?: UniCheckpoint;
 }

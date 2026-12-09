@@ -86,9 +86,16 @@ function useLiquidityView(l: WalletLiquidity) {
   const ceiling = sources.some((s) => s.state === "ceiling");
   const truncated = sources.filter((s) => s.state === "ok" && s.truncated);
   const through = sources.filter((s) => s.state === "ok" && s.foundThrough != null);
+  const v4Unread = sources.filter((s) => s.state === "ok" && s.v4Unread);
   const more = sources.filter((s) => s.state === "ok" && s.held > s.drawn + s.failed);
-  const lines = unread.length > 0 || ceiling || truncated.length > 0 || through.length > 0 || more.length > 0;
-  return { scoped, unread, ceiling, truncated, through, more, lines };
+  const lines =
+    unread.length > 0 ||
+    ceiling ||
+    truncated.length > 0 ||
+    through.length > 0 ||
+    v4Unread.length > 0 ||
+    more.length > 0;
+  return { scoped, unread, ceiling, truncated, through, v4Unread, more, lines };
 }
 
 /** `children` once the liquidity read has settled with no position drawn and every route
@@ -100,7 +107,7 @@ export function WhenLiquidityEmpty({ read, children }: { read: Promise<WalletLiq
 
 export function LiquiditySection({ read }: { read: Promise<WalletLiquidity> }) {
   const l = use(read);
-  const { scoped, unread, ceiling, truncated, through, more, lines } = useLiquidityView(l);
+  const { scoped, unread, ceiling, truncated, through, v4Unread, more, lines } = useLiquidityView(l);
   if (scoped.rows.length === 0 && !lines) return null;
   return (
     <section
@@ -158,6 +165,11 @@ export function LiquiditySection({ read }: { read: Promise<WalletLiquidity> }) {
           <p key={s.key} className={LINE} data-wallet-liquidity-found-through={s.key}>
             {s.what}: transfers after block {s.foundThrough!.toLocaleString("en-US")} were not read, so a pool whose BPT
             the wallet received since may be missing.
+          </p>
+        ))}
+        {v4Unread.map((s) => (
+          <p key={s.key} className={LINE} data-wallet-liquidity-v4-unread={s.key}>
+            Uniswap V4 on {s.chainName} was not read this time.
           </p>
         ))}
         {more.map((s) => (

@@ -24,6 +24,9 @@ export interface LiquiditySource {
   /** The roster ids of the explorers it reads (lib/shared/protocols.ts), so the empty state names
    *  the launched explorers no read takes (decision 0073 point 4). */
   explorers: readonly string[];
+  /** Base's Uniswap (ui-jobs 1011): the route answers V4 only when asked, `versions=v3,v4`, and an
+   *  answer may say its V4 was not read (`v4Unread`, sent no-store), so the read is not cached. */
+  asksV4?: true;
 }
 
 const src = (
@@ -34,14 +37,34 @@ const src = (
   name: string,
   route: string,
   explorers: readonly string[],
-): LiquiditySource => ({ key: `${protocol}:${chainId}`, kind, protocol, chainId, chainName, name, route, explorers });
+  asksV4?: true,
+): LiquiditySource => ({
+  key: `${protocol}:${chainId}`,
+  kind,
+  protocol,
+  chainId,
+  chainName,
+  name,
+  route,
+  explorers,
+  ...(asksV4 ? { asksV4 } : {}),
+});
 
 /** In the page's order: Uniswap's chains, PancakeSwap's, the two Slipstream sites, Balancer's. A
  *  source on a chain off the site (lib/shared/chains.ts `CHAINS_OFF_SITE`) is left out of
  *  `LIQUIDITY_SOURCES`, so the page makes no read there and its empty state does not name it. */
 const ALL_SOURCES: readonly LiquiditySource[] = [
   src("uniswap", "uniswap", 1, "Ethereum", "Uniswap V3 and V4", "/ethereum/uniswap-v3", ["uniswap-v3", "uniswap-v4"]),
-  src("uniswap", "uniswap", 8453, "Base", "Uniswap V3", "/base/uniswap-v3", ["uniswap-v3-base"]),
+  src(
+    "uniswap",
+    "uniswap",
+    8453,
+    "Base",
+    "Uniswap V3 and V4",
+    "/base/uniswap-v3",
+    ["uniswap-v3-base", "uniswap-v4-base"],
+    true,
+  ),
   src("uniswap", "uniswap", 42161, "Arbitrum", "Uniswap V3 and V4", "/arbitrum/uniswap-v3", [
     "uniswap-v3-arbitrum",
     "uniswap-v4-arbitrum",
@@ -80,7 +103,7 @@ const chainQ = (s: LiquiditySource): Record<string, string> =>
 export function ownerPath(s: LiquiditySource, owner: string): string {
   const o = owner.toLowerCase();
   if (s.kind === "balancer") return `/api/at-block/balancer/positions?${qs({ chainId: String(s.chainId), owner: o })}`;
-  return `/api/at-block/${s.protocol}/positions?${qs({ ...chainQ(s), owner: o })}`;
+  return `/api/at-block/${s.protocol}/positions?${qs({ ...chainQ(s), owner: o, ...(s.asksV4 ? { versions: "v3,v4" } : {}) })}`;
 }
 
 const andList = (xs: string[]) =>

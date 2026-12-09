@@ -114,9 +114,10 @@ async function readSource(
     chainName: s.chainName,
     href: `${s.route}/${owner}`,
   };
-  const answer: HopAnswer<{ truncated?: boolean }> = await liquidityHop(ownerPath(s, owner), {
+  const answer: HopAnswer<{ truncated?: boolean; v4Unread?: boolean }> = await liquidityHop(ownerPath(s, owner), {
     ...hop,
     waitMs: OWNER_WAIT_MS,
+    ...(s.asksV4 ? { noStore: true } : {}),
   });
   if (answer.kind !== "ok") {
     const state = answer.kind === "ceiling" ? "ceiling" : answer.kind === "refused" ? "refused" : "failed";
@@ -163,6 +164,7 @@ async function readSource(
       state: "ok",
       truncated: answer.data.truncated === true,
       ...(through != null ? { foundThrough: through } : {}),
+      ...(answer.data.v4Unread === true ? { v4Unread: true as const } : {}),
       held: all.length,
       drawn: positions.length,
       failed,

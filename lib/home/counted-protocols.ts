@@ -43,6 +43,7 @@ export const NOT_POSITION_EXPLORERS = new Set<string>([
   // Uniswap on Base and Arbitrum and PancakeSwap V3, for the same reason
   // (ui-jobs 568, 573, 575).
   "uniswap-v3-base",
+  "uniswap-v4-base",
   "uniswap-v3-arbitrum",
   "uniswap-v4-arbitrum",
   "uniswap-v3-optimism",

@@ -137,6 +137,7 @@ const LEGACY_EXPLORER_PATHS: [string, string][] = [
   // Uniswap on Base and Arbitrum and PancakeSwap V3 never had pre-0016 paths;
   // the rows, keyed by roster id, are for check:routes.
   ["/uniswap-v3-base", "/base/uniswap-v3"],
+  ["/uniswap-v4-base", "/base/uniswap-v4"],
   ["/uniswap-v3-arbitrum", "/arbitrum/uniswap-v3"],
   ["/uniswap-v4-arbitrum", "/arbitrum/uniswap-v4"],
   ["/uniswap-v3-optimism", "/optimism/uniswap-v3"],

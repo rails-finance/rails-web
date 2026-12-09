@@ -4,6 +4,8 @@
 // version's count links its list where the chain has both. PancakeSwap lists
 // the positions the wallet staked in its farm too, marked staked. Ids and
 // pairs only: each position's page carries the figures and their receipts.
+// On Base an answer may say its V4 was not read (`v4Unread`, ui-jobs 1011):
+// both versions' pages say so where the V4 rows or their count would stand.
 //
 // SERVER-ONLY: the read uses the bearer token.
 
@@ -54,6 +56,12 @@ export async function UniswapWalletPositions({
   const all = answer.kind === "ok" ? answer.data.positions : [];
   const mine = all.filter((p) => p.version === version);
   const others = all.filter((p) => p.version === other);
+  const v4Unread = answer.kind === "ok" && answer.data.v4Unread === true;
+  const unreadNote = (className: string) => (
+    <p className={className} data-uniswap-v4-unread="">
+      {FRONT_DOOR.v4Unread(protocol)}
+    </p>
+  );
   // Focus (ui-jobs 557): on Ethereum the list keeps the positions with a side
   // of their pair in focus and counts what it kept; the Base and Arbitrum
   // routes pass `focusRow` and gate each row themselves (uniswap-focus.tsx).
@@ -78,6 +86,8 @@ export async function UniswapWalletPositions({
         <UnansweredLine ceiling={answer.kind === "ceiling"} className="text-sm text-rb-500">
           {FRONT_DOOR.unanswered}
         </UnansweredLine>
+      ) : version === "v4" && v4Unread ? (
+        unreadNote("text-sm text-rb-500")
       ) : mine.length === 0 ? (
         <p className="text-sm text-rb-500" data-uniswap-none="">
           {FRONT_DOOR.none(version, protocol)}
@@ -128,6 +138,7 @@ export async function UniswapWalletPositions({
       {answer.kind === "ok" && answer.data.truncated && (
         <p className="mt-3 text-sm text-rb-500">{FRONT_DOOR.truncated}</p>
       )}
+      {version === "v3" && v4Unread && unreadNote("mt-4 text-sm text-rb-500")}
       {others.length > 0 && counted && (
         <UniswapOtherCount
           others={others.map((p) => poolTokenKeys(chainId, [p.token0, p.token1]))}

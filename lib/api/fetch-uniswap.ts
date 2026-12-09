@@ -3,10 +3,11 @@ import "server-only";
 // Clients for rails-server's Uniswap and PancakeSwap routes (rails-ops ui-jobs
 // 556, 568, 573, 575): one position at the head and 30 days back, a pair's
 // hookless pools at four reads, and a wallet's positions. Raw values;
-// lib/uniswap/position.ts and pairs.ts do the math. Cached as the routes
-// cache: a minute for a position or a wallet, five for a pair. Ethereum's
-// Uniswap is asked without `chain`, as before; every other deployment names
-// its chain.
+// lib/uniswap/position.ts and pairs.ts do the math; lib/uniswap/at-block-paths.ts
+// builds the paths. Cached as the routes cache: a minute for a position or a
+// wallet, five for a pair. Base's wallet read, which asks for V4 (ui-jobs 1011),
+// is not cached: an answer with `v4Unread` is sent no-store, and a minute's hold
+// would keep "not read" on the page after V4 can be read.
 //
 // SERVER-ONLY: reads RAILS_API_URL and the bearer token.
 
@@ -14,25 +15,28 @@ import { createAuthFetchOptions } from "@/lib/api/fetch-with-auth";
 import { isReadCeiling } from "@/lib/shared/read-ceiling";
 import { apiSlot, isPastReadDeadline } from "@/lib/wallet/api-hop";
 import type { UniChainId, UniProtocol } from "@/lib/uniswap/deployments";
+import { asksV4, pairPath, positionPath, positionsPath } from "@/lib/uniswap/at-block-paths";
 import type { UniPairRead, UniPositionRead, UniPositionsRead, UniswapVersion } from "@/lib/uniswap/types";
-
-/** The route's path and its `chain` parameter, which Ethereum's Uniswap leaves out. */
-const route = (protocol: UniProtocol, chainId: UniChainId, page: string, qs: Record<string, string>) => {
-  const q = new URLSearchParams(protocol === "uniswap" && chainId === 1 ? qs : { chain: String(chainId), ...qs });
-  return `/api/at-block/${protocol}/${page}?${q}`;
-};
 
 /** An answer, a 404 from the route, the daily read ceiling's 503 (lib/shared/read-ceiling.ts), or no answer. */
 export type UniAnswer<T> = { kind: "ok"; data: T } | { kind: "not-found" } | { kind: "ceiling" } | { kind: "error" };
 
-/** One at-block route's answer; `who` names the protocol in the log. Aerodrome's client reads through it. */
-export async function readAtBlock<T>(path: string, revalidate: number, who = "uniswap"): Promise<UniAnswer<T>> {
+/** One at-block route's answer; `who` names the protocol in the log. Aerodrome's client reads through it.
+ *  `revalidate`: seconds the answer is kept, or "no-store" for none. */
+export async function readAtBlock<T>(
+  path: string,
+  revalidate: number | "no-store",
+  who = "uniswap",
+): Promise<UniAnswer<T>> {
   const base = process.env.RAILS_API_URL;
   if (!base) return { kind: "error" };
   try {
     // Inside a wallet read, one slot of the api host's cap (lib/wallet/api-hop.ts).
     return await apiSlot(async (): Promise<UniAnswer<T>> => {
-      const res = await fetch(`${base}${path}`, createAuthFetchOptions({ next: { revalidate } }));
+      const res = await fetch(
+        `${base}${path}`,
+        createAuthFetchOptions(revalidate === "no-store" ? { cache: "no-store" } : { next: { revalidate } }),
+      );
       if (res.status === 404) return { kind: "not-found" };
       if (res.status === 503 && isReadCeiling(503, await res.json().catch(() => null))) return { kind: "ceiling" };
       if (!res.ok) {
@@ -55,7 +59,7 @@ export function fetchUniswapPosition(
   protocol: UniProtocol = "uniswap",
   chainId: UniChainId = 1,
 ): Promise<UniAnswer<UniPositionRead>> {
-  return readAtBlock(route(protocol, chainId, "position", { version, id }), 60, protocol);
+  return readAtBlock(positionPath(version, id, protocol, chainId), 60, protocol);
 }
 
 /** GET /api/at-block/<protocol>/pair; `a` and `b` are addresses, "native" for the chain's gas coin,
@@ -66,7 +70,7 @@ export function fetchUniswapPair(
   protocol: UniProtocol = "uniswap",
   chainId: UniChainId = 1,
 ): Promise<UniAnswer<UniPairRead>> {
-  return readAtBlock(route(protocol, chainId, "pair", { a, b }), 300, protocol);
+  return readAtBlock(pairPath(a, b, protocol, chainId), 300, protocol);
 }
 
 /** GET /api/at-block/<protocol>/positions */
@@ -75,5 +79,5 @@ export function fetchUniswapPositions(
   protocol: UniProtocol = "uniswap",
   chainId: UniChainId = 1,
 ): Promise<UniAnswer<UniPositionsRead>> {
-  return readAtBlock(route(protocol, chainId, "positions", { owner: owner.toLowerCase() }), 60, protocol);
+  return readAtBlock(positionsPath(owner, protocol, chainId), asksV4(protocol, chainId) ? "no-store" : 60, protocol);
 }

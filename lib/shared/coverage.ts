@@ -1008,6 +1008,8 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
   // back. Base's two launched 8 Dec 2026; the matrix does not draw the
   // unlaunched ones yet.
   "uniswap-v3-base": UNISWAP_FAMILY_DEPTH("uniswap-v3-base"),
+  // Uniswap V4 on Base (ui-jobs 1011), the same rows, unlaunched.
+  "uniswap-v4-base": UNISWAP_FAMILY_DEPTH("uniswap-v4-base"),
   "uniswap-v3-arbitrum": UNISWAP_FAMILY_DEPTH("uniswap-v3-arbitrum"),
   "uniswap-v4-arbitrum": UNISWAP_FAMILY_DEPTH("uniswap-v4-arbitrum"),
   // Uniswap V3 and V4 on Optimism (ui-jobs 578), the same rows.
@@ -1667,6 +1669,7 @@ export const EXPLORERS_WITHOUT_LISTING = new Set<string>([
   // Uniswap on Base and Arbitrum and PancakeSwap V3 (ui-jobs 568, 573, 575),
   // position-first as Uniswap is on Ethereum.
   "uniswap-v3-base",
+  "uniswap-v4-base",
   "uniswap-v3-arbitrum",
   "uniswap-v4-arbitrum",
   "uniswap-v3-optimism",
@@ -1953,6 +1956,8 @@ export const COVERAGE_NOTES: Record<string, string> = {
     "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v3-base":
     "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails does not list every Uniswap V3 position on Base or count their holders yet.",
+  "uniswap-v4-base":
+    "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a wallet's V4 positions and a position's opening day come from Rails's index of Base. Rails does not list every Uniswap V4 position on Base or count their holders yet.",
   "uniswap-v3-arbitrum":
     "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v4-arbitrum":

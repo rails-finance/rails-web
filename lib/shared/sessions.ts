@@ -116,6 +116,7 @@ export type SessionProtocol =
   // Uniswap V3 on Base and V3 and V4 on Arbitrum, and PancakeSwap V3 on Base
   // and Arbitrum, on Uniswap's pages with a chain (ui-jobs 568, 573, 575).
   | "uniswap-v3-base"
+  | "uniswap-v4-base"
   | "uniswap-v3-arbitrum"
   | "uniswap-v4-arbitrum"
   | "uniswap-v3-optimism"

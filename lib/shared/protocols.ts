@@ -1237,6 +1237,24 @@ const SPECS: ProtocolSpec[] = [
     subPages: [],
   },
   {
+    // Uniswap V4 on Base (ui-jobs 1011): read on visit until V4 amounts land (decision 0061
+    // point 6), unlaunched until Miles launches it. rails-server answers Base's V4 only to a
+    // caller that asks for it (lib/api/fetch-uniswap.ts).
+    id: "uniswap-v4-base",
+    session: "uniswap-v4-base",
+    label: "Uniswap V4",
+    chainId: 8453,
+    slug: "uniswap-v4",
+    protocolKey: "uniswap-v4",
+    type: "dex",
+    tags: ["Liquidity"],
+    desc: "Uniswap's singleton pools on Base, hooks included: a position's range, fees and pool over the last 30 days",
+    positionListing: false,
+    unlaunched: true,
+    history: "none",
+    subPages: [],
+  },
+  {
     id: "uniswap-v3-arbitrum",
     session: "uniswap-v3-arbitrum",
     label: "Uniswap V3",
@@ -1578,6 +1596,7 @@ export const POSITION_NOUN: Record<SessionProtocol, string> = {
   aerodrome: "Position",
   velodrome: "Position",
   "uniswap-v3-base": "Position",
+  "uniswap-v4-base": "Position",
   "uniswap-v3-arbitrum": "Position",
   "uniswap-v4-arbitrum": "Position",
   "uniswap-v3-optimism": "Position",

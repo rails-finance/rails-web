@@ -41,6 +41,7 @@ const ADDRESS_ROOTS = [
   "/base/pancakeswap-v3",
   "/base/seamless",
   "/base/uniswap-v3",
+  "/base/uniswap-v4",
   "/ethereum/aave-v3",
   "/ethereum/balancer-v3",
   "/ethereum/compound-v2",

@@ -1,5 +1,5 @@
 // About this explorer — Uniswap V3 and V4 on Ethereum, Base, Arbitrum and Optimism, and
-// PancakeSwap V3 on Base and Arbitrum (ui-jobs 567, 568, 573, 575, 578), drawn on
+// PancakeSwap V3 on Base and Arbitrum (ui-jobs 567, 568, 573, 575, 578, 1011), drawn on
 // the typed template (rails-ops standards/info-page-template.md). One page for
 // every version and chain: they differ in the contracts Rails reads, V4's
 // hooks, PancakeSwap's farm, and whether the chain's reads include a
@@ -293,6 +293,21 @@ function reads(version: UniswapVersion, d: UniDeployment): InfoReads {
       { name: "Each token", reads: "its symbol and decimals." },
     ],
     how,
+    // Base (ui-jobs 1011): a wallet's V4 ids and a position's opening day come from Rails's index of
+    // Base, the PositionManager being not enumerable there.
+    ...(d.v4OnAsk
+      ? {
+          notes: [
+            <>
+              On {d.chainName}, a wallet&apos;s V4 positions are found in Rails&apos;s index of {d.chainName}, which
+              holds every position NFT transfer since V4 launched there. Transfers newer than the index are read from
+              the chain, and each position is checked against its current owner. When the index cannot be read, the
+              wallet&apos;s page says its V4 positions were not read.
+            </>,
+            <>A position&apos;s opening day comes from the same index.</>,
+          ] as const,
+        }
+      : {}),
     // Arc (ui-jobs 577): a V4 pool's address(0) side is the chain's gas coin, USDC there.
     ...(d.native.symbol !== "ETH"
       ? {
