@@ -26,7 +26,7 @@ import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
 import { AAVE_V3_RAIL, type AaveRailDeployment, type AaveRailReserve } from "@/lib/aave-v3/rail-map-layout";
 import { SPARK_RAIL } from "@/lib/spark/rail-map-family";
-import { aaveOneMapView, railAnd, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
+import { aaveOneCoverWords, aaveOneMapView, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
 
 /** The deployments the one map draws, by id. */
 const DEPLOYMENTS: Record<string, AaveRailDeployment> = { "aave-v3": AAVE_V3_RAIL, spark: SPARK_RAIL };
@@ -336,12 +336,7 @@ export function Chosen({
       sid === "liquidators"
         ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt in one asset and takes collateral of the same value, plus that collateral’s liquidation bonus."
         : sid === "cover"
-          ? `${dep.cover} covers bad debt on ${one.deployment.markets
-              .flatMap((m) => {
-                const xs = one.reserves.filter((r) => r.market === m.key && r.covered).map((r) => r.symbol);
-                return xs.length > 0 ? [`${m.name}’s ${railAnd(xs)}`] : [];
-              })
-              .join(", and on ")}. Bad debt is what a liquidation leaves once an account has no collateral left.`
+          ? aaveOneCoverWords(one)
           : sid === "incentives"
             ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
             : sid === "split"

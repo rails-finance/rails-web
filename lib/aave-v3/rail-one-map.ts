@@ -129,6 +129,9 @@ export interface AaveOneMapState {
   badDebt: string[];
   /** Why the map counts no route (too heavy, not served), or null. */
   gap: RailGap | null;
+  /** False where the markets page's roster was not read: the map then holds
+   *  only the reserves the answer names. */
+  rosterRead?: boolean;
 }
 
 /** The models the one map reads, each from the answer split by who acted:
@@ -158,6 +161,20 @@ export interface AaveBoxFilter {
   onWords?: string;
   /** "Aave V3 map", "SparkLend map". */
   mapName: string;
+}
+
+/** The cover's sheet: the covered reserves on the map, by market. Without
+ *  the roster the map holds only the reserves the answer names, so the
+ *  sentence names them as the map's. */
+export function aaveOneCoverWords(one: AaveOneMapState): string {
+  const on = one.deployment.markets
+    .flatMap((m) => {
+      const xs = one.reserves.filter((r) => r.market === m.key && r.covered).map((r) => r.symbol);
+      return xs.length > 0 ? [`${m.name}’s ${railAnd(xs)}`] : [];
+    })
+    .join(", and on ");
+  const who = one.rosterRead === false ? `Of the reserves on this map, ${one.deployment.cover}` : one.deployment.cover;
+  return `${who} covers bad debt on ${on}. Bad debt is what a liquidation leaves once an account has no collateral left.`;
 }
 
 /** "USDC, USDT, WETH and GHO". */
@@ -279,35 +296,50 @@ export function aaveOneMapState(
       } else if (!rosterRead) {
         tr.places = dep.markets.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
         tr.placesWords = `${caveat}, and the list of each market’s reserves did not load. ${each}`;
-      } else if ([...tokens].some((t) => listing(t).length === 0))
-        tr.placesWords = `${caveat}, and a token these transfers moved is not among this map’s reserves, so its market is unknown.`;
-      else {
-        const could = dep.markets.filter((m) => [...tokens].some((t) => listing(t).some((r) => r.market === m.key)));
+      } else {
+        // The markets the known tokens prove keep their links; a token the
+        // roster does not list is said to have no known market.
+        const known = [...tokens].filter((t) => listing(t).length > 0);
+        const unknown = known.length < tokens.size;
+        const could = dep.markets.filter((m) => known.some((t) => listing(t).some((r) => r.market === m.key)));
         tr.places = could.map((m) => ({ label: `${m.name} position`, href: positionHref(m.key) }));
         const shared = [
           ...new Set(
-            [...tokens]
+            known
               .map(listing)
               .filter((rs) => new Set(rs.map((r) => r.market)).size >= 2)
               .map((rs) => rs[0].symbol),
           ),
         ];
         const name = (k: string) => dep.markets.find((m) => m.key === k)?.name ?? k;
-        tr.placesWords =
-          could.length === 1
-            ? `The link opens ${could[0].name}’s whole timeline.`
-            : shared.length > 0
-              ? `${caveat}, and ${railAnd(shared)} ${shared.length === 1 ? "is" : "are"} listed in ${railAnd(
+        const clauses = [
+          ...(shared.length > 0
+            ? [
+                `${railAnd(shared)} ${shared.length === 1 ? "is" : "are"} listed in ${railAnd(
                   [
                     ...new Set(
-                      [...tokens]
+                      known
                         .flatMap(listing)
                         .filter((r) => shared.includes(r.symbol))
                         .map((r) => r.market),
                     ),
                   ].map(name),
-                )}. ${each}`
-              : `${caveat}. ${each}`;
+                )}`,
+              ]
+            : []),
+          ...(unknown
+            ? ["a token these transfers moved is not among this map’s reserves, so its market is unknown"]
+            : []),
+        ];
+        const links =
+          could.length === 0 ? "" : could.length === 1 ? `The link opens ${could[0].name}’s whole timeline.` : each;
+        const first =
+          clauses.length === 0
+            ? could.length === 1
+              ? ""
+              : `${caveat}.`
+            : `${caveat}, ${clauses.length === 1 ? `and ${clauses[0]}` : `${clauses[0]}, and ${clauses[1]}`}.`;
+        tr.placesWords = [first, links].filter(Boolean).join(" ");
       }
     }
   }
@@ -374,6 +406,7 @@ export function aaveOneMapState(
     dep.cover != null && (dep.covered == null || (dep.covered[r.market] ?? []).includes(r.address));
   return {
     gap: models.whole.gap,
+    rosterRead,
     deployment: {
       id: dep.id,
       name: dep.name,

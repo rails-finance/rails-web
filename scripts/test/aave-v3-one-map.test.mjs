@@ -493,9 +493,24 @@ test("Other addresses never filters: each market listing a token the transfers m
     [["Core position", base]],
     "The link opens Core’s whole timeline.",
   ]);
-  // A token no reserve read lists: no link.
+  // A known token beside one the roster does not list: the markets the
+  // known token proves keep their links; the other's market is unknown.
   assert.deepEqual(sheet(withRows([at(1, WETH), at(2, NONE)])), [
     2,
+    [
+      ["Core position", base],
+      ["Prime position", `${base}?market=prime`],
+    ],
+    "A transfer names its token but not its market, WETH is listed in Core and Prime, and a token these transfers moved is not among this map’s reserves, so its market is unknown. Each link opens one market’s whole timeline.",
+  ]);
+  assert.deepEqual(sheet(withRows([at(1, WBTC), at(2, NONE)])), [
+    2,
+    [["Core position", base]],
+    "A transfer names its token but not its market, and a token these transfers moved is not among this map’s reserves, so its market is unknown. The link opens Core’s whole timeline.",
+  ]);
+  // Only unknown tokens: no link.
+  assert.deepEqual(sheet(withRows([at(1, NONE)])), [
+    1,
     [],
     "A transfer names its token but not its market, and a token these transfers moved is not among this map’s reserves, so its market is unknown.",
   ]);
@@ -538,4 +553,24 @@ test("Other addresses never filters: each market listing a token the transfers m
     [["SparkLend position", sparkBase]],
     "The link opens SparkLend’s whole timeline.",
   ]);
+});
+
+test("the cover's sheet: the covered reserves by market; without the roster, named as this map's", () => {
+  assert.equal(
+    O.aaveOneCoverWords(aave.state),
+    "Umbrella covers bad debt on Core’s WETH, USDC, USDT and GHO. Bad debt is what a liquidation leaves once an account has no collateral left.",
+  );
+  const bare = build(
+    aaveJson,
+    AL.AAVE_V3_RAIL,
+    (j) => A.aaveRailAnswer(j),
+    (roster, extra, d) => AF.aaveRailReserves(roster, extra, d),
+    (m) => `/ethereum/aave-v3/${aaveJson.address}${m === "core" ? "" : `?market=${m}`}`,
+    false,
+  );
+  // The answer names WETH and USDC alone: the sentence says they are the map's.
+  assert.equal(
+    O.aaveOneCoverWords(bare.state),
+    "Of the reserves on this map, Umbrella covers bad debt on Core’s WETH and USDC. Bad debt is what a liquidation leaves once an account has no collateral left.",
+  );
 });
