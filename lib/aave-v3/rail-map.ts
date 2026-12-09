@@ -1159,7 +1159,7 @@ function laneModels(
     if (dep.cover)
       g(
         "umbrella",
-        `${dep.cover} covers the debt a liquidation leaves once an account has no collateral left.`,
+        `${dep.cover} covers bad debt. Bad debt is what a liquidation leaves once an account has no collateral left.`,
         signals.has(`bad-debt:${k}`)
           ? `${who} had ${sym} debt written off as bad debt.`
           : none(`${who} had no ${sym} debt written off.`),
