@@ -212,7 +212,18 @@ export function Chosen({
       <RouteSheet
         symbol={reserve(key)?.symbol}
         title={`${r.name}${key ? ` · ${named(key)}` : ""}`}
-        r={o.places ? { ...r, places: o.places, notes: [...r.notes, ...(o.placesWords ? [o.placesWords] : [])] } : r}
+        r={
+          id === "transfers"
+            ? {
+                ...r,
+                // Other addresses carries no count (ui-jobs 998): its
+                // sections' pills go too.
+                sections: r.sections.map((x) => ({ ...x, n: 0 })),
+                places: o.places ?? [],
+                notes: [...r.notes, ...(o.placesWords ? [o.placesWords] : [])],
+              }
+            : r
+        }
         words={o.state === "used" ? o.words : r.status}
         timeline={o.timeline}
         sides={rk === "supply" ? ["collateral"] : rk === "borrow" ? ["debt"] : []}

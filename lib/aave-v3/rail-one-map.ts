@@ -254,6 +254,8 @@ export function aaveOneMapState(
   const tr = routes.transfers;
   if (tr) {
     tr.timeline = null;
+    // No count either: the sheet opens on its sections.
+    tr.words = "";
     const tokens = new Set(
       (answer.rows ?? []).flatMap((row) =>
         row.routes.filter((h) => h.kind === "transfers").flatMap((h) => h.legs.map((l) => l.reserve.toLowerCase())),
@@ -1000,7 +1002,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   });
   const tr = route("transfers");
   if (state.routes.transfers) {
-    // Its count clear of the row's circles, its arrow under it.
+    // Its arrow clear of the row's circles.
     const low = Math.max(SY + 70, (circles.at(-1)?.at[1] ?? SY) + 28);
     const end = low + 80;
     tracks.push({
@@ -1027,7 +1029,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       labelAt: [SX - 10, end - 4],
       anchor: "end",
     });
-    if (tr.state === "used") counts.push({ ...own("route:transfers", [SX, low], tr, null), side: "left" });
+    // No count on Other addresses (the manager's ruling for ui-jobs 998):
+    // its line opens no filtered timeline. The station opens the sheet.
   }
 
   railOneFinish({ zones, stations, tracks, lanes, counts, hub });

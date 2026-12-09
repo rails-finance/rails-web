@@ -413,15 +413,29 @@ test("Other addresses never filters: each market listing a token the transfers m
     block_number: String(23960000 + i),
     block_timestamp: "2026-11-29T12:00:00.000Z",
     transaction_index: 0,
-    routes: [{ id: "transfers", way: "to", legs: [{ action: "transfer_out", reserve, amount_raw: "1", dir: "none" }] }],
+    routes: [
+      {
+        id: "transfers",
+        way: "to",
+        legs: [
+          {
+            action: "transfer_out",
+            reserve,
+            amount_raw: reserve === WBTC ? "10000000" : "1000000000000000000",
+            dir: "none",
+          },
+        ],
+      },
+    ],
     signals: [],
     footpath: null,
   });
   const WETH = "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2";
   const WBTC = "0x2260fac5e5542a773aa44fbcfedf7c193bc2c599";
   const NONE = "0x00000000000000000000000000000000000000aa";
-  const withRows = (rows) => {
+  const withRows = (rows, tokens = { [WBTC]: { symbol: "WBTC", decimals: 8 } }) => {
     const j = structuredClone(aaveJson);
+    j._tokens = { ...j._tokens, ...tokens };
     j.rows = [...rows, ...j.rows.filter((r) => !r.routes.some((h) => h.id === "transfers"))];
     j.route_totals = { ...j.route_totals, transfers: rows.length };
     j.total_rows = j.rows.length;
@@ -441,7 +455,24 @@ test("Other addresses never filters: each market listing a token the transfers m
   };
   const base = `/ethereum/aave-v3/${aaveJson.address}`;
   // Mixed: 3 WETH (Core and Prime) and 2 WBTC (Core alone).
-  assert.deepEqual(sheet(withRows([at(1, WETH), at(2, WETH), at(3, WETH), at(4, WBTC), at(5, WBTC)])), [
+  const mixed = withRows([at(1, WETH), at(2, WETH), at(3, WETH), at(4, WBTC), at(5, WBTC)]);
+  // Every token moved is listed, each with its amount; no count anywhere.
+  const amounts = (b) =>
+    b.models.whole.routes.transfers.sections.flatMap((x) =>
+      x.flows.flatMap((f) => f.amounts.map((a) => [a.asset, a.text])),
+    );
+  assert.deepEqual(amounts(mixed), [
+    ["WETH", "3.00"],
+    ["WBTC", "0.20"],
+  ]);
+  assert.equal(mixed.state.routes.transfers.words, "");
+  assert.ok(!mixed.view.counts.some((c) => c.select === "route:transfers"));
+  assert.ok(mixed.view.tracks.some((t) => t.route === "transfers" && t.look === "own"));
+  // A token whose decimals did not load: named in a note, never dropped.
+  const unread = withRows([at(1, WETH), at(4, WBTC)], { [WBTC]: undefined });
+  assert.deepEqual(amounts(unread), [["WETH", "1.00"]]);
+  assert.ok(unread.models.whole.routes.transfers.notes.includes("It also moved WBTC, whose amount did not load."));
+  assert.deepEqual(sheet(mixed), [
     5,
     [
       ["Core position", base],
