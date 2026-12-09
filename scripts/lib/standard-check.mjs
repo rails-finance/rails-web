@@ -109,13 +109,6 @@ export function checkStandard({ docRows, rowIds, manifest, rosterIds, onSiteIds,
   return errors;
 }
 
-/**
- * The opt-outs against the manifest: a row that does not exist, an empty
- * reason, and a row the manifest marks true for an explorer the file serves.
- * A listed conflict whose count holds is returned in `standing` instead of
- * failing; a file holding more opt-outs of the row than listed fails, and so
- * does an entry that no longer occurs, so the list stays current.
- */
 /** CONFLICTS, one entry per file and row with a count per explorer, flattened
  *  to one entry per explorer. A file and row listed twice fails: the second
  *  entry would replace the first's counts without a word. */
@@ -135,6 +128,16 @@ export function conflictEntries(grouped) {
   return { entries, errors };
 }
 
+const kindOf = (o) => o.kind ?? "off";
+
+/**
+ * The opt-outs against the manifest: a row that does not exist, an empty
+ * reason, and an `{ off }` of a row the manifest marks true for an explorer
+ * the file serves. A `{ none }` (a surface exception, standard row 3.80)
+ * stands against a true row. A listed conflict whose count holds is returned in `standing` instead of
+ * failing; a file holding more opt-outs of the row than listed fails, and so
+ * does an entry that no longer occurs, so the list stays current.
+ */
 export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
   const errors = [];
   const standing = [];
@@ -145,12 +148,17 @@ export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
   for (const o of optOuts) {
     if (!known.has(o.row)) {
       errors.push(
-        `${o.where}: { off } cites ${o.row}, which is not an S row of the reference: name the row the feature serves.`,
+        `${o.where}: { ${kindOf(o)} } cites ${o.row}, which is not an S row of the reference: name the row the feature serves.`,
       );
       continue;
     }
     if (!isReason(o.reason))
-      errors.push(`${o.where}: { off } for ${o.row} has an empty reason: write why the feature is off.`);
+      errors.push(
+        `${o.where}: { ${kindOf(o)} } for ${o.row} has an empty reason: write why ${kindOf(o) === "none" ? "the surface has none" : "the feature is off"}.`,
+      );
+    // A `{ none }` is a surface exception (standard row 3.80): it stands
+    // against a true row.
+    if (kindOf(o) === "none") continue;
     for (const id of o.ids) {
       if (manifest[id]?.[o.row] !== true) continue;
       const key = `${id} ${o.row} ${fileOf(o.where)}`;
@@ -169,7 +177,7 @@ export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
       errors.push(
         c
           ? `${id} ${row} is true in the manifest, and ${fileOf(w)} switches it off ${wheres.length} times where CONFLICTS lists ${c.count} (${w}). Turn the feature on, or rule the entry; update the count only for an opt-out already ruled.`
-          : `${id} ${row} is true in the manifest, and ${w} switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.`,
+          : `${id} ${row} is true in the manifest, and ${w} switches it off. Turn the feature on, make the opt-out a { none } where the surface has none by design, or make the entry a { gap } or { na } with its reason.`,
       );
   }
   for (const [key, c] of listed)
@@ -181,11 +189,11 @@ export function checkOptOuts({ optOuts, manifest, rowIds, conflicts = [] }) {
 }
 
 const OFF_LITERAL =
-  /\{\s*off:\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)\s*,\s*standard:\s*"(S\d+)"\s*,?\s*\}/g;
+  /\{\s*(off|none):\s*("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\]|\\.)*`)\s*,\s*standard:\s*"(S\d+)"\s*,?\s*\}/g;
 const STANDARD_KEY = /\bstandard:\s*"S\d+"/g;
 
-/** The `{ off, standard }` literals in a source file: the line, the row and
- *  the reason (a template literal's text outside its `${}`). `unread` holds the
+/** The `{ off, standard }` and `{ none, standard }` literals in a source
+ *  file: the line, the kind, the row and the reason (a template literal's text outside its `${}`). `unread` holds the
  *  lines of a `standard: "S<n>"` no literal accounts for, an opt-out written
  *  in a shape the check cannot read. */
 export function readOptOuts(src) {
@@ -193,10 +201,10 @@ export function readOptOuts(src) {
   const found = [];
   const covered = [];
   for (const m of src.matchAll(OFF_LITERAL)) {
-    const quote = m[1][0];
-    let reason = m[1].slice(1, -1);
+    const quote = m[2][0];
+    let reason = m[2].slice(1, -1);
     if (quote === "`") reason = reason.replace(/\$\{[^}]*\}/g, "");
-    found.push({ line: lineAt(m.index), row: m[2], reason });
+    found.push({ line: lineAt(m.index), kind: m[1], row: m[3], reason });
     covered.push([m.index, m.index + m[0].length]);
   }
   const unread = [];
@@ -223,11 +231,12 @@ export function countEntries(manifest) {
 
 const STANDARD_ON = /\bstandard:\s*"S\d+"/;
 
-/** Line `i` of `lines` holds an opt-out's reason: an `off:` string (or the
- *  string Prettier wrapped under a bare `off:`) with `standard: "S<n>"` on
+/** Line `i` of `lines` holds an opt-out's reason: an `off:` or `none:`
+ *  string (or the string Prettier wrapped under a bare key) with `standard: "S<n>"` on
  *  that line or the next. check:prose skips it: the reason is never shown. */
 export function isOptOutReasonLine(lines, i) {
   const here = lines[i] ?? "";
-  const keyed = /\boff:\s*["'`]/.test(here) || (/\boff:\s*$/.test(lines[i - 1] ?? "") && /^\s*["'`]/.test(here));
+  const keyed =
+    /\b(?:off|none):\s*["'`]/.test(here) || (/\b(?:off|none):\s*$/.test(lines[i - 1] ?? "") && /^\s*["'`]/.test(here));
   return keyed && (STANDARD_ON.test(here) || STANDARD_ON.test(lines[i + 1] ?? ""));
 }

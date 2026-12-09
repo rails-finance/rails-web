@@ -137,8 +137,8 @@ test("an opt-out of a row the manifest marks true for an explorer the file serve
   f.manifest.morpho.S2 = true;
   f.optOuts = [off("S2")];
   assert.deepEqual(checkStandard(f), [
-    "liquity S2 is true in the manifest, and components/x.tsx:12 switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.",
-    "morpho S2 is true in the manifest, and components/x.tsx:12 switches it off. Turn the feature on, or make the entry a { gap } or { na } with its reason.",
+    "liquity S2 is true in the manifest, and components/x.tsx:12 switches it off. Turn the feature on, make the opt-out a { none } where the surface has none by design, or make the entry a { gap } or { na } with its reason.",
+    "morpho S2 is true in the manifest, and components/x.tsx:12 switches it off. Turn the feature on, make the opt-out a { none } where the surface has none by design, or make the entry a { gap } or { na } with its reason.",
   ]);
 });
 
@@ -165,6 +165,27 @@ test("an opt-out with an empty reason fails", () => {
   f.optOuts = [{ ...off("S1", "  "), ids: ["morpho"] }];
   assert.deepEqual(checkStandard(f), [
     "components/x.tsx:12: { off } for S1 has an empty reason: write why the feature is off.",
+  ]);
+});
+
+const none = (row, reason = "This surface has none by design.") => ({ ...off(row, reason), kind: "none" });
+
+test("a { none } of a row the manifest marks true passes with no finding", () => {
+  const f = base();
+  f.optOuts = [{ ...none("S1"), ids: ["liquity"] }];
+  assert.deepEqual(checkStandard(f), []);
+  assert.deepEqual(checkOptOuts(f).standing, []);
+});
+
+test("a { none } with an empty reason or an unknown row fails", () => {
+  const f = base();
+  f.optOuts = [
+    { ...none("S1", " "), ids: ["liquity"] },
+    { ...none("S9"), ids: ["liquity"] },
+  ];
+  assert.deepEqual(checkStandard(f), [
+    "components/x.tsx:12: { none } for S1 has an empty reason: write why the surface has none.",
+    "components/x.tsx:12: { none } cites S9, which is not an S row of the reference: name the row the feature serves.",
   ]);
 });
 
@@ -210,12 +231,14 @@ test("opt-outs are read from source, on one line or across lines, and a stray st
     "};",
     'const c = { off: reasonOf(x), standard: "S57" };',
     'const d = { off: "", standard: "S52" };',
+    'const e = { none: "A deposit has no history to export.", standard: "S57" };',
   ].join("\n");
   assert.deepEqual(readOptOuts(src), {
     found: [
-      { line: 1, row: "S11", reason: "Searches the listing rows." },
-      { line: 3, row: "S129", reason: "A trade holds no balance in ." },
-      { line: 9, row: "S52", reason: "" },
+      { line: 1, kind: "off", row: "S11", reason: "Searches the listing rows." },
+      { line: 3, kind: "off", row: "S129", reason: "A trade holds no balance in ." },
+      { line: 9, kind: "off", row: "S52", reason: "" },
+      { line: 10, kind: "none", row: "S57", reason: "A deposit has no history to export." },
     ],
     unread: [8],
   });
@@ -252,6 +275,10 @@ const SOURCES = new Map([
       'import { type Y, type Z } from "./named-types";',
       'export type { W } from "./re-types";',
       'import { type V, drawRow } from "./mixed";',
+      'import type Default from "./default-type";',
+      'import Value, { type A } from "./value-default";',
+      'export { type B } from "./re-named-type";',
+      'import {\n  type C,\n  type D,\n} from "./multi-type";',
       'import "./side-effect";',
     ].join("\n"),
   ],
@@ -259,6 +286,10 @@ const SOURCES = new Map([
   ["components/protocol/liquity/named-types.ts", ""],
   ["components/protocol/liquity/re-types.ts", ""],
   ["components/protocol/liquity/mixed.tsx", ""],
+  ["components/protocol/liquity/default-type.ts", ""],
+  ["components/protocol/liquity/value-default.tsx", ""],
+  ["components/protocol/liquity/re-named-type.ts", ""],
+  ["components/protocol/liquity/multi-type.ts", ""],
   ["components/protocol/liquity/side-effect.ts", ""],
   ["components/shared/lazy.tsx", ""],
   ["components/protocol/pendle/pendle-event-card.tsx", ""],
@@ -280,6 +311,10 @@ test("a type-only import or re-export is no edge, and one value import among typ
   assert.equal(byFile.get("components/protocol/liquity/named-types.ts"), undefined);
   assert.equal(byFile.get("components/protocol/liquity/re-types.ts"), undefined);
   assert.deepEqual(byFile.get("components/protocol/liquity/mixed.tsx"), ["ebisu", "liquity"]);
+  assert.equal(byFile.get("components/protocol/liquity/default-type.ts"), undefined);
+  assert.deepEqual(byFile.get("components/protocol/liquity/value-default.tsx"), ["ebisu", "liquity"]);
+  assert.equal(byFile.get("components/protocol/liquity/re-named-type.ts"), undefined);
+  assert.equal(byFile.get("components/protocol/liquity/multi-type.ts"), undefined);
 });
 
 test("NOT_DRAWN takes an explorer off a card it imports and never draws, and a stale or bare entry fails", () => {
@@ -313,11 +348,14 @@ test("check:prose skips an opt-out's reason, and only where a standard key sits 
     "  },",
     '  label: { off: "Turned off", on: "Turned on" },',
     '  x: { off: "A reason with no row." },',
+    "  y: 1,",
+    '  exports: { none: "A deposit has no history to export.", standard: "S57" },',
   ];
   assert.equal(isOptOutReasonLine(lines, 0), true);
   assert.equal(isOptOutReasonLine(lines, 3), true);
   assert.equal(isOptOutReasonLine(lines, 6), false);
   assert.equal(isOptOutReasonLine(lines, 7), false);
+  assert.equal(isOptOutReasonLine(lines, 9), true);
 });
 
 test("isOff tells an opt-out from a value, and featureOn reads the value or nothing", () => {
@@ -330,4 +368,7 @@ test("isOff tells an opt-out from a value, and featureOn reads the value or noth
   assert.equal(featureOn(offed), undefined);
   assert.deepEqual(featureOn({ markdown: {} }), { markdown: {} });
   assert.equal(featureOn(undefined), undefined);
+  const none = { none: "A deposit has no history to export.", standard: "S57" };
+  assert.equal(isOff(none), true);
+  assert.equal(featureOn(none), undefined);
 });

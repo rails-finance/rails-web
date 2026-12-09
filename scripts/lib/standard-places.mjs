@@ -96,8 +96,6 @@ export function explorersByFile(sources, routes) {
   return new Map([...reach].map(([f, ids]) => [f, [...ids].sort()]));
 }
 
-/** The explorers `file` serves: its importers' ids, [] for a file NO_EXPLORER
- *  names, or null where no route reaches it. */
 /** Shared cards an explorer imports and never draws: the render gate is a prop
  *  or a provider the import graph cannot see. Each entry names the gate, read
  *  in the explorer's code. */
@@ -105,20 +103,22 @@ export const NOT_DRAWN = [
   {
     file: "components/shared/timeline-run-card.tsx",
     ids: ["lido-lend", "sky-savings"],
-    why: "ChainTruthTimeline draws a run card only for `runs` or a `folderRegister`, and neither page passes one.",
+    why: "ChainTruthTimeline draws a run card only for `runs` or a `folderRegister`, and neither page passes one. Re-read if the page changes.",
   },
   {
     file: "components/shared/flow-moment-card.tsx",
     ids: ["sky-savings", "yearn"],
-    why: "ChainTruthTimeline draws the moment card only under a FlowFocusContext provider, and neither page mounts one.",
+    why: "ChainTruthTimeline draws the moment card only under a FlowFocusContext provider, and neither page mounts one. Re-read if the page changes.",
   },
   {
     file: "components/shared/timeline-boundary-card.tsx",
     ids: ["aave-v4", "aave-v4-base", "lido-lend", "sky-savings"],
-    why: "ChainTruthTimeline draws the boundary card from a `boundary` prop or a history `window`, and neither is passed.",
+    why: "ChainTruthTimeline draws the boundary card from a `boundary` prop or a history `window`, and neither is passed. Re-read if the page changes.",
   },
 ];
 
+/** The explorers `file` serves: its importers' ids, [] for a file NO_EXPLORER
+ *  names, or null where no route reaches it. */
 export function idsForFile(file, byFile, noExplorer = NO_EXPLORER, notDrawn = NOT_DRAWN) {
   const ids = byFile.get(file);
   if (ids?.length) {
