@@ -59,6 +59,7 @@ import {
   railOneBandCentre,
   railOneGround,
   RAIL_ONE_LANE_BEND,
+  RAIL_ONE_LINK_W,
   railOnePointOf,
   railOneRange,
   railOneZoomBounds,
@@ -1164,6 +1165,8 @@ function Drawing({
               ))}
               {(() => {
                 const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
+                // A link with no value on it: a footpath's thin line.
+                if (l.thin) return <path d={d} fill="none" stroke={ink} style={sw(RAIL_ONE_LINK_W)} data-one-thin="" />;
                 return l.dashed ? (
                   // Another address's act, cased as the Tube draws a line
                   // under works: a solid border in its tone either side,

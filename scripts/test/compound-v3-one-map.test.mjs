@@ -122,14 +122,38 @@ test("the interest loop: service lines named at near zoom, no percentages; idle 
   assert.ok(one.view.lanes.filter((l) => l.id.endsWith(":other")).every((l) => l.look === "idle"));
 });
 
-test("absorb: cased lines from Debt and each seized collateral into Reserves, on to the Absorbers trunk, hot down to the band", () => {
-  const hot = one.view.lanes.filter((l) => l.select === "hit:absorb:usdc").map((l) => [l.id, l.look, l.dashed]);
+test("absorb: cased lines from Debt and each seized collateral stop at Reserves; a thin link joins the trunk to the △, hot down to the band", () => {
+  const hot = one.view.lanes
+    .filter((l) => l.select === "hit:absorb:usdc")
+    .map((l) => [l.id, l.look, l.dashed ?? false, l.thin ?? false]);
   assert.deepEqual(hot, [
-    ["absorbed:usdc", "critical", true],
-    ["seized:collateral-weth:usdc", "critical", true],
-    ["seized:collateral-wbtc:usdc", "critical", true],
-    ["to-absorbers:usdc", "critical", true],
+    ["absorbed:usdc", "critical", true, false],
+    ["seized:collateral-weth:usdc", "critical", true, false],
+    ["seized:collateral-wbtc:usdc", "critical", true, false],
+    ["absorber:usdc", "critical", false, true],
+    ["abs-trunk:hot", "critical", true, false],
   ]);
+  // No assets pass to or from the absorber: nothing cased runs east of
+  // Reserves, and the link carries no head, chevron or count of its own.
+  const res = one.view.stations.find((s) => s.select === "station:reserves:usdc").at;
+  for (const l of one.view.lanes.filter((x) => /^(absorbed|seized):/.test(x.id)))
+    assert.ok(Math.max(...l.points.map((p) => p[0])) <= res[0], `${l.id} stops at Reserves`);
+  assert.ok(!one.view.lanes.some((l) => l.id.startsWith("to-absorbers:")));
+  const link = one.view.lanes.find((l) => l.id === "absorber:usdc");
+  assert.equal(link.head, undefined);
+  assert.equal(link.chevrons, undefined);
+  const tri = one.view.counts.find((c) => c.select === "hit:absorb:usdc");
+  assert.deepEqual(link.points.at(-1), tri.at, "the link ends where the △ hangs");
+  assert.equal(link.points[0][0], one.view.stations.find((s) => s.select === "station:absorbers").at[0]);
+  assert.ok(link.points.at(-1)[0] > res[0], "clear of Reserves' node");
+  // A Comet never absorbed: its link idle, still thin.
+  const idle = [one, base].flatMap((x) =>
+    x.view.lanes.filter(
+      (l) => l.id.startsWith("absorber:") && !x.state.absorbs.some((a) => l.id === `absorber:${a.market}`),
+    ),
+  );
+  assert.ok(idle.length > 0, "a link on every band");
+  for (const l of idle) assert.deepEqual([l.look, l.thin, l.select], ["idle", true, `lane:${l.id}`], l.id);
   const trunk = one.view.lanes.filter((l) => l.id.startsWith("abs-trunk"));
   assert.deepEqual(
     trunk.map((l) => [l.id, l.look]),
@@ -138,10 +162,9 @@ test("absorb: cased lines from Debt and each seized collateral into Reserves, on
       ["abs-trunk:hot", "critical"],
     ],
   );
-  // The hot trunk reaches the band's line; the idle one runs on below it.
+  // The hot trunk reaches the absorbed band's link; the idle one runs on below it.
   const hotEnd = trunk[1].points.at(-1)[1];
-  const toAbs = one.view.lanes.find((l) => l.id === "to-absorbers:usdc").points.at(-1)[1];
-  assert.ok(hotEnd >= toAbs);
+  assert.ok(hotEnd >= link.points[0][1]);
   assert.ok(trunk[0].points.at(-1)[1] > hotEnd);
   assert.deepEqual(one.state.absorbs[0].seized, ["collateral-weth", "collateral-wbtc"]);
   assert.equal(

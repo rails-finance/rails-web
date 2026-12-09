@@ -10,8 +10,9 @@
 // address's colour; the Comet's loop in service grey (lent out, interest to
 // a split, the supply rate back to Supply, the spread on to the band's
 // Reserves). An absorb is cased in the liquidation tone from Debt and each
-// seized collateral into Reserves, then out to the Absorbers' trunk drawn
-// once on the right, its △ on the band. The Comets never used share one
+// seized collateral into Reserves, where it stops: no assets pass to or from
+// the absorber (Miles, 9 Dec 2026). A thin link joins the Absorbers' trunk,
+// drawn once on the right, to the act's △ on the band. The Comets never used share one
 // greyed band. Rewards are dotted from each band's Supply to a Rewards
 // station at the foot. Left: Withdrawn to another address, an arrow out.
 // Agreed with Miles on 9 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998: Q1 a
@@ -447,10 +448,13 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   // The trunks' stations stand at the first band's top, their names just
   // above it (decision 0075 point 9).
   const ABS_Y = first ? first.Z : TOP;
+  // Lit, the trunk opens the act where one Comet was absorbed; over
+  // several, each band's link and △ open its own.
+  const absorbed = list.filter((b) => absorbOf(b));
   if (lowHit != null)
     lanes.push({
       id: "abs-trunk:hot",
-      select: "station:absorbers",
+      select: absorbed.length === 1 ? `hit:absorb:${absorbed[0].key}` : "station:absorbers",
       group: null,
       look: "critical",
       dashed: true,
@@ -679,8 +683,8 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
     );
 
     // An absorb, cased as another address's act (decision 0075 point 6):
-    // from Debt and each seized collateral into Reserves, then out to the
-    // Absorbers; its △ on the band, one press for the act.
+    // from Debt and each seized collateral into Reserves, where it stops;
+    // the Absorbers' thin link to its △ on the band, one press for the act.
     const ab = absorbOf(b);
     const hot = ab ? `hit:absorb:${k}` : null;
     lanes.push({
@@ -720,26 +724,29 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
         ...(seized ? { via: "station:absorbers" } : {}),
       });
     }
+    // The absorber's link: no value on it, drawn as a third party's
+    // footpath (decision 0075 point 3), from the trunk to where the △ hangs.
+    const TRI_X = RES_X + 30;
     lanes.push({
-      id: `to-absorbers:${k}`,
-      select: hot ?? `lane:to-absorbers:${k}`,
+      id: `absorber:${k}`,
+      select: hot ?? `lane:absorber:${k}`,
       group: g,
       look: ab ? "critical" : "idle",
-      dashed: true,
+      thin: true,
       points: [
-        [RES_X, ry],
         [ABS_X, ry],
+        [TRI_X, ry],
       ],
       way: "two",
       label: "",
-      labelAt: [RES_X, ry],
+      labelAt: [TRI_X, ry],
       ...(ab ? { via: "station:absorbers" } : {}),
     });
     if (ab)
       counts.push({
         select: `hit:absorb:${k}`,
-        // Under the run to the trunk, inside the band.
-        at: [RES_X + 30, ry],
+        // Under the link's end, inside the band.
+        at: [TRI_X, ry],
         side: "below",
         n: ab.txs.length,
         tone: "critical",
@@ -847,7 +854,7 @@ export function compoundOneMapView(state: CompoundOneMapState): RailOneMapView {
   // it merges into. The idle absorb lines, the idle trunk, the absorbed
   // lines, the trunk in its tone; the rest first.
   const layer = (l: RailOneLane) =>
-    /^(absorbed|seized|to-absorbers):/.test(l.id)
+    /^(absorbed|seized|absorber):/.test(l.id)
       ? l.look === "idle"
         ? 1
         : 3

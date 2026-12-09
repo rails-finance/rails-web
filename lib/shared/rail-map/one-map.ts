@@ -62,7 +62,15 @@ export interface RailOneLane extends RailLane {
   via?: string;
   /** Drawn as a press area alone, over a line drawn by another lane. */
   hitOnly?: true;
+  /** A link that carries no value, drawn as a group's map draws a third
+   *  party's footpath (decision 0075 point 3; `RAIL_ONE_LINK_W`): thin,
+   *  solid, no markers. Compound V3's absorber to the absorb's △. */
+  thin?: true;
 }
+
+/** A thin link's width: the footpath's on a group's map
+ *  (components/shared/rail-map/rail-map.tsx). */
+export const RAIL_ONE_LINK_W = 2;
 
 /** A one-way line's way, as the Tube map shows it (ui-jobs 1000): a notch
  *  cut across the line in the colour of what lies under it, its point the

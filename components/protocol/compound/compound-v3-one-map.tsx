@@ -358,7 +358,7 @@ export function Chosen({
         ? "interest"
         : lid === "spread"
           ? "to-reserves"
-          : lid === "to-absorbers"
+          : lid === "absorber"
             ? "absorbed"
             : lid === "seized"
               ? `seized-${rest[1].slice("collateral-".length)}`
@@ -424,6 +424,7 @@ function CompoundOneKey({ one }: { one: CompoundOneMapState }) {
     [railOneStrandSwatch("var(--one-holder)"), "Moved to or from another address"],
     [railOneLineSwatch("var(--one-lane)", 5), "How a market works"],
     [railOneCasedSwatch("var(--one-critical)"), "Another address absorbed this address"],
+    [railOneLineSwatch("var(--one-critical)", 2), "The absorber’s link to the absorb; nothing passes along it"],
     [railOneLineSwatch("var(--one-lane)", 4, "0.1 7", "round"), "Not counted: Rails can’t see it"],
     [
       <span
