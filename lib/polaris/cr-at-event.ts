@@ -28,16 +28,16 @@ import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { formatExact } from "@/lib/utils/format";
 import { formatPolarisRatioPct } from "@/lib/polaris/ratio-format";
 
-/** The market's NORMAL-MODE minimum, as a percentage. A defensive-mode
- *  minimum (150%) in force at a past block is not indexed, so every row
- *  compares against this one and its receipt says so. Same figure the
+/** The market's minimum (MCR), as a percentage: the liquidation line in
+ *  every mode, so every row compares against it. Defensive mode's 150% gates
+ *  opens only (rails-ops TO-DO-polaris-scoping.md §5). Same figure the
  *  forensics name (POLARIS_LIQ_CONSTANTS.mcr). */
 export const POLARIS_NORMAL_MCR_PCT = 115;
 
 export interface PolarisCrAtEvent {
   /** The ratio as a percentage (133.87 means 133.87%). */
   pct: number;
-  /** Below the market's normal-mode minimum. */
+  /** Below the market's minimum. */
   belowMin: boolean;
   /** Which fact this is: the formula on a touch's resulting figures, or the
    *  forensics' ratio at fire on a liquidation. */

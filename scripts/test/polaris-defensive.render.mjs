@@ -1,0 +1,55 @@
+// Run by scripts/test/polaris-defensive.test.mjs through tsx (the components
+// are .tsx and import through `@/`): the defensive-market fixture's CDP card,
+// listing row and explanation, and the markets view, rendered on the server
+// and printed as JSON (ui-jobs 1024).
+import { createElement as h } from "react";
+import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
+import { PathnameContext, SearchParamsContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
+import { renderToStaticMarkup } from "react-dom/server";
+import {
+  PolarisPositionCard,
+  viewFromChain,
+  viewFromSummary,
+} from "@/components/protocol/polaris/polaris-position-card";
+import { PolarisPositionExplanation } from "@/components/protocol/polaris/polaris-position-explanation";
+import { PolarisMarketsView } from "@/components/protocol/polaris/polaris-markets-view";
+import { polarisPositionToMarkdown } from "@/lib/polaris/position-to-markdown";
+import { liveMcrProv, liveModeProv } from "@/lib/polaris/live-provenance";
+import { DEFENSIVE_BOARD, DEFENSIVE_BOOK, DEFENSIVE_CHAIN, DEFENSIVE_SUMMARY } from "./polaris-defensive.fixture.mjs";
+
+// The holder pill and the focus scope read the app router.
+const router = { back() {}, forward() {}, refresh() {}, hmrRefresh() {}, push() {}, replace() {}, prefetch() {} };
+const render = (el) =>
+  renderToStaticMarkup(
+    h(
+      AppRouterContext.Provider,
+      { value: router },
+      h(
+        PathnameContext.Provider,
+        { value: "/sepolia/polaris" },
+        h(SearchParamsContext.Provider, { value: new URLSearchParams() }, el),
+      ),
+    ),
+  );
+
+const detail = viewFromChain(DEFENSIVE_CHAIN);
+const row = viewFromSummary(DEFENSIVE_SUMMARY, DEFENSIVE_BOARD);
+
+process.stdout.write(
+  JSON.stringify({
+    detailMcr: detail.mcr,
+    rowMcr: row.mcr,
+    card: render(h(PolarisPositionCard, { v: detail, exports: null })),
+    row: render(h(PolarisPositionCard, { v: row, surface: "listing" })),
+    explanation: render(h(PolarisPositionExplanation, { chain: DEFENSIVE_CHAIN, stableSymbol: "USDp" })),
+    markets: render(h(PolarisMarketsView, { chain: DEFENSIVE_BOARD, book: DEFENSIVE_BOOK })),
+    markdown: polarisPositionToMarkdown({
+      view: detail,
+      chain: DEFENSIVE_CHAIN,
+      events: [],
+      generatedAt: new Date(Date.UTC(2026, 11, 10)),
+    }),
+    mcrReceipt: liveMcrProv(true, "usdp"),
+    modeReceipt: liveModeProv("usdp"),
+  }),
+);

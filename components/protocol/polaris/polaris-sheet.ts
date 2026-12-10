@@ -522,7 +522,7 @@ export function polarisSheet(
   const liqProv = (what: string, coll: number, debt: number): Provenance => ({
     kind: "chain-derived",
     pclass: "state",
-    summary: `${what}. The price of pETH, in ${stable}, at which this position's collateral ratio meets the market's normal-mode minimum, ${mcr.label}: the debt times the minimum ratio, divided by the collateral. A defensive-mode minimum (150%) in force at a past block is not indexed.`,
+    summary: `${what}. The price of pETH, in ${stable}, at which this position's collateral ratio meets the market's minimum, ${mcr.label}: the debt times the minimum ratio, divided by the collateral. The minimum is the same in every mode.`,
     formula: "debt × minimum ratio ÷ collateral",
     contract: manager,
     inputs: [
@@ -619,7 +619,7 @@ export function polarisSheet(
 }
 
 /** The market's parameters under Limits with the breakdown on: the
- *  normal-mode minimum ratio and the Earn Pool's penalty, constants of
+ *  minimum ratio and the Earn Pool's penalty, constants of
  *  the deployment. The written rows and the live window's row share them. */
 export function polarisParamStats(coords: PolarisCoords): SheetStat[] {
   const mcr = POLARIS_LIQ_CONSTANTS.mcr;
@@ -634,7 +634,7 @@ export function polarisParamStats(coords: PolarisCoords): SheetStat[] {
       kind: "recompute",
       text: `To check: ask any Sepolia node for the cdpManager's ${mcr.fn}; it returns ${mcr.raw} (1e18 = 100%).`,
     },
-    summary: `The market's minimum collateral ratio in normal mode. The cdpManager's \`${mcr.fn}\`, ${mcr.label}. A constant of the deployment; a defensive-mode minimum (150%) in force at a past block is not indexed, so every row compares against this one.`,
+    summary: `The market's minimum collateral ratio, in every mode. The cdpManager's \`${mcr.fn}\`, ${mcr.label}. A constant of the deployment, so every row compares against this one; defensive mode's 150% gates opening a new position only.`,
     contract: manager,
     via: `${mcr.fn} ÷ 1e18 (read at block ${POLARIS_LIQ_CONSTANTS.readAtBlock}, identical on both markets)`,
   };

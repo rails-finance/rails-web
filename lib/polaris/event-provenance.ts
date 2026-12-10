@@ -451,7 +451,7 @@ export const liqIcrAtFireProv = (
     pclass: "oracle",
     formula: "_collLiquidated × previewPrice() ÷ _debtLiquidated",
     verify: txVerify(coords),
-    summary: `The position's collateral ratio at the moment the liquidation fired — the ENTIRE collateral seized, valued at the market's own feed price at this block, over the entire ${stable} debt cleared. This is the quantity the market's minimum applies to; the premium above is measured on the pool's leg alone, which is smaller by the owner's surplus and the liquidator's compensation. The market's normal-mode minimum is ${vals.mcrPct}; a defensive-mode minimum in force at a past block is not indexed, so the comparison names the normal-mode figure.`,
+    summary: `The position's collateral ratio at the moment the liquidation fired — the ENTIRE collateral seized, valued at the market's own feed price at this block, over the entire ${stable} debt cleared. This is the quantity the market's minimum applies to; the premium above is measured on the pool's leg alone, which is smaller by the owner's surplus and the liquidator's compensation. The market's minimum is ${vals.mcrPct}, the liquidation line in every mode.`,
     contract: managerContract(coords),
     via: `Liquidation._collLiquidated × polaris_oracle_at_block.previewPrice() ÷ Liquidation._debtLiquidated`,
     inputs: eventInputs(coords, [
@@ -483,7 +483,7 @@ export const crAtEventProv = (
     pclass: "oracle",
     formula: "_newColl × previewPrice() ÷ _newDebt",
     verify: txVerify(coords),
-    summary: `Collateral ratio at this event — the position's resulting collateral, valued at the market's own feed price as this block closed, over its resulting debt. The touch has just written the pending interest and PSM share in, so the two figures are the position's own at that moment; the price is the feed's end-of-block value, which can differ slightly from the one this transaction saw. The market's normal-mode minimum is ${vals.mcrPct}; a defensive-mode minimum in force at a past block is not indexed.`,
+    summary: `Collateral ratio at this event — the position's resulting collateral, valued at the market's own feed price as this block closed, over its resulting debt. The touch has just written the pending interest and PSM share in, so the two figures are the position's own at that moment; the price is the feed's end-of-block value, which can differ slightly from the one this transaction saw. The market's minimum is ${vals.mcrPct}, the liquidation line in every mode.`,
     contract: managerContract(coords),
     via: `CDPUpdated._newColl × polaris_oracle_at_block.previewPrice() ÷ CDPUpdated._newDebt${atBlock(coords)}`,
     inputs: eventInputs(coords, [

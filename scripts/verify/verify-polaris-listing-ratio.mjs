@@ -25,8 +25,8 @@
 // dropped, since the card shell (TO-DO-position-card 322) and decision 0018 left it off the listing.
 //
 // THE EXPECTED VALUES ARE RESTATED HERE, never imported and never read off the
-// page: icrPct = coll × pethInDebt ÷ debt × 100 and the minimum ratio in force
-// (defensiveMode ? defensiveMcr : mcr), both on the row's own market,
+// page: icrPct = coll × pethInDebt ÷ debt × 100 and the minimum ratio, MCR in
+// every mode (defensiveMcr gates opens only), both on the row's own market,
 // from the same two responses the page reads — /api/polaris/positions and
 // /api/chain/polaris/markets — fetched by this script itself. Neither the
 // rows nor the price legs are pinned: the roster gains CDPs every few blocks
@@ -70,7 +70,7 @@ async function api(path_, tries = 4) {
 }
 
 // ── the restated formulas ──────────────────────────────────────────────────
-const mcrInForce = (m) => (m.defensiveMode ? m.defensiveMcr : m.mcr);
+const floorMcr = (m) => m.mcr;
 const expectedIcrPct = (row, m) => ((row.coll * m.price.pethInDebt) / row.debt) * 100;
 const parseNum = (s) => Number(String(s).replace(/,/g, "").replace(/−/g, "-"));
 
@@ -142,7 +142,7 @@ check("0a. the market board answers and is not stale", board.chainStale === fals
 console.log(
   `(info) board @ block ${board.blockNumber}: ` +
     (board.markets ?? [])
-      .map((m) => `${m.market} price ${m.price.pethInDebt} mcr ${mcrInForce(m)} rate ${m.interestRate}`)
+      .map((m) => `${m.market} price ${m.price.pethInDebt} mcr ${floorMcr(m)} rate ${m.interestRate}`)
       .join(" | "),
 );
 
@@ -189,7 +189,7 @@ for (const c of cards) {
       ratioBad.push(`${row.market}/${row.cdpId}: shown "${c.valueText}" vs expected ≈ ${want.toFixed(1)}%`);
     }
     // The card's pctShort: one place, trailing zero dropped.
-    const wantMin = `Minimum ratio ${Number((mcrInForce(m) * 100).toFixed(1))}%`;
+    const wantMin = `Minimum ratio ${Number((floorMcr(m) * 100).toFixed(1))}%`;
     if (!c.footnote.includes(wantMin)) {
       footnoteBad.push(`${row.market}/${row.cdpId}: footnote "${c.footnote}" wanted "${wantMin}"`);
     }
@@ -211,11 +211,7 @@ check(
   ratioBad.length === 0,
   ratioBad.join(" ; "),
 );
-check(
-  "1d. …and the head's sub line states the minimum ratio in force",
-  footnoteBad.length === 0,
-  footnoteBad.join(" ; "),
-);
+check("1d. …and the head's sub line states the minimum ratio", footnoteBad.length === 0, footnoteBad.join(" ; "));
 check(
   "1e. a zero-debt card has no ratio column",
   dashBad.length === 0,

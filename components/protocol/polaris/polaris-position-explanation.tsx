@@ -78,7 +78,7 @@ export function PolarisPositionExplanation({
 }) {
   const hasColl = chain.entireColl > 0;
   const hasDebt = chain.entireDebt > 0;
-  const mcr = chain.defensiveMode ? chain.defensiveMcr : chain.mcr;
+  const mcr = chain.mcr;
 
   const echoColl = (node: ReactNode) => (
     <Prov

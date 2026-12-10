@@ -51,9 +51,8 @@ export const POLARIS_LIQ_CONSTANTS = {
     raw: "150000000000000000",
     label: "15%",
   },
-  /** The normal-mode minimum collateral ratio. A defensive-mode minimum (150%)
-   *  in force at a past block is not indexed, so the explainer names this one
-   *  and says which it is. */
+  /** The minimum collateral ratio, the liquidation line in every mode.
+   *  Defensive mode's 150% gates opens only. */
   mcr: { fn: "MCR()", fraction: 1.15, raw: "1150000000000000000", label: "115%" },
   /** The fixed gas compensation each CDP escrows at open, beside its
    *  collateral: returned on close, paid to the liquidator on a liquidation

@@ -638,7 +638,7 @@ function polarisLiveSheet(
   const liqProv = (what: string, coll: number, debt: number): Provenance => ({
     kind: "chain-derived",
     pclass: "state",
-    summary: `${what}. The price of pETH, in ${stable}, at which the ratio meets the market's normal-mode minimum, ${mcr.label}: the debt times the minimum ratio, divided by the collateral.`,
+    summary: `${what}. The price of pETH, in ${stable}, at which the ratio meets the market's minimum, ${mcr.label}: the debt times the minimum ratio, divided by the collateral.`,
     formula: "debt × minimum ratio ÷ collateral",
     contract: manager,
     inputs: [

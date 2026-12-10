@@ -159,8 +159,10 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       lines.push(
         `- **Interest cost at this rate:** ~${amt(live.recordedDebt * live.interestRate)} ${stable} per year, on the debt as recorded (recorded debt × rate)`,
       );
+    // MCR is the minimum in every mode; DEFENSIVE_MODE_MCR gates opens only.
+    const whole = (f: number): string => `${Number((f * 100).toFixed(1))}%`;
     lines.push(
-      `- **Market mode:** ${live.defensiveMode ? "defensive — minimum ratio 150%" : "normal — minimum ratio 115%"}; reserve-to-debt ratio ${num(live.reserveToDebtRatio, 3)}`,
+      `- **Market mode:** ${live.defensiveMode ? `defensive — minimum ratio ${whole(live.mcr)}; borrowing, withdrawing and closing with debt are blocked, and a new position needs ${whole(live.defensiveMcr)} to open` : `normal — minimum ratio ${whole(live.mcr)}`}; reserve-to-debt ratio ${num(live.reserveToDebtRatio, 3)}`,
     );
     if (live.accruedInterest > 0)
       lines.push(`- **Interest pending since last touch:** ${amt(live.accruedInterest)} ${stable}`);
@@ -348,7 +350,7 @@ function liquidationForensicsSection(events: BaseActivityEvent[], market: Polari
       `- **Premium:** ${pct2(f.premium)} — the leg's value over the debt it cleared, minus one; the cdpManager's own \`${constant.fn}\` is ${constant.label}`,
     );
     rows.push(
-      `- **Collateral ratio at liquidation:** ${pct2(f.icrAtFire)} — the ENTIRE seized collateral at the same price over the same debt, against the market's normal-mode minimum of ${POLARIS_LIQ_CONSTANTS.mcr.label}`,
+      `- **Collateral ratio at liquidation:** ${pct2(f.icrAtFire)} — the ENTIRE seized collateral at the same price over the same debt, against the market's minimum of ${POLARIS_LIQ_CONSTANTS.mcr.label}`,
     );
     rows.push("");
   }

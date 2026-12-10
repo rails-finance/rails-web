@@ -710,11 +710,10 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
 }
 
 /** The price view's marks for pETH (ui-jobs 328 step 6): each priced row on
- *  its day, and the liquidation level at the market's normal-mode minimum,
- *  debt × 115% ÷ collateral after each event, the figure the event sheet's
- *  "Liquidates at" and `polarisCrAtEvent`'s ratio rest on, held between
- *  events; today at the live read's entire figures. The defensive-mode
- *  minimum at a past block is not indexed, so it is not drawn. */
+ *  its day, and the liquidation level at the market's minimum (MCR, the
+ *  line in every mode), debt × 115% ÷ collateral after each event, the
+ *  figure the event sheet's "Liquidates at" and `polarisCrAtEvent`'s ratio
+ *  rest on, held between events; today at the live read's entire figures. */
 function polarisPriceMarks(rp: PolarisReplay, o: PolarisFlowOptions, live: PolarisLive | null): PriceMarks {
   const mcr = POLARIS_NORMAL_MCR_PCT / 100;
   const liq = (debt: number, coll: number) => (debt > 0 && coll > 0 ? (debt * mcr) / coll : null);
@@ -748,13 +747,13 @@ function polarisPriceMarks(rp: PolarisReplay, o: PolarisFlowOptions, live: Polar
           level: {
             ...level,
             formula: `debt × ${pct} ÷ collateral after each event`,
-            summary: `Liquidation price — the price of pETH, in ${o.stable}, at which the position's collateral ratio meets the market's normal-mode minimum, ${pct}: the debt times the minimum ratio, divided by the collateral. Between events it holds: the interest and PSM shares built up since an event are written in at the next. The defensive-mode minimum (150%), in force while the market's reserve is thin, is not drawn: the mode at a past block is not indexed.`,
+            summary: `Liquidation price — the price of pETH, in ${o.stable}, at which the position's collateral ratio meets the market's minimum, ${pct}: the debt times the minimum ratio, divided by the collateral. The minimum is the same in every mode. Between events it holds: the interest and PSM shares built up since an event are written in at the next.`,
             here: {
               live: "Here at the position's entire collateral and debt as the live read states them at the latest block.",
               read: "Here at the collateral and debt the position's event at block {block} wrote in.",
             },
           },
-          help: `on the same days; the red line is where the position liquidates, its debt × ${pct} ÷ its collateral after each event, the market's normal-mode minimum. The defensive mode's 150% minimum is not drawn.`,
+          help: `on the same days; the red line is where the position liquidates, its debt × ${pct} ÷ its collateral after each event, the market's minimum.`,
         }
       : {}),
   };

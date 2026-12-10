@@ -20,6 +20,7 @@ import { polarisModal } from "@/lib/polaris/event-templates";
 import {
   liveCurvePriceProv,
   liveMcrProv,
+  liveDefensiveMcrProv,
   liveMedianiserProv,
   liveModeProv,
   livePethInDebtProv,
@@ -175,12 +176,22 @@ function MarketCard({
                 </Prov>
               </span>
             </Stat>
-            <Stat label="Minimum ratio in force">
-              <Prov
-                info={liveMcrProv(chain.defensiveMode, market, true)}
-                value={pct(chain.defensiveMode ? chain.defensiveMcr : chain.mcr, 0)}
-              >
-                {pct(chain.defensiveMode ? chain.defensiveMcr : chain.mcr, 0)}
+            <Stat
+              label="Minimum ratio"
+              note={
+                chain.defensiveMode ? (
+                  <>
+                    a new position needs{" "}
+                    <Prov info={liveDefensiveMcrProv(market, true)} value={pct(chain.defensiveMcr, 0)}>
+                      {pct(chain.defensiveMcr, 0)}
+                    </Prov>{" "}
+                    to open
+                  </>
+                ) : undefined
+              }
+            >
+              <Prov info={liveMcrProv(chain.defensiveMode, market, true)} value={pct(chain.mcr, 0)}>
+                {pct(chain.mcr, 0)}
               </Prov>
             </Stat>
             <Stat
@@ -392,8 +403,8 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
           )}{" "}
           The rate is a primary rate, which moves with the PSM&rsquo;s mints and redemptions, plus a secondary rate that
           rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 1.10
-          enters defensive mode and its minimum rises to 150%. The Earn Pool is what absorbs a liquidation&rsquo;s debt;
-          each deposit in it is listed under{" "}
+          enters defensive mode, which blocks borrowing, withdrawing and closing with debt, and a new position needs
+          150% to open. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
           <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
             Earn Pool
           </Link>
