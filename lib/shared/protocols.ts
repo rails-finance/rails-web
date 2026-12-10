@@ -548,7 +548,7 @@ const SPECS: ProtocolSpec[] = [
     // wallet; its accounts are at `<route>/<wallet>`, each holding opening
     // `<route>/position/<account>/<vault>`. Reads come from rails-server's
     // at-block routes (lib/api/fetch-euler.ts). No Ethereum entry: its 902
-    // vaults put a wallet's read over the tier's budget.
+    // vaults put a wallet's read over the read-on-visit budget.
     id: "euler-v2-base",
     session: "euler-v2-base",
     label: "Euler V2",
