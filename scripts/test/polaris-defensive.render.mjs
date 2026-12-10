@@ -49,6 +49,19 @@ process.stdout.write(
       events: [],
       generatedAt: new Date(Date.UTC(2026, 11, 10)),
     }),
+    // A failed DEFENSIVE_MODE_MCR() / MCR() read arrives as 0.
+    marketsNoGate: render(
+      h(PolarisMarketsView, {
+        chain: { ...DEFENSIVE_BOARD, markets: DEFENSIVE_BOARD.markets.map((m) => ({ ...m, defensiveMcr: 0 })) },
+        book: DEFENSIVE_BOOK,
+      }),
+    ),
+    markdownNoMcr: polarisPositionToMarkdown({
+      view: { ...detail, mcr: 0 },
+      chain: { ...DEFENSIVE_CHAIN, mcr: 0 },
+      events: [],
+      generatedAt: new Date(Date.UTC(2026, 11, 10)),
+    }),
     mcrReceipt: liveMcrProv(true, "usdp"),
     modeReceipt: liveModeProv("usdp"),
   }),
