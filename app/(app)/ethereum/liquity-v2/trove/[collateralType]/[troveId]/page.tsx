@@ -1,3 +1,4 @@
+import { troveHolder } from "@/lib/liquity/trove-holder";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { positionMetadata } from "@/lib/shared/page-metadata";
@@ -68,10 +69,11 @@ export default async function TrovePage({ params, searchParams }: Props) {
   if (tail.missing) notFound();
 
   // The map strip (ui-jobs 987) reads apart from the page and streams in
-  // when it answers: the owner's map, or the fixture's.
+  // when it answers: the holder's map (a closed Trove's last owner, as the
+  // page names it), or the fixture's.
   const fixture = Array.isArray(query?.fixture) ? query.fixture[0] : (query?.fixture ?? null);
   const mapStrip = loadLiquityTroveStrip(
-    tail.trove?.owner ?? tail.trove?.lastOwner ?? null,
+    troveHolder(tail.trove).address,
     collateralType.toLowerCase(),
     troveId,
     fixture,

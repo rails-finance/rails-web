@@ -33,8 +33,8 @@ import {
 } from "@/lib/shared/rail-map/strip";
 
 /** Where a position page draws the strip: above its card, above Lifetime
- *  flows (Miles, 9 Dec 2026: "map above flows"), or above the timeline. The
- *  one line to change to move it on every family's page. */
+ *  flows, or above the timeline. The one line to change to move it on every
+ *  family's page. */
 export type PositionMapStripSlot = "above-card" | "above-flows" | "above-timeline";
 export const POSITION_MAP_STRIP_AT: PositionMapStripSlot = "above-flows";
 
@@ -140,7 +140,8 @@ export function PositionMapStrip({
   layer?: { render: (close: () => void) => ReactNode; preload: () => void };
 }) {
   const link = useRef<HTMLAnchorElement>(null);
-  const { open, show, hide } = useRailMapLayer(link);
+  const pill = useRef<HTMLButtonElement>(null);
+  const { open, show, hide } = useRailMapLayer(link, pill);
   // The strip's width, which sets the wide crop's zoom (`railStripWideAt`).
   const [width, setWidth] = useState<number | null>(null);
   useEffect(() => {
@@ -168,6 +169,7 @@ export function PositionMapStrip({
           <SectionCollapseScript collapseKey={COLLAPSE_KEY} />
           <div className={PILL}>
             <button
+              ref={pill}
               type="button"
               onClick={() => setCollapsed(!collapsed)}
               aria-expanded={!collapsed}

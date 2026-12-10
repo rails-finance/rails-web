@@ -3,9 +3,9 @@
 // Lifetime flows. This is the crop: which part of the one map the strip
 // shows, at what zoom, on a wide screen and on a phone; the still's view,
 // with the counts left to the full map; and the parts a group lights. Two
-// framings: on the address's junction (the strip's, Miles 9 Dec 2026) and
-// on the position's band, kept for comparison (`RAIL_STRIP_FRAME`). Pure,
-// and imports nothing through `@/`.
+// framings: on the address's junction (the strip's) and on the position's
+// band, kept for comparison (`RAIL_STRIP_FRAME`). Pure, and imports nothing
+// through `@/`.
 
 import type { Pt } from "./types";
 import type { RailOneMapView } from "./one-map";

@@ -543,8 +543,9 @@ export default function TroveView({
     [effectiveOwner, totalEvents, liquityEvents.length, branchShutdown?.at],
   );
 
-  // The map strip, drawn by TroveBody at its slot; it reads apart from the
-  // Trove, so a failed Trove read still shows it over the notice.
+  // The map strip, drawn by TroveBody at its slot. It reads apart from the
+  // Trove, from the holder the server's Trove read names: where that read
+  // failed there is no holder and no strip.
   const strip = mapStrip ? <LiquityTroveMapStrip data={mapStrip} /> : null;
 
   if (loading) {

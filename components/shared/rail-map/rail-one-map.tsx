@@ -843,7 +843,7 @@ export function RailOneMap({
             type="button"
             onClick={onClose}
             className="cursor-pointer rounded-full px-3 py-1 text-sm font-semibold text-foreground hover:bg-[var(--rail-idle)]"
-            aria-label="Close the map"
+            aria-label="Close"
             data-one-close=""
           >
             Close

@@ -27,14 +27,21 @@ const PUSHED = "railMapLayer";
 
 /** Whether the layer is open (`?map`), and its open and close. Focus
  *  returns to `strip` whenever it closes, Back included. */
-export function useRailMapLayer(strip: RefObject<HTMLElement | null>) {
+export function useRailMapLayer(strip: RefObject<HTMLElement | null>, fallback?: RefObject<HTMLElement | null>) {
   const params = useSearchParams();
   const open = params?.has("map") ?? false;
   const was = useRef(open);
+  // On close, focus goes back to the strip, or to `fallback` where the strip
+  // is put away (inert) and takes no focus: a `?map` link opened on a page
+  // whose strip the reader collapsed.
   useEffect(() => {
-    if (was.current && !open) strip.current?.focus({ preventScroll: true });
+    if (was.current && !open) {
+      const s = strip.current;
+      const to = s && !s.closest("[inert]") ? s : (fallback?.current ?? s);
+      to?.focus({ preventScroll: true });
+    }
     was.current = open;
-  }, [open, strip]);
+  }, [open, strip, fallback]);
 
   const show = useCallback(() => {
     const { pathname, search, hash } = window.location;
@@ -177,7 +184,7 @@ export function RailMapLayerWaiting({ onClose, failed }: { onClose?: () => void;
         type="button"
         onClick={onClose ?? (() => window.dispatchEvent(new Event(CLOSE_EVENT)))}
         className="absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] cursor-pointer rounded-full px-3 py-1 text-sm font-semibold text-foreground hover:bg-[var(--rail-idle)]"
-        aria-label="Close the map"
+        aria-label="Close"
         data-one-close=""
       >
         Close
