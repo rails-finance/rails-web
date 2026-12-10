@@ -64,7 +64,12 @@ test("the tag's check keeps only a name that resolves here and the reverse recor
   assert.equal(ens("rune").searched, null, "no .eth name, no check");
 });
 
-test("one timing line once both settle, fixed words and numbers only", async () => {
+test("one timing line once both settle, fixed words and numbers only", async (t) => {
+  // A fake clock (ui-jobs 1014): the check's timer and Date.now move only when
+  // the test ticks, so no case's outcome rests on how busy the machine is. A
+  // timer can fire a millisecond short of its delay by Date.now, which read
+  // a timed-out check as "none".
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
   const valid = ens("rune.eth", { names: reverseOf("someone.eth") });
   await valid.once;
   assert.equal(valid.lines.length, 1);
@@ -75,9 +80,11 @@ test("one timing line once both settle, fixed words and numbers only", async () 
   assert.match(skip.lines[0], /^\[wallet-ens-timing\] reverseMs=\d+ reverse=none searchedMs=- searched=skip$/);
 
   const late = ens("rune.eth", { forward: never, timeoutMs: 30 });
+  assert.equal(await state(late.once), pending, "no timeout before the clock reaches it");
+  t.mock.timers.tick(30);
   await late.once;
   assert.match(late.lines[0], / searchedMs=\d+ searched=timeout$/);
-  assert.ok(Number(late.lines[0].match(/searchedMs=(\d+)/)[1]) >= 30);
+  assert.equal(Number(late.lines[0].match(/searchedMs=(\d+)/)[1]), 30);
 
   const elsewhere = ens("vitalik.eth");
   await elsewhere.once;
