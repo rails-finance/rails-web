@@ -114,8 +114,7 @@ interface Ctx {
 const shortAddr = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
 const ZERO_LOAN_TOKEN = "0x0000000000000000000000000000000000000000";
-/** An idle market that names no loan token (Arc's first market, ui-jobs 577): it is called the
- *  idle market, never by a token. */
+/** An idle market that names no loan token: it is called the idle market, never by a token. */
 const namesNoToken = (m: { isIdle: boolean; loanToken: string }) => m.isIdle && m.loanToken === ZERO_LOAN_TOKEN;
 
 function ctxOf(d: MorphoMarketViewData, chainId: ChainId): Ctx {
@@ -175,7 +174,7 @@ function curveRead(x: Ctx): { rat: number; u: number; elapsed: number } | null {
 
 function Size({ x, side }: { x: Ctx; side: "supplied" | "borrowed" | "available" }) {
   const m = x.d.market;
-  // An idle market that names no loan token (Arc's first market) holds nothing to size.
+  // An idle market that names no loan token holds nothing to size.
   if (namesNoToken(m))
     return (
       <span className="text-rb-500" title="This market names no loan asset, collateral, oracle or rate model.">
@@ -811,23 +810,16 @@ export function MorphoMarketPage({
   chainId,
   pair,
   vaults,
-  note,
   listing,
   positions,
-  readCeiling = false,
 }: {
   /** Null where the read failed. */
   data: MorphoMarketViewData | null;
-  /** The read was refused at the daily read ceiling (lib/shared/read-ceiling.ts). */
-  readCeiling?: boolean;
   chainId: ChainId;
   /** The pair's name from the roster, for the header when the read failed. */
   pair: string;
   /** "Supplied by vaults", where the chain has a vault roster. */
   vaults?: ReactNode;
-  /** A line under the head about this market's place on the explorer (Arc's unlisted and idle
-   *  markets, ui-jobs 577). */
-  note?: ReactNode;
   /** The positions listing fixed to this market, where the explorer has one. */
   listing?: ReactNode;
   /** Every position on the explorer: the ⋮'s link, and the head's entry where there is no listing. */
@@ -846,7 +838,7 @@ export function MorphoMarketPage({
           sections: sectionsOf(x),
         },
       }
-    : { state: "error", message: FAILED, ceiling: readCeiling };
+    : { state: "error", message: FAILED };
   const holders: ProductSection | null = x
     ? {
         scope: "market-holders",
@@ -877,7 +869,6 @@ export function MorphoMarketPage({
       what={`the ${pair} market`}
       hooks={{ "data-morpho-market-page": data?.market.id }}
     >
-      {note}
       {vaults}
       {holders && <ProductSectionBlock s={holders} />}
       {x && listing && (

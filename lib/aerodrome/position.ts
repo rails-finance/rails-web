@@ -24,13 +24,13 @@ import {
 } from "../uniswap/position";
 import type { BlockRef, UniToken } from "../uniswap/types";
 import { AERO_CONTRACTS, type AeroPositionRead, type AeroPriceLeg, type SlipstreamDeployment } from "./types";
-import { AERODROME, siteOf, type SlipstreamSite } from "./sites";
+import { AERODROME, type SlipstreamSite } from "./sites";
 
 const Q128 = BigInt(2) ** BigInt(128);
 const ZERO = BigInt(0);
 const MAX_BPS = BigInt(10_000);
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-/** The site's reward token: AERO on Base, VELO on Optimism. */
+/** The site's reward token (AERO). */
 const isReward = (t: Pick<UniToken, "address">, reward: string) => same(t.address, reward);
 
 /** AERO a liquidity earned between two reward-growth readings, in wei. */
@@ -85,7 +85,7 @@ export type AeroPriceRoute =
   | { via: "usdc-then-pool"; leg: AeroPriceLeg }
   | { via: "none" };
 
-/** AERO (VELO on Optimism) in the quote token at the head: through the reward/USDC or reward/WETH leg
+/** AERO in the quote token at the head: through the reward/USDC or reward/WETH leg
  *  that matches the quote; else the position's own pool where one of its tokens is the reward; else
  *  through WETH, then USDC, where the pool's base is one of them, and the pool's price from there; else
  *  no price. The legs are the site's (rails-server answers them under `aero` on every site). */
@@ -170,7 +170,7 @@ export type AeroWindow =
   | { kind: "no-pool" };
 
 export interface AeroPosition {
-  /** Aerodrome on Base or Velodrome on Optimism, by the read's chain. */
+  /** Aerodrome on Base. */
   site: SlipstreamSite;
   deployment: SlipstreamDeployment;
   id: string;
@@ -262,7 +262,7 @@ export function aeroPosition(r: AeroPositionRead): AeroPosition {
   const [a0, a1] = amountsFor(L, px.sqrt, tl, tu);
   const valueNow = px.value(a0, a1);
   const price = px.priceAt(null, px.sqrt);
-  const site = siteOf(r.chainId);
+  const site = AERODROME;
   const aeroPrice = aeroInQuote(r, base, quote, price, site);
 
   // Which part of the window can be measured.

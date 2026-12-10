@@ -72,23 +72,8 @@ test.after(() => {
 });
 
 const ZERO = BigInt(0);
-/** Each call's answer for a wallet holding nothing, by function. */
-const nothing = (c) =>
-  c.functionName === "getUserReservesData"
-    ? [
-        [
-          {
-            underlyingAsset: c.address,
-            scaledATokenBalance: ZERO,
-            usageAsCollateralEnabledOnUser: false,
-            scaledVariableDebt: ZERO,
-          },
-        ],
-        0,
-      ]
-    : c.functionName === "userBasic"
-      ? [ZERO, ZERO, ZERO, 0, 0]
-      : ZERO;
+/** Each call's answer for a wallet holding nothing: every check is a balanceOf. */
+const nothing = () => ZERO;
 
 /** A fake multicall: records each request and answers with `answer(call)`. */
 function fake(answer = nothing) {
@@ -123,23 +108,19 @@ test("a wallet holding nothing costs one multicall per chain, inside the wallet 
   }
 });
 
-test("every visit module and liquidity source has an entry; Morpho Blue and Balancer V3 say why they have no check", () => {
+test("every visit module and liquidity source has an entry; Balancer V3 says why it has no check", () => {
   for (const m of WALLET_VISIT_FAMILIES) assert.ok(m.presence, m.id);
   const ids = WALLET_VISIT_FAMILIES.map((m) => m.id);
   assert.ok(ids.includes("fluid-base") && ids.includes("lido"));
   assert.equal(WALLET_VISIT_FAMILIES.find((m) => m.id === "fluid-base").presence, checks.FLUID_BASE_PRESENCE);
   assert.equal(WALLET_VISIT_FAMILIES.find((m) => m.id === "lido").presence, checks.LIDO_PRESENCE);
   for (const s of LIQUIDITY_SOURCES) assert.ok(checks.LIQUIDITY_PRESENCE[s.key], s.key);
-  assert.equal(checks.MORPHO_BLUE_PRESENCE.kind, "none");
   assert.match(checks.LIQUIDITY_PRESENCE["balancer:1"].why, /no one call/);
 });
 
 test("a balance in any read holds", async () => {
   const one = BigInt(1);
   const cases = [
-    [checks.AAVE_V3_OPTIMISM_PRESENCE, (c) => [[{ scaledATokenBalance: ZERO, scaledVariableDebt: one }], 0]],
-    [checks.COMPOUND_V3_OPTIMISM_PRESENCE, () => [BigInt(-5), ZERO, ZERO, 0, 0]],
-    [checks.COMPOUND_V3_OPTIMISM_PRESENCE, () => [ZERO, ZERO, ZERO, 4, 0]],
     [checks.LIDO_PRESENCE, (c) => (c.address.toLowerCase().startsWith("0x7f39") ? one : ZERO)],
     [checks.FLUID_BASE_PRESENCE, () => BigInt(2)],
   ];
@@ -167,21 +148,19 @@ test("Fluid on Base asks balanceOf(owner) on its VaultFactory, and holds nothing
 
 test("a check that fails, or one call in it, reads as before", async () => {
   const entries = [
-    { id: "aave", presence: checks.AAVE_V3_OPTIMISM_PRESENCE },
-    { id: "comet", presence: checks.COMPOUND_V3_OPTIMISM_PRESENCE },
+    { id: "lido", presence: checks.LIDO_PRESENCE },
+    { id: "fluid", presence: checks.FLUID_BASE_PRESENCE },
   ];
   const down = await readPresence(entries, W, async () => {
     throw new Error("gateway down");
   });
   assert.deepEqual([...down.values()], ["failed", "failed"]);
   assert.ok([...down.values()].every(presenceReads));
-  const partial = await readPresence(entries, W, async (_chain, contracts) =>
-    contracts.map((c) =>
-      c.functionName === "userBasic" ? { status: "failure" } : { status: "success", result: nothing(c) },
-    ),
+  const partial = await readPresence(entries, W, async (chain, contracts) =>
+    contracts.map((c) => (chain === 8453 ? { status: "failure" } : { status: "success", result: nothing(c) })),
   );
-  assert.equal(partial.get("aave"), "empty");
-  assert.equal(partial.get("comet"), "failed");
+  assert.equal(partial.get("lido"), "empty");
+  assert.equal(partial.get("fluid"), "failed");
   const slow = await readPresence(entries, W, () => new Promise(() => {}), 50);
   assert.deepEqual([...slow.values()], ["failed", "failed"]);
 });
@@ -191,16 +170,13 @@ test("a module whose check finds nothing makes no read; one that holds reads its
   presenceDeps.multicall = fake().multicall;
   urls.length = 0;
   await readWalletUncached("0x00000000000000000000000000000000000000b2");
-  assert.ok(!urls.some((p) => /aave-v3-optimism|compound-v3-optimism/.test(p)), urls.join(" "));
-  // Morpho Blue has no check: its routes read as before.
-  assert.ok(urls.some((p) => p.includes("morpho")));
-  presenceDeps.multicall = fake((c) =>
-    c.functionName === "userBasic" ? [BigInt(7), ZERO, ZERO, 0, 0] : nothing(c),
-  ).multicall;
+  assert.ok(!urls.some((p) => /at-block\/(lido|fluid-base)\//.test(p)), urls.join(" "));
+  presenceDeps.multicall = async (chain, contracts) =>
+    contracts.map(() => ({ status: "success", result: chain === 8453 ? BigInt(1) : ZERO }));
   urls.length = 0;
   await readWalletUncached("0x00000000000000000000000000000000000000b3");
-  assert.ok(urls.some((p) => p.includes("compound-v3-optimism")));
-  assert.ok(!urls.some((p) => p.includes("aave-v3-optimism")));
+  assert.ok(urls.some((p) => p.includes("/at-block/fluid-base/")));
+  assert.ok(!urls.some((p) => p.includes("/at-block/lido/")));
 });
 
 test("the Uniswap-family checks ask each chain's position managers, and PancakeSwap's farm", async () => {
@@ -226,7 +202,7 @@ test("the Uniswap-family checks ask each chain's position managers, and PancakeS
   );
   assert.equal(staked.get("farm"), "held");
   // Slipstream's staked positions sit in each pool's gauge: no check, and a reason.
-  for (const k of ["aerodrome:8453", "velodrome:10"]) {
+  for (const k of ["aerodrome:8453"]) {
     assert.equal(checks.LIQUIDITY_PRESENCE[k].kind, "none", k);
     assert.match(checks.LIQUIDITY_PRESENCE[k].why, /gauge/);
   }
@@ -237,15 +213,15 @@ test("a position read at visit is marked so its stamp says so (0073 point 3)", a
   const module = {
     id: "test-visit",
     name: "Test",
-    chain: 10,
-    chainName: "Optimism",
+    chain: 42161,
+    chainName: "Arbitrum",
     family: "test",
     on: true,
     presence: { kind: "none", why: "test" },
     path: () => "/api/at-block/test-visit/wallet",
     shape: () => [
       {
-        chain: 10,
+        chain: 42161,
         family: "test",
         familyName: "Test",
         positionId: "t1",
@@ -297,19 +273,19 @@ test("a chain whose check failed is asked again alone; the other answers are kep
   let down = true;
   presenceDeps.multicall = async (chainId, contracts) => {
     asked.push(chainId);
-    if (chainId === 5042 && down) throw new Error("no Arc RPC");
+    if (chainId === 42161 && down) throw new Error("no Arbitrum RPC");
     return contracts.map((c) => ({ status: "success", result: nothing(c) }));
   };
   const owner = "0x00000000000000000000000000000000000000d5";
   const first = await walletPresence(owner);
-  assert.equal(first.get("uniswap:5042"), "failed");
+  assert.equal(first.get("uniswap:42161"), "failed");
   const chains = asked.length;
   assert.ok(chains > 1);
   asked.length = 0;
   down = false;
   const second = await walletPresence(owner);
-  assert.deepEqual(asked, [5042]);
-  assert.equal(second.get("uniswap:5042"), "empty");
+  assert.deepEqual(asked, [42161]);
+  assert.equal(second.get("uniswap:42161"), "empty");
   assert.equal(second.get("uniswap:8453"), "empty");
   asked.length = 0;
   await walletPresence(owner);
@@ -324,15 +300,15 @@ test("a module's note reaches its family read; Fluid on Base names a read cut at
   const module = {
     id: "test-note",
     name: "Test",
-    chain: 10,
-    chainName: "Optimism",
+    chain: 42161,
+    chainName: "Arbitrum",
     family: "test",
     on: true,
     presence: { kind: "none", why: "test" },
     path: () => "/api/at-block/test-note/wallet",
     shape: () => [
       {
-        chain: 10,
+        chain: 42161,
         family: "test",
         familyName: "Test",
         positionId: "t1",

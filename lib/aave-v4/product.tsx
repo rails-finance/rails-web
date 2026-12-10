@@ -27,9 +27,7 @@ import { fetchAaveV4Hubs } from "@/lib/api/fetch-aave-v4-hubs";
 import { getV4Read, useV4Heads, type V4Read, type V4ReserveHead } from "@/lib/api/fetch-aave-v4-reserve";
 import { shownUsd } from "@/lib/shared/shown-usd";
 import { aaveV4AssetName, aaveV4NoPriceLine } from "@/lib/aave-v4/price-notes";
-import { isReadCeiling, READ_CEILING_CODE } from "@/lib/shared/read-ceiling";
-import { AAVE_V4_ARC_API_ROOT, AAVE_V4_BASE_API_ROOT, AAVE_V4_ORACLE_ROUTE } from "@/lib/aave-v4/deployment-routes";
-import type { ArcMarketsRead } from "@/lib/aave-v4-arc/types";
+import { AAVE_V4_BASE_API_ROOT, AAVE_V4_ORACLE_ROUTE } from "@/lib/aave-v4/deployment-routes";
 import { aaveV4Modal, aaveV4PositionModal } from "@/lib/aave-v4/event-templates";
 import { fmtUsd } from "@/lib/aave-v4/format";
 import { ASSET_CLASS_COLOR, ASSET_CLASS_TITLE } from "@/lib/aave-v4/asset-class";
@@ -43,8 +41,6 @@ import {
   settleHead,
   spokeHref,
   spokePositionsHref,
-  readOnVisit,
-  storedFromArc,
   storedFromBase,
   storedFromHubs,
   V4_HUB_LABEL,
@@ -126,9 +122,6 @@ export const protocolOf = (d: V4Deployment) => {
 
 // ── The stored read ──────────────────────────────────────────────────────────
 
-/** Arc's markets read refused at the daily read ceiling (lib/shared/read-ceiling.ts). */
-const CEILING = new Error(READ_CEILING_CODE);
-
 /** The deployment's stored lines: `/api/aave-v4/hubs` or `/api/aave-v4-base/reserves`. */
 export function useV4Stored(d: V4Deployment): Loadable<V4Stored> {
   const [out, setOut] = useState<Loadable<V4Stored>>({ state: "loading" });
@@ -139,17 +132,7 @@ export function useV4Stored(d: V4Deployment): Loadable<V4Stored> {
         ? fetch(`${AAVE_V4_BASE_API_ROOT}/reserves`, { cache: "no-store" })
             .then((r) => (r.ok ? (r.json() as Promise<V4BaseReserves>) : Promise.reject(new Error(`${r.status}`))))
             .then(storedFromBase)
-        : d.chain === "arc"
-          ? fetch(`${AAVE_V4_ARC_API_ROOT}/markets`, { cache: "no-store" })
-              .then(async (r) =>
-                r.ok
-                  ? (r.json() as Promise<ArcMarketsRead>)
-                  : Promise.reject(
-                      isReadCeiling(r.status, await r.json().catch(() => null)) ? CEILING : new Error(`${r.status}`),
-                    ),
-              )
-              .then(storedFromArc)
-          : fetchAaveV4Hubs().then(storedFromHubs);
+        : fetchAaveV4Hubs().then(storedFromHubs);
     read
       .then((s) => live && setOut({ state: "ok", data: s }))
       .catch(
@@ -158,7 +141,6 @@ export function useV4Stored(d: V4Deployment): Loadable<V4Stored> {
           setOut({
             state: "error",
             message: e instanceof Error ? e.message : "The read failed.",
-            ceiling: e === CEILING,
           }),
       );
     return () => {
@@ -223,7 +205,7 @@ export function useV4PriceBook(s: V4Stored | null): V4PriceBook | null {
     if (!s || !eth || !held) return [];
     const seen = new Set<string>();
     return s.lines.filter((l) => {
-      if (held?.prices[l.underlying] || l.base || l.held || seen.has(l.underlying)) return false;
+      if (held?.prices[l.underlying] || l.base || seen.has(l.underlying)) return false;
       seen.add(l.underlying);
       return true;
     });
@@ -309,9 +291,7 @@ export function StructureLine({ d, hubs }: { d: V4Deployment; hubs: V4HubKey[] }
 }
 
 /** What the spoke is, in one line: its "?" intro, where the file words this spoke. */
-const purposeOf = (name: string, d?: V4Deployment): string | undefined => {
-  // The file words Ethereum's and Base's spokes; Arc's share their names and not their terms.
-  if (d && readOnVisit(d)) return undefined;
+const purposeOf = (name: string): string | undefined => {
   const intro = aaveV4PositionModal(name).intro;
   return intro === aaveV4PositionModal("").intro ? undefined : intro;
 };
@@ -332,9 +312,8 @@ function spokeLinks(d: V4Deployment, sp: V4Spoke, roster: boolean): SectionMenuL
   ];
 }
 
-/** The menu's Positions row; none where the deployment lists no positions (Arc). */
+/** The menu's Positions row. */
 function positionsLink(d: V4Deployment, sp: V4Spoke): SectionMenuLink[] {
-  if (readOnVisit(d)) return [];
   return [
     {
       item: "positions",
@@ -369,16 +348,14 @@ function rosterMarkdown(r: RosterSpoke, s: V4Stored): string {
   return [
     `# ${r.sp.name}`,
     "",
-    ...(purposeOf(r.sp.name, s.d) ? [purposeOf(r.sp.name, s.d)!, ""] : []),
+    ...(purposeOf(r.sp.name) ? [purposeOf(r.sp.name)!, ""] : []),
     `- Draws from: ${andList(r.sp.hubs.map((h) => V4_HUB_LABEL[h]))}`,
     `- Reserves: ${r.sp.lines.length}`,
     `- Supplied: ${sumText(r.supplied)}`,
     `- Borrowed: ${sumText(r.borrowed)}`,
     ...(r.sp.positions != null ? [`- Positions: ${r.sp.positions.toLocaleString("en-US")}`] : []),
     "",
-    s.block != null
-      ? `${readOnVisit(s.d) ? "Read" : "Stored"} from the hub contracts at block ${s.block.toLocaleString("en-US")}.`
-      : "",
+    s.block != null ? `Stored from the hub contracts at block ${s.block.toLocaleString("en-US")}.` : "",
   ].join("\n");
 }
 
@@ -391,9 +368,7 @@ function rosterHead(s: V4Stored, r: RosterSpoke): ProductHead {
   const listing = spokePositionsHref(d, sp.key);
   const entries = [
     { label: `View ${sp.name} reserves`, href: spokeHref(d, sp.slug), hooks: { "data-market-reserves-link": "" } },
-    readOnVisit(d)
-      ? null
-      : positionEntry({ href: listing, name: sp.name, noun: V4_TERMS.position, count: sp.positions ?? undefined }),
+    positionEntry({ href: listing, name: sp.name, noun: V4_TERMS.position, count: sp.positions ?? undefined }),
   ].filter((e): e is EntryLink => e != null);
   const figures: HeadFigure[] = [
     {
@@ -426,9 +401,9 @@ function rosterHead(s: V4Stored, r: RosterSpoke): ProductHead {
   return {
     scope: `spoke-${sp.slug}`,
     title: sp.name,
-    titleHref: readOnVisit(d) ? spokeHref(d, sp.slug) : listing,
+    titleHref: listing,
     subtitle: <StructureLine d={d} hubs={sp.hubs} />,
-    purpose: purposeOf(sp.name, d),
+    purpose: purposeOf(sp.name),
     figures,
     entries,
     readAt: storedReadAt(s, `Every figure on ${sp.name}`),
@@ -480,7 +455,7 @@ function RosterBody({ d }: { d: V4Deployment }) {
       header={{
         protocol: protocolOf(d),
         title: "Spokes",
-        learnMore: aaveV4Modal(d.chain === "arc" ? "arc_hub" : "hubs"),
+        learnMore: aaveV4Modal("hubs"),
       }}
       markets={markets}
       useMarket={useMarket}
@@ -536,8 +511,6 @@ export const namesOf = (sp: V4Spoke, l: V4Line): V4Names => ({
 
 /** The head read's question for a line: always naming the hub. */
 export const headQuery = (sp: V4Spoke, l: V4Line) => ({ spoke: sp.key, asset: l.underlying, hub: l.hub });
-/** The head read a deployment's reserve takes: Arc's goes to its own route. */
-export const headRead = (d: V4Deployment) => (d.chain === "arc" ? ("arc-head" as const) : ("head" as const));
 
 const NUM = "tabular-nums text-[13px]";
 const RATE = "whitespace-nowrap tabular-nums text-[13px] text-foreground/80";
@@ -897,7 +870,7 @@ function spokeMarkdown(sp: V4Spoke, rows: V4Row[], block: number, d?: V4Deployme
   return [
     `# ${sp.name}, an Aave V4 spoke`,
     "",
-    ...(purposeOf(sp.name, d) ? [purposeOf(sp.name, d)!, ""] : []),
+    ...(purposeOf(sp.name) ? [purposeOf(sp.name)!, ""] : []),
     `Draws from the ${andList(sp.hubs.map((h) => V4_HUB_LABEL[h]))} ${sp.hubs.length === 1 ? "hub" : "hubs"}.`,
     "",
     ...lines,
@@ -947,17 +920,13 @@ function spokeHead(d: V4Deployment, s: V4Stored, sp: V4Spoke, rows: V4Row[]): Pr
       slot: "sizeIn",
       label: "Supplied",
       tip: supSum.usd != null ? sup.title : undefined,
-      value: (
-        <PricedTotal sum={supSum} info={spokeValueProv(sp.name, "supplied", block, read.length, supSum, d.chainId)} />
-      ),
+      value: <PricedTotal sum={supSum} info={spokeValueProv(sp.name, "supplied", block, read.length, supSum)} />,
     },
     {
       slot: "sizeOut",
       label: "Borrowed",
       tip: borSum.usd != null ? bor.title : undefined,
-      value: (
-        <PricedTotal sum={borSum} info={spokeValueProv(sp.name, "borrowed", block, read.length, borSum, d.chainId)} />
-      ),
+      value: <PricedTotal sum={borSum} info={spokeValueProv(sp.name, "borrowed", block, read.length, borSum)} />,
     },
     ...(sp.positions != null
       ? [
@@ -978,15 +947,13 @@ function spokeHead(d: V4Deployment, s: V4Stored, sp: V4Spoke, rows: V4Row[]): Pr
   return {
     scope: `spoke-${sp.slug}`,
     title: sp.name,
-    titleHref: readOnVisit(d) ? undefined : listing,
+    titleHref: listing,
     subtitle: <StructureLine d={d} hubs={sp.hubs} />,
-    purpose: purposeOf(sp.name, d),
+    purpose: purposeOf(sp.name),
     figures,
     aside: <DrawsFrom d={d} sp={sp} rows={rows} />,
     entries: [
-      readOnVisit(d)
-        ? null
-        : positionEntry({ href: listing, name: sp.name, noun: V4_TERMS.position, count: sp.positions ?? undefined }),
+      positionEntry({ href: listing, name: sp.name, noun: V4_TERMS.position, count: sp.positions ?? undefined }),
     ].filter((e): e is EntryLink => e != null),
     notes: first ? <LiquidationLine f={first} spoke={sp.name} /> : undefined,
     readAt:
@@ -1040,9 +1007,9 @@ function spokeHead(d: V4Deployment, s: V4Stored, sp: V4Spoke, rows: V4Row[]): Pr
 }
 
 /** A spoke's rows, once every head read has settled. */
-export function useSpokeRows(sp: V4Spoke | null, book: V4PriceBook | null, d?: V4Deployment): Loadable<V4Row[]> {
+export function useSpokeRows(sp: V4Spoke | null, book: V4PriceBook | null): Loadable<V4Row[]> {
   const qs = useMemo(() => (sp ? sp.lines.map((l) => headQuery(sp, l)) : null), [sp]);
-  const heads = useV4Heads(qs, d ? headRead(d) : "head");
+  const heads = useV4Heads(qs);
   if (!sp) return { state: "loading" };
   if (!heads || !book) return { state: "loading" };
   if (heads.every((h) => h.state !== "ok"))
@@ -1075,7 +1042,7 @@ function SpokeBody({ d, slug }: { d: V4Deployment; slug: string }) {
   const s = stored.state === "ok" ? stored.data : null;
   const sp = s?.spokes.find((x) => x.slug === slug) ?? null;
   const book = useV4PriceBook(s);
-  const rows = useSpokeRows(sp, book, d);
+  const rows = useSpokeRows(sp, book);
   let market: Loadable<MarketModel>;
   if (stored.state === "error") market = stored;
   else if (!s) market = { state: "loading" };
@@ -1091,7 +1058,7 @@ function SpokeBody({ d, slug }: { d: V4Deployment; slug: string }) {
       header={{
         protocol: protocolOf(d),
         title: sp ? `${sp.name} spoke` : "Spoke",
-        learnMore: aaveV4Modal(d.chain === "arc" ? "arc_hub" : "hubs"),
+        learnMore: aaveV4Modal("hubs"),
       }}
       market={market}
       what={sp?.name ?? "the spoke"}

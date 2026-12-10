@@ -47,13 +47,6 @@ test("Aave V4: each borrow APY receipt's head drops Oracle, the year being the h
     "stored Borrow APY, Ethereum",
   );
   heads(
-    M.storedRateProv("borrow APY", "USDC on Arc", { chainId: 5042, block: 1_000 }, 0.04),
-    Y,
-    ["state", "oracle"],
-    ["state"],
-    "Borrow APY read on visit, Arc",
-  );
-  heads(
     M.historyRateProv("WETH", "Core", {
       date: "2026-11-12",
       closeBlock: 24_000_000,

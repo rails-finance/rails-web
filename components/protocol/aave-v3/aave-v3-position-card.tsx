@@ -953,7 +953,7 @@ export function useAaveV3CardSlots({
           : null;
 
   // The E-Mode category the account has chosen, on the identity line beside
-  // the market badge (as the Aave V3 Optimism card draws it).
+  // the market badge.
   const emode = chain?.emode ?? null;
   const emodeIdentity =
     emode && chainPool ? (

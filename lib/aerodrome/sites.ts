@@ -1,8 +1,7 @@
-// The Slipstream explorers Rails draws from lib/aerodrome (rails-ops ui-jobs 566, 578):
-// Aerodrome on Base and Velodrome on Optimism, one reader on rails-server
-// (aerodrome-at-block.ts, SLIPSTREAM_DEPLOYMENTS) and one set of pages. A site names what
-// differs: the protocol and its route, the chain, the reward token and the pools that price
-// it, the position managers. Everything else is Slipstream's and is shared.
+// The Slipstream explorer Rails draws from lib/aerodrome (rails-ops ui-jobs 566): Aerodrome
+// on Base, read on rails-server (aerodrome-at-block.ts, SLIPSTREAM_DEPLOYMENTS). The site
+// names the protocol and its route, the chain, the reward token and the pools that price it,
+// and the position managers.
 //
 // Pure, with no imports but types: the unit tests read the modules that use it.
 
@@ -10,14 +9,14 @@ import type { SlipstreamDeployment } from "./types";
 
 export interface SlipstreamSite {
   /** The roster id and session, and rails-server's mount: /api/at-block/<id>. */
-  id: "aerodrome" | "velodrome";
-  label: "Aerodrome" | "Velodrome";
-  chainId: 8453 | 10;
-  chainName: "Base" | "Optimism";
+  id: "aerodrome";
+  label: "Aerodrome";
+  chainId: 8453;
+  chainName: "Base";
   /** The explorer's route. */
   route: string;
   /** The gauges' reward token. */
-  reward: { symbol: "AERO" | "VELO"; address: string };
+  reward: { symbol: "AERO"; address: string };
   /** The tokens the reward's two price pools quote against. */
   usdc: string;
   weth: string;
@@ -67,39 +66,6 @@ export const AERODROME: SlipstreamSite = {
   gridNote: "Base has no fixed count of blocks a day",
   docs: { label: "Aerodrome documentation", href: "https://aerodrome.finance/docs" },
 };
-
-/** Velodrome Slipstream on Optimism: velodrome-finance/slipstream's README ("Deployment" and
- *  "Gauges V2") and velodrome-finance/contracts' README (Voter, VELO); checked on chain 11 Nov 2026. */
-export const VELODROME: SlipstreamSite = {
-  id: "velodrome",
-  label: "Velodrome",
-  chainId: 10,
-  chainName: "Optimism",
-  route: "/optimism/velodrome",
-  reward: { symbol: "VELO", address: "0x9560e827aF36c94D2Ac33a39bCE1Fe78631088Db" },
-  usdc: "0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85",
-  weth: "0x4200000000000000000000000000000000000006",
-  deployments: ["initial", "gv2"],
-  nfpm: {
-    initial: "0x416b433906b1B72FA758e166e239c43d68dC6F29",
-    gv2: "0xf7f8ccce99Ca2896eC75D3A399D152dB96808399",
-  },
-  factory: {
-    initial: "0xCc0bDDB707055e04e497aB22a59c2aF4391cd12F",
-    gv2: "0xe13Dd1fbA721Aa81a1826D9523AC9BC7d260c879",
-  },
-  voter: "0x41C914ee0c7E1A5edCD0295623e6dC557B5aBf3C",
-  rewardPools: {
-    usdc: "0xa0A215dE234276CAc1b844fD58901351a50fec8A",
-    weth: "0x58e6433A6903886E440Ddf519eCC573c4046a6b2",
-  },
-  namesDepositor: false,
-  gridNote: null,
-  docs: { label: "Velodrome documentation", href: "https://velodrome.finance/docs" },
-};
-
-/** The site a read belongs to, by its chain. */
-export const siteOf = (chainId: number | undefined): SlipstreamSite => (chainId === 10 ? VELODROME : AERODROME);
 
 export const isSiteDeployment = (site: SlipstreamSite, d: string): d is SlipstreamDeployment =>
   (site.deployments as readonly string[]).includes(d);

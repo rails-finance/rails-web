@@ -102,7 +102,7 @@ test("a PWN row's role and a Polaris row's kind name its kind", () => {
 test("the counts take every chain's rows but a testnet's", async () => {
   const { countedRow } = await import("../../lib/wallet/summary-row.ts");
   assert.equal(countedRow({ chain: "sepolia" }), false);
-  for (const chain of ["ethereum", "base", "arbitrum", "arc"]) assert.equal(countedRow({ chain }), true, chain);
+  for (const chain of ["ethereum", "base", "arbitrum"]) assert.equal(countedRow({ chain }), true, chain);
 });
 
 test("an unlaunched explorer's search and page link are left to its own listing (decision 0076)", async () => {

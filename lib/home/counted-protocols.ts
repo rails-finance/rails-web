@@ -36,36 +36,20 @@ export const NOT_POSITION_EXPLORERS = new Set<string>([
   // is visited; no census of holders is built, and nothing in a pool is a loan.
   "uniswap-v3",
   "uniswap-v4",
-  // Aerodrome Slipstream, for the Uniswap reason (ui-jobs 566), and Velodrome
-  // on Optimism (ui-jobs 578).
+  // Aerodrome Slipstream, for the Uniswap reason (ui-jobs 566).
   "aerodrome",
-  "velodrome",
   // Uniswap on Base and Arbitrum and PancakeSwap V3, for the same reason
   // (ui-jobs 568, 573, 575).
   "uniswap-v3-base",
   "uniswap-v4-base",
   "uniswap-v3-arbitrum",
   "uniswap-v4-arbitrum",
-  "uniswap-v3-optimism",
-  "uniswap-v4-optimism",
   "pancakeswap-v3-base",
   "pancakeswap-v3-arbitrum",
-  "uniswap-v3-arc",
-  "uniswap-v4-arc",
-  // Compound V3 on Optimism: no census of accounts (ui-jobs 578).
-  "compound-v3-optimism",
   // Lido (ui-jobs 570): a stake carries no debt and no threshold.
   "lido",
   // Fluid on Base, read on visit: no census of positions (ui-jobs 574).
   "fluid-base",
-  // Morpho Blue on Arc: no census of positions (ui-jobs 577).
-  "morpho-arc",
-  // Morpho Blue on Optimism: no census of positions (ui-jobs 578).
-  "morpho-optimism",
-  // Aave V4 on Arc: no census of accounts (ui-jobs 577).
-  "aave-v4-arc",
-  // Aave V3 on Optimism: no census of accounts (ui-jobs 578).
-  "aave-v3-optimism",
   // Euler V2 on Base and Arbitrum: a wallet's accounts are read when it is
   // visited, and no census of holders is built.
   "euler-v2-base",
@@ -121,7 +105,7 @@ export const COUNTED_PROTOCOLS = LAUNCHED_PROTOCOLS.filter(
 
 /** The chains the count is drawn from, as the copy names them: the launched production chains with a
  *  counted explorer, in their roster order, three or more with an Oxford comma. A chain whose explorers
- *  are all outside the count (Optimism's, read on visit; ui-jobs 578) is not named. */
+ *  are all outside the count is not named. */
 export function countedChainNames(): string {
   const counted = new Set(COUNTED_PROTOCOLS.map((p) => p.chainId));
   const names = launchedProductionChains()

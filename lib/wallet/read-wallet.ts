@@ -38,13 +38,11 @@ import { readLiquityV1Sp, type LiquityV1DepositListResponse } from "@/lib/source
 import { readLiquityV2Sp, type LiquityV2DepositListResponse } from "@/lib/sources/api/liquity-v2-sp";
 import { readLiquityV1Staking, type LiquityV1StakeListResponse } from "@/lib/sources/api/liquity-v1-staking";
 import { aaveV3Base, aaveV3Ethereum, seamless, spark } from "@/lib/wallet/families/aave";
-import { ARC_ON_WALLET, aaveV4Arc, aaveV4Base, aaveV4Ethereum } from "@/lib/wallet/families/aave-v4";
+import { aaveV4Base, aaveV4Ethereum } from "@/lib/wallet/families/aave-v4";
 import { compoundV3Base, compoundV3Ethereum } from "@/lib/wallet/families/compound";
 import { compoundV2 } from "@/lib/wallet/families/compound-v2";
 import { moonwellBase, moonwellEthereum } from "@/lib/wallet/families/moonwell";
 import { eulerV2Arbitrum, eulerV2Base } from "@/lib/wallet/families/euler";
-import { aaveV3Optimism, compoundV3Optimism } from "@/lib/wallet/families/optimism";
-import { morphoArc, morphoOptimism } from "@/lib/wallet/families/morpho-at-block";
 import { fluidBase } from "@/lib/wallet/families/fluid-base";
 import { lido } from "@/lib/wallet/families/lido";
 import { lidoLendEthereum } from "@/lib/wallet/families/lido-lend";
@@ -113,7 +111,6 @@ export const WALLET_FAMILIES: FamilyModule[] = [
   aaveV3Arbitrum,
   aaveV4Ethereum,
   aaveV4Base,
-  aaveV4Arc,
   compoundV3Ethereum,
   compoundV3Base,
   compoundV3Arbitrum,
@@ -177,31 +174,27 @@ export const explorerOf = (f: FamilyModule) => {
   return id ? ROSTER_BY_ID.get(id) : undefined;
 };
 
-/** Whether a module's explorer is launched. The roster's `unlaunched` is the one switch, Arc's
- *  included, read at each call, so the wallet page shows and counts the stored rows of launched
- *  explorers only (decision 0076). */
-export const moduleOnWallet = (f: FamilyModule): boolean =>
-  f.summaryChain === "arc" ? ARC_ON_WALLET : !explorerOf(f)?.unlaunched;
+/** Whether a module's explorer is launched. The roster's `unlaunched` is the one switch, read at
+ *  each call, so the wallet page shows and counts the stored rows of launched explorers only
+ *  (decision 0076). */
+export const moduleOnWallet = (f: FamilyModule): boolean => !explorerOf(f)?.unlaunched;
 
 /** The modules whose explorer is unlaunched, worked out once for a read. */
 export const hiddenModules = (): FamilyModule[] => WALLET_FAMILIES.filter((f) => !moduleOnWallet(f));
 
-/** Whether the page shows a stored row: Arc's while `ARC_ON_WALLET`, and any
- *  row a module of an unlaunched explorer takes (its chain and family). */
+/** The chains the wallet page reads. Arc and Optimism are left out (decision 0078): rails-server
+ *  still stores Arc rows, and the page shows none of them. */
+const WALLET_CHAINS: readonly string[] = ["ethereum", "base", "arbitrum", "sepolia"];
+
+/** Whether the page shows a stored row: one on a chain it reads, and not one a module of an
+ *  unlaunched explorer takes (its chain and family). */
 export const rowOnWallet = (r: WalletSummaryRow, hidden: FamilyModule[] = hiddenModules()): boolean =>
-  !(r.chain === "arc" && !ARC_ON_WALLET) && !hidden.some((f) => takesRow(f, r));
+  WALLET_CHAINS.includes(r.chain) && !hidden.some((f) => takesRow(f, r));
 
 /** The families read at visit, with no store (lib/wallet/families/visit.ts),
  *  in the decision's order. Each makes no call while its explorer is
  *  unlaunched. */
-export const WALLET_VISIT_FAMILIES: VisitModule[] = [
-  aaveV3Optimism,
-  compoundV3Optimism,
-  morphoOptimism,
-  morphoArc,
-  fluidBase,
-  lido,
-];
+export const WALLET_VISIT_FAMILIES: VisitModule[] = [fluidBase, lido];
 
 /** The families the page reads, by chain, in one sentence for the empty
  *  state: "Aave V3, … and Lido Lend on Ethereum; … on Base; …". A module whose
@@ -221,7 +214,6 @@ export function walletFamiliesLine(): string {
     ethereum: "on Ethereum",
     base: "on Base",
     arbitrum: "on Arbitrum",
-    arc: "on Arc",
     sepolia: "on Sepolia (testnet)",
   };
   return [...byChain.values()]
@@ -229,8 +221,8 @@ export function walletFamiliesLine(): string {
     .join("; ");
 }
 
-/** The families read at each visit, by chain, for the empty state: "Aave V3,
- *  Compound V3 and Morpho Blue on Optimism"; empty while none is on. */
+/** The families read at each visit, by chain, for the empty state: "Fluid on
+ *  Base"; empty while none is on. */
 export const walletVisitLine = (): string => visitFamiliesLine(WALLET_VISIT_FAMILIES);
 
 /** Every entry the presence check asks about (decision 0073 point 2): each visit module that is
@@ -459,7 +451,7 @@ export async function readListingRows(
  * family and chain; without it the route answers only the pairs production
  * web draws. Later wallet branches reuse this constant.
  */
-export const WALLET_API_SCOPE = "families=all&chains=ethereum,base,arbitrum,arc,sepolia";
+export const WALLET_API_SCOPE = `families=all&chains=${WALLET_CHAINS.join(",")}`;
 
 /** The summary route's URL for one page of an address's rows. */
 export const walletSummaryUrl = (base: string, address: string, limit: number, offset: number): string =>
@@ -594,8 +586,8 @@ async function summaryWithListing(
   const extra = await listing;
   const open = extra.rows.filter((r) => r.status === "open").length;
   // Testnet rows stay in `rows` and leave the totals. The rows of an
-  // unlaunched explorer (Arc's, the eight of decision 0076) leave the rows and
-  // the totals.
+  // unlaunched explorer (the eight of decision 0076) leave the rows and the
+  // totals.
   const testnet = rows.filter((r) => !countedRow(r));
   const off = hiddenModules();
   const hidden = rows.filter((r) => !rowOnWallet(r, off));
@@ -830,14 +822,8 @@ async function readWalletInScope(address: string, readerIp: string | undefined, 
   };
 }
 
-/** A chain id as the counts name it ("optimism"); none for a chain they do not count, Sepolia among them. */
-const COUNTED_CHAINS = new Set<string>([
-  "ethereum",
-  "base",
-  "arbitrum",
-  "optimism",
-  "arc",
-] satisfies WalletCountsChain[]);
+/** A chain id as the counts name it ("base"); none for a chain they do not count, Sepolia among them. */
+const COUNTED_CHAINS = new Set<string>(["ethereum", "base", "arbitrum"] satisfies WalletCountsChain[]);
 const slugOf = (id: ChainId): WalletCountsChain | undefined => {
   const slug = CHAINS[id]?.slug;
   return slug && COUNTED_CHAINS.has(slug) ? (slug as WalletCountsChain) : undefined;

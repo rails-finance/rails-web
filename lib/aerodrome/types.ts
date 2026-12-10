@@ -10,10 +10,8 @@ import type { BlockRef, UniToken } from "../uniswap/types";
 /** Slipstream's three position managers: the first factory, the factory with gauge caps, and gauges v3.
  *  Token ids overlap across them, so a position is keyed by both. */
 export type AeroDeployment = "initial" | "caps" | "gv3";
-/** Velodrome's two on Optimism: the first factory and gauges v2. */
-export type VeloDeployment = "initial" | "gv2";
-/** A position manager's name on any Slipstream site (lib/aerodrome/sites.ts). */
-export type SlipstreamDeployment = AeroDeployment | VeloDeployment;
+/** A position manager's name on a Slipstream site (lib/aerodrome/sites.ts). */
+export type SlipstreamDeployment = AeroDeployment;
 
 /** The contracts the receipts name (checked on chain 10 Nov 2026). */
 export const AERO_CONTRACTS = {
@@ -92,10 +90,9 @@ export interface AeroStaked {
   minStakeSeconds: number | null;
 }
 
-/** GET /api/at-block/aerodrome/position?deployment=&id=, and /api/at-block/velodrome/position?chain=10&…,
- *  where `aero` carries VELO's price legs. */
+/** GET /api/at-block/aerodrome/position?deployment=&id= */
 export interface AeroPositionRead {
-  chainId: 8453 | 10;
+  chainId: 8453;
   deployment: SlipstreamDeployment;
   nfpm: string;
   id: string;
@@ -127,7 +124,7 @@ export interface AeroPositionRead {
 
 /** GET /api/at-block/aerodrome/positions?owner= */
 export interface AeroPositionsRead {
-  chainId: 8453 | 10;
+  chainId: 8453;
   head: BlockRef;
   positions: {
     deployment: SlipstreamDeployment;

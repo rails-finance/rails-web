@@ -16,7 +16,7 @@
  */
 
 import type { ProtocolType } from "@/lib/shared/protocol-types";
-import { CHAINS, MAINNET_CHAIN_ID, isChainOffSite, type ChainId, type ChainMeta } from "@/lib/shared/chains";
+import { CHAINS, MAINNET_CHAIN_ID, type ChainId, type ChainMeta } from "@/lib/shared/chains";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import type { ProtocolLifecycle } from "@/lib/shared/lifecycle";
 import { POLARIS_TESTNET_CLOSED } from "@/lib/polaris/asset-catalog";
@@ -119,9 +119,7 @@ type ProtocolSpec = {
    *  a chain-1 row sitting beside twenty launched ones — a chain-level flag could not reach it.
    *  `launchedChains()` below derives the offered chains from the entries, so
    *  a chain is offered exactly while one of its explorers is launched, with
-   *  nothing to keep in step. The one chain-level switch is `CHAINS_OFF_SITE`
-   *  (lib/shared/chains.ts), which sets this flag on every entry of a chain
-   *  taken off the site and also closes its routes. The six Base explorers launched with phase one
+   *  nothing to keep in step. The six Base explorers launched with phase one
    *  (rails-ops decision 0030, 2026-09-23); their open matrix cells show as
    *  dashes.
    *
@@ -279,43 +277,6 @@ const SPECS: ProtocolSpec[] = [
     subPages: [{ segment: "markets", label: "Market overview", tab: "Markets" }],
   },
   {
-    // Morpho Blue on Arc (rails-ops ui-jobs 577), read from the chain when a
-    // page opens: a front door taking a wallet, its positions at
-    // `<route>/<wallet>`, each opening `<route>/<wallet>/<market id>`; the
-    // Markets pages are the shared Morpho pages, fed by rails-server's
-    // /api/at-block/morpho-arc routes. Unlaunched while Miles reads it.
-    id: "morpho-arc",
-    session: "morpho-arc",
-    label: "Morpho Blue",
-    chainId: 5042,
-    slug: "morpho",
-    protocolKey: "morpho",
-    type: "lending",
-    tags: ["Lend", "Borrow"],
-    desc: "Morpho Blue on Arc: a wallet's positions across every market, each with its collateral, debt and LTV against the market's line, and 30 days of interest",
-    positionListing: false,
-    history: "none",
-    unlaunched: true,
-    subPages: [{ segment: "markets", label: "Market overview", tab: "Markets" }],
-  },
-  {
-    // Morpho Blue on Optimism (rails-ops ui-jobs 578), Arc's pages on
-    // Optimism's deployment, fed by rails-server's /api/at-block/morpho-optimism
-    // routes.
-    id: "morpho-optimism",
-    session: "morpho-optimism",
-    label: "Morpho Blue",
-    chainId: 10,
-    slug: "morpho",
-    protocolKey: "morpho",
-    type: "lending",
-    tags: ["Lend", "Borrow"],
-    desc: "Morpho Blue on Optimism: a wallet's positions across every market, each with its collateral, debt and LTV against the market's line, and 30 days of interest",
-    positionListing: false,
-    history: "none",
-    subPages: [{ segment: "markets", label: "Market overview", tab: "Markets" }],
-  },
-  {
     id: "aave-v4",
     session: "aave-v4",
     label: "Aave V4",
@@ -350,49 +311,6 @@ const SPECS: ProtocolSpec[] = [
       { segment: "markets", label: "Spokes", tab: "Spokes" },
       { segment: "hubs", label: "Hubs", tab: "Hubs" },
     ],
-  },
-  {
-    // Aave V4 on Arc (rails-ops ui-jobs 577): the Core hub and its three
-    // lending spokes (Main, Forex, USDC Maple), read from the chain when a
-    // page opens. A front door taking a wallet, its spoke accounts at
-    // `<route>/<wallet>`, each opening `<route>/spoke/<spoke>/<wallet>`; the
-    // Spokes and Hubs pages are Ethereum's and Base's, fed by rails-server's
-    // /api/at-block/aave-v4-arc routes. Unlaunched while Miles reads it.
-    id: "aave-v4-arc",
-    session: "aave-v4-arc",
-    label: "Aave V4",
-    chainId: 5042,
-    slug: "aave-v4",
-    protocolKey: "aave-v4",
-    type: "lending",
-    tags: ["Lend", "Borrow"],
-    desc: "Aave V4 on Arc: a wallet's accounts on the Core hub's three spokes, each with its balances in dollars at the spoke's oracle, its health factor and 30 days of interest",
-    positionListing: false,
-    history: "none",
-    unlaunched: true,
-    subPages: [
-      { segment: "markets", label: "Spokes", tab: "Spokes" },
-      { segment: "hubs", label: "Hubs", tab: "Hubs" },
-    ],
-  },
-  {
-    // Aave V3 on Optimism (rails-ops ui-jobs 578): one Pool, read from the
-    // chain when a page opens. A front door taking a wallet, its account at
-    // `<route>/<wallet>`, and the market overview and reserve pages that
-    // Ethereum, Base and Arbitrum draw, fed by rails-server's
-    // /api/at-block/aave-v3-optimism routes.
-    id: "aave-v3-optimism",
-    session: "aave-v3-optimism",
-    label: "Aave V3",
-    chainId: 10,
-    slug: "aave-v3",
-    protocolKey: "aave-v3",
-    type: "lending",
-    tags: ["Lend", "Borrow"],
-    desc: "Aave V3 on Optimism: a wallet's account on the Pool, its balances in dollars at Aave's oracle, its health factor and 30 days of interest",
-    positionListing: false,
-    history: "none",
-    subPages: [{ segment: "markets", label: "Market overview", tab: "Markets" }],
   },
   {
     // Aerodrome Slipstream on Base (rails-ops ui-jobs 566), Uniswap's door 1
@@ -571,46 +489,6 @@ const SPECS: ProtocolSpec[] = [
     frontDoor: true,
     listingLinkLabel: "Accounts Rails has read",
     subPages: [{ segment: "markets", label: "Market overview", tab: "Markets" }],
-  },
-  {
-    // Compound V3 on Optimism (rails-ops ui-jobs 578): three Comets, read from
-    // the chain when a page opens. A front door taking a wallet, its Comets at
-    // `<route>/<wallet>`, one Comet's account at `<route>/<comet>/<wallet>`, and
-    // the Markets pages Ethereum, Base and Arbitrum draw, fed by rails-server's
-    // /api/at-block/compound-v3-optimism routes.
-    id: "compound-v3-optimism",
-    session: "compound-v3-optimism",
-    label: "Compound V3",
-    chainId: 10,
-    slug: "compound-v3",
-    protocolKey: "compound",
-    type: "lending",
-    tags: ["Lend", "Borrow"],
-    desc: "Compound V3 on Optimism: a wallet's account in each of three Comets, its balances at each Comet's price feeds, its borrowing limit and 30 days of interest",
-    positionListing: false,
-    history: "none",
-    subPages: [{ segment: "markets", label: "Market overview", tab: "Markets" }],
-  },
-  {
-    // Velodrome Slipstream on Optimism (rails-ops ui-jobs 578), on Aerodrome's
-    // pages (lib/aerodrome/sites.ts): a front door taking a wallet, its
-    // positions at `<route>/<wallet>`, each opening
-    // `<route>/position/<deployment>/<id>` (ids overlap across the two position
-    // managers). Reads come from rails-server's /api/at-block/velodrome routes.
-    id: "velodrome",
-    session: "velodrome",
-    label: "Velodrome",
-    chainId: 10,
-    slug: "velodrome",
-    // Hue 31.5 (427's spread), from Velodrome's red #FF1100 (30) in oklch (the mark's outer band, from
-    // the favicon on velodrome.finance).
-    brand: 31.5,
-    type: "dex",
-    tags: ["Liquidity"],
-    desc: "Concentrated liquidity on Optimism, staked or not: a position's range, fees or VELO and pool over the last 30 days",
-    positionListing: false,
-    history: "none",
-    subPages: [],
   },
   {
     id: "dolomite",
@@ -1020,39 +898,6 @@ const SPECS: ProtocolSpec[] = [
     subPages: [],
   },
   {
-    // Uniswap V3 and V4 on Arc (rails-ops ui-jobs 577), on the same pages as
-    // Arbitrum's, read from the chain when a page opens. Unlaunched while
-    // Miles reads it.
-    id: "uniswap-v3-arc",
-    session: "uniswap-v3-arc",
-    label: "Uniswap V3",
-    chainId: 5042,
-    slug: "uniswap-v3",
-    protocolKey: "uniswap-v3",
-    type: "dex",
-    tags: ["Liquidity"],
-    desc: "Uniswap V3 on Arc: a position's range, fees and pool over the last 30 days",
-    positionListing: false,
-    unlaunched: true,
-    history: "none",
-    subPages: [],
-  },
-  {
-    id: "uniswap-v4-arc",
-    session: "uniswap-v4-arc",
-    label: "Uniswap V4",
-    chainId: 5042,
-    slug: "uniswap-v4",
-    protocolKey: "uniswap-v4",
-    type: "dex",
-    tags: ["Liquidity"],
-    desc: "Uniswap's singleton pools on Arc, hooks included: a position's range, fees and pool over the last 30 days",
-    positionListing: false,
-    unlaunched: true,
-    history: "none",
-    subPages: [],
-  },
-  {
     // Pendle on Ethereum, phase 1: a wallet's PT, YT and LP per market at a
     // pinned block, from the routers' events and chain reads. A Pendle market
     // is not a share vault and holds no loan, so there is no position listing
@@ -1285,36 +1130,6 @@ const SPECS: ProtocolSpec[] = [
     subPages: [],
   },
   {
-    // Uniswap V3 and V4 on Optimism (rails-ops ui-jobs 578), on the same pages
-    // as Arbitrum's, read from the chain when a page opens.
-    id: "uniswap-v3-optimism",
-    session: "uniswap-v3-optimism",
-    label: "Uniswap V3",
-    chainId: 10,
-    slug: "uniswap-v3",
-    protocolKey: "uniswap-v3",
-    type: "dex",
-    tags: ["Liquidity"],
-    desc: "Uniswap V3 on Optimism: a position's range, fees and pool over the last 30 days",
-    positionListing: false,
-    history: "none",
-    subPages: [],
-  },
-  {
-    id: "uniswap-v4-optimism",
-    session: "uniswap-v4-optimism",
-    label: "Uniswap V4",
-    chainId: 10,
-    slug: "uniswap-v4",
-    protocolKey: "uniswap-v4",
-    type: "dex",
-    tags: ["Liquidity"],
-    desc: "Uniswap's singleton pools on Optimism, hooks included: a position's range, fees and pool over the last 30 days",
-    positionListing: false,
-    history: "none",
-    subPages: [],
-  },
-  {
     // The first entry here whose WHOLE PRODUCT is vaults, and therefore a
     // roster subject rather than a section (rails-ops decision 0027 point 2).
     // The `vaults` segment is kept although nothing else lives under this door,
@@ -1416,9 +1231,7 @@ export const PROTOCOLS: ProtocolEntry[] = SPECS.map((spec) => {
   const [first, ...rest] = spec.subPages;
   const subPages: ProtocolEntry["subPages"] = first ? [sub(first), ...rest.map(sub)] : [];
   const listingHref = spec.frontDoor ? `${href}/positions` : href;
-  // An entry on a chain off the site counts as unlaunched (chains.ts `CHAINS_OFF_SITE`).
-  const unlaunched = spec.unlaunched ?? (isChainOffSite(spec.chainId) ? (true as const) : undefined);
-  return { ...spec, unlaunched, href, listingHref, subPages, infoHref: `${href}/info` };
+  return { ...spec, href, listingHref, subPages, infoHref: `${href}/info` };
 });
 
 /** The roster a LISTING surface shows — the nav switcher, the home tile strip,
@@ -1565,13 +1378,10 @@ export const POSITION_NOUN: Record<SessionProtocol, string> = {
   morpho: "Position",
   "morpho-base": "Position",
   "morpho-arbitrum": "Position",
-  "morpho-arc": "Position",
-  "morpho-optimism": "Position",
   spark: "Position",
   compound: "Account",
   "compound-base": "Account",
   "compound-v3-arbitrum": "Account",
-  "compound-v3-optimism": "Account",
   "compound-v2": "Position",
   dolomite: "Account",
   pwn: "Loans",
@@ -1594,23 +1404,16 @@ export const POSITION_NOUN: Record<SessionProtocol, string> = {
   "uniswap-v3": "Position",
   "uniswap-v4": "Position",
   aerodrome: "Position",
-  velodrome: "Position",
   "uniswap-v3-base": "Position",
   "uniswap-v4-base": "Position",
   "uniswap-v3-arbitrum": "Position",
   "uniswap-v4-arbitrum": "Position",
-  "uniswap-v3-optimism": "Position",
-  "uniswap-v4-optimism": "Position",
   "pancakeswap-v3-base": "Position",
   "pancakeswap-v3-arbitrum": "Position",
-  "uniswap-v3-arc": "Position",
-  "uniswap-v4-arc": "Position",
   // A wallet's stETH and wstETH; the page names it a stake.
   lido: "Stake",
   "lido-lend": "Position",
   "fluid-base": "Position",
-  "aave-v4-arc": "Position",
-  "aave-v3-optimism": "Position",
   // One account's holding in one vault.
   "euler-v2-base": "Position",
   "euler-v2-arbitrum": "Position",

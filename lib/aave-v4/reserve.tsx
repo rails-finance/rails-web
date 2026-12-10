@@ -15,8 +15,8 @@
 //   M3.7 beside M3.8, the largest suppliers and borrowers of this spoke reserve,
 //        each holder's share of the spoke's side (each full width where a side
 //        has no rows).
-// What the store doesn't hold on a chain (Base: history and changes; Arc: those
-// and the holders) is one tile with one line (`notIndexedSection`).
+// What the store doesn't hold on a chain (Base: history and changes) is one
+// tile with one line (`notIndexedSection`).
 // Drawn on the tile layout (ui-jobs 675): no panel fills, hairlines between.
 // The head is one read (`/api/at-block/aave-v4/reserve`); a token the spoke lists
 // from two hubs needs `?hub=`, and without it the page asks which.
@@ -59,7 +59,6 @@ import {
   type V4Line,
   type V4ReserveFigures,
   type V4Spoke,
-  readOnVisit,
 } from "@/lib/aave-v4/markets";
 import {
   availableProv,
@@ -83,7 +82,7 @@ import {
   V4StateTags,
   type V4Names,
 } from "@/components/protocol/aave-v4/aave-v4-market-parts";
-import { headQuery, headRead, namesOf, PREMIUM_LINE, protocolOf, RATE_TIP, useV4Stored } from "@/lib/aave-v4/product";
+import { headQuery, namesOf, PREMIUM_LINE, protocolOf, RATE_TIP, useV4Stored } from "@/lib/aave-v4/product";
 import { chainMeta, explorerUrl } from "@/lib/shared/chains";
 import { formatCompactTitled } from "@/lib/shared/format-compact";
 import { V4_RATE, v4Apy, v4ApyText } from "@/lib/aave-v4/rates";
@@ -219,17 +218,13 @@ function reserveHead(d: V4Deployment, sp: V4Spoke, l: V4Line, f: V4ReserveFigure
       href: `${hubsHref(d)}#hub-${l.hub}`,
       internal: true,
     },
-    ...(readOnVisit(d)
-      ? []
-      : [
-          {
-            item: "positions",
-            title: `${sp.name} positions`,
-            subtitle: "Every position on the spoke",
-            href: spokePositionsHref(d, sp.key),
-            internal: true,
-          },
-        ]),
+    {
+      item: "positions",
+      title: `${sp.name} positions`,
+      subtitle: "Every position on the spoke",
+      href: spokePositionsHref(d, sp.key),
+      internal: true,
+    },
     {
       item: "asset",
       title: names.symbol,
@@ -577,9 +572,9 @@ function indexedSections(
 }
 
 /** What the deployment's store holds for a reserve page: Ethereum holds the
- *  history, the changes and the holders; Base the holders; Arc none. */
+ *  history, the changes and the holders; Base the holders. */
 function heldOn(d: V4Deployment) {
-  return { history: d.chain === "ethereum", changes: d.chain === "ethereum", holders: !readOnVisit(d) };
+  return { history: d.chain === "ethereum", changes: d.chain === "ethereum", holders: true };
 }
 
 /** M3.4, M3.6, M3.7 and M3.8 where the store holds none of them: one tile, one
@@ -748,7 +743,7 @@ export function AaveV4ReservePage({
   const asked = isV4HubKey(hub) ? hub : null;
   const line = asked ? (same.find((l) => l.hub === asked) ?? null) : same.length === 1 ? same[0] : null;
   const choose = !line && same.length > 1;
-  const head = useV4Read<V4ReserveHead>(headRead(d), sp && line ? headQuery(sp, line) : null);
+  const head = useV4Read<V4ReserveHead>("head", sp && line ? headQuery(sp, line) : null);
   const [span, setSpan] = useState<HistorySpan>("1Y");
   const from = useMemo(
     () => (span === "All" ? null : new Date(Date.now() - 365 * 86_400_000).toISOString().slice(0, 10)),
@@ -758,7 +753,7 @@ export function AaveV4ReservePage({
     "history",
     d.chain === "ethereum" && line ? { hub: line.hub, asset: addr, ...(from ? { from } : {}) } : null,
   );
-  const holders = useV4Read<V4Holders>("holders", !readOnVisit(d) && sp && line ? headQuery(sp, line) : null);
+  const holders = useV4Read<V4Holders>("holders", sp && line ? headQuery(sp, line) : null);
   const configLog = useV4Read<V4ConfigLog>(
     "config-log",
     d.chain === "ethereum" && sp && line ? headQuery(sp, line) : null,
@@ -888,7 +883,7 @@ export function AaveV4ReservePage({
     <ReservePage
       protocol={protocolOf(d)}
       backHref={back}
-      learnMore={aaveV4Modal(d.chain === "arc" ? "arc_hub" : "hubs")}
+      learnMore={aaveV4Modal("hubs")}
       reserve={reserve}
       what={sp?.name ?? "the spoke"}
       missing={{

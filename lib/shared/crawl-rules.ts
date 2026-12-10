@@ -27,10 +27,6 @@ const ADDRESS_ROOTS = [
   "/arbitrum/pancakeswap-v3",
   "/arbitrum/uniswap-v3",
   "/arbitrum/uniswap-v4",
-  "/arc/aave-v4",
-  "/arc/morpho",
-  "/arc/uniswap-v3",
-  "/arc/uniswap-v4",
   "/base/aave-v3",
   "/base/aerodrome",
   "/base/compound-v3",
@@ -61,12 +57,6 @@ const ADDRESS_ROOTS = [
   "/ethereum/spark",
   "/ethereum/uniswap-v3",
   "/ethereum/uniswap-v4",
-  "/optimism/aave-v3",
-  "/optimism/compound-v3",
-  "/optimism/morpho",
-  "/optimism/uniswap-v3",
-  "/optimism/uniswap-v4",
-  "/optimism/velodrome",
 ];
 
 /** Explorer roots whose next segment, when it starts with a digit, is a position id
@@ -87,7 +77,6 @@ const COMPOUND_V3_MARKETS: Record<string, string[]> = {
   "/ethereum/compound-v3": ["usdc", "weth", "usdt"],
   "/base/compound-v3": ["usdc", "weth", "usds", "aero", "usdbc"],
   "/arbitrum/compound-v3": ["usdc", "usdce", "usdt", "weth"],
-  "/optimism/compound-v3": ["usdc", "usdt", "weth"],
 };
 
 /** Segments that only ever lead to a wallet's or a position's page, wherever they sit. A
@@ -147,7 +136,7 @@ export const PREVIEW_CLOSED_PATHS: string[] = ["/api/", "/wallet/", "/export/", 
 /** The open pages Vercel's cache serves (next.config.ts `headers()`), as Next route
  *  sources. crawl-rules.test.mjs fails when a page keyed by a wallet or a position
  *  matches one. */
-const CHAIN = "/:chain(ethereum|base|arbitrum|optimism|arc|sepolia)";
+const CHAIN = "/:chain(ethereum|base|arbitrum|sepolia)";
 export const OPEN_PAGE_SOURCES = [
   "/protocols",
   `${CHAIN}/:protocol`,

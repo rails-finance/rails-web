@@ -115,11 +115,11 @@ test("the wallet total sums what states dollars and names what it leaves out (wa
 });
 
 test("dollars at another protocol's oracle or a feed, named on the row, count in the totals (844 A)", () => {
-  const src = "Aave V3 Optimism's oracle for the loan asset";
+  const src = "Aave V3 Arbitrum's oracle for the loan asset";
   const s = walletSections(
     [
       pos("aave-v3", { collateralUsd: 142500, debtUsd: 133900 }),
-      pos("morpho", { chain: 10, usdOwnOracle: false, usdSource: src, collateralUsd: 88000, debtUsd: 82000 }),
+      pos("morpho", { chain: 42161, usdOwnOracle: false, usdSource: src, collateralUsd: 88000, debtUsd: 82000 }),
       pos("morpho", { chain: 8453, status: "closed", history: { closedAt: 5 } }),
     ],
     { bands: true },

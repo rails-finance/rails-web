@@ -1,7 +1,6 @@
 // A position past its liquidation line says what happens next, phase B
 // (rails-ops ui-jobs 908): the Aave V3 family (Core, Base, Arbitrum, Seamless,
-// SparkLend, Optimism), Aave V4 on Ethereum and Arc, and Compound V3 on
-// Optimism. Each family's sentences past the line and under it, from the
+// SparkLend) and Aave V4 on Ethereum. Each family's sentences past the line and under it, from the
 // answers in scripts/fixtures/liquidation-next-aave/ (each file's `_capture`
 // header says whether it is a live answer or shaped from the server's code),
 // with a stored answer, a paused reserve, an e-mode collateral and a health
@@ -21,12 +20,6 @@ registerAppResolver();
 const { aaveV3LiquidationTerms, aaveV3PastLine, aaveV3OriginRules, SEAMLESS_RULES, SPARKLEND_RULES } = await import(
   "../../lib/aave-v3/liquidation-terms.ts"
 );
-const { opPosition } = await import("../../lib/aave-v3-optimism/position.ts");
-const { cardExplainer: opExplainer, pastLineWords: opPastLine } = await import("../../lib/aave-v3-optimism/words.ts");
-const { arcPosition } = await import("../../lib/aave-v4-arc/position.ts");
-const { cardExplainer: arcExplainer } = await import("../../lib/aave-v4-arc/words.ts");
-const { positionFigures: opcFigures } = await import("../../lib/compound-v3-optimism/position.ts");
-const { cardExplainer: opcExplainer } = await import("../../lib/compound-v3-optimism/words.ts");
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const FX = join(ROOT, "scripts/fixtures/liquidation-next-aave");
@@ -503,55 +496,6 @@ test("908b spark: a grouped pane at its worst stays within four a group and eigh
   assert.match(text(el), /The USDC reserve is paused/);
 });
 
-// ── Aave V3 Optimism (revision 12), from the configuration word ─────────────
-
-const OP = fixture("optimism-0xb32c.json");
-const opAt = (hfWad, edit = (r) => r) => ({
-  ...OP,
-  account: { ...OP.account, healthFactor: hfWad },
-  reserves: OP.reserves.map(edit),
-});
-const opGroup = (read) => opExplainer(opPosition(read)).find((g) => g.title === "How close it is to liquidation");
-test("908b aave-v3-optimism (live, health factor derived): the revision-12 sentences, decoded from the configuration word", () => {
-  const g = opGroup(opAt("970000000000000000"));
-  const s = g.bullets.join(" ");
-  assert.match(s, /Anyone but the borrower can now repay up to half of the debt\./);
-  assert.match(s, /The position gives up collateral worth the repayment plus 5% to 7\.2%\./);
-  // The live WETH debt is a few hundred dollars at the oracle: under $2,000.
-  assert.match(s, /This position owes under \$2,000 of WETH, so one call can repay all of it\./);
-  assert.match(
-    s,
-    /None of this position's reserves is paused; Rails does not read whether a grace period delays liquidation\./,
-  );
-  assert.doesNotMatch(s, /If the health factor falls below 1/);
-  assert.ok(g.bullets.length <= 4, `${g.bullets.length} bullets`);
-  withinSentence(s);
-  // Under the line (live) the old sentence stays.
-  assert.match(opGroup(OP).bullets.join(" "), /If the health factor falls below 1, anyone can repay/);
-  // At 0.95 or below, with WETH and USDC owed: all of one debt asset.
-  assert.match(opGroup(opAt("940000000000000000")).bullets.join(" "), /repay all of one debt asset in a call/);
-});
-
-test("908b aave-v3-optimism: a paused reserve (derived, bit 60); the e-mode bonus where the bitmap counts the collateral (derived)", () => {
-  const paused = (r) =>
-    r.symbol === "USDC" ? { ...r, configuration: (BigInt(r.configuration) | (BigInt(1) << BigInt(60))).toString() } : r;
-  const g = opGroup(opAt("970000000000000000", paused));
-  assert.match(g.bullets.join(" "), /The USDC reserve is paused, which stops any liquidation that uses it\./);
-  assert.ok(g.bullets.length <= 4, `${g.bullets.length} bullets`);
-  const weth = OP.reserves.find((r) => r.symbol === "WETH").id;
-  const wst = OP.reserves.find((r) => r.symbol === "wstETH").id;
-  const bitmap = ((BigInt(1) << BigInt(weth)) | (BigInt(1) << BigInt(wst))).toString();
-  const em = (bps) => ({
-    ...opAt("970000000000000000"),
-    emode: { id: 1, label: "ETH correlated", ltv: 9000, lt: 9300, liquidationBonusBps: bps, collateralBitmap: bitmap },
-  });
-  // In the pane the category's line fills Holdings to three, so the bonus
-  // steps aside for the eight (prose-limits Z1); the sentences with room:
-  assert.doesNotMatch(opGroup(em(10100)).bullets.join(" "), /gives up collateral/);
-  assert.match(opPastLine(opPosition(em(10100)), 0.97, 4).join(" "), /plus 1%\./);
-  assert.match(opPastLine(opPosition(em(null)), 0.97, 4).join(" "), /plus a bonus\./);
-});
-
 // ── Aave V4 on Ethereum ──────────────────────────────────────────────────────
 
 const V4 = fixture("v4-ethereum-0x0fc9.json");
@@ -624,125 +568,6 @@ test("908b aave-v4 ethereum: with interest, the rate and three History bullets, 
   assert.ok(total <= 8, `${total} bullets: ${JSON.stringify(c)} ${text(el)}`);
   assert.equal(c.History, 3, "three History bullets");
   assert.match(text(el), /Anyone but the borrower can repay debt/);
-});
-
-// ── Aave V4 on Arc ───────────────────────────────────────────────────────────
-
-const arcReserve = (o) => ({
-  underlying: "0x3600000000000000000000000000000000000000",
-  decimals: 6,
-  hub: "0x17288dfc86205301064577b98b02b81017e6f79c",
-  assetId: 0,
-  supplied: "0",
-  debt: "0",
-  isCollateral: false,
-  hasBorrow: false,
-  position: { drawnShares: "0", premiumShares: "0", premiumOffsetRay: "0", suppliedShares: "0", dynamicConfigKey: 0 },
-  collateralRisk: 0,
-  paused: false,
-  frozen: false,
-  borrowable: true,
-  collateralFactor: 8000,
-  maxLiquidationBonus: 10500,
-  liquidationFee: 1000,
-  price: "100000000",
-  priceSource: null,
-  drawnRate: null,
-  past: null,
-  ...o,
-});
-const arcRead = (hfWad, { target = "1050000000000000000", paused = false } = {}) => ({
-  chainId: 5042,
-  head: { block: 30671646, time: 1794391097 },
-  then: { block: 25494000, time: 1791763536 },
-  provider: "shaped",
-  wallet: "0xff653908bd39fb1457464a4a060dffb36867503b",
-  hub: { key: "core", name: "Core", address: "0x17288dfc86205301064577b98b02b81017e6f79c" },
-  spoke: {
-    key: "main",
-    name: "Main",
-    address: "0xb843bdc3a87a05e77e07df9fe48928b3a34b134d",
-    oracle: "0x6ffe98f3422041236c19923edb949f18a69e8a09",
-    priceDecimals: 8,
-    liquidationConfig: target
-      ? { targetHealthFactor: target, healthFactorForMaxBonus: "950000000000000000", liquidationBonusFactor: "2000" }
-      : null,
-    reserveCount: 2,
-  },
-  account: {
-    riskPremium: "0",
-    avgCollateralFactor: "800000000000000000",
-    healthFactor: hfWad,
-    totalCollateralValue: "0",
-    totalDebtValueRay: "0",
-    activeCollateralCount: "1",
-    borrowCount: "1",
-  },
-  reserves: [
-    arcReserve({
-      reserveId: 1,
-      symbol: "WETH",
-      underlying: "0x4200000000000000000000000000000000000006",
-      decimals: 18,
-      supplied: "1000000000000000000",
-      isCollateral: true,
-      maxLiquidationBonus: 10600,
-      price: "220000000000",
-      paused,
-    }),
-    arcReserve({ reserveId: 0, symbol: "USDC", debt: "1800000000", hasBorrow: true, paused: null }),
-  ],
-});
-const arcGroup = (read) => arcExplainer(arcPosition(read)).find((g) => g.title === "How close it is to liquidation");
-test("908b aave-v4-arc: past the line, the spoke's target, up to the position's maximum bonus, the pause as read", () => {
-  const g = arcGroup(arcRead("970000000000000000"));
-  const s = g.bullets.join(" ");
-  assert.match(s, /Anyone but the borrower can repay debt to bring the health factor to 1\.05\./);
-  assert.match(s, /plus up to 6%\./);
-  assert.match(
-    s,
-    /Rails does not read whether this position's reserves or spoke are paused\./,
-    "one reserve's flag did not answer",
-  );
-  assert.ok(g.bullets.length <= 4);
-  withinSentence(s);
-  const read = arcRead("970000000000000000", { target: null, paused: true });
-  read.reserves[1].paused = false;
-  const p = arcGroup(read).bullets.join(" ");
-  assert.match(p, /back to the spoke's target/);
-  assert.match(p, /The WETH reserve is paused, which stops any liquidation that uses it\./);
-  const off = arcRead("970000000000000000");
-  off.reserves[1].paused = false;
-  assert.match(
-    arcGroup(off).bullets.join(" "),
-    /None of this position's reserves is paused; Rails does not read whether the spoke is\./,
-  );
-  assert.match(arcGroup(arcRead("1300000000000000000")).bullets.join(" "), /If the health factor falls below 1/);
-});
-
-// ── Compound V3 on Optimism ──────────────────────────────────────────────────
-
-const OPC = fixture("compound-v3-optimism-0xa24d.json");
-const opcGroup = (liquidatable) =>
-  opcExplainer(opcFigures({ ...OPC, account: { ...OPC.account, isLiquidatable: liquidatable } })).find(
-    (g) => g.title === "How close it is to liquidation",
-  );
-test("908b compound-v3-optimism: past the liquidation point, absorb's penalty range and the pause guardian unread", () => {
-  const g = opcGroup(true);
-  const s = g.bullets.join(" ");
-  assert.match(s, /anyone can call absorb on it now\./);
-  assert.doesNotMatch(s, /borrowing capacity/);
-  const all = opcExplainer(opcFigures({ ...OPC, account: { ...OPC.account, isLiquidatable: true } }));
-  assert.ok(all.reduce((a, x) => a + x.bullets.length, 0) <= 8, "eight in the pane");
-  assert.match(
-    s,
-    /Absorb takes all of the collateral and counts its value, less a 7% to 20% penalty, against the debt\./,
-  );
-  assert.match(s, /Compound's pause guardian can pause absorb, and Rails does not read whether it has\./);
-  assert.ok(g.bullets.length <= 4);
-  const under = opcGroup(false).bullets.join(" ");
-  assert.match(under, /it is not liquidatable/);
-  assert.doesNotMatch(under, /pause guardian/);
 });
 
 // ── The mappers, fed the fixtures ────────────────────────────────────────────

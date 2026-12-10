@@ -22,41 +22,33 @@ import { APY_FORMULA, COMPOUNDED, rateFraction } from "@/lib/aave-v4/rates";
 
 const STORED_ETH = "GET /api/aave-v4/hubs";
 const STORED_BASE = "GET /api/aave-v4-base/reserves";
-const STORED_ARC = "GET /api/at-block/aave-v4-arc/markets";
 const HEAD = "GET /api/at-block/aave-v4/reserve";
-const HEAD_ARC = "GET /api/at-block/aave-v4-arc/reserve";
-const headLane = (x: { chainId: number }) => (x.chainId === 5042 ? HEAD_ARC : HEAD);
 const HOLDERS = "GET /api/aave-v4/reserve-holders";
 const HISTORY = "GET /api/aave-v4/hub-asset-history";
 
 const n = (v: number) => v.toLocaleString("en-US");
 
 export interface StoredCoords {
-  chainId: 1 | 8453 | 5042;
+  chainId: 1 | 8453;
   block: number | null;
 }
 
-const storedLane = (c: StoredCoords) =>
-  c.chainId === 8453 ? STORED_BASE : c.chainId === 5042 ? STORED_ARC : STORED_ETH;
-/** Arc's lines are read at the head when the page opens; the other deployments' are stored. */
-const onVisit = (c: StoredCoords) => c.chainId === 5042;
-const lineClass = (c: StoredCoords) => (onVisit(c) ? ("state" as const) : ("indexed" as const));
+const storedLane = (c: StoredCoords) => (c.chainId === 8453 ? STORED_BASE : STORED_ETH);
 const atStored = (c: StoredCoords) => (c.block != null ? ` at block ${n(c.block)}` : "");
 
 /** The read stamp over a stored payload. */
 export function storedStampProv(c: StoredCoords, what: string, at: number | null): Provenance {
   const time = at == null ? "" : ` (${new Date(at * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC)`;
-  if (onVisit(c))
-    return {
-      kind: "chain",
-      pclass: "state",
-      source: { block: c.block ?? undefined },
-      summary: `${what} comes from rails-server's read of the hub, spoke and oracle contracts${atStored(c)}${time}, made when the page opened. The stamp shows the time of that read.`,
-      via: `${storedLane(c)} · hub getSpokeConfig, getSpokeAddedAssets, getSpokeTotalOwed per spoke, spoke oracle getReservePrice, at the head`,
-    };
   return {
     kind: "chain",
-    pclass: lineClass(c),
+    pclass: "state",
+    source: { block: c.block ?? undefined },
+    summary: `${what} comes from rails-server's read of the hub, spoke and oracle contracts${atStored(c)}${time}, made when the page opened. The stamp shows the time of that read.`,
+    via: `${storedLane(c)} · hub getSpokeConfig, getSpokeAddedAssets, getSpokeTotalOwed per spoke, spoke oracle getReservePrice, at the head`,
+  };
+  return {
+    kind: "chain",
+    pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${what} comes from rails-server's store of the hub contracts, read${atStored(c)}${time} by its Aave V4 refresher. The stamp shows the time of that read.`,
     via: `${storedLane(c)} · hub getSpokeConfig, getSpokeAddedAssets, getSpokeTotalOwed per spoke, stored each cycle`,
@@ -68,7 +60,7 @@ export function storedStampProv(c: StoredCoords, what: string, at: number | null
 /** A count of a spoke's reserves. */
 export const reserveCountProv = (spoke: string, count: number, c: StoredCoords): Provenance => ({
   kind: "chain",
-  pclass: lineClass(c),
+  pclass: "indexed",
   source: { block: c.block ?? undefined },
   summary: `${spoke} reserves. ${count} in all, one per token and hub the spoke draws that token from, each a line the hub keeps for the spoke${atStored(c)}.`,
   via: `${storedLane(c)} · one line per (hub, asset, spoke) · counted`,
@@ -77,7 +69,7 @@ export const reserveCountProv = (spoke: string, count: number, c: StoredCoords):
 /** A count of a hub's assets. */
 export const hubAssetCountProv = (hub: string, count: number, c: StoredCoords): Provenance => ({
   kind: "chain",
-  pclass: lineClass(c),
+  pclass: "indexed",
   source: { block: c.block ?? undefined },
   summary: `${hub} hub assets. ${count} in all, each an asset the hub holds for at least one spoke's credit line${atStored(c)}.`,
   via: `${storedLane(c)} · distinct assets over the hub's lines · counted`,
@@ -171,10 +163,7 @@ export function storedValueProv(
   scope: string,
   c: StoredCoords,
   sum: PricedSum,
-  /** The amounts are the hub's totals per asset (Arc), not its lines per spoke. */
-  hubTotals = false,
 ): Provenance {
-  if (hubTotals) return hubValueProv(side, scope, c, sum);
   const getter = side === "supplied" ? "getSpokeAddedAssets" : "getSpokeTotalOwed";
   const words =
     side === "supplied"
@@ -187,29 +176,14 @@ export function storedValueProv(
       via: `${storedLane(c)} · hub ${getter}(assetId, spoke) per line · × ${priceReads(sum)} · summed`,
     },
     sum,
-    `the hub's ${getter}, ${onVisit(c) ? "read at the head" : "stored"}, over its lines`,
-    c.block,
-  );
-}
-
-/** A hub's supplied or borrowed in USD from its own totals per asset, at the spoke oracle's price. */
-function hubValueProv(side: "supplied" | "borrowed", scope: string, c: StoredCoords, sum: PricedSum): Provenance {
-  const getter = side === "supplied" ? "getAddedAssets" : "getAssetTotalOwed";
-  return sumReceipt(
-    {
-      source: { block: c.block ?? undefined },
-      summary: `${scope} ${side}, the hub's total. Each asset's ${side === "supplied" ? "added assets" : "total owed"} over every spoke the hub lends to${atStored(c)}, its tokenization and treasury spokes included, valued at its on-chain price, then added up.`,
-      via: `${storedLane(c)} · hub ${getter}(assetId) per asset · × ${priceReads(sum)} · summed`,
-    },
-    sum,
-    `the hub's ${getter}, read at the head`,
+    `the hub's ${getter}, stored, over its lines`,
     c.block,
   );
 }
 
 /** A token amount's receipt, revalued in USD at its on-chain price: the
  *  amount × the price as shown, to the cent (lib/aave-v4/usd-receipt.ts). */
-/** `c`, where the amount is a stored line's: Arc's lines class as a state read. */
+/** `c`, where the amount is a stored line's. */
 export function pricedAmountProv(
   amount: Provenance,
   symbol: string,
@@ -234,7 +208,7 @@ export function pricedAmountProv(
     via: "",
   });
   const inputs = r?.prov
-    ? r.prov.inputs?.map((i) => (i.label.endsWith(" amount") && c ? { ...i, pclass: lineClass(c) } : i))
+    ? r.prov.inputs?.map((i) => (i.label.endsWith(" amount") && c ? { ...i, pclass: "indexed" as const } : i))
     : undefined;
   return {
     ...amount,
@@ -276,32 +250,10 @@ export function storedAmountProv(
   };
   return {
     kind: what === "liquidity" ? "chain-derived" : "chain",
-    pclass: lineClass(c),
+    pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${scope}, ${label[what]}. ${words[what][0].toUpperCase()}${words[what].slice(1)}${atStored(c)}.${what === "liquidity" ? ` ${ESTIMATE}` : ""}`,
     via: `${storedLane(c)} · ${via[what]}`,
-  };
-}
-
-/** A hub asset's own total over every spoke it lends to (Arc): its tokenization and treasury
- *  spokes' balances are in it, so the lending spokes' credit lines add up to less. */
-export function hubAssetProv(what: "supplied" | "borrowed" | "liquidity", scope: string, c: StoredCoords): Provenance {
-  const call: Record<typeof what, string> = {
-    supplied: "hub getAddedAssets(assetId)",
-    borrowed: "hub getAssetTotalOwed(assetId)",
-    liquidity: "hub getAssetLiquidity(assetId)",
-  };
-  const words: Record<typeof what, string> = {
-    supplied: "The tokens added to the hub by every spoke (Aave's added assets)",
-    borrowed: "The tokens every spoke owes the hub, drawn and premium, with interest",
-    liquidity: "The tokens the hub holds undrawn",
-  };
-  return {
-    kind: "chain",
-    pclass: lineClass(c),
-    source: { block: c.block ?? undefined },
-    summary: `${scope}, ${what}, the hub's total. ${words[what]}${atStored(c)}, its tokenization and treasury spokes included; the credit lines below are the lending spokes' alone.`,
-    via: `${storedLane(c)} · ${call[what]}`,
   };
 }
 
@@ -312,7 +264,7 @@ const ESTIMATE = "An estimate from stored totals; each spoke's reserve page read
 export function storedRatioProv(what: "utilization" | "credit used", scope: string, c: StoredCoords): Provenance {
   return {
     kind: "chain-derived",
-    pclass: lineClass(c),
+    pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary:
       what === "utilization"
@@ -334,16 +286,16 @@ export function storedRateProv(
   if (what === "borrow APY")
     return {
       kind: "chain-derived",
-      pclass: lineClass(c),
+      pclass: "indexed",
       summary: `${scope}, borrow APY. The drawn rate the hub set for the asset when it last accrued interest, the same for every spoke drawing it, ${COMPOUNDED}. Borrowers pay it plus a premium set by their collateral's risk.`,
-      via: `${storedLane(c)} · ${onVisit(c) ? "hub getAssetDrawnRate(assetId)" : "hub UpdateAsset log · drawnRate"} ÷ 10^27, compounded`,
+      via: `${storedLane(c)} · hub UpdateAsset log · drawnRate ÷ 10^27, compounded`,
       formula: APY_FORMULA,
       inputs: [
         {
           label: "drawn rate",
           ...(apr != null ? { value: rateFraction(apr) } : {}),
           kind: "chain",
-          pclass: lineClass(c),
+          pclass: "indexed",
           note: "the hub's drawnRate ÷ 10^27, a year",
         },
         { label: "seconds a year", value: "31,536,000", kind: "chain-derived", definition: true, note: "365 days" },
@@ -352,13 +304,13 @@ export function storedRateProv(
   if (what === "liquidity fee")
     return {
       kind: "chain",
-      pclass: lineClass(c),
+      pclass: "indexed",
       summary: `${scope}, liquidity fee. The share of borrowers' interest the hub keeps; suppliers get the rest.`,
       via: `${storedLane(c)} · hub getAssetConfig(assetId).liquidityFee, in basis points`,
     };
   return {
     kind: "chain-derived",
-    pclass: lineClass(c),
+    pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${scope}, supply APY. The drawn rate × borrowed ÷ supplied × (1 − liquidity fee), ${COMPOUNDED}. Borrowed carries the premium, so the rate includes what borrowers pay above the drawn rate. ${ESTIMATE}`,
     via: `${storedLane(c)} · drawnRate × (Σ owed ÷ Σ added) × (1 − liquidityFee), compounded`,
@@ -370,7 +322,7 @@ export function storedRateProv(
               label: "rate",
               value: rateFraction(apr),
               kind: "chain-derived" as const,
-              pclass: lineClass(c),
+              pclass: "indexed",
               note: "drawn rate × utilization × (1 − liquidity fee), a year",
             },
           ],
@@ -389,14 +341,14 @@ export function storedTermProv(
   if (what === "collateral factor")
     return {
       kind: "chain",
-      pclass: block != null ? "state" : lineClass(c),
+      pclass: block != null ? "state" : "indexed",
       source: { block: block ?? c.block ?? undefined },
       summary: `${scope}, collateral factor. The share of the asset's value the spoke counts toward a borrow, at the reserve's current config key${block != null ? `, read at block ${n(block)}` : ""}. A position keeps the factor it last took.`,
       via: `${storedLane(c)} · spoke getDynamicReserveConfig(reserveId, key).collateralFactor`,
     };
   return {
     kind: "chain",
-    pclass: lineClass(c),
+    pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${scope}, line status. Whether the hub lets the spoke add and draw (active) or has halted the line${atStored(c)}.`,
     via: `${storedLane(c)} · hub getSpokeConfig(assetId, spoke).active, .halted`,
@@ -540,7 +492,7 @@ export function headValueProv(
     source: { block: f.block },
     summary: `${o.symbol} ${what} ${scope}. The tokens ${words}, read from the hub${atHead(f)}${priced ? ", valued at the spoke oracle's price at the same block" : ""}.`,
     contract: hubContract(f, o.hub),
-    via: `${headLane(f)} · hub ${call}${priced ? " · × oracle getReservePrice" : ""}`,
+    via: `${HEAD} · hub ${call}${priced ? " · × oracle getReservePrice" : ""}`,
     ...(priced
       ? headRows(
           f,
@@ -589,14 +541,13 @@ export function spokeValueProv(
   block: number,
   count: number,
   sum: PricedSum,
-  chainId: number = 1,
 ): Provenance {
   const call = what === "supplied" ? "getSpokeAddedAssets" : "getSpokeTotalOwed";
   return sumReceipt(
     {
       source: { block },
       summary: `${spoke} ${what}. Each of its ${count} reserves' ${what === "supplied" ? "added assets" : "owed, drawn and premium,"} on the hub it draws from, read near block ${n(block)} and valued at its on-chain price, then added up.`,
-      via: `${chainId === 5042 ? HEAD_ARC : HEAD} per reserve · hub ${call}(assetId, spoke) × ${priceReads(sum)} · summed`,
+      via: `${HEAD} per reserve · hub ${call}(assetId, spoke) × ${priceReads(sum)} · summed`,
     },
     sum,
     `the hub's ${call}(assetId, spoke), read near block ${n(block)}`,
@@ -614,7 +565,7 @@ export function availableProv(f: V4ReserveFigures, o: { symbol: string; spoke: s
     source: { block: f.block },
     summary: `${o.symbol} available to ${o.spoke}. The hub's liquidity, capped by the borrow cap (the hub's draw cap) less what the spoke owes${atHead(f)}${priced ? ", valued at the spoke oracle's price at the same block" : ""}.`,
     contract: hubContract(f, o.hub),
-    via: `${headLane(f)} · min(hub getAssetLiquidity, getSpokeConfig.drawCap − getSpokeTotalOwed)${priced ? " · × oracle getReservePrice" : ""}`,
+    via: `${HEAD} · min(hub getAssetLiquidity, getSpokeConfig.drawCap − getSpokeTotalOwed)${priced ? " · × oracle getReservePrice" : ""}`,
     formula: priced ? "min(liquidity, draw cap − owed) × price" : "min(liquidity, draw cap − owed)",
     inputs: [
       {
@@ -651,7 +602,7 @@ export function utilizationProv(f: V4ReserveFigures, o: { symbol: string; hub: s
     source: { block: f.block },
     summary: `${o.symbol} utilization on the ${o.hub} hub. Drawn ÷ (drawn + liquidity), the usage its rate strategy reads${atHead(f)}.`,
     contract: hubContract(f, o.hub),
-    via: `${headLane(f)} · hub getAssetOwed drawn ÷ (drawn + getAssetLiquidity)`,
+    via: `${HEAD} · hub getAssetOwed drawn ÷ (drawn + getAssetLiquidity)`,
     formula: "drawn ÷ (drawn + liquidity)",
   };
 }
@@ -665,7 +616,7 @@ export function drawnRateProv(f: V4ReserveFigures, o: { symbol: string; hub: str
     source: { block: f.block },
     summary: `${o.symbol} borrow APY on the ${o.hub} hub. The hub's drawn rate${atHead(f)}, ${COMPOUNDED}. Each borrower pays it plus a premium set by the collateral risk of what it posts.`,
     contract: hubContract(f, o.hub),
-    via: `${headLane(f)} · hub getAssetDrawnRate(assetId) ÷ 10^27, compounded`,
+    via: `${HEAD} · hub getAssetDrawnRate(assetId) ÷ 10^27, compounded`,
     formula: APY_FORMULA,
     inputs: [
       {
@@ -691,7 +642,7 @@ export function supplyRateProv(f: V4ReserveFigures, o: { symbol: string; hub: st
     source: { block: f.block },
     summary: `${o.symbol} supply APY on the ${o.hub} hub. The drawn rate × utilization × (1 + premium ÷ drawn) × (1 − liquidity fee)${atHead(f)}, a rate a year, ${COMPOUNDED}. Suppliers earn the premium borrowers pay as well as the drawn rate, less the hub's fee.`,
     contract: hubContract(f, o.hub),
-    via: `${headLane(f)} · getAssetDrawnRate × usage × (1 + premium ÷ drawn, from getAssetOwed) × (1 − getAssetConfig.liquidityFee), compounded`,
+    via: `${HEAD} · getAssetDrawnRate × usage × (1 + premium ÷ drawn, from getAssetOwed) × (1 − getAssetConfig.liquidityFee), compounded`,
     formula: `${APY_FORMULA}, rate = drawn rate × utilization × (1 + premium ÷ drawn) × (1 − liquidity fee)`,
     inputs: [
       {
@@ -734,7 +685,7 @@ export function creditUsedProv(f: V4ReserveFigures, o: { symbol: string; spoke: 
     source: { block: f.block },
     summary: `${o.symbol} credit used by ${o.spoke} on the ${o.hub} hub. What the spoke owes ÷ the borrow cap the hub set for it (the hub's draw cap)${atHead(f)}.`,
     contract: hubContract(f, o.hub),
-    via: `${headLane(f)} · hub getSpokeTotalOwed ÷ getSpokeConfig.drawCap`,
+    via: `${HEAD} · hub getSpokeTotalOwed ÷ getSpokeConfig.drawCap`,
     formula: "owed ÷ draw cap",
   };
 }
@@ -760,7 +711,7 @@ export function headParamProv(
     source: { block: f.block },
     summary: `${what} (${side === "hub" ? `the ${o.hub} hub` : `the ${o.spoke} spoke`}). ${meaning[0].toUpperCase()}${meaning.slice(1)}, read${atHead(f)}.`,
     contract,
-    via: `${headLane(f)} · ${side === "hub" ? "hub" : side === "oracle" ? "spoke oracle" : "spoke"} ${call}`,
+    via: `${HEAD} · ${side === "hub" ? "hub" : side === "oracle" ? "spoke oracle" : "spoke"} ${call}`,
   };
 }
 
@@ -795,7 +746,7 @@ export function curveProv(f: V4ReserveFigures, o: { symbol: string; hub: string 
     source: { block: f.block },
     summary: `${o.symbol} rate curve on the ${o.hub} hub. The drawn rate the hub's interest rate strategy sets at each utilization, from its getInterestRateData${atHead(f)}, drawn as APY: each point ${COMPOUNDED}. The supply line multiplies the rate by utilization, by 1 + premium ÷ drawn and by 1 − the liquidity fee before compounding.`,
     contract: f.strategy ? { name: `${o.hub} rate strategy`, address: f.strategy } : undefined,
-    via: `${headLane(f)} · strategy getInterestRateData(assetId), basis points`,
+    via: `${HEAD} · strategy getInterestRateData(assetId), basis points`,
     formula: `rate = base + growth₁ × U ÷ optimal, then + growth₂ × (U − optimal) ÷ (1 − optimal); APY = ${APY_FORMULA}`,
     inputs,
   };
@@ -809,7 +760,7 @@ export function liquidationConfigProv(f: V4ReserveFigures, spoke: string): Prove
     source: { block: f.block },
     summary: `${spoke}'s liquidation settings. The target health factor a liquidation restores, the max-bonus threshold (the health factor at which the bonus reaches its maximum), and the share of the maximum bonus paid from the start, read${atHead(f)}.`,
     contract: spokeContract(f, spoke),
-    via: `${headLane(f)} · spoke getLiquidationConfig()`,
+    via: `${HEAD} · spoke getLiquidationConfig()`,
   };
 }
 

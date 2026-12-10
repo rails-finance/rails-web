@@ -153,17 +153,6 @@ export function walletPositionAssetKeys(p: WalletPosition): string[] {
       addresses.push(c.row.asset?.address ?? c.row.value.asset);
       symbols.push(c.row.asset?.symbol ?? c.row.value.assetSymbol);
       break;
-    case "aave-v3-optimism":
-      for (const r of c.read.reserves) if (r.scaledSupply !== "0" || r.scaledDebt !== "0") addresses.push(r.asset);
-      break;
-    case "compound-v3-optimism":
-      for (const a of c.read.comets) addresses.push(a.baseToken, ...a.collateral.map((x) => x.asset));
-      break;
-    case "morpho-at-block":
-      // An idle market's collateral is the zero address.
-      for (const m of c.read.positions)
-        addresses.push(m.loanToken, /^0x0+$/.test(m.collateralToken) ? null : m.collateralToken);
-      break;
     case "fluid-base":
       for (const p of c.read.positions)
         for (const l of [p.supplyLeg, p.borrowLeg]) addresses.push(l.token.address, l.token1?.address);

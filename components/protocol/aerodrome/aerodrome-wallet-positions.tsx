@@ -1,5 +1,5 @@
-// A wallet's Slipstream positions on a site (U3; rails-ops ui-jobs 566, 578),
-// at `<site route>/<wallet>`: Aerodrome on Base, Velodrome on Optimism. The
+// A wallet's Slipstream positions on a site (U3; rails-ops ui-jobs 566),
+// at `<site route>/<wallet>`: Aerodrome on Base. The
 // positions that hold liquidity,
 // staked in a gauge on the wallet's behalf or held by it, each row saying
 // which and opening its page. Ids and pairs only: each position's page

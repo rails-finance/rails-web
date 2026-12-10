@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-const CHAIN_SLUG = { 1: "ethereum", 8453: "base", 42161: "arbitrum", 10: "optimism", 5042: "arc", 11155111: "sepolia" };
+const CHAIN_SLUG = { 1: "ethereum", 8453: "base", 42161: "arbitrum", 11155111: "sepolia" };
 
 /** session → its menu keys, and "<chain>/<slug>" → session, from the roster's source. */
 function rosterMenus() {

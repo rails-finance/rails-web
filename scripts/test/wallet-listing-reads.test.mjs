@@ -248,7 +248,9 @@ test("the page hides the stored rows of the eight explorers off the site, by cha
   try {
     for (const [c, f, k] of off) assert.equal(rowOnWallet(row(c, f, k)), false, `${c} ${f}`);
     for (const [c, f, k] of on) assert.equal(rowOnWallet(row(c, f, k)), true, `${c} ${f}`);
+    // A chain the page does not read (decision 0078): Arc rows rails-server still stores.
     assert.equal(rowOnWallet(row("arc", "aave-v4")), false);
+    assert.equal(rowOnWallet(row("optimism", "aave-v3")), false);
   } finally {
     for (const [f, u] of saved) {
       if (u) protocolForSession(f).unlaunched = u;
@@ -413,13 +415,9 @@ test("counts: a row with a null href counts and passes through without throwing"
   const c = await readWalletCounts(W2);
   assert.equal(c.error, undefined);
   // The listings add their own rows. The Sepolia row is a testnet and is not
-  // counted; the Arc row is counted once Arc is on the wallet (ui-jobs 811).
-  const { ARC_ON_WALLET } = await import("../../lib/wallet/families/aave-v4.ts");
+  // counted; the Arc row is on a chain the page does not read (decision 0078).
   const noPage = c.positions.filter((p) => p.href === null);
-  assert.deepEqual(
-    noPage.map((p) => p.chain).sort(),
-    ARC_ON_WALLET ? ["arc", "ethereum", "ethereum"] : ["ethereum", "ethereum"],
-  );
+  assert.deepEqual(noPage.map((p) => p.chain).sort(), ["ethereum", "ethereum"]);
 });
 
 test("summary: Sepolia rows stay in the rows and leave the totals", async () => {
@@ -622,7 +620,7 @@ test("the summary request opts in to every family and chain", async () => {
   assert.ok(summaryUrls.length >= 1);
   for (const u of summaryUrls) {
     assert.equal(u.searchParams.get("families"), "all");
-    assert.equal(u.searchParams.get("chains"), "ethereum,base,arbitrum,arc,sepolia");
+    assert.equal(u.searchParams.get("chains"), "ethereum,base,arbitrum,sepolia");
     assert.ok(u.searchParams.get("limit"));
     assert.ok(u.searchParams.get("former"));
   }

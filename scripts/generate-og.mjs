@@ -410,7 +410,7 @@ function shellHtml(body) {
 // disagree: production chains only, Polaris on Sepolia left out.
 // The marquee's ids are looked up among every launched row (`launched`): the
 // version kept for a protocol is the roster's first launched row, which may be
-// another chain's (Morpho Blue on Optimism sits before Morpho Blue).
+// another chain's.
 function homeHtml(protocols, glyphs, launched) {
   const byId = new Map(launched.map((p) => [p.id, p]));
   const shown = MARQUEE.map((id) => byId.get(id));

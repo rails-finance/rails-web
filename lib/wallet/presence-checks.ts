@@ -3,66 +3,13 @@
 // whether the wallet holds anything the read behind it would draw.
 
 import { parseAbi } from "viem";
-import { AAVE_V3_OPTIMISM_CONTRACTS } from "@/lib/aave-v3-optimism/types";
-import { COMPOUND_OPTIMISM_DEPLOYMENT } from "@/lib/compound-v3-optimism/asset-catalog";
 import { FLUID_BASE_CONTRACTS } from "@/lib/fluid-base/types";
 import { STETH, WITHDRAWAL_QUEUE, WSTETH } from "@/lib/lido/types";
-import { BASE_CHAIN_ID, MAINNET_CHAIN_ID, OPTIMISM_CHAIN_ID } from "@/lib/shared/chains";
+import { BASE_CHAIN_ID, MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { positive, type Presence } from "@/lib/wallet/presence";
 import { UNI_DEPLOYMENTS, type UniDeployment } from "@/lib/uniswap/deployments";
 
-const UI_POOL_ABI = parseAbi([
-  "struct UserReserveData { address underlyingAsset; uint256 scaledATokenBalance; bool usageAsCollateralEnabledOnUser; uint256 scaledVariableDebt; }",
-  "function getUserReservesData(address provider, address user) view returns (UserReserveData[], uint8)",
-]);
-const COMET_ABI = parseAbi([
-  "function userBasic(address account) view returns (int104 principal, uint64 baseTrackingIndex, uint64 baseTrackingAccrued, uint16 assetsIn, uint8 _reserved)",
-]);
 const BALANCE_ABI = parseAbi(["function balanceOf(address owner) view returns (uint256)"]);
-
-/** Aave V3 on Optimism: the UiPoolDataProvider's reserves for the wallet, one call. A balance in
- *  any reserve is a position, as the explorer tests (lib/wallet/families/optimism.ts). */
-export const AAVE_V3_OPTIMISM_PRESENCE: Presence = {
-  kind: "check",
-  chainId: OPTIMISM_CHAIN_ID,
-  calls: (owner) => [
-    {
-      address: AAVE_V3_OPTIMISM_CONTRACTS.uiPoolDataProvider,
-      abi: UI_POOL_ABI,
-      functionName: "getUserReservesData",
-      args: [AAVE_V3_OPTIMISM_CONTRACTS.addressesProvider, owner],
-    },
-  ],
-  held: ([r]) => {
-    const [reserves] = r as readonly [readonly { scaledATokenBalance: bigint; scaledVariableDebt: bigint }[], number];
-    return reserves.some((x) => positive(x.scaledATokenBalance) || positive(x.scaledVariableDebt));
-  },
-};
-
-/** Compound V3 on Optimism: each Comet's `userBasic`, one call per Comet. A principal other than
- *  zero is a supply or a borrow of the base asset; `assetsIn` flags each collateral held. */
-export const COMPOUND_V3_OPTIMISM_PRESENCE: Presence = {
-  kind: "check",
-  chainId: OPTIMISM_CHAIN_ID,
-  calls: (owner) =>
-    COMPOUND_OPTIMISM_DEPLOYMENT.markets.map((m) => ({
-      address: m.comet as `0x${string}`,
-      abi: COMET_ABI,
-      functionName: "userBasic",
-      args: [owner],
-    })),
-  held: (results) =>
-    results.some((r) => {
-      const [principal, , , assetsIn] = r as readonly [bigint, bigint, bigint, number, number];
-      return principal !== BigInt(0) || Number(assetsIn) !== 0;
-    }),
-};
-
-/** Morpho Blue answers a position one market at a time, so no call answers for the wallet. */
-export const MORPHO_BLUE_PRESENCE: Presence = {
-  kind: "none",
-  why: "Morpho Blue states a position one market at a time; no call answers for every market",
-};
 
 /** Lido on Ethereum: stETH, wstETH and the withdrawal
  *  queue's NFTs, three balanceOf calls. */
@@ -121,7 +68,7 @@ const uni = (protocol: UniDeployment["protocol"], chainId: UniDeployment["chainI
   return uniPresence(d);
 };
 
-/** Slipstream (Aerodrome, Velodrome): a staked position's NFT sits in its pool's gauge, which
+/** Slipstream (Aerodrome): a staked position's NFT sits in its pool's gauge, which
  *  names its staker only to a call on that gauge, so no call answers for every pool. */
 const SLIPSTREAM_NONE: Presence = {
   kind: "none",
@@ -138,12 +85,9 @@ export const LIQUIDITY_PRESENCE: Record<string, Presence> = {
   "uniswap:1": uni("uniswap", 1),
   "uniswap:8453": uni("uniswap", 8453),
   "uniswap:42161": uni("uniswap", 42161),
-  "uniswap:10": uni("uniswap", 10),
-  "uniswap:5042": uni("uniswap", 5042),
   "pancakeswap:8453": uni("pancakeswap", 8453),
   "pancakeswap:42161": uni("pancakeswap", 42161),
   "aerodrome:8453": SLIPSTREAM_NONE,
-  "velodrome:10": SLIPSTREAM_NONE,
   "balancer:1": BALANCER_NONE,
   "balancer:42161": BALANCER_NONE,
 };
