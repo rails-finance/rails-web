@@ -4,8 +4,8 @@
 // T1 the trade in words, the spine's token rows (sold into the settlement,
 // bought for the order; the Trade log names no receiver) with the amounts on their flanks; every token
 // icon on the card opens the asset's panel (AssetPopover); T2 Sold, Bought, the
-// executed price, the fee where the log carries one, the settlement
-// transaction and its block; once the card opens and its settlement is read,
+// executed price, the fee where the log carries one, the Aave position a served swap belongs to, the
+// settlement transaction and its block; once the card opens and its settlement is read,
 // the surplus and fee lines (T2.3) and, on a settlement with other trades, the
 // settlement panel (T2.2; both cow-settlement-panel.tsx); T3 the trade in words, and where the
 // trade served an Aave position swap, a sentence whose phrase opens that swap's event. No USD: phase 1 reads no
@@ -87,6 +87,7 @@ export function CowTradeCard({
   const buyProv = tradeAmountProv(trade, "buy", buy);
   const price = executedPrice(trade, sell, buy);
   const fee = trade.feeAmount !== "0" ? trade.feeAmount : null;
+  const aave = trade.aave ?? null;
 
   const spine: SpineColumnProps = {
     tokens: [
@@ -170,6 +171,35 @@ export function CowTradeCard({
           },
         ]
       : []),
+    // The Aave position swap the trade served (ui-jobs 1020): the position's wallet and market, as the swap
+    // card's Position cell (cow-aave-swap-card.tsx), linked to the swap's event as the Explanation's phrase is.
+    ...(aave
+      ? [
+          {
+            kind: "stat" as const,
+            key: "position",
+            label: "Position",
+            changed: false,
+            data: { "data-cow-trade-position": aave.family },
+            value: {
+              lines: [
+                <LinkedValue
+                  key="w"
+                  href={cowSwapEventHref(aave.family, aave)}
+                  tip={`${COW_AAVE_SWAP_WORDS.title} →`}
+                  label={shortAddress(aave.wallet)}
+                  className={`font-mono text-xs ${INLINE_LINK}`}
+                >
+                  {shortAddress(aave.wallet)}
+                </LinkedValue>,
+                <span key="m" className="text-xs capitalize text-rb-500">
+                  {aave.market}
+                </span>,
+              ],
+            },
+          },
+        ]
+      : []),
     txCell({
       key: "settlement",
       label: "Settlement",
@@ -184,7 +214,6 @@ export function CowTradeCard({
   const soldWords = `${amountText(trade.sellAmount, sell)} ${tokenText(sell)}`;
   const boughtWords = `${amountText(trade.buyAmount, buy)} ${tokenText(buy)}`;
   const others = (trade.settlementTrades ?? 1) - 1;
-  const aave = trade.aave ?? null;
   const adapter = trade.placedBy === "aave-v3-adapter";
   const ethflow = trade.placedBy === "ethflow";
   const receiver = ethflow && trade.receiver && trade.receiver !== trade.owner ? trade.receiver : null;
