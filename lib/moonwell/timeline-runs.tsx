@@ -272,11 +272,9 @@ function folderCard(events: BaseActivityEvent[], folder: RunFolderMeta): ReactNo
       // A folder holding a liquidation is drawn at full weight: it is the
       // row the account's story turns on.
       muted={solo ? solo.muted : !hasLiquidation}
-      // A mixed folder's Repaid takes the larger of the repays' and the
-      // liquidations' sums, so a price over it could divide the repays by the
-      // seized collateral (ui-jobs 1016): only a folder of liquidations alone
-      // states one.
-      effectivePrice={!!solo}
+      // No effective price on a Moonwell run (ui-jobs 1016): the collateral is
+      // seized as mTokens, and a mixed folder's Repaid can be the repays'.
+      effectivePrice={false}
       // Every member is a third party's (the run's `isThirdParty` match).
       byOwner={false}
       folder
@@ -336,6 +334,7 @@ export const MOONWELL_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFol
     kindWord: solo.kindWord,
     muted: solo.muted,
     byOwner: false,
+    effectivePrice: false,
   };
 };
 

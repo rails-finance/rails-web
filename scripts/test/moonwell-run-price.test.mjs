@@ -1,6 +1,6 @@
-// Moonwell's run cards and the effective price line (ui-jobs 1016): a folder of
-// liquidations alone states the price; a folder that mixes repays with a
-// liquidation states none, since its Repaid takes the larger of the two sums.
+// Moonwell's run cards state no effective price (ui-jobs 1016): the collateral
+// is seized as mTokens, and a folder mixing repays with a liquidation takes the
+// larger of the two sums as its Repaid.
 // The cards are rendered by React's server renderer from fixtures, with the
 // Explanation drawn open; the spec is bundled with esbuild as
 // wallet-ens-stream.test.mjs does. Run: npm test
@@ -104,9 +104,10 @@ function card(events) {
   return html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
 }
 
-test("a run of liquidations alone states the effective price", () => {
+test("a run of liquidations alone states no price", () => {
   const text = card([liquidation(3000, 50), liquidation(3000, 50)]);
-  assert.match(text, /The debt cleared at an effective \$60 per mWETH\./);
+  assert.match(text, /repaid 6K USDC and seized 100 mWETH\./, "the card is drawn");
+  assert.ok(!text.includes(mod.RUN_PRICE_WORDS.price), text);
 });
 
 test("a run mixing repays with a liquidation states no price", () => {
@@ -117,7 +118,7 @@ test("a run mixing repays with a liquidation states no price", () => {
   assert.ok(!text.includes(mod.RUN_PRICE_WORDS.price), text);
 });
 
-test("a served folder mixing a liquidation with repays states no price; one of liquidations alone is left on", () => {
+test("a served folder of liquidations, alone or mixed with repays, states no price", () => {
   const mixed = mod.MOONWELL_FOLDER_REGISTER({
     kind: "activity",
     other: 0,
@@ -128,5 +129,5 @@ test("a served folder mixing a liquidation with repays states no price; one of l
   });
   assert.equal(mixed.effectivePrice, false);
   const solo = mod.MOONWELL_FOLDER_REGISTER({ kind: "activity", other: 0, counts: [{ key: "liquidation", count: 2 }] });
-  assert.notEqual(solo.effectivePrice, false);
+  assert.equal(solo.effectivePrice, false);
 });
