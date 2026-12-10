@@ -118,13 +118,17 @@ test("strip: its first-load graph holds the still's drawing and neither map", ()
       if (seen.has(f)) continue;
       seen.add(f);
       const s = src(f).replace(/\/\*[\s\S]*?\*\//g, "");
-      for (const m of s.matchAll(/^import (?!type )[^;]*? from "([^"]+)";/gm)) {
-        if (!m[1].startsWith("@/") && !m[1].startsWith(".")) continue;
-        const r = resolve(f, m[1]);
-        if (r) todo.push(r);
-      }
-      for (const m of s.matchAll(/^export \{[^}]*\} from "([^"]+)";/gm)) {
-        const r = resolve(f, m[1]);
+      const specs = [
+        // import x from "…", import { x } from "…" (not import type)
+        ...s.matchAll(/^import (?!type )[^;]*? from "([^"]+)";/gm),
+        // a bare import "…", for its effects
+        ...s.matchAll(/^import "([^"]+)";/gm),
+        // export { x } from "…", export * from "…", export * as x from "…"
+        ...s.matchAll(/^export (?!type )(?:\{[^}]*\}|\*(?: as \w+)?) from "([^"]+)";/gm),
+      ].map((m) => m[1]);
+      for (const spec of specs) {
+        if (!spec.startsWith("@/") && !spec.startsWith(".")) continue;
+        const r = resolve(f, spec);
         if (r) todo.push(r);
       }
     }

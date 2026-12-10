@@ -214,14 +214,21 @@ function extentOf(v: unknown, e: Box = { x0: Infinity, y0: Infinity, x1: -Infini
 const meets = (a: Box, b: Box) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
 
 /** The still's view with only what its crop can show (ui-jobs 987): each
- *  part whose extent meets the junction framing's box, and every part
- *  `keep` names (what the position lights), so what touches it lights as
- *  it does on the whole map. The band framing crops by width on the client
- *  and keeps the whole view. A page sends the still this, not the map. */
-export function railStripCull(view: RailOneMapView, keep: readonly string[] = []): RailOneMapView {
+ *  part whose extent meets the junction framing's box, every part `keep`
+ *  names (what the position lights), so what touches it lights as it does
+ *  on the whole map, and the bands and zones of the position's `groups`,
+ *  which the strip counts and brightens wherever they sit. The band framing
+ *  crops by width on the client and keeps the whole view. A page sends the
+ *  still this, not the map. */
+export function railStripCull(
+  view: RailOneMapView,
+  keep: readonly string[] = [],
+  groups: readonly string[] = [],
+): RailOneMapView {
   if (RAIL_STRIP_FRAME !== "junction") return view;
   const box = railStripJunctionBox(view);
   const kept = new Set(keep);
+  const ours = new Set(groups);
   const pick = <T>(xs: readonly T[]): T[] =>
     xs.filter((x) => {
       const sel = (x as { select?: unknown }).select;
@@ -229,8 +236,8 @@ export function railStripCull(view: RailOneMapView, keep: readonly string[] = []
     });
   return {
     ...view,
-    zones: pick(view.zones),
-    bands: pick(view.bands),
+    zones: view.zones.filter((z) => ours.has(z.id.replace(/^band:/, "")) || meets(extentOf(z), box)),
+    bands: view.bands.filter((b) => ours.has(b.key) || meets(extentOf(b), box)),
     stations: pick(view.stations),
     tracks: pick(view.tracks),
     lanes: pick(view.lanes),

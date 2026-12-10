@@ -54,7 +54,7 @@ export async function loadLiquityTroveStrip(
     const cfg = LIQUITY_V2_RAIL_CONFIG;
     const view = liquityOneMapView(cfg, liquityOneMapState(cfg, t.model, t.unserved));
     return {
-      still: railStripCull(railStripView(view), t.marked),
+      still: railStripCull(railStripView(view), t.marked, [t.branch]),
       branch: t.branch,
       marked: t.marked,
       owner: t.address,

@@ -712,3 +712,22 @@ test("decision 0075 point 10: the map names things; parameters and how the proto
       assert.doesNotMatch(t ?? "", /%|bonus ·|only$|every reserve|any reserve|in or out/, t);
   }
 });
+
+test("strip: the still's cull keeps the held reserves' bands, so the strip counts and brightens them (ui-jobs 987)", async () => {
+  const ST = await import("../../lib/shared/rail-map/strip.ts");
+  const held = ["core-weth", "core-wsteth", "core-usdc"];
+  const used = aave.state.reserves.filter((r) => aave.state.used[r.key]).map((r) => r.key);
+  for (const k of held) assert.ok(used.includes(k), k);
+  const view = ST.railStripView(aave.view);
+  const still = ST.railStripCull(view, ST.railStripGroupParts(view, used), used);
+  const before = ST.railStripBands(view, held, 1);
+  const after = ST.railStripBands(still, held, 1);
+  assert.equal(before.more, 2);
+  assert.equal(after.more, 2);
+  assert.equal(after.shown[0].key, "core-weth");
+  for (const k of held)
+    assert.ok(
+      still.zones.some((z) => z.id === `band:${k}`),
+      k,
+    );
+});

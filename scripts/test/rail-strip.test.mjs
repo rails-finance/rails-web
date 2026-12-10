@@ -121,3 +121,25 @@ test("strip: the still's view keeps what its crop can show and what the position
   const far = one.stations.find((s) => !(s.stops ?? [s.at]).some(inside) && !still.stations.includes(s));
   if (far) assert.ok(S.railStripCull(one, [far.select]).stations.includes(far));
 });
+
+test("strip: the cull keeps the position's branch band wherever it sits", () => {
+  // The fixture's branches all sit near the hub, so move the last one's
+  // band and zone far below the crop, as a later branch on a longer map.
+  const last = one.bands[one.bands.length - 1];
+  const down = (b) => ({ ...b, y: b.y + 5000 });
+  const far = {
+    ...one,
+    bands: one.bands.map((b) =>
+      b.key === last.key ? { ...b, box: down(b.box), head: [b.head[0], b.head[1] + 5000] } : b,
+    ),
+    zones: one.zones.map((z) => (z.id === `band:${last.key}` ? { ...z, box: down(z.box) } : z)),
+  };
+  assert.ok(!S.railStripCull(far, []).bands.some((b) => b.key === last.key), "cut without the group");
+  const still = S.railStripCull(far, [], [last.key]);
+  assert.ok(still.bands.some((b) => b.key === last.key));
+  assert.ok(still.zones.some((z) => z.id === `band:${last.key}`));
+  assert.deepEqual(
+    S.railStripBands(still, [last.key]).shown.map((b) => b.key),
+    [last.key],
+  );
+});
