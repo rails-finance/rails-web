@@ -201,7 +201,7 @@ const pct2 = (f: number): string => `${(f * 100).toFixed(2)}%`;
 
 /** The read-more on "defensive mode" in the ratio headline's floor line. */
 const DEFENSIVE_MODE_TIP =
-  "The market's reserve is thin against its debt. Until it recovers, borrowing, withdrawing collateral and closing a position with debt are blocked, and a new position needs 150% to open.";
+  "The market's reserve is thin against its debt. Until it recovers, borrowing, withdrawing and closing with debt are blocked, and a new position needs 150% to open.";
 
 /** What the Debt label says on a CDP that owes nothing. */
 const COLLATERAL_ONLY_TIP = "Owes nothing at this block. A Polaris position can hold collateral with no debt.";

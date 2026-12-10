@@ -955,25 +955,25 @@ const PAGES = [
     lwOnly: true,
     // The first set inside the life; the set before it is in force at no row.
     changes: { day: 20704, name: "Primary rate", from: "", to: "4.37 %", block: 11660977 },
-    level: { asset: "pETH", card: "polaris", help: ["debt × 115%", "defensive mode's 150% minimum is not drawn"] },
+    level: { asset: "pETH", card: "polaris", help: ["debt × 115%", "the market's minimum"] },
   },
   {
     id: "polaris usdp 3732 (liquidated)",
     path: "/sepolia/polaris/usdp/3732",
     lwOnly: true,
-    level: { asset: "pETH", endDay: 20734, help: ["debt × 115%", "not drawn"] },
+    level: { asset: "pETH", endDay: 20734, help: ["debt × 115%", "the market's minimum"] },
   },
   {
     id: "polaris goldp 18",
     path: "/sepolia/polaris/goldp/18",
     lwOnly: true,
-    level: { asset: "pETH", card: "polaris", help: ["debt × 115%", "not drawn"] },
+    level: { asset: "pETH", card: "polaris", help: ["debt × 115%", "the market's minimum"] },
   },
   {
     id: "polaris goldp 29 (liquidated)",
     path: "/sepolia/polaris/goldp/29",
     lwOnly: true,
-    level: { asset: "pETH", endDay: 20709, help: ["debt × 115%", "not drawn"] },
+    level: { asset: "pETH", endDay: 20709, help: ["debt × 115%", "the market's minimum"] },
   },
   // f(x) (steps 6 and 8): the LTV against the pool's liquidation line, its
   // rebalance line the dashed line short of it, both in force

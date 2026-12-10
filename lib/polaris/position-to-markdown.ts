@@ -159,10 +159,13 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
       lines.push(
         `- **Interest cost at this rate:** ~${amt(live.recordedDebt * live.interestRate)} ${stable} per year, on the debt as recorded (recorded debt × rate)`,
       );
-    // MCR is the minimum in every mode; DEFENSIVE_MODE_MCR gates opens only.
+    // MCR is the minimum in every mode; DEFENSIVE_MODE_MCR gates opens only. A
+    // ratio whose read failed arrives as 0 and its clause is left out.
     const whole = (f: number): string => `${Number((f * 100).toFixed(1))}%`;
+    const minimum = live.mcr > 0 ? ` — minimum ratio ${whole(live.mcr)}` : "";
+    const opening = live.defensiveMcr > 0 ? `, and a new position needs ${whole(live.defensiveMcr)} to open` : "";
     lines.push(
-      `- **Market mode:** ${live.defensiveMode ? `defensive — minimum ratio ${whole(live.mcr)}; borrowing, withdrawing and closing with debt are blocked, and a new position needs ${whole(live.defensiveMcr)} to open` : `normal — minimum ratio ${whole(live.mcr)}`}; reserve-to-debt ratio ${num(live.reserveToDebtRatio, 3)}`,
+      `- **Market mode:** ${live.defensiveMode ? `defensive${minimum}; borrowing, withdrawing and closing with debt are blocked${opening}` : `normal${minimum}`}; reserve-to-debt ratio ${num(live.reserveToDebtRatio, 3)}`,
     );
     if (live.accruedInterest > 0)
       lines.push(`- **Interest pending since last touch:** ${amt(live.accruedInterest)} ${stable}`);

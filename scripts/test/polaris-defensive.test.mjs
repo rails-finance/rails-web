@@ -108,5 +108,5 @@ test("the export and the receipts name MCR() as the floor", () => {
   assert.match(R.markdown, /\*\*Collateral ratio:\*\* 130\.0% \(minimum 115%\)/);
   assert.match(R.mcrReceipt.via, /· MCR\(\) @ head/);
   assert.match(R.mcrReceipt.summary, /DEFENSIVE_MODE_MCR\(\) \(150%\)/);
-  assert.match(R.modeReceipt.summary, /borrowing, withdrawing collateral and closing a position with debt are blocked/);
+  assert.match(R.modeReceipt.summary, /borrowing, withdrawing and closing with debt are blocked/);
 });

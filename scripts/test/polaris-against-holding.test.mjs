@@ -488,9 +488,11 @@ test("an export taken while the head read is in flight says it was loading", () 
 });
 
 test("the ratio headline's floor line names defensive mode, on the card and on the listing row", async () => {
-  const { polarisFloorLine, polarisFloorWords } = await import(ROOT + "lib/polaris/ratio-format.ts");
+  const { polarisFloorLine, polarisFloorWords, POLARIS_DEFENSIVE_FLOOR_NOTE } = await import(
+    ROOT + "lib/polaris/ratio-format.ts"
+  );
   // The card draws it from the view's floor in force and mode.
-  assert.equal(polarisFloorWords(1.15, true).text, "Minimum ratio 115% · defensive mode");
+  assert.equal(polarisFloorWords(1.15, true).text, `Minimum ratio 115% · ${POLARIS_DEFENSIVE_FLOOR_NOTE}`);
   assert.equal(polarisFloorWords(1.15, false).text, "Minimum ratio 115%");
   assert.equal(polarisFloorWords(1.15, false).mode, null);
   // The listing row's view takes its floor from the market board through the
@@ -499,7 +501,7 @@ test("the ratio headline's floor line names defensive mode, on the card and on t
   const board = { defensiveMode: true, mcr: 1.15, defensiveMcr: 1.5 };
   const line = polarisFloorLine(board);
   assert.equal(line.mcr, 1.15);
-  assert.equal(line.text, "Minimum ratio 115% · defensive mode");
+  assert.equal(line.text, `Minimum ratio 115% · ${POLARIS_DEFENSIVE_FLOOR_NOTE}`);
   assert.equal(polarisFloorLine({ ...board, defensiveMode: false }).text, "Minimum ratio 115%");
   assert.equal(polarisFloorLine(null), null);
 });

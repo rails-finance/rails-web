@@ -315,7 +315,7 @@ export function liveModeProv(market: PolarisMarket, board = false): Provenance {
     pclass: "state",
     verify: recompute("isDefensiveMode()"),
     summary:
-      "Whether the market is in defensive mode — the cdpManager's own isDefensiveMode() at the latest block. On when the reserve-to-debt ratio is below 1.10; until it recovers, borrowing, withdrawing collateral and closing a position with debt are blocked, and a new position needs DEFENSIVE_MODE_MCR() (150%) to open. Below 1.00 the market is in recovery.",
+      "Whether the market is in defensive mode — the cdpManager's own isDefensiveMode() at the latest block. On when the reserve-to-debt ratio is below 1.10; until it recovers, borrowing, withdrawing and closing with debt are blocked, and a new position needs DEFENSIVE_MODE_MCR() (150%) to open. Below 1.00 the market is in recovery.",
     contract: manager(market),
     via: `${board ? BOARD_VIA : LANE_VIA} · isDefensiveMode() @ head`,
   };

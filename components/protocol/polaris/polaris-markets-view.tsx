@@ -3,7 +3,8 @@
 // The Polaris PROTOCOL view (/sepolia/polaris/markets) — the two markets side
 // by side. Each card states what the market's own contracts state at one head
 // block (the book's collateral and debt, the rate in force, mode and reserve
-// ratio, the minimum ratio in force, the Earn Pool's depth, the price
+// ratio, the minimum ratio — MCR in every mode, with the 150% a new position
+// needs to open in defensive mode — the Earn Pool's depth, the price
 // legs the protocol values pETH with) beside what the index holds for it (CDP
 // counts by status, the open book as the ledger last wrote it, the PSM and
 // liquidation counts). Present, don't rank: no score, no valence.
@@ -403,8 +404,8 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
           )}{" "}
           The rate is a primary rate, which moves with the PSM&rsquo;s mints and redemptions, plus a secondary rate that
           rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 1.10
-          enters defensive mode, which blocks borrowing, withdrawing and closing with debt, and a new position needs
-          150% to open. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
+          enters defensive mode: borrowing, withdrawing and closing with debt are blocked, and a new position needs 150%
+          to open. The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
           <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
             Earn Pool
           </Link>
