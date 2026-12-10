@@ -11,8 +11,6 @@ import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline
 import { renderRunFolders } from "@/lib/shared/run-folders";
 import { sumBySymbol } from "@/lib/shared/run-aggregates";
 import { COMPOUND_V2_MARKET_BY_KEY } from "@/lib/compound-v2/asset-catalog";
-import type { FolderRegisterEntry, ServedFolder, ServedFolderRegister } from "@/lib/shared/timeline-folder";
-import { OWNER_RUN_KIND, ownerRunEntry } from "@/lib/shared/owner-run-folders";
 
 // Consecutive liquidation/seize rows collapse into one expandable run — a
 // borrower caught by a keeper sweep collects several liquidations back to
@@ -62,6 +60,7 @@ export const COMPOUND_V2_LIQUIDATION_RUNS: TimelineRunSpec[] = [
             aggregates={aggregates}
             tone="critical"
             kindWord="Liquidations"
+            effectivePrice={false}
             folder
             firstTimestamp={events[0].timestamp}
             lastTimestamp={events[events.length - 1].timestamp}
@@ -80,23 +79,7 @@ export const COMPOUND_V2_LIQUIDATION_RUNS: TimelineRunSpec[] = [
 // amendment): rails-server transcribes the spec above as the `liquidation`
 // kind and adds the owner run (decision 0021, 2026-09-24) as `owner_run`, in
 // `api/src/services/compound-timeline-folders.ts`. This register is how those
-// two kinds draw; the spec above stays for the flat answer (`?folders=0`).
+// two kinds draw (lib/compound-v2/folder-register.ts); the spec above stays
+// for the flat answer (`?folders=0`).
 
-const LIQUIDATION_FOLDER: FolderRegisterEntry = {
-  memberNoun: "liquidation",
-  tone: "critical",
-  kindWord: "Liquidations",
-};
-
-/** One member of an owner run, by the action it repeats. */
-const OWNER_RUN_NOUN: Record<string, string> = {
-  mint: "deposit",
-  redeem: "withdrawal",
-  borrow: "borrow",
-  repay: "repayment",
-  transfer_in: "cToken receipt",
-  transfer_out: "cToken transfer",
-};
-
-export const COMPOUND_V2_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFolder): FolderRegisterEntry =>
-  folder.kind === OWNER_RUN_KIND ? ownerRunEntry(folder, (a) => OWNER_RUN_NOUN[a] ?? "event") : LIQUIDATION_FOLDER;
+export { COMPOUND_V2_FOLDER_REGISTER } from "@/lib/compound-v2/folder-register";

@@ -356,6 +356,9 @@ export interface FolderRegisterEntry {
   /** While an opened folder's members are read, say so in words ("Reading 12
    *  deposits…") above the skeleton. Unset draws the skeleton alone. */
   readingLine?: boolean;
+  /** TimelineRunCard's `effectivePrice`: false where the run card states no
+   *  effective price (a Compound V3 absorb). */
+  effectivePrice?: boolean;
   /** Drawn before the sums in place of a shape label: a family's own figure
    *  the header states. */
   lead?: ReactNode;

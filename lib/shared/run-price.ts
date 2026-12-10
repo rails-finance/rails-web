@@ -1,0 +1,48 @@
+// A run card's effective price (components/shared/timeline-run-card.tsx,
+// ui-jobs 1013): the dollar debt an adverse run cleared divided by the
+// collateral it took. Drawn only where the run took one collateral asset
+// against one debt, and never where the family turns it off (Compound V2's
+// and V3's liquidations). Pure, so the tests read the words the card prints.
+
+/** The line's words, before and after the figure. */
+export const RUN_PRICE_WORDS = { price: "The debt cleared at an effective", per: "per" };
+
+/** The leg priced as the debt. */
+const DEBT_VERB = /^(cleared|repaid|repay|debt)/i;
+/** Any leg on the debt side (the card's DEBT_LEG): the debt cleared, repaid,
+ *  written off, or what an auction raised against it. Every other leg is
+ *  collateral taken. */
+const DEBT_SIDE = /^(cleared|repaid|repay|debt|liquidators repaid|written off|raised)/i;
+
+/** A debt in dollars, against which an effective collateral price reads. */
+const USD_DEBT = /USD|BOLD|LUSD|DAI|GHO|FRAX/i;
+
+export interface RunPriceLeg {
+  verb: string;
+  value: number;
+  symbol: string;
+}
+
+/** The run's debt and collateral legs and the price between them, or null
+ *  where the line is not drawn. */
+export function runEffectivePrice<L extends RunPriceLeg>(
+  legs: readonly L[],
+): { debt: L; coll: L; price: number } | null {
+  const debts = legs.filter((a) => DEBT_VERB.test(a.verb));
+  const colls = legs.filter((a) => !DEBT_SIDE.test(a.verb));
+  if (debts.length !== 1 || colls.length !== 1) return null;
+  const [debt] = debts;
+  const [coll] = colls;
+  if (!(coll.value > 0) || !USD_DEBT.test(debt.symbol)) return null;
+  return { debt, coll, price: debt.value / coll.value };
+}
+
+/** The figure as the line prints it: "$3,120". */
+export function runPriceFigure(price: number): string {
+  return `$${Math.round(price).toLocaleString("en-US")}`;
+}
+
+/** The whole line: "The debt cleared at an effective $3,120 per WETH." */
+export function runPriceWords(p: { price: number; coll: RunPriceLeg }): string {
+  return `${RUN_PRICE_WORDS.price} ${runPriceFigure(p.price)} ${RUN_PRICE_WORDS.per} ${p.coll.symbol}.`;
+}

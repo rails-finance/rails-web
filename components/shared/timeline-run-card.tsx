@@ -14,6 +14,7 @@ import { GroupSheetCollector, type CollectedCard } from "@/components/shared/gro
 import type { EventSheet, SheetFigure } from "@/components/shared/event-sheet";
 import { ProseExplainer } from "@/lib/shared/explainer-prose";
 import { RUN_PAST_TENSE, runPastTense, runRowsTitle, runSaysVerb } from "@/lib/shared/run-verbs";
+import { RUN_PRICE_WORDS, runEffectivePrice, runPriceFigure } from "@/lib/shared/run-price";
 import type { FlowSide } from "@/lib/shared/flows-timeline";
 import type { EventCardPrice } from "@/components/shared/event-price-row";
 import { CountChip } from "@/components/shared/count-chip";
@@ -133,6 +134,10 @@ export interface TimelineRunCardProps {
    *  and `covers` the sides those lines state, so the members' merged sheet
    *  adds no second line for them. */
   explain?: { who?: ReactNode; lines?: ReactNode[]; covers?: FlowSide[] };
+  /** Whether the Explanation may state the effective price of an adverse
+   *  run that took one collateral asset (lib/shared/run-price.ts). Off for a
+   *  Compound V3 absorb (ui-jobs 1013). Unset: on. */
+  effectivePrice?: boolean;
   /** The family's own reading of the members' sheets for the Figures tab,
    *  where the shared merge does not read them as one (Polaris's touches). */
   mergeSheet?: (cards: CollectedCard[]) => EventSheet | null;
@@ -231,6 +236,7 @@ export function TimelineRunCard({
   stateSpan,
   memberPlural: memberPluralProp,
   explain,
+  effectivePrice = true,
   mergeSheet,
 }: TimelineRunCardProps) {
   const [ownOpen, setOwnOpen] = useState(false);
@@ -499,17 +505,15 @@ export function TimelineRunCard({
     );
   if (unsaid > 0) bullets.push(W.moreSums(unsaid));
   bullets.push(...(explain?.lines ?? []));
-  const debtLeg = adverse ? saidLegs.find((a) => DEBT_VERB.test(a.verb)) : undefined;
-  const collLeg = adverse ? saidLegs.find((a) => !DEBT_VERB.test(a.verb)) : undefined;
-  if (debtLeg && collLeg && collLeg.value > 0 && USD_DEBT.test(debtLeg.symbol)) {
-    const price = debtLeg.value / collLeg.value;
+  const priced = adverse && effectivePrice ? runEffectivePrice(saidLegs) : null;
+  if (priced) {
     bullets.push(
       <>
         {W.price}{" "}
-        <Prov value={String(price)} info={priceProv(debtLeg, collLeg, count, memberPlural, fullNum)}>
-          {bold(`$${Math.round(price).toLocaleString("en-US")}`)}
+        <Prov value={String(priced.price)} info={priceProv(priced.debt, priced.coll, count, memberPlural, fullNum)}>
+          {bold(runPriceFigure(priced.price))}
         </Prov>{" "}
-        {W.per} {collLeg.symbol}.
+        {W.per} {priced.coll.symbol}.
       </>,
     );
   }
@@ -700,8 +704,8 @@ export const GROUP_EXPLANATION_WORDS = {
   inAll: "and in all",
   and: "and",
   also: "They also",
-  price: "The debt cleared at an effective",
-  per: "per",
+  price: RUN_PRICE_WORDS.price,
+  per: RUN_PRICE_WORDS.per,
   wentFrom: "went from",
   to: "to",
   side: { collateral: "The collateral", debt: "The debt" } as Record<FlowSide, string>,
@@ -813,9 +817,6 @@ function stateAmount(v: number): string {
   return v.toLocaleString("en-US", { maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
 }
 
-/** A debt in dollars, against which an effective collateral price reads. */
-const USD_DEBT = /USD|BOLD|LUSD|DAI|GHO|FRAX/i;
-
 /** "between 1 and 12 Oct '25", "on 1 Sep '25", "between 28 Sep '25 and
  *  2 Oct '25". */
 export function spanWords(a: number, b: number): string {
@@ -831,9 +832,6 @@ export function spanWords(a: number, b: number): string {
   return `between ${d1} ${y1} and ${d2} ${y2}`;
 }
 
-/** A verb that names the debt side of a leg: drawn above the collateral, as
- *  set A's warning nodes are. */
-const DEBT_VERB = /^(cleared|repaid|repay|debt)/i;
 /** A summed warning leg on the debt side: the debt cleared, repaid, written
  *  off, or the ZCHF an auction raised against it. Every other leg is the
  *  collateral taken. */
