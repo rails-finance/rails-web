@@ -36,14 +36,7 @@ export async function resolve(specifier, context, next) {
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 
 process.env.RAILS_API_URL = "http://box.test";
-for (const v of [
-  "ALCHEMY_URL",
-  "BASE_RPC_URL",
-  "ARBITRUM_RPC_URL",
-  "OPTIMISM_RPC_URL",
-  "ARC_RPC_URL",
-  "SEPOLIA_RPC_URL",
-])
+for (const v of ["ALCHEMY_URL", "BASE_RPC_URL", "ARBITRUM_RPC_URL", "SEPOLIA_RPC_URL"])
   process.env[v] = "http://rpc.test";
 // The modules log each refused chain call and missing route.
 console.error = console.warn = () => {};
@@ -410,17 +403,11 @@ const { routeGate } = await import("../../lib/sources/api/route-gate.ts");
 const { protocolForSession } = await import("../../lib/shared/protocols.ts");
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
 
-const VISIT = ["aave-v3-optimism", "compound-v3-optimism", "morpho-optimism", "morpho-arc"];
-const FLAGS = Object.fromEntries(VISIT.map((s) => [s, protocolForSession(s)?.unlaunched === true]));
 const HELD = [...VISIT_HELD_OFF];
 // The eight explorers off the site (decision 0076): their wallet reads are made only while they are launched.
 const OFF_SITE = ["pwn", "frankencoin", "ebisu", "asymmetry", "moonwell", "basedollar", "alchemix-base", "seamless"];
 test.after(() => {
   for (const s of OFF_SITE) protocolForSession(s).unlaunched = true;
-  for (const s of VISIT) {
-    if (FLAGS[s]) protocolForSession(s).unlaunched = true;
-    else delete protocolForSession(s).unlaunched;
-  }
   for (const s of HELD) VISIT_HELD_OFF.add(s);
 });
 
@@ -434,7 +421,7 @@ test("a many-family wallet read with the Liquidity section beside it holds the a
   reset();
   assert.equal(API_CONCURRENCY, 4);
   // Every module on, held-off ones included, so each kind of request is asked.
-  for (const s of [...VISIT, ...OFF_SITE]) delete protocolForSession(s).unlaunched;
+  for (const s of OFF_SITE) delete protocolForSession(s).unlaunched;
   VISIT_HELD_OFF.clear();
   summaryRows = WALLET_FAMILIES.flatMap(rowsOf);
   const [read, other, liquidity] = await Promise.all([
@@ -476,14 +463,10 @@ test("a many-family wallet read with the Liquidity section beside it holds the a
     "/api/polaris/stability-pool",
     "/api/vaults/positions",
     "/api/moonwell-base/positions",
-    "/api/at-block/aave-v3-optimism/position",
-    "/api/at-block/compound-v3-optimism/wallet",
-    "/api/at-block/morpho-optimism/wallet",
-    "/api/at-block/morpho-arc/wallet",
   ])
     assert.ok(seen.has(p), `${p} was asked`);
-  // Nine owner routes: the two on Optimism are left out while it is off the site (ui-jobs 994).
-  assert.equal(liquidity.sources.length, 9);
+  // Eight owner routes, one per explorer and chain.
+  assert.equal(liquidity.sources.length, 8);
   for (const s of liquidity.sources) assert.equal(s.state, "failed", `${s.key} answered 404 and still completed`);
 });
 

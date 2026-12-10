@@ -1,6 +1,5 @@
 // The families with no store, read at visit (rails-ops decision 0071, group 4,
-// and 0073; SERVER-ONLY by use): Aave V3, Compound V3 and Morpho Blue on
-// Optimism, Morpho Blue on Arc, Fluid on Base and Lido. Nothing is written to wallet_positions for them. Each
+// and 0073; SERVER-ONLY by use): Fluid on Base and Lido. Nothing is written to wallet_positions for them. Each
 // module calls its explorer's per-wallet head route once per visit, through
 // the wallet read's limiter (`apiHop`), and only once the summary and listing
 // reads have settled (readWalletUncached starts them after `readSummary`).
@@ -19,11 +18,11 @@ import type { WalletFamilyRead, WalletPosition } from "@/lib/wallet/types";
 import type { Presence } from "@/lib/wallet/presence";
 
 export interface VisitModule {
-  /** The family's id on this page (`aave-v3-optimism`). */
+  /** The family's id on this page (`fluid-base`). */
   id: string;
   name: string;
   chain: ChainId;
-  /** The chain's name in the page's words ("Optimism"). */
+  /** The chain's name in the page's words ("Base"). */
   chainName: string;
   /** The explorer slug: the protocol section and the Protocol pill. */
   family: string;
@@ -42,7 +41,7 @@ export interface VisitModule {
   note?(answer: unknown): string | null;
 }
 
-/** What a failed read names: "Aave V3 on Optimism". */
+/** What a failed read names: "Fluid on Base". */
 export const visitWhat = (m: Pick<VisitModule, "name" | "chainName">) => `${m.name} on ${m.chainName}`;
 
 /** The module's route, once, through the limiter. The budget runs from the
@@ -67,11 +66,10 @@ async function readOne(m: VisitModule, address: string, budgetMs: number, reader
  *  change that takes its explorer's `unlaunched` flag off. Read at each call. */
 export const explorerLaunched = (session: SessionProtocol): boolean => !protocolForSession(session)?.unlaunched;
 
-/** The modules held off while their explorer is launched (Miles, 25 Nov 2026, "optimism launch: a"):
- *  no wallet page reads them until they have a presence check (decision 0073 point 2). Morpho Blue
- *  on Optimism has none: Morpho Blue states a position one market at a time. The one switch for
- *  each module. */
-export const VISIT_HELD_OFF = new Set<SessionProtocol>(["morpho-optimism"]);
+/** The modules held off while their explorer is launched: no wallet page reads them until they
+ *  have a presence check (decision 0073 point 2). The one switch for each module; none is held
+ *  off now. */
+export const VISIT_HELD_OFF = new Set<SessionProtocol>();
 
 /** Whether a module is read at visit: its explorer launched, and the module not held off. */
 export const visitOn = (session: SessionProtocol): boolean => explorerLaunched(session) && !VISIT_HELD_OFF.has(session);
@@ -80,7 +78,7 @@ export interface VisitRead {
   positions: WalletPosition[];
   /** A family entry for each module holding a position, or failing. */
   families: WalletFamilyRead[];
-  /** What each failed read reads ("Morpho Blue on Optimism"). */
+  /** What each failed read reads ("Fluid on Base"). */
   failed: string[];
 }
 
@@ -141,9 +139,8 @@ export async function readVisitFamilies(
   return out;
 }
 
-/** The modules the page reads, by chain, for the empty state: "Aave V3,
- *  Compound V3 and Morpho Blue on Optimism; Morpho Blue on Arc". A module
- *  that is off is left out. */
+/** The modules the page reads, by chain, for the empty state: "Fluid on
+ *  Base; Lido on Ethereum". A module that is off is left out. */
 export function visitFamiliesLine(modules: VisitModule[]): string {
   const byChain = new Map<string, string[]>();
   for (const m of modules) {
@@ -155,7 +152,3 @@ export function visitFamiliesLine(modules: VisitModule[]): string {
   const list = (n: string[]) => (n.length < 2 ? n.join("") : `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`);
   return [...byChain].map(([chain, names]) => `${list(names)} on ${chain}`).join("; ");
 }
-
-/** An open position's kind for the Kind pill: a loan where it owes. */
-export const visitKind = (debt: number | null | undefined): "loans" | "deposits" =>
-  (debt ?? 0) > 0 ? "loans" : "deposits";

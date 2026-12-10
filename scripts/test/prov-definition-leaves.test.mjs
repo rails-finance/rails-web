@@ -47,13 +47,6 @@ test("Aave V4: each borrow APY receipt's head drops Oracle, the year being the h
     "stored Borrow APY, Ethereum",
   );
   heads(
-    M.storedRateProv("borrow APY", "USDC on Arc", { chainId: 5042, block: 1_000 }, 0.04),
-    Y,
-    ["state", "oracle"],
-    ["state"],
-    "Borrow APY read on visit, Arc",
-  );
-  heads(
     M.historyRateProv("WETH", "Core", {
       date: "2026-11-12",
       closeBlock: 24_000_000,
@@ -168,5 +161,14 @@ test("Compound V2: the APY receipts' heads drop Off-chain, the docs' formula con
     const p = M.cmRateProv(F.vocabFamily(F.COMPTROLLER_FAMILIES[key]), c, "borrow", { perPeriodRaw: "1000000000" });
     assert.deepEqual(head(p), ["state", "offchain"], `${key}: unchanged`);
     assert.ok(!p.inputs.some((i) => i.definition), `${key}: no definition leaf`);
+  }
+});
+
+test("Aave V4: the stored stamp is indexed on Ethereum and Base, from the refresher's store", async () => {
+  const M = await import("../../lib/aave-v4/market-provenance.ts");
+  for (const chainId of [1, 8453]) {
+    const p = M.storedStampProv({ chainId, block: 1 }, "x", null);
+    assert.equal(p.pclass, "indexed", String(chainId));
+    assert.match(p.summary, /store of the hub contracts/);
   }
 });

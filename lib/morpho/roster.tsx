@@ -63,7 +63,7 @@ import {
 } from "@/components/shared/data-table/data-table";
 import { ratePercentText } from "@/lib/shared/rate-percent";
 import { INLINE_LINK, FOOT_LINK } from "@/lib/shared/ui-grammar";
-import { ARC_CHAIN_ID, chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
+import { chainMeta, explorerUrl, type ChainId } from "@/lib/shared/chains";
 import { protocolForHref } from "@/lib/shared/protocols";
 import { morphoBlueContract } from "@/lib/morpho/asset-catalog";
 import { morphoLoanTokenHref, morphoMarketHref } from "@/lib/morpho/market-routes";
@@ -820,11 +820,7 @@ function Group({
   );
 }
 
-/** The explainer's words for the markets holding no supply, after their count: one, several. */
-type UnfundedWords = { one: string; many: string };
-const NEVER_SUPPLIED: UnfundedWords = { one: "has never been supplied", many: "have never been supplied" };
-
-function RosterExplainer({ d, unfunded }: { d: MorphoRosterData; unfunded: UnfundedWords }) {
+function RosterExplainer({ d }: { d: MorphoRosterData }) {
   const s = d.summary;
   return (
     <>
@@ -840,7 +836,7 @@ function RosterExplainer({ d, unfunded }: { d: MorphoRosterData; unfunded: Unfun
             <>
               {" "}
               <Fig bold>{s.neverFunded.toLocaleString("en-US")}</Fig>{" "}
-              {s.neverFunded === 1 ? unfunded.one : unfunded.many}.
+              {s.neverFunded === 1 ? "has never been supplied" : "have never been supplied"}.
             </>
           )}
         </ExplainBullet>
@@ -876,16 +872,6 @@ function RosterExplainer({ d, unfunded }: { d: MorphoRosterData; unfunded: Unfun
 type RosterProps = {
   data: MorphoRosterData;
   chainId: ChainId;
-  /** A line under the head (Arc's unlisted markets and its idle market, ui-jobs 577). */
-  note?: ReactNode;
-  /** The head's word for the markets holding no supply; "never funded" where absent. Arc's list
-   *  leaves out the never-supplied markets, so its zero-supply ones are "empty now" (ui-jobs 577). */
-  unfundedLabel?: string;
-  /** The explainer's words after the count of markets holding no supply; "has never been supplied"
-   *  where absent ("is empty now" on Arc and Optimism, ui-jobs 578). */
-  unfundedWords?: UnfundedWords;
-  /** The read was refused at the daily read ceiling (lib/shared/read-ceiling.ts). */
-  readCeiling?: boolean;
 };
 
 /** The roster reads `?all=1` from the URL; the static render, before the
@@ -903,15 +889,7 @@ function RosterWithParams(props: RosterProps) {
   return <RosterView {...props} all={all} />;
 }
 
-function RosterView({
-  data,
-  chainId,
-  all,
-  note,
-  unfundedLabel = "never funded",
-  unfundedWords = NEVER_SUPPLIED,
-  readCeiling = false,
-}: RosterProps & { all: boolean }) {
+function RosterView({ data, chainId, all }: RosterProps & { all: boolean }) {
   const root = `/${chainMeta(chainId).slug}/morpho`;
   const pathname = usePathname();
   const r: Read = { chainId, block: data.blockNumber, fromLogs: data.totalsSource === "sieve" };
@@ -957,22 +935,14 @@ function RosterView({
   const explorer = chainMeta(chainId).explorerName;
   const s = data.summary;
   const links: SectionMenuLink[] = [
-    chainId === ARC_CHAIN_ID
-      ? {
-          item: "positions",
-          title: "A wallet's Morpho Blue positions",
-          subtitle: "Read from the chain for the wallet you enter",
-          href: root,
-          internal: true,
-        }
-      : {
-          item: "positions",
-          title: "All Morpho Blue positions",
-          subtitle: "Every position Rails holds",
-          href: chainId === 42161 ? `${root}/positions` : root,
-          internal: true,
-        },
-    ...(chainId !== 42161 && chainId !== ARC_CHAIN_ID
+    {
+      item: "positions",
+      title: "All Morpho Blue positions",
+      subtitle: "Every position Rails holds",
+      href: chainId === 42161 ? `${root}/positions` : root,
+      internal: true,
+    },
+    ...(chainId !== 42161
       ? [
           {
             item: "vaults",
@@ -1016,13 +986,13 @@ function RosterView({
     ],
     notes: (
       <span data-prov-exempt="">
-        {s.borrowed.toLocaleString("en-US")} have borrowing · {s.neverFunded.toLocaleString("en-US")} {unfundedLabel}
+        {s.borrowed.toLocaleString("en-US")} have borrowing · {s.neverFunded.toLocaleString("en-US")} never funded
         {s.idleMarkets > 0 && ` · ${s.idleMarkets} idle`}
       </span>
     ),
     readAt: readAtOf(r, "Every figure on this page"),
     tools: { links },
-    explainer: { body: <RosterExplainer d={data} unfunded={unfundedWords} />, label: "roster explanation" },
+    explainer: { body: <RosterExplainer d={data} />, label: "roster explanation" },
     learnMore: null,
     anatomy: "M4",
   };
@@ -1032,13 +1002,12 @@ function RosterView({
       <div className="py-8">
         <SubPageHeader protocol={protocolForHref(root)!} title="Markets" />
         {data.chainStale ? (
-          <UnansweredLine ceiling={readCeiling} className={NOTE}>
+          <UnansweredLine ceiling={false} className={NOTE}>
             The market roster could not be read from the chain. Reload to try again.
           </UnansweredLine>
         ) : (
           <>
             <ProductHeadSection head={head} titled={false} />
-            {note}
             <ProvSection
               scope="markets-table"
               className="mb-8"

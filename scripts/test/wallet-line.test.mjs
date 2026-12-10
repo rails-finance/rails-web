@@ -4,7 +4,7 @@
 // Run: npm test
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ARC_CHAIN_ID, CHAINS, SEPOLIA_CHAIN_ID } from "../../lib/shared/chains.ts";
+import { CHAINS, SEPOLIA_CHAIN_ID } from "../../lib/shared/chains.ts";
 import {
   WALLET_COUNTS_SCOPE,
   menuKey,
@@ -142,11 +142,10 @@ test("a position with a null href is no page; its row links to the listing or th
   assert.equal(unlisted.rows[0].page, false);
 });
 
-test("an Arc or Sepolia position keeps its chain and its menu row", () => {
-  assert.equal(CHAINS[ARC_CHAIN_ID].slug, "arc");
+test("a Sepolia position keeps its chain and its menu row", () => {
   assert.equal(CHAINS[SEPOLIA_CHAIN_ID].slug, "sepolia");
-  const m = menu([pos("aave-v3", "open", 1, "arc"), pos("aave-v3", "open", 2)], "/x");
-  assert.deepEqual(m.rows.map((r) => r.key).sort(), ["arc:aave-v3", "ethereum:aave-v3"]);
+  const m = menu([pos("aave-v3", "open", 1, "sepolia"), pos("aave-v3", "open", 2)], "/x");
+  assert.deepEqual(m.rows.map((r) => r.key).sort(), ["ethereum:aave-v3", "sepolia:aave-v3"]);
 });
 
 test("the wallet view's tip", () => {

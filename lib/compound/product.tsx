@@ -3,7 +3,7 @@
 // Compound V3's product adapter (rails-ops ui-jobs 549/550; decision 0059): the
 // Comet read (`loadCompoundV3Markets`, one pinned-block read of a chain's
 // Comets) mapped into the shared product model, for Ethereum, Base and
-// Arbitrum, and Optimism, whose Comets rails-server reads when the page opens. `/<chain>/compound-v3/markets` is the roster (A1), one head per
+// Arbitrum. `/<chain>/compound-v3/markets` is the roster (A1), one head per
 // Comet; `/<chain>/compound-v3/markets/<comet>` is a Comet's page (A2), its
 // head then its collateral. A Comet's slug is its roster key (`usdc`, `weth`),
 // the key its positions' routes already use.
@@ -43,7 +43,6 @@ import {
   ARBITRUM_CHAIN_ID,
   BASE_CHAIN_ID,
   MAINNET_CHAIN_ID,
-  OPTIMISM_CHAIN_ID,
   chainMeta,
   explorerUrl,
   type ChainId,
@@ -52,7 +51,6 @@ import { protocolForSession } from "@/lib/shared/protocols";
 import type { SessionProtocol } from "@/lib/shared/sessions";
 import { headReadOf, type ServerRead } from "@/lib/shared/server-head-read";
 import { cometDeploymentOf, type CompoundDeploymentKey } from "@/lib/compound/deployments";
-import { COMPOUND_OPTIMISM_DEPLOYMENT } from "@/lib/compound-v3-optimism/asset-catalog";
 import type { CometDeployment } from "@/lib/compound/asset-catalog";
 import {
   type CompoundMarketCoords,
@@ -106,11 +104,10 @@ interface ChainSpec {
   positions?: { href: string; title: string; subtitle: string };
 }
 
-/** A chain with Comets: the three indexed deployments and Optimism, read when a page opens. */
-export type CometChainKey = CompoundDeploymentKey | "optimism";
+/** A chain with Comets. */
+export type CometChainKey = CompoundDeploymentKey;
 
-const rosterOf = (chain: CometChainKey): CometDeployment =>
-  chain === "optimism" ? COMPOUND_OPTIMISM_DEPLOYMENT : cometDeploymentOf(chain);
+const rosterOf = (chain: CometChainKey): CometDeployment => cometDeploymentOf(chain);
 
 const CHAINS: Record<CometChainKey, ChainSpec> = {
   ethereum: {
@@ -138,13 +135,6 @@ const CHAINS: Record<CometChainKey, ChainSpec> = {
       title: "Accounts Rails has read",
       subtitle: "Every Compound V3 wallet read on Arbitrum",
     },
-  },
-  optimism: {
-    chainId: OPTIMISM_CHAIN_ID,
-    session: "compound-v3-optimism",
-    name: "Optimism",
-    root: "/optimism/compound-v3",
-    listing: null,
   },
 };
 

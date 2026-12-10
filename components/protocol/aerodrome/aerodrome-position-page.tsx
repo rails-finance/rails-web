@@ -1,6 +1,6 @@
-// One Slipstream position (rails-ops ui-jobs 566, 578), at
-// `<site route>/position/<deployment>/<id>`: Aerodrome on Base, Velodrome on
-// Optimism (lib/aerodrome/sites.ts). The position card, then the
+// One Slipstream position (rails-ops ui-jobs 566), at
+// `<site route>/position/<deployment>/<id>`: Aerodrome on Base
+// (lib/aerodrome/sites.ts). The position card, then the
 // readout table under it. One read of rails-server's at-block route
 // (lib/api/fetch-aerodrome.ts) serves both. The layout is Uniswap's
 // (components/protocol/uniswap/uniswap-position-page.tsx).

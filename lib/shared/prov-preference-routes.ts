@@ -2,9 +2,9 @@
 // decision 0062 point 6, ui-jobs 571). A route joins once the dev coverage
 // tripwire sweeps it clean: no `data-prov-uncovered`, no unscoped `<Prov>`
 // warning. The switch is the one way to arm the inspector (ui-jobs 625), so
-// every page that mounts `<ProvInspectorLayer>` is listed. The 159 added under
-// ui-jobs 625 (event pages, info pages, Optimism and Arc) were swept under
-// ui-jobs 641 (13 Nov 2026); what that sweep left open is ui-jobs 648-651
+// every page that mounts `<ProvInspectorLayer>` is listed. The routes added
+// under ui-jobs 625 (event pages and info pages) were swept under ui-jobs 641
+// (13 Nov 2026); what that sweep left open is ui-jobs 648-651
 // and the infra list's "rails-api answers 502 read_failed for three at-block
 // routes". On a route off the list nothing arms: the switch still toggles the
 // saved choice (components/nav/profile-menu.tsx; Miles 13 Nov 2026) and the
@@ -58,23 +58,6 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/arbitrum/uniswap-v3/position/[id]",
   "/arbitrum/uniswap-v4/info",
   "/arbitrum/uniswap-v4/position/[id]",
-  "/arc/aave-v4/[wallet]",
-  "/arc/aave-v4/hubs",
-  "/arc/aave-v4/info",
-  "/arc/aave-v4/markets",
-  "/arc/aave-v4/markets/[spoke]",
-  "/arc/aave-v4/markets/[spoke]/[asset]",
-  "/arc/aave-v4/spoke/[spoke]/[wallet]",
-  "/arc/morpho/[wallet]",
-  "/arc/morpho/[wallet]/[market]",
-  "/arc/morpho/info",
-  "/arc/morpho/markets",
-  "/arc/morpho/markets/[loanToken]",
-  "/arc/morpho/markets/[loanToken]/[marketId]",
-  "/arc/uniswap-v3/info",
-  "/arc/uniswap-v3/position/[id]",
-  "/arc/uniswap-v4/info",
-  "/arc/uniswap-v4/position/[id]",
   "/base/aave-v3",
   "/base/aave-v3/[wallet]",
   "/base/aave-v3/[wallet]/event/[eventId]",
@@ -291,27 +274,6 @@ export const PROV_PREFERENCE_ROUTES: readonly string[] = [
   "/ethereum/yearn/vaults/[vault]",
   "/ethereum/yearn/vaults/[vault]/[holder]",
   "/ethereum/yearn/vaults/[vault]/[holder]/event/[eventId]",
-  "/optimism/aave-v3/[wallet]",
-  "/optimism/aave-v3/info",
-  "/optimism/aave-v3/markets",
-  "/optimism/aave-v3/markets/[asset]",
-  "/optimism/compound-v3/[market]",
-  "/optimism/compound-v3/[market]/[wallet]",
-  "/optimism/compound-v3/info",
-  "/optimism/compound-v3/markets",
-  "/optimism/compound-v3/markets/[comet]",
-  "/optimism/morpho/[wallet]",
-  "/optimism/morpho/[wallet]/[market]",
-  "/optimism/morpho/info",
-  "/optimism/morpho/markets",
-  "/optimism/morpho/markets/[loanToken]",
-  "/optimism/morpho/markets/[loanToken]/[marketId]",
-  "/optimism/uniswap-v3/info",
-  "/optimism/uniswap-v3/position/[id]",
-  "/optimism/uniswap-v4/info",
-  "/optimism/uniswap-v4/position/[id]",
-  "/optimism/velodrome/info",
-  "/optimism/velodrome/position/[deployment]/[id]",
   "/sepolia/polaris/[market]/[id]",
   "/sepolia/polaris/[market]/[id]/event/[eventId]",
   "/sepolia/polaris/info",

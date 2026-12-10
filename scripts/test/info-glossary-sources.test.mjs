@@ -28,12 +28,6 @@ test("no glossary term on an info page has an empty source list", () => {
   assert.deepEqual(empty, []);
 });
 
-test("a contract source names what carries the word", () => {
-  const velo = readFileSync("app/(app)/optimism/velodrome/info/page.tsx", "utf8");
-  assert.match(velo, /kind: "contract"/);
-  assert.match(velo, /carries: .*Slipstream Position NFT v1\.2/);
-});
-
 /** The families whose info glossary is built from content/<family>/event-prose.yaml. */
 const PROSE_GLOSSARIES = ["spark", "moonwell", "liquity-v1", "aave-v3", "aave-v4", "frankencoin"];
 

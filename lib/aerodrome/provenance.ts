@@ -41,7 +41,7 @@ const REWARD_INSIDE =
 const chain = (label: string, value: string): ProvInput => ({ label, value, kind: "chain", pclass: "state" });
 const derived = (label: string, value: string): ProvInput => ({ label, value, kind: "derived" });
 
-/** How AERO (VELO on Optimism) was priced, for a receipt. */
+/** How AERO was priced, for a receipt. */
 export function routeText(route: AeroPriceRoute, q: string, base: string, site: SlipstreamSite = AERODROME): string {
   const R = site.reward.symbol;
   const P = site.label;

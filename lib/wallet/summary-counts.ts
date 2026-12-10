@@ -5,9 +5,7 @@
 // wallet heading (`components/shared/wallet-positions-menu.tsx`) reads it. Client-safe: the
 // read is `readWalletCounts` in lib/wallet/read-wallet.ts.
 
-/** Optimism: a position read at visit, in the wallet view's trail rows
- *  (`WalletRead.trail`; ui-jobs 856). */
-export type WalletCountsChain = "ethereum" | "base" | "arbitrum" | "optimism" | "arc" | "sepolia";
+export type WalletCountsChain = "ethereum" | "base" | "arbitrum" | "sepolia";
 
 /** One position as the wallet view lists it: its chain, family, id, status and
  *  page. An Arbitrum Compound V3 row is one position per Comet held, as on

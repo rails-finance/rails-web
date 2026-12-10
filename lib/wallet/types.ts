@@ -16,7 +16,6 @@ import type { ChainId } from "@/lib/shared/chains";
 import type { ProvClass } from "@/components/shared/provenance";
 import type { AaveV3PositionRow } from "@/lib/api/fetch-aave-v3-positions";
 import type { AaveV4SpokePositionRow } from "@/lib/api/fetch-aave-v4-spoke-positions";
-import type { ArcWalletRead } from "@/lib/aave-v4-arc/types";
 import type { CompoundPositionSummary } from "@/lib/sources/api/compound-positions";
 import type { CompoundV2PositionSummary } from "@/lib/sources/api/compound-v2-positions";
 import type { MoonwellPositionSummary } from "@/lib/sources/api/moonwell-positions";
@@ -59,9 +58,6 @@ import type { UniProtocol } from "@/lib/uniswap/deployments";
 import type { AeroPositionRead } from "@/lib/aerodrome/types";
 import type { BalPositionRead } from "@/lib/balancer/types";
 import type { VaultPositionRow } from "@/lib/aave-vaults/vault-position";
-import type { OpPositionRead } from "@/lib/aave-v3-optimism/types";
-import type { OpcWalletRead } from "@/lib/compound-v3-optimism/types";
-import type { MorphoAtBlockWalletRead } from "@/lib/morpho-at-block/types";
 import type { FluidBasePositionsRead } from "@/lib/fluid-base/types";
 import type { LidoStakeRead } from "@/lib/lido/types";
 import type { WalletCountsPosition } from "@/lib/wallet/summary-counts";
@@ -78,8 +74,6 @@ export type WalletCard =
   | { kind: "aave-v3"; lane: "ethereum" | "base"; row: AaveV3PositionRow }
   | { kind: "aave-v3-arbitrum"; row: ArbitrumReadRow }
   | { kind: "aave-v4"; lane: "ethereum" | "base"; row: AaveV4SpokePositionRow; storedAtBlock?: number }
-  /** One spoke of the Arc wallet read, as stored at its block. */
-  | { kind: "aave-v4"; lane: "arc"; read: ArcWalletRead }
   | { kind: "compound-v3"; lane: "ethereum" | "base"; row: CompoundPositionSummary }
   /** One Comet of the wallet's stored read; no `comet` on a read that found
    *  nothing held. */
@@ -182,13 +176,7 @@ export type WalletCard =
    *  the stored row alone (the balance since the last transfer). */
   | { kind: "vault"; row: VaultPositionRow; lane: "census" | "stored" }
   /** A family read at visit with no store (lib/wallet/families/visit.ts): its
-   *  explorer's wallet read at the head block. An Aave V3 Optimism account; a
-   *  Compound V3 Optimism answer holding one Comet; a Morpho Blue answer on
-   *  Optimism or Arc holding one market. */
-  | { kind: "aave-v3-optimism"; read: OpPositionRead }
-  | { kind: "compound-v3-optimism"; read: OpcWalletRead }
-  | { kind: "morpho-at-block"; dep: "optimism" | "arc"; read: MorphoAtBlockWalletRead }
-  /** The wallet read holding this position alone. */
+   *  explorer's wallet read at the head block, holding this position alone. */
   | { kind: "fluid-base"; read: FluidBasePositionsRead }
   | { kind: "lido"; read: LidoStakeRead };
 

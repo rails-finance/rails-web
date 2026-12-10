@@ -359,8 +359,8 @@ function openBullets(
     return Math.min(4 - risk - (leadInRisk ? 1 : 0), 8 - 1 - bullets.length);
   };
   // Past the line on Base, where the hub page's reserve read carries the
-  // spoke's liquidation terms (ui-jobs 908). Ethereum and Arc keep the line
-  // above until their terms are read. The bonus is stated as the reserves'
+  // spoke's liquidation terms (ui-jobs 908). Ethereum keeps the line
+  // above until its terms are read. The bonus is stated as the reserves'
   // current terms, which a position's own dynamic config key can differ from
   // (ui-jobs 914 reads the position's); the dust rule, Aave's fee and the curve's maximum are the
   // card's "?" (L5.position, form past_line).

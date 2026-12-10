@@ -3,7 +3,7 @@
 // The wallet's liquidity positions (W9; rails-ops decisions/0071): read at visit and streamed in
 // after the page (lib/wallet/liquidity/read-liquidity.ts), below the protocol sections (W3).
 // Each position is its explorer's card as a listing row inside one link (N2), as W3 draws them:
-// Uniswap's and PancakeSwap's, Aerodrome's and Velodrome's with the range at the head block in
+// Uniswap's and PancakeSwap's, Aerodrome's with the range at the head block in
 // the fourth headline, Balancer's with its share and tokens. Every card is drawn from its owner
 // route's answer at the head block. The cards state no dollars, so the section states no total.
 // A route or a position that could not be read, a truncated answer, and the positions past the
@@ -68,7 +68,7 @@ function MoreLine({ s }: { s: LiquiditySourceRead }) {
   );
 }
 
-/** "Velodrome on Optimism", or "2 Uniswap V3 and V4 positions on Ethereum" for rows in an answer. */
+/** "Aerodrome on Base", or "2 Uniswap V3 and V4 positions on Ethereum" for rows in an answer. */
 const unreadWhat = (s: LiquiditySourceRead) =>
   s.state === "ok" ? `${s.failed} ${s.name} ${s.failed === 1 ? "position" : "positions"} on ${s.chainName}` : s.what;
 

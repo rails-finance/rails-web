@@ -61,13 +61,11 @@ const BY_CHAIN: Readonly<Record<number, AdapterRule>> = {
     "0xb98c948cfa24072e58935bc004a8a7b376ae746a": initiatorBound("GeneralAdapter1"),
     "0x4d28d900e381ece4b351302f1abe588496793a2b": BLUE_BUNDLES,
   },
-  // Arbitrum, Optimism and Arc: BlueBundlesV1 from MORPHO_ADDRESSES. Their
+  // Arbitrum: BlueBundlesV1 from MORPHO_ADDRESSES. Its
   // Bundler3 adapters are not recorded: Morpho's docs no longer list Bundler3
   // addresses ("Bundler3 (deprecated)"), and github.com/morpho-org/bundler3
   // (archived, main b4014349) keeps no deployment file.
   42161: { "0x30a388a64b99192702a83d2ca9b95d79702afbf2": BLUE_BUNDLES },
-  10: { "0x317ca3534f8cf92accb4b4366f48017e596bc34a": BLUE_BUNDLES },
-  5042: { "0x3c4bae2a2ef708ddaae40a0b66623afe44ef4a7f": BLUE_BUNDLES },
 };
 
 /** Morpho's adapter rule on one chain; undefined on a chain with no set. */

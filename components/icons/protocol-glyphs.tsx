@@ -225,8 +225,6 @@ const GLYPHS: Record<string, Glyph> = {
   // And Base's Comets are the same protocol again, on another chain.
   "compound-base": COMPOUND_MARK,
   "compound-v3-arbitrum": COMPOUND_MARK,
-  // Compound V3 on Optimism: the same mark, its own deployment.
-  "compound-v3-optimism": COMPOUND_MARK,
   // Paths are authored in a ~0–160 space; the two source group transforms
   // (outer scale+translate, inner translate) map them into the 50×50 viewBox.
   asymmetry: {
@@ -261,13 +259,9 @@ const GLYPHS: Record<string, Glyph> = {
   "aave-v3-base": AAVE_V3_MARK,
   // Aave V3 on Arbitrum — the same mark, its own deployment.
   "aave-v3-arbitrum": AAVE_V3_MARK,
-  // Aave V3 on Optimism: the Ethereum mark, its own deployment.
-  "aave-v3-optimism": AAVE_V3_MARK,
   "aave-v4": AAVE_V4_MARK,
   // Aave V4 on Base: the Ethereum mark, its own deployment.
   "aave-v4-base": AAVE_V4_MARK,
-  // Aave V4 on Arc: the Ethereum mark, its own deployment.
-  "aave-v4-arc": AAVE_V4_MARK,
   alchemix: ALCHEMIX_MARK,
   // Alchemix on Base: the Ethereum mark, its own deployment.
   "alchemix-base": ALCHEMIX_MARK,
@@ -388,10 +382,6 @@ const GLYPHS: Record<string, Glyph> = {
   // Morpho Blue on Base — same singleton, same mark, its own roster.
   "morpho-base": MORPHO_MARK,
   "morpho-arbitrum": MORPHO_MARK,
-  // Morpho Blue on Arc: the Ethereum mark, its own deployment.
-  "morpho-arc": MORPHO_MARK,
-  // Morpho Blue on Optimism: the same mark, its own deployment.
-  "morpho-optimism": MORPHO_MARK,
   "sky-savings": {
     viewBox: "0 0 512 512",
     paths: [
@@ -853,17 +843,6 @@ const GLYPHS: Record<string, Glyph> = {
   // Euler: the mark from euler-xyz/euler-lite (public/logo.svg on GitHub), three bars drawn in currentColor there.
   "euler-v2-base": EULER_MARK,
   "euler-v2-arbitrum": EULER_MARK,
-  // Velodrome: the monochrome mark (supplied by Miles, 13 Nov 2026), one path drawn in currentColor. It fills its
-  // viewBox edge to edge (getBBox fill 1.0), so `inset` brings it to the band its siblings sit in, as Aerodrome's.
-  velodrome: {
-    viewBox: "0 0 30 30",
-    inset: 0.2,
-    paths: [
-      {
-        d: "M 6.34 28.657 C 6.123 28.575 5.896 28.453 5.667 28.288 L 4.7 27.928 C 4.47 27.842 4.227 27.711 3.983 27.532 L 2.957 27.09 C 0.92 26.335 -2.094 22.159 2.139 11.498 C 4.08 6.608 6.869 3.31 9.666 1.15 C 10.23 0.733 11.706 -0.08 13.102 0.006 C 13.532 0.033 14.261 0.257 15.127 0.587 C 15.474 0.652 15.933 0.792 16.459 0.983 C 16.468 0.983 16.477 0.984 16.486 0.985 C 16.942 1.014 17.735 1.27 18.671 1.641 C 18.625 1.637 18.579 1.635 18.533 1.633 C 16.926 1.571 15.06 2.508 14.496 2.937 L 14.497 2.938 C 11.7 5.159 9.207 8.296 7.265 13.328 C 3.315 23.563 5.675 27.99 7.663 29.168 Z M 16.581 3.952 C 16.982 3.744 17.375 3.595 17.758 3.511 C 18.272 3.398 18.765 3.401 19.227 3.533 C 19.232 3.535 19.236 3.537 19.241 3.539 L 19.241 3.541 C 21.429 4.458 22.023 8.284 21.008 12.974 C 23.628 13.248 25.832 13.741 27.645 14.328 C 28.218 14.523 29.469 15.093 29.888 15.814 C 30.119 16.213 30.122 17.237 30.042 18.291 C 30.025 18.236 30.006 18.187 29.985 18.144 C 30.119 18.636 30.109 19.495 30.042 20.375 C 30.041 20.371 30.04 20.367 30.038 20.364 C 30.113 20.868 30.098 21.593 30.042 22.331 C 30.019 22.257 29.993 22.194 29.962 22.141 C 29.545 21.42 28.286 20.852 27.709 20.658 C 24.765 19.715 20.794 19.022 15.685 19.097 C 12.18 19.149 9.511 19.423 7.499 19.813 L 7.498 19.813 C 7.5 19.804 7.501 19.794 7.503 19.785 C 7.503 19.785 7.503 19.785 7.504 19.785 C 7.824 17.844 8.441 15.713 9.353 13.552 C 9.412 13.413 9.471 13.274 9.532 13.137 C 11.222 12.92 13.263 12.776 15.72 12.745 C 15.713 12.745 15.707 12.745 15.7 12.745 C 16.969 8.782 17.047 5.93 16.581 3.952 Z M 9.556 27.885 C 9.46 27.922 9.361 27.958 9.261 27.992 C 7.774 27.202 7.1 24.962 7.244 22.019 C 9.275 21.612 11.995 21.323 15.598 21.27 C 16.357 21.259 17.091 21.265 17.8 21.286 C 15.178 25.963 11.914 28.778 9.496 28.102 C 9.488 28.099 9.48 28.095 9.472 28.092 C 9.411 28.066 9.352 28.039 9.293 28.009 C 9.384 27.969 9.472 27.927 9.557 27.885 Z M 20.063 21.41 C 23.092 21.654 25.6 22.184 27.623 22.832 C 27.954 22.943 28.551 23.152 29.079 23.445 C 28.41 24.66 25.306 26.395 16.466 26.614 C 17.768 25.215 18.977 23.521 20.063 21.41 Z",
-      },
-    ],
-  },
   // Aerodrome: the mark from aerodrome.finance (supplied by Miles, 10 Nov 2026). The source drew five overlapping
   // bands with a white stroke to part them; these outlines are traced from that render, so the gaps are geometry and
   // the mark reads on any background.
@@ -1065,11 +1044,8 @@ for (const id of [
   "uniswap-v4-base",
   "uniswap-v3-arbitrum",
   "uniswap-v4-arbitrum",
-  "uniswap-v3-optimism",
-  "uniswap-v4-optimism",
 ])
   GLYPHS[id] = GLYPHS.uniswap;
-for (const id of ["uniswap-v3-arc", "uniswap-v4-arc"]) GLYPHS[id] = GLYPHS.uniswap;
 // PancakeSwap V3's explorers draw its bunny.
 for (const id of ["pancakeswap-v3-base", "pancakeswap-v3-arbitrum"]) GLYPHS[id] = GLYPHS["pancakeswap-v3"];
 // Fluid on Base draws Fluid's F mark.

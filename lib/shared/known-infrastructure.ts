@@ -1,11 +1,5 @@
 import { isAddress } from "viem";
-import {
-  ARBITRUM_CHAIN_ID,
-  BASE_CHAIN_ID,
-  MAINNET_CHAIN_ID,
-  OPTIMISM_CHAIN_ID,
-  type ChainId,
-} from "@/lib/shared/chains";
+import { ARBITRUM_CHAIN_ID, BASE_CHAIN_ID, MAINNET_CHAIN_ID, type ChainId } from "@/lib/shared/chains";
 import { barOwnerOf, RELAY_BAR, ZEROX_BAR } from "@/lib/shared/bar-owners";
 
 /**
@@ -1820,9 +1814,6 @@ const ENTRIES: [ChainId, string, KnownInfrastructure][] = [
   [ARBITRUM_CHAIN_ID, "0x5283beced7adf6d003225c13896e536f2d4264ff", WETH_GATEWAY],
   [ARBITRUM_CHAIN_ID, "0xc774f30484818f06a261a89a1d66367e6bbe3e5a", alchemixRouter("alETH")],
   [ARBITRUM_CHAIN_ID, "0x3c0546587d27354635a4972390a7b96f962d8bbd", alchemixRouter("alUSD")],
-  // ── Optimism ──
-  [OPTIMISM_CHAIN_ID, "0xc774f30484818f06a261a89a1d66367e6bbe3e5a", alchemixRouter("alETH")],
-  [OPTIMISM_CHAIN_ID, "0x3c0546587d27354635a4972390a7b96f962d8bbd", alchemixRouter("alUSD")],
   // ── Arbitrum, batch 2 (item 430) ──
   [ARBITRUM_CHAIN_ID, "0xba1333333333a1ba1108e8412f11850a5c319ba9", BALANCER_V3_VAULT],
   [ARBITRUM_CHAIN_ID, "0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f", RELAY_ROUTER_V3],

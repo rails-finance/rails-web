@@ -30,7 +30,6 @@
     "uniswap-v3": ["developers.uniswap.org"],
     "uniswap-v4": ["developers.uniswap.org"],
     "aerodrome": ["aerodrome.finance"],
-    "velodrome": ["velodrome.finance"],
     "euler-v2": ["docs.euler.finance"],
     "cow": ["docs.cow.fi"]
   },

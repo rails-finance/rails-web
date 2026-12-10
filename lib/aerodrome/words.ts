@@ -51,7 +51,6 @@ export const DEPLOYMENT_LABEL: Record<SlipstreamDeployment, string> = {
   initial: "Slipstream",
   caps: "Slipstream (gauge caps)",
   gv3: "Slipstream (gauges v3)",
-  gv2: "Slipstream (gauges v2)",
 };
 
 // ── The page ───────────────────────────────────────────────────────────────
@@ -64,7 +63,7 @@ export const POSITION_PAGE = {
   unanswered: "The read of this position did not answer. Try again in a minute.",
 };
 
-/** The card's words on a site: AERO on Base, VELO on Optimism. */
+/** The card's words on a site. */
 export const cardWords = (site: SlipstreamSite) => {
   const R = site.reward.symbol;
   return {
@@ -108,9 +107,10 @@ export function cardExplainer(p: AeroPosition): ExplainGroupWords[] {
     holdings.push(["The wallet that staked it can claim ", { fig: `${num(p.aero.claimable)} ${R}` }, " now."]);
   else if (p.uncollected !== null && (!closed || p.uncollected > 0))
     holdings.push(["Uncollected fees come to ", { fig: `${num(p.uncollected)} ${Q}` }, "."]);
-  // "while it is in range" is the read, for both states: on Velodrome #2064266 (staked, in range on 0 of
-  // 30 daily reads) the pool's reward and fee growth inside the range were unchanged across the 30 days,
-  // and grew on the in-range #131184 (rails-ops reference/official-docs/velodrome.md, 13 Nov 2026).
+  // "while it is in range" is the read, for both states: on a Velodrome Slipstream position (staked, in
+  // range on 0 of 30 daily reads) the pool's reward and fee growth inside the range were unchanged
+  // across the 30 days, and grew on an in-range one (rails-ops reference/official-docs/velodrome.md,
+  // 13 Nov 2026).
   holdings.push(
     p.staked
       ? [`A staked position is held by the pool's gauge, which pays it ${R} while it is in range.`]
@@ -494,7 +494,7 @@ export function readoutExplainer(p: AeroPosition): ExplainGroupWords[] {
 
 /** The front door's and the wallet page's words on a site. */
 export const frontDoorWords = (site: SlipstreamSite) => ({
-  /** Aerodrome's door line; Velodrome's door has none (ui-jobs 578). */
+  /** Aerodrome's door line. */
   line: `A wallet's ${site.label} Slipstream positions on ${site.chainName}, staked or not, each with its range, fees or ${site.reward.symbol} and pool over the last 30 days.`,
   heading: `${site.label} positions`,
   none: `This address holds no ${site.label} Slipstream position with liquidity in it.`,

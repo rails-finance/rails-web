@@ -1,14 +1,14 @@
 // What a liquidation of an Aave V3 family position past its line repays and
 // pays, and what can stop it (rails-ops ui-jobs 908, phase B): Aave V3 on
-// Ethereum, Base, Arbitrum and Optimism, SparkLend and Seamless. Pure, and
-// imports only the chooser, so scripts/test/liquidation-next-aave.test.mjs
-// runs it; the sentences are each family's (position_words, or Optimism's
-// words file), keyed by what `aaveV3PastLine` returns.
+// Ethereum, Base and Arbitrum, SparkLend and Seamless. Pure, and imports only
+// the chooser, so scripts/test/liquidation-next-aave.test.mjs runs it; the
+// sentences are each family's (position_words), keyed by what `aaveV3PastLine`
+// returns.
 //
 // The close rule follows the Pool's revision (rails-ops reference/official-docs/
 // aave-v3.md, "Pool revisions"):
 //   - "v3_3", revision 7 and up (Core, Prime, EtherFi and Base at 11, Arbitrum
-//     and Optimism at 12): half of the debt, or all of it at a health factor
+//     at 12): half of the debt, or all of it at a health factor
 //     of 0.95 or below; where the position's debt or collateral in a reserve
 //     is under $2,000 the half cap is lifted for that reserve, and a call can
 //     still take no more collateral than it holds (aave-v3-origin v3.7.0

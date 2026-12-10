@@ -157,6 +157,6 @@ test("Base's state client asks an over-range getLogs once", async (t) => {
 });
 
 test("a chain with no transfersRpcEnv uses its state client", () => {
-  process.env.OPTIMISM_RPC_URL ??= "https://tenderly.example/optimism";
-  assert.equal(chainTransfersClient(10), chainClient(10));
+  process.env.ROBINHOOD_RPC_URL ??= "https://rpc.example/robinhood";
+  assert.equal(chainTransfersClient(4663), chainClient(4663));
 });

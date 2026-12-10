@@ -7,7 +7,7 @@
 //
 // Pure, with relative imports only: scripts/test/wallet-liquidity.test.mjs reads it.
 
-import { siteOf } from "../../aerodrome/sites";
+import { AERODROME } from "../../aerodrome/sites";
 import { UNI_DEPLOYMENTS } from "../../uniswap/deployments";
 import type { UniPositionRead, UniPositionsRead } from "../../uniswap/types";
 import type { AeroPositionRead, AeroPositionsRead } from "../../aerodrome/types";
@@ -36,7 +36,7 @@ export function uniCardRead(a: UniPositionsRead, row: UniPositionsRead["position
   };
 }
 
-/** An Aerodrome or Velodrome row's card read; null without its head fields or the reward's price. */
+/** An Aerodrome row's card read; null without its head fields or the reward's price. */
 export function slipstreamCardRead(
   a: AeroPositionsRead,
   row: AeroPositionsRead["positions"][number],
@@ -51,7 +51,7 @@ export function slipstreamCardRead(
     head: a.head,
     then: a.head,
     provider: "",
-    nfpm: siteOf(a.chainId).nfpm[row.deployment] ?? "",
+    nfpm: AERODROME.nfpm[row.deployment] ?? "",
     pool: row.pool,
     fee: row.fee,
     now: row.now,

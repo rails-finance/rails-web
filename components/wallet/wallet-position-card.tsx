@@ -90,13 +90,9 @@ import {
 import { PolarisLoanCard } from "@/components/protocol/polaris/polaris-loan-card";
 import { PolarisDepositCard } from "@/components/protocol/polaris/polaris-deposit-card";
 import { AaveV4PositionListingCard } from "@/components/aave-v4/AaveV4PositionListingCard";
-import { AaveV4ArcWalletCard } from "@/components/protocol/aave-v4-arc/aave-v4-arc-wallet-card";
 import { AaveV4DeploymentProvider, BASE_AAVE_V4 } from "@/lib/aave-v4/deployment";
 import { ArbitrumReadCard, CometReadCard } from "@/components/shared/arbitrum-positions-listing";
 import { VaultPositionCard } from "@/components/vaults/vault-position-card";
-import { AaveV3OptimismWalletCard } from "@/components/protocol/aave-v3-optimism/aave-v3-optimism-wallet-card";
-import { CompoundV3OptimismWalletCard } from "@/components/protocol/compound-v3-optimism/compound-v3-optimism-wallet-card";
-import { MorphoAtBlockWalletCard } from "@/components/protocol/morpho-at-block/morpho-at-block-wallet-card";
 import { FluidBaseWalletCard } from "@/components/protocol/fluid-base/fluid-base-wallet-card";
 import { LidoWalletCard } from "@/components/protocol/lido/lido-wallet-card";
 import { ReadStamp } from "@/components/wallet/read-stamp";
@@ -144,7 +140,6 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
     case "aave-v4":
       // The Base card files under Base's session, as its listing's layout
       // provides; Ethereum's is the context's default.
-      if (card.lane === "arc") return <AaveV4ArcWalletCard read={card.read} />;
       return card.lane === "base" ? (
         <AaveV4DeploymentProvider value={BASE_AAVE_V4}>
           <AaveV4PositionListingCard row={card.row} storedAtBlock={card.storedAtBlock} />
@@ -325,12 +320,6 @@ function FamilyCard({ card, state }: { card: WalletCard; state: BranchShutdownSt
     case "vault":
       return <VaultPositionCard row={card.row} lane={card.lane} />;
     // The families read at visit (lib/wallet/families/visit.ts): each explorer's wallet read.
-    case "aave-v3-optimism":
-      return <AaveV3OptimismWalletCard read={card.read} />;
-    case "compound-v3-optimism":
-      return <CompoundV3OptimismWalletCard read={card.read} />;
-    case "morpho-at-block":
-      return <MorphoAtBlockWalletCard dep={card.dep} read={card.read} />;
     case "fluid-base":
       return <FluidBaseWalletCard read={card.read} />;
     case "lido":

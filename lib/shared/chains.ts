@@ -13,38 +13,20 @@
 // does not pass a chain keeps rendering the exact Etherscan URL it rendered
 // before — the L1 protocol surface is untouched by the Base work.
 
-export type ChainId = 1 | 10 | 8453 | 4663 | 5042 | 42161 | 11155111;
+export type ChainId = 1 | 8453 | 4663 | 42161 | 11155111;
 
 export const MAINNET_CHAIN_ID = 1 satisfies ChainId;
 export const BASE_CHAIN_ID = 8453 satisfies ChainId;
 /** Arbitrum One. Its first roster entry is Aave V3 (`aave-v3-arbitrum`), which
  *  puts the chain on the nav, the sitemap and /coverage/arbitrum. */
 export const ARBITRUM_CHAIN_ID = 42161 satisfies ChainId;
-/** OP Mainnet. Its six explorers are built and off the site for now
- *  (`CHAINS_OFF_SITE` below). */
-export const OPTIMISM_CHAIN_ID = 10 satisfies ChainId;
-/** Arc, Circle's chain, whose native coin is USDC. Registered ahead of any
- *  launched explorer on it, as Optimism is. */
-export const ARC_CHAIN_ID = 5042 satisfies ChainId;
 /** Robinhood Chain, an Arbitrum chain running Arbitrum Nitro. Registered ahead
- *  of any launched explorer on it, as Optimism is. */
+ *  of any launched explorer on it. */
 export const ROBINHOOD_CHAIN_ID = 4663 satisfies ChainId;
 /** Sepolia — the first testnet chain in Rails (Polaris runs there). A
  *  testnet's numbers are test numbers; `testnet: true` on its entry is what
  *  lets copy say so where it matters. */
 export const SEPOLIA_CHAIN_ID = 11155111 satisfies ChainId;
-
-/** THE OFF-SITE SWITCH: chains taken off the site for now (rails-ops ui-jobs 994; Miles,
- *  7 Dec 2026: "take optimism off the site"). A chain here keeps its registry entry, its
- *  roster entries, its read routes and its page code, and the reader meets none of them:
- *  every roster entry on it counts as unlaunched (lib/shared/protocols.ts), so no listing,
- *  chooser, sitemap or wallet read names it, and each of its URLs answers the "isn't
- *  covered" 404 (proxy.ts, app/(app)/off-site/). Taking a chain out of this set brings
- *  it all back. */
-export const CHAINS_OFF_SITE: ReadonlySet<ChainId> = new Set<ChainId>([OPTIMISM_CHAIN_ID]);
-
-/** Whether a chain is off the site for now (`CHAINS_OFF_SITE`). */
-export const isChainOffSite = (chainId: number): boolean => CHAINS_OFF_SITE.has(chainId as ChainId);
 
 export interface NativeCurrency {
   symbol: string;
@@ -85,7 +67,7 @@ export interface ChainMeta {
    *  the same /tx, /address, /block and /token paths and shows a transaction's
    *  logs on `?tab=logs` in place of the `#eventlog` anchor. */
   explorerKind?: "blockscout";
-  /** The native coin when it is not 18-decimal ETH: Arc pays gas in USDC. */
+  /** The native coin when it is not 18-decimal ETH. */
   nativeCurrency?: NativeCurrency;
   /** Optional server env var holding a second JSON-RPC URL for the state reads.
    *  When set, `chainClient` tries `rpcEnv` first and falls to this URL for a
@@ -148,33 +130,6 @@ export const CHAINS: Record<ChainId, ChainMeta> = {
     // instead of reaching it after the Tenderly gateway refuses the method.
     transfersRpcEnv: "ARBITRUM_TRANSFERS_RPC_URL",
   },
-  10: {
-    id: 10,
-    name: "Optimism",
-    slug: "optimism",
-    explorerName: "Optimism Etherscan",
-    // Etherscan-family, so the PATHS below and the #eventlog anchor hold.
-    explorerBase: "https://optimistic.etherscan.io",
-    // Tenderly's keyless gateway answers both the state reads and whole-life
-    // logs here, so both names are the same var.
-    rpcEnv: "OPTIMISM_RPC_URL",
-    logsRpcEnv: "OPTIMISM_RPC_URL",
-  },
-  5042: {
-    id: 5042,
-    name: "Arc",
-    slug: "arc",
-    // Named in Arc's docs (docs.arc.io, "Connect to Arc": the mainnet
-    // `blockExplorers` entry). The site runs Blockscout.
-    explorerName: "Arc Explorer",
-    explorerBase: "https://explorer.arc.io",
-    explorerKind: "blockscout",
-    rpcEnv: "ARC_RPC_URL",
-    logsRpcEnv: "ARC_RPC_URL",
-    // USDC is the native coin: 18 decimals as the native balance. Its ERC-20
-    // interface at 0x3600…0000 reports 6 (ARC_USDC_ERC20 below).
-    nativeCurrency: { symbol: "USDC", name: "USDC", decimals: 18 },
-  },
   4663: {
     id: 4663,
     name: "Robinhood",
@@ -211,10 +166,6 @@ export const CHAINS: Record<ChainId, ChainMeta> = {
 export function nativeCurrency(chainId: ChainId = MAINNET_CHAIN_ID): NativeCurrency {
   return chainMeta(chainId).nativeCurrency ?? ETHER;
 }
-
-/** Arc's USDC through its ERC-20 interface: the same balance as the native
- *  coin, stated in 6 decimals where the native balance uses 18. */
-export const ARC_USDC_ERC20 = { address: "0x3600000000000000000000000000000000000000", decimals: 6 } as const;
 
 /** Never throws on an unknown id — a bad chain must not blank a rendered page. */
 export function chainMeta(chainId: ChainId = MAINNET_CHAIN_ID): ChainMeta {

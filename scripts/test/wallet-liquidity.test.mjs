@@ -24,19 +24,16 @@ export async function resolve(specifier, context, next) {
 }`;
 register(`data:text/javascript,${encodeURIComponent(hooks)}`);
 const { LIQUIDITY_SOURCES, ownerPath, walletLiquidityLine } = await import("../../lib/wallet/liquidity/sources.ts");
-const { CHAINS_OFF_SITE } = await import("../../lib/shared/chains.ts");
 const { uniCardRead, slipstreamCardRead, balancerCardRead } = await import("../../lib/wallet/liquidity/cards.ts");
 const { isFullRange } = await import("../../lib/uniswap/position.ts");
 
 const W = "0xAbC0000000000000000000000000000000000001";
 const src = (key) => LIQUIDITY_SOURCES.find((s) => s.key === key);
 
-test("nine owner routes, one per explorer and chain, none on a chain off the site", () => {
-  assert.equal(LIQUIDITY_SOURCES.length, 9);
-  assert.equal(new Set(LIQUIDITY_SOURCES.map((s) => s.key)).size, 9);
-  for (const s of LIQUIDITY_SOURCES) assert.ok(!CHAINS_OFF_SITE.has(s.chainId), `${s.key} is on a chain off the site`);
-  assert.equal(src("uniswap:10"), undefined);
-  assert.equal(src("velodrome:10"), undefined);
+test("eight owner routes, one per explorer and chain, all on Ethereum, Base or Arbitrum", () => {
+  assert.equal(LIQUIDITY_SOURCES.length, 8);
+  assert.equal(new Set(LIQUIDITY_SOURCES.map((s) => s.key)).size, 8);
+  for (const s of LIQUIDITY_SOURCES) assert.ok([1, 8453, 42161].includes(s.chainId), s.key);
 });
 
 test("Ethereum's Uniswap and Base's Aerodrome take no chain; the rest name theirs", () => {
@@ -47,8 +44,8 @@ test("Ethereum's Uniswap and Base's Aerodrome take no chain; the rest name their
     `/api/at-block/pancakeswap/positions?chain=42161&owner=${W.toLowerCase()}`,
   );
   assert.equal(
-    ownerPath(src("uniswap:5042"), W),
-    `/api/at-block/uniswap/positions?chain=5042&owner=${W.toLowerCase()}`,
+    ownerPath(src("uniswap:42161"), W),
+    `/api/at-block/uniswap/positions?chain=42161&owner=${W.toLowerCase()}`,
   );
   assert.equal(
     ownerPath(src("balancer:42161"), W),
@@ -68,7 +65,7 @@ test("Base's Uniswap asks for V4 (ui-jobs 1011); no other source does", () => {
 test("the empty state names each explorer once with its chains", () => {
   assert.equal(
     walletLiquidityLine(),
-    "Uniswap V3 and V4 on Ethereum, Base, Arbitrum and Arc; PancakeSwap V3 on Base and Arbitrum; Aerodrome on Base; Balancer V3 on Ethereum and Arbitrum",
+    "Uniswap V3 and V4 on Ethereum, Base and Arbitrum; PancakeSwap V3 on Base and Arbitrum; Aerodrome on Base; Balancer V3 on Ethereum and Arbitrum",
   );
 });
 

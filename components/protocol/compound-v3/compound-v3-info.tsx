@@ -2,8 +2,6 @@
 // typed template (rails-ops standards/info-page-template.md). One component so the routes
 // share the glossary and the page's shape; what differs per chain is the markets, the listing
 // and the market view, each stated from that chain's roster (lib/compound*/asset-catalog.ts).
-// Optimism's info page (app/(app)/optimism/compound-v3/info) takes the glossary and the
-// "how it works" items from here.
 
 import Link from "next/link";
 import {

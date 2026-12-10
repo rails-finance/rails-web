@@ -39,23 +39,18 @@ process.env.RAILS_API_URL = "http://box.test";
 const { PROTOCOLS, protocolForSession } = await import("../../lib/shared/protocols.ts");
 const { walletUnreadExplorers, WALLET_VISIT_FAMILIES } = await import("../../lib/wallet/read-wallet.ts");
 const { LIQUIDITY_SOURCES } = await import("../../lib/wallet/liquidity/sources.ts");
-const { ARC_ON_WALLET } = await import("../../lib/wallet/families/aave-v4.ts");
 const { VISIT_HELD_OFF } = await import("../../lib/wallet/families/visit.ts");
-const { isChainOffSite } = await import("../../lib/shared/chains.ts");
 const HELD = [...VISIT_HELD_OFF];
 
 const W = "0xC2aee730530AE26571d868743c4e1ad401F30f22";
 const UNINDEXED = PROTOCOLS.filter((p) => p.history === "none").map((p) => p.id);
 const FLAGS = Object.fromEntries(UNINDEXED.map((id) => [id, protocolForSession(id)?.unlaunched === true]));
-/** The entries on a chain off the site (lib/shared/chains.ts `CHAINS_OFF_SITE`): a launch here
- *  leaves them unlaunched, as the switch does. */
-const OFF = new Set(PROTOCOLS.filter((p) => isChainOffSite(p.chainId)).map((p) => p.id));
-/** Every unindexed entry off the off-site chains launched and no module held off, or restore the
- *  roster's flags and visit.ts's held-off set. */
+/** Every unindexed entry launched and no module held off, or restore the roster's flags and
+ *  visit.ts's held-off set. */
 function launchAll(on) {
   for (const id of UNINDEXED) {
     const e = protocolForSession(id);
-    if ((on && !OFF.has(id)) || !FLAGS[id]) delete e.unlaunched;
+    if (on || !FLAGS[id]) delete e.unlaunched;
     else e.unlaunched = true;
   }
   VISIT_HELD_OFF.clear();
@@ -82,14 +77,9 @@ const UNREAD = ["fluid-base", "lido"];
 
 test("the page names the explorers no read takes, linked at the wallet", () => {
   launchAll(true);
-  // Aave V4 on Arc's rows are read once its explorer is launched at module load (ARC_ON_WALLET).
-  const arc = ARC_ON_WALLET
-    ? []
-    : [{ id: "aave-v4-arc", name: "Aave V4 on Arc", href: `/arc/aave-v4/${W.toLowerCase()}` }];
   assert.deepEqual(
     withoutModules(UNREAD, () => walletUnreadExplorers(W)),
     [
-      ...arc,
       { id: "fluid-base", name: "Fluid on Base", href: `/base/fluid/${W.toLowerCase()}` },
       { id: "lido", name: "Lido", href: `/ethereum/lido/${W.toLowerCase()}` },
     ],
@@ -110,39 +100,20 @@ test("an unlaunched explorer is not named", () => {
   delete protocolForSession("lido").unlaunched;
   protocolForSession("fluid-base").unlaunched = true;
   assert.deepEqual(
-    withoutModules(UNREAD, () => walletUnreadExplorers(W))
-      .map((e) => e.id)
-      .filter((id) => id !== "aave-v4-arc"),
+    withoutModules(UNREAD, () => walletUnreadExplorers(W)).map((e) => e.id),
     ["lido"],
   );
 });
 
 test("a launched explorer whose visit module is switched off is named", () => {
   launchAll(true);
-  // Morpho Blue on Optimism, launched in memory as it would be back on the site.
-  delete protocolForSession("morpho-optimism").unlaunched;
-  const morpho = WALLET_VISIT_FAMILIES.find((m) => m.id === "morpho-optimism");
-  assert.ok(morpho.on);
-  assert.ok(!walletUnreadExplorers(W).some((e) => e.id === "morpho-optimism"));
-  // The module's switch, off in memory while its explorer stays launched.
-  const own = Object.getOwnPropertyDescriptor(morpho, "on");
-  Object.defineProperty(morpho, "on", { get: () => false, configurable: true });
-  try {
-    assert.deepEqual(
-      walletUnreadExplorers(W).find((e) => e.id === "morpho-optimism"),
-      { id: "morpho-optimism", name: "Morpho Blue on Optimism", href: `/optimism/morpho/${W.toLowerCase()}` },
-    );
-  } finally {
-    Object.defineProperty(morpho, "on", own);
-  }
-});
-
-test("today: Optimism is off the site, so none of its explorers is named", () => {
-  launchAll(false);
-  assert.ok(HELD.includes("morpho-optimism"));
-  const named = walletUnreadExplorers(W).map((e) => e.id);
-  for (const id of OFF) assert.ok(!named.includes(id), id);
-  assert.ok(OFF.has("morpho-optimism"));
+  const lido = WALLET_VISIT_FAMILIES.find((m) => m.id === "lido");
+  assert.ok(lido.on);
+  assert.ok(!walletUnreadExplorers(W).some((e) => e.id === "lido"));
+  assert.deepEqual(
+    withoutModules(["lido"], () => walletUnreadExplorers(W).find((e) => e.id === "lido")),
+    { id: "lido", name: "Lido", href: `/ethereum/lido/${W.toLowerCase()}` },
+  );
 });
 
 test("every liquidity source names roster entries on its chain", () => {

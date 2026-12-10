@@ -55,7 +55,7 @@ for (const [name, explorer, host] of [
 
 test("every chain lib/shared/chains.ts names links its explorer", () => {
   const all = Object.entries(r.everyChain);
-  assert.ok(all.length >= 7);
+  assert.ok(all.length >= 5);
   for (const [id, c] of all) {
     assert.ok(c.host && c.name, `chain ${id} has an explorer`);
     assert.equal(c.href, `${c.host}/block/1`, `chain ${id}'s link opens its explorer`);

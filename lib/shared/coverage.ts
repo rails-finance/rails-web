@@ -1012,29 +1012,14 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
   "uniswap-v4-base": UNISWAP_FAMILY_DEPTH("uniswap-v4-base"),
   "uniswap-v3-arbitrum": UNISWAP_FAMILY_DEPTH("uniswap-v3-arbitrum"),
   "uniswap-v4-arbitrum": UNISWAP_FAMILY_DEPTH("uniswap-v4-arbitrum"),
-  // Uniswap V3 and V4 on Optimism (ui-jobs 578), the same rows.
-  "uniswap-v3-optimism": UNISWAP_FAMILY_DEPTH("uniswap-v3-optimism"),
-  "uniswap-v4-optimism": UNISWAP_FAMILY_DEPTH("uniswap-v4-optimism"),
   "pancakeswap-v3-base": UNISWAP_FAMILY_DEPTH("pancakeswap-v3-base"),
   "pancakeswap-v3-arbitrum": UNISWAP_FAMILY_DEPTH("pancakeswap-v3-arbitrum"),
-  // Uniswap V3 and V4 on Arc (ui-jobs 577), the same rows.
-  "uniswap-v3-arc": UNISWAP_FAMILY_DEPTH("uniswap-v3-arc"),
-  "uniswap-v4-arc": UNISWAP_FAMILY_DEPTH("uniswap-v4-arc"),
   // Aerodrome Slipstream on Base (ui-jobs 566), on Uniswap V3's row: the
   // position page reads the pool, the position and its gauge at the head and
   // 30 days back.
   aerodrome: explorerDepth({
     dashboard: true,
     oracleUsd: { why: ORACLE_USD_REASON.aerodrome },
-    forensics: {
-      why: "a liquidity position holds no loan, so there is no threshold to breach and no liquidation to trace",
-    },
-  }),
-  // Velodrome Slipstream on Optimism (ui-jobs 578), Aerodrome's row on
-  // Aerodrome's pages. Unlaunched, so the matrix does not draw it yet.
-  velodrome: explorerDepth({
-    dashboard: true,
-    oracleUsd: { why: ORACLE_USD_REASON.velodrome },
     forensics: {
       why: "a liquidity position holds no loan, so there is no threshold to breach and no liquidation to trace",
     },
@@ -1056,51 +1041,6 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
     oracleUsd: { why: ORACLE_USD_REASON["fluid-base"] },
     forensics: {
       why: "a liquidation names no position in its event, and history waits until Rails indexes Fluid on Base",
-    },
-  }),
-  // Morpho Blue on Arc (ui-jobs 577): the position page reads the position and
-  // its market at the head and 30 days back; the markets pages read every
-  // market at the head. Unlaunched, so the matrix does not draw it yet.
-  "morpho-arc": explorerDepth({
-    dashboard: true,
-    oracleUsd: { why: ORACLE_USD_REASON["morpho-arc"] },
-    views: true,
-    forensics: {
-      why: "liquidations are events, and history waits until Rails indexes Morpho Blue on Arc",
-    },
-  }),
-  // Morpho Blue on Optimism (ui-jobs 578): Arc's reads on Optimism's
-  // deployment. Unlaunched, so the matrix does not draw it yet.
-  "morpho-optimism": explorerDepth({
-    dashboard: true,
-    oracleUsd: { why: ORACLE_USD_REASON["morpho-optimism"] },
-    views: true,
-    forensics: {
-      why: "liquidations are events, and history waits until Rails indexes Morpho Blue on Optimism",
-    },
-  }),
-  // Aave V4 on Arc (ui-jobs 577): the account page reads the spoke account at
-  // the head and its balances 30 days back; Markets, a spoke's reserves and
-  // Hubs read every reserve at the head. Unlaunched, so the matrix does not
-  // draw it yet.
-  // Aave V3 on Optimism (ui-jobs 578): the account page reads the account at
-  // the head and its scaled balances 30 days back; the market overview and the
-  // reserve pages read every reserve at the head. Unlaunched, so the matrix
-  // does not draw it yet.
-  "aave-v3-optimism": explorerDepth({
-    dashboard: true,
-    oracleUsd: true,
-    views: true,
-    forensics: {
-      why: "liquidations are events, and history waits until Rails indexes Aave V3 on Optimism",
-    },
-  }),
-  "aave-v4-arc": explorerDepth({
-    dashboard: true,
-    oracleUsd: true,
-    views: true,
-    forensics: {
-      why: "liquidations are events, and history waits until Rails indexes Aave V4 on Arc",
     },
   }),
   // Euler V2 on Base and Arbitrum (read-on-visit-candidates-572.md, row 10).
@@ -1243,18 +1183,6 @@ export const DEPTH: Record<string, Record<DepthKey, DepthCell>> = {
   // over the history rails-server serves per wallet (`explainers`,
   // `forensics`), and the Markdown/CSV export (`llm`). Not yet: no offline
   // verifier runs against these Comets.
-  // Compound V3 on Optimism (ui-jobs 578): a Comet account page reads the
-  // account at the head and its principal and balance 30 days back; Markets and
-  // a Comet's page read every Comet at the head. Unlaunched, so the matrix does
-  // not draw it yet.
-  "compound-v3-optimism": explorerDepth({
-    dashboard: true,
-    oracleUsd: true,
-    views: true,
-    forensics: {
-      why: "absorptions are events, and history waits until Rails indexes Compound V3 on Optimism",
-    },
-  }),
   "compound-v3-arbitrum": explorerDepth({
     dashboard: true,
     oracleUsd: true,
@@ -1664,32 +1592,18 @@ export const EXPLORERS_WITHOUT_LISTING = new Set<string>([
   "uniswap-v4",
   // Aerodrome Slipstream (ui-jobs 566), position-first as Uniswap is.
   "aerodrome",
-  // Velodrome Slipstream on Optimism (ui-jobs 578), as Aerodrome.
-  "velodrome",
   // Uniswap on Base and Arbitrum and PancakeSwap V3 (ui-jobs 568, 573, 575),
   // position-first as Uniswap is on Ethereum.
   "uniswap-v3-base",
   "uniswap-v4-base",
   "uniswap-v3-arbitrum",
   "uniswap-v4-arbitrum",
-  "uniswap-v3-optimism",
-  "uniswap-v4-optimism",
   "pancakeswap-v3-base",
   "pancakeswap-v3-arbitrum",
-  "uniswap-v3-arc",
-  "uniswap-v4-arc",
   // Lido (ui-jobs 570), wallet-first as Uniswap is.
   "lido",
   // Fluid on Base (ui-jobs 574), read on visit: a wallet's positions on the front door.
   "fluid-base",
-  // Morpho Blue on Arc (ui-jobs 577): a wallet's positions on the front door.
-  "morpho-arc",
-  // Morpho Blue on Optimism (ui-jobs 578): a wallet's positions on the front door.
-  "morpho-optimism",
-  // Aave V4 on Arc (ui-jobs 577): a wallet's spoke accounts on the front door.
-  "aave-v4-arc",
-  // Aave V3 on Optimism (ui-jobs 578): a wallet's account on the front door.
-  "aave-v3-optimism",
   // Euler V2 on Base and Arbitrum, position-first as Uniswap is: a wallet's
   // accounts are read when it is visited.
   "euler-v2-base",
@@ -1705,8 +1619,6 @@ export const EXPLORERS_WITHOUT_LISTING = new Set<string>([
   "aave-v3-arbitrum",
   "morpho-arbitrum",
   "compound-v3-arbitrum",
-  // Compound V3 on Optimism (ui-jobs 578): a wallet's Comets on the front door.
-  "compound-v3-optimism",
   // The history below is why each earlier member left.
   // aave-v3-base left 2026-08-26: the listing lane by config over the Seamless
   // shape (same aToken/debt-token grain, the live Pool for status) — its history
@@ -1825,10 +1737,6 @@ export const VIEW_NOTES: Record<string, string> = {
     "The full reserve roster of a market that is closing: eighteen reserves, every one carrying the frozen bit, with the sizes, rates and risk parameters the Pool still enforces on what is left.",
   "aave-v3-base":
     "The Base Pool's full reserve roster (sizes, rates, risk configuration and oracle prices), with every risk parameter decoded from the reserve's configuration.",
-  "morpho-arc":
-    "Every market Morpho Blue has created on Arc, from its CreateMarket log, read at the block the page opens: grouped by the token each lends, with sizes, rates and utilisation.",
-  "morpho-optimism":
-    "Every market Morpho Blue has created on Optimism, from its CreateMarket log, read at the block the page opens: grouped by the token each lends, with sizes, rates and utilisation.",
   "morpho-arbitrum":
     "The census's 258 markets, read at one block: the funded ones in dollar stables or WETH ranked by supply in dollars, the rest listed in their loan tokens.",
   "aave-v3-arbitrum":
@@ -1862,8 +1770,6 @@ export const VIEW_NOTES: Record<string, string> = {
     "The WETH/wstETH market: its totals, its rates and its oracle's price at the head block, its lender vault, and its controller's supply cap, freeze, pause and settlement setting, with how often each has changed.",
   morpho:
     "Every Blue market grouped by the token it measures in, each with the single immutable loan-to-value that is its whole risk surface.",
-  "compound-v3-optimism":
-    "The three Comets on Optimism, read when the page opens: each one's base asset, collateral roster, rate curve and reserve line.",
   "compound-v3-arbitrum":
     "The four Comets on Arbitrum, read at one block: each one's base asset, collateral roster, rate curve and reserve line.",
   "compound-base":
@@ -1918,8 +1824,6 @@ export const COVERAGE_NOTES: Record<string, string> = {
     "Seamless is an Aave V3 fork on Base, verified as one by interface: its Pool answers the identical account, reserve and configuration calls, which is what lets the same reader serve it. So the model is Aave's (one Pool, one cross-collateralised account per wallet, one health factor), and everything the Aave V3 Base explorer says about reading risk off each reserve's configuration word holds here too. What is different is that this market is closed. All eighteen reserves were frozen in a single block on 15 April 2025, which is one governance action, and the freeze was read off the chain by binary search over the frozen bit. A frozen reserve still accrues interest, still liquidates, and still lets a holder repay and withdraw; it accepts no new supply and no new borrow. So every rate and threshold this explorer shows is live and enforced, and none of it is an invitation, which is why the surfaces say so. The listing reads the chain: every account that ever touched the Pool is found from the Pool's events, and each account's balances and dollar values are read from the Pool, its reserve tokens and its oracle at the block its row names, and read again after any event (risk is read live on the position page). So a listing figure is a fact the chain stated, and the page states on its face how far the history walk and the sweep have each got. The census has an unusual shape here: because the Pool is frozen, the set of accounts that can ever hold a position on it is closed and can only shrink, so once taken it stays complete. That is true of no other explorer on this roster. Opening a position reads that one wallet's whole history from the Base box's capture of this Pool's events, from its first block (a live sweep of the Pool's logs stands in when the capture cannot answer), which is why the timeline reaches the position's genesis. Since 4 September 2026 every event block the Base box captures is also read for the Pool's oracle (every reserve's price and liquidation bonus at that block, stored), so a liquidation card served from the index values both legs at the prices the seizure was computed with and states the premium against the bonus read from the same block, with the protocol's share of that bonus read at the same block too (0 on most reserves; 10% on cbBTC, EURC and weETH today), and an ordinary row names its reserve's price at its block. The historic walk has reached the Pool's first event, so every row names its reserve's price at its block.",
   "moonwell-base":
     "Moonwell is a Compound v2 fork, and Base is where most of it runs: twenty-one markets against Ethereum's four, and tens of millions supplied against a few million. The two are separate deployments with separate contracts, so they are separate explorers: a wallet's position on Base says nothing about its position on Ethereum. What sets this explorer apart from Moonwell Ethereum's is where each figure comes from. The Ethereum listing replays an indexed event stream; this one reads the chain. Every wallet that ever held a position is found from the twenty-one markets' events on the Base box (a routed mint or redeem resolved to its real owner through the same-transaction transfer leg, as the Ethereum index does it), and each account's balances, debt, exchange rates and dollar values are read from the mTokens, the Comptroller and its oracle at the block its row names, and read again after any event; risk is read live on the position page. So a listing figure here is a fact the chain stated at a block the row names, and the page states its completeness: how far the history walk and the sweep have each got. Opening a position reads that one wallet's whole history from the Base box's capture of the twenty-one markets' events, from the Comptroller's first block. That is why the timeline reaches the position's genesis, why the Lifetime flows panel can state every flow at Moonwell's oracle price at its block and the interest on both sides, and why the account surface can say which of a wallet's supplies are entered as collateral (minting alone does not enter a market, and an un-entered supply backs nothing) beside the Comptroller's verdict on how far it sits from liquidation. When the capture cannot answer, Rails sweeps the chain instead: a Compound v2 market indexes nothing on its events, so the sweep anchors on the reward distributor (the one contract on this deployment that names the account on every action) and reads each transaction it names. A timeline states under it anything its history is missing; on the few accounts too large to send whole, that is the date from which it is drawn. Two facts of this deployment are stated as they are: two markets carry a supply cap below what they hold, which is governance closing them to new deposits, and two different markets both answer to the mToken symbol \"mUSDC\" (the bridged and the native USDC), so only an address identifies a market here. Since 4 September 2026 every event block the Base box captures is also read for the Comptroller's oracle (every market's price and exchange rate, the incentive and the close factor at that block, stored), so a liquidation card values both legs at the prices the seizure was computed with and states the premium against the incentive read from the same block, and an ordinary row names its market's price at its block. The newest blocks are priced within minutes and every liquidation block is priced; older ordinary rows are priced as the historic walk reaches them and render token-only until then, and a position holding such rows says so above its timeline, with the date the walk is expected to reach them. Since 4 September 2026 a position that held a market's shares across a step in that market's exchange rate also carries a market note on its timeline: a receipted row that is no event and is never counted in any total, placed between the two of the account's events that bracket the step, stating the rate at each end and what the position's shares were worth at each. The rate is derived: every Mint and Redeem in a market emits the underlying amount and the mTokens it was exchanged for, and their quotient is the market's rate at that block, so this needs no oracle. A step is stated only where the change over the whole market's series exceeds ten times the interest the market could have accrued over the same seconds; across the twenty-one markets' entire history three such steps exist. A live note sits above the newest row for any entered market the account still holds: the market's exchange rate read live at the chain head, against the account's newest Mint or Redeem in it, holding the account's current holding fixed and moving only the rate. It shows whatever the move, because an unchanged rate is also a fact.",
-  "compound-v3-optimism":
-    "Compound V3 on Optimism is the same protocol as on Ethereum, Base and Arbitrum: three Comets, each lending one base asset (USDC, USDT or WETH) against its own collateral. Each page reads the Comets when it opens. An account page reads the account's base balance, collateral, prices and factors at that block, and its principal and base balance again at the UTC midnight 30 days before, so the interest over those 30 days is stated where the principal did not move in between. Every dollar figure is an amount at the Comet's price feed at the same block; the WETH Comet prices in ETH, turned into dollars at the USDC Comet's WETH price. There is no listing, history, holder ranking or absorption record until Rails indexes Compound V3 on Optimism.",
   "compound-base":
     "Compound V3 on Base is a separate deployment from Compound V3 on Ethereum, with five Comet markets and their collateral rosters, risk parameters and accounts, so the two are separate explorers. A Comet market is single-base and multi-collateral: one asset is both the lend and the borrow side, every collateral asset backs borrowing of that base alone, and nothing is cross-collateralised between markets. So a wallet has a separate standing and a separate liquidation line in each market it touches, and this explorer never states a combined one. It also never totals across them, because they do not all measure in the same unit: four quote in dollars and cWETHv3 quotes in ETH, the unit each market's oracle answers in. That unit is a fact about the market: cAEROv3's base is the volatile asset and it still quotes in dollars. What sets this explorer apart from Compound V3 Ethereum's is where each figure comes from, and in one respect it reaches further. The Ethereum listing replays an indexed event stream; this one reads the chain. Every (market, account) pair that ever held a position is found from the five Comets' events, and each account's base and collateral are read from that Comet at the block its row names, and read again after any event (risk is read live on the position page). So a listing figure is a fact the chain stated, and the page states its completeness: how far the history walk and the sweep have each got. Opening a row answers the whole wallet at once: every market in the roster is asked about the account, and the address's history is read from the Base box's capture of every Comet's events from the earliest market's first block (a live sweep of their logs stands in when the capture cannot answer). So the history reaches each position's genesis, and the Lifetime flows panel can state every flow at Comet's oracle price at its block and the interest inside the debt. Comet has no borrow or repay event: a withdrawal past the balance is the borrow and a supply against a negative balance is the repayment, so those flows are read off the running balance's zero crossings, as the protocol defines them. A timeline states under it anything its history is missing. Two facts of this deployment are stated: one market's borrows stand above its supplies, which is the borrow index outrunning the supply index by the spread between the two rates and no shortfall, and four different proxies on Base answer to the name cUSDCv3, only one of which Compound governance deployed, so the roster here is settled from the Configurator's deployment log.",
   "morpho-base":
@@ -1962,32 +1866,14 @@ export const COVERAGE_NOTES: Record<string, string> = {
     "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "uniswap-v4-arbitrum":
     "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
-  "uniswap-v3-optimism":
-    "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
-  "uniswap-v4-optimism":
-    "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   "pancakeswap-v3-base":
     "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace. On Base, a position's deposits, withdrawals and fee collections come from Rails's index of Base. Rails does not list every PancakeSwap V3 position on Base or count their holders yet.",
   "pancakeswap-v3-arbitrum":
     "A PancakeSwap V3 pool prices its two tokens against each other and PancakeSwap runs no USD feed, so every figure is in the pool's quote token at the pool's price, and CAKE in CAKE; a liquidity position holds no loan, so there is no liquidation to trace.",
-  "uniswap-v3-arc":
-    "A Uniswap V3 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
-  "uniswap-v4-arc":
-    "A Uniswap V4 pool prices its two tokens against each other and Uniswap runs no USD feed, so every figure is in the pool's quote token at the pool's price; a liquidity position holds no loan, so there is no liquidation to trace.",
   aerodrome:
     "An Aerodrome Slipstream pool prices its two tokens against each other and Aerodrome runs no USD feed, so every figure is in the pool's quote token at the pool's price, and AERO is priced through Aerodrome's own AERO pools; a liquidity position holds no loan, so there is no liquidation to trace.",
-  velodrome:
-    "A Velodrome Slipstream pool prices its two tokens against each other and Velodrome runs no USD feed, so every figure is in the pool's quote token at the pool's price, and VELO is priced through Velodrome's own VELO pools; a liquidity position holds no loan, so there is no liquidation to trace. On Optimism, Rails does not yet name the wallet that staked a position. There is no listing, history or holder count until Rails indexes Velodrome on Optimism.",
   lido: "Lido accounts each holder's stake in stETH shares, and one wstETH is one share, so a stake is valued in ETH at Lido's share rate, which moves at each oracle report; Lido runs no USD feed. A wallet's withdrawal requests are listed by the withdrawal queue for their owner. A stake holds no loan, so there is no liquidation to trace.",
-  "morpho-arc":
-    "Morpho Blue on Arc is the same contract as on Ethereum, Base and Arbitrum, read a different way. Rails lists the markets from Morpho's CreateMarket log, and each page reads the markets and the wallet's position in each when it opens. A position page reads the position and its market again at the UTC midnight 30 days before, so the interest over those 30 days is stated where the shares are the same at both. Each market's oracle prices the collateral in its loan token; a dollar figure takes the loan token at its Chainlink feed on Arc, and a market whose loan token has none there stays in that token. There is no listing, history or liquidation record until Rails indexes Morpho Blue on Arc.",
-  "morpho-optimism":
-    "Morpho Blue on Optimism is the same contract as on Ethereum, Base and Arbitrum, read a different way. Rails lists the markets from Morpho's CreateMarket log, and each page reads the markets and the wallet's position in each when it opens. A position page reads the position and its market again at the UTC midnight 30 days before, so the interest over those 30 days is stated where the shares are the same at both. Each market's oracle prices the collateral in its loan token; a dollar figure takes the loan token at its Chainlink feed on Optimism, or at Aave V3's oracle there for a token with no feed, and a market whose loan token has neither stays in that token. There is no listing, history or liquidation record until Rails indexes Morpho Blue on Optimism.",
   "fluid-base": `Fluid on Base is the same protocol as on Ethereum, read a different way. Each page reads the position and its vault from Fluid's VaultResolver when it opens, and again at the UTC midnight 30 days before, so the interest over those 30 days comes from the vault's exchange prices at the two blocks. Collateral and debt are stated in the vault's tokens, and the ratio in the vault oracle's debt-per-collateral price, the figure the liquidation engine judges. Fluid runs no USD feed, so no figure is in dollars. There is no listing, history or liquidation record until Rails indexes Fluid on Base.`,
-  "aave-v3-optimism":
-    "Aave V3 on Optimism is the same protocol as on Ethereum, Base and Arbitrum: one Pool holding every reserve, with its own reserves, risk settings and oracle. Each page reads the Pool, the oracle and Aave's UiPoolDataProvider when it opens. An account page reads the account's balances, health factor and eMode category at that block, and its balances and each reserve's interest index again at the UTC midnight 30 days before, so the interest over those 30 days is stated where the balance did not move in between. Every dollar figure is a balance at Aave's oracle price at the same block. There is no listing, history, holder ranking or liquidation record until Rails indexes Aave V3 on Optimism.",
-  "aave-v4-arc":
-    "Aave V4 on Arc is the same protocol as on Ethereum and Base: one Core hub lends to three spokes, Main, Forex and USDC Maple. Each page reads the hub, the spokes and each spoke's oracle when it opens. An account page reads the spoke account's balances, shares, health factor and terms at that block, and its balances and shares again at the UTC midnight 30 days before, so the interest over those 30 days is stated where the shares are the same at both. Every dollar figure is a balance at the spoke oracle's price at the same block. There is no listing, history, holder ranking or liquidation record until Rails indexes Aave V4 on Arc.",
   "euler-v2-base": eulerNote(EULER_INDEXED[8453]),
   "euler-v2-arbitrum": eulerNote(EULER_INDEXED[42161]),
   "balancer-v3":
