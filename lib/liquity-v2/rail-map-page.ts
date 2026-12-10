@@ -61,6 +61,9 @@ export interface LiquityMapMark {
   marked: string[];
   tx: RailTx | null;
   notice: string | null;
+  /** The bands whose heads keep their own ink: a lit Trove's branch
+   *  (`?trove=`, ui-jobs 987). */
+  bright?: string[];
 }
 
 /** `liquityMapTx` on the rows the page read; where they do not hold a

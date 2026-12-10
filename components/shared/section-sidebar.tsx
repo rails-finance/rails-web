@@ -376,17 +376,17 @@ function SubjectStretches({
   );
 }
 
-export type SectionSidebarKind = "flows" | "timeline" | "challenges";
+export type SectionSidebarKind = "flows" | "timeline" | "challenges" | "map";
 
-const ANATOMY: Record<SectionSidebarKind, string> = { flows: "P2.1", timeline: "P3.1", challenges: "P2.1" };
+const ANATOMY = { flows: "P2.1", timeline: "P3.1", challenges: "P2.1", map: "P2.1" } as const;
 
 export function SectionSidebar({
   section,
   hidden,
   children,
 }: {
-  /** `flows` wraps Lifetime flows and `challenges` Frankencoin's challenge
-   *  history, each a box; `timeline` wraps the timeline, whose bar carries the
+  /** `flows` wraps Lifetime flows, `challenges` Frankencoin's challenge
+   *  history and `map` the position map strip (ui-jobs 987), each a box; `timeline` wraps the timeline, whose bar carries the
    *  subject stretches. */
   section: SectionSidebarKind;
   hidden?: boolean;

@@ -20,9 +20,11 @@ import {
   railOneStrandSwatch,
 } from "@/components/shared/rail-map/rail-one-map";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
-import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import { aaveOneLights, aaveRouteLights as routeLights } from "@/lib/aave-v3/rail-one-lights";
 import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
+import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
 import { aaveRailFamily } from "@/lib/aave-v3/rail-map-family";
 import {
   AAVE_V3_RAIL,
@@ -35,18 +37,6 @@ import { aaveOneCoverWords, aaveOneMapView, type AaveOneMapState } from "@/lib/a
 
 /** The deployments the one map draws, by id. */
 const DEPLOYMENTS: Record<string, AaveRailDeployment> = { "aave-v3": AAVE_V3_RAIL, spark: SPARK_RAIL };
-
-/** What a route lights besides itself: its station. A station or the
- *  address lights what touches it (`railOneLit`). */
-function routeLights(sel: string, part: string): boolean {
-  const r = /^route:(supply|borrow|atoken):(.+)$/.exec(sel);
-  if (r) {
-    const k = r[2];
-    if (r[1] === "atoken") return part === `station:supply:${k}` || part === `station:debt:${k}`;
-    return part === `station:${r[1] === "supply" ? "supply" : "debt"}:${k}`;
-  }
-  return sel === "route:rewards" && part === "station:incentives";
-}
 
 /** The models the sheets read: the whole answer's, and the answer split by
  *  who acted (lib/aave-v3/rail-one-map.ts `aaveOneAnswerOf`). */
@@ -64,9 +54,11 @@ export function AaveV3OneMap({
   closeHref,
   focus = null,
   marked,
+  litGroups,
   strip,
   corner,
   recency,
+  onClose,
 }: AaveOneModelsProps & {
   one: AaveOneMapState;
   reserves: readonly AaveRailReserve[];
@@ -75,18 +67,21 @@ export function AaveV3OneMap({
   closeHref: string;
   focus?: string | null;
   marked?: readonly string[];
+  /** Bands whose used parts are lit where nothing is `marked`: a position
+   *  strip's reserves (`?lit=`, ui-jobs 987). */
+  litGroups?: readonly string[];
   strip?: ReactNode;
   corner?: ReactNode;
   recency?: ReactNode;
+  /** Drawn as a layer over a position page (ui-jobs 987): its Close. */
+  onClose?: () => void;
 }) {
   const view = useMemo(() => aaveOneMapView(one), [one]);
-  const lights = useMemo(() => {
-    const sets = new Map<string, Set<string>>();
-    return (sel: string, part: string) => {
-      if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
-      return routeLights(sel, part) || sets.get(sel)!.has(part);
-    };
-  }, [view]);
+  const lights = useMemo(() => aaveOneLights(view), [view]);
+  const lit = useMemo(
+    () => ((marked && marked.length > 0) || !litGroups?.length ? marked : railStripGroupParts(view, litGroups)),
+    [marked, litGroups, view],
+  );
   const cardLine = (b: RailOneBand) => {
     // Under a gap the dotted line says it (decision 0075 point 6).
     if (!b.used) return one.gap ? "" : "not used";
@@ -104,11 +99,13 @@ export function AaveV3OneMap({
       cardLine={cardLine}
       closeHref={closeHref}
       focus={focus}
-      marked={marked}
+      marked={lit}
       strip={strip}
       corner={corner}
       recency={recency}
       label={`${dep.name} rail map`}
+      onClose={onClose}
+      bright={litGroups}
       anatomy="O13.20"
     />
   );

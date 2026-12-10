@@ -62,6 +62,8 @@ import { LIQUITY_V2_MAP_TITLE, liquityV2Trail } from "@/components/protocol/liqu
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import type { Provenance } from "@/components/shared/provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { LiquityTroveMapStrip } from "@/components/protocol/liquity/liquity-trove-map-strip";
+import type { LiquityTroveStrip } from "@/lib/liquity-v2/trove-map-strip";
 import { compareEventsInOrder } from "@/lib/shared/event-order";
 import { useRedemptionPace } from "@/hooks/useRedemptionPace";
 import { paceBranch, v2PaceSource } from "@/lib/liquity-v2/redemption-pace";
@@ -93,6 +95,8 @@ export interface TroveViewProps {
   /** The filter's words where it is not a route's (another address's
    *  redemptions of this Trove, ui-jobs 986). */
   routeOnWords?: string | null;
+  /** The map strip's read (ui-jobs 987), streamed from the server. */
+  mapStrip?: Promise<LiquityTroveStrip | null>;
 }
 
 /** The whole-history read's page cap: 11 pages of 1,000 rows, above the
@@ -110,6 +114,7 @@ export default function TroveView({
   routeTxs = null,
   routeName = null,
   routeOnWords = null,
+  mapStrip,
 }: TroveViewProps) {
   const troveKey = `${collateralType}:${troveId}`;
   // The page keys this component on the trove, so a client-side navigation to a
@@ -538,6 +543,11 @@ export default function TroveView({
     [effectiveOwner, totalEvents, liquityEvents.length, branchShutdown?.at],
   );
 
+  // The map strip, drawn by TroveBody at its slot. It reads apart from the
+  // Trove, from the holder the server's Trove read names: where that read
+  // failed there is no holder and no strip.
+  const strip = mapStrip ? <LiquityTroveMapStrip data={mapStrip} /> : null;
+
   if (loading) {
     // Only an SSR miss reaches this now — a seeded view never renders the
     // skeleton. Real back button (so the nav chrome doesn't pop in) above the
@@ -553,7 +563,8 @@ export default function TroveView({
 
   if (readFailed) {
     return (
-      <div className="py-8">
+      <div className="py-8 space-y-6">
+        {strip}
         <IndexNotice className="py-12 text-center text-sm text-rb-500" onRetry={() => void loadData()} />
       </div>
     );
@@ -686,6 +697,7 @@ export default function TroveView({
         surplusState={surplusState}
         troveMeta={troveMeta}
         holding={holding}
+        mapStrip={strip}
       />
       <ProvInspectorLayer />
     </>

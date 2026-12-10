@@ -22,20 +22,21 @@ export function liquityOneFixturePath(
   return path.join(cwd, "scripts/fixtures/liquity-v2-rail-map", `${name}.json`);
 }
 
-/** The fixture's answer and its unserved parties; null where the file
- *  cannot be read (a build that did not trace it). */
+/** The fixture's answer, its unserved parties and the address it is made
+ *  for; null where the file cannot be read (a build that did not trace it). */
 export async function readLiquityOneFixture(
   file: string,
-): Promise<{ answer: LiquityRailAnswer; unserved: LiquityUnservedParty[] } | null> {
+): Promise<{ answer: LiquityRailAnswer; unserved: LiquityUnservedParty[]; address: string | null } | null> {
   try {
     const { readFile } = await import("node:fs/promises");
-    const json = JSON.parse(await readFile(file, "utf8")) as { _unserved_parties?: unknown };
+    const json = JSON.parse(await readFile(file, "utf8")) as { _unserved_parties?: unknown; address?: unknown };
     const unserved = Array.isArray(json._unserved_parties)
       ? json._unserved_parties
           .map((x) => x as Partial<LiquityUnservedParty>)
           .filter((x): x is LiquityUnservedParty => typeof x.branch === "string" && typeof x.role === "string")
       : [];
-    return { answer: liquityRailAnswer(json), unserved };
+    const address = typeof json.address === "string" ? json.address.toLowerCase() : null;
+    return { answer: liquityRailAnswer(json), unserved, address };
   } catch (err) {
     console.error("liquity one map fixture unreadable:", err);
     return null;

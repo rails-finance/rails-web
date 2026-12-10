@@ -105,6 +105,9 @@ import { TimelineActivityHeader, CHAIN_TRUTH_DISPLAY_ITEMS } from "@/components/
 import type { LatestPriceAsset } from "@/components/shared/latest-prices";
 import { aaveMarketVocab } from "@/lib/shared/aave-market-provenance";
 import { ProvInspectorLayer } from "@/components/shared/prov-inspector";
+import { AaveAccountMapStrip } from "@/components/protocol/aave-v3/aave-account-map-strip";
+import { PositionMapStripSlotAt } from "@/components/shared/rail-map/position-map-strip";
+import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 import { summariseExternalActors, withOpeningActors } from "@/lib/shared/external-actor";
 import { withFolderActors } from "@/lib/shared/timeline-folder-reductions";
 import { exportScopeNote, markdownHistoryScope } from "@/lib/shared/markdown-history";
@@ -153,6 +156,8 @@ interface AaveV3PositionDetailProps {
   /** The query names a line's filter, whether or not it resolved: the
    *  server's test for reading the flat history. */
   boxAsked?: boolean;
+  /** The map strip's read (ui-jobs 987), streamed from the server. */
+  mapStrip?: Promise<AaveAccountStrip | null>;
 }
 
 export default function AaveV3PositionDetail({
@@ -166,6 +171,7 @@ export default function AaveV3PositionDetail({
   initialLaneInterest,
   boxFilter = null,
   boxAsked = false,
+  mapStrip,
 }: AaveV3PositionDetailProps) {
   // Keyed on the timeline, not the summary: a wallet with no position in this
   // market is a real answer the server can seed, and its `initialPosition` is
@@ -892,6 +898,17 @@ export default function AaveV3PositionDetail({
       })
     : null;
 
+  // The map strip (ui-jobs 987): the market's map cropped to the reserves
+  // the account holds now, once the position reads.
+  const held = useMemo(
+    () => (view ? [...view.supplies, ...view.borrows].map((r) => r.address.toLowerCase()) : null),
+    [view],
+  );
+  const strip =
+    mapStrip && !onEventPage ? (
+      <AaveAccountMapStrip data={mapStrip} wallet={wallet} market={market} held={held} />
+    ) : null;
+
   return (
     <V3PoolProvider pool={poolIdentity}>
       <FlowFocusContext.Provider value={flowFocus}>
@@ -906,6 +923,7 @@ export default function AaveV3PositionDetail({
             // The card's ⋮ carries the menu; an event page draws no Tools.
             tools={false}
           />
+          <PositionMapStripSlotAt at="above-card" strip={strip} />
 
           {loading ? (
             <DetailBodySkeleton />
@@ -947,6 +965,7 @@ export default function AaveV3PositionDetail({
                   }
                 />
               )}
+              <PositionMapStripSlotAt at="above-flows" strip={strip} />
               {!onEventPage && towerData && (
                 <LifetimeFlowsPanel
                   againstHolding={{
@@ -961,6 +980,7 @@ export default function AaveV3PositionDetail({
                   }
                 />
               )}
+              <PositionMapStripSlotAt at="above-timeline" strip={strip} />
               <ChainTruthTimeline
                 notice={
                   lineFilter.clear && boxFilter ? (

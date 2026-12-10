@@ -584,7 +584,9 @@ const NEUTRAL_FROM_SAGE = 1.8;
 
 test("contrast: the unused neutral is muted decoration, apart from the sage by lightness, and under every used line", () => {
   // The map points --rail-idle at the constant's values (ui-jobs 961).
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
   assert.ok(
     src.includes(`[--rail-idle:${S.RAIL_IDLE.light.toLowerCase()}] dark:[--rail-idle:${S.RAIL_IDLE.dark}]`),
     "rail-map.tsx sets --rail-idle to RAIL_IDLE",
@@ -621,7 +623,9 @@ test("contrast: the unused neutral is muted decoration, apart from the sage by l
 // the parked Swap router's fill.
 const IDLE_TEXT_RATIOS = { light: [4.71, 4.76], dark: [4.87, 4.7] };
 test("contrast: an idle station's name and an untouched route's label read at 4.5:1 on the canvas and the zone band in both themes (ui-jobs 957)", () => {
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
   assert.ok(
     src.includes(`[--rail-idle-text:var(--color-rb-500)] dark:[--rail-idle-text:${S.RAIL_IDLE_TEXT.dark}]`),
     "rail-map.tsx sets --rail-idle-text to rb-500 light and RAIL_IDLE_TEXT.dark",
@@ -648,7 +652,9 @@ test("contrast: an idle station's name and an untouched route's label read at 4.
 });
 
 test("contrast: the parked Swap router's words in the canvas's colour on its idle-text fill reach 4.5:1 (Miles, 3 Dec 2026)", () => {
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
   assert.ok(src.includes(`fill: "var(--rail-idle-text)", "data-rail-router-fill": ""`), "the parked capsule's fill");
   assert.ok(src.includes("const ink = parked ? SURFACE : FG;"), "its icon and words in the canvas's colour");
   // The page canvas (--background) is RAIL_CANVAS's first, light then dark.
@@ -661,7 +667,9 @@ test("contrast: the parked Swap router's words in the canvas's colour on its idl
 });
 
 test("contrast: the parked Swap router's hover fill, a shade lighter, keeps its words at 4.5:1 (ui-jobs 958)", () => {
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
   assert.ok(
     src.includes(
       `[--rail-router-hover:${S.RAIL_ROUTER_HOVER.light}] dark:[--rail-router-hover:${S.RAIL_ROUTER_HOVER.dark}]`,
@@ -711,7 +719,9 @@ test("Liquity V2 sample: a station on untouched routes goes idle though a touche
 });
 
 test("contrast: the loop's neutral ink, and the flows' sage, quieter than every route (ui-jobs 948)", () => {
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
   assert.ok(
     src.includes(`[--rail-loop:${S.RAIL_LOOP.light}] dark:[--rail-loop:${S.RAIL_LOOP.dark}]`),
     "sets RAIL_LOOP",
@@ -1453,7 +1463,9 @@ test("layout: a zone's title sits in its top-left, inside its zone, clear of eve
   }
   // Its text in --rail-idle-text, which the contrast test above holds at
   // 4.5:1 on the zone's band in both themes.
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
   assert.match(src, /fill="var\(--rail-idle-text\)"\s+data-rail-zone-title=/);
 });
 
@@ -2304,7 +2316,9 @@ for (const F of FAMILIES)
         }
       }
     // The values the map sets: its count's inks, and the flow's tokens.
-    const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+    const src =
+      readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+      readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
     for (const tone of ["caution", "critical"])
       assert.ok(
         src.includes(
@@ -2619,7 +2633,9 @@ test("railRouteMark: one way keeps its arrow, to and from or both ways the two-a
 });
 
 test("contrast: an idle flow's and an untouched route's arrowhead read at 3:1 on both canvases; the lines stay decoration (ui-jobs 961)", () => {
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../lib/shared/rail-map/vars.ts", import.meta.url), "utf8");
   assert.match(src, /fill=\{k === "idle" \? "var\(--rail-idle-text\)"/, "the idle flow head takes --rail-idle-text");
   assert.match(
     src,

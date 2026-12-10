@@ -29,6 +29,7 @@ import type { BoldPriceState } from "@/lib/liquity-v2/use-bold-price";
 import { TroveSummaryStack } from "@/components/trove/TroveSummaryStack";
 import type { BranchShutdownState } from "@/lib/liquity-fork/shutdown";
 import { LifetimeFlowsPanel, type FlowsRead } from "@/components/shared/lifetime-flows-panel";
+import { PositionMapStripSlotAt } from "@/components/shared/rail-map/position-map-strip";
 import { LifetimeFlowsScrubber } from "@/components/shared/lifetime-flows-scrubber";
 import {
   liquityFlowTimeline,
@@ -208,6 +209,9 @@ export interface TroveBodyProps {
   /** The home page's picture of the page: the Lifetime flows panel keeps no
    *  collapse state and the timeline toolbar draws no controls. */
   still?: boolean;
+  /** The Trove's map strip (ui-jobs 987), drawn at the slot
+   *  POSITION_MAP_STRIP_AT names. */
+  mapStrip?: ReactNode;
   /** For the "Against holding" line (lib/liquity/against-holding.ts): whether
    *  the Trove changed hands, and the page's BOLD price at head (null where
    *  the page makes no head read: BOLD then counts at its $1 face). Absent:
@@ -254,6 +258,7 @@ export function TroveBody({
   troveMeta,
   still,
   holding,
+  mapStrip,
 }: TroveBodyProps) {
   const currentPrice = prices?.[trove.collateralType.toLowerCase() as keyof OraclePricesData];
   const closed = trove.status !== "open";
@@ -361,6 +366,7 @@ export function TroveBody({
     <FlowFocusContext.Provider value={flowFocus}>
       <div className="py-8 space-y-6">
         {topRow}
+        <PositionMapStripSlotAt at="above-card" strip={mapStrip} />
         <TroveSummaryStack
           trove={trove}
           liveState={liveState}
@@ -378,6 +384,8 @@ export function TroveBody({
           still={still}
           loadingStatus={{ message: loadingMessage, snapshotDate: lastEventTs ?? undefined }}
         />
+
+        <PositionMapStripSlotAt at="above-flows" strip={mapStrip} />
 
         {/* Lifetime flows: the bars and the line over the Trove's own event
             replay (lib/shared/liquity-flows.ts). The runway that used to share
@@ -408,6 +416,8 @@ export function TroveBody({
             {...(still ? { collapseKey: null } : {})}
           />
         )}
+
+        <PositionMapStripSlotAt at="above-timeline" strip={mapStrip} />
 
         <CollSurplusCtx.Provider value={surplusState}>
           <LiquityTroveMetaContext.Provider value={troveMeta}>

@@ -30,7 +30,8 @@ import {
 import { railListWords, railMarkReadLine, railRouteMarkWords } from "@/lib/shared/rail-map/decision";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { railGroupOf, type RailFamily } from "@/lib/shared/rail-map/family";
-import { railOneLit, type RailOneBand, type RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
+import { liquityOneLights, liquityRouteLights as routeLights } from "@/lib/liquity-v2/rail-one-lights";
 import type { RailModel, RailView } from "@/lib/shared/rail-map/types";
 import { LIQUITY_V2_RAIL, LIQUITY_V2_RAIL_CONFIG } from "@/lib/liquity-v2/rail-map";
 import {
@@ -40,19 +41,6 @@ import {
   liquityUncountedWhose,
   type LiquityUnservedParty,
 } from "@/lib/liquity-v2/rail-one-map";
-
-/** What a route lights besides itself: its station. A station or the
- *  address lights what touches it (`railOneLit`). */
-function routeLights(sel: string, part: string): boolean {
-  const r = /^route:(borrow|earn|surplus):(.+)$/.exec(sel);
-  if (r) {
-    const st = { borrow: "troves", earn: "stability-pool", surplus: "coll-surplus" }[r[1]];
-    return part === `station:${st}:${r[2]}`;
-  }
-  const red = /^route:redeem$/.test(sel) && part === "station:redemptions";
-  const stake = sel === "route:stake-vote" && part === "station:staking";
-  return red || stake;
-}
 
 export function LiquityOneMap({
   model,
@@ -64,6 +52,8 @@ export function LiquityOneMap({
   strip,
   corner,
   recency,
+  onClose,
+  bright,
 }: {
   model: RailModel;
   /** The address the map is drawn for. */
@@ -83,17 +73,15 @@ export function LiquityOneMap({
   corner?: ReactNode;
   /** By the Key from md up: how recent the reading is. */
   recency?: ReactNode;
+  /** Drawn as a layer over a position page (ui-jobs 987): its Close. */
+  onClose?: () => void;
+  /** Bands whose heads keep their own ink while the position is lit. */
+  bright?: readonly string[];
 }) {
   const cfg = LIQUITY_V2_RAIL_CONFIG;
   const view = useMemo(() => liquityOneMapView(cfg, liquityOneMapState(cfg, model, unserved)), [cfg, model, unserved]);
   // Each selection's lit set, read once.
-  const lights = useMemo(() => {
-    const sets = new Map<string, Set<string>>();
-    return (sel: string, part: string) => {
-      if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
-      return routeLights(sel, part) || sets.get(sel)!.has(part);
-    };
-  }, [view]);
+  const lights = useMemo(() => liquityOneLights(view), [view]);
   const cardLine = (b: RailOneBand) => {
     if (!b.used) return "not used";
     const n = ["borrow", "earn", "surplus"].reduce((k, r) => k + (model.routes[`${r}:${b.key}`]?.txs.length ?? 0), 0);
@@ -114,6 +102,8 @@ export function LiquityOneMap({
       corner={corner}
       recency={recency}
       label={LIQUITY_V2_RAIL.words.mapLabel}
+      onClose={onClose}
+      bright={bright}
       anatomy="O13.19"
     />
   );

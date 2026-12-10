@@ -9,3 +9,7 @@ export function aaveV3MapHref(address: string): string {
   const a = address.trim();
   return `${AAVE_V3_MAP_PATH}/${/^0x[0-9a-fA-F]{40}$/.test(a) ? a.toLowerCase() : encodeURIComponent(a)}`;
 }
+
+/** The map page's `?lit=<band>,<band>`: the reserve bands lit, as a
+ *  position page's map strip opens it (ui-jobs 987). */
+export const AAVE_MAP_LIT_PARAM = "lit";
