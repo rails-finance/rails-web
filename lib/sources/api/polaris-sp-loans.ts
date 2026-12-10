@@ -1,4 +1,4 @@
-// Polaris stability-pool deposits and reserve loans — the wire rows of
+// Polaris Earn Pool deposits and Floor Loans — the wire rows of
 // rails-server's four routes (api/src/routes/polaris-deposits-loans.ts, migs
 // 479 and 480), and the one fetch both halves of a page read them with.
 //

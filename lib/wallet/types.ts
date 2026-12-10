@@ -129,7 +129,7 @@ export type WalletCard =
   /** A Polaris CDP on Sepolia: the listing's row, with the market board where
    *  the head read answered, which gives the card its ratio. */
   | { kind: "polaris-cdp"; row: PolarisPositionSummary; markets: PolarisMarketsChainResponse | null }
-  /** A Polaris reserve loan or Stability Pool deposit: the stored card holds
+  /** A Polaris Floor Loan or Earn Pool deposit: the stored card holds
    *  the fields the listing card draws (mig 529), the head read the listing
    *  route's whole row (`via`). A loan's debt is at its last touch, or at the
    *  deployment's latest index on a listing row. */

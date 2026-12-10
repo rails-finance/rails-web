@@ -1,5 +1,5 @@
 // Polaris on Sepolia (testnet), for the wallet view (decision 0071;
-// SERVER-ONLY). One row per CDP, reserve loan or Stability Pool deposit the
+// SERVER-ONLY). One row per CDP, Floor Loan or Earn Pool deposit the
 // wallet holds (mig 529), `kind` in the card ('cdp', 'loan' or 'sp'), which
 // holds the fields the kind's listing card draws under the listing's names. A
 // CDP goes through the CDP listing's builder to PolarisPositionCard, a loan to

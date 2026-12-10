@@ -1,4 +1,4 @@
-// Live reads for one Polaris stability-pool deposit and one reserve loan.
+// Live reads for one Polaris Earn Pool deposit and one Floor Loan.
 // SERVER-ONLY: imported by the two /api/chain/polaris routes.
 //
 // Every getter was probed against Sepolia on 17 Nov 2026 (rails-ops
