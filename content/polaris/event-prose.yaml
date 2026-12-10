@@ -1083,7 +1083,7 @@ L5:
       - bold: |-
           Two rates
         text: |-
-          a primary rate that moves with the market's PSM mints and redemptions, and a secondary rate that makes leverage dearer; nobody chooses either.
+          a primary rate moved by PSM flows at a strength governance sets, and a secondary rate that makes leverage dearer; no holder chooses either.
     links:
       - label: |-
           Opening a mint position
