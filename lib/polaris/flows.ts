@@ -52,7 +52,7 @@ import type { BaseActivityEvent } from "@/lib/shared/types/event-shape";
 import { isPolarisEvent } from "@/lib/shared/types/event-shape";
 import type { PolarisChainResponse } from "@/lib/api/fetch-polaris-position";
 import { levelByDay, type PriceMarks } from "@/lib/shared/price-series";
-import { POLARIS_NORMAL_MCR_PCT } from "@/lib/polaris/cr-at-event";
+import { POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
 
 const DAY_S = 86_400;
 const ONE_YEAR_S = 31_557_600;
@@ -715,7 +715,7 @@ export function polarisFlowTimeline(rp: PolarisReplay, o: PolarisFlowOptions): F
  *  figure the event sheet's "Liquidates at" and `polarisCrAtEvent`'s ratio
  *  rest on, held between events; today at the live read's entire figures. */
 function polarisPriceMarks(rp: PolarisReplay, o: PolarisFlowOptions, live: PolarisLive | null): PriceMarks {
-  const mcr = POLARIS_NORMAL_MCR_PCT / 100;
+  const mcr = POLARIS_MCR_PCT / 100;
   const liq = (debt: number, coll: number) => (debt > 0 && coll > 0 ? (debt * mcr) / coll : null);
   const events: NonNullable<PriceMarks["events"]> = rp.replayed
     .filter((r) => r.priceFrom === "row" && r.price > 0)
@@ -739,7 +739,7 @@ function polarisPriceMarks(rp: PolarisReplay, o: PolarisFlowOptions, live: Polar
       live: live ? liq(Math.max(0, live.entireDebt), live.entireColl) : null,
     },
   );
-  const pct = `${POLARIS_NORMAL_MCR_PCT}%`;
+  const pct = `${POLARIS_MCR_PCT}%`;
   return {
     events,
     ...(level

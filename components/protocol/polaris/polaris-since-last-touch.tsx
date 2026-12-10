@@ -47,7 +47,7 @@ import {
 import { changeText } from "@/components/shared/change-swap-value";
 import { gasEscrowFootnote } from "@/lib/shared/liquity-gas-escrow";
 import { gasCompHeldProv, type PolarisCoords } from "@/lib/polaris/event-provenance";
-import { crPct1, POLARIS_NORMAL_MCR_PCT } from "@/lib/polaris/cr-at-event";
+import { crPct1, POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
 import { PETH, POLARIS_MARKET_CONFIG, type PolarisMarket } from "@/lib/polaris/asset-catalog";
 import { POLARIS_LIQ_CONSTANTS, polarisValueFormat } from "./polaris-liquidation-forensics";
 import { polarisParamStats } from "./polaris-sheet";
@@ -665,7 +665,7 @@ function polarisLiveSheet(
               info: crProv("Collateral ratio at the feed", w.atFeed.coll, w.atFeed.debt, w.to.pethInDebt, atHead),
             }
           : { none: W.sheet_no_debt },
-      tone: crNow != null && crNow < POLARIS_NORMAL_MCR_PCT ? "text-red-500" : undefined,
+      tone: crNow != null && crNow < POLARIS_MCR_PCT ? "text-red-500" : undefined,
       change: crNow != null && crThen != null ? { text: changeText(crNow - crThen, pts), info: sinceStated } : null,
     },
     {

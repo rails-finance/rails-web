@@ -36,7 +36,7 @@ import {
   type PolarisCoords,
   type PolarisLedgerField,
 } from "@/lib/polaris/event-provenance";
-import { crPct1, polarisCrAtEvent, polarisCrReceipt, POLARIS_NORMAL_MCR_PCT } from "@/lib/polaris/cr-at-event";
+import { crPct1, polarisCrAtEvent, polarisCrReceipt, POLARIS_MCR_PCT } from "@/lib/polaris/cr-at-event";
 import { PETH, POLARIS_CORE, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { POLARIS_WORDS } from "@/lib/polaris/event-templates";
 import {
@@ -644,7 +644,7 @@ export function polarisParamStats(coords: PolarisCoords): SheetStat[] {
       key: "minimum-ratio",
       label: W.minimum_ratio,
       tip: W.tip_minimum_ratio,
-      value: { text: `${POLARIS_NORMAL_MCR_PCT}%`, info: mcrProv },
+      value: { text: `${POLARIS_MCR_PCT}%`, info: mcrProv },
     },
     {
       key: "liquidation-penalty",
