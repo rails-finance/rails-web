@@ -13,6 +13,7 @@ import { liquityV2MapHref } from "@/lib/liquity-v2/map-routes";
 import type { LiquityRailAnswer } from "@/lib/liquity-v2/rail-map";
 import type { LiquityUnservedParty } from "@/lib/liquity-v2/rail-one-map";
 import type { RailModel } from "@/lib/shared/rail-map/types";
+import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 
 const sameTrove = (a: string, b: string): boolean => {
   try {
@@ -57,15 +58,32 @@ export function liquityTroveMarked(
   return { branch: key, marked: [...marked] };
 }
 
-/** What a Trove page's strip draws: the owner's one map, its branch, the
- *  Trove's parts lit, and the full map's link with the Trove lit. */
+/** What a Trove page's strip draws: the still's view of the holder's one
+ *  map, cut to what the crop can show (`railStripCull`), the Trove's
+ *  branch and parts lit, the full map's link with the Trove lit, and what
+ *  the layer asks for on open. No rail model: the layer reads it then
+ *  (app/api/liquity-v2/map-layer). */
 export interface LiquityTroveStrip {
+  still: RailOneMapView;
+  branch: string;
+  marked: string[];
+  owner: string;
+  troveId: string;
+  fixture: string | null;
+  href: string;
+  /** The map's name for a screen reader, and the protocol's. */
+  label: string;
+  protocolName: string;
+}
+
+/** What the strip's layer draws (app/api/liquity-v2/map-layer): the
+ *  holder's rail model, the fixture's unserved parties, and the Trove's
+ *  branch and parts lit. */
+export interface LiquityTroveLayer {
   model: RailModel;
   unserved: LiquityUnservedParty[];
   branch: string;
   marked: string[];
-  owner: string | null;
-  href: string;
 }
 
 /** The full map of `owner` centred on the branch with the Trove lit. */

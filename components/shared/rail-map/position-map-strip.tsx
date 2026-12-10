@@ -14,7 +14,7 @@
 // band and says how many more the map holds.
 
 import { Suspense, use, useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { RailOneStill } from "@/components/shared/rail-map/rail-one-map";
+import { RailOneStill } from "@/components/shared/rail-map/rail-one-drawing";
 import { useRailMapLayer } from "@/components/shared/rail-map/position-map-layer";
 import { SectionSidebar } from "@/components/shared/section-sidebar";
 import { SectionCollapseScript, useSectionCollapse } from "@/components/shared/section-collapse";
@@ -204,32 +204,18 @@ export function PositionMapStrip({
                 data-anatomy={anatomy}
                 data-prov-exempt="a still of the map with no figures; its counts stay on the full map"
               >
-                <div className="md:hidden" data-position-map-strip-crop="phone">
-                  <RailOneStill
-                    view={still}
-                    crop={phone}
-                    place={railStripPlace(view.size, phone, P)}
-                    h={P}
-                    marked={marked}
-                    lights={lights}
-                    holder={holder}
-                    label={label}
-                    bright={bright}
-                  />
-                </div>
-                <div className="hidden md:block" data-position-map-strip-crop="wide">
-                  <RailOneStill
-                    view={still}
-                    crop={wide}
-                    place={railStripPlace(view.size, wide, W)}
-                    h={W}
-                    marked={marked}
-                    lights={lights}
-                    holder={holder}
-                    label={label}
-                    bright={bright}
-                  />
-                </div>
+                <RailOneStill
+                  view={still}
+                  crops={{
+                    phone: { ...phone, place: railStripPlace(view.size, phone, P), h: P },
+                    wide: { ...wide, place: railStripPlace(view.size, wide, W), h: W },
+                  }}
+                  marked={marked}
+                  lights={lights}
+                  holder={holder}
+                  label={label}
+                  bright={bright}
+                />
                 {more > 0 && (
                   <span
                     className="pointer-events-none absolute bottom-2 right-3 rounded-full bg-[var(--surface-overlay)] px-2 py-0.5 text-xs text-rb-500 shadow-sm group-hover:text-foreground"

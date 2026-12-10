@@ -7,12 +7,19 @@
 import { loadAaveRail } from "@/lib/aave-v3/rail-map-load";
 import { aaveV3FixturePath, readAaveV3Fixture } from "@/lib/aave-v3/rail-map-fixture";
 import { aaveOneState, aaveOneWithFixture, type AaveOneMapPageState } from "@/lib/aave-v3/rail-map-page";
-import type { AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
+import { aaveOneMapView } from "@/lib/aave-v3/rail-one-map";
+import { railStripCull, railStripGroupParts, railStripView } from "@/lib/shared/rail-map/strip";
+import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
 
-/** What an account's strip draws from: the one map's state, and the fixture
- *  the full map's link carries. */
+/** What an account's strip draws from: the still's view of the market map,
+ *  cut to what the crop can show with every part of a reserve the address
+ *  used kept (the reserves held now light once the position reads), those
+ *  reserves, the deployment's names, and the fixture the full map's link
+ *  carries. No sheets' models: the layer reads them on open. */
 export interface AaveAccountStrip {
-  one: AaveOneMapState;
+  still: RailOneMapView;
+  used: { key: string; market: string; address: string }[];
+  deployment: { id: string; name: string };
   fixture: string | null;
 }
 
@@ -51,7 +58,24 @@ export async function loadAaveAccountStrip(
   try {
     const { read, fixture } = await readStripRail(wallet, fixtureName);
     const state = aaveOneState(wallet, read);
-    return state.kind === "ok" ? { one: state.one, fixture } : null;
+    if (state.kind !== "ok") return null;
+    const { one } = state;
+    const used = one.reserves
+      .filter((r) => one.used[r.key])
+      .map((r) => ({ key: r.key, market: r.market, address: r.address }));
+    const view = railStripView(aaveOneMapView(one));
+    return {
+      still: railStripCull(
+        view,
+        railStripGroupParts(
+          view,
+          used.map((r) => r.key),
+        ),
+      ),
+      used,
+      deployment: { id: one.deployment.id, name: one.deployment.name },
+      fixture,
+    };
   } catch (err) {
     console.error("aave v3 account map strip read failed:", err);
     return null;

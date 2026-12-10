@@ -94,3 +94,54 @@ test("strip: its heading pill collapses it under one key, outside the map's link
   assert.match(s, /aria-controls=\{bodyId\}/);
   assert.match(s, /inert=\{collapsed\}/);
 });
+
+test("strip: its first-load graph holds the still's drawing and neither map", () => {
+  // Walk the static, non-type imports from each strip; `import()` is the
+  // layer's lazy load and stays out.
+  const root = new URL("../../", import.meta.url);
+  const resolve = (from, spec) => {
+    const base = spec.startsWith("@/") ? new URL(spec.slice(2), root) : new URL(spec, new URL(from, root));
+    for (const ext of ["", ".ts", ".tsx", "/index.ts", "/index.tsx"]) {
+      const u = new URL(base.href + ext);
+      try {
+        readFileSync(u);
+        return u.href.slice(root.href.length);
+      } catch {}
+    }
+    return null;
+  };
+  const graph = (start) => {
+    const seen = new Set();
+    const todo = [start];
+    while (todo.length) {
+      const f = todo.pop();
+      if (seen.has(f)) continue;
+      seen.add(f);
+      const s = src(f).replace(/\/\*[\s\S]*?\*\//g, "");
+      for (const m of s.matchAll(/^import (?!type )[^;]*? from "([^"]+)";/gm)) {
+        if (!m[1].startsWith("@/") && !m[1].startsWith(".")) continue;
+        const r = resolve(f, m[1]);
+        if (r) todo.push(r);
+      }
+      for (const m of s.matchAll(/^export \{[^}]*\} from "([^"]+)";/gm)) {
+        const r = resolve(f, m[1]);
+        if (r) todo.push(r);
+      }
+    }
+    return seen;
+  };
+  for (const start of [
+    "components/protocol/liquity/liquity-trove-map-strip.tsx",
+    "components/protocol/aave-v3/aave-account-map-strip.tsx",
+  ]) {
+    const g = graph(start);
+    assert.ok(g.has("components/shared/rail-map/rail-one-drawing.tsx"), start);
+    for (const heavy of [
+      "components/shared/rail-map/rail-one-map.tsx",
+      "components/shared/rail-map/rail-map.tsx",
+      "lib/liquity-v2/rail-map.ts",
+      "lib/aave-v3/rail-one-map.ts",
+    ])
+      assert.ok(!g.has(heavy), `${start} reaches ${heavy}`);
+  }
+});

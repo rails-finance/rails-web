@@ -157,3 +157,87 @@ export function railStripGroupParts(view: RailOneMapView, groups: readonly strin
   for (const r of view.rates) if (on(r.group)) out.add(r.select);
   return [...out];
 }
+
+/** The widest strip the cull allows for, in px: past the position pages'
+ *  column at any width. */
+const STRIP_MAX_W = 1600;
+/** Kept past the crop's edge, in map units: a name anchored outside it
+ *  that runs in. */
+const CULL_MARGIN = 160;
+
+type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** The map's box the junction framing can show on a phone and wide, at
+ *  the widest strip, with a margin. */
+export function railStripJunctionBox(view: Pick<RailOneMapView, "hub">): Box {
+  const { inWide } = RAIL_STRIP.junction;
+  const wide = railStripJunction(view, "wide");
+  const phone = railStripJunction(view, "phone");
+  const wy = RAIL_STRIP.wide.h / 2 / wide.z;
+  const py = RAIL_STRIP.phone.h / 2 / phone.z;
+  const px = 768 / 2 / phone.z;
+  return {
+    x0: Math.min(wide.at[0] - (inWide * STRIP_MAX_W) / wide.z, phone.at[0] - px) - CULL_MARGIN,
+    x1: Math.max(wide.at[0] + ((1 - inWide) * STRIP_MAX_W) / wide.z, phone.at[0] + px) + CULL_MARGIN,
+    y0: Math.min(wide.at[1] - wy, phone.at[1] - py) - CULL_MARGIN,
+    y1: Math.max(wide.at[1] + wy, phone.at[1] + py) + CULL_MARGIN,
+  };
+}
+
+/** The extent of every point and box a part names, however deep. */
+function extentOf(v: unknown, e: Box = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity }, d = 0): Box {
+  if (d > 6 || v == null || typeof v !== "object") return e;
+  if (Array.isArray(v)) {
+    if (v.length === 2 && typeof v[0] === "number" && typeof v[1] === "number") {
+      e.x0 = Math.min(e.x0, v[0]);
+      e.x1 = Math.max(e.x1, v[0]);
+      e.y0 = Math.min(e.y0, v[1]);
+      e.y1 = Math.max(e.y1, v[1]);
+      return e;
+    }
+    for (const x of v) extentOf(x, e, d + 1);
+    return e;
+  }
+  const o = v as Record<string, unknown>;
+  if (typeof o.x === "number" && typeof o.y === "number") {
+    const w = typeof o.w === "number" ? o.w : 0;
+    const h = typeof o.h === "number" ? o.h : 0;
+    e.x0 = Math.min(e.x0, o.x);
+    e.x1 = Math.max(e.x1, o.x + w);
+    e.y0 = Math.min(e.y0, o.y);
+    e.y1 = Math.max(e.y1, o.y + h);
+  }
+  for (const x of Object.values(o)) extentOf(x, e, d + 1);
+  return e;
+}
+
+const meets = (a: Box, b: Box) => a.x0 <= b.x1 && a.x1 >= b.x0 && a.y0 <= b.y1 && a.y1 >= b.y0;
+
+/** The still's view with only what its crop can show (ui-jobs 987): each
+ *  part whose extent meets the junction framing's box, and every part
+ *  `keep` names (what the position lights), so what touches it lights as
+ *  it does on the whole map. The band framing crops by width on the client
+ *  and keeps the whole view. A page sends the still this, not the map. */
+export function railStripCull(view: RailOneMapView, keep: readonly string[] = []): RailOneMapView {
+  if (RAIL_STRIP_FRAME !== "junction") return view;
+  const box = railStripJunctionBox(view);
+  const kept = new Set(keep);
+  const pick = <T>(xs: readonly T[]): T[] =>
+    xs.filter((x) => {
+      const sel = (x as { select?: unknown }).select;
+      return (typeof sel === "string" && kept.has(sel)) || meets(extentOf(x), box);
+    });
+  return {
+    ...view,
+    zones: pick(view.zones),
+    bands: pick(view.bands),
+    stations: pick(view.stations),
+    tracks: pick(view.tracks),
+    lanes: pick(view.lanes),
+    parties: pick(view.parties),
+    rates: pick(view.rates),
+    counts: pick(view.counts),
+    texts: pick(view.texts),
+    ...(view.triggers ? { triggers: pick(view.triggers) } : {}),
+  };
+}

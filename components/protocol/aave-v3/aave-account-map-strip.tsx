@@ -2,12 +2,12 @@
 
 // An Aave V3 account's map strip (ui-jobs 987, standard row S281): the
 // shared position strip (components/shared/rail-map/position-map-strip.tsx)
-// on the Aave V3 one map (lib/aave-v3/rail-one-map.ts). The account is the
-// position, so the strip is the market's map, cropped to the first reserve
-// it holds now, "N more on the map" past it, and every reserve it holds lit;
-// a phone's thumbnail on that reserve's Supply station. The reserves held
-// now are the position's; until the position reads, those the address used
-// in the market.
+// on the Aave V3 one map (lib/aave-v3/rail-one-map.ts), the still's view
+// cut to its crop on the server (lib/aave-v3/account-map-strip-load.ts).
+// The account is the position, so the strip is the market's map, framed on
+// the address's junction with every reserve it holds now lit, "N more on
+// the map" past the first. The reserves held now are the position's; until
+// the position reads, those the address used in the market.
 
 import dynamic from "next/dynamic";
 import { useMemo } from "react";
@@ -15,15 +15,18 @@ import { PositionMapStrip, PositionMapStripReading } from "@/components/shared/r
 import { RailMapLayer, RailMapLayerWaiting } from "@/components/shared/rail-map/position-map-layer";
 import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
 import { AAVE_MAP_LIT_PARAM, aaveV3MapHref } from "@/lib/aave-v3/map-routes";
-import { aaveOneMapView, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
 import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 
 /** The bands the strip crops to and lights: the market's reserves held now
  *  that the map draws a band for, else the ones the address used there,
  *  else the market's band of reserves it never used. */
-export function aaveAccountStripGroups(one: AaveOneMapState, market: string, held: readonly string[] | null): string[] {
-  const inMarket = one.reserves.filter((r) => r.market === market && one.used[r.key]);
+export function aaveAccountStripGroups(
+  used: AaveAccountStrip["used"],
+  market: string,
+  held: readonly string[] | null,
+): string[] {
+  const inMarket = used.filter((r) => r.market === market);
   const now = held ? inMarket.filter((r) => held.includes(r.address.toLowerCase())) : [];
   const keys = (now.length > 0 ? now : inMarket).map((r) => r.key);
   return keys.length > 0 ? keys : [`other-${market}`];
@@ -64,10 +67,9 @@ function Drawn({
   market: string;
   held: readonly string[] | null;
 }) {
-  const { one } = strip;
-  const view = useMemo(() => aaveOneMapView(one), [one]);
+  const view = strip.still;
   const lights = useMemo(() => aaveOneLights(view), [view]);
-  const groups = useMemo(() => aaveAccountStripGroups(one, market, held), [one, market, held]);
+  const groups = useMemo(() => aaveAccountStripGroups(strip.used, market, held), [strip.used, market, held]);
   const marked = useMemo(
     () => (groups[0]?.startsWith("other-") ? [] : railStripGroupParts(view, groups)),
     [view, groups],
@@ -75,7 +77,7 @@ function Drawn({
   const q = new URLSearchParams({ focus: groups[0] });
   if (marked.length > 0) q.set(AAVE_MAP_LIT_PARAM, groups.join(","));
   if (strip.fixture) q.set("fixture", strip.fixture);
-  const dep = one.deployment;
+  const dep = strip.deployment;
   const href = `${aaveV3MapHref(wallet)}?${q}`;
   return (
     <PositionMapStrip

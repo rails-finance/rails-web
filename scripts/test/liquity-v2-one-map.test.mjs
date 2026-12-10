@@ -638,7 +638,9 @@ test("strands: touching, offsets one width apart about the centre, and a polylin
 });
 
 test("cased acts: the border's tone reaches 3:1 on the canvas and on a band, light and dark (ui-jobs 1000)", () => {
-  const src = readFileSync(new URL("../../components/shared/rail-map/rail-one-map.tsx", import.meta.url), "utf8");
+  const src =
+    readFileSync(new URL("../../components/shared/rail-map/rail-one-map.tsx", import.meta.url), "utf8") +
+    readFileSync(new URL("../../components/shared/rail-map/rail-one-drawing.tsx", import.meta.url), "utf8");
   const ink = (v) => {
     const m = src.match(new RegExp(`\\[--${v}:(#[0-9A-Fa-f]{6})\\] dark:\\[--${v}:(#[0-9A-Fa-f]{6})\\]`));
     assert.ok(m, v);

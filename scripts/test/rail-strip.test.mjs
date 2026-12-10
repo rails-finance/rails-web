@@ -102,3 +102,22 @@ test("strip: the junction framing holds the address block under the top edge, a 
   assert.equal(S.railStripJunction(one, "wide").shift, 0.25);
   assert.equal(S.railStripJunction(one, "phone").shift, undefined);
 });
+
+test("strip: the still's view keeps what its crop can show and what the position lights", () => {
+  const box = S.railStripJunctionBox(one);
+  const still = S.railStripCull(one, []);
+  // The hub and the size stay; something is cut on a map this tall.
+  assert.deepEqual(still.hub, one.hub);
+  assert.deepEqual(still.size, one.size);
+  const total = (v) => v.stations.length + v.tracks.length + v.lanes.length + v.texts.length + v.zones.length;
+  assert.ok(total(still) < total(one), "cuts parts outside the crop");
+  // Every station kept meets the box; every station cut lies outside it.
+  const inside = ([x, y]) => x >= box.x0 && x <= box.x1 && y >= box.y0 && y <= box.y1;
+  for (const s of one.stations) {
+    const pts = s.stops ?? [s.at];
+    if (pts.some(inside)) assert.ok(still.stations.includes(s), s.select);
+  }
+  // A part the position lights stays wherever it is.
+  const far = one.stations.find((s) => !(s.stops ?? [s.at]).some(inside) && !still.stations.includes(s));
+  if (far) assert.ok(S.railStripCull(one, [far.select]).stations.includes(far));
+});
