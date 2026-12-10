@@ -602,9 +602,9 @@ position_words:
   below: |-
     It is below the {mcr} minimum, so anyone may liquidate it.
   mode_normal: |-
-    The market is in normal mode; in defensive mode the minimum would rise to {defensive}.
+    The market is in normal mode; in defensive mode a new position would need {defensive} to open.
   mode_defensive: |-
-    The market is in defensive mode, which has raised the minimum to {defensive}.
+    The market is in defensive mode, so a new position needs {defensive} to open.
   rate: |-
     Interest is a primary rate of {primary} plus a secondary rate of {secondary}, both set by the market.
   rate_cost: |-
@@ -1083,7 +1083,7 @@ L5:
       - bold: |-
           Two rates
         text: |-
-          a primary rate moved by PSM flows at a strength governance sets, and a secondary rate that makes leverage dearer; no holder chooses either.
+          the primary (Base Rate), moved by PSM flows at a governance-set strength, and the secondary (Health Rate), which makes leverage dearer; no holder chooses either.
     links:
       - label: |-
           Opening a mint position
@@ -1267,7 +1267,7 @@ L5:
       - bold: |-
           Collateral ratio
         text: |-
-          collateral at the feed's price divided by the debt; below the market's minimum, 115% or 150% in defensive mode, a position can be liquidated.
+          collateral at the feed's price over the debt; below 115% a position can be liquidated, and in defensive mode opening needs 150%.
       - bold: |-
           The feed
         text: |-
@@ -1384,7 +1384,7 @@ L5:
       - bold: |-
           Two rates
         text: |-
-          the primary rate moves with the PSM's mints and redemptions; the secondary rate charges leverage, more so as collateral health weakens.
+          the primary rate moves with PSM mints and redemptions, at a strength governance sets; the secondary rate charges leverage, more so as collateral health weakens.
       - bold: |-
           Market modes
         text: |-
