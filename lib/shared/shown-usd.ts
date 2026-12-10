@@ -2,8 +2,8 @@
 // (ui-jobs 740, 743): an amount to six decimal places, a price to six
 // decimals from $1 up and six significant figures below, each product of the
 // two as shown, to the cent. Dependency-free, so a module node's type
-// stripping loads (lib/morpho-at-block/position.ts) can import it, and
-// lib/shared/holder-usd-receipt.ts re-exports it.
+// stripping loads can import it, and lib/shared/holder-usd-receipt.ts
+// re-exports it.
 
 /** Rounded half away from zero: −$1,150.50 and +$1,150.50 both come to
  *  $1,151, so a signed face and its receipt agree. */

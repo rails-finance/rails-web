@@ -51,7 +51,6 @@ const CATALOGS = {
   ethereum: "lib/compound/asset-catalog.ts",
   base: "lib/compound-base/asset-catalog.ts",
   arbitrum: "lib/compound-arbitrum/asset-catalog.ts",
-  optimism: "lib/compound-v3-optimism/asset-catalog.ts",
 };
 const compoundKeys = (chain) =>
   [...fs.readFileSync(path.join(REPO, CATALOGS[chain]), "utf8").matchAll(/^ {4}key: "([a-z0-9]+)"/gm)].map((m) => m[1]);

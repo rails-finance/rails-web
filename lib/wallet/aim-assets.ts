@@ -30,9 +30,6 @@
 //   liquity-v1-stake       LQTY, and LUSD and ETH (its fees)
 //   ebisu / asymmetry / basedollar   collateral symbol, and the fork's debt symbol
 //   the three Arbitrum kinds         nothing: AIM's universe has no Arbitrum token
-//   aave-v3-optimism       each reserve the account holds
-//   compound-v3-optimism   the Comet's base token and each collateral held
-//   morpho-at-block        the market's loan and collateral tokens
 //   fluid-base             each side's token, both of a DEX-share side
 //   lido                   stETH and wstETH
 //   uniswap, slipstream    the pool's two tokens (the native coin as AIM's native key)

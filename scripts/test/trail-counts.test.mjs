@@ -163,7 +163,7 @@ test("the line where a vault view draws none of the shares it counts", () => {
 });
 
 test("the wallet view's trail adds the positions read at visit that the stored ones lack", () => {
-  const slugOf = (id) => ({ 1: "ethereum", 10: "optimism", 5042: "arc" })[id];
+  const slugOf = (id) => ({ 1: "ethereum", 8453: "base" })[id];
   const stored = [row("ethereum", "aave-v3", W, "open", { market: "Core" })];
   const visited = [
     // Already stored: counted once, by any case of its id.
@@ -175,15 +175,15 @@ test("the wallet view's trail adds the positions read at visit that the stored o
       href: "/x",
       market: "Core",
     },
-    { chain: 10, family: "aave-v3", positionId: W, status: "open", href: `/optimism/aave-v3/${W}` },
-    { chain: 5042, family: "morpho", positionId: "0xabc", status: "closed", href: null, market: "USDC / WETH" },
+    { chain: 8453, family: "fluid", positionId: "4021", status: "open", href: "/base/fluid/position/4021" },
+    { chain: 8453, family: "morpho", positionId: "0xabc", status: "closed", href: null, market: "USDC / WETH" },
     // A chain the counts do not name is left out.
     { chain: 4663, family: "aave-v3", positionId: W, status: "open", href: null },
   ];
   const trail = trailWithVisited(stored, visited, slugOf);
   assert.deepEqual(
     trail.map((p) => `${p.chain}:${p.family}:${p.status}`),
-    ["ethereum:aave-v3:open", "optimism:aave-v3:open", "arc:morpho:closed"],
+    ["ethereum:aave-v3:open", "base:fluid:open", "base:morpho:closed"],
   );
   assert.equal(trail[2].market, "USDC / WETH");
   assert.equal("market" in trail[1], false);

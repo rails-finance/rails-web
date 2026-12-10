@@ -248,7 +248,7 @@ test("the page hides the stored rows of the eight explorers off the site, by cha
   try {
     for (const [c, f, k] of off) assert.equal(rowOnWallet(row(c, f, k)), false, `${c} ${f}`);
     for (const [c, f, k] of on) assert.equal(rowOnWallet(row(c, f, k)), true, `${c} ${f}`);
-    // A chain the page does not read (decision 0078): Arc rows rails-server still stores.
+    // Arc and Optimism rows: chains the page does not read (decision 0078); rails-server still stores Arc's.
     assert.equal(rowOnWallet(row("arc", "aave-v4")), false);
     assert.equal(rowOnWallet(row("optimism", "aave-v3")), false);
   } finally {

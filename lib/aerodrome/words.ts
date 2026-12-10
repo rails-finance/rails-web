@@ -494,7 +494,7 @@ export function readoutExplainer(p: AeroPosition): ExplainGroupWords[] {
 
 /** The front door's and the wallet page's words on a site. */
 export const frontDoorWords = (site: SlipstreamSite) => ({
-  /** Aerodrome's door line; Velodrome's door has none (ui-jobs 578). */
+  /** Aerodrome's door line. */
   line: `A wallet's ${site.label} Slipstream positions on ${site.chainName}, staked or not, each with its range, fees or ${site.reward.symbol} and pool over the last 30 days.`,
   heading: `${site.label} positions`,
   none: `This address holds no ${site.label} Slipstream position with liquidity in it.`,

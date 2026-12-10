@@ -163,3 +163,12 @@ test("Compound V2: the APY receipts' heads drop Off-chain, the docs' formula con
     assert.ok(!p.inputs.some((i) => i.definition), `${key}: no definition leaf`);
   }
 });
+
+test("Aave V4: the stored stamp is indexed on Ethereum and Base, from the refresher's store", async () => {
+  const M = await import("../../lib/aave-v4/market-provenance.ts");
+  for (const chainId of [1, 8453]) {
+    const p = M.storedStampProv({ chainId, block: 1 }, "x", null);
+    assert.equal(p.pclass, "indexed", String(chainId));
+    assert.match(p.summary, /store of the hub contracts/);
+  }
+});

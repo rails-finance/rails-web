@@ -41,13 +41,6 @@ export function storedStampProv(c: StoredCoords, what: string, at: number | null
   const time = at == null ? "" : ` (${new Date(at * 1000).toISOString().slice(0, 19).replace("T", " ")} UTC)`;
   return {
     kind: "chain",
-    pclass: "state",
-    source: { block: c.block ?? undefined },
-    summary: `${what} comes from rails-server's read of the hub, spoke and oracle contracts${atStored(c)}${time}, made when the page opened. The stamp shows the time of that read.`,
-    via: `${storedLane(c)} · hub getSpokeConfig, getSpokeAddedAssets, getSpokeTotalOwed per spoke, spoke oracle getReservePrice, at the head`,
-  };
-  return {
-    kind: "chain",
     pclass: "indexed",
     source: { block: c.block ?? undefined },
     summary: `${what} comes from rails-server's store of the hub contracts, read${atStored(c)}${time} by its Aave V4 refresher. The stamp shows the time of that read.`,
