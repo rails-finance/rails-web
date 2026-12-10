@@ -106,8 +106,7 @@ export interface PolarisLiquidationFigures {
  *
  *  ⚠️ The redistribution path is UNEXERCISED on Sepolia as of 2026-09-10 —
  *  both of the two liquidations the index has ever seen were absorbed whole by
- *  the Earn Pool (`_debtRedistributed` = 0 on each; recovery mode
- *  disables redistribution). The branch below is built from the log's own
+ *  the Earn Pool (`_debtRedistributed` = 0 on each). The branch below is built from the log's own
  *  fields so a redistribution renders the moment one appears, but no fixture
  *  proves it and the verifier asserts only the Earn Pool path — extend it
  *  when a redistributed liquidation lands. A MIXED row (both legs non-zero) is

@@ -721,7 +721,7 @@ export function polarisCardSlots({
           ) : null,
         pending: v.interestRate == null && v.pricePending,
         // Its two parts, where the live read states them: the market's set
-        // rate and the Protocol Safety Rate.
+        // rate and the Health Rate.
         sub:
           v.primaryRate != null && v.secondaryRate != null ? (
             <span data-figure="rate-parts">
@@ -861,7 +861,7 @@ export function polarisCardSlots({
     right.push({
       id: "stability-gains",
       label: "Stability gains since open",
-      tip: `${stable} the Protocol Safety Rate has credited against the debt, summed over every touch since the open.`,
+      tip: `${stable} the Health Rate has credited against the debt, summed over every touch since the open.`,
       value: (
         <TokenFigure symbol={stable} address={stableAddress}>
           <Prov info={lifetimeLegProv("stability gains", stable, v.market)}>

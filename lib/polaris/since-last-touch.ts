@@ -8,7 +8,7 @@
 //   the feed      the price of pETH in the market's stablecoin moved, against
 //                 the collateral the CDP stated at that touch
 //   the protocol  the legs that accrue between touches and settle at the next
-//                 one — interest charged, the Protocol Safety Rate's stability
+//                 one — interest charged, the Health Rate's stability
 //                 gain, the pETH reward on the debt, and the PSM's pro-rata
 //                 share of every mint and redemption since
 //

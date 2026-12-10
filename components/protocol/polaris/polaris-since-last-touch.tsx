@@ -238,7 +238,7 @@ export function PolarisSinceLastTouchRow({
         return {
           kind: "chain",
           pclass: "state",
-          summary: `The stability gain. The Protocol Safety Rate's credit against the debt since that touch, ${pendingNote}.`,
+          summary: `The stability gain. The Health Rate's credit against the debt since that touch, ${pendingNote}.`,
           formula: "accruedStables",
           inputs: [
             {
