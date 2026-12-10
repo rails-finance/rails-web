@@ -89,9 +89,9 @@ test("layout: the vePOLAR edge tag sits wholly inside the market map's frame", (
 test("layout: the PSM ↔ CDPs lane has no head; the Splitter lane rules name a route", () => {
   const v = L.railView("goldp");
   assert.equal(v.lanes.find((l) => l.id === "psm-cdps").way, "two");
-  assert.ok(!v.lanes.some((l) => /safety rate/.test(l.label)), "the safety rate is a note, not a lane");
+  assert.ok(!v.lanes.some((l) => /health rate/.test(l.label)), "the health rate is a note, not a lane");
   const cdps = v.stations.find((s) => s.id === "cdps");
-  assert.deepEqual(cdps.note, ["safety rate", "credited back"]);
+  assert.deepEqual(cdps.note, ["health rate", "credited back"]);
   assert.equal(cdps.label, "GOLDp CDPs");
 });
 

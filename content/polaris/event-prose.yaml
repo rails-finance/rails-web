@@ -241,7 +241,7 @@ words:
   docs_psm: |-
     (the peg-defence fees, in the docs)
   docs_gain: |-
-    (from the Protocol Safety Rate, in the docs)
+    (from what the docs call the Health Rate)
   docs_reward: |-
     (the pETH yield to minters, in the docs)
   # The timeline head (rails-ops decision 0045, TO-DO-ui-jobs 367): the kind as
@@ -592,7 +592,7 @@ position_words:
   sum_interest: |-
     interest
   sum_gain: |-
-    stability gain (from the Protocol Safety Rate, in the docs)
+    stability gain (from what the docs call the Health Rate)
   sum_psm: |-
     net PSM share (the peg-defence fees, in the docs)
   drop: |-
@@ -1037,10 +1037,10 @@ doc_urls:
     https://docs.polaris.finance/architecture/passet-minting#why-mint-passets
   PEG_EFFECTS: |-
     https://docs.polaris.finance/architecture/passet-minting#adaptive-peg-defense-and-position-effects
-  PEG_RATE: |-
-    https://docs.polaris.finance/design/interest-rates#peg-stability-rate
-  SAFETY_RATE: |-
-    https://docs.polaris.finance/design/interest-rates#protocol-safety-rate
+  BASE_RATE: |-
+    https://docs.polaris.finance/design/interest-rates#base-rate
+  HEALTH_RATE: |-
+    https://docs.polaris.finance/design/interest-rates#health-rate
   DEFENSIVE_RESTRICTIONS: |-
     https://docs.polaris.finance/design/defensive-mode#restrictions
   LIQUIDATION_PROCESS: |-
@@ -1079,11 +1079,11 @@ L5:
       - bold: |-
           Minimum ratio
         text: |-
-          collateral must be worth 115% of the debt; in defensive mode, borrowing more or withdrawing needs 150%.
+          collateral must be worth 115% of the debt; while the market is in defensive mode, no position can borrow more.
       - bold: |-
           Two rates
         text: |-
-          a primary rate that moves with the market's PSM mints and redemptions, and a secondary rate that makes leverage dearer; nobody chooses either.
+          a primary rate that moves with the market's PSM mints and redemptions, and a secondary rate that makes leverage dearer; the holder chooses neither.
     links:
       - label: |-
           Opening a mint position
@@ -1092,11 +1092,11 @@ L5:
           pETH, a native market
         doc: PETH_NATIVE
       - label: |-
-          The Peg Stability Rate
-        doc: PEG_RATE
+          The Base Rate
+        doc: BASE_RATE
       - label: |-
-          The Protocol Safety Rate
-        doc: SAFETY_RATE
+          The Health Rate
+        doc: HEALTH_RATE
 
   adjust:
     title: |-
@@ -1113,7 +1113,7 @@ L5:
       - bold: |-
           Stability gain
         text: |-
-          a share of the secondary-rate payments, credited against the debt (Protocol Safety Rate, in the docs); positions with less leverage receive more than they pay.
+          a share of the secondary-rate payments (the Health Rate, in the docs), credited against the debt; positions with less leverage receive more than they pay.
       - bold: |-
           Reward pETH
         text: |-
@@ -1131,8 +1131,8 @@ L5:
           Adaptive Peg Defense and position effects
         doc: PEG_EFFECTS
       - label: |-
-          The Protocol Safety Rate
-        doc: SAFETY_RATE
+          The Health Rate
+        doc: HEALTH_RATE
       - label: |-
           Why mint pAssets
         doc: WHY_MINT
@@ -1156,7 +1156,7 @@ L5:
       - bold: |-
           Defensive mode
         text: |-
-          while a market is in defensive mode, closing a position is restricted because it would lower the market's backing.
+          while a market is in defensive mode, a position can close only if that does not lower the market's backing.
       - bold: |-
           The NFT
         text: |-
@@ -1166,8 +1166,8 @@ L5:
           Defensive mode restrictions
         doc: DEFENSIVE_RESTRICTIONS
       - label: |-
-          The Peg Stability Rate
-        doc: PEG_RATE
+          The Base Rate
+        doc: BASE_RATE
       - label: |-
           Adaptive Peg Defense and position effects
         doc: PEG_EFFECTS
@@ -1187,7 +1187,7 @@ L5:
       - bold: |-
           Redistribution
         text: |-
-          if the pool cannot cover it all, the rest of the debt and collateral is shared across the market's other open positions.
+          if the pool cannot cover it all, the other open positions share the rest, provided the market's collateral ratio stays at 140% or above afterwards.
       - bold: |-
           Liquidator's pay
         text: |-
@@ -1199,7 +1199,7 @@ L5:
       - bold: |-
           Recovery mode
         text: |-
-          below full backing, a market disables liquidation by redistribution.
+          below full backing, redemptions pay in proportion to the collateral left, and a liquidation goes ahead only if it does not lower the market's backing.
     links:
       - label: |-
           The liquidation process
@@ -1267,7 +1267,7 @@ L5:
       - bold: |-
           Collateral ratio
         text: |-
-          collateral at the feed's price divided by the debt; below the market's minimum, 115% or 150% in defensive mode, a position can be liquidated.
+          collateral at the feed's price divided by the debt; below the market's 115% minimum, a position can be liquidated.
       - bold: |-
           The feed
         text: |-
@@ -1292,11 +1292,11 @@ L5:
           The Medianizer
         doc: MEDIANIZER
       - label: |-
-          The Peg Stability Rate
-        doc: PEG_RATE
+          The Base Rate
+        doc: BASE_RATE
       - label: |-
-          The Protocol Safety Rate
-        doc: SAFETY_RATE
+          The Health Rate
+        doc: HEALTH_RATE
 
   position_closed:
     title: |-
@@ -1324,8 +1324,8 @@ L5:
           where gains and a net PSM share take the debt below zero, the touch mints the difference to the holder.
     links:
       - label: |-
-          The Peg Stability Rate
-        doc: PEG_RATE
+          The Base Rate
+        doc: BASE_RATE
       - label: |-
           Adaptive Peg Defense and position effects
         doc: PEG_EFFECTS
@@ -1388,7 +1388,7 @@ L5:
       - bold: |-
           Market modes
         text: |-
-          below a reserve-to-debt ratio of 1.10 a market enters defensive mode, which restricts actions that would weaken it.
+          below a reserve-to-debt ratio of 115% a market enters defensive mode, which blocks new debt; below 100%, recovery mode also scales redemptions to the backing.
     links:
       - label: |-
           USDp, the Polaris dollar
@@ -1453,7 +1453,7 @@ L5:
       - bold: |-
           Primary rate
         text: |-
-          the Peg Stability Rate, set by the market's mints and redemptions; every touch carries the rate in force at its block.
+          the Base Rate in the docs, set by the market's mints and redemptions; every touch carries the rate in force at its block.
       - bold: |-
           Which stretches are stated
         text: |-
@@ -1472,8 +1472,8 @@ L5:
           added on top by the protocol and not on the log the note reads.
     links:
       - label: |-
-          The Peg Stability Rate
-        doc: PEG_RATE
+          The Base Rate
+        doc: BASE_RATE
       - label: |-
-          The Protocol Safety Rate
-        doc: SAFETY_RATE
+          The Health Rate
+        doc: HEALTH_RATE

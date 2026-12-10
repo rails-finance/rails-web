@@ -909,7 +909,7 @@
   "cdps:usdp": {
    "id": "cdps",
    "name": "USDp CDPs",
-   "blurb": "Every USDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it."
+   "blurb": "Every USDp CDP. The health rate is credited back against each CDP’s debt, so nothing moves on it."
   },
   "vault:usdp": {
    "id": "vault",
@@ -934,7 +934,7 @@
   "cdps:goldp": {
    "id": "cdps",
    "name": "GOLDp CDPs",
-   "blurb": "Every GOLDp CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it."
+   "blurb": "Every GOLDp CDP. The health rate is credited back against each CDP’s debt, so nothing moves on it."
   },
   "vault:goldp": {
    "id": "vault",

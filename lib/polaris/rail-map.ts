@@ -1392,7 +1392,7 @@ function stationModels(ctx: RailContext): Record<string, RailStationModel> {
     s[`cdps:${m.key}`] = {
       id: "cdps",
       name: `${sym} CDPs`,
-      blurb: `Every ${sym} CDP. The safety rate is credited back against each CDP’s debt, so nothing moves on it.`,
+      blurb: `Every ${sym} CDP. The health rate is credited back against each CDP’s debt, so nothing moves on it.`,
     };
     s[`vault:${m.key}`] = {
       id: "vault",

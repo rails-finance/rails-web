@@ -27,8 +27,9 @@
 //      and one with "0.5" gets the third, neutral, off the spine.
 //   5. Every Polaris learn-more modal — the markets page's two inline "?",
 //      the CDP card's, the Lifetime flows panel's, a liquidation row's — lists ≥ 2 links on
-//      docs.polaris.finance, each answering 200 to a fetch from this script,
-//      and none is the testnet app.
+//      docs.polaris.finance, each answering 200 to a fetch from this script
+//      with its #anchor an element id in the served HTML, and none is the
+//      testnet app.
 //   6. /sepolia/polaris/info says ENS names resolve on Ethereum mainnet.
 //   7. The bare listing's sort reads "Recent activity", and so does Liquity
 //      V2's, the one cross-explorer check that proves the sweep. The resting
@@ -49,6 +50,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { setFilterViaSheet } from "./lib/listing-toolbar.mjs";
+import { anchorPresent } from "./lib/docs-anchor.mjs";
 
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -320,16 +322,20 @@ console.log("RESULT " + JSON.stringify({
 // ── 5. the learn-more modals' links ────────────────────────────────────────
 const MODAL = "div.fixed.inset-0";
 const fetched = new Map();
+/** One GET per page (the fragment never reaches the server): its status, and
+ *  whether the link's #anchor is an element id in the HTML. */
 async function status(url) {
-  if (!fetched.has(url)) {
+  const page = url.split("#")[0];
+  if (!fetched.has(page)) {
     fetched.set(
-      url,
-      fetch(url, { method: "GET", redirect: "follow" })
-        .then((r) => r.status)
-        .catch(() => 0),
+      page,
+      fetch(page, { method: "GET", redirect: "follow" })
+        .then(async (r) => ({ status: r.status, html: await r.text() }))
+        .catch(() => ({ status: 0, html: "" })),
     );
   }
-  return fetched.get(url);
+  const r = await fetched.get(page);
+  return { status: r.status, anchored: anchorPresent(url, r.html) };
 }
 async function readModalLinks(page) {
   await page.locator(MODAL).first().waitFor({ state: "visible", timeout: 10000 });
@@ -372,15 +378,17 @@ async function checkModal(name, { title, links }) {
       return false;
     }
   });
-  const statuses = await Promise.all(docs.map((l) => status(l.url)));
-  const all200 = statuses.every((s) => s === 200);
+  const results = await Promise.all(docs.map((l) => status(l.url)));
+  const all200 = results.every((r) => r.status === 200);
+  const missing = docs.filter((_, i) => !results[i].anchored).map((l) => l.url);
   const last = links[links.length - 1];
   check(
     // The testnet app is no longer a modal link (f7dfc4c5, ui-jobs 314/315):
     // every Quick Link is an anchored docs page.
-    `5. ${name} ("${title}"): ≥ 2 docs links, each 200, no app link`,
-    docs.length >= 2 && all200 && docs.length === links.length && last?.url !== APP_URL,
-    `${links.map((l) => l.label).join(" | ")}; docs statuses ${statuses.join(",")}`,
+    `5. ${name} ("${title}"): ≥ 2 docs links, each 200 with its anchor on the page, no app link`,
+    docs.length >= 2 && all200 && missing.length === 0 && docs.length === links.length && last?.url !== APP_URL,
+    `${links.map((l) => l.label).join(" | ")}; docs statuses ${results.map((r) => r.status).join(",")}` +
+      (missing.length > 0 ? `; anchor missing: ${missing.join(", ")}` : ""),
   );
 }
 {

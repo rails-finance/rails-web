@@ -88,7 +88,7 @@ const PENDING: Record<PolarisPendingLeg, { method: string; summary: (stable: str
   accruedStables: {
     method: "getCDPAccruedStables(id)",
     summary: (s) =>
-      `${s} gain pending against the debt — the cdpManager's own getCDPAccruedStables(id) at the latest block: the position's share of the secondary-rate (Protocol Safety Rate) interest the market's positions pay, in proportion to its collateral, not yet credited. Applied as a debt reduction at the next touch (the CDPUpdated's _stableGain).`,
+      `${s} gain pending against the debt — the cdpManager's own getCDPAccruedStables(id) at the latest block: the position's share of the secondary-rate (Health Rate) interest the market's positions pay, in proportion to its collateral, not yet credited. Applied as a debt reduction at the next touch (the CDPUpdated's _stableGain).`,
   },
   bcTokenGain: {
     method: "getCDPBcTokenGain(id)",
@@ -223,10 +223,10 @@ export function liveRateProv(
     verify: recompute(method),
     summary:
       which === "combined"
-        ? "The interest rate in force on this market's debt — the cdpManager's own getInterestRate() at the latest block, primary + secondary, 1e18 = 100% per year. Algorithmic: nobody chose it. Simple accrual on each position's recorded debt since its last touch."
+        ? "The interest rate in force on this market's debt — the cdpManager's own getInterestRate() at the latest block, primary + secondary, 1e18 = 100% per year. Algorithmic: no holder chose it. Simple accrual on each position's recorded debt since its last touch."
         : which === "primary"
           ? "The primary rate — the cdpManager's own primaryRate() at the latest block: the market's set rate, moved by PrimaryRateSet on the PSM's mints and redemptions."
-          : "The secondary rate — the cdpManager's own secondaryRate() at the latest block: the Protocol Safety Rate, a kinked function of the market's debt-to-reserve ratio: 0.02667 × debt ÷ reserve below the 0.75 kink, steeper above it.",
+          : "The secondary rate — the cdpManager's own secondaryRate() at the latest block: the Health Rate, a kinked function of the market's debt-to-reserve ratio: 0.02667 × debt ÷ reserve below the 0.75 kink, steeper above it.",
     contract: manager(market),
     via: `${board ? BOARD_VIA : LANE_VIA} · ${method} @ head (÷ 1e18)`,
     ...(which === "combined"

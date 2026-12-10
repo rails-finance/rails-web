@@ -512,7 +512,7 @@ function marketView(m: RailMarket, state: RailViewState): RailView {
         shape: "pill",
         w: 160,
         label: `${m.stable} CDPs`,
-        note: ["safety rate", "credited back"],
+        note: ["health rate", "credited back"],
         noteAt: [620, 272],
         noteAnchor: "middle",
       },

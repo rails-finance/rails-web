@@ -34,7 +34,7 @@
 // TERMS, a configuration event every holder of a vault took at once.
 //
 // The Polaris primary-rate step: the market's primary rate (an
-// algorithmic Peg Stability Rate, set on the market's PSM mints/redemptions,
+// algorithmic Base Rate, set on the market's PSM mints/redemptions,
 // never chosen by a holder) moving between two of a CDP's OWN touches on the
 // market it borrows in. Both ends are the position's events — the rate is
 // already on the row (`context.data.primaryRate`), so this needs no endpoint

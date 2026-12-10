@@ -995,10 +995,10 @@ function rateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
     learnMore: polarisModal("rate_step"),
     derivation: note.live ? (
       <>
-        This is a LIVE note: the primary rate is the market&rsquo;s Peg Stability Rate, algorithmic, set on the
-        market&rsquo;s PSM mints and redemptions. The earlier value is the rate in force at this position&rsquo;s own
-        last touch; the later is the cdpManager&rsquo;s rate read now, {observation("from")}, {observation("to")}. Shown
-        whenever this position is open, whatever the move: nothing having moved is the fact this note states.
+        This is a LIVE note: the primary rate is the market&rsquo;s Base Rate, algorithmic, set on the market&rsquo;s
+        PSM mints and redemptions. The earlier value is the rate in force at this position&rsquo;s own last touch; the
+        later is the cdpManager&rsquo;s rate read now, {observation("from")}, {observation("to")}. Shown whenever this
+        position is open, whatever the move: nothing having moved is the fact this note states.
         {note.setsBetween != null && (
           <>
             {" "}
@@ -1017,7 +1017,7 @@ function rateStepBody(note: RateStepNote, links: NoteLinks): NoteBody {
       </>
     ) : (
       <>
-        The primary rate is the market&rsquo;s Peg Stability Rate (algorithmic, set on the market&rsquo;s PSM mints and
+        The primary rate is the market&rsquo;s Base Rate (algorithmic, set on the market&rsquo;s PSM mints and
         redemptions). The two values are the rate in force at the two touches this note runs between:{" "}
         {observation("from")}, {observation("to")}.{" "}
         {note.steps != null && (
