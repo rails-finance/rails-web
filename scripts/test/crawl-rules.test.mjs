@@ -140,7 +140,7 @@ function samples(segs, i) {
     case "view":
       return ["ethereum"];
     case "chain":
-      return ["optimism"];
+      return ["base"];
     case "path":
       return ["", "results"];
     default:
