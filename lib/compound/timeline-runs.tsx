@@ -16,8 +16,6 @@ import type { TimelineRunSpec } from "@/components/shared/chain-truth-timeline";
 import { TimelineRunCard, type RunAggregate } from "@/components/shared/timeline-run-card";
 import { renderRunFolders } from "@/lib/shared/run-folders";
 import { sumBySymbol } from "@/lib/shared/run-aggregates";
-import type { FolderRegisterEntry, ServedFolder, ServedFolderRegister } from "@/lib/shared/timeline-folder";
-import { OWNER_RUN_KIND, ownerRunEntry } from "@/lib/shared/owner-run-folders";
 
 export const COMPOUND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
   {
@@ -84,34 +82,7 @@ export const COMPOUND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
 // `liquidation` kind and adds the owner run (decision 0021, 2026-09-24) as
 // `owner_run`, in `api/src/services/compound-timeline-folders.ts`. This
 // register is how those two kinds draw; the spec above stays for the flat
-// answer (`?folders=0`) and for the Base deployment.
+// answer (`?folders=0`) and for the Base deployment. The register is
+// lib/compound/folder-register.ts.
 
-/** A served liquidation folder counts its ROWS (the wire's `count`), where the
- *  client spec above counts absorptions, so its member is an event: one
- *  absorption is a debt row and a row per seized collateral. */
-const LIQUIDATION_FOLDER: FolderRegisterEntry = {
-  memberNoun: "event",
-  tone: "critical",
-  kindWord: "Liquidations",
-  readingLine: true,
-  // No effective price on an absorb (ui-jobs 1013): the card states the debt
-  // paid off, the collateral taken and the surplus.
-  effectivePrice: false,
-};
-
-/** One member of an owner run, by the action it repeats. */
-const OWNER_RUN_NOUN: Record<string, string> = {
-  supply: "deposit",
-  withdraw: "withdrawal",
-  supply_collateral: "collateral deposit",
-  withdraw_collateral: "collateral withdrawal",
-  transfer_in: "receipt",
-  transfer_out: "transfer",
-  transfer_collateral_in: "collateral receipt",
-  transfer_collateral_out: "collateral transfer",
-};
-
-export const COMPOUND_FOLDER_REGISTER: ServedFolderRegister = (folder: ServedFolder): FolderRegisterEntry =>
-  folder.kind === OWNER_RUN_KIND
-    ? { ...ownerRunEntry(folder, (a) => OWNER_RUN_NOUN[a] ?? "event"), readingLine: true }
-    : LIQUIDATION_FOLDER;
+export { COMPOUND_FOLDER_REGISTER } from "@/lib/compound/folder-register";

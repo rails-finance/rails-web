@@ -1,10 +1,11 @@
 // A run card's effective price line (lib/shared/run-price.ts, ui-jobs 1013):
 // drawn where an adverse run took one collateral asset against one dollar
-// debt, and never on a Compound V3 absorb.
+// debt, and never on a Compound V2 or V3 liquidation.
 // Run: node --experimental-strip-types --no-warnings --test scripts/test/run-price.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { register } from "node:module";
 import * as P from "../../lib/shared/run-price.ts";
 
 const words = (legs) => {
@@ -70,16 +71,37 @@ test("a debt-side leg that is not the debt cleared is not taken for collateral",
   );
 });
 
-test("a Compound V3 absorb states no price, on the client run and on served and Base folders", () => {
-  const src = readFileSync(new URL("../../lib/compound/timeline-runs.tsx", import.meta.url), "utf8");
-  // The client run (Base's and the flat answer's) and the register both
-  // Ethereum's served folders and Base's folders draw through.
-  assert.match(src, /effectivePrice=\{false\}/);
-  assert.match(src, /const LIQUIDATION_FOLDER: FolderRegisterEntry = \{[^}]*effectivePrice: false/);
-  const base = readFileSync(new URL("../../lib/compound-base/timeline-folders.ts", import.meta.url), "utf8");
-  assert.match(base, /kind: "liquidation"/);
-  const timeline = readFileSync(new URL("../../components/shared/chain-truth-timeline.tsx", import.meta.url), "utf8");
-  assert.match(timeline, /effectivePrice=\{entry\.effectivePrice\}/);
-  const card = readFileSync(new URL("../../components/shared/timeline-run-card.tsx", import.meta.url), "utf8");
-  assert.match(card, /adverse && effectivePrice \? runEffectivePrice\(saidLegs\) : null/);
+test("Compound V2's and V3's liquidation folders state no price; their owner runs are left alone", async () => {
+  const hooks = `
+import { existsSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith(".") && !/\\.[cm]?[jt]sx?$/.test(specifier) && context.parentURL) {
+    const url = new URL(specifier + ".ts", context.parentURL).href;
+    if (existsSync(fileURLToPath(url))) return { url, shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+  register(`data:text/javascript,${encodeURIComponent(hooks)}`);
+  const v3 = await import("../../lib/compound/folder-register.ts");
+  const v2 = await import("../../lib/compound-v2/folder-register.ts");
+  // Ethereum's served folders and Base's (lib/compound-base/timeline-folders.ts,
+  // kind "liquidation") both draw through V3's register.
+  assert.equal(v3.COMPOUND_FOLDER_REGISTER({ kind: "liquidation" }).effectivePrice, false);
+  assert.equal(v2.COMPOUND_V2_FOLDER_REGISTER({ kind: "liquidation" }).effectivePrice, false);
+  const owner = { kind: "owner_run", legs: [], counts: [], shape: [] };
+  assert.notEqual(v3.COMPOUND_FOLDER_REGISTER(owner).effectivePrice, false);
+  assert.notEqual(v2.COMPOUND_V2_FOLDER_REGISTER(owner).effectivePrice, false);
+});
+
+test("Compound V2's and V3's client liquidation runs state no price, and the card reads the switch", () => {
+  const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+  for (const p of ["lib/compound/timeline-runs.tsx", "lib/compound-v2/timeline-runs.tsx"])
+    assert.match(read(p), /<TimelineRunCard[^>]*?\seffectivePrice=\{false\}[^>]*?>/, p);
+  assert.match(read("lib/compound-base/timeline-folders.ts"), /kind: "liquidation"/);
+  assert.match(read("components/shared/chain-truth-timeline.tsx"), /effectivePrice=\{entry\.effectivePrice\}/);
+  assert.match(
+    read("components/shared/timeline-run-card.tsx"),
+    /adverse && effectivePrice \? runEffectivePrice\(saidLegs\) : null/,
+  );
 });

@@ -68,7 +68,7 @@ import {
   type LoadCometIndexParams,
 } from "@/lib/sources/api/compound-base-timeline";
 
-/** The wire kind of an owner-run folder (lib/shared/owner-run-folders.tsx,
+/** The wire kind of an owner-run folder (lib/shared/owner-run-folders.ts,
  *  which is a client module and is not imported into a route). */
 const OWNER_RUN_KIND = "owner_run";
 

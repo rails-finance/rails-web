@@ -54,7 +54,7 @@ import {
   type LoadAaveV3IndexParams,
 } from "@/lib/sources/api/aave-v3-base-timeline";
 
-/** The owner-run wire kind (`lib/shared/owner-run-folders.tsx` is a client
+/** The owner-run wire kind (`lib/shared/owner-run-folders.ts` is a client
  *  module, so a server route spells it out). */
 const OWNER_RUN_KIND = "owner_run";
 

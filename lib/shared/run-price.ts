@@ -1,14 +1,13 @@
 // A run card's effective price (components/shared/timeline-run-card.tsx,
 // ui-jobs 1013): the dollar debt an adverse run cleared divided by the
 // collateral it took. Drawn only where the run took one collateral asset
-// against one debt, and never where the family turns it off (a Compound V3
-// absorb, whose card states the debt paid off, the collateral taken and the
-// surplus). Pure, so the tests read the words the card prints.
+// against one debt, and never where the family turns it off (Compound V2's
+// and V3's liquidations). Pure, so the tests read the words the card prints.
 
 /** The line's words, before and after the figure. */
 export const RUN_PRICE_WORDS = { price: "The debt cleared at an effective", per: "per" };
 
-/** A verb that names the debt the run cleared. */
+/** The leg priced as the debt. */
 const DEBT_VERB = /^(cleared|repaid|repay|debt)/i;
 /** Any leg on the debt side (the card's DEBT_LEG): the debt cleared, repaid,
  *  written off, or what an auction raised against it. Every other leg is
