@@ -21,7 +21,7 @@
 // event_type for a transfer. Nothing is inferred from a diff.
 //
 // FLOWS are the holder's own movements: `_collChange` (pETH in/out) and
-// `_debtChange` (the stablecoin out/in). Interest, stability-pool gains,
+// `_debtChange` (the stablecoin out/in). Interest, Earn Pool gains,
 // reward pETH and the PSM's pro-rata adjustments are ledger legs, not flows —
 // they ride the context and the detail grid, and the economics sums them by
 // leg. A liquidation carries no holder flow (the pool took it); a transfer

@@ -1,4 +1,4 @@
-// The live reads behind a Polaris deposit page and a reserve-loan page, as the
+// The live reads behind a Polaris deposit page and a Floor Loan page, as the
 // two /api/chain/polaris routes answer them (lib/sources/chain/polaris-sp.ts,
 // lib/sources/chain/polaris-loan.ts). Raw integer strings beside the block
 // they were read at; the pages scale them.

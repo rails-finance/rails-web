@@ -289,7 +289,7 @@ export interface PethZapPsmLeg {
 }
 
 /** A row's place (api services/polaris-peth-ledger.ts, placesOf): a CDP, a
- *  reserve loan or a Stability Pool deposit by its id (and market), or a
+ *  Floor Loan or an Earn Pool deposit by its id (and market), or a
  *  contract of the deployment by its address (a venue with its deployment
  *  column in `market`). */
 export interface PethPlace {

@@ -17,7 +17,7 @@
 // box budgets, and the market board off chain through the one-minute memo the
 // CDP share card beside it shares. A name resolves through the in-process ENS
 // cache before anything is read, and a name nobody holds reads nothing. The
-// wallet's Stability Pool deposits and reserve loans are read as their
+// wallet's Earn Pool deposits and Floor Loans are read as their
 // listings read them for an address (every status, one page); a failed read
 // answers the static card, as on Liquity V2's.
 // Nothing here is a second interpretation of either — `polarisHolderCardModel`

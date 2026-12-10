@@ -27,7 +27,7 @@
 // values and the house formatting rules — never imported from, or read back
 // off, the code under test.
 //
-// ⚠️ Both fixtures are stability-pool absorbs (`_debtRedistributed` = 0). The
+// ⚠️ Both fixtures are Earn Pool absorbs (`_debtRedistributed` = 0). The
 // redistribution path and its 15% constant are UNEXERCISED on Sepolia as of
 // 2026-09-10; extend this script when a redistributed liquidation appears.
 //
@@ -256,7 +256,7 @@ for (const f of FIXTURES) {
     relative < 1e-4,
     `leg ${leg} → ${legValue}, expected ${expected}, relative gap ${relative}`,
   );
-  check(`0c. ${key} is a stability-pool absorb (the 15% path is unexercised)`, f.raw.debtRedistributed === "0");
+  check(`0c. ${key} is an Earn Pool absorb (the 15% path is unexercised)`, f.raw.debtRedistributed === "0");
 }
 
 // ── the browser ────────────────────────────────────────────────────────────

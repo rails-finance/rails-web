@@ -1,11 +1,11 @@
-// verify-polaris-sp-loan-flows — a Polaris stability-pool deposit's and a
-// reserve loan's Lifetime flows (lib/polaris/sp-loan-flow-timelines.ts).
+// verify-polaris-sp-loan-flows — a Polaris Earn Pool deposit's and a
+// Floor Loan's Lifetime flows (lib/polaris/sp-loan-flow-timelines.ts).
 // ----------------------------------------------------------------------------
 // OFFLINE. Fixtures read on 17 Nov 2026 through the page's proxies:
 //
 //   polaris-sp-deposit-35.json  USDp deposit #35, every row oldest first
 //                               (/api/polaris/stability-pool/timeline)
-//   polaris-loan-63.json        reserve loan 63's touches and the deployment's
+//   polaris-loan-63.json        Floor Loan 63's touches and the deployment's
 //                               daily floor (/reserve-loans/timeline,
 //                               /reserve-loans/floor/daily)
 //

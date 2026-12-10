@@ -80,7 +80,7 @@ export function useFlowFocusValue(root: FlowFocusRoot, timeline: FlowTimeline | 
 
 /** The page's flow-focus store, for a page whose focus value stands only once
  *  its flows are in hand (`value={flows ? flowFocus : null}`: the Liquity V2
- *  and Polaris deposits, the Polaris reserve loan). Worn around the whole page
+ *  and Polaris deposits, the Polaris Floor Loan). Worn around the whole page
  *  from the first render, so the panel can say it is reading and the timeline
  *  holds its Date pill back (ui-jobs 764). */
 export const FlowsStoreContext = createContext<FlowFocusStore | null>(null);
