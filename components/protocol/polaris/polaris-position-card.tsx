@@ -15,8 +15,8 @@
 // still carries the count the way every explorer does.
 //
 // THE RATIO COLUMN STATES ONE FIGURE PER LANE, and says which it is. On the
-// chain lane it is the contract's own getICR(id) against the MCR in force
-// (defensive-mode MCR when that mode is on) — stated flat. On the index lane
+// chain lane it is the contract's own getICR(id) against MCR, the floor in
+// every mode — stated flat. On the index lane
 // it is an APPROXIMATION, marked ≈: the row's last emitted collateral and
 // debt priced at the market's own feed, from the one market-board read the
 // listing makes per page load (never one read per row). Interest since the
@@ -201,7 +201,7 @@ const pct2 = (f: number): string => `${(f * 100).toFixed(2)}%`;
 
 /** The read-more on "defensive mode" in the ratio headline's floor line. */
 const DEFENSIVE_MODE_TIP =
-  "The market's reserve is thin against its debt, so the minimum ratio stands at its higher floor until the reserve recovers.";
+  "The market's reserve is thin against its debt. Until it recovers, borrowing, withdrawing and closing with debt are blocked, and a new position needs 150% to open.";
 
 /** What the Debt label says on a CDP that owes nothing. */
 const COLLATERAL_ONLY_TIP = "Owes nothing at this block. A Polaris position can hold collateral with no debt.";
@@ -558,12 +558,11 @@ export function polarisCardSlots({
       extra: v.status === "liquidated" && v.surplus != null && v.surplus > 0 ? surplusExtra(v) : undefined,
     };
   } else {
-    const mcrInForce = v.mcr;
+    const floorMcr = v.mcr;
     // The live read's entire debt below zero: owed to the holder.
     const owed = v.basis === "chain" ? polarisDebtOwed(v.debt) : 0;
-    const floorWords =
-      mcrInForce != null ? { mcr: mcrInForce, ...polarisFloorWords(mcrInForce, v.defensiveMode) } : null;
-    const belowMin = v.icr != null && mcrInForce != null && v.icr < mcrInForce;
+    const floorWords = floorMcr != null ? { mcr: floorMcr, ...polarisFloorWords(floorMcr, v.defensiveMode) } : null;
+    const belowMin = v.icr != null && floorMcr != null && v.icr < floorMcr;
     heads = [
       {
         id: "collateral",
@@ -664,7 +663,7 @@ export function polarisCardSlots({
               {index ? (
                 <Prov info={listingIcrProv(v.market)} value={`≈ ${pct(v.icr)}`}>
                   <span className={belowMin ? "text-red-500" : undefined}>
-                    {"≈"}&nbsp;{formatPolarisRatio(v.icr, 1, mcrInForce ?? undefined)}
+                    {"≈"}&nbsp;{formatPolarisRatio(v.icr, 1, floorMcr ?? undefined)}
                   </span>
                 </Prov>
               ) : (
@@ -676,15 +675,15 @@ export function polarisCardSlots({
                   value={pct(v.icr)}
                 >
                   <span className={belowMin ? "text-red-500" : undefined}>
-                    {formatPolarisRatio(v.icr, 1, mcrInForce ?? undefined)}
+                    {formatPolarisRatio(v.icr, 1, floorMcr ?? undefined)}
                   </span>
                 </Prov>
               )}
             </span>
           ) : null,
         pending: v.icr == null && v.pricePending && v.debt > 0,
-        // The floor in force, and in defensive mode the mode that raised it,
-        // each with its receipt.
+        // The floor, and in defensive mode the mode's note, each with its
+        // receipt.
         sub: floorWords ? (
           <span>
             <Prov info={liveMcrProv(v.defensiveMode, v.market, index)} value={pct(floorWords.mcr)}>
@@ -942,7 +941,7 @@ function equityOf(c: PolarisChainResponse): Pick<PolarisPositionView, "equity" |
  *
  *  `markets` is the listing's ONE market-board read for the whole page (the
  *  Liquity V2 pattern: side-fetched once on mount, never per row). Given it,
- *  the row can state a ratio, the floor in force, the price that floor is
+ *  the row can state a ratio, the floor (MCR), the price that floor is
  *  reached at, the rate the market charges and the collateral's value — all
  *  on the row's own last emitted figures, so all approximate, and the card
  *  marks the ratio as such. `pending` says the read is still in flight, which
@@ -953,7 +952,7 @@ export function viewFromSummary(
   pending = false,
 ): PolarisPositionView {
   const board = markets && !markets.chainStale ? markets.markets.find((m) => m.market === s.market) : undefined;
-  const mcrInForce = polarisFloorLine(board)?.mcr ?? null;
+  const floorMcr = polarisFloorLine(board)?.mcr ?? null;
   const priced = board != null && s.coll > 0 && s.debt > 0;
   return {
     market: s.market,
@@ -980,7 +979,7 @@ export function viewFromSummary(
     equity: null,
     recordedDebt: null,
     icr: priced && board ? (s.coll * board.price.pethInDebt) / s.debt : null,
-    mcr: mcrInForce,
+    mcr: floorMcr,
     defensiveMode: board?.defensiveMode ?? false,
     pricePending: pending,
     pending: null,
@@ -1021,7 +1020,7 @@ export function viewFromChain(c: PolarisChainResponse): PolarisPositionView {
     ...equityOf(c),
     recordedDebt: c.recordedDebt,
     icr: c.icr,
-    mcr: c.defensiveMode ? c.defensiveMcr : c.mcr,
+    mcr: c.mcr,
     defensiveMode: c.defensiveMode,
     pricePending: false,
     pending: c,

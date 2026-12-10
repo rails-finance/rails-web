@@ -41,7 +41,7 @@ const BASE = process.env.BASE ?? "http://localhost:3000";
 
 // ── the pins (plan §1 + a direct Sepolia read), never route-derived ─────────
 const PENALTY_SP_RAW = 100000000000000000n / 2n; // 0.05e18 — LIQUIDATION_PENALTY_SP()
-const MCR_LABEL = "115%"; // MCR() = 1.15e18, normal mode, both markets
+const MCR_LABEL = "115%"; // MCR() = 1.15e18, the line in every mode, both markets
 
 const FIXTURES = [
   {

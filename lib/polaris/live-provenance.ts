@@ -190,7 +190,7 @@ export function liveIcrProv(
     kind: "chain",
     pclass: "state",
     verify: recompute("getICR(id)"),
-    summary: `Collateral ratio — the cdpManager's own getICR(id) at the latest block: entire collateral × the market's price feed ÷ entire debt, computed by the contract. The protocol judging its own position against MCR (or the defensive-mode MCR when that mode is on); the verifier asserts the identity entireColl × price ÷ entireDebt.`,
+    summary: `Collateral ratio — the cdpManager's own getICR(id) at the latest block: entire collateral × the market's price feed ÷ entire debt, computed by the contract. The protocol judging its own position against MCR, the floor in every mode; the verifier asserts the identity entireColl × price ÷ entireDebt.`,
     contract: manager(market),
     via: `${LANE_VIA} · getICR(id) @ head (÷ 1e18)`,
     formula: "entireColl × price ÷ entireDebt",
@@ -280,17 +280,31 @@ export function polarisAnnualCostProv(market: PolarisMarket): Provenance {
   };
 }
 
-/** MCR() or DEFENSIVE_MODE_MCR() — the floor in force. */
+/** MCR() — the minimum collateral ratio, the floor in every mode. In
+ *  defensive mode the receipt cites DEFENSIVE_MODE_MCR() as the open gate. */
 export function liveMcrProv(defensive: boolean, market: PolarisMarket, board = false): Provenance {
   return {
     kind: "chain",
     pclass: "state",
-    verify: recompute(defensive ? "DEFENSIVE_MODE_MCR()" : "MCR()"),
+    verify: recompute("MCR()"),
     summary: defensive
-      ? "The minimum collateral ratio in force — the cdpManager's own DEFENSIVE_MODE_MCR() (150%) at the latest block, because isDefensiveMode() is true: the market's reserve-to-debt ratio has fallen below its threshold and the floor rises until it recovers."
-      : "The minimum collateral ratio in force — the cdpManager's own MCR() (115%) at the latest block. A position below it can be liquidated; the floor rises to DEFENSIVE_MODE_MCR() (150%) when the market enters defensive mode.",
+      ? "The minimum collateral ratio — the cdpManager's own MCR() (115%) at the latest block. A position below it can be liquidated in either mode. While isDefensiveMode() is true, opening a new position needs DEFENSIVE_MODE_MCR() (150%)."
+      : "The minimum collateral ratio — the cdpManager's own MCR() (115%) at the latest block. A position below it can be liquidated. In defensive mode, opening a new position needs DEFENSIVE_MODE_MCR() (150%).",
     contract: manager(market),
-    via: `${board ? BOARD_VIA : LANE_VIA} · ${defensive ? "DEFENSIVE_MODE_MCR" : "MCR"}() @ head (÷ 1e18)`,
+    via: `${board ? BOARD_VIA : LANE_VIA} · MCR() @ head (÷ 1e18)`,
+  };
+}
+
+/** DEFENSIVE_MODE_MCR() — what opening a new position needs in defensive mode. */
+export function liveDefensiveMcrProv(market: PolarisMarket, board = false): Provenance {
+  return {
+    kind: "chain",
+    pclass: "state",
+    verify: recompute("DEFENSIVE_MODE_MCR()"),
+    summary:
+      "The ratio a new position needs to open in defensive mode — the cdpManager's own DEFENSIVE_MODE_MCR() (150%) at the latest block. The contract checks it on opening only; liquidation stays at MCR() (115%).",
+    contract: manager(market),
+    via: `${board ? BOARD_VIA : LANE_VIA} · DEFENSIVE_MODE_MCR() @ head (÷ 1e18)`,
   };
 }
 
@@ -301,7 +315,7 @@ export function liveModeProv(market: PolarisMarket, board = false): Provenance {
     pclass: "state",
     verify: recompute("isDefensiveMode()"),
     summary:
-      "Whether the market is in defensive mode — the cdpManager's own isDefensiveMode() at the latest block. On when the reserve-to-debt ratio is below 1.10; the MCR in force rises to 150% until the ratio recovers. Below 1.00 the market is in recovery.",
+      "Whether the market is in defensive mode — the cdpManager's own isDefensiveMode() at the latest block. On when the reserve-to-debt ratio is below 1.10; until it recovers, borrowing, withdrawing and closing with debt are blocked, and a new position needs DEFENSIVE_MODE_MCR() (150%) to open. Below 1.00 the market is in recovery.",
     contract: manager(market),
     via: `${board ? BOARD_VIA : LANE_VIA} · isDefensiveMode() @ head`,
   };

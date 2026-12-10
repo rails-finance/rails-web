@@ -82,7 +82,7 @@ placeholders:
   mcr:
     rounding: pct_whole
     means: |-
-      the market's normal-mode minimum collateral ratio
+      the market's minimum collateral ratio
   penalty:
     rounding: pct_whole
     means: |-
@@ -151,7 +151,7 @@ placeholders:
   defensive:
     rounding: pct_whole
     means: |-
-      the minimum collateral ratio in defensive mode
+      the collateral ratio a new position needs to open in defensive mode
   primary:
     rounding: ratio_frac
     means: |-
@@ -470,7 +470,7 @@ words:
   tip_reserve_to_debt: |-
     The market's reserve divided by its debt, which sets the secondary interest rate and the market's defensive mode.
   tip_minimum_ratio: |-
-    The collateral ratio below which the position can be liquidated, in the market's normal mode.
+    The collateral ratio below which the position can be liquidated, in every mode.
   tip_liquidation_penalty: |-
     The share of the seized collateral that goes as a penalty when the Earn Pool absorbs a liquidation, a constant of the market's contracts.
   # The PSM's trades in one closed gap between touches, as one row (ui-jobs 402).
@@ -604,7 +604,7 @@ position_words:
   mode_normal: |-
     The market is in normal mode; in defensive mode a new position would need {defensive} to open.
   mode_defensive: |-
-    The market is in defensive mode, so a new position needs {defensive} to open.
+    The market is in defensive mode, so borrowing, withdrawing and closing with debt are blocked and opening needs {defensive}.
   rate: |-
     Interest is a primary rate of {primary} plus a secondary rate of {secondary}, both set by the market.
   rate_cost: |-
@@ -894,7 +894,7 @@ templates:
         when: |-
           pool_priced, redistributed_priced
         text: |-
-          This position was liquidated: its collateral ratio at the feed's price was below the normal-mode minimum of {mcr}.
+          This position was liquidated: its collateral ratio at the feed's price was below the market's minimum of {mcr}.
       liq.pool:
         when: |-
           pool, pool_priced
@@ -1079,11 +1079,11 @@ L5:
       - bold: |-
           Minimum ratio
         text: |-
-          collateral must be worth 115% of the debt; in defensive mode, borrowing more or withdrawing is refused, and a new position needs 150%.
+          collateral must be worth 115% of the debt; defensive mode blocks borrowing, withdrawing and closing with debt, and a new position needs 150%.
       - bold: |-
           Two rates
         text: |-
-          the primary (Base Rate), moved by PSM flows at a governance-set strength, and the secondary (Health Rate), which makes leverage dearer; no holder chooses either.
+          the primary (Base Rate) moves with PSM mints and redemptions at a governance-set strength; the secondary (Health Rate) charges leverage, more as collateral health weakens.
     links:
       - label: |-
           Opening a mint position
@@ -1267,7 +1267,7 @@ L5:
       - bold: |-
           Collateral ratio
         text: |-
-          collateral at the feed's price over the debt; below 115% a position can be liquidated, and in defensive mode opening needs 150%.
+          collateral at the feed's price over the debt; below 115% it can be liquidated; defensive mode blocks borrowing, withdrawing and closing with debt.
       - bold: |-
           The feed
         text: |-
@@ -1384,11 +1384,11 @@ L5:
       - bold: |-
           Two rates
         text: |-
-          the primary rate moves with PSM mints and redemptions, at a strength governance sets; the secondary rate charges leverage, more so as collateral health weakens.
+          the primary (Base Rate) moves with PSM mints and redemptions at a governance-set strength; the secondary (Health Rate) charges leverage, more as collateral health weakens.
       - bold: |-
           Market modes
         text: |-
-          below a reserve-to-debt ratio of 1.10 a market enters defensive mode, which restricts actions that would weaken it.
+          below a reserve-to-debt ratio of 1.10 a market enters defensive mode, which blocks borrowing, withdrawing and closing with debt; a new position needs 150%.
     links:
       - label: |-
           USDp, the Polaris dollar
@@ -1422,7 +1422,7 @@ L5:
       - bold: |-
           The liquidation line
         text: |-
-          the normal-mode minimum of 115%; a defensive-mode minimum at a past block is not indexed.
+          the market's minimum ratio of 115%, in every mode.
       - bold: |-
           Runway
         text: |-

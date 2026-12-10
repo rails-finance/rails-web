@@ -28,16 +28,16 @@ import { PETH, POLARIS_MARKET_CONFIG } from "@/lib/polaris/asset-catalog";
 import { formatExact } from "@/lib/utils/format";
 import { formatPolarisRatioPct } from "@/lib/polaris/ratio-format";
 
-/** The market's NORMAL-MODE minimum, as a percentage. A defensive-mode
- *  minimum (150%) in force at a past block is not indexed, so every row
- *  compares against this one and its receipt says so. Same figure the
+/** The market's minimum (MCR), as a percentage: the liquidation line in
+ *  every mode, so every row compares against it. Defensive mode's 150% gates
+ *  opens only (rails-ops TO-DO-polaris-scoping.md §5). Same figure the
  *  forensics name (POLARIS_LIQ_CONSTANTS.mcr). */
-export const POLARIS_NORMAL_MCR_PCT = 115;
+export const POLARIS_MCR_PCT = 115;
 
 export interface PolarisCrAtEvent {
   /** The ratio as a percentage (133.87 means 133.87%). */
   pct: number;
-  /** Below the market's normal-mode minimum. */
+  /** Below the market's minimum. */
   belowMin: boolean;
   /** Which fact this is: the formula on a touch's resulting figures, or the
    *  forensics' ratio at fire on a liquidation. */
@@ -67,7 +67,7 @@ export function polarisCrAtEvent(ctx: PolarisContext): PolarisCrAtEvent | undefi
     const f = polarisLiquidationFigures(ctx);
     if (!f || !Number.isFinite(f.icrAtFire)) return undefined;
     const pct = f.icrAtFire * 100;
-    return { pct, belowMin: pct < POLARIS_NORMAL_MCR_PCT, source: "at-fire", price };
+    return { pct, belowMin: pct < POLARIS_MCR_PCT, source: "at-fire", price };
   }
 
   const newColl = num(ctx.newColl);
@@ -80,13 +80,13 @@ export function polarisCrAtEvent(ctx: PolarisContext): PolarisCrAtEvent | undefi
   const beforePct =
     collBefore != null && debtBefore != null && debtBefore > 0 ? ((collBefore * price) / debtBefore) * 100 : undefined;
 
-  return { pct, belowMin: pct < POLARIS_NORMAL_MCR_PCT, source: "formula", beforePct, price };
+  return { pct, belowMin: pct < POLARIS_MCR_PCT, source: "formula", beforePct, price };
 }
 
 /** The metric's own precision: one decimal on the page, the site's number
  *  format and ceiling (lib/polaris/ratio-format.ts), and a second decimal
  *  where one would put the ratio on the minimum. */
-export const crPct1 = (pct: number): string => formatPolarisRatioPct(pct, 1, POLARIS_NORMAL_MCR_PCT);
+export const crPct1 = (pct: number): string => formatPolarisRatioPct(pct, 1, POLARIS_MCR_PCT);
 /** Two decimals: the receipt's value key, and the export's precision for
  *  every ratio it states (the same key the explainer's ratio at fire
  *  registers, so the three surfaces of a liquidation share one receipt). */

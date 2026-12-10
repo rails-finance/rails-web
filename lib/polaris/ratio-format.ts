@@ -33,32 +33,38 @@ export function formatPolarisRatioPct(pct: number, decimals = 1, minPct?: number
 export const formatPolarisRatio = (fraction: number, decimals = 1, minFraction?: number): string =>
   formatPolarisRatioPct(fraction * 100, decimals, minFraction != null ? minFraction * 100 : undefined);
 
-/** The market's mode and floors as one read states them: the head read on a
- *  position page, the market board on a listing. */
+/** The market's mode and ratios as one read states them: the head read on a
+ *  position page, the market board on a listing. `mcr` is the floor in every
+ *  mode; `defensiveMcr` is what opening a new position needs in defensive
+ *  mode (rails-ops TO-DO-polaris-scoping.md §5, "Modes, per market"). */
 export interface PolarisFloorRead {
   defensiveMode: boolean;
   mcr: number;
   defensiveMcr: number;
 }
 
+/** The words after the floor line's middle dot while the market is in
+ *  defensive mode. One constant, so the wording is a one-line change. */
+export const POLARIS_DEFENSIVE_FLOOR_NOTE = "defensive mode";
+
 /** The ratio headline's floor line, one for the card and the listing row:
- *  the minimum in force at the grain the floor is set in ("Minimum ratio
- *  115%"), and in defensive mode the words that say why it stands higher,
- *  drawn after a middle dot ("Minimum ratio 150% · defensive mode"). */
+ *  the minimum at the grain it is set in ("Minimum ratio 115%"), and in
+ *  defensive mode the note after a middle dot
+ *  ("Minimum ratio 115% · defensive mode"). */
 export function polarisFloorWords(
-  mcrInForce: number,
+  mcr: number,
   defensive: boolean,
 ): { floor: string; mode: string | null; text: string } {
-  const floor = `Minimum ratio ${Number((mcrInForce * 100).toFixed(1))}%`;
-  const mode = defensive ? "defensive mode" : null;
+  const floor = `Minimum ratio ${Number((mcr * 100).toFixed(1))}%`;
+  const mode = defensive ? POLARIS_DEFENSIVE_FLOOR_NOTE : null;
   return { floor, mode, text: mode ? `${floor} · ${mode}` : floor };
 }
 
-/** The floor in force from a read, and its line. Null without a read. */
+/** The floor from a read, and its line. The floor is MCR in every mode.
+ *  Null without a read. */
 export function polarisFloorLine(
   read: PolarisFloorRead | null | undefined,
 ): { mcr: number; defensive: boolean; floor: string; mode: string | null; text: string } | null {
   if (!read) return null;
-  const mcr = read.defensiveMode ? read.defensiveMcr : read.mcr;
-  return { mcr, defensive: read.defensiveMode, ...polarisFloorWords(mcr, read.defensiveMode) };
+  return { mcr: read.mcr, defensive: read.defensiveMode, ...polarisFloorWords(read.mcr, read.defensiveMode) };
 }

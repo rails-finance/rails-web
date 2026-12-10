@@ -268,3 +268,28 @@ test("the pETH price line names each medianiser's last accepted price only while
   for (const state of ["median", "first-of-one", "first-of-two", null, undefined])
     assert.doesNotMatch(line(state, state), /accepted|fallback|flagged/);
 });
+
+test("the market mode line leaves out a ratio whose read failed (ui-jobs 1024)", () => {
+  const rated = [touch(1, 100, { type: "open" })];
+  const line = (chain) =>
+    exportOf(rated, { view: OPEN_VIEW, chain: { ...CHAIN, ...chain }, liveNotes: [] })
+      .split("\n")
+      .find((l) => l.startsWith("- **Market mode:**"));
+  assert.match(
+    line({ defensiveMode: true }),
+    /^- \*\*Market mode:\*\* defensive — minimum ratio 115%; borrowing, withdrawing and closing with debt are blocked, and a new position needs 150% to open; reserve-to-debt/,
+  );
+  assert.match(line({ defensiveMode: false }), /^- \*\*Market mode:\*\* normal — minimum ratio 115%; reserve-to-debt/);
+  const noMcr = line({ defensiveMode: true, mcr: 0 });
+  assert.match(
+    noMcr,
+    /^- \*\*Market mode:\*\* defensive; borrowing, withdrawing and closing with debt are blocked, and a new position needs 150% to open;/,
+  );
+  const noGate = line({ defensiveMode: true, defensiveMcr: 0 });
+  assert.match(
+    noGate,
+    /^- \*\*Market mode:\*\* defensive — minimum ratio 115%; borrowing, withdrawing and closing with debt are blocked; reserve-to-debt/,
+  );
+  assert.match(line({ defensiveMode: false, mcr: 0 }), /^- \*\*Market mode:\*\* normal; reserve-to-debt/);
+  for (const l of [noMcr, noGate]) assert.doesNotMatch(l, / 0%/);
+});
