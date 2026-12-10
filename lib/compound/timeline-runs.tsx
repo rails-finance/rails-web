@@ -64,6 +64,7 @@ export const COMPOUND_LIQUIDATION_RUNS: TimelineRunSpec[] = [
             tone="critical"
             kindWord="Liquidations"
             aggregates={aggregates}
+            effectivePrice={false}
             folder
             firstTimestamp={events[0].timestamp}
             lastTimestamp={events[events.length - 1].timestamp}
@@ -93,6 +94,9 @@ const LIQUIDATION_FOLDER: FolderRegisterEntry = {
   tone: "critical",
   kindWord: "Liquidations",
   readingLine: true,
+  // No effective price on an absorb (ui-jobs 1013): the card states the debt
+  // paid off, the collateral taken and the surplus.
+  effectivePrice: false,
 };
 
 /** One member of an owner run, by the action it repeats. */
