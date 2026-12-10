@@ -34,8 +34,8 @@ const intro = (
         ETH goes in.
       </li>
       <li>
-        No holder chooses an interest rate. The primary rate moves with the PSM&apos;s mints and redemptions. A
-        secondary rate rises as the market&apos;s debt-to-reserve ratio climbs.
+        Nobody chooses an interest rate. The primary rate moves with the PSM&apos;s mints and redemptions. A secondary
+        rate rises as the market&apos;s debt-to-reserve ratio climbs.
       </li>
       <li>
         The PSM is the peg module: anyone can mint USDp or GOLDp directly against pETH, or redeem them for pETH. Nobody

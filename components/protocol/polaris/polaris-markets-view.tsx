@@ -391,9 +391,9 @@ export function PolarisMarketsView({ chain, book }: { chain: PolarisMarketsChain
             </span>
           )}{" "}
           The rate is a primary rate, which moves with the PSM&rsquo;s mints and redemptions, plus a secondary rate that
-          rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 115%
-          enters defensive mode, which blocks new debt and allows other actions only if they do not lower its backing.
-          The Earn Pool is what absorbs a liquidation&rsquo;s debt; each deposit in it is listed under{" "}
+          rises with the market&rsquo;s debt-to-reserve ratio. A market whose reserve-to-debt ratio falls below 1.10
+          enters defensive mode and its minimum rises to 150%. The Earn Pool is what absorbs a liquidation&rsquo;s debt;
+          each deposit in it is listed under{" "}
           <Link href={POLARIS_SP_PATH} className={INLINE_LINK}>
             Earn Pool
           </Link>
