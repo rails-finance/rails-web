@@ -140,7 +140,7 @@ export function polarisPositionToMarkdown(args: PolarisPositionMarkdownArgs): st
     );
     if (view.icr != null)
       lines.push(
-        `- **Collateral ratio:** ${formatPolarisRatio(view.icr, 1, view.mcr ?? undefined)}${view.mcr != null ? ` (minimum ${pct(view.mcr)})` : ""}`,
+        `- **Collateral ratio:** ${formatPolarisRatio(view.icr, 1, view.mcr != null && view.mcr > 0 ? view.mcr : undefined)}${view.mcr != null && view.mcr > 0 ? ` (minimum ${pct(view.mcr)})` : ""}`,
       );
     lines.push("");
   }

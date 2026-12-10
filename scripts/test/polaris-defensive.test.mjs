@@ -100,6 +100,22 @@ test("the markets view: the minimum stays 115%, with the open gate as its note",
   assert.doesNotMatch(t, /minimum rises/);
 });
 
+test("a failed DEFENSIVE_MODE_MCR() read leaves the markets view's open-gate note out", () => {
+  const t = text(R.marketsNoGate);
+  assert.match(t, /Minimum ratio 115%/);
+  assert.doesNotMatch(t, /needs 0% to open/);
+  assert.doesNotMatch(t, /a new position needs 0/);
+});
+
+test("a failed MCR() read leaves the export's minimum out of the collateral ratio line", () => {
+  const line = R.markdownNoMcr.split("\n").find((l) => l.startsWith("- **Collateral ratio:**"));
+  assert.ok(line, "the collateral ratio line is present");
+  assert.doesNotMatch(line, /minimum/);
+  assert.doesNotMatch(R.markdownNoMcr, / 0%/);
+  const withMcr = R.markdown.split("\n").find((l) => l.startsWith("- **Collateral ratio:**"));
+  assert.match(withMcr, /\(minimum 115(\.00)?%\)/);
+});
+
 test("the export and the receipts name MCR() as the floor", () => {
   assert.match(
     R.markdown,

@@ -180,7 +180,7 @@ function MarketCard({
             <Stat
               label="Minimum ratio"
               note={
-                chain.defensiveMode ? (
+                chain.defensiveMode && chain.defensiveMcr > 0 ? (
                   <>
                     a new position needs{" "}
                     <Prov info={liveDefensiveMcrProv(market, true)} value={pct(chain.defensiveMcr, 0)}>
