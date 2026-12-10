@@ -683,7 +683,7 @@ const SPECS: ProtocolSpec[] = [
     tags: ["Lend", "Borrow"],
     desc: "Euler's vaults on Base: a wallet's 256 accounts, each loan with its collateral and health, and each deposit over the last 30 days",
     positionListing: false,
-    history: "none",
+    listing: false,
     unlaunched: true,
     subPages: [],
   },
