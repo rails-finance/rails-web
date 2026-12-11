@@ -47,6 +47,9 @@ export interface RailOneTrack extends RailTrack {
   holderInk?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
+  /** Its asset's icon as its stop, at `pill`: its count stands over it in
+   *  place of a tick, and its band names no asset (Aave, ui-jobs 998). */
+  icon?: string;
 }
 
 export interface RailOneLane extends RailLane {
@@ -298,6 +301,8 @@ export interface RailOneBand {
    *  empty pink ring after the name, its own press (Compound V3's manager,
    *  ui-jobs 998; decision 0075 point 3); `label` says it in words. */
   party?: { select: string; label: string };
+  /** No head: its lines' icons name its asset (ui-jobs 998). */
+  bare?: true;
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the

@@ -301,6 +301,33 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, with 
   );
 });
 
+test("a reserve's lines carry its icon as their stop, and its block no head (Miles, 11 Dec 2026)", () => {
+  for (const x of [aave, spark]) {
+    const v = x.view;
+    for (const b of v.bands) {
+      const lines = v.tracks.filter((t) => t.group === b.key && /^(supply|borrow):/.test(t.route));
+      assert.equal(lines.length, 2, b.key);
+      if (b.icons) {
+        // The greyed block of a market's other reserves keeps its head.
+        assert.equal(b.bare, undefined, b.key);
+        assert.ok(
+          lines.every((t) => t.icon === undefined),
+          b.key,
+        );
+      } else {
+        assert.equal(b.bare, true, b.key);
+        assert.ok(
+          lines.every((t) => t.icon === b.symbol && t.pill),
+          b.key,
+        );
+      }
+    }
+  }
+  // The count stands over the icon, at its point.
+  const t = aave.view.tracks.find((x) => x.route === "supply:core-weth");
+  assert.deepEqual(aave.view.counts.find((c) => c.select === "route:supply:core-weth").at, t.pill);
+});
+
 test("decision 0075 point 8: service lines neutral and with no timeline; every coloured line Rails indexes opens its own", () => {
   for (const { view, state } of [aave, spark]) {
     const SERVICE = /^(interest|suppliers|reserve-factor|cover|cover-trunk|treasury-trunk):?/;
@@ -753,18 +780,20 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
       assert.equal(b.y - (a.y + a.h), C.bandGap + O.AAVE_ONE_BAND.heading, v.zones[i].id);
     }
     // A block's rows: its head, Supply and Debt, a names line on a greyed
-    // block alone; blocks back to back.
+    // block alone; a reserve's block has no head; blocks back to back.
     const B = O.AAVE_ONE_BAND;
-    for (const b of v.bands) assert.equal(b.box.h, B.block + (b.names ? B.line : 0), b.key);
+    for (const b of v.bands)
+      assert.equal(b.box.h, b.bare ? B.block - (B.supply - B.bare) : B.block + (b.names ? B.line : 0), b.key);
   }
 });
 
 test("decision 0075 point 9: the maps' drawing against their size before the compact layout", () => {
   // Point 9 gave 1748, 970 and 1332 high; point 10's names-only heads
-  // 1672, 954 and 1236; a market as one station (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1106, h: 1510 }); // was 1086 by 2386
+  // 1672, 954 and 1236; a market as one station (11 Dec 2026) 1510, 1090
+  // and 998; a reserve named by its lines' icons these.
+  assert.deepEqual(aave.view.size, { w: 1106, h: 1444 }); // was 1086 by 2386
   assert.deepEqual(heavy.view.size, { w: 1078, h: 1090 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1042, h: 998 }); // was 1032 by 1956
+  assert.deepEqual(spark.view.size, { w: 1042, h: 910 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {

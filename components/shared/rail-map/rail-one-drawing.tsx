@@ -122,6 +122,9 @@ export const MUTE_CSS = [
  *  strand pair at any zoom. Below zoom 1 a pair's strands overlap, as each
  *  widens and their offsets keep their drawn spacing. */
 export const KM = "max(1, var(--one-k))";
+
+/** A line's asset icon, in px at any zoom. */
+const ICON = 18;
 export const swm = (w: number) => ({ strokeWidth: `calc(${w}px * ${KM})` });
 
 /** A label's size: `base` at zoom 1, between `floor` and `cap`. */
@@ -722,7 +725,8 @@ export function Drawing({
 
         {/* Route counts as pips. */}
         {view.counts
-          .filter((c) => c.tone !== "mark")
+          // A line with its asset's icon as its stop draws no tick.
+          .filter((c) => c.tone !== "mark" && !view.tracks.find((t) => t.select === c.select && t.icon))
           .map((c) => (
             <g key={`${c.select}@${c.at}`} {...part(c.select)}>
               <Pip c={c} view={view} chosen={sel === c.select} />
@@ -874,7 +878,7 @@ export function Labels({
         <div
           key={b.key}
           style={{ ...place([b.head[0], b.head[1] + 12], "start"), fontSize: fs(13, 11, 16) }}
-          className={`flex items-center gap-1.5 font-bold ${b.used ? "text-foreground" : "text-[var(--rail-idle-text)]"}`}
+          className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${b.used ? "text-foreground" : "text-[var(--rail-idle-text)]"}`}
           data-one-band={b.key}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >
@@ -1193,6 +1197,23 @@ export function Labels({
         </div>
       ))}
 
+      {/* A line's asset icon as its stop, grey where the line is not used. */}
+      {view.tracks
+        .filter((t) => t.icon && t.pill)
+        .map((t) => (
+          <span
+            key={`icon:${t.select}`}
+            style={{ ...place(t.pill!), width: ICON, height: ICON }}
+            className={`pointer-events-auto inline-flex cursor-pointer rounded-full ${t.look === "idle" ? "opacity-50 grayscale" : ""}`}
+            aria-hidden="true"
+            {...part(t.select)}
+            {...press(t.select)}
+            data-one-line-icon={t.select}
+          >
+            <TokenChipIcon symbol={t.icon!} size={ICON} filterable={false} />
+          </span>
+        ))}
+
       {/* Counts: a route's transactions as its marker, another address's
           acts (△), a settings mark's changes. */}
       {view.counts.map((c) => {
@@ -1217,9 +1238,11 @@ export function Labels({
                       }
                     : {
                         // Over its line by default, as a stop's tick is
-                        // (ui-jobs 1000).
+                        // (ui-jobs 1000), or over its icon.
                         left: `calc(${c.at[0]}px * var(--one-z))`,
-                        top: `calc(${c.at[1]}px * var(--one-z) - 9px * ${KM} * var(--one-z))`,
+                        top: view.tracks.some((t) => t.select === c.select && t.icon)
+                          ? `calc(${c.at[1]}px * var(--one-z) - ${ICON / 2}px)`
+                          : `calc(${c.at[1]}px * var(--one-z) - 9px * ${KM} * var(--one-z))`,
                         transform: "translate(-50%, -100%)",
                       }),
                 fontSize: fs(11, 10, 13),

@@ -450,7 +450,8 @@ const C = RAIL_ONE_COMPACT;
 /** The station's rows below its top, compact (decision 0075 point 9): the
  *  liquidations' stop, then a block per reserve from `first`, each its head
  *  (the symbol; a greyed block's names on a `line` under it, its rows that
- *  much lower), Supply and Debt a row under it; under the last block the
+ *  much lower), Supply and Debt a row under it (a reserve's block has no
+ *  head: Supply `bare` under its top); under the last block the
  *  interest's stop and the suppliers' share's (`loop`, `share`), then the
  *  foot. A head only names (point 10). Markets one step apart, a market's
  *  heading 34 above its station. */
@@ -460,6 +461,7 @@ export const AAVE_ONE_BAND = {
   head: 10,
   line: 34,
   supply: 52,
+  bare: 30,
   debt: 52 + C.row,
   block: 52 + C.row + 24,
   loop: 16,
@@ -589,9 +591,21 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const Z = y;
     const blocks: Block[] = [];
     let by = Z + B.first;
+    // A reserve's block has no head (its lines' icons name it): Supply
+    // `bare` under its top.
+    const up = B.supply - B.bare;
     for (const r of rs.filter((x) => state.used[x.key])) {
-      blocks.push({ key: r.key, Z: by, T: by, h: B.block, used: true, reserve: r, others: [], covered: r.covered });
-      by += B.block;
+      blocks.push({
+        key: r.key,
+        Z: by,
+        T: by - up,
+        h: B.block - up,
+        used: true,
+        reserve: r,
+        others: [],
+        covered: r.covered,
+      });
+      by += B.block - up;
     }
     const others = rs.filter((x) => !state.used[x.key]);
     if (others.length) {
@@ -768,7 +782,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         box: { x: BAND_X, y: b.Z, w: BLOCK_W, h: b.h },
         head: [BAND_X + 10, b.Z + B.head],
         ...(r
-          ? {}
+          ? // Its lines' icons name the reserve (Miles, ui-jobs 998).
+            { bare: true as const }
           : {
               // "other" while a reserve of the market is drawn above it;
               // alone (a market unused, or every market under a gap), its
@@ -805,6 +820,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           ],
           strands: railStrands([side]),
           pill: [PIP_X, at],
+          // A reserve's icon as its stop, the count over it.
+          ...(r ? { icon: r.symbol } : {}),
           // Under a gap no route is counted, a greyed block's too: dotted
           // (decision 0075 point 6), where solid would say not used.
           ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
