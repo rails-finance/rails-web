@@ -672,7 +672,21 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
    *  Debt; a second a step left of it. */
   const AT_X = SX - 22;
   /** The interest's split. */
-  const SPLIT_X = SX + 3 * C.lane;
+  /** The reserves whose interest the address paid (those it borrowed, or a
+   *  delegate borrowed on its credit) and earned (those it supplied, or held
+   *  as aTokens): their icons on the loop's way out and way back (Miles, 11
+   *  Dec 2026). */
+  const paidIn = (mk: Market) => mk.reserves.filter((r) => mk.debt.includes(r) || state.delegates[r.key] != null);
+  const earnedIn = (mk: Market) =>
+    mk.reserves.filter((r) => mk.supply.includes(r) || route(`atoken:${r.key}`).state === "used");
+  /** Where a lane's icons start past its turn, and their row's room. */
+  const LOOP_PAD = 20;
+  const bunchW = (n: number) => (n > 0 ? (n - 1) * AAVE_BUNCH_STEP + 18 + 2 * LOOP_PAD : 0);
+  const loopMost = Math.max(
+    0,
+    ...markets.map((mk) => Math.max(bunchW(paidIn(mk).length), 2 * NODE_STEP + bunchW(earnedIn(mk).length))),
+  );
+  const SPLIT_X = SX + Math.max(3 * C.lane, loopMost);
   /** The station's east edge, past the △ counts on the liquidations' line. */
   const BAND_W = SPLIT_X + 56 - BAND_X;
   /** The trunks drawn once, from where the stations end (decision 0075
@@ -1053,9 +1067,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           [SPLIT_X, mk.yP],
         ],
         way: "one",
-        label: mUsed ? "interest" : "",
-        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
-        labelNear: true,
+        // Its tokens' icons name it (Miles, 11 Dec 2026).
+        label: "",
         labelAt: [(SX + SPLIT_X) / 2, mk.yP - 8],
         anchor: "middle",
       },
@@ -1079,6 +1092,23 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         anchor: "end",
       },
     );
+    // The interest out in each token borrowed, the suppliers' share back in
+    // each supplied: their icons bunched along the loop, as on Supply and Debt.
+    if (mUsed)
+      for (const [rs, x0, y, what] of [
+        [paidIn(mk), SX + LOOP_PAD, mk.yP, "interest paid"],
+        [earnedIn(mk), SX + (mk.yS - mk.yP) + LOOP_PAD, mk.yS, "suppliers’ share earned"],
+      ] as const)
+        rs.forEach((r, i) =>
+          icons.push({
+            select: `lane:interest:${m}`,
+            group: m,
+            at: [x0 + 9 + i * AAVE_BUNCH_STEP, y],
+            symbol: r.symbol,
+            line: `lane:interest:${m}`,
+            words: `${r.symbol} ${what}`,
+          }),
+        );
     const rfCross: Pt[] = [];
     if (mk.yP < liqEnd) rfCross.push([LIQ_X, mk.yP]);
     if (hasCover && mk.yP < coverLow) rfCross.push([COVER_X, mk.yP]);
@@ -1117,13 +1147,40 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         [SX, mk.sL],
       ],
       way: "two",
-      label: acts.length ? "liquidated" : "",
-      // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
-      labelNear: true,
+      // Its tokens' icons name it (Miles, 11 Dec 2026).
+      label: "",
       labelAt: [SX + (mk.sL - mk.yL) + 8, mk.yL - 9],
       anchor: "start",
       ...(acts.length ? { via: "station:liquidators" } : {}),
     });
+    // The collateral seized and the debt repaid, each token once, bunched
+    // on the line's level run past its bend.
+    const liqSel = acts.length === 1 ? `hit:liquidation:${acts[0].id}` : `lane:liquidated:${m}`;
+    const moved = [
+      ...new Map(
+        acts
+          .flatMap(
+            (l) =>
+              [
+                [l.seized, "seized"],
+                [l.repaid, "repaid"],
+              ] as const,
+          )
+          .map(([k, w]) => [mk.reserves.find((r) => r.key === k), w] as const)
+          .filter((x): x is readonly [AaveOneMapState["reserves"][number], "seized" | "repaid"] => x[0] != null)
+          .map(([r, w]) => [`${r.key}:${w}`, { r, w }]),
+      ).values(),
+    ];
+    moved.forEach(({ r, w }, i) =>
+      icons.push({
+        select: liqSel,
+        group: m,
+        at: [SX + (mk.sL - mk.yL) + LOOP_PAD + 9 + i * AAVE_BUNCH_STEP, mk.yL],
+        symbol: r.symbol,
+        line: liqSel,
+        words: `${r.symbol} ${w} in a liquidation`,
+      }),
+    );
     acts.forEach((l, i) =>
       counts.push({
         select: `hit:liquidation:${l.id}`,

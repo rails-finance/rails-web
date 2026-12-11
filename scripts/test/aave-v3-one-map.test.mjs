@@ -270,8 +270,14 @@ test("a liquidation: one line from the Liquidators into the market's station, it
   assert.equal(line.dashed, true);
   assert.equal(line.head, undefined, "no arrowhead on a cased act");
   assert.equal(line.chevrons, undefined, "no chevron on a cased act");
-  assert.equal(line.label, "liquidated");
-  assert.equal(line.labelNear, true);
+  // Named by its tokens' icons, the collateral seized and the debt repaid
+  // (Miles, 11 Dec 2026).
+  assert.equal(line.label, "");
+  assert.deepEqual(
+    view.icons.filter((i) => i.line === line.select).map((i) => i.at[1]),
+    view.icons.filter((i) => i.line === line.select).map(() => line.points.at(-2)[1]),
+  );
+  assert.ok(view.icons.some((i) => i.line === line.select));
   assert.equal(line.via, "station:liquidators");
   // From the Liquidators' trunk, level, then 45° into the station's top
   // circle (Miles, 11 Dec 2026).
@@ -376,7 +382,10 @@ test("a market's lines carry their reserves' icons bunched under the line's one 
   assert.ok(!view.counts.some((c) => /^route:(supply|borrow):core-/.test(c.select)));
   // Each icon in its market's group, as its line is.
   for (const x of [aave, spark])
-    for (const i of x.view.icons) assert.equal(i.group, x.view.tracks.find((t) => t.select === i.line).group, i.select);
+    for (const i of x.view.icons) {
+      const t = x.view.tracks.find((t) => t.select === i.line);
+      if (t) assert.equal(i.group, t.group, i.select);
+    }
 });
 
 test("decision 0075 point 8: service lines neutral and with no timeline; every coloured line Rails indexes opens its own", () => {
@@ -870,8 +879,9 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // Point 9 gave 1748, 970 and 1332 high; point 10's names-only heads
   // 1672, 954 and 1236; a market as one station (11 Dec 2026) 1510, 1090
   // and 998; one Supply and one Debt line per market 922, 922 and 424; the
-  // station compact, its lines bending in (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1078, h: 808 }); // was 1086 by 2386
+  // station compact, its lines bending in (11 Dec 2026) 1078, 1078 and
+  // 1028 wide; the interest's loop room for its tokens' icons these.
+  assert.deepEqual(aave.view.size, { w: 1080, h: 808 }); // was 1086 by 2386
   assert.deepEqual(heavy.view.size, { w: 1078, h: 808 }); // was 1058 by 1432
   assert.deepEqual(spark.view.size, { w: 1028, h: 424 }); // was 1032 by 1956
 });

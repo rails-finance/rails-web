@@ -279,7 +279,6 @@ export function Chosen({
       if (!bandOf(key)?.used) return idleSheet(key);
       const o = one.routes[id];
       const routes = carried.map((r) => parts.own.routes[`${rk}:${r.key}`]).filter((x) => x != null);
-      const others = one.reserves.filter((r) => r.market === key && !carried.includes(r)).map((r) => r.symbol);
       const side = rk === "supply" ? "Supply" : "Debt";
       return (
         <>
@@ -305,9 +304,6 @@ export function Chosen({
             timeline={null}
             sides={[rk === "supply" ? "collateral" : "debt"]}
           />
-          {others.length > 0 && (
-            <p className="mt-3 text-sm leading-6 text-rb-500">{`Not on this line: ${others.join(" · ")}.`}</p>
-          )}
           {o?.timeline && (
             <a href={o.timeline} className={`mt-3 block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
               View all events on the timeline →
