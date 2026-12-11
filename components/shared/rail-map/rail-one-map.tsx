@@ -686,7 +686,7 @@ export function RailOneMap({
         <div className="pointer-events-none absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex max-w-[calc(100%-10rem)] flex-col items-start gap-2 md:left-4 md:top-4 md:max-w-sm">
           {corner && (
             <div
-              className="pointer-events-auto hidden rounded-xl border border-rb-200 bg-[var(--surface-overlay)] px-3 py-2 text-sm shadow-md md:block dark:border-rb-800"
+              className="pointer-events-auto hidden rounded-xl border border-rb-200 bg-[var(--one-float)] px-3 py-2 text-sm shadow-md md:block dark:border-rb-800"
               data-one-corner=""
             >
               {corner}
@@ -694,7 +694,7 @@ export function RailOneMap({
           )}
           {strip && (
             <div
-              className="pointer-events-auto rounded-xl border border-rb-200 bg-[var(--surface-overlay)] px-3 py-2 text-xs shadow-md md:text-sm dark:border-rb-800"
+              className="pointer-events-auto rounded-xl border border-rb-200 bg-[var(--one-float)] px-3 py-2 text-xs shadow-md md:text-sm dark:border-rb-800"
               data-one-strip=""
             >
               {strip}
@@ -706,7 +706,7 @@ export function RailOneMap({
       {hint && (
         <p
           role="status"
-          className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border border-rb-200 bg-[var(--surface-overlay)] px-3 py-1 text-xs text-rb-500 shadow-md dark:border-rb-800"
+          className="pointer-events-none absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full border border-rb-200 bg-[var(--one-float)] px-3 py-1 text-xs text-rb-500 shadow-md dark:border-rb-800"
           data-one-hint=""
         >
           Pinch or ctrl + scroll to zoom
@@ -715,7 +715,7 @@ export function RailOneMap({
 
       {/* The pill of controls, top right. */}
       <div
-        className={`absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--surface-overlay)] p-1 shadow-md md:right-4 md:top-4 dark:border-rb-800 ${
+        className={`absolute right-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex items-center gap-1 rounded-full border border-rb-200 bg-[var(--one-float)] p-1 shadow-md md:right-4 md:top-4 dark:border-rb-800 ${
           open ? "md:right-[396px]" : ""
         }`}
       >
@@ -769,7 +769,7 @@ export function RailOneMap({
             <button
               key={b.key}
               type="button"
-              className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-rb-200 bg-[var(--surface-overlay)] px-3 py-2 text-left shadow-md dark:border-rb-800"
+              className="flex shrink-0 cursor-pointer items-center gap-2 rounded-xl border border-rb-200 bg-[var(--one-float)] px-3 py-2 text-left shadow-md dark:border-rb-800"
               onClick={() => glide(centred(railOneBandCentre(b), Math.max(xf.current.z, 0.8)))}
               data-one-card={b.key}
             >
@@ -840,7 +840,7 @@ function Sheet({
       aria-modal="false"
       {...(titled ? { "aria-labelledby": id } : { "aria-label": label })}
       className="absolute inset-x-0 bottom-0 z-20 h-1/2 overflow-y-auto rounded-t-2xl border-t border-rb-200 shadow-[0_-8px_24px_rgba(0,0,0,0.12)] outline-none md:inset-x-auto md:right-0 md:top-0 md:h-full md:w-[380px] md:rounded-none md:border-t-0 md:border-l md:shadow-[-8px_0_24px_rgba(0,0,0,0.10)] dark:border-rb-800"
-      style={{ background: white ? "var(--surface-overlay)" : "var(--background)" }}
+      style={{ background: white ? "var(--one-float)" : "var(--one-sheet)" }}
       data-one-sheet=""
       // Its figures carry their receipts; its counts are transactions.
       data-prov-exempt="the sheet's transaction counts"
