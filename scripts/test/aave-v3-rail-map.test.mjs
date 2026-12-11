@@ -577,16 +577,7 @@ test("footpath: the delegate's borrows on WETH debt, an allowance mark with its 
   );
   assert.deepEqual(
     f.sections.map((x) => [x.head, x.n, x.flows.map((g) => [g.words, g.amounts[0].text, g.amounts[0].asset])]),
-    [
-      [
-        "Borrowed by the delegate",
-        2,
-        [
-          ["debt added", "1.10", "WETH"],
-          ["sent to 0x51d6…b4c5", "1.10", "WETH"],
-        ],
-      ],
-    ],
+    [["Borrowed by the delegate", 2, [["debt added, sent to 0x51d6…b4c5", "1.10", "WETH"]]]],
   );
   assert.equal(f.notCounted, A.AAVE_ALLOWANCE_NOT_COUNTED);
   // The allowance mark: a key inside the debt's end, the delegate's badge,

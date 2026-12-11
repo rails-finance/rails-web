@@ -194,10 +194,7 @@ test("delegate: a delegate's borrows on the USDT debt, an allowance mark and its
   assert.deepEqual([f.id, f.station, f.name], ["delegate:spark-usdt", "debt:spark-usdt", "Delegate 0x7a3e…8e1f"]);
   assert.deepEqual(
     f.sections[0].flows.map((g) => [g.words, g.amounts[0].text, g.amounts[0].asset]),
-    [
-      ["debt added", "12.0K", "USDT"],
-      ["sent to 0x7a3e…8e1f", "12.0K", "USDT"],
-    ],
+    [["debt added, sent to 0x7a3e…8e1f", "12.0K", "USDT"]],
   );
   assert.equal(f.sections[0].flows[0].amounts[0].receipt.via, "GET /api/spark/rail/<address> · footpaths.amount_raw");
   const k = m.stationMarks.find((x) => x.id === "allowance:spark-usdt");

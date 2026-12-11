@@ -36,9 +36,10 @@ test("golden: the cases recorded are the cases built", () => {
   assert.equal(Object.keys(golden.views).length, 180);
 });
 
-test("golden: every model is the base commit's, but the Umbrella lane's words moved on purpose", () => {
-  // `movedModels`: the Umbrella lane's note took the one map's wording
-  // (ui-jobs 998); nothing else in a model changed.
+test("golden: every model is the base commit's, but the Umbrella lane's words and a credit delegate's one row moved on purpose", () => {
+  // `movedModels`: the Umbrella lane's note took the one map's wording, and
+  // a credit delegate's borrow became one row (ui-jobs 998); nothing else
+  // in a model changed.
   const off = Object.keys(golden.models).filter((k) => now.models[k] !== (golden.movedModels?.[k] ?? golden.models[k]));
   assert.deepEqual(off, []);
 });
