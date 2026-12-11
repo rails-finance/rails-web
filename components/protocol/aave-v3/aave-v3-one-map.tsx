@@ -38,6 +38,7 @@ import { SPARK_RAIL } from "@/lib/spark/rail-map-family";
 import {
   aaveOneCoverWords,
   aaveOneFocus,
+  aaveOneInterestIn,
   aaveOneMapView,
   aaveOneSideReserves,
   railAnd,
@@ -214,16 +215,13 @@ export function Chosen({
   const reserve = (k: string | null | undefined) => one.reserves.find((r) => r.key === k);
   /** A reserve's parameters as tiles, off the map (decision 0075 point 10):
    *  its liquidation bonus and reserve factor, or the suppliers' share. */
-  const terms = (
-    k: string | null,
-    which: "reserve" | "split" | "factor" | "share",
-  ): { label: string; value: string }[] => {
+  const terms = (k: string | null, which: "reserve" | "factor"): { label: string; value: string }[] => {
     // A market's loop: each reserve the address used there, by its symbol.
     if (k && !reserve(k) && one.deployment.markets.some((m) => m.key === k))
       return one.reserves
         .filter((r) => r.market === k && one.used[r.key])
         .flatMap((r) =>
-          terms(r.key, which === "split" ? "factor" : which).map((t) => ({
+          terms(r.key, which).map((t) => ({
             ...t,
             label: `${r.symbol} ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}`,
           })),
@@ -232,15 +230,10 @@ export function Chosen({
     if (!r) return [];
     const rf = r.reserveFactor;
     const fee = { label: "Reserve factor", value: rf != null ? aavePercent(rf) : "" };
-    const share = { label: "Suppliers’ share", value: rf != null ? aavePercent(1 - rf) : "" };
     const tiles =
       which === "reserve"
         ? [{ label: "Liquidation bonus", value: r.bonus != null ? aavePercent(r.bonus) : "" }, fee]
-        : which === "split"
-          ? [share, fee]
-          : which === "factor"
-            ? [fee]
-            : [share];
+        : [fee];
     return tiles.filter((t) => t.value);
   };
   const market = (k: string | null | undefined) =>
@@ -249,6 +242,8 @@ export function Chosen({
   /** The band a part's key names: its market's. */
   const bandOf = (k: string | null) => (k ? view.bands.find((b) => b.key === (reserve(k)?.market ?? k)) : undefined);
   const isMarket = (k: string | null | undefined) => k != null && one.deployment.markets.some((m) => m.key === k);
+  /** The reserves a market's interest lines carry, as their icons. */
+  const interestIn = (k: string, way: "paid" | "earned") => aaveOneInterestIn(one, k, way);
   /** The reserves of market `k` the address never used. */
   const unusedIn = (k: string) => one.reserves.filter((r) => r.market === k && !one.used[r.key]).map((r) => r.symbol);
   const idleSheet = (k: string) => (
@@ -473,7 +468,7 @@ export function Chosen({
   }
   if (kind === "station") {
     const [sid, key = null] = rest;
-    const s = model.stations[key ? `${sid === "split" ? "reserve" : sid}:${key}` : sid];
+    const s = model.stations[key ? `${sid}:${key}` : sid];
     const band = bandOf(key);
     if (band && !band.used && key) return idleSheet(band.key);
     const tiles: { label: string; value: string }[] = [];
@@ -498,7 +493,6 @@ export function Chosen({
         });
       tiles.push(...terms(key, "reserve"));
     }
-    if (key && sid === "split") tiles.push(...terms(key, "split"));
     if (key && sid === "market") {
       const used = one.reserves.filter((r) => r.market === key && one.used[r.key]).length;
       const n = one.liquidations
@@ -517,7 +511,7 @@ export function Chosen({
             : sid === "incentives"
               ? "Rewards controller"
               : key
-                ? `${sid === "split" ? "Interest split" : sid === "supply" ? "Supply" : "Debt"} · ${named(key)}`
+                ? `${{ supply: "Supply", debt: "Debt", suppliers: "Suppliers", borrowers: "Borrowers" }[sid] ?? sid} · ${named(key)}`
                 : (s?.name ?? sid);
     const blurb =
       sid === "market"
@@ -528,9 +522,15 @@ export function Chosen({
             ? aaveOneCoverWords(one)
             : sid === "incentives"
               ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
-              : sid === "split"
-                ? `Borrowers’ interest splits here: the suppliers’ share back to the supply, the reserve factor on to the Treasury.`
-                : (s?.blurb ?? "");
+              : sid === "suppliers" && key
+                ? interestIn(key, "paid").length
+                  ? `The addresses supplying ${railAnd(interestIn(key, "paid").map((r) => r.symbol))} in ${market(key)}. They share the interest this address pays on those assets, less the reserve factor.`
+                  : `This address has no debt in ${market(key)}, so it pays no interest to its suppliers.`
+                : sid === "borrowers" && key
+                  ? interestIn(key, "earned").length
+                    ? `The addresses borrowing ${railAnd(interestIn(key, "earned").map((r) => r.symbol))} in ${market(key)}. Their interest, less the reserve factor, is shared among those assets’ suppliers, this address among them.`
+                    : `This address supplies nothing in ${market(key)}, so it earns no interest there.`
+                  : (s?.blurb ?? "");
     return (
       <>
         <RailOneSheetHead symbol={reserve(key)?.symbol} title={title} />
@@ -554,20 +554,51 @@ export function Chosen({
       // A market's line, drawn once for all its reserves: what it carries.
       const marketNote =
         key && !reserve(key)
-          ? lid === "interest"
-            ? "Each reserve’s borrowers pay interest to its suppliers, less the reserve factor."
-            : lid === "reserve-factor"
-              ? "Each reserve’s reserve factor is the part of its borrowers’ interest that goes to the Treasury."
-              : lid === "liquidated"
-                ? `No other address has liquidated this address in ${market(key)}.`
-                : lid === "cover"
-                  ? `${dep.cover} covers bad debt on ${railAnd(
-                      one.reserves.filter((r) => r.market === key && r.covered).map((r) => r.symbol),
-                    )} in ${market(key)}. Bad debt is what a liquidation leaves once an account has no collateral left.`
-                  : null
+          ? lid === "interest-paid"
+            ? "This address pays interest in each asset it borrowed."
+            : lid === "interest-earned"
+              ? `This address earns interest in each asset it supplied, as its ${dep.aToken} balance grows. It comes from that asset’s borrowers.`
+              : lid === "reserve-factor"
+                ? "Each reserve’s reserve factor is the part of its borrowers’ interest that goes to the Treasury."
+                : lid === "liquidated"
+                  ? `No other address has liquidated this address in ${market(key)}.`
+                  : lid === "cover"
+                    ? `${dep.cover} covers bad debt on ${railAnd(
+                        one.reserves.filter((r) => r.market === key && r.covered).map((r) => r.symbol),
+                      )} in ${market(key)}. Bad debt is what a liquidation leaves once an account has no collateral left.`
+                    : null
           : null;
       const words = view.lanes.find((x) => x.select === sel)?.label || lid.replace(/-/g, " ");
-      const laneTerms = lid === "reserve-factor" ? terms(key, "factor") : lid === "interest" ? terms(key, "share") : [];
+      // The interest's lines: a tile per asset it moves in, what reaches
+      // the suppliers and what the Treasury takes (Miles, 11 Dec 2026).
+      const split = (way: "paid" | "earned") =>
+        isMarket(key)
+          ? interestIn(key!, way).flatMap((r) =>
+              r.reserveFactor == null
+                ? []
+                : [
+                    {
+                      label: r.symbol,
+                      value: `${aavePercent(1 - r.reserveFactor)} to suppliers`,
+                      sub: `${aavePercent(r.reserveFactor)} to the Treasury`,
+                    },
+                  ],
+            )
+          : [];
+      const laneTerms =
+        lid === "reserve-factor"
+          ? isMarket(key)
+            ? interestIn(key!, "paid").flatMap((r) =>
+                r.reserveFactor == null
+                  ? []
+                  : [{ label: `${r.symbol} reserve factor`, value: aavePercent(r.reserveFactor) }],
+              )
+            : terms(key, "factor")
+          : lid === "interest-paid"
+            ? split("paid")
+            : lid === "interest-earned"
+              ? split("earned")
+              : [];
       return (
         <>
           <RailOneSheetHead

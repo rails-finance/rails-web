@@ -9,8 +9,9 @@
 // its own blue and green pair between them, its reserve's icon on it.
 // One collateral tick for the market follows Supply's name, a credit
 // delegate with its reserve's icon Debt's. Once per market: the Liquidators' line into the station's
-// top, its △ per act; the pool's loop at its foot (interest to a split, the
-// suppliers' share back, the reserve factor on to the Treasury); Umbrella's
+// top, its △ per act; at its foot the interest the address pays out of Debt
+// to a split, on to the reserve's Suppliers and the reserve factor to the
+// Treasury, and the interest it earns in from Borrowers; Umbrella's
 // branch into Debt where it covers any of the market's reserves. Drawn once
 // on the right: the Liquidators' cased trunk, Umbrella's trunk, the Treasury
 // trunk to its station at the foot. Left: Other addresses, and rewards
@@ -561,6 +562,28 @@ export function aaveOneSideReserves(
   });
 }
 
+/** The reserves of a market the address pays interest in (those it
+ *  borrowed, or a delegate borrowed on its credit) or earns it in (those it
+ *  supplied, or held as aTokens): the icons on its interest's lines, and the
+ *  rows of their sheets (Miles, 11 Dec 2026). */
+export function aaveOneInterestIn(
+  state: AaveOneMapState,
+  market: string,
+  way: "paid" | "earned",
+): AaveOneMapState["reserves"] {
+  const used = (id: string) => {
+    const r = state.routes[id];
+    return r?.state === "used" && r.n > 0;
+  };
+  return state.reserves.filter(
+    (r) =>
+      r.market === market &&
+      (way === "paid"
+        ? used(`borrow:${r.key}`) || state.delegates[r.key] != null
+        : used(`supply:${r.key}`) || state.routes[`atoken:${r.key}`]?.state === "used"),
+  );
+}
+
 export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const dep = state.deployment;
   const B = AAVE_ONE_BAND;
@@ -587,8 +610,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     supply: AaveOneMapState["reserves"];
     debt: AaveOneMapState["reserves"];
     covered: boolean;
-    /** The liquidations' stop, Supply's, Debt's, the interest's and the
-     *  suppliers' share's. */
+    /** The liquidations' stop, Supply's, Debt's; the interest paid's row,
+     *  the Suppliers' stop and the interest earned's row. */
     yL: number;
     sy: number;
     dy: number;
@@ -598,6 +621,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     sD: number;
     yP: number;
     yS: number;
+    yE: number;
   }
   const texts: RailOneText[] = [];
   const markets: Market[] = [];
@@ -630,15 +654,16 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const dy = Z + B.debt;
     // The station two touching circles (as Liquity V2's, Miles 11 Dec 2026)
     // centred between Supply and Debt: Supply, the liquidations and the
-    // cover into the top one; Debt and the interest's loop out and back into
-    // the bottom one; each line bending at 45° into its circle.
+    // cover into the top one; Debt, the interest paid out and the interest
+    // earned in on the bottom one; each line bending at 45° into its circle.
     const mid = Z + (B.supply + B.debt) / 2;
     const at = (i: number) => mid + (i - 1.5) * NODE_STEP;
     const yP = at(2);
-    /** The suppliers' share's row back, below the loop's turn into Debt's
-     *  circle. */
-    const yS = at(4);
-    const h = Math.max(yS + B.foot, dy + B.foot + B.loop) - Z;
+    /** The Suppliers' stop under the split, and the interest earned's row
+     *  in from Borrowers under it (Miles, 11 Dec 2026). */
+    const yS = at(3.5);
+    const yE = at(5);
+    const h = Math.max(yE + B.foot, dy + B.foot + B.loop) - Z;
     markets.push({
       key: m.key,
       name: m.name,
@@ -657,6 +682,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       sD: at(2),
       yP,
       yS,
+      yE,
     });
     y = Z + h + B.gap;
   }
@@ -674,24 +700,18 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   /** A repay with aTokens' pair, left of the station between Supply and
    *  Debt; a second a step left of it. */
   const AT_X = SX - 22;
-  /** The interest's split. */
-  /** The reserves whose interest the address paid (those it borrowed, or a
-   *  delegate borrowed on its credit) and earned (those it supplied, or held
-   *  as aTokens): their icons on the loop's way out and way back (Miles, 11
-   *  Dec 2026). */
-  const paidIn = (mk: Market) => mk.reserves.filter((r) => mk.debt.includes(r) || state.delegates[r.key] != null);
-  const earnedIn = (mk: Market) =>
-    mk.reserves.filter((r) => mk.supply.includes(r) || route(`atoken:${r.key}`).state === "used");
+  const paidIn = (mk: Market) => aaveOneInterestIn(state, mk.key, "paid");
+  const earnedIn = (mk: Market) => aaveOneInterestIn(state, mk.key, "earned");
   /** Where a lane's icons start past its turn, and their row's room. */
   const LOOP_PAD = 20;
   const bunchW = (n: number) => (n > 0 ? (n - 1) * AAVE_BUNCH_STEP + 18 + 2 * LOOP_PAD : 0);
   const loopMost = Math.max(
     0,
-    ...markets.map((mk) => Math.max(bunchW(paidIn(mk).length), 2 * NODE_STEP + bunchW(earnedIn(mk).length))),
+    ...markets.map((mk) => Math.max(bunchW(paidIn(mk).length), mk.yE - mk.yP + bunchW(earnedIn(mk).length))),
   );
   const SPLIT_X = SX + Math.max(3 * C.lane, loopMost);
-  /** The station's east edge, past the △ counts on the liquidations' line. */
-  const BAND_W = SPLIT_X + 56 - BAND_X;
+  /** The market's east edge, past the Suppliers' and Borrowers' names. */
+  const BAND_W = SPLIT_X + 96 - BAND_X;
   /** The trunks drawn once, from where the stations end (decision 0075
    *  point 9): the Liquidators a trunk step past the east edge, the cover
    *  and the Treasury each a step further. */
@@ -840,7 +860,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   // ── The markets ──
   for (const mk of markets) {
     const { Z, key: m, used: mUsed, sy, dy } = mk;
-    const mLook: RailOneLook = mUsed ? "lane" : "idle";
     zones.push({ id: `band:${m}`, box: { x: BAND_X, y: Z, w: BAND_W, h: mk.h }, ...(mUsed ? {} : { dim: true }) });
     // The market is the band (its card, its focus): its lines' icons name
     // its reserves, so it has no head.
@@ -1037,25 +1056,58 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       ...(mUsed ? {} : { idle: true as const }),
     });
 
-    // The pool's loop, service lines all (decision 0075 point 8), once for
-    // the market: borrowers' interest out to the split, the suppliers' share
-    // back, the reserve factor on to the Treasury.
-    stations.push({
-      id: `split:${m}`,
-      select: `station:split:${m}`,
-      group: null,
-      at: [SPLIT_X, mk.yP],
-      shape: "dot",
-      label: "",
-      title: "Interest split",
-      ...(mUsed ? {} : { idle: true as const }),
-    });
+    // The interest, service lines all (decision 0075 point 8), once for the
+    // market (Miles, 11 Dec 2026): what the address pays out of Debt in each
+    // token it borrowed, to a split, on to the reserve's Suppliers and the
+    // reserve factor to the Treasury; what it earns into the station in each
+    // token it supplied, from the reserve's Borrowers.
+    const paid = paidIn(mk);
+    const earned = earnedIn(mk);
+    const paidLook: RailOneLook = mUsed && paid.length ? "lane" : "idle";
+    const earnedLook: RailOneLook = mUsed && earned.length ? "lane" : "idle";
+    const PAID = `lane:interest-paid:${m}`;
+    const EARNED = `lane:interest-earned:${m}`;
+    const idle = mUsed ? {} : { idle: true as const };
+    stations.push(
+      {
+        id: `split:${m}`,
+        select: PAID,
+        group: null,
+        at: [SPLIT_X, mk.yP],
+        shape: "dot",
+        label: "",
+        title: "Interest paid",
+        ...idle,
+      },
+      {
+        id: `suppliers:${m}`,
+        select: `station:suppliers:${m}`,
+        group: null,
+        at: [SPLIT_X, mk.yS],
+        shape: "pill",
+        label: "Suppliers",
+        title: `${mk.name} suppliers`,
+        name: { side: "right", at: [SPLIT_X, mk.yS] },
+        ...idle,
+      },
+      {
+        id: `borrowers:${m}`,
+        select: `station:borrowers:${m}`,
+        group: null,
+        at: [SPLIT_X, mk.yE],
+        shape: "pill",
+        label: "Borrowers",
+        title: `${mk.name} borrowers`,
+        name: { side: "right", at: [SPLIT_X, mk.yE] },
+        ...idle,
+      },
+    );
     lanes.push(
       {
-        id: `interest:${m}`,
-        select: `lane:interest:${m}`,
+        id: `interest-paid:${m}`,
+        select: PAID,
         group: null,
-        look: mLook,
+        look: paidLook,
         head: "right",
         points: [
           [SX, mk.yP],
@@ -1068,48 +1120,61 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         anchor: "middle",
       },
       {
-        id: `suppliers:${m}`,
-        select: `lane:interest:${m}`,
+        id: `to-suppliers:${m}`,
+        select: PAID,
         group: null,
-        look: mLook,
-        head: "left",
+        look: paidLook,
+        head: "down",
         points: [
           [SPLIT_X, mk.yP],
           [SPLIT_X, mk.yS],
-          // Up at 45° into Debt's circle, where the interest leaves level.
-          [SX + (mk.yS - mk.yP), mk.yS],
-          [SX, mk.yP],
         ],
-        // Its way on the 45°, its level run carrying the icons.
-        chevronLeg: 3,
         way: "one",
         // Its share in the sheet, not on the map (decision 0075 point 10).
         label: "",
         labelAt: [SPLIT_X - 8, mk.yS],
         anchor: "end",
       },
+      {
+        id: `interest-earned:${m}`,
+        select: EARNED,
+        group: null,
+        look: earnedLook,
+        head: "left",
+        points: [
+          [SPLIT_X, mk.yE],
+          // Up at 45° into Debt's circle, where the interest paid leaves level.
+          [SX + (mk.yE - mk.yP), mk.yE],
+          [SX, mk.yP],
+        ],
+        // Its way on the 45°, its level run carrying the icons.
+        chevronLeg: 2,
+        way: "one",
+        label: "",
+        labelAt: [SPLIT_X - 8, mk.yE],
+        anchor: "end",
+      },
     );
-    // The interest out in each token borrowed, the suppliers' share back in
-    // each supplied: their icons bunched along the loop, as on Supply and Debt.
+    // Each token's icon, bunched along its line, as on Supply and Debt.
     if (mUsed)
-      for (const [rs, x0, y, what] of [
-        [paidIn(mk), SX + LOOP_PAD, mk.yP, "interest paid"],
-        [earnedIn(mk), SX + (mk.yS - mk.yP) + LOOP_PAD, mk.yS, "suppliers’ share earned"],
+      for (const [rs, x0, y, sel, what] of [
+        [paid, SX + LOOP_PAD, mk.yP, PAID, "interest paid"],
+        [earned, SX + (mk.yE - mk.yP) + LOOP_PAD, mk.yE, EARNED, "interest earned"],
       ] as const)
         rs.forEach((r, i) =>
           icons.push({
-            select: `lane:interest:${m}`,
+            select: sel,
             group: m,
             at: [x0 + 9 + i * AAVE_BUNCH_STEP, y],
             symbol: r.symbol,
-            line: `lane:interest:${m}`,
+            line: sel,
             words: `${r.symbol} ${what}`,
           }),
         );
-    // The reserve factor's cut of that interest on to the Treasury, in the
-    // same tokens.
+    // The reserve factor's cut of the interest paid on to the Treasury, in
+    // the same tokens.
     if (mUsed)
-      paidIn(mk).forEach((r, i) =>
+      paid.forEach((r, i) =>
         icons.push({
           select: `lane:reserve-factor:${m}`,
           group: m,
@@ -1126,7 +1191,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       id: `reserve-factor:${m}`,
       select: `lane:reserve-factor:${m}`,
       group: null,
-      look: mLook,
+      look: paidLook,
       points: [
         [SPLIT_X, mk.yP],
         [TRE_X, mk.yP],

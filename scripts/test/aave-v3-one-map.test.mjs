@@ -138,7 +138,7 @@ test("markets: one band and one station per market, one Supply and one Debt line
   }
 });
 
-test("the market's one station two circles: Supply, the liquidations and the cover into the top; Debt and the interest's loop into the bottom (Miles, 11 Dec 2026)", () => {
+test("the market's one station two circles: Supply, the liquidations and the cover into the top; Debt and the interest paid and earned on the bottom (Miles, 11 Dec 2026)", () => {
   const { view } = aave;
   const market = view.stations.find((s) => s.select === "station:market:core");
   // Named "Position", centred over its connector at the level of Supply's
@@ -160,30 +160,63 @@ test("the market's one station two circles: Supply, the liquidations and the cov
   for (const t of view.tracks.filter((t) => /^(supply|borrow):(core-|other-core)/.test(t.route)))
     assert.ok(on(t.points.at(-1)), t.route);
   assert.ok(on(view.lanes.find((l) => l.id === "liquidated:core").points.at(-1)));
-  assert.ok(on(view.lanes.find((l) => l.id === "interest:core").points[0]));
-  assert.ok(on(view.lanes.find((l) => l.id === "suppliers:core").points.at(-1)));
-  // Two circles: the liquidations into Supply's, the loop out of and back
-  // into Debt's, its way back bending in at 45°.
+  assert.ok(on(view.lanes.find((l) => l.id === "interest-paid:core").points[0]));
+  assert.ok(on(view.lanes.find((l) => l.id === "interest-earned:core").points.at(-1)));
+  // Two circles: the liquidations into Supply's; the interest paid out of
+  // Debt's, the interest earned into it at 45°.
   const [top, bottom] = ys;
   assert.equal(ys.length, 2);
   const lane = (id) => view.lanes.find((l) => l.id === id);
   assert.equal(lane("liquidated:core").points.at(-1)[1], top);
   assert.equal(view.stations.find((s) => s.select === "station:supply:core").at[1], top);
   assert.equal(view.stations.find((s) => s.select === "station:debt:core").at[1], bottom);
-  assert.equal(lane("interest:core").points[0][1], bottom);
-  const back = lane("suppliers:core").points;
+  assert.equal(lane("interest-paid:core").points[0][1], bottom);
+  const back = lane("interest-earned:core").points;
   assert.equal(back.at(-1)[1], bottom);
   assert.equal(back.at(-2)[0] - back.at(-1)[0], back.at(-2)[1] - back.at(-1)[1]);
-  // One loop per market, none per reserve.
+  // Two one-way lines, no loop (Miles, 11 Dec 2026): the interest paid
+  // splits to the Suppliers and on to the Treasury; the interest earned
+  // starts at the Borrowers. Each its own press; the split opens the paid.
+  const station = (sel) => view.stations.find((s) => s.select === sel);
+  const split = view.stations.find((s) => s.id === "split:core");
+  assert.equal(split.select, "lane:interest-paid:core");
+  assert.deepEqual(lane("interest-paid:core").points.at(-1), split.at);
+  assert.deepEqual(lane("to-suppliers:core").points, [split.at, station("station:suppliers:core").at]);
+  assert.deepEqual(lane("reserve-factor:core").points[0], split.at);
+  assert.deepEqual(back[0], station("station:borrowers:core").at);
+  assert.equal(lane("interest-earned:core").select, "lane:interest-earned:core");
   assert.deepEqual(
-    view.lanes.filter((l) => /^(interest|suppliers|reserve-factor|liquidated):/.test(l.id)).map((l) => l.id),
+    [station("station:suppliers:core").label, station("station:borrowers:core").label],
+    ["Suppliers", "Borrowers"],
+  );
+  // Each line's icons: the paid's in the tokens borrowed, the earned's in
+  // those supplied.
+  const iconsOn = (sel) => (view.icons ?? []).filter((i) => i.select === sel).map((i) => i.symbol);
+  assert.deepEqual(
+    iconsOn("lane:interest-paid:core"),
+    O.aaveOneInterestIn(aave.state, "core", "paid").map((r) => r.symbol),
+  );
+  assert.deepEqual(
+    iconsOn("lane:interest-earned:core"),
+    O.aaveOneInterestIn(aave.state, "core", "earned").map((r) => r.symbol),
+  );
+  assert.ok(iconsOn("lane:interest-earned:core").includes("wstETH"));
+  assert.ok(!iconsOn("lane:interest-paid:core").includes("wstETH"));
+  // One pair per market, none per reserve.
+  assert.deepEqual(
+    view.lanes
+      .filter((l) => /^(interest-paid|to-suppliers|interest-earned|reserve-factor|liquidated):/.test(l.id))
+      .map((l) => l.id),
     [
-      "interest:core",
-      "suppliers:core",
-      "interest:prime",
-      "suppliers:prime",
-      "interest:etherfi",
-      "suppliers:etherfi",
+      "interest-paid:core",
+      "to-suppliers:core",
+      "interest-earned:core",
+      "interest-paid:prime",
+      "to-suppliers:prime",
+      "interest-earned:prime",
+      "interest-paid:etherfi",
+      "to-suppliers:etherfi",
+      "interest-earned:etherfi",
       "liquidated:prime",
       "liquidated:etherfi",
       "liquidated:core",
@@ -399,7 +432,7 @@ test("a market's lines carry their reserves' icons bunched under the line's one 
 
 test("decision 0075 point 8: service lines neutral and with no timeline; every coloured line Rails indexes opens its own", () => {
   for (const { view, state } of [aave, spark]) {
-    const SERVICE = /^(interest|suppliers|reserve-factor|cover|cover-trunk|treasury-trunk):?/;
+    const SERVICE = /^(interest-paid|to-suppliers|interest-earned|reserve-factor|cover|cover-trunk|treasury-trunk):?/;
     const service = view.lanes.filter((l) => SERVICE.test(l.id));
     assert.ok(service.length >= 4);
     for (const l of service) assert.ok(l.look === "lane" || l.look === "idle", `${l.id} neutral`);
@@ -511,7 +544,7 @@ test("?box=: every coloured line's timeline link names its own transactions, as 
     for (const [id, r] of Object.entries(state.routes))
       if (r.timeline && r.n === 0) assert.equal(r.timeline, state.routes[id.replace(/^supply:/, "atoken:")].timeline);
     // A service line names no box.
-    assert.equal(O.aaveOneBoxFilter(dep, models, state, "lane:interest:core-weth"), null);
+    assert.equal(O.aaveOneBoxFilter(dep, models, state, "lane:interest-paid:core"), null);
     assert.equal(O.aaveOneBoxFilter(dep, models, state, "route:rewards"), null);
   }
   // Each notice names what it filtered: the reserve's route, or the act.
@@ -893,10 +926,11 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // 1028 wide; the interest's loop room for its tokens' icons 1080 wide;
   // the liquidations on Supply's row (11 Dec 2026) 730 high; Umbrella on
   // its market's row, the Treasury in its column (11 Dec 2026) 1030 wide;
-  // each market's name inside its box (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1030, h: 652 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1028, h: 652 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1028, h: 372 }); // was 1032 by 1956
+  // each market's name inside its box (11 Dec 2026) 652 high; the interest
+  // as two lines, to Suppliers and from Borrowers (11 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 1090, h: 712 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1068, h: 712 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 1078, h: 372 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {
@@ -911,7 +945,8 @@ test("decision 0075 point 10: the map names things; parameters and how the proto
       "no station note",
     );
     // No rate on a line: the suppliers' share and the reserve factor.
-    for (const l of v.lanes.filter((l) => /^(suppliers|reserve-factor):/.test(l.id))) assert.equal(l.label, "", l.id);
+    for (const l of v.lanes.filter((l) => /^(interest-paid|to-suppliers|interest-earned|reserve-factor):/.test(l.id)))
+      assert.equal(l.label, "", l.id);
     for (const t of [...v.lanes.map((l) => l.label), ...v.texts.map((t) => t.text)])
       assert.doesNotMatch(t ?? "", /%|bonus ·|only$|every reserve|any reserve|in or out/, t);
   }
