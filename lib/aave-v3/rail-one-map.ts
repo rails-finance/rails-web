@@ -538,26 +538,18 @@ const NODE_STEP =
  *  the middle, their circles a node either side of it. */
 const BEND = (AAVE_ONE_BAND.debt - AAVE_ONE_BAND.supply) / 2 - NODE_STEP / 2;
 
-/** The reserves a market's Supply or Debt carries: each its icon on the
- *  line. On Supply, a reserve the address supplied, spent with a repay with
- *  aTokens, set as collateral or lost in a liquidation; on Debt, one it
- *  borrowed, repaid with aTokens, a delegate borrowed, a liquidation repaid
- *  or bad debt wrote off. */
+/** The reserves a market's Supply or Debt carries, each its icon on the
+ *  line: those the address moved on that side. A reserve reached only another way (a repay with
+ *  aTokens, a collateral switch, a liquidation, a credit delegate, bad
+ *  debt) has its own line or mark and no icon here (Miles, 11 Dec 2026). */
 export function aaveOneSideReserves(
   state: AaveOneMapState,
   market: string,
   kind: "supply" | "borrow",
 ): AaveOneMapState["reserves"] {
-  const used = (id: string) => state.routes[id]?.state === "used";
   return state.reserves.filter((r) => {
-    if (r.market !== market) return false;
-    const k = r.key;
-    if (used(`${kind}:${k}`) || used(`atoken:${k}`)) return true;
-    if (kind === "supply") {
-      const c = state.collateral[k];
-      return (c != null && (c.on || c.n > 0)) || state.liquidations.some((l) => l.seized === k);
-    }
-    return state.delegates[k] != null || state.liquidations.some((l) => l.repaid === k) || state.badDebt.includes(k);
+    const rt = state.routes[`${kind}:${r.key}`];
+    return r.market === market && rt?.state === "used" && rt.n > 0;
   });
 }
 
@@ -837,7 +829,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     // Supply in blue and Borrow in green, one line each, ending on the
     // market's station; each reserve the line carries an icon on it, its
     // own press, its count over it.
-    const spent = mk.supply.some((r) => route(`atoken:${r.key}`).state === "used");
+    const spent = mk.reserves.some((r) => route(`atoken:${r.key}`).state === "used");
     for (const [kind, side, at, stop, carried] of [
       ["supply", "collateral", sy, mk.sS, mk.supply],
       ["borrow", "debt", dy, mk.sD, mk.debt],

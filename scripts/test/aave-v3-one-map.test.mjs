@@ -315,12 +315,10 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, its r
   // USDC's 8 borrow-side rows: one liquidation, one repay with aTokens.
   assert.equal(state.routes["borrow:core-usdc"].n, 6);
   assert.equal(state.routes["supply:core-usdc"].state, "untouched");
-  // The aTokens it spent put USDC on Supply, with no count of supply moves.
-  assert.ok(view.icons.some((i) => i.select === "route:supply:core-usdc"));
-  assert.equal(
-    view.counts.some((x) => x.select === "route:supply:core-usdc"),
-    false,
-  );
+  // The aTokens it spent put no USDC icon on Supply: the pair carries it
+  // (Miles, 11 Dec 2026). They light Supply.
+  assert.ok(!view.icons.some((i) => i.select === "route:supply:core-usdc"));
+  assert.equal(view.tracks.find((x) => x.route === "supply:core").look, "own");
   assert.equal(
     spark.view.tracks.some((x) => x.route.startsWith("atoken:")),
     false,
@@ -333,24 +331,23 @@ test("a market's lines carry an icon per reserve they moved, each its press and 
     view.icons
       .filter((i) => i.line === line)
       .map((i) => [i.symbol, view.counts.find((c) => c.select === i.select && c.at.join() === i.at.join())?.n ?? null]);
-  // WETH 8 and wstETH 2 supplied, USDC's aTokens spent; USDC 6 borrowed,
-  // WETH's debt a delegate's.
+  // WETH 8 and wstETH 2 supplied, USDC 6 borrowed. A reserve the address
+  // did not move on a side has no icon there (Miles, 11 Dec 2026): USDC's
+  // spent aTokens ride their pair, WETH's debt the delegate's line.
   assert.deepEqual(on("route:supply:core"), [
     ["WETH", 8],
     ["wstETH", 2],
-    ["USDC", null],
   ]);
-  assert.deepEqual(on("route:borrow:core"), [
-    ["WETH", null],
-    ["USDC", 6],
-  ]);
+  assert.deepEqual(on("route:borrow:core"), [["USDC", 6]]);
+  for (const i of view.icons.filter((i) => /^route:(supply|borrow):/.test(i.select)))
+    assert.ok(state.routes[i.select.slice(6)].n > 0, i.select);
   // Along the line from its left, a step apart, on it.
   const line = view.tracks.find((t) => t.route === "supply:core");
   const xs = view.icons.filter((i) => i.line === "route:supply:core").map((i) => i.at);
   assert.ok(xs.every((p) => p[1] === line.points.at(-2)[1]));
   assert.deepEqual(
     xs.slice(1).map((p, i) => p[0] - xs[i][0]),
-    [O.AAVE_ICON_STEP, O.AAVE_ICON_STEP],
+    [O.AAVE_ICON_STEP],
   );
   // The line's count is the market's, each transaction once; no count on
   // the line, its icons carry them.
