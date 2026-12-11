@@ -41,6 +41,16 @@ export interface LidoRequest {
   /** ETH a finalized, unclaimed request pays on claim; null otherwise. */
   claimableEth: string | null;
   hint: string | null;
+  /** Under the api's LIDO_INDEX_QUEUE, where the index answered: the wallet holds the request at the head. */
+  ownedNow?: boolean;
+  /** The holder after the index's last NFT Transfer; null once claimed, and null for a row read from the chain. */
+  owner?: string | null;
+  /** WithdrawalClaimed's amountOfETH, where the index holds the claim. */
+  claimedEth?: string | null;
+  /** Where the row's amounts and status were read: a request newer than the index's checkpoint is read from the chain. */
+  source?: "index" | "chain";
+  /** The index's checkpoint block for a row read from it; null for a chain row. */
+  indexCheckpoint?: number | null;
 }
 
 /** GET /api/at-block/lido/stake */
@@ -63,12 +73,21 @@ export interface LidoStakeRead extends Contracts {
   };
   past: LidoStakeAt;
   requests: {
+    /** The request ids the wallet holds at the head. */
     count: number;
     lastFinalizedRequestId: string;
     lastCheckpointIndex: string;
-    /** The newest first. */
+    /** The newest first. From the index: every request the wallet has owned, the held ones first in the cap. */
     rows: LidoRequest[];
+    /** Held ids past the cap. */
     truncated: boolean;
+    /** Under LIDO_INDEX_QUEUE where the index answered: "index", and the block it answered through. */
+    source?: "index";
+    indexCheckpoint?: number;
+    /** Every request the wallet has owned, held now or not, claimed ones included. */
+    everOwnedCount?: number;
+    /** Whether the rows leave out some of the ever-owned requests. */
+    everOwnedTruncated?: boolean;
   };
 }
 

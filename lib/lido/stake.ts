@@ -35,7 +35,10 @@ export interface LidoSide {
   rate: number;
 }
 
-export type RequestState = "waiting" | "claimable" | "claimed";
+/** A held request waits, is claimable or (on a flag-off read) claimed. From the index, a request the
+ *  wallet no longer holds was claimed, was sent to another holder ("sent"), or left the wallet after
+ *  the index's checkpoint ("left"). */
+export type RequestState = "waiting" | "claimable" | "claimed" | "sent" | "left";
 export interface LidoRequestRow {
   id: string;
   steth: number;
@@ -44,6 +47,13 @@ export interface LidoRequestRow {
   state: RequestState;
   /** ETH the request pays on claim, for a claimable one. */
   claimable: number | null;
+  /** The wallet holds the request at the head: every row of a flag-off read. */
+  held: boolean;
+  /** The holder a sent request went to; null otherwise. */
+  owner: string | null;
+  /** The ETH a claim paid, where the index holds the claim. */
+  claimedEth: number | null;
+  finalized: boolean;
 }
 
 /** What accounts for a change in shares, from stated legs only: the wallet's
@@ -81,8 +91,13 @@ export interface LidoStake {
   windowState: LidoWindowState;
   /** The shares held then, valued at today's rate less then's, in ETH; null unless the window is "ok". */
   earned: number | null;
+  /** The requests the wallet holds at the head. */
   requests: LidoRequestRow[];
-  /** stETH in requests not yet finalized, and ETH ready to claim. */
+  /** From the index: the requests the wallet owned and no longer holds, the newest first; empty otherwise. */
+  formerRequests: LidoRequestRow[];
+  /** From the index: every request the wallet has owned, and whether the rows leave some out; null otherwise. */
+  everOwned: { count: number; truncated: boolean } | null;
+  /** stETH in held requests not yet finalized, and ETH ready to claim. */
   waitingSteth: number;
   claimableEth: number;
   requestCount: number;
@@ -113,7 +128,7 @@ export function shareCause(
   const within = (restRaw < ZERO ? -restRaw : restRaw) <= ROUNDING_WEI * BigInt(Math.max(made.length, 1));
   const fit = made.length === 0 ? "none" : within ? "all" : "part";
   return {
-    requests: made.map(requestRow),
+    requests: made.map((q) => requestRow(q)),
     requested: units(requestedRaw),
     requestedSteth: units(stethRaw),
     fit,
@@ -130,8 +145,21 @@ export function gainOn(sharesRaw: string | bigint, rateThen: string | bigint, ra
 export const growth = (rateThen: string, rateNow: string): number =>
   BigInt(rateThen) === ZERO ? 0 : units((BigInt(rateNow) * ONE) / BigInt(rateThen) - ONE);
 
-export function requestRow(q: LidoRequest): LidoRequestRow {
-  const state: RequestState = q.isClaimed ? "claimed" : q.isFinalized ? "claimable" : "waiting";
+/** Whether the wallet holds a request at the head: a flag-off row always does. */
+export const heldNow = (q: LidoRequest): boolean => q.ownedNow !== false;
+
+export function requestRow(q: LidoRequest, wallet?: string): LidoRequestRow {
+  const held = heldNow(q);
+  const elsewhere = q.owner != null && q.owner.toLowerCase() !== wallet?.toLowerCase();
+  const state: RequestState = q.isClaimed
+    ? "claimed"
+    : !held
+      ? elsewhere
+        ? "sent"
+        : "left"
+      : q.isFinalized
+        ? "claimable"
+        : "waiting";
   return {
     id: q.id,
     steth: units(q.amountOfStETH),
@@ -139,6 +167,10 @@ export function requestRow(q: LidoRequest): LidoRequestRow {
     time: q.timestamp,
     state,
     claimable: state === "claimable" && q.claimableEth != null ? units(q.claimableEth) : null,
+    held,
+    owner: state === "sent" ? q.owner! : null,
+    claimedEth: q.claimedEth != null ? units(q.claimedEth) : null,
+    finalized: q.isFinalized,
   };
 }
 
@@ -149,7 +181,10 @@ export const sharesRaw = (s: { stethShares: string; wstethBalance: string }): bi
 export function lidoStake(r: LidoStakeRead): LidoStake {
   const nowShares = sharesRaw(r.now);
   const thenShares = sharesRaw(r.past);
-  const requests = r.requests.rows.map(requestRow);
+  // The readout and the summary count held requests only, as a flag-off read does.
+  const heldRaw = r.requests.rows.filter(heldNow);
+  const requests = heldRaw.map((q) => requestRow(q, r.wallet));
+  const former = r.requests.rows.filter((q) => !heldNow(q)).map((q) => requestRow(q, r.wallet));
   return {
     wallet: r.wallet,
     now: {
@@ -172,11 +207,16 @@ export function lidoStake(r: LidoStakeRead): LidoStake {
     windowState: r.windowState,
     earned: r.windowState === "ok" ? gainOn(thenShares, r.past.rate, r.now.rate) : null,
     requests,
+    formerRequests: former,
+    everOwned:
+      r.requests.source === "index" && r.requests.everOwnedCount != null
+        ? { count: r.requests.everOwnedCount, truncated: r.requests.everOwnedTruncated === true }
+        : null,
     waitingSteth: requests.filter((q) => q.state === "waiting").reduce((a, q) => a + q.steth, 0),
     claimableEth: requests.reduce((a, q) => a + (q.claimable ?? 0), 0),
     requestCount: r.requests.count,
     truncated: r.requests.truncated,
-    cause: shareCause(thenShares, nowShares, r.then.time, r.requests.rows, r.now.rate),
+    cause: shareCause(thenShares, nowShares, r.then.time, heldRaw, r.now.rate),
   };
 }
 

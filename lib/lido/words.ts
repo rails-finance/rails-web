@@ -189,20 +189,41 @@ export const REQUESTS = {
     ]
       .filter(Boolean)
       .join(" · "),
-  state: { waiting: "Not finalized", claimable: "Claimable", claimed: "Claimed" } as const,
+  state: {
+    waiting: "Not finalized",
+    claimable: "Claimable",
+    claimed: "Claimed",
+    sent: "Sent to",
+    left: "No longer held",
+  } as const,
   /** What each state means, on the state word. */
   stateTip: {
     waiting: (q: LidoRequestRow) =>
       `In Lido's queue until an oracle report finalizes it; it then pays up to ${num(q.steth)} ETH.`,
     claimable: "Finalized: the owner claims this ETH with a transaction.",
-    claimed: "Claimed: the ETH was paid out.",
+    claimed: (q: LidoRequestRow) =>
+      q.claimedEth == null
+        ? "Claimed: the ETH was paid out."
+        : "Claimed: the queue paid this ETH out and closed the request.",
+    sent: (q: LidoRequestRow) =>
+      `The request's NFT went to this holder, who claims its ETH${q.finalized ? "; it is finalized" : " once it is finalized"}.`,
+    left: "This wallet no longer holds the request. It left after the index's last block, so the page does not name where it went.",
   },
   tip: (q: LidoRequestRow): string => {
     const t = REQUESTS.stateTip[q.state];
     return typeof t === "string" ? t : t(q);
   },
   row: (q: LidoRequestRow) => `${num(q.steth)} stETH, requested ${day(q.time)}`,
-  claim: (q: LidoRequestRow) => (q.claimable == null ? null : `${num(q.claimable)} ETH to claim`),
+  claim: (q: LidoRequestRow) =>
+    q.claimable != null
+      ? `${num(q.claimable)} ETH to claim`
+      : q.state === "claimed" && q.claimedEth != null
+        ? `${num(q.claimedEth)} ETH claimed`
+        : null,
+  /** The requests the wallet owned and no longer holds, read from the index. */
+  formerTitle: "No longer in this wallet",
+  formerTruncated: (count: number, held: number, former: number) =>
+    `This wallet has owned ${count.toLocaleString("en-US")} withdrawal requests; Rails shows ${held > 0 ? `the ${held} it holds and ` : ""}the newest ${former} it no longer holds.`,
 };
 
 export interface ExplainGroupWords {
@@ -322,6 +343,9 @@ export function requestsExplainer(s: LidoStake): ExplainGroupWords[] {
               `The ${num(s.claimableEth)} claimable ETH stays in the queue until the owner claims it with a transaction.`,
             ]
           : ["Once finalized, the ETH stays in the queue until the owner claims it with a transaction."]),
+        ...(s.formerRequests.length > 0
+          ? ["The requests this wallet no longer holds count toward none of the figures above."]
+          : []),
         REQUESTS.what,
       ],
     },

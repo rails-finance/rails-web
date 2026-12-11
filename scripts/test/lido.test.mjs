@@ -371,3 +371,200 @@ test("a row's note: why the shares moved and why Earned is empty, in a few words
     assert.doesNotMatch(n, /\.$|^[A-Z]/);
   }
 });
+
+// ── the index's rows (the api's LIDO_INDEX_QUEUE) ──
+const { requestProv, requestsFinderProv } = await import("../../lib/lido/provenance.ts");
+
+const CHECKPOINT = 26_387_900;
+const OTHER = "0x00000000000000000000000000000000000000aa";
+/** The flag-on shape: the held rows of `read()` from the index, one made after the checkpoint
+ *  from the chain, and two the wallet no longer holds: one claimed, one sent to OTHER. */
+const indexed = (over = {}) => {
+  const base = read();
+  const fromIndex = (q) => ({
+    ...q,
+    ownedNow: true,
+    owner: base.wallet,
+    claimedEth: null,
+    source: "index",
+    indexCheckpoint: CHECKPOINT,
+  });
+  const [waiting, claimable] = base.requests.rows;
+  return read({
+    requests: {
+      ...base.requests,
+      count: 3,
+      rows: [
+        {
+          id: "141400",
+          amountOfStETH: `3${E}`,
+          amountOfShares: "2400000000000000000",
+          timestamp: 1_794_355_000,
+          isFinalized: false,
+          isClaimed: false,
+          claimableEth: null,
+          hint: null,
+          ownedNow: true,
+          owner: null,
+          claimedEth: null,
+          source: "chain",
+          indexCheckpoint: null,
+        },
+        fromIndex(waiting),
+        fromIndex(claimable),
+        {
+          ...fromIndex({ ...base.requests.rows[2], isFinalized: true, isClaimed: true }),
+          ownedNow: false,
+          owner: null,
+          claimedEth: "4990000000000000000",
+        },
+        {
+          ...fromIndex({
+            id: "140500",
+            amountOfStETH: `7${E}`,
+            amountOfShares: "5600000000000000000",
+            timestamp: 1_789_000_000,
+            isFinalized: false,
+            isClaimed: false,
+            claimableEth: null,
+            hint: null,
+          }),
+          ownedNow: false,
+          owner: OTHER,
+        },
+      ],
+      truncated: false,
+      source: "index",
+      indexCheckpoint: CHECKPOINT,
+      everOwnedCount: 5,
+      everOwnedTruncated: false,
+      ...over,
+    },
+  });
+};
+
+test("flag off: every row is held, none former, no ever-owned count, receipts on the chain", () => {
+  const r = read();
+  const s = lidoStake(r);
+  assert.deepEqual(
+    s.requests.map((q) => [q.state, q.held, q.owner, q.claimedEth]),
+    [
+      ["waiting", true, null, null],
+      ["claimable", true, null, null],
+      ["claimed", true, null, null],
+    ],
+  );
+  assert.deepEqual(s.formerRequests, []);
+  assert.equal(s.everOwned, null);
+  assert.equal(REQUESTS.tip(s.requests[2]), "Claimed: the ETH was paid out.");
+  assert.equal(REQUESTS.claim(s.requests[2]), null);
+  const p = requestProv(s.requests[0], r);
+  assert.equal(p.pclass, "state");
+  assert.match(p.via, /^rails-server · eth_call @ block 26,388,003$/);
+  assert.match(p.inputs[0].label, /^getWithdrawalStatus\(\[141346\]\)/);
+  const f = requestsFinderProv(r);
+  assert.equal(f.summary.split(" — ").length, 2);
+  assert.match(f.summary, /holds for this wallet at block 26,388,003 .*: 3\.$/);
+});
+
+test("the index: held rows as before, claimed and sent rows apart, the counts from held rows only", () => {
+  const r = indexed();
+  const s = lidoStake(r);
+  assert.deepEqual(
+    s.requests.map((q) => [q.id, q.state]),
+    [
+      ["141400", "waiting"],
+      ["141346", "waiting"],
+      ["141290", "claimable"],
+    ],
+  );
+  assert.deepEqual(
+    s.formerRequests.map((q) => [q.id, q.state, q.owner]),
+    [
+      ["141000", "claimed", null],
+      ["140500", "sent", OTHER],
+    ],
+  );
+  // The sent request's 7 stETH waits in the queue, for its new holder: outside the wallet's figures.
+  assert.equal(s.waitingSteth, 1003);
+  assert.ok(Math.abs(s.claimableEth - 2) < 1e-9);
+  assert.equal(s.requestCount, 3);
+  assert.match(REQUESTS.summary(s), /^1,003 stETH not finalized · 2 ETH claimable$/);
+  assert.deepEqual(s.everOwned, { count: 5, truncated: false });
+  const [claimed, sent] = s.formerRequests;
+  assert.equal(REQUESTS.claim(claimed), "4.99 ETH claimed");
+  assert.equal(REQUESTS.tip(claimed), "Claimed: the queue paid this ETH out and closed the request.");
+  assert.equal(REQUESTS.claim(sent), null);
+  assert.equal(REQUESTS.state[sent.state], "Sent to");
+  assert.match(REQUESTS.tip(sent), /went to this holder, who claims its ETH once it is finalized\.$/);
+  assert.ok(
+    requestsExplainer(s)[0].bullets.includes(
+      "The requests this wallet no longer holds count toward none of the figures above.",
+    ),
+  );
+  // The readout's cause reads the held requests alone, as a flag-off read does: a request claimed
+  // inside the window is left out of it.
+  const late = indexed();
+  late.requests.rows[3] = { ...late.requests.rows[3], timestamp: 1_792_000_000 };
+  assert.deepEqual(
+    lidoStake(late).cause.requests.map((q) => q.id),
+    ["141290", "141346", "141400"],
+  );
+});
+
+test("a request that left after the checkpoint names no holder", () => {
+  const r = indexed();
+  r.requests.rows[1] = { ...r.requests.rows[1], ownedNow: false };
+  const s = lidoStake(r);
+  const left = s.formerRequests.find((q) => q.id === "141346");
+  assert.equal(left.state, "left");
+  assert.equal(left.owner, null);
+  assert.equal(REQUESTS.state.left, "No longer held");
+  assert.equal(s.waitingSteth, 3);
+});
+
+test("the index's receipts: a row names Sieve through the checkpoint, a chain row the head's calls", () => {
+  const r = indexed();
+  const s = lidoStake(r);
+  const chainRow = requestProv(s.requests[0], r);
+  assert.equal(chainRow.pclass, "state");
+  assert.match(chainRow.via, /eth_call @ block 26,388,003/);
+  const indexRow = requestProv(s.requests[2], r);
+  assert.equal(indexRow.pclass, "emitted");
+  assert.equal(indexRow.via, "rails-server · Rails's index of Ethereum (Sieve), through block 26,387,900");
+  assert.match(
+    indexRow.summary,
+    /^Withdrawal request 141290 — .*Sieve's capture of the withdrawal queue's WithdrawalRequested, Transfer, WithdrawalsFinalized and WithdrawalClaimed logs through block 26,387,900\./,
+  );
+  assert.ok(indexRow.inputs.some((i) => i.label.startsWith("getClaimableEther([141290]")));
+  const claimed = requestProv(s.formerRequests[0], r);
+  assert.ok(
+    claimed.inputs.some((i) => i.label === "WithdrawalClaimed · amountOfETH" && i.value === "4990000000000000000"),
+  );
+  assert.ok(claimed.inputs.some((i) => i.label.startsWith("getWithdrawalRequests(") && i.value === "false"));
+  const sent = requestProv(s.formerRequests[1], r);
+  assert.ok(sent.inputs.some((i) => i.label === "holder after the last Transfer" && i.value === OTHER));
+  const f = requestsFinderProv(r);
+  assert.equal(f.summary.split(" — ").length, 2);
+  assert.match(
+    f.summary,
+    /through block 26,387,900, with any made after it: 5\. The ids .* at block 26,388,003 .*: 3\.$/,
+  );
+  assert.deepEqual(
+    f.inputs.map((i) => i.value),
+    ["5", "3", "141296"],
+  );
+});
+
+test("everOwnedTruncated: the line says how many the wallet has owned and what the page shows", () => {
+  const s = lidoStake(indexed({ everOwnedCount: 240, everOwnedTruncated: true }));
+  assert.deepEqual(s.everOwned, { count: 240, truncated: true });
+  assert.equal(
+    REQUESTS.formerTruncated(s.everOwned.count, s.requests.length, s.formerRequests.length),
+    "This wallet has owned 240 withdrawal requests; Rails shows the 3 it holds and the newest 2 it no longer holds.",
+  );
+  assert.equal(
+    REQUESTS.formerTruncated(120, 0, 100),
+    "This wallet has owned 120 withdrawal requests; Rails shows the newest 100 it no longer holds.",
+  );
+});
