@@ -495,16 +495,19 @@ const C = RAIL_ONE_COMPACT;
  *  liquidations' stop, Supply and Debt a row apart (one line each, its
  *  assets' icons on it), then the interest's stop and the suppliers'
  *  share's (`loop`, `share`), then the foot. Markets one step apart, a
- *  market's heading 34 above its station. */
+ *  market's name inside its box at its top left (Miles, 11 Dec 2026). */
 export const AAVE_ONE_BAND = {
-  liq: 48,
-  supply: 48,
-  debt: 48 + C.row,
+  liq: 56,
+  supply: 56,
+  debt: 56 + C.row,
   loop: 16,
   share: 40,
   foot: 18,
   gap: C.bandGap,
-  heading: 34,
+  heading: 0,
+  /** The market's name's baseline row and indent inside its box. */
+  name: 20,
+  indent: 16,
 } as const;
 
 const BAND_X = 256;
@@ -602,15 +605,15 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   for (const m of dep.markets) {
     const rs = state.reserves.filter((r) => r.market === m.key);
     if (rs.length === 0) continue;
-    // The market's heading, its E-Mode mark after it while on.
+    // The market's name inside its box (Miles, 11 Dec 2026), its E-Mode
+    // mark after it while on.
     const e = state.emode[m.key];
     texts.push({
       text: m.name.toUpperCase(),
-      at: [BAND_X, y + 12],
+      at: [BAND_X + B.indent, y + B.heading + B.name],
       anchor: "start",
       group: null,
       kind: "caps",
-      after: "market",
       ...(e
         ? {
             mark: {

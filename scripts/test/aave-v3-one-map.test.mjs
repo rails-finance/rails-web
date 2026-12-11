@@ -87,11 +87,23 @@ test("markets: one band and one station per market, one Supply and one Debt line
       ["etherfi", false, true],
     ],
   );
-  // No head: the market's heading names it, its lines' icons its reserves.
-  assert.deepEqual(
-    view.texts.filter((t) => t.kind === "caps" && t.after === "market").map((t) => t.text),
-    ["CORE", "PRIME", "ETHERFI"],
+  // No head: the market's name inside its box at its top left, no word
+  // "market" after it (Miles, 11 Dec 2026); its lines' icons its reserves.
+  const named = view.texts.filter(
+    (t) => t.kind === "caps" && t.group === null && /^(CORE|PRIME|ETHERFI)$/.test(t.text),
   );
+  assert.deepEqual(
+    named.map((t) => [t.text, t.after]),
+    [
+      ["CORE", undefined],
+      ["PRIME", undefined],
+      ["ETHERFI", undefined],
+    ],
+  );
+  for (const t of named) {
+    const z = view.zones[named.indexOf(t)].box;
+    assert.ok(t.at[0] > z.x && t.at[1] > z.y && t.at[1] < z.y + z.h, `${t.text} inside its box`);
+  }
   assert.ok(view.bands.every((b) => b.note === undefined));
   // One box per market, its band on it; a market the address never used
   // greyed.
@@ -416,8 +428,8 @@ test("decision 0075 point 8: service lines neutral and with no timeline; every c
 test("SparkLend: one market's station through the same builder, the routes out named for SparkLend", () => {
   const { view } = spark;
   assert.deepEqual(
-    view.texts.filter((t) => t.after === "market").map((t) => t.text),
-    ["SPARKLEND"],
+    view.texts.filter((t) => t.kind === "caps" && t.text === "SPARKLEND").map((t) => t.after),
+    [undefined],
   );
   assert.deepEqual(
     view.bands.map((b) => [b.key, b.used]),
@@ -875,10 +887,11 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // station compact, its lines bending in (11 Dec 2026) 1078, 1078 and
   // 1028 wide; the interest's loop room for its tokens' icons 1080 wide;
   // the liquidations on Supply's row (11 Dec 2026) 730 high; Umbrella on
-  // its market's row, the Treasury in its column (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1030, h: 730 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1028, h: 730 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1028, h: 398 }); // was 1032 by 1956
+  // its market's row, the Treasury in its column (11 Dec 2026) 1030 wide;
+  // each market's name inside its box (11 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 1030, h: 652 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1028, h: 652 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 1028, h: 372 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {
