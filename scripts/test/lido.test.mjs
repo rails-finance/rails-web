@@ -502,7 +502,7 @@ test("the index: held rows as before, claimed and sent rows apart, the counts fr
   assert.equal(REQUESTS.tip(sent), "This address now owns the request and claims its ETH once it is finalized.");
   assert.equal(REQUESTS.tip({ ...sent, finalized: true }), "This address now owns the request and can claim its ETH.");
   assert.ok(
-    requestsExplainer(s)[0].bullets.includes("The figures above count only the requests this wallet owns now."),
+    requestsExplainer(s)[0].bullets.includes("The totals at the top count only the requests this wallet owns now."),
   );
   // The readout's cause reads the held requests alone, as a flag-off read does: a request claimed
   // inside the window is left out of it.
@@ -577,7 +577,7 @@ test("everOwnedTruncated: the line says how many the wallet has owned and what t
   );
 });
 
-test("no request held, former ones listed: the none line holds beside them, and the (i) still reads", () => {
+test("no request held, former ones listed: the none line shows above them, and the (i) still reads", () => {
   const r = indexed();
   r.requests = { ...r.requests, count: 0, rows: r.requests.rows.filter((q) => q.ownedNow === false) };
   const s = lidoStake(r);
@@ -586,6 +586,6 @@ test("no request held, former ones listed: the none line holds beside them, and 
   assert.equal(REQUESTS.noneNow, "This wallet owns no withdrawal request now.");
   assert.equal(REQUESTS.summary(s), "");
   const bullets = requestsExplainer(s)[0].bullets;
-  assert.ok(bullets.includes("The figures above count only the requests this wallet owns now."));
+  assert.ok(!bullets.includes("The totals at the top count only the requests this wallet owns now."));
   assert.ok(!bullets.some((b) => /not yet finalized/.test(b)));
 });

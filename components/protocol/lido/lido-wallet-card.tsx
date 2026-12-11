@@ -15,7 +15,7 @@ import { CARD_WORDS, REQUESTS } from "@/lib/lido/words";
 export function LidoWalletCard({ read }: { read: LidoStakeRead }) {
   const s = lidoStake(read);
   const requests = REQUESTS.summary(s);
-  // An unclaimed withdrawal request the wallet holds the position open with no shares left.
+  // An unclaimed withdrawal request the wallet holds keeps the position open with no shares left.
   const closed = s.now.shares === 0 && !read.requests.rows.some((q) => heldNow(q) && !q.isClaimed);
   return (
     <div data-position-card={`lido:${read.wallet.toLowerCase()}`}>

@@ -353,7 +353,9 @@ export function requestsExplainer(s: LidoStake): ExplainGroupWords[] {
               `The ${num(s.claimableEth)} claimable ETH stays in the queue until the owner claims it with a transaction.`,
             ]
           : ["Once finalized, the ETH stays in the queue until the owner claims it with a transaction."]),
-        ...(s.formerRequests.length > 0 ? ["The figures above count only the requests this wallet owns now."] : []),
+        ...(s.requests.length > 0 && s.formerRequests.length > 0
+          ? ["The totals at the top count only the requests this wallet owns now."]
+          : []),
         REQUESTS.what,
       ],
     },
