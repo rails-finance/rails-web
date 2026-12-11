@@ -557,7 +557,7 @@ export function Chosen({
           ? lid === "interest-paid"
             ? "This address pays interest in each asset it borrowed."
             : lid === "interest-earned"
-              ? `This address earns interest in each asset it supplied, as its ${dep.aToken} balance grows. It comes from that asset’s borrowers.`
+              ? `This address earns interest in each asset it supplied, as its ${dep.aToken} balance grows. Each asset’s borrowers pay it; the Treasury takes the reserve factor from their payment, and its suppliers share the rest.`
               : lid === "reserve-factor"
                 ? "Each reserve’s reserve factor is the part of its borrowers’ interest that goes to the Treasury."
                 : lid === "liquidated"
@@ -569,19 +569,25 @@ export function Chosen({
                     : null
           : null;
       const words = view.lanes.find((x) => x.select === sel)?.label || lid.replace(/-/g, " ");
-      // The interest's lines: a tile per asset it moves in, what reaches
-      // the suppliers and what the Treasury takes (Miles, 11 Dec 2026).
+      // The interest's lines: a tile per asset it moves in; on the paid,
+      // what reaches the suppliers and what the Treasury takes; on the
+      // earned, the suppliers' share (Miles, 11 Dec 2026).
       const split = (way: "paid" | "earned") =>
         isMarket(key)
           ? interestIn(key!, way).flatMap((r) =>
               r.reserveFactor == null
                 ? []
                 : [
-                    {
-                      label: r.symbol,
-                      value: `${aavePercent(1 - r.reserveFactor)} to suppliers`,
-                      sub: `${aavePercent(r.reserveFactor)} to the Treasury`,
-                    },
+                    way === "paid"
+                      ? {
+                          label: r.symbol,
+                          value: `${aavePercent(1 - r.reserveFactor)} to suppliers`,
+                          sub: `${aavePercent(r.reserveFactor)} to the Treasury`,
+                        }
+                      : // What reaches the suppliers, this address among them:
+                        // the reserve factor is taken before, from the
+                        // borrowers' payment (Miles, 11 Dec 2026).
+                        { label: r.symbol, value: `${aavePercent(1 - r.reserveFactor)} of borrowers’ interest` },
                   ],
             )
           : [];
