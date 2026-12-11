@@ -531,6 +531,9 @@ const REWARD_X = BAND_X + 150;
 /** An interchange's two nodes, as the address's stem is spaced. */
 const NODE_STEP =
   2 * (RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2) + 2 * (RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2);
+/** Supply's and Debt's 45° bends into the station: their rows a step from
+ *  the middle, their circles a node either side of it. */
+const BEND = (AAVE_ONE_BAND.debt - AAVE_ONE_BAND.supply) / 2 - NODE_STEP / 2;
 
 /** The reserves a market's Supply or Debt carries: each its icon on the
  *  line. On Supply, a reserve the address supplied, spent with a repay with
@@ -586,6 +589,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     yL: number;
     sy: number;
     dy: number;
+    /** The station's circles for the liquidations, Supply and Debt. */
+    sL: number;
+    sS: number;
+    sD: number;
     yP: number;
     yS: number;
   }
@@ -618,9 +625,15 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     y += B.heading;
     const Z = y;
     const dy = Z + B.debt;
-    const yP = dy + B.loop + B.share / 2;
-    const yS = yP + B.share / 2;
-    const h = yS + B.foot - Z;
+    // The station compact, its circles touching (as Liquity V2's, Miles 11
+    // Dec 2026), centred between Supply and Debt: the liquidations' stop,
+    // Supply's, Debt's, the interest's and the suppliers' share's; each line
+    // bends at 45° into its circle.
+    const mid = Z + (B.supply + B.debt) / 2;
+    const at = (i: number) => mid + (i - 1.5) * NODE_STEP;
+    const yP = at(3);
+    const yS = at(4);
+    const h = Math.max(yS + B.foot, dy + B.foot + B.loop) - Z;
     markets.push({
       key: m.key,
       name: m.name,
@@ -634,6 +647,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       yL: Z + B.liq,
       sy: Z + B.supply,
       dy,
+      sL: at(0),
+      sS: at(1),
+      sD: at(2),
       yP,
       yS,
     });
@@ -648,11 +664,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   };
   const most = Math.max(1, ...markets.flatMap((m) => [m.supply.length, m.debt.length]));
   const symbols = Math.max(1, ...markets.map((m) => m.reserves.filter((r) => state.delegates[r.key]).length));
-  const NAME_X = Math.max(SX_MIN - 72, PIP_X + (most - 1) * AAVE_ICON_STEP + NAME_PAST_ICONS);
-  const SX = Math.max(SX_MIN, NAME_X + 72 + (symbols - 1) * SYMBOL_W);
+  const NAME_X = Math.max(SX_MIN - 72 - BEND, PIP_X + (most - 1) * AAVE_ICON_STEP + NAME_PAST_ICONS);
+  const SX = Math.max(SX_MIN, NAME_X + 72 + BEND + (symbols - 1) * SYMBOL_W);
   /** A repay with aTokens' pair, left of the station between Supply and
    *  Debt; a second a step left of it. */
-  const AT_X = SX - 32;
+  const AT_X = SX - BEND - 10;
   /** The interest's split. */
   const SPLIT_X = SX + 3 * C.lane;
   /** The station's east edge, past the △ counts on the liquidations' line. */
@@ -673,6 +689,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const rates: RailOneRate[] = [];
   const counts: RailOneCount[] = [];
   const icons: RailOneIcon[] = [];
+  /** Supply's and Debt's last point, on the station past the bend. */
+  const bends = new Map<string, Pt>();
 
   const first = markets[0];
   const last = markets[markets.length - 1];
@@ -740,7 +758,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     label: "Liquidators",
     name: { side: "above", at: [LIQ_X, LIQ_Y] },
   });
-  const coverLow = Math.max(...markets.filter((m) => m.covered).map((m) => m.dy), -Infinity);
+  const coverLow = Math.max(...markets.filter((m) => m.covered).map((m) => m.sD), -Infinity);
   if (hasCover && dep.cover) {
     const bad = state.badDebt.some((k) => state.reserves.find((r) => r.key === k)?.covered);
     lanes.push({
@@ -809,15 +827,15 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       icons: (mUsed ? [...new Set([...mk.supply, ...mk.debt])] : mk.reserves).slice(0, 4).map((r) => r.symbol),
       ...(mUsed ? {} : { idleWords: state.gap ? ", not counted" : ", not used by this address" }),
     });
-    const stops: Pt[] = [[SX, mk.yL]];
+    const stops: Pt[] = [[SX, mk.sL]];
 
     // Supply in blue and Borrow in green, one line each, ending on the
     // market's station; each reserve the line carries an icon on it, its
     // own press, its count over it.
     const spent = mk.supply.some((r) => route(`atoken:${r.key}`).state === "used");
-    for (const [kind, side, at, carried] of [
-      ["supply", "collateral", sy, mk.supply],
-      ["borrow", "debt", dy, mk.debt],
+    for (const [kind, side, at, stop, carried] of [
+      ["supply", "collateral", sy, mk.sS, mk.supply],
+      ["borrow", "debt", dy, mk.sD, mk.debt],
     ] as const) {
       const id = `${kind}:${m}`;
       const rt = route(id);
@@ -827,9 +845,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         group: m,
         // A repay with aTokens spends Supply, so it lights it.
         look: rt.state === "used" || (kind === "supply" && spent) ? "own" : "idle",
+        // Level to the bend; its 45° into the station added once the
+        // address's row has laid the level run (`bends`).
         points: [
           [BAND_X, at],
-          [SX, at],
+          [SX - Math.abs(stop - at), at],
         ],
         strands: railStrands([side]),
         pill: [PIP_X, at],
@@ -851,23 +871,25 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         });
         if (rr.state === "used" && rr.n > 0) counts.push(own(sel, p, rr, m));
       });
-      stops.push([SX, at]);
+      bends.set(id, [SX, stop]);
+      stops.push([SX, stop]);
     }
 
     // Supply and Debt: each its line's stop on the market's station,
     // named before it, its settings and third parties after the name.
-    const st = (id: string, at: number, label: string): RailOneStation => ({
+    const st = (id: string, at: number, stop: number, label: string): RailOneStation => ({
       id: `${id}:${m}`,
       select: `station:${id}:${m}`,
       group: m,
-      at: [SX, at],
+      at: [SX, stop],
       shape: "pill",
       label,
+      // Over its line's level run, before the bend.
       name: { side: "above", at: [NAME_X, at], align: "end" },
       symbols: "after",
       ...(mUsed ? {} : { idle: true as const }),
     });
-    stations.push(st("supply", sy, "Supply"), st("debt", dy, "Debt"));
+    stations.push(st("supply", sy, mk.sS, "Supply"), st("debt", dy, mk.sD, "Debt"));
 
     // A setting or a third party after its line's name (decision 0075
     // point 3): on Supply one collateral tick for the market, its switches
@@ -954,15 +976,16 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         group: m,
         look: bad ? "lane" : "idle",
         points: [
-          [COVER_X, dy],
-          [SX, dy],
+          // Level into Debt's circle, over the interest's.
+          [COVER_X, mk.sD],
+          [SX, mk.sD],
         ],
         way: "one",
         label: "covers bad debt",
-        labelAt: [SX + 12, dy - 9],
+        labelAt: [SX + 12, mk.sD - 9],
         labelNear: true,
         anchor: "start",
-        ...(dy < liqEnd ? { bridges: [[LIQ_X, dy] as Pt] } : {}),
+        ...(mk.sD < liqEnd ? { bridges: [[LIQ_X, mk.sD] as Pt] } : {}),
       });
     }
 
@@ -1064,13 +1087,14 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       dashed: true,
       points: [
         [LIQ_X, mk.yL],
-        [SX, mk.yL],
+        [SX + (mk.sL - mk.yL), mk.yL],
+        [SX, mk.sL],
       ],
       way: "two",
       label: acts.length ? "liquidated" : "",
       // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
       labelNear: true,
-      labelAt: [SX + 12, mk.yL - 9],
+      labelAt: [SX + (mk.sL - mk.yL) + 8, mk.yL - 9],
       anchor: "start",
       ...(acts.length ? { via: "station:liquidators" } : {}),
     });
@@ -1120,6 +1144,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const DX = Math.max(72, RX + 30 + LANE * half - BAND_X);
   railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts, icons }, DX);
   const { circles, ry: RY } = railOneFan(fan, RX, () => false, FOOT / 2, LANE, CH);
+  for (const t of fan) {
+    const b = bends.get(t.route);
+    if (b) t.points.push([b[0] + DX, b[1]]);
+  }
   const HX = RX - NODE_STEP;
   const HY = RY;
   const hub = { at: [RX, RY] as Pt, circles, stem: [HX, HY] as Pt, label: circles[0]?.at ?? ([RX, RY] as Pt) };

@@ -243,11 +243,14 @@ test("a liquidation: one line from the Liquidators into the market's station, it
   assert.equal(line.label, "liquidated");
   assert.equal(line.labelNear, true);
   assert.equal(line.via, "station:liquidators");
-  // From the Liquidators' trunk, level, into the station's top circle.
+  // From the Liquidators' trunk, level, then 45° into the station's top
+  // circle (Miles, 11 Dec 2026).
   const liq = view.stations.find((s) => s.id === "liquidators");
   // (railOneFinish bends its first point into the trunk.)
   assert.equal(line.points[0][0], liq.at[0]);
-  assert.equal(line.points.at(-2)[1], line.points.at(-1)[1]);
+  const [a, b] = line.points.slice(-2);
+  assert.equal(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+  assert.deepEqual(b, view.stations.find((s) => s.select === "station:market:core").stops[0]);
   // Its △ inside the market's box, over Supply's line.
   const z = view.zones.find((x) => x.id === "band:core").box;
   assert.ok(hits[0].at[0] < z.x + z.w && hits[0].at[1] > z.y, "inside the station's box");
@@ -256,7 +259,7 @@ test("a liquidation: one line from the Liquidators into the market's station, it
   // the lowest liquidated market, idle below.
   assert.equal(view.lanes.find((l) => l.id === "liquidated:prime").look, "idle");
   const hot = view.lanes.find((l) => l.id === "liq-trunk:hot");
-  assert.equal(hot.points.at(-1)[1], line.points.at(-1)[1]);
+  assert.equal(hot.points.at(-1)[1], line.points.at(-2)[1]);
   assert.equal(view.lanes.find((l) => l.id === "liq-trunk:idle").look, "idle");
   // The route counts hold the address's own moves: the seized and repaid
   // legs are the liquidator's.
@@ -272,8 +275,10 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, its r
   const t = view.tracks.find((x) => x.route === "atoken:core-usdc");
   assert.deepEqual(t.strands.map((s) => s.side).sort(), ["collateral", "debt"]);
   const st = (id) => view.stations.find((s) => s.select === id).at;
-  const sy = st("station:supply:core")[1];
-  const dy = st("station:debt:core")[1];
+  // The lines' level rows, where their names stand.
+  const row = (id) => view.stations.find((s) => s.select === id).name.at[1];
+  const sy = row("station:supply:core");
+  const dy = row("station:debt:core");
   // Between the market's lines, left of its station.
   assert.deepEqual([t.points[0][1], t.points.at(-1)[1]], [sy, dy]);
   assert.ok(t.points[0][0] < st("station:supply:core")[0]);
@@ -321,7 +326,7 @@ test("a market's lines carry an icon per reserve they moved, each its press and 
   // Along the line from its left, a step apart, on it.
   const line = view.tracks.find((t) => t.route === "supply:core");
   const xs = view.icons.filter((i) => i.line === "route:supply:core").map((i) => i.at);
-  assert.ok(xs.every((p) => p[1] === line.points.at(-1)[1]));
+  assert.ok(xs.every((p) => p[1] === line.points.at(-2)[1]));
   assert.deepEqual(
     xs.slice(1).map((p, i) => p[0] - xs[i][0]),
     [O.AAVE_ICON_STEP, O.AAVE_ICON_STEP],
@@ -754,6 +759,31 @@ function widestGutter(view) {
   return { x: widest(iv.x), y: widest(iv.y) };
 }
 
+test("the market's station compact (Miles, 11 Dec 2026): its circles touching, Supply and Debt bending 45° into theirs", () => {
+  for (const x of [aave, spark]) {
+    const v = x.view;
+    for (const st of v.stations.filter((s) => s.select.startsWith("station:market:"))) {
+      const ys = st.stops.map((p) => p[1]);
+      const steps = ys.slice(1).map((y, i) => y - ys[i]);
+      assert.ok(
+        steps.every((d) => d === steps[0]),
+        st.select,
+      );
+      assert.ok(steps[0] <= 20, st.select);
+      const m = st.select.split(":")[2];
+      for (const id of [`supply:${m}`, `borrow:${m}`]) {
+        const t = v.tracks.find((t) => t.route === id);
+        const [a, b] = t.points.slice(-2);
+        assert.ok(
+          st.stops.some((p) => p[0] === b[0] && p[1] === b[1]),
+          id,
+        );
+        assert.equal(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]), `${id}: 45°`);
+      }
+    }
+  }
+});
+
 test("decision 0075 point 9: no empty gutter wider than two steps, the trunks from the bands' east edge", () => {
   const C = S.RAIL_ONE_COMPACT;
   for (const x of [aave, heavy, spark]) {
@@ -789,7 +819,7 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
     const B = O.AAVE_ONE_BAND;
     for (const z of v.zones) {
       const m = z.id.replace(/^band:/, "");
-      const at = (id) => v.stations.find((x) => x.select === id).at[1];
+      const at = (id) => v.stations.find((x) => x.select === id).name.at[1];
       assert.equal(at(`station:supply:${m}`) - z.box.y, B.supply, m);
       assert.equal(at(`station:debt:${m}`) - at(`station:supply:${m}`), C.row, m);
     }
@@ -799,9 +829,10 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
 test("decision 0075 point 9: the maps' drawing against their size before the compact layout", () => {
   // Point 9 gave 1748, 970 and 1332 high; point 10's names-only heads
   // 1672, 954 and 1236; a market as one station (11 Dec 2026) 1510, 1090
-  // and 998; one Supply and one Debt line per market (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1078, h: 922 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1078, h: 922 }); // was 1058 by 1432
+  // and 998; one Supply and one Debt line per market 922, 922 and 424; the
+  // station compact, its lines bending in (11 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 1078, h: 808 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1078, h: 808 }); // was 1058 by 1432
   assert.deepEqual(spark.view.size, { w: 1028, h: 424 }); // was 1032 by 1956
 });
 
