@@ -519,6 +519,8 @@ const SX_MIN = 600;
 const NAME_PAST_ICONS = 90;
 /** A symbol's room after a line's name, past the first's. */
 const SYMBOL_W = 48;
+/** A repay with aTokens' level run along Supply and Debt before its turn. */
+const AT_RUN = 40;
 /** A credit delegate's line, from where it fades in to the address's first
  *  line. */
 const DELEGATE_RUN = 200;
@@ -663,7 +665,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const SX = Math.max(SX_MIN, NAME_X + 72 + BEND + (symbols - 1) * SYMBOL_W);
   /** A repay with aTokens' pair, left of the station between Supply and
    *  Debt; a second a step left of it. */
-  const AT_X = SX - BEND - 10;
+  const AT_X = SX - 22;
   /** The interest's split. */
   const SPLIT_X = SX + 3 * C.lane;
   /** The station's east edge, past the △ counts on the liquidations' line. */
@@ -933,26 +935,30 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     }
 
     // A repay with aTokens: its own blue and green pair from Supply to Debt
-    // (decision 0075 point 7), left of the station, its reserve's icon on
-    // it and its count left of that.
+    // (decision 0075 point 7), a U left of the station (Miles, 11 Dec 2026):
+    // along Supply, round a half circle, back along Debt; its reserve's
+    // icon at the turn's far point, its count inside the U.
     const pairs = mk.reserves.filter((r) => route(`atoken:${r.key}`).state === "used");
     pairs.forEach((r, i) => {
       const at = route(`atoken:${r.key}`);
-      const x = AT_X - i * AAVE_ICON_STEP;
+      const R = (dy - sy) / 2;
+      const cx = AT_X - R - i * AAVE_ICON_STEP;
+      const x = cx + R;
+      const x1 = cx - AT_RUN;
       const sel = `route:atoken:${r.key}`;
-      // Over the middle, clear of Debt's name over its line.
-      const mid = sy + Math.round((dy - sy) / 2) - 8;
+      const mid = sy + R;
+      const arc: Pt[] = Array.from({ length: 13 }, (_, j) => {
+        const a = -Math.PI / 2 + (j * Math.PI) / 12;
+        return [Math.round((cx + R * Math.cos(a)) * 10) / 10, Math.round((mid + R * Math.sin(a)) * 10) / 10];
+      });
       tracks.push({
         route: `atoken:${r.key}`,
         select: sel,
         group: m,
         look: "own",
-        points: [
-          [x, sy],
-          [x, dy],
-        ],
-        // Blue left of green, as Supply sits over Debt.
-        strands: railStrands(["debt", "collateral"]),
+        points: [[x1, sy], ...arc, [x1, dy]],
+        // Blue outside, on Supply's side where the U leaves it.
+        strands: railStrands(["collateral", "debt"]),
         pill: [x, mid],
       });
       icons.push({
@@ -966,7 +972,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       counts.push({ ...own(sel, [x, mid], at, m), side: "left" });
       // Its words once, left of the leftmost pair.
       if (i === pairs.length - 1)
-        texts.push({ text: `repay with ${dep.aToken}s`, at: [x - 50, mid], anchor: "end", group: m, select: sel });
+        texts.push({ text: `repay with ${dep.aToken}s`, at: [x1 - 10, mid], anchor: "end", group: m, select: sel });
     });
 
     // The cover's branch into Debt, where it covers any of the market's

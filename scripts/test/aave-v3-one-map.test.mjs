@@ -310,7 +310,13 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, its r
   const words = view.texts.find((x) => x.text === "repay with aTokens" && x.select === "route:atoken:core-usdc");
   assert.ok(words.at[1] > sy + 15 && words.at[1] < dy - 15, "under Supply's line, over Debt's name");
   assert.equal(words.anchor, "end");
-  assert.ok(words.at[0] <= t.points[0][0] - 40);
+  assert.ok(words.at[0] < t.points[0][0]);
+  // A U (Miles, 11 Dec 2026): level along Supply, round a half circle
+  // whose far point carries the icon, level back along Debt.
+  assert.equal(t.points[1][1], sy);
+  assert.equal(t.points.at(-2)[1], dy);
+  assert.equal(Math.max(...t.points.map((p) => p[0])), t.pill[0]);
+  assert.equal(t.pill[1], (sy + dy) / 2);
   assert.equal(c.at[1], words.at[1]);
   // USDC's 8 borrow-side rows: one liquidation, one repay with aTokens.
   assert.equal(state.routes["borrow:core-usdc"].n, 6);
