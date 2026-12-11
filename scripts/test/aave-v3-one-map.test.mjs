@@ -293,8 +293,15 @@ test("a liquidation: one line from the Liquidators into the market's station, it
 
 test("repay with aTokens: its own blue and green pair from Supply to Debt, its reserve's icon on it, its count left; the Borrow count leaves it out", () => {
   const { view, state } = aave;
-  const t = view.tracks.find((x) => x.route === "atoken:core-usdc");
-  assert.deepEqual(t.strands.map((s) => s.side).sort(), ["collateral", "debt"]);
+  // Blue from Supply to the icon, green from it to Debt (Miles, 11 Dec
+  // 2026): one press, two halves meeting at the icon.
+  const up = view.tracks.find((x) => x.route === "atoken:core-usdc");
+  const down = view.tracks.find((x) => x.route === "atoken:core-usdc:debt");
+  assert.deepEqual([up.strands.map((s) => s.side), down.strands.map((s) => s.side)], [["collateral"], ["debt"]]);
+  assert.equal(down.select, up.select);
+  assert.deepEqual(up.points.at(-1), down.points[0]);
+  assert.deepEqual(up.points.at(-1), up.pill);
+  const t = { points: [...up.points, ...down.points.slice(1)], pill: up.pill };
   const st = (id) => view.stations.find((s) => s.select === id).at;
   // The lines' level rows, where their names stand.
   const row = (id) => view.stations.find((s) => s.select === id).name.at[1];

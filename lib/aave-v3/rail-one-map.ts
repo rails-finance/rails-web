@@ -951,16 +951,27 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         const a = -Math.PI / 2 + (j * Math.PI) / 12;
         return [Math.round((cx + R * Math.cos(a)) * 10) / 10, Math.round((mid + R * Math.sin(a)) * 10) / 10];
       });
-      tracks.push({
-        route: `atoken:${r.key}`,
-        select: sel,
-        group: m,
-        look: "own",
-        points: [[x1, sy], ...arc, [x1, dy]],
-        // Blue outside, on Supply's side where the U leaves it.
-        strands: railStrands(["collateral", "debt"]),
-        pill: [x, mid],
-      });
+      // Blue from Supply to the icon, green on from it to Debt (Miles, 11
+      // Dec 2026): one line, its colour changing where the reserve does.
+      tracks.push(
+        {
+          route: `atoken:${r.key}`,
+          select: sel,
+          group: m,
+          look: "own",
+          points: [[x1, sy], ...arc.slice(0, 7)],
+          strands: railStrands(["collateral"]),
+          pill: [x, mid],
+        },
+        {
+          route: `atoken:${r.key}:debt`,
+          select: sel,
+          group: m,
+          look: "own",
+          points: [...arc.slice(6), [x1, dy]],
+          strands: railStrands(["debt"]),
+        },
+      );
       icons.push({
         select: sel,
         group: m,
