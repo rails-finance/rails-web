@@ -625,13 +625,15 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     y += B.heading;
     const Z = y;
     const dy = Z + B.debt;
-    // The station compact, its circles touching (as Liquity V2's, Miles 11
-    // Dec 2026), centred between Supply and Debt: the liquidations' stop,
-    // Supply's, Debt's, the interest's and the suppliers' share's; each line
-    // bends at 45° into its circle.
+    // The station two touching circles (as Liquity V2's, Miles 11 Dec 2026)
+    // centred between Supply and Debt: Supply, the liquidations and the
+    // cover into the top one; Debt and the interest's loop out and back into
+    // the bottom one; each line bending at 45° into its circle.
     const mid = Z + (B.supply + B.debt) / 2;
     const at = (i: number) => mid + (i - 1.5) * NODE_STEP;
-    const yP = at(3);
+    const yP = at(2);
+    /** The suppliers' share's row back, below the loop's turn into Debt's
+     *  circle. */
     const yS = at(4);
     const h = Math.max(yS + B.foot, dy + B.foot + B.loop) - Z;
     markets.push({
@@ -647,7 +649,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       yL: Z + B.liq,
       sy: Z + B.supply,
       dy,
-      sL: at(0),
+      sL: at(1),
       sS: at(1),
       sD: at(2),
       yP,
@@ -760,7 +762,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     label: "Liquidators",
     name: { side: "above", at: [LIQ_X, LIQ_Y] },
   });
-  const coverLow = Math.max(...markets.filter((m) => m.covered).map((m) => m.sD), -Infinity);
+  const coverLow = Math.max(...markets.filter((m) => m.covered).map((m) => m.sS), -Infinity);
   if (hasCover && dep.cover) {
     const bad = state.badDebt.some((k) => state.reserves.find((r) => r.key === k)?.covered);
     lanes.push({
@@ -829,7 +831,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       icons: (mUsed ? [...new Set([...mk.supply, ...mk.debt])] : mk.reserves).slice(0, 4).map((r) => r.symbol),
       ...(mUsed ? {} : { idleWords: state.gap ? ", not counted" : ", not used by this address" }),
     });
-    const stops: Pt[] = [[SX, mk.sL]];
+    const stops: Pt[] = [];
 
     // Supply in blue and Borrow in green, one line each, ending on the
     // market's station; the reserves the line carries bunched in a row of
@@ -998,27 +1000,27 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         group: m,
         look: bad ? "lane" : "idle",
         points: [
-          // Level into Debt's circle, over the interest's.
-          [COVER_X, mk.sD],
-          [SX, mk.sD],
+          // Level into the top circle, under the liquidations' bend
+          // (Miles, 11 Dec 2026).
+          [COVER_X, mk.sS],
+          [SX, mk.sS],
         ],
         way: "one",
         label: "covers bad debt",
-        labelAt: [SX + 12, mk.sD - 9],
+        // Clear of the liquidations' 45° into the same circle.
+        labelAt: [SX + 26, mk.sS - 9],
         labelNear: true,
         anchor: "start",
-        ...(mk.sD < liqEnd ? { bridges: [[LIQ_X, mk.sD] as Pt] } : {}),
+        ...(mk.sS < liqEnd ? { bridges: [[LIQ_X, mk.sS] as Pt] } : {}),
       });
     }
 
-    // The market's one account: the liquidations' line in at its top,
-    // Supply and Debt, and the interest's loop at its foot, one station.
-    stops.push([SX, mk.yP], [SX, mk.yS]);
+    // The market's one account, Supply's circle and Debt's one station.
     stations.push({
       id: `market:${m}`,
       select: `station:market:${m}`,
       group: null,
-      at: [SX, (mk.yL + mk.yS) / 2],
+      at: [SX, (mk.sS + mk.sD) / 2],
       shape: "pill",
       stops,
       label: "",
@@ -1066,7 +1068,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         points: [
           [SPLIT_X, mk.yP],
           [SPLIT_X, mk.yS],
-          [SX, mk.yS],
+          // Up at 45° into Debt's circle, where the interest leaves level.
+          [SX + (mk.yS - mk.yP), mk.yS],
+          [SX, mk.yP],
         ],
         way: "one",
         // Its share in the sheet, not on the map (decision 0075 point 10).

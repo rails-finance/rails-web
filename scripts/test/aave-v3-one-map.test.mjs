@@ -126,7 +126,7 @@ test("markets: one band and one station per market, one Supply and one Debt line
   }
 });
 
-test("the market's one station: every reserve's Supply and Debt end on it, the liquidations' line at its top, the interest's loop at its foot", () => {
+test("the market's one station two circles: Supply, the liquidations and the cover into the top; Debt and the interest's loop into the bottom (Miles, 11 Dec 2026)", () => {
   const { view } = aave;
   const market = view.stations.find((s) => s.select === "station:market:core");
   assert.equal(market.title, "Core market");
@@ -144,9 +144,18 @@ test("the market's one station: every reserve's Supply and Debt end on it, the l
   assert.ok(on(view.lanes.find((l) => l.id === "liquidated:core").points.at(-1)));
   assert.ok(on(view.lanes.find((l) => l.id === "interest:core").points[0]));
   assert.ok(on(view.lanes.find((l) => l.id === "suppliers:core").points.at(-1)));
-  // The liquidations' stop first, the loop's two last.
-  assert.equal(ys[0], view.lanes.find((l) => l.id === "liquidated:core").points.at(-1)[1]);
-  assert.equal(ys.at(-2), view.lanes.find((l) => l.id === "interest:core").points[0][1]);
+  // Two circles: the liquidations into Supply's, the loop out of and back
+  // into Debt's, its way back bending in at 45°.
+  const [top, bottom] = ys;
+  assert.equal(ys.length, 2);
+  const lane = (id) => view.lanes.find((l) => l.id === id);
+  assert.equal(lane("liquidated:core").points.at(-1)[1], top);
+  assert.equal(view.stations.find((s) => s.select === "station:supply:core").at[1], top);
+  assert.equal(view.stations.find((s) => s.select === "station:debt:core").at[1], bottom);
+  assert.equal(lane("interest:core").points[0][1], bottom);
+  const back = lane("suppliers:core").points;
+  assert.equal(back.at(-1)[1], bottom);
+  assert.equal(back.at(-2)[0] - back.at(-1)[0], back.at(-2)[1] - back.at(-1)[1]);
   // One loop per market, none per reserve.
   assert.deepEqual(
     view.lanes.filter((l) => /^(interest|suppliers|reserve-factor|liquidated):/.test(l.id)).map((l) => l.id),
@@ -229,7 +238,7 @@ test("stations: Supply and Debt each a circle on the market's station, named bef
   assert.ok(!lights(line.select, "route:supply:core"));
 });
 
-test("Umbrella: one branch into each covering market's Debt; its sheet names the reserves; SparkLend draws none", () => {
+test("Umbrella: one branch into each covering market's station, at its top circle; its sheet names the reserves; SparkLend draws none", () => {
   const { view } = aave;
   const covered = view.lanes.filter((l) => l.id.startsWith("cover:"));
   assert.deepEqual(
@@ -240,9 +249,9 @@ test("Umbrella: one branch into each covering market's Debt; its sheet names the
     Object.entries(AL.AAVE_V3_RAIL.covered).map(([m, l]) => [m, l.length]),
     [["core", 4]],
   );
-  assert.deepEqual(covered[0].points.at(-1), view.stations.find((s) => s.select === "station:debt:core").at);
+  assert.deepEqual(covered[0].points.at(-1), view.stations.find((s) => s.select === "station:supply:core").at);
   const trunk = view.lanes.find((l) => l.id === "cover-trunk");
-  assert.equal(trunk.points.at(-1)[1], covered[0].points.at(-1)[1], "the trunk ends at the lowest Debt it covers");
+  assert.equal(trunk.points.at(-1)[1], covered[0].points.at(-1)[1], "the trunk ends at the lowest market it covers");
   assert.equal(view.stations.find((s) => s.id === "cover").label, "Umbrella");
   assert.ok(!spark.view.lanes.some((l) => /^cover/.test(l.id)));
   assert.ok(!spark.view.stations.some((s) => s.id === "cover"));

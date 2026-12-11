@@ -12,6 +12,9 @@ export function aaveRouteLights(sel: string, part: string, market: string | null
   const r = /^route:(supply|borrow|atoken):(.+)$/.exec(sel);
   if (r) {
     const m = market ?? r[2];
+    // The market's station draws over Supply's and Debt's circles: lit with
+    // them, so a lit line ends on a lit station (Miles, 11 Dec 2026).
+    if (part === `station:market:${m}`) return true;
     if (r[1] === "atoken") return part === `station:supply:${m}` || part === `station:debt:${m}`;
     const side = r[1] === "supply" ? "supply" : "debt";
     return part === `station:${side}:${m}` || (market != null && part === `route:${r[1]}:${m}`);
