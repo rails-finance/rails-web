@@ -520,6 +520,9 @@ export const AAVE_BUNCH_STEP = 12;
 const SX_MIN = 600;
 /** A line's name ends this far past its last icon, clear of its count. */
 const NAME_PAST_ICONS = 90;
+/** Half the room a line's name takes: Supply's and Debt's centre this far
+ *  before where the longer ends. */
+const NAME_HALF = 24;
 /** A symbol's room after a line's name, past the first's. */
 const SYMBOL_W = 48;
 /** A repay with aTokens' level run along Supply and Debt before its turn. */
@@ -691,7 +694,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
    *  and the Treasury each a step further. */
   const LIQ_X = BAND_X + BAND_W + C.trunk;
   const COVER_X = LIQ_X + C.trunkStep;
-  const TRE_X = (hasCover ? COVER_X : LIQ_X) + C.trunkStep;
+  /** The cover serving the first market alone: its station on that
+   *  market's row, no trunk, the Treasury's trunk under it in its column
+   *  (Miles, 11 Dec 2026). */
+  const coverOne = markets.filter((m) => m.covered).length === 1 && markets[0]?.covered === true;
+  const TRE_X = hasCover && !coverOne ? COVER_X + C.trunkStep : hasCover ? COVER_X : LIQ_X + C.trunkStep;
 
   const zones: RailZone[] = [];
   const bands: RailOneBand[] = [];
@@ -720,7 +727,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
    *  the first market's liquidations' row, its line level into them (Miles,
    *  11 Dec 2026). */
   const coverFirst = markets.find((m) => m.covered);
-  const COVER_Y = coverFirst ? coverFirst.Z : TOP;
+  const COVER_Y = coverFirst ? (coverOne ? coverFirst.sS : coverFirst.Z) : TOP;
   const LIQ_Y = first ? first.yL : TOP;
 
   // ── Drawn once: the Liquidators, the cover, the Treasury ──
@@ -777,19 +784,20 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const coverLow = Math.max(...markets.filter((m) => m.covered).map((m) => m.sS), -Infinity);
   if (hasCover && dep.cover) {
     const bad = state.badDebt.some((k) => state.reserves.find((r) => r.key === k)?.covered);
-    lanes.push({
-      id: "cover-trunk",
-      select: "station:cover",
-      group: null,
-      look: bad ? "lane" : "idle",
-      points: [
-        [COVER_X, COVER_Y],
-        [COVER_X, coverLow],
-      ],
-      way: "one",
-      label: "",
-      labelAt: [COVER_X, COVER_Y],
-    });
+    if (!coverOne)
+      lanes.push({
+        id: "cover-trunk",
+        select: "station:cover",
+        group: null,
+        look: bad ? "lane" : "idle",
+        points: [
+          [COVER_X, COVER_Y],
+          [COVER_X, coverLow],
+        ],
+        way: "one",
+        label: "",
+        labelAt: [COVER_X, COVER_Y],
+      });
     stations.push({
       id: "cover",
       select: "station:cover",
@@ -900,7 +908,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       shape: "pill",
       label,
       // Over its line's level run, before the bend.
-      name: { side: "above", at: [NAME_X, at], align: "end" },
+      // Supply's and Debt's centred one over the other (Miles, 11 Dec 2026).
+      name: { side: "above", at: [NAME_X - NAME_HALF, at], align: "middle" },
       symbols: "after",
       nameSide: id === "supply" ? "collateral" : "debt",
       ...(mUsed ? {} : { idle: true as const }),
@@ -1017,8 +1026,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       at: [SX, (mk.sS + mk.sD) / 2],
       shape: "pill",
       stops,
-      label: "",
-      title: `${mk.name} market`,
+      // The address's position in the market (Miles, 11 Dec 2026), named
+      // right of its connector, between the cover's row and the interest's.
+      label: "Position",
+      title: `${mk.name} position`,
+      name: { side: "right", at: [SX, (mk.sS + mk.sD) / 2] },
       ...(mUsed ? {} : { idle: true as const }),
     });
 

@@ -129,7 +129,8 @@ test("markets: one band and one station per market, one Supply and one Debt line
 test("the market's one station two circles: Supply, the liquidations and the cover into the top; Debt and the interest's loop into the bottom (Miles, 11 Dec 2026)", () => {
   const { view } = aave;
   const market = view.stations.find((s) => s.select === "station:market:core");
-  assert.equal(market.title, "Core market");
+  // Named "Position" right of its connector (Miles, 11 Dec 2026).
+  assert.deepEqual([market.label, market.title, market.name.side], ["Position", "Core position", "right"]);
   // One interchange down one column.
   assert.ok(market.stops.every((p) => p[0] === market.stops[0][0]));
   const ys = market.stops.map((p) => p[1]);
@@ -241,8 +242,11 @@ test("Umbrella: one branch into each covering market's station, at its top circl
     [["core", 4]],
   );
   assert.deepEqual(covered[0].points.at(-1), view.stations.find((s) => s.select === "station:supply:core").at);
-  const trunk = view.lanes.find((l) => l.id === "cover-trunk");
-  assert.equal(trunk.points.at(-1)[1], covered[0].points.at(-1)[1], "the trunk ends at the lowest market it covers");
+  // One market covered, the first: Umbrella's station on its row, level at
+  // the end of its branch, no trunk (Miles, 11 Dec 2026).
+  assert.ok(!view.lanes.some((l) => l.id === "cover-trunk"));
+  assert.deepEqual(view.stations.find((s) => s.id === "cover").at, covered[0].points[0]);
+  assert.equal(covered[0].points[0][1], covered[0].points.at(-1)[1]);
   assert.equal(view.stations.find((s) => s.id === "cover").label, "Umbrella");
   assert.ok(!spark.view.lanes.some((l) => /^cover/.test(l.id)));
   assert.ok(!spark.view.stations.some((s) => s.id === "cover"));
@@ -461,7 +465,7 @@ test("the foot and the address: rewards dotted to the Rewards controller, the Tr
   assert.ok(at("liquidated:prime") < at("liq-trunk:idle") && at("liq-trunk:idle") < at("liq-trunk:hot"));
   assert.ok(at("liquidated:core") < at("liq-trunk:hot"));
   assert.ok(at("reserve-factor:core") < at("treasury-trunk"));
-  assert.ok(at("cover:core-weth") < at("cover-trunk"));
+  assert.equal(at("cover-trunk"), -1);
 });
 
 test("?box=: every coloured line's timeline link names its own transactions, as the position page resolves them", () => {
@@ -839,11 +843,15 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
       ),
     );
     assert.equal(at("liquidators")[0], edge + C.trunk);
+    // The cover serving the first market alone: its station on that row,
+    // the Treasury's trunk under it in its column (Miles, 11 Dec 2026).
+    const branch = v.lanes.find((l) => l.id.startsWith("cover:"));
     if (cover) {
-      assert.deepEqual(cover, [edge + C.trunk + C.trunkStep, coverZone.box.y]);
+      assert.deepEqual(cover, [edge + C.trunk + C.trunkStep, branch.points[0][1]]);
+      assert.ok(branch.points[0][1] > coverZone.box.y && branch.points[0][1] < coverZone.box.y + coverZone.box.h);
     }
     assert.equal(at("liquidators")[1], first + O.AAVE_ONE_BAND.liq);
-    assert.equal(at("treasury")[0], (cover ?? at("liquidators"))[0] + C.trunkStep);
+    assert.equal(at("treasury")[0], cover ? cover[0] : at("liquidators")[0] + C.trunkStep);
     // Markets one step apart, each heading the only further room.
     for (let i = 1; i < v.zones.length; i++) {
       const [a, b] = [v.zones[i - 1].box, v.zones[i].box];
@@ -866,9 +874,10 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // and 998; one Supply and one Debt line per market 922, 922 and 424; the
   // station compact, its lines bending in (11 Dec 2026) 1078, 1078 and
   // 1028 wide; the interest's loop room for its tokens' icons 1080 wide;
-  // the liquidations on Supply's row (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1080, h: 730 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1078, h: 730 }); // was 1058 by 1432
+  // the liquidations on Supply's row (11 Dec 2026) 730 high; Umbrella on
+  // its market's row, the Treasury in its column (11 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 1030, h: 730 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1028, h: 730 }); // was 1058 by 1432
   assert.deepEqual(spark.view.size, { w: 1028, h: 398 }); // was 1032 by 1956
 });
 
