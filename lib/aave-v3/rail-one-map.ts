@@ -712,7 +712,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   );
   const SPLIT_X = SX + Math.max(3 * C.lane, loopMost);
   /** Where the Suppliers' and Borrowers' lines fade out past the split. */
-  const CROWD_X = SPLIT_X + 80;
+  const CROWD_X = SPLIT_X + 100;
   /** The market's east edge, past those lines' ends. */
   const BAND_W = CROWD_X + 16 - BAND_X;
   /** The trunks drawn once, from where the stations end (decision 0075
@@ -1113,11 +1113,13 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         look: paidLook,
         points: [
           [SPLIT_X, mk.yP],
-          [SPLIT_X, mk.yS],
+          // Down at 45° from the split, as the interest earned rises into
+          // the station (Miles, 11 Dec 2026).
+          [SPLIT_X + (mk.yS - mk.yP), mk.yS],
           [CROWD_X, mk.yS],
         ],
         fades: "end",
-        // Its way on the drop from the split.
+        // Its way on the 45° from the split.
         chevronLeg: 1,
         way: "one",
         // Its share in the sheet, not on the map (decision 0075 point 10).

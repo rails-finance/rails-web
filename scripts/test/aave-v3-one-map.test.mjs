@@ -937,10 +937,10 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // its market's row, the Treasury in its column (11 Dec 2026) 1030 wide;
   // each market's name inside its box (11 Dec 2026) 652 high; the interest
   // as two lines, to Suppliers and from Borrowers, each fading at that end
-  // (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1110, h: 772 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1068, h: 772 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1098, h: 372 }); // was 1032 by 1956
+  // (11 Dec 2026) 1110 wide; Suppliers leaving the split at 45° these.
+  assert.deepEqual(aave.view.size, { w: 1130, h: 772 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1088, h: 772 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 1118, h: 372 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {
