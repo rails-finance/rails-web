@@ -47,9 +47,6 @@ export interface RailOneTrack extends RailTrack {
   holderInk?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
-  /** Its asset's icon as its stop, at `pill`: its count stands over it in
-   *  place of a tick, and its band names no asset (Aave, ui-jobs 998). */
-  icon?: string;
 }
 
 export interface RailOneLane extends RailLane {
@@ -327,6 +324,9 @@ export interface RailOneParty {
   station: string;
   /** That station's point, to centre on. */
   at: Pt;
+  /** The asset it acts on, its icon first, where one line carries several
+   *  assets (Aave, ui-jobs 998). */
+  icon?: string;
 }
 
 /** A setting as one group after its station's name, in a faint pill
@@ -347,6 +347,23 @@ export interface RailOneRate {
    *  (ui-jobs 998), an empty ring where the setting is off now. */
   glyph?: "rate" | "tick";
   off?: true;
+  /** The asset it is set on, its icon first, where one line carries
+   *  several assets (Aave, ui-jobs 998). */
+  icon?: string;
+}
+
+/** An asset's icon as a stop on a line (Aave, ui-jobs 998): one line per
+ *  side carries an icon per asset it moved, each its own press, its count
+ *  over it in place of a tick (a count of the same `select`). */
+export interface RailOneIcon {
+  select: string;
+  group: string;
+  at: Pt;
+  symbol: string;
+  /** The line it sits on, lit with it. */
+  line: string;
+  /** Its accessible name. */
+  words: string;
 }
 
 export interface RailOneMapView {
@@ -371,6 +388,8 @@ export interface RailOneMapView {
    *  (ui-jobs 1000). */
   rates: RailOneRate[];
   counts: RailOneCount[];
+  /** Assets' icons as stops on their lines. */
+  icons?: RailOneIcon[];
   texts: RailOneText[];
   /** Where a third party set off an act on this address: a dot on its thin
    *  link, a lightning bolt over it (Compound V3's absorb, ui-jobs 998). */
@@ -423,6 +442,8 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (t) return t.pill ?? t.points[0];
   const c = view.counts.find((x) => x.select === sel);
   if (c) return c.at;
+  const i = view.icons?.find((x) => x.select === sel);
+  if (i) return i.at;
   const l = view.lanes.find((x) => x.select === sel);
   if (l) return l.points[Math.floor(l.points.length / 2)];
   const p = view.parties.find((x) => `party:${x.id}` === sel);
@@ -486,6 +507,8 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
     lit.add(l.select);
     for (const p of [l.points[0], l.points[l.points.length - 1]]) for (const s of ends.get(key(p)) ?? []) lit.add(s);
   }
+  // The assets' icons on a lit line, with it.
+  for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
   lit.delete(sel);
   return lit;
 }
@@ -498,11 +521,22 @@ export const railOneBandCentre = (b: RailOneBand): Pt => [b.box.x + b.box.w / 2,
 export function railOneShift(
   v: Pick<
     RailOneMapView,
-    "zones" | "bands" | "stations" | "tracks" | "lanes" | "parties" | "rates" | "counts" | "texts" | "triggers"
+    | "zones"
+    | "bands"
+    | "stations"
+    | "tracks"
+    | "lanes"
+    | "parties"
+    | "rates"
+    | "counts"
+    | "texts"
+    | "triggers"
+    | "icons"
   >,
   dx: number,
 ): void {
   const sx = (p: Pt): Pt => [p[0] + dx, p[1]];
+  for (const i of v.icons ?? []) i.at = sx(i.at);
   for (const t of v.triggers ?? []) t.at = sx(t.at);
   for (const z of v.zones) z.box = { ...z.box, x: z.box.x + dx };
   for (const b of v.bands) {
@@ -587,7 +621,7 @@ export function railOneFan(
  *  line ends on a station; and a flow meeting another at a right angle
  *  curving into it, as a line turns its corners. In place. */
 export function railOneFinish(
-  v: Pick<RailOneMapView, "zones" | "stations" | "tracks" | "lanes" | "counts" | "hub">,
+  v: Pick<RailOneMapView, "zones" | "stations" | "tracks" | "lanes" | "counts" | "hub" | "icons">,
   outward: ReadonlySet<string> = new Set(),
 ): void {
   const { stations, lanes, tracks, hub } = v;
@@ -595,6 +629,7 @@ export function railOneFinish(
     ...stations.flatMap((x) => x.stops ?? [x.at]),
     ...hub.circles.map((c) => c.at),
     ...v.counts.map((c) => c.at),
+    ...(v.icons ?? []).map((i) => i.at),
     ...lanes.flatMap((l) => l.bridges ?? []),
   ];
   for (const l of lanes) {

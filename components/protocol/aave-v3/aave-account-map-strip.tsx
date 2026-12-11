@@ -15,21 +15,34 @@ import { PositionMapStrip, PositionMapStripReading } from "@/components/shared/r
 import { RailMapLayer, RailMapLayerWaiting } from "@/components/shared/rail-map/position-map-layer";
 import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
 import { AAVE_MAP_LIT_PARAM, aaveV3MapHref } from "@/lib/aave-v3/map-routes";
-import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
 import type { AaveAccountStrip } from "@/lib/aave-v3/account-map-strip-load";
 
-/** The bands the strip crops to and lights: the market's reserves held now
- *  that the map draws a band for, else the ones the address used there,
- *  else the market's band of reserves it never used. */
-export function aaveAccountStripGroups(
+/** The band the strip crops to: the market's, one band for the account
+ *  (each market one Supply and one Debt line, ui-jobs 998). */
+export function aaveAccountStripGroups(market: string): string[] {
+  return [market];
+}
+
+/** What the strip lights: the market's lines and the icons of the reserves
+ *  it holds now, else of those the address used there; nothing where it
+ *  used none. */
+export function aaveAccountStripLit(
+  view: AaveAccountStrip["still"],
   used: AaveAccountStrip["used"],
   market: string,
   held: readonly string[] | null,
 ): string[] {
   const inMarket = used.filter((r) => r.market === market);
+  if (inMarket.length === 0) return [];
   const now = held ? inMarket.filter((r) => held.includes(r.address.toLowerCase())) : [];
-  const keys = (now.length > 0 ? now : inMarket).map((r) => r.key);
-  return keys.length > 0 ? keys : [`other-${market}`];
+  const keys = new Set((now.length > 0 ? now : inMarket).map((r) => r.key));
+  const icons = (view.icons ?? []).filter((i) => keys.has(i.select.replace(/^route:(supply|borrow|atoken):/, "")));
+  const lines = new Set(icons.map((i) => i.line));
+  return [
+    ...icons.map((i) => i.select),
+    ...lines,
+    ...view.stations.filter((s) => s.group === market && !s.idle).map((s) => s.select),
+  ];
 }
 
 // The full map's code, fetched on the strip's press or just before it.
@@ -69,11 +82,8 @@ function Drawn({
 }) {
   const view = strip.still;
   const lights = useMemo(() => aaveOneLights(view), [view]);
-  const groups = useMemo(() => aaveAccountStripGroups(strip.used, market, held), [strip.used, market, held]);
-  const marked = useMemo(
-    () => (groups[0]?.startsWith("other-") ? [] : railStripGroupParts(view, groups)),
-    [view, groups],
-  );
+  const groups = useMemo(() => aaveAccountStripGroups(market), [market]);
+  const marked = useMemo(() => aaveAccountStripLit(view, strip.used, market, held), [view, strip.used, market, held]);
   const q = new URLSearchParams({ focus: groups[0] });
   if (marked.length > 0) q.set(AAVE_MAP_LIT_PARAM, groups.join(","));
   if (strip.fixture) q.set("fixture", strip.fixture);

@@ -64,23 +64,11 @@ export async function loadAaveAccountStrip(
       .filter((r) => one.used[r.key])
       .map((r) => ({ key: r.key, market: r.market, address: r.address }));
     const view = railStripView(aaveOneMapView(one));
-    // The bands the strip may count and brighten: the reserves used, and
-    // each market's band of reserves never used (a market the address held
-    // nothing in), and each market's station around them.
-    const keys = [
-      ...used.map((r) => r.key),
-      ...view.bands.filter((b) => b.key.startsWith("other-")).map((b) => b.key),
-      ...one.deployment.markets.map((m) => m.key),
-    ];
+    // The bands the strip may count and brighten: each market's, one band
+    // with its station.
+    const keys = one.deployment.markets.map((m) => m.key);
     return {
-      still: railStripCull(
-        view,
-        railStripGroupParts(
-          view,
-          used.map((r) => r.key),
-        ),
-        keys,
-      ),
+      still: railStripCull(view, railStripGroupParts(view, [...new Set(used.map((r) => r.market))]), keys),
       used,
       deployment: { id: one.deployment.id, name: one.deployment.name },
       fixture,

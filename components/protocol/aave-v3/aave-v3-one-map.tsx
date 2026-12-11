@@ -2,10 +2,11 @@
 
 // The Aave V3 map (ui-jobs 998), SparkLend's too: the shared one map
 // (components/shared/rail-map/rail-one-map.tsx) on the Aave V3 band model
-// (lib/aave-v3/rail-one-map.ts), each market one station, every reserve the
-// address used a block in it. The family supplies what a route lights (its station), each
-// part's sheet (the rail map's pop-up content,
-// components/shared/rail-map/rail-map.tsx), the key and the cards' lines.
+// (lib/aave-v3/rail-one-map.ts), each market one band and one station, one
+// Supply and one Debt line with an icon per reserve. The family supplies
+// what a route lights (its station), each part's sheet (the rail map's
+// pop-up content, components/shared/rail-map/rail-map.tsx), the key and the
+// cards' lines.
 
 import { useMemo, type ReactNode } from "react";
 import { HitBody, MarkBody, PopupBody, RouteBody, type Popup } from "@/components/shared/rail-map/rail-map";
@@ -21,7 +22,7 @@ import {
 } from "@/components/shared/rail-map/rail-one-map";
 import type { RailFamily } from "@/lib/shared/rail-map/family";
 import type { RailOneBand, RailOneMapView } from "@/lib/shared/rail-map/one-map";
-import { aaveOneLights, aaveRouteLights as routeLights } from "@/lib/aave-v3/rail-one-lights";
+import { aaveOneLights } from "@/lib/aave-v3/rail-one-lights";
 import type { RailGap, RailModel, RailRoute, RailSection, RailView } from "@/lib/shared/rail-map/types";
 import { railGapLine } from "@/lib/shared/rail-map/decision";
 import { railStripGroupParts } from "@/lib/shared/rail-map/strip";
@@ -33,7 +34,14 @@ import {
   type AaveRailReserve,
 } from "@/lib/aave-v3/rail-map-layout";
 import { SPARK_RAIL } from "@/lib/spark/rail-map-family";
-import { aaveOneCoverWords, aaveOneMapView, type AaveOneMapState } from "@/lib/aave-v3/rail-one-map";
+import {
+  aaveOneCoverWords,
+  aaveOneFocus,
+  aaveOneMapView,
+  aaveOneSideReserves,
+  railAnd,
+  type AaveOneMapState,
+} from "@/lib/aave-v3/rail-one-map";
 
 /** The deployments the one map draws, by id. */
 const DEPLOYMENTS: Record<string, AaveRailDeployment> = { "aave-v3": AAVE_V3_RAIL, spark: SPARK_RAIL };
@@ -78,14 +86,23 @@ export function AaveV3OneMap({
 }) {
   const view = useMemo(() => aaveOneMapView(one), [one]);
   const lights = useMemo(() => aaveOneLights(view), [view]);
+  // A band is a market; a reserve's key, from a link made before, its
+  // market's.
+  const bright = useMemo(
+    () => (litGroups ? [...new Set(litGroups.map((g) => aaveOneFocus(one, g) ?? g))] : undefined),
+    [litGroups, one],
+  );
   const lit = useMemo(
-    () => ((marked && marked.length > 0) || !litGroups?.length ? marked : railStripGroupParts(view, litGroups)),
-    [marked, litGroups, view],
+    () => ((marked && marked.length > 0) || !bright?.length ? marked : railStripGroupParts(view, bright)),
+    [marked, bright, view],
   );
   const cardLine = (b: RailOneBand) => {
     // Under a gap the dotted line says it (decision 0075 point 6).
     if (!b.used) return one.gap ? "" : "not used";
-    const n = ["supply", "borrow", "atoken"].reduce((k, r) => k + (one.routes[`${r}:${b.key}`]?.n ?? 0), 0);
+    const atokens = one.reserves
+      .filter((r) => r.market === b.key)
+      .reduce((t, r) => t + (one.routes[`atoken:${r.key}`]?.n ?? 0), 0);
+    const n = (one.routes[`supply:${b.key}`]?.n ?? 0) + (one.routes[`borrow:${b.key}`]?.n ?? 0) + atokens;
     return n > 0 ? `${n.toLocaleString("en-US")} transaction${n === 1 ? "" : "s"}` : "held";
   };
   const dep = one.deployment;
@@ -98,14 +115,14 @@ export function AaveV3OneMap({
       keyBody={<AaveOneKey one={one} />}
       cardLine={cardLine}
       closeHref={closeHref}
-      focus={focus}
+      focus={aaveOneFocus(one, focus)}
       marked={lit}
       strip={strip}
       corner={corner}
       recency={recency}
       label={`${dep.name} rail map`}
       onClose={onClose}
-      bright={litGroups}
+      bright={bright}
       anatomy="O13.20"
     />
   );
@@ -214,15 +231,14 @@ export function Chosen({
   const market = (k: string | null | undefined) =>
     one.deployment.markets.find((m) => m.key === (reserve(k)?.market ?? k))?.name ?? "";
   const named = (k: string | null | undefined) => (reserve(k) ? `${reserve(k)!.symbol} · ${market(k)}` : market(k));
-  /** The band a part's key names: its reserve's block, or for a market
-   *  the address never used, the market's greyed block. */
-  const bandOf = (k: string | null) =>
-    !k
-      ? undefined
-      : (view.bands.find((b) => b.key === k) ??
-        (one.reserves.some((r) => r.market === k && one.used[r.key])
-          ? undefined
-          : view.bands.find((b) => b.key === `other-${k}`)));
+  /** The band a part's key names: its market's. */
+  const bandOf = (k: string | null) => (k ? view.bands.find((b) => b.key === (reserve(k)?.market ?? k)) : undefined);
+  const isMarket = (k: string | null | undefined) => k != null && one.deployment.markets.some((m) => m.key === k);
+  /** The reserves of market `k` the address never used. */
+  const unusedIn = (k: string) => one.reserves.filter((r) => r.market === k && !one.used[r.key]).map((r) => r.symbol);
+  const idleSheet = (k: string) => (
+    <BandSheet title={`${unusedIn(k).length} ${market(k)} reserves`} names={unusedIn(k)} gap={one.gap} />
+  );
 
   if (kind === "route") {
     const [rk, key] = rest;
@@ -242,14 +258,58 @@ export function Chosen({
         />
       );
     }
+    if ((rk === "supply" || rk === "borrow") && isMarket(key)) {
+      // A market's line: each reserve it carries, its moves, its timeline.
+      const carried = aaveOneSideReserves(one, key, rk);
+      if (!bandOf(key)?.used) return idleSheet(key);
+      const o = one.routes[id];
+      const routes = carried.map((r) => parts.own.routes[`${rk}:${r.key}`]).filter((x) => x != null);
+      const others = one.reserves.filter((r) => r.market === key && !carried.includes(r)).map((r) => r.symbol);
+      const side = rk === "supply" ? "Supply" : "Debt";
+      return (
+        <>
+          <RouteSheet
+            title={`${side} · ${market(key)}`}
+            r={{
+              state: o?.state === "used" ? "used" : "untouched",
+              marks: [],
+              sections: routes.flatMap((x) => x.sections),
+              notes:
+                o?.state === "used"
+                  ? []
+                  : [
+                      rk === "supply"
+                        ? `This address supplied none of ${market(key)}’s reserves. It held ${railAnd(carried.map((r) => r.symbol))} ${dep.aToken}s and repaid debt with them.`
+                        : `This address borrowed none of ${market(key)}’s reserves.`,
+                    ],
+              places: [],
+            }}
+            words={o?.state === "used" ? o.words : ""}
+            timeline={o?.timeline ?? null}
+            sides={[rk === "supply" ? "collateral" : "debt"]}
+          />
+          {carried.length > 0 && (
+            <div className="mt-3">
+              <RailOneTiles
+                tiles={carried.map((r) => ({
+                  label: r.symbol,
+                  value: `${one.routes[`${rk}:${r.key}`]?.n || "none"}`,
+                }))}
+              />
+            </div>
+          )}
+          {others.length > 0 && (
+            <p className="mt-3 text-sm leading-6 text-rb-500">{`Not on this line: ${others.join(" · ")}.`}</p>
+          )}
+        </>
+      );
+    }
     const src = rk === "supply" || rk === "borrow" ? parts.own : model;
     const r = src.routes[id];
     const o = one.routes[id];
-    if (!r || !o) {
-      // A greyed band's route: what the band holds.
-      const b = view.bands.find((x) => x.key === key);
-      return b ? <BandSheet band={b} gap={one.gap} /> : null;
-    }
+    if (!r || !o) return null;
+    // A reserve on Supply through a repay with aTokens alone.
+    const spentOnly = rk === "supply" && o.n === 0 && one.routes[`atoken:${key}`]?.state === "used";
     return (
       <RouteSheet
         symbol={reserve(key)?.symbol}
@@ -264,7 +324,7 @@ export function Chosen({
                 places: o.places ?? [],
                 notes: [...r.notes, ...(o.placesWords ? [o.placesWords] : [])],
               }
-            : rk === "supply" && o.n === 0 && one.routes[`atoken:${key}`]?.state === "used"
+            : spentOnly
               ? {
                   // Lit by a repay with aTokens alone (its line's comment).
                   ...r,
@@ -274,7 +334,7 @@ export function Chosen({
                 }
               : r
         }
-        words={o.state === "used" ? o.words : r.status}
+        words={o.state === "used" ? o.words : spentOnly ? "" : r.status}
         timeline={o.timeline}
         sides={rk === "supply" ? ["collateral"] : rk === "borrow" ? ["debt"] : []}
       />
@@ -358,9 +418,17 @@ export function Chosen({
     const [sid, key = null] = rest;
     const s = model.stations[key ? `${sid === "split" ? "reserve" : sid}:${key}` : sid];
     const band = bandOf(key);
-    if (band && !band.used) return <BandSheet band={band} gap={one.gap} />;
+    if (band && !band.used && key) return idleSheet(band.key);
     const tiles: { label: string; value: string }[] = [];
-    if (key && (sid === "supply" || sid === "debt")) {
+    if (key && (sid === "supply" || sid === "debt") && isMarket(key))
+      // A market's Supply or Debt: each reserve the line carries, its moves.
+      tiles.push(
+        ...aaveOneSideReserves(one, key, sid === "supply" ? "supply" : "borrow").map((r) => ({
+          label: r.symbol,
+          value: `${one.routes[`${sid === "supply" ? "supply" : "borrow"}:${r.key}`]?.n || "none"}`,
+        })),
+      );
+    else if (key && (sid === "supply" || sid === "debt")) {
       const r = one.routes[`${sid === "supply" ? "supply" : "borrow"}:${key}`];
       tiles.push({ label: sid === "supply" ? "Supply" : "Borrow", value: r?.n ? `${r.n}` : "none" });
       const at = one.routes[`atoken:${key}`];
@@ -411,6 +479,11 @@ export function Chosen({
         <RailOneSheetHead symbol={reserve(key)?.symbol} title={title} />
         {tiles.length > 0 && <RailOneTiles tiles={tiles} />}
         {blurb && <p className="mt-3 text-sm leading-6 text-rb-500">{blurb}</p>}
+        {sid === "market" && key && unusedIn(key).length > 0 && (
+          <p className="mt-2 text-sm leading-6 text-rb-500" data-one-unused="">
+            {`Not used by this address: ${unusedIn(key).join(" · ")}.`}
+          </p>
+        )}
       </>
     );
   }
@@ -418,7 +491,7 @@ export function Chosen({
     const [lid, key = null] = rest;
     if (kind === "lane") {
       const band = bandOf(key);
-      if (band && !band.used) return <BandSheet band={band} gap={one.gap} />;
+      if (band && !band.used && key) return idleSheet(band.key);
       const l =
         model.lanes[`${lid === "seized" || lid === "repaid" ? "seized" : lid === "cover" ? "umbrella" : lid}:${key}`];
       // A market's line, drawn once for all its reserves: what it carries.
@@ -430,7 +503,11 @@ export function Chosen({
               ? "Each reserve’s reserve factor is the part of its borrowers’ interest that goes to the Treasury."
               : lid === "liquidated"
                 ? `No other address has liquidated this address in ${market(key)}.`
-                : null
+                : lid === "cover"
+                  ? `${dep.cover} covers bad debt on ${railAnd(
+                      one.reserves.filter((r) => r.market === key && r.covered).map((r) => r.symbol),
+                    )} in ${market(key)}. Bad debt is what a liquidation leaves once an account has no collateral left.`
+                  : null
           : null;
       const words = view.lanes.find((x) => x.select === sel)?.label || lid.replace(/-/g, " ");
       const laneTerms = lid === "reserve-factor" ? terms(key, "factor") : lid === "interest" ? terms(key, "share") : [];
@@ -476,15 +553,15 @@ export function Chosen({
   return null;
 }
 
-/** A greyed band's sheet: the reserves it holds. */
-function BandSheet({ band, gap }: { band: RailOneBand; gap: RailGap | null }) {
+/** A market the address never used: its reserves. */
+function BandSheet({ title, names, gap }: { title: string; names: string[]; gap: RailGap | null }) {
   return (
     <>
-      <RailOneSheetHead title={band.title ?? band.symbol} />
+      <RailOneSheetHead title={title} />
       <p className="text-sm leading-6 text-rb-500">
         {gap ? railGapLine(gap) : "This address has not used these reserves."}
       </p>
-      {band.names && <p className="mt-2 text-sm leading-6 text-foreground">{band.names}</p>}
+      {names.length > 0 && <p className="mt-2 text-sm leading-6 text-foreground">{names.join(" · ")}</p>}
     </>
   );
 }
