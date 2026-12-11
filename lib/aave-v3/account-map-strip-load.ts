@@ -66,8 +66,12 @@ export async function loadAaveAccountStrip(
     const view = railStripView(aaveOneMapView(one));
     // The bands the strip may count and brighten: the reserves used, and
     // each market's band of reserves never used (a market the address held
-    // nothing in).
-    const keys = [...used.map((r) => r.key), ...view.bands.filter((b) => b.key.startsWith("other-")).map((b) => b.key)];
+    // nothing in), and each market's station around them.
+    const keys = [
+      ...used.map((r) => r.key),
+      ...view.bands.filter((b) => b.key.startsWith("other-")).map((b) => b.key),
+      ...one.deployment.markets.map((m) => m.key),
+    ];
     return {
       still: railStripCull(
         view,

@@ -76,7 +76,7 @@ const spark = build(
 
 const LIQ = "hit:liquidation:core-weth~core-usdc";
 
-test("bands: a band per reserve used, under its market's heading, then one greyed band for each market's unused reserves", () => {
+test("markets: one station per market, a block per reserve used, then one greyed block for each market's unused reserves", () => {
   const { view } = aave;
   assert.deepEqual(
     view.bands.map((b) => [b.key, b.used]),
@@ -91,7 +91,7 @@ test("bands: a band per reserve used, under its market's heading, then one greye
   );
   assert.deepEqual(
     view.bands.filter((b) => !b.used).map((b) => b.title),
-    // "other" only beside a band of the same market.
+    // "other" only beside a reserve of the same market.
     ["46 other Core reserves", "9 Prime reserves", "4 EtherFi reserves"],
   );
   assert.match(view.bands.find((b) => b.key === "other-core").names, /^WBTC · DAI · .* · \+39$/);
@@ -102,13 +102,25 @@ test("bands: a band per reserve used, under its market's heading, then one greye
     view.texts.filter((t) => t.kind === "caps" && t.after === "market").map((t) => t.text),
     ["CORE", "PRIME", "ETHERFI"],
   );
-  // A greyed band's lines and stations are all idle, in the pattern a used
-  // band draws them (the way rETH is drawn on Liquity V2's map).
+  // One box per market, the market's blocks inside it; a market the address
+  // never used greyed.
+  assert.deepEqual(
+    view.zones.map((z) => [z.id, z.dim ?? false]),
+    [
+      ["band:core", false],
+      ["band:prime", true],
+      ["band:etherfi", true],
+    ],
+  );
+  const zone = (m) => view.zones.find((z) => z.id === `band:${m}`).box;
+  for (const b of view.bands) {
+    const m = b.key.replace(/^other-/, "").replace(/-.*$/, "");
+    const z = zone(m);
+    assert.ok(b.box.y >= z.y && b.box.y + b.box.h <= z.y + z.h, `${b.key} inside ${m}`);
+  }
+  // A greyed block's lines and stations are all idle, in the pattern a used
+  // block draws them.
   for (const k of ["other-core", "other-prime", "other-etherfi"]) {
-    assert.ok(
-      view.lanes.filter((l) => l.group === k).every((l) => l.look === "idle"),
-      k,
-    );
     assert.ok(
       view.tracks.filter((t) => t.group === k).every((t) => t.look === "idle"),
       k,
@@ -117,21 +129,70 @@ test("bands: a band per reserve used, under its market's heading, then one greye
       view.stations.filter((s) => s.group === k).every((s) => s.idle),
       k,
     );
-    assert.equal(view.zones.find((z) => z.id === `band:${k}`).dim, true);
-    const used = view.lanes.filter((l) => l.group === "core-weth").map((l) => l.id.split(":")[0]);
-    const grey = view.lanes.filter((l) => l.group === k).map((l) => l.id.split(":")[0]);
-    const kinds = (l) => [...new Set(l.filter((x) => x !== "cover"))].sort();
-    assert.deepEqual(kinds(grey), kinds(used), `${k}: the same pattern`);
+    const kinds = (g) => view.stations.filter((s) => s.group === g).map((s) => s.id.split(":")[0]);
+    assert.deepEqual(kinds(k), kinds("core-weth"), `${k}: the same pattern`);
   }
 });
 
-test("stations: Supply and Debt two nodes each, named before them, collateral and a credit delegate after the name", () => {
+test("the market's one station: every reserve's Supply and Debt end on it, the liquidations' line at its top, the interest's loop at its foot", () => {
+  const { view } = aave;
+  const market = view.stations.find((s) => s.select === "station:market:core");
+  assert.equal(market.title, "Core market");
+  // One interchange down one column.
+  assert.ok(market.stops.every((p) => p[0] === market.stops[0][0]));
+  const ys = market.stops.map((p) => p[1]);
+  assert.deepEqual(
+    ys,
+    [...ys].sort((a, b) => a - b),
+  );
+  // Every line of the market's blocks ends on one of its circles.
+  const on = (p) => market.stops.some((q) => q[0] === p[0] && q[1] === p[1]);
+  for (const t of view.tracks.filter((t) => /^(supply|borrow):(core-|other-core)/.test(t.route)))
+    assert.ok(on(t.points.at(-1)), t.route);
+  assert.ok(on(view.lanes.find((l) => l.id === "liquidated:core").points.at(-1)));
+  assert.ok(on(view.lanes.find((l) => l.id === "interest:core").points[0]));
+  assert.ok(on(view.lanes.find((l) => l.id === "suppliers:core").points.at(-1)));
+  // The liquidations' stop first, the loop's two last.
+  assert.equal(ys[0], view.lanes.find((l) => l.id === "liquidated:core").points.at(-1)[1]);
+  assert.equal(ys.at(-2), view.lanes.find((l) => l.id === "interest:core").points[0][1]);
+  // One loop per market, none per reserve.
+  assert.deepEqual(
+    view.lanes.filter((l) => /^(interest|suppliers|reserve-factor|liquidated):/.test(l.id)).map((l) => l.id),
+    [
+      "interest:core",
+      "suppliers:core",
+      "interest:prime",
+      "suppliers:prime",
+      "interest:etherfi",
+      "suppliers:etherfi",
+      "liquidated:prime",
+      "liquidated:etherfi",
+      "liquidated:core",
+      "reserve-factor:core",
+      "reserve-factor:prime",
+      "reserve-factor:etherfi",
+    ],
+  );
+  assert.ok(!view.lanes.some((l) => /^(lent-out|seized|repaid):/.test(l.id)));
+  // A market never used: its station idle.
+  assert.equal(view.stations.find((s) => s.select === "station:market:prime").idle, true);
+  assert.equal(market.idle, undefined);
+});
+
+test("stations: Supply and Debt each a circle on the market's station, named before it, collateral and a credit delegate after the name", () => {
   const { view } = aave;
   const st = (id) => view.stations.find((s) => s.select === id);
+  const market = st("station:market:core");
   for (const id of ["station:supply:core-weth", "station:debt:core-weth"]) {
-    assert.equal(st(id).stops.length, 2, id);
+    assert.equal(st(id).stops, undefined, id);
     assert.equal(st(id).symbols, "after");
-    assert.ok(st(id).name.at[0] < st(id).stops[0][0], `${id}: named before it`);
+    assert.ok(st(id).name.at[0] < st(id).at[0], `${id}: named before it`);
+    assert.ok(
+      market.stops.some((p) => p[0] === st(id).at[0] && p[1] === st(id).at[1]),
+      `${id} on the market's station`,
+    );
+    // Drawn under the market's station, which joins its circles.
+    assert.ok(view.stations.indexOf(st(id)) < view.stations.indexOf(market));
   }
   const tick = view.rates.find((r) => r.select === "mark:collateral:core-weth");
   assert.deepEqual([tick.glyph, tick.off, tick.own, tick.station], ["tick", undefined, 2, "station:supply:core-weth"]);
@@ -140,7 +201,7 @@ test("stations: Supply and Debt two nodes each, named before them, collateral an
   assert.deepEqual([delegate.role, delegate.n, delegate.sub], ["Credit delegate", 2, "0x51d6…b4c5"]);
 });
 
-test("Umbrella: its trunk reaches the reserves it covers alone; SparkLend draws none", () => {
+test("Umbrella: its trunk reaches the Debt of each reserve it covers; SparkLend draws none", () => {
   const { view } = aave;
   const covered = view.lanes.filter((l) => l.id.startsWith("cover:")).map((l) => l.group);
   assert.deepEqual(covered, ["core-weth", "core-usdc", "other-core"]);
@@ -149,57 +210,50 @@ test("Umbrella: its trunk reaches the reserves it covers alone; SparkLend draws 
     Object.entries(AL.AAVE_V3_RAIL.covered).map(([m, l]) => [m, l.length]),
     [["core", 4]],
   );
+  for (const k of ["core-weth", "core-usdc", "other-core"])
+    assert.deepEqual(
+      view.lanes.find((l) => l.id === `cover:${k}`).points.at(-1),
+      view.stations.find((s) => s.select === `station:debt:${k}`).at,
+      k,
+    );
   const trunk = view.lanes.find((l) => l.id === "cover-trunk");
-  // A branch leaves the trunk at its second point (the first is its join).
-  const low = Math.max(...view.lanes.filter((l) => l.id.startsWith("cover:")).map((l) => l.points[1][1]));
-  assert.equal(trunk.points.at(-1)[1], low, "the trunk ends at the lowest band it covers");
+  const low = Math.max(...view.lanes.filter((l) => l.id.startsWith("cover:")).map((l) => l.points.at(-1)[1]));
+  assert.equal(trunk.points.at(-1)[1], low, "the trunk ends at the lowest Debt it covers");
   assert.equal(view.stations.find((s) => s.id === "cover").label, "Umbrella");
   assert.ok(!spark.view.lanes.some((l) => /^cover/.test(l.id)));
   assert.ok(!spark.view.stations.some((s) => s.id === "cover"));
 });
 
-test("a liquidation: the same △ on both bands it touched, one press for the act, cased in its tone on each branch", () => {
+test("a liquidation: one line from the Liquidators into the market's station, its △ on it, one press for the act", () => {
   const { view, state } = aave;
   const hits = view.counts.filter((c) => c.select === LIQ);
   assert.deepEqual(
-    hits.map((c) => [c.group, c.n, c.tone]),
-    [
-      ["core-weth", 1, "critical"],
-      ["core-usdc", 1, "critical"],
-    ],
+    hits.map((c) => [c.group, c.n, c.tone, c.side]),
+    [["market-core", 1, "critical", "below"]],
   );
-  const seized = view.lanes.find((l) => l.id === "seized:core-weth");
-  const repaid = view.lanes.find((l) => l.id === "repaid:core-usdc");
-  for (const l of [seized, repaid]) {
-    assert.equal(l.select, LIQ);
-    assert.equal(l.look, "critical");
-    assert.equal(l.dashed, true);
-    assert.equal(l.head, undefined, "no arrowhead on a cased act");
-    assert.equal(l.chevrons, undefined, "no chevron on a cased act");
-  }
-  // Each △ under its run, inside the band, clear of the run's words and
-  // the band's head; the words from the near zoom.
-  for (const c of hits) assert.equal(c.side, "below");
-  const band = view.bands.find((b) => b.key === "core-weth");
-  assert.ok(hits[0].at[0] < band.box.x + band.box.w, "inside the band");
-  assert.ok(seized.points[1][1] - band.box.y >= 40, "the seized run under the head's line");
-  assert.equal(seized.labelNear, true);
-  assert.equal(seized.label, "seized with the bonus");
-  assert.equal(repaid.label, "repaid by the liquidator");
-  // Seized leaves Supply's east node; repaid enters Debt's.
-  const east = (id) => view.stations.find((s) => s.select === id).stops[1];
-  assert.deepEqual(
-    seized.points.find(
-      (p) => p[0] === east("station:supply:core-weth")[0] && p[1] === east("station:supply:core-weth")[1],
-    ),
-    east("station:supply:core-weth"),
-  );
-  assert.deepEqual(repaid.points.at(-1), east("station:debt:core-usdc"));
-  // The unliquidated branches idle; the trunk in the act's tone down to the
-  // lowest liquidated band, idle below.
-  assert.equal(view.lanes.find((l) => l.id === "seized:core-usdc").look, "idle");
+  const line = view.lanes.find((l) => l.id === "liquidated:core");
+  assert.equal(line.select, LIQ);
+  assert.equal(line.look, "critical");
+  assert.equal(line.dashed, true);
+  assert.equal(line.head, undefined, "no arrowhead on a cased act");
+  assert.equal(line.chevrons, undefined, "no chevron on a cased act");
+  assert.equal(line.label, "liquidated");
+  assert.equal(line.labelNear, true);
+  assert.equal(line.via, "station:liquidators");
+  // From the Liquidators' trunk, level, into the station's top circle.
+  const liq = view.stations.find((s) => s.id === "liquidators");
+  // (railOneFinish bends its first point into the trunk.)
+  assert.equal(line.points[0][0], liq.at[0]);
+  assert.equal(line.points.at(-2)[1], line.points.at(-1)[1]);
+  // Its △ inside the market's box, clear of the first block's head.
+  const z = view.zones.find((x) => x.id === "band:core").box;
+  assert.ok(hits[0].at[0] < z.x + z.w && hits[0].at[1] > z.y, "inside the station's box");
+  assert.ok(hits[0].at[1] < view.bands[0].box.y, "over the first block");
+  // The markets never liquidated idle; the trunk in the act's tone down to
+  // the lowest liquidated market, idle below.
+  assert.equal(view.lanes.find((l) => l.id === "liquidated:prime").look, "idle");
   const hot = view.lanes.find((l) => l.id === "liq-trunk:hot");
-  assert.equal(hot.points.at(-1)[1], repaid.points[1][1]);
+  assert.equal(hot.points.at(-1)[1], line.points.at(-1)[1]);
   assert.equal(view.lanes.find((l) => l.id === "liq-trunk:idle").look, "idle");
   // The route counts hold the address's own moves: the seized and repaid
   // legs are the liquidator's.
@@ -214,16 +268,18 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, with 
   const { view, state } = aave;
   const t = view.tracks.find((x) => x.route === "atoken:core-usdc");
   assert.deepEqual(t.strands.map((s) => s.side).sort(), ["collateral", "debt"]);
-  const st = (id) => view.stations.find((s) => s.select === id).stops[0];
-  assert.deepEqual([t.points[0], t.points.at(-1)], [st("station:supply:core-usdc"), st("station:debt:core-usdc")]);
+  const st = (id) => view.stations.find((s) => s.select === id).at;
+  const sy = st("station:supply:core-usdc")[1];
+  const dy = st("station:debt:core-usdc")[1];
+  // Between its reserve's lines, left of the market's station.
+  assert.deepEqual([t.points[0][1], t.points.at(-1)[1]], [sy, dy]);
+  assert.ok(t.points[0][0] < st("station:supply:core-usdc")[0]);
   const c = view.counts.find((x) => x.select === "route:atoken:core-usdc");
   assert.deepEqual([c.n, c.tone], [1, "own"]);
   // Its words and count between Supply's line and Debt's name, left of the
-  // pair and clear of the names column.
+  // pair.
   const words = view.texts.find((x) => x.text === "repay with aTokens" && x.select === "route:atoken:core-usdc");
-  const sy = st("station:supply:core-usdc")[1];
-  const dy = st("station:debt:core-usdc")[1];
-  assert.ok(words.at[1] > sy + 15 && words.at[1] < dy - 40, "under Supply's line, over Debt's name");
+  assert.ok(words.at[1] > sy + 15 && words.at[1] < dy - 15, "under Supply's line, over Debt's name");
   assert.equal(words.anchor, "end");
   assert.ok(words.at[0] <= t.points[0][0] - 40);
   assert.equal(c.side, "left");
@@ -239,9 +295,9 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, with 
 
 test("decision 0075 point 8: service lines neutral and with no timeline; every coloured line Rails indexes opens its own", () => {
   for (const { view, state } of [aave, spark]) {
-    const SERVICE = /^(lent-out|interest|suppliers|reserve-factor|cover|cover-trunk|treasury-trunk):?/;
+    const SERVICE = /^(interest|suppliers|reserve-factor|cover|cover-trunk|treasury-trunk):?/;
     const service = view.lanes.filter((l) => SERVICE.test(l.id));
-    assert.ok(service.length > 10);
+    assert.ok(service.length >= 4);
     for (const l of service) assert.ok(l.look === "lane" || l.look === "idle", `${l.id} neutral`);
     // Coloured: the address's routes and another address's acts.
     const coloured = [
@@ -268,7 +324,7 @@ test("decision 0075 point 8: service lines neutral and with no timeline; every c
   );
 });
 
-test("SparkLend: one market's bands through the same builder, the routes out named for SparkLend", () => {
+test("SparkLend: one market's station through the same builder, the routes out named for SparkLend", () => {
   const { view } = spark;
   assert.deepEqual(
     view.texts.filter((t) => t.after === "market").map((t) => t.text),
@@ -282,7 +338,12 @@ test("SparkLend: one market's bands through the same builder, the routes out nam
   assert.match(view.bands.find((b) => !b.used).title, /^\d+ other SparkLend reserves$/);
   assert.ok(view.texts.some((t) => t.text === "OUTSIDE SPARKLEND"));
   assert.ok(view.stations.some((s) => s.id === "transfers" && s.label === "Other addresses" && !s.note));
-  assert.equal(view.counts.filter((c) => c.tone === "critical").length, 2, "its liquidation on both bands");
+  assert.equal(view.stations.filter((s) => s.select.startsWith("station:market:")).length, 1);
+  assert.equal(
+    view.counts.filter((c) => c.tone === "critical").length,
+    1,
+    "its liquidation once, on the market's line",
+  );
 });
 
 test("the foot and the address: rewards dotted to the Rewards controller, the Treasury collecting every reserve factor, a circle per route", () => {
@@ -292,12 +353,12 @@ test("the foot and the address: rewards dotted to the Rewards controller, the Tr
   assert.deepEqual(rw.points.at(-1), view.stations.find((s) => s.id === "incentives").at);
   const tre = view.stations.find((s) => s.id === "treasury");
   // The Treasury a trunk step under the lowest reserve factor it collects,
-  // the Rewards controller a trunk step under the bands (decision 0075
+  // the Rewards controller a trunk step under the stations (decision 0075
   // point 9); the map's foot under both and their words.
   const inc = view.stations.find((s) => s.id === "incentives");
   const lowRf = Math.max(...view.lanes.filter((x) => x.id.startsWith("reserve-factor:")).map((x) => x.points[0][1]));
   assert.equal(tre.at[1], lowRf + S.RAIL_ONE_COMPACT.trunk);
-  const bottom = Math.max(...view.bands.map((b) => b.box.y + b.box.h));
+  const bottom = Math.max(...view.zones.map((z) => z.box.y + z.box.h));
   assert.equal(inc.at[1], bottom + S.RAIL_ONE_COMPACT.trunk);
   assert.ok(view.size.h - Math.max(tre.at[1], inc.at[1]) >= 48);
   const trunk = view.lanes.find((l) => l.id === "treasury-trunk");
@@ -308,11 +369,11 @@ test("the foot and the address: rewards dotted to the Rewards controller, the Tr
   assert.ok(!view.tracks.some((t) => /flash|as-liquidator/.test(t.route)));
   const fan = view.tracks.filter((t) => t.route === "rewards" || /^(supply|borrow):/.test(t.route));
   assert.equal(view.hub.circles.length, fan.length);
-  // The layer order: a trunk over the branches that merge into it.
+  // The layer order: a trunk over the lines that merge into it.
   const at = (id) => view.lanes.findIndex((l) => l.id === id);
-  assert.ok(at("seized:core-wsteth") < at("liq-trunk:idle") && at("liq-trunk:idle") < at("liq-trunk:hot"));
-  assert.ok(at("seized:core-weth") < at("liq-trunk:hot"));
-  assert.ok(at("reserve-factor:core-weth") < at("treasury-trunk"));
+  assert.ok(at("liquidated:prime") < at("liq-trunk:idle") && at("liq-trunk:idle") < at("liq-trunk:hot"));
+  assert.ok(at("liquidated:core") < at("liq-trunk:hot"));
+  assert.ok(at("reserve-factor:core") < at("treasury-trunk"));
   assert.ok(at("cover:core-weth") < at("cover-trunk"));
 });
 
@@ -656,43 +717,43 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
     const g = widestGutter(v);
     assert.ok(g.x <= 2 * C.trunkStep, `across ${g.x}`);
     assert.ok(g.y <= 2 * C.row, `down ${g.y}`);
-    const edge = Math.max(...v.bands.map((b) => b.box.x + b.box.w));
+    const edge = Math.max(...v.zones.map((z) => z.box.x + z.box.w));
     const at = (id) => v.stations.find((s) => s.id === id)?.at;
-    const first = v.bands[0].box.y;
+    const first = v.zones[0].box.y;
     // The Liquidators a trunk step past the east edge, their station at the
-    // first band's top, or a step over it where the cover's stands there;
-    // the cover's at the top of the first band it covers; the Treasury one
+    // first market's top, or a step over it where the cover's stands there;
+    // the cover's at the top of the first market it covers; the Treasury one
     // step past the last trunk.
     const cover = at("cover");
-    const coverBand = v.bands.find((b) => v.lanes.some((l) => l.id === `cover:${b.key}`));
+    const coverZone = v.zones.find((z) =>
+      v.lanes.some(
+        (l) => l.id.startsWith("cover:") && l.points.at(-1)[1] > z.box.y && l.points.at(-1)[1] < z.box.y + z.box.h,
+      ),
+    );
     assert.equal(at("liquidators")[0], edge + C.trunk);
     if (cover) {
-      assert.deepEqual(cover, [edge + C.trunk + C.trunkStep, coverBand.box.y]);
-      assert.equal(at("liquidators")[1], coverBand.box.y === first ? first - 28 : first);
+      assert.deepEqual(cover, [edge + C.trunk + C.trunkStep, coverZone.box.y]);
+      assert.equal(at("liquidators")[1], coverZone.box.y === first ? first - 28 : first);
     } else assert.equal(at("liquidators")[1], first);
     assert.equal(at("treasury")[0], (cover ?? at("liquidators"))[0] + C.trunkStep);
-    // Bands one step apart within a market; a market's heading the only
-    // further room between markets.
-    for (let i = 1; i < v.bands.length; i++) {
-      const [a, b] = [v.bands[i - 1].box, v.bands[i].box];
-      const gap = b.y - (a.y + a.h);
-      assert.ok(gap === C.bandGap || gap === C.bandGap + O.AAVE_ONE_BAND.heading, `${v.bands[i].key}: ${gap}`);
+    // Markets one step apart, each heading the only further room.
+    for (let i = 1; i < v.zones.length; i++) {
+      const [a, b] = [v.zones[i - 1].box, v.zones[i].box];
+      assert.equal(b.y - (a.y + a.h), C.bandGap + O.AAVE_ONE_BAND.heading, v.zones[i].id);
     }
-    // A band has rows only for the stations it draws: the cover's row on a
-    // band the cover reaches alone, a names line on a greyed band alone.
-    for (const b of v.bands) {
-      const covered = v.lanes.some((l) => l.id === `cover:${b.key}`);
-      const B = O.AAVE_ONE_BAND;
-      assert.equal(b.box.h, (covered ? B.cover : B.repaid) + B.foot + (b.names ? B.line : 0), b.key);
-    }
+    // A block's rows: its head, Supply and Debt, a names line on a greyed
+    // block alone; blocks back to back.
+    const B = O.AAVE_ONE_BAND;
+    for (const b of v.bands) assert.equal(b.box.h, B.block + (b.names ? B.line : 0), b.key);
   }
 });
 
 test("decision 0075 point 9: the maps' drawing against their size before the compact layout", () => {
-  // Point 9 gave 1748, 970 and 1332 high; point 10's names-only heads these.
-  assert.deepEqual(aave.view.size, { w: 1066, h: 1672 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1038, h: 954 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1002, h: 1236 }); // was 1032 by 1956
+  // Point 9 gave 1748, 970 and 1332 high; point 10's names-only heads
+  // 1672, 954 and 1236; a market as one station (11 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 1106, h: 1510 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1078, h: 1090 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 1042, h: 998 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {
@@ -719,15 +780,18 @@ test("strip: the still's cull keeps the held reserves' bands, so the strip count
   const used = aave.state.reserves.filter((r) => aave.state.used[r.key]).map((r) => r.key);
   for (const k of held) assert.ok(used.includes(k), k);
   const view = ST.railStripView(aave.view);
-  const still = ST.railStripCull(view, ST.railStripGroupParts(view, used), used);
+  const markets = aave.state.deployment.markets.map((m) => m.key);
+  const still = ST.railStripCull(view, ST.railStripGroupParts(view, used), [...used, ...markets]);
   const before = ST.railStripBands(view, held, 1);
   const after = ST.railStripBands(still, held, 1);
   assert.equal(before.more, 2);
   assert.equal(after.more, 2);
   assert.equal(after.shown[0].key, "core-weth");
+  // The held reserves' blocks, and their market's station around them.
   for (const k of held)
     assert.ok(
-      still.zones.some((z) => z.id === `band:${k}`),
+      still.bands.some((b) => b.key === k),
       k,
     );
+  assert.ok(still.zones.some((z) => z.id === "band:core"));
 });

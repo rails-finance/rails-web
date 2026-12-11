@@ -2,8 +2,8 @@
 
 // The Aave V3 map (ui-jobs 998), SparkLend's too: the shared one map
 // (components/shared/rail-map/rail-one-map.tsx) on the Aave V3 band model
-// (lib/aave-v3/rail-one-map.ts), each reserve the address used a band under
-// its market. The family supplies what a route lights (its station), each
+// (lib/aave-v3/rail-one-map.ts), each market one station, every reserve the
+// address used a block in it. The family supplies what a route lights (its station), each
 // part's sheet (the rail map's pop-up content,
 // components/shared/rail-map/rail-map.tsx), the key and the cards' lines.
 
@@ -182,7 +182,20 @@ export function Chosen({
   const reserve = (k: string | null | undefined) => one.reserves.find((r) => r.key === k);
   /** A reserve's parameters as tiles, off the map (decision 0075 point 10):
    *  its liquidation bonus and reserve factor, or the suppliers' share. */
-  const terms = (k: string | null, which: "reserve" | "split" | "factor" | "share") => {
+  const terms = (
+    k: string | null,
+    which: "reserve" | "split" | "factor" | "share",
+  ): { label: string; value: string }[] => {
+    // A market's loop: each reserve the address used there, by its symbol.
+    if (k && !reserve(k) && one.deployment.markets.some((m) => m.key === k))
+      return one.reserves
+        .filter((r) => r.market === k && one.used[r.key])
+        .flatMap((r) =>
+          terms(r.key, which === "split" ? "factor" : which).map((t) => ({
+            ...t,
+            label: `${r.symbol} ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}`,
+          })),
+        );
     const r = reserve(k);
     if (!r) return [];
     const rf = r.reserveFactor;
@@ -201,6 +214,15 @@ export function Chosen({
   const market = (k: string | null | undefined) =>
     one.deployment.markets.find((m) => m.key === (reserve(k)?.market ?? k))?.name ?? "";
   const named = (k: string | null | undefined) => (reserve(k) ? `${reserve(k)!.symbol} · ${market(k)}` : market(k));
+  /** The band a part's key names: its reserve's block, or for a market
+   *  the address never used, the market's greyed block. */
+  const bandOf = (k: string | null) =>
+    !k
+      ? undefined
+      : (view.bands.find((b) => b.key === k) ??
+        (one.reserves.some((r) => r.market === k && one.used[r.key])
+          ? undefined
+          : view.bands.find((b) => b.key === `other-${k}`)));
 
   if (kind === "route") {
     const [rk, key] = rest;
@@ -327,7 +349,7 @@ export function Chosen({
   if (kind === "station") {
     const [sid, key = null] = rest;
     const s = model.stations[key ? `${sid === "split" ? "reserve" : sid}:${key}` : sid];
-    const band = key ? view.bands.find((b) => b.key === key) : undefined;
+    const band = bandOf(key);
     if (band && !band.used) return <BandSheet band={band} gap={one.gap} />;
     const tiles: { label: string; value: string }[] = [];
     if (key && (sid === "supply" || sid === "debt")) {
@@ -344,26 +366,38 @@ export function Chosen({
       tiles.push(...terms(key, "reserve"));
     }
     if (key && sid === "split") tiles.push(...terms(key, "split"));
+    if (key && sid === "market") {
+      const used = one.reserves.filter((r) => r.market === key && one.used[r.key]).length;
+      const n = one.liquidations
+        .filter((l) => [l.seized, l.repaid].some((x) => reserve(x)?.market === key))
+        .reduce((t, l) => t + l.txs.length, 0);
+      tiles.push({ label: "Reserves used", value: `${used}` });
+      if (n > 0) tiles.push({ label: "Liquidated", value: `${n}` });
+    }
     const title =
-      sid === "liquidators"
-        ? "Liquidators"
-        : sid === "cover"
-          ? (dep.cover ?? "")
-          : sid === "incentives"
-            ? "Rewards controller"
-            : key
-              ? `${sid === "split" ? "Interest split" : sid === "supply" ? "Supply" : "Debt"} · ${named(key)}`
-              : (s?.name ?? sid);
+      sid === "market"
+        ? `${market(key)} market`
+        : sid === "liquidators"
+          ? "Liquidators"
+          : sid === "cover"
+            ? (dep.cover ?? "")
+            : sid === "incentives"
+              ? "Rewards controller"
+              : key
+                ? `${sid === "split" ? "Interest split" : sid === "supply" ? "Supply" : "Debt"} · ${named(key)}`
+                : (s?.name ?? sid);
     const blurb =
-      sid === "liquidators"
-        ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt in one asset and takes collateral of the same value, plus that collateral’s liquidation bonus."
-        : sid === "cover"
-          ? aaveOneCoverWords(one)
-          : sid === "incentives"
-            ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
-            : sid === "split"
-              ? `Borrowers’ interest splits here: the suppliers’ share back to the supply, the reserve factor on to the Treasury.`
-              : (s?.blurb ?? "");
+      sid === "market"
+        ? `In ${market(key)}, this address has one account across every reserve: its collateral backs all of its debt, under one health factor. Below 1, anyone may liquidate the account.`
+        : sid === "liquidators"
+          ? "Anyone may liquidate an account whose health factor falls below 1. The liquidator repays some or all of the account’s debt in one asset and takes collateral of the same value, plus that collateral’s liquidation bonus."
+          : sid === "cover"
+            ? aaveOneCoverWords(one)
+            : sid === "incentives"
+              ? "Incentives on supplies and borrows are claimed here. Rails does not count the claims yet."
+              : sid === "split"
+                ? `Borrowers’ interest splits here: the suppliers’ share back to the supply, the reserve factor on to the Treasury.`
+                : (s?.blurb ?? "");
     return (
       <>
         <RailOneSheetHead symbol={reserve(key)?.symbol} title={title} />
@@ -375,10 +409,21 @@ export function Chosen({
   if (kind === "lane" || kind === "holder") {
     const [lid, key = null] = rest;
     if (kind === "lane") {
-      const band = key ? view.bands.find((b) => b.key === key) : undefined;
+      const band = bandOf(key);
       if (band && !band.used) return <BandSheet band={band} gap={one.gap} />;
       const l =
         model.lanes[`${lid === "seized" || lid === "repaid" ? "seized" : lid === "cover" ? "umbrella" : lid}:${key}`];
+      // A market's line, drawn once for all its reserves: what it carries.
+      const marketNote =
+        key && !reserve(key)
+          ? lid === "interest"
+            ? "Each reserve’s borrowers pay interest to its suppliers, less the reserve factor."
+            : lid === "reserve-factor"
+              ? "Each reserve’s reserve factor is the part of its borrowers’ interest that goes to the Treasury."
+              : lid === "liquidated"
+                ? `No other address has liquidated this address in ${market(key)}.`
+                : null
+          : null;
       const words = view.lanes.find((x) => x.select === sel)?.label || lid.replace(/-/g, " ");
       const laneTerms = lid === "reserve-factor" ? terms(key, "factor") : lid === "interest" ? terms(key, "share") : [];
       return (
@@ -392,7 +437,8 @@ export function Chosen({
               <RailOneTiles tiles={laneTerms} />
             </div>
           )}
-          {l && (
+          {marketNote && <p className="text-sm leading-6 text-foreground">{marketNote}</p>}
+          {l && !marketNote && (
             <div className="space-y-2 text-sm leading-6">
               <p className="text-foreground">{l.note}</p>
               <p className="text-rb-500">{l.part}</p>

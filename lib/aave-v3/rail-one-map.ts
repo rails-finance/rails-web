@@ -1,20 +1,22 @@
 // The Aave V3 one map's band model (ui-jobs 998), Liquity V2's band builder's
 // counterpart (lib/liquity-v2/rail-one-map.ts), drawn by the shared one map
 // (lib/shared/rail-map/one-map.ts). SparkLend draws through it on its own
-// deployment. Under a heading per market (its E-Mode mark there while it is
-// on), a band per reserve the address used: its icon, name, liquidation
-// bonus and reserve factor; Supply and Debt as two-node stations, the
-// address's Supply in blue and Borrow in green, a repay with aTokens as its
-// own blue and green pair between them; the pool's loop (lent out, interest
-// to a split, the suppliers' share back to Supply, the reserve factor on to
-// the Treasury). Each market's unused reserves share one greyed band. Drawn
-// once on the right: the Liquidators' cased trunk, a liquidation's "seized"
-// branch out of Supply and "repaid" branch into Debt, its △ on both bands;
-// Umbrella's trunk to the reserves it covers alone (`covered`); the Treasury
-// trunk to its station at the foot. Left: Other addresses, and rewards
-// dotted to the Rewards controller at the foot. Agreed with Miles on 8
-// and 9 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998); decision 0075 for the
-// line patterns and the timelines. Pure, and imports nothing through `@/`.
+// deployment. A market is one account under one health factor, so each is
+// one station (Miles, 11 Dec 2026), under its heading (its E-Mode mark there
+// while it is on). Inside it, a block per reserve the address used, each a
+// band (its icon and name, its card, its focus): Supply in blue and Borrow
+// in green, each ending on a circle of the market's one interchange, a repay
+// with aTokens as its own blue and green pair between them. The market's
+// unused reserves share one greyed block. Once per market: the Liquidators'
+// line into the station's top, its △ per act; the pool's loop at its foot
+// (interest to a split, the suppliers' share back, the reserve factor on to
+// the Treasury). Drawn once on the right: the Liquidators' cased trunk;
+// Umbrella's trunk to the Debt of each reserve it covers (`covered`); the
+// Treasury trunk to its station at the foot. Left: Other addresses, and
+// rewards dotted to the Rewards controller at the foot. Agreed with Miles
+// on 8, 9 and 11 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998); decision 0075
+// for the line patterns and the timelines. Pure, and imports nothing
+// through `@/`.
 
 import type { Pt, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
@@ -442,50 +444,53 @@ export function aaveOneMapState(
 
 const C = RAIL_ONE_COMPACT;
 
-/** The band template's rows below a band's top, compact (decision 0075
- *  point 9): the head (the symbol; a greyed band's names on a `line` under
- *  it, its rows that much lower), the seized branch under it, Supply, Debt a
- *  row under it, the repaid branch, then the cover's branch on a band the
- *  cover reaches; the foot under the last. A band has rows only for the
- *  stations it draws, and a head only names (point 10). Bands one step
- *  apart, a market's heading 34 above its first. */
+/** The station's rows below its top, compact (decision 0075 point 9): the
+ *  liquidations' stop, then a block per reserve from `first`, each its head
+ *  (the symbol; a greyed block's names on a `line` under it, its rows that
+ *  much lower), Supply and Debt a row under it; under the last block the
+ *  interest's stop and the suppliers' share's (`loop`, `share`), then the
+ *  foot. A head only names (point 10). Markets one step apart, a market's
+ *  heading 34 above its station. */
 export const AAVE_ONE_BAND = {
+  liq: 26,
+  first: 44,
   head: 10,
-  line: 20,
-  seize: 44,
-  supply: 80,
-  debt: 80 + C.row,
-  repaid: 80 + C.row + 28,
-  cover: 80 + C.row + 28 + 38,
+  line: 34,
+  supply: 52,
+  debt: 52 + C.row,
+  block: 52 + C.row + 24,
+  loop: 16,
+  share: 40,
   foot: 18,
   gap: C.bandGap,
   heading: 34,
 } as const;
 
-/** An interchange's two nodes, as Liquity V2's Troves are (ui-jobs 1000). */
-const NODE_STEP =
-  2 * (RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2) + 2 * (RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2);
 const BAND_X = 256;
 /** A route's count on its level run. */
 const PIP_X = BAND_X + 34;
-/** Supply's and Debt's west and east nodes; the interest's split. */
-const S1 = 520;
-const S2 = S1 + NODE_STEP;
-// Four service steps to the split, so "lent out" and the suppliers' % sit
-// side by side between them at the near zoom.
-const SPLIT_X = S2 + 4 * C.lane;
-/** The band's east edge, past the reserve factor's % and the △ counts. */
-const BAND_W = SPLIT_X + 36 - BAND_X;
-/** A station's name ends this far left of its west node, its symbols after,
- *  clear of the node at the overview, where words take the most room. */
-const NAME_X = S1 - 72;
-/** The trunks drawn once, from where the bands end (decision 0075 point 9):
- *  the Liquidators a trunk step past the east edge, the cover and the
+/** The market's one station: every reserve's Supply and Debt end on it, a
+ *  circle each, joined as one interchange (Miles, 11 Dec 2026). */
+const SX = 600;
+/** A repay with aTokens' pair, left of the station between its reserve's
+ *  Supply and Debt. */
+const AT_X = SX - 32;
+/** The interest's split. */
+const SPLIT_X = SX + 3 * C.lane;
+/** The station's east edge, past the △ counts on the liquidations' line. */
+const BAND_W = SPLIT_X + 56 - BAND_X;
+/** A block's east edge, short of the station. */
+const BLOCK_W = SX - 24 - BAND_X;
+/** A line's name ends this far left of the station, its symbols after,
+ *  clear of the station at the overview, where words take the most room. */
+const NAME_X = SX - 72;
+/** The trunks drawn once, from where the stations end (decision 0075 point
+ *  9): the Liquidators a trunk step past the east edge, the cover and the
  *  Treasury each a step further. */
 const LIQ_X = BAND_X + BAND_W + C.trunk;
 const COVER_X = LIQ_X + C.trunkStep;
 /** The Liquidators' station over the cover's where both stand at the first
- *  band, clear of its name at the overview. */
+ *  market, clear of its name at the overview. */
 const LIQ_RISE = 28;
 const TOP = 48;
 /** The address's row: its x, and the routes out's turns. */
@@ -493,8 +498,11 @@ const RX = 228;
 const LANE = 14;
 const CH = 10;
 const REWARD_X = BAND_X + 150;
+/** An interchange's two nodes, as the address's stem is spaced. */
+const NODE_STEP =
+  2 * (RAIL_ONE_STATION.r + RAIL_ONE_STATION.ring / 2) + 2 * (RAIL_ONE_STATION.r - RAIL_ONE_STATION.ring / 2);
 
-/** Up to this many of a greyed band's names, then "+N". */
+/** Up to this many of a greyed block's names, then "+N". */
 const NAMES_SHOWN = 7;
 
 export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
@@ -523,10 +531,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const counts: RailOneCount[] = [];
   const texts: RailOneText[] = [];
 
-  /** One band: a reserve the address used, or a market's unused ones. */
-  interface Band {
+  /** A block inside a market's station: a reserve the address used, or the
+   *  market's unused ones. Each is a band: its head, its card, its focus. */
+  interface Block {
     key: string;
-    market: string;
     Z: number;
     /** Where its rows count from: its top, a line lower under a names line. */
     T: number;
@@ -536,7 +544,20 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     others: AaveOneMapState["reserves"];
     covered: boolean;
   }
-  const list: Band[] = [];
+  /** A market's one station: its box, its blocks, its stops. */
+  interface Market {
+    key: string;
+    name: string;
+    Z: number;
+    h: number;
+    used: boolean;
+    blocks: Block[];
+    /** The liquidations' stop, the interest's and the suppliers' share's. */
+    yL: number;
+    yP: number;
+    yS: number;
+  }
+  const markets: Market[] = [];
   let y = TOP;
   for (const m of dep.markets) {
     const rs = state.reserves.filter((r) => r.market === m.key);
@@ -562,62 +583,73 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         : {}),
     });
     y += B.heading;
-    // The cover's row only on a band the cover reaches.
-    const bandH = (covered: boolean) => (covered && dep.cover ? B.cover : B.repaid) + B.foot;
+    const Z = y;
+    const blocks: Block[] = [];
+    let by = Z + B.first;
     for (const r of rs.filter((x) => state.used[x.key])) {
-      const h = bandH(r.covered);
-      list.push({ key: r.key, market: m.key, Z: y, T: y, h, used: true, reserve: r, others: [], covered: r.covered });
-      y += h + B.gap;
+      blocks.push({ key: r.key, Z: by, T: by, h: B.block, used: true, reserve: r, others: [], covered: r.covered });
+      by += B.block;
     }
     const others = rs.filter((x) => !state.used[x.key]);
     if (others.length) {
       // Its names on a line under the title.
-      const covered = others.some((x) => x.covered);
-      const h = bandH(covered) + B.line;
-      list.push({
+      blocks.push({
         key: `other-${m.key}`,
-        market: m.key,
-        Z: y,
-        T: y + B.line,
-        h,
+        Z: by,
+        T: by + B.line,
+        h: B.block + B.line,
         used: false,
         reserve: null,
         others,
-        covered,
+        covered: others.some((x) => x.covered),
       });
-      y += h + B.gap;
+      by += B.block + B.line;
     }
+    const lastDebt = blocks.at(-1)!.T + B.debt;
+    const yP = lastDebt + B.loop + B.share / 2;
+    const yS = yP + B.share / 2;
+    const h = yS + B.foot - Z;
+    markets.push({
+      key: m.key,
+      name: m.name,
+      Z,
+      h,
+      used: blocks.some((b) => b.used),
+      blocks,
+      yL: Z + B.liq,
+      yP,
+      yS,
+    });
+    y = Z + h + B.gap;
   }
-  const first = list[0];
-  const last = list[list.length - 1];
-  /** Where the bands end; the rewards' row a trunk step under it; the
+  const first = markets[0];
+  const last = markets[markets.length - 1];
+  const blocks = markets.flatMap((m) => m.blocks);
+  /** Where the stations end; the rewards' row a trunk step under it; the
    *  Treasury a trunk step under the last reserve factor, the lowest line
    *  its trunk collects. */
   const BOTTOM = y - B.gap;
   const FOOT = BOTTOM + C.trunk;
-  const TRE_Y = last ? last.T + B.debt + C.trunk : FOOT;
-  /** The trunks' stations at the top of the first band each serves, their
-   *  names just above it (decision 0075 point 9); the Liquidators a step up
-   *  where the cover's stands there too. */
-  const coverFirst = list.find((b) => b.covered);
+  const TRE_Y = last ? last.yP + C.trunk : FOOT;
+  /** The trunks' stations at the top of the first market each serves,
+   *  their names just above it (decision 0075 point 9); the Liquidators a
+   *  step up where the cover's stands there too. */
+  const coverFirst = markets.find((m) => m.blocks.some((b) => b.covered));
   const COVER_Y = coverFirst ? coverFirst.Z : TOP;
   const LIQ_Y = first ? first.Z - (hasCover && coverFirst === first ? LIQ_RISE : 0) : TOP;
 
   // ── Drawn once: the Liquidators, the cover, the Treasury ──
-  const liqHit = (b: Band) =>
-    state.liquidations.filter((l) => (b.used ? l.seized === b.key || l.repaid === b.key : false));
-  const hitRows = list.flatMap((b) =>
-    liqHit(b).flatMap((l) => [
-      ...(l.seized === b.key ? [b.T + B.seize] : []),
-      ...(l.repaid === b.key ? [b.T + B.repaid] : []),
-    ]),
-  );
+  /** A market's liquidations: those whose seized or repaid reserve is one
+   *  of its blocks. A liquidation acts on the market's one account. */
+  const actsOf = (m: Market) =>
+    state.liquidations.filter((l) => m.blocks.some((b) => b.used && (l.seized === b.key || l.repaid === b.key)));
+  const hitRows = markets.filter((m) => actsOf(m).length > 0).map((m) => m.yL);
   const lowHit = hitRows.length ? Math.max(...hitRows) : null;
-  const liqEnd = last ? last.T + B.repaid : TOP;
+  const liqEnd = last ? last.yL : TOP;
   // The Liquidators' trunk, cased as their act: in its tone down to the
-  // lowest band a liquidation reached, idle below it, that stretch starting
-  // where the bend leaves the trunk and drawn under it (as Liquity V2's
-  // redemption trunk).
+  // lowest market a liquidation reached, idle below it, that stretch
+  // starting where the bend leaves the trunk and drawn under it (as Liquity
+  // V2's redemption trunk).
   if (lowHit != null)
     lanes.push({
       id: "liq-trunk:hot",
@@ -657,7 +689,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     label: "Liquidators",
     name: { side: "above", at: [LIQ_X, LIQ_Y] },
   });
-  const coverLow = Math.max(...list.filter((b) => b.covered).map((b) => b.T + B.cover), -Infinity);
+  const coverLow = Math.max(...blocks.filter((b) => b.covered).map((b) => b.T + B.debt), -Infinity);
   if (hasCover && dep.cover) {
     const bad = state.badDebt.some((k) => state.reserves.find((r) => r.key === k)?.covered);
     lanes.push({
@@ -683,16 +715,15 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       name: { side: "right", at: [COVER_X, COVER_Y] },
     });
   }
-  const firstDebt = first ? first.T + B.debt : TOP;
   if (first) {
     lanes.push({
       id: "treasury-trunk",
       select: "station:treasury",
       group: null,
-      look: list.some((b) => b.used) ? "lane" : "idle",
+      look: markets.some((m) => m.used) ? "lane" : "idle",
       head: "down",
       points: [
-        [TRE_X, firstDebt],
+        [TRE_X, first.yP],
         [TRE_X, TRE_Y],
       ],
       way: "one",
@@ -710,322 +741,288 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     });
   }
 
-  // ── The bands ──
-  for (const b of list) {
-    const { Z, key: k, used } = b;
-    const g = k;
-    const { T } = b;
-    const sy = T + B.supply;
-    const dy = T + B.debt;
-    const r = b.reserve;
-    const look: RailOneLook = used ? "lane" : "idle";
-    const names = b.others.map((x) => x.symbol);
-    const marketName = dep.markets.find((m) => m.key === b.market)?.name ?? b.market;
-    bands.push({
-      key: k,
-      symbol: r ? r.symbol : marketName,
-      used,
-      box: { x: BAND_X, y: Z, w: BAND_W, h: b.h },
-      head: [BAND_X + 10, Z + B.head],
-      ...(r
-        ? {}
-        : {
-            // "other" while a band of the market is drawn above it; alone
-            // (a market unused, or every market under a gap), its count.
-            title: `${names.length} ${list.some((x) => x.market === b.market && x.used) ? "other " : ""}${marketName} reserve${names.length === 1 ? "" : "s"}`,
-            idleWords: state.gap ? ", not counted" : ", not used by this address",
-            names: [
-              ...names.slice(0, NAMES_SHOWN),
-              ...(names.length > NAMES_SHOWN ? [`+${names.length - NAMES_SHOWN}`] : []),
-            ].join(" · "),
-            icons: names.slice(0, 4),
-          }),
-    });
-    zones.push({ id: `band:${k}`, box: { x: BAND_X, y: Z, w: BAND_W, h: b.h }, ...(used ? {} : { dim: true }) });
+  // ── The markets ──
+  for (const mk of markets) {
+    const { Z, key: m, used: mUsed } = mk;
+    const mg = `market-${m}`;
+    const mLook: RailOneLook = mUsed ? "lane" : "idle";
+    zones.push({ id: `band:${m}`, box: { x: BAND_X, y: Z, w: BAND_W, h: mk.h }, ...(mUsed ? {} : { dim: true }) });
+    const stops: Pt[] = [[SX, mk.yL]];
 
-    // The address's routes: Supply a blue strand, Borrow a green one.
-    for (const [kind, side, at] of [
-      ["supply", "collateral", sy],
-      ["borrow", "debt", dy],
-    ] as const) {
-      const id = `${kind}:${k}`;
-      const rt = r ? route(id) : { state: "untouched" as RailRouteState, n: 0, words: "", timeline: null };
-      tracks.push({
-        route: id,
-        select: `route:${id}`,
-        group: g,
-        look: rt.state === "used" ? "own" : "idle",
-        points: [
-          [BAND_X, at],
-          [S1, at],
-        ],
-        strands: railStrands([side]),
-        pill: [PIP_X, at],
-        // Under a gap no route is counted, a greyed band's too: dotted
-        // (decision 0075 point 6), where solid would say not used.
-        ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
+    for (const b of mk.blocks) {
+      const { key: k, used, T } = b;
+      const g = k;
+      const sy = T + B.supply;
+      const dy = T + B.debt;
+      const r = b.reserve;
+      const names = b.others.map((x) => x.symbol);
+      bands.push({
+        key: k,
+        symbol: r ? r.symbol : mk.name,
+        used,
+        // Ending short of the station, so a greyed block's names stop
+        // before its line.
+        box: { x: BAND_X, y: b.Z, w: BLOCK_W, h: b.h },
+        head: [BAND_X + 10, b.Z + B.head],
+        ...(r
+          ? {}
+          : {
+              // "other" while a reserve of the market is drawn above it;
+              // alone (a market unused, or every market under a gap), its
+              // count.
+              title: `${names.length} ${mUsed ? "other " : ""}${mk.name} reserve${names.length === 1 ? "" : "s"}`,
+              idleWords: state.gap ? ", not counted" : ", not used by this address",
+              names: [
+                ...names.slice(0, NAMES_SHOWN),
+                ...(names.length > NAMES_SHOWN ? [`+${names.length - NAMES_SHOWN}`] : []),
+              ].join(" · "),
+              icons: names.slice(0, 4),
+            }),
       });
-      if (rt.state === "used") counts.push(own(`route:${id}`, [PIP_X, at], rt, g));
+
+      // The address's routes: Supply a blue strand, Borrow a green one, each
+      // ending on the market's station.
+      for (const [kind, side, at] of [
+        ["supply", "collateral", sy],
+        ["borrow", "debt", dy],
+      ] as const) {
+        const id = `${kind}:${k}`;
+        const rt = r ? route(id) : { state: "untouched" as RailRouteState, n: 0, words: "", timeline: null };
+        tracks.push({
+          route: id,
+          select: `route:${id}`,
+          group: g,
+          look: rt.state === "used" ? "own" : "idle",
+          points: [
+            [BAND_X, at],
+            [SX, at],
+          ],
+          strands: railStrands([side]),
+          pill: [PIP_X, at],
+          // Under a gap no route is counted, a greyed block's too: dotted
+          // (decision 0075 point 6), where solid would say not used.
+          ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
+        });
+        if (rt.state === "used") counts.push(own(`route:${id}`, [PIP_X, at], rt, g));
+        stops.push([SX, at]);
+      }
+
+      // Supply and Debt: each its line's stop on the market's station,
+      // named before it, its settings and third parties after the name.
+      const st = (id: string, at: number, label: string): RailOneStation => ({
+        id: `${id}:${k}`,
+        select: `station:${id}:${k}`,
+        group: g,
+        at: [SX, at],
+        shape: "pill",
+        label,
+        name: { side: "above", at: [NAME_X, at], align: "end" },
+        symbols: "after",
+        ...(used ? {} : { idle: true as const }),
+      });
+      stations.push(st("supply", sy, "Supply"), st("debt", dy, "Debt"));
+
+      // A setting or a third party after its line's name (decision 0075
+      // point 3): collateral on Supply, a credit delegate on Debt.
+      const c = state.collateral[k];
+      if (r && c && (c.on || c.n > 0))
+        rates.push({
+          select: `mark:collateral:${k}`,
+          group: g,
+          station: `station:supply:${k}`,
+          at: [NAME_X, sy],
+          own: c.n,
+          delegates: [],
+          glyph: "tick",
+          ...(c.on ? {} : { off: true as const }),
+          label: `Collateral ${c.on ? "on" : "off"} now${c.n > 0 ? `, switched ${c.n.toLocaleString("en-US")} time${c.n === 1 ? "" : "s"}` : ""}`,
+        });
+      const d = state.delegates[k];
+      if (r && d)
+        parties.push({
+          id: d.id,
+          group: g,
+          role: d.role,
+          sub: d.sub,
+          counted: true,
+          words: d.words,
+          does: "borrowed on this address’s credit",
+          n: d.n,
+          station: `station:debt:${k}`,
+          at: [NAME_X, dy],
+        });
+
+      // A repay with aTokens: its own blue and green pair from Supply to
+      // Debt (decision 0075 point 7), left of the station.
+      const at = route(`atoken:${k}`);
+      if (r && at.state === "used") {
+        // Over the middle, clear of Debt's name over its line.
+        const mid = sy + Math.round((dy - sy) / 2) - 8;
+        tracks.push({
+          route: `atoken:${k}`,
+          select: `route:atoken:${k}`,
+          group: g,
+          look: "own",
+          points: [
+            [AT_X, sy],
+            [AT_X, dy],
+          ],
+          // Blue left of green, as Supply sits over Debt.
+          strands: railStrands(["debt", "collateral"]),
+          pill: [AT_X, mid],
+        });
+        counts.push({ ...own(`route:atoken:${k}`, [AT_X, mid], at, g), side: "left" });
+        texts.push({
+          text: `repay with ${dep.aToken}s`,
+          at: [AT_X - 50, mid],
+          anchor: "end",
+          group: g,
+          select: `route:atoken:${k}`,
+        });
+      }
+
+      // The cover's branch into Debt, on the reserves it covers alone.
+      if (b.covered && dep.cover) {
+        const covered = r ? [] : b.others.filter((x) => x.covered).map((x) => x.symbol);
+        const bad = r != null && state.badDebt.includes(k);
+        lanes.push({
+          id: `cover:${k}`,
+          select: `lane:cover:${k}`,
+          group: g,
+          look: bad ? "lane" : "idle",
+          points: [
+            [COVER_X, dy],
+            [SX, dy],
+          ],
+          way: "one",
+          label: r ? "covers bad debt" : `covers ${railAnd(covered)}`,
+          labelAt: [SX + 12, dy - 9],
+          labelNear: true,
+          anchor: "start",
+          ...(dy < liqEnd ? { bridges: [[LIQ_X, dy] as Pt] } : {}),
+        });
+      }
     }
 
-    // Supply and Debt, two nodes each, named before them.
-    const st = (id: string, at: number, label: string): RailOneStation => ({
-      id: `${id}:${k}`,
-      select: `station:${id}:${k}`,
-      group: g,
-      at: [(S1 + S2) / 2, at],
+    // The market's one account: the liquidations' line in at its top, every
+    // reserve's lines, and the interest's loop at its foot, one station.
+    stops.push([SX, mk.yP], [SX, mk.yS]);
+    stations.push({
+      id: `market:${m}`,
+      select: `station:market:${m}`,
+      group: null,
+      at: [SX, (mk.yL + mk.yS) / 2],
       shape: "pill",
-      stops: [
-        [S1, at],
-        [S2, at],
-      ],
-      label,
-      name: { side: "above", at: [NAME_X, at], align: "end" },
-      symbols: "after",
-      ...(used ? {} : { idle: true as const }),
+      stops,
+      label: "",
+      title: `${mk.name} market`,
+      ...(mUsed ? {} : { idle: true as const }),
     });
-    stations.push(st("supply", sy, "Supply"), st("debt", dy, "Debt"), {
-      id: `split:${k}`,
-      select: `station:split:${k}`,
-      group: g,
-      at: [SPLIT_X, dy],
+
+    // The pool's loop, service lines all (decision 0075 point 8), once for
+    // the market: borrowers' interest out to the split, the suppliers' share
+    // back, the reserve factor on to the Treasury.
+    stations.push({
+      id: `split:${m}`,
+      select: `station:split:${m}`,
+      group: null,
+      at: [SPLIT_X, mk.yP],
       shape: "dot",
       label: "",
       title: "Interest split",
-      ...(used ? {} : { idle: true as const }),
+      ...(mUsed ? {} : { idle: true as const }),
     });
-
-    // A setting or a third party after its station's name (decision 0075
-    // point 3): collateral on Supply, a credit delegate on Debt.
-    const c = state.collateral[k];
-    if (r && c && (c.on || c.n > 0))
-      rates.push({
-        select: `mark:collateral:${k}`,
-        group: g,
-        station: `station:supply:${k}`,
-        at: [NAME_X, sy],
-        own: c.n,
-        delegates: [],
-        glyph: "tick",
-        ...(c.on ? {} : { off: true as const }),
-        label: `Collateral ${c.on ? "on" : "off"} now${c.n > 0 ? `, switched ${c.n.toLocaleString("en-US")} time${c.n === 1 ? "" : "s"}` : ""}`,
-      });
-    const d = state.delegates[k];
-    if (r && d)
-      parties.push({
-        id: d.id,
-        group: g,
-        role: d.role,
-        sub: d.sub,
-        counted: true,
-        words: d.words,
-        does: "borrowed on this address’s credit",
-        n: d.n,
-        station: `station:debt:${k}`,
-        at: [NAME_X, dy],
-      });
-
-    // A repay with aTokens: its own blue and green pair from Supply to Debt
-    // (decision 0075 point 7).
-    const at = route(`atoken:${k}`);
-    if (r && at.state === "used") {
-      // Under Supply's line, clear of Debt's name and its count's pip
-      // over Debt's line, at the overview too.
-      const mid = sy + Math.round((dy - sy - 28) / 2);
-      tracks.push({
-        route: `atoken:${k}`,
-        select: `route:atoken:${k}`,
-        group: g,
-        look: "own",
-        points: [
-          [S1, sy],
-          [S1, dy],
-        ],
-        // Blue left of green, as Supply sits over Debt.
-        strands: railStrands(["debt", "collateral"]),
-        pill: [S1, mid],
-      });
-      counts.push({ ...own(`route:atoken:${k}`, [S1, mid], at, g), side: "left" });
-      texts.push({
-        text: `repay with ${dep.aToken}s`,
-        at: [S1 - 50, mid],
-        anchor: "end",
-        group: g,
-        select: `route:atoken:${k}`,
-      });
-    }
-
-    // The pool's loop, service lines all (decision 0075 point 8).
     lanes.push(
       {
-        id: `lent-out:${k}`,
-        select: `lane:lent-out:${k}`,
-        group: g,
-        look,
-        head: "down",
-        points: [
-          [S2, sy],
-          [S2, dy],
-        ],
-        way: "one",
-        label: used ? "lent out" : "",
-        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
-        labelNear: true,
-        labelAt: [S2 + 10, (sy + dy) / 2],
-        anchor: "start",
-      },
-      {
-        id: `interest:${k}`,
-        select: `lane:interest:${k}`,
-        group: g,
-        look,
+        id: `interest:${m}`,
+        select: `lane:interest:${m}`,
+        group: null,
+        look: mLook,
         head: "right",
         points: [
-          [S2, dy],
-          [SPLIT_X, dy],
+          [SX, mk.yP],
+          [SPLIT_X, mk.yP],
         ],
         way: "one",
-        label: used ? "interest" : "",
+        label: mUsed ? "interest" : "",
         // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
         labelNear: true,
-        labelAt: [(S2 + SPLIT_X) / 2, dy - 8],
+        labelAt: [(SX + SPLIT_X) / 2, mk.yP - 8],
         anchor: "middle",
       },
       {
-        id: `suppliers:${k}`,
-        select: `lane:interest:${k}`,
-        group: g,
-        look,
+        id: `suppliers:${m}`,
+        select: `lane:interest:${m}`,
+        group: null,
+        look: mLook,
         head: "left",
         points: [
-          [SPLIT_X, dy],
-          [SPLIT_X, sy],
-          [S2, sy],
+          [SPLIT_X, mk.yP],
+          [SPLIT_X, mk.yS],
+          [SX, mk.yS],
         ],
         way: "one",
         // Its share in the sheet, not on the map (decision 0075 point 10).
         label: "",
-        labelAt: [SPLIT_X - 8, (sy + dy) / 2],
+        labelAt: [SPLIT_X - 8, mk.yS],
         anchor: "end",
       },
     );
     const rfCross: Pt[] = [];
-    if (dy < liqEnd) rfCross.push([LIQ_X, dy]);
-    if (hasCover && dy < coverLow) rfCross.push([COVER_X, dy]);
+    if (mk.yP < liqEnd) rfCross.push([LIQ_X, mk.yP]);
+    if (hasCover && mk.yP < coverLow) rfCross.push([COVER_X, mk.yP]);
     lanes.push({
-      id: `reserve-factor:${k}`,
-      select: `lane:reserve-factor:${k}`,
-      group: g,
-      look,
+      id: `reserve-factor:${m}`,
+      select: `lane:reserve-factor:${m}`,
+      group: null,
+      look: mLook,
       points: [
-        [SPLIT_X, dy],
-        [TRE_X, dy],
+        [SPLIT_X, mk.yP],
+        [TRE_X, mk.yP],
       ],
       way: "one",
-      // The factor in the sheet, not on the map (decision 0075 point 10).
+      // The factors in the sheet, not on the map (decision 0075 point 10).
       label: "",
-      labelAt: [(SPLIT_X + LIQ_X) / 2, dy - 16],
+      labelAt: [(SPLIT_X + LIQ_X) / 2, mk.yP - 16],
       anchor: "middle",
       ...(rfCross.length ? { bridges: rfCross } : {}),
-      ...(used ? { via: "station:treasury" } : {}),
+      ...(mUsed ? { via: "station:treasury" } : {}),
     });
 
-    // A liquidation's branches, cased as another address's act (decision
-    // 0075 point 6): seized out of Supply with the bonus, repaid into Debt;
-    // its △ on each band it touched, one press for the act.
-    const acts = liqHit(b);
-    const seized = acts.filter((l) => l.seized === k);
-    const repaid = acts.filter((l) => l.repaid === k);
-    const ry = T + B.seize;
-    const dyR = T + B.repaid;
-    lanes.push(
-      {
-        id: `seized:${k}`,
-        select: seized.length ? `hit:liquidation:${seized[0].id}` : `lane:seized:${k}`,
-        group: g,
-        look: seized.length ? "critical" : "idle",
-        dashed: true,
-        points: [
-          [S2, sy],
-          [S2, ry],
-          [LIQ_X, ry],
-        ],
-        way: "two",
-        label: seized.length ? "seized with the bonus" : "",
-        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
-        labelNear: true,
-        labelAt: [S2 + 12, ry - 9],
-        anchor: "start",
-        ...(seized.length ? { via: "station:liquidators" } : {}),
-      },
-      {
-        id: `repaid:${k}`,
-        select: repaid.length ? `hit:liquidation:${repaid[0].id}` : `lane:repaid:${k}`,
-        group: g,
-        look: repaid.length ? "critical" : "idle",
-        dashed: true,
-        points: [
-          [LIQ_X, dyR],
-          [S2, dyR],
-          [S2, dy],
-        ],
-        way: "two",
-        label: repaid.length ? "repaid by the liquidator" : "",
-        // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
-        labelNear: true,
-        labelAt: [S2 + 12, dyR - 9],
-        anchor: "start",
-        ...(repaid.length ? { via: "station:liquidators" } : {}),
-      },
-    );
-    seized.forEach((l, i) =>
+    // The Liquidators' one line into the market's station, cased as another
+    // address's act (decision 0075 point 6): a liquidation acts on the whole
+    // account; which reserve it seized and which debt it repaid are in its
+    // sheet. Its △ per act on the line, one press for the act.
+    const acts = actsOf(mk);
+    lanes.push({
+      id: `liquidated:${m}`,
+      select: acts.length === 1 ? `hit:liquidation:${acts[0].id}` : `lane:liquidated:${m}`,
+      group: null,
+      look: acts.length ? "critical" : "idle",
+      dashed: true,
+      points: [
+        [LIQ_X, mk.yL],
+        [SX, mk.yL],
+      ],
+      way: "two",
+      label: acts.length ? "liquidated" : "",
+      // From the near zoom, as Liquity V2's "liquidations" (ui-jobs 1000).
+      labelNear: true,
+      labelAt: [SX + 12, mk.yL - 9],
+      anchor: "start",
+      ...(acts.length ? { via: "station:liquidators" } : {}),
+    });
+    acts.forEach((l, i) =>
       counts.push({
         select: `hit:liquidation:${l.id}`,
-        // Under the run, clear of its words over it and the heading.
-        at: [SPLIT_X + 18 - 44 * i, ry],
+        // Under the line, clear of its words over it.
+        at: [SPLIT_X + 18 - 44 * i, mk.yL],
         side: "below",
         n: l.txs.length,
         tone: "critical",
-        group: g,
+        group: mg,
       }),
     );
-    repaid.forEach((l, i) =>
-      counts.push({
-        select: `hit:liquidation:${l.id}`,
-        // Under the run, clear of its words and the reserve factor's %.
-        at: [SPLIT_X + 18 - 44 * i, dyR],
-        side: "below",
-        n: l.txs.length,
-        tone: "critical",
-        group: g,
-      }),
-    );
-
-    // The cover's branch into Debt, on the reserves it covers alone.
-    if (b.covered && dep.cover) {
-      const cy = T + B.cover;
-      const covered = r ? [] : b.others.filter((x) => x.covered).map((x) => x.symbol);
-      const bad = r != null && state.badDebt.includes(k);
-      lanes.push({
-        id: `cover:${k}`,
-        select: `lane:cover:${k}`,
-        group: g,
-        look: bad ? "lane" : "idle",
-        points: [
-          [COVER_X, cy],
-          [S1, cy],
-          [S1, dy],
-        ],
-        way: "one",
-        label: r
-          ? "covers bad debt"
-          : `covers ${covered.length > 1 ? `${covered.slice(0, -1).join(", ")} and ${covered.at(-1)}` : covered[0]}`,
-        labelAt: [S1 + 12, cy - 9],
-        labelNear: true,
-        anchor: "start",
-        bridges: [[LIQ_X, cy]],
-      });
-    }
   }
 
   // ── Rewards at the foot ──
@@ -1061,12 +1058,12 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const DX = Math.max(72, RX + 30 + LANE * half - BAND_X);
   railOneShift({ zones, bands, stations, tracks, lanes, parties, rates, counts, texts }, DX);
   const { circles, ry: RY } = railOneFan(fan, RX, () => false, FOOT / 2, LANE, CH);
-  const SX = RX - NODE_STEP;
-  const SY = RY;
-  const hub = { at: [RX, RY] as Pt, circles, stem: [SX, SY] as Pt, label: circles[0]?.at ?? ([RX, RY] as Pt) };
+  const HX = RX - NODE_STEP;
+  const HY = RY;
+  const hub = { at: [RX, RY] as Pt, circles, stem: [HX, HY] as Pt, label: circles[0]?.at ?? ([RX, RY] as Pt) };
   texts.push({
     text: `OUTSIDE ${dep.house.toUpperCase()}`,
-    at: [SX - 10, SY - 16],
+    at: [HX - 10, HY - 16],
     anchor: "end",
     group: null,
     kind: "caps",
@@ -1075,7 +1072,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   let wEnd = 0;
   if (state.routes.transfers) {
     // Its arrow clear of the row's circles.
-    const low = Math.max(SY + 70, (circles.at(-1)?.at[1] ?? SY) + 28);
+    const low = Math.max(HY + 70, (circles.at(-1)?.at[1] ?? HY) + 28);
     const end = low + 80;
     wEnd = end;
     tracks.push({
@@ -1087,18 +1084,18 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       holderInk: true,
       leaves: true,
       points: [
-        [SX, SY],
-        [SX, end],
+        [HX, HY],
+        [HX, end],
       ],
     });
     stations.push({
       id: "transfers",
       select: "route:transfers",
       group: null,
-      at: [SX, end],
+      at: [HX, end],
       shape: "arrow",
       label: "Other addresses",
-      labelAt: [SX - 10, end - 4],
+      labelAt: [HX - 10, end - 4],
       anchor: "end",
     });
     // No count on Other addresses (the manager's ruling for ui-jobs 998):
@@ -1109,11 +1106,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
 
   // The drawing order at the trunks (ui-jobs 1000): a branch under the
   // trunk it merges into, a line crossing a trunk over it through its
-  // bridge. In order: the idle liquidation branches, the idle trunk, the
-  // liquidated branches, the trunk in its tone, the cover's branches and
+  // bridge. In order: the idle liquidation lines, the idle trunk, the
+  // liquidated lines, the trunk in its tone, the cover's branches and
   // trunk, the reserve factors, the Treasury trunk; the rest first.
   const layer = (l: RailOneLane) =>
-    /^(seized|repaid):/.test(l.id)
+    l.id.startsWith("liquidated:")
       ? l.look === "idle"
         ? 1
         : 3
@@ -1133,9 +1130,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   lanes.sort((a, b) => layer(a) - layer(b));
 
   return {
-    // The foot under the lowest of the bands, the Rewards controller's and
-    // the Treasury's names, and the arrow to other addresses. Right of the
-    // Treasury's trunk, the cover's name (the Treasury's ends at its node).
+    // The foot under the lowest of the stations, the Rewards controller's
+    // and the Treasury's names, and the arrow to other addresses. Right of
+    // the Treasury's trunk, the cover's name (the Treasury's ends at its
+    // node).
     size: { w: TRE_X + 90 + DX, h: Math.max(BOTTOM, FOOT + 24, TRE_Y + 30, wEnd + 30) + 24 },
     zones,
     bands,
