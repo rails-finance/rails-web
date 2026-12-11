@@ -1030,10 +1030,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       shape: "pill",
       stops,
       // The address's position in the market (Miles, 11 Dec 2026), named
-      // right of its connector, between the cover's row and the interest's.
+      // centred over its connector at Supply's name's level.
       label: "Position",
       title: `${mk.name} position`,
-      name: { side: "right", at: [SX, (mk.sS + mk.sD) / 2] },
+      name: { side: "above", at: [SX, sy], align: "middle" },
       ...(mUsed ? {} : { idle: true as const }),
     });
 

@@ -141,8 +141,13 @@ test("markets: one band and one station per market, one Supply and one Debt line
 test("the market's one station two circles: Supply, the liquidations and the cover into the top; Debt and the interest's loop into the bottom (Miles, 11 Dec 2026)", () => {
   const { view } = aave;
   const market = view.stations.find((s) => s.select === "station:market:core");
-  // Named "Position" right of its connector (Miles, 11 Dec 2026).
-  assert.deepEqual([market.label, market.title, market.name.side], ["Position", "Core position", "right"]);
+  // Named "Position", centred over its connector at the level of Supply's
+  // name (Miles, 11 Dec 2026).
+  const supply = view.stations.find((s) => s.select === "station:supply:core");
+  assert.deepEqual(
+    [market.label, market.title, market.name.side, market.name.align, market.name.at],
+    ["Position", "Core position", "above", "middle", [market.at[0], supply.name.at[1]]],
+  );
   // One interchange down one column.
   assert.ok(market.stops.every((p) => p[0] === market.stops[0][0]));
   const ys = market.stops.map((p) => p[1]);
