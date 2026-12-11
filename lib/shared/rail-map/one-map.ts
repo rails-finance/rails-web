@@ -63,6 +63,9 @@ export interface RailOneLane extends RailLane {
   dashedWay?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
+  /** The stretch its chevrons go on, ending at `points[chevronLeg]`, where
+   *  its longest carries icons (Aave's suppliers' share, Miles 11 Dec 2026). */
+  chevronLeg?: number;
   /** A station it serves through a trunk it merges into: choosing that
    *  station lights it and its far end (`railOneLit`). */
   via?: string;
@@ -242,6 +245,9 @@ export interface RailOneStation extends RailStation {
    *  (Liquity's Troves, the default) or after it on its line (Aave's
    *  Supply and Debt, ui-jobs 998). */
   symbols?: "under" | "after";
+  /** Its name in its line's colour, hidden while the map moves as a route's
+   *  name is (Aave's Supply and Debt, Miles 11 Dec 2026). */
+  nameSide?: RailStrandSide;
 }
 
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
@@ -642,7 +648,11 @@ export function railOneFinish(
     if (l.dashed) delete l.head;
     if (l.dashed && !l.dashedWay) continue;
     if (!(l.head || l.way === "one")) continue;
-    l.chevrons = railOneChevrons(l.points, clear, v.zones);
+    l.chevrons = railOneChevrons(
+      l.chevronLeg != null ? l.points.slice(l.chevronLeg - 1, l.chevronLeg + 1) : l.points,
+      clear,
+      v.zones,
+    );
     if (l.chevrons.length) delete l.head;
   }
   const stops = new Set(

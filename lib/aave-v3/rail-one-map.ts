@@ -527,9 +527,6 @@ const AT_RUN = 40;
 /** A credit delegate's line, from where it fades in to the address's first
  *  line. */
 const DELEGATE_RUN = 200;
-/** The Liquidators' station over the cover's where both stand at the first
- *  market, clear of its name at the overview. */
-const LIQ_RISE = 28;
 const TOP = 48;
 /** The address's row: its x, and the routes out's turns. */
 const RX = 228;
@@ -719,11 +716,12 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const FOOT = BOTTOM + C.trunk;
   const TRE_Y = last ? last.yP + C.trunk : FOOT;
   /** The trunks' stations at the top of the first market each serves,
-   *  their names just above it (decision 0075 point 9); the Liquidators a
-   *  step up where the cover's stands there too. */
+   *  their names just above it (decision 0075 point 9); the Liquidators on
+   *  the first market's liquidations' row, its line level into them (Miles,
+   *  11 Dec 2026). */
   const coverFirst = markets.find((m) => m.covered);
   const COVER_Y = coverFirst ? coverFirst.Z : TOP;
-  const LIQ_Y = first ? first.Z - (hasCover && coverFirst === first ? LIQ_RISE : 0) : TOP;
+  const LIQ_Y = first ? first.yL : TOP;
 
   // ── Drawn once: the Liquidators, the cover, the Treasury ──
   /** A market's liquidations: those whose seized or repaid reserve is one
@@ -904,6 +902,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       // Over its line's level run, before the bend.
       name: { side: "above", at: [NAME_X, at], align: "end" },
       symbols: "after",
+      nameSide: id === "supply" ? "collateral" : "debt",
       ...(mUsed ? {} : { idle: true as const }),
     });
     stations.push(st("supply", sy, mk.sS, "Supply"), st("debt", dy, mk.sD, "Debt"));
@@ -1085,6 +1084,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           [SX + (mk.yS - mk.yP), mk.yS],
           [SX, mk.yP],
         ],
+        // Its way on the 45°, its level run carrying the icons.
+        chevronLeg: 3,
         way: "one",
         // Its share in the sheet, not on the map (decision 0075 point 10).
         label: "",

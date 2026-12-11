@@ -65,7 +65,7 @@ import {
   MAX_ZOOM,
   REST_MS,
   FADE_MS,
-  MUTE_CSS,
+  RIM_CSS,
   nameOf,
   type PressFn,
   Drawing,
@@ -639,7 +639,7 @@ export function RailOneMap({
         [data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }
         [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
         [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }
-        ${MUTE_CSS}
+        ${RIM_CSS}
         [data-one-map] [data-one-hit]:focus-visible { stroke: color-mix(in srgb, var(--rail-loop) 22%, transparent); outline: none; }
         [data-one-map] [data-one-hint] { animation: one-hint ${HINT_MS}ms ease forwards; }
         @keyframes one-hint { 0% { opacity: 0; } 8% { opacity: 1; } 75% { opacity: 1; } 100% { opacity: 0; } }

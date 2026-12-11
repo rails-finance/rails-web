@@ -843,10 +843,10 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
     const edge = Math.max(...v.zones.map((z) => z.box.x + z.box.w));
     const at = (id) => v.stations.find((s) => s.id === id)?.at;
     const first = v.zones[0].box.y;
-    // The Liquidators a trunk step past the east edge, their station at the
-    // first market's top, or a step over it where the cover's stands there;
-    // the cover's at the top of the first market it covers; the Treasury one
-    // step past the last trunk.
+    // The Liquidators a trunk step past the east edge, their station on the
+    // first market's liquidations' row (Miles, 11 Dec 2026); the cover's at
+    // the top of the first market it covers; the Treasury one step past the
+    // last trunk.
     const cover = at("cover");
     const coverZone = v.zones.find((z) =>
       v.lanes.some(
@@ -856,8 +856,8 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
     assert.equal(at("liquidators")[0], edge + C.trunk);
     if (cover) {
       assert.deepEqual(cover, [edge + C.trunk + C.trunkStep, coverZone.box.y]);
-      assert.equal(at("liquidators")[1], coverZone.box.y === first ? first - 28 : first);
-    } else assert.equal(at("liquidators")[1], first);
+    }
+    assert.equal(at("liquidators")[1], first + O.AAVE_ONE_BAND.liq);
     assert.equal(at("treasury")[0], (cover ?? at("liquidators"))[0] + C.trunkStep);
     // Markets one step apart, each heading the only further room.
     for (let i = 1; i < v.zones.length; i++) {

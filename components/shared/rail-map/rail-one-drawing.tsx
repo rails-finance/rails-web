@@ -117,6 +117,23 @@ export const MUTE_CSS = [
   `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
 ].join("\n        ");
 
+/** The map's own way to show what is chosen (Miles, 11 Dec 2026): every
+ *  colour kept, and what is in focus drawn with a border round it, the
+ *  page's ink a hairline either side of each line and station at any zoom.
+ *  The strip keeps `MUTE_CSS`. */
+const RIM = "calc(1.75px / var(--one-z))";
+export const RIM_CSS = [
+  `[data-one-map][data-selecting] [data-one-g] [data-one-part][data-on] { filter: ${[
+    `${RIM} 0`,
+    `calc(-1 * ${RIM}) 0`,
+    `0 ${RIM}`,
+    `0 calc(-1 * ${RIM})`,
+  ]
+    .map((o) => `drop-shadow(${o} 0 var(--foreground))`)
+    .join(" ")}; }`,
+  `[data-one-map][data-selecting] [data-one-icon-stop][data-on] { box-shadow: 0 0 0 1.75px var(--foreground); }`,
+].join("\n        ");
+
 /** The stations' and strands' scale (ui-jobs 1000): the stroke rule when
  *  zoomed out, never under their size at zoom 1, a station as wide as a
  *  strand pair at any zoom. Below zoom 1 a pair's strands overlap, as each
@@ -971,8 +988,10 @@ export function Labels({
                 fontSize: fs(12),
                 ...(arrow || s.name ? halo : {}),
                 ...(arrow ? { textAlign: "right" } : {}),
+                ...(s.nameSide && !idle ? { color: RAIL_ONE_SIDE_INK[s.nameSide] } : {}),
               }}
-              className={`pointer-events-auto cursor-pointer leading-tight ${arrow ? "font-semibold" : "font-bold"} ${idle ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+              className={`pointer-events-auto cursor-pointer leading-tight ${arrow ? "font-semibold" : "font-bold"} ${idle ? "text-[var(--rail-idle-text)]" : s.nameSide ? "" : "text-foreground"}`}
+              {...(s.nameSide ? { "data-one-name": s.select } : {})}
               {...part(s.select)}
               {...press(s.select)}
               {...(uncounted.has(s.select) ? { "aria-label": `${s.label}, not counted` } : {})}
