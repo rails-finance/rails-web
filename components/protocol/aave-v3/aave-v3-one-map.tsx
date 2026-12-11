@@ -9,6 +9,8 @@
 // cards' lines.
 
 import { useMemo, type ReactNode } from "react";
+import { TokenChipIcon } from "@/components/shared/token-chip-icon";
+import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { HitBody, MarkBody, PopupBody, RouteBody, type Popup } from "@/components/shared/rail-map/rail-map";
 import {
   RailOneKey,
@@ -285,21 +287,32 @@ export function Chosen({
               places: [],
             }}
             words={o?.state === "used" ? o.words : ""}
-            timeline={o?.timeline ?? null}
+            timeline={null}
             sides={[rk === "supply" ? "collateral" : "debt"]}
           />
+          {/* The line's count by asset, as its bunched icons stand on the map
+              under one count (Miles, 11 Dec 2026). */}
           {carried.length > 0 && (
-            <div className="mt-3">
-              <RailOneTiles
-                tiles={carried.map((r) => ({
-                  label: r.symbol,
-                  value: `${one.routes[`${rk}:${r.key}`]?.n || "none"}`,
-                }))}
-              />
-            </div>
+            <ul className="mt-3 space-y-1.5" data-one-line-assets="">
+              {carried.map((r) => {
+                const n = one.routes[`${rk}:${r.key}`]?.n ?? 0;
+                return (
+                  <li key={r.key} className="flex items-center gap-2 text-sm">
+                    <TokenChipIcon symbol={r.symbol} size={18} filterable={false} />
+                    <span className="text-foreground">{r.symbol}</span>
+                    <span className="ml-auto font-bold tabular-nums text-foreground">{n.toLocaleString("en-US")}</span>
+                  </li>
+                );
+              })}
+            </ul>
           )}
           {others.length > 0 && (
             <p className="mt-3 text-sm leading-6 text-rb-500">{`Not on this line: ${others.join(" · ")}.`}</p>
+          )}
+          {o?.timeline && (
+            <a href={o.timeline} className={`mt-3 block text-sm ${INLINE_LINK}`} data-rail-popup-timeline="">
+              View all events on the timeline →
+            </a>
           )}
         </>
       );

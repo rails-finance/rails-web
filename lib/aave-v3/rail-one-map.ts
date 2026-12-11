@@ -511,6 +511,9 @@ const BAND_X = 256;
 /** The first asset's icon on a line; the next a step right. */
 const PIP_X = BAND_X + 34;
 export const AAVE_ICON_STEP = 44;
+/** A line's assets' icons bunched in a row, overlapping, under one count
+ *  for the line (Miles, 11 Dec 2026); its sheet splits the count by asset. */
+export const AAVE_BUNCH_STEP = 12;
 /** The market's one station at its leftmost (Miles, 11 Dec 2026); further
  *  right where a line carries more icons, or its name more symbols after
  *  it, than that leaves room for. */
@@ -661,7 +664,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   };
   const most = Math.max(1, ...markets.flatMap((m) => [m.supply.length, m.debt.length]));
   const symbols = Math.max(1, ...markets.map((m) => m.reserves.filter((r) => state.delegates[r.key]).length));
-  const NAME_X = Math.max(SX_MIN - 72 - BEND, PIP_X + (most - 1) * AAVE_ICON_STEP + NAME_PAST_ICONS);
+  const NAME_X = Math.max(SX_MIN - 72 - BEND, PIP_X + (most - 1) * AAVE_BUNCH_STEP + NAME_PAST_ICONS);
   const SX = Math.max(SX_MIN, NAME_X + 72 + BEND + (symbols - 1) * SYMBOL_W);
   /** A repay with aTokens' pair, left of the station between Supply and
    *  Debt; a second a step left of it. */
@@ -829,8 +832,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const stops: Pt[] = [[SX, mk.sL]];
 
     // Supply in blue and Borrow in green, one line each, ending on the
-    // market's station; each reserve the line carries an icon on it, its
-    // own press, its count over it.
+    // market's station; the reserves the line carries bunched in a row of
+    // icons on it, each opening the line's sheet, the line's count over them.
     const spent = mk.reserves.some((r) => route(`atoken:${r.key}`).state === "used");
     for (const [kind, side, at, stop, carried] of [
       ["supply", "collateral", sy, mk.sS, mk.supply],
@@ -857,19 +860,18 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ...(rt.state === "not-counted" || state.gap ? { dotted: true as const } : {}),
       });
       carried.forEach((r, i) => {
-        const sel = `route:${kind}:${r.key}`;
         const rr = route(`${kind}:${r.key}`);
-        const p: Pt = [PIP_X + i * AAVE_ICON_STEP, at];
         icons.push({
-          select: sel,
+          select: `route:${id}`,
           group: m,
-          at: p,
+          at: [PIP_X + i * AAVE_BUNCH_STEP, at],
           symbol: r.symbol,
           line: `route:${id}`,
           words: `${r.symbol} ${kind === "supply" ? "Supply" : "Borrow"}${rr.n > 0 ? `, ${railTxWords(rr.n)}` : ""}`,
         });
-        if (rr.state === "used" && rr.n > 0) counts.push(own(sel, p, rr, m));
       });
+      if (carried.length && rt.state === "used" && rt.n > 0)
+        counts.push(own(`route:${id}`, [PIP_X + ((carried.length - 1) * AAVE_BUNCH_STEP) / 2, at], rt, m));
       bends.set(id, [SX, stop]);
       stops.push([SX, stop]);
     }

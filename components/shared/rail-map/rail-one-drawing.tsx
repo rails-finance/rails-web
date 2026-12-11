@@ -126,9 +126,9 @@ export const KM = "max(1, var(--one-k))";
 /** An asset's icon on a line, in px at any zoom. */
 const ICON = 18;
 
-/** A count standing on an asset's icon. */
+/** A count standing on an asset's icon, or over a row of them bunched. */
 const iconed = (view: RailOneMapView, c: RailOneCount) =>
-  (view.icons ?? []).some((i) => i.select === c.select && i.at[0] === c.at[0] && i.at[1] === c.at[1]);
+  (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
 export const swm = (w: number) => ({ strokeWidth: `calc(${w}px * ${KM})` });
 
 /** A label's size: `base` at zoom 1, between `floor` and `cap`. */
@@ -1215,7 +1215,7 @@ export function Labels({
       {/* Assets' icons as stops on their lines, each its own press. */}
       {(view.icons ?? []).map((i) => (
         <span
-          key={`icon:${i.select}`}
+          key={`icon:${i.select}@${i.at}`}
           style={{ ...place(i.at), width: ICON, height: ICON }}
           className="pointer-events-auto inline-flex cursor-pointer rounded-full"
           aria-label={i.words}

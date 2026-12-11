@@ -338,35 +338,33 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, its r
   );
 });
 
-test("a market's lines carry an icon per reserve they moved, each its press and its count over it (Miles, 11 Dec 2026)", () => {
+test("a market's lines carry their reserves' icons bunched under the line's one count (Miles, 11 Dec 2026)", () => {
   const { view, state } = aave;
-  const on = (line) =>
-    view.icons
-      .filter((i) => i.line === line)
-      .map((i) => [i.symbol, view.counts.find((c) => c.select === i.select && c.at.join() === i.at.join())?.n ?? null]);
+  const on = (line) => view.icons.filter((i) => i.line === line).map((i) => i.symbol);
   // WETH 8 and wstETH 2 supplied, USDC 6 borrowed. A reserve the address
   // did not move on a side has no icon there (Miles, 11 Dec 2026): USDC's
   // spent aTokens ride their pair, WETH's debt the delegate's line.
-  assert.deepEqual(on("route:supply:core"), [
-    ["WETH", 8],
-    ["wstETH", 2],
-  ]);
-  assert.deepEqual(on("route:borrow:core"), [["USDC", 6]]);
-  for (const i of view.icons.filter((i) => /^route:(supply|borrow):/.test(i.select)))
-    assert.ok(state.routes[i.select.slice(6)].n > 0, i.select);
-  // Along the line from its left, a step apart, on it.
+  assert.deepEqual(on("route:supply:core"), ["WETH", "wstETH"]);
+  assert.deepEqual(on("route:borrow:core"), ["USDC"]);
+  // Each icon opens its line's sheet, which splits the count by asset.
+  for (const i of view.icons.filter((i) => /^route:(supply|borrow):/.test(i.line))) assert.equal(i.select, i.line);
+  // Bunched along the line from its left, overlapping, on it.
   const line = view.tracks.find((t) => t.route === "supply:core");
   const xs = view.icons.filter((i) => i.line === "route:supply:core").map((i) => i.at);
   assert.ok(xs.every((p) => p[1] === line.points.at(-2)[1]));
   assert.deepEqual(
     xs.slice(1).map((p, i) => p[0] - xs[i][0]),
-    [O.AAVE_ICON_STEP],
+    [O.AAVE_BUNCH_STEP],
   );
-  // The line's count is the market's, each transaction once; no count on
-  // the line, its icons carry them.
+  // One count per line, the market's, each transaction once, over the bunch.
   assert.equal(state.routes["supply:core"].n, 10);
   assert.equal(state.routes["borrow:core"].n, 6);
-  assert.ok(!view.counts.some((c) => c.select === "route:supply:core"));
+  const c = view.counts.filter((c) => c.select === "route:supply:core");
+  assert.deepEqual(
+    c.map((c) => [c.n, c.at]),
+    [[10, [(xs[0][0] + xs[1][0]) / 2, xs[0][1]]]],
+  );
+  assert.ok(!view.counts.some((c) => /^route:(supply|borrow):core-/.test(c.select)));
   // Each icon in its market's group, as its line is.
   for (const x of [aave, spark])
     for (const i of x.view.icons) assert.equal(i.group, x.view.tracks.find((t) => t.select === i.line).group, i.select);
@@ -898,7 +896,6 @@ test("strip: the still's cull keeps each market's band, its lines and its reserv
     "route:borrow:core",
     "station:supply:core",
     "mark:collateral:core",
-    "route:supply:core-weth",
     "route:atoken:core-usdc",
   ])
     assert.ok(lit.includes(sel), sel);
@@ -906,9 +903,12 @@ test("strip: the still's cull keeps each market's band, its lines and its reserv
   const shown = ST.railStripBands(still, ["core"], 1);
   assert.deepEqual([shown.shown[0].key, shown.more], ["core", 0]);
   assert.ok(still.zones.some((z) => z.id === "band:core"));
-  for (const sel of ["route:supply:core-weth", "route:borrow:core-usdc"])
+  for (const [sel, symbol] of [
+    ["route:supply:core", "WETH"],
+    ["route:borrow:core", "USDC"],
+  ])
     assert.ok(
-      still.icons.some((i) => i.select === sel),
+      still.icons.some((i) => i.select === sel && i.symbol === symbol),
       sel,
     );
 });
