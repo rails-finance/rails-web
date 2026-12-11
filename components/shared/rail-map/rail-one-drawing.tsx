@@ -126,6 +126,12 @@ export const KM = "max(1, var(--one-k))";
 /** An asset's icon on a line, in px at any zoom. */
 const ICON = 18;
 
+/** A station's run through its stops, or a dot where it has one. */
+const stationD = (pts: readonly (readonly [number, number])[]) =>
+  pts.length > 1
+    ? railPathD(pts as [number, number][])
+    : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
+
 /** A count standing on an asset's icon, or over a row of them bunched. */
 const iconed = (view: RailOneMapView, c: RailOneCount) =>
   (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
@@ -636,8 +642,7 @@ export function Drawing({
           const fill = s.idle ? "var(--one-fill-idle)" : "var(--one-fill)";
           const pts = s.stops ?? [s.at];
           const { r, ring, link } = RAIL_ONE_STATION;
-          const d =
-            pts.length > 1 ? railPathD(pts) : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
+          const d = stationD(pts);
           return (
             <g key={s.id} {...part(s.select)} data-one-stops={pts.length}>
               {/* One shape, as the Tube draws an interchange: every circle and
@@ -662,18 +667,28 @@ export function Drawing({
               {pts.map((p) => (
                 <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={fill} stop />
               ))}
-              <path
-                d={d}
-                fill="none"
-                stroke="transparent"
-                strokeLinecap="round"
-                style={{ strokeWidth: "calc(32px / var(--one-z))" }}
-                data-one-hit=""
-                {...tab(s.select, s.label || s.title)}
-              />
             </g>
           );
         })}
+        {/* Their press areas over every station drawn, an interchange's
+            first: a lone circle on one of its stops (the Aave V3 one map's
+            Supply and Debt on the market's station) takes the press there. */}
+        {[...view.stations]
+          .filter((s) => s.shape !== "arrow")
+          .sort((a, b) => Number((a.stops?.length ?? 1) === 1) - Number((b.stops?.length ?? 1) === 1))
+          .map((s) => (
+            <path
+              key={`hit:${s.id}`}
+              d={stationD(s.stops ?? [s.at])}
+              fill="none"
+              stroke="transparent"
+              strokeLinecap="round"
+              style={{ strokeWidth: "calc(32px / var(--one-z))" }}
+              {...part(s.select)}
+              data-one-hit=""
+              {...tab(s.select, s.label || s.title)}
+            />
+          ))}
 
         {/* The address's circles, over the routes leaving them: every ring
             first, then every white, so touching rings merge as Glasgow

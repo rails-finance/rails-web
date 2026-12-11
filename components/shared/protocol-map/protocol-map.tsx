@@ -5,6 +5,7 @@
 // as the family's event panel writes it, and its receipt
 // (lib/shared/protocol-map/types.ts).
 
+import type { ReactNode } from "react";
 import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { ArrowFromDot } from "@/components/shared/timeline-spine";
 import { Prov, type Provenance } from "@/components/shared/provenance";
@@ -63,6 +64,7 @@ export function FlowCells({
   label,
   way,
   tone,
+  after,
 }: {
   words: string;
   amounts: MapAmount[];
@@ -70,6 +72,9 @@ export function FlowCells({
   echo?: boolean;
   label: boolean;
   way?: MapWay;
+  /** Set after its first amount's symbol: its count's pill, where one
+   *  section lists each asset's own (the Aave V3 one map's line sheet). */
+  after?: ReactNode;
   /** Another address's act on the position (a redemption, a liquidation):
    *  the timeline's warning leg, its tone's ring round the icon and its
    *  figure in the tone. */
@@ -116,6 +121,7 @@ export function FlowCells({
           <span className="text-rb-500" data-map-symbol="">
             {a.asset}
           </span>
+          {i === 0 && after != null && <span className="ml-2 inline-flex align-middle">{after}</span>}
         </span>
         <span className="text-rb-500">{label && i === 0 ? words.charAt(0).toUpperCase() + words.slice(1) : ""}</span>
       </div>

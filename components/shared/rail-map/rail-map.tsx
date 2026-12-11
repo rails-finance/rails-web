@@ -3083,16 +3083,17 @@ export function RouteBody({
                     {x.note}
                   </p>
                 )}
-                {x.flows.map((f) => (
+                {x.flows.map((f, j) => (
                   // A leg with no way takes its section's head as its words,
                   // or its label where it has one.
                   <FlowCells
-                    key={f.words}
+                    key={`${f.words}:${j}`}
                     words={f.label ?? (f.way === "to" ? "sent" : f.way === "from" ? "received" : "")}
                     amounts={f.amounts}
                     label={f.label != null || (!bare && (f.way === "to" || f.way === "from"))}
                     way={f.way}
                     tone={x.tone}
+                    after={f.n ? <Pill n={f.n} ink={pill} /> : undefined}
                   />
                 ))}
               </div>

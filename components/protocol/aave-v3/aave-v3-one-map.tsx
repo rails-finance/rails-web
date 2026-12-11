@@ -9,7 +9,6 @@
 // cards' lines.
 
 import { useMemo, type ReactNode } from "react";
-import { TokenChipIcon } from "@/components/shared/token-chip-icon";
 import { INLINE_LINK } from "@/lib/shared/ui-grammar";
 import { HitBody, MarkBody, PopupBody, RouteBody, type Popup } from "@/components/shared/rail-map/rail-map";
 import {
@@ -143,6 +142,20 @@ const EMPTY_VIEW: RailView = {
   routeStations: {},
 };
 
+/** A market line's sections merged by head, in first-seen order: each
+ *  asset's flow carries its section's count, the head none. */
+export function aaveOneLineSections(sections: RailSection[]): RailSection[] {
+  const by = new Map<string, RailSection>();
+  for (const x of sections) {
+    const k = `${x.kind}|${x.head}`;
+    const flows = x.flows.map((f) => (x.flows.length === 1 ? { ...f, n: x.n } : f));
+    const had = by.get(k);
+    if (had) had.flows.push(...flows);
+    else by.set(k, { ...x, n: 0, flows });
+  }
+  return [...by.values()];
+}
+
 /** A route's sheet: its statement, its sections, its timeline. */
 function RouteSheet({
   symbol,
@@ -275,7 +288,9 @@ export function Chosen({
             r={{
               state: o?.state === "used" ? "used" : "untouched",
               marks: [],
-              sections: routes.flatMap((x) => x.sections),
+              // One head per way ("Supplied", "Withdrawn"), each asset's
+              // flow under it with its own count (Miles, 11 Dec 2026).
+              sections: aaveOneLineSections(routes.flatMap((x) => x.sections)),
               notes:
                 o?.state === "used"
                   ? []
@@ -290,22 +305,6 @@ export function Chosen({
             timeline={null}
             sides={[rk === "supply" ? "collateral" : "debt"]}
           />
-          {/* The line's count by asset, as its bunched icons stand on the map
-              under one count (Miles, 11 Dec 2026). */}
-          {carried.length > 0 && (
-            <ul className="mt-3 space-y-1.5" data-one-line-assets="">
-              {carried.map((r) => {
-                const n = one.routes[`${rk}:${r.key}`]?.n ?? 0;
-                return (
-                  <li key={r.key} className="flex items-center gap-2 text-sm">
-                    <TokenChipIcon symbol={r.symbol} size={18} filterable={false} />
-                    <span className="text-foreground">{r.symbol}</span>
-                    <span className="ml-auto font-bold tabular-nums text-foreground">{n.toLocaleString("en-US")}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
           {others.length > 0 && (
             <p className="mt-3 text-sm leading-6 text-rb-500">{`Not on this line: ${others.join(" · ")}.`}</p>
           )}
