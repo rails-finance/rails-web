@@ -170,7 +170,7 @@ test("the market's one station: every reserve's Supply and Debt end on it, the l
   assert.equal(market.idle, undefined);
 });
 
-test("stations: Supply and Debt each a circle on the market's station, named before it, each reserve's collateral and credit delegate after the name with its icon", () => {
+test("stations: Supply and Debt each a circle on the market's station, named before it, one collateral tick and each credit delegate with its reserve's icon after the name", () => {
   const { view } = aave;
   const st = (id) => view.stations.find((s) => s.select === id);
   const market = st("station:market:core");
@@ -186,10 +186,19 @@ test("stations: Supply and Debt each a circle on the market's station, named bef
     assert.ok(view.stations.indexOf(st(id)) < view.stations.indexOf(market));
   }
   assert.deepEqual(
-    view.rates.map((r) => [r.select, r.station, r.icon, r.glyph, r.own, r.off ?? false]),
+    view.rates.map((r) => [r.select, r.station, r.icon, r.glyph, r.own, r.off ?? false, r.label]),
+    // One tick for the market (Miles, 11 Dec 2026): WETH's 2 switches and
+    // wstETH's 1, on while WETH is.
     [
-      ["mark:collateral:core-weth", "station:supply:core", "WETH", "tick", 2, false],
-      ["mark:collateral:core-wsteth", "station:supply:core", "wstETH", "tick", 1, true],
+      [
+        "mark:collateral:core",
+        "station:supply:core",
+        undefined,
+        "tick",
+        3,
+        false,
+        "Collateral on now for WETH, switched 3 times",
+      ],
     ],
   );
   const delegate = view.parties.find((p) => p.station === "station:debt:core");
@@ -791,7 +800,7 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // Point 9 gave 1748, 970 and 1332 high; point 10's names-only heads
   // 1672, 954 and 1236; a market as one station (11 Dec 2026) 1510, 1090
   // and 998; one Supply and one Debt line per market (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1126, h: 922 }); // was 1086 by 2386
+  assert.deepEqual(aave.view.size, { w: 1078, h: 922 }); // was 1086 by 2386
   assert.deepEqual(heavy.view.size, { w: 1078, h: 922 }); // was 1058 by 1432
   assert.deepEqual(spark.view.size, { w: 1028, h: 424 }); // was 1032 by 1956
 });
@@ -824,7 +833,7 @@ test("strip: the still's cull keeps each market's band, its lines and its reserv
     "route:supply:core",
     "route:borrow:core",
     "station:supply:core",
-    "mark:collateral:core-weth",
+    "mark:collateral:core",
     "route:supply:core-weth",
     "route:atoken:core-usdc",
   ])

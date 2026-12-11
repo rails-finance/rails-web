@@ -7,8 +7,8 @@
 // line in green, each ending on a circle of the station, each reserve the
 // line moved an icon on it with its count over it; a repay with aTokens as
 // its own blue and green pair between them, its reserve's icon on it.
-// Collateral and credit delegates follow the line's name, each with its
-// reserve's icon. Once per market: the Liquidators' line into the station's
+// One collateral tick for the market follows Supply's name, a credit
+// delegate with its reserve's icon Debt's. Once per market: the Liquidators' line into the station's
 // top, its △ per act; the pool's loop at its foot (interest to a split, the
 // suppliers' share back, the reserve factor on to the Treasury); Umbrella's
 // branch into Debt where it covers any of the market's reserves. Drawn once
@@ -647,13 +647,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     return c != null && (c.on || c.n > 0);
   };
   const most = Math.max(1, ...markets.flatMap((m) => [m.supply.length, m.debt.length]));
-  const symbols = Math.max(
-    1,
-    ...markets.flatMap((m) => [
-      m.reserves.filter((r) => collateralOn(r.key)).length,
-      m.reserves.filter((r) => state.delegates[r.key]).length,
-    ]),
-  );
+  const symbols = Math.max(1, ...markets.map((m) => m.reserves.filter((r) => state.delegates[r.key]).length));
   const NAME_X = Math.max(SX_MIN - 72, PIP_X + (most - 1) * AAVE_ICON_STEP + NAME_PAST_ICONS);
   const SX = Math.max(SX_MIN, NAME_X + 72 + (symbols - 1) * SYMBOL_W);
   /** A repay with aTokens' pair, left of the station between Supply and
@@ -876,23 +870,26 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     stations.push(st("supply", sy, "Supply"), st("debt", dy, "Debt"));
 
     // A setting or a third party after its line's name (decision 0075
-    // point 3), each with its reserve's icon: collateral on Supply, a
-    // credit delegate on Debt.
+    // point 3): on Supply one collateral tick for the market, its switches
+    // on every reserve (its sheet splits them by reserve); on Debt a credit
+    // delegate with its reserve's icon.
+    const coll = mk.reserves.filter((r) => collateralOn(r.key));
+    if (coll.length) {
+      const n = coll.reduce((t, r) => t + state.collateral[r.key].n, 0);
+      const on = coll.filter((r) => state.collateral[r.key].on).map((r) => r.symbol);
+      rates.push({
+        select: `mark:collateral:${m}`,
+        group: m,
+        station: `station:supply:${m}`,
+        at: [NAME_X, sy],
+        own: n,
+        delegates: [],
+        glyph: "tick",
+        ...(on.length ? {} : { off: true as const }),
+        label: `Collateral ${on.length ? `on now for ${railAnd(on)}` : "off now"}${n > 0 ? `, switched ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}` : ""}`,
+      });
+    }
     for (const r of mk.reserves) {
-      const c = state.collateral[r.key];
-      if (c && (c.on || c.n > 0))
-        rates.push({
-          select: `mark:collateral:${r.key}`,
-          group: m,
-          station: `station:supply:${m}`,
-          at: [NAME_X, sy],
-          own: c.n,
-          delegates: [],
-          glyph: "tick",
-          icon: r.symbol,
-          ...(c.on ? {} : { off: true as const }),
-          label: `${r.symbol} collateral ${c.on ? "on" : "off"} now${c.n > 0 ? `, switched ${c.n.toLocaleString("en-US")} time${c.n === 1 ? "" : "s"}` : ""}`,
-        });
       const d = state.delegates[r.key];
       if (d)
         parties.push({

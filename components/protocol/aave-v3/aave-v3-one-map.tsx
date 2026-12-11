@@ -381,6 +381,29 @@ export function Chosen({
       </>
     );
   }
+  if (kind === "mark" && isMarket(/^collateral:(.+)$/.exec(id)?.[1])) {
+    // A market's one collateral tick: each reserve's setting and switches.
+    const mk = id.slice("collateral:".length);
+    const marks = one.reserves
+      .filter((r) => r.market === mk)
+      .map((r) => ({ r, m: model.stationMarks?.find((x) => x.id === `collateral:${r.key}`) }))
+      .filter(
+        (x) => x.m != null && one.collateral[x.r.key] && (one.collateral[x.r.key].on || one.collateral[x.r.key].n > 0),
+      );
+    return (
+      <>
+        <RailOneSheetHead title={`Collateral · ${market(mk)}`} />
+        <div className="space-y-4">
+          {marks.map(({ r, m }) => (
+            <section key={r.key} data-one-collateral={r.key}>
+              <h3 className="mb-1 text-base font-bold text-foreground">{r.symbol}</h3>
+              <MarkBody m={m!} read={model.partial?.read ?? null} />
+            </section>
+          ))}
+        </div>
+      </>
+    );
+  }
   if (kind === "mark") {
     const m = model.stationMarks?.find((x) => x.id === id);
     if (!m) return null;
