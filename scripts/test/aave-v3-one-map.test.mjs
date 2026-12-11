@@ -287,6 +287,14 @@ test("repay with aTokens: its own blue and green pair from Supply to Debt, with 
   // USDC's 8 borrow-side rows: one liquidation, one repay with aTokens.
   assert.equal(state.routes["borrow:core-usdc"].n, 6);
   assert.equal(state.routes["supply:core-usdc"].state, "untouched");
+  // The aTokens it spent light Supply, with no count of supply moves.
+  assert.equal(view.tracks.find((x) => x.route === "supply:core-usdc").look, "own");
+  assert.equal(view.tracks.find((x) => x.route === "supply:core-weth").look, "own");
+  assert.equal(view.tracks.find((x) => x.route === "borrow:core-weth").look, "idle");
+  assert.equal(
+    view.counts.some((x) => x.select === "route:supply:core-usdc"),
+    false,
+  );
   assert.equal(
     spark.view.tracks.some((x) => x.route.startsWith("atoken:")),
     false,
@@ -384,7 +392,8 @@ test("?box=: every coloured line's timeline link names its own transactions, as 
   ]) {
     const lines = [
       ...Object.entries(state.routes)
-        .filter(([id, r]) => r.timeline && id !== "rewards")
+        // A Supply lit by a repay with aTokens alone links that repay (below).
+        .filter(([id, r]) => r.timeline && id !== "rewards" && r.n > 0)
         .map(([id, r]) => [`route:${id}`, r.timeline, r.n]),
       ...state.liquidations.map((l) => [`hit:liquidation:${l.id}`, l.timeline, l.txs.length]),
     ];
@@ -402,6 +411,8 @@ test("?box=: every coloured line's timeline link names its own transactions, as 
       const counts = view.counts.filter((c) => c.select === `hit:liquidation:${l.id}`);
       assert.ok(counts.length >= 1);
     }
+    for (const [id, r] of Object.entries(state.routes))
+      if (r.timeline && r.n === 0) assert.equal(r.timeline, state.routes[id.replace(/^supply:/, "atoken:")].timeline);
     // A service line names no box.
     assert.equal(O.aaveOneBoxFilter(dep, models, state, "lane:interest:core-weth"), null);
     assert.equal(O.aaveOneBoxFilter(dep, models, state, "route:rewards"), null);

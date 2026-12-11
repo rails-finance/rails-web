@@ -269,6 +269,9 @@ export function aaveOneMapState(
         words: `${railTxWords(n)} repaid ${r.symbol} debt with ${dep.aToken}s`,
         timeline: timeline(`route:atoken:${r.key}`, r.market, n),
       };
+    // A Supply lit by a repay with aTokens alone opens that repay's timeline.
+    const s = routes[`supply:${r.key}`];
+    if (n > 0 && s && s.n === 0) s.timeline = routes[`atoken:${r.key}`].timeline;
   }
   from(models.whole, "transfers", "transfers");
   // Other addresses: a transfer's leg names its token and not its market,
@@ -780,6 +783,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
             }),
       });
 
+      // A repay with aTokens spends this reserve's supply, so it lights
+      // Supply too; Supply's count stays the address's supply moves.
+      const spent = r != null && route(`atoken:${k}`).state === "used";
       // The address's routes: Supply a blue strand, Borrow a green one, each
       // ending on the market's station.
       for (const [kind, side, at] of [
@@ -792,7 +798,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           route: id,
           select: `route:${id}`,
           group: g,
-          look: rt.state === "used" ? "own" : "idle",
+          look: rt.state === "used" || (kind === "supply" && spent) ? "own" : "idle",
           points: [
             [BAND_X, at],
             [SX, at],

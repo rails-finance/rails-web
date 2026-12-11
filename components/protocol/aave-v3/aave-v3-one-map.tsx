@@ -264,7 +264,15 @@ export function Chosen({
                 places: o.places ?? [],
                 notes: [...r.notes, ...(o.placesWords ? [o.placesWords] : [])],
               }
-            : r
+            : rk === "supply" && o.n === 0 && one.routes[`atoken:${key}`]?.state === "used"
+              ? {
+                  // Lit by a repay with aTokens alone (its line's comment).
+                  ...r,
+                  notes: [
+                    `This address supplied no ${reserve(key)?.symbol}. It held ${reserve(key)?.symbol} ${dep.aToken}s and repaid ${reserve(key)?.symbol} debt with them.`,
+                  ],
+                }
+              : r
         }
         words={o.state === "used" ? o.words : r.status}
         timeline={o.timeline}
