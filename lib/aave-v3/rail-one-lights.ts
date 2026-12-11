@@ -29,6 +29,17 @@ export function aaveOneLights(view: RailOneMapView): (sel: string, part: string)
   const marketOf = new Map((view.icons ?? []).map((i) => [i.select, i.group]));
   return (sel, part) => {
     if (!sets.has(sel)) sets.set(sel, railOneLit(view, sel));
-    return aaveRouteLights(sel, part, marketOf.get(sel) ?? null) || sets.get(sel)!.has(part);
+    // A credit delegate's line drawn in from off the map (its icon's select
+    // `party:…`) and its market's Debt light each other.
+    const del = (a: string, b: string) =>
+      a.startsWith("party:") &&
+      marketOf.has(a) &&
+      (b === `route:borrow:${marketOf.get(a)}` || b === `station:debt:${marketOf.get(a)}`);
+    return (
+      aaveRouteLights(sel, part, marketOf.get(sel) ?? null) ||
+      del(sel, part) ||
+      del(part, sel) ||
+      sets.get(sel)!.has(part)
+    );
   };
 }

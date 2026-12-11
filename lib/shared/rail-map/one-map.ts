@@ -47,6 +47,9 @@ export interface RailOneTrack extends RailTrack {
   holderInk?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
+  /** Its first point is another wallet off the map: its first stretch
+   *  breaks into dashes there (Aave's credit delegate, ui-jobs 998). */
+  fades?: true;
 }
 
 export interface RailOneLane extends RailLane {

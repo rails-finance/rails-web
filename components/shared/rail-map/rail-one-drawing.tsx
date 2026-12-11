@@ -583,7 +583,8 @@ export function Drawing({
         {/* The address's routes: strands by side, or one line. */}
         {view.tracks.map((t) => {
           const idle = t.look === "idle";
-          const dash = t.dotted ? "0.1 9" : undefined;
+          // A line from off the map: dashes lengthening into the solid.
+          const dash = t.dotted ? "0.1 9" : t.fades ? "2 5 4 4 6 3 9 2 100000 0" : undefined;
           const cap = t.dotted ? "round" : "butt";
           const headInk = idle
             ? "var(--rail-idle)"

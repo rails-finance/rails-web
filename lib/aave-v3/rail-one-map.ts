@@ -519,6 +519,9 @@ const SX_MIN = 600;
 const NAME_PAST_ICONS = 90;
 /** A symbol's room after a line's name, past the first's. */
 const SYMBOL_W = 48;
+/** A credit delegate's line, from where it fades in to the address's first
+ *  line. */
+const DELEGATE_RUN = 200;
 /** The Liquidators' station over the cover's where both stand at the first
  *  market, clear of its name at the overview. */
 const LIQ_RISE = 28;
@@ -689,6 +692,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   const rates: RailOneRate[] = [];
   const counts: RailOneCount[] = [];
   const icons: RailOneIcon[] = [];
+  /** The credit delegates, drawn once the address's row stands. */
+  const delegated: { r: { key: string; symbol: string }; m: string; dy: number; n: number; party: RailOneParty }[] = [];
   /** Supply's and Debt's last point, on the station past the bend. */
   const bends = new Map<string, Pt>();
 
@@ -914,18 +919,24 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     for (const r of mk.reserves) {
       const d = state.delegates[r.key];
       if (d)
-        parties.push({
-          id: d.id,
-          group: m,
-          role: d.role,
-          sub: d.sub,
-          counted: true,
-          words: d.words,
-          does: `borrowed ${r.symbol} on this address’s credit`,
+        delegated.push({
+          r,
+          m,
+          dy,
           n: d.n,
-          station: `station:debt:${m}`,
-          at: [NAME_X, dy],
-          icon: r.symbol,
+          party: {
+            id: d.id,
+            group: m,
+            role: d.role,
+            sub: d.sub,
+            counted: true,
+            words: d.words,
+            does: `borrowed ${r.symbol} on this address’s credit`,
+            n: d.n,
+            station: `station:debt:${m}`,
+            at: [NAME_X, dy],
+            icon: r.symbol,
+          },
         });
     }
 
@@ -1193,6 +1204,45 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     });
     // No count on Other addresses (the manager's ruling for ui-jobs 998):
     // its line opens no filtered timeline. The station opens the sheet.
+  }
+
+  // A credit delegate (Miles, 11 Dec 2026): another wallet's line in from
+  // the left into its market's Debt, fading where it leaves the map, its
+  // reserve's icon on it with its count; where that row is the address's
+  // own, beside its name and its arrow, its symbol after Debt's name.
+  const leftFree = (y: number) => y < HY - 110 || y > Math.max(HY + 90, wEnd + 20);
+  for (const x of delegated) {
+    const debt = fan.find((t) => t.route === `borrow:${x.m}`);
+    const straight = debt != null && debt.points[0][1] === x.dy;
+    if (straight || !leftFree(x.dy)) {
+      parties.push(x.party);
+      continue;
+    }
+    const sel = `party:${x.party.id}`;
+    const x0 = RX + 20 - DELEGATE_RUN;
+    const p: Pt = [x0 + DELEGATE_RUN - 56, x.dy];
+    tracks.push({
+      route: `delegate:${x.r.key}`,
+      select: sel,
+      group: x.m,
+      look: "own",
+      points: [
+        [x0, x.dy],
+        [BAND_X + DX, x.dy],
+      ],
+      strands: railStrands(["debt"]),
+      fades: true,
+    });
+    texts.push({ text: x.party.role, at: [x0, x.dy - 14], anchor: "start", group: x.m, select: sel });
+    icons.push({
+      select: sel,
+      group: x.m,
+      at: p,
+      symbol: x.r.symbol,
+      line: sel,
+      words: `${x.party.role} ${x.party.sub}, ${x.party.does}${x.n > 0 ? `, ${railTxWords(x.n)}` : ""}`,
+    });
+    if (x.n > 0) counts.push({ select: sel, at: p, n: x.n, tone: "own", group: x.m, words: railTxWords(x.n) });
   }
 
   railOneFinish({ zones, stations, tracks, lanes, counts, hub, icons });

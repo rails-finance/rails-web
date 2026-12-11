@@ -26,6 +26,7 @@ const O = await import("../../lib/aave-v3/rail-one-map.ts");
 const SP = await import("../../lib/spark/rail-map.ts");
 const SF = await import("../../lib/spark/rail-map-family.ts");
 const S = await import("../../lib/shared/rail-map/one-map.ts");
+const { aaveOneLights } = await import("../../lib/aave-v3/rail-one-lights.ts");
 
 const read = (dir, name) =>
   JSON.parse(readFileSync(new URL(`../fixtures/${dir}/${name}.json`, import.meta.url), "utf8"));
@@ -170,7 +171,7 @@ test("the market's one station: every reserve's Supply and Debt end on it, the l
   assert.equal(market.idle, undefined);
 });
 
-test("stations: Supply and Debt each a circle on the market's station, named before it, one collateral tick and each credit delegate with its reserve's icon after the name", () => {
+test("stations: Supply and Debt each a circle on the market's station, named before it, one collateral tick after the name, a credit delegate a line in from off the map", () => {
   const { view } = aave;
   const st = (id) => view.stations.find((s) => s.select === id);
   const market = st("station:market:core");
@@ -201,11 +202,31 @@ test("stations: Supply and Debt each a circle on the market's station, named bef
       ],
     ],
   );
-  const delegate = view.parties.find((p) => p.station === "station:debt:core");
+  // A credit delegate clear of the address's row: another wallet's line
+  // in from the left into Core's Debt (Miles, 11 Dec 2026), fading off the
+  // map, its reserve's icon and count on it; no symbol after Debt's name.
+  assert.equal(view.parties.length, 0);
+  const line = view.tracks.find((t) => t.route === "delegate:core-weth");
+  assert.equal(line.select, "party:delegate:core-weth");
+  assert.equal(line.fades, true);
   assert.deepEqual(
-    [delegate.role, delegate.n, delegate.sub, delegate.icon, delegate.does],
-    ["Credit delegate", 2, "0x51d6…b4c5", "WETH", "borrowed WETH on this address’s credit"],
+    line.strands.map((s) => s.side),
+    ["debt"],
   );
+  const debt = view.tracks.find((t) => t.route === "borrow:core");
+  const row = debt.points.at(-2)[1];
+  assert.ok(line.points.every((p) => p[1] === row));
+  assert.ok(line.points[0][0] < view.hub.at[0]);
+  assert.equal(line.points.at(-1)[0], view.zones.find((z) => z.id === "band:core").box.x);
+  const icon = view.icons.find((i) => i.select === line.select);
+  assert.deepEqual([icon.symbol, icon.group], ["WETH", "core"]);
+  assert.equal(view.counts.find((c) => c.select === line.select).n, 2);
+  assert.equal(view.texts.find((t) => t.select === line.select).text, "Credit delegate");
+  // Its line and Core's Debt light each other.
+  const lights = aaveOneLights(view);
+  assert.ok(lights(line.select, "route:borrow:core"));
+  assert.ok(lights("station:debt:core", line.select));
+  assert.ok(!lights(line.select, "route:supply:core"));
 });
 
 test("Umbrella: one branch into each covering market's Debt; its sheet names the reserves; SparkLend draws none", () => {
@@ -358,6 +379,8 @@ test("decision 0075 point 8: service lines neutral and with no timeline; every c
       // Other addresses never filters: its sheet links each market's
       // timeline (the test at the end).
       if (sel === "route:transfers") continue;
+      // A credit delegate's line: its sheet lists its moves.
+      if (sel.startsWith("party:")) continue;
       const timeline = sel.startsWith("route:")
         ? state.routes[sel.slice(6)]?.timeline
         : state.liquidations.find((l) => `hit:liquidation:${l.id}` === sel)?.timeline;
