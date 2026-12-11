@@ -1070,17 +1070,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const earnedLook: RailOneLook = mUsed && earned.length ? "lane" : "idle";
     const PAID = `lane:interest-paid:${m}`;
     const EARNED = `lane:interest-earned:${m}`;
-    const idle = mUsed ? {} : { idle: true as const };
-    stations.push({
-      id: `split:${m}`,
-      select: PAID,
-      group: null,
-      at: [SPLIT_X, mk.yP],
-      shape: "dot",
-      label: "",
-      title: "Interest paid",
-      ...idle,
-    });
+    // The split a fork in the line, no interchange (Miles, 11 Dec 2026).
     // Suppliers and Borrowers are groups, no one address: each line breaks
     // into dashes at its end, named over it, as a credit delegate's is.
     const SUPPLIERS = `station:suppliers:${m}`;
@@ -1112,6 +1102,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         group: null,
         look: paidLook,
         points: [
+          // Along the paid's line into the fork, so it leaves it curving.
+          [SPLIT_X - C.lane, mk.yP],
           [SPLIT_X, mk.yP],
           // Down at 45° from the split, as the interest earned rises into
           // the station (Miles, 11 Dec 2026).
@@ -1120,7 +1112,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         ],
         fades: "end",
         // Its way on the 45° from the split.
-        chevronLeg: 1,
+        chevronLeg: 2,
         way: "one",
         // Its share in the sheet, not on the map (decision 0075 point 10).
         label: "",
@@ -1186,7 +1178,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       group: null,
       look: paidLook,
       points: [
-        [SPLIT_X, mk.yP],
+        // A step back over the paid's end, so the two meet without a seam.
+        [SPLIT_X - 2, mk.yP],
         [TRE_X, mk.yP],
       ],
       way: "one",

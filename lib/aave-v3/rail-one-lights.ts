@@ -19,6 +19,13 @@ export function aaveRouteLights(sel: string, part: string, market: string | null
     const side = r[1] === "supply" ? "supply" : "debt";
     return part === `station:${side}:${m}` || (market != null && part === `route:${r[1]}:${m}`);
   }
+  // The interest paid and its fork's two branches, to the Suppliers and the
+  // reserve factor on to the Treasury, light one another: one payment, split
+  // (Miles, 11 Dec 2026).
+  const paid = /^(lane:interest-paid|station:suppliers|lane:reserve-factor):(.+)$/;
+  const a = paid.exec(sel);
+  const b = paid.exec(part);
+  if (a && b && a[2] === b[2]) return true;
   return sel === "route:rewards" && part === "station:incentives";
 }
 

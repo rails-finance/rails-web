@@ -175,16 +175,26 @@ test("the market's one station two circles: Supply, the liquidations and the cov
   assert.equal(back.at(-1)[1], bottom);
   assert.equal(back.at(-2)[0] - back.at(-1)[0], back.at(-2)[1] - back.at(-1)[1]);
   // Two one-way lines, no loop (Miles, 11 Dec 2026): the interest paid
-  // splits to the Suppliers and on to the Treasury; the interest earned
-  // starts at the Borrowers. Suppliers and Borrowers are groups: their
-  // lines fade at that end, named over it, no station. The split opens the
-  // paid's sheet.
-  const split = view.stations.find((s) => s.id === "split:core");
-  assert.equal(split.select, "lane:interest-paid:core");
-  assert.deepEqual(lane("interest-paid:core").points.at(-1), split.at);
-  assert.deepEqual(lane("reserve-factor:core").points[0], split.at);
+  // forks to the Suppliers and on to the Treasury, no interchange at the
+  // fork; the interest earned starts at the Borrowers. Suppliers and
+  // Borrowers are groups: their lines fade at that end, named over it, no
+  // station.
+  assert.ok(!view.stations.some((s) => s.id.startsWith("split:")));
+  // One payment, split: the paid and its two branches light one another.
+  const lit = aaveOneLights(view);
+  assert.ok(lit("lane:interest-paid:core", "station:suppliers:core"));
+  assert.ok(lit("lane:interest-paid:core", "lane:reserve-factor:core"));
+  assert.ok(lit("station:suppliers:core", "lane:interest-paid:core"));
+  assert.ok(!lit("lane:interest-paid:core", "lane:interest-earned:core"));
+  assert.ok(!lit("lane:interest-paid:core", "station:suppliers:prime"));
+  const fork = lane("interest-paid:core").points.at(-1);
+  assert.ok(Math.abs(lane("reserve-factor:core").points[0][0] - fork[0]) <= 2);
+  assert.equal(lane("reserve-factor:core").points[0][1], fork[1]);
   const toSup = lane("to-suppliers:core");
-  assert.deepEqual(toSup.points[0], split.at);
+  // Along the paid's line into the fork, then away at 45°.
+  assert.deepEqual(toSup.points[1], fork);
+  assert.equal(toSup.points[0][1], fork[1]);
+  assert.equal(toSup.points[2][0] - fork[0], toSup.points[2][1] - fork[1]);
   assert.deepEqual([toSup.fades, lane("interest-earned:core").fades], ["end", "start"]);
   assert.ok(!view.stations.some((s) => /^station:(suppliers|borrowers):/.test(s.select)));
   const named = (sel) => view.texts.find((t) => t.select === sel);
