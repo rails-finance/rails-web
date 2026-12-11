@@ -5,10 +5,10 @@
 // when it was made, and whether it waits, is ready to claim (with the ETH it
 // pays) or was claimed, each state word explaining itself on hover or press;
 // the (i) says what the requests mean for the wallet. Where the api read the
-// index, the requests the wallet owned and no longer holds follow (U9.2): claimed,
-// with the ETH the claim paid, or sent, with the holder; none counts in the
-// summary. One receipts scope; the read stamp's receipt names the ids the queue
-// holds for the wallet.
+// index, the requests the wallet owned and no longer holds follow (U9.2):
+// claimed, with the ETH the claim paid; sent, with the holder; or left since the
+// index's checkpoint. None counts in the summary. One receipts scope; the read
+// stamp's receipt names the ids the queue holds for the wallet.
 
 import { Prov } from "@/components/shared/provenance";
 import { ProvSection, SectionHeading } from "@/components/shared/section-menu";
@@ -102,7 +102,7 @@ export function LidoRequests({ r }: { r: LidoStakeRead }) {
       />
       {s.requests.length === 0 ? (
         <p className="mt-3 text-sm text-rb-500" data-lido-requests-none="">
-          {REQUESTS.none}
+          {s.formerRequests.length > 0 ? REQUESTS.noneNow : REQUESTS.none}
         </p>
       ) : (
         <>
@@ -112,26 +112,8 @@ export function LidoRequests({ r }: { r: LidoStakeRead }) {
               <RequestRow key={q.id} q={q} r={r} />
             ))}
           </ul>
-          <SectionExplainer
-            label={REQUESTS.explainerLabel}
-            className="mt-2"
-            slot={{
-              body: (
-                <>
-                  {requestsExplainer(s).map((g) => (
-                    <ExplainGroup key={g.title} title={g.title}>
-                      {g.bullets.map((b, i) => (
-                        <ExplainBullet key={i}>{b}</ExplainBullet>
-                      ))}
-                    </ExplainGroup>
-                  ))}
-                </>
-              ),
-            }}
-          />
         </>
       )}
-      {s.truncated && <p className="mt-3 text-sm text-rb-500">{REQUESTS.truncated(s.requestCount, REQUEST_CAP)}</p>}
       {s.formerRequests.length > 0 && (
         <div className="mt-5" data-anatomy="U9.2" data-lido-requests-former="">
           <p className="text-sm font-semibold text-foreground">{REQUESTS.formerTitle}</p>
@@ -142,10 +124,33 @@ export function LidoRequests({ r }: { r: LidoStakeRead }) {
           </ul>
         </div>
       )}
-      {s.everOwned?.truncated && (
-        <p className="mt-3 text-sm text-rb-500">
-          {REQUESTS.formerTruncated(s.everOwned.count, s.requests.length, s.formerRequests.length)}
-        </p>
+      {(s.requests.length > 0 || s.formerRequests.length > 0) && (
+        <SectionExplainer
+          label={REQUESTS.explainerLabel}
+          className="mt-2"
+          slot={{
+            body: (
+              <>
+                {requestsExplainer(s).map((g) => (
+                  <ExplainGroup key={g.title} title={g.title}>
+                    {g.bullets.map((b, i) => (
+                      <ExplainBullet key={i}>{b}</ExplainBullet>
+                    ))}
+                  </ExplainGroup>
+                ))}
+              </>
+            ),
+          }}
+        />
+      )}
+      {s.truncated ? (
+        <p className="mt-3 text-sm text-rb-500">{REQUESTS.truncated(s.requestCount, REQUEST_CAP)}</p>
+      ) : (
+        s.everOwned?.truncated && (
+          <p className="mt-3 text-sm text-rb-500">
+            {REQUESTS.formerTruncated(s.everOwned.count, s.requests.length, s.formerRequests.length)}
+          </p>
+        )
       )}
     </ProvSection>
   );

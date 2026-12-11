@@ -2,10 +2,10 @@
 // by use): no store, read at visit (./visit.ts) behind its presence check. The
 // answer is the explorer's wallet read, the one /ethereum/lido/<wallet> draws:
 // the wallet's one stake, its stETH and wstETH with its withdrawal requests, at
-// one head block. A wallet holding shares or a request not yet claimed holds a
-// stake. Every figure is in ETH (decision 0047), so the stake states no dollars.
+// one head block. A wallet holding shares, or holding a request not yet claimed,
+// holds a stake. Every figure is in ETH (decision 0047), so the stake states no dollars.
 
-import { sharesRaw } from "@/lib/lido/stake";
+import { heldNow, sharesRaw } from "@/lib/lido/stake";
 import type { LidoStakeRead } from "@/lib/lido/types";
 import { MAINNET_CHAIN_ID } from "@/lib/shared/chains";
 import { protocolForSession } from "@/lib/shared/protocols";
@@ -27,7 +27,7 @@ export const lido: VisitModule = {
     const r = answer as LidoStakeRead;
     if (!r?.head || !r.now || !r.past || !Array.isArray(r.requests?.rows))
       throw new Error("the Lido read answered outside its shape");
-    if (sharesRaw(r.now) === BigInt(0) && !r.requests.rows.some((q) => !q.isClaimed)) return [];
+    if (sharesRaw(r.now) === BigInt(0) && !r.requests.rows.some((q) => heldNow(q) && !q.isClaimed)) return [];
     const wallet = address.toLowerCase();
     const home = protocolForSession("lido")?.href ?? "/ethereum/lido";
     return [

@@ -493,14 +493,16 @@ test("the index: held rows as before, claimed and sent rows apart, the counts fr
   assert.deepEqual(s.everOwned, { count: 5, truncated: false });
   const [claimed, sent] = s.formerRequests;
   assert.equal(REQUESTS.claim(claimed), "4.99 ETH claimed");
-  assert.equal(REQUESTS.tip(claimed), "Claimed: the queue paid this ETH out and closed the request.");
+  assert.equal(
+    REQUESTS.tip(claimed),
+    "Claimed: the queue paid this ETH to the request's owner at the time and closed the request.",
+  );
   assert.equal(REQUESTS.claim(sent), null);
   assert.equal(REQUESTS.state[sent.state], "Sent to");
-  assert.match(REQUESTS.tip(sent), /went to this holder, who claims its ETH once it is finalized\.$/);
+  assert.equal(REQUESTS.tip(sent), "This address now owns the request and claims its ETH once it is finalized.");
+  assert.equal(REQUESTS.tip({ ...sent, finalized: true }), "This address now owns the request and can claim its ETH.");
   assert.ok(
-    requestsExplainer(s)[0].bullets.includes(
-      "The requests this wallet no longer holds count toward none of the figures above.",
-    ),
+    requestsExplainer(s)[0].bullets.includes("The figures above count only the requests this wallet owns now."),
   );
   // The readout's cause reads the held requests alone, as a flag-off read does: a request claimed
   // inside the window is left out of it.
@@ -519,7 +521,8 @@ test("a request that left after the checkpoint names no holder", () => {
   const left = s.formerRequests.find((q) => q.id === "141346");
   assert.equal(left.state, "left");
   assert.equal(left.owner, null);
-  assert.equal(REQUESTS.state.left, "No longer held");
+  assert.equal(REQUESTS.state.left, "No longer owned");
+  assert.equal(REQUESTS.tip(left), "It left this wallet too recently for the page to name where it went.");
   assert.equal(s.waitingSteth, 3);
 });
 
@@ -534,7 +537,7 @@ test("the index's receipts: a row names Sieve through the checkpoint, a chain ro
   assert.equal(indexRow.via, "rails-server · Rails's index of Ethereum (Sieve), through block 26,387,900");
   assert.match(
     indexRow.summary,
-    /^Withdrawal request 141290 — .*Sieve's capture of the withdrawal queue's WithdrawalRequested, Transfer, WithdrawalsFinalized and WithdrawalClaimed logs through block 26,387,900\./,
+    /^Withdrawal request 141290 — .*whether it was finalized and claimed, as the withdrawal queue's logs record them\. Whether this wallet holds it is read from the queue at block 26,388,003 /,
   );
   assert.ok(indexRow.inputs.some((i) => i.label.startsWith("getClaimableEther([141290]")));
   const claimed = requestProv(s.formerRequests[0], r);
@@ -548,7 +551,7 @@ test("the index's receipts: a row names Sieve through the checkpoint, a chain ro
   assert.equal(f.summary.split(" — ").length, 2);
   assert.match(
     f.summary,
-    /through block 26,387,900, with any made after it: 5\. The ids .* at block 26,388,003 .*: 3\.$/,
+    /^Requests found — every withdrawal request this wallet has owned, as the withdrawal queue's logs record them, and any it owns now that they do not yet show: 5\. The ids .* at block 26,388,003 .*: 3\.$/,
   );
   assert.deepEqual(
     f.inputs.map((i) => i.value),
@@ -561,10 +564,28 @@ test("everOwnedTruncated: the line says how many the wallet has owned and what t
   assert.deepEqual(s.everOwned, { count: 240, truncated: true });
   assert.equal(
     REQUESTS.formerTruncated(s.everOwned.count, s.requests.length, s.formerRequests.length),
-    "This wallet has owned 240 withdrawal requests; Rails shows the 3 it holds and the newest 2 it no longer holds.",
+    "This wallet has owned 240 withdrawal requests. Rails shows the 3 it owns now and the newest 2 it no longer owns.",
   );
   assert.equal(
     REQUESTS.formerTruncated(120, 0, 100),
-    "This wallet has owned 120 withdrawal requests; Rails shows the newest 100 it no longer holds.",
+    "This wallet has owned 120 withdrawal requests. Rails shows the newest 100 it no longer owns.",
   );
+  // A wallet with held requests past the cap has no room for former ones: no "newest 0" clause.
+  assert.equal(
+    REQUESTS.formerTruncated(240, 100, 0),
+    "This wallet has owned 240 withdrawal requests. Rails shows the 100 it owns now.",
+  );
+});
+
+test("no request held, former ones listed: the none line holds beside them, and the (i) still reads", () => {
+  const r = indexed();
+  r.requests = { ...r.requests, count: 0, rows: r.requests.rows.filter((q) => q.ownedNow === false) };
+  const s = lidoStake(r);
+  assert.equal(s.requests.length, 0);
+  assert.equal(s.formerRequests.length, 2);
+  assert.equal(REQUESTS.noneNow, "This wallet owns no withdrawal request now.");
+  assert.equal(REQUESTS.summary(s), "");
+  const bullets = requestsExplainer(s)[0].bullets;
+  assert.ok(bullets.includes("The figures above count only the requests this wallet owns now."));
+  assert.ok(!bullets.some((b) => /not yet finalized/.test(b)));
 });

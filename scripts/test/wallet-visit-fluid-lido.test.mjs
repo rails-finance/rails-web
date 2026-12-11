@@ -158,6 +158,20 @@ test("Lido: an answer holding nothing gives no position", () => {
   assert.deepEqual(lido.shape(lidoAnswer({ rows: [request(true)] }), W), []);
 });
 
+test("Lido: from the index, a request sent to another holder holds no stake for this wallet", () => {
+  const sent = {
+    ...request(false),
+    claimableEth: null,
+    ownedNow: false,
+    owner: "0x00000000000000000000000000000000000000aa",
+    claimedEth: null,
+    source: "index",
+    indexCheckpoint: head.block,
+  };
+  assert.deepEqual(lido.shape(lidoAnswer({ rows: [sent] }), W), []);
+  assert.equal(lido.shape(lidoAnswer({ rows: [{ ...sent, ownedNow: true, owner: W }] }), W).length, 1);
+});
+
 test("Lido: an answer outside its shape throws", () => {
   assert.throws(() => lido.shape(null, W), /outside its shape/);
   assert.throws(() => lido.shape({ head }, W), /outside its shape/);

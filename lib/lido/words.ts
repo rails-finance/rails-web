@@ -180,6 +180,8 @@ export const REQUESTS = {
   what: "Each request locks stETH in Lido's withdrawal queue until an oracle report finalizes it. Its owner then claims the ETH.",
   explainerLabel: "explanation of these requests",
   none: "This wallet has no withdrawal request open or unclaimed.",
+  /** Beside the requests it no longer owns, read from the index. */
+  noneNow: "This wallet owns no withdrawal request now.",
   truncated: (count: number, shown: number) =>
     `This wallet owns ${count.toLocaleString("en-US")} withdrawal requests; Rails shows the newest ${shown}.`,
   summary: (s: LidoStake) =>
@@ -194,7 +196,7 @@ export const REQUESTS = {
     claimable: "Claimable",
     claimed: "Claimed",
     sent: "Sent to",
-    left: "No longer held",
+    left: "No longer owned",
   } as const,
   /** What each state means, on the state word. */
   stateTip: {
@@ -204,10 +206,12 @@ export const REQUESTS = {
     claimed: (q: LidoRequestRow) =>
       q.claimedEth == null
         ? "Claimed: the ETH was paid out."
-        : "Claimed: the queue paid this ETH out and closed the request.",
+        : "Claimed: the queue paid this ETH to the request's owner at the time and closed the request.",
     sent: (q: LidoRequestRow) =>
-      `The request's NFT went to this holder, who claims its ETH${q.finalized ? "; it is finalized" : " once it is finalized"}.`,
-    left: "This wallet no longer holds the request. It left after the index's last block, so the page does not name where it went.",
+      q.finalized
+        ? "This address now owns the request and can claim its ETH."
+        : "This address now owns the request and claims its ETH once it is finalized.",
+    left: "It left this wallet too recently for the page to name where it went.",
   },
   tip: (q: LidoRequestRow): string => {
     const t = REQUESTS.stateTip[q.state];
@@ -222,8 +226,14 @@ export const REQUESTS = {
         : null,
   /** The requests the wallet owned and no longer holds, read from the index. */
   formerTitle: "No longer in this wallet",
-  formerTruncated: (count: number, held: number, former: number) =>
-    `This wallet has owned ${count.toLocaleString("en-US")} withdrawal requests; Rails shows ${held > 0 ? `the ${held} it holds and ` : ""}the newest ${former} it no longer holds.`,
+  formerTruncated: (count: number, held: number, former: number) => {
+    const shown = [
+      held > 0 ? `the ${held} it owns now` : null,
+      former > 0 ? `the newest ${former} it no longer owns` : null,
+    ].filter(Boolean);
+    const owned = `This wallet has owned ${count.toLocaleString("en-US")} withdrawal requests.`;
+    return shown.length > 0 ? `${owned} Rails shows ${shown.join(" and ")}.` : owned;
+  },
 };
 
 export interface ExplainGroupWords {
@@ -343,9 +353,7 @@ export function requestsExplainer(s: LidoStake): ExplainGroupWords[] {
               `The ${num(s.claimableEth)} claimable ETH stays in the queue until the owner claims it with a transaction.`,
             ]
           : ["Once finalized, the ETH stays in the queue until the owner claims it with a transaction."]),
-        ...(s.formerRequests.length > 0
-          ? ["The requests this wallet no longer holds count toward none of the figures above."]
-          : []),
+        ...(s.formerRequests.length > 0 ? ["The figures above count only the requests this wallet owns now."] : []),
         REQUESTS.what,
       ],
     },

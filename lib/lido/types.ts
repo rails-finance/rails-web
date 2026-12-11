@@ -84,7 +84,7 @@ export interface LidoStakeRead extends Contracts {
     /** Under LIDO_INDEX_QUEUE where the index answered: "index", and the block it answered through. */
     source?: "index";
     indexCheckpoint?: number;
-    /** Every request the wallet has owned, held now or not, claimed ones included. */
+    /** Every request the wallet has owned, held now or not. */
     everOwnedCount?: number;
     /** Whether the rows leave out some of the ever-owned requests. */
     everOwnedTruncated?: boolean;

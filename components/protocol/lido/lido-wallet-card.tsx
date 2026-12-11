@@ -8,15 +8,15 @@
 import { PositionCard } from "@/components/shared/position-card";
 import { ListingTag } from "@/components/shared/listing-tag";
 import { lidoStakeHeads } from "@/components/protocol/lido/lido-stake-card";
-import { lidoStake } from "@/lib/lido/stake";
+import { heldNow, lidoStake } from "@/lib/lido/stake";
 import type { LidoStakeRead } from "@/lib/lido/types";
 import { CARD_WORDS, REQUESTS } from "@/lib/lido/words";
 
 export function LidoWalletCard({ read }: { read: LidoStakeRead }) {
   const s = lidoStake(read);
   const requests = REQUESTS.summary(s);
-  // An unclaimed withdrawal request holds the position open with no shares left.
-  const closed = s.now.shares === 0 && !read.requests.rows.some((q) => !q.isClaimed);
+  // An unclaimed withdrawal request the wallet holds the position open with no shares left.
+  const closed = s.now.shares === 0 && !read.requests.rows.some((q) => heldNow(q) && !q.isClaimed);
   return (
     <div data-position-card={`lido:${read.wallet.toLowerCase()}`}>
       <PositionCard

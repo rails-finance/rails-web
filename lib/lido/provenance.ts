@@ -34,7 +34,6 @@ const derived = (label: string, value: string): ProvInput => ({ label, value, ki
 const logged = (label: string, value: string): ProvInput => ({ label, value, kind: "chain", pclass: "emitted" });
 /** The index's read of the queue, through its checkpoint (as Uniswap's receipts name Rails's index). */
 const indexVia = (through: number) => `rails-server · Rails's index of Ethereum (Sieve), through block ${n(through)}`;
-const QUEUE_LOGS = "WithdrawalRequested, Transfer, WithdrawalsFinalized and WithdrawalClaimed";
 const thenAt = (r: { then: BlockRef }) => `${at(r.then)}, ${GRID}`;
 
 /** The stake card's figures. */
@@ -159,7 +158,7 @@ export function requestProv(q: LidoRequestRow, r: LidoStakeRead): Provenance {
       kind: "chain",
       pclass: "emitted",
       source: { block: through },
-      summary: `Withdrawal request ${q.id} — its stETH and shares when it was made, its time, its holder, and whether it was finalized and claimed, from the mainnet Sieve's capture of the withdrawal queue's ${QUEUE_LOGS} logs through block ${n(through)}. Whether this wallet holds it is read from the queue at ${at(r.head)}.${claim ? " Its claimable ETH is read there with the checkpoint hint the queue gives for it." : ""}`,
+      summary: `Withdrawal request ${q.id} — its stETH and shares when it was made, its time, its holder, and whether it was finalized and claimed, as the withdrawal queue's logs record them. Whether this wallet holds it is read from the queue at ${at(r.head)}.${claim ? " Its claimable ETH is read there with the checkpoint hint the queue gives for it." : ""}`,
       contract: queueC(r),
       via: indexVia(through),
       inputs: [
@@ -167,7 +166,7 @@ export function requestProv(q: LidoRequestRow, r: LidoStakeRead): Provenance {
         logged("amountOfShares", raw.amountOfShares),
         logged("timestamp", String(raw.timestamp)),
         logged(
-          "finalized (WithdrawalsFinalized, or an id at or below the head's last finalized)",
+          "finalized (WithdrawalsFinalized, or an id at or below the last finalized id at the head)",
           String(raw.isFinalized),
         ),
         logged("claimed (WithdrawalClaimed)", String(raw.isClaimed)),
@@ -205,7 +204,7 @@ export function requestsFinderProv(r: LidoStakeRead): Provenance {
       kind: "chain",
       pclass: "emitted",
       source: { block: r.head.block },
-      summary: `Requests found — every withdrawal request this wallet has owned, from the mainnet Sieve's capture of the withdrawal queue's ${QUEUE_LOGS} logs through block ${n(through)}, with any made after it: ${n(ever)}. The ids the queue holds for this wallet at ${at(r.head)}: ${n(r.requests.count)}.`,
+      summary: `Requests found — every withdrawal request this wallet has owned, as the withdrawal queue's logs record them, and any it owns now that they do not yet show: ${n(ever)}. The ids the queue holds for this wallet at ${at(r.head)}: ${n(r.requests.count)}.`,
       contract: queueC(r),
       via: `${indexVia(through)}; eth_call @ block ${n(r.head.block)}`,
       inputs: [
