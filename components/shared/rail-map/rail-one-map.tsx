@@ -636,6 +636,7 @@ export function RailOneMap({
       <style>{`
         [data-one-map] [data-one-name] { opacity: 1; transition: opacity ${FADE_MS}ms ease ${REST_MS}ms; }
         [data-one-map][data-moving] [data-one-name] { opacity: 0; transition: opacity 120ms ease 0ms; }
+        [data-one-map][data-moving], [data-one-map][data-moving] * { cursor: grabbing !important; }
         [data-one-map] [data-one-near] { opacity: clamp(0, calc((var(--one-z) - ${NEAR_Z}) * 1000), 1); }
         [data-one-map] [data-one-near]:focus-visible { opacity: 1; }
         [data-one-map][data-one-far] [data-one-near] { pointer-events: none; }

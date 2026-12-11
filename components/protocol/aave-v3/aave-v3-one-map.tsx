@@ -280,6 +280,32 @@ export function Chosen({
       const o = one.routes[id];
       const routes = carried.map((r) => parts.own.routes[`${rk}:${r.key}`]).filter((x) => x != null);
       const side = rk === "supply" ? "Supply" : "Debt";
+      // Supply's sheet marks each asset collateral now with a check by its
+      // first flow, and says how often the address switched it (Miles, 11
+      // Dec 2026).
+      const inMarket = one.reserves.filter((r) => r.market === key);
+      const onNow = new Set(
+        rk === "supply" ? inMarket.filter((r) => one.collateral[r.key]?.on).map((r) => r.symbol) : [],
+      );
+      const collateralMarked = (sections: RailSection[]): RailSection[] => {
+        const seen = new Set<string>();
+        return sections.map((x) => ({
+          ...x,
+          flows: x.flows.map((f) => {
+            const sym = f.amounts[0]?.asset;
+            if (!sym || !onNow.has(sym) || seen.has(sym)) return f;
+            seen.add(sym);
+            return { ...f, on: `${sym} collateral on now` };
+          }),
+        }));
+      };
+      const switched = rk === "supply" ? inMarket.reduce((t, r) => t + (one.collateral[r.key]?.n ?? 0), 0) : 0;
+      const switchedWords =
+        switched > 0
+          ? [
+              `This address switched collateral on or off ${switched.toLocaleString("en-US")} time${switched === 1 ? "" : "s"}.`,
+            ]
+          : [];
       return (
         <>
           <RouteSheet
@@ -289,10 +315,10 @@ export function Chosen({
               marks: [],
               // One head per way ("Supplied", "Withdrawn"), each asset's
               // flow under it with its own count (Miles, 11 Dec 2026).
-              sections: aaveOneLineSections(routes.flatMap((x) => x.sections)),
+              sections: collateralMarked(aaveOneLineSections(routes.flatMap((x) => x.sections))),
               notes:
                 o?.state === "used"
-                  ? []
+                  ? switchedWords
                   : [
                       rk === "supply"
                         ? `This address supplied none of ${market(key)}’s reserves. It held ${railAnd(carried.map((r) => r.symbol))} ${dep.aToken}s and repaid debt with them.`

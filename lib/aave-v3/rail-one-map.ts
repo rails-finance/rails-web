@@ -497,9 +497,9 @@ const C = RAIL_ONE_COMPACT;
  *  share's (`loop`, `share`), then the foot. Markets one step apart, a
  *  market's heading 34 above its station. */
 export const AAVE_ONE_BAND = {
-  liq: 26,
-  supply: 74,
-  debt: 74 + C.row,
+  liq: 48,
+  supply: 48,
+  debt: 48 + C.row,
   loop: 16,
   share: 40,
   foot: 18,
@@ -907,26 +907,9 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     });
     stations.push(st("supply", sy, mk.sS, "Supply"), st("debt", dy, mk.sD, "Debt"));
 
-    // A setting or a third party after its line's name (decision 0075
-    // point 3): on Supply one collateral tick for the market, its switches
-    // on every reserve (its sheet splits them by reserve); on Debt a credit
-    // delegate with its reserve's icon.
-    const coll = mk.reserves.filter((r) => collateralOn(r.key));
-    if (coll.length) {
-      const n = coll.reduce((t, r) => t + state.collateral[r.key].n, 0);
-      const on = coll.filter((r) => state.collateral[r.key].on).map((r) => r.symbol);
-      rates.push({
-        select: `mark:collateral:${m}`,
-        group: m,
-        station: `station:supply:${m}`,
-        at: [NAME_X, sy],
-        own: n,
-        delegates: [],
-        glyph: "tick",
-        ...(on.length ? {} : { off: true as const }),
-        label: `Collateral ${on.length ? `on now for ${railAnd(on)}` : "off now"}${n > 0 ? `, switched ${n.toLocaleString("en-US")} time${n === 1 ? "" : "s"}` : ""}`,
-      });
-    }
+    // A third party after its line's name (decision 0075 point 3): on Debt
+    // a credit delegate with its reserve's icon. Collateral is marked by
+    // asset in Supply's sheet (Miles, 11 Dec 2026).
     for (const r of mk.reserves) {
       const d = state.delegates[r.key];
       if (d)
@@ -998,9 +981,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         words: `${r.symbol} repay with ${dep.aToken}s, ${railTxWords(at.n)}`,
       });
       counts.push({ ...own(sel, [x, mid], at, m), side: "left" });
-      // Its words once, left of the leftmost pair.
-      if (i === pairs.length - 1)
-        texts.push({ text: `repay with ${dep.aToken}s`, at: [x1 - 10, mid], anchor: "end", group: m, select: sel });
     });
 
     // The cover's branch into Debt, where it covers any of the market's
@@ -1019,7 +999,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           [SX, mk.sS],
         ],
         way: "one",
-        label: "covers bad debt",
+        // Its sheet names it (Miles, 11 Dec 2026).
+        label: "",
         // Clear of the liquidations' 45° into the same circle.
         labelAt: [SX + 26, mk.sS - 9],
         labelNear: true,
@@ -1110,6 +1091,19 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
             words: `${r.symbol} ${what}`,
           }),
         );
+    // The reserve factor's cut of that interest on to the Treasury, in the
+    // same tokens.
+    if (mUsed)
+      paidIn(mk).forEach((r, i) =>
+        icons.push({
+          select: `lane:reserve-factor:${m}`,
+          group: m,
+          at: [SPLIT_X + LOOP_PAD + 9 + i * AAVE_BUNCH_STEP, mk.yP],
+          symbol: r.symbol,
+          line: `lane:reserve-factor:${m}`,
+          words: `${r.symbol} reserve factor to the Treasury`,
+        }),
+      );
     const rfCross: Pt[] = [];
     if (mk.yP < liqEnd) rfCross.push([LIQ_X, mk.yP]);
     if (hasCover && mk.yP < coverLow) rfCross.push([COVER_X, mk.yP]);
@@ -1180,17 +1174,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         symbol: r.symbol,
         line: liqSel,
         words: `${r.symbol} ${w} in a liquidation`,
-      }),
-    );
-    acts.forEach((l, i) =>
-      counts.push({
-        select: `hit:liquidation:${l.id}`,
-        // Under the line, clear of its words over it.
-        at: [SPLIT_X + 18 - 44 * i, mk.yL],
-        side: "below",
-        n: l.txs.length,
-        tone: "critical",
-        group: m,
       }),
     );
   }
