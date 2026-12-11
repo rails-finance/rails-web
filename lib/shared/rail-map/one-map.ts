@@ -54,6 +54,10 @@ export interface RailOneTrack extends RailTrack {
 
 export interface RailOneLane extends RailLane {
   select: string;
+  /** One end is a group off the map, no one address: its line breaks into
+   *  dashes there, as a credit delegate's route does (Aave's Suppliers and
+   *  Borrowers, Miles 11 Dec 2026). */
+  fades?: "start" | "end";
   group: string | null;
   look: RailOneLook;
   head?: RailOneHead;

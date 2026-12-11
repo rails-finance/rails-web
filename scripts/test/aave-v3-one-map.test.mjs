@@ -176,19 +176,28 @@ test("the market's one station two circles: Supply, the liquidations and the cov
   assert.equal(back.at(-2)[0] - back.at(-1)[0], back.at(-2)[1] - back.at(-1)[1]);
   // Two one-way lines, no loop (Miles, 11 Dec 2026): the interest paid
   // splits to the Suppliers and on to the Treasury; the interest earned
-  // starts at the Borrowers. Each its own press; the split opens the paid.
-  const station = (sel) => view.stations.find((s) => s.select === sel);
+  // starts at the Borrowers. Suppliers and Borrowers are groups: their
+  // lines fade at that end, named over it, no station. The split opens the
+  // paid's sheet.
   const split = view.stations.find((s) => s.id === "split:core");
   assert.equal(split.select, "lane:interest-paid:core");
   assert.deepEqual(lane("interest-paid:core").points.at(-1), split.at);
-  assert.deepEqual(lane("to-suppliers:core").points, [split.at, station("station:suppliers:core").at]);
   assert.deepEqual(lane("reserve-factor:core").points[0], split.at);
-  assert.deepEqual(back[0], station("station:borrowers:core").at);
-  assert.equal(lane("interest-earned:core").select, "lane:interest-earned:core");
+  const toSup = lane("to-suppliers:core");
+  assert.deepEqual(toSup.points[0], split.at);
+  assert.deepEqual([toSup.fades, lane("interest-earned:core").fades], ["end", "start"]);
+  assert.ok(!view.stations.some((s) => /^station:(suppliers|borrowers):/.test(s.select)));
+  const named = (sel) => view.texts.find((t) => t.select === sel);
   assert.deepEqual(
-    [station("station:suppliers:core").label, station("station:borrowers:core").label],
+    [named("station:suppliers:core").text, named("station:borrowers:core").text],
     ["Suppliers", "Borrowers"],
   );
+  // Each name over its line's faded end.
+  assert.equal(named("station:suppliers:core").at[0], toSup.points.at(-1)[0]);
+  assert.equal(named("station:borrowers:core").at[0], back[0][0]);
+  assert.ok(named("station:suppliers:core").at[1] < toSup.points.at(-1)[1]);
+  assert.ok(named("station:borrowers:core").at[1] < back[0][1]);
+  assert.equal(lane("interest-earned:core").select, "lane:interest-earned:core");
   // Each line's icons: the paid's in the tokens borrowed, the earned's in
   // those supplied.
   const iconsOn = (sel) => (view.icons ?? []).filter((i) => i.select === sel).map((i) => i.symbol);
@@ -927,10 +936,11 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // the liquidations on Supply's row (11 Dec 2026) 730 high; Umbrella on
   // its market's row, the Treasury in its column (11 Dec 2026) 1030 wide;
   // each market's name inside its box (11 Dec 2026) 652 high; the interest
-  // as two lines, to Suppliers and from Borrowers (11 Dec 2026) these.
-  assert.deepEqual(aave.view.size, { w: 1090, h: 712 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1068, h: 712 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1078, h: 372 }); // was 1032 by 1956
+  // as two lines, to Suppliers and from Borrowers, each fading at that end
+  // (11 Dec 2026) these.
+  assert.deepEqual(aave.view.size, { w: 1110, h: 772 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1068, h: 772 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 1098, h: 372 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {

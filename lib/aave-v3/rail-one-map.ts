@@ -659,10 +659,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const mid = Z + (B.supply + B.debt) / 2;
     const at = (i: number) => mid + (i - 1.5) * NODE_STEP;
     const yP = at(2);
-    /** The Suppliers' stop under the split, and the interest earned's row
-     *  in from Borrowers under it (Miles, 11 Dec 2026). */
-    const yS = at(3.5);
-    const yE = at(5);
+    /** The Suppliers' row under the split, and the interest earned's in
+     *  from Borrowers under it, each named over its fading end (Miles, 11
+     *  Dec 2026). */
+    const yS = at(4);
+    const yE = at(6);
     const h = Math.max(yE + B.foot, dy + B.foot + B.loop) - Z;
     markets.push({
       key: m.key,
@@ -710,8 +711,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     ...markets.map((mk) => Math.max(bunchW(paidIn(mk).length), mk.yE - mk.yP + bunchW(earnedIn(mk).length))),
   );
   const SPLIT_X = SX + Math.max(3 * C.lane, loopMost);
-  /** The market's east edge, past the Suppliers' and Borrowers' names. */
-  const BAND_W = SPLIT_X + 96 - BAND_X;
+  /** Where the Suppliers' and Borrowers' lines fade out past the split. */
+  const CROWD_X = SPLIT_X + 80;
+  /** The market's east edge, past those lines' ends. */
+  const BAND_W = CROWD_X + 16 - BAND_X;
   /** The trunks drawn once, from where the stations end (decision 0075
    *  point 9): the Liquidators a trunk step past the east edge, the cover
    *  and the Treasury each a step further. */
@@ -1068,39 +1071,23 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     const PAID = `lane:interest-paid:${m}`;
     const EARNED = `lane:interest-earned:${m}`;
     const idle = mUsed ? {} : { idle: true as const };
-    stations.push(
-      {
-        id: `split:${m}`,
-        select: PAID,
-        group: null,
-        at: [SPLIT_X, mk.yP],
-        shape: "dot",
-        label: "",
-        title: "Interest paid",
-        ...idle,
-      },
-      {
-        id: `suppliers:${m}`,
-        select: `station:suppliers:${m}`,
-        group: null,
-        at: [SPLIT_X, mk.yS],
-        shape: "pill",
-        label: "Suppliers",
-        title: `${mk.name} suppliers`,
-        name: { side: "right", at: [SPLIT_X, mk.yS] },
-        ...idle,
-      },
-      {
-        id: `borrowers:${m}`,
-        select: `station:borrowers:${m}`,
-        group: null,
-        at: [SPLIT_X, mk.yE],
-        shape: "pill",
-        label: "Borrowers",
-        title: `${mk.name} borrowers`,
-        name: { side: "right", at: [SPLIT_X, mk.yE] },
-        ...idle,
-      },
+    stations.push({
+      id: `split:${m}`,
+      select: PAID,
+      group: null,
+      at: [SPLIT_X, mk.yP],
+      shape: "dot",
+      label: "",
+      title: "Interest paid",
+      ...idle,
+    });
+    // Suppliers and Borrowers are groups, no one address: each line breaks
+    // into dashes at its end, named over it, as a credit delegate's is.
+    const SUPPLIERS = `station:suppliers:${m}`;
+    const BORROWERS = `station:borrowers:${m}`;
+    texts.push(
+      { text: "Suppliers", at: [CROWD_X, mk.yS - 14], anchor: "end", group: m, select: SUPPLIERS },
+      { text: "Borrowers", at: [CROWD_X, mk.yE - 14], anchor: "end", group: m, select: BORROWERS },
     );
     lanes.push(
       {
@@ -1121,14 +1108,17 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       },
       {
         id: `to-suppliers:${m}`,
-        select: PAID,
+        select: SUPPLIERS,
         group: null,
         look: paidLook,
-        head: "down",
         points: [
           [SPLIT_X, mk.yP],
           [SPLIT_X, mk.yS],
+          [CROWD_X, mk.yS],
         ],
+        fades: "end",
+        // Its way on the drop from the split.
+        chevronLeg: 1,
         way: "one",
         // Its share in the sheet, not on the map (decision 0075 point 10).
         label: "",
@@ -1142,13 +1132,14 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         look: earnedLook,
         head: "left",
         points: [
-          [SPLIT_X, mk.yE],
+          [CROWD_X, mk.yE],
           // Up at 45° into Debt's circle, where the interest paid leaves level.
           [SX + (mk.yE - mk.yP), mk.yE],
           [SX, mk.yP],
         ],
         // Its way on the 45°, its level run carrying the icons.
         chevronLeg: 2,
+        fades: "start",
         way: "one",
         label: "",
         labelAt: [SPLIT_X - 8, mk.yE],

@@ -31,6 +31,9 @@ export type RailOneHolder = { address: string; protocol: string; protocolName: s
 
 /** The one map's colours, light then dark. The strands' are
  *  RAIL_STRAND_INK's (3:1 on each canvas); the mechanics a neutral grey. */
+/** A line from off the map: dashes lengthening into the solid. */
+const FADE_DASH = "2 5 4 4 6 3 9 2 100000 0";
+
 export const ONE_VARS = [
   "[--one-coll:#3B82F6] dark:[--one-coll:#60A5FA]",
   "[--one-debt:#16A34A] dark:[--one-debt:#22C55E]",
@@ -581,6 +584,15 @@ export function Drawing({
                       style={sw(CASED.w - 2 * CASED.edge)}
                     />
                   </>
+                ) : l.fades ? (
+                  // Dashes from its far end into the solid, drawn from that end.
+                  <path
+                    d={railPathD(l.fades === "end" ? [...l.points].reverse() : l.points, RAIL_ONE_LANE_BEND)}
+                    fill="none"
+                    stroke={ink}
+                    strokeDasharray={FADE_DASH}
+                    style={sw(LANE_W)}
+                  />
                 ) : (
                   <path d={d} fill="none" stroke={ink} style={sw(LANE_W)} />
                 );
@@ -611,7 +623,7 @@ export function Drawing({
         {view.tracks.map((t) => {
           const idle = t.look === "idle";
           // A line from off the map: dashes lengthening into the solid.
-          const dash = t.dotted ? "0.1 9" : t.fades ? "2 5 4 4 6 3 9 2 100000 0" : undefined;
+          const dash = t.dotted ? "0.1 9" : t.fades ? FADE_DASH : undefined;
           const cap = t.dotted ? "round" : "butt";
           const headInk = idle
             ? "var(--rail-idle)"
