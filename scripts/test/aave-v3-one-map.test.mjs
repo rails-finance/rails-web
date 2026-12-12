@@ -612,18 +612,18 @@ test("a gap: every route not counted, no band says its reserves were not used", 
   assert.ok(Object.values(g.state.routes).every((r) => r.timeline == null));
   // The address's strands into each band dotted, as not counted; the
   // band's own lines and the trunks as they are. In the sample none is.
-  // A market's unused repay with aTokens (Miles, 12 Dec 2026) is drawn in
-  // its band, as the band's own lines are.
-  const strands = (v) =>
-    v.tracks.filter(
-      (t) =>
-        (/^(supply|borrow|atoken):/.test(t.route) && !(t.route.startsWith("atoken:") && t.look === "idle")) ||
-        t.route === "transfers",
-    );
+  const strands = (v) => v.tracks.filter((t) => /^(supply|borrow|atoken):/.test(t.route) || t.route === "transfers");
   assert.ok(strands(g.view).length >= 6);
   for (const t of strands(g.view)) assert.equal(t.dotted, true, t.route);
   for (const t of strands(aave.view)) assert.equal(t.dotted, undefined, t.route);
   assert.ok(g.view.lanes.every((l) => !l.dotted));
+  // Nothing is known unused: each market's delegate spur dotted, and no
+  // E-Mode mark, its setting unknown (ui-jobs 998 review).
+  const spurs = g.view.tracks.filter((t) => t.route.startsWith("delegate:"));
+  assert.equal(spurs.length, g.view.zones.length);
+  for (const t of spurs) assert.equal(t.dotted, true, t.route);
+  assert.ok(!g.view.texts.some((t) => t.mark));
+  assert.ok(aave.view.texts.some((t) => t.mark?.off));
   // The normal case: a market never used says so to a screen reader.
   assert.equal(aave.view.bands.find((b) => b.key === "prime").idleWords, ", not used by this address");
 });
@@ -1023,4 +1023,23 @@ test("strip: the still's cull keeps each market's band, its lines and its reserv
       still.icons.some((i) => i.select === sel && i.symbol === symbol),
       sel,
     );
+});
+
+test("?tx=: a supply or borrow lights its market's line, and every mark names a part the map draws (ui-jobs 998 review)", () => {
+  const { view, state, models } = aave;
+  const drawn = new Set([
+    ...view.tracks.map((t) => t.select),
+    ...view.lanes.map((l) => l.select),
+    ...view.stations.map((s) => s.select),
+  ]);
+  for (const [route, line] of [
+    ["supply:core-weth", "route:supply:core"],
+    ["borrow:core-usdc", "route:borrow:core"],
+  ]) {
+    const hash = models.own.routes[route].txs[0];
+    const { marked, focus } = O.aaveOneTxMarks(hash, state.reserves, models, state);
+    assert.ok(marked.includes(line), `${route} lights ${line}`);
+    assert.ok(focus);
+    for (const m of marked) assert.ok(drawn.has(m), `${m} drawn`);
+  }
 });

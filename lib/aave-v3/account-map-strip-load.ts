@@ -18,7 +18,7 @@ import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
  *  carries. No sheets' models: the layer reads them on open. */
 export interface AaveAccountStrip {
   still: RailOneMapView;
-  used: { key: string; market: string; address: string }[];
+  used: { key: string; market: string; address: string; symbol: string }[];
   deployment: { id: string; name: string };
   fixture: string | null;
 }
@@ -62,7 +62,7 @@ export async function loadAaveAccountStrip(
     const { one } = state;
     const used = one.reserves
       .filter((r) => one.used[r.key])
-      .map((r) => ({ key: r.key, market: r.market, address: r.address }));
+      .map((r) => ({ key: r.key, market: r.market, address: r.address, symbol: r.symbol }));
     const view = railStripView(aaveOneMapView(one));
     // The bands the strip may count and brighten: each market's, one band
     // with its station.

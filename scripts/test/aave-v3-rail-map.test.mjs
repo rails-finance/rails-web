@@ -297,6 +297,9 @@ test("gaps: too heavy and not served count nothing and say why; the index unread
   // Nothing says "not used" under a gap: the bands' names and words.
   assert.doesNotMatch(h.pageTooHeavy, /not used/);
   assert.match(h.pageTooHeavy, /data-one-band="core"/);
+  // Each market's box named, with no E-Mode mark: its setting is unknown.
+  for (const name of ["CORE", "PRIME", "ETHERFI"]) assert.match(h.pageTooHeavy, new RegExp(`>${name}<`), name);
+  assert.doesNotMatch(h.pageTooHeavy, /E-Mode off/);
   assert.match(h.pageTooHeavy, /, not counted/);
   assert.match(h.pageUnserved, /data-aave-map-gap="unserved">Rails does not serve this map’s history yet/);
   assert.match(h.pageUnread, /The index did not answer for this address\./);

@@ -1,24 +1,29 @@
-// The Aave V3 one map's band model (ui-jobs 998), Liquity V2's band builder's
-// counterpart (lib/liquity-v2/rail-one-map.ts), drawn by the shared one map
-// (lib/shared/rail-map/one-map.ts). SparkLend draws through it on its own
-// deployment. A market is one account under one health factor, so each is
-// one band and one station, its name at the box's foot with its E-Mode mark:
-// one Supply line in blue and one Borrow line in green, each reserve the
-// line moved an icon on it (six at most, then a "+N" pill), its count over
-// them. The map draws what an account can do on its own position, muted
-// until used: a repay with aTokens as a blue and green pair between Supply
-// and Debt, E-Mode, and a credit delegate as a spur hanging from Debt left
-// of the protocol bar. Once per market: the Liquidators' line into the
-// station on Supply's row, its △ per act; the interest paid out of Debt to
-// a split, on to Suppliers and the reserve factor to the Treasury, and the
-// interest earned in from Borrowers; Umbrella's branch where it covers any
-// of the market's reserves. On the right, from the boxes' east edge:
-// Umbrella's trunk, the Treasury's, the Liquidators' lines under them. The
-// protocol bar marks where Aave starts. Left: the address, Other addresses
-// tapering, rewards dotted to the Rewards controller at the foot. Agreed
-// with Miles 8 to 12 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998, anatomy
-// O13.20); decision 0075 for the line patterns and the timelines. Pure, and
-// imports nothing through `@/`.
+// The Aave V3 one map's band model (ui-jobs 998, anatomy O13.20), Liquity
+// V2's band builder's counterpart (lib/liquity-v2/rail-one-map.ts), drawn by
+// the shared one map (lib/shared/rail-map/one-map.ts). SparkLend draws
+// through it on its deployment. A market is one account under one health
+// factor, so each is one band and one station, its name at the box's foot
+// with its E-Mode mark: one Supply line in blue and one Debt line in green,
+// each reserve the line moved an icon on it (six at most, then a "+N"
+// pill), its count over them; collateral is marked by asset in Supply's
+// sheet. What an account can do on its position is drawn in every market,
+// muted until used: a repay with aTokens as a blue and green U between
+// Supply and Debt, E-Mode, and a credit delegate as a spur hanging from
+// Debt left of the protocol bar; under a gap nothing is known unused, so
+// the U and the spurs are dotted and E-Mode has no mark. Once per market:
+// the Liquidators' line into the station on Supply's row, its △ per act;
+// the interest paid out of Debt to a split, on to Suppliers and the reserve
+// factor to the Treasury, and the interest earned in from Borrowers;
+// Umbrella's branch where it covers any of the market's reserves (SparkLend
+// has none). On the right, from the boxes' east edge: Umbrella's trunk, the
+// Treasury's, the Liquidators' lines under them. The protocol bar marks
+// where the protocol starts. Left: the address, Other addresses tapering,
+// rewards dotted to the Rewards controller at the foot. A route's count
+// holds the address's moves; every coloured line opens its timeline
+// (`box=`), a service line its words only. Liquidating others, flash loans
+// and the periphery helpers are not drawn yet. Agreed with Miles 8 to 12
+// Dec 2026 (rails-ops TO-DO-ui-jobs.md 998); decision 0075 for the line
+// patterns and the timelines. Pure, and imports nothing through `@/`.
 
 import type { Pt, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
@@ -196,6 +201,38 @@ export function aaveOneMarketTxs(
 /** "USDC, USDT, WETH and GHO". */
 export const railAnd = (xs: readonly string[]): string =>
   xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}` : (xs[0] ?? "");
+
+/** What a transaction lights on the one map (`?tx=`): its market's Supply
+ *  or Debt line (one per market since ui-jobs 998), its repay with aTokens,
+ *  its liquidation and its transfers; `focus` the first reserve it moved. */
+export function aaveOneTxMarks(
+  hash: string,
+  reserves: readonly AaveRailReserve[],
+  models: { whole: RailModel; own: RailModel; atoken: RailModel },
+  one: Pick<AaveOneMapState, "liquidations">,
+): { marked: string[]; focus: string | null } {
+  const marked = new Set<string>();
+  let focus: string | null = null;
+  const on = (m: RailModel, id: string) => m.routes[id]?.txs.includes(hash) ?? false;
+  for (const r of reserves) {
+    for (const [m, id, sel] of [
+      [models.own, `supply:${r.key}`, `route:supply:${r.market}`],
+      [models.own, `borrow:${r.key}`, `route:borrow:${r.market}`],
+      [models.atoken, `supply:${r.key}`, `route:atoken:${r.key}`],
+    ] as const)
+      if (on(m, id)) {
+        marked.add(sel);
+        focus ??= r.key;
+      }
+  }
+  for (const l of one.liquidations)
+    if (l.txs.includes(hash)) {
+      marked.add(`hit:liquidation:${l.id}`);
+      focus ??= l.seized ?? l.repaid;
+    }
+  if (on(models.whole, "transfers")) marked.add("route:transfers");
+  return { marked: [...marked], focus };
+}
 
 /** The transactions of the line `box` names: a reserve's Supply or Borrow
  *  (the address's own moves, as the map counts them), its repay with
@@ -537,6 +574,8 @@ const NAME_PAST_ICONS = 70;
 const NAME_HALF = 24;
 /** A symbol's room after a line's name, past the first's. */
 const SYMBOL_W = 48;
+/** The longest name written up a credit delegate's spur. */
+const DELEGATE_NAME_MAX = 14;
 /** A repay with aTokens' level run along Supply and Debt before its turn. */
 const AT_RUN = 40;
 const TOP = 48;
@@ -653,7 +692,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
     // The market's name at its box's bottom left, the box's top kept for
     // the counts (Miles, 12 Dec 2026), its E-Mode mark after it: muted
     // while off, as every act the address can take is drawn (the rule,
-    // Miles 12 Dec 2026).
+    // Miles 12 Dec 2026); under a gap its setting is unknown, so no mark.
     const e = state.emode[m.key];
     texts.push({
       text: m.name.toUpperCase(),
@@ -670,15 +709,17 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
               label: `${e.text} in ${m.name}${e.n > 0 ? `, switched ${e.n.toLocaleString("en-US")} time${e.n === 1 ? "" : "s"}` : ""}`,
             },
           }
-        : {
-            mark: {
-              glyph: "bolt" as const,
-              text: "E-Mode",
-              select: `mark:emode:${m.key}`,
-              label: `E-Mode off in ${m.name}`,
-              off: true as const,
-            },
-          }),
+        : state.gap
+          ? {}
+          : {
+              mark: {
+                glyph: "bolt" as const,
+                text: "E-Mode",
+                select: `mark:emode:${m.key}`,
+                label: `E-Mode off in ${m.name}`,
+                off: true as const,
+              },
+            }),
     });
     markets.push({
       key: m.key,
@@ -1007,6 +1048,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         look: "idle",
         points: [[cx - AT_RUN, sy], ...arc, [cx - AT_RUN, dy]],
         strands: railStrands(["collateral"]),
+        // Under a gap nothing is known unused: dotted (decision 0075 point 6).
+        ...(state.gap ? { dotted: true as const } : {}),
       });
     }
     pairs.forEach((r, i) => {
@@ -1401,7 +1444,8 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       fades: true,
     });
     texts.push({
-      text: x.party.role === "Credit delegate" ? "Delegate" : x.party.role,
+      // A long name keeps to the spur's room; the sheet names it in full.
+      text: x.party.role === "Credit delegate" || x.party.role.length > DELEGATE_NAME_MAX ? "Delegate" : x.party.role,
       at: [SPUR_X, x.dy + SPUR + 22],
       anchor: "middle",
       along: "axis",
@@ -1432,6 +1476,7 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         [SPUR_X, mk.dy],
       ],
       fades: true,
+      ...(state.gap ? { dotted: true as const } : {}),
     });
     texts.push({
       text: "Delegate",

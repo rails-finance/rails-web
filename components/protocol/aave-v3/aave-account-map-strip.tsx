@@ -35,8 +35,12 @@ export function aaveAccountStripLit(
   const inMarket = used.filter((r) => r.market === market);
   if (inMarket.length === 0) return [];
   const now = held ? inMarket.filter((r) => held.includes(r.address.toLowerCase())) : [];
-  const keys = new Set((now.length > 0 ? now : inMarket).map((r) => r.key));
-  const icons = (view.icons ?? []).filter((i) => keys.has(i.select.replace(/^route:(supply|borrow|atoken):/, "")));
+  // A line's icon opens the market's line (one per market, ui-jobs 998), so
+  // it is matched by the market and its reserve's symbol.
+  const symbols = new Set((now.length > 0 ? now : inMarket).map((r) => r.symbol));
+  const icons = (view.icons ?? []).filter(
+    (i) => i.group === market && symbols.has(i.symbol) && /^route:(supply|borrow|atoken):/.test(i.select),
+  );
   const lines = new Set(icons.map((i) => i.line));
   return [
     ...icons.map((i) => i.select),

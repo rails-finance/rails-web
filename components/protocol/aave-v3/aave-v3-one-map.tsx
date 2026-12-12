@@ -260,10 +260,12 @@ export function Chosen({
           <RailOneSheetHead
             title={`${rk === "atoken" ? `Repay with ${dep.aToken}s` : "Credit delegate"} · ${market(key)}`}
           />
+          {/* Under a gap nothing is known unused: the gap's line first. */}
+          {one.gap && <p className="mb-3 text-base text-foreground">{railGapLine(one.gap)}</p>}
           <p className="mb-3 text-base text-foreground" data-one-statement="">
             {rk === "atoken"
-              ? `Repays a debt with the ${dep.aToken}s of the same asset: the Pool burns them, and nothing leaves the wallet. This address has not done it in ${market(key)}.`
-              : `Another address borrows on this address’s credit, up to the allowance this address sets for each asset, and the debt is this address’s. No delegate has borrowed in ${market(key)}.`}
+              ? `Repays a debt with this address’s ${dep.aToken}s of the same asset: the Pool burns them.${one.gap ? "" : ` This address has not done it in ${market(key)}.`}`
+              : `Another address borrows on this address’s credit, up to the allowance this address sets for each asset, and the debt is this address’s.${one.gap ? "" : ` No delegate has borrowed in ${market(key)}.`}`}
           </p>
         </>
       );
@@ -425,29 +427,6 @@ export function Chosen({
       </>
     );
   }
-  if (kind === "mark" && isMarket(/^collateral:(.+)$/.exec(id)?.[1])) {
-    // A market's one collateral tick: each reserve's setting and switches.
-    const mk = id.slice("collateral:".length);
-    const marks = one.reserves
-      .filter((r) => r.market === mk)
-      .map((r) => ({ r, m: model.stationMarks?.find((x) => x.id === `collateral:${r.key}`) }))
-      .filter(
-        (x) => x.m != null && one.collateral[x.r.key] && (one.collateral[x.r.key].on || one.collateral[x.r.key].n > 0),
-      );
-    return (
-      <>
-        <RailOneSheetHead title={`Collateral · ${market(mk)}`} />
-        <div className="space-y-4">
-          {marks.map(({ r, m }) => (
-            <section key={r.key} data-one-collateral={r.key}>
-              <h3 className="mb-1 text-base font-bold text-foreground">{r.symbol}</h3>
-              <MarkBody m={m!} read={model.partial?.read ?? null} />
-            </section>
-          ))}
-        </div>
-      </>
-    );
-  }
   if (kind === "mark") {
     const m = model.stationMarks?.find((x) => x.id === id);
     // A market whose E-Mode this address never switched: what it does.
@@ -456,8 +435,9 @@ export function Chosen({
       return (
         <>
           <RailOneSheetHead title={`E-Mode · ${market(never)}`} />
+          {one.gap && <p className="mb-3 text-base text-foreground">{railGapLine(one.gap)}</p>}
           <p className="mb-3 text-base text-foreground" data-one-statement="">
-            {`E-Mode raises how much an address can borrow against assets that move together, such as stablecoins or ETH and its staked forms, within one category. This address has not switched it on in ${market(never)}.`}
+            {`E-Mode raises how much an address can borrow against assets that move together, such as stablecoins or ETH and its staked forms, within one category.${one.gap ? "" : ` This address has not switched it on in ${market(never)}.`}`}
           </p>
         </>
       );
