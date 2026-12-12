@@ -340,11 +340,19 @@ test("a liquidation: one line from the Liquidators into the market's station on 
   );
   assert.ok(view.icons.some((i) => i.line === line.select));
   assert.equal(line.via, "station:liquidators");
-  // From the Liquidators' trunk, level, then 45° into the station's top
-  // circle (Miles, 11 Dec 2026).
-  const liq = view.stations.find((s) => s.id === "liquidators");
-  // (railOneFinish bends its first point into the trunk.)
-  assert.equal(line.points[0][0], liq.at[0]);
+  // The Liquidators are anyone: no station or trunk, each market's line
+  // fading in from past the east edge, named over its fade, the name
+  // starting outside the box (Miles, 12 Dec 2026); level, then 45° into
+  // the station's top circle.
+  assert.equal(
+    view.stations.find((s) => s.id === "liquidators"),
+    undefined,
+  );
+  assert.equal(line.fades, "start");
+  const name = view.texts.find((t) => t.text === "Liquidators" && t.group === "core");
+  assert.equal(name.select, "station:liquidators");
+  assert.equal(name.anchor, "end");
+  assert.equal(name.at[0], line.points[0][0]);
   const [a, b] = line.points.slice(-2);
   assert.equal(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
   assert.deepEqual(b, view.stations.find((s) => s.select === "station:market:core").stops[0]);
@@ -354,12 +362,9 @@ test("a liquidation: one line from the Liquidators into the market's station on 
   const supply = view.tracks.find((t) => t.route === "supply:core");
   assert.equal(line.points.at(-2)[1], supply.points.at(-2)[1]);
   assert.ok(line.points.at(-2)[0] < z.x + z.w);
-  // The markets never liquidated idle; the trunk in the act's tone down to
-  // the lowest liquidated market, idle below.
+  // The markets never liquidated idle.
   assert.equal(view.lanes.find((l) => l.id === "liquidated:prime").look, "idle");
-  const hot = view.lanes.find((l) => l.id === "liq-trunk:hot");
-  assert.equal(hot.points.at(-1)[1], line.points.at(-2)[1]);
-  assert.equal(view.lanes.find((l) => l.id === "liq-trunk:idle").look, "idle");
+  assert.ok(!view.lanes.some((l) => l.id.startsWith("liq-trunk")));
   // The route counts hold the address's own moves: the seized and repaid
   // legs are the liquidator's.
   assert.equal(state.routes["supply:core-weth"].n, 8);
@@ -462,7 +467,6 @@ test("decision 0075 point 8: service lines neutral and with no timeline; every c
     ];
     assert.ok(coloured.length >= 3);
     for (const sel of new Set(coloured)) {
-      if (sel === "station:liquidators") continue; // the trunk drawn once, every act on it its own
       // Other addresses never filters: its sheet links each market's
       // timeline (the test at the end).
       if (sel === "route:transfers") continue;
@@ -531,8 +535,6 @@ test("the foot and the address: rewards dotted to the Rewards controller, the Tr
   assert.equal(view.hub.circles.length, fan.length);
   // The layer order: a trunk over the lines that merge into it.
   const at = (id) => view.lanes.findIndex((l) => l.id === id);
-  assert.ok(at("liquidated:prime") < at("liq-trunk:idle") && at("liq-trunk:idle") < at("liq-trunk:hot"));
-  assert.ok(at("liquidated:core") < at("liq-trunk:hot"));
   assert.ok(at("reserve-factor:core") < at("treasury-trunk"));
   assert.equal(at("cover-trunk"), -1);
 });
@@ -901,26 +903,27 @@ test("decision 0075 point 9: no empty gutter wider than two steps, the trunks fr
     const edge = Math.max(...v.zones.map((z) => z.box.x + z.box.w));
     const at = (id) => v.stations.find((s) => s.id === id)?.at;
     const first = v.zones[0].box.y;
-    // The Liquidators a trunk step past the east edge, their station on the
-    // first market's liquidations' row (Miles, 11 Dec 2026); the cover's at
-    // the top of the first market it covers; the Treasury one step past the
-    // last trunk.
+    // The Liquidators' lines ending two trunk steps past the east edge
+    // (Miles, 12 Dec 2026); the cover's at the top of the first market it
+    // covers; the Treasury one step past the last trunk.
     const cover = at("cover");
     const coverZone = v.zones.find((z) =>
       v.lanes.some(
         (l) => l.id.startsWith("cover:") && l.points.at(-1)[1] > z.box.y && l.points.at(-1)[1] < z.box.y + z.box.h,
       ),
     );
-    assert.equal(at("liquidators")[0], edge + C.trunk);
+    const liqX = v.lanes.find((l) => l.id.startsWith("liquidated:")).points[0][0];
+    assert.equal(liqX, edge + 2 * C.trunk);
     // The cover serving the first market alone: its station on that row,
     // the Treasury's trunk under it in its column (Miles, 11 Dec 2026).
     const branch = v.lanes.find((l) => l.id.startsWith("cover:"));
     if (cover) {
-      assert.deepEqual(cover, [edge + C.trunk + C.trunkStep, branch.points[0][1]]);
+      assert.deepEqual(cover, [liqX + C.trunkStep, branch.points[0][1]]);
       assert.ok(branch.points[0][1] > coverZone.box.y && branch.points[0][1] < coverZone.box.y + coverZone.box.h);
     }
-    assert.equal(at("liquidators")[1], first + O.AAVE_ONE_BAND.liq);
-    assert.equal(at("treasury")[0], cover ? cover[0] : at("liquidators")[0] + C.trunkStep);
+    for (const l of v.lanes.filter((x) => x.id.startsWith("liquidated:")))
+      assert.ok(l.points[0][1] >= first + O.AAVE_ONE_BAND.liq, l.id);
+    assert.equal(at("treasury")[0], cover ? cover[0] : liqX + C.trunkStep);
     // Markets one step apart, each heading the only further room.
     for (let i = 1; i < v.zones.length; i++) {
       const [a, b] = [v.zones[i - 1].box, v.zones[i].box];
@@ -947,10 +950,11 @@ test("decision 0075 point 9: the maps' drawing against their size before the com
   // its market's row, the Treasury in its column (11 Dec 2026) 1030 wide;
   // each market's name inside its box (11 Dec 2026) 652 high; the interest
   // as two lines, to Suppliers and from Borrowers, each fading at that end
-  // (11 Dec 2026) 1110 wide; Suppliers leaving the split at 45° these.
-  assert.deepEqual(aave.view.size, { w: 1130, h: 772 }); // was 1086 by 2386
-  assert.deepEqual(heavy.view.size, { w: 1088, h: 772 }); // was 1058 by 1432
-  assert.deepEqual(spark.view.size, { w: 1118, h: 372 }); // was 1032 by 1956
+  // (11 Dec 2026) 1110 wide; Suppliers leaving the split at 45° 1130, 1088
+  // and 1118 wide; the Liquidators fading in from past the east edge these.
+  assert.deepEqual(aave.view.size, { w: 1170, h: 772 }); // was 1086 by 2386
+  assert.deepEqual(heavy.view.size, { w: 1128, h: 772 }); // was 1058 by 1432
+  assert.deepEqual(spark.view.size, { w: 1158, h: 372 }); // was 1032 by 1956
 });
 
 test("decision 0075 point 10: the map names things; parameters and how the protocol works are in the sheets", () => {

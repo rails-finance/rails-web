@@ -632,6 +632,7 @@ export function RailOneMap({
       data-one-map-id={mapId}
       data-anatomy={anatomy}
       {...(greyed ? { "data-selecting": "" } : {})}
+      {...(sel != null ? { "data-one-open": "" } : {})}
     >
       <style>{`
         [data-one-map] [data-one-name] { opacity: 1; transition: opacity ${FADE_MS}ms ease ${REST_MS}ms; }

@@ -19,6 +19,10 @@ export function aaveRouteLights(sel: string, part: string, market: string | null
     const side = r[1] === "supply" ? "supply" : "debt";
     return part === `station:${side}:${m}` || (market != null && part === `route:${r[1]}:${m}`);
   }
+  // Supply or Debt chosen by its name lights its market's station, where
+  // its line ends (Miles, 12 Dec 2026).
+  const side = /^station:(supply|debt):(.+)$/.exec(sel);
+  if (side && part === `station:market:${side[2]}`) return true;
   // The interest paid and its fork's two branches, to the Suppliers and the
   // reserve factor on to the Treasury, light one another: one payment, split
   // (Miles, 11 Dec 2026).

@@ -377,6 +377,9 @@ export interface RailOneIcon {
   line: string;
   /** Its accessible name. */
   words: string;
+  /** Drawn smaller: a fraction of the value moving, as interest is
+   *  (Miles, 12 Dec 2026). */
+  small?: true;
 }
 
 export interface RailOneMapView {

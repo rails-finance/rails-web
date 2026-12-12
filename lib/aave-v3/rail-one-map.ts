@@ -518,6 +518,8 @@ export const AAVE_ICON_STEP = 44;
 /** A line's assets' icons bunched in a row, overlapping, under one count
  *  for the line (Miles, 11 Dec 2026); its sheet splits the count by asset. */
 export const AAVE_BUNCH_STEP = 12;
+/** The step between interest's dots, overlapped as a bunch of icons is. */
+export const AAVE_SMALL_STEP = 5.5;
 /** The market's one station at its leftmost (Miles, 11 Dec 2026); further
  *  right where a line carries more icons, or its name more symbols after
  *  it, than that leaves room for. */
@@ -716,9 +718,10 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
   /** The market's east edge, past those lines' ends. */
   const BAND_W = CROWD_X + 16 - BAND_X;
   /** The trunks drawn once, from where the stations end (decision 0075
-   *  point 9): the Liquidators a trunk step past the east edge, the cover
-   *  and the Treasury each a step further. */
-  const LIQ_X = BAND_X + BAND_W + C.trunk;
+   *  point 9): the Liquidators' lines ending far enough past the east edge
+   *  that their name starts outside it (Miles, 12 Dec 2026), the cover and
+   *  the Treasury each a step further. */
+  const LIQ_X = BAND_X + BAND_W + 2 * C.trunk;
   const COVER_X = LIQ_X + C.trunkStep;
   /** The cover serving the first market alone: its station on that
    *  market's row, no trunk, the Treasury's trunk under it in its column
@@ -754,59 +757,15 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
    *  11 Dec 2026). */
   const coverFirst = markets.find((m) => m.covered);
   const COVER_Y = coverFirst ? (coverOne ? coverFirst.sS : coverFirst.Z) : TOP;
-  const LIQ_Y = first ? first.yL : TOP;
 
   // ── Drawn once: the Liquidators, the cover, the Treasury ──
   /** A market's liquidations: those whose seized or repaid reserve is one
    *  of its reserves. A liquidation acts on the market's one account. */
   const actsOf = (m: Market) =>
     state.liquidations.filter((l) => m.reserves.some((r) => l.seized === r.key || l.repaid === r.key));
-  const hitRows = markets.filter((m) => actsOf(m).length > 0).map((m) => m.yL);
-  const lowHit = hitRows.length ? Math.max(...hitRows) : null;
-  const liqEnd = last ? last.yL : TOP;
-  // The Liquidators' trunk, cased as their act: in its tone down to the
-  // lowest market a liquidation reached, idle below it, that stretch
-  // starting where the bend leaves the trunk and drawn under it (as Liquity
-  // V2's redemption trunk).
-  if (lowHit != null)
-    lanes.push({
-      id: "liq-trunk:hot",
-      select: "station:liquidators",
-      group: null,
-      look: "critical",
-      dashed: true,
-      points: [
-        [LIQ_X, LIQ_Y],
-        [LIQ_X, lowHit],
-      ],
-      way: "two",
-      label: "",
-      labelAt: [LIQ_X, LIQ_Y],
-    });
-  if (lowHit == null || lowHit < liqEnd)
-    lanes.push({
-      id: "liq-trunk:idle",
-      select: "station:liquidators",
-      group: null,
-      look: "idle",
-      dashed: true,
-      points: [
-        [LIQ_X, lowHit != null ? lowHit - RAIL_ONE_LANE_BEND : LIQ_Y],
-        [LIQ_X, liqEnd],
-      ],
-      way: "two",
-      label: "",
-      labelAt: [LIQ_X, LIQ_Y],
-    });
-  stations.push({
-    id: "liquidators",
-    select: "station:liquidators",
-    group: null,
-    at: [LIQ_X, LIQ_Y],
-    shape: "pill",
-    label: "Liquidators",
-    name: { side: "above", at: [LIQ_X, LIQ_Y] },
-  });
+  // The Liquidators are anyone, no one address: no trunk or station, each
+  // market's line breaking into dashes at its far end, named over it, as
+  // Suppliers' and Borrowers' are (Miles, 12 Dec 2026).
   const coverLow = Math.max(...markets.filter((m) => m.covered).map((m) => m.sS), -Infinity);
   if (hasCover && dep.cover) {
     const bad = state.badDebt.some((k) => state.reserves.find((r) => r.key === k)?.covered);
@@ -1039,7 +998,6 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         labelAt: [SX + 26, mk.sS - 9],
         labelNear: true,
         anchor: "start",
-        ...(mk.sS < liqEnd ? { bridges: [[LIQ_X, mk.sS] as Pt] } : {}),
       });
     }
 
@@ -1150,10 +1108,11 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
           icons.push({
             select: sel,
             group: m,
-            at: [x0 + 9 + i * AAVE_BUNCH_STEP, y],
+            at: [x0 + 4 + i * AAVE_SMALL_STEP, y],
             symbol: r.symbol,
             line: sel,
             words: `${r.symbol} ${what}`,
+            small: true,
           }),
         );
     // The reserve factor's cut of the interest paid on to the Treasury, in
@@ -1163,14 +1122,14 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
         icons.push({
           select: `lane:reserve-factor:${m}`,
           group: m,
-          at: [SPLIT_X + LOOP_PAD + 9 + i * AAVE_BUNCH_STEP, mk.yP],
+          at: [SPLIT_X + LOOP_PAD + 4 + i * AAVE_SMALL_STEP, mk.yP],
           symbol: r.symbol,
           line: `lane:reserve-factor:${m}`,
           words: `${r.symbol} reserve factor to the Treasury`,
+          small: true,
         }),
       );
     const rfCross: Pt[] = [];
-    if (mk.yP < liqEnd) rfCross.push([LIQ_X, mk.yP]);
     if (hasCover && mk.yP < coverLow) rfCross.push([COVER_X, mk.yP]);
     lanes.push({
       id: `reserve-factor:${m}`,
@@ -1212,7 +1171,15 @@ export function aaveOneMapView(state: AaveOneMapState): RailOneMapView {
       label: "",
       labelAt: [SX + (mk.sL - mk.yL) + 8, mk.yL - 9],
       anchor: "start",
+      fades: "start",
       ...(acts.length ? { via: "station:liquidators" } : {}),
+    });
+    texts.push({
+      text: "Liquidators",
+      at: [LIQ_X, mk.yL - 14],
+      anchor: "end",
+      group: m,
+      select: "station:liquidators",
     });
     // The collateral seized and the debt repaid, each token once, bunched
     // on the line's level run past its bend.
