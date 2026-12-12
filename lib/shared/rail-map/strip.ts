@@ -155,6 +155,7 @@ export function railStripGroupParts(view: RailOneMapView, groups: readonly strin
   for (const l of view.lanes) if (on(l.group) && l.look !== "idle" && !l.hitOnly) out.add(l.select);
   for (const s of view.stations) if (on(s.group) && !s.idle) out.add(s.select);
   for (const r of view.rates) if (on(r.group)) out.add(r.select);
+  for (const i of view.icons ?? []) if (on(i.group)) out.add(i.select);
   return [...out];
 }
 
@@ -244,6 +245,7 @@ export function railStripCull(
     parties: pick(view.parties),
     rates: pick(view.rates),
     counts: pick(view.counts),
+    ...(view.icons ? { icons: pick(view.icons) } : {}),
     texts: pick(view.texts),
     ...(view.triggers ? { triggers: pick(view.triggers) } : {}),
   };

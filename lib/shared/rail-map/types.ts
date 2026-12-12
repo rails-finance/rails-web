@@ -293,7 +293,12 @@ export interface RailFlow {
   way?: RailWay;
   /** The words beside its amounts in a pop-up section, where its way names
    *  none ("collateral taken"). */
-  label?: string;
+  label?: string /** Its own transactions, where a section lists several assets' flows
+   *  under one head (the Aave V3 one map's line sheet): a pill after it. */;
+  n?: number;
+  /** A check after it, and these words for it: a setting on for its asset
+   *  (Aave's collateral, in Supply's sheet). */
+  on?: string;
 }
 
 /** The part of a route's pop-up under one of its markers (ui-jobs 960):

@@ -962,12 +962,9 @@ function aaveFootpaths(a: AaveRailAnswer, ctx: AaveRailContext, tx: string | nul
           kind: "from",
           n,
           head: "Borrowed by the delegate",
-          flows: amounts.length
-            ? [
-                { words: "debt added", amounts },
-                { words: `sent to ${who}`, amounts },
-              ]
-            : [],
+          // One borrow, one row: the debt this address took on is what
+          // went to the delegate (Miles, 11 Dec 2026).
+          flows: amounts.length ? [{ words: `debt added, sent to ${who}`, amounts }] : [],
         },
       ],
       notCounted: AAVE_ALLOWANCE_NOT_COUNTED,

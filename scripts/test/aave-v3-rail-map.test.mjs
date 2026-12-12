@@ -296,7 +296,10 @@ test("gaps: too heavy and not served count nothing and say why; the index unread
   );
   // Nothing says "not used" under a gap: the bands' names and words.
   assert.doesNotMatch(h.pageTooHeavy, /not used/);
-  assert.match(h.pageTooHeavy, /\d+ Core reserves/);
+  assert.match(h.pageTooHeavy, /data-one-band="core"/);
+  // Each market's box named, with no E-Mode mark: its setting is unknown.
+  for (const name of ["CORE", "PRIME", "ETHERFI"]) assert.match(h.pageTooHeavy, new RegExp(`>${name}<`), name);
+  assert.doesNotMatch(h.pageTooHeavy, /E-Mode off/);
   assert.match(h.pageTooHeavy, /, not counted/);
   assert.match(h.pageUnserved, /data-aave-map-gap="unserved">Rails does not serve this map’s history yet/);
   assert.match(h.pageUnread, /The index did not answer for this address\./);
@@ -577,16 +580,7 @@ test("footpath: the delegate's borrows on WETH debt, an allowance mark with its 
   );
   assert.deepEqual(
     f.sections.map((x) => [x.head, x.n, x.flows.map((g) => [g.words, g.amounts[0].text, g.amounts[0].asset])]),
-    [
-      [
-        "Borrowed by the delegate",
-        2,
-        [
-          ["debt added", "1.10", "WETH"],
-          ["sent to 0x51d6…b4c5", "1.10", "WETH"],
-        ],
-      ],
-    ],
+    [["Borrowed by the delegate", 2, [["debt added, sent to 0x51d6…b4c5", "1.10", "WETH"]]]],
   );
   assert.equal(f.notCounted, A.AAVE_ALLOWANCE_NOT_COUNTED);
   // The allowance mark: a key inside the debt's end, the delegate's badge,

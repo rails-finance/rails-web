@@ -150,6 +150,7 @@ import type {
 } from "@/lib/shared/rail-map/types";
 
 import { HIT_VARS, VARS } from "@/lib/shared/rail-map/vars";
+import { TickSymbol } from "@/components/shared/rail-map/rail-one-drawing";
 export { RAIL_MAP_VARS } from "@/lib/shared/rail-map/vars";
 
 /** Each family's colour properties, built once. */
@@ -3083,16 +3084,28 @@ export function RouteBody({
                     {x.note}
                   </p>
                 )}
-                {x.flows.map((f) => (
+                {x.flows.map((f, j) => (
                   // A leg with no way takes its section's head as its words,
                   // or its label where it has one.
                   <FlowCells
-                    key={f.words}
+                    key={`${f.words}:${j}`}
                     words={f.label ?? (f.way === "to" ? "sent" : f.way === "from" ? "received" : "")}
                     amounts={f.amounts}
                     label={f.label != null || (!bare && (f.way === "to" || f.way === "from"))}
                     way={f.way}
                     tone={x.tone}
+                    after={
+                      f.n || f.on ? (
+                        <span className="inline-flex items-center gap-1.5">
+                          {f.n ? <Pill n={f.n} ink={pill} /> : null}
+                          {f.on && (
+                            <span className="inline-flex" title={f.on} aria-label={f.on} role="img">
+                              <TickSymbol off={false} />
+                            </span>
+                          )}
+                        </span>
+                      ) : undefined
+                    }
                   />
                 ))}
               </div>

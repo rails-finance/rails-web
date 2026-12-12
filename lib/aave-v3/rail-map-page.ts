@@ -14,6 +14,7 @@ import {
   aaveOneAnswerOf,
   aaveOneBoxFilter,
   aaveOneMapState,
+  aaveOneTxMarks,
   type AaveBoxFilter,
   type AaveOneMapState,
 } from "@/lib/aave-v3/rail-one-map";
@@ -140,29 +141,9 @@ export function aaveFamilyOneState(
   // `?tx=`: the transaction's routes and acts lit, its band centred.
   const hash = railTxFromParam(tx);
   const picked = hash ? buildAaveRailModel(a, ctx, { tx: hash }) : null;
-  const marked: string[] = [];
-  let focus: string | null = null;
-  if (picked?.tx) {
-    const h = picked.tx.hash;
-    const on = (m: RailModel, id: string) => m.routes[id]?.txs.includes(h) ?? false;
-    for (const r of ctx.reserves) {
-      for (const [m, id, sel] of [
-        [parts.own, `supply:${r.key}`, `route:supply:${r.key}`],
-        [parts.own, `borrow:${r.key}`, `route:borrow:${r.key}`],
-        [parts.atoken, `supply:${r.key}`, `route:atoken:${r.key}`],
-      ] as const)
-        if (on(m, id)) {
-          marked.push(sel);
-          focus ??= r.key;
-        }
-    }
-    for (const l of one.liquidations)
-      if (l.txs.includes(h)) {
-        marked.push(`hit:liquidation:${l.id}`);
-        focus ??= l.seized ?? l.repaid;
-      }
-    if (on(whole, "transfers")) marked.push("route:transfers");
-  }
+  const { marked, focus } = picked?.tx
+    ? aaveOneTxMarks(picked.tx.hash, ctx.reserves, { whole, ...parts }, one)
+    : { marked: [], focus: null };
   return {
     kind: "ok",
     one,

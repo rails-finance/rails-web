@@ -18,7 +18,7 @@ import type { RailOneMapView } from "@/lib/shared/rail-map/one-map";
  *  carries. No sheets' models: the layer reads them on open. */
 export interface AaveAccountStrip {
   still: RailOneMapView;
-  used: { key: string; market: string; address: string }[];
+  used: { key: string; market: string; address: string; symbol: string }[];
   deployment: { id: string; name: string };
   fixture: string | null;
 }
@@ -62,21 +62,13 @@ export async function loadAaveAccountStrip(
     const { one } = state;
     const used = one.reserves
       .filter((r) => one.used[r.key])
-      .map((r) => ({ key: r.key, market: r.market, address: r.address }));
+      .map((r) => ({ key: r.key, market: r.market, address: r.address, symbol: r.symbol }));
     const view = railStripView(aaveOneMapView(one));
-    // The bands the strip may count and brighten: the reserves used, and
-    // each market's band of reserves never used (a market the address held
-    // nothing in).
-    const keys = [...used.map((r) => r.key), ...view.bands.filter((b) => b.key.startsWith("other-")).map((b) => b.key)];
+    // The bands the strip may count and brighten: each market's, one band
+    // with its station.
+    const keys = one.deployment.markets.map((m) => m.key);
     return {
-      still: railStripCull(
-        view,
-        railStripGroupParts(
-          view,
-          used.map((r) => r.key),
-        ),
-        keys,
-      ),
+      still: railStripCull(view, railStripGroupParts(view, [...new Set(used.map((r) => r.market))]), keys),
       used,
       deployment: { id: one.deployment.id, name: one.deployment.name },
       fixture,

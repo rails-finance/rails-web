@@ -47,10 +47,17 @@ export interface RailOneTrack extends RailTrack {
   holderInk?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
+  /** Its first point is another wallet off the map: its first stretch
+   *  breaks into dashes there (Aave's credit delegate, ui-jobs 998). */
+  fades?: true;
 }
 
 export interface RailOneLane extends RailLane {
   select: string;
+  /** One end is a group off the map, no one address: its line breaks into
+   *  dashes there, as a credit delegate's route does (Aave's Suppliers and
+   *  Borrowers, Miles 11 Dec 2026). */
+  fades?: "start" | "end";
   group: string | null;
   look: RailOneLook;
   head?: RailOneHead;
@@ -60,6 +67,9 @@ export interface RailOneLane extends RailLane {
   dashedWay?: true;
   /** Its way as cut-outs on the line (`railOneChevrons`). */
   chevrons?: RailOneChevron[];
+  /** The stretch its chevrons go on, ending at `points[chevronLeg]`, where
+   *  its longest carries icons (Aave's suppliers' share, Miles 11 Dec 2026). */
+  chevronLeg?: number;
   /** A station it serves through a trunk it merges into: choosing that
    *  station lights it and its far end (`railOneLit`). */
   via?: string;
@@ -239,6 +249,9 @@ export interface RailOneStation extends RailStation {
    *  (Liquity's Troves, the default) or after it on its line (Aave's
    *  Supply and Debt, ui-jobs 998). */
   symbols?: "under" | "after";
+  /** Its name in its line's colour, hidden while the map moves as a route's
+   *  name is (Aave's Supply and Debt, Miles 11 Dec 2026). */
+  nameSide?: RailStrandSide;
 }
 
 /** A text on the map: a flow's caption, a note, a zone's title (`caps`). */
@@ -250,13 +263,16 @@ export interface RailOneText {
   kind?: "muted" | "caps" | "critical";
   select?: string;
   /** Written along an upright line, reading bottom to top, beside it on
-   *  its right, its middle at `at` (ui-jobs 1000). */
-  along?: "up";
+   *  its right, its middle at `at` (ui-jobs 1000). `"axis"`: reading
+   *  bottom to top on the line's own axis, below where it ends, its top
+   *  end at `at` (Aave's credit delegate spur, ui-jobs 998). */
+  along?: "up" | "axis";
   /** Muted words after it ("market" after a market's name). */
   after?: string;
   /** A setting's mark after it, its own press (Aave's E-Mode on a market's
    *  heading, ui-jobs 998): its glyph, its words, and its name. */
-  mark?: { glyph: "bolt"; text: string; select: string; label: string };
+  /** `off`: the setting not on, its mark in an unused line's ink. */
+  mark?: { glyph: "bolt"; text: string; select: string; label: string; off?: true };
 }
 
 /** A count on the map: a route's transactions, another address's act (△,
@@ -298,6 +314,8 @@ export interface RailOneBand {
    *  empty pink ring after the name, its own press (Compound V3's manager,
    *  ui-jobs 998; decision 0075 point 3); `label` says it in words. */
   party?: { select: string; label: string };
+  /** No head: its lines' icons name its asset (ui-jobs 998). */
+  bare?: true;
 }
 
 /** A third party with a say on a group's holdings: a footpath up from the
@@ -322,6 +340,9 @@ export interface RailOneParty {
   station: string;
   /** That station's point, to centre on. */
   at: Pt;
+  /** The asset it acts on, its icon first, where one line carries several
+   *  assets (Aave, ui-jobs 998). */
+  icon?: string;
 }
 
 /** A setting as one group after its station's name, in a faint pill
@@ -342,6 +363,29 @@ export interface RailOneRate {
    *  (ui-jobs 998), an empty ring where the setting is off now. */
   glyph?: "rate" | "tick";
   off?: true;
+  /** The asset it is set on, its icon first, where one line carries
+   *  several assets (Aave, ui-jobs 998). */
+  icon?: string;
+}
+
+/** An asset's icon as a stop on a line (Aave, ui-jobs 998): one line per
+ *  side carries an icon per asset it moved, each its own press, its count
+ *  over it in place of a tick (a count of the same `select`). */
+export interface RailOneIcon {
+  select: string;
+  group: string;
+  at: Pt;
+  symbol: string;
+  /** The line it sits on, lit with it. */
+  line: string;
+  /** Its accessible name. */
+  words: string;
+  /** Drawn smaller: a fraction of the value moving, as interest is
+   *  (Miles, 12 Dec 2026). */
+  small?: true;
+  /** A pill naming how many more assets the line carries past its icons
+   *  (Miles, 12 Dec 2026); its sheet lists them. */
+  more?: number;
 }
 
 export interface RailOneMapView {
@@ -357,6 +401,10 @@ export interface RailOneMapView {
    *  the row's top circle (`label`); drawn and pressed as one station,
    *  centred on `at`. */
   hub: { at: Pt; circles: { at: Pt; idle?: true }[]; stem: Pt; annex?: Pt; label: Pt };
+  /** The protocol's bar, upright where the address's lines enter the
+   *  protocol: the card's sidebar in the protocol's hue, its mark at the
+   *  top and the chain's at the foot (Aave, Miles 12 Dec 2026). */
+  wall?: { box: { x: number; y: number; w: number; h: number }; protocol: string; chainId: number };
   stations: RailOneStation[];
   tracks: RailOneTrack[];
   /** The flows; a trunk carries `bridges` where a flow crosses it. */
@@ -366,6 +414,8 @@ export interface RailOneMapView {
    *  (ui-jobs 1000). */
   rates: RailOneRate[];
   counts: RailOneCount[];
+  /** Assets' icons as stops on their lines. */
+  icons?: RailOneIcon[];
   texts: RailOneText[];
   /** Where a third party set off an act on this address: a dot on its thin
    *  link, a lightning bolt over it (Compound V3's absorb, ui-jobs 998). */
@@ -418,6 +468,8 @@ export function railOnePointOf(view: RailOneMapView, sel: string): Pt | null {
   if (t) return t.pill ?? t.points[0];
   const c = view.counts.find((x) => x.select === sel);
   if (c) return c.at;
+  const i = view.icons?.find((x) => x.select === sel);
+  if (i) return i.at;
   const l = view.lanes.find((x) => x.select === sel);
   if (l) return l.points[Math.floor(l.points.length / 2)];
   const p = view.parties.find((x) => `party:${x.id}` === sel);
@@ -481,6 +533,8 @@ export function railOneLit(view: RailOneMapView, sel: string): Set<string> {
     lit.add(l.select);
     for (const p of [l.points[0], l.points[l.points.length - 1]]) for (const s of ends.get(key(p)) ?? []) lit.add(s);
   }
+  // The assets' icons on a lit line, with it.
+  for (const i of view.icons ?? []) if (lit.has(i.line)) lit.add(i.select);
   lit.delete(sel);
   return lit;
 }
@@ -493,11 +547,22 @@ export const railOneBandCentre = (b: RailOneBand): Pt => [b.box.x + b.box.w / 2,
 export function railOneShift(
   v: Pick<
     RailOneMapView,
-    "zones" | "bands" | "stations" | "tracks" | "lanes" | "parties" | "rates" | "counts" | "texts" | "triggers"
+    | "zones"
+    | "bands"
+    | "stations"
+    | "tracks"
+    | "lanes"
+    | "parties"
+    | "rates"
+    | "counts"
+    | "texts"
+    | "triggers"
+    | "icons"
   >,
   dx: number,
 ): void {
   const sx = (p: Pt): Pt => [p[0] + dx, p[1]];
+  for (const i of v.icons ?? []) i.at = sx(i.at);
   for (const t of v.triggers ?? []) t.at = sx(t.at);
   for (const z of v.zones) z.box = { ...z.box, x: z.box.x + dx };
   for (const b of v.bands) {
@@ -582,7 +647,7 @@ export function railOneFan(
  *  line ends on a station; and a flow meeting another at a right angle
  *  curving into it, as a line turns its corners. In place. */
 export function railOneFinish(
-  v: Pick<RailOneMapView, "zones" | "stations" | "tracks" | "lanes" | "counts" | "hub">,
+  v: Pick<RailOneMapView, "zones" | "stations" | "tracks" | "lanes" | "counts" | "hub" | "icons">,
   outward: ReadonlySet<string> = new Set(),
 ): void {
   const { stations, lanes, tracks, hub } = v;
@@ -590,6 +655,7 @@ export function railOneFinish(
     ...stations.flatMap((x) => x.stops ?? [x.at]),
     ...hub.circles.map((c) => c.at),
     ...v.counts.map((c) => c.at),
+    ...(v.icons ?? []).map((i) => i.at),
     ...lanes.flatMap((l) => l.bridges ?? []),
   ];
   for (const l of lanes) {
@@ -599,7 +665,11 @@ export function railOneFinish(
     if (l.dashed) delete l.head;
     if (l.dashed && !l.dashedWay) continue;
     if (!(l.head || l.way === "one")) continue;
-    l.chevrons = railOneChevrons(l.points, clear, v.zones);
+    l.chevrons = railOneChevrons(
+      l.chevronLeg != null ? l.points.slice(l.chevronLeg - 1, l.chevronLeg + 1) : l.points,
+      clear,
+      v.zones,
+    );
     if (l.chevrons.length) delete l.head;
   }
   const stops = new Set(

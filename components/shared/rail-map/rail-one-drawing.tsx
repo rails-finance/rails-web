@@ -13,6 +13,9 @@ import { UserGlyph } from "@/components/shared/rate-pill";
 import { Facehash } from "@/components/shared/facehash";
 import { facehashInk } from "@/lib/shared/facehash-colour";
 import { ProtocolIcon } from "@/components/icons/protocol-glyphs";
+import { ChainGlyph } from "@/components/shared/chain-toggle";
+import { protocolBrand } from "@/lib/shared/protocols";
+import type { ChainId } from "@/lib/shared/chains";
 import { railPathD, railStrandPoints, RAIL_STRAND } from "@/lib/shared/rail-map/layout";
 import {
   RAIL_ONE_STATION,
@@ -31,6 +34,9 @@ export type RailOneHolder = { address: string; protocol: string; protocolName: s
 
 /** The one map's colours, light then dark. The strands' are
  *  RAIL_STRAND_INK's (3:1 on each canvas); the mechanics a neutral grey. */
+/** A line from off the map: dashes lengthening into the solid. */
+const FADE_DASH = "2 5 4 4 6 3 9 2 100000 0";
+
 export const ONE_VARS = [
   "[--one-coll:#3B82F6] dark:[--one-coll:#60A5FA]",
   "[--one-debt:#16A34A] dark:[--one-debt:#22C55E]",
@@ -46,6 +52,13 @@ export const ONE_VARS = [
   // the band and the canvas (ui-jobs 1000).
   "[--one-idle-name:#7F8EA4] dark:[--one-idle-name:#636E85]",
   "[--one-band-dim:#FAFAF9] dark:[--one-band-dim:#1A1E27]",
+  // What floats over the full map, its sheet, Key and chips: in dark, rb-950
+  // (the @theme shade `dark:bg-rb-950` inlines) (Miles, 12 Dec 2026).
+  "[--one-float:var(--surface-overlay)] dark:[--one-float:#050507]",
+  "[--one-sheet:var(--background)] dark:[--one-sheet:#050507]",
+  // The rim round a chosen asset's icon: the page's ink in light, the
+  // band's ground in dark (Miles, 12 Dec 2026).
+  "[--one-icon-rim:var(--foreground)] dark:[--one-icon-rim:var(--one-band)]",
   // A station: white, ringed dark, on either canvas, as on the Tube map;
   // an unused one ringed in the idle grey.
   "[--one-fill:#FFFFFF] dark:[--one-fill:#FFFFFF]",
@@ -97,8 +110,10 @@ export const sw = (w: number) => ({ strokeWidth: `calc(${w}px * var(--one-k))` }
  *  opacity, as a watermark under what is chosen. A station's white core
  *  goes to the canvas; a band's icon to a flat shape of the same neutral. */
 export const OFF = [
-  "[data-one-map][data-selecting] [data-one-part]:not([data-on])",
-  "[data-one-map][data-selecting] [data-one-dim]",
+  // The still's only: its style sits on the wallet page under the full map,
+  // which keeps every line's colour (Miles, 12 Dec 2026).
+  "[data-one-still][data-selecting] [data-one-part]:not([data-on])",
+  "[data-one-still][data-selecting] [data-one-dim]",
 ];
 export const offAll = (tail: string) =>
   OFF.flatMap((o) => [`${o}${tail}`, `${o} ${tail.replace(/^:is/, "*:is")}`]).join(", ");
@@ -117,11 +132,50 @@ export const MUTE_CSS = [
   `${OFF.map((o) => `${o} [data-one-glyph], ${o} [data-one-glyph] *`).join(", ")} { color: var(--background) !important; stroke: var(--background) !important; }`,
 ].join("\n        ");
 
+/** The map's own way to show what is chosen (Miles, 11 Dec 2026): every
+ *  colour kept, and what is in focus drawn with a border round it, the
+ *  page's ink a hairline either side of each line and station at any zoom.
+ *  The strip keeps `MUTE_CSS`. */
+const RIM = "calc(1.75px / var(--one-z))";
+export const RIM_CSS = [
+  `[data-one-map][data-selecting] [data-one-g] [data-one-part][data-on] { filter: ${[
+    `${RIM} 0`,
+    `calc(-1 * ${RIM}) 0`,
+    `0 ${RIM}`,
+    `0 calc(-1 * ${RIM})`,
+  ]
+    .map((o) => `drop-shadow(${o} 0 var(--foreground))`)
+    .join(" ")}; }`,
+  `[data-one-map][data-selecting] [data-one-icon-stop][data-on] { box-shadow: 0 0 0 1.75px var(--one-icon-rim); }`,
+  // With a sheet open, the words and the assets' icons not on what is
+  // chosen go; every line keeps its colour (Miles, 12 Dec 2026).
+  `[data-one-map][data-one-open] :is([data-one-text], [data-one-icon-stop]):not([data-on]) { opacity: 0; pointer-events: none; }`,
+].join("\n        ");
+
 /** The stations' and strands' scale (ui-jobs 1000): the stroke rule when
  *  zoomed out, never under their size at zoom 1, a station as wide as a
  *  strand pair at any zoom. Below zoom 1 a pair's strands overlap, as each
  *  widens and their offsets keep their drawn spacing. */
 export const KM = "max(1, var(--one-k))";
+
+/** An asset's icon on a line, in px at any zoom. */
+const ICON = 18;
+/** Interest's dots: a fraction of the value moving, no mark. */
+const ICON_SMALL = 8;
+/** A "+N more" pill's width after a line's first icons. */
+const MORE_W = 26;
+/** An icon's scale with the zoom, as a station's (Miles, 12 Dec 2026). */
+const ICON_Z = "var(--one-z, 1) * max(1, var(--one-k, 1))";
+
+/** A station's run through its stops, or a dot where it has one. */
+const stationD = (pts: readonly (readonly [number, number])[]) =>
+  pts.length > 1
+    ? railPathD(pts as [number, number][])
+    : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
+
+/** A count standing on an asset's icon, or over a row of them bunched. */
+const iconed = (view: RailOneMapView, c: RailOneCount) =>
+  (view.icons ?? []).some((i) => i.select === c.select && Math.abs(i.at[0] - c.at[0]) < ICON && i.at[1] === c.at[1]);
 export const swm = (w: number) => ({ strokeWidth: `calc(${w}px * ${KM})` });
 
 /** A label's size: `base` at zoom 1, between `floor` and `cap`. */
@@ -255,6 +309,41 @@ export function RailOneStill({
         <Labels view={view} holder={holder} layer={none} part={part} press={press} transform="" bright={bright} />
       </div>
     </div>
+  );
+}
+
+/** `bg-brand-zone`'s tint (app/globals.css) as an SVG fill. */
+const BRAND_ZONE =
+  "oklch(calc(var(--brand-zone-l) + var(--brand-zone-blue-l) * var(--brand-blue) * var(--brand-strength, 1)) " +
+  "calc((var(--brand-zone-c) + var(--brand-zone-blue-c) * var(--brand-blue)) * var(--brand-strength, 1)) " +
+  "var(--brand-hue, 0))";
+
+function Wall({ wall }: { wall: NonNullable<RailOneMapView["wall"]> }) {
+  const hue = protocolBrand(wall.protocol)?.hue;
+  const { x, y, w, h } = wall.box;
+  const g = 16;
+  // All SVG: a foreignObject's HTML is placed wrongly under a transform in
+  // WebKit.
+  return (
+    <g
+      aria-hidden="true"
+      pointerEvents="none"
+      className="text-brand-mark"
+      style={{
+        ["--brand-hue" as string]: hue ?? 0,
+        ["--brand-blue" as string]: Math.max(0, 1 - Math.abs((hue ?? 0) - 260) / 45),
+        ...(hue == null ? { ["--brand-strength" as string]: 0 } : {}),
+      }}
+      data-one-wall=""
+    >
+      <rect x={x} y={y} width={w} height={h} rx={w / 2} style={{ fill: BRAND_ZONE }} />
+      <svg x={x + (w - g) / 2} y={y + 12} width={g} height={g} overflow="visible">
+        <ProtocolIcon id={wall.protocol} className="size-4" />
+      </svg>
+      <svg x={x + (w - g) / 2} y={y + h - 12 - g} width={g} height={g} overflow="visible" opacity={0.5}>
+        <ChainGlyph chainId={wall.chainId as ChainId} className="size-4" />
+      </svg>
+    </g>
   );
 }
 
@@ -518,26 +607,45 @@ export function Drawing({
             );
           return (
             <g key={l.id} {...part(l.select)}>
-              {(l.bridges ?? []).map(([x, y]) => (
-                <line
-                  key={`${x}:${y}`}
-                  x1={x - 9}
-                  y1={y}
-                  x2={x + 9}
-                  y2={y}
-                  stroke={groundAt([x, y])}
-                  style={sw(LANE_W + 8)}
-                />
-              ))}
+              {(l.bridges ?? []).map(([x, y]) => {
+                // Along the lane where it crosses: across a level line on
+                // an upright one (a trunk over the lines under it).
+                const up = l.points.some((p, i) => i > 0 && p[0] === x && l.points[i - 1][0] === x);
+                return (
+                  <line
+                    key={`${x}:${y}`}
+                    x1={up ? x : x - 9}
+                    y1={up ? y - 9 : y}
+                    x2={up ? x : x + 9}
+                    y2={up ? y + 9 : y}
+                    stroke={groundAt([x, y])}
+                    style={sw(LANE_W + 8)}
+                  />
+                );
+              })}
               {(() => {
                 const d = railPathD(l.head ? underHead(l.points, HEAD.flow[0]) : l.points, RAIL_ONE_LANE_BEND);
                 // A link with no value on it: a footpath's thin line.
                 if (l.thin) return <path d={d} fill="none" stroke={ink} style={sw(RAIL_ONE_LINK_W)} data-one-thin="" />;
+                // A cased line that fades: the casing seen through the
+                // fade's dashes, drawn from its far end.
+                const fadeId = l.dashed && l.fades ? `one-fade-${l.id.replace(/[^a-z0-9-]/gi, "-")}` : undefined;
                 return l.dashed ? (
                   // Another address's act, cased as the Tube draws a line
                   // under works: a solid border in its tone either side,
                   // canvas dashes inside (ui-jobs 1000).
-                  <>
+                  <g mask={fadeId ? `url(#${fadeId})` : undefined}>
+                    {fadeId && (
+                      <mask id={fadeId} maskUnits="userSpaceOnUse" x={-1e5} y={-1e5} width={2e5} height={2e5}>
+                        <path
+                          d={railPathD(l.fades === "end" ? [...l.points].reverse() : l.points, RAIL_ONE_LANE_BEND)}
+                          fill="none"
+                          stroke="white"
+                          strokeDasharray={FADE_DASH}
+                          style={sw(CASED.w + 2)}
+                        />
+                      </mask>
+                    )}
                     <path d={d} fill="none" stroke={ink} style={sw(CASED.w)} data-one-cased="" />
                     <path
                       d={d}
@@ -546,7 +654,16 @@ export function Drawing({
                       strokeDasharray={CASED.dash}
                       style={sw(CASED.w - 2 * CASED.edge)}
                     />
-                  </>
+                  </g>
+                ) : l.fades ? (
+                  // Dashes from its far end into the solid, drawn from that end.
+                  <path
+                    d={railPathD(l.fades === "end" ? [...l.points].reverse() : l.points, RAIL_ONE_LANE_BEND)}
+                    fill="none"
+                    stroke={ink}
+                    strokeDasharray={FADE_DASH}
+                    style={sw(LANE_W)}
+                  />
                 ) : (
                   <path d={d} fill="none" stroke={ink} style={sw(LANE_W)} />
                 );
@@ -576,7 +693,8 @@ export function Drawing({
         {/* The address's routes: strands by side, or one line. */}
         {view.tracks.map((t) => {
           const idle = t.look === "idle";
-          const dash = t.dotted ? "0.1 9" : undefined;
+          // A line from off the map: dashes lengthening into the solid.
+          const dash = t.dotted ? "0.1 9" : t.fades ? FADE_DASH : undefined;
           const cap = t.dotted ? "round" : "butt";
           const headInk = idle
             ? "var(--rail-idle)"
@@ -618,6 +736,10 @@ export function Drawing({
           );
         })}
 
+        {/* The protocol's bar over the address's lines, where they enter
+            the protocol: the card's sidebar, its mark and the chain's. */}
+        {view.wall && <Wall wall={view.wall} />}
+
         {/* The stations, as on the Tube map (ui-jobs 1000): a circle on each
             line a station serves, an interchange's circles joined by a
             connector, ink with a canvas core. An unseen wider stroke along
@@ -628,8 +750,7 @@ export function Drawing({
           const fill = s.idle ? "var(--one-fill-idle)" : "var(--one-fill)";
           const pts = s.stops ?? [s.at];
           const { r, ring, link } = RAIL_ONE_STATION;
-          const d =
-            pts.length > 1 ? railPathD(pts) : `M ${pts[0][0] - 0.01} ${pts[0][1]} L ${pts[0][0] + 0.01} ${pts[0][1]}`;
+          const d = stationD(pts);
           return (
             <g key={s.id} {...part(s.select)} data-one-stops={pts.length}>
               {/* One shape, as the Tube draws an interchange: every circle and
@@ -654,18 +775,28 @@ export function Drawing({
               {pts.map((p) => (
                 <Disc key={`fill:${p}`} at={p} r={r - ring / 2} fill={fill} stop />
               ))}
-              <path
-                d={d}
-                fill="none"
-                stroke="transparent"
-                strokeLinecap="round"
-                style={{ strokeWidth: "calc(32px / var(--one-z))" }}
-                data-one-hit=""
-                {...tab(s.select, s.label || s.title)}
-              />
             </g>
           );
         })}
+        {/* Their press areas over every station drawn, an interchange's
+            first: a lone circle on one of its stops (the Aave V3 one map's
+            Supply and Debt on the market's station) takes the press there. */}
+        {[...view.stations]
+          .filter((s) => s.shape !== "arrow")
+          .sort((a, b) => Number((a.stops?.length ?? 1) === 1) - Number((b.stops?.length ?? 1) === 1))
+          .map((s) => (
+            <path
+              key={`hit:${s.id}`}
+              d={stationD(s.stops ?? [s.at])}
+              fill="none"
+              stroke="transparent"
+              strokeLinecap="round"
+              style={{ strokeWidth: "calc(32px / var(--one-z))" }}
+              {...part(s.select)}
+              data-one-hit=""
+              {...tab(s.select, s.label || s.title)}
+            />
+          ))}
 
         {/* The address's circles, over the routes leaving them: every ring
             first, then every white, so touching rings merge as Glasgow
@@ -722,7 +853,8 @@ export function Drawing({
 
         {/* Route counts as pips. */}
         {view.counts
-          .filter((c) => c.tone !== "mark")
+          // A count on an asset's icon draws no tick.
+          .filter((c) => c.tone !== "mark" && !iconed(view, c))
           .map((c) => (
             <g key={`${c.select}@${c.at}`} {...part(c.select)}>
               <Pip c={c} view={view} chosen={sel === c.select} />
@@ -874,7 +1006,7 @@ export function Labels({
         <div
           key={b.key}
           style={{ ...place([b.head[0], b.head[1] + 12], "start"), fontSize: fs(13, 11, 16) }}
-          className={`flex items-center gap-1.5 font-bold ${b.used ? "text-foreground" : "text-[var(--rail-idle-text)]"}`}
+          className={`${b.bare ? "sr-only" : "flex items-center gap-1.5"} font-bold ${b.used ? "text-foreground" : "text-[var(--rail-idle-text)]"}`}
           data-one-band={b.key}
           {...(bright?.includes(b.key) ? {} : { "data-one-dim": "" })}
         >
@@ -947,9 +1079,12 @@ export function Labels({
                 fontSize: fs(12),
                 ...(arrow || s.name ? halo : {}),
                 ...(arrow ? { textAlign: "right" } : {}),
+                ...(s.nameSide && !idle ? { color: RAIL_ONE_SIDE_INK[s.nameSide] } : {}),
               }}
-              className={`pointer-events-auto cursor-pointer leading-tight ${arrow ? "font-semibold" : "font-bold"} ${idle ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
+              className={`pointer-events-auto cursor-pointer leading-tight ${arrow ? "font-semibold" : "font-bold"} ${idle ? "text-[var(--rail-idle-text)]" : s.nameSide ? "" : "text-foreground"}`}
+              {...(s.nameSide ? { "data-one-name": s.select } : {})}
               {...part(s.select)}
+              data-one-text=""
               {...press(s.select)}
               {...(uncounted.has(s.select) ? { "aria-label": `${s.label}, not counted` } : {})}
               data-one-station={s.id}
@@ -1000,9 +1135,15 @@ export function Labels({
                   className="pointer-events-auto ml-[4px] inline-flex cursor-pointer items-center gap-[0.25em] whitespace-nowrap rounded-full border border-rb-300 px-[0.3em] py-[0.1em] align-middle dark:border-rb-700"
                   aria-label={r.label}
                   {...part(r.select)}
+                  data-one-text=""
                   {...press(r.select)}
                   data-one-rate={r.group}
                 >
+                  {r.icon && (
+                    <span className="inline-flex" aria-hidden="true">
+                      <TokenChipIcon symbol={r.icon} size={14} filterable={false} />
+                    </span>
+                  )}
                   {r.glyph === "tick" ? <TickSymbol off={r.off === true} /> : <RateSymbol />}
                   {r.own > 0 && (
                     <span className="font-bold tabular-nums text-foreground" aria-hidden="true">
@@ -1036,10 +1177,16 @@ export function Labels({
                     p.n ? `, ${p.n.toLocaleString("en-US")} transaction${p.n === 1 ? "" : "s"}` : ""
                   }${p.counted ? "" : ", not counted"}`}
                   {...part(`party:${p.id}`)}
+                  data-one-text=""
                   {...press(`party:${p.id}`)}
                   data-one-party={p.id}
                   data-one-symbol={p.counted ? "counted" : "not-counted"}
                 >
+                  {p.icon && (
+                    <span className="mr-[2px] inline-flex self-center" aria-hidden="true">
+                      <TokenChipIcon symbol={p.icon} size={14} filterable={false} />
+                    </span>
+                  )}
                   <PartySymbol counted={p.counted} />
                   {p.n != null && (
                     <span className="ml-[2px] font-bold tabular-nums text-foreground" aria-hidden="true">
@@ -1075,6 +1222,7 @@ export function Labels({
                 data-one-name={t.route}
                 {...near}
                 {...part(t.select)}
+                data-one-text=""
                 {...press(t.select)}
               >
                 {over ? over.text : t.name!.text}
@@ -1099,6 +1247,7 @@ export function Labels({
                   data-one-name={`${t.route}:under`}
                   {...near}
                   {...part(t.select)}
+                  data-one-text=""
                   data-one-select={t.select}
                 >
                   {under.text}
@@ -1124,6 +1273,7 @@ export function Labels({
                   : "text-rb-500"
             }`}
             {...part(l.select)}
+            data-one-text=""
             {...press(l.select)}
           >
             {l.label}
@@ -1143,14 +1293,24 @@ export function Labels({
                   transform: "translate(0, -50%) rotate(180deg)",
                   whiteSpace: "nowrap",
                 }
-              : place(t.at, t.anchor)),
+              : t.along === "axis"
+                ? {
+                    position: "absolute",
+                    ...at(t.at),
+                    writingMode: "vertical-rl",
+                    transform: "translate(-50%, 0) rotate(180deg)",
+                    whiteSpace: "nowrap",
+                  }
+                : place(t.at, t.anchor)),
             fontSize: t.kind === "caps" ? fs(10, 9, 12) : fs(11, 9, 13),
             ...halo,
           }}
           className={`${t.kind === "caps" ? "font-bold tracking-wider" : ""} ${idleText(t.group) ? "text-[var(--rail-idle-text)]" : "text-rb-500"}${
             t.after || t.mark ? " flex items-center gap-2" : ""
           }${t.select ? " pointer-events-auto cursor-pointer" : ""}`}
-          {...(t.select ? { ...part(t.select), "data-one-select": t.select } : { "data-one-dim": "" })}
+          {...(t.select
+            ? { ...part(t.select), "data-one-select": t.select, ...(t.kind === "caps" ? {} : { "data-one-text": "" }) }
+            : { "data-one-dim": "" })}
         >
           {t.text}
           {t.after && <span className="font-normal tracking-normal text-[var(--rail-idle-text)]">{t.after}</span>}
@@ -1158,14 +1318,14 @@ export function Labels({
             // A setting's mark on the heading, its own press (Aave's E-Mode,
             // ui-jobs 998).
             <span
-              className="pointer-events-auto inline-flex cursor-pointer items-center gap-[0.3em] whitespace-nowrap font-semibold tracking-normal text-foreground"
+              className={`pointer-events-auto inline-flex cursor-pointer items-center gap-[0.3em] whitespace-nowrap font-semibold tracking-normal ${t.mark.off ? "text-[var(--rail-idle-text)]" : "text-foreground"}`}
               style={{ fontSize: fs(11, 9, 13) }}
               aria-label={t.mark.label}
               {...part(t.mark.select)}
               {...press(t.mark.select)}
               data-one-heading-mark={t.mark.select}
             >
-              <BoltSymbol />
+              <BoltSymbol off={t.mark.off} />
               {t.mark.text}
             </span>
           )}
@@ -1193,6 +1353,47 @@ export function Labels({
         </div>
       ))}
 
+      {/* Assets' icons as stops on their lines, each its own press. */}
+      {(view.icons ?? []).map((i) => (
+        <span
+          key={`icon:${i.select}@${i.at}`}
+          style={{
+            ...place(i.at),
+            width: `calc(${i.small ? ICON_SMALL : i.more != null ? MORE_W : ICON}px * ${ICON_Z})`,
+            height: `calc(${i.small ? ICON_SMALL : ICON}px * ${ICON_Z})`,
+            // Interest's dot: its line's ink, rimmed in the band's ground so a
+            // bunch reads as beads (Miles, 12 Dec 2026).
+            ...(i.small
+              ? {
+                  background: LOOK_INK[view.lanes.find((l) => l.select === i.line)?.look ?? "lane"],
+                  boxShadow: `0 0 0 calc(1.5px * ${ICON_Z}) var(--one-band)`,
+                }
+              : {}),
+          }}
+          className="pointer-events-auto inline-flex cursor-pointer rounded-full"
+          aria-label={i.words}
+          {...part(i.select)}
+          {...press(i.select)}
+          data-one-icon-stop={i.select}
+        >
+          {/* Interest's: a dot per asset, named in its sheet (Miles, 12 Dec 2026). */}
+          {i.more != null ? (
+            <span
+              className="flex h-full w-full items-center justify-center rounded-full bg-rb-200 font-semibold tabular-nums text-rb-800 dark:bg-rb-700 dark:text-rb-100"
+              style={{ fontSize: `calc(10px * ${ICON_Z})` }}
+            >
+              +{i.more}
+            </span>
+          ) : (
+            !i.small && (
+              <span className="flex h-full w-full [&_*]:!h-full [&_*]:!w-full">
+                <TokenChipIcon symbol={i.symbol} size={ICON} filterable={false} />
+              </span>
+            )
+          )}
+        </span>
+      ))}
+
       {/* Counts: a route's transactions as its marker, another address's
           acts (△), a settings mark's changes. */}
       {view.counts.map((c) => {
@@ -1205,7 +1406,9 @@ export function Labels({
                 position: "absolute",
                 ...(c.side === "left" || c.side === "right"
                   ? {
-                      left: `calc(${c.at[0]}px * var(--one-z) ${c.side === "left" ? "-" : "+"} 9px * ${KM} * var(--one-z))`,
+                      left: iconed(view, c)
+                        ? `calc(${c.at[0]}px * var(--one-z) ${c.side === "left" ? "-" : "+"} ${ICON / 2}px * ${ICON_Z})`
+                        : `calc(${c.at[0]}px * var(--one-z) ${c.side === "left" ? "-" : "+"} 9px * ${KM} * var(--one-z))`,
                       top: `calc(${c.at[1]}px * var(--one-z))`,
                       transform: `translate(${c.side === "left" ? "-100%" : "0"}, -50%)`,
                     }
@@ -1217,9 +1420,11 @@ export function Labels({
                       }
                     : {
                         // Over its line by default, as a stop's tick is
-                        // (ui-jobs 1000).
+                        // (ui-jobs 1000), or over its icon.
                         left: `calc(${c.at[0]}px * var(--one-z))`,
-                        top: `calc(${c.at[1]}px * var(--one-z) - 9px * ${KM} * var(--one-z))`,
+                        top: iconed(view, c)
+                          ? `calc(${c.at[1]}px * var(--one-z) - ${ICON / 2}px * ${ICON_Z})`
+                          : `calc(${c.at[1]}px * var(--one-z) - 9px * ${KM} * var(--one-z))`,
                         transform: "translate(-50%, -100%)",
                       }),
                 fontSize: fs(11, 10, 13),
@@ -1233,6 +1438,7 @@ export function Labels({
                     : "text-foreground"
               }`}
               {...part(c.select)}
+              data-one-text=""
               {...press(c.select)}
               {...(hit
                 ? {}
@@ -1264,6 +1470,7 @@ export function Labels({
             }}
             className="pointer-events-auto flex cursor-pointer items-center justify-center rounded-full border-[2.5px] bg-[var(--background)] px-1 font-bold tabular-nums"
             {...part(c.select)}
+            data-one-text=""
             {...press(c.select)}
             data-one-count={c.select}
           >
@@ -1386,10 +1593,10 @@ export function railOneTriggerSwatch() {
 }
 
 /** A setting's mark on a heading: Aave's E-Mode bolt on a dark disc. */
-export function BoltSymbol() {
+export function BoltSymbol({ off = false }: { off?: boolean } = {}) {
   return (
     <svg viewBox="0 0 24 24" style={{ height: "1.1em", width: "1.1em" }} aria-hidden="true">
-      <circle cx={12} cy={12} r={12} fill="var(--rail-loop)" />
+      <circle cx={12} cy={12} r={12} fill={off ? "var(--rail-idle-text)" : "var(--rail-loop)"} />
       <path d="M13.2 4.5 7 13.2h4.4l-.8 6.3 6.4-8.9h-4.4z" fill="var(--background)" data-one-glyph="" />
     </svg>
   );
