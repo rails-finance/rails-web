@@ -2,22 +2,23 @@
 // counterpart (lib/liquity-v2/rail-one-map.ts), drawn by the shared one map
 // (lib/shared/rail-map/one-map.ts). SparkLend draws through it on its own
 // deployment. A market is one account under one health factor, so each is
-// one band and one station (Miles, 11 Dec 2026), under its heading (its
-// E-Mode mark there while it is on): one Supply line in blue and one Borrow
-// line in green, each ending on a circle of the station, each reserve the
-// line moved an icon on it with its count over it; a repay with aTokens as
-// its own blue and green pair between them, its reserve's icon on it.
-// One collateral tick for the market follows Supply's name, a credit
-// delegate with its reserve's icon Debt's. Once per market: the Liquidators' line into the station's
-// top, its △ per act; at its foot the interest the address pays out of Debt
-// to a split, on to the reserve's Suppliers and the reserve factor to the
-// Treasury, and the interest it earns in from Borrowers; Umbrella's
-// branch into Debt where it covers any of the market's reserves. Drawn once
-// on the right: the Liquidators' cased trunk, Umbrella's trunk, the Treasury
-// trunk to its station at the foot. Left: Other addresses, and rewards
-// dotted to the Rewards controller at the foot. Agreed with Miles on 8, 9
-// and 11 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998); decision 0075 for the
-// line patterns and the timelines. Pure, and imports nothing through `@/`.
+// one band and one station, its name at the box's foot with its E-Mode mark:
+// one Supply line in blue and one Borrow line in green, each reserve the
+// line moved an icon on it (six at most, then a "+N" pill), its count over
+// them. The map draws what an account can do on its own position, muted
+// until used: a repay with aTokens as a blue and green pair between Supply
+// and Debt, E-Mode, and a credit delegate as a spur hanging from Debt left
+// of the protocol bar. Once per market: the Liquidators' line into the
+// station on Supply's row, its △ per act; the interest paid out of Debt to
+// a split, on to Suppliers and the reserve factor to the Treasury, and the
+// interest earned in from Borrowers; Umbrella's branch where it covers any
+// of the market's reserves. On the right, from the boxes' east edge:
+// Umbrella's trunk, the Treasury's, the Liquidators' lines under them. The
+// protocol bar marks where Aave starts. Left: the address, Other addresses
+// tapering, rewards dotted to the Rewards controller at the foot. Agreed
+// with Miles 8 to 12 Dec 2026 (rails-ops TO-DO-ui-jobs.md 998, anatomy
+// O13.20); decision 0075 for the line patterns and the timelines. Pure, and
+// imports nothing through `@/`.
 
 import type { Pt, RailGap, RailModel, RailRouteState, RailZone } from "../shared/rail-map/types";
 import { railStrands } from "../shared/rail-map/layout";
